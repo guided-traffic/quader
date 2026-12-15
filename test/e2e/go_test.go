@@ -9,8 +9,8 @@ package e2e
 // no cheaper tier shows:
 //
 //  1. `go get` of a module published to the local repository (its path in GONOSUMDB) and of the stub's module, with the credential of a
-//     .netrc: the go command asks the virtual repository whether it relays the database, verifies the stub's module through the relay,
-//     and writes go.sum lines equal to the hashes Quader recorded.
+//     .netrc: the go command reads the database at the virtual repository, where GOSUMDB names it in the form of R-GO-018's snippet,
+//     verifies the stub's module through the relay, and writes go.sum lines equal to the hashes Quader recorded.
 //  2. The same without the .netrc: the go command fails and prints the status line and Quader's line of the 401.
 //
 // The protocol's sequences, the merge, the relay's refusals and every gate are the integration tier's (test/integration/golocal,
@@ -217,8 +217,9 @@ type goHome struct {
 	env         []string
 }
 
-// home is a home whose GOPROXY is the virtual repository and whose GOSUMDB is the stub's database; with netrc, its NETRC file holds the
-// token as the password of the user quader for the edge's host and port, the line of R-GO-018's snippet.
+// home is a home whose GOPROXY is the virtual repository and whose GOSUMDB is the stub's database at the virtual repository's relay, the
+// form of R-GO-018's snippet with the stub's key in place of sum.golang.org (Q-GO-43); with netrc, its NETRC file holds the token as the
+// password of the user quader for the edge's host and port, the line of R-GO-018's snippet.
 func (e *goEnv) home(t *testing.T, netrc bool) *goHome {
 	t.Helper()
 	dir := t.TempDir()
@@ -240,7 +241,7 @@ func (e *goEnv) home(t *testing.T, netrc bool) *goHome {
 		"GOENV=off", "GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS=-modcacherw", "CGO_ENABLED=0",
 		"GOPATH=" + gopath, "GOMODCACHE=" + filepath.Join(gopath, "pkg", "mod"), "GOCACHE=" + filepath.Join(dir, "cache"),
 		"SSL_CERT_FILE=" + cfg.caFile, "NETRC=" + rc,
-		"GOPROXY=" + e.repo(goVirtual), "GOSUMDB=" + e.vkey, "GONOSUMDB=" + goPrivate,
+		"GOPROXY=" + e.repo(goVirtual), "GOSUMDB=" + e.vkey + " " + e.repo(goVirtual) + "/sumdb/" + goSumName, "GONOSUMDB=" + goPrivate,
 	}}
 	h.must(t, "mod", "init", "example.com/e2e")
 	return h

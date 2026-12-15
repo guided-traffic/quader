@@ -13,15 +13,17 @@ A module path is a package, its semantic version a version; a version is its zip
 ## Configure the client
 
 **Set up client** has one tab, **Go (go command)**. The token never stands on a command line or in `GOPROXY`: the go command reads it
-from `~/.netrc` for the repository's host, and curl from its configuration on standard input. On a local or virtual repository,
-`GONOSUMDB` names the prefixes of the modules it or its local members hold (up to five), so the go command checks them against `go.sum`
-alone and never names them to sum.golang.org. The guide below the snippets says what is left out and why.
+from `~/.netrc` for the repository's host, and curl from its configuration on standard input. `GOSUMDB` names sum.golang.org at the
+repository, so the go command checks modules through Quader or not at all, never by a connection of its own. On a local or virtual
+repository, `GONOSUMDB` names the prefixes of the modules it or its local members hold (up to five), so the go command checks them
+against `go.sum` alone. The guide below the snippets says what is left out and why.
 
-![Set up client of a local Go repository: the token in ~/.netrc, GOPROXY, GONOSUMDB with the repository's module prefix, go get and the publish by git archive and curl](../shots/setup-go.light.png)
+![Set up client of a local Go repository: the token in ~/.netrc, GOPROXY, GOSUMDB at the repository, GONOSUMDB with the repository's module prefix, go get and the publish by git archive and curl](../shots/setup-go.light.png)
 
 ```sh
 # example: the repository web/go-modules
-go env -w GOPROXY=https://quader.example.com/api/go/web/go-modules/
+go env -w GOPROXY=https://quader.example.com/api/go/web/go-modules
+go env -w GOSUMDB='sum.golang.org https://quader.example.com/api/go/web/go-modules/sumdb/sum.golang.org'
 go env -w GONOSUMDB=git.example.com/acme
 go get git.example.com/acme/lib
 git archive --format=zip --prefix=git.example.com/acme/lib@v1.4.0/ -o lib.zip v1.4.0

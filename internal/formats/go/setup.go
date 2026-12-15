@@ -19,6 +19,10 @@ func clients() []formats.Client {
 // The names the templates spell although they read like a credential (kit check 8): the netrc keyword. It is no value.
 func optionNames() []string { return []string{"password"} }
 
+// sumDBName is the checksum database GOSUMDB names (Q-GO-43): Go's own, the one the preset's remote relays; the go command knows its
+// key, so the line needs no key. A remote of another database is the reader's to name in its place.
+const sumDBName = "sum.golang.org"
+
 // loginUser is the user name of Basic: Quader reads the token as the password whatever the name (R-AUTH-001, R-GO-002).
 const loginUser = "quader"
 
@@ -35,8 +39,10 @@ const (
 
 // SetupTemplates are the client setup snippets of R-GO-018 (Q-GO-17): the token in ~/.netrc, which the go command reads for every
 // https request to that host (`GOAUTH=netrc`, its default) and sends nowhere else; the repository as the only GOPROXY, without
-// `,direct`; GONOSUMDB with the prefixes of the modules the repository's local members hold ([formats.SetupData.LocalPrefixes]), so that
-// the go command never asks the public checksum database for them; `go get`; and the publish of a tag by `git archive` and curl
+// `,direct`; GOSUMDB naming sum.golang.org at the repository's relay, which the go command then reads in place of the database's own
+// address and of the question `supported`, so that it never connects to the database itself (Q-GO-43); GONOSUMDB with the prefixes of
+// the modules the repository's local members hold ([formats.SetupData.LocalPrefixes]), so that the go command never asks the checksum
+// database for them; `go get`; and the publish of a tag by `git archive` and curl
 // (R-GO-006). A template sees [formats.SetupData] and never a token: the credential is the reference the shell expands, in a line the API
 // drops for a reader who asked for snippets without one; printf is a builtin, so the token stands in no process list, and curl reads its
 // user from the configuration on standard input.
@@ -50,6 +56,7 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 printf 'machine %s login ` + loginUser + ` password %s\n' {{shell (hostport .RegistryURL)}} "` + formats.SetupTokenRef + `" >>~/.netrc
 {{end}}`
 	proxy := "go env -w GOPROXY={{shell (trimslash .RegistryURL)}}\n"
+	sumDB := `go env -w GOSUMDB={{shell (printf "` + sumDBName + ` %ssumdb/` + sumDBName + `" .RegistryURL)}}` + "\n"
 	noSumDB := `go env -w GONOSUMDB={{if .LocalPrefixes}}{{range $i, $p := .LocalPrefixes}}{{if $i}},{{end}}{{shell $p}}{{end}}{{else}}` +
 		examplePrefix + "{{end}}\n"
 	install := "go get " + formats.SetupPackageRef + "\n"
@@ -64,6 +71,7 @@ EOF
 	return []formats.SetupTemplate{
 		{ID: "go.netrc.configure", Client: ClientGo, Section: "configure", Lang: "shell", Template: netrc},
 		{ID: "go.proxy.configure", Client: ClientGo, Section: "configure", Lang: "shell", Template: proxy},
+		{ID: "go.sumdb.configure", Client: ClientGo, Section: "configure", Lang: "shell", Template: sumDB},
 		{ID: "go.nosumdb.configure", Client: ClientGo, Section: "configure", Lang: "shell", Template: noSumDB, Examples: []string{examplePrefix}, Classes: writable},
 		{ID: "go.install", Client: ClientGo, Section: "install", Lang: "shell", Template: install, PackageExample: exampleModule, Classes: writable},
 		{ID: "go.remote.install", Client: ClientGo, Section: "install", Lang: "shell", Template: install, PackageExample: examplePublic, Classes: []formats.Class{formats.Remote}},

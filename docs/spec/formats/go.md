@@ -57,7 +57,8 @@ in runs of the set `go` with the go command 1.27.5 on 2026-12-13; [I] inferred, 
 | `@v/list` lines are `<version> [<time>]`; invalid versions and pseudo-versions are left out of the versions a query picks from; with none listed the go command asks `@latest`, and after its `404` or `410` it takes the newest pseudo-version of the list | [V-doc] `modfetch/proxy.go` | R-GO-004, R-GO-008 |
 | Credentials go only over `https`: a URL's userinfo as Basic, else `GOAUTH` (default `netrc`: the file `NETRC` names, else `~/.netrc`, on Windows `_netrc` first); after a `4xx` the go command runs `GOAUTH` again and retries once | [V-doc] `auth/auth.go`, `auth/netrc.go` | R-GO-017, R-GO-018 |
 | A `.netrc` line is looked up by the URL's host with its port: on a port other than 443 its `machine` is `<host>:<port>`; `machine localhost` was not sent to `https://localhost:52764/…`, `machine localhost:52764` was | [V-e2e] | R-GO-017, R-GO-018 |
-| The go command asks `<proxy>/sumdb/<name>/supported` of the proxies of its list: on `200` it sends every request to that checksum database through that proxy and never directly; on `404` or `410` (or at `direct`, `off`) it connects to the database itself; on another error verification fails | [V-doc] `modfetch/sumdb.go` | R-GO-014 |
+| The go command asks `<proxy>/sumdb/<name>/supported` of the proxies of its list: on `200` it sends every request to that checksum database through that proxy and never directly; on `404` or `410` (or at `direct`, `off`) it connects to the database itself; on another error verification fails | [V-doc] `modfetch/sumdb.go`; [V-run] go 1.27.5: `404` sent it to `sum.golang.org:443`, `501` failed the check | R-GO-014, Q-GO-44 |
+| `GOSUMDB` with a second field, `<key or known name> <URL>`, makes the go command read the database at that URL alone: it asks no proxy `supported`, never connects to the database's own address, and a `404` there fails the check; `go env -w` keeps the value with its space | [V-doc] `dbDial`, `initBase` of `modfetch/sumdb.go` in 1.27.5; [V-run] go 1.27.5 against a stand-in of a repository on loopback, every other host refused, 2026-12-15 | R-GO-018, Q-GO-43 |
 | A module version is checked against the database only when `go.sum` does not list it and `GONOSUMDB` does not match its path; `GONOSUMDB` and `GONOPROXY` both default to `GOPRIVATE`, and a path `GONOPROXY` matches is fetched from its version control, never from `GOPROXY` | [V-doc] `modfetch/fetch.go`, `cfg/cfg.go` | R-GO-018, Q-GO-17 |
 | A zip's `h1:` hash is SHA-256 over the sorted lines `<sha256 hex>  <file name>` of its files (`dirhash.Hash1`); a `.mod`'s the same over the one file `go.mod` | [V-doc] x/mod `sumdb/dirhash` | R-GO-005, R-GO-012 |
 | A module zip: every name below `<module>@<version>/`, each a valid file path, no two equal under case folding, `go.mod` only at the root, at most 500 MiB compressed and 500 MiB uncompressed, `go.mod` and `LICENSE` at most 16 MiB, no link | [V-doc] x/mod `zip` | R-GO-005 |
@@ -611,20 +612,35 @@ Status: **Built** (GO-5, GO-8): the route `go.sumdb.get` of a remote ([relay.go]
 its first relaying remote member and the refusal of its local members' modules (`virtualSumDB`, Q-GO-35), integration
 `TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase` (GO-8), its hint only to a caller
 who may read the module (`privateLookup`, Q-GO-39, FU-7); the go command checks a
-module through a virtual's relay, its database's own name unreachable, e2e `TestR_GO_017_R_GO_023_TheGoCommand` (GO-10).
+module through a virtual's relay, its database's own name unreachable, e2e `TestR_GO_017_R_GO_023_TheGoCommand` (GO-10); `supported`
+refused with `403` where nothing is relayed (`notRelayed`, Q-GO-44, LO-122).
 
-A client that reaches no internet verifies a public module only if its proxy relays the database: proxy.golang.org relays none [V-live],
-so a go command behind Quader would need a connection to sum.golang.org of its own (Q-GO-14).
+A go command never connects to a checksum database past Quader (the owner's rule of 2026-12-15): it reads the database at the repository,
+which relays it, or its check fails. proxy.golang.org relays none [V-live] (Q-GO-14).
 
+```mermaid
+flowchart LR
+  G["go command"] -->|"GOSUMDB names the repository<br/>(R-GO-018's snippet)"| L["sumdb/&lt;name&gt;/lookup, tile, latest"]
+  G -->|"default GOSUMDB"| S{"sumdb/&lt;name&gt;/supported"}
+  S -->|"200"| L
+  S -->|"403 go_sumdb_not_relayed"| F["the check fails"]
+  L -->|"relayed"| OK["verified"]
+  L -->|"404"| F
+```
+
+- **`GOSUMDB`** of the setup (R-GO-018, Q-GO-43) names `sum.golang.org` at `<repo>/sumdb/sum.golang.org`: the go command reads every path
+  of the database there and asks no `supported`.
 - **`sumdb/<name>/supported`** answers `200` with an empty body when the repository relays the database `<name>` (a remote whose
   `checksumDatabase` names it; a virtual one of whose remote members does) and a query of the database's `latest` that no cache answers
   goes through (Q-GO-31): the caller may fill that remote (`cacheFillAction`, R-AUTHZ-008, the engine's populate check, decided without an
-  audit event) and the database answers; else `404`, and the go command connects to the database itself. A local repository answers
-  every `sumdb/…` path `404`, the versions it took by a copy included (Q-GO-41, Q-GO-42).
+  audit event) and the database answers. Otherwise it answers `403` `go_sumdb_not_relayed` with `Cache-Control: no-store`, never `404` or
+  `410`, which the go command reads as leave to connect to the database itself (Q-GO-44). A local repository relays nothing, the versions
+  it took by a copy included (Q-GO-41, Q-GO-42).
 - **`latest`, `lookup/<emodule>@<version>`, `tile/<H>/<L>/<K>[.p/<W>]`, `tile/<H>/data/<K>[.p/<W>]`** are passed to the database's URL
   by `RemoteFetcher.Query` (`Volatile`, bounded by `MaxDocumentBytes`), kept per replica 60 s (`latest`) and one hour (the rest, the
   engine's bound); the database's `404` and `410` answer `404`, a failure answers `502`. Nothing is stored. A virtual sends them
-  through its first member in the resolution order that relays the database.
+  through its first member in the resolution order that relays the database. A repository that does not relay the database, or a caller
+  who may not fill and finds no cached answer, gets `404`: with the go command's database at the repository, that fails the check.
 - **A lookup of a private path is not sent**: a path the remote's `privatePaths` match, a module a local member of the virtual holds,
   or one a claim keeps from the relaying member, answers `404`, and the database never sees it. The check covers every member, whatever
   the caller may read in it (Q-GO-35); a module that a local member holds is private for every version, the remote member's included,
@@ -637,13 +653,15 @@ so a go command behind Quader would need a connection to sum.golang.org of its o
 
 Acceptance criteria:
 
-- Integration (`goremote`, `govirtual`): `supported` `200` on a remote with the database and on a virtual over it, `404` on a local, on a
-  remote without one and for a caller who may not fill; a lookup and a tile relayed once and then from the replica's cache; a lookup of a
-  module the virtual's local member holds answered `404` with no request to the stub's database, with the hint for a reader of the local
-  member and as a missing module for a caller who reads only the remote member; a version copied from the remote member into the local
-  one carries the record and is still looked up.
-- e2e (`go`): R-GO-023's case verifies a remote module through the virtual with `GOSUMDB` naming the stub's database at an address the
-  runner cannot reach.
+- Unit (`go`, milliseconds): `supported` `403` `go_sumdb_not_relayed`, not kept, to a caller who may not fill and for another
+  database; another database's lookup `404`.
+- Integration (`goremote`, `govirtual`, `golocal`): `supported` `200` on a remote with the database and on a virtual over it, `403`
+  `go_sumdb_not_relayed` on a local, on a remote without one and for a caller who may not fill; a lookup and a tile relayed once and
+  then from the replica's cache; a lookup of a module the virtual's local member holds answered `404` with no request to the stub's
+  database, with the hint for a reader of the local member and as a missing module for a caller who reads only the remote member; a
+  version copied from the remote member into the local one carries the record and is still looked up.
+- e2e (`go`): R-GO-023's case verifies a remote module through the virtual with `GOSUMDB` in the snippet's form, the stub's database at
+  the virtual repository, a name the runner cannot resolve.
 
 ## The virtual class
 
@@ -712,7 +730,7 @@ leg `e2e (go)` and the nightly's `format-go` ([e2e.md](../../developer/e2e.md#th
 
 | Client | Reads | Writes | Its own difference |
 |---|---|---|---|
-| `go` (tested: the toolchain of [go.mod](../../../go.mod), 1.27.5 [V-e2e]) | `@v/list`, `@latest`, `.info`, `.mod`, `.zip`, `sumdb/…` | — | credentials only over `https`, from `.netrc` (its `machine` with the port, [above](#client-behaviour-this-page-relies-on)) or `GOAUTH`; the database through the proxy after `supported`; `GONOSUMDB` for private paths; prefix probes; checks `h1:` against `go.sum`; prints Quader's line of a `401` as `server response` [V-e2e] |
+| `go` (tested: the toolchain of [go.mod](../../../go.mod), 1.27.5 [V-e2e]) | `@v/list`, `@latest`, `.info`, `.mod`, `.zip`, `sumdb/…` | — | credentials only over `https`, from `.netrc` (its `machine` with the port, [above](#client-behaviour-this-page-relies-on)) or `GOAUTH`; the database at the repository `GOSUMDB` names, or through the proxy after `supported`; `GONOSUMDB` for private paths; prefix probes; checks `h1:` against `go.sum`; prints Quader's line of a `401` as `server response` [V-e2e] |
 | `curl` | — | `PUT` of a module zip | — |
 
 - Every Go release since 1.13 speaks this protocol and the database's [I]; `GOAUTH` exists since Go 1.24 [I].
@@ -728,20 +746,23 @@ Priority: **P1** · Covers: PKG-GO-004
 Status: **Built** (GO-9): [setup.go](../../../internal/formats/go/setup.go), the guide ([guide.go](../../../internal/formats/go/guide.go),
 [guide/](../../../internal/formats/go/guide/)), the prefixes of `GONOSUMDB` ([setup_prefixes.go](../../../internal/api/v1/setup_prefixes.go));
 unit `TestR_GO_018_*` of `formats/go` and `api/v1`, kit `TestR_GO_001_R_GO_022_Conformance` (check 8); web unit `clients.spec.ts`; renders
-`setup-go-local`, `setup-go-remote`, `setup-go-virtual` (GO-11).
+`setup-go-local`, `setup-go-remote`, `setup-go-virtual` (GO-11); the line `GOSUMDB` (LO-122, Q-GO-43).
 
 The client setup (R-API-030) gives each client its snippets; the token is read from the environment, never typed into a command, a URL
 or `GOPROXY` (Q-GO-17):
 
 | Client | Configure | Install | Publish |
 |---|---|---|---|
-| `go` | `touch ~/.netrc && chmod 600 ~/.netrc`, `printf 'machine quader.example.com:8443 login quader password %s\n' … "${QUADER_TOKEN}" >>~/.netrc`, then `go env -w GOPROXY=<repo>` and `go env -w GONOSUMDB=<prefixes>` | `go get <module>@<version>` | R-GO-006's two lines, `git archive` and `curl`, the credential on standard input |
+| `go` | `touch ~/.netrc && chmod 600 ~/.netrc`, `printf 'machine quader.example.com:8443 login quader password %s\n' … "${QUADER_TOKEN}" >>~/.netrc`, then `go env -w GOPROXY=<repo>`, `go env -w GOSUMDB='sum.golang.org <repo>/sumdb/sum.golang.org'` and `go env -w GONOSUMDB=<prefixes>` | `go get <module>@<version>` | R-GO-006's two lines, `git archive` and `curl`, the credential on standard input |
 
 - **The `.netrc` line** names the host with its port where the URL has one: the go command looks a credential up by the URL's host and
   port (`hostport`): go 1.27.5 sent no credential to `localhost:<port>` for a line `machine localhost` and answered the `401`, and sent
   it for `machine localhost:<port>` [V]. A URL without a port gets the bare host. The file is made readable by its owner alone before the
   line is appended.
 - **One client.** `curl` is no client of its own: the publish is a snippet of `go`, as Helm's upload by curl is Helm's.
+- **`GOSUMDB`** names `sum.golang.org` at the repository's relay (R-GO-014), for every class: the go command checks a module there or
+  not at all, never at `sum.golang.org` itself (Q-GO-43). The guide gives the form for a remote of another database (its verifier key
+  and `sumdb/<its name>`).
 
 - **`GONOSUMDB`** names the prefixes of the modules the repository's local members hold (the first two elements of each path, such as
   `git.example.com/acme`, at most five, comma-joined, R-API-030); a repository whose locals hold none, or none the reader may read,
@@ -754,13 +775,13 @@ or `GOPROXY` (Q-GO-17):
   `go.mod`, not where modules come from).
 - **CI**: the guide's GitLab CI and GitHub Actions lines write the `.netrc` to a file the job owns and point `NETRC` at it.
 - A repository open to anonymous readers gets the configure lines without the `.netrc`.
-- The guide (R-UI-049) explains the plain path once: one `GOPROXY`, `GONOSUMDB` for the organization's own modules, a publish by
-  `git archive` and `curl`.
+- The guide (R-UI-049) explains the plain path once: one `GOPROXY`, `GOSUMDB` at the repository, `GONOSUMDB` for the organization's own
+  modules, a publish by `git archive` and `curl`.
 
 Acceptance criteria:
 
-- Unit (`go`, `TestR_GO_018_…`): every snippet for the three classes; no snippet holds the token in a URL or an argument; the
-  `GONOSUMDB` line of a virtual over a local of two modules.
+- Unit (`go`, `TestR_GO_018_…`): every snippet for the three classes, the `GOSUMDB` line among them; no snippet holds the token in a
+  URL or an argument; the `GONOSUMDB` line of a virtual over a local of two modules.
 - Web unit and the renders `setup-go-*` (R-GO-019).
 
 ### R-GO-019 · The screens of a Go repository
@@ -1182,7 +1203,8 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 | (b) The token in `GOPROXY`, as the catalog recommends | One line | The token in `go env`, shell history and CI logs |
 | (c) `GOPRIVATE` | One familiar setting | It sets `GONOPROXY`, so the private modules never ask Quader [V-doc] |
 
-**Choice:** (a). **Applied in the spec:** R-GO-017, R-GO-018.
+**Choice:** (a). **Applied in the spec:** R-GO-017, R-GO-018. **Revised on 2026-12-15** by
+[Q-GO-43](#q-go-43--the-setup-names-the-checksum-database-at-the-repository): the setup writes `GOSUMDB` too.
 
 ### Q-GO-18 · The format declares no signature
 
@@ -1368,11 +1390,12 @@ or the request's mode [V].
 
 | Option | For | Against |
 |---|---|---|
-| (a) A `Query` of `sumdb/<name>/latest` with no cache period: the engine's populate check answers `ErrOffline` to a caller who may not fill, without a request, and sends the request for one who may (chosen) | The contract as it is; the question is the engine's own, with the endpoint, `cacheFillAction` and the mode; a database that does not answer is `404`, so the go command connects to it itself instead of failing later | One request of the database per `supported`, which the go command asks once per process |
+| (a) A `Query` of `sumdb/<name>/latest` with no cache period: the engine's populate check answers `ErrOffline` to a caller who may not fill, without a request, and sends the request for one who may (chosen) | The contract as it is; the question is the engine's own, with the endpoint, `cacheFillAction` and the mode; a database that does not answer is refused at once, not later | One request of the database per `supported`, which the go command asks once per process |
 | (b) `RemoteFetcher.MayFill`, the populate question in the format contract | No request | A change of the frozen contract, which needs an ADR of its own (R-ARCH-025) |
 | (c) `Host.PathsAllowed` with the read action | No request, no change | `200` to a reader the remote may not fill for, whose next lookup fails the go command |
 
-**Choice:** (a). **Applied in the spec:** R-GO-014.
+**Choice:** (a). **Applied in the spec:** R-GO-014. **Revised on 2026-12-15** by
+[Q-GO-44](#q-go-44--supported-is-refused-with-403-never-404): the refusal is `403`, no longer `404`.
 
 ### Q-GO-32 · `require` is the Go format's own; the engine leaves it to the checksum database
 
@@ -1505,7 +1528,8 @@ Context: a remote records what the checksum database answered for each version i
 | (b) Copy the source's record into the target | The screens show the remote's verdict | A local repository has no record table and no relay; a verdict of another repository's fetch shown as the target's |
 | (c) A local repository relays the database for the versions it copied from a verified remote | The relay through a virtual keeps working | A relay rule per version, and a local repository that sends lookups out |
 
-**Choice:** (a). **Applied in the spec:** R-GO-009, R-GO-014. Its record half is revised by Q-GO-42.
+**Choice:** (a). **Applied in the spec:** R-GO-009, R-GO-014. Its record half is revised by Q-GO-42; its `supported` answers `403`
+since [Q-GO-44](#q-go-44--supported-is-refused-with-403-never-404), and the go command checks through the repository or not at all.
 
 ### Q-GO-42 · A copy carries the source's verified record, and a virtual's relay counts it
 
@@ -1533,6 +1557,47 @@ flowchart LR
 | (c) A local repository relays the database itself | — | A local repository that sends lookups out, against R-GO-014 |
 
 **Choice:** (b). **Applied in the spec:** R-GO-009, R-GO-014.
+
+### Q-GO-43 · The setup names the checksum database at the repository
+
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built
+(package LO-122), by the owner's rule of 2026-12-15 that no client is sent on to a remote outside Quader.
+
+Context: with the default `GOSUMDB` the go command asks the repository `supported` and, on `404`, connects to `sum.golang.org` itself. A
+second field of `GOSUMDB` is the URL it reads the database at, in place of that question and of the database's own address [V-doc]
+[V-run], so the setup can name the repository. `SetupData` carries no setting of the repository's remotes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `go env -w GOSUMDB='sum.golang.org <repo>/sumdb/sum.golang.org'` for every class (chosen) | The go command reads the database at the repository or fails; Go's own database, which the preset's remote relays, needs no key in the line; one template, no new setup data | A remote of another database gets a line naming the wrong one, which fails closed; the guide gives that form |
+| (b) The line names the database the repository relays (a new field of `SetupData`, read from the remote or the virtual's first relaying member) | Right for every database | A field of the shared setup data and the API for an expert's setting; a local and the guide name none and fall back to (a) |
+| (c) No line; `supported` alone decides (Q-GO-44) | Nothing to write | A go command that hears `403` fails without a way to read the cached answers of a caller who may not fill |
+
+**Choice:** (a). **Applied:** `go.sumdb.configure` of [setup.go](../../../internal/formats/go/setup.go), the guide's configure and
+troubleshooting sections. Tests: `TestR_GO_018_TheSnippetsOfEveryClass` (unit, milliseconds, no data); the e2e set `go` sets `GOSUMDB` in
+the snippet's form (+0 s).
+
+### Q-GO-44 · `supported` is refused with `403`, never `404`
+
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built
+(package LO-122), by the owner's rule of 2026-12-15. Revises Q-GO-31's and Q-GO-41's answer of a repository that does not relay.
+
+Context: the go command reads `404` and `410` to `supported` as leave to connect to the database itself, and any other answer as a failed
+check [V-doc] [V-run]. A go command without the setup's `GOSUMDB` line (an older setup, a CI image that copied only `GOPROXY`) was sent to
+`sum.golang.org` by every repository that did not relay: a local, a remote without a database, a caller who may not fill, a database that
+did not answer.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `403` `go_sumdb_not_relayed` with `Cache-Control: no-store`, the line naming `GOSUMDB` and `GONOSUMDB` (chosen) | Quader's own answer never sends the go command out, whatever it is configured with; a 4xx counts as no server fault; a Bastion keeps no 403 marked no-store | A go command with the default `GOSUMDB` on a repository that relays nothing fails where it used to verify at `sum.golang.org` |
+| (b) `501` | "Not implemented" by this repository | A 5xx for a client's setting; a Bastion forward reads it as a neutral text |
+| (c) `404`, as before | Unchanged | The go command leaves Quader for the database |
+
+**Choice:** (a). Every other path of a database not relayed stays `404`, which fails the go command that reads the database there. A
+caller the repository hides itself from is answered as for every route. **Applied:** `notRelayed` of
+[relay.go](../../../internal/formats/go/relay.go); the code in [codes.go](../../../internal/errs/codes.go). Tests:
+`TestR_GO_014_TheRelayAnswersOnlyWhatTheRemoteMayAsk` (unit, milliseconds), the kit's content case of a remote that relays none, and
+the existing cases of `goremote`, `govirtual` and `golocal` (+0 s).
 
 ## What this does not cover
 
@@ -1569,12 +1634,13 @@ whole zip for its rules and its `h1:` hash before the first byte goes out. The c
 to 500 MiB is held on the replica's spool. What makes it real: modules of hundreds of megabytes fetched through a slow
 upstream by a client with a short timeout.
 
-### H-3385 · A client committed to the relay fails while Quader cannot reach the database
+### H-3385 · A go command fails while Quader cannot reach the database
 
-Component: the relay (R-GO-014). Subject: a client whose `supported` was answered `200`. Live since GO-5. `supported` is `200` only while
-the database answers (Q-GO-31), but the go command asks it once per process and then never falls back to a direct connection, so every
-module new to its `go.sum` fails verification while the database is unreachable; nothing of the relay is stored. What makes it real: the
-installation's egress to sum.golang.org blocked or the database down during a build.
+Component: the relay (R-GO-014). Subject: every go command that checks a module new to its `go.sum`: since LO-122 none falls back to a
+direct connection, as the setup's `GOSUMDB` names the repository (Q-GO-43) and a `supported` Quader cannot answer `200` is `403`
+(Q-GO-44); before, a client whose `supported` was answered `200`. Every such module fails verification while the database is unreachable
+or the repository relays none; nothing of the relay is stored. What makes it real: the installation's egress to sum.golang.org blocked
+or the database down during a build, a remote without `checksumDatabase` (H-3386), a local repository alone as `GOPROXY`.
 
 ### H-3386 · A remote of another upstream checks nothing until its database is set
 

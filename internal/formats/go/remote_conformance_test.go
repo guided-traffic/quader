@@ -114,8 +114,9 @@ func remoteConformance(fx *formattest.Fixture) {
 	fx.Content = append(fx.Content,
 		formattest.ContentCase{Name: "the checksum database's latest tree head", Path: "sumdb/sum.golang.org/latest", Remote: relay},
 		formattest.ContentCase{Name: "the checksum database's support", Path: "sumdb/sum.golang.org/supported", Remote: relay},
+		// 403, not 404: a 404 would send the go command to the database itself (Q-GO-44).
 		formattest.ContentCase{
-			Name: "the checksum database of a remote that relays none", Path: "sumdb/sum.golang.org/supported", Status: http.StatusNotFound,
+			Name: "the checksum database of a remote that relays none", Path: "sumdb/sum.golang.org/supported", Status: http.StatusForbidden,
 			Remote: &formattest.ContentRemote{URL: kitUpstream, Upstream: func() *formattest.MemRemote { return &formattest.MemRemote{} }},
 		},
 	)

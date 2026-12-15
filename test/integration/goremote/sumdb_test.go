@@ -158,11 +158,12 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 		if a := e.get("go-sum", "sumdb/"+gostub.SumHost+"/supported"); a.Status != http.StatusOK || len(a.Body) != 0 {
 			t.Fatalf("supported: %d %q", a.Status, a.Body)
 		}
-		want(t, e.get("go-plain", "sumdb/"+gostub.SumHost+"/supported"), http.StatusNotFound, "not_found")
-		want(t, e.get("go-sum", "sumdb/sum.golang.org/supported"), http.StatusNotFound, "not_found")
+		// Where the remote does not relay, supported is 403, never 404, which would send the go command to the database itself (Q-GO-44).
+		want(t, e.get("go-plain", "sumdb/"+gostub.SumHost+"/supported"), http.StatusForbidden, "go_sumdb_not_relayed")
+		want(t, e.get("go-sum", "sumdb/sum.golang.org/supported"), http.StatusForbidden, "go_sumdb_not_relayed")
 		before := e.requests(gostub.KindSumLatest, "/latest")
 		a := e.st.Do(e.r, http.MethodGet, "/api/go/"+project+"/go-sum-deploy/sumdb/"+gostub.SumHost+"/supported", readerToken, nil)
-		want(t, a, http.StatusNotFound, "not_found")
+		want(t, a, http.StatusForbidden, "go_sumdb_not_relayed")
 		if n := e.requests(gostub.KindSumLatest, "/latest") - before; n != 0 {
 			t.Errorf("a caller who may not fill made the remote ask the database %d times", n)
 		}

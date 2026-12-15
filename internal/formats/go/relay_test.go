@@ -4,8 +4,10 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -38,8 +40,9 @@ func TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes(t *testing.T) {
 }
 
 // TestR_GO_014_TheRelayAnswersOnlyWhatTheRemoteMayAsk: supported is 200 for a caller whose query of the database's head goes through
-// and 404 for one who may not fill (the query answers ErrOffline), a private module's lookup and another database's path are 404 with
-// no query, and a lookup is passed through (R-GO-014).
+// and 403 go_sumdb_not_relayed, never kept, for one who may not fill (the query answers ErrOffline) and for another database, since
+// the go command reads 404 there as leave to ask the database itself (Q-GO-44); a private module's lookup and another database's
+// lookup are 404 with no query, and a lookup is passed through (R-GO-014).
 func TestR_GO_014_TheRelayAnswersOnlyWhatTheRemoteMayAsk(t *testing.T) {
 	l := newFakeLog(t)
 	l.hold("git.example.com/acme/lib", "v1.0.0", "h1:zip", "h1:mod")
@@ -72,16 +75,21 @@ func TestR_GO_014_TheRelayAnswersOnlyWhatTheRemoteMayAsk(t *testing.T) {
 		asked   []string
 	}{
 		{name: "supported, to a caller who may fill", path: db + "supported", status: http.StatusOK, asked: []string{"query " + db + "latest"}},
-		{name: "supported, to a caller who may not", path: db + "supported", offline: true, status: http.StatusNotFound, asked: []string{"query " + db + "latest"}},
+		{name: "supported, to a caller who may not", path: db + "supported", offline: true, status: http.StatusForbidden, asked: []string{"query " + db + "latest"}},
 		{name: "a lookup", path: db + "lookup/git.example.com/acme/lib@v1.0.0", status: http.StatusOK, asked: []string{"query " + db + "lookup/git.example.com/acme/lib@v1.0.0"}},
 		{name: "a private module's lookup", path: db + "lookup/git.example.com/private/x@v1.0.0", status: http.StatusNotFound},
-		{name: "another database", path: "sumdb/sum.golang.org/supported", status: http.StatusNotFound},
+		{name: "another database", path: "sumdb/sum.golang.org/supported", status: http.StatusForbidden},
+		{name: "another database's lookup", path: "sumdb/sum.golang.org/lookup/golang.org/x/text@v0.3.0", status: http.StatusNotFound},
 		{name: "a path the database has not", path: db + "config", status: http.StatusNotFound},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			res, up := serve(t, c.offline, c.path)
 			if res.Code != c.status {
 				t.Errorf("status %d %q, want %d", res.Code, res.Body, c.status)
+			}
+			if c.status == http.StatusForbidden && (!strings.HasPrefix(res.Body.String(), errs.CodeGoSumDBNotRelayed+": ") ||
+				res.Header().Get("Cache-Control") != "no-store") {
+				t.Errorf("a refused supported: %q, Cache-Control %q", res.Body, res.Header().Get("Cache-Control"))
 			}
 			if got := up.Asked(); !slices.Equal(got, c.asked) {
 				t.Errorf("the remote asked %q, want %q", got, c.asked)

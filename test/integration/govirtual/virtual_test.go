@@ -119,9 +119,10 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 		if a := e.get(all, sumdb+"supported"); a.Status != http.StatusOK || len(a.Body) != 0 {
 			t.Fatalf("supported: %d %q", a.Status, a.Body)
 		}
-		want(t, e.get(local, sumdb+"supported"), http.StatusNotFound, "")
+		// 403, never 404, which would send the go command to the database itself (Q-GO-44).
+		want(t, e.get(local, sumdb+"supported"), http.StatusForbidden, "go_sumdb_not_relayed")
 		before := e.requests(gostub.KindSumLatest, "/latest")
-		want(t, e.do(http.MethodGet, all, sumdb+"supported", e.carol, nil), http.StatusNotFound, "")
+		want(t, e.do(http.MethodGet, all, sumdb+"supported", e.carol, nil), http.StatusForbidden, "go_sumdb_not_relayed")
 		if n := e.requests(gostub.KindSumLatest, "/latest") - before; n != 0 {
 			t.Errorf("a caller who may not fill made the remote member ask the database %d times", n)
 		}

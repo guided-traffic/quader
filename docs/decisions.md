@@ -16080,10 +16080,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-38 questions on [spec/formats/go.md](spec/formats/go.md).
+40 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 38 questions</summary>
+<summary>Q-GO: 40 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16125,6 +16125,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-40](spec/formats/go.md#q-go-40--a-copied-version-is-decided-as-a-publish-of-the-same-hashes-and-its-row-is-copied) | A copied version is decided as a publish of the same hashes, and its row is copied | Decided by the development agent on 2026-12-14 | (a) The copier runs the publish's checks with the source row's hashes and copies the row by SQL (`GomodCopyVersion`); a version is copied with both files, else `go_not_cached` | — |
 | [Q-GO-41](spec/formats/go.md#q-go-41--a-copied-version-carries-no-checksum-database-record-and-the-target-relays-none) | A copied version carries no checksum database record, and the target relays none | Decided by the development agent on 2026-12-14 | (a) The target answers as every local repository: no record copied, `sumdb/…` `404`; the go command checks the database itself, or the path is in `GONOSUMDB` | — |
 | [Q-GO-42](spec/formats/go.md#q-go-42--a-copy-carries-the-sources-verified-record-and-a-virtuals-relay-counts-it) | A copy carries the source's verified record, and a virtual's relay counts it | Decided by the development agent on 2026-12-14 | (b) The copy takes the source's `verified` record along (`GomodCopySumRecord`); the relay counts a local member's module as public when every live version it holds is proved by a record of the relayed database with its own hashes (`GomodHoldsUnverified`) | — |
+| [Q-GO-43](spec/formats/go.md#q-go-43--the-setup-names-the-checksum-database-at-the-repository) | The setup names the checksum database at the repository | Decided by the development agent on 2026-12-15 | (a) `go env -w GOSUMDB='sum.golang.org <repo>/sumdb/sum.golang.org'` for every class | — |
+| [Q-GO-44](spec/formats/go.md#q-go-44--supported-is-refused-with-403-never-404) | `supported` is refused with `403`, never `404` | Decided by the development agent on 2026-12-15 | (a) `403` `go_sumdb_not_relayed` with `Cache-Control: no-store`, the line naming `GOSUMDB` and `GONOSUMDB` | — |
 
 </details>
 

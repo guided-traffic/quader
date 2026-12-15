@@ -48,6 +48,7 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'go.configure.netrc',
     'go.configure.nosumdb',
     'go.configure.proxy',
+    'go.configure.sumdb',
     'go.install',
     'go.install.remote',
     'go.publish.zip',

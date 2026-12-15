@@ -149,7 +149,7 @@ flowchart LR
   L --> P["PutSumRecord: verified | notInDatabase"]
   P --> I["remote_fill.go InspectFill → checkRecorded:<br/>h1: = record's and = gomod_versions row's"]
   I --> C["commitFill: recordUnchecked<br/>(a version without a record)"]
-  R["GET sumdb/&lt;name&gt;/…"] --> X["relay.go handleSumDB: supported = a Query of latest without cache;<br/>latest 60 s, lookup and tiles 1 h; a private lookup 404"]
+  R["GET sumdb/&lt;name&gt;/…"] --> X["relay.go handleSumDB: supported = a Query of latest without cache, else 403;<br/>latest 60 s, lookup and tiles 1 h; a private lookup 404"]
 ```
 
 | File | Responsibility |
@@ -157,7 +157,7 @@ flowchart LR
 | [settings.go](../../internal/formats/go/settings.go), [settings.schema.json](../../internal/formats/go/settings.schema.json) | The member `go`: `checksumDatabase` read as `GOSUMDB` (a known name with its key, a key with a URL), `privatePaths` as `GONOSUMDB` |
 | [sumdb.go](../../internal/formats/go/sumdb.go) | `lookup`: one `sumdb.Client` per lookup over `sumOps` (the remote's queries, the store's tree head and tiles), the failures mapped to `502` |
 | [verify.go](../../internal/formats/go/verify.go) | `sumGate`, the decision per policy and record (`require` without a database refuses, Q-GO-32); `BeforeArtifact`; `checkRecorded`, the comparison `InspectFill` runs; `recordUnchecked` |
-| [relay.go](../../internal/formats/go/relay.go) | The route `go.sumdb.get`: `supported` (Q-GO-31), the pass-through of `latest`, `lookup` and `tile`, the refusal of a private module's lookup; `sumdbRequest`, the upstream request of a database path |
+| [relay.go](../../internal/formats/go/relay.go) | The route `go.sumdb.get`: `supported` (Q-GO-31), the pass-through of `latest`, `lookup` and `tile`, the refusal of a private module's lookup; `notRelayed`, `403 go_sumdb_not_relayed` for `supported` and `404` for every other path of a database not relayed, since a `404` to `supported` sends the go command to the database itself (Q-GO-44); `sumdbRequest`, the upstream request of a database path |
 | [formatdata/go/sumdb.go](../../internal/formatdata/go/sumdb.go), [queries/gomod_sumdb.sql](../../internal/meta/postgres/queries/gomod_sumdb.sql) | The records (written once), the tree heads (compare and swap) and the registered cache of tiles, over [00258_gomod_sumdb.sql](../../internal/meta/postgres/migrations/00258_gomod_sumdb.sql); a restore's purge drops a remote's records |
 | [test/gostub/sumdb.go](../../test/gostub/sumdb.go) | The stub's checksum database at `sum.go.localhost`: x/mod's `sumdb.TestServer` with a key the test makes, a copy whose notes do not verify (`/tampered/`), one that is down (`/down/`), versions it lacks or records with other hashes |
 
@@ -187,12 +187,12 @@ flowchart LR
 | [virtual.go](../../internal/formats/go/virtual.go) | `Virtual()`: `Merge` for the list and `FirstMatch` for the rest, `LocalDocument` (a local member's versions as the merge reads them), `Merge` (each part read, a remote's restricted to what it stored for a caller who may not fill, the first member's version kept, `Known` where a remote member answered) |
 | [handlers_virtual.go](../../internal/formats/go/handlers_virtual.go) | The answers of a virtual: the list through `readable` per member, `@latest` from the list or the first remote's, `.info` from the first member that has it, the files through `Resolver().Artifact`, a `HEAD` of a zip as a probe |
 | [handlers_remote.go](../../internal/formats/go/handlers_remote.go) | `remoteLatest`, `remoteInfoDoc`, `remoteQueryInfo` and `remoteListed`: a remote's answers without the authorization, which a virtual's member request reuses |
-| [relay.go](../../internal/formats/go/relay.go) | `virtualSumDB`, `virtualPrivate`, `privateLookup` (the hint to `GONOSUMDB` or the one `404` of a missing module) and `relays`; the route serves every class, and a local answers `404` |
+| [relay.go](../../internal/formats/go/relay.go) | `virtualSumDB`, `virtualPrivate`, `privateLookup` (the hint to `GONOSUMDB` or the one `404` of a missing module) and `relays`; the route serves every class, and a local answers as a repository that relays nothing (`notRelayed`) |
 
 ## Setup, guide and screens
 
-The client `go` (GO-9, R-GO-018, R-GO-019) carries the whole path in one tab: the token in `~/.netrc`, `GOPROXY`, `GONOSUMDB`, the get,
-and the publish by `git archive` and `curl` (Q-GO-37). `GONOSUMDB` names the prefixes of the modules the repository's local members hold:
+The client `go` (GO-9, R-GO-018, R-GO-019) carries the whole path in one tab: the token in `~/.netrc`, `GOPROXY`, `GOSUMDB` at the
+repository's relay (Q-GO-43), `GONOSUMDB`, the get, and the publish by `git archive` and `curl` (Q-GO-37). `GONOSUMDB` names the prefixes of the modules the repository's local members hold:
 the API reads them for any format whose template names `.LocalPrefixes` and that cuts names by `PackagePrefixer`.
 
 ```mermaid
@@ -232,7 +232,7 @@ it for the server to store (R-REPO-062). The renders' modules are [go.ts](../../
 | Integration | [govirtual](../../test/integration/govirtual/): a local and a remote of the stub with its checksum database in two virtuals (one with a deploy target): the publish through the virtual and `405` without a target, the shadowing check of a first publish to the local, the merged list after a claim, an untagged module, `@latest`, `.info` and files from the first member, a caller who may not fill, the relay and a private lookup refused (`TestR_GO_015_R_GO_016_R_GO_014_*`, one installation) | modules of one `go.mod`, about 200 bytes | 7.1 with the installation's setup |
 | Integration | [golocal](../../test/integration/golocal/): the `PUT` and `/files/`, the refusals, a version once, the case confusion, the documents, `304`, the read filter (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`); the delete through the items API and `/files/`, the tombstone, a `.mod` alone refused (`TestR_GO_009_*`, one installation for its five cases); an endpoint with a rule `>=v1.1.0`, the marks and the dependents through the package API (`TestR_GO_021_*`, one installation) | zips of 200 to 700 bytes | about 13, each test's installation 1.3 to 3.9 of it |
 | Unit | `go`: a copy decided as a publish, the same copy again, a target's other files, a zip alone refused, the move's tombstone (`TestR_GO_009_ACopyIsDecidedAsAPublishOfTheSameFiles`, [copy_test.go](../../internal/formats/go/copy_test.go)); the kit's check 31, two repositories on one in-memory port keyed by repository | zips of a few hundred bytes | under 0.01 |
-| Integration | [golocal](../../test/integration/golocal/copy_test.go): the copy by the version route into a second local repository, its files and row against the source's, `copiedFrom`, the target's `sumdb/…/supported` `404`, a move with its tombstone (`TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRelaysNoChecksumDatabase`, one installation) | two zips below 600 bytes | 6.1 with the installation's setup |
+| Integration | [golocal](../../test/integration/golocal/copy_test.go): the copy by the version route into a second local repository, its files and row against the source's, `copiedFrom`, the target's `sumdb/…/supported` `403 go_sumdb_not_relayed`, a move with its tombstone (`TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRelaysNoChecksumDatabase`, one installation) | two zips below 600 bytes | 6.1 with the installation's setup |
 | e2e | set `go` ([go_test.go](../../test/e2e/go_test.go), [e2e.md](e2e.md#the-go-tests)): the runner's go command through a virtual over a local and a remote of the stub in the kind cluster, verified through the virtual's relay, and its `401` without a `.netrc` (`TestR_GO_017_R_GO_023_TheGoCommand`) | two modules of one `go.mod`, zips of about 200 bytes | 2.6 to 2.9; the step 26 to 46 s |
 | Unit | `go`: every snippet of the three classes, no token in a URL or an argument, the `.netrc` host as the URL writes it, the prefix, the guide for every class, its codes (`TestR_GO_018_*`); `api/v1`: the setup with the prefixes of the local members through the view (`TestR_GO_018_*`) | strings | under 0.01 each |
 | Web unit | `clients.spec.ts`, `go-facts.spec.ts`, `go-api.spec.ts`, `go-upload-dialog.spec.ts`, the Go cases of `repository-create.spec.ts`, `repository-content.spec.ts`, `package-detail.spec.ts` and `package-version.spec.ts` (R-GO-006, R-GO-018, R-GO-019) | the fakes' modules, a zip of a few hundred bytes | 1.8 for the 14 cases, 0.44 the slowest; the virtual's creation 0.07 |

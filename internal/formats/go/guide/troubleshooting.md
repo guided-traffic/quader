@@ -8,6 +8,7 @@ Quader answers a refusal on Go's addresses with one line of text, `<code>: <deta
 | 403 | `forbidden` | The token is valid and lacks the permission: deploy to publish, delete to delete | Ask for the permission, or use a token whose scope includes it |
 | 403 | `shadows_remote_package` | The first publish of this module would replace a module a remote member of a virtual repository serves | A holder of manage publishes it, or claims the path first |
 | 403 | `not_allowed_in_repository` | A rule of the remote holds the version back | Use another version, or ask an administrator about the rule |
+| 403 | `go_sumdb_not_relayed` | The go command asked whether the repository passes a checksum database through, and it does not, here or for you | Set `GOSUMDB` as the configure step shows; name your own modules' prefixes in `GONOSUMDB` |
 | 404 | `not_found` | The module or the version does not exist here or is hidden from you; for a lookup in the checksum database, a module private to this repository | Check the path and the version; add a private module's prefix to `GONOSUMDB` |
 | 405 | `method_not_allowed` | An upload to a remote repository, which takes none | Upload to a local repository, or through a virtual one |
 | 405 | `no_deploy_target` | An upload to a virtual repository without a deploy target | Upload to one of its local members |
@@ -20,4 +21,4 @@ Quader answers a refusal on Go's addresses with one line of text, `<code>: <deta
 | 502 | `upstream_digest_missing` | The remote requires the checksum database, and the database does not hold this version | Use a version the database holds, or ask an administrator |
 | 504 | `upstream_timeout` | The upstream did not answer in time, and nothing is stored | Retry later |
 
-`verifying module: … 404 Not Found` names a module of yours the go command asked the public checksum database about: add its prefix to `GONOSUMDB`. `SECURITY ERROR` means a download's hash differs from `go.sum` or the database: never delete `go.sum` to get past it.
+`verifying module: … 404 Not Found` on a `sumdb/` address names a module the checksum database cannot check through this repository: a module of yours (add its prefix to `GONOSUMDB`), or any module where the repository passes no database through (ask an administrator to set the remote's checksum database). `SECURITY ERROR` means a download's hash differs from `go.sum` or the database: never delete `go.sum` to get past it.

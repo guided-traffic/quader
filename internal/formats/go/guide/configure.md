@@ -1,7 +1,8 @@
 `go env -w` keeps a setting for every project of your user:
 
-- `go env -w GOPROXY={{.RegistryURL}}` sends every module request to this repository, and nowhere else.{{if ne .Class "remote"}}
-- `go env -w GONOSUMDB=<prefixes>` names the prefixes of your organization's modules, comma-separated. The go command checks every other module against the public checksum database; yours are in none, and without this line it fails on them and tells sum.golang.org their paths.{{end}}
+- `go env -w GOPROXY={{.RegistryURL}}` sends every module request to this repository, and nowhere else.
+- `go env -w GOSUMDB='sum.golang.org {{.RegistryURL}}sumdb/sum.golang.org'` makes the go command check modules against sum.golang.org through this repository, never by a connection of its own. Where the repository does not pass the database through, the check fails instead of leaving Quader. For a remote of another checksum database, the value is `'<its verifier key> {{.RegistryURL}}sumdb/<its name>'`.{{if ne .Class "remote"}}
+- `go env -w GONOSUMDB=<prefixes>` names the prefixes of your organization's modules, comma-separated. Your modules are in no public checksum database, so without this line the go command fails on them.{{end}}
 
 Left out on purpose:
 

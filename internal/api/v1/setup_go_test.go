@@ -44,6 +44,10 @@ func TestR_GO_018_TheSetupOfAGoRepository(t *testing.T) {
 	if want := "go env -w GOPROXY=https://quader.example.com/api/go/acme/go-local\n"; got["go.configure.proxy"].Content != want {
 		t.Errorf("proxy = %q, want %q", got["go.configure.proxy"].Content, want)
 	}
+	// GOSUMDB names the database at the repository, one shell word with its space (formats/go.md Q-GO-43).
+	if want := "go env -w GOSUMDB='sum.golang.org https://quader.example.com/api/go/acme/go-local/sumdb/sum.golang.org'\n"; got["go.configure.sumdb"].Content != want {
+		t.Errorf("sumdb = %q, want %q", got["go.configure.sumdb"].Content, want)
+	}
 	nosum := got["go.configure.nosumdb"]
 	if want := "go env -w GONOSUMDB=git.corp.example/payments,'example.com/team one'\n"; nosum.Content != want || len(nosum.Marks) != 0 {
 		t.Errorf("nosumdb = %q with the marks %v, want %q and none", nosum.Content, nosum.Marks, want)
@@ -72,6 +76,9 @@ func TestR_GO_018_TheSetupOfAGoRepository(t *testing.T) {
 	remote := render(formats.Remote, credEnv, false)
 	if _, ok := remote["go.configure.nosumdb"]; ok {
 		t.Error("a remote shows GONOSUMDB")
+	}
+	if !strings.HasPrefix(remote["go.configure.sumdb"].Content, "go env -w GOSUMDB='sum.golang.org https://quader.example.com/") {
+		t.Errorf("a remote's GOSUMDB = %q", remote["go.configure.sumdb"].Content)
 	}
 	if remote["go.install.remote"].Content != "go get golang.org/x/text\n" {
 		t.Errorf("a remote's install = %q", remote["go.install.remote"].Content)

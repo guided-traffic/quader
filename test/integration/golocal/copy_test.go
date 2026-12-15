@@ -60,8 +60,10 @@ func TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRelaysNoChecksumDataba
 		project+"/"+release, project+"/"+repo); n != 1 {
 		t.Errorf("%d package.published events of the copy", n)
 	}
-	if s := st.Do(e.r, http.MethodGet, target+"sumdb/sum.golang.org/supported", e.tokA, nil); s.Status != http.StatusNotFound {
-		t.Errorf("the target's sumdb/…/supported: %d %s, want 404", s.Status, s.Body)
+	// A local relays no database, and says so with 403: a 404 would send the go command to the database itself (Q-GO-44).
+	if s := st.Do(e.r, http.MethodGet, target+"sumdb/sum.golang.org/supported", e.tokA, nil); s.Status != http.StatusForbidden ||
+		!strings.HasPrefix(string(s.Body), "go_sumdb_not_relayed: ") {
+		t.Errorf("the target's sumdb/…/supported: %d %s, want 403 go_sumdb_not_relayed", s.Status, s.Body)
 	}
 
 	// A move: the version's .zip and .mod leave the source, whose row is the tombstone that takes only the same files back.

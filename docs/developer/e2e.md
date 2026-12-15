@@ -5085,12 +5085,13 @@ flowchart LR
 
 Each case runs the go command in a home of its own: `HOME`, `GOPATH`, `GOMODCACHE`, `GOCACHE` and `TMPDIR` in a directory of the test,
 `GOENV=off`, `GOTOOLCHAIN=local`, `GOFLAGS=-modcacherw`, `SSL_CERT_FILE` the dev CA, `GOPROXY` the virtual repository alone (no
-`,direct`), `GOSUMDB` the stub's verifier key, `GONOSUMDB=gostub.example/acme` and `NETRC` a file of the test. Nothing names
+`,direct`), `GOSUMDB` the stub's verifier key at the virtual repository's `sumdb/sum.gostub.invalid` (the snippet's form, Q-GO-43),
+`GONOSUMDB=gostub.example/acme` and `NETRC` a file of the test. Nothing names
 `proxy.golang.org` or `sum.golang.org`.
 
 | Test | What it proves |
 |---|---|
-| `TestR_GO_017_R_GO_023_TheGoCommand`, `R-GO-002 R-GO-014 R-GO-015 R-GO-017 go get through a virtual …` | `curl -T` publishes `gostub.example/acme/lib` v1.0.0 through the virtual; `go get` of it and of the stub's `gostub.example/pub/hello` v1.1.0 with the `.netrc`'s credential succeeds: the go command found `supported`, checked `hello` through the relay (its tree of `sum.gostub.invalid` stands below `GOPATH/pkg/sumdb`), and `go.sum`'s four lines equal the stub's hashes and those the API records; the remote's record of `hello` is `verified` |
+| `TestR_GO_017_R_GO_023_TheGoCommand`, `R-GO-002 R-GO-014 R-GO-015 R-GO-017 go get through a virtual …` | `curl -T` publishes `gostub.example/acme/lib` v1.0.0 through the virtual; `go get` of it and of the stub's `gostub.example/pub/hello` v1.1.0 with the `.netrc`'s credential succeeds: the go command checked `hello` through the relay `GOSUMDB` names (its tree of `sum.gostub.invalid` stands below `GOPATH/pkg/sumdb`), and `go.sum`'s four lines equal the stub's hashes and those the API records; the remote's record of `hello` is `verified` |
 | `…`, `R-GO-002 R-GO-017 without a .netrc …` | the same `go get` without the `.netrc` fails, and the go command prints `401 Unauthorized` and `server response: ` with Quader's one line of the `401` |
 
 Each case failed first [V, 2026-12-13]: a remote without `checksumDatabase` (so `supported` answers `404`) made the go command ask

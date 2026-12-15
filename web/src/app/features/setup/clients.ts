@@ -292,12 +292,14 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text(null);
     case 'gradle.publish.publishing':
       return text($localize`:@@setup.caption.gradle-publish:Add to \`build.gradle\`: \`gradle publish\` sends releases and snapshots here.`);
-    // Go (formats/go.md R-GO-018, Q-GO-17): the token in `~/.netrc`, one GOPROXY without `,direct`, GONOSUMDB for the organization's own
-    // modules, a publish by `git archive` and curl.
+    // Go (formats/go.md R-GO-018, Q-GO-17, Q-GO-43): the token in `~/.netrc`, one GOPROXY without `,direct`, GOSUMDB at the repository's
+    // relay, GONOSUMDB for the organization's own modules, a publish by `git archive` and curl.
     case 'go.configure.netrc':
       return text($localize`:@@setup.caption.go-netrc:The go command reads this host's token from \`~/.netrc\`, a file only you can read.`, null, true);
     case 'go.configure.proxy':
       return text($localize`:@@setup.caption.go-proxy:Every module comes through this repository, for every project of your user.`);
+    case 'go.configure.sumdb':
+      return text($localize`:@@setup.caption.go-sumdb:The go command checks modules against sum.golang.org through this repository, never past it.`);
     case 'go.configure.nosumdb':
       return text($localize`:@@setup.caption.go-nosumdb:The go command checks your own modules against \`go.sum\` alone and never names them to sum.golang.org.`);
     case 'go.publish.zip':

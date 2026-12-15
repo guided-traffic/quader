@@ -27,6 +27,11 @@
     - text: shell
     - button "Copy snippet"
     - text: $ go env -w GOPROXY=https://localhost:<port>/api/go/platform/go-modules
+  - paragraph: The go command checks modules against sum.golang.org through this repository, never past it.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ go env -w GOSUMDB='sum.golang.org https://localhost:<port>/api/go/platform/go-modules/sumdb/sum.golang.org'
   - paragraph:
     - text: The go command checks your own modules against
     - code: go.sum

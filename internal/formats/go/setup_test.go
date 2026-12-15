@@ -56,7 +56,8 @@ func snippets(t *testing.T, class formats.Class, d formats.SetupData) map[string
 }
 
 // TestR_GO_018_TheSnippetsOfEveryClass renders the snippets a repository of each class shows against the forms of R-GO-018 (Q-GO-17): the
-// token in ~/.netrc under the host and port the go command looks up, GOPROXY without its slash and without `,direct`, GONOSUMDB with the
+// token in ~/.netrc under the host and port the go command looks up, GOPROXY without its slash and without `,direct`, GOSUMDB naming
+// sum.golang.org at the repository's relay, so that the go command reads the database from the repository alone (Q-GO-43), GONOSUMDB with the
 // prefixes of the local members' modules (two modules of one organization and one of another, as a virtual over a local holds them) or
 // the example where the locals hold none, `go get` and the publish of a tag by `git archive` and curl. A remote shows no GONOSUMDB and a
 // public module as its example; a repository open to anonymous readers no ~/.netrc. Strings, milliseconds.
@@ -64,6 +65,7 @@ func TestR_GO_018_TheSnippetsOfEveryClass(t *testing.T) {
 	netrc := "touch ~/.netrc && chmod 600 ~/.netrc\nprintf 'machine %s login quader password %s\\n' " + setupHost + " \"" +
 		formats.SetupTokenRef + "\" >>~/.netrc\n"
 	proxy := "go env -w GOPROXY=https://" + setupHost + "/api/go/acme/go-local\n"
+	sumdb := "go env -w GOSUMDB=sum.golang.org " + setupRepo + "sumdb/sum.golang.org\n"
 	publish := "git -c core.autocrlf=input -c core.eol=lf archive --format=zip --prefix=git.example.com/acme/lib@v1.4.0/ -o lib.zip v1.4.0\n" +
 		"curl --fail-with-body --config - -T lib.zip " + setupRepo + "git.example.com/acme/lib/@v/v1.4.0.zip <<EOF\n" +
 		"user = \"quader:" + formats.SetupTokenRef + "\"\nEOF\n"
@@ -76,6 +78,7 @@ func TestR_GO_018_TheSnippetsOfEveryClass(t *testing.T) {
 		{"a local of two organizations' modules", formats.Local, setupData(true, false, "git.example.com/acme", "github.com/acme-labs"), map[string]string{
 			"go.netrc.configure":   netrc,
 			"go.proxy.configure":   proxy,
+			"go.sumdb.configure":   sumdb,
 			"go.nosumdb.configure": "go env -w GONOSUMDB=git.example.com/acme,github.com/acme-labs\n",
 			"go.install":           "go get <package>\n",
 			"go.zip.publish":       publish,
@@ -83,6 +86,7 @@ func TestR_GO_018_TheSnippetsOfEveryClass(t *testing.T) {
 		{"a virtual whose locals hold no module", formats.Virtual, setupData(true, false), map[string]string{
 			"go.netrc.configure":   netrc,
 			"go.proxy.configure":   proxy,
+			"go.sumdb.configure":   sumdb,
 			"go.nosumdb.configure": "go env -w GONOSUMDB=git.example.com/acme\n",
 			"go.install":           "go get <package>\n",
 			"go.zip.publish":       publish,
@@ -90,12 +94,14 @@ func TestR_GO_018_TheSnippetsOfEveryClass(t *testing.T) {
 		{"a remote", formats.Remote, setupData(true, false), map[string]string{
 			"go.netrc.configure": netrc,
 			"go.proxy.configure": proxy,
+			"go.sumdb.configure": sumdb,
 			"go.remote.install":  "go get <package>\n",
 			"go.zip.publish":     publish, // the API drops it: nobody may deploy to a remote
 		}},
 		{"a local open to anonymous readers", formats.Local, setupData(false, false, "git.example.com/acme"), map[string]string{
 			"go.netrc.configure":   "",
 			"go.proxy.configure":   proxy,
+			"go.sumdb.configure":   sumdb,
 			"go.nosumdb.configure": "go env -w GONOSUMDB=git.example.com/acme\n",
 			"go.install":           "go get <package>\n",
 			"go.zip.publish":       publish,

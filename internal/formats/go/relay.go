@@ -17,12 +17,14 @@ import (
 )
 
 // The checksum database through Quader (formats/go.md R-GO-014, Q-GO-14): a remote relays the database its go.checksumDatabase names,
-// so that a go command that reaches no internet verifies a public module through its GOPROXY. The go command asks `supported` first and,
-// on 200, sends every request of that database through the proxy; the client checks every signature and proof itself, so the relay can
-// withhold an answer and never forge one.
+// so that a go command that reaches no internet verifies a public module through its GOPROXY. The setup's GOSUMDB names the database at
+// the repository (Q-GO-43), so the go command reads it there and nowhere else; a go command without that line asks `supported` first
+// and, on 200, sends every request of that database through the proxy. The client checks every signature and proof itself, so the
+// relay can withhold an answer and never forge one.
 //
-//	GET sumdb/<name>/supported                 ─▶ 200, empty, when the remote relays <name> and the caller may fill it; else 404
-//	                                              (a virtual repository: its first remote member that relays <name>; a local: 404)
+//	GET sumdb/<name>/supported                 ─▶ 200, empty, when the remote relays <name> and the caller may fill it; else 403
+//	                                              go_sumdb_not_relayed, never 404, which would send the go command to <name> itself
+//	                                              (Q-GO-44; a virtual repository: its first remote member that relays <name>)
 //	GET sumdb/<name>/latest                    ─▶ Query, kept 60 s per replica
 //	GET sumdb/<name>/lookup/<emodule>@<ever>   ─▶ Query, kept an hour; a private path 404 without a request
 //	GET sumdb/<name>/tile/<H>/<L>/<K>[.p/<W>]  ─▶ Query, kept an hour
@@ -87,7 +89,7 @@ func lookupTarget(s string) (module, v string, ok bool) {
 }
 
 // handleSumDB answers `sumdb/<name>/<path>` of a remote (R-GO-014), of a virtual repository through a member (virtualSumDB), and of a
-// local repository 404, so that the go command connects to the database itself.
+// local repository as a database it does not relay (notRelayed).
 func (f *Format) handleSumDB(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if rq.Repo.Class == formats.Virtual {
 		return f.virtualSumDB(ctx, rq, w)
@@ -97,8 +99,8 @@ func (f *Format) handleSumDB(ctx context.Context, rq *formats.Request, w http.Re
 	db, ok, err := databaseOf(s)
 	sub, named := strings.CutPrefix(rest, db.Name+"/")
 	if err != nil || !ok || !named || rq.Repo.Class != formats.Remote {
-		name, _, _ := strings.Cut(rest, "/")
-		return errs.E(errs.NotFound, errs.CodeNotFound, "This repository relays no checksum database "+name+".")
+		name, sub, _ := strings.Cut(rest, "/")
+		return notRelayed(sub, "This repository relays no checksum database "+name+".")
 	}
 	target := formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
 	ttl := sumTTL
@@ -183,7 +185,19 @@ func (f *Format) virtualSumDB(ctx context.Context, rq *formats.Request, w http.R
 			return f.handleSumDB(ctx, m.rq, w)
 		}
 	}
-	return errs.E(errs.NotFound, errs.CodeNotFound, "This repository relays no checksum database "+name+".")
+	return notRelayed(sub, "This repository relays no checksum database "+name+".")
+}
+
+// notRelayed answers a path of a database the repository does not relay, here or to this caller (Q-GO-44). `supported` is refused with
+// 403: the go command reads 404 and 410 there as leave to ask the database itself, past Quader, and any other answer as a failure. Every
+// other path is 404, which fails the go command that reads the database here (its GOSUMDB names the repository, or `supported` said 200).
+// The answer is not kept (no-store): a Bastion keeps a 403 otherwise, and the relay starts with a setting or a grant.
+func notRelayed(sub, detail string) error {
+	if sub != sumSupported {
+		return errs.E(errs.NotFound, errs.CodeNotFound, detail)
+	}
+	return errs.E(errs.Forbidden, errs.CodeGoSumDBNotRelayed, detail+" Set GOSUMDB as the client setup shows; your own modules go in GONOSUMDB.",
+		errs.WithHeader("Cache-Control", "no-store"))
 }
 
 // relays reports whether a remote's go.checksumDatabase names the database.
@@ -236,9 +250,9 @@ func virtualPrivate(ctx context.Context, rq *formats.Request, module, name strin
 }
 
 // sumSupported answers `sumdb/<name>/supported` (R-GO-014, Q-GO-31): 200 with an empty body when the caller may make the remote fetch
-// and the database answers, so that the go command sends the database's requests through this repository; else 404, and the go command
-// asks the database itself. The question is a query of the database's latest tree head that no cache answers: a caller who may not fill
-// the remote (R-AUTHZ-008) is told 404 without a request, one who may is told after one.
+// and the database answers, so that the go command sends the database's requests through this repository; else 403 (notRelayed,
+// Q-GO-44), and the go command fails rather than ask the database itself. The question is a query of the database's latest tree head
+// that no cache answers: a caller who may not fill the remote (R-AUTHZ-008) is refused without a request, one who may after one.
 func (f *Format) sumSupported(ctx context.Context, rq *formats.Request, w http.ResponseWriter, target formats.Target, db database) error {
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
@@ -248,8 +262,7 @@ func (f *Format) sumSupported(ctx context.Context, rq *formats.Request, w http.R
 		if !errors.Is(err, formats.ErrOffline) {
 			observability.LoggerFrom(ctx).Debug("go: the checksum database is not relayed", "repo", rq.Repo.Name.String(), "database", db.Name, "error", err)
 		}
-		return errs.E(errs.NotFound, errs.CodeNotFound, "This repository relays "+db.Name+" to callers who may make it fetch from its upstream, while "+
-			db.Name+" answers.")
+		return notRelayed(sumSupported, "This repository relays "+db.Name+" to callers who may make it fetch from its upstream, while "+db.Name+" answers.")
 	}
 	h := w.Header()
 	h.Set("Content-Type", "text/plain; charset=utf-8")
