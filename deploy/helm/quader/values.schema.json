@@ -5267,6 +5267,9 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "uiBaseUrl": {
+            "type": "string"
+          },
           "hosts": {
             "type": "array",
             "items": {

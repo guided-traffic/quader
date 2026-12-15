@@ -16,8 +16,11 @@ import (
 // a format's links come from: nothing reads the Host header.
 type linkBuilder struct {
 	base string
-	// ui is the origin of the web interface (httpserver.RequestInfo.UIBaseURL): base, but server.base_url on a further endpoint.
+	// ui is the origin of the web interface (httpserver.RequestInfo.UIBaseURL): base, but a further endpoint's ui_base_url
+	// (server.base_url by default, Q-EP-112).
 	ui string
+	// noPages names no page: the endpoint's ui_base_url is empty (httpserver.RequestInfo.NoPageLinks, Q-EP-112).
+	noPages bool
 	// template is the protocol base path of the request's format (catalog.Facts.ProtocolBasePath).
 	template string
 	key      qname.Repo
@@ -38,7 +41,7 @@ var _ formats.LinkBuilder = linkBuilder{}
 func newLinks(rq *formats.Request, template, boundBase string) linkBuilder {
 	info := httpserver.InfoFrom(rq.Context())
 	return linkBuilder{
-		base: strings.TrimSuffix(info.BaseURL, "/"), ui: strings.TrimSuffix(info.UIBaseURL, "/"),
+		base: strings.TrimSuffix(info.BaseURL, "/"), ui: strings.TrimSuffix(info.UIBaseURL, "/"), noPages: info.NoPageLinks,
 		template: template, key: rq.Repo.Name, bound: rq.Endpoint.Bound && boundBase != "", boundBase: boundBase,
 	}
 }
@@ -46,7 +49,12 @@ func newLinks(rq *formats.Request, template, boundBase string) linkBuilder {
 func (l linkBuilder) Base() string { return l.base }
 
 // Page implements [formats.LinkBuilder]: a screen below the web interface's mount path (webui.MountPath) on its origin.
-func (l linkBuilder) Page(route string) string { return qname.Page(l.ui, route) }
+func (l linkBuilder) Page(route string) string {
+	if l.noPages {
+		return ""
+	}
+	return qname.Page(l.ui, route)
+}
 
 func (l linkBuilder) Registry(serving qname.Repo) string {
 	if l.bound {

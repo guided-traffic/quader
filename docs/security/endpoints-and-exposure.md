@@ -99,6 +99,24 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
 - **A format without a filter is not served.** A format without the exposure adapter answers every read on an endpoint with rules
   with the `404` of a missing resource and every write with `403 endpoint_read_only`, and its repositories take no rule (Q-EP-57).
 
+## Which host a link to a page names
+
+An answer on a further endpoint can link a page of the web interface: npm's search, Hugging Face's model URL, NuGet's link to an
+unserved licence file, the "Ask for it at" of a delivery refusal, the "Your limits" and "Details" of the limits' and the gates'
+refusals, the hints of the authentication stage, npm's web login and the device grant. The endpoint serves no web interface (Q-EP-13), so
+every such link names another host, and a customer who reads it learns that host. `endpoints.<name>.ui_base_url` decides which
+([endpoints.md](../spec/endpoints.md) Q-EP-112, Q-EP-113):
+
+| `ui_base_url` | The links name | The browser logins on the endpoint |
+|---|---|---|
+| unset (default) | `server.base_url` | npm's web login, the device grant and Terraform's login open their page there |
+| an origin | that origin, e.g. an address of the web interface the endpoint's readers reach | the same, on that origin |
+| `""` | no host: each link is left out, the sentence stays | not offered: npm falls back to its legacy login (a token as password), the device grant answers `400 unauthorized_client`, Terraform's discovery lists no `login.v1` |
+
+The host is no credential and grants nothing; what it tells is where the web interface and the management API answer. An endpoint
+for an audience that must not learn the main host sets `""` or an address meant for that audience. A Bastion names its own pages
+whatever the setting (ADR-642).
+
 ## Upstream contact from an endpoint
 
 With `cache_fill: false`, the default of a further endpoint, no request on the endpoint makes Quader contact an upstream
@@ -154,7 +172,6 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-59](../spec/endpoints.md#h-59--traffic-routed-to-the-default-endpoints-port-bypasses-exposure): traffic routed to the default endpoint's port bypasses exposure.
 - [H-60](../spec/endpoints.md#h-60--package-level-metadata-reveals-activity-of-hidden-versions): package-level metadata reveals activity of hidden versions.
 - [H-61](../spec/endpoints.md#h-61--exposure-follows-the-members-of-an-addressed-virtual-repository): exposure follows the members of an addressed virtual repository.
-- [H-3785](../spec/endpoints.md#h-3785--an-answer-on-a-further-endpoint-names-serverbase_url): an answer on a further endpoint names `server.base_url` in its links to a screen.
 
 ### H-166 · A job that acts on behalf of a request decides without the request's endpoint
 

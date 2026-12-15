@@ -33,6 +33,7 @@ endpoints:
   customers:                            # example: the endpoint name
     port: 8443                          # example; required
     baseUrl: https://packages.example.com   # example; required
+    uiBaseUrl: https://quader.example.com   # default: config.server.base_url; "" = no links to the UI, no browser login
     surface: [packages]                 # default
     auth:
       tokenTypes: [sat]                 # default: pat | sat | cit | lnk | olk

@@ -259,6 +259,38 @@ func TestEndpoints(t *testing.T) {
 		}
 	})
 
+	t.Run("R-EP-005 a further endpoint's page links name server.base_url, its ui_base_url or none", func(t *testing.T) {
+		for _, c := range []struct {
+			name, extra, ui string
+			links           bool
+		}{
+			{"unset", "", "https://quader.example.com", true},
+			{"another origin", "      ui_base_url: https://ui.example.org\n", "https://ui.example.org", true},
+			{"empty", "      ui_base_url: \"\"\n", "", false},
+		} {
+			l, err := loadEndpoints(t, customersYAML+c.extra)
+			if err != nil {
+				t.Fatalf("%s: %v", c.name, err)
+			}
+			got := l.Config.Server.ResolveEndpoints()[1]
+			if got.UIBaseURL != c.ui || got.PageLinks != c.links {
+				t.Errorf("%s: ui %q, page links %v", c.name, got.UIBaseURL, got.PageLinks)
+			}
+			// Finalize wrote the value into the entry, so the effective view shows the default and an empty value alike.
+			if e := l.Config.Server.Endpoints["customers"].UIBaseURL; e == nil || *e != c.ui {
+				t.Errorf("%s: effective ui_base_url %v", c.name, e)
+			}
+		}
+		if _, err := loadEndpoints(t, customersYAML+"      ui_base_url: https://ui.example.org/quader\n"); err == nil ||
+			!strings.Contains(err.Error(), "server.endpoints.customers.ui_base_url") {
+			t.Errorf("a path: %v", err)
+		}
+		if _, err := loadEndpoints(t, "server:\n  endpoints:\n    default:\n      ui_base_url: https://ui.example.org\n"); err == nil ||
+			!strings.Contains(err.Error(), "ui_base_url") {
+			t.Errorf("on the default entry: %v", err)
+		}
+	})
+
 	t.Run("R-EP-001 a pool name follows the endpoint name syntax", func(t *testing.T) {
 		_, err := loadEndpoints(t, customersYAML+"      pool: Bad_Pool\n")
 		if err == nil || !strings.Contains(err.Error(), "server.endpoints.customers.pool") {

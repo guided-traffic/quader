@@ -41,6 +41,11 @@ func TestR_EP_005_APageIsLinkedOnTheWebInterfacesOrigin(t *testing.T) {
 	if got, want := l.Page("projects/web/packages/nuget/acme@1.0.0"), "https://quader.example.com/ui/projects/web/packages/nuget/acme@1.0.0"; got != want {
 		t.Errorf("%s, want %s", got, want)
 	}
+	// An endpoint whose ui_base_url is empty names no page (Q-EP-112): Page is "", and the caller leaves the link out.
+	l.noPages = true
+	if got := l.Page("projects/web/packages/nuget/acme@1.0.0"); got != "" {
+		t.Errorf("without page links: %s", got)
+	}
 }
 
 // The link builder renders the base path of the format: the registry root's /v2/ one for the format that declares it (Q-OCI-4).

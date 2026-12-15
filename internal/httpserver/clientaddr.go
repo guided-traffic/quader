@@ -22,6 +22,8 @@ type Resolver struct {
 	// uiBase is the origin of the web interface for an endpoint that does not serve
 	// it (WithUIBaseURL); "" where the request's own base URL serves it.
 	uiBase string
+	// noPages names no page of the web interface (WithoutPageLinks).
+	noPages bool
 }
 
 // ForwardedHeader names the one header family the edge rewrites
@@ -65,8 +67,8 @@ func ForEndpoint(e *Endpoint) ResolverOption {
 }
 
 // WithUIBaseURL names the origin of the web interface for the requests of an
-// endpoint that does not serve it, a further endpoint (endpoints.md Q-EP-13): the
-// default endpoint's base URL, server.base_url. Without it a request's web
+// endpoint that does not serve it, a further endpoint (endpoints.md Q-EP-13): its
+// ui_base_url, server.base_url by default (Q-EP-112). Without it a request's web
 // interface is at its own base URL; an empty u keeps that (development only).
 func WithUIBaseURL(u string) ResolverOption {
 	return func(r *Resolver) error {
@@ -78,6 +80,15 @@ func WithUIBaseURL(u string) ResolverOption {
 			return err
 		}
 		r.uiBase = o
+		return nil
+	}
+}
+
+// WithoutPageLinks makes the requests of a further endpoint name no page of the
+// web interface: its ui_base_url is empty (endpoints.md Q-EP-112).
+func WithoutPageLinks() ResolverOption {
+	return func(r *Resolver) error {
+		r.noPages = true
 		return nil
 	}
 }
@@ -201,6 +212,7 @@ func (r *Resolver) Resolve(req *http.Request) RequestInfo {
 	if r.uiBase != "" {
 		info.UIBaseURL = r.uiBase
 	}
+	info.NoPageLinks = r.noPages
 	return info
 }
 

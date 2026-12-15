@@ -3,8 +3,10 @@ package app
 import (
 	"context"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
@@ -23,5 +25,23 @@ func TestR_EP_005_ARefusalLinksAPageOnTheWebInterfacesOrigin(t *testing.T) {
 		if got != want {
 			t.Errorf("%s, want %s", got, want)
 		}
+	}
+}
+
+// TestR_EP_005_AnEndpointWithoutPageLinksNamesNoPage: on a further endpoint whose ui_base_url is empty (Q-EP-112) the limits' link
+// and the authentication stage's page are "", so the refusal keeps its sentence without an address, and npm's web login answers 404
+// as a switched-off one does, so npm falls back to its legacy login. Unit, microseconds.
+func TestR_EP_005_AnEndpointWithoutPageLinksNamesNoPage(t *testing.T) {
+	sealed := httpserver.RequestInfo{BaseURL: "https://registry.example.com", UIBaseURL: "https://registry.example.com", NoPageLinks: true}
+	ctx := httpserver.WithResolved(context.Background(), sealed)
+	if got := pageOn("https://server.example.com")(ctx, "user-settings/usage"); got != "" {
+		t.Errorf("limits: %q", got)
+	}
+	if got := pageOf(httptest.NewRequestWithContext(ctx, "GET", "/api/npm/web/npm/x", nil), ""); got != "" {
+		t.Errorf("authentication stage: %q", got)
+	}
+	_, _, err := hostLogins{}.StartWeb(ctx, nil)
+	if e, ok := errs.As(err); !ok || e.Kind != errs.NotFound || !strings.Contains(e.Detail, "access token as password") {
+		t.Errorf("npm's web login: %v", err)
 	}
 }

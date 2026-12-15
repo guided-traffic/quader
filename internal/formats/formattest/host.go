@@ -65,6 +65,8 @@ type HostOptions struct {
 	Document map[string]any
 	// BaseURL is the response base URL; [DefaultBaseURL] when empty.
 	BaseURL string
+	// NoPageLinks is an endpoint whose ui_base_url is empty (endpoints.md Q-EP-112): the link builder's Page answers "".
+	NoPageLinks bool
 	// Data is the in-memory twin of the format's data port. NewHost refuses it, as
 	// the composition root does in production, when the descriptor declares a port
 	// and Data does not implement it, or when Data is set and no port is declared.
@@ -767,7 +769,7 @@ func (h *Host) Uploads() formats.UploadSessions {
 
 // Links implements formats.Host.
 func (h *Host) Links(rq *formats.Request) formats.LinkBuilder {
-	return links{base: h.opts.BaseURL, template: h.f.Descriptor().ProtocolBasePath, key: rq.Repo.Name}
+	return links{base: h.opts.BaseURL, template: h.f.Descriptor().ProtocolBasePath, key: rq.Repo.Name, noPages: h.opts.NoPageLinks}
 }
 
 // Renditions implements formats.Host.
@@ -932,6 +934,7 @@ type links struct {
 	// template is the format's protocol base path template (catalog.Facts.ProtocolBasePath).
 	template string
 	key      qname.Repo
+	noPages  bool
 }
 
 func (l links) Base() string { return strings.TrimSuffix(l.base, "/") }
@@ -951,8 +954,14 @@ func (l links) File(repoKey qname.Repo, p string) string {
 	return l.Base() + qname.FilesBase(repoKey) + escapePath(p)
 }
 
-// Page is a screen of the web interface on the base URL: the in-memory Host has one endpoint, which serves it.
-func (l links) Page(route string) string { return qname.Page(l.Base(), route) }
+// Page is a screen of the web interface on the base URL: the in-memory Host has one endpoint, which serves it; "" with
+// HostOptions.NoPageLinks.
+func (l links) Page(route string) string {
+	if l.noPages {
+		return ""
+	}
+	return qname.Page(l.Base(), route)
+}
 
 // Links returns the link builder the Host hands a request for the key; the
 // kit's rewrite check uses it directly.

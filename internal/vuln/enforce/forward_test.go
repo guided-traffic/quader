@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln"
 )
 
@@ -17,7 +18,7 @@ func TestR_BAS_114_ABlockThroughABastionNamesNoPageAndNoFindingOfTheInstallation
 	d := Download{Addressed: "web/npm-all", Block: vuln.Block{
 		Reason: vuln.BlockTriage, FindingID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", AdvisoryID: "GHSA-xxxx-yyyy-zzzz", Enforced: true,
 	}}
-	err := refusal("https://quader.test", d, "lodash", "4.17.20")
+	err := refusal(func(route string) string { return qname.Page("https://quader.test", route) }, d, "lodash", "4.17.20")
 	r := httptest.NewRequest(http.MethodGet, "/api/npm/web/npm-all/lodash/-/lodash-4.17.20.tgz", nil)
 	own, _ := errs.ProblemFor(r, err, "")
 	fwd, _ := errs.ProblemFor(r.WithContext(errs.WithBastionForward(r.Context())), err, "")
@@ -27,5 +28,19 @@ func TestR_BAS_114_ABlockThroughABastionNamesNoPageAndNoFindingOfTheInstallation
 	if fwd.Detail != "Quader blocked lodash@4.17.20 in web/npm-all: blocked in triage (GHSA-xxxx-yyyy-zzzz)." ||
 		fwd.Extensions["findingId"] != nil || fwd.Extensions["advisory"] != "GHSA-xxxx-yyyy-zzzz" || fwd.Code != own.Code {
 		t.Fatalf("a forward: %+v", fwd)
+	}
+}
+
+// TestR_VULN_016_ABlockOnAnEndpointWithoutPageLinksKeepsItsSentence: on an endpoint that names no page of the web interface
+// (endpoints.md Q-EP-112) the refusal of a finding is the sentence without the "Details:" link to the finding's page. Unit,
+// microseconds.
+func TestR_VULN_016_ABlockOnAnEndpointWithoutPageLinksKeepsItsSentence(t *testing.T) {
+	d := Download{Addressed: "web/npm-all", Block: vuln.Block{
+		Reason: vuln.BlockTriage, FindingID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", AdvisoryID: "GHSA-xxxx-yyyy-zzzz", Enforced: true,
+	}}
+	r := httptest.NewRequest(http.MethodGet, "/api/npm/web/npm-all/lodash/-/lodash-4.17.20.tgz", nil)
+	p, _ := errs.ProblemFor(r, refusal(func(string) string { return "" }, d, "lodash", "4.17.20"), "")
+	if p.Detail != "Quader blocked lodash@4.17.20 in web/npm-all: blocked in triage (GHSA-xxxx-yyyy-zzzz)." {
+		t.Fatalf("%+v", p)
 	}
 }

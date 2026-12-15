@@ -81,9 +81,10 @@ type Options struct {
 	// Metrics and Audit are optional.
 	Metrics *metrics.Metrics
 	Audit   audit.Recorder
-	// BaseURL is server.base_url, the origin of the UI link in the refusal text; empty gives a path-only link.
-	BaseURL string
-	Log     *slog.Logger
+	// Page builds the UI link in the refusal text, a page of the web interface on the origin the request resolved
+	// (httpserver.RequestInfo.Page, endpoints.md Q-EP-111); "" leaves the link out. Nil gives a path-only link.
+	Page func(ctx context.Context, route string) string
+	Log  *slog.Logger
 	// Now replaces the clock, for tests.
 	Now func() time.Time
 }
@@ -227,7 +228,15 @@ func (e *Enforcer) Refuse(ctx context.Context, d Download) error {
 	if !d.Block.Refused() {
 		return nil
 	}
-	return refusal(e.o.BaseURL, d, pkg, version)
+	return refusal(func(route string) string { return e.page(ctx, route) }, d, pkg, version)
+}
+
+// page is the address of a page of the web interface for the refusal's link (Options.Page).
+func (e *Enforcer) page(ctx context.Context, route string) string {
+	if e.o.Page == nil {
+		return qname.Page("", route)
+	}
+	return e.o.Page(ctx, route)
 }
 
 // named returns the package and version of the refused download: those the route knows, else those of the stored version.
@@ -459,7 +468,7 @@ func (e *Enforcer) gate(ctx context.Context, p vuln.Policy, m Miss) error {
 // refusal builds the 403 of R-VULN-016: the code, a text that names the package, version, repository, reason and where to
 // look, the advisory and finding as extension members of the problem, and Cache-Control: no-store so that no cache keeps the
 // refusal after a dismissal.
-func refusal(baseURL string, d Download, pkg, version string) error {
+func refusal(page func(route string) string, d Download, pkg, version string) error {
 	name := pkg
 	if pkg != "" && version != "" {
 		name = pkg + "@" + version
@@ -479,7 +488,10 @@ func refusal(baseURL string, d Download, pkg, version string) error {
 	text := fmt.Sprintf("Quader blocked %s in %s: %s.", name, d.Addressed, reasonText(d.Block, d.Ecosystem))
 	// A caller of a Bastion reads the sentence without the link into this installation's web interface (R-BAS-114, Q-BAS-387).
 	opts = append(opts, errs.WithForwardDetail(oneLine(text)))
-	return errs.E(errs.Forbidden, d.Block.Code(), oneLine(text+" Details: "+link(baseURL, d)), opts...)
+	if l := link(page, d); l != "" {
+		text += " Details: " + l
+	}
+	return errs.E(errs.Forbidden, d.Block.Code(), oneLine(text), opts...)
 }
 
 func reasonText(b vuln.Block, ecosystem string) string {
@@ -532,14 +544,14 @@ func missingText(b vuln.Block, ecosystem string) string {
 // link is the page the text points to: the finding when there is one; for a miss without a finding the advisory's record at its
 // source, because the installation's advisory page answers the 404 of a missing advisory to whoever reads no finding of it
 // (Q-VULN-341, Q-VULN-342); the report otherwise.
-func link(baseURL string, d Download) string {
+func link(page func(route string) string, d Download) string {
 	switch {
 	case d.Block.FindingID != "":
-		return qname.Page(baseURL, "vulnerabilities/findings/"+url.PathEscape(d.Block.FindingID))
+		return page("vulnerabilities/findings/" + url.PathEscape(d.Block.FindingID))
 	case d.Block.AdvisoryID != "":
 		return advisory.SourceIn(d.Ecosystem, d.Block.AdvisoryID).URL
 	}
-	return qname.Page(baseURL, "vulnerabilities")
+	return page("vulnerabilities")
 }
 
 // oneLine replaces control characters, so that a package name cannot split a header or a line of a body.

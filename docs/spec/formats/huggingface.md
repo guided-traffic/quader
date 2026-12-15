@@ -1571,6 +1571,8 @@ By the owner's product rules ("simple by default, details on demand", R-UI-067):
   [Q-HF-115](#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing)), below `/ui/` on the web interface's
   origin ([Q-HF-129](#q-hf-129--a-models-and-a-commits-url-redirect-to-the-page-on-the-web-interfaces-origin)): integration
   `huggingfacelocal`, `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` follows the created model's URL to its page, three requests.
+  On an endpoint whose `ui_base_url` is empty there is no page to send the browser to, and both URLs answer `404`
+  ([endpoints.md](../endpoints.md) Q-EP-113).
 - The guide names both ways a file travels and that Xet needs nothing set.
 - **Upload files** asks the model's ID, the branch (`main` in the field) and the summary (`Upload files` in the field), takes files or a
   folder, whose files keep their paths below it, and makes one commit; a file above 1 GB is left to `hf upload` (Q-HF-113).

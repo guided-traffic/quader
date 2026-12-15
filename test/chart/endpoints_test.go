@@ -188,6 +188,24 @@ func TestEndpoints(t *testing.T) {
 		}
 	})
 
+	t.Run("R-EP-005 uiBaseUrl is rendered as ui_base_url, an empty value included, and left out when unset", func(t *testing.T) {
+		t.Parallel()
+		for set, want := range map[string]any{
+			"": nil,
+			"endpoints.customers.uiBaseUrl=https://ui.example.org": "https://ui.example.org",
+			"endpoints.customers.uiBaseUrl=":                       "",
+		} {
+			args := []string{"endpoints.customers.port=8443", "endpoints.customers.baseUrl=https://packages.example.com"}
+			if set != "" {
+				args = append(args, set)
+			}
+			_, docs := render(t, required(), args...)
+			if got := at(configOf(t, docs), "server", "endpoints", "customers", "ui_base_url"); got != want {
+				t.Errorf("%q: ui_base_url = %#v, want %#v", set, got, want)
+			}
+		}
+	})
+
 	t.Run("R-EP-008 the endpoint's pairs are mounted as directories and rendered as tls.certificates", func(t *testing.T) {
 		t.Parallel()
 		_, docs := render(t, endpointsSet())

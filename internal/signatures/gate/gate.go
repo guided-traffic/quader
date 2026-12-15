@@ -132,8 +132,9 @@ type Options struct {
 	Poll time.Duration
 	// RetryAfter is the Retry-After of the pending answer; zero is 30 seconds.
 	RetryAfter time.Duration
-	// BaseURL is server.base_url, for the address of the file's page in a refusal (R-SIG-068).
-	BaseURL string
+	// Page builds the address of the file's page in a refusal (R-SIG-068), a page of the web interface on the origin the request
+	// resolved (httpserver.RequestInfo.Page, endpoints.md Q-EP-111); "" leaves the link out. Nil gives a path-only link.
+	Page func(ctx context.Context, route string) string
 	// WakeQueues kicks the job workers of the queues after the priority work (the signal area jobs); nil kicks none, and the workers
 	// find the work at their next poll.
 	WakeQueues func(queues ...string)
@@ -492,7 +493,7 @@ func (g *Gate) Refuse(ctx context.Context, v *Verdict) error {
 	if err := g.o.Store.RecordRefusal(ctx, v.d.Addressed.ID, v.d.Blob, v.d.Path, v.Reason); err != nil {
 		g.o.Log.WarnContext(ctx, "a refused download was not listed", "repository", v.d.Addressed.Name.String(), "error", err)
 	}
-	return g.refusal(v.d, v.Reason)
+	return g.refusal(ctx, v.d, v.Reason)
 }
 
 // Check decides a download alone and waits for it when it is pending: the serve of a stored document a format serves without the item
@@ -629,24 +630,32 @@ func RefusalText(artifact string, addressed qname.Repo, r Reason) string {
 	return oneLine(fmt.Sprintf("Quader refused %s of %s: %s", artifact, addressed, reasonText(r)))
 }
 
-func (g *Gate) refusal(d Download, r Reason) error {
+func (g *Gate) refusal(ctx context.Context, d Download, r Reason) error {
 	text := RefusalText(nameOf(d), d.Addressed.Name, r)
+	detail := text
+	if p := g.pageOf(ctx, d); p != "" {
+		detail += " Details: " + p
+	}
 	// A caller of a Bastion reads the sentence without the link into this installation's web interface (bastion.md R-BAS-114,
 	// Q-BAS-387).
-	return errs.E(errs.Forbidden, errs.CodeSignatureNotVerified, oneLine(text+" Details: "+g.pageOf(d)),
+	return errs.E(errs.Forbidden, errs.CodeSignatureNotVerified, oneLine(detail),
 		errs.WithForwardDetail(text),
 		errs.WithHeader("Cache-Control", "no-store"), errs.WithExtension("reason", string(r)),
 		errs.WithExtension("sha256", hex.EncodeToString(d.Blob[:])))
 }
 
 // pageOf is the address of the file's page in the UI: the repository's files below the addressed repository (R-SIG-074).
-func (g *Gate) pageOf(d Download) string {
+func (g *Gate) pageOf(ctx context.Context, d Download) string {
 	segs := strings.Split(d.Path, "/")
 	for i, s := range segs {
 		segs[i] = url.PathEscape(s)
 	}
-	return qname.Page(g.o.BaseURL, "projects/"+url.PathEscape(d.Addressed.Name.Project)+"/repositories/"+
-		url.PathEscape(d.Addressed.Name.Key)+"/files/"+strings.Join(segs, "/"))
+	route := "projects/" + url.PathEscape(d.Addressed.Name.Project) + "/repositories/" + url.PathEscape(d.Addressed.Name.Key) +
+		"/files/" + strings.Join(segs, "/")
+	if g.o.Page == nil {
+		return qname.Page("", route)
+	}
+	return g.o.Page(ctx, route)
 }
 
 // PendingText is the text of the pending answer of R-SIG-068; artifact is the artifact in its client's words.

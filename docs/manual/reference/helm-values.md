@@ -998,6 +998,7 @@ default:                             # optional
 customers:                           # example: the endpoint name, ^[a-z][a-z0-9-]{0,19}$, <fullname>-ep-<name> at most 63 characters
   port: 8443                         # required; container port and Service port; not 8080, 8081 or another endpoint's port
   baseUrl: https://packages.example.com   # required; an origin (scheme, host, optional port)
+  uiBaseUrl: https://quader.example.com    # default: config.server.base_url; the origin this endpoint's links to a page of the web interface name; "" names none and offers no web login (Q-EP-112)
   hosts: []                          # example [pkgs.example.org]
   wildcardHost: ""                   # example "*.packages.example.com" (one label, at least two labels in the domain)
   hostRoots: {}                      # host -> qualified repository name <projectKey>/<repoKey>; binds the host's /v2/ to an OCI repository (Docker Engine mirror)

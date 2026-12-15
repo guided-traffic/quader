@@ -58,6 +58,10 @@ func (s *Server) AuthorizeDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	info := httpserver.InfoFrom(r.Context())
+	if info.NoPageLinks {
+		writeDeviceError(w, r, http.StatusBadRequest, noApprovalPage("device"), 0)
+		return
+	}
 	grant, err := svc.AuthorizeDevice(r.Context(), clilogin.DeviceStart{
 		ClientID: form.Get("client_id"), Scope: []byte(form.Get("scope")), SelfRotatable: form.Get("self_rotatable") == "true",
 		UIBaseURL: info.UIBaseURL, Addr: info.Client, UserAgent: r.UserAgent(),
@@ -125,17 +129,35 @@ func (s *Server) AuthorizeCode(w http.ResponseWriter, r *http.Request, _ gen.Aut
 		}
 	}
 	info := httpserver.InfoFrom(r.Context())
-	page, err := svc.StartCode(r.Context(), clilogin.CodeStart{
+	if info.NoPageLinks {
+		writeDeviceError(w, r, http.StatusBadRequest, noApprovalPage("authorization code"), 0)
+		return
+	}
+	start := clilogin.CodeStart{
 		ResponseType: q.Get("response_type"), ClientID: q.Get("client_id"), RedirectURI: q.Get("redirect_uri"), State: q.Get("state"),
 		CodeChallenge: q.Get("code_challenge"), ChallengeMethod: q.Get("code_challenge_method"), Host: hostOf(info.BaseURL),
 		BaseURL: info.BaseURL, Addr: info.Client, UserAgent: r.UserAgent(),
-	})
+	}
+	if ep := httpserver.EndpointFrom(r.Context()); ep != nil && !ep.IsDefault() {
+		// A further endpoint's approval page opens on the web interface's origin it names (endpoints.md Q-EP-112).
+		start.UIBaseURL = info.UIBaseURL
+	}
+	page, err := svc.StartCode(r.Context(), start)
 	if err != nil {
 		s.deviceFailure(w, r, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, page, http.StatusFound)
+}
+
+// noApprovalPage is the refusal of a login on an endpoint that names no page of the web interface (endpoints.md Q-EP-112): the login's
+// approval is such a page, so the endpoint offers the grant to no client.
+func noApprovalPage(grant string) *clilogin.OAuthError {
+	return &clilogin.OAuthError{
+		Code:        clilogin.ErrUnauthorizedClient,
+		Description: "the " + grant + " login is not offered on this endpoint, which names no page of the web interface",
+	}
 }
 
 // hostOf is the host and port of a base URL, as the approval page names the host a Terraform login logs in to.

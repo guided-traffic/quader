@@ -58,8 +58,11 @@ func ValidEndpointName(s string) bool { return endpointNameRe.MatchString(s) }
 // endpoint and a further one (Q-EP-5, Q-EP-10); ResolveEndpoints applies them.
 // Pointers mark the keys whose zero value is a legitimate setting.
 type Endpoint struct {
-	Listen         string            `yaml:"listen" json:"listen,omitempty"`
-	BaseURL        string            `yaml:"base_url" json:"base_url,omitempty"`
+	Listen  string `yaml:"listen" json:"listen,omitempty"`
+	BaseURL string `yaml:"base_url" json:"base_url,omitempty"`
+	// UIBaseURL is the origin a further endpoint's links to a screen of the web interface name (endpoints.md Q-EP-112): unset is
+	// server.base_url, an origin is that address, and the empty string names no page at all.
+	UIBaseURL      *string           `yaml:"ui_base_url" json:"ui_base_url,omitempty"`
 	Hosts          []string          `yaml:"hosts" json:"hosts,omitempty"`
 	WildcardHost   string            `yaml:"wildcard_host" json:"wildcard_host,omitempty"`
 	HostRoots      map[string]string `yaml:"host_roots" json:"host_roots,omitempty"`
@@ -109,6 +112,12 @@ type ResolvedEndpoint struct {
 	Default bool
 	Listen  string
 	BaseURL string
+	// UIBaseURL is the origin of the web interface a further endpoint's page links name: ui_base_url, else server.base_url; "" on
+	// the default endpoint, whose links name the request's own base URL (Q-EP-111, Q-EP-112).
+	UIBaseURL string
+	// PageLinks is false on a further endpoint whose ui_base_url is the empty string: its answers name no page of the web interface,
+	// and it offers no login that opens one (Q-EP-112).
+	PageLinks bool
 	// Hosts are the exact host names of the host set (lower case, no port, no
 	// duplicates): the host of the base URL, the hosts and, for the default
 	// endpoint, the hosts of server.additional_base_urls.
@@ -168,7 +177,7 @@ func (s *Server) resolveEndpoint(name string) ResolvedEndpoint {
 	ep := s.Endpoints[name]
 	def := name == DefaultEndpoint
 	r := ResolvedEndpoint{
-		Name: name, Default: def, HostRoots: ep.HostRoots, WildcardHost: strings.ToLower(ep.WildcardHost),
+		Name: name, Default: def, HostRoots: ep.HostRoots, WildcardHost: strings.ToLower(ep.WildcardHost), PageLinks: true,
 	}
 	if r.HostRoots == nil {
 		r.HostRoots = map[string]string{}
@@ -191,6 +200,8 @@ func (s *Server) resolveEndpoint(name string) ResolvedEndpoint {
 		}
 	} else {
 		r.Listen, r.BaseURL = ep.Listen, ep.BaseURL
+		r.UIBaseURL = orStrp(ep.UIBaseURL, s.BaseURL)
+		r.PageLinks = ep.UIBaseURL == nil || *ep.UIBaseURL != ""
 		r.Pool = ep.Pool
 		r.MaxInFlight = orInt(ep.MaxInFlight, DefaultFurtherMaxInFlight)
 		r.TrustedProxies = ep.TrustedProxies
@@ -344,11 +355,24 @@ func defaultOwnedKeys(ep Endpoint) []struct{ key, owner string } {
 	}
 	add(ep.Listen != "", "listen", "server.listen")
 	add(ep.BaseURL != "", "base_url", "server.base_url")
+	add(ep.UIBaseURL != nil, "ui_base_url", "server.base_url, where the default endpoint serves the web interface itself")
 	add(ep.MaxInFlight != 0, "max_in_flight", "server.max_in_flight")
 	add(len(ep.TLS.Certificates) > 0 || ep.TLS.ClientCAFile != "", "tls", "server.tls")
 	add(len(ep.TrustedProxies) > 0, "trusted_proxies", "server.trusted_proxies")
 	add(ep.Pool != "", "pool", "the main web Deployment, which serves the default endpoint")
 	return out
+}
+
+// checkFurtherOrigins checks a further endpoint's base_url, which it needs, and its ui_base_url, an origin or "" (Q-EP-112).
+func checkFurtherOrigins(r *Report, base string, ep Endpoint) {
+	if ep.BaseURL == "" {
+		r.Add(base+".base_url", "is required on a further endpoint")
+	} else {
+		checkOrigin(r, base+".base_url", ep.BaseURL)
+	}
+	if ep.UIBaseURL != nil && *ep.UIBaseURL != "" {
+		checkOrigin(r, base+".ui_base_url", *ep.UIBaseURL)
+	}
 }
 
 // validateEndpoints checks server.endpoints and server.endpoint_rate_limits
@@ -424,11 +448,7 @@ func (s *Server) validateEndpoints(r *Report) {
 		} else {
 			claim(base+".listen", ep.Listen)
 		}
-		if ep.BaseURL == "" {
-			r.Add(base+".base_url", "is required on a further endpoint")
-		} else {
-			checkOrigin(r, base+".base_url", ep.BaseURL)
-		}
+		checkFurtherOrigins(r, base, ep)
 		if ep.Pool != "" && !endpointNameRe.MatchString(ep.Pool) {
 			r.Add(base+".pool", "%q must match %s", ep.Pool, endpointNameRe)
 		}
@@ -629,6 +649,9 @@ func (s *Server) fillEndpointDefaults() {
 			ep.MaxInFlight = r.MaxInFlight
 			ep.TrustedProxies = r.TrustedProxies
 			ep.Pool = r.Pool
+			if !r.PageLinks || r.UIBaseURL != "" {
+				ep.UIBaseURL = strp(r.UIBaseURL)
+			}
 			if len(ep.Hosts) == 0 {
 				ep.Hosts = []string{}
 			}

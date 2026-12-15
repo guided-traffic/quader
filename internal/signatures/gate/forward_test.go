@@ -1,6 +1,7 @@
 package gate
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,13 +17,13 @@ import (
 // without it. The pending answer names only the artifact, and a caller of a Bastion reads it too instead of the neutral text of a
 // 503 (bastion.md R-BAS-114, Q-BAS-386, Q-BAS-387).
 func TestR_BAS_114_ASignatureRefusalThroughABastionNamesNoPageOfTheInstallation(t *testing.T) {
-	g := &Gate{o: Options{BaseURL: "https://quader.test", RetryAfter: time.Minute}}
+	g := &Gate{o: Options{RetryAfter: time.Minute, Page: func(_ context.Context, route string) string { return qname.Page("https://quader.test", route) }}}
 	d := Download{Addressed: Repo{Name: qname.Repo{Project: "web", Key: "docker"}}, Path: "app/manifests/sha256:ab", Name: "app:1.0"}
 	r := httptest.NewRequest(http.MethodGet, "/v2/web/docker/app/manifests/1.0", nil)
 	fr := r.WithContext(errs.WithBastionForward(r.Context()))
 
-	own, _ := errs.ProblemFor(r, g.refusal(d, ReasonUntrusted), "")
-	fwd, _ := errs.ProblemFor(fr, g.refusal(d, ReasonUntrusted), "")
+	own, _ := errs.ProblemFor(r, g.refusal(r.Context(), d, ReasonUntrusted), "")
+	fwd, _ := errs.ProblemFor(fr, g.refusal(fr.Context(), d, ReasonUntrusted), "")
 	if !strings.Contains(own.Detail, "https://quader.test/ui/projects/web/repositories/docker/files/") {
 		t.Fatalf("an own caller: %+v", own)
 	}
@@ -31,5 +32,16 @@ func TestR_BAS_114_ASignatureRefusalThroughABastionNamesNoPageOfTheInstallation(
 	}
 	if p, _ := errs.ProblemFor(fr, g.pendingError(d), ""); p.Detail != PendingText("app:1.0") || p.Status != http.StatusServiceUnavailable {
 		t.Fatalf("a forward of the pending answer: %+v", p)
+	}
+}
+
+// TestR_SIG_068_ARefusalOnAnEndpointWithoutPageLinksKeepsItsSentence: on an endpoint that names no page of the web interface
+// (endpoints.md Q-EP-112) the refusal of an unverified signature is its sentence without the file's page. Unit, microseconds.
+func TestR_SIG_068_ARefusalOnAnEndpointWithoutPageLinksKeepsItsSentence(t *testing.T) {
+	g := &Gate{o: Options{Page: func(context.Context, string) string { return "" }}}
+	d := Download{Addressed: Repo{Name: qname.Repo{Project: "web", Key: "docker"}}, Path: "app/manifests/sha256:ab", Name: "app:1.0"}
+	r := httptest.NewRequest(http.MethodGet, "/v2/web/docker/app/manifests/1.0", nil)
+	if p, _ := errs.ProblemFor(r, g.refusal(r.Context(), d, ReasonUntrusted), ""); p.Detail != RefusalText("app:1.0", d.Addressed.Name, ReasonUntrusted) {
+		t.Fatalf("%+v", p)
 	}
 }

@@ -4909,7 +4909,7 @@ Context: the text's "Ask for it at" link was built on the response base URL, whi
 
 | Option | For | Against |
 |---|---|---|
-| (a) The page through the request's page builder (`rules.Page`: `LinkBuilder.Page` in a format, `RequestInfo.Page` for `/files/` and a virtual repository's remote member), on the origin of [endpoints.md](endpoints.md) Q-EP-111 (chosen) | The link opens wherever the refusal is answered | A client on a further endpoint's network may not reach `server.base_url` |
+| (a) The page through the request's page builder (`rules.Page`: `LinkBuilder.Page` in a format, `RequestInfo.Page` for `/files/` and a virtual repository's remote member), on the origin of [endpoints.md](endpoints.md) Q-EP-111 (chosen) | The link opens wherever the refusal is answered | A client on a further endpoint's network may not reach `server.base_url`: the endpoint's `ui_base_url` names another address, or none, and the sentence then stays without "Ask for it at" ([endpoints.md](endpoints.md) Q-EP-112, Q-EP-113) |
 | (b) No link on a further endpoint | Names nothing out of reach | A reader there learns no place to ask |
 
 **Choice:** (a). A Bastion's caller still reads no link (`ForwardText`, Q-BAS-387). **Applied in the spec:** R-CUR-004. Code: `Text` of

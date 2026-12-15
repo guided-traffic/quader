@@ -2209,8 +2209,9 @@ are [Q-NPM-99](#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-na
 - `size` defaults to 20, maximum 250 (a larger one is cut to 250, one below 1 is 1, an unreadable one is the default); `from` defaults to 0, and
   a `from` beyond 5,000 answers an empty page with the total (Q-NPM-100); `quality`, `popularity` and `maintenance` are accepted and
   ignored. `links.npm` is the package's page in the project of the repository that supplied the hit, on the web interface's origin
-  (`server.base_url` on a further endpoint, a Bastion's own host for its forward;
-  [Q-NPM-116](#q-npm-116--a-search-links-a-package-at-its-page-of-the-web-interface)).
+  (a further endpoint's `ui_base_url`, `server.base_url` by default, a Bastion's own host for its forward;
+  [Q-NPM-116](#q-npm-116--a-search-links-a-package-at-its-page-of-the-web-interface)); an endpoint whose `ui_base_url` is empty
+  leaves `npm` out, and `links` is `{}` ([endpoints.md](../endpoints.md) Q-EP-113).
 - Qualifiers `scope:<scope>` and `keywords:<k1,k2>` MUST be honoured; other qualifiers are free
   text. The free words are prefixes, every one required; a text of qualifiers only lists every package they admit (Q-NPM-99). The
   question is read by the parser that built the vector, so a word it cuts (`00e3f8` is the number `00e3` and the word `f8`) is found by
@@ -6070,7 +6071,7 @@ and on a further endpoint the host of an endpoint that serves no web interface.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The link builder's page, `LinkBuilder.Page("projects/<project>/packages/npm/<name>")` (chosen) | The page opens; the origin is the one rule of [endpoints.md](../endpoints.md) Q-EP-111 | A client on a further endpoint's network may not reach `server.base_url` |
+| (a) The link builder's page, `LinkBuilder.Page("projects/<project>/packages/npm/<name>")` (chosen) | The page opens; the origin is the one rule of [endpoints.md](../endpoints.md) Q-EP-111 | A client on a further endpoint's network may not reach `server.base_url`: the endpoint's `ui_base_url` names another address or none ([endpoints.md](../endpoints.md) Q-EP-112) |
 | (b) No `links` member | Names nothing a client cannot open | npm prints the link, and pnpm reads the member |
 
 **Choice:** (a). **Applied in the spec:** R-NPM-037. Code: `packageRoute` of [search.go](../../../internal/formats/npm/search.go).

@@ -56,6 +56,7 @@ server:
     customers:                         # example: name, ^[a-z][a-z0-9-]{0,19}$, at most 16 further endpoints
       listen: ":8443"                  # example; required; a port of its own
       base_url: https://packages.example.com   # example; required; an origin
+      ui_base_url: https://quader.example.com  # default: server.base_url; the origin its links to a page name; "" = none (Q-EP-112)
       hosts: []                        # default: only the host of base_url; example [pkgs.example.org]
       wildcard_host: ""                # default: none; example "*.registry.example.com"
       host_roots: {}                   # default; example {pkgs.example.org: web/docker-hub}: host to <projectKey>/<repoKey>; read per format (BoundRepository in internal/api/dispatch)
@@ -79,7 +80,7 @@ server:
 
 `Server.validateEndpoints` reports every violation in one pass, each naming the key: a name outside the syntax, more
 than 16 further endpoints, a key the default entry may not set (the message names the `server` key that owns it), a
-missing `listen` or `base_url`, two listeners on one port (among `server.listen`, `server.ops_listen` and every
+missing `listen` or `base_url`, a `ui_base_url` that is neither empty nor an origin, two listeners on one port (among `server.listen`, `server.ops_listen` and every
 `listen`; port `0` is exempt), a `base_url` that is not an origin, a host in two endpoints, an exact host that
 another endpoint's wildcard matches, one wildcard host on two endpoints, a host equal to the host of
 `server.content_base_url`, an empty or unknown `surface`, `ui` on a further endpoint (`surface_not_supported`), a
@@ -146,6 +147,11 @@ to `server.base_url`). Forwarded hosts are not read on an endpoint that does not
 **Response base URL** (`Endpoint.baseURLFor`): the host of `base_url` gives `base_url`; a host of an
 `additional_base_urls` entry (default endpoint) gives that entry; another exact host or a wildcard match gives the
 scheme and port of `base_url` on that host. `RequestInfo.BaseURL` carries it; no handler reads a host itself.
+
+**Web interface origin** (`RequestInfo.UIBaseURL`, `RequestInfo.Page`): the request's base URL on the default endpoint; on a further
+endpoint `ui_base_url` through `WithUIBaseURL`, or `NoPageLinks` through `WithoutPageLinks` where it is `""` (`startEndpoint` in
+[wire_endpoints.go](../../internal/app/wire_endpoints.go)). `Page` then answers `""`: each caller leaves its link out, and npm's web
+login, the device grant and Terraform's login are not offered (spec Q-EP-112, Q-EP-113).
 
 **Host-root binding** (R-EP-006): `RequestInfo.RootRepository` (`httpserver.RootRepository(ctx)`) is `host_roots[host]`, a
 qualified name `<projectKey>/<repoKey>` (Q-EP-76); a wildcard host binds nothing, and `wildcard_root` is an unknown key. The

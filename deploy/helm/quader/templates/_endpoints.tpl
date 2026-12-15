@@ -29,6 +29,7 @@ false.
 {{- $out := dict "name" .name "pool" "" -}}
 {{- $_ := set $out "port" (int (dig "port" 0 $e)) -}}
 {{- $_ := set $out "baseUrl" (dig "baseUrl" "" $e) -}}
+{{- if hasKey $e "uiBaseUrl" -}}{{- $_ := set $out "uiBaseUrl" $e.uiBaseUrl -}}{{- end -}}
 {{- $_ := set $out "hosts" (dig "hosts" (list) $e) -}}
 {{- $_ := set $out "wildcardHost" (dig "wildcardHost" "" $e) -}}
 {{- $_ := set $out "hostRoots" (dig "hostRoots" (dict) $e) -}}
@@ -153,6 +154,8 @@ Argument: the root context. Returns YAML, "{}" without endpoints.
 {{- range $name := $names -}}
 {{- $e := include "quader.endpoint" (dict "root" $root "name" $name) | fromYaml -}}
 {{- $c := dict "listen" (printf ":%d" (int $e.port)) "base_url" $e.baseUrl -}}
+{{- /* ui_base_url (Q-EP-112): unset names config.server.base_url, "" names no page of the web interface. */ -}}
+{{- if hasKey $e "uiBaseUrl" -}}{{- $_ := set $c "ui_base_url" $e.uiBaseUrl -}}{{- end -}}
 {{- if $e.hosts -}}{{- $_ := set $c "hosts" $e.hosts -}}{{- end -}}
 {{- if $e.wildcardHost -}}{{- $_ := set $c "wildcard_host" $e.wildcardHost -}}{{- end -}}
 {{- if $e.hostRoots -}}{{- $_ := set $c "host_roots" $e.hostRoots -}}{{- end -}}

@@ -42,9 +42,13 @@ type RequestInfo struct {
 	BaseURLSource string
 	// UIBaseURL is the origin of the web interface, without a trailing slash: the
 	// default endpoint serves it alone (endpoints.md Q-EP-13), so a request of a
-	// further endpoint names server.base_url, and every other request its own
-	// BaseURL. A link a protocol answer hands a person to a screen is built on it.
+	// further endpoint names its ui_base_url, server.base_url by default
+	// (Q-EP-112), and every other request its own BaseURL. A link a protocol answer
+	// hands a person to a screen is built on it.
 	UIBaseURL string
+	// NoPageLinks is true on a further endpoint whose ui_base_url is empty (endpoints.md Q-EP-112): its answers name no page
+	// of the web interface, and it offers no login that opens one.
+	NoPageLinks bool
 	// Host is the effective host: the request's own host, or a forwarded host
 	// within the endpoint's host set (R-EP-003). Empty outside an endpoint chain.
 	Host string
@@ -65,8 +69,14 @@ type RequestInfo struct {
 }
 
 // Page is the address of a screen of the web interface on UIBaseURL (qname.Page,
-// endpoints.md Q-EP-111); outside the chain the path alone.
-func (i RequestInfo) Page(route string) string { return qname.Page(i.UIBaseURL, route) }
+// endpoints.md Q-EP-111); outside the chain the path alone; "" where the endpoint
+// names no page (NoPageLinks, Q-EP-112), and the caller leaves the link out.
+func (i RequestInfo) Page(route string) string {
+	if i.NoPageLinks {
+		return ""
+	}
+	return qname.Page(i.UIBaseURL, route)
+}
 
 // InfoFrom returns the resolved request information; the zero value outside the
 // chain.

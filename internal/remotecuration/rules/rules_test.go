@@ -241,6 +241,11 @@ func TestR_CUR_004_TheRefusalsText(t *testing.T) {
 		!strings.Contains(got, "delivers only what is allowed") || !strings.Contains(got, "name=%40acme%2Fui") {
 		t.Errorf("text %s", got)
 	}
+	// An endpoint that names no page of the web interface (endpoints.md Q-EP-112): the sentence without a place to ask.
+	sealed := httpserver.RequestInfo{BaseURL: "https://packages.example.com", NoPageLinks: true}.Page
+	if got := r.Text(sealed); strings.Contains(got, "Ask for it") || !strings.HasSuffix(got, "delivers only what is allowed.") {
+		t.Errorf("without page links: %s", got)
+	}
 	err := r.Err(page)
 	if got, ok := RefusalOf(err); !ok || got != r {
 		t.Fatal("the refusal is not the error's cause")

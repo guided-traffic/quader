@@ -378,11 +378,11 @@ func (a *App) registerLimitsJobs(r *jobs.Registry) {
 }
 
 // pageOn builds a page of the web interface for a link a refusal hands its caller, as the "Your limits" link of R-LIM-020: on the web
-// interface's origin the request's endpoint resolved (httpserver.RequestInfo.Page, Q-EP-111), server.base_url on a further endpoint;
-// outside a request on serverBase.
+// interface's origin the request's endpoint resolved (httpserver.RequestInfo.Page, Q-EP-111), a further endpoint's ui_base_url, ""
+// on an endpoint that names no page (Q-EP-112); outside a request on serverBase.
 func pageOn(serverBase string) func(ctx context.Context, route string) string {
 	return func(ctx context.Context, route string) string {
-		if info := httpserver.InfoFrom(ctx); info.UIBaseURL != "" {
+		if info := httpserver.InfoFrom(ctx); info.UIBaseURL != "" || info.NoPageLinks {
 			return info.Page(route)
 		}
 		return qname.Page(serverBase, route)

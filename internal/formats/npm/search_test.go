@@ -97,6 +97,11 @@ func TestR_NPM_037_TheAnswerIsWhatNpmAndPnpmRead(t *testing.T) {
 	if !strings.HasPrefix(string(empty), `{"objects":[],"total":0,`) {
 		t.Fatalf("%s", empty)
 	}
+	// An endpoint that names no page of the web interface (endpoints.md Q-EP-112) leaves links.npm out; links stays an object.
+	none, _ := json.Marshal(renderSearch(func(string) string { return "" }, hits[1:], 1, at)) //nolint:errcheck // a struct of plain values
+	if !strings.Contains(string(none), `"links":{}`) {
+		t.Fatalf("without page links: %s", none)
+	}
 }
 
 // TestR_NPM_037_AVersionShownForAHiddenLatestIsFoundByItsOwnText: a package whose latest the caller may not see is shown with the newest

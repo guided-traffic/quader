@@ -201,10 +201,15 @@ const (
 // model's and the commit's page of the addressed repository's project (R-HF-021, R-HF-037), on the web interface's origin
 // (formats.LinkBuilder.Page, Q-HF-129): what a browser that follows the URL a person copied from hf upload's output wants. It reads
 // nothing: the page says whether the model and the commit exist, to whoever may read them, so the redirect tells nobody more than the URL
-// they hold.
+// they hold. An endpoint that names no page of the web interface (endpoints.md Q-EP-112) answers 404: there is no page to send the
+// browser to.
 func (f Format) page(_ context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	route := pageRoute(rq.Addressed().Project, rq.Params.Get(paramModel), rq.Params.Get(paramRev))
-	w.Header().Set("Location", rq.Host.Links(rq).Page(route))
+	link := rq.Host.Links(rq).Page(route)
+	if link == "" {
+		return errs.NotFoundBecause("This endpoint names no page of the web interface.")
+	}
+	w.Header().Set("Location", link)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusFound)
 	return nil

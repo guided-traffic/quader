@@ -229,4 +229,9 @@ func TestR_HF_037_TheModelsAndTheCommitsURLRedirectToTheirPages(t *testing.T) {
 	if got := pageRoute("ml", "a b/c", ""); got != "projects/ml/packages/huggingface/a%20b/c" {
 		t.Errorf("pageRoute escapes to %s", got)
 	}
+	// An endpoint that names no page of the web interface (endpoints.md Q-EP-112) has no page to send the browser to.
+	sealed := remoteHost(upstream(), formattest.HostOptions{NoPageLinks: true})
+	if resp := get(t, sealed, http.MethodGet, testModel); resp.Code != http.StatusNotFound || resp.Header().Get("Location") != "" {
+		t.Errorf("without page links: %d to %q, want 404", resp.Code, resp.Header().Get("Location"))
+	}
 }

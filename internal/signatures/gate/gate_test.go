@@ -174,8 +174,8 @@ var (
 
 func newGate(st *fakeStore, rec *recorder, o Options) *Gate {
 	o.Store, o.Enabled, o.Audit = st, true, rec
-	if o.BaseURL == "" {
-		o.BaseURL = "https://quader.example"
+	if o.Page == nil {
+		o.Page = func(_ context.Context, route string) string { return qname.Page("https://quader.example", route) }
 	}
 	return New(o)
 }

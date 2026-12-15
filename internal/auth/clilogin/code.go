@@ -1,6 +1,7 @@
 package clilogin
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -65,7 +66,9 @@ type CodeStart struct {
 	Host string
 	// BaseURL is the base URL of the request's endpoint. The approval page opens on Options.UIBaseURL, where the person's session
 	// lives, and on this one only where that is empty (Q-AUTH-690).
-	BaseURL   string
+	BaseURL string
+	// UIBaseURL is the web interface's origin a further endpoint names (endpoints.md Q-EP-112); empty uses Options.UIBaseURL.
+	UIBaseURL string
 	Addr      netip.Addr
 	UserAgent string
 }
@@ -77,10 +80,7 @@ func (s *Service) StartCode(ctx context.Context, in CodeStart) (string, error) {
 	if rf := checkCodeStart(in); rf != nil {
 		return "", rf
 	}
-	ui := s.o.UIBaseURL
-	if ui == "" {
-		ui = in.BaseURL
-	}
+	ui := cmp.Or(in.UIBaseURL, s.o.UIBaseURL, in.BaseURL)
 	base, err := httpsBase(ui)
 	if err != nil {
 		return "", err

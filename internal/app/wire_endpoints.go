@@ -150,16 +150,19 @@ func (a *App) startEndpointTLS() error {
 func (a *App) startEndpoint(rt *endpointRuntime, router *httpserver.Router) error {
 	cfg := a.cfg
 	var additional []string
-	// The web interface is the default endpoint's alone (Q-EP-13): a further endpoint's links to a screen name server.base_url.
-	ui := ""
+	opts := []httpserver.ResolverOption{
+		httpserver.WithForwardedHeader(httpserver.ForwardedHeader(cfg.Server.ForwardedHeader)), httpserver.ForEndpoint(rt.ep),
+	}
+	// The web interface is the default endpoint's alone (Q-EP-13): a further endpoint's links to a screen name its ui_base_url,
+	// server.base_url by default, or none (Q-EP-112).
 	if rt.cfg.Default {
 		additional = cfg.Server.AdditionalBaseURLs
+	} else if rt.cfg.PageLinks {
+		opts = append(opts, httpserver.WithUIBaseURL(rt.cfg.UIBaseURL))
 	} else {
-		ui = cfg.Server.BaseURL
+		opts = append(opts, httpserver.WithoutPageLinks())
 	}
-	resolver, err := httpserver.NewResolver(rt.cfg.TrustedProxies, rt.cfg.BaseURL, additional,
-		httpserver.WithForwardedHeader(httpserver.ForwardedHeader(cfg.Server.ForwardedHeader)), httpserver.ForEndpoint(rt.ep),
-		httpserver.WithUIBaseURL(ui))
+	resolver, err := httpserver.NewResolver(rt.cfg.TrustedProxies, rt.cfg.BaseURL, additional, opts...)
 	if err != nil {
 		return fmt.Errorf("endpoint %s: %w", rt.cfg.Name, err)
 	}

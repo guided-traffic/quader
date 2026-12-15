@@ -58,8 +58,9 @@ func (r *Refusal) Error() string {
 type Page func(route string) string
 
 // Text is the answer's text (R-CUR-004): the package, the version or "any version", the repository, the reason and where to ask. It
-// names no rule's note and no other repository. The page to ask on is built by page; a nil page names its path alone. A refusal of a
-// path names the path and no place to ask: a format without package names takes no request (Q-REPO-545).
+// names no rule's note and no other repository. The page to ask on is built by page; a nil page names its path alone, and a page that
+// builds "" (an endpoint that names no page, endpoints.md Q-EP-112) leaves the sentence out. A refusal of a path names the path and
+// no place to ask: a format without package names takes no request (Q-REPO-545).
 func (r *Refusal) Text(page Page) string {
 	if r.ByPath() {
 		return r.sentence(r.Repo.String())
@@ -69,6 +70,9 @@ func (r *Refusal) Text(page Page) string {
 	ask := qname.Page("", route)
 	if page != nil {
 		ask = page(route)
+	}
+	if ask == "" {
+		return r.sentence(r.Repo.String())
 	}
 	return r.sentence(r.Repo.String()) + " Ask for it at " + ask + "."
 }

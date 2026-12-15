@@ -417,7 +417,9 @@ An endpoint serves only the route families of its `surface`:
   `surface_not_supported`. Session cookies are not evaluated on any endpoint without `ui`
   (R-EP-010). Every link Quader hands a client or a person to a screen is built by `qname.Page` on the request's
   `UIBaseURL` (a format's through `LinkBuilder.Page`, everything else through `RequestInfo.Page`): on a further endpoint
-  `server.base_url`, never its own base URL ([ADR-642](../decisions.md#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it),
+  its `ui_base_url`, `server.base_url` by default, never its own base URL, and no link at all where `ui_base_url` is empty
+  ([Q-EP-112](#q-ep-112--a-further-endpoints-ui_base_url-names-the-web-interface-its-links-name-or-none),
+  [Q-EP-113](#q-ep-113--an-endpoint-that-names-no-page-answers-without-the-link-and-offers-no-browser-login)) ([ADR-642](../decisions.md#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it),
   [Q-EP-111](#q-ep-111--every-link-to-a-screen-is-built-on-the-web-interfaces-origin-below-ui); the subtest
   `R-EP-005 the web interface is at …` of `TestBaseURL` in [addr_test.go](../../internal/httpserver/addr_test.go), unit, microseconds).
 - **`api` on a further endpoint** serves the management API to token callers. Its content
@@ -3151,7 +3153,7 @@ serves no web interface (Q-EP-13). The limits' refusal, the authentication stage
 
 | Option | For | Against |
 |---|---|---|
-| (a) One builder, `qname.Page(<UIBaseURL>, <route>)`, reached through `LinkBuilder.Page` and `RequestInfo.Page` (chosen) | One place knows `/ui/` and the origin; a further endpoint's link names `server.base_url`, a Bastion's forward the Bastion's own pages (ADR-642) | Each caller still spells its route; a further endpoint's answer names `server.base_url` ([H-3785](#h-3785--an-answer-on-a-further-endpoint-names-serverbase_url)) |
+| (a) One builder, `qname.Page(<UIBaseURL>, <route>)`, reached through `LinkBuilder.Page` and `RequestInfo.Page` (chosen) | One place knows `/ui/` and the origin; a further endpoint's link names `server.base_url`, a Bastion's forward the Bastion's own pages (ADR-642) | Each caller still spells its route; a further endpoint's answer names the web interface's host, which its `ui_base_url` changes or turns off (Q-EP-112) |
 | (b) Fix each link where it is built | No new function | The next link repeats the mistake |
 
 **Choice:** (a). Where each link points:
@@ -3165,7 +3167,7 @@ serves no web interface (Q-EP-13). The limits' refusal, the authentication stage
 | The limits' "Your limits" | `user-settings/usage` | `RequestInfo.Page` |
 | A dormant owner's sign-in, an unknown Ollama key | `` (the start), `user-settings/ollama-keys` | `RequestInfo.Page` |
 | npm's `loginUrl`, the device's `verification_uri` | `cli-login/<id>`, `device` | `UIBaseURL`; npm's `doneUrl` (`/auth/cli/…`, family `ui`) on the same origin |
-| The vulnerability and the signature gates' "Details" | `vulnerabilities/…`, `projects/<project>/repositories/<repo>/files/<path>` | `server.base_url`, unchanged |
+| The vulnerability and the signature gates' "Details" | `vulnerabilities/…`, `projects/<project>/repositories/<repo>/files/<path>` | `RequestInfo.Page`; outside a request `server.base_url` |
 
 **Applied in the spec:** R-EP-005; [formats/npm.md](formats/npm.md) R-NPM-037; [formats/huggingface.md](formats/huggingface.md) R-HF-037;
 [remote-curation.md](remote-curation.md) R-CUR-004; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-034. Code:
@@ -3173,6 +3175,68 @@ serves no web interface (Q-EP-13). The limits' refusal, the authentication stage
 `TestR_EP_005_ARefusalLinksAPageOnTheWebInterfacesOrigin`, `TestR_EP_005_ABastionsForwardLinksItsOwnPages` (unit, microseconds); the
 pages a browser opens, `OpenPage` of [replica.go](../../test/integration/testenv/replica.go) (`npm`, `huggingfacelocal`, a request
 each).
+
+### Q-EP-112 · A further endpoint's `ui_base_url` names the web interface its links name, or none
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-140) — selected from the options below; it stands until the
+owner objects. It closes the gap Q-EP-111 left: every link to a screen on a further endpoint named the host of `server.base_url`, and an
+operator whose main host must stay inside the network had no way to keep it out of a customer's answers.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `endpoints.<name>.ui_base_url`: unset is `server.base_url`, an origin is that address, `""` names none (chosen) | One key with three states and no combination that contradicts itself; the empty value as "none" follows `rate_limit_class: ""`; the effective configuration shows the value | An operator reads the empty string's meaning in the reference |
+| (b) `ui_base_url` plus a boolean `page_links` | Off reads as off | Two keys, and `page_links: false` with an address set says two things at once |
+| (c) No setting; a further endpoint never names a page | No configuration | npm's web login and every refusal's link go for every endpoint, also where customers sign in to the web interface |
+
+**Choice:** (a). The value is an origin (scheme, host, optional port; no path, query or fragment) of an address that reaches the default
+endpoint, the web interface and `/auth/` both: npm polls its `doneUrl` there. The entry `default` refuses the key: the default endpoint
+serves the web interface itself, on the request's base URL. A Bastion ignores it and names its own pages (ADR-642).
+
+```yaml
+server:
+  endpoints:
+    customers:
+      listen: ":8443"                          # example
+      base_url: https://packages.example.com   # example
+      ui_base_url: https://quader.example.com  # default: server.base_url; "" names no page (Q-EP-113)
+```
+
+**Applied in the spec:** R-EP-005; the chart's `endpoints.<name>.uiBaseUrl`. Code: `UIBaseURL` and `PageLinks` of
+[endpoints.go](../../internal/config/endpoints.go), `WithUIBaseURL` and `WithoutPageLinks` of
+[clientaddr.go](../../internal/httpserver/clientaddr.go), set in `startEndpoint` of
+[wire_endpoints.go](../../internal/app/wire_endpoints.go). Tests: the subtest `R-EP-005 a further endpoint's page links name …` of
+`TestEndpoints` in [endpoints_test.go](../../internal/config/endpoints_test.go) (unit, milliseconds); the chart's subtest
+`R-EP-005 uiBaseUrl is rendered as ui_base_url …`; npm's web login on the endpoint `proxied` of `TestR_NPM_048_DocumentsOnAnEndpointWithRules`
+(integration, a request and a poll).
+
+### Q-EP-113 · An endpoint that names no page answers without the link and offers no browser login
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-140) — selected from the options below; it stands until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Leave each link out; the logins whose approval is a page answer as where they are off (chosen) | Every client keeps working the way it does against an installation without the login: npm falls back to its legacy login, Terraform finds no `login.v1` | A person on that endpoint learns from no answer where to ask or to sign in |
+| (b) Name the endpoint's own base URL | Every sentence keeps an address | The endpoint serves no `/ui/`: every such link answers `404` |
+
+**Choice:** (a). What a client on such an endpoint sees (`RequestInfo.Page` and `LinkBuilder.Page` answer `""`):
+
+| Answer | With a `ui_base_url` | With `ui_base_url: ""` |
+|---|---|---|
+| npm's search | `links.npm` names the package's page | `links` is `{}` |
+| Hugging Face's model and commit URL | `302` to the page | `404 not_found` |
+| NuGet's `licenseUrl` of an unserved licence file | the version's page | empty |
+| A refusal (delivery rules, limits, vulnerability, signature gate, dormant owner, unknown Ollama key) | its sentence and the page | its sentence alone; the hints say "in the web interface" |
+| npm's web login (`POST -/v1/login`) | `200` with `loginUrl` and `doneUrl` on that origin | `404 not_found` "npm's web login is not offered on this endpoint …": npm falls back to its legacy login, which asks for a token as password |
+| The device grant (`POST /api/v1/auth/device/authorize`) | `200`, `verification_uri` on that origin | `400` `unauthorized_client` |
+| Terraform's discovery and `GET /api/v1/auth/code/authorize` | `login.v1`; `302` to the approval page on that origin | no `login.v1`, as on an installation without the command-line login; `400` `unauthorized_client` |
+
+**Applied in the spec:** R-EP-005; [formats/npm.md](formats/npm.md) R-NPM-037;
+[identity-and-authentication.md](identity-and-authentication.md) R-AUTH-034, R-AUTH-036. Code: `hostLogins` of
+[wire_clilogin.go](../../internal/app/wire_clilogin.go), `noApprovalPage` of [cli_login_api.go](../../internal/api/v1/cli_login_api.go).
+Tests: `TestR_EP_005_AnEndpointWithoutPageLinksNamesNoPage`, `TestR_AUTH_036_AnEndpointWithoutPageLinksOffersNoBrowserLogin` and a
+case each in the tests of npm's search, Hugging Face's redirect, the delivery rules', the gates' and the Ollama key's refusals (unit,
+microseconds); the endpoint `sealed` of `TestR_NPM_048_DocumentsOnAnEndpointWithRules` (integration, one request).
 
 ## What this does not cover
 
@@ -3248,12 +3312,3 @@ the Ollama format's blob declares it (package OL-2). The `Location` of a blob ca
 that one blob with the credential's rights until the grant ends or the credential is revoked, which ends it at its next use within the bound of
 R-AUTH-023. Ollama's server log can hold the URL with its query, as Go prints a failed request's URL [I]. What makes it real: a log or a
 proxy log shared beyond the people who may read the model.
-
-### H-3785 · An answer on a further endpoint names `server.base_url`
-
-Component: the links to a screen of the web interface (Q-EP-111). Subject: the host of `server.base_url`. Live on every further endpoint:
-npm's search (`links.npm`), Hugging Face's model and commit URL, NuGet's link to an unserved licence file, a delivery refusal's "Ask for
-it at", the limits' "Your limits" and the hint of a dormant owner's token name the default endpoint's host, where an endpoint's
-documents otherwise name only its own (R-NPM-048). A caller of an endpoint for customers learns the address of the web interface and the
-management API's host, which is no credential and grants nothing. A Bastion's caller reads the Bastion's host instead. What makes it real:
-a `server.base_url` whose name itself is meant to stay inside the operator's network.

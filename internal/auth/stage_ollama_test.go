@@ -100,7 +100,13 @@ func TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest(t *testing.
 			}
 			return registrytoken.Realm("https://" + r.Host)
 		},
-		Page: func(_ *http.Request, route string) string { return "https://models.test/ui/" + route },
+		// An endpoint that names no page of the web interface (endpoints.md Q-EP-112) builds "".
+		Page: func(r *http.Request, route string) string {
+			if r.Header.Get("Test-No-Pages") != "" {
+				return ""
+			}
+			return "https://models.test/ui/" + route
+		},
 	})
 	rules := defaultRules()
 	rules.TokenTypes = append(rules.TokenTypes, token.TypeOLK)
@@ -153,6 +159,14 @@ func TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest(t *testing.
 		e := wantErr(t, err, 401, errs.CodeInvalidToken)
 		sig, _ := ollamakey.ParseAuthorization(r.Header.Get("Authorization"))
 		if !strings.Contains(e.Detail, sig.Key.Fingerprint()) || !strings.Contains(e.Detail, "https://models.test/ui/user-settings/ollama-keys") {
+			t.Fatalf("detail %q", e.Detail)
+		}
+	})
+	t.Run("an unknown key on an endpoint without page links names the web interface without an address", func(t *testing.T) {
+		r := signedTokenRequest(t, ollamaPrivateKey("an unregistered server"), regNow)
+		r.Header.Set("Test-No-Pages", "1")
+		_, err := s.AuthenticateTokenRequest(r, rules, PresentedFrom(r))
+		if e := wantErr(t, err, 401, errs.CodeInvalidToken); !strings.HasSuffix(e.Detail, "is not registered; add it in the web interface.") {
 			t.Fatalf("detail %q", e.Detail)
 		}
 	})

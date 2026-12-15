@@ -233,6 +233,12 @@ func TestBaseURL(t *testing.T) {
 			t.Fatal("an origin without a scheme was taken")
 		}
 	})
+	t.Run("R-EP-005 a further endpoint with an empty ui_base_url names no page", func(t *testing.T) {
+		f, _ := NewResolver(nil, "https://packages.example.com", nil, WithoutPageLinks())
+		if got := f.Resolve(req("192.0.2.1:1", nil)); !got.NoPageLinks || got.Page("user-settings/usage") != "" {
+			t.Fatalf("%+v names %q", got, got.Page("user-settings/usage"))
+		}
+	})
 	t.Run("R-OPS-005 a trailing slash and a default port do not change the origin", func(t *testing.T) {
 		r, _ := NewResolver(nil, "https://Quader.example.com:443/", nil)
 		if got := r.Resolve(req("192.0.2.1:1", nil)); got.BaseURL != "https://quader.example.com" {

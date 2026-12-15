@@ -429,7 +429,8 @@ flowchart TD
   H --> R[renderSearch]
 ```
 
-`renderSearch` links each hit at its page through `Links(rq).Page` (Q-NPM-116), below `/ui/` on the web interface's origin.
+`renderSearch` links each hit at its page through `Links(rq).Page` (Q-NPM-116), below `/ui/` on the web interface's origin, and leaves
+`links.npm` out where `Page` answers `""`, on an endpoint whose `ui_base_url` is empty (spec endpoints.md Q-EP-113).
 
 The columns are written where `latest` is written ([decisions.md](../decisions.md) ADR-488): `setTags` in
 [store.go](../../internal/formatdata/npm/store.go) ends with `setSearch` (the name, keywords and description of `latest` folded by

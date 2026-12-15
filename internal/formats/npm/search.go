@@ -517,14 +517,17 @@ type searchScore struct {
 
 // renderSearch renders the answer (R-NPM-037). scope is the scope without "@", "unscoped" for an unscoped name, as the public
 // registry writes it; links.npm is the package's page in the project of the repository that supplied it, built by page
-// (formats.LinkBuilder.Page, Q-NPM-116). Quader keeps no quality, popularity or maintenance figures: the three details are 1, so a client
+// (formats.LinkBuilder.Page, Q-NPM-116), and left out on an endpoint that names no page (endpoints.md Q-EP-112). Quader keeps no quality, popularity or maintenance figures: the three details are 1, so a client
 // that weighs them keeps the text's order (Q-NPM-99).
 func renderSearch(page func(route string) string, hits []shownHit, total int, now time.Time) searchResult {
 	out := searchResult{Objects: make([]searchResultObject, 0, len(hits)), Total: total, Time: now.UTC().Format("2006-01-02T15:04:05.000Z")}
 	for _, h := range hits {
 		pkg := searchPackage{
 			Name: h.Name, Scope: "unscoped", Version: h.Version, Description: h.Description, Keywords: h.Keywords,
-			Links: map[string]string{"npm": page(packageRoute(h.project, h.Name))}, Maintainers: make([]searchUser, 0, len(h.Maintainers)),
+			Links: map[string]string{}, Maintainers: make([]searchUser, 0, len(h.Maintainers)),
+		}
+		if link := page(packageRoute(h.project, h.Name)); link != "" {
+			pkg.Links["npm"] = link
 		}
 		if pkg.Keywords == nil {
 			pkg.Keywords = []string{}

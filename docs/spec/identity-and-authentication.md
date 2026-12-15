@@ -3425,7 +3425,9 @@ OIDC session.
    ```
 
    Both URLs are absolute `https` URLs, as npm requires, on the web interface's origin: the page and `/auth/cli/` are the family `ui`,
-   which a further endpoint does not serve, so a login started there names `server.base_url` ([endpoints.md](endpoints.md) Q-EP-111).
+   which a further endpoint does not serve, so a login started there names its `ui_base_url`, `server.base_url` by default
+   ([endpoints.md](endpoints.md) Q-EP-111, Q-EP-112). An endpoint whose `ui_base_url` is empty offers no web login: the start answers
+   404, as with `npm_web_login` off, and npm falls back to its legacy login (Q-EP-113).
    `publicId` is 16 random bytes and `pollSecret` 32 random bytes, both base64url; only their hashes are stored. The `pollSecret` is
    known only to the requesting client.
 
@@ -3656,7 +3658,7 @@ the terminal they are looking at.
 
 | Method and path | Request | Response |
 |---|---|---|
-| `POST /api/v1/auth/device/authorize` | form fields `client_id=<tool name>` (free text, shown on the approval page), optional `scope` (JSON scope, R-AUTH-024), optional `self_rotatable=true` | 200 `{"device_code", "user_code": "WDJB-MJHT", "verification_uri": "<web interface>/ui/device", "verification_uri_complete": "<web interface>/ui/device?code=WDJB-MJHT", "expires_in": 600, "interval": 5}` |
+| `POST /api/v1/auth/device/authorize` | form fields `client_id=<tool name>` (free text, shown on the approval page), optional `scope` (JSON scope, R-AUTH-024), optional `self_rotatable=true` | 200 `{"device_code", "user_code": "WDJB-MJHT", "verification_uri": "<web interface>/ui/device", "verification_uri_complete": "<web interface>/ui/device?code=WDJB-MJHT", "expires_in": 600, "interval": 5}`, on a further endpoint on its `ui_base_url`; 400 `unauthorized_client` on an endpoint whose `ui_base_url` is empty ([endpoints.md](endpoints.md) Q-EP-113) |
 | `POST /api/v1/auth/device/token` | `grant_type=urn:ietf:params:oauth:grant-type:device_code&device_code=…` | 200 `{"access_token": "qdr_pat_…", "token_type": "Bearer", "expires_in": …}`; 400 `authorization_pending`, `slow_down`, `access_denied` or `expired_token` (§3.5), `invalid_grant` for a device code that is unknown or whose token was collected ([Q-AUTH-646](#q-auth-646--an-unknown-or-collected-device-code-answers-invalid_grant)) |
 | `POST /api/v1/auth/device/verify` | JSON `{"userCode": "WDJB-MJHT"}` from the device page, with a UI session | 200 the login's record with the `publicId` the page addresses it by from now on ([Q-AUTH-642](#q-auth-642--the-device-page-addresses-a-login-by-a-public-id-the-typed-user-code-issues)); 404 for a wrong code, counted; 429 at the limit |
 
@@ -3721,7 +3723,7 @@ sequenceDiagram
 
 | Method and path | Request | Response |
 |---|---|---|
-| `GET /api/v1/auth/code/authorize` | query `response_type=code`, `client_id=terraform-cli`, `redirect_uri`, `state`, `code_challenge`, `code_challenge_method=S256` | 302 to the approval page on `server.base_url` ([Q-AUTH-690](#q-auth-690--a-terraform-logins-redirect-is-the-loopback-of-the-announced-ports-and-its-approval-page-opens-on-serverbase_url)); 400 `invalid_request`, `unauthorized_client` or `unsupported_response_type`, shown in the browser and never sent to the redirect; 429 `slow_down` over `auth.flow_starts` |
+| `GET /api/v1/auth/code/authorize` | query `response_type=code`, `client_id=terraform-cli`, `redirect_uri`, `state`, `code_challenge`, `code_challenge_method=S256` | 302 to the approval page on `server.base_url` ([Q-AUTH-690](#q-auth-690--a-terraform-logins-redirect-is-the-loopback-of-the-announced-ports-and-its-approval-page-opens-on-serverbase_url)); 400 `invalid_request`, `unauthorized_client` or `unsupported_response_type`, shown in the browser and never sent to the redirect, `unauthorized_client` also on an endpoint whose `ui_base_url` is empty, which lists no `login.v1` ([endpoints.md](endpoints.md) Q-EP-113), and on a further endpoint the approval page opens on its `ui_base_url`; 429 `slow_down` over `auth.flow_starts` |
 | `POST /api/v1/auth/code/token` | form `grant_type=authorization_code`, `code`, `code_verifier`, `client_id`, `redirect_uri` | 200 `{"access_token": "qdr_pat_…", "token_type": "Bearer", "expires_in": …}`; 400 `invalid_grant` for a code that is unknown, spent or expired or whose verifier or redirect does not match, `invalid_client`, `unsupported_grant_type`, `invalid_request` |
 
 Both endpoints need no credential, ignore a session and answer in the OAuth error shape of the device endpoints

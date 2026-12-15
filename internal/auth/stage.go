@@ -556,7 +556,9 @@ func (s *Stage) mapTokenErr(r *http.Request, path string, method Method, err err
 		// The dormancy hint of R-AUTH-021: the problem detail, which npm prints from its error and message fields.
 		where := "in the web interface"
 		if s.o.Page != nil {
-			where = "at " + s.o.Page(r, "")
+			if p := s.o.Page(r, ""); p != "" {
+				where = "at " + p
+			}
 		}
 		return s.fail(method, "principal_disabled", s.unauthenticated(r, path, errs.CodePrincipalDisabled,
 			"The owner of the token was disabled after a long time without signing in; one sign-in "+where+" enables the account again.", false))
@@ -766,11 +768,15 @@ func (s *Stage) byOllamaKey(r *http.Request, path string, ep EndpointRules, valu
 	info, err := hv.CheckSecretHash(ctx, key.Hash(), token.TypeOLK, s.tokenRequest(r))
 	if errors.Is(err, token.ErrUnknown) {
 		const route = "user-settings/ollama-keys"
-		where := qname.Page("", route)
+		page := qname.Page("", route)
 		if s.o.Page != nil {
-			where = s.o.Page(r, route)
+			page = s.o.Page(r, route)
 		}
-		return rejectWith("unknown", "The Ollama key "+key.Fingerprint()+" is not registered; add it at "+where+".")
+		where := "in the web interface"
+		if page != "" {
+			where = "at " + page
+		}
+		return rejectWith("unknown", "The Ollama key "+key.Fingerprint()+" is not registered; add it "+where+".")
 	}
 	if err != nil {
 		return s.mapTokenErr(r, path, MethodOllamaKey, err)

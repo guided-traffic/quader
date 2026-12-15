@@ -33,7 +33,7 @@ func (a *App) newSignatureGate(ctx context.Context, in infra, st *sigstore.Store
 	}
 	o := sgate.Options{
 		Store: st, Enabled: cfg.Enabled, Wait: cfg.Gate.DownloadWait, MaxWaiting: cfg.Gate.MaxWaiting, MaxObjectSize: int64(cfg.MaxObjectSize),
-		BaseURL: a.cfg.Server.BaseURL, Metrics: gm, Audit: in.rec, Log: log,
+		Page: pageOn(a.cfg.Server.BaseURL), Metrics: gm, Audit: in.rec, Log: log,
 	}
 	if in.signals != nil {
 		signals := in.signals

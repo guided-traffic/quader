@@ -16109,10 +16109,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-65 questions on [spec/endpoints.md](spec/endpoints.md).
+67 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 65 questions</summary>
+<summary>Q-EP: 67 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16181,6 +16181,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-109](spec/endpoints.md#q-ep-109--a-registry-tokens-request-gets-a-grant-on-a-route-that-declares-it-bound-to-the-credential-it-narrows) | A registry token's request gets a grant on a route that declares it, bound to the credential it narrows | Decided by the development agent on 2026-12-11, planning Ollama (L2) | (a) On a declaring route, the grant names the credential the registry token narrows | [ADR-383](#adr-383--a-blobs-answer-carries-a-url-whose-grant-lives-24-hours) |
 | [Q-EP-110](spec/endpoints.md#q-ep-110--a-route-may-give-its-grants-a-life-of-up-to-24-hours) | A route may give its grants a life of up to 24 hours | Decided by the development agent on 2026-12-11, planning Ollama (L2) | (a) `Route.DownloadGrantTTL`, at most 24 hours, capped by the credential's expiry | [ADR-383](#adr-383--a-blobs-answer-carries-a-url-whose-grant-lives-24-hours) |
 | [Q-EP-111](spec/endpoints.md#q-ep-111--every-link-to-a-screen-is-built-on-the-web-interfaces-origin-below-ui) | Every link to a screen is built on the web interface's origin, below `/ui/` | Decided by the development agent on 2026-12-15 (package LO-140) | (a) One builder, `qname.Page(<UIBaseURL>, <route>)`, reached through `LinkBuilder.Page` and `RequestInfo.Page` | [ADR-642](#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it) |
+| [Q-EP-112](spec/endpoints.md#q-ep-112--a-further-endpoints-ui_base_url-names-the-web-interface-its-links-name-or-none) | A further endpoint's `ui_base_url` names the web interface its links name, or none | Decided by the development agent on 2026-12-15 (package LO-140) | (a) `endpoints.<name>.ui_base_url`: unset is `server.base_url`, an origin is that address, `""` names none | [ADR-642](#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it) |
+| [Q-EP-113](spec/endpoints.md#q-ep-113--an-endpoint-that-names-no-page-answers-without-the-link-and-offers-no-browser-login) | An endpoint that names no page answers without the link and offers no browser login | Decided by the development agent on 2026-12-15 (package LO-140) | (a) Leave each link out; the logins whose approval is a page answer as where they are off | — |
 
 </details>
 

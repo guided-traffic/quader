@@ -167,7 +167,7 @@ func (a *App) wireVuln(ctx context.Context, in infra, repo repositoryArea, vir v
 		},
 		Enabled: vcfg.Enabled, Enforcement: vuln.Enforcement(vcfg.Enforcement),
 		States: out.states, Evaluator: out.evaluator, Names: store.NewEnforce(in.db), Metrics: m, Audit: in.rec, Images: store.NewImages(in.db, a.imageTool()),
-		BaseURL: a.cfg.Server.BaseURL, Log: a.log.With("component", "vuln-enforce"),
+		Page: pageOn(a.cfg.Server.BaseURL), Log: a.log.With("component", "vuln-enforce"),
 	})
 	return out, nil
 }

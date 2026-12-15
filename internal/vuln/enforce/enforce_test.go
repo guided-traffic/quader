@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 	"github.com/guided-traffic/quader/internal/vuln/metrics"
@@ -76,7 +77,8 @@ func newFixture(t *testing.T, st states, enforcement vuln.Enforcement) *fixture 
 	f := &fixture{rec: &recorder{}, m: m, now: time.Unix(1_700_000_000, 0), n: &names{}, ev: &evaluator{}}
 	f.e = New(Options{
 		Enabled: true, Enforcement: enforcement, States: st, Evaluator: f.ev, Names: f.n, Metrics: m, Audit: f.rec,
-		BaseURL: "https://quader.example.com/", Now: func() time.Time { return f.now },
+		Page: func(_ context.Context, route string) string { return qname.Page("https://quader.example.com/", route) },
+		Now:  func() time.Time { return f.now },
 	})
 	return f
 }
