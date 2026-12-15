@@ -4712,7 +4712,7 @@ timeouts.
 
 | Rule | Where it is built |
 |---|---|
-| 1 | `preemptFlight`, `acquireFlight`, `raiseTakeover` and `onTakeover` of [background.go](../../internal/proxy/background.go), `slots.preemptRun` of [slots.go](../../internal/proxy/slots.go); the signal area `flight_takeover` of [areas.go](../../internal/cluster/areas.go); the lock's mark `AcquireBackground` and `HeldInBackground` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go) |
+| 1 | `preemptFlight`, `acquireFlight`, `raiseTakeover` and `onTakeover` of [background.go](../../internal/proxy/background.go), `slots.preemptRun` of [slots.go](../../internal/proxy/slots.go); the signal area `flight_takeover` of [areas.go](../../internal/cluster/areas.go), whose bursts `encodeSignal` of [signal_coalescer.go](../../internal/cluster/signal_coalescer.go) sends key by key; the lock's mark `AcquireBackground` and `HeldInBackground` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go) |
 | 2 | `tailAtVerification` of [artifact.go](../../internal/proxy/artifact.go); the format declares the address with `formats.DigestAddressed` (Debian's by-hash paths, OCI's blobs and manifests by digest, a Hugging Face file of a commit) |
 | 3 | `formats.RefusalReader` of [remote.go](../../internal/formats/remote.go) ([ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal)), read by `respond` of [fetch.go](../../internal/proxy/fetch.go), the HEAD of [artifact.go](../../internal/proxy/artifact.go) and the probe of [probe.go](../../internal/proxy/probe.go); implemented by Hugging Face ([refusal.go](../../internal/formats/huggingface/refusal.go)) |
 | 4 | `RateLimitWait` of [ratelimit.go](../../internal/proxy/upstream/ratelimit.go), read by `RateLimitOf` for a mirror pass and a background download and by `retryAfterOf` of [classify.go](../../internal/proxy/classify.go) for the circuit a client's request opens, there capped at `availability.circuitOpenSeconds` as `Retry-After` is |
@@ -4738,7 +4738,9 @@ sequenceDiagram
    `failed`, and the client's request leads a fetch of its own and streams it (R-REPO-041). On the background fetch's own replica the
    client's request pre-empts it directly, a follower of another background request notwithstanding; on another replica it reads the flight
    lock's mark of a background holder and raises the signal `flight_takeover` with the flight's key, at most once a second per flight, and
-   the holder's process pre-empts that fetch alone. A take-over opens no yield window and pre-empts no other background fetch
+   the holder's process pre-empts that fetch alone. The take-overs of one coalescing window reach it key by key, in as many messages as
+   they need, never as a coarse signal that would pre-empt every background fetch of the process
+   ([Q-ARCH-1299](architecture.md#q-arch-1299--a-batch-of-signals-too-large-for-one-message-is-sent-as-several)). A take-over opens no yield window and pre-empts no other background fetch
    ([Q-REPO-604](#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)): the client waits for no slot, and its own
    fetch takes one as any client fetch does, raising `mirror_yield` if it has to wait (R-REPO-055). A background
    fetch past its exchange (Q-REPO-235) is not pre-empted; a client then waits for its commit
@@ -4770,6 +4772,8 @@ Acceptance criteria:
 - Unit (`internal/proxy`): a client's request for an artifact a background fetch transfers pre-empts it, raises no signal and
   receives its first byte from its own fetch within a second; a background fetch whose exchange has ended is not pre-empted and the
   client is served from its commit. The lock's token of a background holder names it as one (`internal/cluster/kv`).
+- Unit (`internal/cluster`): 14, 15 and 40 flight keys of one window are 1, 2 and 3 messages of at most 960 bytes, none coarse, and
+  another replica's subscriber receives every key.
 - Unit (`internal/proxy`): with the commit held on purpose, the leader's client of a body verified against a SHA-256 its address fixes
   receives its last byte, also after a gate of an unstored body that passes it; with a SHA-1 alone, an address that fixes nothing or a
   gate that refuses the body, the last 64 KiB wait for the commit.
@@ -4782,7 +4786,8 @@ Acceptance criteria:
   next background fill of the remote is stored at once (30 s before Q-REPO-604); with the commit held, that client holds the whole body,
   verified against the SHA-256 its address fixes.
 
-Tests: `TestR_REPO_078_*` of [largefiles_test.go](../../internal/proxy/largefiles_test.go), `TestR_REPO_055_AClientsTakeOver…` of
+Tests: `TestR_REPO_078_*` of [largefiles_test.go](../../internal/proxy/largefiles_test.go) and of
+[signal_coalescer_test.go](../../internal/cluster/signal_coalescer_test.go), `TestR_REPO_055_AClientsTakeOver…` of
 [takeover_test.go](../../internal/proxy/takeover_test.go),
 [ratelimit_test.go](../../internal/proxy/upstream/ratelimit_test.go), [valkey_flight_test.go](../../internal/cluster/kv/valkey_flight_test.go)
 and [the integration area's largefiles_test.go](../../test/integration/proxy/largefiles_test.go).

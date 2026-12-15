@@ -14263,10 +14263,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-348 questions on [spec/architecture.md](spec/architecture.md).
+349 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 348 questions</summary>
+<summary>Q-ARCH: 349 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14618,6 +14618,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1293](spec/architecture.md#q-arch-1293--the-generator-refuses-the-marker--unbuilt-on-a-requirement-whose-block-marks-it-built) | The generator refuses the marker `-unbuilt` on a requirement whose block marks it built | Decided by the development agent on 2026-12-15 | (a) The generator reads a block as built when a line of it begins with the mark `Built` in those forms and no line says `not built`, `not yet built`, `partly built` or `unbuilt`, and refuses a test file's marker on such a requirement with the file, the line and the spec page | — |
 | [Q-ARCH-1297](spec/architecture.md#q-arch-1297--the-item-lookup-runs-only-the-statements-its-call-asks-for) | The item lookup runs only the statements its call asks for | Decided by the development agent on 2026-12-15 | (d) The function runs one statement for the item and one for each part its call asks for | [ADR-604](#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps), [ADR-609](#adr-609--the-item-lookup-of-a-download-is-one-read-outside-a-transaction), [ADR-614](#adr-614--the-item-lookup-runs-only-the-statements-its-call-asks-for) |
 | [Q-ARCH-1298](spec/architecture.md#q-arch-1298--without-valkey-the-per-change-check-of-p-13-and-p-14-is-that-the-poll-carried-the-work-and-the-p99-bound-moves-to-the-nightly-run) | Without Valkey, the per-change check of P-13 and P-14 is that the poll carried the work, and the p99 bound moves to the nightly run | Decided by the development agent on 2026-12-15 | (b) Per change: at most one sample in ten above `poll` + 1 s; the p99 bound in the nightly run | — |
+| [Q-ARCH-1299](spec/architecture.md#q-arch-1299--a-batch-of-signals-too-large-for-one-message-is-sent-as-several) | A batch of signals too large for one message is sent as several | Decided by the development agent on 2026-12-15 | (b) A batch is sent as several messages, each within the limit; coarse only for a signal without a payload or a payload too long for a message | — |
 
 </details>
 

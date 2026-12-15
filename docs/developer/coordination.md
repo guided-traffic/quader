@@ -298,7 +298,8 @@ A cache with `MaxBytes` needs `Weigh`. Metrics: `quader_cache_requests_total{cac
 ### Signals
 
 `signals.Notify(tx, "jobs", payload)` (or `Publish` after the commit) goes to a per-area coalescer: the first signal of an idle area leaves at once, further ones within
-`cluster.signal_coalesce_window` leave as one batch, a batch above 1 KiB becomes a coarse signal. Subscribers on the same replica get the batch directly. Without Valkey the signal is dropped and counted
+`cluster.signal_coalesce_window` leave as one batch, which is sent as several messages of under 1 KiB when it needs them; only a signal without a payload makes it
+coarse (`encodeSignal`, [Q-ARCH-1299](../spec/architecture.md#q-arch-1299--a-batch-of-signals-too-large-for-one-message-is-sent-as-several)). Subscribers on the same replica get the batch directly. Without Valkey the signal is dropped and counted
 (`quader_cluster_signals_dropped_total{area}`); every consumer polls.
 
 ## Replica registry

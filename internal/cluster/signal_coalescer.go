@@ -16,18 +16,20 @@ import (
 )
 
 // SignalHandler receives the payloads of one delivery of a signal area. coarse
-// is true when the publisher had more payloads than fit into one message (or
-// none to name); the consumer then treats the signal as "something happened".
+// is true when the publisher had a signal without a payload, or a payload too long
+// for a message; the consumer then treats the signal as "something happened".
 type SignalHandler func(payloads []string, coarse bool)
 
-// maxSignalPayloads and the 1 KiB cap bound a batch (R-ARCH-018).
+// signalBodyLimit bounds one message of a signal area under the 1 KiB cap of
+// R-ARCH-018; a batch above it is sent as several messages (Q-ARCH-1299).
 const signalBodyLimit = kv.MaxValueSize - 64
 
 // Signals is the post-commit signal path of R-ARCH-018 for the signal areas.
 // A rollback never reaches it, because publication is an After hook of the
-// writing transaction. The coalescer sends at most one message per area per
-// cluster.signal_coalesce_window and batches the payloads; the first signal of
-// an idle area leaves at once, so the wake-up costs no window.
+// writing transaction. The coalescer sends at most one batch per area per
+// cluster.signal_coalesce_window; the first signal of an idle area leaves at
+// once, so the wake-up costs no window. A batch that does not fit into one
+// message leaves as several, in the same send.
 //
 // Delivery is at most once, and local subscribers of the same replica get the
 // batch directly. Every consumer must stay correct without a signal.
@@ -236,7 +238,7 @@ func (s *Signals) flush(a *signalArea) {
 		}
 		return
 	}
-	body, err := encodeSignal(payloads, coarse)
+	bodies, err := encodeSignal(payloads, coarse)
 	if err != nil {
 		s.log.Warn("signal not published", "area", a.name, "error", err)
 		return
@@ -244,15 +246,22 @@ func (s *Signals) flush(a *signalArea) {
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		if err := s.bus.PublishSignal(ctx, a.name, body); err != nil {
-			s.m.dropped.WithLabelValues(a.name).Inc()
-			s.bus.CountDegraded(kv.MechanismSignal)
-			return
+		for _, body := range bodies {
+			s.publishSignal(a.name, body)
 		}
-		s.m.published.WithLabelValues(a.name).Inc()
 	}()
+}
+
+// publishSignal sends one message of an area and counts it.
+func (s *Signals) publishSignal(area, body string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := s.bus.PublishSignal(ctx, area, body); err != nil {
+		s.m.dropped.WithLabelValues(area).Inc()
+		s.bus.CountDegraded(kv.MechanismSignal)
+		return
+	}
+	s.m.published.WithLabelValues(area).Inc()
 }
 
 type signalMessage struct {
@@ -260,17 +269,61 @@ type signalMessage struct {
 	C bool     `json:"c,omitempty"`
 }
 
-// encodeSignal renders a batch. A batch that does not fit into one message
-// becomes a coarse one: the consumer polls (or wakes) without a payload.
-func encodeSignal(payloads []string, coarse bool) (string, error) {
-	b, err := json.Marshal(signalMessage{P: payloads, C: coarse})
-	if err != nil {
-		return "", err
+// coarseSignal is the message that names nothing: the consumer acts as for
+// every payload it could have named.
+const coarseSignal = `{"c":true}`
+
+// encodeSignal renders a batch as messages of at most signalBodyLimit bytes, in
+// the payloads' order; a payload is in exactly one of them (Q-ARCH-1299). A coarse
+// batch, a signal published without a payload, is the one coarse message, which
+// stands for its payloads as well; so is a batch with a payload too long for a
+// message of its own.
+func encodeSignal(payloads []string, coarse bool) ([]string, error) {
+	if coarse {
+		return []string{coarseSignal}, nil
 	}
-	if len(b) > signalBodyLimit {
-		b, err = json.Marshal(signalMessage{C: true})
+	const frame = len(`{"p":[]}`)
+	var (
+		bodies []string
+		chunk  []string
+		size   = frame
+	)
+	emit := func() error {
+		b, err := json.Marshal(signalMessage{P: chunk})
+		if err != nil {
+			return err
+		}
+		bodies = append(bodies, string(b))
+		chunk, size = nil, frame
+		return nil
 	}
-	return string(b), err
+	for _, p := range payloads {
+		q, err := json.Marshal(p)
+		if err != nil {
+			return nil, err
+		}
+		if frame+len(q) > signalBodyLimit {
+			return []string{coarseSignal}, nil
+		}
+		grow := len(q)
+		if len(chunk) > 0 {
+			grow++ // the comma
+		}
+		if size+grow > signalBodyLimit {
+			if err := emit(); err != nil {
+				return nil, err
+			}
+			grow = len(q)
+		}
+		chunk = append(chunk, p)
+		size += grow
+	}
+	if len(chunk) > 0 {
+		if err := emit(); err != nil {
+			return nil, err
+		}
+	}
+	return bodies, nil
 }
 
 // receive handles a message from the bus. Messages published by this replica

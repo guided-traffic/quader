@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -163,14 +164,43 @@ func TestSignals(t *testing.T) {
 			t.Fatal("no delivery")
 		}
 	})
-	t.Run("R-ARCH-018 a batch above 1 KiB becomes a coarse signal", func(t *testing.T) {
+	t.Run("R-ARCH-018 a batch above 1 KiB is sent as several messages, each payload in one of them", func(t *testing.T) {
 		var big []string
 		for i := range 100 {
 			big = append(big, fmt.Sprintf("a-rather-long-queue-payload-%03d", i))
 		}
-		body, err := encodeSignal(big, false)
-		if err != nil || len(body) > kv.MaxValueSize || !strings.Contains(body, `"c":true`) {
-			t.Fatalf("body = %q, %v", body, err)
+		bodies, err := encodeSignal(big, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, body := range bodies {
+			var m signalMessage
+			if len(body) > signalBodyLimit || json.Unmarshal([]byte(body), &m) != nil || m.C {
+				t.Fatalf("message %q of %d bytes", body, len(body))
+			}
+			got = append(got, m.P...)
+		}
+		if len(bodies) < 2 || !slices.Equal(got, big) {
+			t.Fatalf("%d messages carry %d of %d payloads", len(bodies), len(got), len(big))
+		}
+	})
+	t.Run("R-ARCH-018 coarse stays for a signal without a payload and for a payload too long for a message", func(t *testing.T) {
+		for _, c := range []struct {
+			name     string
+			payloads []string
+			coarse   bool
+		}{
+			{"a signal without a payload beside payloads", []string{"default", "index"}, true},
+			{"a payload above the limit", []string{"default", strings.Repeat("x", signalBodyLimit)}, false},
+		} {
+			bodies, err := encodeSignal(c.payloads, c.coarse)
+			if err != nil || len(bodies) != 1 || bodies[0] != `{"c":true}` {
+				t.Errorf("%s: %q, %v", c.name, bodies, err)
+			}
+		}
+		if bodies, err := encodeSignal(nil, false); err != nil || len(bodies) != 0 {
+			t.Errorf("an empty batch: %q, %v", bodies, err)
 		}
 	})
 	t.Run("R-ARCH-018 only registered signal areas are accepted", func(t *testing.T) {

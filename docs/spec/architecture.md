@@ -5100,8 +5100,10 @@ leaves:
   clients (`mirror_yield`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-055) and a client's take-over of a background
   fetch on another replica (`flight_takeover`, R-REPO-078). They write nothing to PostgreSQL.
   - After commit, the signal goes to the replica's coalescer; a rollback drops it. The coalescer
-    publishes at most one message per area per `cluster.signal_coalesce_window` on
-    `quader:<ks>:sig:v1:<area>`, batching the payloads.
+    publishes at most one batch per area per `cluster.signal_coalesce_window` on
+    `quader:<ks>:sig:v1:<area>`. A batch is sent as as many messages of at most 960 bytes as its payloads need, each payload in one
+    of them; a signal without a payload, or a payload too long for a message, makes the batch one coarse message, which the consumer
+    reads as every payload it could have named ([Q-ARCH-1299](#q-arch-1299--a-batch-of-signals-too-large-for-one-message-is-sent-as-several)).
   - Delivery is at most once ([Pub/Sub](https://valkey.io/topics/pubsub/)). Every consumer of a
     signal area MUST stay correct without the signal, through self-validating keys, `SafetyTTL` or
     its own polling (`jobs.poll_interval`, the lock poll of R-ARCH-033). While Valkey is
@@ -5194,7 +5196,7 @@ The owning page may move one of its areas to the other class. Until it does, thi
 | `upstream_state` | [repositories-and-proxy.md](repositories-and-proxy.md) | change | Circuit state, the global offline switch (R-REPO-031) and the reload of one repository's gone packages (R-REPO-029). Moved from the hot-path class: its transitions are rare, and R-REPO-029's 2 s bound then holds without Valkey. |
 | `metadata_changed` | [repositories-and-proxy.md](repositories-and-proxy.md) | signal | Early merged-metadata eviction after a remote refresh; R-ARCH-015's `rev_seq` check keeps local members exact without it |
 | `mirror_yield` | [repositories-and-proxy.md](repositories-and-proxy.md) (R-REPO-055) | signal | A client fetch of a remote repository waits for a fetch slot: every process that runs background fetches of it (a mirror's pass) pre-empts those no follower of its own joined and starts none for 30 s. The payload is the repository's numeric id; a replica raises it at most once a second per repository. A lost signal costs only the early yield: the pass keeps within its share (Q-ARCH-286, Q-ARCH-309). |
-| `flight_takeover` | [repositories-and-proxy.md](repositories-and-proxy.md) (R-REPO-078) | signal | A client's request finds the flight of its artifact held by a background fetch of another process: that process pre-empts the fetch while its exchange runs and releases the flight; no yield window. The payload is the flight's key (64 hex digits); a replica raises it at most once a second per flight, and a coarse batch pre-empts every background fetch in its exchange. A lost signal leaves the client waiting for the flight (R-REPO-026, Q-REPO-604). |
+| `flight_takeover` | [repositories-and-proxy.md](repositories-and-proxy.md) (R-REPO-078) | signal | A client's request finds the flight of its artifact held by a background fetch of another process: that process pre-empts the fetch while its exchange runs and releases the flight; no yield window. The payload is the flight's key (64 hex digits); a replica raises it at most once a second per flight. A burst reaches the holder key by key in several messages; only a coarse message, which no replica sends in this area, would pre-empt every background fetch in its exchange. A lost signal leaves the client waiting for the flight (R-REPO-026, Q-REPO-604). |
 | `support`, `webhooks` | [operations-and-observability.md](operations-and-observability.md) | change | Support bundles, webhook configuration. The read-only mode and the banner travel in the area `cache` with the kind `system_state` ([Q-OPS-207](operations-and-observability.md#q-ops-207--the-banner-and-the-maintenance-mode-propagate-through-the-change-area-cache-and-no-migration-adds-an-area)), the log-level override with the kind `log_levels` ([Q-OPS-482](operations-and-observability.md#q-ops-482--the-override-travels-in-the-area-cache-and-its-expiry-is-the-databases-time)), the flush of every in-process cache with the kind `flush` ([Q-OPS-483](operations-and-observability.md#q-ops-483--a-flush-entry-carries-an-id-and-a-resynchronised-area-cache-flushes-every-cache)) |
 | `events` | [operations-and-observability.md](operations-and-observability.md) | signal | Outbox dispatch wake-up (R-OPS-035, P1); outbox rows are written in publish and cache-fill transactions, and a five-second poll covers lost signals |
 | `deliveries` | [operations-and-observability.md](operations-and-observability.md) | signal | Wakes the delivery-log follow stream (R-OPS-044, P1); the payload carries delivery record IDs. The stream's own poll covers lost signals ([api-and-ui.md](api-and-ui.md) R-API-051). |
@@ -16322,6 +16324,40 @@ in the spec:** R-ARCH-027 (the database budget and its criteria). Code: migratio
 [00282_live_item_by_part](../../internal/meta/postgres/migrations/00282_live_item_by_part.sql); `q.GetLiveItem` is unchanged. Test:
 `TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps` (integration, `postgres`) holds the item's statement to one generic plan and a
 call to the tables of its own kind. [ADR-614](../decisions.md#adr-614--the-item-lookup-runs-only-the-statements-its-call-asks-for).
+
+### Q-ARCH-1299 · A batch of signals too large for one message is sent as several
+
+Status: **Decided by the development agent on 2026-12-15**, building package LO-8 — selected from the options below; it stands until
+the owner objects.
+
+Context: a message of a signal area holds at most 960 bytes (`signalBodyLimit`, 1 KiB less 64). A batch above it was sent as one coarse
+message, and a coarse message makes every consumer act on everything it could have been named. A flight's key is 67 bytes of JSON with
+its comma, so 14 fit and a 15th made the batch coarse (measured on the code before the change: 14 keys 945 bytes, 15 and 40 keys
+`{"c":true}`). What a coarse batch cost, per signal area (a payload's size with its comma):
+
+| Area | A coarse message at the consumer | A payload in JSON |
+|---|---|---|
+| `flight_takeover` | pre-empts every background fetch of the process in its exchange, not the one a client takes over | 67 bytes |
+| `mirror_yield` | opens the 30 s yield window for every repository of the process | 4–22 bytes |
+| `metadata_changed` | flushes the whole merged-metadata cache (a remote's refresh or an npm document drop names one package each) | 69–87 bytes |
+| `malware_verdict`, `signature_verdict` | wakes every waiting download, which reads its row again | 67 bytes |
+| `jobs`, `vuln_findings`, `bastion_base_url` | the same wake-up as a payload: their consumers ignore the payloads | a few bytes |
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) As it was | Over 960 bytes, one coarse message | One message per window | A burst of 15 take-overs within one window pre-empts every background download of the holder |
+| (b) A batch is sent as several messages, each within the limit; coarse only for a signal without a payload or a payload too long for a message (chosen) | `encodeSignal` fills a message to the limit and starts the next | Every consumer acts on what was named; no consumer changes, since its handler takes one message's payloads and the batch holds each payload once | A burst costs one message per about 10 to 240 payloads instead of one |
+| (c) As (b) up to a number of messages a batch, coarse beyond | A cap, 16 messages say | Bounds the messages of a window | The cap is a number without a measurement behind it; past it the old harm returns |
+| (d) A larger limit | Raise `kv.MaxValueSize` for signals | One message | The bound moves; Valkey's small-value rule (R-ARCH-030) holds for every key and channel |
+
+**Choice:** (b). **Rationale:** each payload comes from a commit or a client's request, and a message carries 10 or more of them, so the
+messages of a window stay a fraction of the work that raised them; a cap (c) protects nothing that work does not already bound. Coarse is
+left for what has nothing to split: of the signal areas, only `vuln_findings` publishes a signal without a payload (a write of findings
+that names no one repository); no area's payload comes near 960 bytes. The messages of one batch are published in order from one
+goroutine; a lost one costs its payloads alone. **Applied in the spec:** R-ARCH-018 (the signal areas, the row `flight_takeover`),
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-078 rule 1. Code: `encodeSignal` and `flush` of
+[signal_coalescer.go](../../internal/cluster/signal_coalescer.go). Tests: `TestR_REPO_078_ABurstOfTakeOversIsSentKeyByKeyInSeveralMessages`,
+the subtests of `TestSignals` on a batch above 1 KiB and on what stays coarse (unit, `internal/cluster`).
 
 ## What this does not cover
 
