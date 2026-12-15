@@ -50,7 +50,9 @@ RUN npm ci --loglevel=http && QUADER_UI_BUNDLE_MARK="$UI_BUNDLE_MARK" npm run bu
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS source
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
+# A module proxy that closes one connection (release v0.305.0, run 49448979550: proxy.golang.org sent GOAWAY while go-rpmdb was
+# read) fails a release that a second try passes: the download is tried three times, ten seconds apart.
+RUN for _ in 1 2 3; do go mod download && exit 0; sleep 10; done; exit 1
 COPY . .
 COPY --from=web /src/internal/webui/dist/ internal/webui/dist/
 COPY --from=web /src/internal/bastion/gui/dist/ internal/bastion/gui/dist/
@@ -77,7 +79,7 @@ ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /src/cmd/quader-grype
 COPY cmd/quader-grype/go.mod cmd/quader-grype/go.sum ./
-RUN go mod download
+RUN for _ in 1 2 3; do go mod download && exit 0; sleep 10; done; exit 1
 COPY cmd/quader-grype/ ./
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false -ldflags "-s -w" -o /out/quader-grype .
 
