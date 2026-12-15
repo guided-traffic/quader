@@ -22,6 +22,8 @@ const (
 	SourceKEV = "kev"
 	// SourceEOL is the end-of-life data of the runtimes (R-VULN-056); its ecosystem is "".
 	SourceEOL = "eol"
+	// SourceEPSS is the EPSS scores (R-VULN-030); its ecosystem is "".
+	SourceEPSS = "epss"
 )
 
 // State values of vuln_source_state.state.

@@ -40,6 +40,7 @@ const (
 	KindEcosystems = "ecosystems"
 	KindKEV        = "kev"
 	KindEOL        = "eol"
+	KindEPSS       = "epss"
 	KindOther      = "other"
 )
 

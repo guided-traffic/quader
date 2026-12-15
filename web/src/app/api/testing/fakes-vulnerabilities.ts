@@ -3,6 +3,7 @@ import { VULNERABILITY_DATABASE_READ } from '../../core/vulnerability-database';
 import { Page, PageFetcher } from '../pagination';
 import { ApiError } from '../problem';
 import { Versioned } from '../repositories-api';
+import { Schema } from '../types';
 import {
   FindingFilters,
   ScopeFilters,
@@ -12,6 +13,7 @@ import {
   VulnerabilityAdvisory,
   VulnerabilityAdvisoryDetail,
   VulnerabilityDatabase,
+  VulnerabilityEpssSource,
   VulnerabilityFinding,
   VulnerabilityFindingDetail,
   VulnerabilityFindingPatch,
@@ -107,8 +109,9 @@ export function sampleAdvisory(over: Partial<VulnerabilityAdvisory> = {}): Vulne
   };
 }
 
+// The findings of a CVE carry its EPSS score, which the fake answers only while its source is on (epssSource).
 const SEED: readonly VulnerabilityFinding[] = [
-  sampleFinding(),
+  sampleFinding({ epss: 0.94512, epssPercentile: 0.99987 }),
   sampleFinding({
     id: FINDING_LEFTPAD,
     package: 'left-pad',
@@ -165,6 +168,8 @@ const SEED: readonly VulnerabilityFinding[] = [
     advisory: 'GHSA-35jh-r3h4-6jhm',
     aliases: ['CVE-2021-23337'],
     summary: 'Command Injection in lodash',
+    epss: 0.0118,
+    epssPercentile: 0.78037,
     severity: 'low',
     cvss: { version: '3.1', score: 3.1, vector: 'CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:L/I:N/A:N' },
     fixedVersions: ['4.17.21'],
@@ -195,6 +200,14 @@ const OPEN = new Set(['needs_triage', 'confirmed', 'blocked']);
 
 function zero(): { -readonly [K in keyof VulnerabilitySeverityCounts]: number } {
   return { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 };
+}
+
+/** A finding as the API answers it while the source epss is off: without a score (R-VULN-030). */
+function withoutEpss(f: VulnerabilityFinding): VulnerabilityFinding {
+  const rest = { ...f };
+  delete rest.epss;
+  delete rest.epssPercentile;
+  return rest;
 }
 
 export class FakeVulnerabilitiesApi extends VulnerabilitiesApi {
@@ -238,7 +251,13 @@ export class FakeVulnerabilitiesApi extends VulnerabilitiesApi {
     sampleSource({ ecosystem: 'NuGet' }),
     sampleSource({ source: 'eol', ecosystem: '', records: 25 }),
     sampleSource({ source: 'kev', ecosystem: '' }),
+    sampleSource({ source: 'epss', ecosystem: '', mode: 'off', state: 'empty', syncedAt: null, fullSyncedAt: null, records: 0, unevaluable: 0 }),
   ];
+  /**
+   * The source of the EPSS scores while the source is on (R-VULN-030): the list and the finding name it, and the list takes its filter and
+   * sort; null, the default, is the source off, whose filter and sort the fake refuses with 400 as the API does (Q-VULN-373).
+   */
+  epssSource: VulnerabilityEpssSource | null = null;
   /** The history of a finding the fake keeps, by id. */
   private readonly revisions = new Map<string, number>();
   private readonly comments = new Map<string, string>();
@@ -280,6 +299,7 @@ export class FakeVulnerabilitiesApi extends VulnerabilitiesApi {
         (!f.severity?.length || f.severity.includes(x.severity)) &&
         (!f.kind || x.kind === f.kind) &&
         (f.knownExploited === undefined || x.knownExploited === f.knownExploited) &&
+        (f.epssFrom === undefined || (x.epss !== undefined && x.epss >= f.epssFrom)) &&
         (f.fixAvailable === undefined || x.fixAvailable === f.fixAvailable) &&
         (f.blocked === undefined || x.blocked === f.blocked) &&
         (!f.blockReason || x.blockReason === f.blockReason) &&
@@ -298,6 +318,8 @@ export class FakeVulnerabilitiesApi extends VulnerabilitiesApi {
           return a.package.localeCompare(b.package);
         case 'advisory':
           return a.advisory.localeCompare(b.advisory);
+        case 'epss':
+          return (a.epss ?? -1) - (b.epss ?? -1);
         default:
           return (STATUS_RANK[a.status] ?? 0) - (STATUS_RANK[b.status] ?? 0);
       }
@@ -309,11 +331,14 @@ export class FakeVulnerabilitiesApi extends VulnerabilitiesApi {
     return async (cursor, limit): Promise<Page<VulnerabilityFinding>> => {
       if (this.listFailure) throw this.listFailure;
       this.listed.push(filters);
-      const all = this.visible(filters);
+      if (!this.epssSource && (filters.epssFrom !== undefined || filters.sort?.replace('-', '') === 'epss')) throw problem(400, 'invalid_parameter');
+      const all = this.visible(filters).map((x) => (this.epssSource ? x : withoutEpss(x)));
       const start = cursor === null ? 0 : Number(cursor);
       const size = Math.min(limit, this.pageSize);
       const items = all.slice(start, start + size);
-      return { items, nextCursor: start + size < all.length ? String(start + size) : null };
+      const page: Schema<'VulnerabilityFindingList'> = { items, nextCursor: start + size < all.length ? String(start + size) : null };
+      if (this.epssSource) page.epssSource = this.epssSource;
+      return page;
     };
   }
 
@@ -327,7 +352,8 @@ export class FakeVulnerabilitiesApi extends VulnerabilitiesApi {
     const advisory = this.advisories.get(`${f.format === 'npm' ? 'npm' : 'NuGet'}/${f.advisory}`) ?? sampleAdvisory({ id: f.advisory, summary: f.summary, ecosystem: f.format === 'npm' ? 'npm' : 'NuGet' });
     const by = this.blockedBy.get(f.id);
     return {
-      finding: f,
+      finding: this.epssSource ? f : withoutEpss(f),
+      ...(this.epssSource ? { epssSource: this.epssSource } : {}),
       advisory,
       virtualRepositories: f.repository === 'web/npm-remote' ? ['web/npm-all'] : [],
       blockedBy:
@@ -537,6 +563,18 @@ export class FakeVulnerabilitiesApi extends VulnerabilitiesApi {
     if (given) return given;
     throw problem(503, 'unavailable');
   }
+}
+
+/** The source of the EPSS scores as a list and a finding name it while the source is on (R-VULN-030). */
+export function sampleEpssSource(over: Partial<VulnerabilityEpssSource> = {}): VulnerabilityEpssSource {
+  return {
+    name: 'EPSS by FIRST',
+    url: 'https://www.first.org/epss',
+    attribution: 'Exploit Prediction Scoring System (EPSS) by FIRST, https://www.first.org/epss',
+    modelVersion: 'v2025.03.14',
+    scoreDate: '2026-12-14',
+    ...over,
+  };
 }
 
 export function sampleSource(over: Partial<VulnerabilitySourceState> = {}): VulnerabilitySourceState {

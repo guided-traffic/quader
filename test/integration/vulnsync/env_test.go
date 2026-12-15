@@ -30,6 +30,7 @@ const (
 	taskOSVFull = "vuln-sync-osv-full"
 	taskKEV     = "vuln-sync-kev"
 	taskEOL     = "vuln-sync-eol"
+	taskEPSS    = "vuln-sync-epss"
 	mirrorRepo  = "vuln-mirror"
 
 	// mirrorName is the qualified name the configuration takes (R-VULN-025).
@@ -94,6 +95,7 @@ func newEnv(t *testing.T, o options) *env {
 		"QUADER_VULNERABILITIES_SOURCES_OSV_BASE_URL=" + srv.URL + "/",
 		"QUADER_VULNERABILITIES_SOURCES_KEV_URL=" + srv.URL + kevPathName,
 		"QUADER_VULNERABILITIES_SOURCES_EOL_URL=" + srv.URL + osvstub.EOLPath,
+		"QUADER_VULNERABILITIES_SOURCES_EPSS_URL=" + srv.URL + osvstub.EPSSPath,
 		"QUADER_CLUSTER_EPOCH_POLL_INTERVAL=500ms", "QUADER_JOBS_POLL_INTERVAL=200ms",
 		// The sync kinds run on the maintenance queue and the evaluation on the default queue: with no worker on the default
 		// queue the evaluation's jobs stay queued, so that the tests see what the sync leaves for the evaluation (the pending

@@ -43,7 +43,7 @@ config:
     database:
       source: repository
       repository: e2e/clamav-db
-  # The four scheduled syncs are off: the tests start every sync through the task API, and a scheduled one that fires inside a
+  # The scheduled syncs are off: the tests start every sync through the task API, and a scheduled one that fires inside a
   # test's window is a request to the test advisory source that no test caused (the KEV sync fires at minute 41 of hours 0, 6, 12
   # and 18 UTC, the OSV sync every 15 minutes). A disabled task still runs when it is triggered.
   maintenance:
@@ -52,6 +52,7 @@ config:
       vuln-sync-osv-full: {enabled: false, schedule: "17 3 * * 0"}
       vuln-sync-kev: {enabled: false, schedule: "41 */6 * * *"}
       vuln-sync-eol: {enabled: false, schedule: "29 */6 * * *"}
+      vuln-sync-epss: {enabled: false, schedule: "37 */6 * * *"}
 worker:
   pools:
     # A worker of the pool is released 14 s after SIGTERM with this grace period (grace - 5 s of margin - 11 s, internal/app/shutdown.go),

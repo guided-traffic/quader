@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"html"
+	"math"
 	"net/http"
 	"regexp"
 	"slices"
@@ -24,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
+	"github.com/guided-traffic/quader/internal/vuln/osv"
 	"github.com/guided-traffic/quader/internal/vuln/report"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 	"github.com/guided-traffic/quader/internal/vuln/triage"
@@ -95,14 +97,14 @@ func (s *Server) vulnPublicReport(r *http.Request) (*report.Service, error) {
 func findingFilters() []string {
 	return []string{
 		"project", "repository", "format", "package", "packagePrefix", "version", "advisory", "severity", "status", "kind",
-		"knownExploited", "fixAvailable", "blocked", "blockReason", "detectedFrom", "detectedTo", "q",
+		"knownExploited", "epssFrom", "fixAvailable", "blocked", "blockReason", "detectedFrom", "detectedTo", "q",
 	}
 }
 
 func findingListSpec() ListSpec {
 	return ListSpec{
 		Filters:     findingFilters(),
-		Sorts:       []string{"severity", "detectedAt", "package", "advisory", "status"},
+		Sorts:       []string{"severity", "detectedAt", "package", "advisory", "status", "epss"},
 		DefaultSort: "-severity",
 	}
 }
@@ -153,13 +155,17 @@ func severityNames() []string {
 }
 
 // findingFilter reads the filters of the list and the export (R-VULN-020). A virtual repository in the repository filter
-// stands for its members; the scope then narrows them to what the caller can read.
-func findingFilter(lq ListQuery, sn *report.Snapshot, caller report.Caller) (store.Filter, error) {
+// stands for its members; the scope then narrows them to what the caller can read. epss says that the source epss is on: while it is
+// off the filter epssFrom and the sort by the score answer 400 (R-VULN-030, Q-VULN-373).
+func findingFilter(lq ListQuery, sn *report.Snapshot, caller report.Caller, epss bool) (store.Filter, error) {
 	f := store.Filter{
 		Formats: splitValues(lq.Filter["format"]), Packages: splitValues(lq.Filter["package"]), PackagePrefix: lq.First("packagePrefix"),
 		Versions: splitValues(lq.Filter["version"]), Advisory: lq.First("advisory"), Q: lq.First("q"),
 	}
 	var err error
+	if f.EPSSFrom, err = epssFrom(lq, epss); err != nil {
+		return f, err
+	}
 	if f.Repos, f.HasRepos, err = findingRepos(lq, sn, caller); err != nil {
 		return f, err
 	}
@@ -235,6 +241,64 @@ func findingRepos(lq ListQuery, sn *report.Snapshot, caller report.Caller) (ids 
 
 func findingOrder(lq ListQuery) store.Order { return store.Order{Sort: lq.Sort, Desc: lq.Desc} }
 
+// epssOff is the answer to epssFrom and to the sort by the score while the source epss is off (Q-VULN-373).
+func epssOff(name string) error {
+	return badParam(name, "needs the exploit-probability source EPSS, which this installation has off (vulnerabilities.sources.epss.mode)")
+}
+
+// epssFrom reads the filter epssFrom, a probability from 0 to 1, in the 1/100,000 the scores are stored in, and refuses it and the sort by
+// the score while the source is off.
+func epssFrom(lq ListQuery, on bool) (*int32, error) {
+	if !on && lq.Sort == "epss" {
+		return nil, epssOff("sort")
+	}
+	vals := lq.Filter["epssFrom"]
+	if len(vals) == 0 || vals[0] == "" {
+		return nil, nil
+	}
+	if !on {
+		return nil, epssOff("epssFrom")
+	}
+	if len(vals) > 1 {
+		return nil, badParam("epssFrom", "is given once")
+	}
+	v, err := strconv.ParseFloat(vals[0], 64)
+	if err != nil || math.IsNaN(v) || v < 0 || v > 1 {
+		return nil, badParam("epssFrom", "must be a probability from 0 to 1, for example 0.1")
+	}
+	n := int32(math.Round(v * osv.EPSSScale))
+	return &n, nil
+}
+
+// withEPSS adds the finding's EPSS score and percentile (R-VULN-030) to the finding of an answer that names their source: the list, the
+// detail. Other answers that embed findings carry no score.
+func withEPSS(out *gen.VulnerabilityFinding, f report.Finding) {
+	if f.EPSS < 0 {
+		return
+	}
+	e, p := float32(f.EPSS)/osv.EPSSScale, float32(max(f.EPSSPercentile, 0))/osv.EPSSScale
+	out.Epss, out.EpssPercentile = &e, &p
+}
+
+// toEPSSSource is the attribution of the scores in an answer (Q-VULN-373); nil while the source is off.
+func toEPSSSource(e *report.EPSSInfo) *gen.VulnerabilityEpssSource {
+	if e == nil {
+		return nil
+	}
+	out := &gen.VulnerabilityEpssSource{Name: e.Name, Url: e.URL, Attribution: e.Attribution, ScoreDate: toDate(e.ScoreDate)}
+	if e.ModelVersion != "" {
+		m := e.ModelVersion
+		out.ModelVersion = &m
+	}
+	return out
+}
+
+// findingListPage is the answer of the list: the page and, while the source epss is on, the attribution of the scores.
+type findingListPage struct {
+	Page[gen.VulnerabilityFinding]
+	EPSSSource *gen.VulnerabilityEpssSource `json:"epssSource,omitempty"`
+}
+
 func toFinding(f report.Finding) gen.VulnerabilityFinding {
 	out := gen.VulnerabilityFinding{
 		Id: parseUUID(f.ID), Project: projectOf(f.Repository), Repository: f.Repository, Format: f.Format, Ecosystem: f.Ecosystem, Package: f.Package, Version: f.Version, Advisory: f.Advisory,
@@ -308,7 +372,7 @@ func (s *Server) ListVulnerabilityFindings(w http.ResponseWriter, r *http.Reques
 	ctx, sn, caller, err := s.vulnRequest(r, rep)
 	var f store.Filter
 	if err == nil {
-		f, err = findingFilter(lq, sn, caller)
+		f, err = findingFilter(lq, sn, caller, rep.EPSSOn())
 	}
 	var after *store.After
 	if err == nil && lq.After != nil {
@@ -325,11 +389,23 @@ func (s *Server) ListVulnerabilityFindings(w http.ResponseWriter, r *http.Reques
 	if err == nil {
 		rows, err = rep.List(ctx, sc, f, findingOrder(lq), after, lq.FetchLimit())
 	}
+	var epss *report.EPSSInfo
+	if err == nil {
+		epss, err = rep.EPSS(ctx)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	WritePage(w, r, MapPage(NewPage(lq, rows, findingKey), toFinding))
+	page := findingListPage{Page: MapPage(NewPage(lq, rows, findingKey), func(f report.Finding) gen.VulnerabilityFinding {
+		out := toFinding(f)
+		withEPSS(&out, f)
+		return out
+	}), EPSSSource: toEPSSSource(epss)}
+	if page.NextCursor != nil {
+		w.Header().Set("Link", "<"+nextURL(r, *page.NextCursor)+`>; rel="next"`)
+	}
+	writeJSON(w, r, http.StatusOK, page)
 }
 
 // GetVulnerabilityFinding implements GET /api/v1/vulnerabilities/findings/{id}.
@@ -339,16 +415,22 @@ func (s *Server) GetVulnerabilityFinding(w http.ResponseWriter, r *http.Request,
 		httpserver.Problem(w, r, err)
 		return
 	}
-	_, d, err := s.findingDetail(r, rep, id)
+	ctx, d, err := s.findingDetail(r, rep, id)
+	var epss *report.EPSSInfo
+	if err == nil {
+		epss, err = rep.EPSS(ctx)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	if NotModified(w, r, ETag(d.Finding.Revision, "")) {
+	// The EPSS score changes with every day's file and not with the finding's revision, the ETag: while the source is on a conditional
+	// read is answered whole (R-VULN-030).
+	if epss == nil && NotModified(w, r, ETag(d.Finding.Revision, "")) {
 		return
 	}
 	SetETag(w, d.Finding.Revision, "")
-	writeJSON(w, r, http.StatusOK, s.toDetail(d))
+	writeJSON(w, r, http.StatusOK, s.toDetail(d, epss))
 }
 
 func findingNotFound() error {
@@ -372,11 +454,12 @@ func (s *Server) findingDetail(r *http.Request, rep *report.Service, id string) 
 	return ctx, d, err
 }
 
-func (s *Server) toDetail(d report.Detail) gen.VulnerabilityFindingDetail {
+func (s *Server) toDetail(d report.Detail, epss *report.EPSSInfo) gen.VulnerabilityFindingDetail {
 	f := toFinding(d.Finding)
+	withEPSS(&f, d.Finding)
 	out := gen.VulnerabilityFindingDetail{
 		Finding: f, Advisory: s.toAdvisory(d.Advisory), VirtualRepositories: virtualTexts(d.VirtualRepositories),
-		History: make([]gen.VulnerabilityFindingEvent, 0, len(d.History)),
+		History: make([]gen.VulnerabilityFindingEvent, 0, len(d.History)), EpssSource: toEPSSSource(epss),
 	}
 	changed := d.Finding.StatusChangedAt
 	out.StatusChangedAt = &changed
@@ -605,8 +688,13 @@ func (s *Server) UpdateVulnerabilityFinding(w http.ResponseWriter, r *http.Reque
 		httpserver.Problem(w, r, err)
 		return
 	}
+	var epss *report.EPSSInfo
+	if epss, err = rep.EPSS(ctx); err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
 	SetETag(w, d.Finding.Revision, "")
-	writeJSON(w, r, http.StatusOK, s.toDetail(d))
+	writeJSON(w, r, http.StatusOK, s.toDetail(d, epss))
 }
 
 // setStatusBody is the body of POST /api/v1/vulnerabilities/findings/set-status (R-VULN-013).
@@ -793,7 +881,7 @@ func exportHeader() []string {
 	return []string{
 		"findingId", "status", "severity", "cvssScore", "cvssVersion", "kind", "knownExploited", "advisory", "aliases",
 		"summary", "format", "project", "repository", "package", "version", "fixAvailable", "fixedVersions", "blocked", "blockReason", "detectedAt",
-		"resolvedAt", "dismissalReason", "dismissedUntil",
+		"resolvedAt", "dismissalReason", "dismissedUntil", "epss", "epssPercentile",
 	}
 }
 
@@ -814,10 +902,15 @@ func exportRow(f report.Finding) []string {
 	if f.DismissedUntil != nil {
 		until = f.DismissedUntil.UTC().Format(time.RFC3339)
 	}
+	epss, pct := "", ""
+	if f.EPSS >= 0 {
+		epss, pct = strconv.FormatFloat(float64(f.EPSS)/osv.EPSSScale, 'f', 5, 64), strconv.FormatFloat(float64(max(f.EPSSPercentile, 0))/osv.EPSSScale, 'f', 5, 64)
+	}
 	row := []string{
 		f.ID, string(f.Status), string(f.Severity), score, f.CVSSVersion, string(f.Kind), strconv.FormatBool(f.KnownExploited),
 		f.Advisory, strings.Join(f.Aliases, " "), f.Summary, f.Format, projectOf(f.Repository), f.Repository, f.Package, f.Version, strconv.FormatBool(f.FixAvailable),
 		strings.Join(f.FixedVersions, " "), strconv.FormatBool(f.Blocked), reason, f.DetectedAt.UTC().Format(time.RFC3339), resolved, f.DismissalReason, until,
+		epss, pct,
 	}
 	for i, c := range row {
 		row[i] = csvSafe(c)
@@ -848,7 +941,7 @@ func (s *Server) ExportVulnerabilityFindings(w http.ResponseWriter, r *http.Requ
 	ctx, sn, caller, err := s.vulnRequest(r, rep)
 	var f store.Filter
 	if err == nil {
-		f, err = findingFilter(lq, sn, caller)
+		f, err = findingFilter(lq, sn, caller, rep.EPSSOn())
 	}
 	var sc report.Scope
 	if err == nil {

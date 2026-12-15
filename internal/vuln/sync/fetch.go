@@ -462,8 +462,8 @@ func (s *Service) newPartTimer(f func()) partTimer {
 }
 
 // fetchDocument reads a document with the conditional header and a size bound; notModified is true for a 304.
-func (s *Service) fetchDocument(ctx context.Context, rawURL, ifNoneMatch string, max int64) (body []byte, etag string, notModified bool, err error) {
-	hdr := []string{"Accept", "application/json"}
+func (s *Service) fetchDocument(ctx context.Context, rawURL, accept, ifNoneMatch string, max int64) (body []byte, etag string, notModified bool, err error) {
+	hdr := []string{"Accept", accept}
 	if ifNoneMatch != "" {
 		hdr = append(hdr, "If-None-Match", ifNoneMatch)
 	}

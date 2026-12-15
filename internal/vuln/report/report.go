@@ -42,10 +42,11 @@ type Config struct {
 	ExportMaxRows int
 	// PublicUpstreams is vulnerabilities.matching.public_upstreams: per format ID the hosts of the public registries.
 	PublicUpstreams map[string][]string
-	// OSVMode, KEVMode and EOLMode are the modes of the sources (online, repository, off).
-	OSVMode, KEVMode, EOLMode string
-	// OSVRepository, KEVRepository and EOLRepository are the mirror repositories of the mode repository.
-	OSVRepository, KEVRepository, EOLRepository string
+	// OSVMode, KEVMode, EOLMode and EPSSMode are the modes of the sources (online, repository, off). While EPSSMode is not off (and
+	// the scanning is enabled) the findings carry their EPSS score and the list takes epssFrom and the sort by it (R-VULN-030).
+	OSVMode, KEVMode, EOLMode, EPSSMode string
+	// OSVRepository, KEVRepository, EOLRepository and EPSSRepository are the mirror repositories of the mode repository.
+	OSVRepository, KEVRepository, EOLRepository, EPSSRepository string
 	// Imports is the data the installation imports: the ecosystems of the OSV source and, while vulnerabilities.images.enabled, the one
 	// switch of the image scanning's database (R-VULN-044), that database. It is the value the gate decides by (Q-VULN-344).
 	Imports vuln.Imports
@@ -376,9 +377,11 @@ func (s *Service) policy(sn *Snapshot, id int64) vuln.Policy {
 	return r.VulnerabilityPolicy(s.cfg.Enabled, s.cfg.Enforcement)
 }
 
-// withPolicy adds the policy of every physical repository to the filter, for the statements that filter and count by block.
+// withPolicy adds the policy of every physical repository to the filter, for the statements that filter and count by block, and whether
+// the findings carry their EPSS score (R-VULN-030).
 func (s *Service) withPolicy(sn *Snapshot, f store.Filter) store.Filter {
 	f.EnabledRepos, f.MaliciousRepos = nil, nil
+	f.EPSS = s.EPSSOn()
 	for _, id := range sn.Topo.Physical() {
 		p := s.policy(sn, id)
 		if p.QueryEnforce() {

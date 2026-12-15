@@ -187,6 +187,11 @@ vulnerabilities:
     eol:
       mode: repository
       repository: platform/advisory-mirror
+    # The exploit probabilities (R-VULN-030), an operator's option the profile switches on: from the made-up EPSS file of the advisories'
+    # CVE aliases the seed uploads into the same mirror (web/e2e/renders/seed.ts syncExploitProbabilities), never from FIRST.
+    epss:
+      mode: repository
+      repository: platform/advisory-mirror
 $images
 $malware
 $repositories

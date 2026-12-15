@@ -23868,6 +23868,22 @@ without an index of its own. The reindex answered `405 not_applicable` for those
 
 **Choice:** (a). **Applied in the spec:** R-REPO-016, R-API-024's table.
 
+### Q-API-574 · A findings page names the source of its scores beside its items
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-17) — selected from the options below; it stands until the owner
+objects. Built: `findingListPage` of [vulnerabilities_api.go](../../internal/api/v1/vulnerabilities_api.go), the schemas
+`VulnerabilityFindingList` and `VulnerabilityEpssSource` of [openapi.yaml](../../api/openapi.yaml). The behaviour is
+[vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-373.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `epssSource` beside `items` and `nextCursor` on every page, absent while the source is off (chosen) | One member of the envelope | The list's reader learns whether scores are on from the answer it already reads; the attribution travels with the scores | The page envelope of R-API-010 has a member of its own here |
+| (b) The source on every finding | — | No envelope change | The same attribution on 50 items of a page |
+| (c) A read of its own (`GET /vulnerabilities/epss`) | — | The envelope stays R-API-010's | A second request for every list, and a list that names no source when it is not made |
+
+**Choice:** (a). **Applied in the spec:** R-API-010 is unchanged for every other list; [vulnerability-scanning.md](vulnerability-scanning.md)
+R-VULN-020, R-VULN-030.
+
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -38195,6 +38211,23 @@ of [issuer-form.ts](../../web/src/app/features/ci/issuer-form.ts).
 **Choice:** (a). Without a base URL the field stays empty and says to name the audiences, as the server then refuses an empty list; a failed
 read of the base URL leaves the field empty with the old hint, and the server fills its default. An API client that sends no
 `allowedAudiences` keeps the server's default.
+### Q-UI-2141 · The exploit probability is a line of the severity, a category of the drawer, and names its source
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-17) under the owner's rule "simple by default, details on demand"
+(2026-11-12); it stands until the owner objects. [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022, R-VULN-030. Built:
+[vulnerability-report.html](../../web/src/app/features/vulnerabilities/vulnerability-report.html),
+[vulnerability-finding.html](../../web/src/app/features/vulnerabilities/vulnerability-finding.html), `EpssSourceLine` of
+[vuln-parts.ts](../../web/src/app/features/vulnerabilities/vuln-parts.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) "EPSS 94.5 %" a line under the status in the severity cell, its percentile in the line's title and on the finding's page; the drawer's category **Exploit probability** with **At least, in percent** and **Highest exploit probability first**, each a chip; the line "Exploit probabilities: EPSS by FIRST, model …, scores of …" under the list and in the fact (chosen) | The list keeps its five columns at 1,024 px (Q-UI-999); the score is read with the severity it qualifies; the sort that has no column stands where the filters are | The sort is not a header's |
+| (b) A column **EPSS** | A header sorts it | A sixth column the list has no room for at 1,024 px, empty for every finding without a CVE |
+| (c) A marker beside **Known exploited** above a threshold | Short | A threshold the operator did not choose turns a probability into a verdict |
+
+**Choice:** (a). While the source is off the list answers no `epssSource` (Q-API-574): the category, the line and the attribution are absent,
+and nothing tells a plain user about a source the installation does not use; the advisory sources page names it with its setting.
+
 ### Q-UI-1708 · A list shows Vulnerabilities and Malware scan apart where it has the room and joined where it has not, each line naming its subject
 
 Status: **Decided by the owner on 2026-12-06**, in two answers. First, on the column **Security** of the Upstream registries' packages

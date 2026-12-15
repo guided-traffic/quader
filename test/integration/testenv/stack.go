@@ -99,7 +99,8 @@ const closedAddr = "127.0.0.1:1"
 // (mergeTasks), so it names only the tasks it changes.
 const stackTasks = `{"vuln-sync-osv":{"enabled":false,"schedule":"*/15 * * * *"},"vuln-sync-osv-full":{"enabled":false,"schedule":"17 3 * * 0"},` +
 	`"vuln-sync-kev":{"enabled":false,"schedule":"41 */6 * * *"},"vuln-sync-eol":{"enabled":false,"schedule":"29 */6 * * *"},` +
-	`"vuln-sync-trivy-db":{"enabled":false,"schedule":"23 */6 * * *"},"vuln-sync-grype-db":{"enabled":false,"schedule":"53 */6 * * *"}}`
+	`"vuln-sync-epss":{"enabled":false,"schedule":"37 */6 * * *"},"vuln-sync-trivy-db":{"enabled":false,"schedule":"23 */6 * * *"},` +
+	`"vuln-sync-grype-db":{"enabled":false,"schedule":"53 */6 * * *"}}`
 
 // tasksKey is the environment variable of maintenance.tasks.
 const tasksKey = "QUADER_MAINTENANCE_TASKS="

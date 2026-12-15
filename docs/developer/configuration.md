@@ -139,11 +139,10 @@ scalars, pointers to scalars (a key left out is nil and takes the default of R-C
 
 The `vulnerabilities` section ([vulnerabilities.go](../../internal/config/vulnerabilities.go), [vulnerabilities.md](vulnerabilities.md)): `enabled`, `enforcement` (`enforce` or `report`),
 `stale_after`, `sources.osv.*` (`mode`, `base_url`, `ecosystems`, `repository`, `full_resync_threshold`, `overlap`, `max_shrink`, `timeout`, `max_archive_size`, `max_record_size`),
-`sources.kev.*`, `sources.eol.*` (`mode`, `url`, `repository`: the runtimes' end-of-life data, R-VULN-056), `sources.epss.*` (P1: only `off` is accepted), `matching.public_upstreams` (a map of format ID to hosts, replaced as a whole), `findings.resolved_retention` and
-`export.max_rows`, each with the default of R-VULN-025. The maintenance tasks of `vuln.TaskDefaults` (`vuln-sync-osv`, `vuln-sync-osv-full`, `vuln-sync-kev`, `vuln-sync-eol`, `vuln-findings-retention`,
+`sources.kev.*`, `sources.eol.*` (`mode`, `url`, `repository`: the runtimes' end-of-life data, R-VULN-056), `sources.epss.*` (`mode`, `url`, `repository`: the exploit probabilities, R-VULN-030; `off` by default), `matching.public_upstreams` (a map of format ID to hosts, replaced as a whole), `findings.resolved_retention` and
+`export.max_rows`, each with the default of R-VULN-025. The maintenance tasks of `vuln.TaskDefaults` (`vuln-sync-osv`, `vuln-sync-osv-full`, `vuln-sync-kev`, `vuln-sync-eol`, `vuln-sync-epss`, `vuln-findings-retention`,
 `vuln-image-scan`, `vuln-sync-trivy-db`, `vuln-dismissal-expiry`) are in the default of `maintenance.tasks`. `Vulnerabilities.Validate` refuses what R-VULN-025's criterion names, each time with the key: `max_shrink` outside 0 to 1, an `ecosystems` entry of no format of this
-release (the fixed list `npm`, `NuGet`, spelled as OSV spells them), `mode: repository` without `repository` or with a `repository` that is not a qualified name `<projectKey>/<repoKey>`, a source URL that is not an https URL (INV-20), and an `epss` mode other than
-`off`. A source URL is checked also while its source is off, so a typo does not wait for the day the mode changes.
+release (the fixed list `npm`, `NuGet`, spelled as OSV spells them), `mode: repository` without `repository` or with a `repository` that is not a qualified name `<projectKey>/<repoKey>`, and a source URL that is not an https URL (INV-20). A source URL is checked also while its source is off, so a typo does not wait for the day the mode changes.
 
 ## Backup keys
 
@@ -444,6 +443,8 @@ Security notes:
 - `epss`: the operator who switches it on decides whether the data's terms permit the installation's use. FIRST publishes the EPSS
   scores without a stated licence, its site reads "All Rights Reserved", and it asks for attribution in products that use the
   scores; Quader makes no statement about what that permits ([Q-VULN-21](../spec/vulnerability-scanning.md#q-vuln-21--epss-is-an-operator-option-whose-terms-the-operator-decides)).
+  The UI and the API show that attribution wherever a score shows (Q-VULN-373); switching it off removes the stored scores at the next
+  run of `vuln-sync-epss`.
 - `images.database.repository`: the repository decides what every image is compared with. With `upstream/scanner-trivy`, its address and
   account on **Upstream registries** decide it; with a local repository of your own, whoever may push to it does
   ([H-813](../security/image-scanning.md#h-813--the-integrity-of-the-database-is-that-of-its-repository)). Nothing falls back to the

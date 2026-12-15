@@ -3148,6 +3148,10 @@
               "Enabled": true,
               "Schedule": "29 */6 * * *"
             },
+            "vuln-sync-epss": {
+              "Enabled": true,
+              "Schedule": "37 */6 * * *"
+            },
             "vuln-sync-grype-db": {
               "Enabled": true,
               "Schedule": "53 */6 * * *"
@@ -6689,7 +6693,7 @@
               "properties": {
                 "mode": {
                   "default": "off",
-                  "description": "Off, and only off is built in this release (P1). The operator who switches EPSS on decides whether the data's terms permit the installation's use: FIRST publishes the EPSS scores without a stated licence, its site reads \"All Rights Reserved\", and it asks for attribution in products that use the scores; Quader makes no statement about what that permits.",
+                  "description": "online: the task vuln-sync-epss fetches FIRST's daily EPSS file and every finding shows the exploit probability of its CVE; repository: it reads epss/epss_scores-current.csv.gz from the mirror repository (R-VULN-005); off (the default): nothing is fetched and no score is shown. The operator who switches EPSS on decides whether the data's terms permit the installation's use: FIRST publishes the EPSS scores without a stated licence, its site reads \"All Rights Reserved\", and it asks for attribution in products that use the scores, which the UI and the API show; Quader makes no statement about what that permits.",
                   "enum": [
                     "online",
                     "repository",
@@ -6700,13 +6704,13 @@
                 },
                 "repository": {
                   "default": "",
-                  "description": "Mode repository: the qualified name \u003cprojectKey\u003e/\u003crepoKey\u003e of a generic local repository.",
+                  "description": "Mode repository: the qualified name \u003cprojectKey\u003e/\u003crepoKey\u003e of a generic local repository that holds epss/epss_scores-current.csv.gz. Whoever holds deploy on it decides the scores the installation shows.",
                   "type": "string",
                   "x-quader-env": "QUADER_VULNERABILITIES_SOURCES_EPSS_REPOSITORY"
                 },
                 "url": {
                   "default": "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz",
-                  "description": "The daily EPSS file; https only. Not fetched while mode is off.",
+                  "description": "The daily EPSS file; https only. Not fetched while mode is not online.",
                   "type": "string",
                   "x-quader-env": "QUADER_VULNERABILITIES_SOURCES_EPSS_URL"
                 }

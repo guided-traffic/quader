@@ -8557,9 +8557,11 @@ export interface paths {
          *     on its repository, narrowed by the package-name patterns of the grant, evaluated in SQL; a virtual repository in a
          *     filter expands to the members the caller can read (R-VULN-019). A cursor grants nothing: every page is filtered again.
          *     `sort` is `-severity` (the default: level, then score), `severity`, `-detectedAt`, `detectedAt`, `package`, `-package`,
-         *     `advisory`, `-advisory`, `status` or `-status`. Without a `status` filter resolved findings are left out. An unknown
-         *     filter answers `400`. `blocked` and `blockReason` are computed with the rule of R-VULN-015 and the repository's
-         *     current policy.
+         *     `advisory`, `-advisory`, `status`, `-status`, `-epss` or `epss` (a finding without a score counts as the lowest). Without a
+         *     `status` filter resolved findings are left out. An unknown filter answers `400`, and so do `epssFrom` and the sort by `epss`
+         *     while the source `epss` is off (Q-VULN-373). `blocked` and `blockReason` are computed with the rule of R-VULN-015 and the
+         *     repository's current policy. While the source `epss` is on, the answer carries `epssSource`, the attribution of the
+         *     scores (R-VULN-030).
          */
         get: operations["listVulnerabilityFindings"];
         put?: never;
@@ -8582,7 +8584,8 @@ export interface paths {
          * @description The list's filters (without paging; `format` is the format-ID filter, the answer is CSV only, Q-VULN-24), streamed as CSV with one header row and the columns `findingId`, `status`,
          *     `severity`, `cvssScore`, `cvssVersion`, `kind`, `knownExploited`, `advisory`, `aliases`, `summary`, `format`,
          *     `repository`, `package`, `version`, `fixAvailable`, `fixedVersions`, `blocked`, `blockReason`, `detectedAt`,
-         *     `resolvedAt`, `dismissalReason`, `dismissedUntil` (R-VULN-020, R-VULN-031). A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets
+         *     `resolvedAt`, `dismissalReason`, `dismissedUntil`, `epss`, `epssPercentile` (R-VULN-020, R-VULN-031, R-VULN-030; the two EPSS
+         *     cells are empty while the source is off or the file scores none of the finding's CVEs). A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets
          *     a leading apostrophe. An export that would exceed `vulnerabilities.export.max_rows` answers `422 export_too_large`
          *     before anything is streamed.
          */
@@ -25303,6 +25306,14 @@ export interface components {
             knownExploited: boolean;
             /** Format: date */
             knownExploitedAddedAt?: string | null;
+            /**
+             * @description The EPSS score, the probability that the vulnerability is exploited in the next 30 days, in five decimal places
+             *     (R-VULN-030): the highest among the CVE names of the advisory's alias group. Absent while the source `epss` is off and when
+             *     the file scores none of them. Name the source with `epssSource`.
+             */
+            epss?: number;
+            /** @description The share of the scored CVEs whose score is at most `epss`; absent with it. */
+            epssPercentile?: number;
             fixAvailable: boolean;
             fixedVersions: string[];
             /** @description The packages inside the image the advisory affects, for a finding of an image (R-VULN-012). Absent for a package finding. */
@@ -25326,6 +25337,30 @@ export interface components {
         VulnerabilityFindingList: {
             items: components["schemas"]["VulnerabilityFinding"][];
             nextCursor: string | null;
+            /** @description The attribution of the EPSS scores, present while the source `epss` is on (R-VULN-030, Q-VULN-373). */
+            epssSource?: components["schemas"]["VulnerabilityEpssSource"];
+        };
+        /**
+         * @description The source of the EPSS scores, with the attribution FIRST asks products that use them for (R-VULN-030, Q-VULN-21, Q-VULN-373). FIRST
+         *     publishes the scores without a stated licence; the operator who switched the source on decided that its terms permit the use.
+         */
+        VulnerabilityEpssSource: {
+            /** @example EPSS by FIRST */
+            name: string;
+            /** @example https://www.first.org/epss */
+            url: string;
+            /** @example Exploit Prediction Scoring System (EPSS) by FIRST, https://www.first.org/epss */
+            attribution: string;
+            /**
+             * @description The model the stored scores were produced under; null before the first import.
+             * @example v2025.03.14
+             */
+            modelVersion: string | null;
+            /**
+             * Format: date
+             * @description The day the stored scores are of; null before the first import.
+             */
+            scoreDate: string | null;
         };
         /** @description One affected entry of an advisory, as stored (R-VULN-006). */
         VulnerabilityAffected: {
@@ -25419,6 +25454,8 @@ export interface components {
             /** Format: date-time */
             statusChangedAt?: string;
             history: components["schemas"]["VulnerabilityFindingEvent"][];
+            /** @description The attribution of the EPSS scores, present while the source `epss` is on (R-VULN-030, Q-VULN-373). */
+            epssSource?: components["schemas"]["VulnerabilityEpssSource"];
         };
         /** @description The merge patch of a triage (R-VULN-013). */
         VulnerabilityFindingPatch: {
@@ -25752,11 +25789,11 @@ export interface components {
         /** @description One source and ecosystem (R-VULN-021). */
         VulnerabilitySourceState: {
             /**
-             * @description `grype` or `trivy` is the image scanning's database (R-VULN-044), the installation's tool (R-VULN-057), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056).
+             * @description `grype` or `trivy` is the image scanning's database (R-VULN-044), the installation's tool (R-VULN-057), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056); `epss` FIRST's exploit-probability scores (R-VULN-030), whose `records` is the number of CVEs the stored file scores.
              * @enum {string}
              */
-            source: "osv" | "kev" | "eol" | "trivy" | "grype";
-            /** @description The OSV ecosystem; empty for kev and eol; OCI for grype and trivy. */
+            source: "osv" | "kev" | "eol" | "epss" | "trivy" | "grype";
+            /** @description The OSV ecosystem; empty for kev, eol and epss; OCI for grype and trivy. */
             ecosystem: string;
             /**
              * @description The image scanning's database is always `repository` while the image scanning is on: it comes from a repository of the installation (R-VULN-044).
@@ -25859,7 +25896,7 @@ export interface components {
             enforcement: "enforce" | "report";
             sources: {
                 /** @enum {string} */
-                source: "osv" | "kev" | "eol" | "trivy" | "grype";
+                source: "osv" | "kev" | "eol" | "epss" | "trivy" | "grype";
                 ecosystem: string;
                 /** @enum {string} */
                 mode: "online" | "repository" | "off";
@@ -47169,6 +47206,8 @@ export interface operations {
                 kind?: components["schemas"]["VulnerabilityKind"];
                 /** @description true: only findings of advisories on the CISA known-exploited list. */
                 knownExploited?: boolean;
+                /** @description Only findings whose EPSS score is at least this probability, from 0 to 1 (R-VULN-030); a finding without a score is left out. `400` while the source `epss` is off. */
+                epssFrom?: number;
                 /** @description true: only findings with a fixed version. */
                 fixAvailable?: boolean;
                 /** @description true: only findings that block their version's download under the repository's policy; false: the others. */
@@ -47182,7 +47221,7 @@ export interface operations {
                 /** @description A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary. */
                 q?: string;
                 /** @description The sort order of R-VULN-020. */
-                sort?: "-severity" | "severity" | "-detectedAt" | "detectedAt" | "package" | "-package" | "advisory" | "-advisory" | "status" | "-status";
+                sort?: "-severity" | "severity" | "-detectedAt" | "detectedAt" | "package" | "-package" | "advisory" | "-advisory" | "status" | "-status" | "-epss" | "epss";
                 /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
@@ -47236,6 +47275,8 @@ export interface operations {
                 kind?: components["schemas"]["VulnerabilityKind"];
                 /** @description true: only findings of advisories on the CISA known-exploited list. */
                 knownExploited?: boolean;
+                /** @description Only findings whose EPSS score is at least this probability, from 0 to 1 (R-VULN-030); a finding without a score is left out. `400` while the source `epss` is off. */
+                epssFrom?: number;
                 /** @description true: only findings with a fixed version. */
                 fixAvailable?: boolean;
                 /** @description true: only findings that block their version's download under the repository's policy; false: the others. */
@@ -47249,7 +47290,7 @@ export interface operations {
                 /** @description A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary. */
                 q?: string;
                 /** @description The sort order of R-VULN-020. */
-                sort?: "-severity" | "severity" | "-detectedAt" | "detectedAt" | "package" | "-package" | "advisory" | "-advisory" | "status" | "-status";
+                sort?: "-severity" | "severity" | "-detectedAt" | "detectedAt" | "package" | "-package" | "advisory" | "-advisory" | "status" | "-status" | "-epss" | "epss";
             };
             header?: never;
             path?: never;

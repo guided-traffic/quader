@@ -38,9 +38,10 @@ func (a *App) wireVulnAPI(_ context.Context, in infra, az authzArea, repo reposi
 			ScanCallBound: cfg.Images.PullTimeout + cfg.Images.Timeout + time.Minute,
 			Enabled:       cfg.Enabled, Enforcement: enforcement, StaleAfter: cfg.StaleAfter, ExportMaxRows: cfg.Export.MaxRows,
 			PublicUpstreams: cfg.Matching.PublicUpstreams, OSVMode: cfg.Sources.OSV.Mode, KEVMode: cfg.Sources.KEV.Mode,
-			EOLMode:       cfg.Sources.EOL.Mode,
+			EOLMode: cfg.Sources.EOL.Mode, EPSSMode: cfg.Sources.EPSS.Mode,
 			OSVRepository: cfg.Sources.OSV.Repository, KEVRepository: cfg.Sources.KEV.Repository, EOLRepository: cfg.Sources.EOL.Repository,
-			Imports: vz.imports, DatabaseRepository: cfg.Images.Database.Repository, DatabaseImage: cfg.Images.Database.Image,
+			EPSSRepository: cfg.Sources.EPSS.Repository,
+			Imports:        vz.imports, DatabaseRepository: cfg.Images.Database.Repository, DatabaseImage: cfg.Images.Database.Image,
 			ImageTool: a.imageTool(),
 		},
 	}

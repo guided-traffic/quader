@@ -137,9 +137,9 @@ func (d *advisoryDB) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
 }
 
 func (d *advisoryDB) Query(_ context.Context, sql string, args ...any) (pgx.Rows, error) {
-	// The second parameter of the list is the repositories the caller reads whole.
+	// The fourth parameter of the list is the repositories the caller reads whole (after epss_on, descending and epss_rows).
 	if d.name(sql) == "VulnFindingsList" && d.finding != 0 {
-		if whole, _ := args[1].([]int64); slices.Contains(whole, d.finding) {
+		if whole, _ := args[3].([]int64); slices.Contains(whole, d.finding) {
 			return &findingRows{repo: d.finding}, nil
 		}
 	}

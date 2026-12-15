@@ -407,6 +407,80 @@ func (q *Queries) VulnAffectedInsert(ctx context.Context, arg VulnAffectedInsert
 	return err
 }
 
+const vulnEPSSClear = `-- name: VulnEPSSClear :exec
+DELETE FROM vuln_epss
+`
+
+// The stored scores before an import writes the new ones (R-VULN-030): the file is replaced as a whole, in the import's transaction.
+// DELETE, not TRUNCATE: a list that reads the scores meanwhile is not made to wait for the import.
+func (q *Queries) VulnEPSSClear(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, vulnEPSSClear)
+	return err
+}
+
+const vulnEPSSFile = `-- name: VulnEPSSFile :one
+SELECT model_version::text AS model_version, to_char(score_date, 'YYYY-MM-DD')::text AS score_date FROM vuln_epss_file
+`
+
+type VulnEPSSFileRow struct {
+	ModelVersion string
+	ScoreDate    string
+}
+
+// The model and the day of the stored file; no row before the first import and while the source is off.
+func (q *Queries) VulnEPSSFile(ctx context.Context) (VulnEPSSFileRow, error) {
+	row := q.db.QueryRow(ctx, vulnEPSSFile)
+	var i VulnEPSSFileRow
+	err := row.Scan(&i.ModelVersion, &i.ScoreDate)
+	return i, err
+}
+
+const vulnEPSSFileClear = `-- name: VulnEPSSFileClear :exec
+DELETE FROM vuln_epss_file
+`
+
+// The source switched off: its scores and their file are removed, so that nothing shows them (Q-VULN-372).
+func (q *Queries) VulnEPSSFileClear(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, vulnEPSSFileClear)
+	return err
+}
+
+const vulnEPSSFileSet = `-- name: VulnEPSSFileSet :exec
+INSERT INTO vuln_epss_file (only_row, model_version, score_date)
+VALUES (true, $1::text, $2::text::date)
+ON CONFLICT (only_row) DO UPDATE SET model_version = EXCLUDED.model_version, score_date = EXCLUDED.score_date
+`
+
+type VulnEPSSFileSetParams struct {
+	ModelVersion string
+	ScoreDate    string
+}
+
+// The model and the day of the imported file.
+func (q *Queries) VulnEPSSFileSet(ctx context.Context, arg VulnEPSSFileSetParams) error {
+	_, err := q.db.Exec(ctx, vulnEPSSFileSet, arg.ModelVersion, arg.ScoreDate)
+	return err
+}
+
+const vulnEPSSPut = `-- name: VulnEPSSPut :exec
+INSERT INTO vuln_epss (cve_id, epss, percentile)
+SELECT u.cve_id, u.epss, u.percentile
+  FROM (SELECT unnest($1::text[]) AS cve_id, unnest($2::int[]) AS epss,
+               unnest($3::int[]) AS percentile) u
+`
+
+type VulnEPSSPutParams struct {
+	Cves        []string
+	Scores      []int32
+	Percentiles []int32
+}
+
+// One chunk of the scores of an import, the lists side by side.
+func (q *Queries) VulnEPSSPut(ctx context.Context, arg VulnEPSSPutParams) error {
+	_, err := q.db.Exec(ctx, vulnEPSSPut, arg.Cves, arg.Scores, arg.Percentiles)
+	return err
+}
+
 const vulnKEVApply = `-- name: VulnKEVApply :many
 WITH names AS MATERIALIZED (
     SELECT c.id AS cid, c.known_exploited, c.kev_date_added,

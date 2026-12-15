@@ -1,4 +1,4 @@
-import { crc32, deflateRawSync } from 'node:zlib';
+import { crc32, deflateRawSync, gzipSync } from 'node:zlib';
 
 /**
  * The advisory data of the renders (R-VULN-005, R-VULN-038): the UI development profile imports npm advisories from a mirror
@@ -167,19 +167,29 @@ const SEVERITY_ORDER: readonly (keyof Counts)[] = ['critical', 'high', 'medium',
 const NO_IMPACT = 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N';
 
 /**
+ * The made-up CVE alias of the n-th record, for three of every four records of the vendored packages and none of the others, so that the
+ * findings show an exploit probability beside findings without one (R-VULN-030). Like the records, it names no real vulnerability.
+ */
+function demoCVE(n: number, vendored: boolean): string | null {
+  return vendored && n % 4 !== 0 ? `CVE-2026-${90000 + n}` : null;
+}
+
+/**
  * One OSV record per finding a vendored version needs; the severity is the qualitative one of R-VULN-007 rule 4. A fixable finding
  * affects the range from the version to its fix (a `fixed` event, R-VULN-012), the others the version alone. The records of the
  * vendored packages come first and keep their identifiers; those of the many-version package follow.
  */
-function records(): { id: string; body: string }[] {
-  const out: { id: string; body: string }[] = [];
+function records(): { id: string; body: string; cve: string | null }[] {
+  const out: { id: string; body: string; cve: string | null }[] = [];
   let n = 0;
   for (const p of [...vendorPackages, ...manyVersionPackages, ...publicPackages]) {
+    const vendored = vendorPackages.includes(p);
     let fixed = 0;
     for (const level of SEVERITY_ORDER) {
       const count = p.counts[level] ?? 0;
       for (let i = 0; i < count; i++) {
         const id = `DEMO-2026-${String(++n).padStart(5, '0')}`;
+        const cve = demoCVE(n, vendored);
         const severity = LEVEL[level];
         const withFix = p.fixedIn !== undefined && fixed < (p.fixable ?? 0);
         if (withFix) fixed++;
@@ -188,9 +198,11 @@ function records(): { id: string; body: string }[] {
           : { package: { ecosystem: 'npm', name: p.name }, versions: [p.version] };
         out.push({
           id,
+          cve,
           body: JSON.stringify({
             schema_version: '1.6.0',
             id,
+            ...(cve ? { aliases: [cve] } : {}),
             modified: '2026-11-01T00:00:00Z',
             published: '2026-10-01T00:00:00Z',
             summary: `Demonstration advisory ${n} of the renders for ${p.name}`,
@@ -257,4 +269,22 @@ export function zipArchive(entries: readonly { readonly name: string; readonly d
 /** The shape of the OSV dump `npm/all.zip`: one `<id>.json` per record. */
 export function advisoryArchive(): Buffer {
   return zipArchive(records().map((r) => ({ name: `${r.id}.json`, data: Buffer.from(r.body) })));
+}
+
+/** The day and the model of the made-up EPSS file (R-VULN-030). */
+export const epssFileFacts = { model: 'v2025.03.14', day: '2026-12-14' } as const;
+
+/**
+ * The EPSS file of the renders (R-VULN-030) in the shape FIRST publishes, gzip-compressed: the comment that names the model and the day,
+ * the header, and a made-up score for every CVE alias of the records, spread from 0.01 % to 97 % so that the list shows small and large
+ * probabilities; the percentile is the score's rank among them. A few kilobytes.
+ */
+export function epssFile(): Buffer {
+  const cves = records().flatMap((r) => (r.cve ? [r.cve] : []));
+  const scored = cves.map((cve, i) => ({ cve, score: Math.max(0.0001, Math.round(0.97 * 10 ** (-4 + 4 * ((i * 0.6180339887) % 1)) * 1e5) / 1e5) }));
+  const ranked = [...scored].sort((a, b) => a.score - b.score);
+  const percentile = new Map(ranked.map((s, i) => [s.cve, Math.round(((i + 1) / ranked.length) * 1e5) / 1e5]));
+  const rows = scored.map((s) => `${s.cve},${s.score.toFixed(5)},${percentile.get(s.cve)!.toFixed(5)}`);
+  const csv = [`#model_version:${epssFileFacts.model},score_date:${epssFileFacts.day}T00:00:00+0000`, 'cve,epss,percentile', ...rows, ''].join('\n');
+  return gzipSync(Buffer.from(csv));
 }

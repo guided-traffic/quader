@@ -549,6 +549,17 @@ const findingChips = async (drawer: Locator): Promise<void> => {
   await drawer.getByRole('combobox', { name: ui('vuln.filter.kind', locale) }).selectOption('vulnerability');
 };
 
+/** The list sorted by the exploit probability, then the drawer scrolled to its category Exploit probability (R-VULN-030, Q-UI-2141). */
+async function* epssFilter(page: Page): AsyncGenerator<string> {
+  yield '';
+  await page.locator('main .filter-toggle').first().click();
+  const drawer = page.getByRole('dialog', { name: ui('filters.title', locale) });
+  const field = drawer.locator('.vuln-epss-input');
+  await field.scrollIntoViewIfNeeded();
+  await expect(field).toHaveValue('1');
+  yield 'filters';
+}
+
 /** The security dashboard's drawer with two projects (one with a long name) and a severity set (R-UI-159, Q-UI-624). */
 const securityChips = async (drawer: Locator): Promise<void> => {
   await drawer.getByRole('checkbox', { name: 'Web frontend', exact: true }).check();
@@ -5843,6 +5854,9 @@ export const screens: readonly Screen[] = [
   { id: 'vulnerabilities-stale', path: `${P}/vulnerabilities`, kinds: ['plain', 'admin'], walk: staleAdvisories, de: true },
   // A filter is a chip beside Filters; the list sorts by Detected at every width, at 390 px from the sort row above its stacked rows (Q-UI-391).
   { id: 'vulnerabilities-filtered', path: `${P}/vulnerabilities?severity=high`, kinds: admins, de: true, walk: sortByDetection, tables: 'quader-vulnerability-report > quader-data-table' },
+  // The exploit probability (R-VULN-030, Q-UI-2141): the findings of at least 1 %, the highest first, with the chips of the filter and the
+  // sort, the score a line of the severity cell, and the attribution of the source under the list.
+  { id: 'vulnerabilities-epss', path: `${P}/vulnerabilities?epssFrom=0.01&sort=-epss`, kinds: admins, de: true, walk: epssFilter, tables: 'quader-vulnerability-report > quader-data-table' },
   { id: 'members', path: `${P}/members`, kinds: all, walk: memberRemoveAsked, states: overlays('remove-confirm') },
   // The security dashboard under Security audit (R-UI-158, R-UI-159): its title, the line of the scope, the counts, the trend, then
   // the list with its one search; the drawer with the projects; the chips; a text in the search; a finding opened from it.

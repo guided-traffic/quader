@@ -18,8 +18,8 @@ import (
 //	matches[].artifact                  the package of the image: type, name, version and, for a language package, where it lies
 //	distro                              the distribution the detection matched against
 //
-// EPSS and KEV in the report are not read: KEV comes from Quader's own catalog as for every finding (R-VULN-008), and EPSS is off
-// (Q-VULN-21).
+// EPSS and KEV in the report are not read: KEV comes from Quader's own catalog as for every finding (R-VULN-008), and EPSS from the
+// source epss when an operator switched it on (R-VULN-030).
 
 type grypeReport struct {
 	Matches    []grypeMatch `json:"matches"`

@@ -85,6 +85,11 @@ type Filter struct {
 	IDs                          []string
 	// Q is a text that occurs in the package name, the advisory identifier, one of its aliases or the summary, in any case.
 	Q string
+	// EPSS says that the source epss is on (R-VULN-030): the rows carry their score, and EPSSFrom and the sort epss may be used. The
+	// report sets it from the configuration; while it is false no score is read, whatever the table holds.
+	EPSS bool
+	// EPSSFrom selects the findings whose EPSS score is at least this many 1/100,000; nil does not filter.
+	EPSSFrom *int32
 }
 
 // folded are the case-folded forms of a filter's names and texts the statements compare (vuln_api.sql, Q-HA-511): the database folds
@@ -105,7 +110,7 @@ func (f Filter) folded() folded {
 	return out
 }
 
-// Order is the sort of a list: severity, detectedAt, package, advisory or status.
+// Order is the sort of a list: severity, detectedAt, package, advisory, status or epss.
 type Order struct {
 	Sort string
 	Desc bool
@@ -165,6 +170,9 @@ type Row struct {
 	StatusChangedByName string
 	KeyNum              int64
 	KeyTxt              string
+	// EPSS and EPSSPercentile are the finding's EPSS score and its percentile in 1/100,000 (R-VULN-030); -1 while the source is off
+	// and for a finding none of whose CVE names the file scores.
+	EPSS, EPSSPercentile int32
 	// Components is the JSON of the packages inside an image the advisory affects (R-VULN-012); nil for a package finding.
 	Components json.RawMessage
 }
@@ -286,13 +294,25 @@ func (f Filter) listParams(sc Scope) q.VulnFindingsListParams {
 		EnabledRepos: nid(f.EnabledRepos), MaliciousRepos: nid(f.MaliciousRepos), BlockReason: f.BlockReason,
 		HasFrom: f.DetectedFrom != nil, DetectedFrom: stamp(f.DetectedFrom), HasTo: f.DetectedTo != nil, DetectedTo: stamp(f.DetectedTo),
 		Ids: nn(f.IDs), Q: fo.q, QPattern: fo.qPattern,
+		EpssOn: f.EPSS, EpssRows: f.EPSS && f.EPSSFrom != nil, HasEpssFrom: f.EPSS && f.EPSSFrom != nil, EpssFrom: deref(f.EPSSFrom),
 	}
 }
+
+func deref(v *int32) int32 {
+	if v == nil {
+		return 0
+	}
+	return *v
+}
+
+// sortedByEPSS says that a list reads the score of every finding for its order.
+func sortedByEPSS(f Filter, o Order) bool { return f.EPSS && o.Sort == "epss" }
 
 // List returns at most max findings after the position in the order, so that the caller learns whether a next page exists.
 func (a *API) List(ctx context.Context, sc Scope, f Filter, o Order, after *After, max int) ([]Row, error) {
 	p := f.listParams(sc)
 	p.Sort, p.Descending, p.MaxRows = o.Sort, o.Desc, rows32(max)
+	p.EpssRows = p.EpssRows || sortedByEPSS(f, o)
 	if after != nil {
 		p.HasAfter, p.AfterNum, p.AfterTxt, p.AfterID = true, after.Num, after.Txt, after.ID
 	}
@@ -319,6 +339,7 @@ func (a *API) ListTx(ctx context.Context, tx meta.Tx, sc Scope, f Filter, o Orde
 	}
 	p := f.listParams(sc)
 	p.Sort, p.Descending, p.MaxRows = o.Sort, o.Desc, rows32(max)
+	p.EpssRows = p.EpssRows || sortedByEPSS(f, o)
 	rows, err := qs.VulnFindingsList(ctx, p)
 	if err != nil {
 		return nil, err
@@ -339,7 +360,7 @@ func rowOf(r q.VulnFindingsListRow) Row {
 		FixedVersions: r.FixedVersions, Status: vuln.Status(r.Status), DismissalReason: r.DismissalReason,
 		ResolvedReason: r.ResolvedReason, Comment: r.Comment, Revision: r.Revision, DetectedAt: r.DetectedAt.Time.UTC(),
 		StatusChangedAt: r.StatusChangedAt.Time.UTC(), StatusChangedBy: r.StatusChangedBy, StatusChangedByName: r.StatusChangedByName,
-		KeyNum: r.KNum, KeyTxt: r.KTxt,
+		KeyNum: r.KNum, KeyTxt: r.KTxt, EPSS: r.Epss, EPSSPercentile: r.EpssPercentile,
 	}
 	if r.ResolvedAt.Valid {
 		t := r.ResolvedAt.Time.UTC()
@@ -359,7 +380,7 @@ func (a *API) Count(ctx context.Context, sc Scope, f Filter, limit int) (int64, 
 		KnownExploited: lp.KnownExploited, HasFixAvailable: lp.HasFixAvailable, FixAvailable: lp.FixAvailable,
 		HasBlocked: lp.HasBlocked, Blocked: lp.Blocked, EnabledRepos: lp.EnabledRepos, MaliciousRepos: lp.MaliciousRepos,
 		BlockReason: lp.BlockReason, HasFrom: lp.HasFrom, DetectedFrom: lp.DetectedFrom, HasTo: lp.HasTo, DetectedTo: lp.DetectedTo,
-		Ids: lp.Ids, Q: lp.Q, QPattern: lp.QPattern, Cap: rows32(limit),
+		Ids: lp.Ids, Q: lp.Q, QPattern: lp.QPattern, EpssRows: lp.EpssRows, HasEpssFrom: lp.HasEpssFrom, EpssFrom: lp.EpssFrom, Cap: rows32(limit),
 	}
 	var n int64
 	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
@@ -805,4 +826,21 @@ func (a *API) SetStatus(ctx context.Context, tx meta.Tx, c Change) (int64, error
 		FindingID: c.ID, FromStatus: c.From, ToStatus: c.To, Reason: c.DismissalReason, Comment: comment, Actor: c.Actor, Details: c.Details,
 	})
 	return rev, err
+}
+
+// EPSSFile returns the model and the day of the stored EPSS file (R-VULN-030); found is false before the first import and while the
+// source is off.
+func (a *API) EPSSFile(ctx context.Context) (model, day string, found bool, err error) {
+	var r q.VulnEPSSFileRow
+	err = a.db.Read(ctx, func(db q.DBTX) (err error) {
+		r, err = q.New(db).VulnEPSSFile(ctx)
+		return err
+	})
+	if postgres.IsNoRows(err) {
+		return "", "", false, nil
+	}
+	if err != nil {
+		return "", "", false, err
+	}
+	return r.ModelVersion, r.ScoreDate, true, nil
 }

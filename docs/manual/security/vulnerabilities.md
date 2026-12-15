@@ -28,7 +28,7 @@ Select **Vulnerabilities** in a project's side bar.
 | **Malicious**, **Needs triage**, **Blocked versions** | Counts that filter the list |
 | **About these counts** | How many repositories are scanned, hold only internal names, wait for data or are not covered, and why, naming the repositories; *Advisory data not current* when data is stale |
 | Trend | Open findings per day over 30, 90 or 365 days; **Show as table** gives the numbers |
-| List | One row per finding: severity and status, identifier (**Malicious**, **Known exploited**), package with version and repository, fixed versions, detection time |
+| List | One row per finding: severity and status (and [EPSS](vulnerability-sources.md) where on), identifier (**Malicious**, **Known exploited**), package with version and repository, fixed versions, detection time |
 | **Filter findings**, **Filters** | Search name, identifier and summary; filter by severity, status, repository, format, advisory or alias, fix, block and dates |
 | **Export CSV** | The rows of the current filter; refused above the installation's size bound |
 
@@ -52,7 +52,7 @@ no finding of opens only if you read every repository.
 
 **Dismiss** takes a reason (**Not exploitable**, **False positive**, **Risk accepted**, **Mitigated elsewhere**, **Test code only**); a
 comment of up to 4,000 characters stays in the history. Tick several rows and select **Change status** to change them at once; the dialog
-reports each one's result.
+reports each result.
 
 **Dismissed for** sets how long: **Permanently**, **30 days**, **90 days**, **1 year** or **Until a date** (to the end of that day). It
 starts at **90 days** for **Risk accepted**, otherwise at **Permanently**. Meanwhile the status reads **Dismissed until** the end. Then
@@ -63,7 +63,7 @@ history says **Dismissal ended**. Nobody is told in advance.
 > **Block downloads** refuses the version to every client of that repository and of the virtual repositories over it, with `403`. It
 > applies to that repository only. A malicious package is blocked without triage; dismissing its finding lifts the block.
 
-A change to a finding someone changed meanwhile is refused, and the page shows the current state.
+A change to a finding someone changed meanwhile is refused; the page shows the current state.
 
 ## Grades
 
@@ -102,7 +102,7 @@ before pinning an old one.
 
 One card per repository you may read that holds the version: grade and rule, severity bar, the operating system or when the data was
 synchronised, and **Findings in**, which opens the report for that version. The card names each declared runtime with its end of life
-(endoflife.date). Below it stand the block and its reason, and the open
+(endoflife.date). Below it stand the block, its reason and the open
 findings, worst first, 25 at a time.
 
 A repository can refuse what it cannot check yet; the client and the page give the same reason:

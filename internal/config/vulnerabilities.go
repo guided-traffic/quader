@@ -87,12 +87,11 @@ type VulnerabilityEOL struct {
 	Repository string `yaml:"repository" default:"" doc:"Mode repository: the qualified name <projectKey>/<repoKey> of a generic local repository that holds eol/products-full.json. Whoever holds deploy on it decides the end-of-life data of the installation."`
 }
 
-// VulnerabilityEPSS is the key of the P1 exploit-probability enrichment (R-VULN-030, Q-VULN-21). Only off is accepted in
-// this release; the key exists so that a configuration that switches it on is refused by name, not read as an unknown key.
+// VulnerabilityEPSS configures the exploit-probability enrichment (R-VULN-030, Q-VULN-21): an operator option, off by default.
 type VulnerabilityEPSS struct {
-	Mode       string `yaml:"mode" default:"off" validate:"oneof=online|repository|off" doc:"Off, and only off is built in this release (P1). The operator who switches EPSS on decides whether the data's terms permit the installation's use: FIRST publishes the EPSS scores without a stated licence, its site reads \"All Rights Reserved\", and it asks for attribution in products that use the scores; Quader makes no statement about what that permits."`
-	URL        string `yaml:"url" default:"https://epss.empiricalsecurity.com/epss_scores-current.csv.gz" doc:"The daily EPSS file; https only. Not fetched while mode is off."`
-	Repository string `yaml:"repository" default:"" doc:"Mode repository: the qualified name <projectKey>/<repoKey> of a generic local repository."`
+	Mode       string `yaml:"mode" default:"off" validate:"oneof=online|repository|off" doc:"online: the task vuln-sync-epss fetches FIRST's daily EPSS file and every finding shows the exploit probability of its CVE; repository: it reads epss/epss_scores-current.csv.gz from the mirror repository (R-VULN-005); off (the default): nothing is fetched and no score is shown. The operator who switches EPSS on decides whether the data's terms permit the installation's use: FIRST publishes the EPSS scores without a stated licence, its site reads \"All Rights Reserved\", and it asks for attribution in products that use the scores, which the UI and the API show; Quader makes no statement about what that permits."`
+	URL        string `yaml:"url" default:"https://epss.empiricalsecurity.com/epss_scores-current.csv.gz" doc:"The daily EPSS file; https only. Not fetched while mode is not online."`
+	Repository string `yaml:"repository" default:"" doc:"Mode repository: the qualified name <projectKey>/<repoKey> of a generic local repository that holds epss/epss_scores-current.csv.gz. Whoever holds deploy on it decides the scores the installation shows."`
 }
 
 // VulnerabilityMatching configures which stored versions public advisories apply to (R-VULN-010).
@@ -130,7 +129,7 @@ func (o VulnerabilityOSV) EffectiveEcosystems() []string {
 }
 
 // Validate checks the rules of R-VULN-025 across the section's fields: base URLs are https only and a refusal names the
-// key (INV-20), ecosystems name only ecosystems of the release, mode repository names a repository, and epss stays off.
+// key (INV-20), ecosystems name only ecosystems of the release, and mode repository names a repository.
 func (v *Vulnerabilities) Validate(r *Report) {
 	o := v.Sources.OSV
 	for _, e := range o.Ecosystems {
@@ -156,9 +155,6 @@ func (v *Vulnerabilities) Validate(r *Report) {
 				r.Add(s.key, "%q is not a repository's qualified name <projectKey>/<repoKey> (%v)", s.repo, err)
 			}
 		}
-	}
-	if v.Sources.EPSS.Mode != "off" {
-		r.Add("sources.epss.mode", "is %q: the exploit-probability enrichment is not built in this release (R-VULN-030, P1); only off is accepted", v.Sources.EPSS.Mode)
 	}
 	v.validateScannerLink(r)
 	for format, hosts := range v.Matching.PublicUpstreams {

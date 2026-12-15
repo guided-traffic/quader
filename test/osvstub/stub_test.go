@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/vuln/osv"
 	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
 	"github.com/guided-traffic/quader/test/nugetstub"
 )
@@ -212,7 +213,7 @@ func TestChangeFileAndRecords(t *testing.T) { // R-VULN-004
 
 func TestR_VULN_029_ConditionalRequests(t *testing.T) { // R-VULN-004: If-None-Match ends a run as unchanged
 	f := newServer(t, Config{})
-	for _, p := range []string{"/npm/all.zip", "/npm/modified_id.csv", "/NuGet/all.zip", "/ecosystems.txt", KEVPath, EOLPath, "/npm/" + IDVuln + ".json"} {
+	for _, p := range []string{"/npm/all.zip", "/npm/modified_id.csv", "/NuGet/all.zip", "/ecosystems.txt", KEVPath, EOLPath, EPSSPath, "/npm/" + IDVuln + ".json"} {
 		first := f.get(p)
 		etag, lm := first.header.Get("ETag"), first.header.Get("Last-Modified")
 		if first.status != 200 || etag == "" || lm == "" {
@@ -1152,6 +1153,30 @@ func TestR_VULN_056_TheEndOfLifeDataReadsAsTheSourcesDocument(t *testing.T) {
 	}
 	f.stub.SetEOL(nil)
 	if r3 := f.get(EOLPath); string(r3.body) != string(f.stub.EOLBody()) {
+		t.Error("the default again")
+	}
+}
+
+// TestR_VULN_030_TheEPSSFileReadsAsTheSourcesFile: the stub's EPSS file is a file the sync's reader takes, with the fixture's CVE among
+// its rows; a change serves a new day and a new ETag. A few hundred bytes, milliseconds.
+func TestR_VULN_030_TheEPSSFileReadsAsTheSourcesFile(t *testing.T) {
+	f := newServer(t, Config{})
+	r := f.get(EPSSPath)
+	file, err := osv.DecodeEPSS(r.body)
+	if r.status != 200 || err != nil || len(file.Scores) != len(DefaultEPSS()) || r.header.Get("Content-Type") != "application/gzip" {
+		t.Fatalf("%d %v: %+v", r.status, err, file)
+	}
+	if file.Scores[0].CVE != IDAliasCVE || file.Scores[0].Score != 94512 || file.ModelVersion != "v2025.03.14" {
+		t.Errorf("first row %+v, model %q", file.Scores[0], file.ModelVersion)
+	}
+	f.stub.SetEPSS([]EPSSScore{{IDAliasCVE, "0.5", "0.9"}})
+	r2 := f.get(EPSSPath, "If-None-Match", r.header.Get("ETag"))
+	next, err := osv.DecodeEPSS(r2.body)
+	if r2.status != 200 || err != nil || len(next.Scores) != 1 || !next.ScoreDate.After(file.ScoreDate) {
+		t.Errorf("after a change: %d %v %+v", r2.status, err, next)
+	}
+	f.stub.SetEPSS(nil)
+	if r3 := f.get(EPSSPath); string(r3.body) != string(f.stub.EPSSBody()) {
 		t.Error("the default again")
 	}
 }

@@ -25,7 +25,7 @@ func TestR_VULN_021_OneViewOfTheSourceState(t *testing.T) {
 		by[v.Source+"/"+v.Ecosystem] = v
 		order = append(order, v.Source+"/"+v.Ecosystem)
 	}
-	if want := []string{"eol/", "kev/", "osv/NuGet", "osv/PyPI", "osv/npm"}; !slices.Equal(order, want) {
+	if want := []string{"eol/", "epss/", "kev/", "osv/NuGet", "osv/PyPI", "osv/npm"}; !slices.Equal(order, want) {
 		t.Fatalf("order = %v, want %v", order, want)
 	}
 	if v := by["eol/"]; v.Mode != "online" || v.State != "empty" {
@@ -39,6 +39,15 @@ func TestR_VULN_021_OneViewOfTheSourceState(t *testing.T) {
 	}
 	if v := by["kev/"]; v.Mode != "repository" {
 		t.Errorf("kev: %+v", v)
+	}
+	if v := by["epss/"]; v.Mode != "off" || v.State != "empty" {
+		t.Errorf("epss (R-VULN-030) is listed off while the configuration names no mode: %+v", v)
+	}
+	cfg.EPSSMode = "online"
+	for _, v := range SourceViews(cfg, rows, now) {
+		if v.Source == SourceEPSS && v.Mode != "online" {
+			t.Errorf("epss switched on: %+v", v)
+		}
 	}
 	cfg.StaleAfter = 0
 	for _, v := range SourceViews(cfg, rows, now) {
@@ -62,7 +71,7 @@ func TestR_VULN_045_TheDatabaseIsInModeRepositoryWhileTheImageScanningIsOn(t *te
 	// R-VULN-057: an installation lists the database of its tool, grype by default, and not the other's.
 	for _, tool := range []string{"", SourceGrype} {
 		views := SourceViews(SourceConfig{Enabled: true, Images: true, ImageSource: tool}, nil, now)
-		if len(views) != 3 || views[1].Source != SourceGrype || views[1].Mode != "repository" {
+		if len(views) != 4 || views[2].Source != SourceGrype || views[2].Mode != "repository" {
 			t.Fatalf("the tool %q: %+v", tool, views)
 		}
 	}

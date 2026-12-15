@@ -66,6 +66,8 @@ const (
 	SourceKEV = "kev"
 	// SourceEOL is the end-of-life data of the runtimes (R-VULN-056).
 	SourceEOL = "eol"
+	// SourceEPSS is the exploit-probability scores of FIRST's EPSS (R-VULN-030).
+	SourceEPSS = "epss"
 )
 
 // The label sets, by metric, in the order the collectors take them. Functions, not package-level slices (R-ARCH-032).

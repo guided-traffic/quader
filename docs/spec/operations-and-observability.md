@@ -3220,6 +3220,7 @@ shared key is offered again on the next scheduler tick, so it is postponed, neve
 | `vuln-sync-osv-full` | From M4b, R-VULN-004: full advisory sync, which also removes records the source no longer has; shares the dedup key `vuln-sync-osv` | `17 3 * * 0` (vulnerability-scanning.md) |
 | `vuln-sync-kev` | From M4b, R-VULN-008: the known-exploited catalog | `41 */6 * * *` (vulnerability-scanning.md) |
 | `vuln-sync-eol` | R-VULN-056: the end-of-life data of the runtimes package versions declare; compares the lines that have ended with the day | `29 */6 * * *` (vulnerability-scanning.md) |
+| `vuln-sync-epss` | R-VULN-030: FIRST's daily EPSS file, checked every six hours with `If-None-Match`, while the source `epss` is on; with it off, removes stored scores and requests nothing | `37 */6 * * *` (vulnerability-scanning.md) |
 | `vuln-sync-trivy-db` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-035, R-VULN-044: resolves Trivy's database through its repository and records the layer in use while the tool is `trivy` (R-VULN-057); queue `vuln`, exclusive | `23 */6 * * *` (vulnerability-scanning.md) |
 | `vuln-sync-grype-db` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-057, R-VULN-035, R-VULN-044: fetches Grype's listing and archive into the generic repository `upstream/scanner-grype`, checks the archive's digest and records the archive in use while the tool is `grype`, the default; queue `vuln`, exclusive | `53 */6 * * *` (vulnerability-scanning.md) |
 | `vuln-image-scan` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-033: finds a manifest whose wake-up was lost, one stored before the image scanning was switched on and those of a restored installation; queue `vuln`, coalesce | `*/5 * * * *` (vulnerability-scanning.md) |
@@ -3306,6 +3307,7 @@ maintenance:
     vuln-sync-osv-full: {enabled: true, schedule: "17 3 * * 0"}        # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
     vuln-sync-kev: {enabled: true, schedule: "41 */6 * * *"}           # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
     vuln-sync-eol: {enabled: true, schedule: "29 */6 * * *"}           # default; owned by vulnerability-scanning.md R-VULN-025, R-VULN-056
+    vuln-sync-epss: {enabled: true, schedule: "37 */6 * * *"}          # default; owned by vulnerability-scanning.md R-VULN-025, R-VULN-030
     vuln-findings-retention: {enabled: true, schedule: "50 3 * * *"}   # default (proposed); from M4b, owned by vulnerability-scanning.md R-VULN-025
     vuln-dismissal-expiry: {enabled: true, schedule: "13 * * * *"}     # default; owned by vulnerability-scanning.md R-VULN-031
     # secrets-reencrypt is manual-only: no entry; one here stops startup

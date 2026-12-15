@@ -7,6 +7,7 @@ import { APIRequestContext, APIResponse } from '@playwright/test';
 import {
   advisoryArchive,
   advisoryMirror,
+  epssFile,
   fetchedVersions,
   gradedPackage,
   manyVersionPackages,
@@ -1021,6 +1022,26 @@ export async function syncEndOfLife(admin: Api): Promise<void> {
     await new Promise((r) => setTimeout(r, 1000));
   }
   throw new Error(`the end-of-life data was not imported within two minutes: ${runtimeEndedPackage.name}@${runtimeEndedPackage.version} is not C by its runtime`);
+}
+
+/**
+ * The exploit probabilities of the renders (R-VULN-030): the profile switches the source epss on and reads it from the mirror repository
+ * (deploy/ui-dev/config.sh); the seed uploads the made-up file of the advisories' CVE aliases (advisories.ts epssFile, a few kilobytes),
+ * runs `vuln-sync-epss` and waits until its row is complete.
+ */
+export async function syncExploitProbabilities(admin: Api): Promise<void> {
+  const file = `/api/v1/projects/${advisoryMirror.project}/repositories/${advisoryMirror.key}/content/epss/epss_scores-current.csv.gz`;
+  await expectStatus(await admin.put(file, epssFile(), { 'Content-Type': 'application/gzip' }), [200, 201], 'upload the EPSS file');
+  for (let i = 0; i < 60; i++) {
+    if (i % 20 === 0) await expectStatus(await admin.post('/api/v1/system/tasks/vuln-sync-epss/run', {}), [202, 409], 'run the EPSS sync');
+    const res = await admin.get('/api/v1/vulnerabilities/sources');
+    if (res.ok()) {
+      const rows = ((await res.json()) as { items: { source: string; state: string; records: number }[] }).items;
+      if (rows.some((r) => r.source === 'epss' && r.state === 'complete' && r.records > 0)) return;
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new Error('the EPSS file was not imported within a minute');
 }
 
 /**

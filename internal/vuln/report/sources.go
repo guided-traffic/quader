@@ -1,6 +1,7 @@
 package report
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"sort"
@@ -21,6 +22,8 @@ const (
 	SourceKEV = "kev"
 	// SourceEOL is the end-of-life data of the runtimes (R-VULN-056); its ecosystem is "".
 	SourceEOL = "eol"
+	// SourceEPSS is the EPSS scores (R-VULN-030); its ecosystem is "".
+	SourceEPSS = "epss"
 	// SourceTrivy is the vulnerability database of the image scanning with Trivy; it has one ecosystem, OCI. SourceGrype is Grype's
 	// (R-VULN-057); an installation lists the one of its tool.
 	SourceTrivy = "trivy"
@@ -52,8 +55,8 @@ type SourceView struct {
 type SourceConfig struct {
 	// Enabled is vulnerabilities.enabled: while false every mode is off.
 	Enabled bool
-	// OSVMode, KEVMode and EOLMode are the modes of the sources (online, repository, off).
-	OSVMode, KEVMode, EOLMode string
+	// OSVMode, KEVMode, EOLMode and EPSSMode are the modes of the sources (online, repository, off).
+	OSVMode, KEVMode, EOLMode, EPSSMode string
 	// Images is vulnerabilities.images.enabled: the image scanning's database is read from its repository, mode repository, exactly
 	// while it is on (R-VULN-044, R-VULN-045).
 	Images bool
@@ -67,7 +70,7 @@ type SourceConfig struct {
 }
 
 // SourceViews is the one view of vuln_source_state, for the sources operation and the system information (A6): an entry for the
-// KEV catalog, for the runtimes' end-of-life data and for every configured ecosystem, with state empty where the source never ran (a restore removes the rows), and
+// KEV catalog, for the runtimes' end-of-life data, for the EPSS scores and for every configured ecosystem, with state empty where the source never ran (a restore removes the rows), and
 // for a stored row of an ecosystem the configuration no longer names, with the mode off, because nothing syncs it; in the order of
 // source and ecosystem. The mirror repository and the next run are the operation's own and are not set here.
 func SourceViews(cfg SourceConfig, rows []store.SourceRow, now time.Time) []SourceView {
@@ -75,7 +78,7 @@ func SourceViews(cfg SourceConfig, rows []store.SourceRow, now time.Time) []Sour
 	for _, r := range rows {
 		have[r.Source+"\x00"+r.Ecosystem] = r
 	}
-	configured := map[string]bool{SourceKEV + "\x00": true, SourceEOL + "\x00": true}
+	configured := map[string]bool{SourceKEV + "\x00": true, SourceEOL + "\x00": true, SourceEPSS + "\x00": true}
 	for _, e := range cfg.Ecosystems {
 		configured[SourceOSV+"\x00"+e] = true
 	}
@@ -109,6 +112,9 @@ func SourceViews(cfg SourceConfig, rows []store.SourceRow, now time.Time) []Sour
 			mode = cfg.KEVMode
 		case r.Source == SourceEOL:
 			mode = cfg.EOLMode
+		case r.Source == SourceEPSS:
+			// An operator option, off unless the configuration names a mode (R-VULN-030).
+			mode = cmp.Or(cfg.EPSSMode, "off")
 		case r.Source == SourceTrivy || r.Source == SourceGrype:
 			mode = "repository"
 		default:
@@ -151,6 +157,8 @@ func (s *Service) Sources(ctx context.Context, nextRun func(task string) *time.T
 			v.Repository = s.cfg.KEVRepository
 		case v.Source == SourceEOL:
 			v.Repository = s.cfg.EOLRepository
+		case v.Source == SourceEPSS:
+			v.Repository = s.cfg.EPSSRepository
 		default:
 			v.Repository = s.cfg.OSVRepository
 		}
@@ -159,6 +167,8 @@ func (s *Service) Sources(ctx context.Context, nextRun func(task string) *time.T
 			task = vuln.TaskSyncKEV
 		case SourceEOL:
 			task = vuln.TaskSyncEOL
+		case SourceEPSS:
+			task = vuln.TaskSyncEPSS
 		}
 		if nextRun != nil && v.Mode != "off" {
 			v.NextRunAt = nextRun(task)
@@ -209,7 +219,7 @@ func imageSourceOf(tool string) string {
 
 func (s *Service) sourceConfig() SourceConfig {
 	return SourceConfig{
-		Enabled: s.cfg.Enabled, OSVMode: s.cfg.OSVMode, KEVMode: s.cfg.KEVMode, EOLMode: s.cfg.EOLMode, Ecosystems: s.cfg.Imports.Ecosystems(),
+		Enabled: s.cfg.Enabled, OSVMode: s.cfg.OSVMode, KEVMode: s.cfg.KEVMode, EOLMode: s.cfg.EOLMode, EPSSMode: s.cfg.EPSSMode, Ecosystems: s.cfg.Imports.Ecosystems(),
 		StaleAfter: s.cfg.StaleAfter, Images: s.cfg.Imports.Images(), ImageSource: s.cfg.ImageTool,
 	}
 }

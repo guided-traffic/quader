@@ -19,6 +19,8 @@ const (
 	KindSyncKEV = "vuln-sync-kev"
 	// KindSyncEOL imports the end-of-life data of the runtimes package versions declare (R-VULN-056): queue vuln, exclusive, MaxAttempts 1.
 	KindSyncEOL = "vuln-sync-eol"
+	// KindSyncEPSS imports FIRST's daily EPSS file while the source epss is on (R-VULN-030): queue vuln, exclusive, MaxAttempts 1.
+	KindSyncEPSS = "vuln-sync-epss"
 	// KindEvaluate works off the changed advisories and the requested full evaluations (work package B): queue
 	// default, dedup key DedupEvaluate, coalesce (work is read from tables, Q-VULN-18).
 	KindEvaluate = "vuln-evaluate"
@@ -78,16 +80,20 @@ const (
 	TaskSyncOSVFull       = KindSyncOSVFull
 	TaskSyncKEV           = KindSyncKEV
 	TaskSyncEOL           = KindSyncEOL
+	TaskSyncEPSS          = KindSyncEPSS
 	TaskFindingsRetention = KindFindingsRetention
 	TaskImageScan         = KindImageScan
 	TaskSyncTrivyDB       = KindSyncTrivyDB
 	TaskSyncGrypeDB       = KindSyncGrypeDB
 	TaskDismissalExpiry   = KindDismissalExpiry
 
-	DefaultSyncOSVSchedule           = "*/15 * * * *"
-	DefaultSyncOSVFullSchedule       = "17 3 * * 0"
-	DefaultSyncKEVSchedule           = "41 */6 * * *"
-	DefaultSyncEOLSchedule           = "29 */6 * * *"
+	DefaultSyncOSVSchedule     = "*/15 * * * *"
+	DefaultSyncOSVFullSchedule = "17 3 * * 0"
+	DefaultSyncKEVSchedule     = "41 */6 * * *"
+	DefaultSyncEOLSchedule     = "29 */6 * * *"
+	// DefaultSyncEPSSSchedule asks every six hours with If-None-Match: the file of the day is published at about 13:30 UTC, and a run
+	// a day would leave the source stale under the default stale_after of 24 hours whenever it started late (R-VULN-030, Q-VULN-372).
+	DefaultSyncEPSSSchedule          = "37 */6 * * *"
 	DefaultFindingsRetentionSchedule = "50 3 * * *"
 	DefaultImageScanSchedule         = "*/5 * * * *"
 	DefaultSyncTrivyDBSchedule       = "23 */6 * * *"
@@ -110,6 +116,7 @@ func TaskDefaults() []TaskDefault {
 		{TaskSyncOSVFull, DefaultSyncOSVFullSchedule, DedupSyncOSV},
 		{TaskSyncKEV, DefaultSyncKEVSchedule, ""},
 		{TaskSyncEOL, DefaultSyncEOLSchedule, ""},
+		{TaskSyncEPSS, DefaultSyncEPSSSchedule, ""},
 		{TaskFindingsRetention, DefaultFindingsRetentionSchedule, ""},
 		{TaskImageScan, DefaultImageScanSchedule, DedupImageScan},
 		{TaskSyncTrivyDB, DefaultSyncTrivyDBSchedule, ""},

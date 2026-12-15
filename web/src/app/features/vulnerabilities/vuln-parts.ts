@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { VulnerabilityFinding, VulnerabilitySeverity } from '../../api/vulnerabilities-api';
+import { VulnerabilityEpssSource, VulnerabilityFinding, VulnerabilitySeverity } from '../../api/vulnerabilities-api';
 import { formatTime } from '../../shared/time-format';
 import { blockReasonLabel, severityClass, severityIcon, severityLabel, statusLabel } from './vuln-labels';
 
@@ -85,5 +85,52 @@ export class FindingStatus {
   protected readonly cls = computed(() => {
     if (this.blocked()) return 'fstatus fstatus-blocked';
     return this.finding().status === 'resolved' ? 'fstatus ok' : 'fstatus';
+  });
+}
+
+function locale(): string {
+  return (typeof $localize !== 'undefined' && $localize.locale) || 'en-US';
+}
+
+/**
+ * An EPSS score, a probability from 0 to 1, as a percent with three significant digits (R-VULN-030): "94.5 %", "1.18 %", "0.043 %";
+ * the file's five decimals stay in the export and the API.
+ */
+export function epssPercent(score: number): string {
+  return new Intl.NumberFormat(locale(), { style: 'percent', maximumSignificantDigits: 3 }).format(score);
+}
+
+/** An EPSS percentile, a share from 0 to 1, as the percentile with two decimals: 0.99987 is "99.99". */
+export function epssPercentile(share: number): string {
+  return (share * 100).toLocaleString(locale(), { maximumFractionDigits: 2 });
+}
+
+/** The score of a finding as the list's severity cell shows it, "EPSS 94.5 %"; empty without one. */
+export function epssLine(f: Pick<VulnerabilityFinding, 'epss'>): string {
+  return f.epss === undefined ? '' : $localize`:@@vuln.epss.line:EPSS ${epssPercent(f.epss)}:score:`;
+}
+
+/**
+ * The attribution FIRST asks of a product that shows EPSS scores (R-VULN-030, Q-VULN-373), wherever the scores show: the source's name as
+ * a link to its page, the model and the day of the stored scores. The day is the file's, a calendar day of UTC.
+ */
+@Component({
+  selector: 'quader-epss-source',
+  template: `
+    <p class="hint vuln-epss-source">
+      <ng-container i18n="@@vuln.epss.source">Exploit probabilities:</ng-container>{{ ' ' }}<a [href]="source().url" target="_blank" rel="noopener noreferrer" [attr.title]="source().attribution" translate="no">{{ source().name }}</a
+      >@if (facts(); as f) {<span>, {{ f }}</span>}.
+    </p>
+  `,
+})
+export class EpssSourceLine {
+  readonly source = input.required<VulnerabilityEpssSource>();
+
+  protected readonly facts = computed(() => {
+    const s = this.source();
+    const day = s.scoreDate ? formatTime(s.scoreDate, { part: 'date', zone: 'UTC' }) : '';
+    if (s.modelVersion && day) return $localize`:@@vuln.epss.facts:model ${s.modelVersion}:model:, scores of ${day}:day:`;
+    if (day) return $localize`:@@vuln.epss.facts-day:scores of ${day}:day:`;
+    return '';
   });
 }

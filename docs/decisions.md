@@ -13458,6 +13458,29 @@ stable release. The field kept in the contract and left unset: a member no forma
 **Spec:** [remote-curation.md](spec/remote-curation.md) R-CUR-008, R-CUR-009, Q-CUR-280, Q-CUR-281;
 [api-and-ui.md](spec/api-and-ui.md) Q-UI-2142; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-583 · EPSS scores are a table of their own, read when a finding is listed
+
+**Status:** Decided by the development agent on 2026-12-15 — it stands until the owner objects
+([Q-VULN-372](spec/vulnerability-scanning.md#q-vuln-372--epss-scores-are-stored-per-cve-and-read-when-a-finding-is-listed)); built the
+same day (package SW-17).
+
+**Context.** The exploit-probability enrichment (R-VULN-030) is an operator option, off by default (Q-VULN-21). FIRST's daily file scores
+about 398,000 CVEs and moves almost every score every day; a finding's score is the highest among the CVEs of its advisory's alias group.
+
+**Decision.** The scores are stored per CVE in `vuln_epss` (integers of 1/100,000) with the model and the day in `vuln_epss_file`, both
+replaced whole by `vuln-sync-epss` in one transaction. The findings list, the detail and the export read a finding's score through a
+lateral over its alias group's names when they are read; nothing is copied into an advisory or a finding. A file that breaks a rule is
+refused whole; the source off removes the scores.
+
+**Consequences.** A day's file costs one replace of a table nothing else references: no advisory, finding, revision or evaluation moves.
+A page reads one index probe per row for the score; a sort or a filter by it reads the caller's scope, as a sort by detection does not.
+
+**Alternatives considered.** A column on the advisory: every advisory written daily, and the evaluation's queue with it. A column on the
+finding: every finding's revision and `ETag` moved daily.
+
+**Spec:** [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-030, Q-VULN-372, Q-VULN-373; [api-and-ui.md](spec/api-and-ui.md)
+Q-API-574, Q-UI-2141.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -13613,10 +13636,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-232 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+233 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 232 questions</summary>
+<summary>Q-API: 233 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13851,6 +13874,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-571](spec/api-and-ui.md#q-api-571--a-kept-versions-reasons-are-a-closed-list-of-kinds-with-a-detail-on-every-item) | A kept version's reasons are a closed list of kinds with a detail, on every item | Decided by the development agent on 2026-12-14 (RS-40) | (a) `CleanupRunItem.reasons`, an array always present (empty on a row that is not `kept`), of `{kind, detail}` with `kind` an enum of the core's and the formats' kinds; `CleanupRun.kept`; the unsaved preview's `kept` and `keptItems` (at most 20) beside its `items` | — |
 | [Q-API-572](spec/api-and-ui.md#q-api-572--the-reduced-view-of-a-local-repository-says-whether-package-ownership-is-on) | The reduced view of a local repository says whether package ownership is on | Decided by the development agent on 2026-12-14 (SW-6a) | (a) `packageOwnership` (`enforce`, `off`) in the reduced view of a local repository of a format with package names, absent elsewhere | — |
 | [Q-API-573](spec/api-and-ui.md#q-api-573--the-description-of-a-file-names-its-package-as-the-search-does) | The description of a file names its package as the search does | Decided by the development agent on 2026-12-14 (SW-6b) | (a) The same `FilePackage` as the hit, `{id, name, key, version}`, from the same read of the version row | — |
+| [Q-API-574](spec/api-and-ui.md#q-api-574--a-findings-page-names-the-source-of-its-scores-beside-its-items) | A findings page names the source of its scores beside its items | Decided by the development agent on 2026-12-15 (SW-17) | (a) `epssSource` beside `items` and `nextCursor` on every page, absent while the source is off | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
 | [Q-API-575](spec/api-and-ui.md#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405) | A reindex refuses a class with 400 and a format with 405 | Decided by the development agent on 2026-12-15 (sweep package SW-18) | (a) `400 not_applicable` for the class, `405 not_applicable` for the format | [ADR-584](#adr-584--a-reindex-is-offered-only-where-a-repository-keeps-an-index-of-its-own) |
 
 </details>
@@ -18383,10 +18407,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1063 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1064 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1063 questions</summary>
+<summary>Q-UI: 1064 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19451,6 +19475,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2138](spec/api-and-ui.md#q-ui-2138--a-new-ci-issuers-accepted-audiences-start-with-the-servers-two-defaults) | A new CI issuer's accepted audiences start with the server's two defaults | Decided by the development agent on 2026-12-14 (SW-6a) under the owner's rule "a default is a value in the field" (2026-11-12) | (a) The form builds the two values from the base URL every screen reads (`ServerAddress`, Q-UI-69): the base URL and `npm:<host>`, one per line; a system whose tokens never name this server (Entra) starts empty and required; the field follows the chosen system until the administrator edits it | — |
 | [Q-UI-2139](spec/api-and-ui.md#q-ui-2139--a-file-hit-of-a-disabled-repository-is-marked-and-offers-no-address-or-command) | A file hit of a disabled repository is marked and offers no address or command | Decided by the development agent on 2026-12-14 (SW-6b) | (a) The hit carries `disabled`; the row keeps the file, marks **Where** with the badge **Disabled** and offers no address and no command | — |
 | [Q-UI-2140](spec/api-and-ui.md#q-ui-2140--an-images-date-says-how-each-row-came-to-its-repository-and-mixed-rows-are-headed-stored) | An image's date says how each row came to its repository, and mixed rows are headed Stored | Decided by the development agent on 2026-12-14 (SW-6b) | (a) One word per row from `arrivedBy`: Pushed, Copied, Fetched; the column headed by the rows' one word where they share it, else **Stored** with the word under each date | — |
+| [Q-UI-2141](spec/api-and-ui.md#q-ui-2141--the-exploit-probability-is-a-line-of-the-severity-a-category-of-the-drawer-and-names-its-source) | The exploit probability is a line of the severity, a category of the drawer, and names its source | Decided by the development agent on 2026-12-15 (SW-17) under the owner's rule "simple by default, details on demand" (2026-11-12) | (a) "EPSS 94.5 %" a line under the status in the severity cell, its percentile in the line's title and on the finding's page; the drawer's category **Exploit probability** with **At least, in percent** and **Highest exploit probability first**, each a chip; the line "Exploit probabilities: EPSS by FIRST, model …, scores of …" under the list and in the fact | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
 | [Q-UI-2142](spec/api-and-ui.md#q-ui-2142--the-tab-upstream-says-per-code-why-it-did-not-ask-the-upstream) | The tab Upstream says per code why it did not ask the upstream | Decided by the development agent on 2026-12-15 | (a) One sentence per code above the list or the package, a status line, the empty list's own sentence; a `notAllowed` package shows **Request** and no version table, documentation or filter | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note) |
 | [Q-UI-2143](spec/api-and-ui.md#q-ui-2143--a-mark-stands-beside-what-it-deletes-from) | A mark stands beside what it deletes from | Decided by the development agent on 2026-12-15 (SW-7) | a file's mark is the fact Cleanup of its page and a badge beside its name in its folder; a version page's head shows the described row's mark and Details › Repositories each repository's. | — |
 
@@ -19458,10 +19483,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-240 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+242 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 240 questions</summary>
+<summary>Q-VULN: 242 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19485,7 +19510,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-18](spec/vulnerability-scanning.md#q-vuln-18--how-evaluation-jobs-keep-work-that-arrives-while-one-is-waiting-or-running) | How evaluation jobs keep work that arrives while one is waiting or running | Decided by the development agent | (b) The work in tables | — |
 | [Q-VULN-19](spec/vulnerability-scanning.md#q-vuln-19--npm-audits-in-mode-local-on-an-endpoint-with-exposure-rules) | npm audits in mode `local` on an endpoint with exposure rules | Decided by the development agent | (b) Keep the 501 of R-NPM-048 in every mode | [ADR-132](#adr-132--advisories-mirrored-from-osv-and-matched-inside-quader-by-package-identity) |
 | [Q-VULN-20](spec/vulnerability-scanning.md#q-vuln-20--which-findings-block-a-download-and-who-sets-and-lifts-a-block) | Which findings block a download, and who sets and lifts a block | Decided by the owner on 2026-10-31 | (a) Triage only | [ADR-134](#adr-134--malicious-versions-are-blocked-at-download-by-default) |
-| [Q-VULN-21](spec/vulnerability-scanning.md#q-vuln-21--epss-is-an-operator-option-whose-terms-the-operator-decides) | EPSS is an operator option whose terms the operator decides | Decided by the owner on 2026-10-31 | (a) Operator option, off by default; the operator decides on the terms; the documentation of the switch states them plainly | — |
+| [Q-VULN-21](spec/vulnerability-scanning.md#q-vuln-21--epss-is-an-operator-option-whose-terms-the-operator-decides) | EPSS is an operator option whose terms the operator decides | Decided by the owner on 2026-10-31 | (a) Operator option, off by default; the operator decides on the terms; the documentation of the switch states them plainly | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
 | [Q-VULN-22](spec/vulnerability-scanning.md#q-vuln-22--a-block-set-in-triage-is-a-finding-status) | A block set in triage is a finding status | Decided by the development agent | (a) A status `blocked`, reached from `confirmed` and left to `confirmed` or `dismissed` | [ADR-134](#adr-134--malicious-versions-are-blocked-at-download-by-default) |
 | [Q-VULN-23](spec/vulnerability-scanning.md#q-vuln-23--the-package-layout-of-the-scanning-and-the-leaf-move-of-the-untrusted-content-limits) | The package layout of the scanning and the leaf move of the untrusted-content limits | Decided by the development agent | (b) Pure parts as leaves, a domain root with plain-value ports, the machinery below it | [ADR-150](#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
 | [Q-VULN-24](spec/vulnerability-scanning.md#q-vuln-24--four-places-where-the-data-model-and-the-api-cannot-be-built-as-the-page-wrote-them) | Four places where the data model and the API cannot be built as the page wrote them | Decided by the development agent | (b) The smallest change that runs | — |
@@ -19705,6 +19730,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-369](spec/vulnerability-scanning.md#q-vuln-369--a-copied-version-is-evaluated-in-the-target-as-a-publish-there-is) | A copied version is evaluated in the target as a publish there is | Decided by the development agent on 2026-12-13 in building package M8-4 | (a) The evaluation's hook `OnItemsCopied` evaluates each copied item in the target, after the format's hook, with the trigger `publish` | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
 | [Q-VULN-370](spec/vulnerability-scanning.md#q-vuln-370--nuget-registration-entries-carry-quaders-advisories-where-the-repository-serves-quaders-vulnerability-information) | NuGet registration entries carry Quader's advisories where the repository serves Quader's vulnerability information | Decided by the development agent on 2026-12-14 in building package FC-8 | (a) Quader's list decides where the mode resolves to `local` and the NuGet data is complete, in place of the upstream's; internal names list none | — |
 | [Q-VULN-371](spec/vulnerability-scanning.md#q-vuln-371--a-client-audit-through-a-virtual-repository-honours-the-claims-of-the-local-repositories-it-reaches-through-nested-ones) | A client audit through a virtual repository honours the claims of the local repositories it reaches through nested ones | Decided by the development agent on 2026-12-14 in building package RS-11 | (a) The local effective members, nested ones' included | — |
+| [Q-VULN-372](spec/vulnerability-scanning.md#q-vuln-372--epss-scores-are-stored-per-cve-and-read-when-a-finding-is-listed) | EPSS scores are stored per CVE and read when a finding is listed | Decided by the development agent on 2026-12-15 in building package SW-17 | (a) `vuln_epss` per CVE (integers of 1/100,000) and `vuln_epss_file`, replaced whole by a run; the list reads a finding's score through a lateral over its alias group's names | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
+| [Q-VULN-373](spec/vulnerability-scanning.md#q-vuln-373--the-scores-carry-their-attribution-and-a-question-about-them-answers-400-while-the-source-is-off) | The scores carry their attribution, and a question about them answers 400 while the source is off | Decided by the development agent on 2026-12-15 in building package SW-17 | (a) `epssSource` (name, link, attribution, model, day) on the list and the detail while the source is on; `epssFrom` and the sort by `epss` answer `400` while it is off | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
 
 </details>
 <!-- coverage-gen:end decisions -->

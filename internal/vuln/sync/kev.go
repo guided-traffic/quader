@@ -109,7 +109,7 @@ func (s *Service) syncKEV(ctx context.Context, p Params, at *attempt) (KEVResult
 			ifNone = st.ETag
 		}
 		dctx, cancel := context.WithTimeout(ctx, s.o.Config.Sources.OSV.Timeout)
-		b, tag, notModified, err := s.fetchDocument(dctx, cfg.URL, ifNone, osv.MaxKEVBytes)
+		b, tag, notModified, err := s.fetchDocument(dctx, cfg.URL, "application/json", ifNone, osv.MaxKEVBytes)
 		cancel()
 		if err != nil {
 			return KEVResult{}, err

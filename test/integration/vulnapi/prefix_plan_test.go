@@ -38,6 +38,7 @@ func TestR_VULN_028_ThePackagePrefixReadsItsIndex(t *testing.T) {
 		"malicious_repos": "'{}'", "block_reason": "''", "has_from": "false", "detected_from": "''", "has_to": "false", "detected_to": "''",
 		"ids": "'{}'", "q": "''", "q_pattern": "''", "sort": "'severity'", "descending": "true", "has_after": "false", "after_num": "0",
 		"after_txt": "''", "after_id": "'00000000-0000-0000-0000-000000000000'", "max_rows": "51", "cap": "10001",
+		"epss_on": "false", "epss_rows": "false", "has_epss_from": "false", "epss_from": "0",
 	}
 	for _, name := range []string{"VulnScopeCandidates", "VulnScopePackages", "VulnFindingsList", "VulnFindingsCount"} {
 		t.Run("R-VULN-028 "+name+" reads vuln_finding_package_fold", func(t *testing.T) {

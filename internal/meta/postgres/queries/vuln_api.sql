@@ -87,20 +87,32 @@ SELECT p.repo_id, p.name, pv.version
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: VulnFindingsList :many
--- One page of the findings the caller can read, in keyset order. sort is severity, detectedAt, package, advisory or status;
+-- One page of the findings the caller can read, in keyset order. sort is severity, detectedAt, package, advisory, status or epss;
 -- the sort key is (k_num, k_txt, id), compared bytewise, so a cursor means the same on every replica. Each sort and direction
 -- is a branch that orders by a stored column or by the expression of an index of 00039 and compares the cursor against the
 -- same expression, so a page reads the first rows of one index in order and stops (Q-VULN-68); a branch whose sort is not
--- asked does not run. The advisory's columns are looked up for the rows of the page only.
+-- asked does not run. The advisory's columns are looked up for the rows of the page only. The sort and the filter by the EPSS score
+-- (R-VULN-030) read the score of every finding the other filters leave, by the lookups of the lateral in base, and use no index: the
+-- scores are read where they are stored, never copied into the findings (Q-VULN-372).
 WITH base AS NOT MATERIALIZED (
   SELECT f.id, f.repo_id, (rp.key || '/' || r.key)::text AS repo_key, r.format, f.ecosystem, f.package_name, f.version, f.advisory_id, f.kind, f.severity,
          f.severity_rank, f.cvss_score AS cvss_raw, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited, f.fix_available,
          f.fixed_versions, f.status, COALESCE(f.dismissal_reason, '')::text AS dismissal_reason,
          COALESCE(f.resolved_reason, '')::text AS resolved_reason, COALESCE(f.comment, '')::text AS comment,
-         f.revision, f.detected_at, f.resolved_at, f.status_changed_at, f.status_changed_by, f.dismissed_until
+         f.revision, f.detected_at, f.resolved_at, f.status_changed_at, f.status_changed_by, f.dismissed_until,
+         COALESCE(ep.epss, -1)::bigint AS epss_k
     FROM vuln_finding f
     JOIN repositories r ON r.id = f.repo_id
     JOIN project rp ON rp.id = r.project_id
+  LEFT JOIN LATERAL (
+    -- The EPSS score of the finding (R-VULN-030, Q-VULN-372): the highest among the CVE names of its alias group, read only while the
+    -- list filters or sorts by it; by the primary key of vuln_epss for each name.
+    SELECT e.epss FROM vuln_epss e
+     WHERE sqlc.arg(epss_rows)::boolean
+       AND e.cve_id = ANY(ARRAY(SELECT g.id FROM vuln_advisory g WHERE g.ecosystem = f.ecosystem AND g.canonical_id = f.advisory_id
+                                UNION SELECT unnest(g.aliases) FROM vuln_advisory g WHERE g.ecosystem = f.ecosystem AND g.canonical_id = f.advisory_id
+                                UNION SELECT f.advisory_id))
+     ORDER BY e.epss DESC LIMIT 1) ep ON true
    WHERE (f.repo_id = ANY(sqlc.arg(whole)::bigint[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(rows)::text[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(package_rows)::text[]))
@@ -123,6 +135,7 @@ WITH base AS NOT MATERIALIZED (
      AND (sqlc.arg(kind)::text = '' OR f.kind = sqlc.arg(kind)::text)
      AND (NOT sqlc.arg(has_known_exploited)::boolean OR f.known_exploited = sqlc.arg(known_exploited)::boolean)
      AND (NOT sqlc.arg(has_fix_available)::boolean OR f.fix_available = sqlc.arg(fix_available)::boolean)
+     AND (NOT sqlc.arg(has_epss_from)::boolean OR ep.epss >= sqlc.arg(epss_from)::int)
      AND (NOT sqlc.arg(has_blocked)::boolean OR ((CASE WHEN f.status IN ('needs_triage', 'confirmed', 'blocked') AND f.repo_id = ANY(sqlc.arg(enabled_repos)::bigint[])
           THEN CASE WHEN f.kind = 'malicious' AND f.repo_id = ANY(sqlc.arg(malicious_repos)::bigint[]) THEN 'malicious'
                     WHEN f.status = 'blocked' THEN 'triage' END
@@ -192,8 +205,18 @@ WITH base AS NOT MATERIALIZED (
       AND (NOT sqlc.arg(has_after)::boolean OR ((b.advisory_id COLLATE "C"), b.id) < (sqlc.arg(after_txt)::text COLLATE "C", sqlc.arg(after_id)::text::uuid))
     ORDER BY (b.advisory_id COLLATE "C") DESC, b.id DESC LIMIT sqlc.arg(max_rows)::int)
   UNION ALL
+  (SELECT b.*, b.epss_k AS k_num, ''::text AS k_txt FROM base b
+    WHERE sqlc.arg(sort)::text = 'epss' AND NOT sqlc.arg(descending)::boolean
+      AND (NOT sqlc.arg(has_after)::boolean OR (b.epss_k, b.id) > (sqlc.arg(after_num)::bigint, sqlc.arg(after_id)::text::uuid))
+    ORDER BY b.epss_k ASC, b.id ASC LIMIT sqlc.arg(max_rows)::int)
+  UNION ALL
+  (SELECT b.*, b.epss_k AS k_num, ''::text AS k_txt FROM base b
+    WHERE sqlc.arg(sort)::text = 'epss' AND sqlc.arg(descending)::boolean
+      AND (NOT sqlc.arg(has_after)::boolean OR (b.epss_k, b.id) < (sqlc.arg(after_num)::bigint, sqlc.arg(after_id)::text::uuid))
+    ORDER BY b.epss_k DESC, b.id DESC LIMIT sqlc.arg(max_rows)::int)
+  UNION ALL
   (SELECT b.*, 0::bigint AS k_num, ''::text AS k_txt FROM base b
-    WHERE sqlc.arg(sort)::text NOT IN ('severity', 'detectedAt', 'status', 'package', 'advisory')
+    WHERE sqlc.arg(sort)::text NOT IN ('severity', 'detectedAt', 'status', 'package', 'advisory', 'epss')
       AND (NOT sqlc.arg(has_after)::boolean OR b.id > sqlc.arg(after_id)::text::uuid)
     ORDER BY b.id ASC LIMIT sqlc.arg(max_rows)::int)
 )
@@ -204,9 +227,19 @@ SELECT p.id::text AS id, p.repo_id, p.repo_key, p.format, p.ecosystem, p.package
        p.k_num, p.k_txt,
        COALESCE(adv.summary, '')::text AS summary, COALESCE(adv.cvss_version, '')::text AS cvss_version,
        COALESCE(adv.cvss_vector, '')::text AS cvss_vector, COALESCE(adv.kev_added, '')::text AS kev_added,
-       COALESCE(al.aliases, '{}')::text[] AS aliases
+       COALESCE(al.aliases, '{}')::text[] AS aliases,
+       COALESCE(es.epss, -1)::int AS epss, COALESCE(es.percentile, -1)::int AS epss_percentile
   FROM p
   LEFT JOIN principal pr ON pr.id = p.status_changed_by
+  LEFT JOIN LATERAL (
+    -- The score of a row of the page while the source is on (R-VULN-030): the highest among the CVE names of its alias group, with
+    -- the percentile of that score.
+    SELECT e.epss, e.percentile FROM vuln_epss e
+     WHERE sqlc.arg(epss_on)::boolean
+       AND e.cve_id = ANY(ARRAY(SELECT g.id FROM vuln_advisory g WHERE g.ecosystem = p.ecosystem AND g.canonical_id = p.advisory_id
+                                UNION SELECT unnest(g.aliases) FROM vuln_advisory g WHERE g.ecosystem = p.ecosystem AND g.canonical_id = p.advisory_id
+                                UNION SELECT p.advisory_id))
+     ORDER BY e.epss DESC, e.percentile DESC LIMIT 1) es ON true
   LEFT JOIN LATERAL (
     SELECT a.summary, a.cvss_version, a.cvss_vector, COALESCE(to_char(a.kev_date_added, 'YYYY-MM-DD'), '') AS kev_added
       FROM vuln_advisory a
@@ -233,6 +266,15 @@ SELECT count(*)::bigint AS n
   FROM (SELECT 1
           FROM vuln_finding f
           JOIN repositories r ON r.id = f.repo_id
+  LEFT JOIN LATERAL (
+    -- The EPSS score of the finding (R-VULN-030, Q-VULN-372): the highest among the CVE names of its alias group, read only while the
+    -- list filters or sorts by it; by the primary key of vuln_epss for each name.
+    SELECT e.epss FROM vuln_epss e
+     WHERE sqlc.arg(epss_rows)::boolean
+       AND e.cve_id = ANY(ARRAY(SELECT g.id FROM vuln_advisory g WHERE g.ecosystem = f.ecosystem AND g.canonical_id = f.advisory_id
+                                UNION SELECT unnest(g.aliases) FROM vuln_advisory g WHERE g.ecosystem = f.ecosystem AND g.canonical_id = f.advisory_id
+                                UNION SELECT f.advisory_id))
+     ORDER BY e.epss DESC LIMIT 1) ep ON true
          WHERE (f.repo_id = ANY(sqlc.arg(whole)::bigint[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(rows)::text[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(package_rows)::text[]))
@@ -255,6 +297,7 @@ SELECT count(*)::bigint AS n
      AND (sqlc.arg(kind)::text = '' OR f.kind = sqlc.arg(kind)::text)
      AND (NOT sqlc.arg(has_known_exploited)::boolean OR f.known_exploited = sqlc.arg(known_exploited)::boolean)
      AND (NOT sqlc.arg(has_fix_available)::boolean OR f.fix_available = sqlc.arg(fix_available)::boolean)
+     AND (NOT sqlc.arg(has_epss_from)::boolean OR ep.epss >= sqlc.arg(epss_from)::int)
      AND (NOT sqlc.arg(has_blocked)::boolean OR ((CASE WHEN f.status IN ('needs_triage', 'confirmed', 'blocked') AND f.repo_id = ANY(sqlc.arg(enabled_repos)::bigint[])
           THEN CASE WHEN f.kind = 'malicious' AND f.repo_id = ANY(sqlc.arg(malicious_repos)::bigint[]) THEN 'malicious'
                     WHEN f.status = 'blocked' THEN 'triage' END

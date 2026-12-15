@@ -2,11 +2,13 @@ package v1
 
 import (
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/packages/readme"
+	"github.com/guided-traffic/quader/internal/vuln/osv"
 	"github.com/guided-traffic/quader/internal/vuln/report"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 )
@@ -95,7 +97,7 @@ func TestR_VULN_031_TheEndOfADismissal(t *testing.T) {
 	if got := findingFor(report.Caller{Anonymous: true}, f).DismissedUntil; got != nil {
 		t.Errorf("an anonymous caller is told the end: %v", got)
 	}
-	if row := exportRow(f); row[len(row)-1] != "2027-02-26T22:59:59Z" || exportHeader()[len(row)-1] != "dismissedUntil" {
+	if row, i := exportRow(f), slices.Index(exportHeader(), "dismissedUntil"); row[i] != "2027-02-26T22:59:59Z" {
 		t.Errorf("export: %v", row)
 	}
 }
@@ -106,10 +108,80 @@ func TestR_VULN_020_FilterParsing(t *testing.T) {
 		r := httptest.NewRequest("GET", "/x?"+bad, nil)
 		lq, err := ParseList(r, spec, apiCfg())
 		if err == nil {
-			_, err = findingFilter(lq, &report.Snapshot{}, report.Caller{})
+			_, err = findingFilter(lq, &report.Snapshot{}, report.Caller{}, true)
 		}
 		if err == nil {
 			t.Errorf("%s accepted", bad)
 		}
+	}
+}
+
+// TestR_VULN_030_TheFilterAndTheSortByTheScore: epssFrom is a probability from 0 to 1 read in the stored 1/100,000; it and the sort by the
+// score answer 400 while the source is off (Q-VULN-373); a finding carries its score and percentile, and the export two columns for them.
+func TestR_VULN_030_TheFilterAndTheSortByTheScore(t *testing.T) {
+	parse := func(query string, on bool) (store.Filter, ListQuery, error) {
+		lq, err := ParseList(httptest.NewRequest("GET", "/x?"+query, nil), findingListSpec(), apiCfg())
+		if err != nil {
+			return store.Filter{}, lq, err
+		}
+		f, err := findingFilter(lq, &report.Snapshot{}, report.Caller{}, on)
+		return f, lq, err
+	}
+	if f, lq, err := parse("epssFrom=0.1&sort=-epss", true); err != nil || f.EPSSFrom == nil || *f.EPSSFrom != 10000 || findingOrder(lq) != (store.Order{Sort: "epss", Desc: true}) {
+		t.Errorf("on: %+v %v", f.EPSSFrom, err)
+	}
+	if f, _, err := parse("epssFrom=0.000004", true); err != nil || *f.EPSSFrom != 0 {
+		t.Errorf("rounding: %v %v", f.EPSSFrom, err)
+	}
+	for _, c := range []struct {
+		query string
+		on    bool
+		want  string
+	}{
+		{"epssFrom=1.5", true, "from 0 to 1"},
+		{"epssFrom=-0.1", true, "from 0 to 1"},
+		{"epssFrom=NaN", true, "from 0 to 1"},
+		{"epssFrom=a", true, "from 0 to 1"},
+		{"epssFrom=0.1&epssFrom=0.2", true, "once"},
+		{"epssFrom=0.1", false, "EPSS"},
+		{"sort=-epss", false, "EPSS"},
+		{"sort=epss", false, "EPSS"},
+	} {
+		if _, _, err := parse(c.query, c.on); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s (on %v): %v, want %q", c.query, c.on, err, c.want)
+		}
+	}
+	if f, _, err := parse("severity=high", false); err != nil || f.EPSSFrom != nil {
+		t.Errorf("off without the score: %+v %v", f, err)
+	}
+
+	f := report.Finding{Row: store.Row{ID: "i", DetectedAt: time.Unix(0, 0), CVSSScore: -1, EPSS: 94512, EPSSPercentile: 99987}}
+	out := toFinding(f)
+	if out.Epss != nil {
+		t.Error("toFinding names a score without its source")
+	}
+	withEPSS(&out, f)
+	if out.Epss == nil || *out.Epss != float32(0.94512) || *out.EpssPercentile != float32(0.99987) {
+		t.Errorf("withEPSS: %v %v", out.Epss, out.EpssPercentile)
+	}
+	none := report.Finding{Row: store.Row{ID: "j", DetectedAt: time.Unix(0, 0), CVSSScore: -1, EPSS: -1, EPSSPercentile: -1}}
+	out = toFinding(none)
+	if withEPSS(&out, none); out.Epss != nil || out.EpssPercentile != nil {
+		t.Error("a finding without a score carries one")
+	}
+	h := exportHeader()
+	e, p := slices.Index(h, "epss"), slices.Index(h, "epssPercentile")
+	if row := exportRow(f); e < 0 || row[e] != "0.94512" || row[p] != "0.99987" {
+		t.Errorf("export: %v", row)
+	}
+	if row := exportRow(none); row[e] != "" || row[p] != "" {
+		t.Errorf("export without a score: %v", row)
+	}
+	src := toEPSSSource(&report.EPSSInfo{Source: osv.EPSSSource(), Attribution: osv.EPSSAttribution, ModelVersion: "v2025.03.14", ScoreDate: "2026-12-14"})
+	if src == nil || src.Url != "https://www.first.org/epss" || !strings.Contains(src.Attribution, "FIRST") || *src.ModelVersion != "v2025.03.14" || src.ScoreDate.Format(time.DateOnly) != "2026-12-14" {
+		t.Errorf("source: %+v", src)
+	}
+	if toEPSSSource(nil) != nil {
+		t.Error("a source while it is off")
 	}
 }

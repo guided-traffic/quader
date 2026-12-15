@@ -22307,9 +22307,11 @@ paths:
         on its repository, narrowed by the package-name patterns of the grant, evaluated in SQL; a virtual repository in a
         filter expands to the members the caller can read (R-VULN-019). A cursor grants nothing: every page is filtered again.
         `sort` is `-severity` (the default: level, then score), `severity`, `-detectedAt`, `detectedAt`, `package`, `-package`,
-        `advisory`, `-advisory`, `status` or `-status`. Without a `status` filter resolved findings are left out. An unknown
-        filter answers `400`. `blocked` and `blockReason` are computed with the rule of R-VULN-015 and the repository's
-        current policy.
+        `advisory`, `-advisory`, `status`, `-status`, `-epss` or `epss` (a finding without a score counts as the lowest). Without a
+        `status` filter resolved findings are left out. An unknown filter answers `400`, and so do `epssFrom` and the sort by `epss`
+        while the source `epss` is off (Q-VULN-373). `blocked` and `blockReason` are computed with the rule of R-VULN-015 and the
+        repository's current policy. While the source `epss` is on, the answer carries `epssSource`, the attribution of the
+        scores (R-VULN-030).
       x-quader-permission:
         authenticated: true
       parameters:
@@ -22324,6 +22326,7 @@ paths:
         - {name: status, in: query, description: "needs_triage, confirmed, blocked, dismissed or resolved; blocked is among the values. Repeat for several. Without it resolved findings are left out.", schema: {type: array, items: {$ref: "#/components/schemas/VulnerabilityStatus"}}}
         - {name: kind, in: query, description: "vulnerability or malicious.", schema: {$ref: "#/components/schemas/VulnerabilityKind"}}
         - {name: knownExploited, in: query, description: "true: only findings of advisories on the CISA known-exploited list.", schema: {type: boolean}}
+        - {name: epssFrom, in: query, description: "Only findings whose EPSS score is at least this probability, from 0 to 1 (R-VULN-030); a finding without a score is left out. `400` while the source `epss` is off.", schema: {type: number, minimum: 0, maximum: 1}}
         - {name: fixAvailable, in: query, description: "true: only findings with a fixed version.", schema: {type: boolean}}
         - {name: blocked, in: query, description: "true: only findings that block their version's download under the repository's policy; false: the others.", schema: {type: boolean}}
         - {name: blockReason, in: query, description: "malicious or triage.", schema: {$ref: "#/components/schemas/VulnerabilityBlockReason"}}
@@ -22335,7 +22338,7 @@ paths:
           description: The sort order of R-VULN-020.
           schema:
             type: string
-            enum: [-severity, severity, -detectedAt, detectedAt, package, -package, advisory, -advisory, status, -status]
+            enum: [-severity, severity, -detectedAt, detectedAt, package, -package, advisory, -advisory, status, -status, -epss, epss]
             default: -severity
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
@@ -22368,7 +22371,8 @@ paths:
         The list's filters (without paging; `format` is the format-ID filter, the answer is CSV only, Q-VULN-24), streamed as CSV with one header row and the columns `findingId`, `status`,
         `severity`, `cvssScore`, `cvssVersion`, `kind`, `knownExploited`, `advisory`, `aliases`, `summary`, `format`,
         `repository`, `package`, `version`, `fixAvailable`, `fixedVersions`, `blocked`, `blockReason`, `detectedAt`,
-        `resolvedAt`, `dismissalReason`, `dismissedUntil` (R-VULN-020, R-VULN-031). A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets
+        `resolvedAt`, `dismissalReason`, `dismissedUntil`, `epss`, `epssPercentile` (R-VULN-020, R-VULN-031, R-VULN-030; the two EPSS
+        cells are empty while the source is off or the file scores none of the finding's CVEs). A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets
         a leading apostrophe. An export that would exceed `vulnerabilities.export.max_rows` answers `422 export_too_large`
         before anything is streamed.
       x-quader-permission:
@@ -22385,6 +22389,7 @@ paths:
         - {name: status, in: query, description: "needs_triage, confirmed, blocked, dismissed or resolved; blocked is among the values. Repeat for several. Without it resolved findings are left out.", schema: {type: array, items: {$ref: "#/components/schemas/VulnerabilityStatus"}}}
         - {name: kind, in: query, description: "vulnerability or malicious.", schema: {$ref: "#/components/schemas/VulnerabilityKind"}}
         - {name: knownExploited, in: query, description: "true: only findings of advisories on the CISA known-exploited list.", schema: {type: boolean}}
+        - {name: epssFrom, in: query, description: "Only findings whose EPSS score is at least this probability, from 0 to 1 (R-VULN-030); a finding without a score is left out. `400` while the source `epss` is off.", schema: {type: number, minimum: 0, maximum: 1}}
         - {name: fixAvailable, in: query, description: "true: only findings with a fixed version.", schema: {type: boolean}}
         - {name: blocked, in: query, description: "true: only findings that block their version's download under the repository's policy; false: the others.", schema: {type: boolean}}
         - {name: blockReason, in: query, description: "malicious or triage.", schema: {$ref: "#/components/schemas/VulnerabilityBlockReason"}}
@@ -22396,7 +22401,7 @@ paths:
           description: The sort order of R-VULN-020.
           schema:
             type: string
-            enum: [-severity, severity, -detectedAt, detectedAt, package, -package, advisory, -advisory, status, -status]
+            enum: [-severity, severity, -detectedAt, detectedAt, package, -package, advisory, -advisory, status, -status, -epss, epss]
             default: -severity
       responses:
         "200":
@@ -51145,6 +51150,19 @@ components:
             - type: "null"
         knownExploited: {type: boolean}
         knownExploitedAddedAt: {type: [string, "null"], format: date}
+        epss:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: |
+            The EPSS score, the probability that the vulnerability is exploited in the next 30 days, in five decimal places
+            (R-VULN-030): the highest among the CVE names of the advisory's alias group. Absent while the source `epss` is off and when
+            the file scores none of them. Name the source with `epssSource`.
+        epssPercentile:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: The share of the scored CVEs whose score is at most `epss`; absent with it.
         fixAvailable: {type: boolean}
         fixedVersions: {type: array, maxItems: 1000, items: {type: string}}
         components:
@@ -51203,6 +51221,22 @@ components:
       properties:
         items: {type: array, items: {$ref: "#/components/schemas/VulnerabilityFinding"}}
         nextCursor: {type: [string, "null"]}
+        epssSource:
+          description: The attribution of the EPSS scores, present while the source `epss` is on (R-VULN-030, Q-VULN-373).
+          $ref: "#/components/schemas/VulnerabilityEpssSource"
+    VulnerabilityEpssSource:
+      type: object
+      additionalProperties: false
+      required: [name, url, attribution, modelVersion, scoreDate]
+      description: |
+        The source of the EPSS scores, with the attribution FIRST asks products that use them for (R-VULN-030, Q-VULN-21, Q-VULN-373). FIRST
+        publishes the scores without a stated licence; the operator who switched the source on decided that its terms permit the use.
+      properties:
+        name: {type: string, example: EPSS by FIRST}
+        url: {type: string, example: "https://www.first.org/epss"}
+        attribution: {type: string, example: "Exploit Prediction Scoring System (EPSS) by FIRST, https://www.first.org/epss"}
+        modelVersion: {type: [string, "null"], description: The model the stored scores were produced under; null before the first import., example: v2025.03.14}
+        scoreDate: {type: [string, "null"], format: date, description: The day the stored scores are of; null before the first import.}
     VulnerabilityAffected:
       type: object
       additionalProperties: false
@@ -51318,6 +51352,9 @@ components:
         comment: {type: [string, "null"], maxLength: 4000}
         statusChangedAt: {type: string, format: date-time}
         history: {type: array, maxItems: 1000, items: {$ref: "#/components/schemas/VulnerabilityFindingEvent"}}
+        epssSource:
+          description: The attribution of the EPSS scores, present while the source `epss` is on (R-VULN-030, Q-VULN-373).
+          $ref: "#/components/schemas/VulnerabilityEpssSource"
     VulnerabilityFindingPatch:
       type: object
       additionalProperties: false
@@ -51687,9 +51724,9 @@ components:
       properties:
         source:
           type: string
-          enum: [osv, kev, eol, trivy, grype]
-          description: "`grype` or `trivy` is the image scanning's database (R-VULN-044), the installation's tool (R-VULN-057), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056)."
-        ecosystem: {type: string, description: The OSV ecosystem; empty for kev and eol; OCI for grype and trivy.}
+          enum: [osv, kev, eol, epss, trivy, grype]
+          description: "`grype` or `trivy` is the image scanning's database (R-VULN-044), the installation's tool (R-VULN-057), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056); `epss` FIRST's exploit-probability scores (R-VULN-030), whose `records` is the number of CVEs the stored file scores."
+        ecosystem: {type: string, description: "The OSV ecosystem; empty for kev, eol and epss; OCI for grype and trivy."}
         mode:
           type: string
           enum: [online, repository, "off"]
@@ -51821,7 +51858,7 @@ components:
             additionalProperties: false
             required: [source, ecosystem, mode, state, stale, syncedAt, failures]
             properties:
-              source: {type: string, enum: [osv, kev, eol, trivy, grype]}
+              source: {type: string, enum: [osv, kev, eol, epss, trivy, grype]}
               ecosystem: {type: string}
               mode: {type: string, enum: [online, repository, "off"]}
               state: {type: string, enum: [empty, complete]}

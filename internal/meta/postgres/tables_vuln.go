@@ -29,6 +29,9 @@ func init() {
 	// The package rows whose stored grade is due (00194, api-and-ui.md Q-UI-373): work of the job vuln-grade. The ranks the package rows
 	// hold travel with them; a restored installation grades again what its writes append.
 	tables.Register("package_grade_due", tables.Transient, tables.Options{})
+	// The EPSS scores and their file's model and day (00277, R-VULN-030): public data the next vuln-sync-epss fetches again.
+	tables.Register("vuln_epss", tables.Transient, tables.Options{})
+	tables.Register("vuln_epss_file", tables.Transient, tables.Options{})
 
 	// revision is the ETag of a finding (R-API-012, R-VULN-013); a restore raises it by 2^32 like every client-held
 	// revision (R-BAK-022).

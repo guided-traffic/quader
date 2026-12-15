@@ -67,8 +67,32 @@
       - columnheader "Detected":
         - button "Detected"
   - rowgroup:
-    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
-      - cell "Critical Needs triage"
+    - row "Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
+      - cell "Critical Needs triage EPSS <n>%"
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
+          - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
+        - link "image-convert-tools":
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
+      - cell "<time>":
+        - time: <time>
+    - row "Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
+      - cell "Critical Needs triage EPSS <n>%"
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
+          - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
+        - link "image-convert-tools":
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
+      - cell "<time>":
+        - time: <time>
+    - row "Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
+      - cell "Critical Needs triage EPSS <n>%"
       - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
         - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
@@ -91,8 +115,32 @@
         - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
-      - cell "Critical Needs triage"
+    - row "Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
+      - cell "Critical Needs triage EPSS <n>%"
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
+          - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
+        - link "image-convert-tools":
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
+      - cell "<time>":
+        - time: <time>
+    - row "Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
+      - cell "Critical Needs triage EPSS <n>%"
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
+          - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
+        - link "image-convert-tools":
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
+      - cell "<time>":
+        - time: <time>
+    - row "Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
+      - cell "Critical Needs triage EPSS <n>%"
       - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
         - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
@@ -115,8 +163,32 @@
         - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
-      - cell "Critical Needs triage"
+    - row "Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
+      - cell "Critical Needs triage EPSS <n>%"
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
+          - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
+        - link "image-convert-tools":
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
+      - cell "<time>":
+        - time: <time>
+    - row "Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
+      - cell "Critical Needs triage EPSS <n>%"
+      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
+        - link "DEMO-<n>-<n>":
+          - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
+        - text: Demonstration advisory <n> of the renders for image-convert-tools
+      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
+        - link "image-convert-tools":
+          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
+        - text: · <n> · web-frontend/ npm-vendor
+      - cell "<time>":
+        - time: <time>
+    - row "Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
+      - cell "Critical Needs triage EPSS <n>%"
       - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
         - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
@@ -139,8 +211,8 @@
         - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
-      - cell "Critical Needs triage"
+    - row "Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
+      - cell "Critical Needs triage EPSS <n>%"
       - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
         - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
@@ -151,80 +223,8 @@
         - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
-      - cell "Critical Needs triage"
-      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
-        - link "DEMO-<n>-<n>":
-          - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory <n> of the renders for image-convert-tools
-      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
-        - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
-        - text: · <n> · web-frontend/ npm-vendor
-      - cell "<time>":
-        - time: <time>
-    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
-      - cell "Critical Needs triage"
-      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
-        - link "DEMO-<n>-<n>":
-          - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory <n> of the renders for image-convert-tools
-      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
-        - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
-        - text: · <n> · web-frontend/ npm-vendor
-      - cell "<time>":
-        - time: <time>
-    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
-      - cell "Critical Needs triage"
-      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
-        - link "DEMO-<n>-<n>":
-          - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory <n> of the renders for image-convert-tools
-      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
-        - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
-        - text: · <n> · web-frontend/ npm-vendor
-      - cell "<time>":
-        - time: <time>
-    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
-      - cell "Critical Needs triage"
-      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
-        - link "DEMO-<n>-<n>":
-          - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory <n> of the renders for image-convert-tools
-      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
-        - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
-        - text: · <n> · web-frontend/ npm-vendor
-      - cell "<time>":
-        - time: <time>
-    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
-      - cell "Critical Needs triage"
-      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
-        - link "DEMO-<n>-<n>":
-          - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory <n> of the renders for image-convert-tools
-      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
-        - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
-        - text: · <n> · web-frontend/ npm-vendor
-      - cell "<time>":
-        - time: <time>
-    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools image-convert-tools · <n> · web-frontend/ npm-vendor <time>":
-      - cell "Critical Needs triage"
-      - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for image-convert-tools":
-        - link "DEMO-<n>-<n>":
-          - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
-        - text: Demonstration advisory <n> of the renders for image-convert-tools
-      - cell "image-convert-tools · <n> · web-frontend/ npm-vendor":
-        - link "image-convert-tools":
-          - /url: /ui/projects/web-frontend/packages/npm/image-convert-tools@<n>?tab=vulnerabilities
-        - text: · <n> · web-frontend/ npm-vendor
-      - cell "<time>":
-        - time: <time>
-    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for http-proxy-legacy http-proxy-legacy · <n> · web-frontend/ npm-vendor <time>":
-      - cell "Critical Needs triage"
+    - row "Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for http-proxy-legacy http-proxy-legacy · <n> · web-frontend/ npm-vendor <time>":
+      - cell "Critical Needs triage EPSS <n>%"
       - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for http-proxy-legacy":
         - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
@@ -235,8 +235,8 @@
         - text: · <n> · web-frontend/ npm-vendor
       - cell "<time>":
         - time: <time>
-    - row "Critical Needs triage DEMO-<n>-<n> Demonstration advisory <n> of the renders for http-proxy-legacy http-proxy-legacy · <n> · web-frontend/ npm-vendor <time>":
-      - cell "Critical Needs triage"
+    - row "Critical Needs triage EPSS <n>% DEMO-<n>-<n> Demonstration advisory <n> of the renders for http-proxy-legacy http-proxy-legacy · <n> · web-frontend/ npm-vendor <time>":
+      - cell "Critical Needs triage EPSS <n>%"
       - rowheader "DEMO-<n>-<n> Demonstration advisory <n> of the renders for http-proxy-legacy":
         - link "DEMO-<n>-<n>":
           - /url: /ui/projects/web-frontend/vulnerabilities/findings/<id>
@@ -669,3 +669,8 @@
         - time: <time>
 - paragraph:
   - button "Load more"
+- paragraph:
+  - text: "Exploit probabilities:"
+  - link "EPSS by FIRST":
+    - /url: https://www.first.org/epss
+  - text: ", model v<n> scores of <time>."

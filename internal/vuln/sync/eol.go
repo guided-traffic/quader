@@ -131,7 +131,7 @@ func (s *Service) syncEOL(ctx context.Context, p Params, at *attempt) (EOLResult
 			ifNone = st.ETag
 		}
 		dctx, cancel := context.WithTimeout(ctx, s.o.Config.Sources.OSV.Timeout)
-		b, tag, notModified, err := s.fetchDocument(dctx, cfg.URL, ifNone, runtimeeol.MaxDumpBytes)
+		b, tag, notModified, err := s.fetchDocument(dctx, cfg.URL, "application/json", ifNone, runtimeeol.MaxDumpBytes)
 		cancel()
 		if err != nil {
 			return EOLResult{}, err

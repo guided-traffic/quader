@@ -291,11 +291,11 @@ func TestJobsAndTasks(t *testing.T) {
 		t.Errorf("RescanKey = %s", RescanKey(42))
 	}
 	tasks := TaskDefaults()
-	if len(tasks) != 9 {
+	if len(tasks) != 10 {
 		t.Fatalf("%d tasks", len(tasks))
 	}
 	want := map[string]string{
-		"vuln-sync-osv": "*/15 * * * *", "vuln-sync-osv-full": "17 3 * * 0", "vuln-sync-kev": "41 */6 * * *", "vuln-sync-eol": "29 */6 * * *", "vuln-findings-retention": "50 3 * * *",
+		"vuln-sync-osv": "*/15 * * * *", "vuln-sync-osv-full": "17 3 * * 0", "vuln-sync-kev": "41 */6 * * *", "vuln-sync-eol": "29 */6 * * *", "vuln-sync-epss": "37 */6 * * *", "vuln-findings-retention": "50 3 * * *",
 		"vuln-image-scan": "*/5 * * * *", "vuln-sync-trivy-db": "23 */6 * * *", "vuln-sync-grype-db": "53 */6 * * *", "vuln-dismissal-expiry": "13 * * * *",
 	}
 	for _, td := range tasks {

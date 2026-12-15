@@ -10963,6 +10963,7 @@ func (e VulnerabilityDataFactsSourcesMode) Valid() bool {
 // Defines values for VulnerabilityDataFactsSourcesSource.
 const (
 	VulnerabilityDataFactsSourcesSourceEol   VulnerabilityDataFactsSourcesSource = "eol"
+	VulnerabilityDataFactsSourcesSourceEpss  VulnerabilityDataFactsSourcesSource = "epss"
 	VulnerabilityDataFactsSourcesSourceGrype VulnerabilityDataFactsSourcesSource = "grype"
 	VulnerabilityDataFactsSourcesSourceKev   VulnerabilityDataFactsSourcesSource = "kev"
 	VulnerabilityDataFactsSourcesSourceOsv   VulnerabilityDataFactsSourcesSource = "osv"
@@ -10973,6 +10974,8 @@ const (
 func (e VulnerabilityDataFactsSourcesSource) Valid() bool {
 	switch e {
 	case VulnerabilityDataFactsSourcesSourceEol:
+		return true
+	case VulnerabilityDataFactsSourcesSourceEpss:
 		return true
 	case VulnerabilityDataFactsSourcesSourceGrype:
 		return true
@@ -11431,6 +11434,7 @@ func (e VulnerabilitySourceStateRepositoryClass) Valid() bool {
 // Defines values for VulnerabilitySourceStateSource.
 const (
 	VulnerabilitySourceStateSourceEol   VulnerabilitySourceStateSource = "eol"
+	VulnerabilitySourceStateSourceEpss  VulnerabilitySourceStateSource = "epss"
 	VulnerabilitySourceStateSourceGrype VulnerabilitySourceStateSource = "grype"
 	VulnerabilitySourceStateSourceKev   VulnerabilitySourceStateSource = "kev"
 	VulnerabilitySourceStateSourceOsv   VulnerabilitySourceStateSource = "osv"
@@ -11441,6 +11445,8 @@ const (
 func (e VulnerabilitySourceStateSource) Valid() bool {
 	switch e {
 	case VulnerabilitySourceStateSourceEol:
+		return true
+	case VulnerabilitySourceStateSourceEpss:
 		return true
 	case VulnerabilitySourceStateSourceGrype:
 		return true
@@ -13562,8 +13568,10 @@ func (e GetMyUsageParamsPeriod) Valid() bool {
 const (
 	ListVulnerabilityFindingsParamsSortAdvisory        ListVulnerabilityFindingsParamsSort = "advisory"
 	ListVulnerabilityFindingsParamsSortDetectedAt      ListVulnerabilityFindingsParamsSort = "detectedAt"
+	ListVulnerabilityFindingsParamsSortEpss            ListVulnerabilityFindingsParamsSort = "epss"
 	ListVulnerabilityFindingsParamsSortMinusAdvisory   ListVulnerabilityFindingsParamsSort = "-advisory"
 	ListVulnerabilityFindingsParamsSortMinusDetectedAt ListVulnerabilityFindingsParamsSort = "-detectedAt"
+	ListVulnerabilityFindingsParamsSortMinusEpss       ListVulnerabilityFindingsParamsSort = "-epss"
 	ListVulnerabilityFindingsParamsSortMinusPackage    ListVulnerabilityFindingsParamsSort = "-package"
 	ListVulnerabilityFindingsParamsSortMinusSeverity   ListVulnerabilityFindingsParamsSort = "-severity"
 	ListVulnerabilityFindingsParamsSortMinusStatus     ListVulnerabilityFindingsParamsSort = "-status"
@@ -13579,9 +13587,13 @@ func (e ListVulnerabilityFindingsParamsSort) Valid() bool {
 		return true
 	case ListVulnerabilityFindingsParamsSortDetectedAt:
 		return true
+	case ListVulnerabilityFindingsParamsSortEpss:
+		return true
 	case ListVulnerabilityFindingsParamsSortMinusAdvisory:
 		return true
 	case ListVulnerabilityFindingsParamsSortMinusDetectedAt:
+		return true
+	case ListVulnerabilityFindingsParamsSortMinusEpss:
 		return true
 	case ListVulnerabilityFindingsParamsSortMinusPackage:
 		return true
@@ -13604,8 +13616,10 @@ func (e ListVulnerabilityFindingsParamsSort) Valid() bool {
 const (
 	ExportVulnerabilityFindingsParamsSortAdvisory        ExportVulnerabilityFindingsParamsSort = "advisory"
 	ExportVulnerabilityFindingsParamsSortDetectedAt      ExportVulnerabilityFindingsParamsSort = "detectedAt"
+	ExportVulnerabilityFindingsParamsSortEpss            ExportVulnerabilityFindingsParamsSort = "epss"
 	ExportVulnerabilityFindingsParamsSortMinusAdvisory   ExportVulnerabilityFindingsParamsSort = "-advisory"
 	ExportVulnerabilityFindingsParamsSortMinusDetectedAt ExportVulnerabilityFindingsParamsSort = "-detectedAt"
+	ExportVulnerabilityFindingsParamsSortMinusEpss       ExportVulnerabilityFindingsParamsSort = "-epss"
 	ExportVulnerabilityFindingsParamsSortMinusPackage    ExportVulnerabilityFindingsParamsSort = "-package"
 	ExportVulnerabilityFindingsParamsSortMinusSeverity   ExportVulnerabilityFindingsParamsSort = "-severity"
 	ExportVulnerabilityFindingsParamsSortMinusStatus     ExportVulnerabilityFindingsParamsSort = "-status"
@@ -13621,9 +13635,13 @@ func (e ExportVulnerabilityFindingsParamsSort) Valid() bool {
 		return true
 	case ExportVulnerabilityFindingsParamsSortDetectedAt:
 		return true
+	case ExportVulnerabilityFindingsParamsSortEpss:
+		return true
 	case ExportVulnerabilityFindingsParamsSortMinusAdvisory:
 		return true
 	case ExportVulnerabilityFindingsParamsSortMinusDetectedAt:
+		return true
+	case ExportVulnerabilityFindingsParamsSortMinusEpss:
 		return true
 	case ExportVulnerabilityFindingsParamsSortMinusPackage:
 		return true
@@ -30597,6 +30615,20 @@ type VulnerabilityEndOfLife struct {
 // VulnerabilityEndOfLifeKind `os`: the OS of an image, as the image scanning's analyser says it; `runtime`: the runtime a package declares, by the source `eol`.
 type VulnerabilityEndOfLifeKind string
 
+// VulnerabilityEpssSource The source of the EPSS scores, with the attribution FIRST asks products that use them for (R-VULN-030, Q-VULN-21, Q-VULN-373). FIRST
+// publishes the scores without a stated licence; the operator who switched the source on decided that its terms permit the use.
+type VulnerabilityEpssSource struct {
+	Attribution string `json:"attribution"`
+
+	// ModelVersion The model the stored scores were produced under; null before the first import.
+	ModelVersion *string `json:"modelVersion"`
+	Name         string  `json:"name"`
+
+	// ScoreDate The day the stored scores are of; null before the first import.
+	ScoreDate *openapi_types.Date `json:"scoreDate"`
+	Url       string              `json:"url"`
+}
+
 // VulnerabilityEvaluation The derived evaluation state of a stored version in a repository (R-VULN-001): `evaluated` (the advisory data is
 // complete), `pending_data` (it was never imported completely), `internal` (public advisories do not apply to the name)
 // or `not_covered` (scanning is off, the upstream is not recognised, or the format has no adapter). For an image also
@@ -30625,11 +30657,19 @@ type VulnerabilityFinding struct {
 	DismissedUntil *time.Time `json:"dismissedUntil,omitempty"`
 
 	// Ecosystem The ecosystem of the advisory (`npm`, `NuGet`, `OCI`): with `advisory` the address of the advisory's page (R-VULN-022), which an anonymous reader's row links to (Q-VULN-280).
-	Ecosystem     string             `json:"ecosystem"`
-	FixAvailable  bool               `json:"fixAvailable"`
-	FixedVersions []string           `json:"fixedVersions"`
-	Format        string             `json:"format"`
-	Id            openapi_types.UUID `json:"id"`
+	Ecosystem string `json:"ecosystem"`
+
+	// Epss The EPSS score, the probability that the vulnerability is exploited in the next 30 days, in five decimal places
+	// (R-VULN-030): the highest among the CVE names of the advisory's alias group. Absent while the source `epss` is off and when
+	// the file scores none of them. Name the source with `epssSource`.
+	Epss *float32 `json:"epss,omitempty"`
+
+	// EpssPercentile The share of the scored CVEs whose score is at most `epss`; absent with it.
+	EpssPercentile *float32           `json:"epssPercentile,omitempty"`
+	FixAvailable   bool               `json:"fixAvailable"`
+	FixedVersions  []string           `json:"fixedVersions"`
+	Format         string             `json:"format"`
+	Id             openapi_types.UUID `json:"id"`
 
 	// Kind `malicious` for the OpenSSF malicious-packages records (identifier prefix `MAL-`), else `vulnerability`.
 	Kind                  VulnerabilityKind   `json:"kind"`
@@ -30672,6 +30712,9 @@ type VulnerabilityFindingDetail struct {
 	} `json:"blockedBy"`
 	Comment *string `json:"comment"`
 
+	// EpssSource The attribution of the EPSS scores, present while the source `epss` is on (R-VULN-030, Q-VULN-373).
+	EpssSource *VulnerabilityEpssSource `json:"epssSource,omitempty"`
+
 	// Finding One finding: one canonical advisory affects one stored version in one repository (R-VULN-012). `blocked` and
 	// `blockReason` are computed with the rule of R-VULN-015 and the repository's current policy, so the API, the report and
 	// the download agree.
@@ -30705,8 +30748,10 @@ type VulnerabilityFindingEventChange string
 
 // VulnerabilityFindingList defines model for VulnerabilityFindingList.
 type VulnerabilityFindingList struct {
-	Items      []VulnerabilityFinding `json:"items"`
-	NextCursor *string                `json:"nextCursor"`
+	// EpssSource The attribution of the EPSS scores, present while the source `epss` is on (R-VULN-030, Q-VULN-373).
+	EpssSource *VulnerabilityEpssSource `json:"epssSource,omitempty"`
+	Items      []VulnerabilityFinding   `json:"items"`
+	NextCursor *string                  `json:"nextCursor"`
 }
 
 // VulnerabilityFindingPatch The merge patch of a triage (R-VULN-013).
@@ -31059,7 +31104,7 @@ type VulnerabilitySourceList struct {
 type VulnerabilitySourceState struct {
 	AttemptedAt *time.Time `json:"attemptedAt"`
 
-	// Ecosystem The OSV ecosystem; empty for kev and eol; OCI for grype and trivy.
+	// Ecosystem The OSV ecosystem; empty for kev, eol and epss; OCI for grype and trivy.
 	Ecosystem string `json:"ecosystem"`
 
 	// Failures Consecutive failed runs.
@@ -31090,7 +31135,7 @@ type VulnerabilitySourceState struct {
 	// not resolve, whose run fails with `database_repository_invalid`.
 	RepositoryClass *VulnerabilitySourceStateRepositoryClass `json:"repositoryClass"`
 
-	// Source `grype` or `trivy` is the image scanning's database (R-VULN-044), the installation's tool (R-VULN-057), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056).
+	// Source `grype` or `trivy` is the image scanning's database (R-VULN-044), the installation's tool (R-VULN-057), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056); `epss` FIRST's exploit-probability scores (R-VULN-030), whose `records` is the number of CVEs the stored file scores.
 	Source      VulnerabilitySourceStateSource `json:"source"`
 	Stale       bool                           `json:"stale"`
 	State       VulnerabilitySourceStateState  `json:"state"`
@@ -31106,7 +31151,7 @@ type VulnerabilitySourceStateMode string
 // not resolve, whose run fails with `database_repository_invalid`.
 type VulnerabilitySourceStateRepositoryClass string
 
-// VulnerabilitySourceStateSource `grype` or `trivy` is the image scanning's database (R-VULN-044), the installation's tool (R-VULN-057), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056).
+// VulnerabilitySourceStateSource `grype` or `trivy` is the image scanning's database (R-VULN-044), the installation's tool (R-VULN-057), with the one ecosystem `OCI`; `eol` the end-of-life data of the runtimes (R-VULN-056); `epss` FIRST's exploit-probability scores (R-VULN-030), whose `records` is the number of CVEs the stored file scores.
 type VulnerabilitySourceStateSource string
 
 // VulnerabilitySourceStateState defines model for VulnerabilitySourceState.State.
@@ -34894,6 +34939,9 @@ type ListVulnerabilityFindingsParams struct {
 	// KnownExploited true: only findings of advisories on the CISA known-exploited list.
 	KnownExploited *bool `form:"knownExploited,omitempty" json:"knownExploited,omitempty"`
 
+	// EpssFrom Only findings whose EPSS score is at least this probability, from 0 to 1 (R-VULN-030); a finding without a score is left out. `400` while the source `epss` is off.
+	EpssFrom *float32 `form:"epssFrom,omitempty" json:"epssFrom,omitempty"`
+
 	// FixAvailable true: only findings with a fixed version.
 	FixAvailable *bool `form:"fixAvailable,omitempty" json:"fixAvailable,omitempty"`
 
@@ -34959,6 +35007,9 @@ type ExportVulnerabilityFindingsParams struct {
 
 	// KnownExploited true: only findings of advisories on the CISA known-exploited list.
 	KnownExploited *bool `form:"knownExploited,omitempty" json:"knownExploited,omitempty"`
+
+	// EpssFrom Only findings whose EPSS score is at least this probability, from 0 to 1 (R-VULN-030); a finding without a score is left out. `400` while the source `epss` is off.
+	EpssFrom *float32 `form:"epssFrom,omitempty" json:"epssFrom,omitempty"`
 
 	// FixAvailable true: only findings with a fixed version.
 	FixAvailable *bool `form:"fixAvailable,omitempty" json:"fixAvailable,omitempty"`
@@ -67162,6 +67213,19 @@ func (siw *ServerInterfaceWrapper) ListVulnerabilityFindings(w http.ResponseWrit
 		return
 	}
 
+	// ------------- Optional query parameter "epssFrom" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "epssFrom", r.URL.Query(), &params.EpssFrom, runtime.BindQueryParameterOptions{Type: "number", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "epssFrom"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "epssFrom", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "fixAvailable" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "fixAvailable", r.URL.Query(), &params.FixAvailable, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
@@ -67438,6 +67502,19 @@ func (siw *ServerInterfaceWrapper) ExportVulnerabilityFindings(w http.ResponseWr
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "knownExploited"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "knownExploited", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "epssFrom" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "epssFrom", r.URL.Query(), &params.EpssFrom, runtime.BindQueryParameterOptions{Type: "number", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "epssFrom"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "epssFrom", Err: err})
 		}
 		return
 	}

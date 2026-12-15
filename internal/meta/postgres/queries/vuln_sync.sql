@@ -302,3 +302,29 @@ SELECT a.id FROM vuln_advisory a
 -- planned before that on the estimates of an empty table. It needs the ownership of the tables (or MAINTAIN, PostgreSQL 17); a role without
 -- it gets a warning from the server and no statistics, which the statements of the sync do not depend on (Q-VULN-94, Q-VULN-95).
 ANALYZE vuln_advisory, vuln_affected, vuln_sync_touched, vuln_pending_evaluation;
+
+-- name: VulnEPSSClear :exec
+-- The stored scores before an import writes the new ones (R-VULN-030): the file is replaced as a whole, in the import's transaction.
+-- DELETE, not TRUNCATE: a list that reads the scores meanwhile is not made to wait for the import.
+DELETE FROM vuln_epss;
+
+-- name: VulnEPSSPut :exec
+-- One chunk of the scores of an import, the lists side by side.
+INSERT INTO vuln_epss (cve_id, epss, percentile)
+SELECT u.cve_id, u.epss, u.percentile
+  FROM (SELECT unnest(sqlc.arg(cves)::text[]) AS cve_id, unnest(sqlc.arg(scores)::int[]) AS epss,
+               unnest(sqlc.arg(percentiles)::int[]) AS percentile) u;
+
+-- name: VulnEPSSFileSet :exec
+-- The model and the day of the imported file.
+INSERT INTO vuln_epss_file (only_row, model_version, score_date)
+VALUES (true, sqlc.arg(model_version)::text, sqlc.arg(score_date)::text::date)
+ON CONFLICT (only_row) DO UPDATE SET model_version = EXCLUDED.model_version, score_date = EXCLUDED.score_date;
+
+-- name: VulnEPSSFileClear :exec
+-- The source switched off: its scores and their file are removed, so that nothing shows them (Q-VULN-372).
+DELETE FROM vuln_epss_file;
+
+-- name: VulnEPSSFile :one
+-- The model and the day of the stored file; no row before the first import and while the source is off.
+SELECT model_version::text AS model_version, to_char(score_date, 'YYYY-MM-DD')::text AS score_date FROM vuln_epss_file;

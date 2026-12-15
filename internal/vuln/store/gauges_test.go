@@ -146,6 +146,10 @@ func TestExpectedSources(t *testing.T) {
 	if got := ExpectedSources(v); len(got) != 1 || got[0] != (ExpectedSource{"osv", "npm"}) {
 		t.Errorf("narrowed, kev and eol off = %v", got)
 	}
+	v.Sources.EPSS.Mode = "online"
+	if got := ExpectedSources(v); len(got) != 2 || got[1] != (ExpectedSource{"epss", ""}) {
+		t.Errorf("epss on (R-VULN-030) = %v", got)
+	}
 	v.Enabled = false
 	if got := ExpectedSources(v); got != nil {
 		t.Errorf("disabled = %v", got)

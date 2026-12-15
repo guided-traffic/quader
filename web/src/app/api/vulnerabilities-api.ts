@@ -1,6 +1,6 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
 import { ApiClient } from './client';
-import { PageFetcher } from './pagination';
+import { Page, PageFetcher } from './pagination';
 import { cleanQuery, seg } from './query';
 import { Versioned } from './repositories-api';
 import { VulnerabilityReads } from './vulnerability-reads';
@@ -23,6 +23,7 @@ export type VulnerabilityResolvedReason = Schema<'VulnerabilityResolvedReason'>;
 export type VulnerabilityEvaluation = Schema<'VulnerabilityEvaluation'>;
 export type VulnerabilityFinding = Schema<'VulnerabilityFinding'>;
 export type VulnerabilityFindingDetail = Schema<'VulnerabilityFindingDetail'>;
+export type VulnerabilityEpssSource = Schema<'VulnerabilityEpssSource'>;
 export type VulnerabilityFindingEvent = Schema<'VulnerabilityFindingEvent'>;
 export type VulnerabilityFindingPatch = Schema<'VulnerabilityFindingPatch'>;
 export type VulnerabilityAdvisory = Schema<'VulnerabilityAdvisory'>;
@@ -68,6 +69,8 @@ export const FINDING_SORTS = [
   '-advisory',
   'status',
   '-status',
+  '-epss',
+  'epss',
 ] as const;
 export type FindingSort = (typeof FINDING_SORTS)[number];
 
@@ -84,6 +87,8 @@ export interface FindingFilters {
   readonly status?: readonly VulnerabilityStatus[];
   readonly kind?: VulnerabilityKind;
   readonly knownExploited?: boolean;
+  /** The least EPSS score, a probability from 0 to 1 (R-VULN-030); the API refuses it while the source is off. */
+  readonly epssFrom?: number;
   readonly fixAvailable?: boolean;
   readonly blocked?: boolean;
   readonly blockReason?: VulnerabilityBlockReason;
@@ -91,6 +96,14 @@ export interface FindingFilters {
   readonly detectedTo?: string;
   readonly q?: string;
   readonly sort?: FindingSort;
+}
+
+/**
+ * The source of the EPSS scores a page of the findings names while the source is on (R-VULN-030, Q-VULN-373): the member beside the
+ * page's items, which the shared page type does not declare. Null when the source is off.
+ */
+export function epssSourceOf(page: Page<VulnerabilityFinding>): VulnerabilityEpssSource | null {
+  return (page as Partial<Schema<'VulnerabilityFindingList'>>).epssSource ?? null;
 }
 
 /** What the summary and the trend can be narrowed by (R-VULN-021). */

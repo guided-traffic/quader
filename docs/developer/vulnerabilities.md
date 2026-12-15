@@ -245,6 +245,30 @@ cut of the real document), the three extractors' cases, `TestR_VULN_038_APackage
 `TestR_VULN_056_*` in `test/integration/vulnsync` (import, `304`, a day that passes, the mirror), and
 `TestR_VULN_038_ARuntimeAtItsEndOfLifeCapsTheGrade` in `test/integration/vulnapi` (three npm publishes).
 
+### The exploit probability (R-VULN-030)
+
+An operator option, off by default (Q-VULN-21). The scores stay in a table of their own and are read when a finding is listed
+([Q-VULN-372](../spec/vulnerability-scanning.md#q-vuln-372--epss-scores-are-stored-per-cve-and-read-when-a-finding-is-listed)).
+
+```mermaid
+flowchart LR
+  F["epss_scores-current.csv.gz<br/>(or epss/… of the mirror)"] -->|"vuln-sync-epss<br/>DecodeEPSS"| E[("vuln_epss<br/>vuln_epss_file")]
+  E -->|"lateral ep / es:<br/>max over the alias group"| Q["VulnFindingsList,<br/>VulnFindingsCount"]
+  Q --> A["list, detail, export<br/>+ epssSource"]
+```
+
+| Where | What |
+|---|---|
+| [osv/epss.go](../../internal/vuln/osv/epss.go) | `DecodeEPSS`: gzip or plain CSV, the comment with the model and the day, the header, rows of 1/100,000 (`EPSSScale`) within the fixed bounds; `EPSSSource` and `EPSSAttribution`, here and not in the frozen `advisory` package |
+| [sync/epss.go](../../internal/vuln/sync/epss.go) | `RunEPSS`, the job `vuln-sync-epss`: `If-None-Match` or the mirror file, the tables replaced in one transaction; with the source off `clearEPSS` |
+| [vuln_api.sql](../../internal/meta/postgres/queries/vuln_api.sql) | `VulnFindingsList`: the lateral `ep` (the filter and the sort, only when one asks for it, `epss_rows`) and `es` (the page's rows, `epss_on`); the branches `epss` of the keyset |
+| [report/epss.go](../../internal/vuln/report/epss.go) | `EPSSOn`, `EPSS`: the source with its attribution, model and day |
+| [vulnerabilities_api.go](../../internal/api/v1/vulnerabilities_api.go) | `epssFrom` (400 while off), `withEPSS`, `toEPSSSource`, `findingListPage`; the detail skips the `304` while the source is on |
+
+Tests: `TestR_VULN_030_DecodeEPSS` (milliseconds), `TestR_VULN_030_TheFilterAndTheSortByTheScore` (`internal/api/v1`), `TestR_VULN_030_*`
+in `test/integration/vulnsync` (the stub's file of a few hundred bytes: import, `304`, a refused file, the source off, the mirror) and in
+`test/integration/vulnapi` (the alias maximum, the filter, both sorts, the export, a replica with the source off).
+
 ### The stored grade and the sort by grade (Q-UI-373)
 
 The package list sorts by grade on the server over the whole list. A grade is computed per request, so the sort reads a stored one:

@@ -99,7 +99,7 @@ func (a *App) VulnStates() vuln.States { return part[vulnArea](a.parts).states }
 // VulnSync returns the advisory sync; nil in the shell profile and on a web replica, which has the states alone. The integration tests of the sync call it the way the jobs do.
 func (a *App) VulnSync() *vsync.Service { return part[vulnArea](a.parts).sync }
 
-// registerVulnSyncJobs registers the four kinds and tasks of the sync (R-VULN-004, R-VULN-008, R-VULN-056): queue vuln (Q-ARCH-296), exclusive,
+// registerVulnSyncJobs registers the five kinds and tasks of the sync (R-VULN-004, R-VULN-008, R-VULN-030, R-VULN-056): queue vuln (Q-ARCH-296), exclusive,
 // MaxAttempts 1, so one OSV sync runs at a time (both OSV kinds share the dedup key of their tasks) and a failed run is not
 // retried within its slot.
 func (a *App) registerVulnSyncJobs(r *jobs.Registry) {
@@ -130,15 +130,22 @@ func (a *App) registerVulnSyncJobs(r *jobs.Registry) {
 		}
 		return svc.RunEOL(ctx, run, vsync.Params{Principal: run.CreatedBy})
 	}
+	epss := func(ctx context.Context, run *jobs.Run) error {
+		svc := part[vulnArea](a.parts).sync
+		if svc == nil {
+			return fmt.Errorf("vulnerability sync: this replica has not wired it yet")
+		}
+		return svc.RunEPSS(ctx, run, vsync.Params{Principal: run.CreatedBy})
+	}
 	for _, k := range []struct {
 		kind    string
 		handler jobs.Handler
-	}{{vuln.KindSyncOSV, osvHandler(false)}, {vuln.KindSyncOSVFull, osvHandler(true)}, {vuln.KindSyncKEV, kev}, {vuln.KindSyncEOL, eol}} {
+	}{{vuln.KindSyncOSV, osvHandler(false)}, {vuln.KindSyncOSVFull, osvHandler(true)}, {vuln.KindSyncKEV, kev}, {vuln.KindSyncEOL, eol}, {vuln.KindSyncEPSS, epss}} {
 		r.RegisterKind(k.kind, jobs.KindSpec{Queue: vuln.QueueVuln, DedupMode: jobs.Exclusive, MaxAttempts: 1, Handler: k.handler})
 	}
 	for _, td := range vuln.TaskDefaults() {
 		switch td.Name {
-		case vuln.TaskSyncOSV, vuln.TaskSyncOSVFull, vuln.TaskSyncKEV, vuln.TaskSyncEOL:
+		case vuln.TaskSyncOSV, vuln.TaskSyncOSVFull, vuln.TaskSyncKEV, vuln.TaskSyncEOL, vuln.TaskSyncEPSS:
 			r.RegisterTask(td.Name, a.vulnTaskSpec(td))
 		}
 	}

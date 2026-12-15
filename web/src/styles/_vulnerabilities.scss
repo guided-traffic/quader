@@ -46,6 +46,12 @@
   margin-block-start: var(--quader-space-1);
 }
 
+// A finding's exploit probability on the line under its status (R-VULN-030, Q-UI-2141): a fact of its severity, no column of its own.
+.quader-data-table td.vuln-severity .vuln-epss {
+  display: block;
+  white-space: nowrap;
+}
+
 // The image database's repository on the sources screen (Q-UI-890): each part of the name whole, a break only after its slash.
 .quader-data-table .qname-part {
   white-space: nowrap;

@@ -65,6 +65,8 @@ type Stub struct {
 	kevFault  Fault
 	eol       map[string][]EOLRelease
 	eolAt     time.Time
+	epss      []EPSSScore
+	epssAt    time.Time
 	lastStamp time.Time
 
 	log requestLog
@@ -121,6 +123,7 @@ func (s *Stub) load() {
 	s.lastStamp = FixtureTime
 	s.kevAt = FixtureTime
 	s.eol, s.eolAt = DefaultEOL(), FixtureTime
+	s.epss, s.epssAt = DefaultEPSS(), FixtureTime
 	for _, name := range s.fix.Ecosystems() {
 		s.order = append(s.order, name)
 		st := &ecoState{name: name, recs: map[string]*entry{}, changed: FixtureTime}

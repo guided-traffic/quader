@@ -19,6 +19,7 @@ import {
   seedUsage,
   syncAdvisories,
   syncEndOfLife,
+  syncExploitProbabilities,
 } from './seed';
 import { authFile, edge, outDir, stateDir } from './paths';
 import { seedMalwareContent, seedMalwareVerdicts } from './malware';
@@ -115,6 +116,8 @@ export default async function setup(): Promise<void> {
     await syncAdvisories(admin);
     // After the content, whose runtimes it judges (R-VULN-056).
     await syncEndOfLife(admin);
+    // The scores of the advisories' CVE aliases, which a finding's list reads when it is listed (R-VULN-030).
+    await syncExploitProbabilities(admin);
     // Not while the trust job judges the rows of an earlier epoch again: it would overwrite the seed's (signatures.ts trustSettled).
     await trustSettled(admin);
     seedSignatures();

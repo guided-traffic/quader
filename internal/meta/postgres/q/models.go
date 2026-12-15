@@ -3102,6 +3102,18 @@ type VulnClaimedMatch struct {
 	FirstSeenAt pgtype.Timestamptz
 }
 
+type VulnEpss struct {
+	CveID      string
+	Epss       int32
+	Percentile int32
+}
+
+type VulnEpssFile struct {
+	OnlyRow      bool
+	ModelVersion string
+	ScoreDate    pgtype.Date
+}
+
 type VulnFinding struct {
 	ID                     pgtype.UUID
 	RepoID                 int64
