@@ -128,9 +128,10 @@ curl -OJ -H "Authorization: Bearer $TOKEN" https://quader.example.com/api/v1/sys
 The bundle is `ready` once every replica wrote its part, `partial` after `support.collect_timeout` (a replica that was drained or
 stopped meanwhile), `failed` without the cluster part; a download while it collects answers `409`. The download is a tar of
 `MANIFEST.json`, which lists every file and its state, `cluster.tar.gz` and one `replica/<name>.tar.gz` per replica. Secrets, tokens and
-passwords are redacted; audit events, users, groups, tokens, package content and request bodies are never included. Read the manifest
-before you hand the bundle on. Bundles are deleted after `support.bundle_retention_days` (7) by the task `support-bundle-expiry`, or with
-`DELETE /api/v1/system/support-bundles/{id}`. Creating, downloading and deleting are audit events `system.support_bundle_*`.
+passwords are redacted, profiles and goroutine dumps carry no profiling labels; audit events, users, groups, tokens, package content and
+request bodies are never included. Read the manifest before you hand the bundle on. Bundles are deleted after
+`support.bundle_retention_days` (7) by the task `support-bundle-expiry`, or with `DELETE /api/v1/system/support-bundles/{id}`. Creating,
+downloading and deleting are audit events `system.support_bundle_*`.
 
 ## npm, pnpm and Yarn
 

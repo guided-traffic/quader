@@ -5,10 +5,10 @@ import (
 	"testing"
 )
 
-// R-OPS-027: a support bundle's heap and CPU profiles pass without redaction, so no code of the module sets a pprof label, whose value
-// would reach them (H-3631). The check finds pprof.Labels, pprof.Do, pprof.SetGoroutineLabels and pprof.WithLabels, through an alias
-// too; writing a profile is none. The fixture takes milliseconds; the current tree shares the typed load of the module with the other
-// checks of the package.
+// R-OPS-027: no code of the module sets a pprof label: the second door behind the bundle's writer, which drops every label code sets,
+// and the one door of a crash's traceback (Q-OPS-494). The check finds pprof.Labels, pprof.Do, pprof.SetGoroutineLabels and
+// pprof.WithLabels, through an alias too; writing a profile is none. The fixture takes milliseconds; the current tree shares the typed
+// load of the module with the other checks of the package.
 func TestR_OPS_027_NoCodeSetsAPprofLabel(t *testing.T) {
 	t.Run("the fixture", func(t *testing.T) {
 		pkgs, err := LoadTyped(fixtureDir(t, "pproflabels"))

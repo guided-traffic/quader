@@ -91,7 +91,8 @@ func (p *partWriter) logs(records func() []string) error {
 }
 
 // goroutines writes the asked goroutine dumps in the text form with full stacks (debug=2), the interval apart. A stack names functions,
-// files and argument words, never the value of a string, and passes [Text] all the same.
+// files and argument words, never the value of a string; a header's profiling labels are dropped (Q-OPS-494), and the dump passes
+// [Text] all the same.
 func (p *partWriter) goroutines(ctx context.Context, in Include) error {
 	for n := 1; n <= in.GoroutineDumps; n++ {
 		if n > 1 && in.DumpInterval() > 0 {
@@ -108,15 +109,15 @@ func (p *partWriter) goroutines(ctx context.Context, in Include) error {
 			p.fail(goroutineItem(n), err)
 			continue
 		}
-		if err := p.text(goroutineItem(n), b.String()); err != nil {
+		if err := p.text(goroutineItem(n), dumpWithoutLabels(b.String())); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// heap writes the heap profile in pprof's protocol buffer form. It names functions and files and holds no data of the heap, so it is
-// written as it is: the one binary file of a part, besides the CPU profile.
+// heap writes the heap profile in pprof's protocol buffer form. It names functions and files and holds no data of the heap; it
+// passes [partWriter.profile], the one binary file of a part besides the CPU profile.
 func (p *partWriter) heap() error {
 	if !p.asked(itemHeap) {
 		return nil
@@ -126,7 +127,7 @@ func (p *partWriter) heap() error {
 		p.fail(itemHeap, err)
 		return nil
 	}
-	return p.raw(itemHeap, b.Bytes())
+	return p.profile(itemHeap, b.Bytes())
 }
 
 // cpu writes a CPU profile of d. Only one CPU profile runs in a process at a time: a profile already running (a second bundle, a
@@ -154,7 +155,18 @@ func (p *partWriter) cpu(ctx context.Context, d time.Duration) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return p.raw(itemCPU, b.Bytes())
+	return p.profile(itemCPU, b.Bytes())
+}
+
+// profile writes a profile of runtime/pprof without its string labels (Q-OPS-494): a label's value is whatever the code that set it
+// was handed. A profile that does not parse marks the file failed rather than pass as it is.
+func (p *partWriter) profile(name string, gz []byte) error {
+	clean, err := profileWithoutLabels(gz)
+	if err != nil {
+		p.fail(name, err)
+		return nil
+	}
+	return p.raw(name, clean)
 }
 
 // metrics writes the registry in the Prometheus text format, the exposition /metrics serves, after [Text].

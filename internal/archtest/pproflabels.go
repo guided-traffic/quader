@@ -7,17 +7,18 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// pprofLabelsRule is the requirement the check enforces: a support bundle's heap and CPU profiles pass without redaction
-// (R-OPS-027), which holds only while no code puts a value into a profile.
+// pprofLabelsRule is the requirement the check serves: a support bundle carries no profiling label (R-OPS-027, Q-OPS-494). The
+// bundle's writer drops every label code sets; the check is the second door, and it keeps a label's value out of a crash's traceback
+// on standard error, where Go 1.27 prints a goroutine's labels and nothing drops them.
 const pprofLabelsRule = "R-OPS-027"
 
 // pprofLabelFuncs are the functions of runtime/pprof that attach labels to a goroutine, and so to every sample of the profiles.
 var pprofLabelFuncs = map[string]bool{"Labels": true, "Do": true, "SetGoroutineLabels": true, "WithLabels": true}
 
 // CheckPprofLabels finds a use of a function of runtime/pprof that sets a profiling label, anywhere in the module: a label's value
-// reaches heap.pb.gz and cpu.pb.gz of a support bundle unredacted (data-and-secret-flow.md H-3631), and the profiles hold function
-// names, file paths and line numbers alone only while nothing sets one. The check resolves what an identifier is, so an alias of the
-// package does not get around it. Test files are not loaded.
+// would stand in every CPU sample and goroutine header of the goroutine, and in a crash's traceback. The check resolves what an
+// identifier is, so an alias of the package does not get around it. Test files are not loaded: a test sets a label to show that the
+// bundle drops it.
 func CheckPprofLabels(module string, pkgs []*packages.Package) []Violation {
 	var out []Violation
 	for _, p := range pkgs {
@@ -40,7 +41,7 @@ func CheckPprofLabels(module string, pkgs []*packages.Package) []Violation {
 				seen[fn.Name()] = true
 				out = append(out, Violation{
 					Rule: pprofLabelsRule, From: file, To: "runtime/pprof." + fn.Name(),
-					Detail: "a profiling label's value reaches a support bundle's profiles unredacted (H-3631); keep request data out of the profiles",
+					Detail: "a profiling label's value reaches a crash's traceback on standard error unredacted (Q-OPS-494); keep request data out of labels",
 				})
 				return true
 			})

@@ -3824,7 +3824,8 @@ bundle drops the references, and the blobs follow.
 can review the contents before handing them on.
 
 **Never included:** audit events, user and group lists, token records, package content, request
-bodies. Everything included passes through R-OPS-013.
+bodies. Everything included passes through R-OPS-013; the profiles and goroutine dumps lose every
+profiling label ([Q-OPS-494](#q-ops-494--a-bundle-drops-every-profiling-label-at-the-writer)).
 
 ```sql
 CREATE TABLE support_bundle (
@@ -3901,11 +3902,13 @@ task [job.go](../../internal/support/job.go), the download [download.go](../../i
 [00269_support_bundles.sql](../../internal/meta/postgres/migrations/00269_support_bundles.sql), the operations
 [system_support_bundles_api.go](../../internal/api/v1/system_support_bundles_api.go), the wiring
 [wire_support.go](../../internal/app/wire_support.go). The redaction by what a value is, the part lists, the parameters, a replica's
-part and the download in the unit tests of [support_test.go](../../internal/support/support_test.go); create, the `409` while collecting,
-the download through another replica with the parts of three replicas and no token or credential in it, delete and the expiry by the
-task in `TestReplicas` ([support_bundles_test.go](../../test/integration/server/support_bundles_test.go)). Not run: the criterion with
-three `web` and two `worker` replicas and with Valkey stopped (the integration stack has three replicas, and a change reaches a replica
-through the poll without Valkey), and the eight days (the test moves `expires_at`).
+part and the download in the unit tests of [support_test.go](../../internal/support/support_test.go), the profiling labels
+([Q-OPS-494](#q-ops-494--a-bundle-drops-every-profiling-label-at-the-writer)) in [profile_labels_test.go](../../internal/support/profile_labels_test.go); create, the `409` while collecting, the download
+through another replica with the parts of four replicas, two of them `worker`s, and no token or credential in it, the profiles included,
+delete and the expiry by the task in `TestReplicas`, and a bundle `ready` with Valkey stopped in
+`TestR_OPS_027_ABundleIsReadyWithValkeyStopped` ([support_bundles_test.go](../../test/integration/server/support_bundles_test.go)). The
+first criterion is held with two replicas of one role rather than three and two: every live replica writes its own part whatever its
+role, so a sixth replica adds no case. Not run: the eight days (the test moves `expires_at`).
 
 ## Configuration
 
@@ -8546,9 +8549,8 @@ A bundle leaves the installation by hand. R-OPS-013 scrubs records by the names 
 | (b) A list of field names | Simple | A token in a log message, an error or a label passes |
 | (c) Rely on each source | No second pass | Every new source would have to remember it; the logger's rules do not cover dumps or metrics |
 
-**Choice:** (a). The binary heap and CPU profiles name functions and files; the archtest refuses every pprof label, so they hold no value of a
-request ([H-3631](../security/data-and-secret-flow.md#h-3631--the-heap-and-cpu-profiles-of-a-bundle-pass-without-redaction)); a secret of a shape
-the redaction does not know is [H-3630](../security/data-and-secret-flow.md#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle). **Applied in the spec:** R-OPS-027. Code: [redact.go](../../internal/support/redact.go), [archive.go](../../internal/support/archive.go).
+**Choice:** (a). The binary heap and CPU profiles name functions and files and lose every profiling label at the writer
+([Q-OPS-494](#q-ops-494--a-bundle-drops-every-profiling-label-at-the-writer)); a secret of a shape the redaction does not know is [H-3630](../security/data-and-secret-flow.md#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle). **Applied in the spec:** R-OPS-027. Code: [redact.go](../../internal/support/redact.go), [archive.go](../../internal/support/archive.go).
 
 ### Q-OPS-490 · The configuration export is listed as absent until configuration as code exists
 
@@ -8617,6 +8619,28 @@ No metric counts them.
 
 **Choice:** (a). **Applied in the spec:** [bastion.md](bastion.md) R-BAS-042. Code: `connLines` of
 [connlog.go](../../internal/bastion/server/connlog.go), `httpserver.ServerConfig.ErrorLog`.
+
+### Q-OPS-494 · A bundle drops every profiling label at the writer
+
+Status: **Decided by the development agent** on 2026-12-15, building package LO-1; it stands until the owner objects.
+
+A profiling label is a key and a value that code attaches to a goroutine (`runtime/pprof.Do` and its kin); the runtime copies it into
+every CPU sample of the goroutine and, since Go 1.27, into the goroutine's header in a dump (`goroutine 7 [select] {repository: acme}:`).
+Its value is whatever the code that set it was handed. The module's own code sets none (the archtest); a dependency may: gRPC's server
+labels its goroutines with the method under `GRPC_GO_SERVER_GOROUTINE_LABELS`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The writer drops every label with a string value from `heap.pb.gz` and `cpu.pb.gz`, empties the strings of the table only such labels named, and cuts the labels out of each header of `goroutines-<n>.txt` (chosen) | One rewrite of the protocol buffer with `protowire`, no new dependency; the runtime's numeric labels (the heap profile's `bytes`) stay | Whatever sets a label, a dependency included, its value never reaches a bundle; functions, files, lines and values stay | A label someone set to diagnose a case is not in the bundle |
+| (b) The same, numeric labels too | Simpler | The same | `pprof -tags` loses the heap profile's allocation sizes |
+| (c) Keep only the archtest | Nothing to write | No code of the module sets a label | A dependency's label passes; the dumps print labels since Go 1.27 |
+| (d) `GODEBUG=tracebacklabels=0` for the dumps | One line | The runtime prints none | An operator's `GODEBUG` turns it back; the CPU profile still carries labels |
+
+**Choice:** (a). The archtest stays as the second door and because a crash's traceback on standard error prints the labels too,
+where nothing drops them ([H-3730](../security/data-and-secret-flow.md#h-3730--a-dependencys-profiling-label-stands-in-a-crashs-traceback-on-standard-error)). A profile that does not parse marks its file `failed` rather than pass as it is. **Applied in the spec:**
+R-OPS-027. Code: [profile_labels.go](../../internal/support/profile_labels.go), `partWriter.profile` and `goroutines` of
+[replica.go](../../internal/support/replica.go), [pproflabels.go](../../internal/archtest/pproflabels.go);
+`TestR_OPS_027_AProfileLosesItsStringLabels`, `TestR_OPS_027_AGoroutineDumpCarriesNoProfilingLabel`.
 
 ## What this does not cover
 

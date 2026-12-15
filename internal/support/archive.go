@@ -11,7 +11,8 @@ import (
 
 // A part is a gzip-compressed tar of the files of its plan (R-OPS-027). partWriter writes them in the plan's order and keeps the plan
 // current: a file written is included, a file whose source failed is failed with the redacted error, a file a source cannot give is
-// absent with its reason. Everything but a binary profile passes the redaction of redact.go on its way in.
+// absent with its reason. Everything but a binary profile passes the redaction of redact.go on its way in; a profile loses its string
+// labels instead (profile_labels.go).
 
 // partWriter writes the files of one part.
 type partWriter struct {
@@ -52,7 +53,7 @@ func (p *partWriter) fail(name string, err error) { p.mark(name, ItemFailed, Tex
 // absent marks a file this installation cannot give.
 func (p *partWriter) absent(name, reason string) { p.mark(name, ItemAbsent, reason) }
 
-// raw writes a file as it is: a binary profile, or bytes that were redacted already.
+// raw writes a file as it is: a profile without its labels, or bytes that were redacted already.
 func (p *partWriter) raw(name string, data []byte) error {
 	if err := p.tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(data)), ModTime: p.now, Typeflag: tar.TypeReg}); err != nil {
 		return err

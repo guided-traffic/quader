@@ -331,8 +331,10 @@ the shapes of other systems' credentials wherever they stand (a PEM private key,
 Hugging Face Hub token, a `password=` or `"secret": …` assignment in free text), and in JSON the whole value of a member whose name says
 it holds a secret. The ring buffer's records pass it again. Audit events, users, groups, token records, package content and request
 bodies are never collected, and `MANIFEST.json` lists every file so the administrator can read the bundle before handing it on. The two
-binary profiles pass as they are ([H-3631](#h-3631--the-heap-and-cpu-profiles-of-a-bundle-pass-without-redaction)); a secret of an
-unknown shape is [H-3630](#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle).
+binary profiles and the goroutine dumps lose every profiling label at the writer ([profile_labels.go](../../internal/support/profile_labels.go),
+[Q-OPS-494](../spec/operations-and-observability.md#q-ops-494--a-bundle-drops-every-profiling-label-at-the-writer)): a label's value is
+whatever the code that set it was handed, a dependency's included, and the profiles keep functions, files, lines and values. A secret of
+an unknown shape is [H-3630](#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle).
 
 ## A failed answer in the browser
 
@@ -477,14 +479,15 @@ has none of the shapes the redaction knows and stands without a key that names a
 an error message without `password=`, or a literal in a slow statement. The manifest lists every file so the administrator can read
 it before handing it on; what would close it is a known shape for that secret or keeping such text out of the source.
 
-### H-3631 · The heap and CPU profiles of a bundle pass without redaction
+### H-3730 · A dependency's profiling label stands in a crash's traceback on standard error
 
-Component: `heap.pb.gz` and `cpu.pb.gz` of a replica's part ([replica.go](../../internal/support/replica.go)). Subject: whoever
-receives the bundle. Dormant: the profiles hold function names, file paths and line numbers, and pprof labels only where the code sets
-them. The archtest keeps it dormant: `TestR_OPS_027_NoCodeSetsAPprofLabel` ([pproflabels.go](../../internal/archtest/pproflabels.go))
-refuses `pprof.Labels`, `pprof.Do`, `pprof.SetGoroutineLabels` and `pprof.WithLabels` anywhere in the module. What makes it real: a
-dependency that sets a label from data it is handed (the rule reads the module's own code), or the rule lifted for a label of a request
-(a repository, a user, a token's hint), whose value would reach the profile unredacted.
+Component: the Go runtime's traceback, which prints a goroutine's labels in its header since Go 1.27
+([Q-OPS-494](../spec/operations-and-observability.md#q-ops-494--a-bundle-drops-every-profiling-label-at-the-writer)). Subject: whoever
+reads the replica's standard error in the platform's log stack. Dormant: the module's own code sets no label
+(`TestR_OPS_027_NoCodeSetsAPprofLabel`), and the one dependency found that can, gRPC's server, does so only under
+`GRPC_GO_SERVER_GOROUTINE_LABELS` and with a method's name. What makes it real: a dependency that labels a goroutine with data it is
+handed, and a panic or `SIGQUIT` in that goroutine. A support bundle drops the labels; the traceback is written by the runtime, past
+every scrubber.
 
 ### H-1025 · An account stored on a well-known repository pulls for everyone who reads it
 
