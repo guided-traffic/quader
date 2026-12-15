@@ -125,10 +125,9 @@ func shadowCheck(ctx context.Context, rq *formats.Request, id string) (formats.S
 const levelPrivate = "private"
 
 // repoDelete is DELETE api/repos/delete (R-HF-022, R-HF-036): every file of the model goes in one removal, to the trash while it is
-// enabled, its storage hook taking every commit with its version and the names on them. A commit that holds no file has no item to take:
-// it goes to the trash with its names while a commit of its history holds a file there, and comes back and goes for good with them;
-// otherwise (the trash can off, a model that never held a file) it is deleted with its row (Q-HF-126). An unknown model is 404
-// RepoNotFound, which the client with missing_ok passes.
+// enabled, its storage hook taking every commit with its version and the names on them, and with the last file the commits that hold no
+// file (emptyCommitsFollow, Q-HF-128). A model that holds no file gives the hook nothing: its empty commits are removed here. An unknown
+// model is 404 RepoNotFound, which the client with missing_ok passes.
 func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if err := refusePullRequest(rq); err != nil {
 		return err
@@ -163,7 +162,11 @@ func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.Resp
 		if err := pw.DeleteItems(ctx, rq.RepoRef(), dirModels+"/"+id); err != nil {
 			return err
 		}
-		if err := removeEmptyCommits(ctx, tx, pw, st, rq.RepoRef().ID, id, pkg); err != nil {
+		empty, err := pw.Versions(ctx, pkg)
+		if err != nil {
+			return err
+		}
+		if err := removeEmptyCommits(ctx, tx, pw, st, rq.RepoRef().ID, id, empty); err != nil {
 			return err
 		}
 		_, _, err = pw.BumpRevision(ctx, pkg)
@@ -175,13 +178,12 @@ func (f Format) repoDelete(ctx context.Context, rq *formats.Request, w http.Resp
 	return writeJSON(w, http.StatusOK, struct{}{})
 }
 
-// removeEmptyCommits removes the commits a model's removal of its files left, those that hold no file (Q-HF-126): to the trash, with the
-// names on them, where the trash now holds a file of a commit of their history, which their restore and their purge follow; for good
-// otherwise.
-func removeEmptyCommits(ctx context.Context, tx formats.Tx, pw formats.PackageWriter, st Store, repoID int64, id string, pkg formats.PackageRef) error {
-	empty, err := pw.Versions(ctx, pkg)
-	if err != nil || len(empty) == 0 {
-		return err
+// removeEmptyCommits removes the commits a model's removal of its files left, empty, those that hold no file (Q-HF-126): to the trash,
+// with the names on them, where the trash now holds a file of a commit of their history, which their restore and their purge follow; for
+// good otherwise (the trash can off, a model that never held a file).
+func removeEmptyCommits(ctx context.Context, tx formats.Tx, pw formats.PackageWriter, st Store, repoID int64, id string, empty []formats.VersionRow) error {
+	if len(empty) == 0 {
+		return nil
 	}
 	kept, err := st.TrashedHistories(ctx, tx, repoID, id)
 	if err != nil {

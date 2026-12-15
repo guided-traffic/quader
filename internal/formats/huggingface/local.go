@@ -244,9 +244,9 @@ func checkLocalCommit(lc *LocalCommit, s stored) error {
 // onLocalItemsRemoved runs in the transaction that removed files of a local repository (R-HF-036): a commit goes as a whole, with its
 // version row, which hides its listing and the names on it; a removal that takes some files of a commit and leaves others answers 409,
 // since the commit's listing would name files it no longer holds (Q-HF-86). A commit a branch or a tag names is not removed alone
-// (Q-HF-80): the removal must take every commit of the model, as a model's removal does, and the names go with the commits. The purge of
-// the trash deletes the version rows the trash kept, and their commits with them. A file a later event of the same removal takes counts
-// as gone (ItemsEvent.InScope).
+// (Q-HF-80): the removal must take every commit of the model, as a model's removal does, and the names go with the commits; the removal
+// that takes the model's last file takes its commits that hold no file too (Q-HF-128). The purge of the trash deletes the version rows the
+// trash kept, and their commits with them. A file a later event of the same removal takes counts as gone (ItemsEvent.InScope).
 func onLocalItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	byModel := map[string][]formats.VersionID{}
 	for _, it := range e.Items {
@@ -291,16 +291,34 @@ func onLocalItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEven
 				return err
 			}
 		}
-		if e.Reason == "purge" {
-			if err := purgeEmptyCommits(ctx, tx, st, e, id); err != nil {
-				return err
-			}
+		if err := emptyCommitsFollow(ctx, tx, st, e, pkg, id); err != nil {
+			return err
 		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// emptyCommitsFollow takes a model's commits that hold no file with the removal that took its last file, the way delete_repo takes them
+// (removeEmptyCommits, Q-HF-128): the screen removes a model by its files, a backup's replay withholds a deletion by its files, and both
+// pass here. A removal that leaves a commit with a file leaves them live. The purge of the trash deletes those whose history has no
+// trashed file left (Q-HF-126).
+func emptyCommitsFollow(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, pkg formats.PackageRef, id string) error {
+	if e.Reason == "purge" {
+		return purgeEmptyCommits(ctx, tx, st, e, id)
+	}
+	live, err := e.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	for _, v := range live {
+		if v.LeadItem != 0 { // a commit that holds a file (Q-HF-92): the model keeps its files and its empty commits
+			return nil
+		}
+	}
+	return removeEmptyCommits(ctx, tx, e.Packages, st, e.Repo.ID, id, live)
 }
 
 // purgeEmptyCommits deletes the trashed commits of a model that hold no file once the purge took the last trashed commit of their history

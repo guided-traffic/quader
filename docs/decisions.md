@@ -16575,10 +16575,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-89 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+90 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 89 questions</summary>
+<summary>Q-HF: 90 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16671,6 +16671,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-125](spec/formats/huggingface.md#q-hf-125--a-model-without-a-card-says-so-in-the-cards-words) | A model without a card says so in the card's words | Decided by the development agent on 2026-12-15 | (a) The sentence names the card and what has none: "This commit has no model card to show." on a commit's page, "This model has no model card to show." on the tab Upstream | — |
 | [Q-HF-126](spec/formats/huggingface.md#q-hf-126--a-deleted-models-commits-that-hold-no-file-follow-the-trashed-files-of-their-history) | A deleted model's commits that hold no file follow the trashed files of their history | Decided by the development agent on 2026-12-15 | (a) `delete_repo` trashes the empty commits with the files; a restore of a file of their history (the first commit they descend from, Q-HF-80) brings them back, the purge of its last trashed file deletes them | — |
 | [Q-HF-127](spec/formats/huggingface.md#q-hf-127--a-commits-body-is-read-as-it-arrives-and-each-regular-file-is-spooled-once) | A commit's body is read as it arrives, and each regular file is spooled once | Decided by the development agent on 2026-12-15 | (a) Read the body line by line through `Ingestor.Bound`, which counts its bytes against the upload limit; spool each regular file once | [ADR-629](#adr-629--a-format-reads-a-body-it-parses-as-it-arrives-held-to-the-upload-limit) |
+| [Q-HF-128](spec/formats/huggingface.md#q-hf-128--the-removal-of-a-models-last-file-takes-its-commits-that-hold-no-file) | The removal of a model's last file takes its commits that hold no file | Decided by the development agent on 2026-12-15 | (a) The hook takes the empty commits when the removal takes the model's last file, with Q-HF-126's rule | — |
 
 </details>
 

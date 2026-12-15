@@ -257,6 +257,80 @@ func TestR_HF_036_AnEmptiedModelComesBackFromTheTrashWithItsNames(t *testing.T) 
 	}
 }
 
+// TestR_HF_036_AModelRemovedOnTheScreenGoesToTheTrashWhole: a model whose main names a commit that holds no file (a commit deleted its
+// one file) is removed as the screen removes it, by deleting its folder: the removal takes its last file, so the commits that hold no file
+// go to the trash with it and the model answers 404 RepoNotFound; its restore brings main back at the empty commit. A backup from before
+// the removal replays it through the same hook, which withholds the empty commits too, and the replay of the restore brings them back
+// (formats/huggingface.md R-HF-036, Q-HF-128; storage.md Q-STOR-792). Integration; one file of 5 bytes, about 1 s beside the stack's start.
+func TestR_HF_036_AModelRemovedOnTheScreenGoesToTheTrashWhole(t *testing.T) {
+	e := newEnv(t)
+	do := func(method, path, token string, body any) (int, http.Header, string) {
+		t.Helper()
+		a := e.st.Do(e.r, method, base+path, token, body)
+		return a.Status, a.Header, string(a.Body)
+	}
+	api, create := "api/models/"+model, map[string]any{"name": "tiny", "organization": "acme"}
+	if status, _, body := do(http.MethodPost, "api/repos/create", e.writer, create); status != http.StatusOK {
+		t.Fatalf("create_repo: %d %s", status, body)
+	}
+	if status, _, body := do(http.MethodPost, api+"/commit/main", e.writer, ndjson(`{"key":"header","value":{"summary":"Add"}}`, fileLine("a.txt", "hello"))); status != http.StatusOK {
+		t.Fatalf("the commit of a file: %d %s", status, body)
+	}
+	status, _, body := do(http.MethodPost, api+"/commit/main", e.writer, ndjson(`{"key":"header","value":{"summary":"Empty it"}}`, `{"key":"deletedFile","value":{"path":"a.txt"}}`))
+	var emptied struct{ CommitOID string }
+	if status != http.StatusOK || json.Unmarshal([]byte(body), &emptied) != nil || len(emptied.CommitOID) != 40 {
+		t.Fatalf("the commit that empties the model: %d %s", status, body)
+	}
+	journaled := map[string]bool{}
+	for _, j := range e.st.Journal(t, "") {
+		journaled[j.ID] = true
+	}
+	gone := func(when string) {
+		t.Helper()
+		if status, hdr, body := do(http.MethodGet, api, e.token, nil); status != http.StatusNotFound || hdr.Get("X-Error-Code") != "RepoNotFound" {
+			t.Errorf("model info %s: %d %s %s, want 404 RepoNotFound", when, status, hdr.Get("X-Error-Code"), body)
+		}
+	}
+	back := func(when string) {
+		t.Helper()
+		if status, _, body := do(http.MethodGet, api, e.token, nil); status != http.StatusOK || !strings.Contains(body, `"sha":"`+emptied.CommitOID+`"`) {
+			t.Errorf("model info %s: %d %s, want main at the empty commit %s", when, status, body, emptied.CommitOID)
+		}
+	}
+	if a := e.st.Do(e.r, http.MethodDelete, "/files/"+project+"/"+repo+"/models/"+model, e.writer, nil); a.Status != http.StatusNoContent && a.Status != http.StatusOK {
+		t.Fatalf("the removal of the model's folder: %d %s", a.Status, a.Body)
+	}
+	gone("after the removal of its folder")
+	op := e.st.Text(`SELECT t.id::text FROM trash_operations t JOIN repositories r ON r.id = t.repo_id WHERE r.key = $1
+		ORDER BY t.trashed_at DESC LIMIT 1`, repo)
+	if a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.admin, map[string]any{"operationId": op}); a.Status != http.StatusOK ||
+		!strings.Contains(string(a.Body), `"restored":1`) {
+		t.Fatalf("restore of the model: %d %s", a.Status, a.Body)
+	}
+	back("after the restore")
+	// A backup from before the removal holds the model as it is live now. Its replay passes the same hook: the replay of the removal
+	// withholds the model whole, the replay of the restore serves it again.
+	for _, step := range []struct {
+		event string
+		check func(string)
+	}{{audit.EventArtifactDeleted, gone}, {audit.EventArtifactRestored, back}} {
+		var replayed int
+		for _, j := range e.st.Journal(t, step.event) {
+			if journaled[j.ID] {
+				continue
+			}
+			if res := e.st.Replay(step.event, string(j.Raw)); res.Outcome != journal.Applied {
+				t.Fatalf("the replay of %s: %q %s", step.event, res.Outcome, res.Detail)
+			}
+			replayed++
+		}
+		if replayed == 0 {
+			t.Fatalf("the removal and its restore journaled no %s", step.event)
+		}
+		step.check("after the replay of " + step.event)
+	}
+}
+
 // TestR_HF_026_ABranchWithASlashIsWrittenAndReadByItsEncodedName: as hf upload --revision feature/x does, a writer creates the branch
 // feature/x and commits a file on it, each route naming the branch as one encoded segment (feature%2Fx); the file, the model info and the
 // tree read back by that encoded name at the commit, the refs name refs/heads/feature/x, and main is unmoved. The create and the commit

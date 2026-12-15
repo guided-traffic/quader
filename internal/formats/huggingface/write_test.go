@@ -517,6 +517,47 @@ func TestR_HF_036_RestoreOverARecreatedModelAnswersModelExists(t *testing.T) {
 	}
 }
 
+// TestR_HF_036_TheRemovalOfAModelsLastFileTakesItsEmptyCommits: create_repo's first commit holds no file; a removal of one commit of two
+// that hold files leaves it live, the removal of the last file takes it too, so the model answers 404 RepoNotFound and not a model
+// without main (R-HF-036, Q-HF-128). The kit's port trashes no empty commit (TrashedHistories names none), so it goes for good here; the
+// integration case holds the trash's way. Unit tier, milliseconds; two files of a few bytes.
+func TestR_HF_036_TheRemovalOfAModelsLastFileTakesItsEmptyCommits(t *testing.T) {
+	h := localHost(t)
+	const id = "acme/three"
+	api := "api/models/" + id
+	if resp := send(t, h, http.MethodPost, "api/repos/create", `{"name":"three","organization":"acme"}`); resp.Code != http.StatusOK {
+		t.Fatalf("create_repo: %d %s", resp.Code, resp.Body.String())
+	}
+	first := get(t, h, http.MethodGet, api+"/revision/main")
+	var root struct{ SHA string }
+	if err := json.Unmarshal(first.Body.Bytes(), &root); first.Code != http.StatusOK || err != nil || len(root.SHA) != CommitLength {
+		t.Fatalf("the first commit: %d %s", first.Code, first.Body.String())
+	}
+	var commits []string
+	for _, f := range []string{"a.txt", "b.txt"} {
+		resp := send(t, h, http.MethodPost, api+"/commit/main", ndjson(headerLine(""), fileLine(f, "hi")))
+		var got commitAnswer
+		if err := json.Unmarshal(resp.Body.Bytes(), &got); resp.Code != http.StatusOK || err != nil {
+			t.Fatalf("the commit of %s: %d %s", f, resp.Code, resp.Body.String())
+		}
+		commits = append(commits, got.CommitOID)
+	}
+	remove := func(commit string) {
+		t.Helper()
+		if err := h.Remove(context.Background(), nil, "trash", FilePath(id, commit, "a.txt"), FilePath(id, commit, "b.txt")); err != nil {
+			t.Fatalf("the removal of %s: %v", commit, err)
+		}
+	}
+	remove(commits[0])
+	if r := get(t, h, http.MethodGet, api+"/revision/"+root.SHA); r.Code != http.StatusOK {
+		t.Errorf("the empty first commit after a removal that leaves a file: %d, want 200", r.Code)
+	}
+	remove(commits[1])
+	if r := get(t, h, http.MethodGet, api); r.Code != http.StatusNotFound || r.Header().Get(headerErrorCode) != codeRepoNotFound {
+		t.Errorf("model info after its last file went: %d %s, want 404 %s", r.Code, r.Header().Get(headerErrorCode), codeRepoNotFound)
+	}
+}
+
 // FuzzR_HF_038_CommitReader: the commit's NDJSON reader never panics and never answers an operation past a refusal, whatever the body
 // (R-HF-038, R-ARCH-028). Unit tier: the seeds run as a test in microseconds.
 func FuzzR_HF_038_CommitReader(f *testing.F) {

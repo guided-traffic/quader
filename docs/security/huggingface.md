@@ -167,8 +167,6 @@ each after a conditional request that verifies that xorb's grant (Q-HF-118). A `
 - [H-3636](../spec/formats/huggingface.md#h-3636--a-later-shard-of-a-xet-upload-cannot-read-a-xorb-an-earlier-shard-read): a later shard cannot read a xorb an earlier one read.
 - [H-3637](../spec/formats/huggingface.md#h-3637--a-shard-whose-files-return-to-many-xorbs-in-turn-is-refused): a shard whose files return to many xorbs in turn is refused.
 - [H-3646](#h-3646--a-xet-upload-token-works-for-whoever-holds-it-until-it-expires): a Xet upload's token works for whoever holds it for up to 900 s.
-- [H-3744](../spec/formats/huggingface.md#h-3744--a-backups-replay-of-a-models-deletion-leaves-the-models-commits-that-hold-no-file): a backup's replay of a model's deletion leaves its empty commits live.
-- [H-3745](../spec/formats/huggingface.md#h-3745--a-model-removed-on-the-screen-keeps-its-commits-that-hold-no-file): a model removed on the screen keeps its empty commits live.
 
 ### H-3518 · An upload URL works for whoever holds it until its session ends
 

@@ -64,7 +64,7 @@ hf repos tag create acme/tiny v1.0 -m "First release"
 | `hf repos create … --private` | refused in a repository others read: who reads a model is the repository's members and visibility |
 | `hf upload` | creates the model if needed, then one commit on `main` or the branch `--revision` names, created from `main`. The address it prints opens the commit's page |
 | `hf repos branch create`, `hf repos tag create` | a branch from `main` or `--revision`; a tag. A branch and a tag never share a name; `main` stays |
-| `hf repos delete acme/tiny` | the model goes to the trash can whole, with its branches and tags; a restore brings it back as it was. A restore over a model created again under its name is refused with `model_exists` |
+| `hf repos delete acme/tiny`, or deleting the model's folder on the screen | the model goes to the trash can whole, with its branches and tags; a restore brings it back as it was. A restore over a model created again under its name is refused with `model_exists` |
 
 A text file of up to 10 MB travels inside the commit, a larger or binary one by Xet, or by LFS with `HF_HUB_DISABLE_XET=1` or without `hf_xet`. Neither needs a setting in Quader.
 

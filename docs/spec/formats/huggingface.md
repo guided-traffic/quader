@@ -1507,11 +1507,14 @@ tells a model created again by the first commit of its history
 `TestR_HF_036_RestoreOverARecreatedModelAnswersModelExists`, integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` (FC-12). A
 commit that holds no file follows the trashed files of its history, with its names (LO-3,
 [Q-HF-126](#q-hf-126--a-deleted-models-commits-that-hold-no-file-follow-the-trashed-files-of-their-history)); integration
-`TestR_HF_036_AnEmptiedModelComesBackFromTheTrashWithItsNames`.
+`TestR_HF_036_AnEmptiedModelComesBackFromTheTrashWithItsNames`. The removal of a model's last file takes those commits in the storage hook,
+so the screen's delete and a backup's replay take the model whole as `delete_repo` does (LO-126, [Q-HF-128](#q-hf-128--the-removal-of-a-models-last-file-takes-its-commits-that-hold-no-file)): `emptyCommitsFollow` of
+[local.go](../../../internal/formats/huggingface/local.go); unit `TestR_HF_036_TheRemovalOfAModelsLastFileTakesItsEmptyCommits`,
+integration `TestR_HF_036_AModelRemovedOnTheScreenGoesToTheTrashWhole`.
 
 | What | How | The trash (R-STOR-022) |
 |---|---|---|
-| a model | `delete_repo`, or its delete on the screen | every commit, file, branch and tag in one trash operation; `delete_repo` trashes a commit that holds no file with them (Q-HF-126), the screen's delete leaves it live (H-3745) |
+| a model | `delete_repo`, or its delete on the screen | every commit, file, branch and tag in one trash operation; the removal of its last file trashes a commit that holds no file with them (Q-HF-126, Q-HF-128) |
 | a commit | the version's delete on the screen or the API (R-STOR-018), a cleanup rule | its files and its version row; a commit a branch or a tag names answers 409 naming them, and a cleanup rule keeps it (the protection `ref` of R-HF-004, which reads the local's refs once FC-11 stores them) |
 | a branch, a tag | R-HF-026 | none: a name holds no content |
 | a file | `deletedFile`, `deletedFolder` in a commit | none: the new commit leaves it out, earlier commits keep it |
@@ -3084,8 +3087,9 @@ while the trash can is off, leaves no file to restore by: its empty commits are 
 
 | When | The model's commits that hold no file |
 |---|---|
-| `delete_repo`, a file of their history goes to the trash can | trashed with their names |
-| `delete_repo`, the trash can off or the model never held a file | deleted |
+| the removal of the model's last file (`delete_repo`, the screen, a backup's replay, Q-HF-128), a file of their history goes to the trash can | trashed with their names |
+| that removal with the trash can off, or `delete_repo` of a model that never held a file | deleted |
+| a removal that leaves a commit with a file | live |
 | a restore of a file of their history | back with their names |
 | the purge of the last trashed file of their history | deleted |
 
@@ -3110,6 +3114,40 @@ replica's spool about 2.3 times (its base64 line and its decoded copy) against t
 **Choice:** (a). The answer stays: a body past the repository's `storage.maxUploadSize` and `storage.upload.max_size` answers 413 in the
 Hub's error shape, before a byte is read when its `Content-Length` says so; `huggingface_hub` raises it with the message. **Applied in the
 spec:** R-HF-025, R-HF-038.
+
+### Q-HF-128 · The removal of a model's last file takes its commits that hold no file
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-126) — selected from the options below; it stands until the owner
+objects.
+
+`delete_repo` took a model's commits that hold no file beside the removal of its files (Q-HF-126). The screen removes a model by deleting
+its folder, and a backup's replay withholds a deletion by its files (storage.md Q-STOR-792): both pass only the storage hook
+(`onLocalItemsRemoved`), which took the commits whose files went, so the empty commits stayed live with `main` and the tags on them. A model
+whose `main` named one still answered its model info, with no file.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The hook takes the empty commits when the removal takes the model's last file, with Q-HF-126's rule (chosen) | `emptyCommitsFollow`: no live commit holds a file (a lead item, Q-HF-92) after the removal | One place that `delete_repo`, the screen and the replay all pass; Q-HF-126's queries, no migration | A commit's delete that takes the model's last file takes the model too |
+| (b) A "delete model" action on the screen that calls `delete_repo`'s path | — | The screen's intent is explicit | A UI change; a folder's delete and the replay still leave the commits |
+| (c) Leave it | — | — | The model stays half alive; no file is served, but `main` answers |
+
+**Choice:** (a). The hook already treats a removal that takes every commit holding a file as the model's removal: it lets that removal
+take a commit a name points at (Q-HF-80). With (a), the empty commits and their names follow, so `delete_repo`, the screen's delete of the
+model's folder and a backup's replay of either end in the same state, and a restore of the files brings all of it back (Q-HF-126).
+
+| The removal | The model's commits that hold no file |
+|---|---|
+| takes some commits, a commit with a file stays live | live |
+| takes the last file, to the trash can | trashed with their names, back with the restore of a file of their history |
+| takes the last file, the trash can off | deleted, unless a file of their history still lies in the trash can |
+| one batch of several (a delete job, a replay of several entries) | the batch that takes the last file takes them |
+
+A commit's delete (R-STOR-018) of the only commit that still holds a file takes the model with it, even when `main` names an empty commit:
+a model without a file is no model a person keeps, and the commit's restore brings the model back whole. A model that never held a file
+gives the hook nothing: `delete_repo` alone removes it.
+
+**Applied in the spec:** R-HF-036; `emptyCommitsFollow` of [local.go](../../../internal/formats/huggingface/local.go),
+`removeEmptyCommits` of [repos.go](../../../internal/formats/huggingface/repos.go).
 
 ## What this does not cover
 
@@ -3247,26 +3285,6 @@ the upstream deleted, which a client had resolved by its model info, stays answe
 frees that commit. Live for a Hugging Face remote with a rule. What makes it real: a model whose branches the upstream rotates (a
 `preview` per week) read through the remote; the commits stay until a person deletes their files (R-STOR-018) or the remote's cache is
 emptied.
-
-### H-3744 · A backup's replay of a model's deletion leaves the model's commits that hold no file
-
-Stage: R-HF-036 ([Q-HF-126](#q-hf-126--a-deleted-models-commits-that-hold-no-file-follow-the-trashed-files-of-their-history)),
-[storage.md](../storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)
-Q-STOR-792. The journal holds a deletion's files, and the replay withholds them through the format's hooks; `delete_repo` takes the commits
-that hold no file beside that removal, so a backup restored from before a model's deletion keeps them live after the replay. A model whose
-`main` named such a commit answers its model info and refs again, with no file; any other keeps a model without `main` that answers 404
-`RevisionNotFound`. No file the deletion withheld is served. Live since FC-12 (derived from the code, not run). What makes it real: a
-backup restore from before a model's deletion.
-
-### H-3745 · A model removed on the screen keeps its commits that hold no file
-
-Stage: R-HF-036 ([Q-HF-126](#q-hf-126--a-deleted-models-commits-that-hold-no-file-follow-the-trashed-files-of-their-history)). The
-screen removes a model by deleting its files ([files-api.ts](../../../web/src/app/api/files-api.ts)); the removal's hook
-(`onLocalItemsRemoved` of [local.go](../../../internal/formats/huggingface/local.go)) takes the commits whose files it took, and a commit
-that holds no file has none, so it stays live with the branches and tags that name it. Only `delete_repo` takes them
-(`removeEmptyCommits` of [repos.go](../../../internal/formats/huggingface/repos.go)). A model whose `main` named such a commit still answers
-its model info, with no file; no file the removal took is served. Live since FC-12 (derived from the code, not run). What makes it real: a
-model with an empty commit removed on the screen instead of by `delete_repo`.
 
 ### H-3635 · A Xet upload through a Bastion is refused at its first CAS request
 
