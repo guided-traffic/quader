@@ -216,8 +216,7 @@ func TestE1_01Login(t *testing.T) {
 		if len(seen) != 3 {
 			t.Errorf("the nine attempts reached %v, want all three replicas", sortedKeys(seen))
 		}
-		// Each request carries the old cookie itself: whoami's answer to an ended session clears it in the browser's jar
-		// (Q-AUTH-410), and every one of the three must still present it.
+		// Each of the three requests presents the old cookie itself, whatever the browser's jar holds.
 		ended := bg.cookie("__Host-qdr_session")
 		stale := newAPI(t)
 		for i := 0; i < 3; i++ {

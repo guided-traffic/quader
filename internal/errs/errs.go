@@ -125,7 +125,7 @@ type Error struct {
 	// of the kind: the Cache-Status of a remote repository's refusal (R-REPO-047).
 	Headers map[string]string
 	// Cookies are Set-Cookie lines of the answer, one header each: the clearing of
-	// an ended session's cookies by the 401 of whoami (Q-AUTH-410).
+	// an ended session's cookies by the 401 of whoami asked to forget them (Q-AUTH-410).
 	Cookies []*http.Cookie
 	// Absent marks a NotFound that says the item is missing for every subject: the upstream of a remote
 	// repository answered 404 or 410, or its negative entry stands for that. It is not set for a hidden item, a

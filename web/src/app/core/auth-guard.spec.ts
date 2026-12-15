@@ -20,17 +20,21 @@ import { QuaderDialog } from '../shared/ui/dialog';
 class ScreenDialog {}
 
 /**
- * The browser of these specs holds the cookie of a session that has ended. The server answers it with `401 session_expired`,
- * and `whoami` clears it with that answer (Q-AUTH-410): the first `whoami` is `session_expired`, every later one carries no
- * cookie and is `unauthenticated`.
+ * The browser of these specs holds the cookie of a session that has ended. The server answers it with `401 session_expired` and
+ * leaves it, except to the `whoami` that asks to forget it (Q-AUTH-410): that answer clears it, and every later `whoami` carries no
+ * cookie and is `unauthenticated`. `live()` stands for a sign-in completed in another tab: its cookie replaces the ended one.
  */
-function endedCookie(api: FakeSessionApi): void {
-  let cleared = false;
-  vi.spyOn(api, 'whoami').mockImplementation(async () => {
-    const code = cleared ? 'unauthenticated' : 'session_expired';
-    cleared = true;
+function endedCookie(api: FakeSessionApi): { live: () => void } {
+  let cookie: 'ended' | 'none' | 'live' = 'ended';
+  const live = api.whoamiResult;
+  vi.spyOn(api, 'whoami').mockImplementation(async (forgetEnded = false) => {
+    api.whoamiForgets.push(forgetEnded);
+    if (cookie === 'live' && !(live instanceof ApiError)) return live;
+    const code = cookie === 'ended' ? 'session_expired' : 'unauthenticated';
+    if (forgetEnded) cookie = 'none';
     throw new ApiError(401, { code }, null);
   });
+  return { live: () => (cookie = 'live') };
 }
 
 async function render(url: string, publicContent: boolean, session: (api: FakeSessionApi) => void) {
@@ -66,14 +70,28 @@ describe('authGuard and an ended session (R-UI-004)', () => {
 
   it('R-UI-057 "Continue without signing in" then leads into a working visitor session', async () => {
     const { fixture, root, router } = await render('/projects/web/repositories', true, endedCookie);
+    const api = TestBed.inject(SessionApi) as FakeSessionApi;
+    // The load did not ask to forget the cookie: its answer leaves it, so it cannot undo another tab's sign-in (Q-AUTH-410).
+    expect(api.whoamiForgets).toEqual([false]);
     const link = [...root.querySelectorAll<HTMLAnchorElement>('main a')].find((a) => a.textContent?.includes('Continue without signing in'));
     expect(link).toBeTruthy();
     link?.click();
     await settle(fixture);
+    expect(api.whoamiForgets).toEqual([false, true]);
     expect(router.url).toBe('/projects/web/repositories');
     expect(TestBed.inject(SessionStore).state()).toBe('anonymous');
     expect(root.querySelector('header.topbar')?.textContent).toContain('Sign in');
     expect(root.textContent).not.toContain('Your session has ended');
+  });
+
+  it('R-UI-004 a sign-in completed in another tab while this one shows the notice is kept: "Continue without signing in" is signed in', async () => {
+    let browser!: { live: () => void };
+    const { fixture, root, router } = await render('/projects/web/repositories', true, (api) => (browser = endedCookie(api)));
+    browser.live();
+    [...root.querySelectorAll<HTMLAnchorElement>('main a')].find((a) => a.textContent?.includes('Continue without signing in'))?.click();
+    await settle(fixture);
+    expect(router.url).toBe('/projects/web/repositories');
+    expect(TestBed.inject(SessionStore).state()).toBe('authenticated');
   });
 
   it('R-UI-004 without public content an ended session lands on the sign-in screen with the notice too', async () => {

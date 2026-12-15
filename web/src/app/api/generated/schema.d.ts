@@ -3051,10 +3051,11 @@ export interface paths {
          *     ended, or of a disabled user; the answer does not say which), and the UI then opens the sign-in screen with the
          *     notice that the session has ended (R-UI-004).
          *
-         *     Only this route takes such a cookie away: its `401 session_expired` (to `GET` and `HEAD`, with the session cookie
-         *     as the credential) carries two `Set-Cookie` lines that clear `__Host-qdr_session` and `__Host-qdr_csrf` as the
-         *     sign-out does (`Max-Age=0`, `Secure`, `Path=/`, no `Domain`), and `Cache-Control: no-store` (R-AUTH-001,
-         *     R-AUTH-013, Q-AUTH-410). Every other route answers `session_expired` and leaves the cookies alone.
+         *     Only this route takes such a cookie away, and only when asked with `forgetEnded=true`: its `401 session_expired` (to
+         *     `GET` and `HEAD`, with the session cookie as the credential) then carries two `Set-Cookie` lines that clear
+         *     `__Host-qdr_session` and `__Host-qdr_csrf` as the sign-out does (`Max-Age=0`, `Secure`, `Path=/`, no `Domain`), and
+         *     `Cache-Control: no-store` (R-AUTH-001, R-AUTH-013, Q-AUTH-410). Without it, as at a page's load, and on every other route
+         *     the answer leaves the cookies alone, so it cannot undo a sign-in another tab has just completed.
          */
         get: operations["getWhoami"];
         put?: never;
@@ -35744,7 +35745,13 @@ export interface operations {
     };
     getWhoami: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description `true`: the person has chosen to go on without a session (R-UI-004); a session cookie this answer refuses is cleared.
+                 *     A live session's cookie is never cleared.
+                 */
+                forgetEnded?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -35761,15 +35768,15 @@ export interface operations {
                 };
             };
             /**
-             * @description No live credential. With `code` `session_expired` the answer clears the session and the CSRF cookie
-             *     (Q-AUTH-410).
+             * @description No live credential. With `code` `session_expired` and `forgetEnded=true` the answer clears the session and the
+             *     CSRF cookie (Q-AUTH-410).
              */
             401: {
                 headers: {
                     "WWW-Authenticate"?: string;
-                    /** @description With `session_expired` only, one line per cookie, for example `__Host-qdr_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`. */
+                    /** @description With `session_expired` and `forgetEnded=true` only, one line per cookie, for example `__Host-qdr_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`. */
                     "Set-Cookie"?: string;
-                    /** @description `no-store` with `session_expired`. */
+                    /** @description `no-store` with `session_expired` and `forgetEnded=true`. */
                     "Cache-Control"?: string;
                     [name: string]: unknown;
                 };

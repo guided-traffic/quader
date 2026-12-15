@@ -139,12 +139,21 @@ lock or a rotation reaches every replica.
   ([H-2521](#h-2521--a-sign-in-through-an-older-replica-during-the-rollout-that-removes-a-provider-keeps-its-synchronized-groups)).
 - **The cookie of an ended session** ([stage.go](../../internal/auth/stage.go), `endedSessionAnswer`, Q-AUTH-410 to Q-AUTH-414):
   the browser keeps the `HttpOnly` cookie after a session ends without a sign-out, and every route that accepts it answers
-  `401 session_expired`, never as a request without a credential. Only `GET`/`HEAD /api/v1/auth/whoami`, which the UI asks at
-  load, also clears both cookies with the sign-out's lines and `Cache-Control: no-store`, for every cookie the validator refuses
-  alike (malformed, unknown, ended, of a disabled user), so the answer tells nothing about which sessions exist. A live session's
-  cookie is never cleared, a 503 clears nothing, and an endpoint or a replica that does not read the cookie does not clear it.
-  The UI then shows the sign-in screen with the notice that the session has ended (R-UI-004). What clearing on one route still
-  leaves open is H-1004.
+  `401 session_expired`, never as a request without a credential; every reader of the cookie validates it, so it opens nothing.
+  The UI shows the sign-in screen with the notice that the session has ended (R-UI-004). No answer of a page's load clears the
+  cookie, so none can remove the cookie a sign-in in another tab has just set:
+
+  | What removes the cookie | When |
+  |---|---|
+  | `GET`/`HEAD /api/v1/auth/whoami?forgetEnded=true` | the person chose to go on without a session; only a refused cookie, with the sign-out's lines and `no-store` |
+  | the sign-out (R-AUTH-013) | the person signs out |
+  | the next sign-in | its cookie replaces the old one |
+  | the browser | its browsing session ends (no `Max-Age`) |
+
+  The clearing answer is the same for every cookie the validator refuses (malformed, unknown, ended, of a disabled user), so it
+  tells nothing about which sessions exist. A live session's cookie is never cleared, so a sign-in completed in another tab before
+  the choice is kept; one completed within that request's round trip is lost, as with a sign-out sent at the same moment. A 503
+  clears nothing, and an endpoint or a replica that does not read the cookie does not clear it.
 - **Withdrawals and successors** ([end.go](../../internal/auth/session/end.go), [standing.go](../../internal/auth/session/standing.go),
   Q-AUTHZ-262): a sign-out, the end of one or of the other own sessions, an administrator's end, a disable, the end of every session
   and a change or rotation of the local administrator's password mark every session they reach `withdrawn_at`, ended ones included, in a
@@ -313,21 +322,6 @@ unbounded, so the lock stays as specified. What makes it real: a local login rea
 Keep the local administrator disabled outside recovery, or restrict `/auth/local/` at the edge. With a security key declared the gap is
 dormant: an attempt without a valid assertion is refused before it is counted (`checkKey` runs before `reserveAttempt`), so only the
 holder of a declared key can add failures; it is live while no key is declared.
-
-### H-1004 · A `whoami` in flight with an ended session's cookie clears the sign-in of another tab
-
-Stage: the `401 session_expired` of `GET /api/v1/auth/whoami` (`endedSessionAnswer` in [stage.go](../../internal/auth/stage.go),
-Q-AUTH-410). Subject: the session cookie of a browser with several tabs of Quader. Live in this build.
-
-The answer clears `__Host-qdr_session` and `__Host-qdr_csrf` with `Max-Age=0`, and a `Set-Cookie` cannot say "only if the cookie
-still holds the value I was sent". If tab A loads a page while its browser still holds an ended session's cookie, and tab B
-completes a sign-in whose answer sets the new cookie before A's `whoami` answer arrives, that answer clears B's new cookie: B's
-next request answers `session_expired`, and its user signs in once more. The window is the round trip of one request, sent when a
-page of the UI loads (`authGuard`) and once more by a seen tab at the end of a session it warned of (R-UI-002, `SessionExpiry`); every
-other route leaves the cookies alone, which is why Q-AUTH-177 rejected clearing on
-every `session_expired`. The outcome is one more sign-in, never a session of another user and never access. What makes it real: a
-browser that kept an ended session's cookie in which the user opens Quader in two tabs at once and signs in in one of them while
-the other is still loading.
 
 ### H-3593 · A tab left open and seen keeps its session until the absolute deadline
 

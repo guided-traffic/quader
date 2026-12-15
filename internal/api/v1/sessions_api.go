@@ -43,8 +43,9 @@ func principalErr(err error) error {
 	return errs.Wrap(err, "api.settings")
 }
 
-// GetWhoami implements GET /api/v1/auth/whoami (R-AUTH-028, R-API-021).
-func (s *Server) GetWhoami(w http.ResponseWriter, r *http.Request) {
+// GetWhoami implements GET /api/v1/auth/whoami (R-AUTH-028, R-API-021). forgetEnded is read by the authentication stage,
+// which answers a refused session cookie before the handler runs (Q-AUTH-410).
+func (s *Server) GetWhoami(w http.ResponseWriter, r *http.Request, _ gen.GetWhoamiParams) {
 	ctx := r.Context()
 	p := httpcaller.PrincipalFrom(ctx)
 	out := gen.Whoami{

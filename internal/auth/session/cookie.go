@@ -70,7 +70,8 @@ func ClearCookies(w http.ResponseWriter) {
 
 // ClearingCookies are the two Set-Cookie values that remove the session and the
 // CSRF cookie: the sign-out writes them (R-AUTH-013), and so does the 401 of
-// whoami to an ended session's cookie (Q-AUTH-410). Each call returns new values.
+// whoami asked to forget an ended session's cookie (Q-AUTH-410). Each call
+// returns new values.
 func ClearingCookies() []*http.Cookie {
 	return []*http.Cookie{
 		{Name: CookieSession, Value: "", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1},

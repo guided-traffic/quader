@@ -30,7 +30,8 @@ export interface LogoutAnswer {
 
 @Injectable({ providedIn: 'root', useClass: forwardRef(() => HttpSessionApi) })
 export abstract class SessionApi {
-  abstract whoami(): Promise<Whoami>;
+  /** `forgetEnded`: the person chose to go on without a session; a refused session cookie is cleared (Q-AUTH-410). */
+  abstract whoami(forgetEnded?: boolean): Promise<Whoami>;
   abstract authzMe(): Promise<AuthzMe>;
   abstract check(checks: readonly PermissionCheck[]): Promise<PermissionCheckAnswer>;
   abstract logout(): Promise<LogoutAnswer>;
@@ -40,8 +41,8 @@ export abstract class SessionApi {
 export class HttpSessionApi extends SessionApi {
   private readonly client = inject(ApiClient);
 
-  async whoami(): Promise<Whoami> {
-    return (await this.client.get('/api/v1/auth/whoami')).body;
+  async whoami(forgetEnded = false): Promise<Whoami> {
+    return (await this.client.get('/api/v1/auth/whoami', forgetEnded ? { params: { forgetEnded: true } } : undefined)).body;
   }
 
   async authzMe(): Promise<AuthzMe> {

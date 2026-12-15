@@ -54,13 +54,33 @@ func withCookie(r *http.Request, value string) *http.Request {
 // endedCookie is a cookie of the session form whose session has ended.
 var endedCookie = session.NewSecret()
 
-func TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookie(t *testing.T) {
+// forgetting is the whoami the UI sends once the person has chosen to go on without a session (Q-AUTH-410).
+const forgetting = whoamiPath + "?forgetEnded=true"
+
+func TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookieOnlyWhenAsked(t *testing.T) {
 	looked := 0
 	s := newStage(&fakeTokens{}, Options{Sessions: refusingSessions{looked: &looked}})
 
+	t.Run("R-AUTH-002 the whoami of a page's load answers session_expired and clears nothing, so it cannot undo a sign-in in another tab", func(t *testing.T) {
+		for _, c := range []struct{ method, path string }{
+			{"GET", whoamiPath},
+			{"HEAD", whoamiPath},
+			{"GET", whoamiPath + "?forgetEnded=false"},
+			{"GET", whoamiPath + "?forgetEnded=yes"},
+		} {
+			resp, _ := answer(t, s, withCookie(req(c.method, c.path), endedCookie), defaultRules())
+			if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(resp.Body, `"code":"session_expired"`) {
+				t.Fatalf("%s %s: %d %s", c.method, c.path, resp.StatusCode, resp.Body)
+			}
+			if got := resp.Header.Values("Set-Cookie"); len(got) != 0 {
+				t.Fatalf("%s %s cleared a cookie: %q", c.method, c.path, got)
+			}
+		}
+	})
+
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
-		t.Run("R-AUTH-001 R-AUTH-013 "+method+" whoami with an ended session's cookie answers session_expired and clears both cookies as the sign-out does", func(t *testing.T) {
-			resp, _ := answer(t, s, withCookie(req(method, whoamiPath), endedCookie), defaultRules())
+		t.Run("R-AUTH-001 R-AUTH-013 "+method+" whoami asked to forget an ended session's cookie answers session_expired and clears both cookies as the sign-out does", func(t *testing.T) {
+			resp, _ := answer(t, s, withCookie(req(method, forgetting), endedCookie), defaultRules())
 			if resp.StatusCode != http.StatusUnauthorized {
 				t.Fatalf("status %d", resp.StatusCode)
 			}
@@ -87,11 +107,11 @@ func TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookie(t *testing.T) {
 
 	t.Run("R-AUTH-002 a malformed cookie and an ended session's cookie get the same answer, so it tells nothing about which sessions exist", func(t *testing.T) {
 		before := looked
-		malformed, _ := answer(t, s, withCookie(req("GET", whoamiPath), "not-a-session"), defaultRules())
+		malformed, _ := answer(t, s, withCookie(req("GET", forgetting), "not-a-session"), defaultRules())
 		if looked != before {
 			t.Fatal("a malformed cookie was looked up")
 		}
-		ended, _ := answer(t, s, withCookie(req("GET", whoamiPath), endedCookie), defaultRules())
+		ended, _ := answer(t, s, withCookie(req("GET", forgetting), endedCookie), defaultRules())
 		if looked != before+1 {
 			t.Fatal("a well-formed cookie was not looked up")
 		}
@@ -103,13 +123,14 @@ func TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookie(t *testing.T) {
 		}
 	})
 
-	t.Run("R-AUTH-002 every other route answers session_expired and leaves the cookies alone", func(t *testing.T) {
+	t.Run("R-AUTH-002 every other route, also asked to forget, answers session_expired and leaves the cookies alone", func(t *testing.T) {
 		for _, c := range []struct{ method, path string }{
 			{"GET", "/api/v1/formats"},
+			{"GET", "/api/v1/formats?forgetEnded=true"},
 			{"GET", "/api/v1/projects"},
 			{"GET", "/api/v1/system/banner"},
 			{"GET", "/api/v1/auth/whoami/x"},
-			{"POST", whoamiPath},
+			{"POST", forgetting},
 			{"GET", "/files/r/x"},
 		} {
 			resp, _ := answer(t, s, withCookie(req(c.method, c.path), endedCookie), defaultRules())
@@ -123,7 +144,7 @@ func TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookie(t *testing.T) {
 	})
 
 	t.Run("R-UI-004 without a cookie whoami is anonymous and nothing is cleared", func(t *testing.T) {
-		resp, res := answer(t, s, req("GET", whoamiPath), defaultRules())
+		resp, res := answer(t, s, req("GET", forgetting), defaultRules())
 		if !res.Anonymous || len(resp.Header.Values("Set-Cookie")) != 0 {
 			t.Fatalf("%+v %v", res, resp.Header)
 		}
@@ -131,7 +152,7 @@ func TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookie(t *testing.T) {
 
 	t.Run("R-AUTH-010 a live session passes and nothing is cleared", func(t *testing.T) {
 		live := newStage(&fakeTokens{}, Options{Sessions: fakeSessions{info: session.Info{ID: "s1", Principal: alice}}})
-		resp, res := answer(t, live, withCookie(req("GET", whoamiPath), endedCookie), defaultRules())
+		resp, res := answer(t, live, withCookie(req("GET", forgetting), endedCookie), defaultRules())
 		if res.Credential.Method != MethodSession || len(resp.Header.Values("Set-Cookie")) != 0 {
 			t.Fatalf("%+v %v", res, resp.Header)
 		}
@@ -140,20 +161,20 @@ func TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookie(t *testing.T) {
 	t.Run("R-EP-010 an endpoint that does not accept the session cookie ignores it and clears nothing", func(t *testing.T) {
 		ep := defaultRules()
 		ep.AcceptsSession = false
-		resp, res := answer(t, s, withCookie(req("GET", whoamiPath), endedCookie), ep)
+		resp, res := answer(t, s, withCookie(req("GET", forgetting), endedCookie), ep)
 		if !res.Anonymous || len(resp.Header.Values("Set-Cookie")) != 0 {
 			t.Fatalf("%+v %v", res, resp.Header)
 		}
 		closed := closedRules()
 		closed.AcceptsSession = false
-		resp, _ = answer(t, s, withCookie(req("GET", whoamiPath), endedCookie), closed)
+		resp, _ = answer(t, s, withCookie(req("GET", forgetting), endedCookie), closed)
 		if resp.StatusCode != http.StatusUnauthorized || len(resp.Header.Values("Set-Cookie")) != 0 {
 			t.Fatalf("%d %v", resp.StatusCode, resp.Header)
 		}
 	})
 
 	t.Run("R-AUTH-001 a replica without sessions ignores the cookie and clears nothing", func(t *testing.T) {
-		resp, res := answer(t, newStage(&fakeTokens{}, Options{}), withCookie(req("GET", whoamiPath), endedCookie), defaultRules())
+		resp, res := answer(t, newStage(&fakeTokens{}, Options{}), withCookie(req("GET", forgetting), endedCookie), defaultRules())
 		if !res.Anonymous || len(resp.Header.Values("Set-Cookie")) != 0 {
 			t.Fatalf("%+v %v", res, resp.Header)
 		}
@@ -163,7 +184,7 @@ func TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookie(t *testing.T) {
 		pat := newToken(t, token.TypePAT)
 		ft := &fakeTokens{known: map[string]token.Info{pat: {ID: "t1", Type: token.TypePAT, Owner: alice}}}
 		ts := newStage(ft, Options{Sessions: refusingSessions{looked: &looked}})
-		resp, res := answer(t, ts, withCookie(req("GET", whoamiPath, "Authorization", "Bearer "+pat), endedCookie), defaultRules())
+		resp, res := answer(t, ts, withCookie(req("GET", forgetting, "Authorization", "Bearer "+pat), endedCookie), defaultRules())
 		if res.Credential.Method != MethodBearer || len(resp.Header.Values("Set-Cookie")) != 0 {
 			t.Fatalf("%+v %v", res, resp.Header)
 		}
@@ -171,7 +192,7 @@ func TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookie(t *testing.T) {
 
 	t.Run("R-AUTH-001 a session that cannot be checked is 503 and keeps its cookie", func(t *testing.T) {
 		down := newStage(&fakeTokens{}, Options{Sessions: fakeSessions{err: errors.New("database down")}})
-		resp, _ := answer(t, down, withCookie(req("GET", whoamiPath), endedCookie), defaultRules())
+		resp, _ := answer(t, down, withCookie(req("GET", forgetting), endedCookie), defaultRules())
 		if resp.StatusCode != http.StatusServiceUnavailable || len(resp.Header.Values("Set-Cookie")) != 0 {
 			t.Fatalf("%d %v", resp.StatusCode, resp.Header)
 		}

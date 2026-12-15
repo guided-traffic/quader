@@ -1953,9 +1953,10 @@ feeds the two live regions of `<quader-notices>`, drawn as the reference's toast
 `reauthRequired` flags. `signOut()` posts `/auth/logout`, goes to the returned `redirectTo` or `/logged-out`, and tells other tabs over a
 `BroadcastChannel`. `authGuard` loads the session and sends an unauthenticated caller to `/login?returnTo=<route>` unless
 `login-options` reports `publicContent`. A `whoami` that answers `session_expired` is the state `ended`: the browser sent the
-cookie of a session that has ended, and that answer cleared it (Q-AUTH-410); the guard sends it to
-`/login?returnTo=<route>&ended=1` with or without public content, and `ended` loads again on the next navigation, which is then a
-visitor's (Q-UI-710). After the dialog of an end during use the same answer makes `anonymous` at once (Q-UI-713). The sign-in screen
+cookie of a session that has ended, and that answer left it (Q-AUTH-410); the guard sends it to
+`/login?returnTo=<route>&ended=1` with or without public content (Q-UI-710). "Continue without signing in" calls
+`goOnWithoutSession()`, and the next load asks `whoami?forgetEnded=true`, whose answer clears the cookie and makes `anonymous`, or
+finds a sign-in another tab completed meanwhile. After the dialog of an end during use the next load asks the same (Q-UI-713). The sign-in screen
 shows the fixed notice for `ended=1`, takes the parameter out of the address, and, with public content, waives `autoRedirect`
 (Q-UI-711, Q-UI-712). `safeReturnTo` keeps only server-relative paths. The sign-in screen builds
 `return_to=<base path><route>` from the path of the resolved `document.baseURI` (R-AUTH-009): `/ui/en/…` and `/ui/de/…` in the

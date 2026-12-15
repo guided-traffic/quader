@@ -2381,7 +2381,7 @@ with the tree in `nav.yaml`, embedded into the binary, so an installation serves
 - **A refused credential gets a page.** The site is the error shape of `/docs/` (R-ARCH-023): a credential the authentication stage
   refuses gets the sign-in page with the stage's challenge, never a problem body in a browser tab, and the cookie of an ended
   session the page "Your session has ended", also while `publicContent` is true: the person is told, as the application tells them
-  (R-UI-004), and its link into the application clears the cookie there. The site's files are served to such a request too, the
+  (R-UI-004), and its link leads into the application, whose sign-in screen offers the same choice. The site's files are served to such a request too, the
   search index answers `401` without a body.
 - **Another error is a page for a browser** ([Q-UI-1878](#q-ui-1878--another-error-under-docs-is-a-page-for-a-browser-and-a-problem-body-for-every-other-client)).
   Any other error of a `GET` or `HEAD` of a document whose `Accept` prefers `text/html` (a rate limit, an overloaded replica) gets the
@@ -4713,8 +4713,8 @@ The flow and its security properties are owned by
 - The UI never shows a username and password form for regular users (INV-7).
 - On load the UI calls `GET /api/v1/auth/whoami`. Success starts the application. A 401 is told apart by its `code`, not by
   its status:
-  - `session_expired`: the browser sent the cookie of a session that has ended, and this answer has cleared it
-    ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-001, Q-AUTH-410). The UI navigates to
+  - `session_expired`: the browser sent the cookie of a session that has ended; this answer leaves it, so it cannot undo a sign-in
+    in another tab ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-001, Q-AUTH-410). The UI navigates to
     `/login?returnTo=<current route>&ended=1` whatever `publicContent` says: the person believes they are signed in and is told,
     instead of running on silently as a visitor without their private projects (owner, 2026-11-19, W-21).
   - any other code (no session cookie): while `publicContent` is false the UI navigates to `/login?returnTo=<current route>`;
@@ -4723,7 +4723,8 @@ The flow and its security properties are owned by
   off." above the sign-in methods; no other value shows anything, and the parameter carries no text. The screen takes the
   parameter out of the address as it opens (`replaceUrl`), so a reload does not claim the end again; `returnTo` stays. While
   `publicContent` is true the screen offers "Continue without signing in" as for every visitor, and it leads into a working
-  visitor session, because the browser no longer holds the cookie (Q-UI-710, Q-UI-711).
+  visitor session: the choice makes the next `whoami` ask to forget the cookie (`forgetEnded=true`), whose answer clears it, or
+  finds the live session of a sign-in another tab has completed meanwhile and keeps it (Q-UI-710, Q-UI-711, Q-AUTH-410).
 - `/login` renders only from `GET /api/v1/auth/login-options`: one button per provider, each
   navigating (full page) to the provider's `startUrl` with `return_to` set to the UI route under the path of the page's
   resolved base (`document.baseURI`, so a relative `<base href>` counts as the browser resolves it): `/ui/en/…` and `/ui/de/…` in
@@ -4749,9 +4750,9 @@ The flow and its security properties are owned by
 - A 401 during use that says the caller is signed out (`session_expired`, or `unauthenticated` once that answer cleared the cookie)
   opens a dialog "Your session has ended" with "Sign in again"; editors with unsaved changes first offer "Copy draft as JSON". "Sign
   in again" opens `/login?returnTo=<route>` without `ended=1`, since the dialog has said it. The dialog has told the person, so the
-  next `whoami` of the tab that answers `session_expired` (and clears the cookie) makes a visitor, not the sign-in screen again:
+  next `whoami` of the tab asks to forget the cookie and its `session_expired` makes a visitor, not the sign-in screen again:
   "Continue without signing in" from that screen leads into the visitor session at once (Q-UI-713). The next load of a page in the
-  browser meets the cookie at `whoami` and takes the path above, with the notice. No second mechanism clears the cookie. A 401 of
+  browser meets the cookie at `whoami` and takes the path above, with the notice. A 401 of
   another code (`reauthentication_required`, a token's) ends nothing and is shown as every failure is (R-UI-216).
 - **An ended session is a state, not an error.** The owner, 2026-11-30, at System status, where the red notice "Sie sind nicht
   angemeldet, oder Ihre Sitzung ist beendet." with four calls and four request IDs stood under the dialog: "Ich liebe es, wie du das
@@ -4819,7 +4820,7 @@ Acceptance criteria:
 - With a public project and the cookie of an ended session in the browser, opening `/ui/en/guides` lands on the sign-in screen
   with the notice "Your session has ended. Sign in again to continue where you left off." and the address
   `/ui/en/login?returnTo=%2Fguides`; "Continue without signing in" opens **Guides** as a visitor without an error, and no
-  request sent after the answer of the first `whoami` carries the session cookie. The same browser without the cookie opens **Guides** directly.
+  request sent after the answer of its `whoami?forgetEnded=true` carries the session cookie. The same browser without the cookie opens **Guides** directly.
   Tests: [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts), [login.spec.ts](../../web/src/app/features/login/login.spec.ts),
   [session-store.spec.ts](../../web/src/app/core/session-store.spec.ts).
 - With System status open on an installation without public content, a session that ends shows the dialog over an empty page, without
@@ -26313,7 +26314,7 @@ case apart is **decided by the development agent** — selected from the options
 
 Context: `authGuard` loaded the session and took every 401 of `whoami` for "not signed in"; with `publicContent` true it started a
 visitor that still sent the dead cookie, and every request answered `session_expired` ([identity-and-authentication.md](identity-and-authentication.md)
-Q-AUTH-410). The answer of `whoami` now clears the cookie, so the browser is a visitor from its next request on; the UI has to say
+Q-AUTH-410). The answer of `whoami` can clear the cookie, so the browser is a visitor from its next request on; the UI has to say
 what happened before it lets the person on.
 
 | Option | What it means | For | Against |
@@ -26392,6 +26393,10 @@ still there when the person chooses "Continue without signing in" on that screen
 and the next load of a page in the browser meets the cookie at `whoami`, which is the load path of Q-UI-710 with its notice; no
 second mechanism clears the cookie. **Rationale:** the condition is the fact the dialog created; the load path covers the rest.
 The development agent records no revisit condition.
+
+**Revised on 2026-12-15 by the development agent** with Q-AUTH-410: a `whoami` clears the cookie only when it asks to
+(`forgetEnded=true`). The flag of option (a) now also makes the next load ask, since the dialog has told the person; the dialog itself
+still sends nothing, and the load's `whoami` keeps a sign-in another tab has completed meanwhile, because it finds that session live.
 
 **Applied in the spec:** R-UI-004. Code: [session-store.ts](../../web/src/app/core/session-store.ts) (`doLoad`, `markEnded`).
 Tests: [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts), [session-store.spec.ts](../../web/src/app/core/session-store.spec.ts).

@@ -31804,6 +31804,13 @@ type AuthorizeCodeParams struct {
 	Scope *string `form:"scope,omitempty" json:"scope,omitempty"`
 }
 
+// GetWhoamiParams defines parameters for GetWhoami.
+type GetWhoamiParams struct {
+	// ForgetEnded `true`: the person has chosen to go on without a session (R-UI-004); a session cookie this answer refuses is cleared.
+	// A live session's cookie is never cleared.
+	ForgetEnded *bool `form:"forgetEnded,omitempty" json:"forgetEnded,omitempty"`
+}
+
 // GetAuthzEffectiveParams defines parameters for GetAuthzEffective.
 type GetAuthzEffectiveParams struct {
 	// Repository The repository, `<projectKey>/<repoKey>`.
@@ -37053,7 +37060,7 @@ type ServerInterface interface {
 	ExchangeCiToken(w http.ResponseWriter, r *http.Request)
 	// GetWhoami Read the caller's principal and credential
 	// (GET /api/v1/auth/whoami)
-	GetWhoami(w http.ResponseWriter, r *http.Request)
+	GetWhoami(w http.ResponseWriter, r *http.Request, params GetWhoamiParams)
 	// CheckPermissions Check repository actions for the caller
 	// (POST /api/v1/authz/check)
 	CheckPermissions(w http.ResponseWriter, r *http.Request)
@@ -39980,8 +39987,27 @@ func (siw *ServerInterfaceWrapper) ExchangeCiToken(w http.ResponseWriter, r *htt
 // GetWhoami operation middleware
 func (siw *ServerInterfaceWrapper) GetWhoami(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWhoamiParams
+
+	// ------------- Optional query parameter "forgetEnded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "forgetEnded", r.URL.Query(), &params.ForgetEnded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "forgetEnded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "forgetEnded", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetWhoami(w, r)
+		siw.Handler.GetWhoami(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

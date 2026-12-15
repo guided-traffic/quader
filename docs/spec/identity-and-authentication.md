@@ -146,15 +146,18 @@ Normative rules:
 - If the selected credential is invalid (malformed, unknown, expired, revoked, or belonging to a
   disabled principal), the request MUST be rejected with 401 (R-AUTH-002). It MUST NOT fall
   through to a lower-ranked source or to anonymous.
-- **The one route that takes a refused session cookie away.** When the session cookie is the selected credential and names no
-  live session, the 401 `session_expired` of `GET` and `HEAD` `/api/v1/auth/whoami`, which the UI asks at load (R-UI-004), also
-  clears `__Host-qdr_session` and `__Host-qdr_csrf` with the two `Set-Cookie` lines of the sign-out (R-AUTH-013) and carries
-  `Cache-Control: no-store`. Every other route, and every other method on that route, answers `session_expired` and sets no
-  cookie. The request stays a rejection on every route, that one included; the next request of the browser carries no cookie
-  and is decided as one without a credential (item 4). On an endpoint that does not accept the session cookie, on a replica
-  without sessions and where a token is the selected credential, the cookie is not read and nothing is cleared
-  ([Q-AUTH-410](#q-auth-410--whoami-takes-the-cookie-of-an-ended-session-away-every-other-route-leaves-it) to
-  [Q-AUTH-414](#q-auth-414--every-replica-answers-the-same-the-endpoint-rule-decides-first)).
+- **The one request that takes a refused session cookie away.** When the session cookie is the selected credential and names no
+  live session, the 401 `session_expired` of `GET` and `HEAD` `/api/v1/auth/whoami?forgetEnded=true`, which the UI sends only once
+  the person has chosen to go on without a session (R-UI-004), also clears `__Host-qdr_session` and `__Host-qdr_csrf` with the two
+  `Set-Cookie` lines of the sign-out (R-AUTH-013) and carries `Cache-Control: no-store`. Every other request, the `whoami` of a
+  page's load included, answers `session_expired` and sets no cookie, so no answer the browser did not ask for can remove the
+  cookie a sign-in in another tab has just set. The request stays a rejection on every route, that one included; the next
+  request of the browser carries no cookie and is decided as one without a credential (item 4). On an endpoint that does not
+  accept the session cookie, on a replica without sessions and where a token is the selected credential, the cookie is not read
+  and nothing is cleared ([Q-AUTH-410](#q-auth-410--whoami-takes-the-cookie-of-an-ended-session-away-every-other-route-leaves-it) to
+  [Q-AUTH-414](#q-auth-414--every-replica-answers-the-same-the-endpoint-rule-decides-first)). Besides that request, the sign-out
+  clears an ended session's cookie, the next sign-in replaces it, and the browser drops it when its browsing session ends (the
+  cookie has no `Max-Age`, R-AUTH-010); until then it opens nothing, since every reader of the cookie validates it first.
 - `Bearer` and Basic credentials MUST be Quader tokens (R-AUTH-022), or, as `Bearer` below `/v2/`, registry
   tokens (item 2). Any other value MUST be rejected without a database lookup; so MUST a registry token
   whose MAC, expiry or endpoint does not verify. This covers identity-provider access tokens and ID tokens,
@@ -219,12 +222,14 @@ Acceptance criteria:
   gets 401 `invalid_token` without a token-table query.
 - Grep the request log after the whole acceptance suite has run. It contains no `qdr_pat_`,
   `qdr_sat_` or `qdr_cit_` substring followed by more than 4 characters.
-- With the cookie of an ended session, `curl -si -H "Cookie: __Host-qdr_session=$ENDED" https://quader.test/api/v1/auth/whoami`
-  answers 401 `session_expired` with `Cache-Control: no-store` and the two lines
+- With the cookie of an ended session,
+  `curl -si -H "Cookie: __Host-qdr_session=$ENDED" 'https://quader.test/api/v1/auth/whoami?forgetEnded=true'` answers 401
+  `session_expired` with `Cache-Control: no-store` and the two lines
   `Set-Cookie: __Host-qdr_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` and
   `Set-Cookie: __Host-qdr_csrf=; Path=/; Max-Age=0; Secure; SameSite=Strict`; a malformed cookie gets the same answer. The same
-  cookie on `GET /api/v1/formats` answers 401 `session_expired` without a `Set-Cookie` line, and without the cookie the same
-  request answers 200 where something is `public`. Unit tests: `TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookie` in
+  cookie on `GET /api/v1/auth/whoami` without the parameter and on `GET /api/v1/formats` answers 401 `session_expired` without a
+  `Set-Cookie` line, and without the cookie the same request answers 200 where something is `public`. Unit tests:
+  `TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookieOnlyWhenAsked` in
   [stage_whoami_test.go](../../internal/auth/stage_whoami_test.go).
 
 ### R-AUTH-002 · Authentication failures and challenges
@@ -248,7 +253,7 @@ Priority: **MVP** · Covers: TOK-033, TOK-034, PKG-NPM-007, PKG-NUGET-016
 |---|---|
 | `credentials_required` | No credential, and anonymous access is off or insufficient |
 | `invalid_token` | Malformed, unknown, expired or revoked token; the response does not say which |
-| `session_expired` | The session cookie names no live session: malformed, unknown, ended, or of a disabled user; the response does not say which. On `whoami` the answer also clears the cookie (R-AUTH-001, Q-AUTH-410) |
+| `session_expired` | The session cookie names no live session: malformed, unknown, ended, or of a disabled user; the response does not say which. On `whoami?forgetEnded=true` the answer also clears the cookie (R-AUTH-001, Q-AUTH-410) |
 | `principal_disabled` | The token is valid but its owner is disabled |
 | `reauthentication_required` | See R-AUTH-011 |
 
@@ -1241,8 +1246,9 @@ The IdP client registration must list the post-logout URI.
 
 - Logout is idempotent. With an already ended session it still answers 200 and
   `/ui/logged-out`.
-- The 401 `session_expired` of `GET` and `HEAD` `/api/v1/auth/whoami` writes the same two clearing lines, so a browser whose
-  session ended without a sign-out drops the cookie at its next load (R-AUTH-001, Q-AUTH-410). No other answer clears a cookie.
+- The 401 `session_expired` of `GET` and `HEAD` `/api/v1/auth/whoami?forgetEnded=true` writes the same two clearing lines, so a
+  browser whose session ended without a sign-out drops the cookie when the person goes on without a session (R-AUTH-001,
+  Q-AUTH-410). No other answer clears a cookie.
 - `GET /auth/logout` answers 405, so that image tags and links cannot log users out.
 - Logout ends only the browser session. PATs are independent credentials and stay valid. Ending
   every session is `DELETE /api/v1/users/me/sessions`; revoking every token is R-AUTH-029.
@@ -6107,7 +6113,8 @@ on a route it cannot recover from.
 **Revisited on 2026-11-19 by [Q-AUTH-410](#q-auth-410--whoami-takes-the-cookie-of-an-ended-session-away-every-other-route-leaves-it).**
 The revisit condition was met: the UI met a dead cookie on routes it could not recover from (W-21: the visitor mode of public
 content, where every request answered `session_expired` and every page showed the error). Option (a) stays; option (b) is taken for
-one route only, `whoami`, where the window this block named is one request wide.
+one route only, `whoami`, and since the revision of 2026-12-15 only for the `whoami` the person's choice to go on without a session
+sends, so a page's load clears nothing.
 
 ### Q-AUTH-178 · The last use of a token is recorded through a write-only buffer
 
@@ -7051,22 +7058,44 @@ again." (found by the owner on 2026-11-19 on **Guides**). For the owner's outcom
 | (c) An invalid session cookie counts as no credential | The stage falls through to anonymous | No UI change | Rejected by the owner on 2026-11-19: the person believes they are signed in and would miss their private projects without a word; it breaks the no-fall-through rule |
 | (d) A route of its own that forgets the cookie, `POST /auth/session/forget` | The UI calls it after `whoami` answered `session_expired` | The clearing is an explicit act | One more route and one more request with the same window; it needs an origin check of its own, since a dead session has no CSRF token to check |
 
-**Choice:** (a). The 401 stays a rejection, with the code, the detail and the challenge it had; only the answer of that one route
-adds the two clearing lines of R-AUTH-013 and `Cache-Control: no-store` (Q-AUTH-413).
+**Choice:** (a), until the revision of 2026-12-15 chose (e). The 401 stays a rejection, with the code, the detail and the challenge it had; only the
+answer of that one route adds the two clearing lines of R-AUTH-013 and `Cache-Control: no-store` (Q-AUTH-413).
 
 **Rationale:** the UI asks `whoami` once per load (`authGuard`, R-UI-004), so the window Q-AUTH-177 named for (b) is one request
 wide: a sign-in in another tab that sets its cookie while that request is in flight, and whose cookie the answer then clears. Its
-worst outcome is one more sign-in, never a wrong principal, and it is named as H-1004 in
-[login-and-sessions.md](../security/login-and-sessions.md#h-1004--a-whoami-in-flight-with-an-ended-sessions-cookie-clears-the-sign-in-of-another-tab).
+worst outcome is one more sign-in, never a wrong principal; it was named as H-1004 until the revision below closed it.
 The answer cannot be used to sign anyone out: a live session's cookie is never cleared, and a cross-site subresource request does
-not carry the `SameSite=Lax` cookie at all. The development agent would revisit this if a sign-in that does not hold is reported
-from a browser with several tabs, then with (d) asked only after a second `session_expired`.
+not carry the `SameSite=Lax` cookie at all.
+
+**Revised on 2026-12-15 by the development agent** — selected from the options below; it stands until the owner objects. The
+window option (a) accepted was live (H-1004 of [login-and-sessions.md](../security/login-and-sessions.md), closed by this
+revision): the `whoami` a page's load sends cleared, so a tab that loaded while another completed a sign-in could undo that
+sign-in. The owner's outcome stays: the sign-in screen with the notice, and "Continue without signing in" into a working visitor
+session. The browser cannot drop the
+`HttpOnly` cookie itself, and a `Set-Cookie` cannot say "only if the cookie is still the one I was sent", so the question is which
+answer may carry the clearing lines.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (e) Only `whoami?forgetEnded=true` clears; the UI sends it once the person has chosen to go on without a session ("Continue without signing in", or the dialog of an end during use, Q-UI-713) (chosen) | The load's `whoami` answers `session_expired` and leaves the cookies; the choice's `whoami` validates the cookie the browser sends at that moment | No automatic request clears anything; a sign-in completed in another tab before the choice is found live by that very request and kept; the verdict, the answer and every rule of Q-AUTH-411 to Q-AUTH-414 stay; no new route | One query parameter; its answer can still cross a sign-in in another tab that completes within its own round trip, as a sign-out's can |
+| (f) No answer clears; the next sign-in overwrites the cookies | The cookie stays until a sign-in, a sign-out or the end of the browsing session | Nothing to race | "Continue without signing in" leads into a visitor whose every request answers `session_expired`: against the owner's outcome |
+| (g) "Continue without signing in" posts the sign-out | `POST /auth/logout` ends nothing for a refused cookie and clears it | No new parameter | With a sign-in completed in another tab meanwhile, the CSRF cookie of that session passes and the click ends it |
+| (h) The UI sends its requests without credentials while it is a visitor | `credentials: 'omit'` | Nothing is cleared | A download by link and every other navigation still carry the cookie and answer `session_expired` |
+
+**Choice:** (e). **Rationale:** the clearing becomes an answer to the person's act and stops being a side effect of a load: the
+sign-in that H-1004 lost is now either live when the choice's request arrives (and is kept) or completes within that one round
+trip of the person's own click, the same as a sign-out sent at the same moment. Besides that request, the sign-out clears, the next
+sign-in replaces, and the browser drops the cookie at the end of its browsing session; meanwhile the cookie opens nothing. The
+development agent would revisit this if a sign-in that does not hold is reported again from a browser with several tabs.
 
 **Applied in the spec:** R-AUTH-001 (the normative rule and an acceptance criterion), R-AUTH-002 (the code's meaning), R-AUTH-013;
 Q-AUTH-177 (revisited); [api-and-ui.md](api-and-ui.md) R-UI-004, R-UI-057, Q-UI-710 to Q-UI-713; `api/openapi.yaml`
-(`getWhoami`). Code: `endedSessionAnswer` in [stage.go](../../internal/auth/stage.go), `ClearingCookies` in
-[cookie.go](../../internal/auth/session/cookie.go), `errs.WithCookies`. Tests: `TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookie`
-in [stage_whoami_test.go](../../internal/auth/stage_whoami_test.go).
+(`getWhoami`, `forgetEnded`). Code: `endedSessionAnswer` in [stage.go](../../internal/auth/stage.go), `ClearingCookies` in
+[cookie.go](../../internal/auth/session/cookie.go), `errs.WithCookies`; `goOnWithoutSession` and `doLoad` of
+[session-store.ts](../../web/src/app/core/session-store.ts). Tests: `TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookieOnlyWhenAsked`
+in [stage_whoami_test.go](../../internal/auth/stage_whoami_test.go), `TestR_AUTH_001_EndedSessionOverTheAPI` in
+[api_test.go](../../test/integration/login/api_test.go), [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts),
+[session-store.spec.ts](../../web/src/app/core/session-store.spec.ts).
 
 ### Q-AUTH-411 · The cookies are cleared in the answer, after what the stage records; a session that cannot be checked keeps its cookie
 
@@ -7105,7 +7134,7 @@ answers all of them with the same `401 session_expired` (R-AUTH-002, H-328).
 oracle. The development agent records no revisit condition.
 
 **Applied in the spec:** R-AUTH-001, R-AUTH-002. Tests: the subtest "a malformed cookie and an ended session's cookie get the same
-answer" of `TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookie`.
+answer" of `TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookieOnlyWhenAsked`.
 
 ### Q-AUTH-413 · Only `GET` and `HEAD` clear, with `no-store` and the challenge of the route
 
@@ -7122,7 +7151,8 @@ sign-out answers send `Cache-Control: no-store`; a problem answer of the stage s
 | (c) No `Cache-Control` | As every other problem answer | No special case | A 401 is not stored by default, but an answer that sets cookies says so explicitly, as the other answers of the login do |
 
 **Choice:** (a). The answer sets no CSRF cookie and needs no CSRF check: it removes the CSRF cookie with the session cookie and
-grants nothing. **Rationale:** the clearing belongs to the request the UI makes at load and to nothing else. The development
+grants nothing. **Rationale:** the clearing belongs to the request the UI makes when the person goes on without a session
+(Q-AUTH-410) and to nothing else. The development
 agent records no revisit condition.
 
 **Applied in the spec:** R-AUTH-001; `api/openapi.yaml` (`getWhoami`, the 401's headers).
@@ -7145,7 +7175,7 @@ is decided from the row by every replica (Q-AUTH-13). The session cookie is eval
 the endpoint rules of the verdict it follows. The development agent records no revisit condition.
 
 **Applied in the spec:** R-AUTH-001. Tests: the subtests for an endpoint that does not accept the session cookie, a replica
-without sessions and a token beside the cookie in `TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookie`.
+without sessions and a token beside the cookie in `TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookieOnlyWhenAsked`.
 
 ### Q-AUTH-415 · A technical token is a named line of secrets of a service account, and its identity is the budget's subject
 

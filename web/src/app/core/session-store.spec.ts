@@ -83,15 +83,55 @@ describe('SessionStore', () => {
     await store.load();
     expect(store.state()).toBe('ended');
     expect(store.whoami()).toBeNull();
-    // The answer cleared the cookie (Q-AUTH-410): the next load asks again and is a visitor's.
-    const whoami = vi.spyOn(api, 'whoami');
-    api.whoamiResult = new ApiError(401, { code: 'unauthenticated' }, null);
+    // The load did not ask to forget the cookie, so its answer cannot clear one another tab's sign-in has just set (Q-AUTH-410):
+    // the next load meets the same cookie and is ended again.
     await store.load();
-    expect(whoami).toHaveBeenCalledTimes(1);
-    expect(store.state()).toBe('anonymous');
+    expect(store.state()).toBe('ended');
+    expect(api.whoamiForgets).toEqual([false, false]);
   });
 
-  it('R-UI-004 after the dialog of an end during use, the next load that meets the ended cookie is a visitor and asks nothing twice', async () => {
+  it('R-UI-004 once the person chose to go on without a session, the next load asks to forget the ended cookie and is a visitor', async () => {
+    const { store, api } = setup();
+    api.whoamiResult = new ApiError(401, { code: 'session_expired' }, null);
+    await store.load();
+    store.goOnWithoutSession();
+    await store.load();
+    expect(store.state()).toBe('anonymous');
+    // The answer cleared the cookie; the choice is consumed, so a later load asks nothing to be forgotten.
+    api.whoamiResult = new ApiError(401, { code: 'unauthenticated' }, null);
+    await store.reload();
+    expect(api.whoamiForgets).toEqual([false, true, false]);
+  });
+
+  it('R-UI-004 a sign-in completed in another tab before the choice is kept: the forgetting whoami finds a live session', async () => {
+    const { store, api } = setup();
+    const live = api.whoamiResult;
+    api.whoamiResult = new ApiError(401, { code: 'session_expired' }, null);
+    await store.load();
+    store.goOnWithoutSession();
+    api.whoamiResult = live;
+    await store.load();
+    expect(api.whoamiForgets).toEqual([false, true]);
+    expect(store.state()).toBe('authenticated');
+  });
+
+  it('R-UI-004 a choice that meets a failure stays for the next load; a tab with a session or none has nothing to forget', async () => {
+    const { store, api } = setup();
+    api.whoamiResult = new ApiError(401, { code: 'session_expired' }, null);
+    await store.load();
+    store.goOnWithoutSession();
+    api.whoamiResult = new ApiError(503, { code: 'database_unavailable' }, null);
+    await store.load();
+    expect(store.state()).toBe('failed');
+    api.whoamiResult = new ApiError(401, { code: 'session_expired' }, null);
+    await store.load();
+    expect(store.state()).toBe('anonymous');
+    store.goOnWithoutSession();
+    await store.reload();
+    expect(api.whoamiForgets).toEqual([false, true, true, false]);
+  });
+
+  it('R-UI-004 after the dialog of an end during use, the next load forgets the ended cookie, is a visitor and asks nothing twice', async () => {
     const { store, api } = setup();
     await store.load();
     store.markEnded();
@@ -104,6 +144,7 @@ describe('SessionStore', () => {
     store.reset();
     await store.load();
     expect(store.state()).toBe('ended');
+    expect(api.whoamiForgets).toEqual([false, true, false]);
   });
 
   it('R-UI-005 batches checks in chunks of 100 and caches the answers for 60 seconds', async () => {

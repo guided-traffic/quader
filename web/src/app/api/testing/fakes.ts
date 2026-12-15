@@ -151,8 +151,11 @@ export class FakeSessionApi extends SessionApi {
   checkCalls: (readonly PermissionCheck[])[] = [];
   allow: (check: PermissionCheck) => boolean = () => true;
   loggedOut = false;
+  /** The `forgetEnded` of every `whoami`, in order (Q-AUTH-410). */
+  whoamiForgets: boolean[] = [];
 
-  override async whoami(): Promise<Whoami> {
+  override async whoami(forgetEnded = false): Promise<Whoami> {
+    this.whoamiForgets.push(forgetEnded);
     if (this.whoamiResult instanceof ApiError) throw this.whoamiResult;
     return this.whoamiResult;
   }

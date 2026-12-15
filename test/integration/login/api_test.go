@@ -341,21 +341,22 @@ func TestR_AUTH_001_EndedSessionOverTheAPI(t *testing.T) {
 		}
 	})
 
-	t.Run("R-AUTH-001 R-AUTH-013 only whoami takes the ended session's cookie away, through the production chain; the next requests carry none", func(t *testing.T) {
+	t.Run("R-AUTH-001 R-AUTH-013 only the whoami asked to forget takes the ended session's cookie away, through the production chain; the next requests carry none", func(t *testing.T) {
 		b := e.browser()
 		b.mustLogin("corp")
 		time.Sleep(2500 * time.Millisecond)
-		// Other routes, spread over the replicas, answer session_expired and leave the cookies alone.
-		for i := range 3 {
-			resp, body := b.get(e.baseURL + "/api/v1/formats")
+		// Other routes and the whoami of a page's load, spread over the replicas, answer session_expired and leave the cookies
+		// alone, so none of them can undo a sign-in another tab has just completed.
+		for i, path := range []string{"/api/v1/formats", "/api/v1/auth/whoami", "/api/v1/formats?forgetEnded=true", "/api/v1/auth/whoami"} {
+			resp, body := b.get(e.baseURL + path)
 			if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, `"session_expired"`) || len(resp.Header.Values("Set-Cookie")) != 0 {
-				t.Fatalf("request %d: %d %v %s", i, resp.StatusCode, resp.Header.Values("Set-Cookie"), body)
+				t.Fatalf("request %d %s: %d %v %s", i, path, resp.StatusCode, resp.Header.Values("Set-Cookie"), body)
 			}
 		}
 		if b.cookie(session.CookieSession) == "" || b.cookie(session.CookieCSRF) == "" {
-			t.Fatal("a route other than whoami cleared a cookie")
+			t.Fatal("a request that did not ask to forget cleared a cookie")
 		}
-		resp, body := b.get(e.baseURL + "/api/v1/auth/whoami")
+		resp, body := b.get(e.baseURL + "/api/v1/auth/whoami?forgetEnded=true")
 		if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, `"session_expired"`) || resp.Header.Get("Cache-Control") != "no-store" {
 			t.Fatalf("whoami: %d %v %s", resp.StatusCode, resp.Header, body)
 		}

@@ -14,8 +14,9 @@ import { BrowserNavigation } from './browser-navigation';
 import { SessionEnd } from './session-end';
 
 /**
- * `ended`: `whoami` answered `session_expired` at load. The browser still sent the cookie of a session that has ended, and that
- * answer cleared it (Q-AUTH-410); the guard sends the caller to the sign-in screen, which says so (R-UI-004, Q-UI-710).
+ * `ended`: `whoami` answered `session_expired` at load. The browser still sends the cookie of a session that has ended, and the
+ * answer left it, so it cannot undo a sign-in in another tab (Q-AUTH-410); the guard sends the caller to the sign-in screen, which
+ * says so (R-UI-004, Q-UI-710).
  */
 export type SessionState = 'unknown' | 'loading' | 'authenticated' | 'anonymous' | 'ended' | 'failed';
 
@@ -48,6 +49,8 @@ export class SessionStore {
   readonly signingOut = this._signingOut.asReadonly();
 
   private loading: Promise<void> | null = null;
+  /** The person chose to go on without a session: the next load asks `whoami` to forget a refused cookie (Q-AUTH-410). */
+  private forgetEnded = false;
   private checkCache = new Map<string, { allowed: boolean; at: number }>();
   private readonly channel: BroadcastChannel | null;
 
@@ -152,7 +155,7 @@ export class SessionStore {
 
   /**
    * Loads `whoami` and `authz/me` once; concurrent calls share the request. A state other than `authenticated` and `anonymous`
-   * loads again: after `ended` the browser holds no session cookie any more, so the next load is a visitor's.
+   * loads again: after `ended` the next load is a visitor's once the person has chosen to go on without a session.
    */
   load(): Promise<void> {
     if (this._state() === 'authenticated' || this._state() === 'anonymous') {
@@ -162,6 +165,16 @@ export class SessionStore {
       this.loading = null;
     });
     return this.loading;
+  }
+
+  /**
+   * The person chose to go on without a session ("Continue without signing in" of the sign-in screen, R-UI-004): the next load asks
+   * `whoami` to take away the cookie of an ended session, and is a visitor's. A live session's cookie stays, so a sign-in completed in
+   * another tab meanwhile is this tab's too (Q-AUTH-410). A tab that holds a session or none already has nothing to forget.
+   */
+  goOnWithoutSession(): void {
+    if (this._state() === 'authenticated' || this._state() === 'anonymous') return;
+    this.forgetEnded = true;
   }
 
   /** Loads again after a failure or a change of the principal. */
@@ -233,7 +246,7 @@ export class SessionStore {
 
   /**
    * The server ended the session during use (401): show the dialog, forget the principal. The dialog has told the caller, so
-   * the next load that meets the ended session's cookie counts as a visitor's (Q-UI-713).
+   * the next load forgets the ended session's cookie and counts as a visitor's (Q-UI-713).
    */
   markEnded(): void {
     if (this._state() !== 'authenticated') return;
@@ -286,20 +299,25 @@ export class SessionStore {
     // A failure of the read before stays until this one answers, so the shell's notice stays in place while it reads again
     // (R-UI-216).
     this._state.set('loading');
+    // The caller knows the session has ended: the person chose to go on without one, or the dialog of an end during use told them
+    // (Q-UI-713). Only then is the cookie of an ended session taken away (Q-AUTH-410).
+    const forget = this.forgetEnded || this._ended();
     try {
-      this._whoami.set(await this.api.whoami());
+      this._whoami.set(await this.api.whoami(forget));
+      this.forgetEnded = false;
       this._me.set(await this.api.authzMe());
       this._loadError.set(null);
       this._state.set('authenticated');
       this._ended.set(false);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
+        this.forgetEnded = false;
         this._loadError.set(null);
         this._whoami.set(null);
         this._me.set(null);
-        // The code, not the status, tells an ended session from none (R-AUTH-002). After the dialog of an end during use the
-        // caller knows, and the answer has cleared the cookie: a visitor (Q-UI-713).
-        this._state.set(e.code === 'session_expired' && !this._ended() ? 'ended' : 'anonymous');
+        // The code, not the status, tells an ended session from none (R-AUTH-002); a caller who knows is a visitor, whose
+        // answer has cleared the cookie.
+        this._state.set(e.code === 'session_expired' && !forget ? 'ended' : 'anonymous');
         this._ended.set(false);
       } else {
         this._loadError.set(asFailure(e));

@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -383,15 +384,23 @@ func (s *Stage) unauthenticated(r *http.Request, path, code, detail string, toke
 // whoamiPath is the route the UI asks at load who is signed in (R-UI-004).
 const whoamiPath = "/api/v1/auth/whoami"
 
-// endedSessionAnswer is what the 401 session_expired adds on the one route that takes an ended session's cookie away
-// (Q-AUTH-410): GET or HEAD of whoami clears __Host-qdr_session and __Host-qdr_csrf with the attributes of the sign-out
-// (R-AUTH-013) and is not stored (no-store). Every other route answers session_expired and leaves the cookies alone, so
-// a request still in flight with an old cookie cannot clear the one a sign-in in another tab has just set (Q-AUTH-177),
-// except on this one request of a page's load (H-1004). The answer is the same for every cookie the validator refuses -
-// malformed, unknown, ended, revoked, of a disabled user (Q-AUTH-412). p is the unescaped path of [rulePaths]: the route
-// the router serves the request on, "" on a process that does not serve /api/v1.
-func endedSessionAnswer(method, p string) []errs.Option {
-	if p != whoamiPath || (method != http.MethodGet && method != http.MethodHead) {
+// forgetEndedParam is the query parameter of whoami with which the UI asks, for the person who chose to go on without a session,
+// that a refused session cookie be taken away (Q-AUTH-410).
+const forgetEndedParam = "forgetEnded"
+
+// endedSessionAnswer is what the 401 session_expired adds on the one request that takes an ended session's cookie away
+// (Q-AUTH-410): GET or HEAD of whoami with forgetEnded=true, which the UI sends only once the person has chosen to go on without a
+// session, clears __Host-qdr_session and __Host-qdr_csrf with the attributes of the sign-out (R-AUTH-013) and is not stored
+// (no-store). Every other request, the whoami of a page's load included, answers session_expired and leaves the cookies alone, so
+// a request in flight with an old cookie cannot clear the one a sign-in in another tab has just set (Q-AUTH-177). The answer is
+// the same for every cookie the validator refuses - malformed, unknown, ended, revoked, of a disabled user (Q-AUTH-412). p is the
+// unescaped path of [rulePaths]: the route the router serves the request on, "" on a process that does not serve /api/v1.
+func endedSessionAnswer(r *http.Request, p string) []errs.Option {
+	if p != whoamiPath || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
+		return nil
+	}
+	// Read as the route's parameter binding reads a boolean, so the stage and the API document agree on what asks.
+	if forget, err := strconv.ParseBool(r.URL.Query().Get(forgetEndedParam)); err != nil || !forget {
 		return nil
 	}
 	return []errs.Option{errs.WithCookies(session.ClearingCookies()...), errs.WithHeader("Cache-Control", "no-store")}
@@ -616,7 +625,7 @@ func (s *Stage) bySession(r *http.Request, path, cookie string) (Result, error) 
 	if err != nil {
 		if errors.Is(err, session.ErrInvalid) {
 			return s.fail(MethodSession, "invalid", s.unauthenticated(r, path, errs.CodeSessionExpired, "The session has ended. Sign in again.", false,
-				endedSessionAnswer(r.Method, path)...))
+				endedSessionAnswer(r, path)...))
 		}
 		if _, ok := errs.As(err); ok {
 			return s.fail(MethodSession, "unavailable", err)

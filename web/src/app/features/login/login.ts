@@ -146,7 +146,7 @@ import { KeyFailure, KeyFailureNotice } from './key-failure';
 
           @if (o.publicContent && reauth() !== '1') {
             <p class="anonymous">
-              <a [routerLink]="continuePath()" i18n="@@login.anonymous">Continue without signing in</a>
+              <a [routerLink]="continuePath()" (click)="goOnWithoutSession()" i18n="@@login.anonymous">Continue without signing in</a>
             </p>
           }
         }
@@ -294,6 +294,11 @@ export class Login {
   /** Where "continue without signing in" leads: the route the caller wanted, or the start page. */
   protected continuePath(): string {
     return safeReturnTo(this.returnTo());
+  }
+
+  /** "Continue without signing in": the guard's load forgets the cookie of an ended session (Q-AUTH-410). */
+  protected goOnWithoutSession(): void {
+    this.session.goOnWithoutSession();
   }
 
   /**
