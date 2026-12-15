@@ -256,8 +256,15 @@ export function nugetFacts(m: Record<string, unknown>): [string, string][] {
     ],
     // The source's commit, whole (R-UI-283): Details is the place of a hash; the row of links names it by its word.
     [$localize`:@@pkg.meta.commit:Commit`, text(m['repositoryCommit'])],
+    // A licence file the reading of the package found outside its limits (R-NUGET-038, Q-NUGET-195): named here, never linked.
+    [$localize`:@@pkg.meta.license-file-label:License file`, licenseFileNotServed(text(m['licenseFileNotServed']))],
   ];
   return entries.filter((e) => e[1] !== '');
+}
+
+/** The sentence of a NuGet licence file this installation does not serve; '' for none. */
+function licenseFileNotServed(file: string): string {
+  return file === '' ? '' : $localize`:@@pkg.meta.license-file-not-served:Not shown: the package holds no UTF-8 text of at most 1\u00a0MiB named ${file}:file:.`;
 }
 
 /**

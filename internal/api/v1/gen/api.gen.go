@@ -22936,7 +22936,8 @@ type PackageVersion struct {
 	//   `tags`, `dependencyGroups` (`targetFramework` and `dependencies` of `id` and `range`), `packageTypes`,
 	//   `requireLicenseAcceptance`, `developmentDependency`; `kind` (`dotnet-tool`, `template`, `msbuild-sdk`; absent for a
 	//   library, R-NUGET-037), `repositoryType`, `repositoryBranch`, `repositoryCommit`, `licenseFile` (the path of a licence
-	//   of the type file, served by `…/license`) and `hasIcon` (served by `…/icon`, R-NUGET-038), and what Quader read of the
+	//   of the type file, served by `…/license`), `licenseFileNotServed` (the path of one outside its limits, not served) and
+	//   `hasIcon` (served by `…/icon`; both only by the verdict read with the package, R-NUGET-038, Q-NUGET-195), and what Quader read of the
 	//   package's file list (absent until it was read, R-NUGET-038, R-NUGET-039): `frameworks`, `dependencyFrameworks` (the
 	//   dependency groups' frameworks no folder names), `buildFiles`, `analyzers`, `scripts` and `contentsMore` (the names
 	//   past the bound of 20 a list).
@@ -23005,7 +23006,8 @@ type PackageVersion struct {
 //     `tags`, `dependencyGroups` (`targetFramework` and `dependencies` of `id` and `range`), `packageTypes`,
 //     `requireLicenseAcceptance`, `developmentDependency`; `kind` (`dotnet-tool`, `template`, `msbuild-sdk`; absent for a
 //     library, R-NUGET-037), `repositoryType`, `repositoryBranch`, `repositoryCommit`, `licenseFile` (the path of a licence
-//     of the type file, served by `…/license`) and `hasIcon` (served by `…/icon`, R-NUGET-038), and what Quader read of the
+//     of the type file, served by `…/license`), `licenseFileNotServed` (the path of one outside its limits, not served) and
+//     `hasIcon` (served by `…/icon`; both only by the verdict read with the package, R-NUGET-038, Q-NUGET-195), and what Quader read of the
 //     package's file list (absent until it was read, R-NUGET-038, R-NUGET-039): `frameworks`, `dependencyFrameworks` (the
 //     dependency groups' frameworks no folder names), `buildFiles`, `analyzers`, `scripts` and `contentsMore` (the names
 //     past the bound of 20 a list).

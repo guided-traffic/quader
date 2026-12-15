@@ -585,7 +585,7 @@ Metadata extracted from the `.nuspec` into `nuget_version.metadata`:
 | `dependencyGroups` | `dependencies/group` with `targetFramework` (verbatim) and each `dependency` `id` and `version` (verbatim range); a flat `dependencies` list becomes one group without `targetFramework` | registration |
 | `packageTypes` | `packageTypes/packageType` `name` and `version`; none declared means `Dependency` | search filter, symbol checks |
 | `contents` | not of the `.nuspec`: what the archive's file list says, `frameworks`, `build`, `analyzers`, `scripts` (at most 20 names each) and `more`, read at ingestion and at a remote's fill (R-NUGET-038, R-NUGET-039) | UI |
-| `embeddedWithinLimits` | not of the `.nuspec`: `icon` and `license`, whether the file the `.nuspec` names is within R-NUGET-024's limits, read at ingestion and at a remote's fill; absent when it names neither (Q-NUGET-194) | registration, search |
+| `embeddedWithinLimits` | not of the `.nuspec`: `icon` and `license`, whether the file the `.nuspec` names is within R-NUGET-024's limits, read at ingestion and at a remote's fill; absent when it names neither (Q-NUGET-194) | registration, search, UI (Q-NUGET-195) |
 | `deprecation` | not of the `.nuspec`: `reasons`, `message`, `alternatePackage` (`id`, `range`), set through the management operation or taken from a remote's upstream registration (R-NUGET-036) | registration, search, UI |
 
 Storage layout. Canonical paths inside a NuGet repository, as seen through `/files/<projectKey>/<repoKey>/`;
@@ -3025,7 +3025,8 @@ What nuget.org shows of a version and the package holds is shown on Quader's ver
 notwendigen Metainformationen vorhanden sind, soll sie von uns verwendet und dargestellt werden").
 
 - **The icon** the `.nuspec`'s `icon` names stands before the heading of the version's page, 40 px, read through the management
-  operation `GET /api/v1/packages/{packageId}/versions/{version}/icon` (`hasIcon` in the metadata says that there is one). It is read out
+  operation `GET /api/v1/packages/{packageId}/versions/{version}/icon` (`hasIcon` in the metadata says that there is one: only where the
+  reading of the package found it within R-NUGET-024's limits, [Q-NUGET-195](#q-nuget-195--the-version-page-offers-the-icon-and-the-licence-file-by-the-verdict-the-documents-link-by)). It is read out
   of the stored package as R-NUGET-024 reads it, at most 1 MiB, and served only as a PNG or a JPEG, a type the server decides from the
   bytes; an SVG or anything else is a 404. The deprecated `iconUrl` is never fetched: no request leaves the reader's browser to a host a
   package names. The answer has `nosniff`, a sandboxing CSP and `Cache-Control: private, no-cache`, so the read check decides every view
@@ -3033,7 +3034,9 @@ notwendigen Metainformationen vorhanden sind, soll sie von uns verwendet und dar
   No list shows a package's picture in any format, so the head alone shows it.
 - **A licence of the type `file`** (`licenseFile` in the metadata) is the licence of the facts line, a link **License file** to its text
   through `GET /api/v1/packages/{packageId}/versions/{version}/license`: UTF-8 text, at most 1 MiB, served as `text/plain`, never rendered as
-  markup, opened in a new tab.
+  markup, opened in a new tab. A licence file the reading found outside these limits or missing (`licenseFileNotServed`) is no link: Package
+  details says **License file** "Not shown: the package holds no UTF-8 text of at most 1 MiB named LICENSE.txt." A version read before the
+  verdict existed offers neither file and says nothing of them (Q-NUGET-195).
 - **The target frameworks** are read from the package's folders at ingestion (`lib/`, `ref/`, `build/`, `buildTransitive/`, `tools/` and
   the third segment of `contentFiles/`), lower-cased as NuGet names a folder, and shown as chips under **Target frameworks** in Package
   details. The frameworks of the dependency groups that no folder names (compared in the folders' short form: `.NETStandard2.0` is
@@ -3058,8 +3061,10 @@ Acceptance criteria:
 - Integration (`nuget`, about a second, on a replica of the role `api`): the members of the version's details, the icon as a PNG with
   its headers and a 304, a caller who may not read refused, an SVG refused, the licence as text
   (`TestR_NUGET_038_TheFactsAndTheEmbeddedFilesOnAReplicaOfTheRoleAPI`).
+- Unit (`nuget`, milliseconds, rows of bytes): the icon and the licence file offered by the stored verdict, within, outside and without one
+  (`TestR_NUGET_038_TheVersionPageOffersAnEmbeddedFileOnlyWithinItsLimits`).
 - Web unit (`package-version.spec.ts`): the chips, the branch and the commit in the row of links, the symbols, the release notes as text, the licence
-  file's link, the icon and its absence after an error.
+  file's link, the icon and its absence after an error, a licence file outside its limits named in Package details and not linked.
 
 ### R-NUGET-039 · What a build, a compile or an install runs of a package is said on its page
 Priority: **P1** · Covers: quader-only
@@ -6756,6 +6761,35 @@ Tests: `TestR_NUGET_024_TheReadingOfAPackageChecksTheLimitsOfItsEmbeddedFiles`,
 `TestR_NUGET_024_TheCatalogEntryLinksAnEmbeddedFileOnlyWithinItsLimits`, `TestR_NUGET_024_AResultLinksAnEmbeddedFileOnlyWithinItsLimits`
 (unit, milliseconds), `TestR_NUGET_024_AnIconOutsideItsLimitsIsNotLinked` (`nuget`, under a second).
 
+### Q-NUGET-195 · The version page offers the icon and the licence file by the verdict the documents link by
+
+Status: **Decided by the development agent** on 2026-12-15 (package SW-27) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: R-NUGET-038. After Q-NUGET-194 the registration and the search link an embedded file only by the stored verdict, but the view sent
+`hasIcon` and `licenseFile` whenever the `.nuspec` named a file: a GIF icon did not load, and the link of a licence that is no UTF-8 text
+answered 404.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The view sends `hasIcon` and `licenseFile` by `rows.LinkedOf`, the registration's reading of the verdict, and `licenseFileNotServed` for a licence file the verdict says is outside; no verdict sends none (chosen)** | One reading of one stored fact for the protocol and the page; no read of the object store per view; the page's existing members keep their meaning, so the screen's offer changes in the format alone | A version stored before the verdict shows no icon and no licence file until the reindex re-reads it (H-1681's remainder) |
+| (b) The screen asks `…/icon` and `…/license` and hides what fails | No stored verdict needed | A request per view that answers 404, and the licence link still offered until it is followed |
+| (c) The view reads the files out of the stored package per view | Older versions keep their files | Up to two ranged reads of the object store per page view, beside the verdict the protocol already stored |
+
+**Choice:** (a). **Rationale:** the page and the documents offer the same files, from the one verdict; a licence file named but not served is
+a fact of the package a reader may want, so it stands in Package details as one sentence, never as an error. An icon outside its limits is
+only left out: a missing picture says nothing a reader acts on.
+
+| Stored verdict | `hasIcon` | `licenseFile` | `licenseFileNotServed` |
+|---|---|---|---|
+| icon and licence within | `true` | the path | — |
+| licence outside | by the icon | — | the path |
+| none (read before Q-NUGET-194) | — | — | — |
+
+**Applied in the spec:** R-NUGET-038, R-NUGET-005's metadata table. Code: `offeredFiles` of [view.go](../../../internal/formats/nuget/view.go),
+`nugetFacts` of [version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts). Tests:
+`TestR_NUGET_038_TheVersionPageOffersAnEmbeddedFileOnlyWithinItsLimits` (unit, milliseconds), `package-version.spec.ts` (web unit).
+
 ## What this does not cover
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
@@ -6778,7 +6812,7 @@ Quader before installing one.
 
 **Closed on 2026-12-15** by SW-11: the reading of a package checks the icon and the license file against their limits and the documents
 link only a file within them ([Q-NUGET-194](#q-nuget-194--the-reading-of-a-package-checks-the-limits-of-its-icon-and-its-license-file-and-the-documents-link-only-a-file-within-them)).
-The remainder: a version stored before the check links neither file until the reindex re-reads it (a local repository) or the remote
+The remainder: a version stored before the check links neither file, nor offers one on its page (Q-NUGET-195), until the reindex re-reads it (a local repository) or the remote
 fetches it anew after its deletion (H-2891).
 
 The registration and the search link an icon and a license file when the `.nuspec` names one (R-NUGET-024); whether the file is within

@@ -24,6 +24,7 @@ import { ollamaRepos, seedOllama } from './ollama';
 import { helmRepos, seedHelm } from './helm';
 import { goRemoteSettings, goRepos, seedGo } from './go';
 import { mavenRepos, seedMaven } from './maven';
+import { seedNugetOutsideLimits } from './nuget-limits';
 import { seedEarlierImages } from './earlier-images';
 import { seedOciKinds } from './oci-kinds';
 import { pypiRepos, seedPypi } from './pypi';
@@ -956,6 +957,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedHelm(ctx, otherProject, token);
   await seedGo(ctx, otherProject, mainProject, token);
   await seedMaven(ctx, otherProject, token);
+  await seedNugetOutsideLimits(ctx, token);
 }
 
 /**

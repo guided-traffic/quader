@@ -213,8 +213,9 @@ type metadataView struct {
 	Acceptance   json.RawMessage `json:"requireLicenseAcceptance"`
 	DevDep       json.RawMessage `json:"developmentDependency"`
 	Deprecation  json.RawMessage `json:"deprecation"`
-	Icon         json.RawMessage `json:"icon"`
 	Contents     json.RawMessage `json:"contents"`
+	// Within is the verdict the reading of the package kept on its icon and its licence file (Q-NUGET-194); nil before it existed.
+	Within *rows.WithinLimits `json:"embeddedWithinLimits"`
 }
 
 // deprecationOf reads the member deprecation of a version's metadata (R-NUGET-036); nil for none, and for one that is not the
@@ -267,12 +268,7 @@ func describeMetadata(d rows.ViewDetail) (formats.ViewData, error) {
 		md["homepage"] = s
 	}
 	repositoryFacts(md, m.Repository)
-	licenseFile(md, m.License)
-	if text(m.Icon) != "" {
-		// The picture the package embeds (R-NUGET-038): the screen reads it through the management API, never from an address of the
-		// package's own.
-		md["hasIcon"] = true
-	}
+	offeredFiles(md, d.Metadata, m.Within != nil)
 	contentFacts(md, m.Contents, m.Groups)
 	if a := authorList(m.Authors); len(a) > 0 {
 		md["authors"] = a
@@ -377,15 +373,23 @@ func repositoryFacts(md map[string]any, raw json.RawMessage) {
 	}
 }
 
-// licenseFile sends the path of a licence of type file (R-NUGET-038), which the management API serves as text; a licence expression
-// is the version's licences instead.
-func licenseFile(md map[string]any, raw json.RawMessage) {
-	var l struct {
-		Type  string `json:"type"`
-		Value string `json:"value"`
+// offeredFiles sends the icon and the licence file the page offers (R-NUGET-038, Q-NUGET-195): only a file the reading of the package
+// found within R-NUGET-024's limits, the stored verdict the registration and the search link by (rows.LinkedOf), so the page never offers
+// an image that does not load or a link that answers 404. hasIcon says the management API serves the icon, licenseFile the path of the
+// licence it serves as text, licenseFileNotServed the path of one the reading found outside its limits or missing, which the page names in
+// its details. A version read before the verdict existed (checked false) sends none of the three.
+func offeredFiles(md map[string]any, metadata []byte, checked bool) {
+	if !checked {
+		return
 	}
-	if json.Unmarshal(raw, &l) == nil && strings.EqualFold(l.Type, "file") && strings.TrimSpace(l.Value) != "" {
-		md["licenseFile"] = strings.TrimSpace(l.Value)
+	linked := rows.LinkedOf(metadata)
+	if linked.Icon != "" {
+		md["hasIcon"] = true
+	}
+	if linked.License != "" {
+		md["licenseFile"] = linked.License
+	} else if named := rows.EmbeddedOf(metadata).License; named != "" {
+		md["licenseFileNotServed"] = named
 	}
 }
 

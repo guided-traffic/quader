@@ -808,6 +808,14 @@ describe('The page of a version (R-UI-111)', () => {
       expect(r.root.querySelector('[data-testid="package-icon"]')).toBeNull();
     });
 
+    it('R-NUGET-038 a licence file outside its limits is named in Details, never linked, and an icon outside them is not shown', async () => {
+      const r = await nuget({ tab: 'details' }, withFacts({ licenseFileNotServed: 'LICENSE.txt', licenseUrl: undefined }, []));
+      expect(r.root.querySelector('[data-testid="license-file"]')).toBeNull();
+      expect(r.root.querySelector('[data-testid="package-icon"]')).toBeNull();
+      expect(pairs(r)).toContain('License file Not shown: the package holds no UTF-8 text of at most 1 MiB named LICENSE.txt.');
+      await expectAccessible(r.root);
+    });
+
     it('R-NUGET-039 the page says what runs when a project uses the package, under the links, with the files', async () => {
       const r = await nuget(
         {},

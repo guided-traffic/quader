@@ -57711,7 +57711,7 @@
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:29</note>
         <note category="location">src/app/views/packages/image-facts.ts:327</note>
         <note category="location">src/app/views/packages/maven-facts.ts:84</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:577</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:584</note>
       </notes>
       <segment>
         <source>Homepage</source>
@@ -57721,7 +57721,7 @@
     <unit id="pkg.meta.docs-site">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:31</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:579</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:586</note>
       </notes>
       <segment>
         <source>Docs site</source>
@@ -57732,7 +57732,7 @@
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:31</note>
         <note category="location">src/app/views/packages/image-facts.ts:328</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:579</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:586</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -57744,7 +57744,7 @@
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:33</note>
         <note category="location">src/app/views/packages/image-facts.ts:329</note>
         <note category="location">src/app/views/packages/maven-facts.ts:85</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:580</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:587</note>
       </notes>
       <segment>
         <source>Source repository</source>
@@ -57754,7 +57754,7 @@
     <unit id="pkg.meta.bugs">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:35</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:581</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:588</note>
       </notes>
       <segment>
         <source>Issue tracker</source>
@@ -100594,7 +100594,7 @@
     <unit id="pkg.meta.deb-maintainer">
       <notes>
         <note category="location">src/app/views/packages/version-metadata.ts:224</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:395</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:402</note>
       </notes>
       <segment>
         <source>Maintainer</source>
@@ -100694,16 +100694,34 @@
     <unit id="pkg.meta.commit">
       <notes>
         <note category="location">src/app/views/packages/version-metadata.ts:258</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:352</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:359</note>
       </notes>
       <segment>
         <source>Commit</source>
         <target>Commit</target>
       </segment>
     </unit>
+    <unit id="pkg.meta.license-file-label">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:260</note>
+      </notes>
+      <segment>
+        <source>License file</source>
+        <target>Lizenzdatei</target>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.license-file-not-served">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:267</note>
+      </notes>
+      <segment>
+        <source>Not shown: the package holds no UTF-8 text of at most 1 MiB named <ph id="0" equiv="file" disp="file"/>.</source>
+        <target>Nicht angezeigt: Das Paket enthält keinen UTF-8-Text von höchstens 1 MiB namens <ph id="0" equiv="file" disp="file"/>.</target>
+      </segment>
+    </unit>
     <unit id="pkg.meta.branch">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:348</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:355</note>
       </notes>
       <segment>
         <source>Branch</source>
@@ -100712,7 +100730,7 @@
     </unit>
     <unit id="pkg.meta.engines">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:370</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:377</note>
       </notes>
       <segment>
         <source>Required runtimes</source>
@@ -100721,7 +100739,7 @@
     </unit>
     <unit id="pkg.meta.types">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:371</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:378</note>
       </notes>
       <segment>
         <source>Types</source>
@@ -100730,7 +100748,7 @@
     </unit>
     <unit id="pkg.meta.unpacked-size">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:372</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:379</note>
       </notes>
       <segment>
         <source>Unpacked size</source>
@@ -100739,7 +100757,7 @@
     </unit>
     <unit id="pkg.meta.file-count">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:373</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:380</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -100748,7 +100766,7 @@
     </unit>
     <unit id="pkg.meta.install-script">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:374</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:381</note>
       </notes>
       <segment>
         <source>Install script</source>
@@ -100757,7 +100775,7 @@
     </unit>
     <unit id="pkg.meta.publisher">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:375</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:382</note>
       </notes>
       <segment>
         <source>Publisher</source>
@@ -100766,7 +100784,7 @@
     </unit>
     <unit id="pkg.meta.install-script-yes">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:382</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:389</note>
       </notes>
       <segment>
         <source>Runs a script of the package when it is installed</source>
@@ -100775,7 +100793,7 @@
     </unit>
     <unit id="pkg.meta.deb-architectures">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:393</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:400</note>
       </notes>
       <segment>
         <source>Architectures</source>
@@ -100784,7 +100802,7 @@
     </unit>
     <unit id="pkg.meta.deb-coordinates">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:394</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:401</note>
       </notes>
       <segment>
         <source>Suites and components</source>
@@ -100793,7 +100811,7 @@
     </unit>
     <unit id="pkg.meta.deb-section">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:396</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:403</note>
       </notes>
       <segment>
         <source>Section</source>
@@ -100802,7 +100820,7 @@
     </unit>
     <unit id="pkg.meta.deb-priority">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:397</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:404</note>
       </notes>
       <segment>
         <source>Priority</source>
@@ -100811,7 +100829,7 @@
     </unit>
     <unit id="pkg.meta.deb-installed-size">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:400</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:407</note>
       </notes>
       <segment>
         <source>Installed size</source>
@@ -100820,7 +100838,7 @@
     </unit>
     <unit id="pkg.meta.deb-multi-arch">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:403</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:410</note>
       </notes>
       <segment>
         <source>Multi-Arch</source>
@@ -100829,7 +100847,7 @@
     </unit>
     <unit id="pkg.meta.deb-essential">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:404</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:411</note>
       </notes>
       <segment>
         <source>Essential</source>
@@ -100838,7 +100856,7 @@
     </unit>
     <unit id="pkg.meta.deb-essential-yes">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:404</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:411</note>
       </notes>
       <segment>
         <source>yes, APT refuses to remove it</source>
@@ -100847,7 +100865,7 @@
     </unit>
     <unit id="pkg.meta.deb-pre-depends">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:419</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:426</note>
       </notes>
       <segment>
         <source>Pre-Depends</source>
@@ -100856,7 +100874,7 @@
     </unit>
     <unit id="pkg.meta.deb-depends">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:420</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:427</note>
       </notes>
       <segment>
         <source>Depends</source>
@@ -100865,7 +100883,7 @@
     </unit>
     <unit id="pkg.meta.deb-recommends">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:421</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:428</note>
       </notes>
       <segment>
         <source>Recommends</source>
@@ -100874,7 +100892,7 @@
     </unit>
     <unit id="pkg.meta.deb-suggests">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:422</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:429</note>
       </notes>
       <segment>
         <source>Suggests</source>
@@ -100883,7 +100901,7 @@
     </unit>
     <unit id="pkg.meta.deb-enhances">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:423</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:430</note>
       </notes>
       <segment>
         <source>Enhances</source>
@@ -100892,7 +100910,7 @@
     </unit>
     <unit id="pkg.meta.deb-breaks">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:424</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:431</note>
       </notes>
       <segment>
         <source>Breaks</source>
@@ -100901,7 +100919,7 @@
     </unit>
     <unit id="pkg.meta.deb-conflicts">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:425</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:432</note>
       </notes>
       <segment>
         <source>Conflicts</source>
@@ -100910,7 +100928,7 @@
     </unit>
     <unit id="pkg.meta.deb-replaces">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:426</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:433</note>
       </notes>
       <segment>
         <source>Replaces</source>
@@ -100919,7 +100937,7 @@
     </unit>
     <unit id="pkg.meta.deb-provides">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:427</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:434</note>
       </notes>
       <segment>
         <source>Provides</source>
@@ -100928,7 +100946,7 @@
     </unit>
     <unit id="pkg.meta.ansible-requires">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:531</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:538</note>
       </notes>
       <segment>
         <source>Requires Ansible</source>
@@ -100937,7 +100955,7 @@
     </unit>
     <unit id="pkg.meta.terraform-protocols">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:541</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:548</note>
       </notes>
       <segment>
         <source>Plugin protocols</source>
@@ -100946,7 +100964,7 @@
     </unit>
     <unit id="pkg.meta.terraform-signed">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:542</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:549</note>
       </notes>
       <segment>
         <source>Signed by key ID</source>

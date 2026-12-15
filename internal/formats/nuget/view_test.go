@@ -3,6 +3,7 @@ package nuget
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -310,5 +311,52 @@ func TestR_NUGET_005_TheMetadataTheWriterStoresIsTheMetadataTheViewReads(t *test
 	groups, _ := json.Marshal(md["dependencyGroups"])
 	if string(groups) != `[{"targetFramework":"net8.0","dependencies":[{"id":"Newtonsoft.Json","range":"[13.0.1, )"}]}]` {
 		t.Errorf("dependencyGroups = %s", groups)
+	}
+}
+
+// TestR_NUGET_038_TheVersionPageOffersAnEmbeddedFileOnlyWithinItsLimits: the view offers the icon (hasIcon) and the licence file
+// (licenseFile) by the verdict the reading of the package stored, as the registration links them (R-NUGET-024, Q-NUGET-194): a file
+// outside its limits gets neither member, a licence file outside them is named as not served, and a version stored before the verdict
+// existed offers neither file and names nothing. Rows of bytes, milliseconds.
+func TestR_NUGET_038_TheVersionPageOffersAnEmbeddedFileOnlyWithinItsLimits(t *testing.T) {
+	const named = `"icon":"images/icon.png","license":{"type":"file","value":"LICENSE.txt"}`
+	for _, c := range []struct {
+		name, meta string
+		want       map[string]any
+	}{
+		{
+			"both within", `{` + named + `,"embeddedWithinLimits":{"icon":true,"license":true}}`,
+			map[string]any{"hasIcon": true, "licenseFile": "LICENSE.txt"},
+		},
+		{
+			"both outside", `{` + named + `,"embeddedWithinLimits":{"icon":false,"license":false}}`,
+			map[string]any{"licenseFileNotServed": "LICENSE.txt"},
+		},
+		{
+			"the icon outside", `{` + named + `,"embeddedWithinLimits":{"icon":false,"license":true}}`,
+			map[string]any{"licenseFile": "LICENSE.txt"},
+		},
+		{"no stored verdict", `{` + named + `}`, map[string]any{}},
+		{"a licence expression beside an icon within", `{"icon":"icon.png","license":{"type":"expression","value":"MIT"},` +
+			`"embeddedWithinLimits":{"icon":true,"license":false}}`, map[string]any{"hasIcon": true}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			st := seeded(t, c.meta, "1.0.0")
+			vs := []formats.ViewVersion{{ID: 100, Package: "acme.widgets", Version: "1.0.0"}}
+			det, err := New().View().Describe(context.Background(), ports{st}, vs, formats.ViewSummary|formats.ViewDetails, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			md := det[100].Metadata
+			got := map[string]any{}
+			for _, k := range []string{"hasIcon", "licenseFile", "licenseFileNotServed"} {
+				if v, ok := md[k]; ok {
+					got[k] = v
+				}
+			}
+			if !maps.Equal(got, c.want) {
+				t.Errorf("members %v, want %v", got, c.want)
+			}
+		})
 	}
 }

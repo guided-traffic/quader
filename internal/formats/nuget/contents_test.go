@@ -79,7 +79,11 @@ func TestR_NUGET_038_TheIngestionStoresWhatTheFileListSays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := &incoming{result: res, meta: res.Metadata, declaredID: "Acme.Tool", lowerID: "acme.tool"}
+	within, err := withinLimits(context.Background(), res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := &incoming{result: res, meta: res.Metadata, declaredID: "Acme.Tool", lowerID: "acme.tool", within: within}
 	raw, err := in.metadataJSON()
 	if err != nil {
 		t.Fatal(err)
