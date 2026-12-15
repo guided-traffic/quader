@@ -6812,10 +6812,12 @@ Database budget per request, used to size P-1 to P-8:
   tombstone of npm and NuGet, the NuGet version row, Q-ARCH-291), the verdict of the vulnerability scanning
   ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015) and the verdict of the malware scanning
   ([malware-scanning.md](malware-scanning.md) R-MAL-013); in a default installation (the malware scanning on, nothing strict) it is
-  measured with the scanning on. The lookup is the function `live_item`, whose generic plan each server connection makes once, through
+  measured with the scanning on. The lookup is the function `live_item`, whose generic plans each server connection makes once, through
   a pooler as well ([ha-and-helm.md](ha-and-helm.md#q-ha-565--the-item-lookup-of-a-download-runs-on-a-plan-each-server-connection-keeps)
-  Q-HA-565, [ADR-604](../decisions.md#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps)):
-  0.45 to 1.2 ms of the server's statement time a download, where the lookup planned for each took 1.4 to 2.6 ms. It is one read
+  Q-HA-565, [ADR-604](../decisions.md#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps)),
+  and which runs only the statements its call asks for
+  ([Q-ARCH-1297](#q-arch-1297--the-item-lookup-runs-only-the-statements-its-call-asks-for)): 0.23 to 0.38 ms of the server's statement
+  time a download, where the lookup planned for each took 1.4 to 2.6 ms. It is one read
   outside a transaction, one round trip, bound by the deadline of the read
   ([Q-ARCH-1292](#q-arch-1292--the-item-lookup-of-a-download-is-one-read-outside-a-transaction-bound-by-the-reads-deadline));
 - a download that waits for its malware verdict, only where only checked artifacts are served (R-MAL-014): besides the lookup one
@@ -6870,8 +6872,9 @@ Acceptance criteria:
   repository, all in one installation, each with the statements it ran and the budget above. The walk of a virtual repository is the same
   for every format (Q-ARCH-290: each tier is its member's one lookup, with the facts of the member's format), so it is counted
   once, with npm.
-- The lookup runs on a plan its server connection keeps (`TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps`, integration
-  area `postgres`): `auto_explain` shows its plan with the parameters as `$n` and the same plan for two kinds of facts.
+- The lookup runs on plans its server connection keeps (`TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps`, integration
+  area `postgres`): `auto_explain` shows the plan of its item statement with the parameters as `$n`, the same plan for two kinds of
+  facts, and plans over the tables of the call's own kind and of no other.
 - The lookup is one read outside a transaction (`TestR_ARCH_027_TheItemLookupIsOneReadOutsideATransaction`, unit), and a download through
   a transaction-mode pooler costs the one statement as well (`TestR_ARCH_027_ADownloadThroughAPoolerCostsOneStatement`, integration area
   `querybudget`, its replica behind the stack's PgBouncer).
@@ -16186,6 +16189,89 @@ counted as built keeps a legal marker from failing a change. `TestUnbuiltOnABuil
 **Applied:** `builtStatus` of [parse.go](../../internal/tools/coverage/parse.go), `unbuiltOnBuilt` of
 [evidence.go](../../internal/tools/coverage/evidence.go), [coverage.md](../developer/coverage.md#implementation-status-the-test-naming-rule),
 [docs/coverage/README.md](../coverage/README.md).
+
+### Q-ARCH-1297 · The item lookup runs only the statements its call asks for
+
+Status: **Decided by the development agent on 2026-12-15**, building package SW-47 — selected from the options below; it stands until
+the owner objects.
+
+Context: after [Q-ARCH-1292](#q-arch-1292--the-item-lookup-of-a-download-is-one-read-outside-a-transaction-bound-by-the-reads-deadline)
+the call of `live_item` took 0.42 to 0.55 ms of statement time a download, the query inside it 0.11 to 0.16 ms. Where the rest went,
+measured on PostgreSQL 18.7 in one session of an integration stack's server (`pg_stat_statements` with `track = all` and
+`track_planning`, `track_functions = 'pl'`, `EXPLAIN (ANALYZE)` of the query as a prepared statement on its generic plan; one npm tarball's
+lookup, 9 × 3,000 calls, host load 12 to 13 on 20 cores):
+
+| Per call | Time |
+|---|---|
+| The call of `live_item` (as it was) | 178–260 µs |
+| Its query alone on its generic plan, no function | 155–177 µs: the call, `RETURN QUERY` and the `SET` clause are about 20 µs |
+| Of the query: the plan cache's check and the locks of its 21 tables | 25–71 µs |
+| Of the query: running its plan (the root node) | 50–160 µs, typically 60 µs |
+| Of the query: starting and ending its plan | 160–230 µs of an execution time of 230–390 µs (`EXPLAIN`'s own cost included) |
+| The same query without the facts of the formats and the block | 63–65 µs |
+
+`pg_stat_statements` times a statement's run only, not the start and end of its plan, so it showed the query inside the function as 0.11
+to 0.16 ms. PostgreSQL starts and ends every node of a plan on each run, also the ones a one-time filter skips: the one generic plan for
+every kind of facts ([ADR-604](../decisions.md#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps))
+held 64 nodes over 21 tables, of which an npm tarball's lookup ran 37. The plan's size was the cost, not the function.
+
+```mermaid
+flowchart LR
+    subgraph before["live_item (00280)"]
+        A["one statement: item, blob, copies, malware, principals<br/>+ block + entry probe + facts of all 7 kinds<br/>(started and ended whole on every call)"]
+    end
+    subgraph after["live_item (00282)"]
+        B["item, blob, copies, malware, principals"] --> C{"what the call asks"}
+        C -->|enforce| D[block]
+        C -->|entry probe| E[entry]
+        C -->|facts kind| F["that kind's facts"]
+    end
+```
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The function as it was | — | — | Starts and ends every kind's part on every call |
+| (b) The query as one named prepared statement on a direct connection (pgx's `cache_statement`), `plan_cache_mode = force_generic_plan` for the session | No function | Saves the call's 20 µs | The same plan, started and ended whole; the setting reaches every statement of the request pool, since a statement cannot carry it |
+| (c) The same through PgBouncer in transaction mode with `max_prepared_statements` | (b) behind the pooler | As (b) | As (b), and the setting is a role default (R-HA-058) and the pool leaves the Exec mode that [Q-ARCH-14](#q-arch-14--postgresql-connection-model-for-n-replicas-and-transaction-mode-poolers) keeps for every pooler |
+| (d) The function runs one statement for the item and one for each part its call asks for (chosen) | The block if `enforce`, the entry if the probe is asked, the facts of the one kind | Each statement's plan holds what runs; one round trip, one statement for the client, a generic plan each, kept per connection | A part is a branch of PL/pgSQL, not a join; a kind with facts costs one or two statements more inside the call |
+
+`LANGUAGE sql` that the planner inlines was not built: an inlined function is planned with the calling statement, which is planned for
+every call in the Exec mode of a pooler and on a custom plan as a prepared statement ([Q-HA-565](ha-and-helm.md#q-ha-565--the-item-lookup-of-a-download-runs-on-a-plan-each-server-connection-keeps)).
+
+**Measured**, the same session: the call of (d) 90 to 113 µs (178 to 260 µs before), its item statement's run 22 µs and the npm tombstone's
+1.3 µs (load 37). `pgbench` over TLS from a container of its own, one client, 3 × 3,000 lookups an option, the server container's CPU less its idle
+rate (one round trip of `SELECT 1` cost the server 63 to 229 µs; host load 19 to 58):
+
+| Server CPU per lookup | (a) | (b) / (c) | (d) |
+|---|---|---|---|
+| Direct, Exec mode (unnamed statement) | 464–626 µs | — | 362–488 µs |
+| Direct, prepared | 415–513 µs | (b) 397–454 µs | 303–382 µs |
+| Direct, prepared, with the block of the vulnerability scanning asked | 381–480 µs | (b) 415–658 µs | 242–312 µs |
+| Through PgBouncer, Exec mode | 596–949 µs | — | 421–654 µs |
+| Through PgBouncer, prepared | 420–687 µs | (c) 434–582 µs | 322–662 µs |
+
+Downloads through a replica as Q-ARCH-1292 measured them (300 sequential and 2 × 1,200 concurrent `GET`s of four npm tarballs of about
+200 bytes with a token, an integration stack of its own with `pg_stat_statements`; four rounds of (a) and (d), two of (b) and (c),
+alternating; host load 11 to 53):
+
+| Per download | (a) | (b) direct, (c) pooled | (d) |
+|---|---|---|---|
+| The lookup's statement time, direct | 0.36–0.74 ms | not comparable: its plan's start and end are not timed | 0.23–0.38 ms (0.73 in one window whose load rose to 26) |
+| The lookup's statement time, through PgBouncer (run + plan) | 0.40–0.51 ms | not comparable | 0.26–0.52 ms |
+| PostgreSQL's CPU, direct (median of each round) | 0.55–1.02 ms | 0.52–0.57 ms | 0.40–0.57 ms |
+| PostgreSQL's CPU, through PgBouncer (median of each round) | 0.64–0.79 ms | 0.57–0.65 ms | 0.57–0.74 ms |
+| PgBouncer's CPU | 0.12–0.24 ms | 0.17–0.24 ms | 0.15–0.30 ms |
+
+A download's CPU is mostly the round trip, and single windows of (a) and (d) overlap under this load; the statement time and the
+session's figures are what the change moves.
+
+**Choice:** (d). It is the cheapest in every measurement and keeps what ADR-604 and ADR-609 secured: one round trip, no transaction, the
+deadline of the read, a plan made once per connection, the same answer for every case (the columns and parameters are unchanged). (b) and
+(c) would save the 20 µs of the call and keep the start and end of the whole plan, for a setting on every statement of the pool. **Applied
+in the spec:** R-ARCH-027 (the database budget and its criteria). Code: migration
+[00282_live_item_by_part](../../internal/meta/postgres/migrations/00282_live_item_by_part.sql); `q.GetLiveItem` is unchanged. Test:
+`TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps` (integration, `postgres`) holds the item's statement to one generic plan and a
+call to the tables of its own kind. [ADR-614](../decisions.md#adr-614--the-item-lookup-runs-only-the-statements-its-call-asks-for).
 
 ## What this does not cover
 

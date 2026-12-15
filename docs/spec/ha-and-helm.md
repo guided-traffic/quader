@@ -14094,12 +14094,12 @@ sends one statement, the item lookup `GetLiveItem`, inside `BEGIN; SET LOCAL sta
 (download statistics, usage) write once per flush, not per download. The lookup was planned for every download, directly and through
 PgBouncer: planning it cost 15 to 20 times running it.
 
-| Per download, host load 14 to 53 on 20 cores (two runs each) | Before | After |
-|---|---|---|
-| The lookup's statement time, `pg_stat_statements` (plan + run) | 1.4–2.6 ms (1.3–2.5 ms of it planning) | 0.45–1.2 ms (planning 0.05 ms) |
-| The PostgreSQL container's CPU, less its idle rate | 2.1–7.3 ms | 0.7–1.7 ms direct, 1.6–4.7 ms pooled |
-| One lookup in `pgbench`, one client: the container's CPU, Exec mode (unnamed statement) | 3.3–4.1 ms | 0.5–0.7 ms |
-| The same with a prepared statement | 0.4–0.6 ms (PostgreSQL chose a generic plan there) | 0.4–0.5 ms |
+| Per download, host load 14 to 53 on 20 cores (two runs each) | Before | After | By part ([Q-ARCH-1297](architecture.md#q-arch-1297--the-item-lookup-runs-only-the-statements-its-call-asks-for), one read, load 11 to 53) |
+|---|---|---|---|
+| The lookup's statement time, `pg_stat_statements` (plan + run) | 1.4–2.6 ms (1.3–2.5 ms of it planning) | 0.45–1.2 ms (planning 0.05 ms) | 0.23–0.38 ms direct, 0.26–0.52 ms pooled |
+| The PostgreSQL container's CPU, less its idle rate | 2.1–7.3 ms | 0.7–1.7 ms direct, 1.6–4.7 ms pooled | 0.40–0.57 ms direct, 0.57–0.74 ms pooled (medians of four rounds) |
+| One lookup in `pgbench`, one client: the container's CPU, Exec mode (unnamed statement) | 3.3–4.1 ms | 0.5–0.7 ms | — |
+| The same with a prepared statement | 0.4–0.6 ms (PostgreSQL chose a generic plan there) | 0.4–0.5 ms | — |
 
 The CPU of the container is the noisy row: four builders shared the host. One more run of the old lookup at load 45 to 87 planned for
 2.4 to 7 ms a download, and 87 of its 1,200 concurrent downloads answered `503 database_unavailable` (the pool's wait ran out); the new

@@ -1302,6 +1302,15 @@ for 50 changes), the planner took each for hundreds of rows, and a statement joi
 ([Q-HA-566](../spec/ha-and-helm.md#q-ha-566--the-rank-terms-of-the-malware-scanning-are-one-row-so-no-statement-that-joins-them-is-compiled)).
 Expand phase only.
 
+## The item lookup runs the parts a call asks for (00282)
+
+[00282_live_item_by_part](../../internal/meta/postgres/migrations/00282_live_item_by_part.sql) replaces the body of `live_item` with the
+same parameters and columns: one statement reads the item with its blob, copies, malware verdict and principals, and the block of the
+vulnerability scanning, the entry probe and each kind of facts are statements of their own that run only when the call asks for them
+([ADR-614](../decisions.md#adr-614--the-item-lookup-runs-only-the-statements-its-call-asks-for)). PostgreSQL starts and ends every node of
+a plan on each run, the ones a one-time filter skips as well, so 00280's one plan for every kind spent most of a call on the other kinds'
+parts. Each statement keeps its generic plan for the session. Expand phase only.
+
 ## The rows of changes in the audit log (00144)
 
 [00144_audit_change_rows](../../internal/meta/postgres/migrations/00144_audit_change_rows.sql) replaces 00142's key and index with

@@ -13590,6 +13590,33 @@ decline, and a backfill of the rules' changes. A filter in each surface of its o
 **Spec:** [remote-curation.md](spec/remote-curation.md) R-CUR-012, R-CUR-015, Q-CUR-283; [api-and-ui.md](spec/api-and-ui.md) R-API-081,
 Q-UI-2152.
 
+### ADR-614 · The item lookup runs only the statements its call asks for
+
+**Status:** Decided by the development agent on 2026-12-15 while building SW-47
+([Q-ARCH-1297](spec/architecture.md#q-arch-1297--the-item-lookup-runs-only-the-statements-its-call-asks-for)) — it stands until the
+owner objects. Built: migration [00282_live_item_by_part](../internal/meta/postgres/migrations/00282_live_item_by_part.sql).
+
+**Context.** After ADR-609 the call of `live_item` took 0.42 to 0.55 ms of statement time a download and the query inside it 0.11 to
+0.16 ms by `pg_stat_statements`, which times a statement's run only. Measured in one session: the query's run is about 60 µs, starting
+and ending its plan 160 to 230 µs, the call itself 20 µs. PostgreSQL starts and ends every node of a plan on each run, the ones a one-time
+filter skips as well, and ADR-604's one generic plan for every kind of facts held 64 nodes over 21 tables.
+
+**Decision.** `live_item` keeps its parameters and columns and runs one statement for the item with its blob, copies, malware verdict and
+principals' names, then the block of the vulnerability scanning only when `enforce` is set, the entry probe only when it is asked, and the
+facts of the one kind the call names, each a statement of its own in a branch of PL/pgSQL. Every statement keeps its generic plan for the
+session and reads the call's snapshot.
+
+**Consequences.** The call costs 90 to 113 µs in the session where it cost 178 to 260 µs; a download's statement time is 0.23 to 0.38 ms
+directly. One round trip, no transaction, the read's deadline and one plan per connection and statement stay as ADR-604 and ADR-609 set
+them. A kind's facts are added as a branch with statements of their own, never as a join of the item's statement.
+
+**Alternatives considered.** The query as a named prepared statement with `force_generic_plan` for the session, directly or through
+PgBouncer's `max_prepared_statements`: it saves the call's 20 µs and keeps starting and ending the whole plan, for a setting on every
+statement of the request pool. A `LANGUAGE sql` function the planner inlines: planned with the calling statement on every call. The
+function as it was.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-027, Q-ARCH-1297; [ha-and-helm.md](spec/ha-and-helm.md) Q-HA-565.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -13990,10 +14017,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-346 questions on [spec/architecture.md](spec/architecture.md).
+347 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 346 questions</summary>
+<summary>Q-ARCH: 347 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14343,6 +14370,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1291](spec/architecture.md#q-arch-1291--every-chart-of-the-dev-profile-and-its-images-are-one-release-and-an-amd64-only-pin-stays-on-its-amd64-manifest) | Every chart of the dev profile and its images are one release, and an amd64-only pin stays on its amd64 manifest | Decided by the development agent on 2026-12-15 | (a) [check-server-pins.sh](../tools/check-server-pins.sh) holds each image's tag to its chart's `appVersion`; one Renovate group per chart; Renovate takes no digest-only update of the two amd64-only images | — |
 | [Q-ARCH-1292](spec/architecture.md#q-arch-1292--the-item-lookup-of-a-download-is-one-read-outside-a-transaction-bound-by-the-reads-deadline) | The item lookup of a download is one read outside a transaction, bound by the read's deadline | Decided by the development agent on 2026-12-15 | (a) `items.Store.Live` reads through `DB.Read`: the bound is a deadline on the statement's context, which the driver turns into a cancel request at the server, with the probe of [Q-ARCH-1082](spec/architecture.md#q-arch-1082--a-read-past-its-statement-bound-asks-the-database-whether-it-answers-before-it-ends) and the server's client check of [Q-ARCH-1041](spec/architecture.md#q-arch-1041--a-statement-whose-cancel-request-is-dropped-ends-when-the-server-sees-its-client-gone) behind it | [ADR-609](#adr-609--the-item-lookup-of-a-download-is-one-read-outside-a-transaction) |
 | [Q-ARCH-1293](spec/architecture.md#q-arch-1293--the-generator-refuses-the-marker--unbuilt-on-a-requirement-whose-block-marks-it-built) | The generator refuses the marker `-unbuilt` on a requirement whose block marks it built | Decided by the development agent on 2026-12-15 | (a) The generator reads a block as built when a line of it begins with the mark `Built` in those forms and no line says `not built`, `not yet built`, `partly built` or `unbuilt`, and refuses a test file's marker on such a requirement with the file, the line and the spec page | — |
+| [Q-ARCH-1297](spec/architecture.md#q-arch-1297--the-item-lookup-runs-only-the-statements-its-call-asks-for) | The item lookup runs only the statements its call asks for | Decided by the development agent on 2026-12-15 | (d) The function runs one statement for the item and one for each part its call asks for | [ADR-604](#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps), [ADR-609](#adr-609--the-item-lookup-of-a-download-is-one-read-outside-a-transaction), [ADR-614](#adr-614--the-item-lookup-runs-only-the-statements-its-call-asks-for) |
 
 </details>
 
@@ -16237,7 +16265,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-562](spec/ha-and-helm.md#q-ha-562--the-route-attaches-to-the-https-listeners-of-the-charts-gateway-alone) | The route attaches to the HTTPS listeners of the chart's Gateway alone | Decided by the development agent on 2026-12-14 | (a) The route attaches by `sectionName` to each `HTTPS` listener; to `HTTP` listeners too only with `gateway.create.routeHTTPListeners: true`; listeners none of which it attaches to are refused | — |
 | [Q-HA-563](spec/ha-and-helm.md#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small) | The npm load of the HA legs is paced and its k6 tarballs are small | Decided by the development agent on 2026-12-14 | (a) Every npm load of the HA legs starts an `npm ci` at most every 32 s per loop, the eight loops 4 s apart, and k6's tarballs are 128 to 640 KiB | — |
 | [Q-HA-564](spec/ha-and-helm.md#q-ha-564--a-pooler-that-refuses-a-login-with-bouncer-config-error-is-a-switchover-the-retry-rides-out) | A pooler that refuses a login with bouncer config error is a switchover the retry rides out | Decided by the development agent on 2026-12-14 | (a) `bouncer config error` at connect is retried like the switchover | — |
-| [Q-HA-565](spec/ha-and-helm.md#q-ha-565--the-item-lookup-of-a-download-runs-on-a-plan-each-server-connection-keeps) | The item lookup of a download runs on a plan each server connection keeps | Decided by the development agent on 2026-12-15 | (a) The lookup is the PL/pgSQL function `live_item` with `SET plan_cache_mode = force_generic_plan` | [ADR-604](#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps) |
+| [Q-HA-565](spec/ha-and-helm.md#q-ha-565--the-item-lookup-of-a-download-runs-on-a-plan-each-server-connection-keeps) | The item lookup of a download runs on a plan each server connection keeps | Decided by the development agent on 2026-12-15 | (a) The lookup is the PL/pgSQL function `live_item` with `SET plan_cache_mode = force_generic_plan` | [ADR-604](#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps), [ADR-614](#adr-614--the-item-lookup-runs-only-the-statements-its-call-asks-for) |
 | [Q-HA-566](spec/ha-and-helm.md#q-ha-566--the-rank-terms-of-the-malware-scanning-are-one-row-so-no-statement-that-joins-them-is-compiled) | The rank terms of the malware scanning are one row, so no statement that joins them is compiled | Decided by the development agent on 2026-12-15, building package SW-44 | (a) The view reads `LIMIT 1` of each table, which hold one row by their key | — |
 
 </details>

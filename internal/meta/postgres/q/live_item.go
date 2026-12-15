@@ -6,9 +6,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// This file is written by hand: GetLiveItem calls the function live_item of migration 00280, whose plan a server connection keeps
-// (architecture.md R-ARCH-027, ADR-604), and sqlc reads no column of a function that returns a table. The columns below are the
-// function's, in its order; a change of the function's columns changes them here in the same change.
+// This file is written by hand: GetLiveItem calls the function live_item (migrations 00280 and 00282), whose statements' plans a
+// server connection keeps (architecture.md R-ARCH-027, ADR-604, ADR-614), and sqlc reads no column of a function that returns a
+// table. The columns below are the function's, in its order; a change of the function's columns changes them here in the same change.
 
 // getLiveItem keeps the sqlc name comment, which the statement metrics and the statement budgets name it by.
 const getLiveItem = `-- name: GetLiveItem :many

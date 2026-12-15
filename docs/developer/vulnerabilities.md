@@ -461,8 +461,8 @@ The security view, with the gaps H-484 and H-485, is [security/vulnerability-sca
 
 **The flow of one download.** The route that serves a stored item resolves the policy of the repository the item is read in from the replica's
 snapshot (`repository.Repository.VulnerabilityPolicy`, through `enforce.Enforcer.PolicyOf`) and puts it in the `items.RepoRef` of the lookup.
-`GetLiveItem` (the function `live_item`, [00280_live_item.sql](../../internal/meta/postgres/migrations/00280_live_item.sql)) joins the finding of R-VULN-015 laterally, with `enforce` and
-`block_malicious` as parameters, and returns `items.version_id` and the row; [items.Item](../../internal/items/item.go) carries `VersionID`, `Block`
+`GetLiveItem` (the function `live_item`, [00282_live_item_by_part.sql](../../internal/meta/postgres/migrations/00282_live_item_by_part.sql)) reads the finding of R-VULN-015 in a statement of its own when `enforce` is set,
+with `block_malicious` as a parameter, and returns `items.version_id` and the row; [items.Item](../../internal/items/item.go) carries `VersionID`, `Block`
 (a `vuln.BlockRow`) and the `Policy` it was read with. The serving function then calls `Enforcer.Decide` (which is `vuln.Verdict` over the cached
 `States`) and `Enforcer.Refuse` (count, audit, error). A lookup whose reference carries no policy reads no block, so every other reader of
 `Live` is unchanged.

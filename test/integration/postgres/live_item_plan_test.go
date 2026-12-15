@@ -18,10 +18,12 @@ import (
 )
 
 // TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps holds the item lookup of every download route (live_item, ADR-604,
-// Q-HA-565) to one generic plan per server connection: auto_explain, loaded into the test's own session and set to answer with a
-// notice, shows the plan of the function's statement with the lookup's parameters as $n, not as the values of the call, and the same
-// plan for an npm and a Debian call. Planned for every call, as it was as a statement of its own, the lookup took 1.3 to 2.5 ms of
-// the server's CPU a download. One repository and one item of a migrated database, no replica.
+// ADR-614, Q-HA-565, Q-ARCH-1297) to generic plans that each server connection keeps, and to the statements its call asks for:
+// auto_explain, loaded into the test's own session and set to answer with a notice, shows the plan of the item's statement with the
+// lookup's parameters as $n, the same plan for an npm and a Debian call, and the tables of the call's own kind of facts and of no
+// other kind. Planned for every call the lookup took 1.3 to 2.5 ms of the server's CPU a download; run as one plan for every kind, it
+// spent most of its time starting and ending the parts of the other kinds. One repository and one item of a migrated database, no
+// replica.
 func TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps(t *testing.T) {
 	st := getStack(t)
 	_, name, admin := migrated(t, st)
@@ -57,9 +59,10 @@ func TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps(t *testing.T) {
 		}
 	}
 
-	// plan is the plan of the function's statement for one call: the notice that scans items, without its duration and query text.
+	// call runs the lookup of one kind and returns the plan of its item statement (the notice that scans items, from the scan's line
+	// on) and the notices of every statement the call ran.
 	qs := q.New(conn)
-	plan := func(kind string) string {
+	call := func(kind string) (item, all string) {
 		t.Helper()
 		mu.Lock()
 		notices = nil
@@ -70,19 +73,35 @@ func TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps(t *testing.T) {
 		}
 		mu.Lock()
 		defer mu.Unlock()
+		all = strings.Join(notices, "\n")
 		for _, n := range notices {
-			if i := strings.Index(n, "Index Scan using"); i >= 0 && strings.Contains(n, " on items i") {
-				return n[strings.LastIndex(n[:i], "\n")+1:]
+			if i := strings.Index(n, " on items i"); i >= 0 {
+				item = n[strings.LastIndex(n[:i], "\n")+1:]
 			}
 		}
-		t.Fatalf("no notice of %s holds the plan of the function's statement: %q", kind, notices)
-		return ""
+		if item == "" {
+			t.Fatalf("no notice of %s holds the plan of the item's statement: %q", kind, notices)
+		}
+		return item, all
 	}
-	npm := plan("npm_local")
+	npm, npmAll := call("npm_local")
 	if !regexp.MustCompile(`repo_id = \$\d+\) AND \(path = \$\d+\)`).MatchString(npm) {
 		t.Errorf("the lookup did not run on a generic plan: the item is not looked up by parameters\n%s", npm)
 	}
-	if deb := plan("deb_local"); deb != npm {
-		t.Errorf("the lookups of two kinds ran on two plans:\nnpm_local:\n%s\ndeb_local:\n%s", npm, deb)
+	deb, debAll := call("deb_local")
+	if deb != npm {
+		t.Errorf("the item statements of two kinds ran on two plans:\nnpm_local:\n%s\ndeb_local:\n%s", npm, deb)
+	}
+	// Every table that only one part of the lookup reads; the call of a kind runs its own and no other.
+	parts := []string{
+		"npm_tombstones", "deb_tombstones", "nuget_tombstone", "nuget_version", "oci_tombstones", "oci_manifests",
+		"oci_references", "deb_remote_entries", "npm_remote_versions", "remote_cache_entries", "vuln_finding",
+	}
+	for kind, c := range map[string]struct{ own, all string }{"npm_local": {"npm_tombstones", npmAll}, "deb_local": {"deb_tombstones", debAll}} {
+		for _, table := range parts {
+			if ran := strings.Contains(c.all, " on "+table+" "); ran != (table == c.own) {
+				t.Errorf("the lookup of %s ran a plan over %s: %v, want %v\n%s", kind, table, ran, table == c.own, c.all)
+			}
+		}
 	}
 }

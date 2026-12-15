@@ -63,6 +63,19 @@ where the transaction around it took three (`BEGIN …; SET LOCAL statement_time
 Measured the same way, two rounds, host load 23 to 42: PostgreSQL's CPU a download 0.92–1.88 ms before and 0.64–0.76 ms after directly,
 1.01–1.86 and 0.84–1.13 ms through PgBouncer, whose own CPU fell from 0.48–0.78 to 0.21–0.34 ms.
 
+Since the function runs only the statements its call asks for
+([Q-ARCH-1297](../spec/architecture.md#q-arch-1297--the-item-lookup-runs-only-the-statements-its-call-asks-for)), measured the same way,
+four rounds, host load 11 to 53:
+
+| Per download | One plan for every kind (before) | By part |
+|---|---|---|
+| The lookup's statement time, direct | 0.36–0.74 ms | 0.23–0.38 ms |
+| The lookup's statement time, through PgBouncer | 0.40–0.51 ms | 0.26–0.52 ms |
+| PostgreSQL's CPU (median of a round), direct / through PgBouncer | 0.55–1.02 / 0.64–0.79 ms | 0.40–0.57 / 0.57–0.74 ms |
+
+`pg_stat_statements` times the run of a statement, not the start and end of its plan: compare the statement time of `live_item` and of a
+statement sent by itself only with that in mind.
+
 ## How the one statement is built
 
 `GetLiveItem` is the item lookup of every download route: the call of the PL/pgSQL function `live_item`
@@ -76,7 +89,7 @@ used to read:
 | `facts_kind`, `facts_package`, `facts_version` | `items.RepoRef.Facts` (a `servefacts.Key`) | `npm_local`: the tombstone; `nuget_local`: the version row (stored, listed) and the tombstone; `npm_remote`: the facts of the remote version, the state of the package document's cache entry and `serveRemovedVersions` | `NPMTombstoned`, `NuGetServeState`, `NPMRemoteTarballFacts` |
 | `entry_probe`, `entry_variant` | `items.RepoRef.Entry` (an `items.EntryProbe`) | whether the artifact's cache entry exists at the item's path (`Item.EntryStored`) | `ProxyEntryGet` of a hit |
 
-A part of the statement whose kind is not asked reads nothing (`CASE`, or a lateral join with a parameter condition). The result is `items.Item.Facts` (`servefacts.Facts`, which carries the key
+Inside the function the item is one statement, and each part above, like the block of the vulnerability scanning, is a statement of its own that runs only when the call asks for it (`IF`, a branch of `CASE p_facts_kind`; [ADR-614](../decisions.md#adr-614--the-item-lookup-runs-only-the-statements-its-call-asks-for)). The result is `items.Item.Facts` (`servefacts.Facts`, which carries the key
 it was read for) and `Item.EntryStored`.
 
 ```
@@ -117,7 +130,7 @@ removed, while the conditional request ran is refused (`TestR_VULN_015_AVersionB
 ## Adding a format's rows to the lookup
 
 1. Add the kind to [internal/servefacts](../../internal/servefacts/servefacts.go) (`Kind`, the fields of `Facts`), and its alias to the contract ([hooks.go](../../internal/formats/hooks.go)).
-2. Add the part of the statement to `live_item` in a new migration (a `CASE` branch or a lateral join with `p_facts_kind = '<kind>'` in its condition): `CREATE OR REPLACE FUNCTION` with the whole body, or `DROP FUNCTION` and `CREATE FUNCTION` when the columns change, keeping `SET plan_cache_mode = force_generic_plan`. Add new columns to `GetLiveItemRow` and its `Scan` in [q/live_item.go](../../internal/meta/postgres/q/live_item.go) in the function's order, and map them in `itemFrom` ([item.go](../../internal/items/item.go)).
+2. Add the part to `live_item` in a new migration, as a `WHEN '<kind>'` branch of its `CASE p_facts_kind` whose statements set the kind's columns (never a join or subquery of the item's statement: every node of a plan costs its start and end on every call, [ADR-614](../decisions.md#adr-614--the-item-lookup-runs-only-the-statements-its-call-asks-for)): `CREATE OR REPLACE FUNCTION` with the whole body, or `DROP FUNCTION` and `CREATE FUNCTION` when the columns change, keeping `SET plan_cache_mode = force_generic_plan`. Add new columns to `GetLiveItemRow` and its `Scan` in [q/live_item.go](../../internal/meta/postgres/q/live_item.go) in the function's order, and map them in `itemFrom` ([item.go](../../internal/items/item.go)).
 3. Implement `ServeFactsKey` on the format, use `it.Facts.For(key)` in `ServeCheck` and read the data port when it does not hold. Keep the data-port statement: it is the fallback and the reader of every route that passes no key.
 4. The contract is frozen ([Q-ARCH-280](../spec/architecture.md)): regenerate the surface file with `go test ./internal/formats -run TestR_ARCH_025 -update-contract` and name the new exported names in the contract blocks of R-ARCH-008 and in an ADR/Q block.
 5. Add the route to `TestR_ARCH_027_ADownloadCostsOneStatement`.
