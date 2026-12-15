@@ -672,7 +672,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    has landed; two packages that own the same files never at once. SW-1, SW-2, SW-3, SW-12, SW-14, SW-22 and SW-23 landed on
    2026-12-14, SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 on 2026-12-15, then SW-7, SW-17, SW-18, SW-20,
    SW-21 and SW-25, then SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34, then SW-31, SW-35 to SW-39 and
-   SW-41, then SW-15, SW-16, SW-29 and SW-42 to SW-46, then SW-40 and SW-47, then SW-48 and SW-49, then SW-50; in work: SW-51 and SW-52. SW-50: a remote's signature fetch
+   SW-41, then SW-15, SW-16, SW-29 and SW-42 to SW-46, then SW-40 and SW-47, then SW-48 and SW-49, then SW-50 and SW-51; in work: SW-52. SW-51: a client's take-over of a background download
+   opens no yield window, on another replica through the signal `flight_takeover` that names the one download, so a first pull no
+   longer holds the remote's background work back for 30 s; a client that waits for a slot still does (Q-REPO-604). SW-50: a remote's signature fetch
    starts right after a pull, because a client's download no longer holds it back for half a minute (Q-SIG-501). SW-48: a Helm
    or Go remote's cached version lists who depends on it as soon as it is stored, and Go, Helm, PyPI and OCI repositories offer
    their wiki level, which decides who reads a version's README (R-API-086, R-AUTHZ-034). SW-49: a virtual repository's version
@@ -815,10 +817,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
-- **What SW-50 left** (its builder, 2026-12-15); the follow-up is SW-51 of [sweep-plan.md](plans/sweep-plan.md):
-  - A client's first pull through a remote queues the image's download as a probe; its own blob requests then take that
-    download over, which opens the 30 s yield window, and every other background fetch of the remote waits (SW-51).
-  - Under a real shortage of slots every background fetch but the signature fetch still yields, as R-REPO-055 means it to.
+- **What SW-50 and SW-51 left** (their builders, 2026-12-15):
+  - Under a real shortage of slots every background fetch but the signature fetch still yields, as R-REPO-055 means it to. SW-49's
+    `ocivirtual` case opens no window any more, so only the unit tests of `internal/formathost` and `internal/proxy` hold the
+    signature fetch's exemption (Q-SIG-501).
+  - That `flight_takeover` turns coarse past about 14 keys in one 50 ms batch is derived from the coalescer's 1 KiB bound, not
+    measured; a coarse batch pre-empts every background download of the process in its exchange.
 - **What SW-48 and SW-49 left** (their builders, 2026-12-15):
   - A remote member's signature fetch stayed queued in SW-49's case: a client's download held it back (fixed by SW-50).
   - The version page counts a member only where the caller reads every path of the version through it, a download decides per

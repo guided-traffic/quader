@@ -4,7 +4,7 @@
 > SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 on 2026-12-15, then SW-7, SW-17, SW-18, SW-20, SW-21 and SW-25,
 > then SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34,
 > then SW-31, SW-35 to SW-39 and SW-41, then SW-15, SW-16, SW-29 and SW-42 to SW-46, then SW-40 and SW-47: every package of the
-> sweep has landed, then SW-48 and SW-49, then SW-50. The follow-up SW-51 and SW-52, a finding of CI, about one builder-day, are left. Planned on the owner's order of 2026-12-14 ("Bitte starte nochmal einen Suchlauf
+> sweep has landed, then SW-48 and SW-49, then SW-50 and SW-51. SW-52, a finding of CI, about half a builder-day, is left. Planned on the owner's order of 2026-12-14 ("Bitte starte nochmal einen Suchlauf
 > nach offenen Features und Bugs der bestehenden Komponenten"). Four read-only searchers swept the spec's promises, the platform's and
 > the formats' open gaps, and what CI, the issues and the owner's installation show; their 65 findings, verified against the code at
 > `e7aac56d2`, become 22 packages, about 39 builder-days, and three questions the owner answered the same evening ([decisions.md](../decisions.md)). A package
@@ -42,7 +42,6 @@ touch every spec page). Two packages that own the same files never run at once.
 
 | ID | Content | Closes | Files it owns | Tests: tier, data, seconds [I] | Days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| **SW-51** | A client's takeover of the download its own probe queued opens no yield window, so a first pull does not hold back the remote's background work for 30 s; the window under real slot shortage stays | SW-50's open point | `internal/proxy` yield and takeover, R-REPO-055/065/078 | unit tests of `internal/proxy`; `proxy`, `mirror`, `ocivirtual`, seconds | 0.5 | SW-50 |
 | **SW-52** | npm's and NuGet's search find a word the database's parser splits (`00e3f8`: `00e3` and `f8`): the question goes through the parser the vector went through, or neither does | chain 29's red `e2e (npm)` | `npm_search.sql`, `nuget_search.sql`, `internal/textfold` | one case each in the integration areas `npm` and `nuget`, seconds | 0.5 | - |
 
 ## Not packages
