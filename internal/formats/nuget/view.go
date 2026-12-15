@@ -258,11 +258,14 @@ func describeMetadata(d rows.ViewDetail) (formats.ViewData, error) {
 	}
 	for key, raw := range map[string]json.RawMessage{
 		"title": m.Title, "summary": m.Summary, "releaseNotes": m.ReleaseNotes, "copyright": m.Copyright,
-		"language": m.Language, "minClientVersion": m.MinClient, "licenseUrl": m.LicenseURL,
+		"language": m.Language, "minClientVersion": m.MinClient,
 	} {
 		if s := text(raw); s != "" {
 			md[key] = s
 		}
+	}
+	if u := licenseAddress(m.LicenseURL, m.License); u != "" {
+		md["licenseUrl"] = u
 	}
 	if s := text(m.ProjectURL); s != "" {
 		md["homepage"] = s
@@ -352,6 +355,28 @@ func licenseExpression(raw json.RawMessage) []string {
 		return []string{v}
 	}
 	return nil
+}
+
+// licenseDeprecationNotice is the licenseUrl a pack writes beside a licence of the type file (LicenseFileDeprecationUrl of
+// NuGet.Packaging's LicenseMetadata): a page saying that licenseUrl is deprecated, never a package's licence.
+const licenseDeprecationNotice = "https://aka.ms/deprecateLicenseUrl"
+
+// licenseAddress is the licenseUrl the page links the licence to (R-NUGET-038, Q-NUGET-196), "" for none: never NuGet's deprecation
+// notice, and nothing beside a licence of the type file, which the page offers itself or names in its details (offeredFiles). Beside
+// an expression it is the address the package wrote (a pack writes https://licenses.nuget.org/<expression>); alone it is an older
+// package's only licence information.
+func licenseAddress(rawURL, rawLicense json.RawMessage) string {
+	u := text(rawURL)
+	if u == "" || strings.EqualFold(u, licenseDeprecationNotice) {
+		return ""
+	}
+	var l struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(rawLicense, &l) == nil && strings.EqualFold(l.Type, "file") {
+		return ""
+	}
+	return u
 }
 
 // repositoryFacts sends the repository element (R-NUGET-038): its address as the link of the source, and its type, branch and commit as

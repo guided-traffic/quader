@@ -360,3 +360,46 @@ func TestR_NUGET_038_TheVersionPageOffersAnEmbeddedFileOnlyWithinItsLimits(t *te
 		})
 	}
 }
+
+// TestR_NUGET_038_TheLicenceIsNeverLinkedToNuGetsDeprecationNotice: a pack writes licenseUrl beside a licence, NuGet's deprecation
+// notice for a licence file and https://licenses.nuget.org/<expression> for an expression (Q-NUGET-196). The view never sends the
+// notice, sends no address beside a licence file (the page offers the file itself), and keeps the address an expression or an older
+// package with nothing but a licenseUrl wrote. Rows of bytes, milliseconds.
+func TestR_NUGET_038_TheLicenceIsNeverLinkedToNuGetsDeprecationNotice(t *testing.T) {
+	const notice = `"licenseUrl":"https://aka.ms/deprecateLicenseUrl"`
+	for _, c := range []struct {
+		name, meta  string
+		licenseURL  string
+		licenseFile string
+	}{
+		{"a licence file and the notice", `{"license":{"type":"file","value":"LICENSE.txt"},` + notice +
+			`,"embeddedWithinLimits":{"icon":false,"license":true}}`, "", "LICENSE.txt"},
+		{"an expression and the notice", `{"license":{"type":"expression","value":"MIT"},` + notice + `}`, "", ""},
+		{"an expression and the licence service's address", `{"license":{"type":"expression","value":"MIT"},` +
+			`"licenseUrl":"https://licenses.nuget.org/MIT"}`, "https://licenses.nuget.org/MIT", ""},
+		{"only a licenseUrl", `{"licenseUrl":"https://acme.example/license"}`, "https://acme.example/license", ""},
+		{"only the notice", `{` + notice + `}`, "", ""},
+		{"a licence file and another address", `{"license":{"type":"file","value":"LICENSE.txt"},"licenseUrl":"https://acme.example/license",` +
+			`"embeddedWithinLimits":{"icon":false,"license":true}}`, "", "LICENSE.txt"},
+		{
+			"an expression and another address", `{"license":{"type":"expression","value":"MIT"},"licenseUrl":"https://acme.example/license"}`,
+			"https://acme.example/license", "",
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			st := seeded(t, c.meta, "1.0.0")
+			vs := []formats.ViewVersion{{ID: 100, Package: "acme.widgets", Version: "1.0.0"}}
+			det, err := New().View().Describe(context.Background(), ports{st}, vs, formats.ViewSummary|formats.ViewDetails, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			md := det[100].Metadata
+			if u, _ := md["licenseUrl"].(string); u != c.licenseURL {
+				t.Errorf("licenseUrl %q, want %q", u, c.licenseURL)
+			}
+			if f, _ := md["licenseFile"].(string); f != c.licenseFile {
+				t.Errorf("licenseFile %q, want %q", f, c.licenseFile)
+			}
+		})
+	}
+}

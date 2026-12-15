@@ -3037,6 +3037,9 @@ notwendigen Metainformationen vorhanden sind, soll sie von uns verwendet und dar
   markup, opened in a new tab. A licence file the reading found outside these limits or missing (`licenseFileNotServed`) is no link: Package
   details says **License file** "Not shown: the package holds no UTF-8 text of at most 1 MiB named LICENSE.txt." A version read before the
   verdict existed offers neither file and says nothing of them (Q-NUGET-195).
+- **The licence's address** (`licenseUrl`) is the link of the licence on the facts line only where it is one: never NuGet's deprecation
+  notice `https://aka.ms/deprecateLicenseUrl`, which a pack writes beside a licence file, and never beside a licence file at all
+  ([Q-NUGET-196](#q-nuget-196--the-version-page-never-links-the-licence-to-nugets-deprecation-notice)).
 - **The target frameworks** are read from the package's folders at ingestion (`lib/`, `ref/`, `build/`, `buildTransitive/`, `tools/` and
   the third segment of `contentFiles/`), lower-cased as NuGet names a folder, and shown as chips under **Target frameworks** in Package
   details. The frameworks of the dependency groups that no folder names (compared in the folders' short form: `.NETStandard2.0` is
@@ -3063,6 +3066,8 @@ Acceptance criteria:
   (`TestR_NUGET_038_TheFactsAndTheEmbeddedFilesOnAReplicaOfTheRoleAPI`).
 - Unit (`nuget`, milliseconds, rows of bytes): the icon and the licence file offered by the stored verdict, within, outside and without one
   (`TestR_NUGET_038_TheVersionPageOffersAnEmbeddedFileOnlyWithinItsLimits`).
+- Unit (`nuget`, milliseconds, rows of bytes): the licence's address beside a licence file, an expression and alone, the deprecation
+  notice in each (`TestR_NUGET_038_TheLicenceIsNeverLinkedToNuGetsDeprecationNotice`).
 - Web unit (`package-version.spec.ts`): the chips, the branch and the commit in the row of links, the symbols, the release notes as text, the licence
   file's link, the icon and its absence after an error, a licence file outside its limits named in Package details and not linked.
 
@@ -4500,7 +4505,7 @@ Context: the package screens of [api-and-ui.md](../api-and-ui.md) R-API-029 show
 **Choice:** (a), with these rules for the rest of the view:
 
 - The description is the `.nuspec` `description`, the `summary` when there is none; the keywords are the `tags`; the licenses are the license expression when the license element is of type `expression`, and none for a license file or a bare `licenseUrl`.
-- `metadata` holds `id` (the declared casing of this version), `listed`, `title`, `summary`, `releaseNotes`, `copyright`, `language`, `minClientVersion`, `licenseUrl`, `homepage` (`projectUrl`), `repositoryUrl`, `authors` (the authors string split at commas), `tags`, `packageTypes` (the names), `dependencyGroups` (`[{"targetFramework", "dependencies": [{"id", "range"}]}]`, a flat dependency list being one group without a framework) and, when true, `requireLicenseAcceptance` and `developmentDependency`; a member that does not apply is absent. `authors`, `homepage` and `repositoryUrl` are the names the UI already reads for npm.
+- `metadata` holds `id` (the declared casing of this version), `listed`, `title`, `summary`, `releaseNotes`, `copyright`, `language`, `minClientVersion`, `licenseUrl` (by Q-NUGET-196), `homepage` (`projectUrl`), `repositoryUrl`, `authors` (the authors string split at commas), `tags`, `packageTypes` (the names), `dependencyGroups` (`[{"targetFramework", "dependencies": [{"id", "range"}]}]`, a flat dependency list being one group without a framework) and, when true, `requireLicenseAcceptance` and `developmentDependency`; a member that does not apply is absent. `authors`, `homepage` and `repositoryUrl` are the names the UI already reads for npm.
 - Versions order by `version.Compare`; two spellings NuGet treats as one version (the case of a label) are broken by the string, so the order is total as check 11 demands.
 - `Stored` lists every live version of the ID, listed or not, in the URL form: newest arrival first for a local repository (the version id grows with every insert), newest published first for a remote one (the version id breaks a tie). A remote repository lists the versions it has cached, as the packages API does (R-API-029: remote repositories contribute their cached versions only); the version list of the upstream is a cached document and not a row. A virtual repository stores nothing.
 - `Withheld` is empty: NuGet withholds no stored version. A removed version has no row but its tombstone (R-NUGET-006), and the replay of a restore reports the versions it would revive without touching them (Q-NUGET-10).
@@ -6790,6 +6795,41 @@ only left out: a missing picture says nothing a reader acts on.
 `nugetFacts` of [version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts). Tests:
 `TestR_NUGET_038_TheVersionPageOffersAnEmbeddedFileOnlyWithinItsLimits` (unit, milliseconds), `package-version.spec.ts` (web unit).
 
+### Q-NUGET-196 · The version page never links the licence to NuGet's deprecation notice
+
+Status: **Decided by the development agent** on 2026-12-15 (package SW-38) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: R-NUGET-038. A pack writes the legacy `licenseUrl` beside a `license` element (`LicenseMetadata.LicenseUrl` of NuGet.Packaging):
+NuGet's deprecation notice `https://aka.ms/deprecateLicenseUrl` for a licence file, `https://licenses.nuget.org/<expression>` for an
+expression. Both a pack and nuget.org's upload refuse any other address beside a licence. The view sent `licenseUrl` as stored, and the
+facts line links it before the licence file, so a reader of a package with a licence file followed **License** to the notice and never
+saw the file's link.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The view never sends the notice, and sends no address beside a licence file; beside an expression and alone it sends what the package wrote (chosen)** | The licence file is the licence and the page offers it itself (Q-NUGET-195); an expression keeps the licence service's page a pack wrote; one constant, no list of hosts | An expression beside an address no pack writes (a hand-built package) links that address |
+| (b) Drop only the notice | Smallest rule | A hand-built package's address beside a licence file still hides the file's link |
+| (c) Drop every address beside a `license` element; the page builds `https://licenses.nuget.org/<expression>` itself | What nuget.org shows | The page invents a link the package did not hold |
+
+**Choice:** (a). **Rationale:** the page links what the package holds as its licence; the notice is no licence in any package, so a
+package with nothing but the notice (which nuget.org refuses) shows none.
+
+| `license` | `licenseUrl` | The facts line |
+|---|---|---|
+| file | the notice or any address | **License file**, its text (Q-NUGET-195), or no link and the file named in Details |
+| expression | the notice | the expression, no link |
+| expression | another address (a pack's `https://licenses.nuget.org/MIT`) | the expression, linked to it |
+| none | the notice | nothing |
+| none | another address | **License**, linked to it |
+
+The documents a client reads are unchanged: the registration and the search send the package's `licenseUrl` except where they link a
+licence file within its limits (R-NUGET-024). NuGet's protocol makes `licenseUrl` optional and says nothing of its value
+([H-3704](#h-3704--a-client-is-linked-to-nugets-deprecation-notice-for-a-licence-file-quader-does-not-link)).
+
+**Applied in the spec:** R-NUGET-038, Q-NUGET-48. Code: `licenseAddress` of [view.go](../../../internal/formats/nuget/view.go). Tests:
+`TestR_NUGET_038_TheLicenceIsNeverLinkedToNuGetsDeprecationNotice` (unit, milliseconds).
+
 ## What this does not cover
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
@@ -6819,6 +6859,13 @@ The registration and the search link an icon and a license file when the `.nuspe
 its limits (1 MiB, PNG or JPEG by content, UTF-8 text) is known only when it is read (Q-NUGET-135), so a package whose icon is a GIF or
 larger than 1 MiB gets a link that answers 404, where R-NUGET-024 said the URL is not emitted. Live today; a client shows its default
 icon, as for a missing one.
+
+### H-3704 · A client is linked to NuGet's deprecation notice for a licence file Quader does not link
+
+The registration and the search replace a package's `licenseUrl` by the flat container's link only for a licence file within its limits
+(Q-NUGET-194). For one outside them, or of a version read before the check, they send what the pack wrote, NuGet's deprecation notice, and
+a client that shows `licenseUrl` links it. The version page shows no such link (Q-NUGET-196). Live today for such a version; no data
+leaves Quader. Which client shows it was not checked.
 
 ### H-1682 · No client that asks for the embedded files was run against them
 

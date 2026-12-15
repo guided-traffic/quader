@@ -20829,7 +20829,8 @@ export interface components {
              *       (names), `authors` (strings), `homepage`, `repositoryUrl` and `bugsUrl` (as the package declares them), `types`,
              *       `publisher` (`_npmUser`), and what Quader read of the tarball: `fileCount`, `unpackedSize`, `hasInstallScript`.
              *     - NuGet (formats/nuget.md Q-NUGET-48): `id` (the declared casing), `listed`, `title`, `summary`, `releaseNotes`,
-             *       `copyright`, `language`, `minClientVersion`, `licenseUrl`, `homepage` (the project URL), `repositoryUrl`, `authors`,
+             *       `copyright`, `language`, `minClientVersion`, `licenseUrl` (never NuGet's deprecation notice, none beside a licence
+             *       file, Q-NUGET-196), `homepage` (the project URL), `repositoryUrl`, `authors`,
              *       `tags`, `dependencyGroups` (`targetFramework` and `dependencies` of `id` and `range`), `packageTypes`,
              *       `requireLicenseAcceptance`, `developmentDependency`; `kind` (`dotnet-tool`, `template`, `msbuild-sdk`; absent for a
              *       library, R-NUGET-037), `repositoryType`, `repositoryBranch`, `repositoryCommit`, `licenseFile` (the path of a licence

@@ -164,7 +164,7 @@ import { debUpload } from './deb-upload';
 import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { managePanels } from './manage-panels';
 import { nugetReindex } from './nuget-reindex';
-import { nugetOutsideLimits } from './nuget-limits';
+import { nugetOutsideLimits, nugetPackedLicence } from './nuget-limits';
 import { npmReindex } from './npm-reindex';
 import { deleteRemoteCache, deleteRemoteCacheAlone, deleteRemoteCacheWellKnown } from './remote-cache';
 import { factsCollection, factsImage, factsNpm, factsNuget, factsNugetPlain, factsNugetTemplate, factsNugetTool } from './facts';
@@ -5592,6 +5592,9 @@ export const screens: readonly Screen[] = [
   // An icon and a licence file outside their limits (R-NUGET-038, Q-NUGET-195): no picture, no link, the licence file named in Details.
   { id: 'package-version-nuget-outside-limits', path: ver(O, nugetOutsideLimits, nugetOutsideLimits.version), kinds: ['plain'], de: true },
   { id: 'package-version-nuget-outside-limits-details', path: `${ver(O, nugetOutsideLimits, nugetOutsideLimits.version)}?tab=details`, kinds: ['plain'], de: true },
+  // A licence with the licenseUrl a pack writes beside it (Q-NUGET-196): the file's link and the expression's page, never NuGet's deprecation notice.
+  { id: 'package-version-nuget-licence-file-packed', path: ver(O, nugetPackedLicence, nugetPackedLicence.versions[0]), kinds: ['plain'] },
+  { id: 'package-version-nuget-licence-expression-packed', path: ver(O, nugetPackedLicence, nugetPackedLicence.versions[1]), kinds: ['plain'] },
   { id: 'package-version-oci-details', path: `${ver(P, factsImage, factsImage.tags[0])}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-deb-details', path: `${ver(O, docsDeb, docsDeb.version)}?tab=details`, kinds: ['plain'], de: true, expected: debRelationLookups },
   // A relation links only where a repository of the version holds the package (R-UI-221): a mixed group and a name held elsewhere.

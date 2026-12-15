@@ -16736,10 +16736,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-154 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+155 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 154 questions</summary>
+<summary>Q-NUGET: 155 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16897,6 +16897,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-193](spec/formats/nuget.md#q-nuget-193--a-version-copied-without-its-nuspec-gets-it-from-its-package-by-a-job) | A version copied without its `.nuspec` gets it from its package by a job | Decided by the development agent on 2026-12-14 (package M8-L3, H-3541 closed) | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
 | [Q-NUGET-194](spec/formats/nuget.md#q-nuget-194--the-reading-of-a-package-checks-the-limits-of-its-icon-and-its-license-file-and-the-documents-link-only-a-file-within-them) | The reading of a package checks the limits of its icon and its license file, and the documents link only a file within them | Decided by the development agent on 2026-12-15 (package SW-11, H-1681 closed) | (a). | — |
 | [Q-NUGET-195](spec/formats/nuget.md#q-nuget-195--the-version-page-offers-the-icon-and-the-licence-file-by-the-verdict-the-documents-link-by) | The version page offers the icon and the licence file by the verdict the documents link by | Decided by the development agent on 2026-12-15 (package SW-27) | (a). | — |
+| [Q-NUGET-196](spec/formats/nuget.md#q-nuget-196--the-version-page-never-links-the-licence-to-nugets-deprecation-notice) | The version page never links the licence to NuGet's deprecation notice | Decided by the development agent on 2026-12-15 (package SW-38) | (a). | — |
 
 </details>
 
