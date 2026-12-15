@@ -69,7 +69,7 @@ import {
               <quader-no-value />
             }
           </td>
-          <td class="numeric">{{ r.marks | number }}</td>
+          <td class="num">{{ r.marks | number }}</td>
         </tr>
       }
     </quader-data-table>

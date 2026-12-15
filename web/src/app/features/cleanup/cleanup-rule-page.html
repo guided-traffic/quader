@@ -135,7 +135,7 @@
                   @if (unit() !== 'file') {
                     <td translate="no">{{ itemVersion(i) }}</td>
                   }
-                  <td class="numeric">{{ size(i.sizeBytes) }}</td>
+                  <td class="num">{{ size(i.sizeBytes) }}</td>
                   <td><time [attr.datetime]="i.createdAt">{{ i.createdAt | time: 'stamp' }}</time></td>
                   <td>
                     @if (i.lastDownloadedAt; as at) {
