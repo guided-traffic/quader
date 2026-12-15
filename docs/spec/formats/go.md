@@ -852,7 +852,9 @@ The format implements `Exposure()` (R-EP-018), so its repositories can be served
 
 Acceptance criteria:
 
-- Unit (`go`): the range grammar's edges (`>=v1.2.0 <v2.0.0`, `>=1.2.0`, two spaces, 257 bytes). Integration (`golocal`): an endpoint
+- Unit (`go`): the range grammar's edges (`>=v1.2.0 <v2.0.0`, `>=1.2.0`, two spaces, 257 bytes); per class, `@v/list` on an endpoint whose
+  view admits `v1.0.0` names it alone, in a local repository, a remote's upstream list and a virtual repository's merged list
+  (`TestR_GO_021_ALocalListNamesOnlyWhatTheEndpointExposes`, `…ARemote…`, `…AVirtual…`). Integration (`golocal`): an endpoint
   whose rule admits `>=v1.1.0` lists `v1.1.0` and not `v1.0.0`, answers `@latest` with `v1.1.0` and `404` for `v1.0.0.zip`, `.mod` and
   `.info`.
 

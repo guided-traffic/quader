@@ -196,22 +196,23 @@ registry.
 
 Stage: the document handlers of the remote and virtual classes of every format (R-EP-018).
 
-Dormant for every format today:
+Dormant: every format that declares an exposure adapter filters the documents of each class it serves:
 
 | Format | On an endpoint with exposure rules |
 |---|---|
 | npm | local, remote and virtual handlers filter (`exposeRows`, `exposedDocument`; the R-EP-012 fixture of a virtual repository with a remote member) |
 | NuGet | documents and search filter by the endpoint's view ([documents.go](../../internal/formats/nuget/documents.go), [search_virtual.go](../../internal/formats/nuget/search_virtual.go), [R-NUGET-034](../spec/formats/nuget.md#r-nuget-034--nuget-documents-on-an-endpoint-with-exposure-rules)) |
 | Maven | local, remote and virtual documents filter by the request's view (`visible`, `readableVersions`, `remotePlugins`; [R-MVN-024](../spec/formats/maven.md#r-mvn-024--exposure)) |
+| Go | every list of every class goes through `readable` of [filter.go](../../internal/formats/go/filter.go), a virtual's on the request made for each member ([R-GO-021](../spec/formats/go.md#r-go-021--endpoint-exposure); one unit test per class) |
+| OCI | the tags list of every class asks the decision point per tag and `exposedMask` for an attachment tag; the referrers list, a manifest by digest and a blob ask `hiddenDigest` ([R-OCI-057](../spec/formats/oci.md#r-oci-057--the-exposure-rules-of-the-format); one unit test per class) |
 | generic, ClamAV | no documents |
-| OCI, Debian, Ansible | no exposure adapter: their repositories are hidden, and a rule that names one is refused (`format_not_exposable`) |
+| PyPI, Helm, Hugging Face, Terraform, Ollama, Debian, Ansible | no exposure adapter: their repositories are hidden, and a rule that names one is refused (`format_not_exposable`) |
 
-Live for the first format that declares an adapter and serves a merged document. The filter is the format's call: nothing in the core stops a handler that serves a merged or rewritten
-document on an endpoint with rules without calling the format's own filter with `rq.Endpoint.Exposure`, and the ceiling, which decided the
-package, would let every version of that document through to the listing. Downloads stay bound by the ceiling. Subject: the version
-list of every exposed package of such a class. What makes it real: a remote or virtual document handler without the call; the
-checklist in [developer/endpoints.md](../developer/endpoints.md#extension-checklists) and a test on the R-EP-012 fixture per class
-are the guard.
+The filter is the format's call: nothing in the core stops a handler that serves a merged or rewritten document on an endpoint with rules
+without calling the format's own filter with `rq.Endpoint.Exposure`, and the ceiling, which decided the package, would let every version of
+that document through to the listing. Downloads stay bound by the ceiling. Subject: the version list of every exposed package of such a
+class. What makes it real: a new document handler, or a new format with an adapter, without the call; the checklist in
+[developer/endpoints.md](../developer/endpoints.md#extension-checklists) and a test per class are the guard.
 
 ### H-345 · The rank of a NuGet search result can follow the ID casing of a hidden version
 

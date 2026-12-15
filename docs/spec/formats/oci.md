@@ -6,8 +6,7 @@ Podman as tested clients; what stays is in [Deferred](#deferred) and in [What th
 The part [Model artifacts](#model-artifacts) (FULL.md block L4) is built: Docker models, ModelPacks, KitOps ModelKits and ORAS
 artifacts known as what they are, a model's facts, files and clients, and its layers up to 150 GiB. The part
 [F4's rest and F5](#f4s-rest-and-f5) (R-OCI-053 to R-OCI-060: build caches, WebAssembly, attachment tags, foreign layers, exposure rules,
-a tag's earlier images, copying an image, and Helm charts as OCI artifacts) is specified; built are build caches in both of BuildKit's
-forms (R-OCI-053), WebAssembly components and modules with `wkg` (R-OCI-054) and foreign layers by their media type (R-OCI-056)
+a tag's earlier images, copying an image, and Helm charts as OCI artifacts) is built.
 
 This page specifies how Quader serves container images: the OCI distribution API under `/v2/` for local, remote and virtual
 repositories of the format `oci`, which serves Docker image manifests and OCI manifests alike; the registry's token service and
@@ -2295,8 +2294,8 @@ passes once on its dispatch.
 
 ## F4's rest and F5
 
-Status: specified on 2026-12-12; built: R-OCI-053's index form and R-OCI-056 (OC-1), R-OCI-055 (OC-2), R-OCI-053 and R-OCI-054 (OC-3); the rest is the packages of
-[oci-plan.md](../../projektplan/plans/oci-plan.md). What FULL.md's F4 and F5
+Status: specified on 2026-12-12; built: R-OCI-053's index form and R-OCI-056 (OC-1), R-OCI-055 (OC-2), R-OCI-053 and R-OCI-054 (OC-3),
+R-OCI-057 to R-OCI-060 (OC-P1 and OC-4 to OC-9, each with its status line). What FULL.md's F4 and F5
 still name, read on 2026-12-12 from each client's sources [V-live] and against the code [V]:
 
 | Client or topic | What it does on the wire | What Quader does today | Requirement |
@@ -2532,7 +2531,9 @@ flowchart LR
 
 Acceptance criteria: unit (`internal/formats/oci`, milliseconds): the range grammar, `InRange` and `Prerelease` over a table of tags; the
 exposed set of a fixture graph (an index of two platforms, a referrer, a `.sig` tag) and its rendition
-(`TestR_OCI_057_RangeGrammar`, `TestR_OCI_057_InRangeAndPrerelease`, `TestR_OCI_057_ReachOfAFixtureGraph`). The kit's exposure check
+(`TestR_OCI_057_RangeGrammar`, `TestR_OCI_057_InRangeAndPrerelease`, `TestR_OCI_057_ReachOfAFixtureGraph`); per class, a tags list on an
+endpoint with rules leaves out the `.sig` tag of a version the view refuses, in a local repository, a remote's stored list and a virtual
+repository over a remote member (`TestR_OCI_057_ALocalTagsListNamesOnlyWhatTheEndpointExposes`, `…ARemote…`, `…AVirtual…`). The kit's exposure check
 ([architecture.md](../architecture.md) R-ARCH-010 check 29) over OCI's fixture. Integration (area `oci`, under a second): an endpoint whose
 rule on `oci-local` sets `versions.range` `>=1.0 <2`, with `expo/app:1.0`, `2.0`, a referrer of `1.0` and a `.sig` tag of `2.0`: the tags
 list names `1.0` alone; `2.0` by tag and by digest, its `.sig` tag and its layer answer 404 `MANIFEST_UNKNOWN` and `BLOB_UNKNOWN`; `1.0`,
@@ -6277,8 +6278,9 @@ when each batch begins (an active principal, its groups then, a credential nobod
 the batch for `delete` on that, on the authorization index installed at that moment; the first refusal, and a withdrawn principal or
 credential, fail the job with the 403 or the 401 a request would get ([storage.md](../storage.md) Q-STOR-190,
 [authorization.md](../authorization.md) Q-AUTHZ-260). What remains is a removal that has no subject: a retention run or a purge removes
-by policy, and the cascade of the OCI hook (a removed manifest takes its tags and referrers) is not decided for anyone. Dormant: no
-retention run reaches the OCI hook today, and when one does it acts as the system, not as a caller whose grant could be exceeded.
+by policy, and the cascade of the OCI hook (a removed manifest takes its tags and referrers) is not decided for anyone. Live, and by
+design: the untagged retention of `oci-sweep` removes manifests with their cascade, and a cleanup rule removes tags through the item
+store (`RemoveIn` of [run.go](../../../internal/cleanup/run.go)), both as the system actor, which has no grant a cascade could exceed.
 
 ### H-828 · The tags a remote lists are the tags its cache holds, not the tags its upstream has
 
