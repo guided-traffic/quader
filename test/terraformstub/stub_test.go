@@ -210,7 +210,8 @@ func TestR_TF_014_TheStubCountsAndChangesWhatItLists(t *testing.T) {
 }
 
 // TestR_TF_017_TheStubsModuleLocationLeadsToItsArchive: the module protocol answers 204 with a Git location pinned to a commit on the
-// GitHub host, which redirects to the codeload route that serves the archive with one top directory (for TF-7's translation).
+// GitHub host, which redirects to the codeload route that serves the archive with one top directory (for TF-7's translation); a version
+// the upstream removed answers 404 in both.
 func TestR_TF_017_TheStubsModuleLocationLeadsToItsArchive(t *testing.T) {
 	h := start(t)
 	status, _, body := h.get(h.run.URL + "/v1/modules/acme/network/aws/versions")
@@ -243,10 +244,23 @@ func TestR_TF_017_TheStubsModuleLocationLeadsToItsArchive(t *testing.T) {
 	if status != http.StatusNoContent || !strings.HasPrefix(loc, prefix) || len(loc) != len(prefix)+40 {
 		t.Fatalf("module download of a subdirectory: %d %q", status, loc)
 	}
-	status, _, archive = h.get(h.run.CodeloadURL + "/acme/terraform-aws-platform/tar.gz/" + strings.TrimPrefix(loc, prefix))
+	codeload := h.run.CodeloadURL + "/acme/terraform-aws-platform/tar.gz/" + strings.TrimPrefix(loc, prefix)
+	status, _, archive = h.get(codeload)
 	names, err := tarNames(archive)
 	if status != http.StatusOK || err != nil || !slices.Contains(names, SubnetDir+"/main.tf") || !slices.Contains(names, "modules/shared/main.tf") {
 		t.Fatalf("codeload of a subdirectory's repository: %d %v %v", status, names, err)
+	}
+	// A dropped module version answers 404 in its download answer and its archive.
+	if err := h.stub.DropModuleVersion("acme/subnet/aws", "2.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range []string{h.run.URL + "/v1/modules/acme/subnet/aws/2.0.0/download", codeload} {
+		if status, _, _ := h.get(u); status != http.StatusNotFound {
+			t.Errorf("%s of a dropped version: %d, want 404", u, status)
+		}
+	}
+	if err := h.stub.DropModuleVersion("acme/subnet/aws", "2.0.0"); err == nil {
+		t.Error("dropping a version twice succeeded")
 	}
 }
 

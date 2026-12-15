@@ -208,7 +208,7 @@ What `terraform`, `tofu`, a token and the storage see of a Terraform repository 
 | Package name | `<ns>/<name>/<system>` in lower case; namespace and name `[0-9A-Za-z]` with `-` and `_` inside, 1 to 64; system `[0-9a-z]{1,64}` | yes |
 | Version | semantic versioning 2.0.0 without build metadata; a leading `v` of an upload is dropped | yes |
 | Stored path | `modules/<ns>/<name>/<system>/<version>/archive.<tar.gz\|zip>` (lower case) | yes |
-| Item properties | `terraform.kind`, `terraform.namespace`, `terraform.name`, `terraform.system`, `terraform.archive` | yes |
+| Item properties | `terraform.kind`, `terraform.namespace`, `terraform.name`, `terraform.system`, `terraform.archive`; a remote's archive of a GitHub source also `terraform.subdirectory` (`""` at the repository's root, Q-TF-99) | yes |
 | Token variable | `TF_TOKEN_<host>`: the bound host in ASCII (punycode), lower case, `.` as `_`, `-` as `__`; none for a host with a port (`formats.HostVariable`, the template function `hostvar`) | yes |
 | Files the setup writes | `~/.terraformrc` (Terraform) and `~/.tofurc` (OpenTofu): a `credentials "<bound host>"` block the shell appends with the token expanded, after `chmod 600` | yes |
 | Snippet ids | `<client>.configure.token-env`, `.configure.token-env-powershell`, `.configure.token-env-cmd`, `<client>.configure.login`, `terraform.configure.terraformrc`, `tofu.configure.tofurc`, `<client>.install.module`, `<client>.install.provider`, `<client>.install.init`, `<client>.install.unbound` (a repository bound to no host), `<client>.publish.module`, `<client>.publish.provider`; on a provider version's page `<client>.install.required-providers` and `<client>.install.provider-unbound` (the kind `provider`); `<client>` is `terraform` or `tofu` | yes |

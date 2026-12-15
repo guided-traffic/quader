@@ -964,9 +964,11 @@ Status: **Built** (TF-7; a location with a subdirectory FC-27).
   it does without Quader. Stored, it is a generic version of the remote with
   the archive as its lead and the format's rows (`tf_versions`, `tf_files`, the README and the views read at the module's own directory,
   R-TF-022, [Q-TF-89](#q-tf-89--a-remotes-module-of-a-subdirectory-is-documented-from-its-own-directory)), served from the store from
-  then on, and the download answer
-  of a version the remote holds names it, with the subdirectory of the stored download answer read from the cache, without asking the
-  upstream; only a held version whose download answer is no longer stored asks for it, so the subdirectory is never guessed
+  then on. The fill records the module's subdirectory on the archive as its property `terraform.subdirectory` (`""` at the repository's
+  root), and the download answer of a version the remote holds names the archive with it, without the stored download answer and
+  without the upstream, so a version the upstream removed installs as before
+  ([Q-TF-99](#q-tf-99--a-held-module-archive-carries-its-subdirectory)). An archive whose fill did not know the subdirectory reads it
+  from the stored download answer and, when none is stored, asks the upstream for it, so it is never guessed
   ([Q-TF-62](#q-tf-62--the-download-answer-is-stored-as-a-document-of-its-own-and-a-held-archive-needs-no-upstream)). Nothing announces a
   digest of a module, so none binds the fetch (H-2965), and a remote whose `integrity.checksumPolicy` is `require` refuses every module
   archive ([Q-TF-63](#q-tf-63--checksumpolicy-require-refuses-a-module-archive)).
@@ -2154,7 +2156,8 @@ The registry.terraform.io answer is a `204` whose location is a header; the remo
 | (a) `AcceptResponse` turns either answer into `{"location":…}`, stored at `modules/<ns>/<name>/<system>/<version>/location` and revalidated as metadata; a version whose archive the remote holds is answered from the store (chosen) | One document per version; the version route stays volatile | Small | Both registries' forms are one stored shape; an install of a held version works with the upstream down | A passed-through location is served from the stored answer for the metadata period (H-3046) |
 | (b) Ask the upstream on every download answer | No stored answer | None | A signed location is always fresh | Every `init` needs the upstream; nothing is served offline |
 
-**Choice:** (a).
+**Choice:** (a). Since LO-2 (2026-12-15) a held archive also needs no stored answer: its subdirectory is a property of the archive
+([Q-TF-99](#q-tf-99--a-held-module-archive-carries-its-subdirectory)).
 
 **Applied in the spec:** R-TF-017.
 
@@ -2529,8 +2532,8 @@ Status: **Decided by the development agent** (FC-28) — selected from the optio
 | (b) Read the README at the root, as before | No change | None | Simple | The monorepo's text shown as the module's (H-3632) |
 | (c) Store every README and pick at the read | The view decides | A view per directory | Changes nothing at the fill | The read must know the answer; a list shows the wrong one until it does |
 
-**Choice:** (a). The upstream is asked for a held version's answer only where it is no longer stored, by the download and the fill alike
-(Q-TF-62); H-3632 is closed. **Applied in the spec:** R-TF-017, R-TF-022.
+**Choice:** (a). The fill records the root it read on the archive, which the download answer of the held version reads
+([Q-TF-99](#q-tf-99--a-held-module-archive-carries-its-subdirectory)); H-3632 is closed. **Applied in the spec:** R-TF-017, R-TF-022.
 
 ### Q-TF-90 · The HCL read is bounded, reads the roots' .tf files and evaluates nothing
 
@@ -2653,6 +2656,24 @@ owner objects. Built before (R-TF-023): the documentation is read from the membe
 | (b) The first member that holds a set of the version | A second lookup | A query per member | More versions show documentation | A local provider shows the documentation of another provider of the same name and version |
 
 **Choice:** (a). **Applied in the spec:** R-TF-024, R-TF-020.
+
+### Q-TF-99 · A held module archive carries its subdirectory
+
+Status: **Decided by the development agent on 2026-12-15**, building package LO-2 — selected from the options below; it stands until the
+owner objects.
+
+The subdirectory of a remote's module (`//<dir>` of its location) lived only in the stored download answer. With that answer purged and
+the version removed upstream, the download answer of a held version asked the upstream, got `404` and failed, though the archive and
+its README were stored.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The fill writes `terraform.subdirectory` on the archive, a file property of the format's reserved namespace (`""` at the root); the held version's download answer reads it (chosen) | One property per archive, one indexed read per download answer of a held version | No migration | The archive and the subdirectory it was read at are stored together; a client cannot write the namespace (R-STOR-020) | An archive whose fill did not know the subdirectory carries none and still needs the answer |
+| (b) A column of `tf_files` | The row carries it | A migration, the copy and the reindex carry it | Typed | More code for one value of the remote's archives |
+| (c) Keep the stored download answer for as long as the archive is held | The purge spares it | An exception in the engine's purge | No new value | One format's rule in the shared cache; a purge that empties a cache would not |
+
+**Choice:** (a). The value is read back through the grammar of a translated location; one outside it counts as none. **Applied in the
+spec:** R-TF-017.
 
 ## What this does not cover
 

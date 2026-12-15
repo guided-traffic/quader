@@ -18548,10 +18548,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-70 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+71 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 70 questions</summary>
+<summary>Q-TF: 71 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18625,6 +18625,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-96](spec/formats/terraform.md#q-tf-96--the-whole-set-in-one-job-after-the-first-zip-one-request-at-a-time-resumed-from-the-pages-it-holds) | The whole set in one job after the first zip, one request at a time, resumed from the pages it holds | Decided by the development agent on 2026-12-14 | (a) A job of the queue `index` after a version's zip is stored: the index, then every page in order, one request at a time and 50 ms apart, through the remote's background requests; pages written in batches of 50, an attempt resumed from the pages held | — |
 | [Q-TF-97](spec/formats/terraform.md#q-tf-97--registryterraformios-page-list-pages-by-number-without-links) | registry.terraform.io's page list pages by number, without links | Decided by the development agent on 2026-12-14 | (a) Record the fact; no reader | — |
 | [Q-TF-98](spec/formats/terraform.md#q-tf-98--a-virtual-repositorys-set-is-the-one-of-the-member-its-route-takes) | A virtual repository's set is the one of the member its route takes | Decided by the development agent on 2026-12-14 | (a) The member its route takes for the version, as for the files (R-TF-020); a local member that holds the version without a set shows none | — |
+| [Q-TF-99](spec/formats/terraform.md#q-tf-99--a-held-module-archive-carries-its-subdirectory) | A held module archive carries its subdirectory | Decided by the development agent on 2026-12-15 | (a) The fill writes `terraform.subdirectory` on the archive, a file property of the format's reserved namespace (`""` at the root); the held version's download answer reads it | — |
 
 </details>
 

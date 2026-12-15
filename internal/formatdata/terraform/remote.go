@@ -175,3 +175,17 @@ func PurgeRemoteCaches(ctx context.Context, db meta.Runner, erase EraseFunc) err
 	}
 	return nil
 }
+
+// ModuleSubdirectory implements the remote part of the port (Q-TF-99): the property the fill of a remote's module archive recorded on its
+// item; found is false when it carries none or, which no fill writes, more than one value.
+func (s *Store) ModuleSubdirectory(ctx context.Context, itemID int64) (string, bool, error) {
+	var vs []string
+	err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
+		vs, err = qs.TerraformItemProperty(ctx, q.TerraformItemPropertyParams{ItemID: itemID, Key: rows.PropertySubdirectory})
+		return err
+	})
+	if err != nil || len(vs) != 1 {
+		return "", false, err
+	}
+	return vs[0], true, nil
+}

@@ -112,13 +112,23 @@ func (f Format) remoteModuleDownload(ctx context.Context, rq *formats.Request, w
 }
 
 // remoteModuleLocation is the location a remote answers for a module version: Quader's archive when it holds it or can fetch it from
-// GitHub, with the subdirectory of the version's download answer, else the upstream's location unchanged. A held version reads the
-// stored download answer without asking the upstream (Q-TF-62); only when none is stored is the upstream asked, so that the subdirectory
-// of a module is never guessed.
+// GitHub, with the module's subdirectory, else the upstream's location unchanged. A held version names the subdirectory its fill recorded
+// on the archive, without the stored download answer and without the upstream (Q-TF-99), so it is served after the upstream removed it.
+// An archive whose fill did not know the subdirectory reads it from the stored download answer (Q-TF-62), and only when none is stored
+// asks the upstream, so that the subdirectory of a module is never guessed.
 func remoteModuleLocation(ctx context.Context, rq *formats.Request, pkg, ver string) (string, error) {
-	held, err := holdsArchive(ctx, rq, pkg, ver)
+	archive, held, err := heldArchive(ctx, rq, pkg, ver)
 	if err != nil {
 		return "", err
+	}
+	if held {
+		dir, found, err := recordedSubdirectory(ctx, rq, archive.ItemID)
+		if err != nil {
+			return "", err
+		}
+		if found {
+			return archiveAddress(rq, pkg, ver, dir)
+		}
 	}
 	var raw []byte
 	if held {
@@ -139,27 +149,44 @@ func remoteModuleLocation(ctx context.Context, rq *formats.Request, pkg, ver str
 	if !ok && !held {
 		return loc, nil
 	}
-	addr, err := rq.Host.DownloadGrants().URL(rq, rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, ArchiveTarGz)))
-	return withDirectory(addr, g.Dir), err
+	return archiveAddress(rq, pkg, ver, g.Dir)
 }
 
-// holdsArchive reports whether the remote holds the archive of a module version.
-func holdsArchive(ctx context.Context, rq *formats.Request, pkg, ver string) (bool, error) {
-	held, err := heldOf(ctx, rq, pkg)
+// recordedSubdirectory is the subdirectory the fill recorded on a held archive (rows.PropertySubdirectory); one outside the grammar of a
+// translated location counts as none.
+func recordedSubdirectory(ctx context.Context, rq *formats.Request, itemID int64) (string, bool, error) {
+	st, err := hostPort(rq.Host)
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
-	for _, v := range held {
+	dir, found, err := st.ModuleSubdirectory(ctx, itemID)
+	return dir, err == nil && found && (dir == "" || validDirectory(dir)), err
+}
+
+// archiveAddress is Quader's address of a module version's archive with the grant of the request's token, and the module's subdirectory
+// as "//<dir>".
+func archiveAddress(rq *formats.Request, pkg, ver, dir string) (string, error) {
+	addr, err := rq.Host.DownloadGrants().URL(rq, rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, ArchiveTarGz)))
+	return withDirectory(addr, dir), err
+}
+
+// heldArchive is the stored archive of a module version the remote holds; held is false when it holds none.
+func heldArchive(ctx context.Context, rq *formats.Request, pkg, ver string) (archive rows.File, held bool, err error) {
+	vs, err := heldOf(ctx, rq, pkg)
+	if err != nil {
+		return rows.File{}, false, err
+	}
+	for _, v := range vs {
 		if v.Version != ver || v.Kind != rows.KindModule {
 			continue
 		}
 		for _, fl := range v.Files {
 			if fl.Name == archiveFile(ArchiveTarGz) {
-				return true, nil
+				return fl, true, nil
 			}
 		}
 	}
-	return false, nil
+	return rows.File{}, false, nil
 }
 
 // remoteArchive is GET and HEAD v1/modules/<ns>/<name>/<system>/<version>/archive.tar.gz of a remote (R-TF-017, H-2965): the

@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/terraform/moduledoc"
+	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
@@ -260,7 +261,8 @@ type remoteModuleArchive struct {
 // or a directory with a relative name inside the archive, the format's bounds). The archive is the rewrite of the upstream's
 // (acceptGitHubArchive), whose top directory is gone, so no configuration file is required at its root: the archive is the whole
 // repository, and the module's root is the subdirectory the version's download answer names, the repository's root without one. What
-// the module documents is read at that root (R-TF-022, Q-TF-89). A refusal is 502 naming the rule, and nothing is stored.
+// the module documents is read at that root (R-TF-022, Q-TF-89), and the root is recorded on the archive (rows.PropertySubdirectory,
+// Q-TF-99). A refusal is 502 naming the rule, and nothing is stored.
 func inspectRemoteModule(ctx context.Context, rc formats.RemoteContext, sp formats.Spooled, l formats.Limits, p formats.Path) (*formats.Inspection, error) {
 	s, _ := ParsePath(p.Path)
 	m, _ := SplitPackage(s.Package)
@@ -283,10 +285,12 @@ func inspectRemoteModule(ctx context.Context, rc formats.RemoteContext, sp forma
 		return nil, refusedArchive(p, err)
 	}
 	a := &remoteModuleArchive{module: m, version: s.Version}
+	props := properties(m, ArchiveTarGz)
 	if doc != nil {
 		a.doc = doc.Module()
+		props[rows.PropertySubdirectory] = root
 	}
-	return &formats.Inspection{Package: s.Package, Version: s.Version, Properties: properties(m, ArchiveTarGz), Payload: a}, nil
+	return &formats.Inspection{Package: s.Package, Version: s.Version, Properties: props, Payload: a}, nil
 }
 
 // remoteModuleRoot is the module's root in the stored archive of a remote's module version (Q-TF-89): the subdirectory of the GitHub

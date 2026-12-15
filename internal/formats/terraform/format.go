@@ -22,6 +22,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/terraform/moduledoc"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
+
+	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 )
 
 // ID is the format name.
@@ -143,8 +145,9 @@ func (Format) Descriptor() formats.Descriptor {
 			{ID: ClientTofu, DisplayName: "OpenTofu"},
 		},
 		PropertyPrefix: "terraform.",
-		// A provider zip's platform and h1: hash are its own; the version shows kind, namespace and type (Q-UI-2065).
-		FileProperties: []string{"terraform.arch", "terraform.h1", "terraform.os"},
+		// A provider zip's platform and h1: hash, and the subdirectory of a remote's module archive, are the file's own; the version shows
+		// kind, namespace and type (Q-UI-2065, Q-TF-99).
+		FileProperties: []string{"terraform.arch", "terraform.h1", "terraform.os", rows.PropertySubdirectory},
 		DataPort:       reflect.TypeFor[Store](),
 		// A fetch of a version is the fetch of its archive (R-API-079); the version list and the download answer are documents.
 		VersionFetch: formats.FetchLeadFile,

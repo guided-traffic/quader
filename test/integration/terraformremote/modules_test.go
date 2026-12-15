@@ -209,8 +209,9 @@ func refusedArchive(t *testing.T, e *modEnv, repo string) {
 // subdirectory: the stub's acme/subnet/aws lies in modules/subnet of its repository, and its location names it after "//". The download
 // answer is Quader's archive with "//modules/subnet" before the grant, as go-getter reads it; the client fetches the archive without the
 // subdirectory, which holds the whole repository (the module and the sibling it sources) without GitHub's top directory, fetched from the
-// codeload host once; a held version is answered with the subdirectory without asking the upstream (R-TF-017, Q-TF-60, Q-TF-62). The
-// version's README is the subdirectory's, not the repository's at the archive's root (R-TF-022, Q-TF-89).
+// codeload host once; a held version is answered with the subdirectory without asking the upstream, also after the upstream removed it
+// and its stored download answer was purged (R-TF-017, Q-TF-60, Q-TF-62, Q-TF-99). The version's README is the subdirectory's, not the
+// repository's at the archive's root (R-TF-022, Q-TF-89).
 func subdirectory(t *testing.T, e *modEnv, repo string) {
 	e.t = t
 	e.stub.Reset()
@@ -251,6 +252,28 @@ func subdirectory(t *testing.T, e *modEnv, repo string) {
 	}
 	if n := e.stub.Counts().OfKind(terraformstub.KindModuleDownload, ""); n != before {
 		t.Errorf("the download answer of a held version asked the upstream (%d requests, %d before)", n, before)
+	}
+	// The fill recorded the subdirectory on the archive. The upstream removes the version and the stored download answer is purged: the
+	// held version is answered with that subdirectory and its README without the upstream, whose answer is now a 404 (Q-TF-99).
+	id := e.repoID(repo)
+	if dir := e.st.Text(`SELECT p.value FROM item_properties p JOIN items i ON i.id = p.item_id
+	                      WHERE i.repo_id = $1 AND i.path = $2 AND p.key = 'terraform.subdirectory'`,
+		id, "modules/"+subnet+"/2.0.0/archive.tar.gz"); dir != terraformstub.SubnetDir {
+		t.Errorf("the archive's terraform.subdirectory: %q, want %q", dir, terraformstub.SubnetDir)
+	}
+	if err := e.stub.DropModuleVersion(subnet, "2.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	e.st.Exec(`DELETE FROM remote_cache_entries WHERE repo_id = $1 AND path = $2`, id, "modules/"+subnet+"/2.0.0/location")
+	if dir, _ := answer(); dir != terraformstub.SubnetDir {
+		t.Errorf("the subdirectory of a held version the upstream removed: %q", dir)
+	}
+	if n := e.stub.Counts().OfKind(terraformstub.KindModuleDownload, ""); n != before {
+		t.Errorf("the download answer of a held version without its stored answer asked the upstream (%d requests, %d before)", n, before)
+	}
+	readme = e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("terraform", subnet))+"/versions/2.0.0/readme", e.admin, nil)
+	if html, _ := readme.JSON(t)["html"].(string); readme.Status != http.StatusOK || !strings.Contains(html, "Release 2.0.0 of a fixture") {
+		t.Errorf("the README of a held version the upstream removed: %d %s", readme.Status, readme.Body)
 	}
 }
 

@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -389,6 +390,13 @@ func (h *Host) Format() formats.Format { return h.f }
 
 // Repo returns the addressed repository as the format sees it.
 func (h *Host) Repo() *repository.Repository { return h.repo }
+
+// ItemProperties returns a copy of the namespaced properties a storage hook set on the item id (SetProperties); nil for none.
+func (h *Host) ItemProperties(id int64) map[string]string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return maps.Clone(h.props[id])
+}
 
 // Ref returns the addressed repository as a hook meets it.
 func (h *Host) Ref() formats.RepoRef { return h.ref }

@@ -49,3 +49,7 @@ SELECT e.blob_sha256, b.size
   FROM remote_cache_entries e
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata';
+
+-- name: TerraformItemProperty :many
+-- The values of one property of an item (Q-TF-99): the subdirectory a remote's fill recorded on a module archive. No row: none.
+SELECT value FROM item_properties WHERE item_id = sqlc.arg(item_id)::bigint AND key = sqlc.arg(key)::text ORDER BY value LIMIT 2;

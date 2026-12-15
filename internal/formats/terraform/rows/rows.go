@@ -21,6 +21,11 @@ const (
 	KindProvider = "provider"
 )
 
+// PropertySubdirectory is the property of a remote's module archive that names the module's subdirectory in it, "" for the repository's
+// root (Q-TF-99): the fill records it from the stored download answer, and the download answer of the held version reads it, so neither
+// that answer nor the upstream is needed once the archive is stored. An archive whose fill did not know the subdirectory carries none.
+const PropertySubdirectory = "terraform.subdirectory"
+
 // Version is the row of a stored version and its files.
 type Version struct {
 	RepoID int64

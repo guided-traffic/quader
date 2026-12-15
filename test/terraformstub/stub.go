@@ -227,6 +227,23 @@ func (s *Server) DropVersion(provider, ver string) error {
 	return fmt.Errorf("%s %s: %w", provider, ver, ErrUnknown)
 }
 
+// DropModuleVersion makes the upstream remove a version of a module (<namespace>/<name>/<system>): its list leaves it out, and its
+// download answer and its codeload archive answer 404 from now on.
+func (s *Server) DropModuleVersion(module, ver string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, m := range s.modules {
+		if m.path() != module || !slices.Contains(m.versions, ver) {
+			continue
+		}
+		n := *m
+		n.versions = slices.DeleteFunc(slices.Clone(m.versions), func(v string) bool { return v == ver })
+		s.modules[i] = &n
+		return nil
+	}
+	return fmt.Errorf("%s %s: %w", module, ver, ErrUnknown)
+}
+
 // lookup returns a provider and a version of it; v is nil for a version the provider does not list.
 func (s *Server) lookup(ns, typ, ver string) (*providerDef, *providerVersion) {
 	s.mu.Lock()

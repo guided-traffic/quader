@@ -199,8 +199,21 @@ func (s *storedRemote) Metadata(ctx context.Context, rq *formats.Request, p form
 	return d, err
 }
 
+// forget drops a stored document, as a purge of the remote's cache entry does.
+func (s *storedRemote) forget(path string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.stored, path)
+}
+
 // moduleRemoteHost is a remote repository over the fake upstream behind a store, with the grants of the routes' tests.
 func moduleRemoteHost(m *formattest.MemRemote, edit func(*formattest.HostOptions)) *formattest.Host {
+	h, _ := moduleRemoteStore(m, edit)
+	return h
+}
+
+// moduleRemoteStore is moduleRemoteHost with the store of the remote's documents.
+func moduleRemoteStore(m *formattest.MemRemote, edit func(*formattest.HostOptions)) (*formattest.Host, *storedRemote) {
 	o := hostOptions()
 	sr := &storedRemote{MemRemote: m, stored: map[string][]byte{}}
 	o.Class, o.RemoteURL, o.Remote, o.Grants = formats.Remote, upstreamOrigin+"/", sr, grantOf{}
@@ -216,7 +229,11 @@ func moduleRemoteHost(m *formattest.MemRemote, edit func(*formattest.HostOptions
 			return bytes.Clone(b), ok
 		}
 	}
-	return formattest.NewHost(Format{}, o)
+	h := formattest.NewHost(Format{}, o)
+	if mem, ok := o.Data.(*memStore); ok {
+		mem.itemProps = h.ItemProperties
+	}
+	return h, sr
 }
 
 // TestR_TF_017_TheLocationOfARemoteModule: a GitHub source at one ref, in go-getter's forced form or its shorthand, with or without a
@@ -443,9 +460,9 @@ func TestR_TF_017_TheModuleProtocolOfARemote(t *testing.T) {
 }
 
 // TestR_TF_017_AModuleOfASubdirectory: an upstream location with a subdirectory is fetched as the repository's archive at the ref and
-// answered as Quader's archive address with "//<dir>" before the grant; a held version is answered with the subdirectory of its stored
-// download answer without asking the upstream, and one whose answer is not stored asks the upstream for it rather than guess the
-// subdirectory (R-TF-017, Q-TF-60, Q-TF-62). Microseconds.
+// answered as Quader's archive address with "//<dir>" before the grant; a held version is answered with the subdirectory its fill
+// recorded without asking the upstream, and one whose fill found no stored answer, so recorded none, asks the upstream for it rather than
+// guess the subdirectory (R-TF-017, Q-TF-60, Q-TF-62, Q-TF-99). Microseconds.
 func TestR_TF_017_AModuleOfASubdirectory(t *testing.T) {
 	ctx := context.Background()
 	base := "v1/modules/" + moduleUpstreamPkg + "/"
@@ -479,7 +496,7 @@ func TestR_TF_017_AModuleOfASubdirectory(t *testing.T) {
 		t.Errorf("the download answer of a held version asked the upstream: %v", m.Asked()[asked:])
 	}
 
-	// The archive is held, its download answer was never stored: the upstream is asked for it.
+	// The archive is held, its download answer was never stored, so its fill recorded no subdirectory: the upstream is asked for it.
 	m = moduleUpstream()
 	m.Docs[location] = locationDoc("git::https://github.com/acme/terraform-aws-network.git//modules/vpc?ref=" + moduleCommit)
 	h = moduleRemoteHost(m, nil)
@@ -489,6 +506,39 @@ func TestR_TF_017_AModuleOfASubdirectory(t *testing.T) {
 	download(h, "of a held version without a stored download answer")
 	if !slices.Contains(m.Asked(), "metadata "+location) {
 		t.Errorf("the subdirectory was not read from the upstream: %v", m.Asked())
+	}
+}
+
+// TestR_TF_017_AHeldModuleVersionNeedsNoDownloadAnswer: the download answer of a version the remote holds names Quader's archive with the
+// subdirectory the fill recorded on it, also once the stored download answer is purged and the upstream removed the version, whose
+// answer is then a 404; a module at its repository's root is answered without one (R-TF-017, Q-TF-62, Q-TF-99). Milliseconds, an archive
+// of a few hundred bytes.
+func TestR_TF_017_AHeldModuleVersionNeedsNoDownloadAnswer(t *testing.T) {
+	ctx := context.Background()
+	base := "v1/modules/" + moduleUpstreamPkg + "/"
+	location := LocationPath(moduleUpstreamPkg, moduleGitHub)
+	archive := formattest.DefaultBaseURL + "/api/terraform/it/main/" + base + moduleGitHub + "/archive.tar.gz"
+	for _, tc := range []struct{ name, loc, want string }{
+		{"a module of a subdirectory", "github.com/acme/terraform-aws-network//modules/vpc?ref=" + moduleCommit, archive + "//modules/vpc?qdr_sig=test"},
+		{"a module at the repository's root", moduleGitHubLoc, archive + "?qdr_sig=test"},
+	} {
+		m := moduleUpstream()
+		m.Docs[location] = locationDoc(tc.loc)
+		h, sr := moduleRemoteStore(m, nil)
+		if r, _ := h.Serve(ctx, http.MethodGet, base+moduleGitHub+"/download", nil, false); r.Code != http.StatusNoContent {
+			t.Fatalf("%s: the first download answer: %d %s", tc.name, r.Code, r.Body)
+		}
+		if err := cacheModuleArchive(h); err != nil {
+			t.Fatalf("%s: store the archive: %v", tc.name, err)
+		}
+		m.Docs[VersionsDocumentPath(moduleUpstreamPkg)] = moduleVersionsDoc(modulePassed)
+		delete(m.Docs, location)
+		sr.forget(location)
+		r, _ := h.Serve(ctx, http.MethodGet, base+moduleGitHub+"/download", nil, false)
+		if r.Code != http.StatusNoContent || r.Header().Get("X-Terraform-Get") != tc.want {
+			t.Errorf("%s: the download answer of a held version without its stored answer: %d %q %s, want %q", tc.name, r.Code,
+				r.Header().Get("X-Terraform-Get"), r.Body, tc.want)
+		}
 	}
 }
 

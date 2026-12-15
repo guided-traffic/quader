@@ -346,8 +346,10 @@ download answer names where a version's source lies; Quader stores that answer a
 a subdirectory, is translated, and its `ref` must be a name codeload's path carries as it is (no `..`, no leading `-`, no escaped
 segment), so the codeload address is built from validated parts only and names no other host or path. The subdirectory never reaches
 codeload: it goes into Quader's answer, after the archive's path, and the client resolves it inside the archive it unpacked. Its grammar
-(plain segments, none `.` or `..`, no glob, no escape) keeps it inside that archive; a held version takes it from the stored download
-answer, never from a guess. The location is the upstream's
+(plain segments, none `.` or `..`, no glob, no escape) keeps it inside that archive. A held version takes it from the archive's property
+`terraform.subdirectory`, which the fill writes in the format's reserved namespace (a client's write answers `422 reserved_property`,
+R-STOR-020) and which is read back through the same grammar; an archive without it takes the stored download answer, never a guess
+([Q-TF-99](../spec/formats/terraform.md#q-tf-99--a-held-module-archive-carries-its-subdirectory)). The location is the upstream's
 word: a compromised or hostile upstream can name any GitHub repository, as it could for a client without Quader; Quader fetches from
 `codeload.github.com` only, and only where the remote's egress rules let it.
 
@@ -365,7 +367,8 @@ patterns) refuse a version or a module before the upstream is asked (Q-TF-64). O
 permissions alone, whatever the upstream allowed.
 
 **What the version's page shows.** The README and the submodules' and examples' views are read at the fill from the module's own root:
-the subdirectory the stored download answer names, which the fill reads from the remote's cache, never the archive's root of a monorepo
+the subdirectory the stored download answer names, which the fill reads from the remote's cache and records on the archive, never the
+archive's root of a monorepo
 ([Q-TF-89](../spec/formats/terraform.md#q-tf-89--a-remotes-module-of-a-subdirectory-is-documented-from-its-own-directory)). A fill
 whose stored answer cannot be read stores the version without them rather than guess (H-3632 closed on 2026-12-14). Every such text is
 wiki content (R-AUTHZ-034) and rendered as every README (R-UI-008).

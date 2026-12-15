@@ -42,6 +42,8 @@ type memStore struct {
 	// documents are a remote's stored documents by their paths (StoredDocument), and remoteDocs reads those of a remote engine's store.
 	documents  map[string][]byte
 	remoteDocs func(path string) ([]byte, bool)
+	// itemProps reads the properties a storage hook set on an item (ModuleSubdirectory); nil reads none.
+	itemProps func(id int64) map[string]string
 	// versionOf names the generic id and the repository's qualified name of a stored version for DocFind, which the kit's WikiSearch
 	// case binds to its host; nil finds nothing.
 	versionOf func(repoID int64, name, ver string) (id int64, repo string, ok bool)
@@ -539,6 +541,15 @@ func (m *memStore) Held(_ context.Context, repoID int64, name string) ([]rows.Ve
 	}
 	slices.SortFunc(out, func(a, b rows.Version) int { return bytes.Compare(b.SortKey, a.SortKey) })
 	return out, nil
+}
+
+// ModuleSubdirectory reads the property the fill set on the archive's item through the host's store.
+func (m *memStore) ModuleSubdirectory(_ context.Context, itemID int64) (string, bool, error) {
+	if m.itemProps == nil {
+		return "", false, nil
+	}
+	dir, ok := m.itemProps(itemID)[rows.PropertySubdirectory]
+	return dir, ok, nil
 }
 
 // RemoteSums reads what the twin was told of a remote's SHA256SUMS (sums, keyed by the stored path) beside the version's row.

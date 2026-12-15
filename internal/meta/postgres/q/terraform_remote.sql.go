@@ -74,6 +74,36 @@ func (q *Queries) TerraformHeld(ctx context.Context, arg TerraformHeldParams) ([
 	return items, nil
 }
 
+const terraformItemProperty = `-- name: TerraformItemProperty :many
+SELECT value FROM item_properties WHERE item_id = $1::bigint AND key = $2::text ORDER BY value LIMIT 2
+`
+
+type TerraformItemPropertyParams struct {
+	ItemID int64
+	Key    string
+}
+
+// The values of one property of an item (Q-TF-99): the subdirectory a remote's fill recorded on a module archive. No row: none.
+func (q *Queries) TerraformItemProperty(ctx context.Context, arg TerraformItemPropertyParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, terraformItemProperty, arg.ItemID, arg.Key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var value string
+		if err := rows.Scan(&value); err != nil {
+			return nil, err
+		}
+		items = append(items, value)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const terraformPurgeRemote = `-- name: TerraformPurgeRemote :execrows
 DELETE FROM tf_versions WHERE repo_id = $1::bigint
 `
