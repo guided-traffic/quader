@@ -5271,11 +5271,10 @@ at once).
 
 ### ADR-574 · A chart's files are kept in one replica cache by the archive's digest, which the OCI and the Helm data ports share
 
-**Status:** Superseded by [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) (2026-12-15:
-the text is kept with the chart's row; the cache `chart_files` and `internal/formatdata/chartfiles` are gone). It was decided by the
-development agent on 2026-12-14, building package SW-4
+**Status:** Decided by the development agent on 2026-12-14, building package SW-4
 ([Q-OCI-341](spec/formats/oci.md#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica),
-[Q-HELM-40](spec/formats/helm.md#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills)).
+[Q-HELM-40](spec/formats/helm.md#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills)); it stands until
+the owner objects.
 
 **Context.** A chart's version page, in an OCI repository (R-OCI-042) and in a Helm repository (R-HELM-021), inflated the chart's package
 on every view to find its README and values: a walk bounded by 256 MiB declared, about 76 ms of CPU for a crafted chart (H-2462). One
@@ -5289,7 +5288,8 @@ chart pushed to both formats is one blob.
   of the request's context is answered and not kept. An entry larger than the bytes is never kept.
 - `internal/cache` takes both bounds at once: an entry goes while either is crossed.
 
-**Consequences.** A chart is inflated once per replica until the cache lets it go (H-3677, closed by ADR-670).
+**Consequences.** A chart is inflated once per replica until the cache lets it go
+([H-3677](security/oci-image-facts.md#h-3677--a-reader-who-cycles-through-more-charts-than-a-replicas-cache-holds-inflates-one-per-view)).
 At its bound the cache holds 16 MiB of text and about 256 KiB of overhead per replica [I]. No change invalidates an entry: a digest names
 one content, and who may see it is decided on every view.
 
@@ -8439,10 +8439,9 @@ H-3544; [architecture.md](spec/architecture.md) R-ARCH-008; [api-and-ui.md](spec
 
 **Status:** Decided by the development agent on 2026-12-15 while building SW-9
 ([Q-PYPI-61](spec/formats/pypi.md#q-pypi-61--a-copy-out-of-a-remote-reads-the-upstreams-yank-from-the-page-it-renews-at-the-copy),
-[Q-PYPI-62](spec/formats/pypi.md#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored),
-[Q-PYPI-64](spec/formats/pypi.md#q-pypi-64--a-copy-out-of-a-remote-refuses-a-release-whose-page-the-upstream-did-not-renew), LO-44) — it
-stands until the owner objects. Built: `renewRemote` and `sourceYank` of [pypi/copy.go](../internal/formats/pypi/copy.go), `StoredPage`,
-`StoredPageState` and `BackgroundUpstream` of [formatdata/pypi/remote_copy.go](../internal/formatdata/pypi/remote_copy.go), `pypiBackground` of
+[Q-PYPI-62](spec/formats/pypi.md#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored)) — it
+stands until the owner objects. Built: `renewRemote` and `sourceYank` of [pypi/copy.go](../internal/formats/pypi/copy.go), `StoredPage`
+and `BackgroundUpstream` of [formatdata/pypi/remote_copy.go](../internal/formatdata/pypi/remote_copy.go), `pypiBackground` of
 [app/wire_formats.go](../internal/app/wire_formats.go).
 
 **Context.** A copy links the blobs the source holds and writes none (ADR-480); a closure names only what the source holds, and an OCI
@@ -8450,11 +8449,10 @@ remote refuses an image part it has not cached (Q-OCI-336). A PyPI remote's yank
 the yank stands on the page the remote stores, and the `.metadata` is stored only once a client asked for it. A copy that read the
 remote's rows alone lost both (H-3543, H-3544).
 
-**Decision.** PyPI's closure out of a remote renews the project's page when it is past its period (the remote's
-`cache.metadataTtlSeconds`) and fetches each missing `.metadata` through `Host.BackgroundUpstream` (Q-REPO-272), the road a download ahead
-takes: the remote's egress rules, offline switch, background share and the page's digest apply, and the remote keeps what was fetched. The
-work is bounded to 30 s. A page still past its period then refuses the release with `pypi_page_stale` (Q-PYPI-64); a missing `.metadata`
-costs the copy only itself. The copier reads the yank from the stored page in the copy's transaction. The upstream reaches
+**Decision.** PyPI's closure out of a remote renews the project's page through the engine's freshness and fetches each missing
+`.metadata` through `Host.BackgroundUpstream` (Q-REPO-272), the road a download ahead takes: the remote's egress rules, offline switch,
+background share and the page's digest apply, and the remote keeps what was fetched. The work is bounded to 30 s, and every failure costs
+the copy only what it would have fetched. The copier reads the yank from the stored page in the copy's transaction. The upstream reaches
 the format through its data port, as the Terraform and Debian jobs' does; the format contract is unchanged.
 
 ```mermaid
@@ -8464,19 +8462,17 @@ sequenceDiagram
     participant E as remote engine
     participant U as upstream
     C->>F: VersionClosure(remote, six 1.17)
-    F->>E: Document(simple/six), only when past its period
-    E-->>U: revalidate
+    F->>E: Document(simple/six) (fresh: no request)
+    E-->>U: revalidate when stale
     F->>E: Artifact(<wheel>.metadata), per wheel the remote lacks
     E->>U: GET, held to the page's digest
-    Note over F: page still past its period: refused, pypi_page_stale
     F-->>C: files + companions now held
     C->>F: OnItemsCopied: yank from the stored page
 ```
 
 **Consequences.** A promotion out of a remote resolves from `.metadata` and is yanked as on pypi.org; the remote also serves the fetched
-`.metadata` later without its upstream. A copy may take up to 30 s longer while the upstream is slow; while it does not answer, a release
-whose page is within its period is copied without the `.metadata` the remote lacks (H-3770), and one whose page is past it is refused.
-Another format whose copy needs what only its upstream says may take the same road.
+`.metadata` later without its upstream. A copy may take up to 30 s longer while the upstream is slow, and takes the last stored page
+when it does not answer (H-3683). Another format whose copy needs what only its upstream says may take the same road.
 
 **Alternatives considered.** Recording the upstream's yank on the remote's version rows at each page fill: a write per fill, and a
 version stored after its page's fill has none until the next. Extracting `METADATA` from the stored wheel: ranged reads of a blob and a
@@ -8484,7 +8480,7 @@ blob written by the copy. Storing the wheel's `METADATA` as the `.metadata` at t
 does not have, and bytes that are Quader's, not the upstream's. A method of the format contract for the copy's upstream: one format needs
 it, and the data port already carries a background upstream for other formats.
 
-**Spec:** [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, Q-PYPI-61, Q-PYPI-62, Q-PYPI-64, H-3543, H-3544, H-3770;
+**Spec:** [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, Q-PYPI-61, Q-PYPI-62, H-3543, H-3544, H-3683;
 [storage.md](spec/storage.md) R-STOR-119.
 
 ### ADR-595 · A PyPI remote records its upstream's yank on its version rows at each fill
@@ -8531,8 +8527,7 @@ when the copy runs: the source's job may still be queued.
 - What the publish leaves to a job, the copy leaves to the same job in the target, queued by the same store call the publish makes.
 - A row the source cannot give yet (a remote's file its describe job has not read) refuses the unit with a reason that says to copy again.
 - A row the source holds in another form than the target's publish writes (a remote's documentation, its upstream's HTML) is not copied;
-  the target's job writes it from the bytes (Ansible's reindex), and Ansible's copy request does so itself for its first versions after
-  the commit ([Q-ANS-166](spec/formats/ansible.md#q-ans-166--a-restore-and-a-copy-reindex-their-first-versions-in-the-request-after-the-commit)).
+  the target's job writes it from the bytes (Ansible's reindex).
 
 ```mermaid
 flowchart LR
@@ -8597,40 +8592,6 @@ nobody (H-3742). Only a format whose remote caches part of a version on demand i
 
 **Spec:** [storage.md](spec/storage.md) R-STOR-019, Q-STOR-808; [formats/helm.md](spec/formats/helm.md) R-HELM-012, Q-HELM-41;
 [architecture.md](spec/architecture.md) R-ARCH-008.
-
-### ADR-642 · A protocol answer links a screen of the web interface through the host, on the origin that serves it
-
-**Status:** Decided by the development agent on 2026-12-15 while building LO-43
-([Q-NUGET-199](spec/formats/nuget.md#q-nuget-199--the-registration-and-the-search-link-a-licence-file-quader-does-not-serve-at-the-versions-page))
-— it stands until the owner objects. Built: `LinkBuilder.Page` of [host.go](../internal/formats/host.go), `RequestInfo.UIBaseURL` of
-[context.go](../internal/httpserver/context.go), `WithUIBaseURL` of [clientaddr.go](../internal/httpserver/clientaddr.go).
-
-**Context.** NuGet's registration and search must link a licence file Quader does not serve at the version's page in Quader, and the
-owner's rule of 2026-12-15 sends no client outside Quader. A format knew only the response base URL, while the web interface is the
-default endpoint's alone (Q-EP-13): on a further endpoint that base answers `/ui/` with `404`.
-
-**Decision.** The resolver of every endpoint sets `RequestInfo.UIBaseURL`: on a further endpoint `server.base_url`, everywhere else the
-request's `BaseURL` (a Bastion serves its own pages, ADR-305). `LinkBuilder.Page(route)` answers `<UIBaseURL>/ui/<route>`; the route is
-the screen's address below a locale, its segments escaped by the caller. Both come from the configuration, never from a header of the
-request (outside development without `base_url`, as for `BaseURL`). The addition is a service of the Host and keeps `ContractVersion`.
-
-```mermaid
-flowchart LR
-  R[request] --> E{default endpoint?}
-  E -->|yes, or a Bastion| B[UIBaseURL = BaseURL]
-  E -->|further| S[UIBaseURL = server.base_url]
-  B --> P["Page(route) = UIBaseURL/ui/route"]
-  S --> P
-```
-
-**Consequences.** A format links a screen without knowing endpoints. `/ui/<route>` redirects to the reader's locale. The screen still
-needs the reader's sign-in; a link is no grant.
-
-**Alternatives considered.** The format concatenates `Base()` and `/ui/`: a `404` on every further endpoint. A configuration key of its
-own for the web interface's address: a second name for `server.base_url`.
-
-**Spec:** [formats/nuget.md](spec/formats/nuget.md) R-NUGET-024, Q-NUGET-199; [endpoints.md](spec/endpoints.md) R-EP-005;
-[architecture.md](spec/architecture.md) R-ARCH-009.
 
 ## Identity and authentication
 
@@ -13900,109 +13861,6 @@ the same HTTP client problem.
 **Spec:** [formats/terraform.md](spec/formats/terraform.md) R-TF-017, Q-TF-105, Q-TF-106, Q-TF-107;
 [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-025; [security/terraform.md](security/terraform.md) H-3738.
 
-### ADR-636 · A format records the integrity mismatch of a stored artifact through its remote fetcher
-
-**Status:** Decided by the development agent on 2026-12-15 while building LO-89
-([Q-GO-45](spec/formats/go.md#q-go-45--a-record-stands-for-the-plan-it-was-taken-under-and-a-stored-version-is-looked-up-again)) — it
-stands until the owner objects. An addition to the frozen format contract: `ContractVersion` stays 25. Built: `RemoteFetcher.IntegrityMismatch`
-in [internal/formats/remote.go](../internal/formats/remote.go), [internal/formathost/remote.go](../internal/formathost/remote.go),
-`Engine.IntegrityMismatch` in [internal/proxy/artifact.go](../internal/proxy/artifact.go), the kit's `MemRemote`.
-
-**Context.** A Go remote looks a stored version up again when its checksum database or policy changed (Q-GO-45) and refuses a stored file
-whose `h1:` the database contradicts. The engine writes the security event `proxy.integrity_mismatch` for a fill the format refuses as
-`upstream_integrity_mismatch` (R-REPO-041), but a format's gate has no audit: the refusal of a stored file left no trace in the audit trail.
-
-**Decision.** `RemoteFetcher.IntegrityMismatch(ctx, rq, p, sha256)` records that the stored artifact at `p` is not what the format knows of
-it. The host builds the engine's request for it, as for every other call of the fetcher, and the engine writes the event of a refused fill:
-`proxy.integrity_mismatch` about the repository, with the caller as its actor, the path and the stored bytes' SHA-256 (`computedSha256`),
-and counts it in `quader_remote_integrity_failures_total` (reason `mismatch`). The format refuses the request itself; the call never fails.
-
-**Consequences.** A contradicted stored file and a contradicted fill leave the same event. A stored file the database contradicts keeps no
-record, so every fetch of it is refused and writes the event again, as every refetch of a contradicted fill does. Every implementation of
-`RemoteFetcher` gains the method; the stubs without an engine record nothing.
-
-**Alternatives considered.** A `Host.Audit` for formats: an open writer of any event, where the formats need one event the engine already
-defines. Mark the gate's error and let the host write the event when `BeforeArtifact` refuses: the gate runs on roads that are no fetch (a
-virtual's member, a mirror pass), and the error would have to carry the stored item's digest out of the format.
-
-**Spec:** [formats/go.md](spec/formats/go.md) R-GO-012, Q-GO-45; [architecture.md](spec/architecture.md) R-ARCH-009, R-ARCH-025;
-[repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-041.
-
-### ADR-665 · The format contract gains a deploy's matrix parameters and a raw deploy that stores no item
-
-**Status:** Decided by the development agent on 2026-12-15 while building LO-90
-([Q-MVN-51](spec/formats/maven.md#q-mvn-51--matrix-parameters-are-read-on-mavens-own-address-a-put-takes-them-a-read-ignores-them),
-[Q-MVN-52](spec/formats/maven.md#q-mvn-52--through-files-a-checksum-file-and-a-maven-metadataxml-are-taken-as-the-maven-route-takes-them))
-— it stands until the owner objects. An addition to the frozen format contract: `ContractVersion` stays 25. Built:
-[dispatcher.go](../internal/api/dispatch/dispatcher.go) (`address`), [formathost/properties.go](../internal/formathost/properties.go),
-[rawfiles/handler.go](../internal/api/rawfiles/handler.go) (`deployed`), [maven/upload.go](../internal/formats/maven/upload.go).
-
-**Context.** R-STOR-009 reads a deploy's properties from matrix parameters after the repository key of `/files/` only, and a format's
-publish through `/files/` refused them because only the files service read them. A Maven CI templates its deploy URL, which is the
-format's own address, with them (`…/maven-local;build.number=17/`). And a raw deploy could only answer an item it stored, so Maven's
-`/files/` deploy refused a checksum file and a `maven-metadata.xml` (`400 invalid_path`) that its own route takes.
-
-**Decision.**
-- `catalog.Facts.MatrixParameters`: the dispatcher cuts the parameters from the key segment of such a format's address, a `PUT`'s into
-  `formats.Request.Matrix` (malformed: `400`), every other method's dropped. Maven declares it.
-- The host reads `Request.Matrix` with the header `Quader-Properties` in its spool and commit; the raw handler passes the parameters of
-  `/files/` the same way. Every format's publish through `/files/` (npm, PyPI, Go, Helm, Maven) takes them, no format reads them.
-- `formats.Deployed` gains `Checksum *DeployedChecksum` (algorithm, pending) and `Discarded`: the raw handler answers the first as the
-  files service answers a checksum file (`201` with the file's description, `202` pending), the second `201` without a body.
-
-**Consequences.** A format adds nothing for properties at deploy. A format whose registry address renders absolute links stays without
-the fact (H-2810). Through a Bastion such an address with parameters is not classified and not served, as on `/files/` (R-BAS-018).
-
-**Alternatives considered.** Reading the parameters in each format's handler: a second parser and annotate decision per format. Handing
-a Maven checksum file through `/files/` to the files service's sidecar path: a second rule beside the format's, which also had to tell a
-document's checksum file from a file's.
-
-**Spec:** [storage.md](spec/storage.md) R-STOR-009, R-STOR-010; [formats/maven.md](spec/formats/maven.md) R-MVN-006, Q-MVN-51, Q-MVN-52;
-[architecture.md](spec/architecture.md) R-ARCH-008.
-
-### ADR-670 · A chart's README and values are kept with its row, not in a replica cache
-
-**Status:** Decided by the development agent on 2026-12-15 while building LO-49
-([Q-OCI-348](spec/formats/oci.md#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row),
-[Q-OCI-349](spec/formats/oci.md#q-oci-349--a-chart-stored-before-its-text-was-kept-is-read-by-the-task-describe-not-by-its-page),
-[Q-HELM-42](spec/formats/helm.md#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row)) — it stands until the owner
-objects. Supersedes [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share).
-Built: [internal/formats/chartarchive/docs.go](../internal/formats/chartarchive/docs.go),
-[internal/formatdata/helm/describe.go](../internal/formatdata/helm/describe.go), migration
-[00286](../internal/meta/postgres/migrations/00286_chart_files.sql).
-
-**Context.** ADR-574 kept a chart's README and values in a replica cache by the archive's digest. A reader who requested more chart pages
-than the cache held, one after the other, still made a replica inflate an archive per view, and concurrent first views each inflated
-(H-3677 of [oci-image-facts.md](security/oci-image-facts.md)). The alternative ADR-574 set aside, rows written at the push or the fill,
-costs a migration and a few KiB per chart, which pre-alpha weighs nothing against a reader's power to make a replica work.
-
-**Decision.**
-- `chartarchive.Docs` is what a walk of a chart's package decided, as JSON: the README and its file name, the values, the marks of a cut at
-  64 KiB, whether a `values.yaml` exists, and the reason (`too-large`, `invalid`) a walk refused the archive. `ReadDocs` reads it from a
-  stored blob and fails on a failure of the stream or the context, which is not kept.
-- OCI: `oci_manifests.chart_files` beside `chart_layer`, the content layer's digest. A push reads the layer the repository holds before
-  its commit; a layer stored later is read by the job `oci-describe`, which the layer's commit (`QueueBlobReads`) or the manifest's commit
-  queues; a push takes the text over from a manifest of the same name with the same layer.
-- Helm: `helm_versions.chart_files`. The upload's one walk reads README and values beside `Chart.yaml`; a remote's fill queues the new job
-  `helm-describe` (queue `index`, coalesced per version), which reads the stored archive.
-- A copy carries the column and queues the read of a copy its source had not read; the trash keeps both rows, so a restore keeps the text.
-- A view reads the row and never opens the archive; the hold of the blob and the reader's decision are still asked on every view. A row
-  not read yet shows neither; the task `describe` queues the jobs for such rows, so a chart stored before this change is read by the
-  worker's first run, not by a reader.
-
-**Consequences.** No reader can make a replica inflate an archive; the cost is paid once per manifest push or fill, by the pusher's request
-or a worker. Each chart row holds at most 128 KiB of text and its JSON (a check bounds the column at 1 MiB). The registered cache
-`chart_files` and the package `internal/formatdata/chartfiles` are gone; the data ports lose `ChartFiles`, the Helm port gains
-`QueueDescribe`, and the OCI port's `QueueConfigRead` became `QueueBlobReads`.
-
-**Alternatives considered.** A table keyed by the archive's SHA-256 shared by both formats (one row per content, but a removal of its own
-when the last row naming it goes); the view reading an unread row once and writing it (a write on a read, and the first view of every old
-chart an inflation a reader triggers); a Helm fill that reads the archive inline (a tee in the fill's streaming path, and a failed read would
-fail the client's download).
-
-**Spec:** [formats/oci.md](spec/formats/oci.md) R-OCI-042, Q-OCI-348, Q-OCI-349; [formats/helm.md](spec/formats/helm.md) R-HELM-021,
-Q-HELM-42; [security/oci-image-facts.md](security/oci-image-facts.md#a-helm-chart).
-
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -14154,7 +14012,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-163](spec/formats/ansible.md#q-ans-163--a-remotes-docs-blob-validator-is-its-stored-documents-digest) | A remote's `docs-blob/` validator is its stored document's digest | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-ANS-164](spec/formats/ansible.md#q-ans-164--an-archive-address-is-checked-by-the-rule-the-fetch-applies) | An archive address is checked by the rule the fetch applies | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-ANS-165](spec/formats/ansible.md#q-ans-165--a-role-answer-names-no-github-repository) | A role answer names no GitHub repository | Decided by the development agent on 2026-12-15 | (a). | — |
-| [Q-ANS-166](spec/formats/ansible.md#q-ans-166--a-restore-and-a-copy-reindex-their-first-versions-in-the-request-after-the-commit) | A restore and a copy reindex their first versions in the request, after the commit | Decided by the development agent on 2026-12-15 | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
+| [Q-ANS-166](spec/formats/ansible.md#q-ans-166--a-restore-and-a-copy-reindex-their-first-versions-in-the-request-after-the-commit) | A restore and a copy reindex their first versions in the request, after the commit | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-ANS-167](spec/formats/ansible.md#q-ans-167--an-archive-without-documentation-records-an-empty-set-that-reads-as-none) | An archive without documentation records an empty set that reads as none | Decided by the development agent on 2026-12-15 | (a). | — |
 
 </details>
@@ -15219,10 +15077,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-486 questions on [spec/bastion.md](spec/bastion.md).
+488 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 486 questions</summary>
+<summary>Q-BAS: 488 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15712,6 +15570,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-580](spec/bastion.md#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for) | What a Bastion kept under a key serves only the repository it was kept for | Decided by the development agent on 2026-12-15, building package LO-84 | (a) An entry, a URL answer and a copy serve a read only when kept for the request's repository; otherwise the conditional request decides, and its `304` renews the entry as the repository the marking names | — |
 | [Q-BAS-581](spec/bastion.md#q-bas-581--a-find-names-the-repositories-whose-trash-holds-the-blob-too) | A find names the repositories whose trash holds the blob too | Decided by the development agent on 2026-12-15, building package LO-135 | (a) The content entry of `malware.found` and `malware.release.withdrawn` names the repositories that hold the blob live or in their trash | — |
 | [Q-BAS-583](spec/bastion.md#q-bas-583--a-handover-whose-request-ended-before-its-read-counts-abandoned-and-tells-no-connection) | A handover whose request ended before its read counts abandoned and tells no connection | Decided by the development agent on 2026-12-15, building package LO-50 | (a) The outcome `abandoned` in `quader_bastion_handovers_total` and the request log's `bastion_handover`; not in the connection's account nor the alert | — |
+| [Q-BAS-584](spec/bastion.md#q-bas-584--a-terraform-versions-documentation-travels-in-the-catalogue-as-an-ansible-collections-does) | A Terraform version's documentation travels in the catalogue as an Ansible collection's does | Decided by the development agent on 2026-12-15, building package LO-51 | (a) Every version's index, every page it lists and every view, by the version's announcement | — |
+| [Q-BAS-585](spec/bastion.md#q-bas-585--the-package-search-at-a-bastion-finds-a-provider-by-a-resources-name-in-its-newest-versions-index) | The package search at a Bastion finds a provider by a resource's name in its newest version's index | Decided by the development agent on 2026-12-15, building package LO-51 | (a) The names of the newest version's index, whole and in lower case, while docs is on and the index's repository has a public wiki, ranked below every other match | — |
 
 </details>
 
@@ -16204,7 +16064,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-10](spec/endpoints.md#q-ep-10--credentials-a-further-endpoint-accepts-by-default) | Credentials a further endpoint accepts by default | Decided by the development agent | (b) Service-account tokens bound to the endpoint; no anonymous; no session | [ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling) |
 | [Q-EP-11](spec/endpoints.md#q-ep-11--exposure-on-virtual-repositories-the-addressed-repository-or-its-members) | Exposure on virtual repositories: the addressed repository or its members | Decided by the development agent | (a) Decided on the addressed repository | — |
 | [Q-EP-12](spec/endpoints.md#q-ep-12--whether-administrators-pass-the-exposure-ceiling) | Whether administrators pass the exposure ceiling | Decided by the development agent | (a) No: exposure binds every subject, `content:bypass` included | [ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling) |
-| [Q-EP-13](spec/endpoints.md#q-ep-13--sign-in-and-the-ui-on-further-endpoints) | Sign-in and the UI on further endpoints | Decided by the development agent | (a) The default endpoint only | [ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling), [ADR-642](#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it) |
+| [Q-EP-13](spec/endpoints.md#q-ep-13--sign-in-and-the-ui-on-further-endpoints) | Sign-in and the UI on further endpoints | Decided by the development agent | (a) The default endpoint only | [ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling) |
 | [Q-EP-14](spec/endpoints.md#q-ep-14--labels-of-the-tls-series-and-of-the-ops-series) | Labels of the TLS series and of the ops series | Decided by the development agent | (a) `kind`, `listener`, `name`; the listener is `client:<endpoint>` for a further endpoint | [ADR-127](#adr-127--transport-encryption-on-every-connection-quaders-listeners-included) |
 | [Q-EP-15](spec/endpoints.md#q-ep-15--which-forwarded-host-counts-on-an-endpoint) | Which forwarded host counts on an endpoint | Decided by the development agent | (a) Only the header family `server.forwarded_header` selects; no fallback | [ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling) |
 | [Q-EP-16](spec/endpoints.md#q-ep-16--rendering-of-the-endpoint-map-and-of-the-pool-values) | Rendering of the endpoint map and of the pool values | Decided by the development agent | (a) `admin config validate` prints `server.endpoints` as one JSON row; a pool's values are merged key by key over the web values | — |
@@ -16256,8 +16116,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-108](spec/endpoints.md#q-ep-108--a-format-other-than-the-registry-roots-may-serve-v2-on-a-host-bound-to-its-repository) | A format other than the registry root's may serve `/v2/` on a host bound to its repository | Decided by the development agent on 2026-12-11, planning Ollama (L2) | (a) A fact `BoundRegistry`: on a host bound to its repository the format serves `/v2/` | [ADR-381](#adr-381--a-format-other-than-the-registry-roots-serves-v2-on-a-host-bound-to-its-repository) |
 | [Q-EP-109](spec/endpoints.md#q-ep-109--a-registry-tokens-request-gets-a-grant-on-a-route-that-declares-it-bound-to-the-credential-it-narrows) | A registry token's request gets a grant on a route that declares it, bound to the credential it narrows | Decided by the development agent on 2026-12-11, planning Ollama (L2) | (a) On a declaring route, the grant names the credential the registry token narrows | [ADR-383](#adr-383--a-blobs-answer-carries-a-url-whose-grant-lives-24-hours) |
 | [Q-EP-110](spec/endpoints.md#q-ep-110--a-route-may-give-its-grants-a-life-of-up-to-24-hours) | A route may give its grants a life of up to 24 hours | Decided by the development agent on 2026-12-11, planning Ollama (L2) | (a) `Route.DownloadGrantTTL`, at most 24 hours, capped by the credential's expiry | [ADR-383](#adr-383--a-blobs-answer-carries-a-url-whose-grant-lives-24-hours) |
-| [Q-EP-111](spec/endpoints.md#q-ep-111--every-link-to-a-screen-is-built-on-the-web-interfaces-origin-below-ui) | Every link to a screen is built on the web interface's origin, below `/ui/` | Decided by the development agent on 2026-12-15 (package LO-140) | (a) One builder, `qname.Page(<UIBaseURL>, <route>)`, reached through `LinkBuilder.Page` and `RequestInfo.Page` | [ADR-642](#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it) |
-| [Q-EP-112](spec/endpoints.md#q-ep-112--a-further-endpoints-ui_base_url-names-the-web-interface-its-links-name-or-none) | A further endpoint's `ui_base_url` names the web interface its links name, or none | Decided by the development agent on 2026-12-15 (package LO-140) | (a) `endpoints.<name>.ui_base_url`: unset is `server.base_url`, an origin is that address, `""` names none | [ADR-642](#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it) |
+| [Q-EP-111](spec/endpoints.md#q-ep-111--every-link-to-a-screen-is-built-on-the-web-interfaces-origin-below-ui) | Every link to a screen is built on the web interface's origin, below `/ui/` | Decided by the development agent on 2026-12-15 (package LO-140) | (a) One builder, `qname.Page(<UIBaseURL>, <route>)`, reached through `LinkBuilder.Page` and `RequestInfo.Page` | ADR-642 |
+| [Q-EP-112](spec/endpoints.md#q-ep-112--a-further-endpoints-ui_base_url-names-the-web-interface-its-links-name-or-none) | A further endpoint's `ui_base_url` names the web interface its links name, or none | Decided by the development agent on 2026-12-15 (package LO-140) | (a) `endpoints.<name>.ui_base_url`: unset is `server.base_url`, an origin is that address, `""` names none | ADR-642 |
 | [Q-EP-113](spec/endpoints.md#q-ep-113--an-endpoint-that-names-no-page-answers-without-the-link-and-offers-no-browser-login) | An endpoint that names no page answers without the link and offers no browser login | Decided by the development agent on 2026-12-15 (package LO-140) | (a) Leave each link out; the logins whose approval is a page answer as where they are off | — |
 
 </details>
@@ -16367,7 +16227,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-42](spec/formats/go.md#q-go-42--a-copy-carries-the-sources-verified-record-and-a-virtuals-relay-counts-it) | A copy carries the source's verified record, and a virtual's relay counts it | Decided by the development agent on 2026-12-14 | (b) The copy takes the source's `verified` record along (`GomodCopySumRecord`); the relay counts a local member's module as public when every live version it holds is proved by a record of the relayed database with its own hashes (`GomodHoldsUnverified`) | — |
 | [Q-GO-43](spec/formats/go.md#q-go-43--the-setup-names-the-checksum-database-at-the-repository) | The setup names the checksum database at the repository | Decided by the development agent on 2026-12-15 | (a) `go env -w GOSUMDB='sum.golang.org <repo>/sumdb/sum.golang.org'` for every class | — |
 | [Q-GO-44](spec/formats/go.md#q-go-44--supported-is-refused-with-403-never-404) | `supported` is refused with `403`, never `404` | Decided by the development agent on 2026-12-15 | (a) `403` `go_sumdb_not_relayed` with `Cache-Control: no-store`, the line naming `GOSUMDB` and `GONOSUMDB` | — |
-| [Q-GO-45](spec/formats/go.md#q-go-45--a-record-stands-for-the-plan-it-was-taken-under-and-a-stored-version-is-looked-up-again) | A record stands for the plan it was taken under, and a stored version is looked up again | Decided by the development agent on 2026-12-15 | (a) The gate reads a record against the remote's current plan: it stands when the remote's database gave it, an absence for `cache.notFoundTtlSeconds`; any other is looked up at the version's next fetch, stored or not, and the answer replaces it | [ADR-636](#adr-636--a-format-records-the-integrity-mismatch-of-a-stored-artifact-through-its-remote-fetcher) |
+| [Q-GO-45](spec/formats/go.md#q-go-45--a-record-stands-for-the-plan-it-was-taken-under-and-a-stored-version-is-looked-up-again) | A record stands for the plan it was taken under, and a stored version is looked up again | Decided by the development agent on 2026-12-15 | (a) The gate reads a record against the remote's current plan: it stands when the remote's database gave it, an absence for `cache.notFoundTtlSeconds`; any other is looked up at the version's next fetch, stored or not, and the answer replaces it | ADR-636 |
 | [Q-GO-46](spec/formats/go.md#q-go-46--a-remotes-zip-streams-and-is-checked-whole-before-its-last-64-kib) | A remote's zip streams and is checked whole before its last 64 KiB | Decided by the development agent on 2026-12-15 | (a) `StreamsFill` for a zip; the hook reads the spooled whole before the withheld tail | — |
 
 </details>
@@ -16726,7 +16586,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-39](spec/formats/helm.md#q-helm-39--a-copy-adds-a-missing-provenance-file-to-the-same-version-and-refuses-another) | A copy adds a missing provenance file to the same version, and refuses another | Decided by the development agent on 2026-12-14 | (a) The same archive in the target takes a `.prov` it lacks; one that replaced another is refused `helm_provenance_exists` | — |
 | [Q-HELM-40](spec/formats/helm.md#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills) | A version's README and values are read through the cache the OCI format fills | Superseded on 2026-12-15 by [Q-HELM-42](spec/formats/helm.md#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row) | (a). | [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share) |
 | [Q-HELM-41](spec/formats/helm.md#q-helm-41--a-copy-out-of-a-remote-fetches-the-provenance-file-first-and-refuses-the-version-when-it-cannot-learn-whether-one-exists) | A copy out of a remote fetches the provenance file first, and refuses the version when it cannot learn whether one exists | Decided by the owner on 2026-12-15 ("(b) .prov vorher holen") as to where the `.prov` comes from | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs), [ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
-| [Q-HELM-42](spec/formats/helm.md#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row) | A version's README and values are read once and kept with its row | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
+| [Q-HELM-42](spec/formats/helm.md#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row) | A version's README and values are read once and kept with its row | Decided by the development agent on 2026-12-15 | (a). | ADR-670 |
 
 </details>
 
@@ -17151,8 +17011,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-48](spec/formats/maven.md#q-mvn-48--a-copied-build-is-the-copys-callers) | A copied build is the copy's caller's | Decided by the development agent on 2026-12-14 while building M8-5 | (a) The copy's caller, the stamp's time unchanged | — |
 | [Q-MVN-49](spec/formats/maven.md#q-mvn-49--settingsxml-names-the-token-as-the-property-envquader_token) | `settings.xml` names the token as the property `env.QUADER_TOKEN` | Decided by the development agent on 2026-12-14 while building FC-37 | (a) A fourth spelling of the token reference, `SetupTokenRefProp` = `${env.QUADER_TOKEN}`, which the API rewrites by the credential mode like the others | — |
 | [Q-MVN-50](spec/formats/maven.md#q-mvn-50--the-screens-upload-reads-the-pom-and-takes-a-release-version) | The screen's upload reads the POM and takes a release version | Decided by the development agent on 2026-12-14 while building FC-36 | (a) The screen reads the coordinates from the POM, lists each file's path, sends each through `/files/`; a release version only, a snapshot refused with the reason | — |
-| [Q-MVN-51](spec/formats/maven.md#q-mvn-51--matrix-parameters-are-read-on-mavens-own-address-a-put-takes-them-a-read-ignores-them) | Matrix parameters are read on Maven's own address: a PUT takes them, a read ignores them | Decided by the development agent on 2026-12-15 while building LO-90 | (a) The dispatcher cuts them from the key segment of Maven's address: a `PUT` stores them as properties (`annotate` besides `deploy`, malformed `400`), every other method is served without them | [ADR-665](#adr-665--the-format-contract-gains-a-deploys-matrix-parameters-and-a-raw-deploy-that-stores-no-item) |
-| [Q-MVN-52](spec/formats/maven.md#q-mvn-52--through-files-a-checksum-file-and-a-maven-metadataxml-are-taken-as-the-maven-route-takes-them) | Through /files/ a checksum file and a maven-metadata.xml are taken as the Maven route takes them | Decided by the development agent on 2026-12-15 while building LO-90 | (a) The same checks as the Maven route, answered in the files API's shape: a checksum file as `/files/` answers one (R-STOR-010: `201` with its file's description, `202` pending, `409 checksum_mismatch`), a document and its checksum files `201` without a body or a `Location` | [ADR-665](#adr-665--the-format-contract-gains-a-deploys-matrix-parameters-and-a-raw-deploy-that-stores-no-item) |
+| [Q-MVN-51](spec/formats/maven.md#q-mvn-51--matrix-parameters-are-read-on-mavens-own-address-a-put-takes-them-a-read-ignores-them) | Matrix parameters are read on Maven's own address: a PUT takes them, a read ignores them | Decided by the development agent on 2026-12-15 while building LO-90 | (a) The dispatcher cuts them from the key segment of Maven's address: a `PUT` stores them as properties (`annotate` besides `deploy`, malformed `400`), every other method is served without them | ADR-665 |
+| [Q-MVN-52](spec/formats/maven.md#q-mvn-52--through-files-a-checksum-file-and-a-maven-metadataxml-are-taken-as-the-maven-route-takes-them) | Through /files/ a checksum file and a maven-metadata.xml are taken as the Maven route takes them | Decided by the development agent on 2026-12-15 while building LO-90 | (a) The same checks as the Maven route, answered in the files API's shape: a checksum file as `/files/` answers one (R-STOR-010: `201` with its file's description, `202` pending, `409 checksum_mismatch`), a document and its checksum files `201` without a body or a `Location` | — |
 | [Q-MVN-53](spec/formats/maven.md#q-mvn-53--on-an-endpoint-that-hides-a-folders-artifact-its-groups-document-lists-the-plugins-it-exposes) | On an endpoint that hides a folder's artifact, its group's document lists the plugins it exposes | Decided by the development agent on 2026-12-15 while building LO-91 | (a) Decided as `org:acme` as before; where the endpoint's exposure hides that artifact, the document lists the group's level alone: the plugins the endpoint exposes, each decided on its own coordinate, `404` when none | — |
 
 </details>
@@ -17445,7 +17305,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-196](spec/formats/nuget.md#q-nuget-196--the-version-page-never-links-the-licence-to-nugets-deprecation-notice) | The version page never links the licence to NuGet's deprecation notice | Decided by the development agent on 2026-12-15 (package SW-38) | (a). | — |
 | [Q-NUGET-197](spec/formats/nuget.md#q-nuget-197--the-tab-upstream-links-a-packages-licence-by-the-version-pages-rule) | The tab Upstream links a package's licence by the version page's rule | Decided by the development agent on 2026-12-15 (package SW-42) | (a). | — |
 | [Q-NUGET-198](spec/formats/nuget.md#q-nuget-198--the-searchs-questions-are-read-by-the-parser-of-their-vectors) | The search's questions are read by the parser of their vectors | Decided by the development agent on 2026-12-15 | the three statements read `tsq` and `tsq_id` with `to_tsquery('simple', …)`: `'00e3f8':*A` becomes `'00e3':*A <-> 'f8':*A`, in its place in the phrase, so the weight and the order hold. | [ADR-619](#adr-619--a-full-text-question-is-read-by-the-parser-of-its-vector) |
-| [Q-NUGET-199](spec/formats/nuget.md#q-nuget-199--the-registration-and-the-search-link-a-licence-file-quader-does-not-serve-at-the-versions-page) | The registration and the search link a licence file Quader does not serve at the version's page | Decided by the development agent on 2026-12-15 (package LO-43) under the owner's rule of 2026-12-15 that no client is sent outside Quader | (a). | [ADR-642](#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it) |
+| [Q-NUGET-199](spec/formats/nuget.md#q-nuget-199--the-registration-and-the-search-link-a-licence-file-quader-does-not-serve-at-the-versions-page) | The registration and the search link a licence file Quader does not serve at the version's page | Decided by the development agent on 2026-12-15 (package LO-43) under the owner's rule of 2026-12-15 that no client is sent outside Quader | (a). | ADR-642 |
 
 </details>
 
@@ -17635,8 +17495,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-345](spec/formats/oci.md#q-oci-345--an-index-keeps-its-platforms-only-the-one-with-a-foreign-layer-is-refused) | An index keeps its platforms; only the one with a foreign layer is refused | Decided by the development agent on 2026-12-15 | (a) Refuse the platform manifest only | — |
 | [Q-OCI-346](spec/formats/oci.md#q-oci-346--what-is-stored-already-is-refused-by-the-layers-its-row-records) | What is stored already is refused by the layers its row records | Decided by the development agent on 2026-12-15 | (a), query `OCIManifestLayerOfTypes` over `oci_manifests.blobs`. | — |
 | [Q-OCI-347](spec/formats/oci.md#q-oci-347--a-bastion-passes-the-refusal-through-and-keeps-nothing-of-it) | A Bastion passes the refusal through and keeps nothing of it | Decided by the development agent on 2026-12-15 | — | — |
-| [Q-OCI-348](spec/formats/oci.md#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row) | A chart's README and values are read once and kept with the manifest's row | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
-| [Q-OCI-349](spec/formats/oci.md#q-oci-349--a-chart-stored-before-its-text-was-kept-is-read-by-the-task-describe-not-by-its-page) | A chart stored before its text was kept is read by the task describe, not by its page | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
+| [Q-OCI-348](spec/formats/oci.md#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row) | A chart's README and values are read once and kept with the manifest's row | Decided by the development agent on 2026-12-15 | (a). | ADR-670 |
+| [Q-OCI-349](spec/formats/oci.md#q-oci-349--a-chart-stored-before-its-text-was-kept-is-read-by-the-task-describe-not-by-its-page) | A chart stored before its text was kept is read by the task describe, not by its page | Decided by the development agent on 2026-12-15 | (a). | — |
 
 </details>
 

@@ -690,7 +690,11 @@ The Bastion interface has a version of its own, separate from the release number
   [Q-BAS-561](#q-bas-561--a-bastion-reports-its-cache-hits-per-content-once-a-minute-and-the-cleanup-condition-waits-for-its-reports));
   25 and 26 are named at the requirements that raised them (R-BAS-052, R-BAS-057);
   27, the request header `Quader-Bastion-Source` of a xorb's forward and the claim `x` the Bastion reads of a registry token (R-BAS-021,
-  R-BAS-052, [Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps), built on 2026-12-14 by FC-45). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  R-BAS-052, [Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps), built on 2026-12-14 by FC-45);
+  28, the format table's member `matrixParameters` (R-BAS-018, R-BAS-057, formats/maven.md Q-MVN-51, built on 2026-12-15 by LO-90);
+  29, the catalogue's kinds of a Terraform version's documentation, a provider's index and pages and a module's views (R-BAS-103,
+  R-BAS-124, [Q-BAS-584](#q-bas-584--a-terraform-versions-documentation-travels-in-the-catalogue-as-an-ansible-collections-does), built on
+  2026-12-15 by LO-51). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -6976,6 +6980,8 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
 | `packages/<id>/versions/<v>/readme`, `…/vulnerabilities`, `…/signatures`, `…/contents`, `…/docs` | the version's README, open findings, signatures, contents and docs tree |
 | `packages/<id>/versions/<v>/docs/entries/<type>/<name>` | an entry of the docs tree |
 | `packages/<id>/versions/<v>/docs/files/<file...>` | a file of the docs tree |
+| `packages/<id>/versions/<v>/provider-docs`, `…/provider-docs/<kind>/<slug>` | a Terraform provider version's documentation index and one of its pages ([formats/terraform.md](formats/terraform.md) R-TF-023; interface version 29, [Q-BAS-584](#q-bas-584--a-terraform-versions-documentation-travels-in-the-catalogue-as-an-ansible-collections-does)) |
+| `packages/<id>/versions/<v>/module-views/<kind>/<name>` | a Terraform module version's submodule or example with its README (R-TF-022; interface version 29) |
 | `packages/<id>/versions/<v>/state` | the times of the version's documents (built, checked, scanned) |
 | `state` | the catalogue's state (`iface.CatalogueStateDocument`): the time of the last run that changed a document, today's signatures of the malware scan ([malware-scanning.md](malware-scanning.md) R-MAL-042) and today's vulnerability database of the image scanning ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-052) |
 | `setup/<project>/<repo>/<client>[/<id>[/<v>]]` | the client set-up of a repository, of a package without a version (an image's, the pull by digest; R-BAS-130), or of a package's version (by the package's catalogue ID) |
@@ -7194,7 +7200,9 @@ a row, and the job's result counts the units of which only what carries a check 
 a rescan also writes the versions' states and the moved files' descriptions (`versionStates`, `movedFiles` of builder.go; revision
 `catalogue/4`). *Built on 2026-12-14 (FC-23):* a model's stored documents in the fingerprint (Q-BAS-566), its list of commits with
 `include=refs` and `include=declaredSize` (`versions` of builder.go; revision `catalogue/5`). *Built on 2026-12-15 (SW-52):* the
-search words of a documentation entry hold the words of its search text beside the lexemes (Q-BAS-418; revision `catalogue/6`).
+search words of a documentation entry hold the words of its search text beside the lexemes (Q-BAS-418; revision `catalogue/6`). *Built on
+2026-12-15 (LO-51):* a Terraform provider version's documentation set in the fingerprint and a Terraform version's documentation among
+the documents (Q-BAS-584; revision `catalogue/7`).
 
 Acceptance criteria:
 
@@ -7933,11 +7941,17 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   answers have not caught up with builds none either. A Debian package's changelog and copyright follow the switch `docs` alone: they are
   no wiki of R-AUTHZ-034, and an anonymous reader reads them at the main installation
   ([Q-BAS-416](#q-bas-416--a-debian-packages-changelog-and-copyright-follow-the-switch-docs-alone)).
+- **A Terraform version's documentation** ([Q-BAS-584](#q-bas-584--a-terraform-versions-documentation-travels-in-the-catalogue-as-an-ansible-collections-does)),
+  by the same rule and its own announcement: a provider's index (`GET …/provider-docs`) where the version carries
+  `metadata.providerDocs`, and every page the index lists; a module's submodule or example (`GET …/module-views/<kind>/<name>`) for each
+  path of `metadata.moduleDocs.views`. A module's README is the version's README. A provider's documentation set, which a remote fetches
+  after the version and fills over its runs (formats/terraform.md R-TF-024), is in the package's fingerprint, so its arrival renders the
+  package again.
 - **The tree only where the version announces it** ([Q-BAS-574](#q-bas-574--the-builder-asks-for-a-versions-documentation-tree-only-where-the-version-announces-it)).
   The builder asks `GET …/docs` only of a version whose answer carries `metadata.docs`; the main installation gives that member exactly
   where the tree's operation answers (R-ANS-036, Q-API-263), so no version of a format without the operation is asked.
 - **No wiki member without it** ([Q-BAS-417](#q-bas-417--a-version-without-its-documentation-carries-no-wiki-member)). A version whose
-  documentation does not travel carries `hasReadme: false` and no `metadata.docs`, R-AUTHZ-034's answer to a caller who may not read the
+  documentation does not travel carries `hasReadme: false` and no `metadata.docs`, `metadata.providerDocs` or `metadata.moduleDocs`, R-AUTHZ-034's answer to a caller who may not read the
   wiki; a Debian package's contents carry no `changelog`, `changelogFile`, `changelogTruncated`, `copyright` or `copyrightTruncated`.
 - **The search words** ([Q-BAS-418](#q-bas-418--the-tree-carries-the-lexemes-of-the-search-vector-less-those-another-begins)). Every
   entry of a tree the catalogue keeps carries `searchWords`: the lexemes of its search vector at the main installation and the words of
@@ -7950,8 +7964,8 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   from the build information, [api-and-ui.md](api-and-ui.md) R-UI-008, so a library upgrade renders every unit again), the renderer's version and the Ansible markup
   converter's (`docgen.MarkupVersion`): the main installation converts on every read, so no stored fact changes with them, and a change
   renders every document again (W-35's D1). A package's fingerprint reads the documentation built for each version (its generator, its
-  entries and its bytes), so a rebuild that changes the search words renders the package again. The builder's revision is
-  `catalogue/6`.
+  entries and its bytes; a Terraform provider version's set: its source, pages, listed and ignored pages, licence and build), so a rebuild
+  that changes the search words renders the package again. The builder's revision is `catalogue/7`.
 
 *Built on 2026-11-26 (W-35's P11):* `publicWiki`, `withoutWiki`, `TreeWithSearchWords` and `SearchWords` of
 [builder.go](../../internal/bastionmain/catalogue/builder.go), `DocSearchWords` of [store.go](../../internal/bastionmain/catalogue/store.go),
@@ -7959,7 +7973,10 @@ the statements `BastionCatalogueDocSearchWords` and `BastionCataloguePackageFact
 [bastion_catalogue.sql](../../internal/meta/postgres/queries/bastion_catalogue.sql), `docsPolicy` of
 [wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go), `MarkupVersion` of
 [markup.go](../../internal/formats/ansible/docgen/markup.go). *Built on 2026-12-14 (RS-35):* `announcesDocs` of
-[builder.go](../../internal/bastionmain/catalogue/builder.go) replaces the format's fact `wiki` as the condition of the tree.
+[builder.go](../../internal/bastionmain/catalogue/builder.go) replaces the format's fact `wiki` as the condition of the tree. *Built on
+2026-12-15 (LO-51):* `terraformDocs` of [builder.go](../../internal/bastionmain/catalogue/builder.go), the Terraform set in
+`BastionCataloguePackageFacts`, the kinds `providerDocs`, `providerDocPage` and `moduleView` of
+[catalogue.go](../../internal/bastion/iface/catalogue.go), and their reads in [reads.ts](../../web/src/bastion/data/reads.ts).
 
 Acceptance criteria:
 
@@ -7968,7 +7985,12 @@ Acceptance criteria:
   the version announcing them; docs off and an internal wiki: none of them, the version announcing none, its other members kept),
   `TestR_BAS_124_TheTreeCarriesTheSearchWordsOfTheMainInstallation`, `TestR_BAS_124_SearchWordsKeepTheWordsThatNoOtherBegins`,
   `TestR_BAS_124_OnlyAVersionThatAnnouncesItsDocumentationIsAskedForItsTree` (every wiki public and docs on: the README of an npm, a
-  NuGet, a Hugging Face version, an Ansible collection and role is asked for, the tree of the collection alone).
+  NuGet, a Hugging Face version, an Ansible collection and role is asked for, the tree of the collection alone),
+  `TestR_BAS_124_ATerraformVersionsDocumentationTravelsAsAnAnsibleCollections` (a module's README and example, a provider's index and its
+  two pages with docs on and a public wiki; none of them, and neither `metadata.moduleDocs` nor `metadata.providerDocs`, with docs off or
+  an internal wiki; 0.3 s).
+- Unit (web, [bastion.docs.spec.ts](../../web/src/bastion/bastion.docs.spec.ts), milliseconds): `R-BAS-124 a Terraform version's index,
+  page and view are read from the catalogue with their times, and a missing index is none`.
 - Integration (area `bastion`, inside `TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch`, no world of its own): the npm
   READMEs are in the catalogue and their versions announce them; docs off leaves no README and no version that announces one; docs on
   again with the npm repositories' wiki internal, a run that started after both builds none either (two runs, 6.9 s of the case,
@@ -8005,6 +8027,13 @@ Priority: **P1** · Covers: quader-only
   each round, reading only a tree it has not parsed before; a tree it cannot read is left out and fetched again by the next round. The
   index holds every search word in byte order, so a search reads the entries of its rarest word's prefix range (binary search) and keeps
   the best `limit+1` in a bounded heap; the answer and the cursor are a full scan's.
+- **A provider by a resource's name** (R-API-029 and [Q-TF-82](formats/terraform.md#q-tf-82--the-search-finds-a-provider-by-a-resources-name-for-a-reader-of-its-documentation)
+  at the Bastion, [Q-BAS-585](#q-bas-585--the-package-search-at-a-bastion-finds-a-provider-by-a-resources-name-in-its-newest-versions-index)).
+  The package search (`GET /ui/data/v1/packages?q`) finds a Terraform provider whose newest version's index names a resource or a data
+  source of exactly the text, trimmed and in lower case (`aws_s3_bucket` finds `hashicorp/aws`), while `docs` is on and the repository the
+  index was read from is public with a public wiki; by relevance it ranks below every match of a name, a description or a keyword. A part of
+  a name, a function, a guide and a name only an older version documents find nothing. The replica parses the newest versions' indexes
+  with the trees, each once.
 - **For the sitemap.** `Reader.DocEntries` lists every entry the search could find, nothing while `docs` is off: the source of the
   sitemap's documentation entries (W-35's B.11, R-BAS-122): `docRoutes` lists each entry in the project whose repository its tree was read
   from, as its page's canonical address, the package's route with `doc=<type>/<name>` (`DocHit.Doc`) and `tab=documentation`. The
@@ -8014,6 +8043,9 @@ Priority: **P1** · Covers: quader-only
 Acceptance criterion (unit, `internal/bastion/catalogue`, under 100 ms): the pages of the indexed search, followed to the end, are a scan's
 matches in R-ANS-058's order, for common, rare, absent and several words, with and without a project, at several page sizes
 (`TestR_BAS_125_TheIndexedSearchAnswersAsAScanOfEveryEntry`).
+
+*Built on 2026-12-15 (LO-51):* `parseProviderIndex` and `namedBy` of [docs.go](../../internal/bastion/catalogue/docs.go), the match by
+the documentation in `Search` of [reader.go](../../internal/bastion/catalogue/reader.go).
 
 *Built on 2026-11-26 (W-35's P11):* [docs.go](../../internal/bastion/catalogue/docs.go) (`SearchDocs`, `DocEntries`, the index built in
 `sync` and `take`), `searchDocs` of [data.go](../../internal/bastion/gui/data.go), `narrowDocTree` and `docEntryMatches` of
@@ -8027,9 +8059,17 @@ Acceptance criteria:
   `TestR_BAS_125_TheDocumentationIsSearchedAcrossThePackagesNewestVersions` (the newest version's entries by every word's prefix, the name
   first, the pages by the cursor, a word inside a word and an older version's entry no hit, a project filter, a text it refuses, the
   entries for the sitemap, a changed tree that changes the revision of `Packages`; a wiki that is not public and docs off find nothing);
+  `TestR_BAS_125_ThePackageSearchFindsAProviderByAResourceOfItsNewestVersion` (a resource and a data source of the newest index, whatever
+  the case and the spaces; below a package whose name matches; a part of a name, a function, an older version's resource, a wiki that is
+  not public and docs off find nothing; 0.03 s);
   the sitemap's entries with docs on and off in `TestR_BAS_122_RobotsAndTheSitemapAtTheHostsRoot` (R-BAS-122).
 - Unit ([gui_test.go](../../internal/bastion/gui/gui_test.go), microseconds): `TestR_BAS_125_TheDocumentationIsSearchedInTheMainInstallationsShape`
   (the shape, the project, the parameters and limits refused, docs off empty).
+- Integration (area `bastion`, inside `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`,
+  [terraform_docs_test.go](../../test/integration/bastion/terraform_docs_test.go)): `R-BAS-125 a provider is found by a resource of its
+  documentation`: a provider published with its documentation (two fixture zips of a few hundred bytes, an archive under 1 KB) is found at
+  the Bastion by `inventory_item` through `/ui/data/v1/packages?q=`, and its page is served from the catalogue (7.9 s inside the case: the
+  builder's debounce of 5 s, a run and a poll; measured 2026-12-15).
 - Unit (web, [docs-model.spec.ts](../../web/src/app/views/packages/docs-model.spec.ts), milliseconds): `R-BAS-124 the browser narrows the
   tree as the main installation searches it, on the fixture of a real installation` (fourteen texts of R-BAS-124's fixture: the same
   entries, files, changelog and count, the counts before the search kept), `R-BAS-124 the browser folds case as the main installation
@@ -18695,6 +18735,46 @@ handovers the main installation counted (`quader_storage_download_handovers_tota
 **Choice:** (a). The handed data key is destroyed as on every path that does not reach the read (R-BAS-076). **Applied in the spec:**
 R-BAS-040, R-BAS-075. Code: `onHandover` of [engine/handover.go](../../internal/bastion/engine/handover.go), `HandoverAbandoned` of
 [metrics.go](../../internal/bastion/metrics/metrics.go).
+
+### Q-BAS-584 · A Terraform version's documentation travels in the catalogue as an Ansible collection's does
+
+Status: **Decided by the development agent** on 2026-12-15, building package LO-51 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-124. The builder built a Terraform version's README (the generic `…/readme`, so a module's README travelled) but neither a
+provider's documentation (R-TF-023: the index `GET …/provider-docs` and its pages `…/provider-docs/{kind}/{slug}`) nor a module's
+submodules and examples (R-TF-022: `…/module-views/{kind}/{name}`); the version's document still announced both (`metadata.providerDocs`,
+`metadata.moduleDocs`), also with docs off, and the Bastion's application answered the tab with "none". The owner's rule that a decision at
+one format holds for every format ([rules.md](../projektplan/rules.md), the owner on 2026-11-19) makes Ansible's R-BAS-124 the rule for Terraform.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every version's index, every page it lists and every view, by the version's announcement (chosen) | Three kinds of the catalogue, interface version 29 | The pages of every version as at the main installation, offline included; Ansible's rule | A provider version costs one document per page: up to 5,001 (the bound of a set, R-TF-023), each rendered at every run that renders its package |
+| (b) The newest version's only | — | A tenth of the documents for a provider with many versions | An older version's tab shows nothing at the Bastion and its index at the main installation; a second rule beside Ansible's |
+| (c) The index only, the pages read from the main installation | — | Few documents | A Bastion's page names the main installation, which R-BAS-120 forbids, and nothing is read while the link is cut |
+
+**Choice:** (a). The builder asks only where the version announces it (Q-BAS-574's rule): the index where `metadata.providerDocs` is an
+object, a view for each path of `metadata.moduleDocs.views`; a version without docs on and a public wiki carries neither member
+(Q-BAS-417). A provider's documentation set, which a remote fetches after the version (R-TF-024), enters the package's fingerprint, so a
+set that arrives or grows renders the package again. **Applied in the spec:** R-BAS-103, R-BAS-124.
+
+### Q-BAS-585 · The package search at a Bastion finds a provider by a resource's name in its newest version's index
+
+Status: **Decided by the development agent** on 2026-12-15, building package LO-51 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-125. The main installation's package search finds a Terraform provider by the whole name of a resource or a data source its
+documentation holds, `aws_s3_bucket` finds `hashicorp/aws`, only for a reader of the wiki and ranked below every other match (R-API-029,
+[Q-TF-82](formats/terraform.md#q-tf-82--the-search-finds-a-provider-by-a-resources-name-for-a-reader-of-its-documentation)). The
+Bastion's search matched the name, the description and the keywords alone.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The names of the newest version's index, whole and in lower case, while docs is on and the index's repository has a public wiki, ranked below every other match (chosen) | The replica keeps the names of each provider's newest index beside the documentation's trees | The rule of Q-BAS-421 (the newest version, the version a package's page opens on); one index per provider | A name only an older version documents finds the provider at the main installation and not at the Bastion |
+| (b) Every version's index | — | The main installation's answer exactly | The names of every version held in memory, up to 5,000 per version |
+| (c) Not built | — | — | `aws_s3_bucket` finds nothing at a Bastion |
+
+**Choice:** (a). **Applied in the spec:** R-BAS-125.
 
 ## What this does not cover
 

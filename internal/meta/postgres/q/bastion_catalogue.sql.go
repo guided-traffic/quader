@@ -267,6 +267,13 @@ SELECT r.format, p.name,
                      FROM ansible_version_docs vd WHERE vd.repo_id = p.repo_id AND vd.name = p.name), '') || '/' ||
          COALESCE((SELECT string_agg(af.version || ' ' || af.state, ',' ORDER BY af.version)
                      FROM ansible_doc_fetches af WHERE af.repo_id = p.repo_id AND af.name = p.name), '') || '/' ||
+         -- A Terraform provider version's documentation set (bastion.md Q-BAS-584): a remote fetches it after the version and adds
+         -- pages over its runs (formats/terraform.md R-TF-024), and a publish replaces it whole, so its head and its build renders the
+         -- package again.
+         COALESCE((SELECT string_agg(ds.version || ' ' || ds.source || ' ' || ds.pages::text || ' ' || ds.listed::text || ' '
+                                     || ds.ignored::text || ' ' || ds.license || ' ' || ds.license_url || ' '
+                                     || extract(epoch FROM ds.built_at)::text, ',' ORDER BY ds.version)
+                     FROM tf_doc_sets ds WHERE r.format = 'terraform' AND ds.repo_id = p.repo_id AND ds.name = p.name), '') || '/' ||
          COALESCE((SELECT string_agg(encode(vs.digest, 'hex') || ' ' || vs.state || ' ' || vs.os_eosl::text || ' ' || vs.packages::text
                                      || ' ' || vs.java_archives::text, ','
                                      ORDER BY vs.digest)
@@ -321,7 +328,8 @@ type BastionCataloguePackageFactsRow struct {
 // of the package and is not a time. The versions and their trash, the package's revision (a change of its metadata), the findings
 // with their status and what the page shows of them, the files' verdicts and releases, the Debian contents' state, the signatures with
 // their trust, the Ansible documentation built for the versions (its generator, its entries and its bytes, so a rebuild that changes
-// the search words changes it too) and the state of a role's documentation, the image scans' outcome, the runtimes the versions declare
+// the search words changes it too) and the state of a role's documentation, a Terraform provider version's documentation set, the
+// image scans' outcome, the runtimes the versions declare
 // with the lines of the end-of-life data that have ended (R-VULN-056), and those lines for an OCI package with a chart that declares a
 // kubeVersion (Q-VULN-340); for a Hugging Face model the stored metadata documents that name its commits and declare their sizes (the model
 // info, the refs, the model infos at a revision and the listings, Q-BAS-566), so that a branch or a tag that moves to a commit the remote

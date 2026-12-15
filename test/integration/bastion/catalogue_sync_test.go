@@ -77,6 +77,7 @@ func TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut(t *
 	})
 	markOfAVersion(t, w, b, entry.ID)
 	crawlWebInterface(t, w, b)
+	t.Run("R-BAS-125 a provider is found by a resource of its documentation", func(t *testing.T) { terraformDocumentation(t, w, b) })
 
 	// The link cut: both serve on with the time of their last confirmation.
 	w.front.SetDown(true)

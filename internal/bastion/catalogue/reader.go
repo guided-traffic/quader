@@ -467,14 +467,20 @@ type sortKey struct {
 	I string `json:"i"`
 }
 
-func keyOf(e *Entry, field, q string) sortKey {
+// keyOf is the entry's place in the order of the sort field; byDocs is a match by the documentation alone, which relevance ranks below
+// every other (R-API-029).
+func keyOf(e *Entry, field, q string, byDocs bool) sortKey {
 	switch field {
 	case "createdAt":
 		return sortKey{A: fmt.Sprintf("%020d", e.CreatedAt.UnixNano()), B: e.Name, I: e.ID}
 	case "updatedAt":
 		return sortKey{A: fmt.Sprintf("%020d", e.UpdatedAt.UnixNano()), B: e.Name, I: e.ID}
 	case "relevance":
-		return sortKey{A: fmt.Sprint(relevance(e, q)), B: e.Name, I: e.ID}
+		rank := relevance(e, q)
+		if byDocs {
+			rank = 4
+		}
+		return sortKey{A: fmt.Sprint(rank), B: e.Name, I: e.ID}
 	case "grade":
 		return sortKey{L: e.GradeRank == 0, A: fmt.Sprintf("%020d", e.GradeRank), B: e.Name, I: e.ID}
 	}
@@ -530,10 +536,15 @@ func (c *Catalogue) Search(q Query) (Page, error) {
 	idx, f, scoped := s.searchIndex(q)
 	if idx != nil {
 		for _, e := range idx.entries {
-			if !s.shown(e, scoped) || !matches(e, needle) || !s.filtered(e, f) {
+			if !s.shown(e, scoped) || !s.filtered(e, f) {
 				continue
 			}
-			k := keyOf(e, field, needle)
+			byName := matches(e, needle)
+			byDocs := !byName && s.namedBy(e, needle)
+			if !byName && !byDocs {
+				continue
+			}
+			k := keyOf(e, field, needle, byDocs)
 			if from != nil && !from.less(k, desc) {
 				continue
 			}

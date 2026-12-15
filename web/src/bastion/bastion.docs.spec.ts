@@ -82,6 +82,41 @@ describe('The documentation at a Bastion (R-UI-232)', () => {
     await expect(short).rejects.toMatchObject({ status: 422 });
   });
 
+  it("R-BAS-124 a Terraform version's index, page and view are read from the catalogue with their times, and a missing index is none", async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(withInterceptors([bastionDataInterceptor])),
+        provideHttpClientTesting(),
+        ...provideBastionReads(),
+      ],
+    });
+    backend = TestBed.inject(HttpTestingController);
+    const reads = TestBed.inject(PackageReads);
+    const version = `/ui/data/v1/packages/${ID}/versions/1.0.0`;
+    const builtAt = '2026-12-15T10:00:00Z';
+
+    // The builder took the index's builtAt out into the version's state (R-BAS-103); the read puts it back.
+    const index = reads.providerDocs(ID, '1.0.0');
+    backend.expectOne(`${version}/provider-docs`).flush({ repository: 'it/tf', source: 'publish', pages: 1, groups: [] });
+    await turn();
+    backend.expectOne(`${version}/state`).flush({ times: { providerDocs: { '/builtAt': builtAt } } });
+    expect(await index).toMatchObject({ repository: 'it/tf', builtAt });
+
+    const page = reads.providerDocPage(ID, '1.0.0', 'resources', 'item');
+    backend.expectOne(`${version}/provider-docs/resources/item`).flush({ kind: 'resources', slug: 'item', html: '<p>item</p>' });
+    expect(await page).toMatchObject({ slug: 'item', html: '<p>item</p>' });
+
+    const view = reads.moduleView(ID, '1.0.0', 'examples', 'basic one');
+    backend.expectOne(`${version}/module-views/examples/basic%20one`).flush({ kind: 'examples', name: 'basic one', html: '<p>basic</p>' });
+    expect(await view).toMatchObject({ name: 'basic one' });
+
+    // A version whose documentation the catalogue does not hold (docs off, a wiki that is not public) has none, as at the main installation.
+    const none = reads.providerDocs(ID, '2.0.0');
+    backend.expectOne(`/ui/data/v1/packages/${ID}/versions/2.0.0/provider-docs`).flush({ code: 'not_found' }, notFound);
+    expect(await none).toBeNull();
+  });
+
   it("R-UI-232 a project's search finds the documentation's entries below its packages, each opening its page, and only while docs is on", async () => {
     TestBed.configureTestingModule({
       providers: [

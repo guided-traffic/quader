@@ -211,10 +211,17 @@ const (
 	CatalogueDocs                   CatalogueKind = "docs"                   // packages/<id>/versions/<v>/docs
 	CatalogueDocEntry               CatalogueKind = "docEntry"               // packages/<id>/versions/<v>/docs/entries/<type>/<name>
 	CatalogueDocFile                CatalogueKind = "docFile"                // packages/<id>/versions/<v>/docs/files/<file...>
-	CatalogueSetup                  CatalogueKind = "setup"                  // setup/<project>/<repo>/<client>[/<package>[/<version>]]
-	CatalogueSignatureObject        CatalogueKind = "signatureObject"        // signatures/objects/<sha256>
-	CatalogueTrustedRoot            CatalogueKind = "trustedRoot"            // signing/trusted-root.json
-	CatalogueChain                  CatalogueKind = "chain"                  // signing/chain.pem
+	// CatalogueProviderDocs, CatalogueProviderDocPage and CatalogueModuleView are a Terraform version's documentation beside its README
+	// (R-BAS-124): a provider's index and one page of it (formats/terraform.md R-TF-023), a module's submodule or example with its README
+	// (R-TF-022), the main installation's anonymous answers of GET …/provider-docs, …/provider-docs/{kind}/{slug} and
+	// …/module-views/{kind}/{name}. The page's kind and slug and the view's kind and name are EntryType and EntryName.
+	CatalogueProviderDocs    CatalogueKind = "providerDocs"    // packages/<id>/versions/<v>/provider-docs
+	CatalogueProviderDocPage CatalogueKind = "providerDocPage" // packages/<id>/versions/<v>/provider-docs/<kind>/<slug>
+	CatalogueModuleView      CatalogueKind = "moduleView"      // packages/<id>/versions/<v>/module-views/<kind>/<name>
+	CatalogueSetup           CatalogueKind = "setup"           // setup/<project>/<repo>/<client>[/<package>[/<version>]]
+	CatalogueSignatureObject CatalogueKind = "signatureObject" // signatures/objects/<sha256>
+	CatalogueTrustedRoot     CatalogueKind = "trustedRoot"     // signing/trusted-root.json
+	CatalogueChain           CatalogueKind = "chain"           // signing/chain.pem
 	// CatalogueVersionState is the times of a version's documents (built, checked, scanned) that the documents themselves do not
 	// carry, so that a document changes only with its content (R-BAS-103).
 	CatalogueVersionState CatalogueKind = "versionState" // packages/<id>/versions/<v>/state
@@ -245,6 +252,8 @@ func versionDoc(seg string) (CatalogueKind, bool) {
 		return CatalogueDocs, true
 	case "state":
 		return CatalogueVersionState, true
+	case "provider-docs":
+		return CatalogueProviderDocs, true
 	}
 	return "", false
 }
@@ -271,7 +280,8 @@ type CataloguePath struct {
 	// Package and Version are the package's catalogue ID and the version of the package documents.
 	Package string
 	Version string
-	// EntryType and EntryName are a documentation entry's type and name (docEntry).
+	// EntryType and EntryName are a documentation entry's type and name (docEntry), a provider's page's kind and slug (providerDocPage)
+	// and a module view's kind and name (moduleView).
 	EntryType string
 	EntryName string
 	// File is a documentation file's path (docFile), or a generic file's or folder's path in its repository (folder, file,
@@ -291,10 +301,11 @@ type CataloguePath struct {
 }
 
 // Documentation reports whether the document is part of the documentation (R-BAS-102), served only while the
-// registration's switch docs is on: the README, the docs tree, its entries and its files.
+// registration's switch docs is on: the README, the docs tree, its entries and its files, and a Terraform version's provider index,
+// its pages and a module's views.
 func (p CataloguePath) Documentation() bool {
 	switch p.Kind {
-	case CatalogueReadme, CatalogueDocs, CatalogueDocEntry, CatalogueDocFile:
+	case CatalogueReadme, CatalogueDocs, CatalogueDocEntry, CatalogueDocFile, CatalogueProviderDocs, CatalogueProviderDocPage, CatalogueModuleView:
 		return true
 	}
 	return false
@@ -343,6 +354,12 @@ func (p CataloguePath) String() string {
 		return version + "/docs/entries/" + e(p.EntryType) + "/" + e(p.EntryName)
 	case CatalogueDocFile:
 		return version + "/docs/files/" + escapePath(p.File)
+	case CatalogueProviderDocs:
+		return version + "/provider-docs"
+	case CatalogueProviderDocPage:
+		return version + "/provider-docs/" + e(p.EntryType) + "/" + e(p.EntryName)
+	case CatalogueModuleView:
+		return version + "/module-views/" + e(p.EntryType) + "/" + e(p.EntryName)
 	case CatalogueSetup:
 		s := "setup/" + e(p.Project) + "/" + e(p.Repository) + "/" + e(p.Client)
 		if p.SetupPackage != "" || p.SetupVersion != "" {
@@ -504,12 +521,19 @@ func parsePackagePath(raw, segs []string, bad func() (CataloguePath, error)) (Ca
 	if n == 4 {
 		return p, nil
 	}
+	if raw[4] == "module-views" && n == 7 {
+		p.Kind, p.EntryType, p.EntryName = CatalogueModuleView, segs[5], segs[6]
+		return p, nil
+	}
 	kind, ok := versionDoc(raw[4])
 	switch {
 	case !ok:
 		return bad()
 	case n == 5:
 		p.Kind = kind
+		return p, nil
+	case kind == CatalogueProviderDocs && n == 7:
+		p.Kind, p.EntryType, p.EntryName = CatalogueProviderDocPage, segs[5], segs[6]
 		return p, nil
 	case kind != CatalogueDocs:
 		return bad()

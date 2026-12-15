@@ -48,16 +48,23 @@ type docEntry struct {
 	words            []string
 }
 
-// docTree is a parsed documentation tree: the repository it was read from and its entries.
+// docTree is a parsed documentation tree: the repository it was read from and its entries; or a parsed index of a Terraform provider's
+// documentation (R-TF-023): the repository and names, the whole names of its resources and data sources, which the package search finds
+// the provider by (Q-BAS-585).
 type docTree struct {
 	repository string
 	entries    []docEntry
+	names      map[string]bool
 }
 
 // docIndex is the snapshot's index of the documentation: one tree per public package that has one, by the package's catalogue ID.
 type docIndex struct {
-	// trees are the SHA-256 of the trees by package, so two indexes of the same trees are the same.
-	trees map[string]string
+	// trees are the SHA-256 of the trees by package, so two indexes of the same trees are the same; providers those of the providers'
+	// indexes.
+	trees     map[string]string
+	providers map[string]string
+	// named are the providers' parsed indexes by package (Q-BAS-585).
+	named map[string]*docTree
 	hits  []*DocHit
 	// words are every search word of every hit, in byte order (then by hit): the hits a query word begins a word of are one range,
 	// found by binary search, so a search reads the range of its rarest word instead of every hit.
@@ -121,11 +128,11 @@ func (x *docIndex) candidates(words []string) []int32 {
 // replica has not parsed before, and reuses the index of cur when the trees are the same. A tree that cannot be read is left out and
 // fetched again by the next round; it fails nothing else.
 func (c *Catalogue) docsOf(ctx context.Context, next, cur *snapshot, idx *index) *docIndex {
-	out := &docIndex{trees: map[string]string{}}
+	out := &docIndex{trees: map[string]string{}, providers: map[string]string{}, named: map[string]*docTree{}}
 	if idx == nil {
 		return out
 	}
-	refs := map[string]docRef{}
+	refs, provRefs := map[string]docRef{}, map[string]docRef{}
 	for _, e := range idx.entries {
 		if e.LatestVersion == "" {
 			continue
@@ -135,32 +142,38 @@ func (c *Catalogue) docsOf(ctx context.Context, next, cur *snapshot, idx *index)
 			refs[e.ID] = r
 			out.trees[e.ID] = r.sha
 		}
+		p = iface.CataloguePath{Kind: iface.CatalogueProviderDocs, Package: e.ID, Version: e.LatestVersion}.String()
+		if r, ok := next.lookup(p); ok {
+			provRefs[e.ID] = r
+			out.providers[e.ID] = r.sha
+		}
 	}
-	if cur != nil && cur.docIndex != nil && equalTrees(cur.docIndex.trees, out.trees) {
+	if cur != nil && cur.docIndex != nil && equalTrees(cur.docIndex.trees, out.trees) && equalTrees(cur.docIndex.providers, out.providers) {
 		return cur.docIndex
 	}
 	parsed := map[string]*docTree{}
+	for id, r := range provRefs {
+		t, err := c.parsed(ctx, r, parseProviderIndex)
+		if err != nil {
+			c.log.Warn("a provider's documentation index of the public catalogue cannot be read; it is fetched again", "package", id, "error", err)
+			c.lost(r.name)
+			delete(out.providers, id)
+			continue
+		}
+		parsed[r.sha] = t
+		out.named[id] = t
+	}
 	for _, e := range idx.entries {
 		r, ok := refs[e.ID]
 		if !ok {
 			continue
 		}
-		t, ok := c.trees[r.sha]
-		if !ok {
-			gz, err := c.o.Store.GetCatalogueDocument(ctx, r.sha, maxDocGzip)
-			var raw []byte
-			if err == nil {
-				raw, err = open(gz, r.sha, r.size)
-			}
-			if err == nil {
-				t, err = parseTree(raw)
-			}
-			if err != nil {
-				c.log.Warn("a documentation tree of the public catalogue cannot be read; it is fetched again", "package", e.ID, "error", err)
-				c.lost(r.name)
-				delete(out.trees, e.ID)
-				continue
-			}
+		t, err := c.parsed(ctx, r, parseTree)
+		if err != nil {
+			c.log.Warn("a documentation tree of the public catalogue cannot be read; it is fetched again", "package", e.ID, "error", err)
+			c.lost(r.name)
+			delete(out.trees, e.ID)
+			continue
 		}
 		parsed[r.sha] = t
 		project, repository, _ := strings.Cut(t.repository, "/")
@@ -182,6 +195,73 @@ func (c *Catalogue) docsOf(ctx context.Context, next, cur *snapshot, idx *index)
 	c.trees = parsed
 	out.indexWords()
 	return out
+}
+
+// parsed is the document of r parsed by parse: the replica's parse of the same bytes when it holds one, else read from the store and
+// verified.
+func (c *Catalogue) parsed(ctx context.Context, r docRef, parse func([]byte) (*docTree, error)) (*docTree, error) {
+	if t, ok := c.trees[r.sha]; ok {
+		return t, nil
+	}
+	gz, err := c.o.Store.GetCatalogueDocument(ctx, r.sha, maxDocGzip)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := open(gz, r.sha, r.size)
+	if err != nil {
+		return nil, err
+	}
+	return parse(raw)
+}
+
+// parseProviderIndex reads a Terraform provider's documentation index in the main installation's shape (GET …/provider-docs,
+// formats/terraform.md R-TF-023): the repository and the names of its resources and data sources, the pages the main installation's
+// package search finds a provider by (Q-TF-82).
+func parseProviderIndex(raw []byte) (*docTree, error) {
+	var ix struct {
+		Repository string `json:"repository"`
+		Groups     []struct {
+			Kind          string `json:"kind"`
+			Subcategories []struct {
+				Entries []struct {
+					Name string `json:"name"`
+				} `json:"entries"`
+			} `json:"subcategories"`
+		} `json:"groups"`
+	}
+	if err := json.Unmarshal(raw, &ix); err != nil {
+		return nil, fmt.Errorf("a provider's documentation index does not decode: %w", err)
+	}
+	out := &docTree{repository: ix.Repository, names: map[string]bool{}}
+	for _, g := range ix.Groups {
+		if g.Kind != "resources" && g.Kind != "data-sources" {
+			continue
+		}
+		for _, sub := range g.Subcategories {
+			for _, e := range sub.Entries {
+				if e.Name != "" {
+					out.names[e.Name] = true
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+// namedBy reports whether the package search finds the entry by the documentation of its newest version alone (Q-BAS-585, R-API-029's
+// wiki match): q, trimmed and in lower case, is the whole name of a resource or a data source of the provider's index, docs is on and
+// the repository the index was read from is public with a public wiki. The main installation compares the text in lower case with the
+// stored names, so a name with a capital letter is found by neither.
+func (s *snapshot) namedBy(e *Entry, q string) bool {
+	if !s.docs || q == "" || s.docIndex == nil {
+		return false
+	}
+	t := s.docIndex.named[e.ID]
+	if t == nil || !t.names[q] {
+		return false
+	}
+	r, ok := s.repos[t.repository]
+	return ok && r.Wiki
 }
 
 func equalTrees(a, b map[string]string) bool {

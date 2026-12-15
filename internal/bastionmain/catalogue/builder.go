@@ -36,7 +36,7 @@ const CodeAnonymousRefused = "anonymous_requests_refused"
 
 // revision is the builder's own part of every fingerprint: a change of what the builder makes of an answer (the strip, the paths)
 // raises it, and every registration's catalogue is rendered again at its next run.
-const revision = "catalogue/6"
+const revision = "catalogue/7"
 
 // indexPage is the number of packages of one page of the index (index/<n>).
 const indexPage = 100
@@ -1018,6 +1018,13 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 			return nil, nil, err
 		}
 	}
+	// A Terraform version's documentation beside its README, by the same rule (Q-BAS-584): a provider's index and its pages where the
+	// version announces metadata.providerDocs, a module's submodules and examples where metadata.moduleDocs names them.
+	if wiki {
+		if err := r.terraformDocs(ctx, e, version, vt, vd.body, times, &omitted, &out); err != nil {
+			return nil, nil, err
+		}
+	}
 	holders := r.holders(vd.body, repos)
 	for _, h := range holders {
 		if err := r.setups(ctx, h, f, e, version, &out); err != nil {
@@ -1133,6 +1140,75 @@ func (r *run) docs(ctx context.Context, e entry, version, vt string, times map[s
 	return nil
 }
 
+// terraformDocs renders a Terraform version's documentation beside its README (Q-BAS-584): the provider's index (formats/terraform.md
+// R-TF-023) and every page it lists where the version announces metadata.providerDocs, and every submodule and example metadata.moduleDocs
+// names (R-TF-022). A version of another format announces neither and asks for nothing. A name the grammar does not admit has no path.
+func (r *run) terraformDocs(ctx context.Context, e entry, version, vt string, versionDoc []byte, times map[string]any, omitted *[]string,
+	out *[]rendered,
+) error {
+	var vd struct {
+		Metadata struct {
+			ProviderDocs json.RawMessage `json:"providerDocs"`
+			ModuleDocs   struct {
+				Views []struct {
+					Path string `json:"path"`
+				} `json:"views"`
+			} `json:"moduleDocs"`
+		} `json:"metadata"`
+	}
+	if json.Unmarshal(versionDoc, &vd) != nil {
+		return nil //nolint:nilerr // a version of another shape announces no documentation
+	}
+	add := func(p iface.CataloguePath, target string) (*rendered, error) {
+		if _, err := iface.ParseCataloguePath(p.String()); err != nil {
+			return nil, nil //nolint:nilerr // a name the grammar does not admit has no path
+		}
+		d, err := r.doc(ctx, p, target, times, omitted)
+		if d != nil {
+			*out = append(*out, *d)
+		}
+		return d, err
+	}
+	for _, v := range vd.Metadata.ModuleDocs.Views {
+		kind, name, _ := strings.Cut(v.Path, "/")
+		p := iface.CataloguePath{Kind: iface.CatalogueModuleView, Package: e.ID, Version: version, EntryType: kind, EntryName: name}
+		if _, err := add(p, vt+"/module-views/"+esc(kind)+"/"+esc(name)); err != nil {
+			return err
+		}
+	}
+	if len(vd.Metadata.ProviderDocs) == 0 || vd.Metadata.ProviderDocs[0] != '{' {
+		return nil
+	}
+	idx, err := add(iface.CataloguePath{Kind: iface.CatalogueProviderDocs, Package: e.ID, Version: version}, vt+"/provider-docs")
+	if err != nil || idx == nil {
+		return err
+	}
+	var index struct {
+		Groups []struct {
+			Kind          string `json:"kind"`
+			Subcategories []struct {
+				Entries []struct {
+					Slug string `json:"slug"`
+				} `json:"entries"`
+			} `json:"subcategories"`
+		} `json:"groups"`
+	}
+	if json.Unmarshal(idx.body, &index) != nil {
+		return nil //nolint:nilerr // an index of another shape names no page: the index alone is kept
+	}
+	for _, g := range index.Groups {
+		for _, sub := range g.Subcategories {
+			for _, en := range sub.Entries {
+				p := iface.CataloguePath{Kind: iface.CatalogueProviderDocPage, Package: e.ID, Version: version, EntryType: g.Kind, EntryName: en.Slug}
+				if _, err := add(p, vt+"/provider-docs/"+esc(g.Kind)+"/"+esc(en.Slug)); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // publicWiki reports whether a repository of the public set that holds the version (the version's repositories) has a public wiki
 // (R-BAS-124, R-AUTHZ-034).
 func (r *run) publicWiki(versionDoc []byte, repos []repo) bool {
@@ -1166,8 +1242,9 @@ func announcesDocs(versionDoc []byte) bool {
 }
 
 // withoutWiki takes the wiki members out of a version's document (R-AUTHZ-034's answer to a caller who may not read the wiki):
-// hasReadme is false and metadata.docs, the announcement of an Ansible collection's documentation, is absent. A document of
-// another shape is kept as it is.
+// hasReadme is false, and metadata.docs (the announcement of an Ansible collection's documentation), metadata.providerDocs (a Terraform
+// provider's) and metadata.moduleDocs (what a Terraform module documents beside its README) are absent. A document of another shape is
+// kept as it is.
 func withoutWiki(body []byte) []byte {
 	var m map[string]any
 	dec := json.NewDecoder(bytes.NewReader(body))
@@ -1179,7 +1256,9 @@ func withoutWiki(body []byte) []byte {
 		m["hasReadme"] = false
 	}
 	if md, ok := m["metadata"].(map[string]any); ok {
-		delete(md, "docs")
+		for _, k := range []string{"docs", "providerDocs", "moduleDocs"} {
+			delete(md, k)
+		}
 	}
 	b, err := json.Marshal(m)
 	if err != nil {

@@ -209,3 +209,85 @@ func TestR_BAS_124_OnlyAVersionThatAnnouncesItsDocumentationIsAskedForItsTree(t 
 		t.Fatalf("the documentation asked for: %v, want the Ansible collection's alone", trees)
 	}
 }
+
+// terraformAPI answers the reads of a Terraform module and a Terraform provider, each 1.0.0 in acme/tf, whose wiki is wiki: the module
+// with its README and an example (metadata.moduleDocs), the provider with its index of two pages (metadata.providerDocs).
+type terraformAPI struct{ wiki string }
+
+func (f terraformAPI) Get(_ context.Context, _, _, target string) (catalogue.Answer, error) {
+	u, err := url.Parse(target)
+	if err != nil {
+		return catalogue.Answer{}, err
+	}
+	mod, prov := "/api/v1/packages/pkg_mod", "/api/v1/packages/pkg_prov"
+	mv, pv := mod+"/versions/1.0.0", prov+"/versions/1.0.0"
+	held := `"repositories":[{"key":"acme/tf","class":"local"}]`
+	body := map[string]string{
+		"/api/v1/formats":                    `{"formats":[{"name":"terraform","wiki":true,"clients":[{"id":"terraform"}]}]}`,
+		"/api/v1/projects":                   `{"items":[{"key":"acme"}]}`,
+		"/api/v1/projects/acme/repositories": `{"items":[{"key":"tf","format":"terraform","class":"local","visibility":{"artifacts":"public","wiki":"` + f.wiki + `"}}]}`,
+		"/api/v1/packages": `{"items":[` + listed("pkg_mod", "terraform", "acme/network/aws") + `,` +
+			listed("pkg_prov", "terraform", "acme/inventory") + `]}`,
+		mod:               `{"id":"pkg_mod"}`,
+		mod + "/versions": `{"items":[{"version":"1.0.0"}]}`,
+		mv: `{"version":"1.0.0","hasReadme":true,` + held + `,"metadata":{"kind":"module","moduleDocs":{"views":[
+			{"path":"examples/basic","kind":"example","name":"basic","readme":true}]}}}`,
+		mv + "/readme":                      `{"html":"<p>network</p>"}`,
+		mv + "/module-views/examples/basic": `{"path":"examples/basic","kind":"examples","name":"basic","html":"<p>basic</p>"}`,
+		prov:                                `{"id":"pkg_prov"}`,
+		prov + "/versions":                  `{"items":[{"version":"1.0.0"}]}`,
+		pv: `{"version":"1.0.0","hasReadme":false,` + held + `,"metadata":{"kind":"provider",
+			"providerDocs":{"source":"publish","pages":2,"listed":2}}}`,
+		pv + "/provider-docs": `{"repository":"acme/tf","source":"publish","pages":2,"groups":[
+			{"kind":"overview","count":1,"subcategories":[{"name":"","entries":[{"slug":"index","title":"Inventory","name":""}]}]},
+			{"kind":"resources","count":1,"subcategories":[{"name":"Items","entries":[{"slug":"item","title":"inventory_item","name":"inventory_item"}]}]}]}`,
+		pv + "/provider-docs/overview/index": `{"kind":"overview","slug":"index","html":"<p>Inventory</p>"}`,
+		pv + "/provider-docs/resources/item": `{"kind":"resources","slug":"item","name":"inventory_item","html":"<p>Manages one item.</p>"}`,
+	}[u.Path]
+	if body == "" {
+		return catalogue.Answer{Status: http.StatusNotFound, ContentType: "application/problem+json", Body: []byte(`{"status":404}`)}, nil
+	}
+	return catalogue.Answer{Status: http.StatusOK, ContentType: "application/json", Body: []byte(body)}, nil
+}
+
+// TestR_BAS_124_ATerraformVersionsDocumentationTravelsAsAnAnsibleCollections: with docs on and a public wiki a module's README and its
+// example, and a provider's index with every page it lists, are in the catalogue, and the versions announce them; with docs off and with
+// a wiki that is not public none of them is, and the versions carry neither metadata.moduleDocs nor metadata.providerDocs (Q-BAS-584).
+func TestR_BAS_124_ATerraformVersionsDocumentationTravelsAsAnAnsibleCollections(t *testing.T) {
+	mv, pv := "packages/pkg_mod/versions/1.0.0", "packages/pkg_prov/versions/1.0.0"
+	wikiPaths := []string{
+		mv + "/readme", mv + "/module-views/examples/basic",
+		pv + "/provider-docs", pv + "/provider-docs/overview/index", pv + "/provider-docs/resources/item",
+	}
+	for _, c := range []struct {
+		name string
+		wiki string
+		docs bool
+		want bool
+	}{
+		{"docs on, a public wiki", "public", true, true},
+		{"docs off", "public", false, false},
+		{"an internal wiki", "internal", true, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			store := cataloguetest.New()
+			run(t, builder(store, terraformAPI{wiki: c.wiki}), reg(true, c.docs))
+			docs := store.Raw(regID)
+			for _, p := range wikiPaths {
+				if _, ok := docs[p]; ok != c.want {
+					t.Errorf("%s held: %v, want %v", p, ok, c.want)
+				}
+			}
+			module, provider := string(docs[mv]), string(docs[pv])
+			if got := strings.Contains(module, `"moduleDocs":{`); got != c.want {
+				t.Errorf("the module announces its views: %v, want %v: %s", got, c.want, module)
+			}
+			if got := strings.Contains(provider, `"providerDocs":{`); got != c.want {
+				t.Errorf("the provider announces its documentation: %v, want %v: %s", got, c.want, provider)
+			}
+			if !strings.Contains(module, `"kind":"module"`) || !strings.Contains(provider, `"kind":"provider"`) {
+				t.Errorf("the versions lost what is no wiki: %s %s", module, provider)
+			}
+		})
+	}
+}

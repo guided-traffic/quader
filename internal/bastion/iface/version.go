@@ -110,4 +110,8 @@ package iface
 // Version 28 (R-BAS-018, R-BAS-057, formats/maven.md Q-MVN-51): the format table's member matrixParameters
 // ([HandshakeFormat.MatrixParameters]), with which a Bastion reads an address with matrix parameters after the repository key of
 // such a format as the address without them.
-const InterfaceVersion = 28
+//
+// Version 29 (R-BAS-103, R-BAS-124, Q-BAS-584): the catalogue's kinds [CatalogueProviderDocs], [CatalogueProviderDocPage] and
+// [CatalogueModuleView], a Terraform version's provider index and pages and a module's views, documentation a Bastion serves while
+// docs is on.
+const InterfaceVersion = 29

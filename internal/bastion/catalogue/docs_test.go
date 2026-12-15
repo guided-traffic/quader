@@ -128,3 +128,81 @@ func TestR_BAS_125_TheDocumentationIsSearchedAcrossThePackagesNewestVersions(t *
 		t.Errorf("docs off lists %d entries", len(all))
 	}
 }
+
+// providerIndex is a Terraform provider's documentation index in the main installation's shape (formats/terraform.md R-TF-023): the
+// resources, data sources and functions named, each in its group.
+func providerIndex(t *testing.T, repository string, resources, dataSources, functions []string) []byte {
+	t.Helper()
+	group := func(kind string, names []string) map[string]any {
+		entries := []map[string]any{}
+		for _, n := range names {
+			entries = append(entries, map[string]any{"slug": n, "title": n, "name": n})
+		}
+		return map[string]any{"kind": kind, "count": len(entries), "subcategories": []map[string]any{{"name": "", "entries": entries}}}
+	}
+	return mustJSON(t, map[string]any{
+		"repository": repository, "source": "publish", "pages": len(resources) + len(dataSources) + len(functions),
+		"groups": []map[string]any{group("resources", resources), group("data-sources", dataSources), group("functions", functions)},
+	})
+}
+
+// TestR_BAS_125_ThePackageSearchFindsAProviderByAResourceOfItsNewestVersion: the package search finds a Terraform provider by the whole
+// name of a resource or a data source of its newest version's index, whatever the case and the spaces around it, and ranks it below a
+// package whose name matches; a part of a name, a function, an older version's resource, a wiki that is not public and docs off find
+// nothing (Q-BAS-585, the main installation's R-API-029 and Q-TF-82).
+func TestR_BAS_125_ThePackageSearchFindsAProviderByAResourceOfItsNewestVersion(t *testing.T) {
+	r := newRig(t)
+	pub := public("acme/tf", "acme/npm-local")
+	r.main.SetPublic(pub)
+	provider := pkg{id: "pkg_P1", name: "acme/inventory", repo: "acme/tf", versions: []string{"1.0.0", "2.0.0"}}
+	cli := pkg{id: "pkg_C1", name: "inventory_item-cli", repo: "acme/npm-local", versions: []string{"1.0.0"}}
+	r.publish(provider, cli, leftPad)
+	r.main.PutDocument(vpath("pkg_P1", "1.0.0", iface.CatalogueProviderDocs), providerIndex(t, "acme/tf", []string{"inventory_old"}, nil, nil))
+	r.main.PutDocument(vpath("pkg_P1", "2.0.0", iface.CatalogueProviderDocs),
+		providerIndex(t, "acme/tf", []string{"inventory_item"}, []string{"inventory_items"}, []string{"parse_id"}))
+	r.on(true, true)
+	r.tick()
+
+	ids := func(q, sort string) []string {
+		t.Helper()
+		page, err := r.cat.Search(catalogue.Query{Q: q, Sort: sort})
+		if err != nil {
+			t.Fatalf("%q: %v", q, err)
+		}
+		var out []string
+		for _, e := range page.Items {
+			out = append(out, e.ID)
+		}
+		return out
+	}
+	for _, q := range []string{"inventory_items", " Inventory_Items "} {
+		if got := ids(q, ""); len(got) != 1 || got[0] != "pkg_P1" {
+			t.Errorf("%q finds %v, want the provider", q, got)
+		}
+	}
+	if got := ids("inventory_item", "relevance"); len(got) != 2 || got[0] != "pkg_C1" || got[1] != "pkg_P1" {
+		t.Errorf("inventory_item by relevance: %v, want the package whose name matches first", got)
+	}
+	for _, q := range []string{"ventory_items", "inventory_item_x", "parse_id", "inventory_old"} {
+		if got := ids(q, ""); len(got) != 0 {
+			t.Errorf("%q finds %v", q, got)
+		}
+	}
+
+	pub.Repositories[0].Wiki = false
+	r.main.SetPublic(pub)
+	r.tick()
+	if got := ids("inventory_items", ""); len(got) != 0 {
+		t.Errorf("a wiki that is not public: %v", got)
+	}
+	pub.Repositories[0].Wiki = true
+	r.main.SetPublic(pub)
+	r.tick()
+	if got := ids("inventory_items", ""); len(got) != 1 {
+		t.Errorf("the wiki public again: %v", got)
+	}
+	r.on(true, false)
+	if got := ids("inventory_items", ""); len(got) != 0 {
+		t.Errorf("docs off: %v", got)
+	}
+}

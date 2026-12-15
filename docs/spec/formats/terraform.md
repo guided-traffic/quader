@@ -1424,6 +1424,9 @@ flowchart LR
   for the page `resources/s3_bucket` of `hashicorp/aws`), whole and in any case, in the package list and the suggestions, for a caller who
   may read its wiki ([Q-TF-82](#q-tf-82--the-search-finds-a-provider-by-a-resources-name-for-a-reader-of-its-documentation),
   [api-and-ui.md](../api-and-ui.md) R-API-029).
+- **At a Bastion** the index and its pages travel in the public catalogue while its switch `docs` is on and the wiki is public, and its
+  search finds a provider by a resource of its newest version's index ([bastion.md](../bastion.md) R-BAS-124, R-BAS-125, Q-BAS-584,
+  Q-BAS-585).
 
 Acceptance criteria:
 

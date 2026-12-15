@@ -252,24 +252,31 @@ func TestR_BAS_103_TheCataloguePathGrammarRoundTrips(t *testing.T) {
 		"packages/p1/versions/v1/docs":                           {Kind: iface.CatalogueDocs, Package: "p1", Version: "v1"},
 		"packages/p1/versions/v1/docs/entries/module/ns.c.ping":  {Kind: iface.CatalogueDocEntry, Package: "p1", Version: "v1", EntryType: "module", EntryName: "ns.c.ping"},
 		"packages/p1/versions/v1/docs/files/docs/guide%20one.md": {Kind: iface.CatalogueDocFile, Package: "p1", Version: "v1", File: "docs/guide one.md"},
-		"setup/web/npm-all/npm":                                  {Kind: iface.CatalogueSetup, Project: "web", Repository: "npm-all", Client: "npm"},
-		"setup/web/npm-all/npm/p1/1.0.0%2Bb":                     {Kind: iface.CatalogueSetup, Project: "web", Repository: "npm-all", Client: "npm", SetupPackage: "p1", SetupVersion: "1.0.0+b"},
-		"setup/web/images/docker/p1":                             {Kind: iface.CatalogueSetup, Project: "web", Repository: "images", Client: "docker", SetupPackage: "p1"},
-		"projects/web/index/0":                                   {Kind: iface.CatalogueProjectIndex, Project: "web"},
-		"projects/my%20web/index/3":                              {Kind: iface.CatalogueProjectIndex, Project: "my web", Index: 3},
-		"repositories/web/npm-all/index/0":                       {Kind: iface.CatalogueRepositoryIndex, Project: "web", Repository: "npm-all"},
-		"repositories/web/npm-all/index/12":                      {Kind: iface.CatalogueRepositoryIndex, Project: "web", Repository: "npm-all", Index: 12},
-		"packages/p1/images":                                     {Kind: iface.CataloguePackageImages, Package: "p1"},
-		"signatures/objects/" + strings.Repeat("ab", 32):         {Kind: iface.CatalogueSignatureObject, SHA256: strings.Repeat("ab", 32)},
-		"signing/trusted-root.json":                              {Kind: iface.CatalogueTrustedRoot},
-		"signing/chain.pem":                                      {Kind: iface.CatalogueChain},
-		"state":                                                  {Kind: iface.CatalogueState},
-		"packages/p1/versions/v1/state":                          {Kind: iface.CatalogueVersionState, Package: "p1", Version: "v1"},
-		"files/web/raw/folder":                                   {Kind: iface.CatalogueFolder, Project: "web", Repository: "raw"},
-		"files/web/raw/folder/a%20b/c":                           {Kind: iface.CatalogueFolder, Project: "web", Repository: "raw", File: "a b/c"},
-		"files/web/raw/file/a/%C3%A4%25%3F.tgz":                  {Kind: iface.CatalogueFile, Project: "web", Repository: "raw", File: "a/ä%?.tgz"},
-		"files/web/raw/setup/curl/a/b.zip":                       {Kind: iface.CatalogueFileSetup, Project: "web", Repository: "raw", Client: "curl", File: "a/b.zip"},
-		"files/web/raw/signatures/a/b%20c.zip":                   {Kind: iface.CatalogueFileSignatures, Project: "web", Repository: "raw", File: "a/b c.zip"},
+		"packages/p1/versions/v1/provider-docs":                  {Kind: iface.CatalogueProviderDocs, Package: "p1", Version: "v1"},
+		"packages/p1/versions/v1/provider-docs/resources/s3_bucket": {
+			Kind: iface.CatalogueProviderDocPage, Package: "p1", Version: "v1", EntryType: "resources", EntryName: "s3_bucket",
+		},
+		"packages/p1/versions/v1/module-views/examples/basic%20one": {
+			Kind: iface.CatalogueModuleView, Package: "p1", Version: "v1", EntryType: "examples", EntryName: "basic one",
+		},
+		"setup/web/npm-all/npm":                          {Kind: iface.CatalogueSetup, Project: "web", Repository: "npm-all", Client: "npm"},
+		"setup/web/npm-all/npm/p1/1.0.0%2Bb":             {Kind: iface.CatalogueSetup, Project: "web", Repository: "npm-all", Client: "npm", SetupPackage: "p1", SetupVersion: "1.0.0+b"},
+		"setup/web/images/docker/p1":                     {Kind: iface.CatalogueSetup, Project: "web", Repository: "images", Client: "docker", SetupPackage: "p1"},
+		"projects/web/index/0":                           {Kind: iface.CatalogueProjectIndex, Project: "web"},
+		"projects/my%20web/index/3":                      {Kind: iface.CatalogueProjectIndex, Project: "my web", Index: 3},
+		"repositories/web/npm-all/index/0":               {Kind: iface.CatalogueRepositoryIndex, Project: "web", Repository: "npm-all"},
+		"repositories/web/npm-all/index/12":              {Kind: iface.CatalogueRepositoryIndex, Project: "web", Repository: "npm-all", Index: 12},
+		"packages/p1/images":                             {Kind: iface.CataloguePackageImages, Package: "p1"},
+		"signatures/objects/" + strings.Repeat("ab", 32): {Kind: iface.CatalogueSignatureObject, SHA256: strings.Repeat("ab", 32)},
+		"signing/trusted-root.json":                      {Kind: iface.CatalogueTrustedRoot},
+		"signing/chain.pem":                              {Kind: iface.CatalogueChain},
+		"state":                                          {Kind: iface.CatalogueState},
+		"packages/p1/versions/v1/state":                  {Kind: iface.CatalogueVersionState, Package: "p1", Version: "v1"},
+		"files/web/raw/folder":                           {Kind: iface.CatalogueFolder, Project: "web", Repository: "raw"},
+		"files/web/raw/folder/a%20b/c":                   {Kind: iface.CatalogueFolder, Project: "web", Repository: "raw", File: "a b/c"},
+		"files/web/raw/file/a/%C3%A4%25%3F.tgz":          {Kind: iface.CatalogueFile, Project: "web", Repository: "raw", File: "a/ä%?.tgz"},
+		"files/web/raw/setup/curl/a/b.zip":               {Kind: iface.CatalogueFileSetup, Project: "web", Repository: "raw", Client: "curl", File: "a/b.zip"},
+		"files/web/raw/signatures/a/b%20c.zip":           {Kind: iface.CatalogueFileSignatures, Project: "web", Repository: "raw", File: "a/b c.zip"},
 	} {
 		if got := p.String(); got != want {
 			t.Errorf("%+v writes %q, want %q", p, got, want)
@@ -291,19 +298,26 @@ func TestR_BAS_103_TheCataloguePathGrammarRoundTrips(t *testing.T) {
 		"state/x", "files/web/raw", "files/web/raw/file", "files/web/raw/setup/curl", "files/web/raw/folder/a/../b",
 		"files/web/raw/file/a%2Fb", "files/web/raw/file/a//b", "files/web/raw/other/a", "packages/p1/vulnerabilities/x",
 		"packages/p1/signatures", "files/web/raw/signatures", "files/web/raw/signatures/a/../b", "files/web/raw/signatures/a%2Fb",
+		"packages/p1/versions/v1/provider-docs/resources", "packages/p1/versions/v1/provider-docs/resources/a/b",
+		"packages/p1/versions/v1/module-views", "packages/p1/versions/v1/module-views/examples",
+		"packages/p1/versions/v1/module-views/examples/a/b", "packages/p1/versions/v1/docs/module-views/examples/a",
 	} {
 		if p, err := iface.ParseCataloguePath(bad); err == nil {
 			t.Errorf("%q is read as %+v", bad, p)
 		}
 	}
 	docs := 0
-	for _, k := range []iface.CatalogueKind{iface.CatalogueReadme, iface.CatalogueDocs, iface.CatalogueDocEntry, iface.CatalogueDocFile, iface.CatalogueContents, iface.CatalogueVersion} {
+	for _, k := range []iface.CatalogueKind{
+		iface.CatalogueReadme, iface.CatalogueDocs, iface.CatalogueDocEntry, iface.CatalogueDocFile, iface.CatalogueContents, iface.CatalogueVersion,
+		iface.CatalogueProviderDocs, iface.CatalogueProviderDocPage, iface.CatalogueModuleView,
+	} {
 		if (iface.CataloguePath{Kind: k}).Documentation() {
 			docs++
 		}
 	}
-	if docs != 4 {
-		t.Errorf("%d kinds are documentation, want the README, the docs tree, its entries and its files", docs)
+	if docs != 7 {
+		t.Errorf("%d kinds are documentation, want the README, the docs tree, its entries and its files, a provider's index and pages "+
+			"and a module's views", docs)
 	}
 }
 
