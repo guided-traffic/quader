@@ -288,9 +288,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    Ollama journal at the trash (Q-STOR-760); `trash {enabled, retentionDays}` in the storage settings (on, 14 days; Q-STOR-749,
    Q-API-531); trashed bytes count in the usage; every query over `items` names `trashed_at` (Q-STOR-750, archtest); a version's folder
    takes its generated items along (H-3513 closed, ADR-484). It fixed M8-P3's `ReplaceWithCopy`, which still set a dropped column: every
-   overwrite by a copy had answered `500` since M8-P3, and no test had overwritten by a copy. What it left, M8-P2's: a restore journals
-   for OCI and Ollama, or a replay withholds the restored image; a signature attachment of a trashed carrier stays listed until the purge
-   (H-3509). M8-4 landed on 2026-12-14: a
+   overwrite by a copy had answered `500` since M8-P3, and no test had overwritten by a copy. M8-4 landed on 2026-12-14: a
    container image's tag or digest is copied and promoted with its closure (index children, blobs, referrers, attachment tags; at most
    4096 manifests; Q-OCI-336 to Q-OCI-338), a remote copies only what it cached (`oci_not_cached`, Q-STOR-764), a copied signature
    becomes an attachment of the target's carrier without the installation's trust (Q-STOR-765), every copy is judged by the target's
@@ -333,11 +331,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    `MoveKeeper`, Q-STOR-778, ADR-506), a public Go module copied into a local repository stays checked through a virtual's relay (Q-GO-42,
    H-3545 closed), a signature file in the trash no longer counts as attached (Q-STOR-779, H-3509 closed), an Ansible restore or copy
    reindexes only the archives without rows (Q-ANS-159, H-3505 narrowed), every format writes `package.published` in its one documented
-   shape, kit check 31's dead branch is gone. Open with their reason: H-3546 (Helm: the copy reads no byte to ask for a `.prov`) and H-3549
+   shape, kit check 31's dead branch is gone. Open with its reason: H-3549
    (Terraform: a backup repairs what a lost row needs); M8-L3 landed the same day: an Ansible version copied from a remote keeps the
    signatures its upstream published as the target's own rows (Q-ANS-160, H-3548 closed), a NuGet version copied from a remote gets its
    `.nuspec` by the job `nuget-nuspec-extract` (Q-NUGET-193, H-3541 closed), and a move whose source removal still conflicts refuses only
-   that unit (tested). M8 is built whole; what stays open of it is H-3546 and H-3549 with their reasons. M8-L2 landed the same day: the copy dialog says why each item was refused, one sentence per code of a closed list `CopyCode` that a
+   that unit (tested). M8 is built whole; what stays open of it is H-3549 with its reason. M8-L2 landed the same day: the copy dialog says why each item was refused, one sentence per code of a closed list `CopyCode` that a
    test holds to every copier's refusals (Q-UI-2090); targets of files are asked for `deploy` without a path, which the permission check
    already answers as "anywhere in this repository" (Q-API-549, H-3537 closed; H-3551 was no gap, Q-UI-2085 corrected); a virtual target
    that writes into the source is left out before the dry run (`deployTarget`, Q-API-550, H-3536 closed); a deletion's files have a page
@@ -521,7 +519,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    assembled upload and ends its session in the same transaction (R-HF-021, R-HF-025, R-HF-027, R-HF-028, R-HF-038, Q-HF-102, Q-HF-103,
    ADR-537; ADR-486's upload grant built, H-3518 live). FC-27: a remote serves a Terraform module of a GitHub repository's subdirectory
    itself, the archive stored whole and answered as `archive.tar.gz//<dir>`, through a virtual too (R-TF-017, R-TF-020, Q-TF-60 revised
-   to (b), ADR-539; H-2963 narrowed, H-3632). RS-17: the chart creates its Gateway, sets the Services' traffic policy, source ranges and
+   to (b), ADR-539; H-3632). RS-17: the chart creates its Gateway, sets the Services' traffic policy, source ranges and
    IP families, and gives every Deployment of the roles init containers, sidecars and a lifecycle; the rendered objects are validated
    against strict schemas; the migration refuses a backup role without its grants (R-HA-014, R-HA-028, R-HA-038, R-HA-044, R-HA-046,
    R-HA-053, R-BAK-015, Q-HA-556 to Q-HA-558, Q-BAK-132, H-3633, H-3634). RS-16: an administrator collects a support bundle of every
@@ -549,7 +547,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    RS-27 landed the same day: the chart's own Gateway carries Quader on its HTTPS listeners alone (`sectionName`; an HTTP listener
    only with `gateway.create.routeHTTPListeners`, for TLS ended in front of it; Q-HA-562, H-3634 closed); the chart refuses an API
    role's handler timeout that the pod would refuse at start (R-API-017); an archtest rule refuses pprof labels in Quader's code
-   (R-OPS-027, H-3631 kept dormant); `quader admin storage verify` ends a connection after three copies in a row found its store
+   (R-OPS-027); `quader admin storage verify` ends a connection after three copies in a row found its store
    unreachable, reports the copies not checked and goes on with the others (R-STOR-058, Q-STOR-786; Q-HA-561 notes it and keeps (a));
    an LFS batch measured once: two or three statements an object (R-HF-027). FC-19 landed the same day: a local or virtual Hugging
    Face repository's toolbar has **Upload files** (one commit of chosen files or a folder, sent through the format's own write routes
@@ -806,8 +804,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 - **What FC-23, RS-26, FC-11 and RS-4 left** (their builders, 2026-12-14; RS-23 built the rest):
   - Other formats opt in to pass-through only after a review of their routes, one kit run each.
-- **What RS-15, RS-5, RS-23, FC-16 and FC-17 left** (their builders, 2026-12-14):
-  - The file links' list and get stay uncompressed (they share the schema that carries the secret); accepted.
 - **What FC-18, RS-6 and FC-15 left** (their builders, 2026-12-14):
   - The integration harness runs with `api.handler_timeout` at 5 s since RS-6: a slow management handler on a loaded runner answers
     `503`; to be watched in the nightly shards. A chart value whose grace period the API role would refuse fails `helm template`
@@ -824,15 +820,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     streaming hash only if large uploads from the screen are asked for.
 - **What FC-13, FC-27, RS-17 and RS-16 left** (their builders, 2026-12-14):
   - `hf` ran against the routes (FC-20); huggingface.js's five parts at once did not.
-  - A held Terraform version whose stored download answer is gone asks the upstream rather than show the root README; accepted.
   - The chart's Gateway, the Service values and the extension points are held at the render and schema tier (Q-HA-558); a nightly
     case with a Gateway controller only if the nightly can pay for it.
-  - H-3631 stays open and dormant: RS-27's archtest rule refuses pprof labels in Quader's code, not in a dependency. H-3630 (a
-    credential of an unknown shape in free text) is accepted: shapes are added as they turn up. Not run: three web and two worker
-    replicas, a bundle without Valkey.
+  - H-3630 (a credential of an unknown shape in free text) is accepted: shapes are added as they turn up.
 - **What RS-12, FC-6, FC-43 and FC-12 left** (their builders, 2026-12-14):
-  - Closed by LO-3 (2026-12-15): a model whose `main` named an empty commit came back from the trash without `main` (H-3618,
-    Q-HF-126); a commit's regular files counted about 2.3 times toward staged bytes while it ran (H-3619, Q-HF-127).
   - pnpm printing the `400` body of FC-6 is
     read in its source, not run.
 - **FU-6 landed on 2026-12-13** (a Debian remote's and an upstream registry's keys listed by user ID and date, `archive-keys.ts`;
@@ -853,13 +844,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
 - **What SW-52 left** (its builder, 2026-12-15): the question marks every part of a split word as a prefix, so `f8` alone finds
   `00e3f8` and `1e5x` finds the text `1e55 xylophone` (measured); kept, as it needs that rare shape of word and a fitting neighbour.
-- **What SW-50 and SW-51 left** (their builders, 2026-12-15):
-  - That `flight_takeover` turns coarse past about 14 keys in one 50 ms batch is derived from the coalescer's 1 KiB bound, not
-    measured; a coarse batch pre-empts every background download of the process in its exchange.
-- **What SW-48 and SW-49 left** (their builders, 2026-12-15):
-  - The version page counts a member only where the caller reads every path of the version through it, a download decides per
-    file: with a path-pattern grant on a virtual repository's member the page can be stricter than a pull, never looser. The gate's
-    preview and the release check read members by the repository's readability, not per path (read in the code, not measured).
 - **What SW-15, SW-16, SW-29 and SW-42 to SW-46 left** (their builders, 2026-12-15); the follow-ups are SW-47 to SW-49 of
   [sweep-plan.md](plans/sweep-plan.md):
   - The nightly platform matrix's report step and its artifact have not run in CI yet; the first nightly after this chain shows
@@ -883,10 +867,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   SW-35 to SW-39 of [sweep-plan.md](plans/sweep-plan.md):
   - SW-28's contrast check runs on all 749 screens and was measured on 373: the next layout run shows the rest, and a finding is
     fixed at its cause.
-  - Accepted: a displaced replica's shipper fails its job every 5 s until the replica is stopped; a version of more than 10,000 files
-    or 960 KiB of paths is still cut across entries (H-3672's rest); a backup taken after a move replays it as `subject unknown`; a
-    PyPI remote shows an upstream's yank as of its page's last fill (H-3698); a mirror-mode remote fetches a removed tag again on
-    its next pass. npm, NuGet and Ansible journal a move's removal through their own hooks (read by the lander, not run).
+  - Accepted: a displaced replica's shipper fails its job every 5 s until the replica is stopped; a PyPI remote shows an upstream's
+    yank as of its page's last fill (H-3698); a mirror-mode remote fetches a removed tag again on its next pass.
   - SW-33: a model's commit name in a version list starts with text and gets no reserve for its time (not measured); the cleanup
     rules' **When** moves 20 px at midnight with 78 px to spare.
 
@@ -897,8 +879,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     (H-3690 open).
   - H-3686: a finding without a CVE has no EPSS score. A body sent to `POST …/reindex` is read and ignored, so `{"dryRun": true}`
     reindexes (not destructive). Both accepted.
-  - The first delivery of a miss streamed before its commit failed is in no audit trail, nor is any download of a remote that
-    stores nothing (Q-REPO-331's "Against"); no H entry names it yet (SW-15, on `docs/security/remote-repositories.md`).
 
 - **What SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 left** (their builders, 2026-12-15); the follow-ups are SW-24 to
   SW-30 of [sweep-plan.md](plans/sweep-plan.md):
@@ -911,9 +891,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     H-3678: a fresh replica before a main installation of another release knows its own release's formats until the handshake.
   - H-3226's rest: a model without `latest` the remote never fetched is seen by the pushed tag only (no upstream lists tags,
     H-3114). H-3683: a copy while the PyPI upstream does not answer in 30 s takes the last stored page's yank. Both accepted.
-  - H-3680: a copy between two local repositories still reads Pushed (the arrival stored on the version row the next time a
-    migration touches it, Q-STOR-797's option (b)). H-2760's rest: an egress pool wider than the prefix and not configured as an
-    equivalent range is warned about its own login; an IPv4 start approved over IPv6 from another machine is not.
+  - H-2760's rest: an egress pool wider than the prefix and not configured as an equivalent range is warned about its own login; an
+    IPv4 start approved over IPv6 from another machine is not.
   - SW-13: the runner pod of `npm-ha` reached its 28 GiB in the Valkey outage of 12-14 (k6's virtual users suspected; the next
     nightly's `pod-memory.csv` shows it).
 
@@ -977,8 +956,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   1024 px: the snippet still showed the npm text 15 s after the walk chose Terraform (`ciSnippetTerraform`,
   `web/e2e/renders/terraform.ts`); chain 38 changed nothing of the CI screens, the render timed out once before under load (2026-12-11),
   and one local pass of the screen was green. To watch: a third time is a finding of the walk or of the snippet's format select.
-- **Chain 37's run (5e07f3581, 2026-12-15):** every job passed; Semantic Release published v0.309.0, which the owner's installation
-  runs (both releases Ready, every deployment updated, the migration job complete).
 - **HA and Performance 49520075384, the drain sets:** `e2e (nuget-ha)` (drain variant A) failed the same way as `drain-load-pooler`
   below: its first round's `gc-full` run had already ended on the worker the drain evicts, and the run the drain met ended with it.
 - **HA and Performance 49520075384, the drain sets:** `e2e (drain-load-pooler)` failed R-STOR-046: the `gc-full` run the drain is to meet
@@ -996,13 +973,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   overwritten, so whether the client's read waited on the background download its manifest read started (R-REPO-065) is not shown.
   To watch: a second hang of that read is a finding of the remote's blob path, not of the renders.
 
-- **Chain 35's run (47a1ec4d3, 2026-12-15):** Semantic Release published v0.307.4, which the owner's installation runs. `integration
-  (shard c)` failed on `TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked` ("the check without its layer spends an
-  attempt did not happen within 15s", the signature valid with no attempt spent). Its remote `oci-nofetch` had the fetch of signatures
-  off but `remote.downloadOnProbe` on, so the background download of R-REPO-065 stored the version's layers, the signature manifest's
-  layer among them, within a second of the client's manifest read: the check spent its attempt and was valid again about 100 ms
-  later, before the test's poll saw it pending (9 of 40 local runs under load). The remote now downloads nothing ahead, as the test
-  says; 75 of 75 runs of it and `TestR_SIG_026` passed under the same load.
 - **HA and Performance 49520075384 (728bbc5ff, the nightly of 2026-12-15):** `e2e (backup)` failed in the point-in-time restore drill,
   as in the cancelled run of 2026-12-14: the collector never deleted the object of the file the drill deletes after t ("timed out
   after 3m0s"). Since the trash can (746f5c57e, 2026-12-13) a delete through `/files/` keeps the file as a trashed row that holds its
@@ -1013,12 +983,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   showed the unchanged answer; the same walk passed at 1440 px and the first two states at 1024 px, and four local passes of the screen
   were green. Cause not found; to watch in the next nightly.
 
-- **Chain 34's run (728bbc5ff, 2026-12-15):** Semantic Release published v0.307.3, which the owner's installation runs. `integration
-  (shard c)` failed on `TestJobPickup` without Valkey: `n=40 p50=507ms p99=2.065s` against `jobs.poll_interval` + 1 s, the first failure
-  of the test in 40 push runs, one sample that waited out a stall of the runner (two of its three nodes that day). Per change the test
-  now asks whether the poll carried the work (at most one sample in ten above the bound; a poll at a third of its rate fails it with
-  14 of 40), and the p99 bound is enforced in the nightly run, as with Valkey (Q-ARCH-1298); `TestChangePropagation` without Valkey
-  the same.
 - **Chain 33's run (2cf97d136, 2026-12-15):** `unit tests` failed on `TestR_BAS_039_ABatchGoesAtBatchSizeAndAPartialOneAtTheFlushInterval`
   ("a partial batch was sent before the flush interval: 13"): a flush that a full batch starts sends the whole buffer, as R-BAS-039
   says, and the test added three events right after it saw the full batch, while that flush could still run. The test now holds
