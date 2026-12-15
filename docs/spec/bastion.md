@@ -1002,6 +1002,7 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 | `bastion.configuration.changed` (R-BAS-093; built by E8) | `{"kind": "settings"}`: every Bastion handshakes again and applies its registration's configuration; a change of one registration costs every replica of every Bastion one handshake. A rule of a Bastion's place created or deleted also yields `{"kind": "rule", "rules": [<rule ID>, …]}`: the deleted rule, or the rules whose callers the created one may take over ([Q-BAS-553](#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once)) |
 | `bastion.disabled`, `bastion.enabled` (R-BAS-133, *revised on 2026-11-27*: before, a disable yielded none) | `{"kind": "settings"}`: the disable is a member of the configuration, so the disabled Bastion applies it within one poll |
 | `bastion.deployments.changed` (R-BAS-138, built on 2026-11-28) | `{"kind": "settings"}`: the live deployments are the configuration's `deployments`, so every deployment of the registration takes its new share within one poll |
+| `endpoint.host_roots.changed` (R-BAS-057, built on 2026-12-15, [Q-BAS-579](#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry)) | `{"kind": "settings"}`: the handshake names the binding of the Bastion's host, so a moved bound host is keyed by its new repository within one poll |
 | `authz.project.visibility_changed` | `{"kind": "settings"}`, so the Bastion asks the handshake for `anonymousReads` again, and `grants` when the level was lowered ([authorization.md](authorization.md) R-AUTHZ-036) |
 | `user.external_changed` | `principal` with the user when the flag was set: the user read by `internal` through a Bastion as at the main installation (Q-BAS-148), and the flag ends that, so every answer the Bastion keeps for the user's credentials goes; clearing the flag only widens and yields none |
 | `npm.unpublish`, `package.deleted` | `{"kind": "content", "repositories": [<projectKey>/<repoKey>, …]}`: the repository and every virtual repository that includes it, recursively, at the time the feed is read, by their qualified names |
@@ -4033,8 +4034,10 @@ Priority: **MVP** · Covers: quader-only
   (`/v2/library/alpine/manifests/3` is `web/docker-hub`, image `library/alpine`), as the main installation's dispatcher reads it (R-OCI-029,
   [Q-BAS-195](#q-bas-195--on-a-bound-host-every-path-below-v2-but-the-core-routes-is-the-bound-repository-as-the-main-installation-reads-it)), so a Docker Engine with
   `registry-mirrors: ["https://mirror-bastion.example.com"]` *(example)* pulls through it (R-OCI-029). A Docker Engine mirror through
-  Bastions is one release of the chart per bound host. A binding changed at the main installation reaches the Bastion at its next
-  handshake ([H-1248](#h-1248--a-binding-changed-at-the-main-installation-reaches-a-bastion-at-its-next-handshake)). The main installation reads the
+  Bastions is one release of the chart per bound host. A change of the default endpoint's `host_roots` reaches every Bastion within one
+  feed poll ([Q-BAS-579](#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry)),
+  and what a Bastion kept under a bound path for another repository than the request's serves only after the conditional request
+  ([Q-BAS-580](#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for)). The main installation reads the
   binding of the Bastion's host from the response base URL its re-derivation of a recognized Bastion request resolved to (the Bastion's
   address in its registration's `egress`, Q-BAS-430): the default endpoint without a host set binds by the request's own host, which for a
   forward is the main installation's (`bastionForwarded` in [wire_bastion.go](../../internal/app/wire_bastion.go); found by
@@ -4097,6 +4100,21 @@ sequenceDiagram
   `Authorization` was the anonymous caller's: refused while `anonymousReads` was false, and while it was true the main installation's
   marking of the token's read was kept as the anonymous caller's shape on the repository, which serves every cached item of it in full
   (shown by a run of the engine's test with the grant's reading switched off; dormant, no installation runs a Bastion).
+- *Built on 2026-12-15 by LO-84 (no interface change):* a moved binding.
+
+  | Step | Where | What |
+  |---|---|---|
+  | 1 | a replica of the main installation starts with other `host_roots` of the default endpoint than the database recorded | `RecordBoundHosts` of [binding.go](../../internal/bastionmain/binding.go) records them (`system_state` key `bound_hosts`) and `endpoint.host_roots.changed` in one transaction, the row locked ([Q-BAS-579](#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry)) |
+  | 2 | the feed | a `settings` entry (R-BAS-015) |
+  | 3 | every Bastion replica, within one poll | the handshake it asks for names the new `boundRepository`; the request flow classifies the host's paths by it |
+  | 4 | a read of a path whose key holds what the old repository's read kept | not served from the caller's answers: the conditional request, whose `304` renews the entry as the new repository's (`keptFor` of [readflow.go](../../internal/bastion/engine/readflow.go), `renewed` of [forward.go](../../internal/bastion/engine/forward.go), [Q-BAS-580](#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for)) |
+
+  *Found while building:* the cache key of a bound path is the path, and a read was served from an entry of another repository on the
+  caller's full shape of the request's repository: after the binding moved and the Bastion's next handshake, a reader of the new repository
+  got the bytes the old repository's read had kept, up to `bastion.cache.metadata_revalidate_after` or `artifact_revalidate_after` after
+  their validation (shown by `TestR_BAS_057_AMovedBindingServesNothingKeptForTheOldRepository` failing before the change). The decision
+  read only the caller's answers on the new repository, so a reader the old repository does not admit was served as well (read in the
+  code, not run; dormant, no installation runs a Bastion).
 
 Acceptance criteria:
 
@@ -4127,6 +4145,14 @@ Acceptance criteria:
   (`TestR_BAS_057_TerraformsDiscoveryThroughABoundBastion`), and Ollama's pull of a model through a Bastion bound to an Ollama repository:
   the challenge with the scope, the signed token request, the manifest, a blob and the GGUF's parts read with the grant
   (`TestR_BAS_057_OllamaPullsThroughABoundBastion`).
+- Unit (*built by LO-84*): `endpoint.host_roots.changed` maps to `settings` (`TestR_BAS_015_TheMappingTableOfTheFeed`); a settings entry
+  brings a moved and a removed binding within the feed's time (`TestR_BAS_057_TheHandshakeCarriesTheFormatTable`); after the binding moved,
+  the old repository's entry serves the new repository's read only after the conditional request, other bytes replace it and the same
+  bytes are renewed as the new repository's (`TestR_BAS_057_AMovedBindingServesNothingKeptForTheOldRepository`).
+- Integration (area `bastioniface`, *built by LO-84*): a first start without a binding, a new binding, two replicas that move it
+  together and a start with the recorded binding put one, one, one and no `settings` entry in the feed
+  (`TestR_BAS_057_AMovedBindingPutsOneSettingsEntryInTheFeed`); a composed replica's start records its `host_roots`
+  (`TestR_BAS_008_TheRecognizeStageIsInTheChainOfTheComposedReplica`).
 
 ### R-BAS-058 · What a format owes a Bastion, and kit check 19
 Priority: **MVP** · Covers: quader-only
@@ -12527,7 +12553,7 @@ Bastion's host (R-BAS-017); the Bastion cannot place `/v2/library/alpine/…` in
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The handshake names the repository the default endpoint binds the Bastion's host to; the Bastion classifies the bound-host prefixes as that repository; one chart release per bound host (chosen) | `boundRepository` | The Docker Engine mirror and Terraform's discovery later through a Bastion, with the binding where it is today | A release per bound host; a changed binding reaches the Bastion at its next handshake ([H-1248](#h-1248--a-binding-changed-at-the-main-installation-reaches-a-bastion-at-its-next-handshake)) |
+| (a) The handshake names the repository the default endpoint binds the Bastion's host to; the Bastion classifies the bound-host prefixes as that repository; one chart release per bound host (chosen) | `boundRepository` | The Docker Engine mirror and Terraform's discovery later through a Bastion, with the binding where it is today | A release per bound host; a changed binding reached the Bastion at its next handshake until [Q-BAS-579](#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry) |
 | (b) No bound host at a Bastion | Deferred | Nothing to build | A Docker Engine outside cannot use the Bastion as its mirror |
 | (c) Bindings in the Bastion's own chart | `host_roots` at the Bastion | Several bound hosts per release | A second place that decides which repository a request reads; a binding the main installation does not know |
 
@@ -18228,7 +18254,7 @@ and the parts it then reads carry no `Authorization`.
   shape serves every cached item of the repository to every anonymous caller. This was shown by the engine's test run with the grant's
   reading switched off, and it was dormant: no installation runs a Bastion.
 
-**Applied in the spec:** R-BAS-003, R-BAS-050, R-BAS-051, R-BAS-057, H-1248; [identity-and-authentication.md](identity-and-authentication.md)
+**Applied in the spec:** R-BAS-003, R-BAS-050, R-BAS-051, R-BAS-057, H-1248 (closed on 2026-12-15 by Q-BAS-579 and Q-BAS-580); [identity-and-authentication.md](identity-and-authentication.md)
 R-AUTH-050; [endpoints.md](endpoints.md) R-EP-022; [formats/ollama.md](formats/ollama.md) R-OLL-001. Code: `ValidateBinding` of
 [wire.go](../../internal/bastion/iface/wire.go), [signedrequest.go](../../internal/bastion/iface/signedrequest.go),
 [downloadgrant.go](../../internal/bastion/iface/downloadgrant.go), `classifyBound` of [family.go](../../internal/bastion/engine/family.go),
@@ -18577,6 +18603,45 @@ comes only from a stored item and keeps the mark, rightly. During a longer outag
 **Choice:** (a). **Rationale:** the mark misstates nothing a person or a job acts on; it adds audit events of real deliveries in a window
 the revalidation already bounds. Every option that removes them costs more than they weigh: (b) a dependency on every hop with a silent
 failure, (c) latency at all times, (d) and (e) records of real deliveries. **Applied in the spec:** R-BAS-059, H-1290.
+
+### Q-BAS-579 · A change of host_roots is recorded at a replica's start and reaches every Bastion as a settings entry
+
+Status: **Decided by the development agent** on 2026-12-15, building package LO-84 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-057, R-BAS-015. The handshake names the repository the default endpoint's `host_roots` bind a Bastion's host to.
+`host_roots` are configuration (R-EP-006): a rollout changes them, no act on the API, so no audit event and no feed entry followed, and a
+Bastion learned a moved binding at its next handshake, up to `bastion.main.handshake_interval` later.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A replica with a client listener compares its `host_roots` at start with the ones the database recorded (`system_state` `bound_hosts`) and records a change with `endpoint.host_roots.changed`, which the feed maps to `settings` (chosen) | A query file, an audit event, a start step; no migration, no interface change | Every Bastion asks for the handshake within one poll; the row's lock makes replicas that start together write one event; a replica whose write fails starts anyway and the Bastions keep the handshake interval | During a rolling update the handshake can reach a replica of the old configuration ([H-3735](#h-3735--during-a-rolling-update-that-moves-a-bound-host-a-bastion-can-follow-a-replica-with-the-old-binding)) |
+| (b) `quader migrate` records the change | One writer, already applying declared state | No start step | It runs before the rollout (a pre-upgrade hook): every Bastion would handshake with the old replicas and keep the old binding |
+| (c) The forward's answer names the binding and the Bastion handshakes on a difference | No record | Follows the replica that answers | A path the Bastion serves from its cache sends no forward; an interface change |
+
+**Choice:** (a). The event is not journaled: a restore brings back no binding, the configuration holds it. **Applied in the spec:**
+R-BAS-015, R-BAS-057, H-1248 (closed), H-3735; [operations-and-observability.md](operations-and-observability.md) R-OPS-014. Code:
+[binding.go](../../internal/bastionmain/binding.go), `recordBoundHosts` of [wire_bastion.go](../../internal/app/wire_bastion.go), the
+mapping of [feed.go](../../internal/bastionmain/feed.go).
+
+### Q-BAS-580 · What a Bastion kept under a key serves only the repository it was kept for
+
+Status: **Decided by the development agent** on 2026-12-15, building package LO-84 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-057, R-BAS-022, R-BAS-094. A cache key is the path as received; on a bound host the path names no repository, so after
+the binding moved, the key the new repository's read asks for holds the entry, the URL answer or the anonymous caller's copy the old
+repository's read kept. The read flow served an entry on the caller's full shape of the request's repository whatever repository the entry
+was kept for.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An entry, a URL answer and a copy serve a read only when kept for the request's repository; otherwise the conditional request decides, and its `304` renews the entry as the repository the marking names (chosen) | A comparison per read, and the marking's repository on a renewal | Nothing crosses repositories at any time, a rolling update included; the same bytes (a manifest both hold) cost one conditional request | A read of a key another repository's read filled costs a conditional request; off a bound host the two are equal (the engine's tests run unchanged) |
+| (b) The Bastion drops what it kept for a bound host when the binding changes | A sweep per handshake | No comparison per read | The keys of a shared bucket are not listed by repository; a replica that missed the handshake still serves |
+| (c) Key a bound path by the bound repository | The key changes | No comparison | A change of the cache key's layout, and the entries of the old binding stay unreachable instead of being renewed |
+
+**Choice:** (a). **Applied in the spec:** R-BAS-057, H-1248 (closed). Code: `keptFor` of
+[readflow.go](../../internal/bastion/engine/readflow.go), `renewed` of [forward.go](../../internal/bastion/engine/forward.go).
 
 ## What this does not cover
 
@@ -19210,18 +19275,20 @@ installation that has no token and whose repository level is below `public` reac
 must then be reachable from where it runs. What makes it real: a company that keeps the definitions at `internal` and wants its
 external ClamAV installations admitted by certificate through a Bastion.
 
-### H-1248 · A binding changed at the main installation reaches a Bastion at its next handshake
+### H-3735 · During a rolling update that moves a bound host a Bastion can follow a replica with the old binding
 
-Stage: R-BAS-057, the bound repository of a Bastion's host. Subject: what a Bastion of a bound host keys its answers and entries by.
+Stage: R-BAS-057, [Q-BAS-579](#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry).
+Subject: which repository's bytes a Bastion serves at a moved bound host's paths from what it keeps.
 
-Dormant until an administrator moves a bound host to another repository; both sides of R-BAS-057 are built, and the main installation
-sends `boundRepository` in every handshake. The Bastion learns it at the handshake (every
-`bastion.main.handshake_interval`); a binding changed at the main installation in between makes the Bastion key `/v2/<name>/…` and a
-declared bound path by the old repository while the main installation serves the new one. A forward and a conditional request are decided by the main installation
-on the new binding, so nothing is read that the caller may not read; a `full` answer and a cached entry of the old repository can serve
-the old repository's bytes to a caller who reads it in full until the next handshake. What makes it real: an administrator who moves a
-bound host to another repository while clients pull through the Bastion. What closes it: a `settings` feed entry for a change of
-`host_roots`, which is configuration and journals nothing today.
+Dormant until an administrator moves a bound host to another repository; live then for the length of the main installation's rolling
+update. The first replica that starts with the new `host_roots` writes the `settings` entry; the handshake it makes every Bastion ask for
+reaches any replica, possibly one that still runs the old configuration, and the Bastion then keeps the old binding until its next
+handshake (`bastion.main.handshake_interval`, at most 1 minute after the last old replica answered one). In that time it serves what it
+kept for the old repository at the host's paths to callers whose answers say they read the old repository in full; no caller receives
+bytes its answers do not admit ([Q-BAS-580](#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for)).
+The main installation's own replicas disagree on the binding for the same time. What makes it real: a client that pulls through the
+Bastion at the moved host during the rollout and the minute after it. What would close it: a handshake that names the binding the
+database recorded instead of the answering replica's own.
 
 ### H-1290 · A miss streamed before the object store refused its commit is marked as counted
 

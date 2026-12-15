@@ -31,10 +31,7 @@ func (e *engine) onArtifact(q *rq, resp *mainclient.Response, sent time.Time, bl
 			return
 		}
 		if bl != nil && bl.ent != nil {
-			ent := *bl.ent
-			ent.ValidatedAt = sent
-			ent.Counted = ent.Counted || resp.Marking.Counted
-			ent.Package = entryPackage(q, resp.Marking) // replaced by every 304, cleared by one without a package (R-BAS-084)
+			ent := renewed(*bl.ent, q, resp.Marking, sent)
 			_ = e.saveEntry(q.ctx(), q.cacheKey, ent)
 			if e.serveEntry(q, ent, metrics.ResultChecked) {
 				return

@@ -6,11 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/maintest"
 )
 
 // TestR_BAS_057_TheHandshakeCarriesTheFormatTable: the link keeps the handshake's format table, bound repository and its format
-// until the next handshake, which the request flow reads (R-BAS-057, Q-BAS-170, Q-BAS-563); a format the table does not name gets
+// until the next handshake, which the request flow reads (R-BAS-057, Q-BAS-170, Q-BAS-563), and a settings entry asks for at once
+// (Q-BAS-579); a format the table does not name gets
 // the defaults; a table or a binding the Bastion cannot rely on is a broken answer: the handshake fails and the replica is
 // unreachable.
 func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
@@ -28,12 +30,17 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 		t.Fatal("the rate-limit statuses of the table and of a format it does not name")
 	}
 
-	// A binding removed at the main installation reaches the Bastion at its next handshake (H-1248).
-	r.main.SetBoundRepository("", "")
-	r.l.RequestHandshake()
-	r.tickAfter(time.Second)
-	if st := r.l.State(); st.BoundRepository != "" || st.BoundFormat != "" {
-		t.Fatalf("the binding after the next handshake: %q %q", st.BoundRepository, st.BoundFormat)
+	// A binding moved or removed at the main installation reaches the Bastion with the settings entry the change writes (Q-BAS-579):
+	// the poll reads it and the handshake it asks for brings the binding, well within the handshake interval.
+	for _, b := range [][2]string{{"web/docker-local", "oci"}, {"", ""}} {
+		hs := r.main.Calls("handshake")
+		r.main.SetBoundRepository(b[0], b[1])
+		r.main.AddEntry(iface.FeedEntry{Kind: iface.FeedSettings})
+		r.tickAfter(2 * time.Second) // the poll reads the entry
+		r.tickAfter(2 * time.Second) // the handshake it asked for
+		if st := r.l.State(); st.BoundRepository != b[0] || st.BoundFormat != b[1] || r.main.Calls("handshake") != hs+1 {
+			t.Fatalf("the binding after the settings entry: %q %q, %d handshakes", st.BoundRepository, st.BoundFormat, r.main.Calls("handshake")-hs)
+		}
 	}
 
 	// A binding the Bastion cannot classify by is a broken answer: a repository without its format, and a format without a bound

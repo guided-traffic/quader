@@ -14955,10 +14955,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-482 questions on [spec/bastion.md](spec/bastion.md).
+484 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 482 questions</summary>
+<summary>Q-BAS: 484 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15444,6 +15444,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-576](spec/bastion.md#q-bas-576--an-answer-the-main-installation-does-not-store-is-not-marked-counted-where-that-is-known-before-its-status-line) | An answer the main installation does not store is not marked counted where that is known before its status line | Decided by the development agent on 2026-12-14, building package SW-5 | (a) The engine tells the host before the status line of a body it does not store (`proxy.Request.Uncounted`), and the marking leaves the note out (`bastionmain.NoteUnstored`) | — |
 | [Q-BAS-577](spec/bastion.md#q-bas-577--a-replica-without-a-stored-format-table-starts-with-the-one-built-into-its-binary) | A replica without a stored format table starts with the one built into its binary | Decided by the development agent on 2026-12-14, building package SW-5 | (a) The handshake's table of the binary's own release, generated from the formats' descriptors into the Bastion's tree as data (`settings.BuiltinFormats`) | — |
 | [Q-BAS-578](spec/bastion.md#q-bas-578--a-miss-streamed-before-its-commit-failed-keeps-its-counted-mark-until-the-bastion-revalidates-it) | A miss streamed before its commit failed keeps its counted mark until the Bastion revalidates it | Decided by the development agent on 2026-12-15, building package SW-25 | (a) Keep the mark; the revalidation ends it | — |
+| [Q-BAS-579](spec/bastion.md#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry) | A change of host_roots is recorded at a replica's start and reaches every Bastion as a settings entry | Decided by the development agent on 2026-12-15, building package LO-84 | (a) A replica with a client listener compares its `host_roots` at start with the ones the database recorded (`system_state` `bound_hosts`) and records a change with `endpoint.host_roots.changed`, which the feed maps to `settings` | — |
+| [Q-BAS-580](spec/bastion.md#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for) | What a Bastion kept under a key serves only the repository it was kept for | Decided by the development agent on 2026-12-15, building package LO-84 | (a) An entry, a URL answer and a copy serve a read only when kept for the request's repository; otherwise the conditional request decides, and its `304` renews the entry as the repository the marking names | — |
 
 </details>
 

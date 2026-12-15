@@ -7,6 +7,18 @@ package audit
 // narrow what an endpoint exposes, so both carry the revocation-journal flag from
 // their registration on: a restore re-applies them (R-HA-054) through the handler of
 // internal/authz/journal_replay_exposure.go.
+//
+// endpoint.host_roots.changed (R-EP-006, R-BAS-057, Q-BAS-579): the host_roots of the default endpoint, which bind a host to a
+// repository, are configuration. A replica that starts with host_roots other than the ones the database last recorded records the
+// new ones and this event in one transaction, with the actor system:configuration and the bindings before and after; the feed maps
+// it to a settings entry, so every Bastion asks for the handshake, which names the binding of its host, within one poll. It is not
+// journaled: a restore brings back no binding, the configuration holds it.
+
+// EventEndpointHostRootsChanged is the name of the change of the default endpoint's host_roots, for the producer.
+const EventEndpointHostRootsChanged = "endpoint.host_roots.changed"
+
+// hostRootsSchema is a set of bindings, host to qualified repository name.
+const hostRootsSchema = `{"type":"object","maxProperties":1024,"additionalProperties":{"type":"string"}}`
 
 // exposureStateSchema is the access-bearing state of a rule (R-EP-020).
 const exposureStateSchema = `{
@@ -66,4 +78,9 @@ func init() {
 			Journal: JournalRevocation, Schema: exposureEventSchema,
 		})
 	}
+	Register(EventType{
+		Name: EventEndpointHostRootsChanged, Category: CategoryConfig, Mode: Transactional,
+		Schema: `{"type":"object","properties":{"endpoint":{"type":"string"},"before":` + hostRootsSchema + `,"after":` + hostRootsSchema +
+			`},"required":["endpoint","before","after"],"additionalProperties":false}`,
+	})
 }

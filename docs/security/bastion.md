@@ -860,8 +860,9 @@ marked [derived] are calculated from the defaults, not measured.
   can serve an older genuine document (live for a taken-over pod);
 - [H-1247](../spec/bastion.md#h-1247--the-certificate-admission-of-the-clamav-definitions-does-not-reach-a-bastion): the certificate
   admission of the ClamAV definitions does not reach a Bastion (a limit of the design);
-- [H-1248](../spec/bastion.md#h-1248--a-binding-changed-at-the-main-installation-reaches-a-bastion-at-its-next-handshake): a binding
-  changed at the main installation reaches a Bastion at its next handshake (dormant until a bound host is moved to another repository);
+- [H-3735](../spec/bastion.md#h-3735--during-a-rolling-update-that-moves-a-bound-host-a-bastion-can-follow-a-replica-with-the-old-binding):
+  during a rolling update that moves a bound host a Bastion can follow a replica with the old binding, up to one handshake interval after
+  the last old replica answered (dormant until a bound host is moved; the bytes it serves are the old repository's, to its readers only);
 - [H-1290](../spec/bastion.md#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted): a miss streamed
   before the object store refused its commit is marked as counted (live while the object store is unavailable; the Bastion's events name
   real deliveries after the main installation's audited first one, and no count moves, until the Bastion revalidates the entry, kept by
@@ -1235,7 +1236,8 @@ off; revoking the token ends it.
 
 Stage: the feed entries of the kinds `catalogue` and `settings` (R-BAS-015, R-BAS-093, R-BAS-101; Q-BAS-349). Subject: the times at which
 the main installation published into a public repository or changed a Bastion's configuration. Live for `settings` since phase 5b (since
-W-35's P9e also for a change of the installation's default form of a time, `system.time_format_changed`); dormant for `catalogue`, since
+W-35's P9e also for a change of the installation's default form of a time, `system.time_format_changed`, and since LO-84 for a rollout
+that changed the default endpoint's `host_roots`, `endpoint.host_roots.changed`); dormant for `catalogue`, since
 the main installation writes no entry of that kind (Q-BAS-378). An entry names no registration, so a Bastion reads the times of changes that concern other
 registrations, and from the catalogue entries the times of publishes into public repositories of any registration's catalogue. What makes it
 real: a holder of any Bastion token reading the feed. What holds: an entry carries no repository, package or registration, and the publish

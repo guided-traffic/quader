@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/edge"
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/auth"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/bastionmain/catalogue"
@@ -324,6 +325,32 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 		Catalogue:     catalogue.NewDB(in.db),
 		SubjectLimits: a.bastionSubjectLimits(),
 		Holds:         a.bastionHolds(),
+	}
+}
+
+// recordBoundHosts records the default endpoint's host_roots when this replica starts with others than the database holds, with the
+// event whose settings entry makes every Bastion ask for the handshake that names the binding of its host (R-BAS-057, Q-BAS-579).
+// A replica without a client listener serves no Bastion. A failed write does not stop the start: the Bastions then learn the binding
+// at their next handshake, and the next replica that starts records it.
+func (a *App) recordBoundHosts(ctx context.Context) {
+	in := part[infra](a.parts)
+	if !a.sub.ClientListener || in.db == nil {
+		return
+	}
+	for _, rt := range a.eps {
+		if !rt.cfg.Default {
+			continue
+		}
+		changed, err := bastionmain.RecordBoundHosts(ctx, bastionmain.BoundHostsOptions{
+			DB: in.db, Recorder: a.auditRecorder(), Actor: authz.ConfigurationActor(), Endpoint: rt.cfg.Name, Roots: rt.cfg.HostRoots,
+		})
+		switch {
+		case err != nil:
+			a.log.Warn("the host_roots of the default endpoint could not be compared with the recorded ones; a Bastion learns its binding at its next handshake",
+				"endpoint", rt.cfg.Name, "error", err)
+		case changed:
+			a.log.Info("the host_roots of the default endpoint changed; every Bastion asks for the handshake within one feed poll", "endpoint", rt.cfg.Name)
+		}
 	}
 }
 

@@ -42,6 +42,39 @@ func (q *Queries) BastionBlobHolders(ctx context.Context, sha256 []byte) ([]stri
 	return items, nil
 }
 
+const bastionBoundHostsEnsure = `-- name: BastionBoundHostsEnsure :exec
+INSERT INTO system_state (key, value) VALUES ('bound_hosts', '{}'::jsonb) ON CONFLICT (key) DO NOTHING
+`
+
+// The record of the default endpoint's host_roots (R-BAS-057, Q-BAS-579), created with no binding on the first start: two replicas
+// that start together wait for each other here, and the lock below then holds the one row both compare with.
+func (q *Queries) BastionBoundHostsEnsure(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, bastionBoundHostsEnsure)
+	return err
+}
+
+const bastionBoundHostsLock = `-- name: BastionBoundHostsLock :one
+SELECT value::text AS value FROM system_state WHERE key = 'bound_hosts' FOR UPDATE
+`
+
+// The host_roots the database last recorded, locked for the comparison of a starting replica, so only the first replica that starts
+// with new host_roots records the change.
+func (q *Queries) BastionBoundHostsLock(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, bastionBoundHostsLock)
+	var value string
+	err := row.Scan(&value)
+	return value, err
+}
+
+const bastionBoundHostsSet = `-- name: BastionBoundHostsSet :exec
+UPDATE system_state SET value = $1::text::jsonb, updated_at = now() WHERE key = 'bound_hosts'
+`
+
+func (q *Queries) BastionBoundHostsSet(ctx context.Context, value string) error {
+	_, err := q.db.Exec(ctx, bastionBoundHostsSet, value)
+	return err
+}
+
 const bastionFeedAhead = `-- name: BastionFeedAhead :many
 SELECT id::text AS id, occurred_at, action, COALESCE(actor_id::text, '')::text AS actor_id,
        COALESCE(resource_type, '')::text AS resource_type, COALESCE(resource_id, '')::text AS resource_id,

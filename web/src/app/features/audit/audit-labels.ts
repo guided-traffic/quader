@@ -233,6 +233,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.endpoint.exposure.deleted:Exposure rule deleted`;
     case 'endpoint.exposure.updated':
       return $localize`:@@audit.action.endpoint.exposure.updated:Exposure rule changed`;
+    case 'endpoint.host_roots.changed':
+      return $localize`:@@audit.action.endpoint.host_roots.changed:Hosts bound to repositories changed`;
     case 'file.link.created':
       return $localize`:@@audit.action.file.link.created:Link to a file created`;
     case 'file.link.revoked':

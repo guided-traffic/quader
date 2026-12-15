@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -18,10 +21,20 @@ import (
 // with every stage, the format routes and the document validator) answers an invalid Bastion token with the
 // problem details of the management API, on an interface route and on a package route, counts it, and leaves a
 // request with a token of another type alone. Until the registrations of work package 1 are wired, every Bastion
-// token is invalid, which is what this test can prove of the wiring.
+// token is invalid, which is what this test can prove of the wiring. Its start records the default endpoint's host_roots with
+// endpoint.host_roots.changed, the event of the feed's settings entry (R-BAS-057, Q-BAS-579).
 func TestR_BAS_008_TheRecognizeStageIsInTheChainOfTheComposedReplica(t *testing.T) {
 	s := testenv.NewStack(t, testenv.StackOptions{Valkey: true, Name: "bif"})
-	r := s.Start(t, testenv.ReplicaOptions{Name: "bif-web-1", Role: "web"})
+	r := s.Start(t, testenv.ReplicaOptions{
+		Name: "bif-web-1", Role: "web", Env: []string{`QUADER_SERVER_ADDITIONAL_BASE_URLS=["https://mirror.example.com"]`},
+		Endpoints: `{"default":{"host_roots":{"mirror.example.com":"` + testenv.DefaultProject + `/docker-hub"}}}`,
+	})
+	var after string
+	s.Query(`SELECT details->>'after' FROM audit_event WHERE action = $1`, func(rows pgx.Rows) error { return rows.Scan(&after) },
+		audit.EventEndpointHostRootsChanged)
+	if want := `{"mirror.example.com": "` + testenv.DefaultProject + `/docker-hub"}`; after != want {
+		t.Errorf("the start recorded the bindings %q, want %q", after, want)
+	}
 	bst, err := token.Generate(token.TypeBST)
 	if err != nil {
 		t.Fatal(err)

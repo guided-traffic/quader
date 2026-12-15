@@ -65,12 +65,18 @@ func (e *engine) refuseNone(q *rq, shape *answerVal) {
 // isFull reports whether the shape answer lets the caller read every cached item of the repository.
 func isFull(shape *answerVal) bool { return shape != nil && shape.Read == iface.ReadFull }
 
+// keptFor reports whether what the Bastion kept under the request's cache key (an entry, a URL answer, a copy of a document) was
+// kept for the request's repository. A key names its repository except on a bound host, whose paths are the bound repository's:
+// after the binding moved, the key the new repository's read asks for can hold what the old repository's read kept, which serves
+// only after the conditional request in which the main installation decides the read (R-BAS-057, Q-BAS-580).
+func keptFor(q *rq, repo string) bool { return repo == q.repo }
+
 // fromEntry decides for a request whose cache key has an entry (R-BAS-022, R-BAS-023, and the steps of R-BAS-085): serve
 // it or send the conditional request. done is false when the entry turned out to be unusable; again is true when the
 // request waited for the conditional request of the same caller and key and is to be decided again (firstRead).
 //
-//   - Step 2, allowed: the caller's shape on the repository is full, or the entry names a package and the caller's package
-//     answer on it is full, or the caller's URL answer allows the key.
+//   - Step 2, allowed: the entry was kept for the request's repository (keptFor), and the caller's shape on the repository is
+//     full, or the entry names a package and the caller's package answer on it is full, or the caller's URL answer allows the key.
 //   - Step 3: allowed, not withdrawn and fresh (or the main installation unreachable): served. Not allowed, the anonymous
 //     caller's fresh copy of the document is served (R-BAS-094).
 //   - Steps 4 to 6: everything else is the conditional request, also for a caller without a usable shape answer: it costs one
@@ -80,7 +86,7 @@ func isFull(shape *answerVal) bool { return shape != nil && shape.Read == iface.
 func (e *engine) fromEntry(q *rq, ent cache.Entry, shape, url *answerVal) (done, again bool) {
 	unreachable := !e.d.Link.Reachable()
 	pkg := e.packageAnswer(q.ctx(), q, ent.Repository, ent.Package, shape)
-	allowed := isFull(shape) || isFull(pkg) || (url != nil && url.Allowed)
+	allowed := keptFor(q, ent.Repository) && (isFull(shape) || isFull(pkg) || (url != nil && url.Allowed && keptFor(q, url.Repository)))
 	// The grace period of R-BAS-027 extends the validity of an answer, never past a withdrawal: a content entry
 	// of the feed received after validatedAt - 15 s makes the entry unservable while unreachable as well
 	// (Q-BAS-122).
@@ -97,7 +103,7 @@ func (e *engine) fromEntry(q *rq, ent cache.Entry, shape, url *answerVal) (done,
 		return true, false
 	}
 	if unreachable {
-		if priv := e.privGet(q.cred.key, q.cacheKey); priv != nil && e.privUsable(priv) {
+		if priv := e.privGet(q.cred.key, q.cacheKey); priv != nil && keptFor(q, priv.Repository) && e.privUsable(priv) {
 			return e.servePrivate(q, priv, metrics.ResultHit), false
 		}
 		e.unreachable(q)
@@ -217,7 +223,7 @@ func (e *engine) fromAnonymousCopy(q *rq) bool {
 		return false
 	}
 	d := e.privGet(q.cred.key, q.cacheKey)
-	if d == nil {
+	if d == nil || !keptFor(q, d.Repository) {
 		return false
 	}
 	return e.freshFor(d.ObtainedAt, d.Repository, e.cfg.Cache.MetadataRevalidateAfter) && e.servePrivate(q, d, metrics.ResultHit)

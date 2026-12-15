@@ -34,7 +34,7 @@ bastions:
         key: token                        # default
 ```
 
-The migration Job creates the registration or brings it in line; a missing Secret or a wrong value stops it before any pod rolls.
+The migration Job creates or aligns the registration; a missing Secret or a wrong value stops it before any pod rolls.
 
 The card marks such a registration **Helm configuration**: its description, addresses, token and **Delete** are greyed out, each
 naming `bastions.declared`. The declared token never expires; **Rotate token** and its **Invalidate** are unavailable. A leaked one is
@@ -68,9 +68,8 @@ A registration holds at most three unrevoked tokens by default
 The main installation believes the client address and host a Bastion forwards only from the networks its card lists under
 **Addresses this Bastion connects from**. Then its limits, blocks and audit trail apply to each client.
 
-Without a listed address every client through the Bastion counts as the Bastion: one budget, one block, and the Bastion's address in
-the audit log. After the first contact the card's **Limits** warns with the address each replica came from and offers **Add
-198.51.100.21** *(example)*. Check it first: a stolen token would show the same. `QuaderBastionCallersPooled` fires after
+Without a listed address every client through the Bastion counts as the Bastion: one budget, one block, one address in the audit log.
+After the first contact the card's **Limits** warns with the address each replica came from and offers **Add 198.51.100.21** *(example)*. Check it first: a stolen token would show the same. `QuaderBastionCallersPooled` fires after
 15 minutes of such requests.
 
 Edit the list under **Details**: at most 32 addresses or networks such as `198.51.100.16/28`. A network covering every address is
@@ -232,7 +231,7 @@ secrets:
     existingSecret: quader-bastion-valkey-tls   # or the CA in trustedCA
 ```
 
-Several Bastions may share one Valkey: each writes under its base URL's host.
+Bastions may share one Valkey: each writes under its base URL's host.
 
 ### Several deployments with one token
 
@@ -245,7 +244,7 @@ three minutes share the registration's anonymous ceiling, slots and throughput e
 
 A Bastion serves a Docker Engine mirror ([on a bound host](../formats/container-images.md#a-docker-engine-mirror-on-a-bound-host)) when
 its base URL is a host of `endpoints.default.hostRoots` of the chart `quader`, such as `{mirror.example.com: web/docker-hub}`
-*(example)*. One Bastion release serves one bound host.
+*(example)*, one bound host per release. A rollout binding the host elsewhere reaches the Bastion within a minute of its end.
 
 ## Verify
 

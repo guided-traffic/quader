@@ -99,3 +99,16 @@ SELECT (p.key || '/' || r.key)::text AS name
   JOIN project p ON p.id = r.project_id
  WHERE COALESCE((r.config -> 'signatures' ->> 'onlyVerified')::boolean, false)
  ORDER BY 1;
+
+-- name: BastionBoundHostsEnsure :exec
+-- The record of the default endpoint's host_roots (R-BAS-057, Q-BAS-579), created with no binding on the first start: two replicas
+-- that start together wait for each other here, and the lock below then holds the one row both compare with.
+INSERT INTO system_state (key, value) VALUES ('bound_hosts', '{}'::jsonb) ON CONFLICT (key) DO NOTHING;
+
+-- name: BastionBoundHostsLock :one
+-- The host_roots the database last recorded, locked for the comparison of a starting replica, so only the first replica that starts
+-- with new host_roots records the change.
+SELECT value::text AS value FROM system_state WHERE key = 'bound_hosts' FOR UPDATE;
+
+-- name: BastionBoundHostsSet :exec
+UPDATE system_state SET value = sqlc.arg(value)::text::jsonb, updated_at = now() WHERE key = 'bound_hosts';

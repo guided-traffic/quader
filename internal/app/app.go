@@ -519,6 +519,9 @@ func (a *App) bootstrap(ctx context.Context) error {
 	a.freezeRegistries()
 	a.startGauges(ctx)
 
+	// A moved binding of a Bastion's host reaches the Bastions through the feed (R-BAS-057, Q-BAS-579).
+	a.recordBoundHosts(ctx)
+
 	// Step 9: the client listener.
 	if a.sub.ClientListener {
 		if err := a.requireServing(); err != nil {

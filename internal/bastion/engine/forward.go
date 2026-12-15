@@ -331,6 +331,20 @@ func (e *engine) recordAnswers(q *rq, resp *mainclient.Response, sent time.Time)
 	}
 }
 
+// renewed is the entry a 304 renews: validated at sent, with the package of the marking, and counted when either serving was. A
+// marking of another repository than the entry's (a bound path after the binding moved, Q-BAS-580) makes it that repository's entry,
+// since the main installation has just said the bytes are that repository's, and only that marking's count stands.
+func renewed(ent cache.Entry, q *rq, m iface.Marking, sent time.Time) cache.Entry {
+	ent.ValidatedAt = sent
+	ent.Package = entryPackage(q, m) // replaced by every 304, cleared by one without a package (R-BAS-084)
+	if m.Repository != "" && m.Repository != ent.Repository {
+		ent.Repository, ent.Counted = m.Repository, m.Counted
+		return ent
+	}
+	ent.Counted = ent.Counted || m.Counted
+	return ent
+}
+
 // entryPackage is the package of the entry a 200 or a 304 writes or renews (R-BAS-084): the marking's, when the marking is
 // of the request's repository, and none otherwise, so a marking without a package clears it.
 func entryPackage(q *rq, m iface.Marking) string {
@@ -569,10 +583,7 @@ func (e *engine) serveBuffered(q *rq, resp *mainclient.Response, body []byte, cl
 func (e *engine) onShared(q *rq, resp *mainclient.Response, sent time.Time, bl *baseline) {
 	if resp.Status == http.StatusNotModified && bl != nil && bl.ent != nil {
 		_ = resp.Body.Close() // the slot is free while the cached bytes are served
-		ent := *bl.ent
-		ent.ValidatedAt = sent
-		ent.Counted = ent.Counted || resp.Marking.Counted
-		ent.Package = entryPackage(q, resp.Marking)
+		ent := renewed(*bl.ent, q, resp.Marking, sent)
 		_ = e.saveEntry(q.ctx(), q.cacheKey, ent)
 		if !e.serveEntry(q, ent, metrics.ResultChecked) {
 			e.forward(q, mainclient.KindForward, "", nil)

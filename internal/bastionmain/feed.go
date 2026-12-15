@@ -53,7 +53,7 @@ func feedActions() []string {
 		audit.EventGroupDeleted, "authz.policy.deleted", "authz.policy.updated", "authz.settings.changed",
 		audit.EventCIIssuerUpdated, audit.EventCIIssuerDisabled, audit.EventCIIssuerDeleted,
 		audit.EventCIMappingUpdated, audit.EventCIMappingDisabled, audit.EventCIMappingDeleted,
-		"endpoint.exposure.updated", "endpoint.exposure.deleted",
+		"endpoint.exposure.updated", "endpoint.exposure.deleted", audit.EventEndpointHostRootsChanged,
 		audit.EventSettingsAuthChanged, audit.EventProjectVisibilityChanged, audit.EventUserExternalChanged, audit.EventGroupExternalChanged,
 		eventRepositoryMoved, eventProjectMemberRemoved, eventProjectMemberChanged,
 		audit.EventRepositoryDisabled, eventRepositoryDeleted, audit.EventRepositoryNarrowed, eventClaimsChanged,
@@ -238,7 +238,10 @@ var mappers = sync.OnceValue(func() map[string]mapper {
 		audit.EventBastionEnabled:  mapSettings,
 		// The installation's default form of a time changed (R-UI-251): it is the configuration's display, so every Bastion handshakes
 		// again and its web interface writes the new form (R-BAS-128, Q-BAS-402).
-		audit.EventTimeFormatChanged:        mapSettings,
+		audit.EventTimeFormatChanged: mapSettings,
+		// The default endpoint's host_roots changed (R-BAS-057, Q-BAS-579): every Bastion handshakes again and learns the binding of its
+		// host; what it kept for a moved host's old repository serves only after a conditional request (Q-BAS-580).
+		audit.EventEndpointHostRootsChanged: mapSettings,
 		audit.EventProjectVisibilityChanged: mapVisibility,
 		audit.EventUserExternalChanged:      mapExternal,
 		audit.EventGroupExternalChanged:     mapGroupExternal,

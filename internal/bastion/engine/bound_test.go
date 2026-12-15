@@ -246,3 +246,61 @@ func TestR_BAS_019_ADownloadGrantIsACredentialOfItsOwn(t *testing.T) {
 		t.Fatalf("an expired grant: %d requests, %d failures", h.main.count()-before, h.guard.failedCount()-failed)
 	}
 }
+
+// TestR_BAS_057_AMovedBindingServesNothingKeptForTheOldRepository: the cache key of a bound path is the path, so after the binding
+// moved, an entry kept for the old repository sits under the key the new repository's read asks for. It serves that read only after
+// the conditional request in which the main installation decides it for the new repository: other bytes replace it, the same bytes
+// (a manifest both repositories hold) are renewed as the new repository's and served from then on without a request. Over the double
+// of the main installation; payloads are bytes.
+func TestR_BAS_057_AMovedBindingServesNothingKeptForTheOldRepository(t *testing.T) {
+	h := newHarness(t, options{})
+	full := newToken(t, "pat")
+	docs := map[string]string{"team/old": `{"old":1}`, "team/new": `{"new":1}`, "team/mirror": `{"new":1}`}
+	etags := map[string]string{"team/old": `"o1"`, "team/new": `"n1"`, "team/mirror": `"n1"`}
+	bound := "team/old"
+	h.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+		m := marking(iface.ClassShared, iface.ReadFull, bound, tokenSubject("full", nil))
+		hdr := http.Header{"Etag": {etags[bound]}, "Content-Type": {"application/vnd.oci.image.manifest.v1+json"}}
+		if f.IfNoneMatch == etags[bound] {
+			return resp(http.StatusNotModified, m, hdr, ""), nil
+		}
+		return resp(http.StatusOK, m, hdr, docs[bound]), nil
+	}
+	const path = "/v2/library/alpine/manifests/3"
+	read := func(want string, requests int) {
+		t.Helper()
+		before := h.main.count()
+		if w := h.get(path, "Authorization", bearer(full)); w.Code != http.StatusOK || w.Body.String() != want {
+			t.Fatalf("bound to %s: %d %s, want %s", bound, w.Code, w.Body, want)
+		}
+		if n := h.main.count() - before; n != requests {
+			t.Fatalf("bound to %s: %d requests, want %d", bound, n, requests)
+		}
+	}
+	// move binds the host to repo and lets the caller's full read of it be known from another path, as a client's earlier pull does.
+	move := func(repo string) {
+		t.Helper()
+		bound = repo
+		h.bind(repo, "oci")
+		if w := h.get("/v2/library/busybox/manifests/1", "Authorization", bearer(full)); w.Code != http.StatusOK {
+			t.Fatalf("another path of %s: %d", repo, w.Code)
+		}
+		if sh := h.e.answers.shape(t.Context(), credentialKey(full), repo); sh == nil || sh.Read != iface.ReadFull {
+			t.Fatalf("the shape on %s: %+v", repo, sh)
+		}
+	}
+	h.bind(bound, "oci")
+	read(docs["team/old"], 1)
+	read(docs["team/old"], 0)
+
+	move("team/new")
+	read(docs["team/new"], 1)
+	if reqs := h.main.requests(); reqs[len(reqs)-1].Kind != mainclient.KindConditional {
+		t.Fatalf("the read of the old repository's entry was a %v, want the conditional request", reqs[len(reqs)-1].Kind)
+	}
+	read(docs["team/new"], 0)
+
+	move("team/mirror")
+	read(docs["team/mirror"], 1)
+	read(docs["team/mirror"], 0)
+}
