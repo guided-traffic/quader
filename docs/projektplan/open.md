@@ -18,7 +18,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      on 2026-12-11.
    - **Documentation of the formats** ([decisions.md](decisions.md#2026-12-11--a-models-card-a-modules-readme-and-a-providers-documentation)):
      TF-DOC (a module's README), HF-7 (a model's card) and TF-PDOC (a provider's documentation published with it) landed on
-     2026-12-11; the remote's fetch of a provider's documentation (R-TF-024) is specified and not built.
+     2026-12-11.
    - The follow-ups of L2 and L4 landed on 2026-12-12 ([decisions.md](decisions.md#2026-12-12--the-follow-ups-of-l2-and-l4-first-then-block-b)):
      LF-1 (an upload session reads a declared length at its start), LF-2 (a replica bounds the fills it stages, `proxy.staged_fills.*`),
      LF-3 (the shadowing check probes the tag a push names; a remote's Ollama tags on the package screens) and LF-4 (the optional
@@ -94,8 +94,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      promotion, foreign layers, tag resolution by push time, labels and layer history; F5's chart artifact type and `helm push`/`helm
      install oci://` through a virtual) is specified and planned since 2026-12-12 ([oci-plan.md](plans/oci-plan.md), eleven packages,
      14.5 builder-days without promotion): ORAS, labels and layer history, Cosign beyond referrers are built, tag caps settled by
-     Q-STOR-643. Found live: BuildKit's default cache is scanned as an image (its findings can block a `--cache-from` pull), its
-     older form answered `400 MANIFEST_BLOB_UNKNOWN`, a second Cosign signature by the tag scheme needs `overwrite`. OC-1 landed on
+     Q-STOR-643. OC-1 landed on
      2026-12-12: an index entry is what its media type says (BuildKit's older cache form is stored, its size is its entries'), a layer is
      foreign by its media type only and its `urls` are never fetched (H-672 closed). OC-2 landed on 2026-12-12: an attachment tag whose
      new manifest keeps the old one's layers moves with `deploy` (a second `cosign sign`), and its commit replaces only the content it
@@ -226,9 +225,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    the seconds their areas took (`test/integration/weights.txt`, heaviest first into the lightest shard; a new area weighs the median),
    the run reuses the binaries its build linked and the areas share one quader binary (pauses between packages 37 → 0.3 s, shard d's
    packages 2,109 → about 1,683 s, derived), a shard stopped by its limit names the package it was in, and a render of hand-chosen
-   screens compares every docs shot the change reaches; the two stale shots are regenerated. Next from its report: refresh the weights
-   after the first green run, the slowest areas (`valkey` `TestFailover` 77 s, `proxy` `TestCollapse` 56 s, `vulnapi`'s scale tests),
-   and `upstream-registries`' docs shot, stale on a fresh local instance and green in CI (cause not found). UT-6 landed on 2026-12-13: a walk's act waits
+   screens compares every docs shot the change reaches; the two stale shots are regenerated. UT-6 landed on 2026-12-13: a walk's act waits
    for the screen's frames where no call can begin any more (the act waits of seven screens 8–20 s → 2–10 s, every recorded field of 456
    pictures identical), a call carries the document that began it (Firefox's flake of `requests.spec.ts`, about 1 in 300, gone in 600
    runs), the two `ciworkflows` tests 6–9 → 2.8 and 2.1 → 0.6 CPU-s; `namespace-oci-deep`'s red was the product's: a list measured its
@@ -249,34 +246,28 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    restore side by side, four at a time, each into an empty database of its own (`testenv.StackOptions.Empty`; 46–69 → 18–24 s; the
    lock table bounds the four), the check that a load gives up after five rounds loads a chain of twenty calls (201 runs under load, no
    'frames'), and `e2e (access-long)` starts in the scatter profile and builds its suite while the cluster comes up (about 3.3 min
-   less, `e2e (push)` about 2.8, derived, not yet run on a runner). UT-10 landed the same day: `TestR_BAK_021_KillNine`'s three kills restore side by side under one cap of four (`restoreSlot`; 48–108 → 28–54 s locally), access-long raises `starts_per_address` to 120 through the leg's `make dev-up` and paces its logins from the release's ConfigMap (about 165 s, derived), E1.13's uploads and first download share one rollout (about 60 s, derived), and the layout legs start the dev server beside the backend builds and seed their files and image layers eight at a time (`seedContent` 96–100 → 43–50 s locally, about 50 s each of the six legs, derived; no leg run on a runner yet). Left from its report: `backup`'s source installs migrate from scratch (about 30 uses, 20–45 s of shard a, derived) and could clone the template if the template rule's `backup` exception is narrowed to the restore destinations; the seed's link-count wait (19–27 s, the product's 30 s flush) could start early and be collected at the end (about 20 s a leg, touches `file-links.ts`); the slowest walk `repository-npm-remote-upstream` (84–150 s) is worth a look now that CUR-HELP changed that screen. Not taken: a retry option only for tests in `TestR_BAK_026_TargetSSE` (23 s), which would test another client. Not taken: `GORACE=atexit_sleep_ms=0`, which would save
+   less, `e2e (push)` about 2.8, derived, not yet run on a runner). UT-10 landed the same day: `TestR_BAK_021_KillNine`'s three kills restore side by side under one cap of four (`restoreSlot`; 48–108 → 28–54 s locally), access-long raises `starts_per_address` to 120 through the leg's `make dev-up` and paces its logins from the release's ConfigMap (about 165 s, derived), E1.13's uploads and first download share one rollout (about 60 s, derived), and the layout legs start the dev server beside the backend builds and seed their files and image layers eight at a time (`seedContent` 96–100 → 43–50 s locally, about 50 s each of the six legs, derived; no leg run on a runner yet). Not taken: `GORACE=atexit_sleep_ms=0`, which would save
    the one second every test binary built with coverage sleeps at its exit (about 47 s of the job), because it lowers what the race
    detector reports of goroutines still running at exit, and the owner asked for speed without lowering what a test asserts.
-   The integration shard of the stores (c) ran 34 to 42 minutes green and was stopped by its limit twice on 2026-12-12 under four
-   runs at once: the Bastion's areas moved to shard d on 2026-12-12 (Q-ARCH-1198,
-   [test-cost.md](../developer/test-cost.md#37-the-integration-shards-on-2026-12-12-run-48988237580) section 37); `backup` is
-   10.5 minutes of c, most of it the product's own restores and clock waits (`Resumption` 80 s, `RestoreOntoAnExistingBlobStore` 40 s).
    UT-11 landed on 2026-12-13: `backup`'s installations and journal twins clone the migrated template (the area 360–370 → 256–283 s
    locally; shard a about 135 s less, derived), the render seed collects a link's downloads at its end (the link phase 10–24 → 0.3 s;
    about 15 s a layout leg, derived), three states of the npm remote's walk change their query in place (5–9 → 0.4–0.6 s each), and
    WebKit's flake of `requests.spec.ts` was the test's: under load the act's 200 ms call had been answered before the first look, so
    five cases hold their call 2.5 s (at background priority 12 and 16 of 32 runs failed before, 0 of 32 after; the fixtures job about
-   17 s longer). The weights wait for a green run that carries UT-9 to UT-11; the layout seed caused none of run 49151232121's reds (§3).
+   17 s longer).
    UT-12 landed on 2026-12-13: `Stack.WaitJob` follows a job while it moves and fails at once with its state; `TestR_VULN_034` (the
    end-of-life sync had held the vuln queue's slot 4.2 s in CI), `TestR_OCI_040_AConfigurationLeftUnread…`, the Bastion's feed reset
    and restore and `TestMemoryAdmission` (the pool's wait past the harness's 3 s retry bound, reproduced) wait for what they assert,
    and the backup target's SSE refusal is a unit test without five retries (shard a about 15–20 s less, derived). UT-13 landed on 2026-12-14:
    an image whose scan delay ends while a scan run reads the schedule is scanned at once, not at the next schedule
    (`VulnImageNextNew` skipped the row), and the integration stacks refuse the advisory sources at once instead of waiting for a name
-   lookup of their `.invalid` hosts, which held the vuln queue. What it left: the egress-denied WARN lines those refusals log, and the
-   per-area task lists that still switch off what the stack now refuses, for the next package that touches them. UT-14 landed on
+   lookup of their `.invalid` hosts, which held the vuln queue. UT-14 landed on
    2026-12-14: Semantic Release waits for 18 jobs side by side on the small pool, and of its 1,842–1,935 s from push to release
    992–1,151 s were waits for a runner (runs 49366659482, 49375386632; test-cost.md §48); the shards are cut by run 49375386632's
    seconds (planned 1,557 → 1,387 s, the slowest about 60 s sooner, derived), an integration stack schedules no advisory sync (a new
    worker's first 6 s: 29 → 8 WARN or ERROR lines; Q-ARCH-1277), and the kit's time bounds run in `build-no-node` behind its build
    (the unit job 47–60 s shorter, derived; Q-ARCH-1278). Next: whether `OSV_MODE=off`, still set by 50 areas, also stops the
-   advisory lookup at a store; if not, it goes from the lists, if so, its reason stands at Q-ARCH-1277. The release job stays
-   self-hosted (the owner, 2026-12-14: "A").
+   advisory lookup at a store; if not, it goes from the lists, if so, its reason stands at Q-ARCH-1277.
 4. **M8 · copy, move, the trash can and promotion** (the owner's choice of 2026-12-12, [decisions.md](decisions.md#2026-12-12--promotion-is-built-with-m8s-copy-and-move)):
    planned on 2026-12-13 ([m8-plan.md](plans/m8-plan.md): eighteen packages, 39 builder-days, no question for the owner; Q-STOR-741 to
    Q-STOR-750, Q-UI-2076, Q-UI-2077, ADR-480, ADR-481). Two lanes: A M8-1 (the formats cascade on every reason, before the trash), M8-P1
@@ -285,9 +276,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    take their companions, tags and referrers along on every reason (`delete`, `trash`, `move`, `purge`), OCI's untagged sweep counts
    what the trash holds as live, a purge leaves a path stored again alone (Q-STOR-757), Ansible's `OnItemsRestored` drops a restored
    archive's tombstone (Q-STOR-756), kit check 9 replays every removal per reason (H-3320, H-3391, H-3324, H-852 closed; H-3505 new,
-   FU-8's). What it left is M8-P1's (handed to its builder): `Cascade` still removes for good, so nothing may send `trash` before
-   M8-P1; a purge runs per operation and never touches a live path; whether the trash itself is journaled; a trashed tag still writes
-   OCI's tag history. M8-P3 landed on 2026-12-13: `POST /api/v1/content/copy` and `/move` and a version's `…/copy`, each unit in a
+   FU-8's). M8-P3 landed on 2026-12-13: `POST /api/v1/content/copy` and `/move` and a version's `…/copy`, each unit in a
    savepoint of one transaction, `dryRun`, the jobs `items-copy` and `items-move` above the synchronous bound, a move removing with reason
    `move` after the source format's removal check, the contract's `ItemsCopier`, `VersionCopier` and `NoCopy`, kit check 31
    (Q-STOR-751 to Q-STOR-755, H-3500). M8-2 landed on 2026-12-14: npm's copier and
@@ -301,7 +290,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    takes its generated items along (H-3513 closed, ADR-484). It fixed M8-P3's `ReplaceWithCopy`, which still set a dropped column: every
    overwrite by a copy had answered `500` since M8-P3, and no test had overwritten by a copy. What it left, M8-P2's: a restore journals
    for OCI and Ollama, or a replay withholds the restored image; a signature attachment of a trashed carrier stays listed until the purge
-   (H-3509). `Companion.Generated` stays: Terraform's `SHA256SUMS` and its signature still set it (M8-11 decides). M8-4 landed on 2026-12-14: a
+   (H-3509). M8-4 landed on 2026-12-14: a
    container image's tag or digest is copied and promoted with its closure (index children, blobs, referrers, attachment tags; at most
    4096 manifests; Q-OCI-336 to Q-OCI-338), a remote copies only what it cached (`oci_not_cached`, Q-STOR-764), a copied signature
    becomes an attachment of the target's carrier without the installation's trust (Q-STOR-765), every copy is judged by the target's
@@ -312,18 +301,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    a restore takes whole units, by package within a deletion, each in a savepoint and admitted by the patterns, the quota and the
    shadowing check; a version published again stays in the trash; `artifact.restored`, `artifact.purged` (Q-STOR-747, Q-STOR-767 to
    Q-STOR-769; H-3260 closed); OCI and Ollama journal what a restore brings back (Q-OCI-339, Q-OLL-60); a restore brings a signature
-   attachment back (Q-SIG-498). What it left: npm's and Debian's restores are not journaled and NuGet's replay brings a revived version
-   back (H-3538, the next M8 package after the copiers); an attachment of a trashed carrier stays listed (H-3509); the Ansible reindex
-   after a restore stays whole (H-3505, Q-ANS-155). M8-3 landed on 2026-12-14: a NuGet version is copied and moved as a push into the
-   target decides (`nuget_version_exists`, `nuget_symbol_package_exists`, `nuget_version_deleted`, the ID's owner, a move's tombstone),
-   its symbols served by key in the target (Q-NUGET-187 to Q-NUGET-189); a copied generated item stays generated (Q-STOR-770). What it
-   left: a version copied from a remote has no `.nuspec` in the target (H-3541). M8-P4 landed on 2026-12-14: **Copy to…** and
+   attachment back (Q-SIG-498). What it left: the Ansible reindex after a restore stays whole (H-3505, Q-ANS-155). M8-3 landed on
+   2026-12-14: a NuGet version is copied and moved as a push into the target decides (`nuget_version_exists`,
+   `nuget_symbol_package_exists`, `nuget_version_deleted`, the ID's owner, a move's tombstone), its symbols served by key in the target
+   (Q-NUGET-187 to Q-NUGET-189); a copied generated item stays generated (Q-STOR-770). M8-P4 landed on 2026-12-14: **Copy to…** and
    **Move to…** in a file's and a folder's menu and **Copy to…** in a version's, one dialog with the target (the first local one by
-   default), a folder browse, a dry run reported by version and refusals in the reader's language, **Advanced** for a format that renames
-   (Q-UI-2082 to Q-UI-2084, Q-STOR-766). What it left: a virtual target whose deployment target is the source is refused only by the dry
-   run (H-3536); a grant that covers another folder of a generic target hides that target (H-3537); the browse reads one page of 1000
-   entries for want of a folders-only filter. The copiers of the other formats landed on 2026-12-14: Maven every snapshot build included
-   (M8-5), PyPI with its companions (M8-6, ADR-494, and `Descriptor.CopyRenames`: only a format that states it renames, OCI and Ollama),
+   default), a folder browse, a dry run reported by version and refusals in the reader's language, **Advanced** for a format that
+   renames (Q-UI-2082 to Q-UI-2084, Q-STOR-766). The copiers of the other formats landed on 2026-12-14: Maven every snapshot build
+   included (M8-5), PyPI with its companions (M8-6, ADR-494, and `Descriptor.CopyRenames`: only a format that states it renames, OCI
+   and Ollama),
    Helm with its `.prov` (M8-7), Go keeping its checksums (M8-8), Debian into the target's distributions (M8-9, Q-DEB-158, Q-DEB-159),
    Ansible with its documentation (M8-10, Q-ANS-156, Q-ANS-157), Terraform signed with the target's keys (M8-11, Q-TF-84, Q-TF-85) and
    Ollama under another name or tag (M8-12, Q-OLL-61, Q-OLL-62, `ollama_not_cached`). What they left: a move of an Ollama tag whose
@@ -337,15 +323,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    2026-12-14: the repository's **Trash can** page (More actions), the administrators' `/admin/trash` with **Empty trash can**, and
    Settings › Storage › Trash; one row per deletion named by what was deleted (an image by its tag, Q-API-540), its files with their
    checksums in the details, a restore's reason and **Restore and replace** in the row, a restore job's progress live; the delete dialog
-   says how long a deletion is kept; `GET /api/v1/trash-can/settings` for every signed-in caller (Q-API-539, Q-UI-2085, Q-UI-2086). What
-   it left: a user whose `deploy` covers one folder gets no menu item and no **Restore** though the server allows it (H-3551, with H-3537:
-   a permission check "anywhere in this repository"); files after the eighth of a deletion are only counted (H-3552); the storage page's
-   capacity section resets unsaved edits on every live refresh (older than M8-P5). M8-P6 landed on 2026-12-14: `Register` refuses a
-   format with package names and the class local that has neither a copier nor `NoCopy` (ADR-480 built, R-STOR-019 and R-STOR-119
-   built); a savepoint rewinds every transaction value a kept hook holds (`meta.Rewindable`, Q-STOR-776), which fixed Debian's spurious
-   index build and a skipped revision raise of the package writer after a refused unit; npm's and Debian's restores are journaled
-   (`npm.version.restored`, `deb.package.restored`, Q-STOR-777; H-3538 closed). What it left: kit check 31's branch for a format without
-   copier or reason is unreachable. The leftovers went to two packages beside each other, M8-L1 (the server's) and M8-L2 (the screens').
+   says how long a deletion is kept; `GET /api/v1/trash-can/settings` for every signed-in caller (Q-API-539, Q-UI-2085, Q-UI-2086). M8-P6
+   landed on 2026-12-14: `Register` refuses a format with package names and the class local that has neither a copier nor `NoCopy`
+   (ADR-480 built, R-STOR-019 and R-STOR-119 built); a savepoint rewinds every transaction value a kept hook holds (`meta.Rewindable`,
+   Q-STOR-776), which fixed Debian's spurious index build and a skipped revision raise of the package writer after a refused unit;
+   npm's and Debian's restores are journaled (`npm.version.restored`, `deb.package.restored`, Q-STOR-777; H-3538 closed). The leftovers
+   went to two packages beside each other, M8-L1 (the server's) and M8-L2 (the screens').
    M8-L1 landed on 2026-12-14: a move leaves in the source what another kept tag still names and reports it per unit (`kept_in_source`,
    `MoveKeeper`, Q-STOR-778, ADR-506), a public Go module copied into a local repository stays checked through a virtual's relay (Q-GO-42,
    H-3545 closed), a signature file in the trash no longer counts as attached (Q-STOR-779, H-3509 closed), an Ansible restore or copy
@@ -376,7 +359,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    (R-HF-020 to R-HF-039, Q-HF-62 to Q-HF-81, ADR-486, [security/huggingface.md](../security/huggingface.md)); read in the clients'
    sources: `hf_xet` checks no hash on a download, so xorbs are synthesized from the stored file and FC-16's chunk index and BLAKE3
    fall away; a repository holds 150 GiB a file, the most an upload session takes. FC-11 to FC-20 change as its report says (FC-12
-   and FC-13 grow, FC-14 and FC-16 shrink); FC-11 waits for the owner's Q-HF-78 (§4). FC-1 landed on 2026-12-14: `npm search`
+   and FC-13 grow, FC-14 and FC-16 shrink). FC-1 landed on 2026-12-14: `npm search`
    and `pnpm search` find a repository's packages (`-/v1/search` with `scope:`, `keywords:` and prefixes, a virtual searching its
    members in order, a remote only what it stores, each name through the caller's read and the resolver's claims; Q-NPM-99, Q-NPM-100,
    ADR-488); a package whose `latest` a view hides is not listed (H-3530), a search deciding names one by one reads at most 50,000
@@ -384,16 +367,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    2026-12-14: named outbound proxies under Settings › Outbound proxies and `/api/v1/system/outbound-proxies` (`409 proxy_in_use`,
    `proxy_default_taken`, a sealed password, bypass hosts, one default per scope `repositories` and `system`), chosen per request by a
    remote's mode or the purpose's default, else the environment; `Proxy-Authorization` goes to the proxy only; a replica that cannot read
-   the table does not start (Q-REPO-571 to Q-REPO-573, Q-API-536 to Q-API-538, Q-UI-2080, Q-UI-2081, ADR-490, H-3534, H-3535). What it
-   left, for the next small package: the property sets' breadcrumb lacks its list step as the proxies' did, and
-   [secrets.md](../developer/secrets.md) counts the sealed columns wrong. FC-21 landed on 2026-12-14: a cleanup rule never removes the
+   the table does not start (Q-REPO-571 to Q-REPO-573, Q-API-536 to Q-API-538, Q-UI-2080, Q-UI-2081, ADR-490, H-3534, H-3535). FC-21
+   landed on
+   2026-12-14: a cleanup rule never removes the
    commit a branch, a tag or a named revision of a Hugging Face remote's stored documents names, `main` included, read as the model's page
    reads them (`formats.ProtectedRef`, R-HF-004, Q-HF-82, Q-HF-83, ADR-499); a deleted tag a client resolved keeps its last commit (H-3554).
-   What it left: the class local protects nothing until FC-11 stores refs; no run report says why a version was kept, for any format. FC-26
-   landed on 2026-12-14: a Terraform provider's zip is a route of its own that declares its clients' digest check, so with signed links
+   FC-26 landed on 2026-12-14: a Terraform provider's zip is a route of its own that declares its clients' digest check, so with
+   signed links
    switched on the zip may go by a link of the object store while `SHA256SUMS` and its signatures always stream through Quader's check
    (R-STOR-071, Q-TF-86); the terraform set gains Q-TF-38's case of an overwritten object, which each of the three clients must refuse.
-   That case first ran in CI with this landing. RS-7 landed on 2026-12-14: `batch-create`, `batch-update`, `batch-get` and `batch-delete`
+   RS-7 landed on 2026-12-14: `batch-create`, `batch-update`, `batch-get` and `batch-delete`
    under a project's repositories, each entry a savepoint of one transaction, a write batch all or nothing with every refused entry
    pointed at, `repositories.batch_limit` bounding the count (R-REPO-014, R-API-023, Q-REPO-574 to Q-REPO-576, Q-API-542, Q-API-543,
    H-3555, H-3556, ADR-500). FC-3 landed on 2026-12-14: `GET …/npm/packages/{packageName}/versions/{version}` answers a version's
@@ -406,15 +389,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    project's CI page), with the Owner's role on the operations that declare a project role and only while its writer is still Owner,
    checked on every request (R-CI-041, Q-CI-141 to Q-CI-143, Q-UI-2088, Q-UI-2089, H-3565, H-3566, migration 00263); a delegate gets the
    snippet of a delegated mapping (R-CI-027). FC-2 landed the same day: npm's reindex (`npm-reindex`, a checkpoint per batch, the section
-   **Package metadata** of a local repository; R-NPM-035, Q-NPM-106, Q-NPM-107, H-3571). What it left: R-REPO-016's first criterion (a
-   reindex brings back deleted rows) holds for no format, npm's and NuGet's included; to be narrowed by a decision rather than rows rebuilt
-   from blobs; `npm-reindex.ts` copies `nuget-reindex.ts` (one shared panel before a third format needs one). FC-7 and FC-8 landed on
+   **Package metadata** of a local repository; R-NPM-035, Q-NPM-106, Q-NPM-107, H-3571). What it left: `npm-reindex.ts` copies
+   `nuget-reindex.ts` (one shared panel before a third format needs one). FC-7 and FC-8 landed on
    2026-12-14: a NuGet remote or virtual repository passes on its upstream's vulnerability information (`nuget.vulnerabilityInfo:
    upstream`, the default on remote and virtual repositories while scanning is off; a virtual renames its members' pages and takes at
    most 16; R-NUGET-023, Q-NUGET-190, Q-NUGET-191, H-3575), and where the mode is `local` every registration entry lists the advisories of
-   its version from Quader's data, replacing an upstream's list (R-VULN-032, Q-VULN-370). What they left: a name the repository claims is
-   internal and lists no advisory, so a plain local repository's own pushed packages list none (R-VULN-010's rule, held by the test);
-   no test shows Quader's list replacing an upstream's on a remote. RS-2 landed the same day: the runtime offline switch
+   its version from Quader's data, replacing an upstream's list (R-VULN-032, Q-VULN-370). What they left: no test shows Quader's list
+   replacing an upstream's on a remote. RS-2 landed the same day: the runtime offline switch
    (`/api/v1/system/proxy-offline` with `If-Match`, `409 offline_by_configuration`, the section **Offline** of Settings › Storage, every
    replica within the poll through `upstream_state`; switching on is journaled for a restore; R-REPO-031, R-UI-034, Q-REPO-577, Q-REPO-578,
    Q-API-551, Q-UI-2094, ADR-509, migration 00265). It stops remote repositories, mirrors and the upstream test, not the installation's
@@ -423,7 +404,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    virtual over both in one transaction (`POST …/repositories/quick-setup`, each part a savepoint of RS-7's batch, a refused part named
    by its pointer and rolling back all three; the chooser offers the set first, the keys under **Advanced settings**, the title "New npm
    repository set"; R-REPO-015, R-API-023, R-UI-023, Q-REPO-579 (a remote is created, superseding Q-REPO-385), Q-REPO-580, Q-API-552,
-   Q-UI-2095, Q-UI-2096, ADR-512). What it left: the e2e specs 02 and 22 click **One repository** first and run on the kind cluster only.
+   Q-UI-2095, Q-UI-2096, ADR-512).
    FC-37, FC-38, FC-39 and FC-35 landed the same day: Maven's setup writes `${env.QUADER_TOKEN}`, the form Maven 4 expands (read in its
    source; Q-MVN-49, H-3474 closed); a Debian remote's settings remove its upstream keys after a confirmation (R-DEB-020, Q-UI-2097); an
    OCI virtual behind an endpoint with a tag range is run through in the `oci` area (R-OCI-057); PyPI's removals take no removal locker,
@@ -431,8 +412,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    integration step for the Debian removal (a PATCH of `null`, a mirror's `422`), for the next package in that area. FC-14 landed the same
    day: the leaf `internal/formats/huggingface/xet/` reads Xet's chunks (schemes 0 to 2, LZ4 by `github.com/pierrec/lz4/v4`, BSD), xorbs
    and shards within their bounds and writes scheme-0 chunks, with fixtures recorded once with hf_xet 1.8.2 against a local stub
-   (`hack/xet-fixtures/`; R-HF-032, Q-HF-84); hf_xet uploads xorbs and shards without their footers. Left for FC-15: a shard's length
-   charged to the request's work memory. FC-24 and FC-25 landed the same day: a Terraform virtual serves a module archive from the member
+   (`hack/xet-fixtures/`; R-HF-032, Q-HF-84); hf_xet uploads xorbs and shards without their footers. FC-24 and FC-25 landed the same
+   day: a Terraform virtual serves a module archive from the member
    whose download answer named it (`?qdr_member=`, Q-TF-87, H-3049 closed); a remote's upstream signature of `SHA256SUMS` is a
    signature of the role `registry`, checked with the keys of the stored download answer, listed in the panel and judged by the gate, so a
    remote with `onlyVerified` serves a provider only once it is released (R-TF-016, Q-SIG-499, H-3041 closed, H-3583); the restore runbook
@@ -448,33 +429,29 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    (`repositories.max_virtual_depth`, default 5), two saves cannot close a cycle (`pg_advisory_xact_lock(4, 1)`), the picker offers
    virtual candidates and shows the order through them (R-REPO-018's model, R-UI-022, Q-REPO-581 to Q-REPO-583, Q-API-554, Q-UI-2101).
    Requests do not pass a nested virtual until RS-11: routing leaves a virtual member out, and the readers R-REPO-018 names read the flat
-   list. What it left: a deploy target must still be a direct local member (RS-11's); the repositories manual page is at its word limit.
+   list. What it left: the repositories manual page is at its word limit.
    FC-36, FC-34 and FC-40 landed the same day: a local Maven repository's page uploads a POM and its files, each `PUT` at its path through
    `/files/`, the coordinates read from the POM and its parent, a snapshot refused (R-MVN-006, Q-MVN-50); Galaxy's `PATCH` of a
    collection's `deprecated` goes through R-API-085's operation and answers at once, where galaxy_ng answers a task (R-ANS-060, Q-ANS-161,
    H-2163 closed, H-3596); the format pages' status lines say what is built, and the upstream registries page lists every format's
-   (FC-40). What they left: R-OPS-049's Terraform row names a mirror unit no Terraform code lists; the manual's picture of the upstream
-   registries may show fewer than its table. FC-5 landed the same day: npm trusted publishing, the exchange at the host root (npm 11) and
+   (FC-40). What they left: R-OPS-049's Terraform row names a mirror unit no Terraform code lists. FC-5 landed the same day: npm
+   trusted publishing, the exchange at the host root (npm 11) and
    below every npm registry URL (pnpm 11, Yarn 4) into the generic CI exchange, a token bound to the one package for read and deploy,
    `403 scope_not_granted` without deploy of it, `npm.trusted_publishing` (`enabled`, `token_ttl` 15m), the chart's edge rule for the
    registry-relative route on HAProxy and the Gateway API (R-NPM-022, Q-NPM-108, Q-NPM-109, Q-CI-144, Q-HA-553, H-31 live, H-3591); what
-   each client sends is read in its source. Its e2e case (`TestNPMTrustedPublishing`) first runs in CI with this push. What it left: an
-   ingress-nginx or Traefik edge sends the registry route to `packages` (H-3591); the owner's HAProxy needs `path-type-order` (§4).
+   each client sends is read in its source.
    RS-20 landed the same day: whoami gives a session's end, a non-modal dialog five minutes before it offers **Sign in again**
    (WCAG 2.2.1), and `/admin/settings/auth` shows the lockout rule with **Unlock** beside the lock and says that multi-factor
    authentication and password rules belong to the identity provider; `/admin/settings/sign-in` is gone, one page holds sign-in
    (R-AUTH-028, R-UI-002, R-UI-032, R-AUTH-040, Q-AUTH-686, Q-AUTH-687, Q-UI-2104, Q-UI-2105, H-3593). A version cell's verified badge says
-   **Verified** alone, its visibility on the line below, so a German PyPI table fits at 1,024 px (Q-UI-2106; §3's finding closed). What it
-   left: that table has 1.7 px to spare, a wider version cell stacks it again; a sortable header's arrow going under its last word would
-   free more but reverses Q-UI-1666 for every list.
+   **Verified** alone, its visibility on the line below, so a German PyPI table fits at 1,024 px (Q-UI-2106; §3's finding closed).
    RS-3 landed the same day: client certificates under Settings (`/api/v1/system/client-certificates`, a sealed key, the chain bounded at
    64 KiB, stored and deleted, never changed), a remote names one and presents it, `quader_client_certificate_expiry_timestamp_seconds`
    with the 14-day warning, a TLS alert from the upstream is `502 upstream_tls_failed` outside the circuit; `remote.headers` with the
    names the spec refuses, a sensitive value kept under the header's name; the object store's `proxy_credentials_file` sent through the
    outbound layer, the chart mounting it from a Secret; migration 00266 (R-REPO-034, R-REPO-036, R-STOR-034, Q-REPO-584 to Q-REPO-586,
-   Q-API-556, Q-STOR-782, Q-UI-2102, Q-UI-2103, H-3589, H-3590). What it left: H-3589 and H-3590 (§2, §4); the storage page has no link to
-   **Client certificates** (R-UI-034); no alert rule ships for the expiry gauge, the manual gives the PromQL; the Terraform provider has no
-   `headers` (no write-only argument inside a list of objects).
+   Q-API-556, Q-STOR-782, Q-UI-2102, Q-UI-2103, H-3589, H-3590). What it left: the Terraform provider has no `headers`
+   (no write-only argument inside a list of objects).
    **The owner answered the open questions on 2026-12-14** (asked one at a time): Q-HF-78 (a), every file of a commit is an item of
    its version, gross counted per commit (FC-11 starts); Q-NPM-68 stays (a), "Wie heute ist denke ich erstmal okay.", and asked again
    the same day (d), "Sofort klare Ablehnung" (FC-6); H-3590 (a), a client certificate stores the hosts it may be presented to (RS-26, with RS-3's rest); Q-HA-72 (b), `packages`
@@ -492,8 +469,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    R-AUTH-050, interface version 26; H-3000 and H-3118 closed); RS-22: an anonymous `/v2/_catalog` at a Bastion is answered from the
    public catalogue, never forwarded (R-BAS-099, Q-BAS-563 to Q-BAS-565, ADR-524). What they left: Yarn 4 sends no credentials for a
    tarball URL, so a private generic remote fails with Yarn (H-3603); a mistyped key of `externalDependencies` is skipped silently
-   (Q-NPM-112); the effective member list still lists what lies below a disabled nested virtual, which the resolution skips (Q-REPO-588);
-   the anonymous catalog is empty while the web interface is off (Q-BAS-565); H-3600 (a redirected file has no digest until stored);
+   (Q-NPM-112); H-3600 (a redirected file has no digest until stored);
    §2's two items of FC-41.
    FC-23, RS-26, FC-11 and RS-4 landed the same day. FC-23: a Bastion's list of a Hugging Face model's commits names each by its
    branches and tags, dates it and opens on the newest, the catalogue builder reading every list with `include=refs` and
@@ -521,7 +497,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    local class takes `create_repo`, `delete_repo`, preupload, the NDJSON commit with `parentCommit` (`412` when stale), branches and
    tags from its clients, kept and LFS files linked by digest through the new `Ingestor.Stored` (R-HF-021 to R-HF-026, R-HF-036,
    Q-HF-92 to Q-HF-95, H-3617 to H-3619, ADR-532; contract version stays 24). The collapse test of the `e2e (npm)` set counts only a
-   lock the flight adds (§3). What they left is in §2.
+   lock the flight adds. What they left is in §2.
    RS-15, RS-5, RS-23, FC-16 and FC-17 landed the same day. RS-15: `/api/v1/` compresses JSON answers of 1 KiB and more with gzip when
    the client accepts it, never an answer that can carry a secret: the property that carries one is marked `x-quader-secret` in the API
    document and every operation reaching it is found (19 today), with a check of the bytes for a Quader token behind it; a synchronous
@@ -642,14 +618,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    `clipped` counts the gap of the row a cut text shares with the next control as spacing, not as room (R-UI-173).
    RS-38 landed the same day without a change of the product: Hugging Face journals neither a removal nor a restore, so a replay
    withholds nothing a restore brought back (held by `TestR_HF_025_…`); its lookup by SHA-256 and `ListChildFoldersDirect` read
-   indexes (plans beside the statements). It found H-3665: seven formats journal no removal, so a backup older than a removal
-   serves the removed artifact again (SW-3). FC-54, RS-41, RS-40 and RS-39 landed the same day. FC-54: the handler bound starts before
+   indexes (plans beside the statements). FC-54, RS-41, RS-40 and RS-39 landed the same day. FC-54: the handler bound starts before
    a Debian index state's wait, and both were 30 s, so a wait that ran to its maximum was always cut off with `503 handler_timeout`
    (chain 19's red `e2e (deb)`); `Bound` hands its cut to the handler as a context value and the wait ends before it with the state
    it reached (Q-DEB-167, R-DEB-014, R-API-017). RS-41: a remote's block keeps a namespace it covers whole from the upstream in
    search, level listings (answered from what is stored) and site links (H-2470, H-2469, H-3485 closed; Q-CUR-278, Q-CUR-279); the
-   explanation of an external-marking group answers for an external member (H-2740 closed, Q-AUTHZ-451); H-3669 new: a lookup by
-   exact name still sends a blocked name. RS-40: a cleanup run's preview and report name every version its rule matched but kept,
+   explanation of an external-marking group answers for an external member (H-2740 closed, Q-AUTHZ-451). RS-40: a cleanup run's
+   preview and report name every version its rule matched but kept,
    with the reason and its detail (latest, exception, withheld, a dist-tag, a suite's newest, a ref), counted in `kept` (migration
    00274; Q-STOR-790, Q-STOR-791, Q-API-571, Q-UI-2136). RS-39: a crafted pickle held a scan slot 20 to 38 minutes, past the call's
    16-minute deadline, while the next upload waited; the walk now reads at most 2^27 opcodes of a blob and ends `past_bound`, the
@@ -666,7 +641,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 7. **The sweep of 2026-12-14** (the owner: "Bitte starte nochmal einen Suchlauf nach offenen Features und Bugs der bestehenden
    Komponenten"): four read-only searchers read the spec's promises, the platform's and the formats' open gaps, CI, the issues and the
    owner's installation; 65 findings became [sweep-plan.md](plans/sweep-plan.md): 21 packages SW-1 to SW-21, about 37 builder-days,
-   eight questions decided by the development agent, one for the owner (H-2883, §4). RS-38 to RS-41 and UT-14 run beside it (RS-41
+   eight questions decided by the development agent. RS-38 to RS-41 and UT-14 run beside it (RS-41
    is the sweep's first: a namespace block that still told the upstream the namespace, and the effective read's explanation of an
    external-marking group). **How a slot is filled:** the sweep's packages in its table's order, each once the package its row names
    has landed; two packages that own the same files never at once. SW-1, SW-2, SW-3, SW-12, SW-14, SW-22 and SW-23 landed on
@@ -677,7 +652,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    because the question goes through the parser the vector went through; the architecture test refuses a cast to `tsquery`
    (Q-NPM-115, Q-NUGET-198, ADR-619). SW-51: a client's take-over of a background download
    opens no yield window, on another replica through the signal `flight_takeover` that names the one download, so a first pull no
-   longer holds the remote's background work back for 30 s; a client that waits for a slot still does (Q-REPO-604). SW-50: a remote's signature fetch
+   longer holds the remote's background work back for 30 s (Q-REPO-604). SW-50: a remote's signature fetch
    starts right after a pull, because a client's download no longer holds it back for half a minute (Q-SIG-501). SW-48: a Helm
    or Go remote's cached version lists who depends on it as soon as it is stored, and Go, Helm, PyPI and OCI repositories offer
    their wiki level, which decides who reads a version's README (R-API-086, R-AUTHZ-034). SW-49: a virtual repository's version
@@ -830,25 +805,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 ## 2 · Open work
 
 - **What FC-23, RS-26, FC-11 and RS-4 left** (their builders, 2026-12-14; RS-23 built the rest):
-  - A certificate stored before 00267 has no hosts, is presented to no host and fails its remote's next save; accepted at pre-alpha.
-    Other formats opt in to pass-through only after a review of their routes, one kit run each.
-  - The creation form preselects Local for Hugging Face as for every format with a local class; the chooser offers the repository
-    set first.
+  - Other formats opt in to pass-through only after a review of their routes, one kit run each.
 - **What RS-15, RS-5, RS-23, FC-16 and FC-17 left** (their builders, 2026-12-14):
-  - The file links' list and get stay uncompressed (they share the schema that carries the secret); accepted. Not run: a real gzip
-    client.
+  - The file links' list and get stay uncompressed (they share the schema that carries the secret); accepted.
 - **What FC-18, RS-6 and FC-15 left** (their builders, 2026-12-14):
-  - The Bastion lists the readable claims of a registry token without the Xet kind's `x` (Q-BAS-339): H-3626 and H-3635 (Xet
-    through a Bastion) are FC-45's.
   - The integration harness runs with `api.handler_timeout` at 5 s since RS-6: a slow management handler on a loaded runner answers
     `503`; to be watched in the nightly shards. A chart value whose grace period the API role would refuse fails `helm template`
     since RS-27. A start whose grace period is unknown is not checked (accepted: the 25 s default would refuse the defaults).
 - **What RS-28, FC-30, FC-28 and FC-29 left** (their builders, 2026-12-14):
-  - A kept npm record still counts as proxied when the audit decides what to forward; accepted (Q-STOR-788).
   - H-3654 (another user of the machine can listen on the loopback port) and H-3655 (the login's token is not bound to the host and
-    the client stores it in plain text) follow from what the clients do; accepted. Terraform does not create `~/.terraform.d` and then
-    fails to save the token: the manual and the e2e script run `mkdir -p` first. Approve answers 200 with the redirect for every kind
-    of command-line login.
+    the client stores it in plain text) follow from what the clients do; accepted.
   - A version constraint only Terraform's release lines meet (`~> 1.5.0`) leaves OpenTofu unknown, so no end of life is shown
     (Q-VULN-304); accepted. Not run: the live end-of-life sync of the products `terraform` and `opentofu`; whether a Bastion's
     catalogue carries `metadata.moduleDocs`; the German renders of the Inputs tab. The Terraform manual page stands at about 1,497
@@ -865,18 +831,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     credential of an unknown shape in free text) is accepted: shapes are added as they turn up. Not run: three web and two worker
     replicas, a bundle without Valkey.
 - **What RS-12, FC-6, FC-43 and FC-12 left** (their builders, 2026-12-14):
-  - FC-18 adds the shadow check of R-REPO-048 to `create_repo` with its audit event (H-3617, dormant until the class virtual); FC-13
-    Closed by LO-3 (2026-12-15): a model
-    whose `main` named an empty commit came back from the trash without `main` (H-3618, Q-HF-126); a commit's regular files counted about
-    2.3 times toward staged bytes while it ran (H-3619, Q-HF-127). The lookup by SHA-256 scans no table and stays without an index (an index made one plan a merge
-    join of 7 million rows); Hugging Face journals neither a removal nor a restore, so a replay withholds nothing (RS-38).
+  - Closed by LO-3 (2026-12-15): a model whose `main` named an empty commit came back from the trash without `main` (H-3618,
+    Q-HF-126); a commit's regular files counted about 2.3 times toward staged bytes while it ran (H-3619, Q-HF-127).
   - pnpm printing the `400` body of FC-6 is
     read in its source, not run.
 - **FU-6 landed on 2026-12-13** (a Debian remote's and an upstream registry's keys listed by user ID and date, `archive-keys.ts`;
   the render check `tall-page`; the confirmation before access is taken away names the pipeline; a format's `FileProperties`, so a
-  provider version shows kind, namespace and type and each zip its platform and `h1:`, ADR-477). **What it left:** removing every
-  upstream key of a Debian remote is a step of the API only (`deb.upstreamKeys: null`), no longer of the screen; H-3488 (the fixture of `tall-page` fails only with the clip removed too, the effect of `contain: paint` alone was not
-  reproduced outside the page) (the builder of FU-6, 2026-12-13).
+  provider version shows kind, namespace and type and each zip its platform and `h1:`, ADR-477). **What it left:** H-3488 (the fixture
+  of `tall-page`
+  fails only with the clip removed too, the effect of `contain: paint` alone was not reproduced outside the page) (the builder of
+  FU-6, 2026-12-13).
 - **FU-7 landed on 2026-12-13** (a Go virtual's GONOSUMDB hint reaches only a caller who may read the module; the audit log names an
   Ollama key by its description and a revoked token as a created one, the fingerprint a detail; a model card on the Upstream tab keeps
   its images' text; a malware find's file name from `fileWords`; the Downloads tab's failure filter as wide as its longest class; an
@@ -889,38 +853,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
 - **What SW-52 left** (its builder, 2026-12-15): the question marks every part of a split word as a prefix, so `f8` alone finds
   `00e3f8` and `1e5x` finds the text `1e55 xylophone` (measured); kept, as it needs that rare shape of word and a fitting neighbour.
-  Whether the parser cuts a run of letters and digits in another way than a number in scientific notation was not searched for;
-  the fix does not depend on it.
 - **What SW-50 and SW-51 left** (their builders, 2026-12-15):
-  - Under a real shortage of slots every background fetch but the signature fetch still yields, as R-REPO-055 means it to. SW-49's
-    `ocivirtual` case opens no window any more, so only the unit tests of `internal/formathost` and `internal/proxy` hold the
-    signature fetch's exemption (Q-SIG-501).
   - That `flight_takeover` turns coarse past about 14 keys in one 50 ms batch is derived from the coalescer's 1 KiB bound, not
     measured; a coarse batch pre-empts every background download of the process in its exchange.
 - **What SW-48 and SW-49 left** (their builders, 2026-12-15):
-  - A remote member's signature fetch stayed queued in SW-49's case: a client's download held it back (fixed by SW-50).
   - The version page counts a member only where the caller reads every path of the version through it, a download decides per
     file: with a path-pattern grant on a virtual repository's member the page can be stricter than a pull, never looser. The gate's
     preview and the release check read members by the repository's readability, not per path (read in the code, not measured).
-  - Versions a Helm or Go remote stored before SW-48 get their dependency rows when a worker next starts the describe task.
 - **What SW-15, SW-16, SW-29 and SW-42 to SW-46 left** (their builders, 2026-12-15); the follow-ups are SW-47 to SW-49 of
   [sweep-plan.md](plans/sweep-plan.md):
-  - A download's database time after SW-29 and SW-44 (PostgreSQL CPU 0.64 to 0.76 ms direct, 0.84 to 1.13 ms through PgBouncer, a
-    request each, Q-ARCH-1292): most of it is the call of `live_item`, 0.42 to 0.55 ms against 0.11 to 0.16 ms for the query
-    inside it, cause not verified (SW-47).
-  - The old view `malware_rank_terms` crossed PostgreSQL's JIT threshold only while its two one-row tables were never analysed;
-    the new one reads `LIMIT 1` of each and does not depend on statistics (recorded, no work).
-  - A signature a local member of a virtual OCI repository stores for an image only a remote member serves reaches the referrers'
-    union, but not the virtual repository's version page nor its signature gate, which read only the members that hold the version
-    (`versionSignatureReport` and `entryGate` of `internal/api/v1/signatures_views.go`): the usual `cosign sign` through a virtual
-    repository with a local deploy target. The gate is the stricter for it, not bypassed (derived by SW-46, not measured) (SW-49).
   - The nightly platform matrix's report step and its artifact have not run in CI yet; the first nightly after this chain shows
     whether a failed or timed-out leg still writes its report (SW-46).
-  - R-API-086's table says a PyPI remote's dependencies are not built, while its fill writes them
-    (`internal/formats/pypi/hooks_remote.go`); the format kit's check 15 skips Go, Helm and PyPI as having "no wiki content",
-    while R-AUTHZ-034 counts their README as wiki content (SW-48).
-  - A Hugging Face upstream's tab never shows a commit as its version: its catalogue sets no facts of a version, and the card is
-    asked for by the name it is shown under (`internal/formats/huggingface/catalogue_card.go`, read by the lander).
 - **What SW-31, SW-35 to SW-39 and SW-41 left** (their builders, 2026-12-15); the follow-ups are SW-40, SW-42 and SW-43 of
   [sweep-plan.md](plans/sweep-plan.md):
   - For the owner to know: H-3704, a NuGet client reading the registration or the search of a version whose licence file is outside
@@ -931,27 +874,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     newest version, an examined one included, so a package whose stored grade names a withheld version sorts as ungraded; closing
     it would grade per caller at every read, so it stays recorded. A pattern grant's reader of a remote pays one more transaction a
     page (`TestR_VULN_028`, 228 ms median, not measured before).
-  - A render pass's sheet counts the failures of earlier passes in its folder, and the Bastion handover's docs shot failed once in
-    a full English pass (SW-43).
-  - The tab Upstream links a NuGet upstream's `licenseUrl` without SW-38's check, and a package page offers a README tab for a
-    package without one (SW-42).
-  - Three more tables may not end-align their numbers with their header, the cleanup's **Delete scheduled versions now** says
-    versions where the unit is a tag or a file, and `all-repositories-upstream` is cramped for an administrator (SW-40).
+  - The Bastion handover's docs shot failed once in a full English pass (SW-43).
   - Upstream releases wait for their Renovate groups (the secret generator 1.6.21, HAProxy Ingress 0.16.4, Envoy Gateway v1.10.1);
     their chart's SHA-256 pin needs a hand edit in those pull requests. An OCI item with a version id shows its version's mark,
     which assumes it goes with the version (SW-31, not checked against the execution).
 
 - **What SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34 left** (their builders, 2026-12-15); the follow-ups are
   SW-35 to SW-39 of [sweep-plan.md](plans/sweep-plan.md):
-  - For the owner to know, decided by the development agent: with `examineOnRequest` on (the default) a reader's ask still
-    downloads the name for its examination, and the asker saw it stored or failed `upstream_not_found` seconds later (H-3700): the
-    examination stays, and what it finds is shown to the deciders only (SW-39, H-1721's rule). SW-28's contrast check runs on all
-    749 screens and was measured on 373: the next layout run shows the rest, and a finding is fixed at its cause.
-  - H-3691: a cleanup rule on a remote Ollama repository selects nothing, and the scheduled-deletion figure leaves out marked
-    cached tags (SW-35).
-  - cert-manager, internal-secrets-operator, HAProxy Ingress and Envoy Gateway pin a chart and an image of equal versions that no
-    check holds, and a Renovate digest bump of the operator's amd64-only image would write the index digest (SW-36).
-  - A NuGet package with a licence file still links the `licenseUrl` its pack writes, a deprecation notice (SW-38).
+  - SW-28's contrast check runs on all 749 screens and was measured on 373: the next layout run shows the rest, and a finding is
+    fixed at its cause.
   - Accepted: a displaced replica's shipper fails its job every 5 s until the replica is stopped; a version of more than 10,000 files
     or 960 KiB of paths is still cut across entries (H-3672's rest); a backup taken after a move replays it as `subject unknown`; a
     PyPI remote shows an upstream's yank as of its page's last fill (H-3698); a mirror-mode remote fetches a removed tag again on
@@ -963,26 +894,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   [sweep-plan.md](plans/sweep-plan.md):
   - For the owner to know: GitHub's release redirect states no SHA-256, and its asset host answers a `HEAD` with an MD5 only
     (measured 2026-12-15, one `HEAD` each), so a generic remote of GitHub releases still learns a file's digest by fetching it
-    (H-3690 open). FIRST publishes EPSS as "All Rights Reserved" and asks for attribution: the score stays off until the operator
-    turns it on, as his Q-VULN-21 (a) decided.
-  - H-3689: a package's file in **Files** shows no mark of its version, and the version page's **Keep** is offered to anyone who
-    may delete in any repository of the package (SW-31).
-  - H-3688: in `onlyAllowed` a reader's ask tells by its answer (`404` or `201`) whether the upstream has the name; the ask is to be
-    created without asking the upstream, and the decider's allow checks it (SW-32, decided by the development agent: one rule for
-    one question, as H-1721).
+    (H-3690 open).
   - H-3686: a finding without a CVE has no EPSS score. A body sent to `POST …/reindex` is read and ignored, so `{"dryRun": true}`
-    reindexes (not destructive). A local package is found by `npm search` only by its stored `latest`'s text, and a remote's hit of a
-    moved package shows only its version and time. All accepted.
-  - `docs/security/authorization.md` still says an npm virtual repository's reindex is not built and answers `405` (SW-15).
+    reindexes (not destructive). Both accepted.
   - The first delivery of a miss streamed before its commit failed is in no audit trail, nor is any download of a remote that
     stores nothing (Q-REPO-331's "Against"); no H entry names it yet (SW-15, on `docs/security/remote-repositories.md`).
 
 - **What SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 left** (their builders, 2026-12-15); the follow-ups are SW-24 to
   SW-30 of [sweep-plan.md](plans/sweep-plan.md):
-  - For the owner to know, decided by the development agent: SW-13 lowered R-HA-059's load (8 `npm ci` loops at most every 32 s,
-    tarballs of 128 to 640 KiB instead of 1 to 5 MB) under his rule "Tests stay runnable"; the next nightly shows whether the legs
-    fit the 10 cores a runner guarantees. SW-9's copy out of a PyPI remote may ask the upstream for up to 30 s inside the API call,
-    a dry run included (ADR-580).
+  - SW-13 lowered R-HA-059's load (8 `npm ci` loops at most every 32 s, tarballs of 128 to 640 KiB instead of 1 to 5 MB); the next
+    nightly shows whether the HA legs fit the 10 cores a runner guarantees.
   - H-3677: more charts than the cache holds, viewed in turn, cost one inflation a view; concurrent first views each inflate
     (no single-flight). Accepted.
   - H-1290's rest: a miss streamed before its commit failed has sent the counted mark already; SW-25 kept it, bounded by the
@@ -993,46 +914,28 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   - H-3680: a copy between two local repositories still reads Pushed (the arrival stored on the version row the next time a
     migration touches it, Q-STOR-797's option (b)). H-2760's rest: an egress pool wider than the prefix and not configured as an
     equivalent range is warned about its own login; an IPv4 start approved over IPv6 from another machine is not.
-  - A NuGet version stored before SW-11 links neither file until a reindex; a remote's cached versions only after a new fetch
-    (H-2891).
-  - SW-13: PostgreSQL spends 8 to 13 ms of CPU a tarball request (SW-29); the runner pod of `npm-ha` reached its 28 GiB in the
-    Valkey outage of 12-14 (k6's virtual users suspected; the next nightly's `pod-memory.csv` shows it).
+  - SW-13: the runner pod of `npm-ha` reached its 28 GiB in the Valkey outage of 12-14 (k6's virtual users suspected; the next
+    nightly's `pod-memory.csv` shows it).
 
 - **What SW-1, SW-3, SW-12, SW-14 and SW-22 left** (their builders, 2026-12-14):
-  - H-3671: a fenced replica still uploads and ships journal entries below `_journal/`. The uploads become orphans the sweep removes
-    after the resume; the journal entries stay, and a later restore replays them (removals only). Fencing the journal writes is the
-    next step. A marker written before SW-1 carries no incarnation and refuses nothing.
-  - H-3672: an overwrite is not journaled, so a restore serves the replaced content again; a Hugging Face commit split across
-    removal-job batches is refused at replay and stays served. Both small follow-ups. The six formats with a journal of their own keep
-    it: NuGet's reserved versions and npm's tombstones add to what the trash holds.
-  - What a replay withholds expires with the trash can's retention, as the person's removal would have (decided by the development
-    agent: the same object-store credential that could forge an entry can delete the blobs directly, H-11).
   - SW-12: the measurement's V-5b failed once locally (a repository snapshot refilled on a download path, 5 statements); the first
     nightly shows whether it holds. Issues #58 and #59 are closed with the first green `vuln-perf` run's link. The seed's package rows
     lack the fold columns (the measurement reads none).
   - SW-14: the owner's installation pulled moving tags and runs Valkey 9.2.0 and an older build of PostgreSQL 18.7; its manifests
     under `apps/quader` of his Flux repository are pinned to the same digests once `k8s-main-delta` is back (its Valkey, Sentinel
-    and PostgreSQL pods hang there terminating, and a rolling update could wait on them; NotReady since 2026-12-12). The Valkey operator and the SeaweedFS
-    pin are one version each since SW-26. Not run by the builder: the dev profile and the kind legs on the minimal PostgreSQL image and
-    Valkey 9.2 (the push's e2e legs show it).
+    and PostgreSQL pods hang there terminating, and a rolling update could wait on them; NotReady since 2026-12-12).
 
 - **What FC-54, RS-41, RS-40 and RS-39 left** (their builders, 2026-12-14):
-  - `deb.index_wait_max` stays 30 s, so with the default handler bound a wait ends at about 27 s; accepted, the doc tag states it.
   - A site link loses its search text on every remote that can protect a term (Q-CUR-279); accepted until someone asks for a
-    per-term check. The screen shows neither the search's nor the level's withheld note: SW-20.
+    per-term check.
   - A cleanup run now asks the format's protector for every package whose versions the rule matches, not only those it selects
     (derived, not measured): to be measured on a large npm or Debian repository before the first stable release. Kept rows are not
-    capped by `cleanup.max_versions_per_run`; the renders never open the kept fold (the state `cleanup-run-kept` does).
+    capped by `cleanup.max_versions_per_run`; the renders never open the kept fold (`cleanup-run-kept` is a state of the component's
+    unit spec only), and LO-62 adds a render state that does.
   - The opcode bound refuses (`model_unreadable`) a legitimate data pickle of more than about 134 million objects while the switch
     "Only checked artifacts can be downloaded" is on; whether such pickles occur is to be seen on real artifacts.
   - SW-2 left untested, read in the code: a `/files/` read of a virtual through a Bastion, the signature gate's member list, the
-    malware switch of the virtual and a remote member's delivery rules through it. A package-format virtual's folder listing still
-    shows its own items only (Q-STOR-719 kept: a merged listing would hide a Debian virtual's generated index; SW-15 adds why).
-
-- **Owner's decision: a publish into an earlier member of a virtual repository under a version a later member already serves**
-  ([H-3048](../security/terraform.md#h-3048--without-a-claim-a-later-publish-into-an-earlier-member-changes-a-module-versions-bytes-through-a-virtual-repository)):
-  without a claim it changes the module's bytes behind that version number, and a module has no lock-file entry that would catch it;
-  auto claim stays on by default (the builder of TF-8, 2026-12-11).
+    malware switch of the virtual and a remote member's delivery rules through it.
 
 - **What RS-30, FC-31 and FC-45 left** (their builders, 2026-12-14):
   - The suggestions' wiki step names at most 200 versions a format, so a wiki text more versions share may leave newer ones
@@ -1045,17 +948,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     through a plain GET carries no Xet signal (recorded under H-3649).
 - **What FC-47, FC-48, RS-31, FC-49 and RS-32 left** (their builders, 2026-12-14):
   - Each replica remembers its own parses (Q-DEB-163), so N replicas parse a scope up to N times a period (derived).
-  - The suggestions' fix of RS-31 shows no effect today (Hugging Face's details do not read by class, Terraform selects by version
-    id; derived from the code).
 - **What FC-50, RS-33, RS-35, FC-51, RS-34, RS-37 and FC-52 left** (their builders, 2026-12-14):
-  - Not run: APT through Quader itself (the stub was measured).
-    An upstream release that names other bytes for a path in `SHA256` and in `SHA512` loses its SHA-512 copy at the housekeeping
+  - An upstream release that names other bytes for a path in `SHA256` and in `SHA512` loses its SHA-512 copy at the housekeeping
     (Q-DEB-164); accepted, an upstream fault.
-  - The next migration is `00274`: the migration steps test refuses a gap, and `00274` to `00277` were reserved but not used.
-  - A Bastion's catalogue builds no Terraform documentation (announced by other members); left until a package asks for it. An
-    Ansible role's unused documentation tree is no longer in the catalogue. A client that leaves in the instant the transport hands
-    back the answer still ends the fill (Q-BAS-573's option (c) would cost a slot per departed client); an abandoned handover
-    records no outcome. All accepted.
+  - A Bastion's catalogue builds no Terraform documentation (announced by other members); left until a package asks for it. A
+    client that leaves in the instant the transport hands back the answer still ends the fill (Q-BAS-573's option (c) would cost a
+    slot per departed client); an abandoned handover records no outcome. All accepted.
 - **What RS-36 and FC-53 left** (their builders, 2026-12-14):
   - `settle()` and `resizeAndSettle` of `web/e2e/renders/settle.ts` still ask for running animations only after their quiet
     watch; no walk meets an animation there today (dormant).
@@ -1077,8 +975,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   `remote.sources` (default `null`) without the test's expected document; neither LO-112's builder nor the lander's gate ran that area.
   The expected document now names it (chain 39). `UI layout checks (screens, part 1 of 6)` failed `admin-ci-mapping-terraform` at
   1024 px: the snippet still showed the npm text 15 s after the walk chose Terraform (`ciSnippetTerraform`,
-  `web/e2e/renders/terraform.ts`); chain 38 changed nothing of the CI screens, the render timed out once before under load (2026-12-11,
-  below), and one local pass of the screen was green. To watch: a third time is a finding of the walk or of the snippet's format select.
+  `web/e2e/renders/terraform.ts`); chain 38 changed nothing of the CI screens, the render timed out once before under load (2026-12-11),
+  and one local pass of the screen was green. To watch: a third time is a finding of the walk or of the snippet's format select.
 - **Chain 37's run (5e07f3581, 2026-12-15):** every job passed; Semantic Release published v0.309.0, which the owner's installation
   runs (both releases Ready, every deployment updated, the migration job complete).
 - **HA and Performance 49520075384, the drain sets:** `e2e (nuget-ha)` (drain variant A) failed the same way as `drain-load-pooler`
@@ -1126,12 +1024,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   says, and the test added three events right after it saw the full batch, while that flush could still run. The test now holds
   the partial batch before any batch is full (30 runs with `-race` green; it fails when every event starts a flush). The
   container scan passed in chains 32 and 33; Semantic Release skipped in both (32: main was ahead; 33: the failed job).
-- **Chain 29's run (f31677300, 2026-12-15):** `e2e (npm) / leg` failed: every client's search listed nothing for its row's
-  packages, through `npm-all` and in the replicas' scenarios, while every other scenario passed. The run's random tag was
-  `00e3f8`: PostgreSQL's parser builds the vector of `00e3f8` as `00e3` (a number in scientific notation) and `f8`, and npm's and
-  NuGet's search cast their question with `::tsquery`, which keeps `00e3f8` whole, so nothing matched. Not a change of chain 29 (its
-  one server change, migration 00282, reads no search row); a package whose name holds such a word was never found. Fixed by
-  SW-52. Release v0.307.2 is out and the owner's installation runs it.
 - **Chain 30's run (d70fd816c, 2026-12-15):** `Container Scan (Trivy, built image)` failed in the image's web stage: `npm run
   build:embed` ended with exit 1 and no message after its second "Building...", beside the image's Grype build. The same
   Containerfile built in the same run's `image (host architecture, no push)` on another small runner, and `build:embed` passes
@@ -1141,266 +1033,28 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   directly and names the signal (measured with a `kill -9`: "ended with the signal SIGKILL"). Not verified: that the kernel's
   OOM killer ended it. Since 2026-12-14 a small runner's Docker runs inside the pod's memory limit of 10 GiB, and the image's Go,
   Grype and Angular builds run side by side there; the next red run names the signal.
-- **SW-40's full English render pass (2026-12-15):** two Hugging Face screens failed once and passed when rerun alone: one on a
-  server `503`, one on a `hash-primary` finding at 390 px; the builder found no cause. Watched in the next full passes.
-- **Chain 27's run (f256ca921, 2026-12-15):** two jobs failed on tests the gate's areas and renders did not hold. `UI layout
-  checks (screens, part 6 of 6)`: the docs shot `security-dashboard` stale, its row 211 without the "EPSS n%" the committed shot
-  had there; findings of one severity stand in the order their scans wrote them, another on each machine, and only the renders'
-  advisories with a CVE have a probability, so a shot with masked numbers now compares without it. `e2e (access-long)`: the tab
-  Upstream's journey expected the asker's request as "Open", which SW-39 made "Waiting for a decision". Both fixed by the
-  lander in chain 28; the journey runs in CI. Release v0.307.0 is out and the owner's installation runs it.
-- **Chain 26's gate (988e032a8, 2026-12-15):** one English render, `admin-audit-event`, saw every call answer `503` while the
-  lander ran two integration areas beside the renders; alone it passed. The German pass's index counted three failures of chain
-  24's pass, screens this pass did not render: a pass's report keeps the entries of earlier passes in its folder.
-- **Chain 25's run (209f206f8, 2026-12-15):** three jobs failed on tests the gate's areas did not hold: `integration (shard a)`,
-  the restore test's lists without SW-17's EPSS tables and source; `integration (shard c)`, `debkeys` expecting `405` where SW-18
-  answers `400` for a remote; `e2e (access-long)`, the tab Upstream's journey asking for a version a reader no longer sees
-  (SW-20). The lander's commit c7579edff fixed all three; `vulnrestore` and `debkeys` passed locally, the journey runs in CI.
-  Release v0.305.0's image build failed when proxy.golang.org closed a connection during `go mod download`; its rerun passed
-  and the owner's installation runs 0.305.0. The image build now tries the download three times (988e032a8).
-- **Chain 25's gate (209f206f8, 2026-12-15):** only `internal/manual`: the npm page reached 1,502 words of its 1,500, from two
-  packages' sentences; one was shortened before the push.
-- **Chain 24's run (f9bc63e76, 2026-12-15):** only part 2 of 6 of the screens failed: `repository-ansible-upstream-readme` as power
-  user got `504` from `upstream/levels`. Its walk answers the catalogue in the browser but not the levels, and the seed puts the
-  public registries' remotes online at its end, so the server asked galaxy.ansible.com and waited on it; chain 20's gate saw the
-  same and took it for the load. SW-37 makes every render independent of the internet. Every e2e leg passed; release v0.304.0
-  runs on the owner's installation. Chain 24's gate rendered three German screens red because the lander picked chain 25 into
-  its worktree while it still rendered (the dev server showed the half-picked tree's compile errors); CI rendered them green.
-- **Chain 24's gate (f9bc63e76, 2026-12-15):** integration failed in three packages no commit of the chain touches, each on a
-  timeout or a bound while the host's load stood at 73 on 20 cores (four builders' suites beside it): `TestR_OCI_025` (`503
-  database_unavailable` after the context's deadline), `TestR_SIG_026` (the signatures not stored within 15 s), `TestR_ANS_056`
-  (the test's own SQL connection `unexpected EOF`) and `TestR_CI_035` (2.018 s against a bound of 2 s). The three packages passed again at a load of about 30 (`ociremote`
-  244 s, `ansibleremote` 66 s, `ci` 328 s), so the chain was pushed; the bounds hold on an idle host and are no product finding.
-- **Chain 23's run (37634526b, 2026-12-15):** only part 4 of 6 of the screens failed: the docs shot `cleanup-tab` for
-  `cleanup-tab-npm` as power user read its runs table stacked, while the committed shot and chain 22's run read it in rows. The
-  table stands at the edge of fitting 1,024 px since RS-40 lengthened its Outcome, and the Started column's text may depend on the
-  clock (the job began at 00:00 UTC; a hypothesis, not verified): SW-33. Every e2e leg passed; release v0.303.0 runs on the owner's
-  installation.
-- **Chain 22's run (3c360e081, 2026-12-14):** every job passed, `e2e (deb)` included (FC-54's fix holds). Release v0.302.0.
-- **Chain 17's run (31aebeaab, 2026-12-14):** the fixtures job failed in WebKit: "a dialog that loads once its animation has
-  ended is waited for" got `frames`: `standing()` of `web/e2e/renders/settle.ts` counts the running animations after its quiet
-  watch, and on a loaded WebKit the dialog's 300 ms had ended by then while its end's fetch began later: RS-36. In part 3 of 6
-  the screens `admin-user-configured` and `admin-usage-caller` stopped at 15 s waits on one runner at 18:51; green in chain 16's
-  run and in both local gates, so taken for the runner's load until a second run shows them. Chain 18's run passed part 3.
-- **Chain 18's run (3f201d5e8, 2026-12-14):** parts 4, 5 and 6 of the screens failed on `repositories` as plain user, power user
-  and administrator at 390 px, light, state `chips`: "Format: npm" in a squeezed filter chip (RS-31) was cut by 4 px with 4 px
-  "free" beside it. The 4 px were the chip's gap before its remove button, which the check `clipped` counted as room; the
-  product was right. Chain 20 fixes the check, with a fixture case that fails without the fix in all three browsers. Every other
-  job of that run passed, its e2e legs included.
 - **The nightly of 2026-12-14 (49350391071, at 35fe235df):** `e2e (backup)` failed for the first time: R-BAK-029's scenario 9
   read `0 blobs, 0 bytes` for the stream-mode backup. A test bug: the result was cut from `kubectl logs` of a finished Job, whose
   last lines can be missing, and a missing result read as zeros; the same leg copied 684 to 695 blobs in stream mode on 12-11 to
   12-13, and stream mode copied every blob on the integration stack. SW-23 reads the run record (chain 23); the 12-15 nightly
   shows the real numbers. `drain-roles`, `npm-ha`, `drain-load-pooler` and `ha-pooler` failed on the shared host's CPU (SW-13).
-- **Chain 21's run (021283cb9, 2026-12-14):** every job passed.
-- **Chain 20's run (e7aac56d2, 2026-12-14):** only `e2e (deb)` failed, the same `TestDebRotation` `503 handler_timeout` as chain
-  19's (FC-54 fixed it in chain 22). Parts 4 to 6 of the screens and the fixtures passed, so the chip check's fix and RS-36 hold on
-  CI. Release v0.301.2, running on the owner's installation the same evening.
-- **Chain 20's gate (2026-12-14):** one render of 150 failed, `repository-ansible-upstream-readme` as power user: its
-  `upstream/levels` answered `504` while four builders and three searchers loaded the machine (the English renders took 803 s, 182 s
-  in chain 19's gate); alone it passed with every state of its screen (83 of 83). Taken for the load.
-- **Chain 19's run (b74e1a28a, 2026-12-14):** `e2e (deb)` failed in `TestDebRotation`, Debian 13 with an imported next key whose
-  only self-signature is fresh: the test's read of the index state (`GET …/deb/index`) answered `503 handler_timeout` after 30 s.
-  The handler bound cut a wait that ran to its maximum (the product's; FC-54 fixed it in chain 22). Parts 4 to 6 of the screens
-  failed on the squeezed chip that chain 20's check fix answers.
-- **`TestDrainResumesFromCursor` (`coordination`) failed once at a machine load of about 45** (UT-14's run, 2026-12-14): after
-  `stop()` the job was still `running`; alone 3 of 3 green. Watched; an entry of its own if CI shows it.
-- **Chain 18 was pushed with `TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified` failing** (FC-48's case, 2 of
-  3 runs alone): the gate's memory of parses was keyed by repository id on the format, which a process holds once, and the
-  integration stacks clone one template, so a run found an earlier stack's mark; and the test removed the rows while a second
-  parse of its setup still ran. No installation met it (one replica a process, one database). FC-52 fixed both in chain 19.
 
-- **Chain 15's push (2026-12-14):** the lander's tab fix moved lines of the version page and was pushed without `make web-i18n`, so
-  the translation files' location notes were stale and the run of `ccf0561ec` would have failed its generate check; `072cc4265`
-  regenerated them and that run was cancelled. A fix the lander writes runs `make generate-check` before its push, as a builder's
-  does.
-
-- **Chain 15's gate (2026-12-14):** one unit test red, `TestR_VULN_056_TheEndOfLifeDataReadsAsTheSourcesDocument` in
-  `test/osvstub`: FC-29 added the runtimes `terraform` and `opentofu` to the products the end-of-life sync keeps, and the stub's data,
-  which the sync's reader refuses without every kept product, did not have them. A builder's gates run `./internal/...` and
-  `./cmd/...`, not the stubs under `test/`; the briefs now name a stub's tests when a list the stub mirrors changes. Fixed with both
-  products in the stub's data and the vulnsync area's count of lines. The German renders found FC-28's and FC-29's module version with
-  eight tabs 21 px too wide at 1,024 px and the module's own descriptions taken for English sentences: the submodules' and examples'
-  tabs lost their counts and the descriptions are marked `translate="no"` (`ccf0561ec`, pushed with the chain).
-
-- **Chain 13 (`425003445`, run 49296055988, 2026-12-14):** green, every e2e leg included; v0.297.0 runs on the owner's installation
-  with RS-6's start check. **Chain 14's gate:** the renders' seed answered `503 database_timeout` twice at a machine load of 48 to 50
-  (four builders, one of them running full render passes); the reruns passed. One real finding: the docs shots' number mask took
-  K, M, G and T before B but not the SI kilobyte `kB`, so the shot `usage-page` read stale whenever the instance's cache usage per
-  hour fell in kilobytes; fixed with a case of the mask's spec (`e8f2de602`).
-
-- **Chain 12 (`e6032ba64`, run 49287101728, 2026-12-14):** Semantic Release released v0.296.0 (FC-13, FC-27, RS-17, RS-16 and the
-  lint's heap limit); Code Linting's pod peaked at 7,618 MiB and passed. **Chain 13's gate:** `chart-test` failed in
-  `TestShutdownBudgetDerivation` once RS-6's handler timeout check met it: the test validated the packages pod's configuration
-  without the pod's role, so the check of the roles that serve `/api/v1/` held `api.handler_timeout` (30 s) to the 10 s the
-  packages grace period leaves. The replica itself never makes that check (`serve --role packages`); the test now validates as the
-  pod's role.
 - **The gate's purge before the renders** (`hack/lander/gate.sh`, about 2 min a gate) was there for `cleanup-tab`'s drift on a
   reused instance; RS-24's seed repairs that drift, so the purge is to be dropped once a gate on a reused instance passes without it.
 
-- **Test and Release 49267125431** (7586f53b6, 2026-12-14) passed every job and released v0.295.0, which the owner's installation runs
-  (its node `k8s-main-delta` NotReady, its pods there held in Terminating, their replicas up on the other nodes). Its `Code Linting`
-  peaked at 10,220 MiB of its small runner pod's 10,240 MiB.
-- **Test and Release 49277950023** (f41676b18, 2026-12-14) released nothing: `Code Linting` sat at its pod's limit from its twelfth
-  minute (9,811 MiB resident in the runner container, the kubelet's figure) and was cancelled at its 25 minutes. Chain 11 had passed
-  `GOMAXPROCS` (8) to golangci-lint as `--concurrency`, which did not help: the cause of the lost and timed-out lint runs is golangci-lint's
-  heap, whose live part stays near 4 GB but which grows to twice that at Go's default `GOGC`, 10.5 GB resident on the development
-  machine. Since chain 12 `make lint` runs it with `GOMEMLIMIT=7GiB`: 7.5 GB resident on the same cache misses, 49 s against 38 s
-  ([build-and-test.md](../developer/build-and-test.md#the-lints-memory)).
-- **Test and Release 49258955412** (12ebb0d64, 2026-12-14) released nothing; three jobs failed. `Code Linting` lost its small runner
-  again after 22 minutes, the second time since flux-runner 88a6df1: reproducible, so every release waits for it; the runner pod was
-  deleted about twelve minutes into the job, its cause not yet seen (the next lint pod's memory and exit reason are being recorded).
-  `integration (shard a)`: `limits` (`TestR_LIM_006`) and `ollamavirtual` (`TestR_OLL_015`) seed remote sections without
-  `cache.storeArtifacts`, which RS-4's stored settings read as `false`: such a remote passed every file through. Every remote stored
-  before RS-4 would have done the same after an upgrade; a stored section without the member now keeps its copies (chain 10, with a
-  unit test that fails without it; the five areas that seed remotes so passed). `e2e (push)`: kind's node never logged its start on
-  the large runner, before any test. Chain 10's gate: `ci`'s `TestR_CI_017` without Valkey saw a revocation reach every replica after
-  2.99 s against its 2 s under the machine's full load; three runs alone passed in 7 s.
-- **Test and Release 49248946080** (30a13b3da, 2026-12-14) released nothing: `Code Linting`, which gates, ended after 22 minutes with
-  "The self-hosted runner lost communication with the server" on a small runner, the first lint after flux-runner 88a6df1 (its
-  `make lint` took 11 to 17 minutes on the three runs before); the pod's events had expired when looked at, so the cause is not
-  verified; an out-of-memory kill under the pod's 10 GiB limit is the suspicion to check if it recurs. `integration (shard b)`:
-  `transfer`'s validation case sent `"generic":{}`, refused no more since FC-41 gave generic settings; FC-11's 994dafea8 sends a
-  settings that is no object (chain 9). `e2e (npm)`: trusted publishing passed with chain 8's fixture; `TestNPMCollapse` E2.9 saw
-  the advisory locks fall from 1 to 0 while the flight ran, a lease given up, which the check took for a finding by comparing for
-  equality; it flags only a transaction held across the wait or a lock the flight adds (chain 10). Chain 9's gate saw `proxy`
-  `TestCollapse` count 2 upstream GETs once under the machine's full load (four builders, renders, integration); three runs alone
-  passed; not reproduced, watched in CI.
-- **Test and Release 49239408281** (e14629171, 2026-12-14) released nothing: `unit tests` failed, so Semantic Release skipped; three
-  causes, none a flake. `unit tests`: `TestR_ARCH_024_AStepThatDoesNotReturnSaysWhichAreaItIsIn` saw a third warning after the step had
-  returned, a tick of `watchStep`'s watcher that raced the close; the stop now waits for the watcher (4d0c8fb1f, reproduced with
-  `-race -count=300 -cpu 1,2` and green with the fix). `integration (shard c)`: the identity tests `TestAPIOperations` and
-  `TestR_AUTH_039_SCIMProvisioning` got `/status/breakGlass/lockout/threshold: number must be at least 1` because the harness's
-  break-glass settings had no lockout, which RS-20 made part of the status; the harness carries the lockout a replica starts with
-  (0d5b2fc0f). `e2e (npm)`: `TestNPMTrustedPublishing` got 403 for all three clients on a publish through `e2e/npm-all`, a fixture
-  whose mapping granted only `npm-local` while a write through a virtual needs read on the virtual (R-AUTHZ-009 rule 5); the mapping
-  grants both, the token was not widened, and an integration case of area `ci` holds the gate (f69c6bcb9).
-- **Test and Release 49224396540** (e8ac1280b, 2026-12-14) released v0.293.0; two jobs that do not gate failed. `integration (shard c)`:
-  the `package_owned_by_other_owner` copy code of 49216818622, fixed in chain 6 (49a88d1b9). `UI layout checks (screens, part 4 of 6)`:
-  `new-go-remote as power` did not see `upstream-test-hint` within 15 s after the route answered the upstream test; rendered again on
-  chain 7, 81 screens of the pattern, green, so not reproduced and counted as a flake until it recurs. Chain 6's gate found
-  `repository-settings-deb-virtual` failing in both languages: the effective order is read from `effectiveMembers` since RS-10 and the
-  walk changed only `members`; the walk answers both (19af6726c).
-- **Test and Release 49216818622** (1047cc853, 2026-12-14) released v0.292.0; two jobs that do not gate failed, no flake.
-  `integration (shard a)`: the `debkeys` reindex case of 49208844260, fixed in chain 5. `integration (shard c)`:
-  `TestR_STOR_119_ANpmVersionIsCopiedDecidedAsAPublish` got `package_owned_by_other_owner`, a code of the ownership check (internal/authz)
-  that the closed `CopyCode` list lacked, as it lacked `name_reserved`; both listed and said in the dialog, the copiers' code check names
-  them (chain 6). Chain 4's gate had found the same for Terraform's `terraform_version_*`; the check reads one package, so a refusal of
-  another package is listed by hand.
-- **Test and Release 49208844260** (2b8e1341b, 2026-12-14) released v0.291.0; one job that does not gate failed, no flake:
-  `integration (shard a)`, `TestR_REPO_016_ReindexWithoutAJobBuiltIndexAnswers405` of `debkeys` took an npm repository as one without a
-  reindex, which FC-2 gave npm; the test takes a generic repository now (chain 5). FC-2's gate ran npm's areas, not `debkeys`.
-- **Test and Release 49203235686** (474b04bd0, 2026-12-14) released; every job passed, the layout legs and e2e included, for the
-  first time this day.
-
-- **Test and Release 49196023122** (4882e01f6, 2026-12-14) released; jobs that do not gate failed, none a flake. `e2e (access-long)`
-  and the yank screen of `UI layout checks` part 1: as in 49189960961, fixed with the next push. Part 4: the shot `cleanup-tab` read
-  "0 versions scheduled" where the manual's picture reads 2: the leg ran across 02:30 UTC, the hour the seed's rule `stale-versions` was
-  scheduled at, and the scheduler's run came after the seed's own. The seed's rules now run twelve hours from the seed.
-
-- **Test and Release 49189960961** (3e842fcc4, 2026-12-14) released v0.288.0; four jobs that do not gate failed, none a flake.
-  `integration (shard c)`: OCI conformance's blob deletion after a trashed manifest, as in 49182205359; its fix (Q-OCI-340) was not yet
-  in the push. `UI layout checks` part 3: the yank screen's walk clicked the version menu's first item after a divider, which since
-  **Copy to…** (M8-P4) opens the deprecation's dialog with its button disabled; it opens **Change reason** by a test id now. `e2e
-  (access-long)`: the access journey expected no folder menu for a reader, who is offered **Copy to…** since Q-UI-2082; it expects that
-  item alone now. Part 6: the manual's shot `cleanup-tab` was stale against CI. Cause: the render seed starts the cleanup runs once per
-  instance, so on an instance seeded the day before the runs' times show as dates, the time column is wider and the runs table stacks at
-  1,024 px; CI seeds fresh every job and shows "Today …" unstacked. The shot of 3e842fcc4 was taken on such an instance; it is taken
-  again on a freshly seeded one, and the lander's gate removes its instance's data before it renders, as CI seeds (about two minutes).
-
-- **Test and Release 49182205359** (7b4d045ce, 2026-12-14) released v0.287.0; jobs that do not gate failed. `integration (shard c)`:
-  `TestOCIConformance/local` failed ten specifications: since the trash can, a client's manifest `DELETE` keeps the manifest's rows in the
-  trash, and the blob `DELETE` that follows answered `409 DENIED` (R-OCI-018 read every row). Fixed with the next landing: a manifest in
-  the trash holds nothing against a deletion, its restore waits for what it names (Q-OCI-340); the suite runs only under its own build
-  tag, so the local gates had not run it. `e2e (vuln)`: the second `up.sh` timed out because the new api revision never passed its
-  `startup` check (every other check passed, no further log line; the scanners waited on it); passed on its rerun. Cause not found: a
-  start-up step logs nothing while it runs. Since the next landing a step past 30 s logs its area every 30 s (R-ARCH-024), so a recurrence
-  names the step.
-
-- **Test and Release 49170736868** (78ef0677e, 2026-12-13) released nothing: `Code Linting`, which gates, ran past its 25 minutes
-  ("The job has exceeded the maximum execution time of 25m0s"); golangci-lint lints cold in every job (its cache under `.out/`), and
-  the lint step had grown from 13 to 24 minutes over the day's runs on the small runners, which request no CPU (§4). Fixed with the
-  next landing: the lint job keeps golangci-lint's cache in the Actions cache (Q-ARCH-1271); the first run after it is still cold.
-- **Test and Release 49161822172** (843053646, 2026-12-13) released v0.286.1; `integration (shard a)` failed on
-  `TestR_VULN_020_TheFirstPageAtScale`: the first page under a pattern grant sorted by `-package` took a median of 1.04 s against its
-  bound of 1 s, the grant's other sorts 613 to 891 ms (460 to 533 ms in run 49151232121). The push changed no listing code; passed on
-  its rerun. The bound sits within a factor of two of a loaded runner's pace under a pattern grant: if it recurs, the grant's first
-  page is measured on a quiet host and made faster, or the bound becomes a measurement (CLAUDE.md).
-- **Test and Release 49151232121** (5dafd90a1, 2026-12-13) released v0.286.0; jobs that do not gate failed: `integration (shard a)` on
-  `ociremote`'s `TestR_OCI_040_ARemotesConfigurationIsReadOnceItIsStored` (its blob reads timed out in the node's stall), `(shard b)` on `TestR_VULN_034_…` (`vulnimage/flow_test.go:526`, a 4 s clock wait for the push's scan job), the
-  layout checks' parts 2 to 6 on render and readiness timeouts. Cause, from the runner cluster's scheduling events (the builder of
-  UT-11): five of the six layout legs and shard a ran on one node, `k8s-runner-lambda`, which stalled from 19:26 to 19:31; the small
-  class requests no CPU, so the scheduler stacked them there (shard a at 4.5 times its baseline, shards b to d elsewhere at their pace).
-  The tests' waits are UT-12's, the placement waits for the owner (§4). The failed jobs passed on their rerun. The release's pages deployment timed out at
-  GitHub (`Timeout reached`), so the chart index lacked 0.286.0 until its rerun.
-- **Test and Release 49145918810** (7a59704cb, 2026-12-13) released nothing and was cancelled for the next push: `unit tests` failed on
-  `TestR_STOR_003_FoldLoopWaitsTheIntervalAfterAPartialBatchAndAfterAFailure` ("iteration 4 began -499218h after the one before": the
-  test waited for the call counter, which rises before the fourth start is stamped; it now waits for the stamp), `Code Linting`'s
-  self-hosted runner lost its connection after 21 minutes, and `UI layout checks (fixtures and dialog states)` failed once in WebKit on
-  `requests.spec.ts:308` ("an act whose call is still open waits for its answer" settled on `frames`, not `calls`): watched in the next
-  runs; a second failure is looked into. The nightly `HA and Performance (all legs)` 49132243707 lost `drain-roles` and `npm-ha` in the
-  runners' name-resolution outage of 16:48 to about 17:20 (a `kubectl exec` stream closed 1006, 503s in the warm-up, artifact uploads
-  refused).
-  Test and Release 49148441397 (156cd1cb2) held its release the same way: `unit tests` failed on `TestServeProcess` (its drain fixture,
-  built since 2026-12-12 with the unit run's race detector and coverage of every package, was not ready within the test's 15 s on a
-  runner carrying two runs; on the failure path the test read the process's output while it was written, a data race of the test).
-  The wait is 60 s now, a bound on a start that never ends, the time to ready is logged (1.9 to 5.2 s locally at load 100), and the
-  output buffer is locked. Its WebKit fixtures failed on `requests.spec.ts:323` with the same `frames` for `calls`: a second failure,
-  so UT-11 takes it.
-- **Test and Release 49134807085** (3a2363b30, 2026-12-13) released nothing: the runners lost their name resolution from about 16:48
-  (`EAI_AGAIN` for the artifact and results hosts, `go install` against `GOPROXY` stopped after 300 s in `Code Linting`, `chart`'s tests
-  waited 5 minutes on IO), so the unit tests passed and their uploads failed, and Semantic Release did not run. Its commits (UT-9, FU-3)
-  go out with the release of the next push.
-- **Test and Release 49130110255** (c8595d4de, 2026-12-13) released v0.285.0; `integration (shard a)` and `(shard d)` were stopped
-  by their 45-minute limit. Every test of both shards turned 10 to 30 times slower from 16:26 on, on two runners at once (`tfprovider`
-  61 s of weight, 18.6 min and not ended; `registry` 18 → 427 s; `vulnaudit` 20 → 308 s; read from the shards' `test-integration-*.json`),
-  while the kind legs' Quader image built and three layout parts rendered on the small runners beside them, with the runner capacity at
-  two thirds until about 2026-12-19. No test hangs: `TestR_TFP_007` passes in 8 s and `TestR_ANS_041` in 2.4 s on the same commit
-  locally. The integration log's lines come through `TESTLOG`'s buffered `sed`, so their times are late by minutes; the JSON's times
-  are the ones to read. In the same window `e2e (access-long)` timed out 14 of its 33 journeys waiting for the user menu after the
-  identity provider's sign-in, `e2e (npm)` took 11.6 s for `npm11 org ls` against an 8 s bound, and four layout parts were stopped by
-  their limit; both legs were green on the two runs before. To watch whether UT-10's parallel seed of the layout legs (eight uploads
-  at once) adds to the neighbours' load.
-- **`TestThePodsOfTheIntegrationTierHoldTheBlocksOfItsTextProfiles` of `internal/tools/covermerge` failed once under load** (the
-  builder of FU-1, 2026-12-13, beside renders and integration runs; it passed alone): to watch in CI's unit job.
-- **Test and Release 49092609248** (5e2302d92, 2026-12-13) released v0.279.0 and failed two jobs, both races of a test, fixed the same
-  day: shard c's `TestR_BAS_070_…/a read cut after its first segment …` read a front record's bytes before the proxy had returned (the
-  record's `Bytes` are set after `ServeHTTP`, while the Bastion answers its caller from the last byte; now `front.Finished` waits for
-  the record), and `e2e (npm)`'s login during valkey's FLUSHALL lost its output because `execPTY` closed stdin on a timer while npm's
-  request was still out (now open until the client ends; the next npm leg shows it). Test and Release 49097373643 (7d106849d, v0.280.0)
-  failed the same two ways before the fixes reached `main`: shard d's `TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked`
-  ("fetched pending::1", the race OC-12 fixed) and the npm leg's login during a Sentinel failover. A docs shot that counts a cleanup run
-  (`cleanup-tab`) is stale on a reused local instance ("Completed 2" against "0") and green on a fresh one, as `upstream-registries`'. Test and Release 49102030418 (61f7ffc05) held no release: every
-  job green but `web (Angular)`, whose `earlier-images.spec.ts` (R-OCI-058) dated its rows on 2026-12-12 and read "Replaced yesterday"
-  a day later; the rows are now dated from the clock. The npm leg passed with stdin open until the client ends.
 - **The nightly's `format-helm` and `format-pypi` minutes are derived** (9 each in `nightlyMinutes`): the push legs are measured on
   `main` since 2026-12-12 (`e2e (helm)` 6.4 and 8.5 min, `e2e (pypi)` 7.2 min, test-cost.md §36 and §38, both green on the landed
   trees); the first nightly replaces the two in `nightlyMinutes` and §17. `helmvirtual`'s "about 4 s" of the spec still wants a quiet
   measurement (4.4 s in a landing gate at load 30, 2026-12-13).
-- **A folder delete of a NuGet package may answer `409 generated_item`**, because its `.nuspec` is a generated item
-  (`internal/formats/nuget/handlers_publish.go`) and R-STOR-018 refuses a subtree that holds one; PyPI's `.metadata` met the same and
-  became an ordinary item guarded by the format's removal hook (Q-PYPI-27). Derived from the code by the builder of PY-3, 2026-12-12, not
-  measured: one integration case measures it, then the same fix or the platform's folder delete taking a generated item with its source.
 - **The integration stack's database answered 503 "the database is not available: context deadline exceeded" three times on
   2026-12-12, each at a machine load of about 40** and each passing alone on the same tree: `TestProtocol` of `oci` (the builder of
   OM-5), `TestR_DEB_027_…` of `debvirtual` in the gate of HELM-10 (the replica's readiness checks of the database, the schema and the
   object store timed out together; the area took 575 s against 127 s; alone 34 s) and `TestR_ARCH_024_…` of `files` in the gate of OC-2
   (its setup's policy; alone 28 s), and once a statement timeout of `OCIBuildCacheLatest` (EXPLAIN about 1 ms) in a render run of
   the builder of OC-3 at load 87: load, not code; watched in CI, where the runners carry no such load.
-- **An endpoint's exposure fingerprint is the ceiling's also where its listener does not restrict** (seen by VF-1, 2026-12-13): a
-  configured endpoint in mode `all` gets `fingerprint("all")` and `scan` the fingerprint of an empty rule set, where the doc comment of
-  `EndpointFacts` promises `""`; only cache keys and ETag text, no reader sees more or less. Taking it from the ceiling only where the
-  listener restricts changes the ETag of every document on the default endpoint; to be decided with the next change of exposure.
 - **Step 4 of `backup`'s KillNine has about 0.4 s instead of 1.9 s to catch the restore's load** since UT-3 seeds 60,000 audit rows
   (the builder estimates a flake under 1 % a run, not seen in CI): watched in CI; if it fails on the restore phase, the seed rises to
   120,000 rows (about 4 s a run).
-- **OCI behind an endpoint with exposure rules is tested for a local repository only** (the builder of OC-6, 2026-12-13): a remote's and
-  a virtual's paths and the package screens are wired the same way (read, not run); a remote's referrer is exposed once stored
-  (H-3371). One integration step for a virtual behind a range would show it in about a second.
-- **Code Linting passed its 25-minute limit under the same load** (run 49022972770, 2026-12-12: golangci-lint ran 17.5 minutes,
-  `go vet` was cut at its end; the green runs of that evening took 14 to 20 minutes, test-cost.md's basis is 235 to 251 s): the release
-  of that push was skipped; the next push releases both. Overload, not code; the job's limit stays, since raising it would only hide
-  the load.
 - **Four runs of `main` at once overran the runners on the evening of 2026-12-12** (the runs of four landings started between 17:01 and 18:51 and
   the nightly set, on two thirds of the runner capacity while delta is lost): in run 49012529735 the integration shards b and c and two
   screen parts were stopped by their 45-minute limit, two parts failed (an npm publish of the seed, `web/e2e/renders/used-by.ts:62`,
@@ -1423,27 +1077,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   and `ansible-galaxy` do not retry it (npm does); every e2e set waits until each replica reads a new repository, but not after a
   PATCH of an existing virtual repository's members (`vuln_env_test.go` `ensureRepo`). Nothing failed; if a leg fails with it, wait for
   the configuration version on every replica. The change log's epoch rows were not read against the step's locks (no deadlock seen).
-- **The docs shot `cleanup-tab` fails on a UI instance older than a day**: the seed's cleanup rule ran once and scheduled two versions;
-  on an instance that lives past its next daily run, a second run shows "Completed 0 versions scheduled" and the shot's fingerprint
-  differs (seen twice on 2026-12-11, gone after `make ui-dev-down PURGE=1`; CI seeds each run fresh and is not touched). Its hour in the
-  fingerprint read one `<time>` once where the committed shot reads two, cause not found. Fix: the render pins the rule's last run, or
-  the lander purges an instance older than a day before the gate (the lander, 2026-12-11).
 - **Measurements to repeat on a quiet host**: `TestMeasureUsedBy` (measured at load 43 to 45); `TestHeldDownloadCost` measured
   707 KiB against 704 once.
-- **Seen once, watched for a recurrence** (report again with the name and the output): F-95, one Angular unit test of 1,080
-  failed, its name not recorded; `npm ci` "Cannot find native binding" in the image job (not in 31 runs since); `e2e (bastion)`
-  could not fetch `haproxy-ingress-0.16.3.tgz` from github.com (a second time makes the chart archives a cache entry);
-  in shard c of 48266648520 `TestIdempotentCreate` (R-API-014: a connection waited 1601 ms on a lock, bound
-  1.5 s); in `e2e (push)` of 48277011919 every test passed and `make dev-down` failed: the runner pod's Docker could not kill three
-  kind node containers ("did not receive an exit event"; the pod is the job's alone, so nothing leaked); `nuget vectors` of
-  48295575506: the pull of the .NET SDK image from `mcr.microsoft.com` was reset by the peer ("connection reset by peer", a gating
-  job; a second time makes the image a cache entry of the runners); in shard c of 48514465934 the build of the OCI conformance
-  suite could not verify `github.com/onsi/ginkgo/v2` at sum.golang.org ("stream error … INTERNAL_ERROR"; green on a rerun, a second
-  time makes the conformance build a cache entry); locally, `TestReplicas` of the area `server` under host load 23 to 47 (Postgres,
-  Valkey and the store timed out together; green on the next run, the builder of TF-1, 2026-12-10); locally,
-  `TestR_CI_003_AFetchHoldsNoTransactionOpen` of the area `ci` in an area run under load (green alone; if it recurs, its 15 s wait
-  for the run's end is the place to look, the builder of TFP-7, 2026-12-11); locally, the render `admin-ci-mapping-terraform` timed
-  out once in the gate under load (9.3 s alone, the lander, 2026-12-11).
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red (again in 48324172976: `libcups2t64` answered 404 from security.ubuntu.com, green on a rerun). The fix
   is in the owner's runner image (`container-images`, his word per commit).
