@@ -13990,10 +13990,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-345 questions on [spec/architecture.md](spec/architecture.md).
+346 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 345 questions</summary>
+<summary>Q-ARCH: 346 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14342,6 +14342,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1290](spec/architecture.md#q-arch-1290--one-seaweedfs-pin-and-the-valkey-operators-chart-and-image-on-one-version-the-newest) | One SeaweedFS pin, and the Valkey operator's chart and image on one version, the newest | Decided by the development agent on 2026-12-15 | (a) One pin `SEAWEEDFS_IMAGE` read by every tier; the operator's image tag held to its chart's version by `make versions-check`, both moved by one Renovate group | — |
 | [Q-ARCH-1291](spec/architecture.md#q-arch-1291--every-chart-of-the-dev-profile-and-its-images-are-one-release-and-an-amd64-only-pin-stays-on-its-amd64-manifest) | Every chart of the dev profile and its images are one release, and an amd64-only pin stays on its amd64 manifest | Decided by the development agent on 2026-12-15 | (a) [check-server-pins.sh](../tools/check-server-pins.sh) holds each image's tag to its chart's `appVersion`; one Renovate group per chart; Renovate takes no digest-only update of the two amd64-only images | — |
 | [Q-ARCH-1292](spec/architecture.md#q-arch-1292--the-item-lookup-of-a-download-is-one-read-outside-a-transaction-bound-by-the-reads-deadline) | The item lookup of a download is one read outside a transaction, bound by the read's deadline | Decided by the development agent on 2026-12-15 | (a) `items.Store.Live` reads through `DB.Read`: the bound is a deadline on the statement's context, which the driver turns into a cancel request at the server, with the probe of [Q-ARCH-1082](spec/architecture.md#q-arch-1082--a-read-past-its-statement-bound-asks-the-database-whether-it-answers-before-it-ends) and the server's client check of [Q-ARCH-1041](spec/architecture.md#q-arch-1041--a-statement-whose-cancel-request-is-dropped-ends-when-the-server-sees-its-client-gone) behind it | [ADR-609](#adr-609--the-item-lookup-of-a-download-is-one-read-outside-a-transaction) |
+| [Q-ARCH-1293](spec/architecture.md#q-arch-1293--the-generator-refuses-the-marker--unbuilt-on-a-requirement-whose-block-marks-it-built) | The generator refuses the marker `-unbuilt` on a requirement whose block marks it built | Decided by the development agent on 2026-12-15 | (a) The generator reads a block as built when a line of it begins with the mark `Built` in those forms and no line says `not built`, `not yet built`, `partly built` or `unbuilt`, and refuses a test file's marker on such a requirement with the file, the line and the spec page | — |
 
 </details>
 

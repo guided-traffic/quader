@@ -408,6 +408,63 @@ func TestRuleViolations(t *testing.T) {
 	})
 }
 
+// TestUnbuiltOnABuiltRequirement holds Q-ARCH-1293 over the fixture testdata/unbuilt-on-built: a spec page whose blocks are built,
+// not built, partly built or silent, and a Go test and a web spec that mark each of them -unbuilt. Unit tier, milliseconds; the
+// fixture is two pages and two test files of a few hundred bytes.
+func TestUnbuiltOnABuiltRequirement(t *testing.T) {
+	root := filepath.Join("testdata", "unbuilt-on-built")
+	c := mustLoad(t, filepath.Join(root, "docs"))
+	if len(c.Errors) > 0 {
+		t.Fatalf("fixture: %v", c.Errors)
+	}
+	t.Run("E0.8 a requirement counts as built when a line of its block begins with the mark and none names a part not built", func(t *testing.T) {
+		got := map[string]bool{}
+		for _, r := range c.Reqs {
+			got[r.ID] = r.Built
+		}
+		want := map[string]bool{
+			"R-WID-001": true,  // Built: …
+			"R-WID-002": false, // Not built (package …)
+			"R-WID-003": false, // Status: **Built** … Not built: …
+			"R-WID-004": true,  // *Built on …*, below a heading of the fourth level
+			"R-WID-005": false, // nothing but a fenced line and a line below a heading of the second level
+			"R-WID-006": false, // **Status.** Partly built
+			"R-WID-007": true,  // **Status.** Built.
+		}
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("built = %v, want %v", got, want)
+		}
+	})
+	t.Run("E0.8 the marker on a built requirement is refused with the test file, its line and the spec page, and on any other is not", func(t *testing.T) {
+		got, err := unbuiltOnBuilt(root, c.Reqs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const tail = " marks it built: name it plainly where the test shows its behaviour, or drop it"
+		want := []string{
+			"internal/widgets/widgets_test.go:8: a test holds R-WID-001 as not built (R-WID-001-unbuilt), but spec/widgets.md:3" + tail,
+			"internal/widgets/widgets_test.go:12: a test holds R-WID-007 as not built (R-WID-007-unbuilt), but spec/widgets.md:32" + tail,
+			"web/e2e/widgets.spec.ts:1: a test holds R-WID-004 as not built (R-WID-004-unbuilt), but spec/widgets.md:18" + tail,
+		}
+		if strings.Join(got, "\n") != strings.Join(want, "\n") {
+			t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	})
+	t.Run("E0.8 the generator and -check exit 1 and name the requirement and the file", func(t *testing.T) {
+		for _, args := range [][]string{{}, {"-check"}} {
+			repo := t.TempDir()
+			copyTree(t, root, repo)
+			var stderr bytes.Buffer
+			if code := run(append([]string{"-repo", repo}, args...), strings.NewReader(""), io.Discard, &stderr); code != exitData {
+				t.Fatalf("%v: exit %d, want %d:\n%s", args, code, exitData, stderr.String())
+			}
+			if !strings.Contains(stderr.String(), "internal/widgets/widgets_test.go:8: a test holds R-WID-001 as not built") {
+				t.Errorf("%v: stderr does not name the requirement and the file:\n%s", args, stderr.String())
+			}
+		}
+	})
+}
+
 func TestRuleViolationsFailTheCommand(t *testing.T) {
 	t.Run("E0.8 command exits 1 on a rule violation", func(t *testing.T) {
 		repo := t.TempDir()

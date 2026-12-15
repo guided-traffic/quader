@@ -177,6 +177,14 @@ func runGenerate(opts options, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(c.Errors) > 0 {
 		return fail(stderr, c.Errors)
 	}
+	stale, err := unbuiltOnBuilt(opts.Repo, c.Reqs)
+	if err != nil {
+		fmt.Fprintln(stderr, "coverage:", err)
+		return exitData
+	}
+	if len(stale) > 0 {
+		return fail(stderr, stale)
+	}
 	known := map[string]bool{}
 	for _, r := range c.Reqs {
 		known[r.ID] = true

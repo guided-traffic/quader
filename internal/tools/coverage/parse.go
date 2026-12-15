@@ -55,6 +55,40 @@ type requirement struct {
 	Covers              []string
 	Page                string // path below docs/spec
 	Line                int
+	// Built is true when the requirement's block says it is built and says of nothing in it that it is not (builtStatus).
+	Built bool
+}
+
+var (
+	// builtMark begins a line of a requirement's block that says it is built: `Built …`, `*Built*`, `**Built**`,
+	// `Status: **Built**`, `**Status.** Built`.
+	builtMark = regexp.MustCompile(`^(?:Status: |\*\*Status\.\*\* )?\*{0,2}Built\b`)
+	// notBuilt anywhere in the block keeps it from counting as built: a part not built, or a block that is not built at all.
+	notBuilt     = regexp.MustCompile(`(?i)\b(?:not (?:yet )?built|partly built|unbuilt)\b`)
+	blockHeading = regexp.MustCompile(`^#{1,3} `)
+)
+
+// builtStatus reads a requirement's block for its status: below are the visible lines after its heading, and the block ends at the
+// next heading of level three or above. It is built when a line begins with builtMark and no line names a part not built. A block
+// that says neither is not counted as built: only a requirement the specification marks built in whole is held to its tests.
+func builtStatus(lines []string, below []int) bool {
+	built := false
+	for _, idx := range below {
+		line := lines[idx]
+		if blockHeading.MatchString(line) {
+			break
+		}
+		if !strings.Contains(line, "uilt") { // what both expressions need; most lines have neither
+			continue
+		}
+		if notBuilt.MatchString(line) {
+			return false
+		}
+		if builtMark.MatchString(line) {
+			built = true
+		}
+	}
+	return built
 }
 
 type page struct {
@@ -217,7 +251,7 @@ func parseSpec(docs string, c *corpus) error {
 		if err != nil {
 			return err
 		}
-		for _, idx := range visible {
+		for vi, idx := range visible {
 			line := lines[idx]
 			if !reqLookalike.MatchString(line) {
 				continue
@@ -255,6 +289,7 @@ func parseSpec(docs string, c *corpus) error {
 			}
 			c.Reqs = append(c.Reqs, requirement{
 				ID: m[1], Title: m[2], Priority: p[1], Covers: covers, Page: rel, Line: idx + 1,
+				Built: builtStatus(lines, visible[vi+1:]),
 			})
 		}
 	}

@@ -54,6 +54,8 @@ The program exits with 1 and prints every problem (not only the first) for:
 - a duplicate catalog ID, requirement ID, `Q-` ID or `H-` number;
 - an unclosed code fence;
 - a test name that carries a requirement ID no spec page defines, plainly or with the marker `-unbuilt`;
+- the marker `-unbuilt` in a test file (`_test.go`, `.spec.ts`, `.test.ts`, `.test.mjs`) on a requirement whose block marks it built
+  (below);
 - a `go test -json` report in which a package started and did not end (cut: its job was stopped while the package ran);
 - without `-tests`, a `docs/coverage/implemented.txt` or `badges/coverage.json` in the tree;
 - a missing marker pair, an audience page without entries;
@@ -125,6 +127,21 @@ R-REPO-037 (outbound proxies) out of the record while it passes. A failing refus
 nothing about the marked requirement (its refusal may be gone because the requirement was built); a marked ID the specification does not
 define fails like any unknown ID. When the requirement is built, the test changes: it asserts the behaviour and names the ID plainly.
 `unbuiltIn` in [evidence.go](../../internal/tools/coverage/evidence.go) reads the marker; the cases are in `TestEvidence`.
+
+A marker left on a built requirement keeps it out of the record, so the generator refuses it in every mode, `-check` included
+([Q-ARCH-1293](../spec/architecture.md#q-arch-1293--the-generator-refuses-the-marker--unbuilt-on-a-requirement-whose-block-marks-it-built)),
+naming the test file, the line and the spec page. A block marks its requirement built when one of its lines begins with the mark and none
+names a part not built:
+
+| A line of the block | Reads as |
+|---|---|
+| `Built …`, `*Built …*`, `**Built** …`, `Status: **Built** …`, `**Status.** Built …` at its start | built |
+| `not built`, `not yet built`, `partly built` or `unbuilt` anywhere | not built in whole: a marker stays legal |
+| neither | no status: not checked |
+
+The block ends at the next heading of level three or above; fenced lines do not count (`builtStatus` of
+[parse.go](../../internal/tools/coverage/parse.go), `unbuiltOnBuilt` of [evidence.go](../../internal/tools/coverage/evidence.go), the
+fixture [testdata/unbuilt-on-built](../../internal/tools/coverage/testdata/unbuilt-on-built/) of `TestUnbuiltOnABuiltRequirement`).
 
 ### Why a failing test vetoes
 
@@ -341,9 +358,9 @@ hosts do (`#same`, `#same-1`), and does not descend into `node_modules`, `.git` 
 | File | Responsibility |
 |---|---|
 | [main.go](../../internal/tools/coverage/main.go) | Flags, modes, exit codes, writing and comparing files. |
-| [parse.go](../../internal/tools/coverage/parse.go) | Fence-aware reading of catalog and spec, the rule checks, ID uniqueness. |
+| [parse.go](../../internal/tools/coverage/parse.go) | Fence-aware reading of catalog and spec, the rule checks, ID uniqueness, whether a requirement's block marks it built. |
 | [model.go](../../internal/tools/coverage/model.go) | Pages, counts, feature status, page order, heading anchors. |
-| [evidence.go](../../internal/tools/coverage/evidence.go) | Test reports and whether one is cut, ID extraction from test names and the marker `-unbuilt`, `implemented.txt`, the reason a requirement leaves the record. |
+| [evidence.go](../../internal/tools/coverage/evidence.go) | Test reports and whether one is cut, ID extraction from test names and the marker `-unbuilt`, the refusal of the marker on a built requirement, `implemented.txt`, the reason a requirement leaves the record. |
 | [render.go](../../internal/tools/coverage/render.go) | `checklist.md`. |
 | [readme.go](../../internal/tools/coverage/readme.go) | The four marked blocks of `coverage/README.md`, the audience page lists. |
 | [links.go](../../internal/tools/coverage/links.go) | The `-links` mode, heading anchors. |

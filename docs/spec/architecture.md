@@ -16159,6 +16159,30 @@ test's shapes). Code: [read.go](../../internal/items/read.go) (`Store.Live`), [i
 `api`: the download as the read outside a transaction), `TestR_ARCH_027_ADownloadThroughAPoolerCostsOneStatement` (integration,
 `querybudget`, behind PgBouncer). [ADR-609](../decisions.md#adr-609--the-item-lookup-of-a-download-is-one-read-outside-a-transaction).
 
+### Q-ARCH-1293 · The generator refuses the marker `-unbuilt` on a requirement whose block marks it built
+
+Status: **Decided by the development agent on 2026-12-15**, building package SW-16 — selected from the options below; it stands until
+the owner objects.
+
+Context: the marker `-unbuilt` of [Q-ARCH-811](#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither)
+keeps a requirement out of the record while its test passes. R-REPO-036 was built by RS-3 and kept its marker on a subtest of
+[hop_test.go](../../internal/outbound/hop_test.go), so the record left it out although four tests named it plainly. The specification
+has no field for a requirement's status: a block says it in a line of its own, in about ten forms (`Built: …`, `Status: **Built** (…)`,
+`*Built on …*`, `**Status.** Built.`); by the reading below, 501 of the 1,713 blocks mark their requirement built in whole (counted on
+2026-12-15).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The generator reads a block as built when a line of it begins with the mark `Built` in those forms and no line says `not built`, `not yet built`, `partly built` or `unbuilt`, and refuses a test file's marker on such a requirement with the file, the line and the spec page (chosen) | Runs where the rules run, `-check` included, offline, in a fraction of a second; a block with a part not built never trips it, so a marker on that part stays legal | A block that names another requirement's part as not built is not checked (a missed refusal, never a wrong one) |
+| (b) A status field on every requirement, read exactly | Exact | An edit of 1,713 blocks for one check, and a field nothing else reads |
+| (c) The check in the pipeline's run, from the reports | The names the reports carry | Finds it only after the record was written without the requirement, and a report names no file |
+
+**Choice:** (a). **Rationale:** the refusal must come before the record is wrong, where a builder runs `-check`; erring towards a block not
+counted as built keeps a legal marker from failing a change. `TestUnbuiltOnABuiltRequirement` holds the rule over a fixture of both kinds.
+**Applied:** `builtStatus` of [parse.go](../../internal/tools/coverage/parse.go), `unbuiltOnBuilt` of
+[evidence.go](../../internal/tools/coverage/evidence.go), [coverage.md](../developer/coverage.md#implementation-status-the-test-naming-rule),
+[docs/coverage/README.md](../coverage/README.md).
+
 ## What this does not cover
 
 

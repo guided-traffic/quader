@@ -288,6 +288,8 @@ What the open entries are, on 2026-10-29:
    - an audience page without entries;
    - a test name that carries a requirement ID no spec page defines, or a test report that was
      cut (a package started and did not end);
+   - the marker `-unbuilt` in a test file on a requirement whose spec block marks it built
+     ([Q-ARCH-1293](../spec/architecture.md#q-arch-1293--the-generator-refuses-the-marker--unbuilt-on-a-requirement-whose-block-marks-it-built));
    - without test reports, an `implemented.txt` or a coverage badge in the tree: `main` holds
      neither.
 

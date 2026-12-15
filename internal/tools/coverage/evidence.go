@@ -8,8 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -66,6 +69,16 @@ var requirementID = regexp.MustCompile(`R-[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[0-9]+`)
 
 func idChar(b byte) bool {
 	return b >= 'A' && b <= 'Z' || b >= 'a' && b <= 'z' || b >= '0' && b <= '9' || b == '-'
+}
+
+// wordBreak ends a word of a test's line: anything but a letter, a digit, a hyphen or an underscore, so that both
+// the hyphen form of an ID and the underscore form of a Go name stay whole.
+func wordBreak(r rune) bool {
+	switch {
+	case r >= 'A' && r <= 'Z', r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_':
+		return false
+	}
+	return true
 }
 
 // underscoreID is the form of an ID in a Go function name, which cannot hold a
@@ -378,4 +391,65 @@ func whyNotProven(id string, known map[string]bool, run, earlier *evidence) stri
 	default:
 		return "no report names it in a passing test"
 	}
+}
+
+// testFileSuffixes are the files whose test names reach a report the record is written from: Go's tests, the web interface's specs and
+// end-to-end tests, and its scripts' tests.
+var testFileSuffixes = []string{"_test.go", ".spec.ts", ".test.ts", ".test.mjs"}
+
+// unbuiltOnBuilt reads the test files below repo for the marker -unbuilt on a requirement the specification marks built (Built of
+// requirement). Such a marker keeps a built requirement out of the record while its test passes, whatever the tests that name it
+// plainly prove, so it is refused with the file, the line, the requirement and the spec page that marks it built. A line is read as
+// words of letters, digits, hyphens and underscores, so that a subtest's name, a Go function's name and a title all count; the
+// directories the other walks skip (hidden ones, node_modules, testdata) are skipped here too.
+func unbuiltOnBuilt(repo string, reqs []requirement) ([]string, error) {
+	built := map[string]requirement{}
+	for _, r := range reqs {
+		if r.Built {
+			built[r.ID] = r
+		}
+	}
+	var errs []string
+	err := filepath.WalkDir(repo, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if path != repo && (strings.HasPrefix(name, ".") || name == "node_modules" || name == "testdata") {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !slices.ContainsFunc(testFileSuffixes, func(s string) bool { return strings.HasSuffix(name, s) }) {
+			return nil
+		}
+		data, err := os.ReadFile(path) //nolint:gosec // G304: a file below the repository root given on the command line
+		if err != nil {
+			return err
+		}
+		if !bytes.Contains(data, []byte(unbuiltMarker)) {
+			return nil
+		}
+		rel, _ := filepath.Rel(repo, path)
+		for i, line := range strings.Split(string(data), "\n") {
+			if !strings.Contains(line, unbuiltMarker) {
+				continue
+			}
+			var seen []string
+			for _, word := range strings.FieldsFunc(line, wordBreak) {
+				for _, id := range unbuiltIn(word) {
+					r, ok := built[id]
+					if !ok || contains(seen, id) {
+						continue
+					}
+					seen = append(seen, id)
+					errs = append(errs, fmt.Sprintf("%s:%d: a test holds %s as not built (%s-%s), but spec/%s:%d marks it built: "+
+						"name it plainly where the test shows its behaviour, or drop it", filepath.ToSlash(rel), i+1, id, id, unbuiltMarker, r.Page, r.Line))
+				}
+			}
+		}
+		return nil
+	})
+	return errs, err
 }
