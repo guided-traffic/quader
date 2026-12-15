@@ -11,9 +11,9 @@ The owner, starting the night's run: "Bitte kümmere dich nun um die verbleibend
 Die Agent Harness aus Quader ist noch nicht Teil der Aufgabe. Bitte setze zunächst die noch offenen Builder um und beginne danach mit
 der nightly Aufgabe. Ab 3 Uhr Nachts (Europe/Berlin) ist dann auch die Agent Harness zur Umsetzung freigegeben."
 
-- The leftover plan's build packages go first, two builders at a time (his "2 builder bitte" of the same day stands), in the plan's
+- The leftover plan's build packages go first, in the plan's
   order: data and security, correctness, CI and tests, screens, the documentation last. Small packages of one area go to one builder
-  together.
+  together. Four builders at a time: his "Geh auf 4 builder" of the same evening replaced the morning's "2 builder bitte".
 - Then the nightly task of the morning's instruction (the entry below): once every push is released and no run is queued or running,
   the development agent dispatches `performance.yml`, follows it and works its red legs; the packages that read a nightly (LO-11,
   LO-57, LO-101) read that run.
@@ -26,7 +26,7 @@ nightly selbstständig starten und begleiten" (the development agent dispatches 
 run is queued or running, and works its red legs; the run of 2026-12-15 is 49520075384, on v0.307.3); "Was ist mit den bewusst offen
 gelassenen Punkten? Wir sollten diese angehen und abschließen." (every point left, accepted or not run is closed in code, by a
 measurement, by his answer, or named as his act or an external wait: [leftover-plan.md](plans/leftover-plan.md), open.md §1 item 8);
-"2 builder bitte" (at most two builders at a time).
+"2 builder bitte" (at most two builders at a time; four since his "Geh auf 4 builder" of the same evening, the entry above).
 
 Two rules he stated while answering, which hold beyond their question:
 

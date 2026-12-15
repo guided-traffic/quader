@@ -736,7 +736,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    abschließen."; [decisions.md](decisions.md#2026-12-15--the-leftover-sweep-and-its-answers)): three read-only planners checked every
    point this plan recorded as left, accepted or not run against the code, a fourth searched every format for an answer that sends a
    client outside Quader (the owner's rule of the same day); 289 points, 136 already closed, about 70 packages LO-1 to LO-125 in
-   [leftover-plan.md](plans/leftover-plan.md), and 22 answers of the owner. **How a slot is filled:** two builders; the plan's order,
+   [leftover-plan.md](plans/leftover-plan.md), and 22 answers of the owner. **How a slot is filled:** four builders; the plan's order,
    data and security first; never two that own the same files. Landed: LO-1 (a support bundle's profiles and goroutine dumps carry no
    profiling label, Q-OPS-494, H-3631 closed, H-3730), LO-2 (a Terraform remote serves a held module version after the upstream removed
    it, Q-TF-99), LO-40 with LO-80 (a restore keeps a version cut into several journal entries removed, and reports a move it finds done
@@ -798,10 +798,18 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    serve at the version's page in Quader, never NuGet's deprecation notice; `LinkBuilder.Page`; Q-NUGET-199, ADR-642, H-3704 closed)
    and LO-88 (a version restored from the trash or copied into a local Ansible repository is in the documents when the request answers:
    the request reindexes up to four versions of 32 MiB in 5 s after its commit, the rest stays queued; a version without documentation
-   records an empty set and is not read again; Q-ANS-166, Q-ANS-167, H-3505 and H-3547 narrowed to past the bound).
+   records an empty set and is not read again; Q-ANS-166, Q-ANS-167, H-3505 and H-3547 narrowed to past the bound), LO-48 (a file
+   shows a cleanup rule's scheduled deletion only where the run deletes it, and a run lists at most
+   `cleanup.max_kept_items_per_run` kept versions; Q-STOR-815, Q-STOR-816), LO-135 (a file restored from the trash keeps its malware
+   verdict, a rescan reaches a file in the trash, and a Bastion stops serving a file found infected there; Q-MAL-164, Q-MAL-165,
+   Q-BAS-581), LO-133 (a restored Terraform provider version names the signing key in use when the restore answers, and a backup's
+   replay brings it back instead of failing; Q-TF-59 revised, Q-TF-111, H-3800) and LO-134 (a version restored from the trash is
+   signed and attested at once, a copied file right after the copy, a file overwritten in place gets the attestation of its new
+   bytes; Q-SIG-507, Q-SIG-508).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
-   LO-48 and LO-135, two builders. Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   LO-50 with LO-51, LO-92 with LO-46, LO-85 with LO-53, LO-90 with LO-91, four builders (the owner, the same evening: "Geh auf 4
+   builder"). Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -828,6 +836,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   - A sign-in completed in another tab during the round trip of the person's own "Continue without signing in" is still cleared, as a
     sign-out sent at that instant would be (stated on the login security page, no H entry).
   - Copying an Ansible version whose archive yields no documentation reads that archive once in the target.
+
+- **What LO-48, LO-135, LO-133 and LO-134 left** (their builders, 2026-12-15):
+  - With the kept versions' fold open, the cleanup run's report shows two pairs of tables whose first two columns read the same in
+    different column groups (`cleanup-sample` beside `cleanup-kept` and `cleanup-marks`, 1440 and 1024 px, R-UI-277); no committed
+    render opened the fold before. LO-62 adds that render state and fixes the groups in `cleanup-tables.ts`.
+  - Not tested in a stack: a copy into an attesting repository while a signing identity is current (unit tests only; the restore
+    case runs in the area `signing`).
 
 - **What LO-130 and LO-81 left** (their builders, 2026-12-15):
   - Not tested: a holder of `content:metadata-read` among the readers of every repository a deleted release could live in
@@ -979,6 +994,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **The local integration stack's instance 2 (2026-12-15):** `quader-it2-valkey-replica` had been unhealthy for three days: it ran
+  as the primary after a failover, so the runner's lock skipped the instance. A restart did not help; the instance was rebuilt
+  (`make integration-down INSTANCE=2 && make integration-up INSTANCE=2` under its lock) and is healthy. Which test leaves the two
+  Valkey roles swapped was not found: to watch, a second time is a finding of the failover tests' cleanup.
 - **Not run at the session's close (2026-12-15):** the nightly after the last release. The next nightly shows the fixes of
   `e2e (backup)` (the point-in-time drill empties the trash can, 95fd69969) and of the drain sets' R-STOR-046 (the drain's collection
   run, 6f27fced4), and whether the quota notice of `UI layout checks (every screen, part 6 of 6)` fails again.
