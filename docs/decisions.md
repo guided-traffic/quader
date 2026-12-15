@@ -18414,10 +18414,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1064 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1065 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1064 questions</summary>
+<summary>Q-UI: 1065 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19485,6 +19485,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2141](spec/api-and-ui.md#q-ui-2141--the-exploit-probability-is-a-line-of-the-severity-a-category-of-the-drawer-and-names-its-source) | The exploit probability is a line of the severity, a category of the drawer, and names its source | Decided by the development agent on 2026-12-15 (SW-17) under the owner's rule "simple by default, details on demand" (2026-11-12) | (a) "EPSS 94.5 %" a line under the status in the severity cell, its percentile in the line's title and on the finding's page; the drawer's category **Exploit probability** with **At least, in percent** and **Highest exploit probability first**, each a chip; the line "Exploit probabilities: EPSS by FIRST, model …, scores of …" under the list and in the fact | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
 | [Q-UI-2142](spec/api-and-ui.md#q-ui-2142--the-tab-upstream-says-per-code-why-it-did-not-ask-the-upstream) | The tab Upstream says per code why it did not ask the upstream | Decided by the development agent on 2026-12-15 | (a) One sentence per code above the list or the package, a status line, the empty list's own sentence; a `notAllowed` package shows **Request** and no version table, documentation or filter | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note) |
 | [Q-UI-2143](spec/api-and-ui.md#q-ui-2143--a-mark-stands-beside-what-it-deletes-from) | A mark stands beside what it deletes from | Decided by the development agent on 2026-12-15 (SW-7) | a file's mark is the fact Cleanup of its page and a badge beside its name in its folder; a version page's head shows the described row's mark and Details › Repositories each repository's. | — |
+| [Q-UI-2145](spec/api-and-ui.md#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form) | A column of stamps holds the widest stamp of the reader's form | Decided by the development agent on 2026-12-15 (SW-33) | (a) A column whose cells start with a stamp holds the widest stamp of the reader's form and language, today's or a day's, measured in its cells' font | — |
 
 </details>
 

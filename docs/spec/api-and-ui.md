@@ -9124,7 +9124,9 @@ The walk of 2026-11-18 found three ways across lists: "4 minutes ago", "Nov 18, 
   build's language, "4 minutes ago", "yesterday", "in 4 weeks", with its date and time ("Nov 18, 2026, 8:17:21 AM") as the title of
   the `<time>` element: `<quader-time-ago absolute="title">`. A column whose cells start with such a time is at least as wide as the
   widest relative time of the language (`relativeTimeWords`), so the list's form does not change with the ages of its rows
-  ([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)).
+  ([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)); a column whose cells start
+  with a stamp ("Today 23:49", "14.12.2026 23:49") is at least as wide as the widest stamp of the reader's form, so it keeps its form
+  at midnight ([Q-UI-2145](#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
 - **A card or a page's facts** write the relative time with the absolute time after a dot (Q-UI-378, Q-UI-1525):
   `<quader-time-ago>`, "3 hours ago · 26.11.2026 21:22:18 (Thu.)".
 - **A log** (the audit log, the issued CI tokens), where the moment is the content, writes the date and the time, `medium`.
@@ -10303,7 +10305,9 @@ renders, 2026-11-18).
   ([Q-UI-680](#q-ui-680--a-list-stacks-where-its-columns-at-their-least-widths-do-not-fit-measured-by-the-table-itself)).
   A column whose cells start with a relative time is at least as wide as the widest relative time of the build's language, so the
   list's form does not follow the ages of its rows
-  ([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)).
+  ([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)); one whose cells start with a
+  stamp is as wide as the widest stamp of the reader's form, today's or a day's, so midnight does not change it
+  ([Q-UI-2145](#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
   A header longer than every value under it may wrap between its words and after a hyphen, its help sign after its last word, so the
   column's least width is its longest word; a sortable header may wrap in every list, inside its sort button, the arrow with its last
   word and the help sign beside the arrow; the lists of a repository's images and packages are tables at 1,440 px with the side bar in
@@ -40942,6 +40946,35 @@ Context: Q-UI-1314 gave one word per screen from the version's holders, so a row
 A version's facts say the word of the repository that holds it longest. Fetched stays the word of a remote's fetch (Q-UI-1314, Q-UI-217);
 Cached was weighed and not taken, since every screen already says Fetched. **Applied in the spec:** R-UI-110, R-UI-111, R-UI-222,
 Q-UI-1314; [H-2172](#h-2172--an-images-date-word-follows-the-versions-holders-not-each-row) closed.
+
+### Q-UI-2145 · A column of stamps holds the widest stamp of the reader's form
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-33) — selected from the options below; it stands until the owner objects.
+Built: `stampWords` and `isStamp` of [time-format.ts](../../web/src/app/shared/time-format.ts), the label pass and `reserveStamps` of
+[data-table.ts](../../web/src/app/shared/ui/data-table.ts), `th.time-column` of [_list-screens.scss](../../web/src/styles/_list-screens.scss).
+Tests "R-UI-174 the widest stamps of a form are today's and a day's, which a column of stamps holds, and a stamp of either form is known"
+([time-format.spec.ts](../../web/src/app/shared/time-format.spec.ts)), "R-UI-174 a column of stamps holds the widest stamp of the
+reader's form, whether its rows read Today or a date" ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts)), "R-UI-174
+the tab's runs and scheduled versions hold the widest stamp in their columns of times, so midnight keeps their form"
+([cleanup.spec.ts](../../web/src/app/features/cleanup/cleanup.spec.ts)).
+
+Context: the layout leg of Test and Release run 49418981656 rendered a repository's tab Cleanup at 00:00 UTC, a quarter of an hour after
+the seed's runs: their **Started** read "14.12.2026 23:49" instead of "Today 23:49", and the runs table stacked at 1,024 px, which made
+the docs shot `cleanup-tab` stale. Measured on 2026-12-15 with the browser's clock set after midnight: the table's least width is 683.9
+px with "Today 00:39" and 714.6 px with "15.12.2026 00:39" in a room of 697 px (**Started** 117.8 against 148.5 px). The same holds in an
+installation: the tab reads its runs again while it is seen (R-UI-213), and it changed its form at midnight.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A column whose cells start with a stamp holds the widest stamp of the reader's form and language, today's or a day's, measured in its cells' font (chosen) | Every list, without a change of its own, as Q-UI-1069 does for relative times; the renders judge the form an installation has on any day | A column of stamps is as wide as a date also where every row says "Today"; the runs table stacks at 1,024 px with the side bar on every day (721.2 px of 697) |
+| (b) The renders' browser clock fixed, or the seed's runs well inside one day | No change of the product | Only the renders; an installation still changes form at midnight. A clock fixed for every screen stops what the screens time (live reads, the session's end) |
+| (c) **Started** wraps between its date and its time | The runs table stays a table at 1,024 px | Its least width still follows the day ("Today" 45 px, "15.12.2026" 80 px); the outcome a column of 100 px in five lines |
+| (d) A declared width per column | Simple | A guess for one language, one font and one form (Q-UI-1069 (d)) |
+
+**Choice:** (a). A cell whose value starts with a `<time>` written as a stamp makes its column one; the first such cell of a column
+decides, a stamp inside a sentence ("Once, at …", "Next …") makes none. The widest stamps are those of the 28th of each month of the year
+at 12:58 and 23:58, in both forms; a row's header is bold, so the width is measured per column in its cells' font and set as its
+header's own least. **Applied in the spec:** R-UI-103, R-UI-174.
 
 ### Q-API-573 · The description of a file names its package as the search does
 

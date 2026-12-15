@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FACTORY_TIME_FORMAT, TIME_FORMATS, TimeFormat, TimePart, formatTime, isTimeFormat, timeFormat } from './time-format';
+import { FACTORY_TIME_FORMAT, TIME_FORMATS, TimeFormat, TimePart, formatTime, isStamp, isTimeFormat, stampWords, timeFormat } from './time-format';
 import { timeFormatOptions } from './time-format-options';
 import { TimePipe } from './time-pipe';
 
@@ -84,6 +84,24 @@ describe('R-UI-250 one formatter writes every time in the form the reader chose'
     expect(stamp('2026-12-02T23:01:00Z', '2026-12-02T22:59:30Z')).toBe('03.12.2026 00:01');
     expect(stamp('2026-12-02T23:01:00Z', '2026-12-02T23:02:00Z')).toBe('Heute 0:01 Uhr');
     expect(stamp('2026-12-02T23:01:00Z', '2026-12-02T23:02:00Z', 'en-US')).toBe('Today 00:01');
+  });
+
+  it("R-UI-174 the widest stamps of a form are today's and a day's, which a column of stamps holds, and a stamp of either form is known", () => {
+    // A column of stamps keeps one width across midnight (Q-UI-2145): its least is the widest of these, measured by the data table.
+    const now = Date.parse('2026-12-15T00:05:00Z');
+    const en = stampWords({ format: 'dmy-weekday', locale: 'en-US', now });
+    expect(en).toEqual(expect.arrayContaining(['Today 12:58', 'Today 23:58', '28.12.2026 23:58', '28.01.2026 12:58']));
+    expect(en).toHaveLength(26);
+    expect(stampWords({ format: 'dmy-weekday', locale: 'de', now })).toEqual(expect.arrayContaining(['Heute 23:58\u00a0Uhr', '28.09.2026 23:58']));
+    expect(stampWords({ format: 'mdy', locale: 'en-US', now })).toEqual(expect.arrayContaining(['Today 12:58 PM', '12/28/2026 11:58 PM']));
+    // A cell's text is a stamp in the form in force, today's or a day's, and no other part of a time is.
+    const at = '2026-12-14T23:49:00Z';
+    const options = { format: 'dmy-weekday', locale: 'en-US' } as const;
+    expect(isStamp(formatTime(at, { ...options, part: 'stamp', now: Date.parse(at) }), at, options)).toBe(true);
+    expect(isStamp(formatTime(at, { ...options, part: 'stamp', now: Date.parse(at) + 2 * 86_400_000 }), at, options)).toBe(true);
+    expect(isStamp(formatTime(at, { ...options, part: 'datetime' }), at, options)).toBe(false);
+    expect(isStamp(formatTime(at, { ...options, part: 'minutes' }), at, options)).toBe(false);
+    expect(isStamp('Today 23:49', 'not a time', options)).toBe(false);
   });
 
   it('writes midnight and noon in the American form as 12 AM and 12 PM', () => {

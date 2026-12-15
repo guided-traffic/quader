@@ -5,6 +5,7 @@ import { seriousViolations } from '../../testing/axe';
 import { DataTable, TableColumn, TableSort } from './data-table';
 import { NoValue } from './no-value';
 import { TimeAgo } from './time-ago';
+import { TimePipe } from '../time-pipe';
 
 @Component({
   imports: [DataTable],
@@ -622,6 +623,61 @@ describe('Data table', () => {
       expect(table.style.getPropertyValue('--quader-time-width')).toBe('98px');
       // A declared width stays the column's least as an inline style, which the stylesheet's least of a column of times yields to.
       expect(heads[3]!.style.minInlineSize).toBe('9rem');
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
+  it("R-UI-174 a column of stamps holds the widest stamp of the reader's form, whether its rows read Today or a date", async () => {
+    // A cleanup run of 23:49 reads "Today 23:49" until midnight and "14.12.2026 23:49" after it: the list keeps its form (Q-UI-2145).
+    @Component({
+      imports: [DataTable, TimePipe],
+      template: `
+        <quader-data-table caption="Runs" [columns]="columns">
+          <tr>
+            <th scope="row"><time [attr.datetime]="today">{{ today | time: 'stamp' }}</time></th>
+            <td><time [attr.datetime]="today">{{ today | time }}</time></td>
+            <td>Once, at <time [attr.datetime]="today">{{ today | time: 'stamp' }}</time></td>
+          </tr>
+          <tr>
+            <th scope="row"><time [attr.datetime]="before">{{ before | time: 'stamp' }}</time></th>
+            <td>–</td>
+            <td>–</td>
+          </tr>
+        </quader-data-table>
+      `,
+    })
+    class Stamps {
+      readonly today = new Date().toISOString();
+      readonly before = new Date(Date.now() - 3 * 86_400_000).toISOString();
+      readonly columns: readonly TableColumn[] = [
+        { id: 'started', label: 'Started' },
+        { id: 'at', label: 'At' },
+        { id: 'when', label: 'When' },
+      ];
+    }
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const width = this.classList.contains('stamp-widths') ? 154.2 : this.tagName === 'TABLE' ? 400 : 700;
+      return { width, height: 10, top: 0, left: 0, right: width, bottom: 10, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    try {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({ imports: [Stamps] }).compileComponents();
+      const fixture = TestBed.createComponent(Stamps);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      // The rows read today's form and a date's.
+      expect([...root.querySelectorAll('tbody th time')].map((t) => t.textContent)).toEqual([expect.stringMatching(/^Today /), expect.stringMatching(/^\d\d\.\d\d\.\d{4} /)]);
+      // A column whose value starts with a stamp; a time of another part, and a stamp inside a sentence, make none.
+      const heads = [...root.querySelectorAll<HTMLElement>('thead th')];
+      expect(heads.map((h) => h.classList.contains('time-column'))).toEqual([true, false, false]);
+      // The widest stamps of the form, today's and a day's, hidden; their width is the column's own least.
+      const words = [...root.querySelectorAll('quader-data-table > .stamp-widths span')].map((w) => w.textContent);
+      expect(words).toEqual(expect.arrayContaining(['Today 23:58', expect.stringMatching(/^28\.12\.\d{4} 23:58$/)]));
+      expect(root.querySelector('.stamp-widths')!.getAttribute('aria-hidden')).toBe('true');
+      expect(heads.map((h) => h.style.getPropertyValue('--quader-time-width'))).toEqual(['155px', '', '']);
     } finally {
       rect.mockRestore();
     }

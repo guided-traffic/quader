@@ -1,5 +1,6 @@
 import { Component, DestroyRef, ElementRef, LOCALE_ID, afterRenderEffect, computed, inject, input, output, untracked } from '@angular/core';
 import { relativeTimeWords } from '../../features/packages/format-time';
+import { isStamp, stampWords, timeFormat } from '../time-format';
 import { Help } from './help';
 import { ApiError } from '../../api/problem';
 import { ErrorNotice } from '../error-notice';
@@ -89,14 +90,28 @@ function emptyCell(cell: HTMLTableCellElement, text: string): boolean {
  * of times (Q-UI-1069). A time inside a sentence ("Created 3 days ago") is not.
  */
 function startsWithTime(cell: HTMLTableCellElement): boolean {
+  return firstElement(cell)?.tagName === 'QUADER-TIME-AGO';
+}
+
+/**
+ * A `<time>` that a cell's value starts with is a stamp (the `stamp` part, "Today 23:49" or "14.12.2026 23:49"): its column is a column
+ * of stamps (Q-UI-2145). A time of another part is not.
+ */
+function isStampElement(time: HTMLTimeElement): boolean {
+  // Read outside the label pass's effect: the form in force is a signal, and a change of it rewrites the cells, which labels them again.
+  return untracked(() => isStamp(time.textContent?.trim() ?? '', time.dateTime));
+}
+
+/** The element a cell's value starts with: null where text comes first. */
+function firstElement(cell: HTMLTableCellElement): Element | null {
   for (let n = cell.firstChild; n; n = n.nextSibling) {
     if (n.nodeType === Node.TEXT_NODE) {
-      if (/\S/.test(n.nodeValue ?? '')) return false;
+      if (/\S/.test(n.nodeValue ?? '')) return null;
     } else if (n.nodeType === Node.ELEMENT_NODE) {
-      return (n as Element).tagName === 'QUADER-TIME-AGO';
+      return n as Element;
     }
   }
-  return false;
+  return null;
 }
 
 /** A cell's padding and border across the line: what lies between its border box (measured) and its size (set). */
@@ -157,6 +172,8 @@ const REMEASURE = 'quader-remeasure';
       <div class="stack-names" aria-hidden="true"></div>
       <!-- The widest relative times of the language, measured for the least width of a column of times (Q-UI-1069). -->
       <div class="time-widths" aria-hidden="true"></div>
+      <!-- The widest stamps of the reader's form, today's and a day's, measured in a column's font for its least width (Q-UI-2145). -->
+      <div class="stamp-widths" aria-hidden="true"></div>
       <div class="table-frame">
         <div class="table-scroll">
           <table class="data">
@@ -273,6 +290,8 @@ export class DataTable {
   private readonly groups = inject(TableGroups);
   /** The key of the group this table reported to last, until it leaves it. */
   private joined: string | null = null;
+  /** The columns of stamps (Q-UI-2145), each with a stamp of its cells, whose font the column's least width is measured in. */
+  private stamps = new Map<number, HTMLTimeElement>();
 
   /**
    * In a list with a column that prefers the room, every other column with a declared width keeps it (the header cell gets it as its
@@ -318,6 +337,9 @@ export class DataTable {
       const label = (): void => {
         const columns = untracked(() => this.columns());
         const timed = new Set<number>();
+        const stamps = new Map<number, HTMLTimeElement>();
+        // A column's times are of one part: its first cell that starts with a `<time>` decides whether it is a column of stamps.
+        const decided = new Set<number>();
         for (const row of Array.from(current?.rows ?? [])) {
           Array.from(row.cells).forEach((cell, i) => {
             const c = columns[i];
@@ -331,13 +353,33 @@ export class DataTable {
             else cell.removeAttribute('data-pair');
             cell.toggleAttribute('data-empty', cell.tagName === 'TD' && emptyCell(cell, text));
             if (!across && startsWithTime(cell)) timed.add(i);
+            const time = across || decided.has(i) ? null : firstElement(cell);
+            if (time instanceof HTMLTimeElement) {
+              decided.add(i);
+              if (isStampElement(time)) stamps.set(i, time);
+            }
           });
         }
         this.spanRows(host);
         // A column of relative times holds the widest wording of the language (Q-UI-1069): its header is marked, and the wordings are
         // laid out once, hidden, for the measurement.
         const heads = host.querySelectorAll(':scope > .table-frame > .table-scroll > table.data > thead > tr > th');
-        heads.forEach((th, i) => th.classList.toggle('time-column', timed.has(i)));
+        heads.forEach((th, i) => th.classList.toggle('time-column', timed.has(i) || stamps.has(i)));
+        // A column of stamps holds the widest stamp of the reader's form (Q-UI-2145): the stamps are laid out again when the form or the
+        // year changes, and each such column measures them in its own cells' font (`reserveStamps`).
+        this.stamps = stamps;
+        const stamped = host.querySelector<HTMLElement>(':scope > .stamp-widths');
+        const form = `${untracked(() => timeFormat())} ${new Date().getFullYear()}`;
+        if (stamped && stamps.size > 0 && stamped.dataset['form'] !== form) {
+          stamped.dataset['form'] = form;
+          stamped.replaceChildren(
+            ...stampWords().map((w) => {
+              const span = document.createElement('span');
+              span.textContent = w;
+              return span;
+            }),
+          );
+        }
         const words = host.querySelector(':scope > .time-widths');
         if (words && timed.size > 0 && words.childElementCount === 0) {
           words.replaceChildren(
@@ -403,6 +445,32 @@ export class DataTable {
   }
 
   /**
+   * Each column of stamps is at least as wide as the widest stamp of the reader's form, today's ("Today 23:49") or a day's ("14.12.2026
+   * 23:49"), in its cells' font (a row's header is bold), so the list keeps its form when its stamps turn into dates at midnight
+   * (Q-UI-2145). The width is the header's own `--quader-time-width`, which the stylesheet's least of a column of times reads; measured
+   * with the rows as a table and given back their blocks in the same task.
+   */
+  private reserveStamps(host: HTMLElement): void {
+    const words = host.querySelector<HTMLElement>(':scope > .stamp-widths');
+    const heads = host.querySelectorAll<HTMLElement>(':scope > .table-frame > .table-scroll > table.data > thead > tr > th');
+    const was = host.classList.contains('stacked');
+    host.classList.remove('stacked');
+    heads.forEach((th, i) => {
+      const stamp = this.stamps.get(i);
+      if (!stamp?.isConnected || !words || words.childElementCount === 0) {
+        th.style.removeProperty('--quader-time-width');
+        return;
+      }
+      const font = getComputedStyle(stamp);
+      words.style.fontFamily = font.fontFamily;
+      words.style.fontSize = font.fontSize;
+      words.style.fontWeight = font.fontWeight;
+      th.style.setProperty('--quader-time-width', `${Math.ceil(words.getBoundingClientRect().width)}px`);
+    });
+    host.classList.toggle('stacked', was);
+  }
+
+  /**
    * Stacks the rows where the columns do not fit (R-UI-174, Q-UI-680): the table at its least width, which is each column's
    * declared least width (`width`) or its longest word, and a column that never breaks at its whole value, against the room of
    * its room. The table is measured as a table, so a stacked one is taken
@@ -412,6 +480,7 @@ export class DataTable {
     // The least width of a column of times, before the table is measured with it (Q-UI-1069).
     const times = host.querySelector<HTMLElement>(':scope > .time-widths');
     if (times && times.childElementCount > 0) host.style.setProperty('--quader-time-width', `${Math.ceil(times.getBoundingClientRect().width)}px`);
+    this.reserveStamps(host);
     const table = host.querySelector<HTMLElement>('table.data');
     const region = host.querySelector<HTMLElement>('.table-scroll');
     // A table that shows no rows or is not laid out (a closed section, a tab not shown), or whose group changed, leaves the group it was

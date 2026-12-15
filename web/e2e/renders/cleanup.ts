@@ -9,7 +9,7 @@ import { answer } from './answer';
  * npm, Debian and OCI show realistic data. No rule deletes: every run marks or previews, and a rule that would delete waits for a date
  * weeks ahead, so no other screen loses content. Each rule names the package it may mark (`spec.packages`), so the packages of the
  * manual's screenshots carry no badge. A run of the seed that finds a rule as the seed left it keeps it (asSeeded); any other it seeds
- * again, so that a reused instance and one older than a day show what a fresh one shows (the docs shot cleanup-tab).
+ * again, so that a reused instance shows what a fresh one shows (the docs shot cleanup-tab).
  */
 
 /** The rules, each with the run the seed gives it. */
@@ -140,11 +140,12 @@ async function ended(admin: Api, id: string, what: string): Promise<void> {
 const PASS_MS = 6 * 3_600_000;
 
 /**
- * Whether a rule an earlier pass seeded still stands as it left it: one run, the seed's, started today, and no scheduled run before
- * this pass ends. A scheduled run on an instance older than its hour adds "Completed 0 versions scheduled" as the last run (the rule's
- * own marks are scheduled already), and a run of another day shows its date where the tab shows "Today", which widens the column.
+ * Whether a rule an earlier pass seeded still stands as it left it: one run, the seed's, and no scheduled run before this pass ends. A
+ * scheduled run on an instance older than its hour adds "Completed 0 versions scheduled" as the last run (the rule's own marks are
+ * scheduled already). The day of the seed's run does not matter: a column of stamps is as wide as a date also where it reads "Today"
+ * (Q-UI-2145), so a run of another day leaves the tab's form as it was.
  */
-function asSeeded(rule: { nextRunAt: string | null }, runs: readonly { kind: string; trigger: string; status: string; queuedAt: string }[], run: SeedRule['run']): boolean {
+function asSeeded(rule: { nextRunAt: string | null }, runs: readonly { kind: string; trigger: string; status: string }[], run: SeedRule['run']): boolean {
   const [only] = runs;
   return (
     runs.length === 1 &&
@@ -152,7 +153,6 @@ function asSeeded(rule: { nextRunAt: string | null }, runs: readonly { kind: str
     only.trigger === 'person' &&
     only.kind === (run === 'preview' ? 'preview' : 'apply') &&
     only.status === 'completed' &&
-    new Date(only.queuedAt).toDateString() === new Date().toDateString() &&
     (rule.nextRunAt === null || Date.parse(rule.nextRunAt) - Date.now() > PASS_MS)
   );
 }

@@ -267,6 +267,23 @@ describe('The tab Cleanup and the admin area\'s page (R-STOR-037)', () => {
     expect(text(root)).toContain('New cleanup rule');
   });
 
+  it("R-UI-174 the tab's runs and scheduled versions hold the widest stamp in their columns of times, so midnight keeps their form", async () => {
+    // A run started today reads "Today 23:49", the same run after midnight "14.12.2026 23:49" (Q-UI-2145).
+    const today = new Date().toISOString();
+    const { root } = await renderScreen(RepositoryCleanup, {
+      inputs: { project: 'web', key: 'npm-internal', format: 'npm' },
+      setup: (g) => {
+        cleanup(g).stored = [cleanupRule({ marks: 1, lastRun: cleanupRun() })];
+        cleanup(g).runList = [cleanupRun({ queuedAt: today, startedAt: today }), cleanupRun({ id: 'b' })];
+        cleanup(g).markList = [cleanupMark({ markedAt: today, executeAt: '2026-12-28T23:49:00Z' })];
+      },
+    });
+    const columns = (table: string): string[] =>
+      [...root.querySelectorAll(`${table} thead th`)].filter((th) => th.classList.contains('time-column')).map((th) => text(th));
+    expect(columns('quader-cleanup-runs')).toEqual(['Started']);
+    expect(columns('quader-cleanup-marks')).toEqual(['Scheduled on', expect.stringContaining('Deletion on')]);
+  });
+
   it('R-API-043 disables every rule and stops every open run after asking, and says how many of each', async () => {
     const confirm = confirmations({ checked: false });
     const { root, fixture, get } = await renderScreen(CleanupAdmin, {

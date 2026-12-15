@@ -171,6 +171,34 @@ function stampOf(at: Date, f: Fields, format: TimeFormat, locale: string, zone: 
 }
 
 /**
+ * The widest candidates of a `stamp` in the form and language (Q-UI-2145): today's form and a day's, of the 28th of every month of the
+ * year of `now`, at 12:58 and at 23:58 in the browser's zone. A list's column of stamps is at least as wide as the widest of them, so its
+ * form does not change at midnight, when "Today 23:49" of the day before turns into "14.12.2026 23:49".
+ */
+export function stampWords(options: Pick<TimeOptions, 'format' | 'locale' | 'now'> = {}): readonly string[] {
+  const year = new Date(options.now ?? Date.now()).getFullYear();
+  const found = new Set<string>();
+  for (let month = 0; month < 12; month++) {
+    for (const hour of [12, 23]) {
+      const at = new Date(year, month, 28, hour, 58);
+      found.add(formatTime(at, { ...options, part: 'stamp', now: at.getTime() }));
+      found.add(formatTime(at, { ...options, part: 'stamp', now: 0 }));
+    }
+  }
+  return [...found];
+}
+
+/**
+ * Whether a text is the `stamp` of a time in the form and language, today's form or a day's: a list's cell that starts with one makes
+ * its column a column of stamps (Q-UI-2145).
+ */
+export function isStamp(text: string, at: string | number | Date, options: Pick<TimeOptions, 'format' | 'locale'> = {}): boolean {
+  const moment = new Date(at).getTime();
+  if (Number.isNaN(moment)) return false;
+  return text === formatTime(moment, { ...options, part: 'stamp', now: moment }) || text === formatTime(moment, { ...options, part: 'stamp', now: 0 });
+}
+
+/**
  * A time as the reader chose to read it: `26.11.2026 21:39:22 (Thu.)` in the factory default. A value is an RFC 3339 text, a
  * number of milliseconds or a `Date`; an empty or unreadable value is the empty text, as a place without the time shows nothing.
  */
