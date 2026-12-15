@@ -218,7 +218,7 @@ func TestRemoteSettings(t *testing.T) {
 			`"mode":"pullThrough","mirror":{"paused":false,"intervalSeconds":3600,"fullPassIntervalSeconds":604800,"discovery":"auto",` +
 			`"concurrency":4,"maxVersionsPerPackage":0,"includePrereleases":true,"maxBytes":null,"include":[]},"downloadOnProbe":true,` +
 			`"delivery":{"mode":"allExceptBlocked","examineOnRequest":true,"examinedRetentionDays":30},` +
-			`"syncs":{"intervalSeconds":3600,"paused":false,"maxBytes":null},"privateAddresses":null}`
+			`"syncs":{"intervalSeconds":3600,"paused":false,"maxBytes":null},"privateAddresses":null,"sources":null}`
 		if string(got.Document.Remote) != want {
 			t.Fatalf("remote =\n%s\nwant\n%s", got.Document.Remote, want)
 		}
