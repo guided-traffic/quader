@@ -1773,7 +1773,9 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 The `ansible-reindex` job (R-ANS-012) gains a documentation step: for every stored archive after the checkpoint it regenerates the rows of a version that has
-none, whose `generator` is below `docgen.Version`, or whose changelog row (R-ANS-053) is missing or older (the archive is read anyway). For a remote
+none, whose `generator` is below `docgen.Version`, or whose changelog row (R-ANS-053) is missing or older (the archive is read anyway). An archive that
+yields no documentation records an empty set of its generator, at the publish and in the step, which reads as none and is not read again
+([Q-ANS-167](#q-ans-167--an-archive-without-documentation-records-an-empty-set-that-reads-as-none)). For a remote
 repository the job reads the changelog of every cached archive whose row is missing or older, from the archive in the store and without asking the upstream;
 its other documentation is fetched by the job `ansible-docs-fill` (R-ANS-042). `RebuildRemoteDocs` of the port, which would re-derive a remote's rows from the
 stored `docs-blob/` documents, is not called by the job (read on 2026-11-26). The enqueue of a restore (R-BAK-008) covers it, and the task
@@ -4784,8 +4786,6 @@ sequenceDiagram
 `TestR_ANS_012_ARestoredVersionIsInTheDocumentsWhenTheRestoreAnswers` (`ansiblelocal`, 1.7 to 2.9 s, one archive of a kilobyte), the
 documentation assertion of `TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong` (`ansibleremote`).
 
-## What this does not cover
-
 ### Q-ANS-160 · A copy from a remote holds its upstream's signatures as posted ones
 
 Status: **Decided by the development agent on 2026-12-14** (package M8-L3, H-3548 closed) — selected from the options below; it stands
@@ -4819,6 +4819,32 @@ flowchart LR
 `TestR_ANS_012_ACopyStoresAVersionWithItsRowsDocumentationAndSignatures` (unit, milliseconds),
 `TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong` (`ansibleremote`, 5.5 s as the area's first test, its
 one-time start included).
+
+### Q-ANS-167 · An archive without documentation records an empty set that reads as none
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-88) — selected from the options below; it stands until the owner
+objects. **Built.** R-ANS-044, R-ANS-033.
+
+Context: an archive without a README, `docs/` files or content items got no row of `ansible_version_docs`, and the documentation step reads
+every version without one, so each reindex, restore and copy read such an archive again for nothing. A row is what the documentation state
+reads as `available` (`docState` of [docs_store.go](../../../internal/formatdata/ansible/docs_store.go)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Store the empty set with the generator's version, at the publish and in the step; a generated row without an entry and a file reads as no documentation (chosen)** | Read once per generator version; the screens, the `docs-blob/` route and a copy see none, as before; rows the reindex lost are still rebuilt (R-ANS-044) | One reading query filters it |
+| (b) Take the changelog row, which every read writes, as the mark | No new row | Documentation rows lost while the changelog row stays are never rebuilt (R-ANS-044's acceptance) |
+| (c) Read it again, as before | Nothing to change | Every reindex, restore and copy reads the archive |
+
+**Choice:** (a). A remote's empty upstream set stays `available`, as before: the filter applies to generated rows only. A copy of such a
+version still queues the target's reindex, which reads the archive once for the target. **Applied:** `PutDocs` of `OnCommit` in
+[hooks.go](../../../internal/formats/ansible/hooks.go) and of `rebuildVersionDocs` in
+[docs_store.go](../../../internal/formatdata/ansible/docs_store.go), `DocSet.Empty` of [docs.go](../../../internal/formats/ansible/rows/docs.go),
+the query `AnsibleDocsGetVersion` of [ansible_docs.sql](../../../internal/meta/postgres/queries/ansible_docs.sql). Tests:
+`TestR_ANS_044_AnArchiveWithoutDocumentationRecordsAnEmptySetThatReadsAsNone` (unit, milliseconds, one archive of a few hundred bytes), the
+third version of `TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack` (`ansiblelocal`, one more archive of a few hundred bytes):
+its empty row of the current generator, a documentation step that reads no archive, and `docs-blob/` 404.
+
+## What this does not cover
 
 ### H-2182 · The screen's upload needs the packages family on the UI's own endpoint
 

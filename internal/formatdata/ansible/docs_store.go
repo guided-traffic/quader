@@ -378,10 +378,9 @@ func (s docsStore) rebuildVersionDocs(ctx context.Context, repoID int64, dr rows
 		if err := s.PutChangelog(ctx, tx, repoID, v.Name, v.Version, set.Changelog); err != nil {
 			return err
 		}
-		if set.Readme == nil && len(set.Files) == 0 && len(set.Entries) == 0 {
-			return nil
-		}
-		if err := s.PutDocs(ctx, tx, repoID, v.Name, v.Version, set); err != nil {
+		// A set without documentation is stored too, with the generator's version, so the next reindex does not read the archive again
+		// (Q-ANS-167); it is read as no documentation and changes no document.
+		if err := s.PutDocs(ctx, tx, repoID, v.Name, v.Version, set); err != nil || set.Empty() {
 			return err
 		}
 		// The documentation is part of what a virtual repository's cached documents are built from.

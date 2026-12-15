@@ -56,6 +56,32 @@ func TestR_ANS_033_APublishStoresTheGeneratedDocumentationWithTheVersion(t *test
 	}
 }
 
+// TestR_ANS_044_AnArchiveWithoutDocumentationRecordsAnEmptySetThatReadsAsNone: a collection without a README, docs/ files or content
+// items stores an empty documentation set of the current generator with the version, so no reindex, restore or copy reads its archive
+// again for it, and the set reads as no documentation: the state is none and the protocol's set is not found (Q-ANS-167). Unit,
+// milliseconds, one archive of a few hundred bytes.
+func TestR_ANS_044_AnArchiveWithoutDocumentationRecordsAnEmptySetThatReadsAsNone(t *testing.T) {
+	h := newHost(t)
+	s := collectionSpec("1.0.0")
+	s.Files = map[string]string{"meta/runtime.yml": "---\nrequires_ansible: '>=2.14.0'\n"}
+	r, err := publish(h, collectiontest.Build(s), true, "")
+	if err != nil || r.Code != http.StatusAccepted {
+		t.Fatalf("publish: %v %v", r, err)
+	}
+	st := h.FormatData(ID).(*ansibletest.Store)
+	ctx := context.Background()
+	repo := h.Ref().ID
+	if set, ok := st.StoredDocs(repo, "acme.tools", "1.0.0"); !ok || !set.Empty() || set.Source != rows.DocSourceGenerated || set.Generator == 0 {
+		t.Errorf("stored = %+v %v, want an empty generated set with the generator's version", set, ok)
+	}
+	if state, err := st.DocState(ctx, repo, "acme.tools", "1.0.0"); err != nil || state.State != rows.DocNone {
+		t.Errorf("state = %+v, %v; want none", state, err)
+	}
+	if _, found, err := st.DocSet(ctx, repo, "acme.tools", "1.0.0"); err != nil || found {
+		t.Errorf("DocSet found %v (%v), want none", found, err)
+	}
+}
+
 // TestR_ANS_034_APublishWhoseDocumentationHitsABoundIsAcceptedWithWarnings: the warnings of the generator are messages of level WARNING of
 // the import task, at most 100 and one last line that counts the rest, and the publish is accepted.
 func TestR_ANS_034_APublishWhoseDocumentationHitsABoundIsAcceptedWithWarnings(t *testing.T) {

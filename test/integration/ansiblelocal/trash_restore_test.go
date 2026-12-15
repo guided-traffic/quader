@@ -13,6 +13,8 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/config"
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
+	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
+	"github.com/guided-traffic/quader/internal/formats/ansible/docgen"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -32,7 +34,9 @@ func (c *captured) Record(context.Context, audit.Event) {}
 // tombstone, as a deletion does; the restore drops the tombstone of the archive's bytes with ansible.tombstone.cleared and queues the job
 // ansible-reindex narrowed to the archives without a row, which writes the row from the archive again and reads no other archive, so
 // the version's document answers again (storage.md R-STOR-023, Q-STOR-756, Q-ANS-159). The store's two calls run in the test's
-// transactions with the archive's item put into and out of the trash by SQL, as the platform's trash and restore leave it. Integration, area ansiblelocal, two archives of about a kilobyte; a few seconds with the job.
+// transactions with the archive's item put into and out of the trash by SQL, as the platform's trash and restore leave it. A third
+// version whose archive yields no documentation records an empty set, which the documentation step does not read again (Q-ANS-167).
+// Integration, area ansiblelocal, three archives of about a kilobyte; a few seconds with the job.
 func TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack(t *testing.T) {
 	e := newEnv(t)
 	e.mustPublish("1.0.0")
@@ -108,6 +112,36 @@ func TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack(t *testing.T)
 	if got := job(); got != `{"missing": true} 1` {
 		t.Errorf("the restore's reindex: %q, want the narrowed job that read one archive", got)
 	}
+	// An archive that yields no documentation records an empty set of the current generator: the documentation step reads no archive
+	// again, and the version has no documentation to serve (Q-ANS-167).
+	bare := spec("2.0.0")
+	bare.Files = map[string]string{"meta/runtime.yml": "---\nrequires_ansible: '>=2.14.0'\n"}
+	if a := e.publish(e.tokA, collectiontest.Build(bare), true); a.Status != 202 {
+		t.Fatalf("publish 2.0.0: %d %s", a.Status, a.Body)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM ansible_version_docs WHERE repo_id = $1 AND version = '2.0.0' AND generator = $2
+		AND entry_count = 0`, id, docgen.Version); n != 1 {
+		t.Errorf("%d empty documentation rows of the current generator for 2.0.0, want 1", n)
+	}
+	reads := &countingDocs{}
+	if _, _, err := st.RebuildDocs(ctx, id, reads, ""); err != nil || reads.n != 0 {
+		t.Errorf("the documentation step read %d archives (%v), want none: every version was read by the current generator", reads.n, err)
+	}
+	if a := e.get(e.tokC, "v3/collections/acme/tools/versions/2.0.0/docs-blob/"); a.Status != 404 {
+		t.Errorf("the docs-blob of a version without documentation: %d", a.Status)
+	}
+}
+
+// countingDocs counts the archives the documentation step reads, and finds no documentation in any.
+type countingDocs struct{ n int }
+
+func (c *countingDocs) ReadArchive(context.Context, rows.ArchiveRef) (rows.ArchiveFacts, error) {
+	return rows.ArchiveFacts{}, nil
+}
+
+func (c *countingDocs) ReadDocs(context.Context, rows.ArchiveRef) (rows.DocSet, error) {
+	c.n++
+	return rows.DocSet{}, nil
 }
 
 // TestR_ANS_012_ARestoredVersionIsInTheDocumentsWhenTheRestoreAnswers: acme.tools 1.0.0 is deleted into the trash through /files/ and

@@ -165,12 +165,15 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 			return err
 		}
 	}
-	if d := p.docs; d != nil && (d.Readme != nil || len(d.Files) > 0 || len(d.Entries) > 0) {
-		// The documentation commits with the version: a publish that fails after this leaves no row (R-ANS-033).
+	if d := p.docs; d != nil {
+		// The documentation commits with the version: a publish that fails after this leaves no row (R-ANS-033). A set without
+		// documentation is stored too, so no reindex reads the archive for it again (Q-ANS-167).
 		if err := st.PutDocs(ctx, tx, c.Repo.ID, name, a.Version, *d); err != nil {
 			return err
 		}
-		f.countGenerated(c.Data, d.Truncated)
+		if !d.Empty() {
+			f.countGenerated(c.Data, d.Truncated)
+		}
 	}
 	t := p.task
 	t.Namespace, t.Name, t.Version = a.Namespace, a.Name, a.Version

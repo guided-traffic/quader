@@ -91,7 +91,7 @@ func (s *Store) EnqueueDocsFill(_ context.Context, _ formats.Tx, repoID int64, n
 }
 
 func (s *Store) docState(k key) rows.DocState {
-	if r, ok := s.docs[k]; ok {
+	if r, ok := s.docs[k]; ok && !none(r.set) {
 		return rows.DocState{
 			State: rows.DocAvailable, Source: r.set.Source, Entries: len(r.set.Entries), Truncated: r.set.Truncated, BuiltAt: r.built,
 		}
@@ -220,7 +220,22 @@ func (s *Store) DocSet(_ context.Context, repoID int64, name, version string) (r
 	defer s.lock()()
 	s.docInit()
 	r, ok := s.docs[key{repoID, name, version}]
-	return r.set, ok, nil
+	if !ok || none(r.set) {
+		return rows.DocSet{}, false, nil
+	}
+	return r.set, true, nil
+}
+
+// none reports whether a stored set records only that the archive yields no documentation, which reads as none, as the store's does
+// (Q-ANS-167).
+func none(d rows.DocSet) bool { return d.Source == rows.DocSourceGenerated && d.Empty() }
+
+// StoredDocs returns the set stored for a version as it was put, an empty one included, for a test that checks what was recorded.
+func (s *Store) StoredDocs(repoID int64, name, version string) (rows.DocSet, bool) {
+	defer s.lock()()
+	s.docInit()
+	r, ok := s.docs[key{repoID, name, version}]
+	return r.set, ok
 }
 
 // RebuildDocs does nothing: the reindex is tested against PostgreSQL.

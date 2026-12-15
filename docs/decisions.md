@@ -13946,10 +13946,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-ANS
 
-127 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+128 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 127 questions</summary>
+<summary>Q-ANS: 128 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14080,6 +14080,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-164](spec/formats/ansible.md#q-ans-164--an-archive-address-is-checked-by-the-rule-the-fetch-applies) | An archive address is checked by the rule the fetch applies | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-ANS-165](spec/formats/ansible.md#q-ans-165--a-role-answer-names-no-github-repository) | A role answer names no GitHub repository | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-ANS-166](spec/formats/ansible.md#q-ans-166--a-restore-and-a-copy-reindex-their-first-versions-in-the-request-after-the-commit) | A restore and a copy reindex their first versions in the request, after the commit | Decided by the development agent on 2026-12-15 | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
+| [Q-ANS-167](spec/formats/ansible.md#q-ans-167--an-archive-without-documentation-records-an-empty-set-that-reads-as-none) | An archive without documentation records an empty set that reads as none | Decided by the development agent on 2026-12-15 | (a). | — |
 
 </details>
 

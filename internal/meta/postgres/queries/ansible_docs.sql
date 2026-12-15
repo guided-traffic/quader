@@ -40,9 +40,13 @@ SELECT state, reason, (updated_at > now() - interval '1 hour')::boolean AS fresh
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
 
 -- name: AnsibleDocsGetVersion :one
-SELECT source, generator, entry_count, total_bytes, truncated, warnings, built_at
-  FROM ansible_version_docs
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
+-- The documentation row of a version. A generated row without an entry and without a file records that the archive yields none
+-- (Q-ANS-167) and is not found: the version has no documentation.
+SELECT d.source, d.generator, d.entry_count, d.total_bytes, d.truncated, d.warnings, d.built_at
+  FROM ansible_version_docs d
+ WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.name = sqlc.arg(name)::text AND d.version = sqlc.arg(version)::text
+   AND (d.source <> 'generated' OR d.entry_count > 0
+        OR EXISTS (SELECT 1 FROM ansible_doc_files f WHERE f.repo_id = d.repo_id AND f.name = d.name AND f.version = d.version));
 
 -- name: AnsibleDocsTree :many
 -- The entries of a version in type and name order. With has_terms every term must match the name (a substring in any case: patterns holds

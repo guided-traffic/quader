@@ -88,6 +88,10 @@ type DocSet struct {
 	Changelog *DocChangelog
 }
 
+// Empty reports whether a set holds no README, no file and no entry: the archive was read and yields no documentation. Its row is stored
+// with the generator's version, so the reindex does not read the archive again, and is read as no documentation (Q-ANS-167).
+func (d DocSet) Empty() bool { return d.Readme == nil && len(d.Files) == 0 && len(d.Entries) == 0 }
+
 // DocChangelog is the changelog of a version (R-ANS-053): the member of the archive it was read from, its format ([DocFormatMarkdown] for
 // changelogs/changelog.yaml rendered by the generator and for a CHANGELOG.md, [DocFormatText] for a CHANGELOG.rst), the body, and whether a
 // bound cut it.

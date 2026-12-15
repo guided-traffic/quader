@@ -492,9 +492,11 @@ func (q *Queries) AnsibleDocsGetFile(ctx context.Context, arg AnsibleDocsGetFile
 }
 
 const ansibleDocsGetVersion = `-- name: AnsibleDocsGetVersion :one
-SELECT source, generator, entry_count, total_bytes, truncated, warnings, built_at
-  FROM ansible_version_docs
- WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
+SELECT d.source, d.generator, d.entry_count, d.total_bytes, d.truncated, d.warnings, d.built_at
+  FROM ansible_version_docs d
+ WHERE d.repo_id = $1::bigint AND d.name = $2::text AND d.version = $3::text
+   AND (d.source <> 'generated' OR d.entry_count > 0
+        OR EXISTS (SELECT 1 FROM ansible_doc_files f WHERE f.repo_id = d.repo_id AND f.name = d.name AND f.version = d.version))
 `
 
 type AnsibleDocsGetVersionParams struct {
@@ -513,6 +515,8 @@ type AnsibleDocsGetVersionRow struct {
 	BuiltAt    pgtype.Timestamptz
 }
 
+// The documentation row of a version. A generated row without an entry and without a file records that the archive yields none
+// (Q-ANS-167) and is not found: the version has no documentation.
 func (q *Queries) AnsibleDocsGetVersion(ctx context.Context, arg AnsibleDocsGetVersionParams) (AnsibleDocsGetVersionRow, error) {
 	row := q.db.QueryRow(ctx, ansibleDocsGetVersion, arg.RepoID, arg.Name, arg.Version)
 	var i AnsibleDocsGetVersionRow
