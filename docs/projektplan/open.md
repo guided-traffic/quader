@@ -671,8 +671,21 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    external-marking group). **How a slot is filled:** the sweep's packages in its table's order, each once the package its row names
    has landed; two packages that own the same files never at once. SW-1, SW-2, SW-3, SW-12, SW-14, SW-22 and SW-23 landed on
    2026-12-14, SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 on 2026-12-15, then SW-7, SW-17, SW-18, SW-20,
-   SW-21 and SW-25; in work: SW-19, SW-24, SW-26, SW-33; then SW-27 to SW-32 (what the landed packages left), and SW-15 and SW-16 last (they
-   write down what the others leave). SW-7: a file whose version a cleanup rule marks shows **Deletion scheduled** (R-UI-282), and a
+   SW-21 and SW-25, then SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34; in work: SW-35, SW-37, SW-39; then
+   SW-31, SW-36, SW-38, SW-29 (a measurement, on a quieter host), and SW-15 and SW-16 last (they write down what the others leave).
+   SW-19: a cleanup rule on a remote OCI repository removes cached tags by its selectors as the cache's own eviction does
+   (migration 00278; Q-OCI-342, Q-OCI-343), and a cached tag shows its manifest's properties (H-2577, H-2811 closed). SW-24: a
+   replica a restore displaced writes nothing to the object stores (Q-BAK-137, H-3671 closed); an overwrite is journaled with what it
+   replaced, and a removal's journal keeps each version whole (Q-STOR-800; H-3672 narrowed). SW-34: a move journals its source's
+   removal, so a restore does not serve a moved file at its old place (Q-STOR-801, H-3692 closed). SW-26: the dev profile runs the
+   Valkey operator 1.15.13, the version of the owner's cluster, every tier reads one SeaweedFS pin, and `make versions-check`
+   refuses a second (`tools/check-server-pins.sh`, Q-ARCH-1290). SW-27: a NuGet version's page offers an icon or licence file only
+   within its limits (Q-NUGET-195). SW-28: the icons of the user and group chips and the muted badges read in the dark scheme
+   (1.37:1 before), and every render picture is checked for the contrast of its text and icons (Q-UI-2147). SW-30: a PyPI remote's
+   version screens mark a release its upstream yanked, **Yanked upstream.** on its page (Q-PYPI-63). SW-32: in `onlyAllowed` a
+   reader's ask answers `201` for any name and asks the upstream nothing; the decider's allow checks the name (Q-CUR-282, H-3688
+   closed). SW-33: a column of times holds the widest time of the reader's form, so the cleanup tab's runs keep their form at
+   midnight (Q-UI-2145). SW-7: a file whose version a cleanup rule marks shows **Deletion scheduled** (R-UI-282), and a
    version held in several repositories shows each repository's mark (H-2584, H-2580 closed). SW-17: a finding carries its CVE's
    EPSS score and percentile, synced by the task `vuln-sync-epss` (migration 00277), with the filter `epssFrom`, the sort `-epss`
    and FIRST's attribution; off by default, the operator turns it on (the owner's Q-VULN-21 (a), ADR-583). SW-18: R-OPS-022 is merged
@@ -768,6 +781,24 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
+- **What SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34 left** (their builders, 2026-12-15); the follow-ups are
+  SW-35 to SW-39 of [sweep-plan.md](plans/sweep-plan.md):
+  - For the owner to know, decided by the development agent: with `examineOnRequest` on (the default) a reader's ask still
+    downloads the name for its examination, and the asker saw it stored or failed `upstream_not_found` seconds later (H-3700): the
+    examination stays, and what it finds is shown to the deciders only (SW-39, H-1721's rule). SW-28's contrast check runs on all
+    749 screens and was measured on 373: the next layout run shows the rest, and a finding is fixed at its cause.
+  - H-3691: a cleanup rule on a remote Ollama repository selects nothing, and the scheduled-deletion figure leaves out marked
+    cached tags (SW-35).
+  - cert-manager, internal-secrets-operator, HAProxy Ingress and Envoy Gateway pin a chart and an image of equal versions that no
+    check holds, and a Renovate digest bump of the operator's amd64-only image would write the index digest (SW-36).
+  - A NuGet package with a licence file still links the `licenseUrl` its pack writes, a deprecation notice (SW-38).
+  - Accepted: a displaced replica's shipper fails its job every 5 s until the replica is stopped; a version of more than 10,000 files
+    or 960 KiB of paths is still cut across entries (H-3672's rest); a backup taken after a move replays it as `subject unknown`; a
+    PyPI remote shows an upstream's yank as of its page's last fill (H-3698); a mirror-mode remote fetches a removed tag again on
+    its next pass. npm, NuGet and Ansible journal a move's removal through their own hooks (read by the lander, not run).
+  - SW-33: a model's commit name in a version list starts with text and gets no reserve for its time (not measured); the cleanup
+    rules' **When** moves 20 px at midnight with 78 px to spare.
+
 - **What SW-7, SW-17, SW-18, SW-20, SW-21 and SW-25 left** (their builders, 2026-12-15); the follow-ups are SW-31 and SW-32 of
   [sweep-plan.md](plans/sweep-plan.md):
   - For the owner to know: GitHub's release redirect states no SHA-256, and its asset host answers a `HEAD` with an MD5 only
@@ -821,9 +852,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     lack the fold columns (the measurement reads none).
   - SW-14: the owner's installation pulled moving tags and runs Valkey 9.2.0 and an older build of PostgreSQL 18.7; its manifests
     under `apps/quader` of his Flux repository are pinned to the same digests once `k8s-main-delta` is back (its Valkey, Sentinel
-    and PostgreSQL pods hang there terminating, and a rolling update could wait on them; NotReady since 2026-12-12). The Valkey operator runs 1.15.11 on his
-    cluster while the dev profile pins 1.14.12: one version, a package of its own. `SEAWEEDFS_IMAGE` and `DEV_SEAWEEDFS_IMAGE` are
-    equal but no check holds them. Not run by the builder: the dev profile and the kind legs on the minimal PostgreSQL image and
+    and PostgreSQL pods hang there terminating, and a rolling update could wait on them; NotReady since 2026-12-12). The Valkey operator and the SeaweedFS
+    pin are one version each since SW-26. Not run by the builder: the dev profile and the kind legs on the minimal PostgreSQL image and
     Valkey 9.2 (the push's e2e legs show it).
 
 - **What FC-54, RS-41, RS-40 and RS-39 left** (their builders, 2026-12-14):
@@ -878,6 +908,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Chain 25's gate (209f206f8, 2026-12-15):** only `internal/manual`: the npm page reached 1,502 words of its 1,500, from two
+  packages' sentences; one was shortened before the push.
+- **Chain 24's run (f9bc63e76, 2026-12-15):** only part 2 of 6 of the screens failed: `repository-ansible-upstream-readme` as power
+  user got `504` from `upstream/levels`. Its walk answers the catalogue in the browser but not the levels, and the seed puts the
+  public registries' remotes online at its end, so the server asked galaxy.ansible.com and waited on it; chain 20's gate saw the
+  same and took it for the load. SW-37 makes every render independent of the internet. Every e2e leg passed; release v0.304.0
+  runs on the owner's installation. Chain 24's gate rendered three German screens red because the lander picked chain 25 into
+  its worktree while it still rendered (the dev server showed the half-picked tree's compile errors); CI rendered them green.
 - **Chain 24's gate (f9bc63e76, 2026-12-15):** integration failed in three packages no commit of the chain touches, each on a
   timeout or a bound while the host's load stood at 73 on 20 cores (four builders' suites beside it): `TestR_OCI_025` (`503
   database_unavailable` after the context's deadline), `TestR_SIG_026` (the signatures not stored within 15 s), `TestR_ANS_056`
