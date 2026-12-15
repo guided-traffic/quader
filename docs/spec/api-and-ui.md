@@ -12142,7 +12142,7 @@ Priority: **MVP** · Covers: quader-only
 The same owner's rule, for the table of a package's versions (R-UI-110). What the table gains stands under a cell it has
 ([Q-UI-1318](#q-ui-1318--a-versions-downloads-and-an-images-digest-stand-under-a-cell-the-table-has)), so it adds no width; the table
 stands from 1,024 px beside the side bar
-([H-2173](#h-2173--the-table-of-versions-stands-as-blocks-at-1024-px), closed).
+(H-2173, closed by the owner's #114: Option e, Q-UI-1666).
 
 - **Downloads**: in every format's table, under **Last download**, "410 downloads": `downloadCount` of each version (R-API-079), which
   the list carries already.
@@ -20618,7 +20618,7 @@ had left every other column at its least width.
 **Revised by [Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)
 (2026-11-28):** a header longer than every value under it may wrap between its words (`wrap`), so a column's least width need not hold
 its header on one line; a head with such a header stands on its headers' first lines. Since 2026-12-04 every sortable header may wrap
-too ([H-2173](#h-2173--the-table-of-versions-stands-as-blocks-at-1024-px)).
+too (H-2173, closed by the owner's #114: Option e, Q-UI-1666).
 
 ### Q-UI-309 · An empty list or region is a sentence and the action that fills it, without a frame
 
@@ -22641,12 +22641,35 @@ agent** — selected from the options below; it stands until the owner objects.
 Details. The development agent revisits Downloads as a column if the walkthrough asks for it. **Applied in the spec:** R-UI-110.
 
 *Revised by the owner on 2026-12-04* ("#114: Option e", of the directions for the table at 1,024 px,
-[H-2173](#h-2173--the-table-of-versions-stands-as-blocks-at-1024-px)): the size is a muted line under the version, an image's beside its
+H-2173, closed by it): the size is a muted line under the version, an image's beside its
 digest, with no column and no sort; the grade and the malware scan are one column **Security**, the grade over the word, sorted by the
 grade (a table without grades keeps **Malware scan**); the grade's counts wrap; a sortable header wraps
 ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least));
 the row's command is an icon ([Q-UI-1633](#q-ui-1633--every-list-of-things-a-client-fetches-offers-its-command-in-both-applications)).
 A row is now the version with its size, its security and two times.
+
+The table's cells keep 12 px each side instead of 16 (`.versions-table` of [_list-screens.scss](../../web/src/styles/_list-screens.scss)):
+with the widest signature badge ("Verifiziert · öffentlich") in German its columns had needed 705 px at 1,024 px beside the pinned side
+bar, 8 more than its 697. Measured with realistic rows (grades with long counts, every malware state, downloads, a deprecation, that
+badge) at the columns' least, against 697 px:
+
+| Format | English | German |
+|---|---|---|
+| npm | 612 | 665 |
+| NuGet | 619 | 665 |
+| OCI image | 625 | 650 |
+| Ansible, Debian (Malware scan, no grades) | 603 | 646 |
+
+Before, with the wrapping headers alone, npm and NuGet needed 988 and 1,009 px in English and 1,063 and 1,100 in German. The renders hold
+every version list from 1,024 px (`tables` of the version lists in `screens.ts`, the Bastion's in `bastion-gui.ts`), and
+`package-nuget-widest-row` holds the German NuGet table with that badge, long grades and the malware states. A German table keeps 32 px;
+with a sixth column **Repositories** the cells keep 8 px each side
+([Q-UI-2057](#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side)), and a wider version cell still stacks
+the German table (NuGet's "Ungültige Signatur" mark, npm's `0.5.0-next.20261118.1`, the widest row of `package-nuget-widest-row`).
+Every list of packages keeps the same 12 px since 2026-12-05
+([Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)); the column **Security** is the joined form of the pair
+**Vulnerabilities** and **Malware scan** since 2026-12-06
+([Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)).
 
 ### Q-UI-451 · A version's address is the package's with `@` and the version
 
@@ -37633,7 +37656,7 @@ inside itself, and `row-offset` a head with one on its first lines.
 
 **Applied in the spec:** R-UI-174, R-UI-275; Q-UI-308. Style guide: [Lists](../developer/ui-style-guide.md#lists).
 
-*Amended on 2026-12-04 ([H-2173](#h-2173--the-table-of-versions-stands-as-blocks-at-1024-px)):* a sortable header may wrap in every list,
+*Amended on 2026-12-04 (H-2173, closed by the owner's #114: Option e, Q-UI-1666):* a sortable header may wrap in every list,
 declared or not. It had kept one line because its label and arrow are one button; with realistic rows (grades with counts, every malware
 state, downloads) a package's versions in German then stood as blocks at 1,440 px, **Letzter Download** taking 209 px. The label now wraps
 inside its button, its last word and the arrow one piece, and the help sign stands beside the arrow on the last line: placed by the arrow
@@ -40172,7 +40195,7 @@ Built: `with-holders` of [package-detail-view.html](../../web/src/app/views/pack
 [package-detail.spec.ts](../../web/src/app/features/packages/package-detail.spec.ts); the render `package-pypi-versions` in German.
 
 Context: at 1,024 px beside the side bar a table of versions has 697 px. Where the versions' holders differ it shows a sixth column,
-**Repositories** (Q-UI-457), and stacked ([H-2173](#h-2173--the-table-of-versions-stands-as-blocks-at-1024-px)). Measured on the German
+**Repositories** (Q-UI-457), and stacked (H-2173, closed by the owner's #114: Option e, Q-UI-1666). Measured on the German
 PyPI table of the render seed (a yanked version, the column **Security**), each column at its least:
 
 | Column | Least width | Set by |
@@ -41428,42 +41451,6 @@ the server takes a new build. It goes on running the old build against the new s
 the new server answers otherwise shows as that screen's error, and a correction of the screen is not seen before. That is the rule (no
 load without a navigation, no load under a person who types). The Bastion's web interface reads below `/ui/data/v1/`, whose answers name
 no build: its window follows a new build only where a script is gone (H-2324). Live after every release for a screen left open.
-
-### H-2173 · The table of versions stands as blocks at 1,024 px
-
-Stage: the table of a package's versions (R-UI-110) at 1,024 px beside the pinned side bar, 697 px of room. **Closed on 2026-12-04** by the
-owner's "#114: Option e": sortable headers wrap (Q-UI-1666), the size is a line under the version and the grade and the malware scan one
-column **Security** (Q-UI-450), the row's command an icon (Q-UI-1633), the grade's counts wrap, and the table's cells keep 12 px each side
-instead of 16 (`.versions-table` of [_list-screens.scss](../../web/src/styles/_list-screens.scss)): with the widest signature badge
-("Verifiziert · öffentlich") in German its columns had needed 705 px, 8 more than the room. Measured with realistic rows (grades with long
-counts, every malware state, downloads, a deprecation, that badge) at the columns' least, against 697 px:
-
-| Format | English | German |
-|---|---|---|
-| npm | 612 | 665 |
-| NuGet | 619 | 665 |
-| OCI image | 625 | 650 |
-| Ansible, Debian (Malware scan, no grades) | 603 | 646 |
-
-Before, with the wrapping headers alone, npm and NuGet needed 988 and 1,009 px in English and 1,063 and 1,100 in German. The renders hold every version list from 1,024 px (`tables` of the
-version lists in `screens.ts`, the Bastion's in `bastion-gui.ts`), and `package-nuget-widest-row` holds the German NuGet table with that
-badge, long grades and the malware states. What remains: a German table keeps 32 px. With a sixth column (**Repositories** where the
-versions' holders differ, Q-UI-457) the cells keep 8 px each side ([Q-UI-2057](#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side)):
-the German PyPI table needs 695 px of the 697, since its signed version's badge says only **Verifiziert**
-([Q-UI-2106](#q-ui-2106--a-versions-cell-says-a-verified-signatures-scope-under-the-version-not-on-its-badge); as one pill
-**Verifiziert · öffentlich** it needed 724). With the column forced into the render seed's other tables of versions (VT-1, not
-committed), npm's and OCI's keep their columns in both languages, NuGet's in English; a wider version cell still stacks the German table:
-NuGet's "Ungültige Signatur" mark, npm's `0.5.0-next.20261118.1`, and in both languages the widest row of `package-nuget-widest-row`.
-
-*Extended on 2026-12-05* by the owner's "Paketliste bei 1024 px: Option e"
-([Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)): every list of packages keeps the same 12 px each side
-(`.package-list` beside `.versions-table` in [_list-screens.scss](../../web/src/styles/_list-screens.scss)), with the format after the
-name and the time under the version; a project's list then needs 538 px of the 697 in German, a repository's npm list 682.
-
-*Extended on 2026-12-06* by the owner's "a" ([Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)):
-the column **Security** is the joined form of the pair **Vulnerabilities** and **Malware scan**, which a table shows apart where it has the
-room; at 1,024 px beside the side bar the tables of versions keep the joined form measured above, and the words of each line name their
-subject ("keine Schwachstellen", "keine Malware").
 
 ### H-2172 · An image's date word follows the version's holders, not each row
 
