@@ -672,8 +672,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    has landed; two packages that own the same files never at once. SW-1, SW-2, SW-3, SW-12, SW-14, SW-22 and SW-23 landed on
    2026-12-14, SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 on 2026-12-15, then SW-7, SW-17, SW-18, SW-20,
    SW-21 and SW-25, then SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34, then SW-31, SW-35 to SW-39 and
-   SW-41; built and landing with the next chain: SW-16, SW-29 and SW-42 to SW-45; in work: SW-15 (it writes down what the others
-   leave), SW-40, SW-46 and SW-47. SW-41: the vulnerability findings lists leave out what a request's examination found for a reader who may not
+   SW-41, then SW-15, SW-16, SW-29 and SW-42 to SW-46; built and landing with the next chain: SW-40 and SW-47; in work: SW-48, then
+   SW-49. The builders that were in work ran to their end; from here one builder at a time (the owner, 2026-12-15:
+   "Vorhandenes laufen lassen dann erstmal auf 1 Builder reduzieren.").
+   SW-29 and SW-44: a download asks the database once, outside a transaction and bounded by its context's deadline, for a lookup
+   planned once per connection (the PL/pgSQL function `live_item`, migration 00280; Q-HA-565, Q-ARCH-1292), and the scan pressure
+   read after every flush of the download statistics no longer compiles with JIT (migration 00281; Q-HA-566). SW-42: the tab
+   Upstream follows SW-38's licence rule for a NuGet upstream, and a version whose README is missing or empty opens on its first tab
+   with content (Q-NUGET-197, Q-UI-2156). SW-43: a render pass's sheet and report count only what the pass rendered (Q-UI-2157).
+   SW-45: a docs shot's snapshot no longer changes with the hour it is taken at, and a Hugging Face model without a card says so in
+   the card's words (Q-HF-125). SW-16: the coverage check refuses a test that holds a built requirement as not built, and 31
+   built requirements are named by the tests that hold them (Q-ARCH-1293). SW-15: the specification and the security pages say
+   what the code does today (nine closed gaps deleted; the Bastion's, Helm's and Maven's gaps the code made live marked so;
+   R-AUTHZ-034's wiki table names every format; the requirements nothing builds yet say so), and Go's module lists and OCI's tags
+   lists of every class are tested for naming only what an endpoint exposes (R-GO-021, R-OCI-057; H-295 dormant). SW-46: the
+   built requirements SW-16 found without a test have one (R-HF-015, R-SIG-027), and the coverage record reads the built web
+   interface's tests and each leg of the nightly platform matrix (R-BAS-116, R-UI-001, R-HA-049). SW-41: the vulnerability findings lists leave out what a request's examination found for a reader who may not
    decide, and a refused examination is stored as a code the deciders' tab says in their language (migration 00279; Q-VULN-374,
    Q-CUR-284, Q-UI-2154; H-3701 narrowed). SW-35: a cleanup rule on a remote Ollama repository removes cached model tags as one on OCI does (Q-OLL-64), the
    scheduled-deletion figure counts a marked cached tag's manifest (Q-STOR-802, H-3691 closed), and a cleanup table's sizes and
@@ -792,6 +806,24 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
+- **What SW-15, SW-16, SW-29 and SW-42 to SW-46 left** (their builders, 2026-12-15); the follow-ups are SW-47 to SW-49 of
+  [sweep-plan.md](plans/sweep-plan.md):
+  - A download's database time after SW-29 and SW-44 (PostgreSQL CPU 0.64 to 0.76 ms direct, 0.84 to 1.13 ms through PgBouncer, a
+    request each, Q-ARCH-1292): most of it is the call of `live_item`, 0.42 to 0.55 ms against 0.11 to 0.16 ms for the query
+    inside it, cause not verified (SW-47).
+  - The old view `malware_rank_terms` crossed PostgreSQL's JIT threshold only while its two one-row tables were never analysed;
+    the new one reads `LIMIT 1` of each and does not depend on statistics (recorded, no work).
+  - A signature a local member of a virtual OCI repository stores for an image only a remote member serves reaches the referrers'
+    union, but not the virtual repository's version page nor its signature gate, which read only the members that hold the version
+    (`versionSignatureReport` and `entryGate` of `internal/api/v1/signatures_views.go`): the usual `cosign sign` through a virtual
+    repository with a local deploy target. The gate is the stricter for it, not bypassed (derived by SW-46, not measured) (SW-49).
+  - The nightly platform matrix's report step and its artifact have not run in CI yet; the first nightly after this chain shows
+    whether a failed or timed-out leg still writes its report (SW-46).
+  - R-API-086's table says a PyPI remote's dependencies are not built, while its fill writes them
+    (`internal/formats/pypi/hooks_remote.go`); the format kit's check 15 skips Go, Helm and PyPI as having "no wiki content",
+    while R-AUTHZ-034 counts their README as wiki content (SW-48).
+  - A Hugging Face upstream's tab never shows a commit as its version: its catalogue sets no facts of a version, and the card is
+    asked for by the name it is shown under (`internal/formats/huggingface/catalogue_card.go`, read by the lander).
 - **What SW-31, SW-35 to SW-39 and SW-41 left** (their builders, 2026-12-15); the follow-ups are SW-40, SW-42 and SW-43 of
   [sweep-plan.md](plans/sweep-plan.md):
   - For the owner to know: H-3704, a NuGet client reading the registration or the search of a version whose licence file is outside
@@ -939,6 +971,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Chain 27's run (f256ca921, 2026-12-15):** two jobs failed on tests the gate's areas and renders did not hold. `UI layout
+  checks (screens, part 6 of 6)`: the docs shot `security-dashboard` stale, its row 211 without the "EPSS n%" the committed shot
+  had there; findings of one severity stand in the order their scans wrote them, another on each machine, and only the renders'
+  advisories with a CVE have a probability, so a shot with masked numbers now compares without it. `e2e (access-long)`: the tab
+  Upstream's journey expected the asker's request as "Open", which SW-39 made "Waiting for a decision". Both fixed by the
+  lander in chain 28; the journey runs in CI. Release v0.307.0 is out and the owner's installation runs it.
 - **Chain 26's gate (988e032a8, 2026-12-15):** one English render, `admin-audit-event`, saw every call answer `503` while the
   lander ran two integration areas beside the renders; alone it passed. The German pass's index counted three failures of chain
   24's pass, screens this pass did not render: a pass's report keeps the entries of earlier passes in its folder.
