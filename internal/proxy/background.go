@@ -151,34 +151,74 @@ func (e *Engine) onYield(payloads []string, coarse bool) {
 	}
 }
 
-// listenYield subscribes the engine to mirror_yield. A replica without signals, or whose subscription fails, runs without:
-// the background keeps within its share (R-REPO-055).
-func (e *Engine) listenYield() {
+// listenSignals subscribes the engine to mirror_yield and flight_takeover. A replica without signals, or whose subscription fails,
+// runs without: the background keeps within its share (R-REPO-055), and a client on another replica waits for the background fetch it
+// would take over (R-REPO-026).
+func (e *Engine) listenSignals() {
 	if e.o.Signals == nil {
 		return
 	}
-	cancel, err := e.o.Signals.Subscribe(e.base, cluster.AreaMirrorYield, e.onYield)
-	if err != nil {
-		e.log.Warn("subscribing to the mirror yield signal failed; background fetches yield through their share only", "error", err)
-		return
+	var stops []func()
+	for _, l := range []struct {
+		area string
+		h    cluster.SignalHandler
+	}{{cluster.AreaMirrorYield, e.onYield}, {cluster.AreaFlightTakeover, e.onTakeover}} {
+		cancel, err := e.o.Signals.Subscribe(e.base, l.area, l.h)
+		if err != nil {
+			e.log.Warn("subscribing to a signal of the background fetches failed; they keep within their share", "area", l.area, "error", err)
+			continue
+		}
+		stops = append(stops, cancel)
 	}
-	e.stopYield = cancel
+	e.stopSignals = func() {
+		for _, stop := range stops {
+			stop()
+		}
+	}
 }
 
 // A client's request takes an artifact from a background fetch (R-REPO-078 rule 1, Q-REPO-510): a background fetch of the item a
 // client asks for, whose upstream exchange has not ended, is pre-empted at once instead of being waited for, and the client's request
 // leads a fetch of its own once the flight is released. On this replica the client finds the flight ([Engine.preemptFlight]); on
-// another replica it finds the flight lock held by a background fetch and raises mirror_yield, which the holder's process answers
-// as it answers a client that waits for a slot ([Engine.yieldFlight]). A background fetch past its exchange holds no running
-// background fetch any more ([slotHold.exchanged]) and is waited for (H-2927).
+// another replica it finds the flight lock held by a background fetch and raises flight_takeover with the flight's key, which the
+// holder's process answers by pre-empting that fetch alone ([Engine.raiseTakeover], [Engine.onTakeover]). A background fetch past its
+// exchange holds no running background fetch any more ([slotHold.exchanged]) and is waited for (H-2927).
+//
+// A take-over opens no yield window (Q-REPO-604): the client is not short of a slot, it takes the item's fetch over, so the remote's
+// other background fetches go on. Its own fetch then takes a slot as any client fetch does, and raises mirror_yield if it has to wait
+// for one (R-REPO-055).
 
 // preemptFlight is rule 1 on this replica: a client's request that joins the flight of a background request pre-empts that request's
-// fetch while its exchange runs, and raises mirror_yield for the repository, as a client fetch that waits for a slot does.
+// fetch while its exchange runs.
 func (e *Engine) preemptFlight(rq Request, fl *flight) {
-	if rq.background() || fl.bg == nil || !e.slots.preemptRun(fl.bg.hold.run) {
+	if rq.background() || fl.bg == nil {
 		return
 	}
-	e.raiseYield(rq.Remote.id)
+	e.slots.preemptRun(fl.bg.hold.run)
+}
+
+// onTakeover is the handler of flight_takeover: a payload is a flight's key, and the background fetch that leads that flight on this
+// process is pre-empted while its exchange runs; a key of no such flight does nothing. A coarse batch, whose keys did not fit into one
+// message, pre-empts every background fetch of this process that leads a flight in its exchange: a client waits for one of them.
+func (e *Engine) onTakeover(payloads []string, coarse bool) {
+	var runs []*bgRun
+	e.fmu.Lock()
+	if coarse {
+		for _, fl := range e.flights {
+			if fl.bg != nil {
+				runs = append(runs, fl.bg.hold.run)
+			}
+		}
+	}
+	for _, key := range payloads {
+		if fl, ok := e.flights[key]; ok && fl.bg != nil {
+			runs = append(runs, fl.bg.hold.run)
+		}
+	}
+	e.fmu.Unlock()
+	for _, r := range runs {
+		e.slots.preemptRun(r)
+	}
 }
 
 // slotLeader is the background slot a request leads its flight under: the slot of the item it was taken for. A discovery document
@@ -198,15 +238,16 @@ func (e *Engine) acquireFlight(ctx context.Context, f kv.FlightKey, rq Request) 
 	return e.o.Flights.Acquire(ctx, f)
 }
 
-// yieldFlight is rule 1 across replicas: a client's request that is about to wait for a flight another process holds for a background
-// fetch raises mirror_yield for the repository. The holder pre-empts its fetch unless the fetch is past its exchange, and releases the
-// flight failed, which ends the wait. A lock that cannot be read raises nothing: the request waits as R-REPO-026 says.
-func (e *Engine) yieldFlight(ctx context.Context, f kv.FlightKey, rq Request) {
-	if rq.background() {
+// raiseTakeover is rule 1 across replicas: a client's request that is about to wait for a flight another process holds for a background
+// fetch raises flight_takeover with the flight's key, at most once a second per flight. The holder pre-empts that fetch unless it is
+// past its exchange, and releases the flight failed, which ends the wait. A lock that cannot be read raises nothing: the request waits
+// as R-REPO-026 says.
+func (e *Engine) raiseTakeover(ctx context.Context, f kv.FlightKey, rq Request) {
+	if rq.background() || e.o.Signals == nil {
 		return
 	}
-	if bg, err := e.o.Flights.HeldInBackground(ctx, f); err == nil && bg {
-		e.raiseYield(rq.Remote.id)
+	if bg, err := e.o.Flights.HeldInBackground(ctx, f); err == nil && bg && e.throttle("flight_takeover\x00"+f.String(), yieldEvery) {
+		e.o.Signals.Publish(cluster.AreaFlightTakeover, f.String())
 	}
 }
 

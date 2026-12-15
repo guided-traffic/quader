@@ -79,8 +79,8 @@ func TestR_REPO_078_AClientTakesALargeArtifactFromTheWorkersBackgroundDownload(t
 	waitFor(t, "the worker's download to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/"+path) == 1 })
 	up.Set("/"+path, proxytest.Route{Body: body, Type: "application/octet-stream"})
 
-	// Rule 1: the client's request finds the flight lock held by a background download, raises mirror_yield, and leads a fetch of its
-	// own once the worker released the lock, instead of waiting for the trickle's 10 s and its commit.
+	// Rule 1: the client's request finds the flight lock held by a background download, raises flight_takeover, and leads a fetch of
+	// its own once the worker released the lock, instead of waiting for the trickle's 10 s and its commit.
 	w := newStreamed()
 	done := make(chan error, 1)
 	start := time.Now()
@@ -98,6 +98,14 @@ func TestR_REPO_078_AClientTakesALargeArtifactFromTheWorkersBackgroundDownload(t
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("the worker did not pre-empt its download for the client")
+	}
+	// The take-over opens no yield window (Q-REPO-604): the worker's next background fill of the remote starts at once, where the
+	// mirror_yield the take-over raised before held it back for 30 s.
+	const other = "pkg/other/-/other-1.tgz"
+	up.Set("/"+other, proxytest.Route{Body: []byte("tarball"), Type: "application/octet-stream"})
+	next := time.Now()
+	if _, err := worker.fill(rem, other, 1); err != nil || time.Since(next) > 2*time.Second {
+		t.Fatalf("the worker's next background fill: %v after %v, want it stored at once", err, time.Since(next))
 	}
 	waitFor(t, "the client's first byte", 2*time.Second, func() bool { _, first := w.got(); return !first.IsZero() })
 	if _, first := w.got(); first.Sub(start) > 2*time.Second {

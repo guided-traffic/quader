@@ -4711,7 +4711,7 @@ timeouts.
 
 | Rule | Where it is built |
 |---|---|
-| 1 | `preemptFlight`, `acquireFlight` and `yieldFlight` of [background.go](../../internal/proxy/background.go), `slots.preemptRun` of [slots.go](../../internal/proxy/slots.go); the lock's mark `AcquireBackground` and `HeldInBackground` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go) |
+| 1 | `preemptFlight`, `acquireFlight`, `raiseTakeover` and `onTakeover` of [background.go](../../internal/proxy/background.go), `slots.preemptRun` of [slots.go](../../internal/proxy/slots.go); the signal area `flight_takeover` of [areas.go](../../internal/cluster/areas.go); the lock's mark `AcquireBackground` and `HeldInBackground` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go) |
 | 2 | `tailAtVerification` of [artifact.go](../../internal/proxy/artifact.go); the format declares the address with `formats.DigestAddressed` (Debian's by-hash paths, OCI's blobs and manifests by digest, a Hugging Face file of a commit) |
 | 3 | `formats.RefusalReader` of [remote.go](../../internal/formats/remote.go) ([ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal)), read by `respond` of [fetch.go](../../internal/proxy/fetch.go), the HEAD of [artifact.go](../../internal/proxy/artifact.go) and the probe of [probe.go](../../internal/proxy/probe.go); implemented by Hugging Face ([refusal.go](../../internal/formats/huggingface/refusal.go)) |
 | 4 | `RateLimitWait` of [ratelimit.go](../../internal/proxy/upstream/ratelimit.go), read by `RateLimitOf` for a mirror pass and a background download and by `retryAfterOf` of [classify.go](../../internal/proxy/classify.go) for the circuit a client's request opens, there capped at `availability.circuitOpenSeconds` as `Retry-After` is |
@@ -4724,8 +4724,8 @@ sequenceDiagram
   W->>V: AcquireBackground (token ends in .bg)
   C->>V: Acquire: held
   C->>V: HeldInBackground: yes
-  C-->>W: mirror_yield (repository)
-  W->>W: pre-empts the download in its exchange
+  C-->>W: flight_takeover (the flight's key)
+  W->>W: pre-empts that download in its exchange, opens no yield window
   W->>V: Release failed
   C->>V: Acquire: won, fetch and stream
 ```
@@ -4733,10 +4733,13 @@ sequenceDiagram
 1. **A client's request takes an artifact from a background fetch**
    ([Q-REPO-510](#q-repo-510--a-clients-request-pre-empts-a-background-fetch-of-the-artifact-it-asks-for)). A client's request that finds
    the flight of the artifact it asks for led by a background fetch (a pass, a background download, a run of R-REPO-055) whose upstream
-   exchange has not ended raises `mirror_yield` for the repository at once, as a client fetch that waits for a slot does (R-REPO-055),
-   and waits only for that flight's release: the pre-empted flight is released with `failed`, and the client's request leads a fetch of
-   its own and streams it (R-REPO-041). The flight lock names whether its holder is a background fetch. On the background fetch's own
-   replica the client's request pre-empts that fetch directly, a follower of another background request notwithstanding. A background
+   exchange has not ended pre-empts that fetch at once and waits only for that flight's release: the pre-empted flight is released with
+   `failed`, and the client's request leads a fetch of its own and streams it (R-REPO-041). On the background fetch's own replica the
+   client's request pre-empts it directly, a follower of another background request notwithstanding; on another replica it reads the flight
+   lock's mark of a background holder and raises the signal `flight_takeover` with the flight's key, at most once a second per flight, and
+   the holder's process pre-empts that fetch alone. A take-over opens no yield window and pre-empts no other background fetch
+   ([Q-REPO-604](#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)): the client waits for no slot, and its own
+   fetch takes one as any client fetch does, raising `mirror_yield` if it has to wait (R-REPO-055). A background
    fetch past its exchange (Q-REPO-235) is not pre-empted; a client then waits for its commit
    ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)).
 2. **The withheld tail leaves once the body is verified against a digest its address fixes**
@@ -4763,7 +4766,7 @@ sequenceDiagram
 
 Acceptance criteria:
 
-- Unit (`internal/proxy`): a client's request for an artifact a background fetch transfers pre-empts it, raises `mirror_yield` and
+- Unit (`internal/proxy`): a client's request for an artifact a background fetch transfers pre-empts it, raises no signal and
   receives its first byte from its own fetch within a second; a background fetch whose exchange has ended is not pre-empted and the
   client is served from its commit. The lock's token of a background holder names it as one (`internal/cluster/kv`).
 - Unit (`internal/proxy`): with the commit held on purpose, the leader's client of a body verified against a SHA-256 its address fixes
@@ -4774,10 +4777,12 @@ Acceptance criteria:
 - Unit (`internal/proxy/upstream`): `RateLimit: "resolvers";r=0;t=135` waits 135 s; with `Retry-After: 10` beside it, 10 s; of several
   policies the spent one's `t` counts.
 - Integration (`proxy`, shard a): with a client-serving replica and a worker, the worker's background download of a stub artifact that
-  arrives at 1 KiB per 100 ms is pre-empted by a client's request on the replica, whose first byte arrives within 2 s; with the commit
-  held, that client holds the whole body, verified against the SHA-256 its address fixes.
+  arrives at 1 KiB per 100 ms is pre-empted by a client's request on the replica, whose first byte arrives within 2 s, and the worker's
+  next background fill of the remote is stored at once (30 s before Q-REPO-604); with the commit held, that client holds the whole body,
+  verified against the SHA-256 its address fixes.
 
-Tests: `TestR_REPO_078_*` of [largefiles_test.go](../../internal/proxy/largefiles_test.go),
+Tests: `TestR_REPO_078_*` of [largefiles_test.go](../../internal/proxy/largefiles_test.go), `TestR_REPO_055_AClientsTakeOver…` of
+[takeover_test.go](../../internal/proxy/takeover_test.go),
 [ratelimit_test.go](../../internal/proxy/upstream/ratelimit_test.go), [valkey_flight_test.go](../../internal/cluster/kv/valkey_flight_test.go)
 and [the integration area's largefiles_test.go](../../test/integration/proxy/largefiles_test.go).
 
@@ -5176,7 +5181,9 @@ probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-deci
 worker ([remote-curation.md](remote-curation.md) R-CUR-011, R-CUR-013; [Q-REPO-361](#q-repo-361--the-background-download-is-a-job-of-the-worker) as revised
 there): queue `downloads`, one row of a version at a time across replicas, five attempts that the row schedules, 30 minutes per attempt. It runs
 through the same gate and engine as a mirror pass: every request takes a background slot within the repository's background share
-and yields to client fetches (R-REPO-055), reads the upstream's circuit without moving it and waits out a rate limit (R-REPO-054);
+and yields to client fetches (R-REPO-055), reads the upstream's circuit without moving it and waits out a rate limit (R-REPO-054); the
+probing client's own fetch of a file takes that file's request over (R-REPO-078 rule 1) and holds the download's other requests back
+for no time ([Q-REPO-604](#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window));
 every file goes through the format's gate, the claims ([Q-REPO-365](#q-repo-365--the-include-and-exclude-patterns-hold-for-every-background-fill),
 whose patterns a remote no longer has), the vulnerability scanning's rule for a miss and the integrity checks of a client's fill. A file another fetch stored meanwhile costs
 nothing; a refused file is counted and the rest goes on. One background download stores at most 1,000 files and at most the
@@ -5677,7 +5684,8 @@ budget (`limits.maxConcurrentFetches`, R-REPO-040, Q-REPO-8, Q-REPO-97), and cli
   signal `mirror_yield` with R's id, at most once per second per repository ([architecture.md](architecture.md) R-ARCH-018,
   Q-ARCH-286). Every process that runs background fetches of R, the sender included, pre-empts those that no client of its own
   has joined, and starts none of R for 30 s after the last signal (Q-ARCH-309, Q-ARCH-310), the fetch of R's signatures excepted. While Valkey is unavailable the signal is lost and the pass keeps
-  within B, which the bound above counts.
+  within B, which the bound above counts. A client's request that takes a background fetch's flight over (R-REPO-078 rule 1) waits for no
+  slot: it pre-empts that one fetch and raises no `mirror_yield`, so it opens no window ([Q-REPO-604](#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)).
 - **What happens to a pre-empted fetch.** Its upstream request is cancelled and its partial body discarded: no blob, no cache
   entry, no negative entry; its flight is released with `failed`, so that a waiter fetches for itself at once (R-REPO-026);
   the item stays in the pass and is fetched again later. A pre-emption is neither a failure of the item nor a rate-limit
@@ -5691,6 +5699,9 @@ Acceptance criteria:
   pre-empted tarball is stored once, later, by the pass. A background fetch whose upstream exchange has ended and whose
   commit is held back on purpose is pre-empted neither by a client fetch nor by the signal, holds no background count,
   and its item is stored once the commit is let go.
+- Unit (`internal/proxy`, `TestR_REPO_055_AClientsTakeOverOfABackgroundFetchOpensNoYieldWindow`, about 0.2 s, bodies of 80 KiB): after a
+  client took a background fetch over, on its replica or through `flight_takeover` from another, the remote's next background request
+  takes its slot at once (30 s before Q-REPO-604), and a take-over from another replica pre-empts that flight's fetch alone.
 - Unit (`internal/proxy`, `TestR_REPO_055_AFetchAClientsDownloadWaitsForIgnoresTheYield`, about 0.3 s): a background fetch that ignores
   the signal starts inside its window while another does not, a signal does not pre-empt it, and a client fetch that finds the
   repository's share spent does.
@@ -13077,6 +13088,32 @@ did nothing, and Debian's merged and signed its suites again (R-DEB-026).
 **Choice:** (a). A format without a reindex keeps `405 not_applicable` on a local repository: the method is not one its repositories
 offer ([Q-API-575](api-and-ui.md#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405)).
 **Applied in the spec:** R-REPO-016, R-REPO-045, [operations-and-observability.md](operations-and-observability.md) (R-OPS-022 removed).
+
+### Q-REPO-604 · A client's take-over of a background fetch opens no yield window
+
+Status: **Decided by the development agent** on 2026-12-15 (package SW-51) — selected from the options below; it stands until the
+owner objects ([ADR-618](../decisions.md#adr-618--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)). Built:
+`preemptFlight`, `raiseTakeover` and `onTakeover` of [background.go](../../internal/proxy/background.go), the signal area
+`flight_takeover` of [areas.go](../../internal/cluster/areas.go). Tests: `TestR_REPO_055_AClientsTakeOverOfABackgroundFetchOpensNoYieldWindow`
+(unit), `TestR_REPO_078_AClientTakesALargeArtifactFromTheWorkersBackgroundDownload` (integration `proxy`).
+
+Context, measured: a client's `GET` of a tag through a remote is a probe that queues the image's background download (R-REPO-065); its
+blob `GET`s take that download's flights over (R-REPO-078 rule 1), and the take-over raised `mirror_yield`. No background fetch of the
+remote then started for 30 s: 30.0 s in one process (`internal/proxy`), 30.05 s from a client replica to a worker over the integration
+stack's Valkey. A stream of first pulls renews the window, so a busy remote's passes, downloads ahead and Debian parses wait without
+bound. The window is for clients that wait for slots the background holds (R-REPO-055); a client that takes a flight over waits for none.
+
+| Option | What it means | Under a real shortage (several clients, the share full) | Against |
+|---|---|---|---|
+| (a) The take-over of the client whose own probe queued the download opens no window | The lock or the signal names the probe's caller | Unchanged | The caller in the lock or the signal; anonymous callers look alike; another client's take-over of the same new image (a fleet of CI runners) still opens the window, waiting for no slot either |
+| (b) No take-over opens a window, only a client that waits for a slot (chosen) | On the fetch's replica the take-over pre-empts the one fetch; from another replica it raises `flight_takeover` with the flight's key, and the holder pre-empts that fetch alone | Unchanged: the client's own fetch then takes a slot as any, and raises `mirror_yield` when it waits | One more signal area |
+| (c) The window shortened, or bounded per remote | A take-over opens a shorter window, or a remote is held back at most part of the time | Weakened: a client that waits for a slot gets less than the 30 s Q-ARCH-310 sized | A take-over still holds the background back; a stream of pulls still keeps it back up to the bound |
+
+**Choice:** (b). **Rationale:** a take-over frees the slot of the fetch it pre-empts and the client's fetch takes one, so the upstream sees
+one fetch for one; a client short of a slot opens the window as before. The pre-empted item is asked again after `PreemptRetry` (5 s) and
+finds the client's commit. A forged `flight_takeover` pre-empts one fetch and opens nothing. Q-SIG-501 stays: it covers the window a
+client that waits for a slot opens. **Applied in the spec:** R-REPO-055, R-REPO-065, R-REPO-078 rule 1; [architecture.md](architecture.md)
+the signal area `flight_takeover`; [signatures.md](signatures.md) R-SIG-067.
 
 ## What this does not cover
 

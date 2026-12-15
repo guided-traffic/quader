@@ -256,7 +256,7 @@ func TestR_REPO_078_AClientsRequestTakesAnArtifactFromABackgroundFetch(t *testin
 		_, _ = rw.Write(bodyOf(size))
 	})
 
-	t.Run("R-REPO-078 the client pre-empts a background fetch in its exchange, raises mirror_yield and streams its own fetch", func(t *testing.T) {
+	t.Run("R-REPO-078 the client pre-empts a background fetch in its exchange, raises no signal and streams its own fetch", func(t *testing.T) {
 		ended, bgResults := w.background(t, "trickle")
 		waitFor(t, func() bool { return gets.Load() == 1 })
 		start := time.Now()
@@ -277,8 +277,8 @@ func TestR_REPO_078_AClientsRequestTakesAnArtifactFromABackgroundFetch(t *testin
 		if gets.Load() != 2 {
 			t.Fatalf("the upstream saw %d requests, want the background's and the client's", gets.Load())
 		}
-		if got := w.sig.all(); len(got) != 1 || got[0] != cluster.AreaMirrorYield+" 7" {
-			t.Fatalf("signals %v, want mirror_yield for the repository", got)
+		if got := w.sig.all(); len(got) != 0 {
+			t.Fatalf("signals %v, want none: a take-over on the fetch's own replica needs none and opens no yield window (Q-REPO-604)", got)
 		}
 	})
 

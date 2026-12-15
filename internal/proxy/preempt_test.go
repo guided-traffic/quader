@@ -395,12 +395,11 @@ func TestR_REPO_055_AFetchAClientsDownloadWaitsForIgnoresTheYield(t *testing.T) 
 	}
 }
 
-// fakeSignals records what the engine publishes and hands its handler out.
+// fakeSignals records what the engine publishes and hands its handlers out, by area.
 type fakeSignals struct {
 	mu        sync.Mutex
 	published []string
-	handler   cluster.SignalHandler
-	subArea   string
+	handlers  map[string]cluster.SignalHandler
 }
 
 func (f *fakeSignals) Publish(area, payload string) {
@@ -411,7 +410,10 @@ func (f *fakeSignals) Publish(area, payload string) {
 
 func (f *fakeSignals) Subscribe(_ context.Context, area string, h cluster.SignalHandler) (func(), error) {
 	f.mu.Lock()
-	f.handler, f.subArea = h, area
+	if f.handlers == nil {
+		f.handlers = map[string]cluster.SignalHandler{}
+	}
+	f.handlers[area] = h
 	f.mu.Unlock()
 	return func() {}, nil
 }
@@ -446,17 +448,18 @@ func TestYieldSignal(t *testing.T) {
 	})
 
 	t.Run("R-REPO-055 the engine listens to mirror_yield and pre-empts on a signal for a repository it runs background fetches of", func(t *testing.T) {
-		e.listenYield()
-		if sig.subArea != cluster.AreaMirrorYield || sig.handler == nil {
-			t.Fatalf("subscribed to %q", sig.subArea)
+		e.listenSignals()
+		handler := sig.handlers[cluster.AreaMirrorYield]
+		if handler == nil || sig.handlers[cluster.AreaFlightTakeover] == nil {
+			t.Fatalf("subscribed to %v", sig.handlers)
 		}
 		bctx, rel := takeBackground(t, e.slots, 11, 8, 2, nil)
 		defer rel.release()
-		sig.handler([]string{"12", "not a number"}, false)
+		handler([]string{"12", "not a number"}, false)
 		if preempted(bctx) {
 			t.Fatal("a signal for another repository pre-empted the fetch")
 		}
-		sig.handler([]string{strconv.Itoa(11)}, false)
+		handler([]string{strconv.Itoa(11)}, false)
 		if !preempted(bctx) {
 			t.Fatal("the signal for the repository did not pre-empt the fetch")
 		}
@@ -465,8 +468,8 @@ func TestYieldSignal(t *testing.T) {
 	t.Run("R-REPO-055 a replica without signals raises none and subscribes to none", func(t *testing.T) {
 		none := &Engine{o: Options{Now: clk.now}, throttled: map[string]time.Time{}}
 		none.raiseYield(1)
-		none.listenYield()
-		if none.stopYield != nil {
+		none.listenSignals()
+		if none.stopSignals != nil {
 			t.Fatal("subscribed without signals")
 		}
 	})

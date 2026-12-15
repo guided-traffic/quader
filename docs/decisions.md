@@ -13666,6 +13666,32 @@ another client's pull of the remote.
 
 **Spec:** [signatures.md](spec/signatures.md) R-SIG-067, Q-SIG-501; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-055.
 
+### ADR-618 · A client's take-over of a background fetch opens no yield window
+
+**Status:** Decided by the development agent on 2026-12-15 while building SW-51
+([Q-REPO-604](spec/repositories-and-proxy.md#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)) — it stands
+until the owner objects.
+
+**Context.** A client's take-over of a background fetch (R-REPO-078 rule 1) raised `mirror_yield`, the signal of a client that waits for
+a slot. A first pull through a remote takes its own probe's background download over, so every first pull kept the remote's background
+work from starting for 30 s (measured: 30.0 s in one process, 30.05 s across a client replica and a worker), and a stream of pulls kept it
+back without bound.
+
+**Decision.** A take-over pre-empts the one fetch it takes over and raises no `mirror_yield`. On the fetch's replica it pre-empts it
+directly; from another replica it raises the new signal area `flight_takeover` with the flight's key, at most once a second per flight, and
+the process that leads that flight in the background pre-empts it. A coarse batch pre-empts every background fetch in its exchange on the
+process. Only a client fetch that waits for a slot raises `mirror_yield` and opens the 30 s window.
+
+**Consequences.** The remote's other background fetches go on beside a take-over; under a real shortage the client's own fetch waits for a
+slot and opens the window as before. A forged `flight_takeover` pre-empts one background fetch and holds nothing back.
+
+**Alternatives considered.** Exempting only the client whose probe queued the download: needs the caller in the lock or the signal, and
+other clients' take-overs still open the window. A shorter or bounded window: weakens the protection of a client that waits for a slot and
+still holds the background back for clients that wait for nothing.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-055, R-REPO-065, R-REPO-078, Q-REPO-604;
+[architecture.md](spec/architecture.md) R-ARCH-018.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17517,10 +17543,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-305 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+306 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 305 questions</summary>
+<summary>Q-REPO: 306 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17829,6 +17855,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-601](spec/repositories-and-proxy.md#q-repo-601--the-systems-work-is-no-use-of-a-document) | The system's work is no use of a document | Decided by the development agent on 2026-12-14 (RS-5) | (a) Only a client's request is a use; a background request is none | — |
 | [Q-REPO-602](spec/repositories-and-proxy.md#q-repo-602--a-background-fill-refuses-a-path-that-breaks-the-rules-of-a-clients-path-as-invalid_path) | A background fill refuses a path that breaks the rules of a client's path as `invalid_path` | Decided by the development agent on 2026-12-14 (package FC-50) | (a) A reason of its own, `invalid_path`, the code `CheckPath` answers a client with | — |
 | [Q-REPO-603](spec/repositories-and-proxy.md#q-repo-603--r-ops-022-is-merged-into-r-repo-016-and-only-a-repository-with-an-index-of-its-own-is-reindexed) | R-OPS-022 is merged into R-REPO-016, and only a repository with an index of its own is reindexed | Decided by the development agent on 2026-12-15 (sweep package SW-18) | (a) R-REPO-016 stands, R-OPS-022's promises go; a remote and a virtual repository answer `400 not_applicable`, except a virtual Debian one, whose index is built by a job | [ADR-584](#adr-584--a-reindex-is-offered-only-where-a-repository-keeps-an-index-of-its-own) |
+| [Q-REPO-604](spec/repositories-and-proxy.md#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window) | A client's take-over of a background fetch opens no yield window | Decided by the development agent on 2026-12-15 (package SW-51) | (b) No take-over opens a window, only a client that waits for a slot | [ADR-618](#adr-618--a-clients-take-over-of-a-background-fetch-opens-no-yield-window) |
 
 </details>
 

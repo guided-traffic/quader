@@ -400,7 +400,7 @@ type replicaOpts struct {
 	// upstreamLog receives the upstream log.
 	upstreamLog io.Writer
 	// signals gives the engine the signal path of the replica (cluster.Signals on its Valkey client) and starts it, so that it
-	// raises and hears mirror_yield (R-REPO-055).
+	// raises and hears mirror_yield (R-REPO-055) and flight_takeover (R-REPO-078).
 	signals bool
 	// ups are further upstreams the replica trusts.
 	ups []*proxytest.Upstream

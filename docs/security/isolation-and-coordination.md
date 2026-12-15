@@ -94,16 +94,19 @@ Two installations in one database with different schemas therefore compete for t
 
 ## The signal that makes a mirror yield
 
-The signal area `mirror_yield` ([R-REPO-055](../spec/repositories-and-proxy.md), Q-ARCH-286, Q-ARCH-309) tells every process that runs
-background fetches of a remote repository that a client fetch of it waits for a slot: the process cancels those background fetches no
-follower of its own joined and starts none of that repository for 30 seconds; the fetch of the repository's signatures, which a gated
-download waits for, ignores it ([Q-SIG-501](../spec/signatures.md#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield)). It is a signal area like `jobs`: a message on Valkey
-Pub/Sub, at most once, nothing written to PostgreSQL. The payload is the repository's numeric id and nothing else; a payload that is
-not a number is ignored, and one that names a repository the process runs nothing for does nothing. A client reaches it only by
-making a fetch wait, which the fetch slots of R-REPO-040 bound per replica, and a replica raises it at most once a second per
-repository ([internal/proxy/background.go](../../internal/proxy/background.go), `raiseYield`). What a yield can change is when a pass
-fetches, never what it stores: a cancelled fetch leaves no blob, no entry and no negative entry, so a forged or repeated signal costs
-the mirror time and an upstream request, not integrity.
+Two signal areas make background fetches give way to clients ([internal/proxy/background.go](../../internal/proxy/background.go)). Both are
+signal areas like `jobs`: a message on Valkey Pub/Sub, at most once, nothing written to PostgreSQL.
+
+| Signal | Raised when | The receiving process | Payload |
+|---|---|---|---|
+| `mirror_yield` ([R-REPO-055](../spec/repositories-and-proxy.md), Q-ARCH-286, Q-ARCH-309) | a client fetch of a remote waits for a slot (`raiseYield`) | cancels the remote's background fetches no follower of its own joined and starts none of them for 30 s; the fetch of the remote's signatures ignores it ([Q-SIG-501](../spec/signatures.md#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield)) | the repository's numeric id; anything else is ignored |
+| `flight_takeover` ([R-REPO-078](../spec/repositories-and-proxy.md) rule 1, [Q-REPO-604](../spec/repositories-and-proxy.md#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)) | a client's request finds its artifact's flight held by another process's background fetch (`raiseTakeover`) | cancels the background fetch that leads that flight, if its exchange runs; opens no window | the flight's key, 64 hex digits; a key of no flight does nothing |
+
+A client reaches either only through a fetch: `mirror_yield` by making one wait, which the fetch slots of R-REPO-040 bound per replica,
+`flight_takeover` by asking for an artifact a background fetch of another process transfers; a replica raises each at most once a second
+per repository or flight. A take-over is no slot shortage, so it opens no window and holds no other background fetch back. What either
+signal changes is when a background fetch runs, never what it stores: a cancelled fetch leaves no blob, no entry and no negative entry, so
+a forged or repeated signal costs time and an upstream request, not integrity.
 
 ## What this does not cover
 
@@ -146,15 +149,17 @@ repeated management create without the key is not harmless.
 
 ### H-526 · Whoever can publish on the Valkey signal channel can hold a mirror back
 
-Stage: the signal area `mirror_yield` ([internal/proxy/background.go](../../internal/proxy/background.go), `onYield`;
-[The signal that makes a mirror yield](#the-signal-that-makes-a-mirror-yield)).
+Stage: the signal areas `mirror_yield` and `flight_takeover` ([internal/proxy/background.go](../../internal/proxy/background.go), `onYield`,
+`onTakeover`; [The signal that makes a mirror yield](#the-signal-that-makes-a-mirror-yield)).
 
 Live in every installation with Valkey and a mirror. A message is not authenticated beyond the Valkey credentials of the
 installation, like every signal ([R-ARCH-018](../spec/architecture.md)). A holder of a Valkey account that may publish on the
 `sig` channels, or a compromised replica, publishes `mirror_yield` with a repository id: every process running background fetches
 of that repository cancels them, and starts none for 30 seconds after the last message. Repeating the message at any rate keeps the
-window open, so the pass makes no progress while it lasts. Subject: the progress of a mirror (R-REPO-053), not its content and not
-the clients: they are served as before.
+window open, so the pass makes no progress while it lasts. A forged `flight_takeover` with the key of a flight (the SHA-256 of the
+repository's id, a path and a variant, which anyone who knows the path computes) cancels the background fetch that leads it, and repeated
+every few seconds keeps that one item from being fetched; it opens no window. Subject: the progress of a mirror (R-REPO-053) and of a
+background download (R-REPO-065), not their content and not the clients: they are served as before.
 
 A yield used to make a pass record a failure when the signal cancelled one of its discovery requests; the engine now reads a pre-emption of
 a discovery request like one of a fill (the item or the call is repeated, never counted as a failure, Q-REPO-181). The windows the signal

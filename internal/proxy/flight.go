@@ -434,7 +434,7 @@ loop:
 			break loop
 		}
 		st.role = roleWaiter // another replica holds the flight: whatever follows, we waited
-		e.yieldFlight(ctx, f, rq)
+		e.raiseTakeover(ctx, f, rq)
 		res, decided, stop := e.waitOnce(ctx, f, rq, st, waitUntil)
 		if decided {
 			return res

@@ -178,8 +178,8 @@ type Engine struct {
 	base   context.Context
 	cancel context.CancelFunc
 	bg     sync.WaitGroup
-	// stopYield ends the subscription to mirror_yield; nil when there is none.
-	stopYield func()
+	// stopSignals ends the subscriptions to mirror_yield and flight_takeover; nil when there are none.
+	stopSignals func()
 
 	draining atomic.Bool
 	// readOnly is the engine of a [View]: it asks no store, the object store included.
@@ -334,10 +334,10 @@ func (e *Engine) Quiesce(ctx context.Context) {
 // Name, Start and Stop make the engine a component of the composition root.
 func (e *Engine) Name() string { return "proxy" }
 
-// Start subscribes to the signal mirror_yield (R-REPO-055) and runs the flush of the metadata uses (R-REPO-046) until Stop; the
+// Start subscribes to the signals mirror_yield (R-REPO-055) and flight_takeover (R-REPO-078) and runs the flush of the metadata uses (R-REPO-046) until Stop; the
 // engine's state is filled by its first requests.
 func (e *Engine) Start(context.Context) error {
-	e.listenYield()
+	e.listenSignals()
 	e.bg.Add(1)
 	panics.Go(e.log, "the flush of the metadata uses", func() {
 		defer e.bg.Done()
@@ -346,10 +346,10 @@ func (e *Engine) Start(context.Context) error {
 	return nil
 }
 
-// Stop ends the subscription and the background reloads.
+// Stop ends the subscriptions and the background reloads.
 func (e *Engine) Stop(ctx context.Context) error {
-	if e.stopYield != nil {
-		e.stopYield()
+	if e.stopSignals != nil {
+		e.stopSignals()
 	}
 	e.cancel()
 	done := make(chan struct{})

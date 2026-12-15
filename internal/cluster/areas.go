@@ -136,9 +136,10 @@ func init() {
 	RegisterArea(Area{Name: AreaVulnFindings, Owner: "R-VULN-054", Class: SignalArea})
 	// <<< M4b vulnerabilities
 	//
-	// The signal area of the mirror's yield to client fetches (repositories-and-proxy.md, R-REPO-055).
+	// The signal areas of the background fetches' yield to client fetches (repositories-and-proxy.md, R-REPO-055, R-REPO-078).
 	// >>> M6b mirror
 	RegisterArea(Area{Name: AreaMirrorYield, Owner: "R-REPO-055", Class: SignalArea})
+	RegisterArea(Area{Name: AreaFlightTakeover, Owner: "R-REPO-078", Class: SignalArea})
 	// <<< M6b mirror
 	//
 	// The area of the download limits (usage-and-limits.md, R-LIM-010, R-LIM-013). Its cluster_epoch row is seeded by
@@ -324,6 +325,13 @@ const AreaVulnFindings = "vuln_findings"
 // for 30 s. It is a signal area: nothing is written to PostgreSQL, delivery is at most once, and the background stays correct
 // without it because it keeps within its share.
 const AreaMirrorYield = "mirror_yield"
+
+// AreaFlightTakeover is the signal a client-serving replica raises when a client's request finds the flight of the artifact it asks
+// for held by a background fetch of another process (R-REPO-078 rule 1, Q-REPO-604): at most once per second and flight, the payload
+// is the flight's key (64 hex digits). The process whose background fetch leads that flight pre-empts it while its exchange runs and
+// releases the flight; it opens no yield window, so the remote's other background fetches go on. Delivery is at most once: without it
+// the client waits for the flight (R-REPO-026).
+const AreaFlightTakeover = "flight_takeover"
 
 // <<< M6b mirror
 

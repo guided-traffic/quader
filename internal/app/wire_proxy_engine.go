@@ -74,7 +74,7 @@ func (a *App) wireProxyEngine(ctx context.Context, in infra, px proxyArea, inv i
 	if in.vk != nil { // a nil *kv.Valkey in the interface would not be nil
 		opts.Lookups = in.vk
 	}
-	if in.signals != nil { // the signal mirror_yield: raised by a client fetch that waits, heard by a pass's background fetches
+	if in.signals != nil { // mirror_yield, raised by a client fetch that waits, and flight_takeover, by a client that takes a fetch over
 		opts.Signals = in.signals
 	}
 	engine, err := proxy.New(opts)

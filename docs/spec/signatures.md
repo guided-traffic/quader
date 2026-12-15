@@ -3635,7 +3635,7 @@ line and waits a bounded time.
   background fetch; the builder also raises `signature_verdict` after a run's commit. An asked fetch counts towards
   `signatures.remote.requests_per_hour`; while that bound is spent it waits like any. Many waiters of one subject share one check and one
   fetch. The fetch's requests ignore the signal `mirror_yield` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-055), which
-  would hold them back for 30 s after a client's fetch of the remote took over a background fetch, longer than the wait ([Q-SIG-501](#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield)).
+  would hold them back for 30 s after a client's fetch of the remote waited for a slot, longer than the wait ([Q-SIG-501](#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield)).
 - **The wait** ends at `signatures.gate.download_wait` (default 25 s) after the request arrived, the malware gate's bound and its reason
   (inside apt's 30 s, [malware-scanning.md](malware-scanning.md) Q-MAL-29), and is shared with a pending malware scan of the same request
   (R-SIG-069). The waiter learns of a decision from the signal area `signature_verdict` (the subject's digest, raised after the commit of a
@@ -3674,7 +3674,7 @@ Acceptance criteria:
 - Unit (`internal/formathost`, `TestR_SIG_067_TheUpstreamOfTheSignatureFetchIgnoresTheYield`, microseconds): the upstream of the fetch
   marks its `GET`, its `HEAD` and its fills as ignoring `mirror_yield`, a background run's none; the slots' side is R-REPO-055's unit test.
 - Integration (area `ocivirtual`, in `TestR_SIG_027_…`, seconds): with `hub-a`'s fetch on, its fetch of the image's signatures ends within
-  5 s of a pull whose blob requests raised `mirror_yield`, and the gates decide on it.
+  5 s of a pull whose blob requests took the probe's background download over, and the gates decide on it.
 
 ### R-SIG-068 · The answer each client gets
 Priority: **P1** · Covers: quader-only

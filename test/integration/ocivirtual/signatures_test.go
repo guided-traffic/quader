@@ -32,9 +32,9 @@ import (
 // through docker is served. For the guest, who reads docker and hub-a and not docker-local, all three leave the signature out: the
 // referrers hold hub-a's alone, the entry lists none of docker-local, its gate refuses, and the pull is refused (R-SIG-008, R-SIG-065,
 // R-SIG-073, Q-SIG-500). hub-a's background fetch of the image's signatures is on, as a user has it: it ends within seconds of the pull,
-// although the pull's own blob requests took the probe's background download over and raised mirror_yield, which holds hub-a's other
-// background fetches back for 30 s (R-REPO-055, R-SIG-067, Q-SIG-501), so the guest's gate is a refusal, not pending. Integration, about
-// 4 s, the stub's image of 12 KiB and a signature of a few hundred bytes, a key made in the test.
+// whose own blob requests took the probe's background download over without holding hub-a's other background fetches back (R-REPO-078,
+// Q-REPO-604; before, for 30 s), so the guest's gate is a refusal, not pending. Integration, about 4 s, the stub's image of 12 KiB and a
+// signature of a few hundred bytes, a key made in the test.
 func TestR_SIG_027_AVirtualRepositoryShowsAndGatesTheAttachmentsOfEveryMemberTheCallerReads(t *testing.T) {
 	e := newEnv(t, options{jobs: true})
 	subject := e.stubDigest("acme/signed", "1.0")
@@ -44,7 +44,7 @@ func TestR_SIG_027_AVirtualRepositoryShowsAndGatesTheAttachmentsOfEveryMemberThe
 
 	// hub-a: a client's pull through docker stores the image, then the referrers a verifier reads, each by its digest.
 	pulled := e.pull(rVirtual, "acme/signed", "1.0")
-	// hub-a's fetch of the image's signatures ends within seconds of the pull, not 30 s after its last blob request (Q-SIG-501).
+	// hub-a's fetch of the image's signatures ends within seconds of the pull, not 30 s after its last blob request (Q-REPO-604, Q-SIG-501).
 	testenv.WaitFor(t, "hub-a's fetch of the signatures of acme/signed:1.0", 5*time.Second, func() bool {
 		return e.st.Number(`SELECT count(*) FROM signature_fetches f JOIN repositories r ON r.id = f.repo_id
 			WHERE r.key = $1 AND f.subject_sha256 = decode($2, 'hex') AND f.fetched_at IS NOT NULL`, rHubA, strings.TrimPrefix(subject, "sha256:")) > 0

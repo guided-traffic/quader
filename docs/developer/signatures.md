@@ -339,8 +339,8 @@ and at the bound the malware gate's 503 comes first. Each check keeps its answer
 `Begin` makes the subjects' pending signatures due at priority 0 and wakes the job `signature-verify` (`SignatureGatePrioritize`), raises
 the waiting job `signature-fetch` of a due target to priority 0 (`SignatureGateRaiseFetch`; an enqueue of a waiting key returns it
 unchanged), and kicks the queues `signatures` and `index` through the signal area `jobs`. The fetch's requests ignore `mirror_yield`
-(`MirrorHost.BackgroundIgnoringYield`, Q-SIG-501): a client's pull of the remote raises it and would hold the fetch back 30 s, longer
-than the wait. The job `signature-verify` publishes the subject
+(`MirrorHost.BackgroundIgnoringYield`, Q-SIG-501): a client fetch of the remote that waits for a slot raises it and would hold the fetch
+back 30 s, longer than the wait. The job `signature-verify` publishes the subject
 on `signature_verdict` after the commit of a verdict (and of a check that failed for the last time), the job `signature-fetch` after its
 run's row, and the trust step `*` after each batch. Without Valkey the waiter reads again once a second. `signatures.gate.max_waiting`
 bounds the slots, a drain answers every wait at once (the component's `Drain`).
@@ -356,7 +356,7 @@ bounds the slots, a drain answers every wait at once (the component's `Drain`).
 
 No end-to-end case (Q-SIG-95). The virtual view and a remote's fetch state are tested at the unit tier (Q-SIG-141); that the fetch ignores
 `mirror_yield` too (`internal/formathost` and `internal/proxy`, under a second), and in `ocivirtual`'s case of R-SIG-027 that it ends within
-5 s of a pull that raised the signal. With 25 formats the
+5 s of a pull that took the probe's background download over. With 25 formats the
 cost is 25 times the kit's milliseconds; no leg loads a client image.
 
 ## Stage 3, package 2: releases, previews and the API (built)
