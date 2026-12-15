@@ -27,7 +27,7 @@ var goneAt = time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
 
 // goneRemote is the remote engine of check 24 over the fixture's upstream: every stored document is the copy of a document the
 // upstream deleted; with cached, every file of the upstream is in the cache and is served after the format's gate, as formathost
-// serves a cached file, and without, every file is the engine's 404 of a package the upstream deleted. asked counts the documents the format asked for while a file was served.
+// serves a cached file, and without, every file is the engine's 404 of a package the upstream deleted. asked counts the documents the format asked for while a file was served; a read of the cache view (formats.Request.CacheView), which never contacts the upstream, is not one.
 type goneRemote struct {
 	*MemRemote
 	f      formats.Format
@@ -40,9 +40,9 @@ type goneRemote struct {
 	served int
 }
 
-func (g *goneRemote) deleted(p formats.Path) (*formats.RemoteDocument, error) {
+func (g *goneRemote) deleted(rq *formats.Request, p formats.Path) (*formats.RemoteDocument, error) {
 	g.mu.Lock()
-	if g.serving {
+	if g.serving && (rq == nil || !rq.CacheView) {
 		g.asked = append(g.asked, p.Path)
 	}
 	g.mu.Unlock()
@@ -55,12 +55,12 @@ func (g *goneRemote) deleted(p formats.Path) (*formats.RemoteDocument, error) {
 	return d, nil
 }
 
-func (g *goneRemote) Metadata(_ context.Context, _ *formats.Request, p formats.Path, _ string) (*formats.RemoteDocument, error) {
-	return g.deleted(p)
+func (g *goneRemote) Metadata(_ context.Context, rq *formats.Request, p formats.Path, _ string) (*formats.RemoteDocument, error) {
+	return g.deleted(rq, p)
 }
 
-func (g *goneRemote) EnsureCurrent(_ context.Context, _ *formats.Request, p formats.Path, _ string) (*formats.RemoteDocument, formats.Currency, error) {
-	d, err := g.deleted(p)
+func (g *goneRemote) EnsureCurrent(_ context.Context, rq *formats.Request, p formats.Path, _ string) (*formats.RemoteDocument, formats.Currency, error) {
+	d, err := g.deleted(rq, p)
 	return d, formats.Unknown, err
 }
 

@@ -96,6 +96,32 @@ func TestR_HF_033_AFileAboveTheThresholdSignalsXet(t *testing.T) {
 	}
 }
 
+// TestR_HF_006_AGetsAnswerCarriesTheLinkedHeadersOfItsHead: the 200 of a GET of a file carries X-Linked-Etag and X-Linked-Size with the
+// values its HEAD answers, for a file in LFS and a file in git, local and remote, so that a cache that keeps the answer answers the HEAD
+// that huggingface_hub keys its cache by (R-HF-006, Q-HF-132). Unit tier, milliseconds; the fixture's two files.
+func TestR_HF_006_AGetsAnswerCarriesTheLinkedHeadersOfItsHead(t *testing.T) {
+	f := New()
+	for class, h := range map[string]*formattest.Host{
+		"local":  xetLocalHost(t, f, formattest.HostOptions{}),
+		"remote": remoteHostOf(f, upstream(), formattest.HostOptions{}),
+	} {
+		for _, name := range []string{"model.gguf", "config.json"} {
+			file := testModel + "/resolve/" + keptCommit + "/" + name
+			head := get(t, h, http.MethodHead, file).Header()
+			if !strings.HasPrefix(head.Get("X-Linked-Etag"), `"`) || head.Get("X-Linked-Size") != head.Get("Content-Length") {
+				t.Fatalf("%s %s, HEAD: %v", class, name, head)
+			}
+			resp := get(t, h, http.MethodGet, file)
+			hd := resp.Header()
+			if resp.Code != http.StatusOK || hd.Get("X-Linked-Etag") != head.Get("X-Linked-Etag") ||
+				hd.Get("X-Linked-Size") != head.Get("X-Linked-Size") || hd.Get("X-Linked-Size") != strconv.Itoa(resp.Body.Len()) {
+				t.Errorf("%s %s, GET: %d X-Linked-Etag %q X-Linked-Size %q, HEAD %q %q", class, name, resp.Code, hd.Get("X-Linked-Etag"),
+					hd.Get("X-Linked-Size"), head.Get("X-Linked-Etag"), head.Get("X-Linked-Size"))
+			}
+		}
+	}
+}
+
 // TestR_HF_029_TheXetReadTokenAnswersBothForms: xet-read-token answers the token of the Host's issuer in the body hf_xet reads and in the
 // headers huggingface_hub reads, with the casUrl of the commit the revision names; a replica without an issuer answers 503 and a revision
 // the model lacks 404 (R-HF-029, Q-HF-98). Unit tier, milliseconds; no data.

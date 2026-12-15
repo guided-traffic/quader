@@ -78,7 +78,7 @@ func (f Format) xetThreshold(h formats.Host) int64 {
 
 // writeXetSignals adds Quader's two Xet signals to the header of a file larger than the threshold (R-HF-033): its SHA-256 as X-Xet-Hash and
 // the token route of its commit as Link rel="xet-auth". A file at or below the threshold gets neither (R-HF-008), and so does a file in
-// git, which names no SHA-256 (Q-HF-97). The HEAD and the GET's 200 carry them alike (Q-HF-132).
+// git, which names no SHA-256 (Q-HF-97).
 func (f Format) writeXetSignals(rq *formats.Request, h http.Header, id, commit string, e Entry) {
 	if e.LFS == nil || e.FileSize() <= f.xetThreshold(rq.Host) {
 		return
@@ -87,20 +87,20 @@ func (f Format) writeXetSignals(rq *formats.Request, h http.Header, id, commit s
 	h.Set("Link", "<"+repoURL(rq)+escapePath(apiModels+"/"+id+"/"+opXetReadToken+"/"+commit)+`>; rel="xet-auth"`)
 }
 
-// remoteXetSignals adds the Xet signals of a remote's file to its GET's 200 (Q-HF-132), read from the commit's listing as its HEAD reads
-// them. An answer whose length is at or below the threshold reads no listing, so only a file above it costs the read, which the HEAD
-// before it has cached; a listing that cannot be read adds none, and the client reads by plain HTTP as without them.
-func (f Format) remoteXetSignals(ctx context.Context, rq *formats.Request, id, commit, file string) func(http.Header) {
+// remoteEntryHeaders adds the headers of a remote's file's listing entry to its GET's 200 (Q-HF-132), read from the commit's listing as
+// its HEAD reads them, but only from what the remote stores: a GET asks the upstream for nothing but the file, and a cached file is
+// served as cached (R-REPO-029). The client's HEAD before the GET has stored and cached the listing; a GET without one, or a listing that
+// cannot be read, adds none, and the answer is the file without them.
+func (f Format) remoteEntryHeaders(ctx context.Context, rq *formats.Request, id, commit, file string) func(http.Header) {
 	return func(h http.Header) {
-		if n, err := strconv.ParseInt(h.Get("Content-Length"), 10, 64); err != nil || n <= f.xetThreshold(rq.Host) {
-			return
-		}
-		l, err := readListing(ctx, rq.Host, rq, id, commit)
+		cv := *rq
+		cv.CacheView = true
+		l, err := readListing(ctx, rq.Host, &cv, id, commit)
 		if err != nil {
 			return
 		}
 		if e, ok := l.Find(file); ok && e.IsFile() {
-			f.writeXetSignals(rq, h, id, commit, e)
+			f.writeEntryHeaders(rq, h, id, commit, e)
 		}
 	}
 }

@@ -449,7 +449,7 @@ func (f Format) file(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	if rq.Method == http.MethodHead {
 		return f.headFile(ctx, rq, w, id, commit, file)
 	}
-	cw := &commitWriter{ResponseWriter: w, commit: commit, xet: f.remoteXetSignals(ctx, rq, id, commit, file)}
+	cw := &commitWriter{ResponseWriter: w, commit: commit, entry: f.remoteEntryHeaders(ctx, rq, id, commit, file)}
 	err := rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: stored}, formats.Digests{}, cw)
 	if errs.KindOf(err) == errs.NotFound {
 		return missingFile(ctx, rq, id, commit, file)
@@ -470,12 +470,13 @@ func missingFile(ctx context.Context, rq *formats.Request, id, commit, file stri
 
 // commitWriter puts the commit in X-Repo-Commit when the status line of a file's answer goes out below 400: a 404 carries it only as
 // EntryNotFound does, so a request for a model that does not exist is not told a commit the hidden model's 404 would not tell. A 200
-// carries the file's Xet signals as its HEAD does (R-HF-033, Q-HF-132), so that a cache that keeps the answer answers the HEAD with them.
+// carries the file's X-Linked-Etag, X-Linked-Size and Xet signals as its HEAD does (R-HF-033, Q-HF-132), so that a cache that keeps the
+// answer answers the HEAD with them.
 type commitWriter struct {
 	http.ResponseWriter
 	commit string
-	// xet adds the file's Xet signals to the header of a 200; nil adds none.
-	xet   func(http.Header)
+	// entry adds the headers of the file's listing entry to the header of a 200; nil adds none.
+	entry func(http.Header)
 	wrote bool
 }
 
@@ -485,8 +486,8 @@ func (w *commitWriter) WriteHeader(code int) {
 		if code < http.StatusBadRequest {
 			w.Header().Set(headerRepoCommit, w.commit)
 		}
-		if code == http.StatusOK && w.xet != nil {
-			w.xet(w.Header())
+		if code == http.StatusOK && w.entry != nil {
+			w.entry(w.Header())
 		}
 	}
 	w.ResponseWriter.WriteHeader(code)
@@ -526,16 +527,21 @@ func (f Format) headFile(ctx context.Context, rq *formats.Request, w http.Respon
 // X-Linked-Etag, the size in Content-Length and X-Linked-Size, and X-Xet-Hash with the Link to the Xet token of a file above the threshold
 // (R-HF-033).
 func (f Format) writeFileHeaders(rq *formats.Request, w http.ResponseWriter, id, commit string, e Entry) {
-	size := strconv.FormatInt(e.FileSize(), 10)
-	etag := `"` + e.ETag() + `"`
 	h := w.Header()
 	h.Set(headerRepoCommit, commit)
-	h.Set("ETag", etag)
-	h.Set("X-Linked-Etag", etag)
-	h.Set("Content-Length", size)
-	h.Set("X-Linked-Size", size)
+	h.Set("ETag", `"`+e.ETag()+`"`)
+	h.Set("Content-Length", strconv.FormatInt(e.FileSize(), 10))
 	h.Set("Accept-Ranges", "bytes")
 	h.Set("Content-Type", "application/octet-stream")
+	f.writeEntryHeaders(rq, h, id, commit, e)
+}
+
+// writeEntryHeaders adds what a file's listing entry says of it to a HEAD and to a GET's 200 alike (Q-HF-132): the identity in
+// X-Linked-Etag, the size in X-Linked-Size, which huggingface_hub reads for its cache key and size, and the Xet signals above the
+// threshold (R-HF-033).
+func (f Format) writeEntryHeaders(rq *formats.Request, h http.Header, id, commit string, e Entry) {
+	h.Set("X-Linked-Etag", `"`+e.ETag()+`"`)
+	h.Set("X-Linked-Size", strconv.FormatInt(e.FileSize(), 10))
 	f.writeXetSignals(rq, h, id, commit, e)
 }
 

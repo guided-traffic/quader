@@ -1372,15 +1372,16 @@ Status: **Built** (FC-16): `writeXetSignals` of [xet_read.go](../../../internal/
 [config/huggingface.go](../../../internal/config/huggingface.go), the limit of [format.go](../../../internal/formats/huggingface/format.go);
 unit `TestR_HF_033_AFileAboveTheThresholdSignalsXet`; integration `TestR_HF_034_ARemotesFileIsReadByXet`,
 `TestR_HF_034_ALocalFileIsReadByXet`, whose `HEAD`s carry both signals for 2 MiB and none for 512 KiB. *Built on 2026-12-15 (LO-50,
-[Q-HF-132](#q-hf-132--a-files-get-carries-the-xet-signals-of-its-head)):* the `GET`'s `200` carries them too (`commitWriter`,
-`remoteXetSignals`); integration (area `bastion`) `TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`.
+[Q-HF-132](#q-hf-132--a-files-get-carries-the-xet-signals-of-its-head)):* the `GET`'s `200` carries them too, with `X-Linked-Etag` and `X-Linked-Size` (`commitWriter`, `writeEntryHeaders`,
+`remoteEntryHeaders`); unit `TestR_HF_006_AGetsAnswerCarriesTheLinkedHeadersOfItsHead`; integration (area `bastion`)
+`TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`.
 
 - **The threshold.** `huggingface.xet_read_threshold` (# default `50000000000`, the client's `MAX_HTTP_DOWNLOAD_SIZE` [V-code]; 1 MiB to
   50,000,000,000). A `HEAD` of `resolve` for a larger file adds `X-Xet-Hash: <the file's SHA-256>` and
   `Link: <<repo URL>/api/models/{org}/{name}/xet-read-token/{commit}>; rel="xet-auth"`, in every class (a remote's from the listing, also
   before the file is stored). A file at or below it gets neither (R-HF-008). No tree carries `xetHash`, so `snapshot_download` sends the
-  `HEAD` [V-code]. `GET` of `resolve` serves every file by HTTP as before; its `200` carries the same two signals, so that a cache that
-keeps it answers the `HEAD` with them (Q-HF-132). Only a file in LFS signals: a file in git names no SHA-256
+  `HEAD` [V-code]. `GET` of `resolve` serves every file by HTTP as before; its `200` carries the same two signals, and for every file
+  `X-Linked-Etag` and `X-Linked-Size`, so that a cache that keeps it answers the `HEAD` with them (Q-HF-132). Only a file in LFS signals: a file in git names no SHA-256
   ([Q-HF-97](#q-hf-97--only-a-file-in-lfs-signals-xet)).
 - **The limit** ([Q-HF-68](#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib)): a new remote's
   `limits.maxArtifactBytes` becomes 161,061,273,600 (150 GiB), the most a staged fill and an upload session hold at the default part size
@@ -3184,13 +3185,15 @@ download above 50,000,000,000 bytes.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The `GET`'s `200` carries both signals by the `HEAD`'s rule, and the format's Bastion facts replay `Link` (chosen) | A remote's `GET` reads the commit's listing, which its `HEAD` cached, only when the answer's length is above the threshold | Every reader of the answer, a Bastion's cache included, holds what the `HEAD` says; no format name in the Bastion; `Link` is the format's only use of the header | A remote's file above the threshold costs a listing read on a `GET` without a `HEAD` before it |
+| (a) The `GET`'s `200` carries both signals by the `HEAD`'s rule, and the format's Bastion facts replay `Link` (chosen) | The `200` carries what the `HEAD` says of the file from its listing entry: `X-Linked-Etag`, `X-Linked-Size` and the signals above the threshold. A remote's `GET` reads the listing only from what the remote stores (the cache view), which its `HEAD` stored; it never asks the upstream for it | Every reader of the answer, a Bastion's cache included, holds what the `HEAD` says; no format name in the Bastion; `Link` is the format's only use of the header | A remote's `GET` without a stored listing (no `HEAD` before it) carries neither the linked headers nor the signals |
 | (b) The Bastion forwards every `HEAD` of a Hugging Face file | — | Nothing changes at the main installation | One request to the main installation per `HEAD`, which the cache exists to save |
 | (c) The Bastion writes the signals itself | — | No request | The threshold, the listing's LFS rule and the token route of the format written again in the Bastion |
 
-**Choice:** (a). The kept entry has no `X-Linked-Etag` or `X-Linked-Size`, which the `GET` does not carry: `huggingface_hub` reads the `ETag`
-and the length instead. **Applied in the spec:** R-HF-033; H-3649 (its last row closed); [bastion.md](../bastion.md) Q-BAS-575;
-`commitWriter` of [handlers.go](../../../internal/formats/huggingface/handlers.go), `remoteXetSignals` of
+**Choice:** (a). *Amended on 2026-12-15 (LO-50 rework):* the `200` carries `X-Linked-Etag` and `X-Linked-Size` too, so a kept entry answers the
+`HEAD` with the identity and size `huggingface_hub` keys its cache by, as the main installation's `HEAD` does; the format's replay headers
+already named both. A remote's `GET` reads the listing from the cache view alone, so a cached file is still served without a request to the
+upstream (R-REPO-029, conformance check 24). **Applied in the spec:** R-HF-033; H-3649 (its last row closed); [bastion.md](../bastion.md) Q-BAS-575;
+`commitWriter` and `writeEntryHeaders` of [handlers.go](../../../internal/formats/huggingface/handlers.go), `remoteEntryHeaders` of
 [xet_read.go](../../../internal/formats/huggingface/xet_read.go), the replay headers of [format.go](../../../internal/formats/huggingface/format.go).
 
 ## What this does not cover

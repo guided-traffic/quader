@@ -3899,8 +3899,8 @@ address, committed, the last 64 KiB of every transfer withheld until then. Three
   [H-3648](../security/bastion.md#h-3648--a-xorb-served-during-its-files-fill-leaves-before-the-file-is-verified)). With the defaults a
   Xet-read file (above 50 GB) is above `max_object_bytes`, so every xorb is passed through; the defaults stay (Q-BAS-575)
   ([H-3649](../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb)).
-  A file kept from a plain `GET` answers its `HEAD` with `X-Xet-Hash` and the token's `Link`, which the main installation's `200` carries
-  and the format declares (*added on 2026-12-15 by LO-50,* [formats/huggingface.md](formats/huggingface.md#q-hf-132--a-files-get-carries-the-xet-signals-of-its-head)
+  A file kept from a plain `GET` answers its `HEAD` with `X-Xet-Hash`, the token's `Link`, `X-Linked-Etag` and `X-Linked-Size`, which the
+  main installation's `200` carries and the format declares (*added on 2026-12-15 by LO-50,* [formats/huggingface.md](formats/huggingface.md#q-hf-132--a-files-get-carries-the-xet-signals-of-its-head)
   Q-HF-132; integration `TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`, 0.06 s).
 
 ```yaml

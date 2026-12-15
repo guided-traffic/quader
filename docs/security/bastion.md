@@ -1795,6 +1795,6 @@ and the chart's values and the manual's Bastion sizing say what to raise. What s
 | A shard of 2 to 50 GB, read by plain HTTP | Passed through for every reader | Kept |
 | A file above `huggingface.xet_read_threshold` (50 GB), read by Xet | Passed through xorb by xorb for every reader | Kept, with `max_object_bytes` above 50 GB |
 
-A file kept from a plain `GET` answers its `HEAD` with both Xet signals, since the main installation's `200` carries them
+A file kept from a plain `GET` answers its `HEAD` with both Xet signals and `X-Linked-Etag` and `X-Linked-Size`, since the main installation's `200` carries them
 ([formats/huggingface.md](../spec/formats/huggingface.md#q-hf-132--a-files-get-carries-the-xet-signals-of-its-head) Q-HF-132). Live for
 every file above 2 GiB read through a Bastion with the defaults. What makes it real: large models read through a Bastion by many readers.

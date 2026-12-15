@@ -180,7 +180,7 @@ func TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion(t *testing.T)
 		t.Errorf("%d downloads recorded, want the reconstruction's one", n)
 	}
 
-	t.Run("R-BAS-054 a file kept from a plain GET answers its HEAD with both Xet signals", func(t *testing.T) {
+	t.Run("R-BAS-054 a file kept from a plain GET answers its HEAD with both Xet signals and the linked identity and size", func(t *testing.T) {
 		path := base + hfModel + "/resolve/main/model.safetensors"
 		if a := r.get(t, path, tok); a.Status != http.StatusOK || !bytes.Equal(a.Body, file) {
 			t.Fatalf("the plain GET: %d, %d bytes", a.Status, len(a.Body))
@@ -190,6 +190,10 @@ func TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion(t *testing.T)
 		link, ok := strings.CutSuffix(strings.TrimPrefix(head.Header.Get("Link"), "<"), `>; rel="xet-auth"`)
 		if head.Status != http.StatusOK || head.Header.Get("X-Xet-Hash") != hash || !ok || pathOf(t, link) != base+"api/models/"+hfModel+"/xet-read-token/"+hfCommit {
 			t.Fatalf("HEAD of the kept file: %d %v", head.Status, head.Header)
+		}
+		// huggingface_hub keys its cache by X-Linked-Etag and checks the download against X-Linked-Size (Q-HF-132).
+		if head.Header.Get("X-Linked-Etag") != `"`+hash+`"` || head.Header.Get("X-Linked-Size") != strconv.Itoa(len(file)) {
+			t.Fatalf("HEAD of the kept file: X-Linked-Etag %q, X-Linked-Size %q", head.Header.Get("X-Linked-Etag"), head.Header.Get("X-Linked-Size"))
 		}
 		if fw := w.front.Forwards(m, path); len(fw) != 0 {
 			t.Fatalf("the HEAD was forwarded %d times, not answered from the kept file", len(fw))

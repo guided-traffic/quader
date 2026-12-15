@@ -674,6 +674,6 @@ func (f Format) localFile(ctx context.Context, rq *formats.Request, w http.Respo
 	if !found || it.Folder {
 		return entryNotFound(commit, file)
 	}
-	cw := &commitWriter{ResponseWriter: w, commit: commit, xet: func(h http.Header) { f.writeXetSignals(rq, h, id, commit, e) }}
+	cw := &commitWriter{ResponseWriter: w, commit: commit, entry: func(h http.Header) { f.writeEntryHeaders(rq, h, id, commit, e) }}
 	return rq.Host.Items().Serve(ctx, rq, cw, it, formats.ServeStored)
 }
