@@ -15025,20 +15025,6 @@ The package screens describe a version by its oldest visible row (R-API-029); th
 version's row in another repository shows only where the list is narrowed to that repository, or in the rule's marks. Live wherever one
 version sits in several repositories and a rule marks one of them.
 
-### H-3627 · The cache cleanup leaves the rows a format derived from a removed document
-
-**Closed on 2026-12-14** by RS-28: the task drops the rows in the transaction that removes the documents, through the format's
-`DocumentRowsDropper` (Q-STOR-787); npm, Helm and Debian implement it, and kit check 34 requires it of a format that states
-`Descriptor.DocumentRows` (Q-STOR-788).
-
-Component: the task `remote-cache-cleanup` (R-STOR-045). Subject: a remote of npm (`npm_remote_packages`, `npm_remote_versions`), Helm
-(`helm_remote_entries`) or Debian (`deb_remote_*`) whose `remote.cache.unusedRetentionHours` is above 0. The task removes a document's
-metadata entry, not the rows its format parsed from it at the fill; the next fill of the document rewrites them. Live since 2026-12-14
-for every such remote; what makes it real is a package no client asks for any more: the remote's search and name lists keep finding it,
-and a request for it fetches the document again, or answers as an uncached document when the upstream no longer has it. The rows are
-bytes per version, the bulk of a cache stays the files. What would close it: a hook of the format contract that drops a document's rows
-with its entry.
-
 ### H-2810 · Properties at deploy through a registry address need the header
 
 Component: the deploy routes of npm, NuGet, OCI, Ansible Galaxy and Debian (R-STOR-009). Subject: a CI job whose client cannot send a
