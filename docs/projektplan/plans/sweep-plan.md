@@ -3,8 +3,8 @@
 > **State (2026-12-14):** SW-1, SW-2, SW-3, SW-12, SW-14 and SW-22 landed the same day, with SW-23 (a nightly's test bug);
 > SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 on 2026-12-15, then SW-7, SW-17, SW-18, SW-20, SW-21 and SW-25,
 > then SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34,
-> then SW-31, SW-35 to SW-39 and SW-41, then SW-15, SW-16, SW-29 and SW-42 to SW-45: every package of the sweep has landed. The
-> 4 follow-ups SW-40 and SW-47 to SW-49, about 3.5 builder-days, are left. Planned on the owner's order of 2026-12-14 ("Bitte starte nochmal einen Suchlauf
+> then SW-31, SW-35 to SW-39 and SW-41, then SW-15, SW-16, SW-29 and SW-42 to SW-46, then SW-40 and SW-47: every package of the
+> sweep has landed. The 2 follow-ups SW-48 and SW-49, about 1.5 builder-days, are left. Planned on the owner's order of 2026-12-14 ("Bitte starte nochmal einen Suchlauf
 > nach offenen Features und Bugs der bestehenden Komponenten"). Four read-only searchers swept the spec's promises, the platform's and
 > the formats' open gaps, and what CI, the issues and the owner's installation show; their 65 findings, verified against the code at
 > `e7aac56d2`, become 22 packages, about 39 builder-days, and three questions the owner answered the same evening ([decisions.md](../decisions.md)). A package
@@ -42,8 +42,6 @@ touch every spec page). Two packages that own the same files never run at once.
 
 | ID | Content | Closes | Files it owns | Tests: tier, data, seconds [I] | Days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| **SW-40** | Numbers stand at the end of their column with their header in every table, held by a layout check of the renders; the cleanup's words follow its unit (versions, tags, files); `all-repositories-upstream` is not cramped | SW-35, SW-37 | table styles, the trash and service-account tables, the cleanup screens' words, `web/e2e/renders/layout.ts` | the layout check in the render pass; web unit | 1 | SW-35 |
-| **SW-47** | What the call of `live_item` costs beyond its query (0.42 to 0.55 ms against 0.11 to 0.16 ms): its cause measured, a prepared statement weighed against the function, the cheaper one built | SW-44's open point | `live_item`, the download lookup's statement mode | the `querybudget` counts; a measurement written down | 1 | SW-44 |
 | **SW-48** | R-API-086's table names a PyPI remote's dependencies as the fill writes them; the format kit's check 15 gives Go, Helm and PyPI a skip reason that agrees with R-AUTHZ-034 (their README is wiki content the core gates, not a document of the protocol) | SW-15's open points | `docs/spec/api-and-ui.md` R-API-086, the three formats' `conformance_test.go` | none new | 0.5 | SW-15 |
 | **SW-49** | A virtual OCI repository's version page and its signature gate count the attachments of the version's digest from every member, also one that stores only the signature (the usual `cosign sign` with a local deploy target) | SW-46's open point | `versionSignatureReport` and `entryGate` of `internal/api/v1/signatures_views.go`, R-SIG-008, R-SIG-027, R-SIG-073 | an `ocivirtual` case extended, seconds | 1 | SW-46 |
 

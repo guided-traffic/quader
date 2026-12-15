@@ -672,8 +672,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    has landed; two packages that own the same files never at once. SW-1, SW-2, SW-3, SW-12, SW-14, SW-22 and SW-23 landed on
    2026-12-14, SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 on 2026-12-15, then SW-7, SW-17, SW-18, SW-20,
    SW-21 and SW-25, then SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34, then SW-31, SW-35 to SW-39 and
-   SW-41, then SW-15, SW-16, SW-29 and SW-42 to SW-46; built and landing with the next chain: SW-40 and SW-47; in work: SW-48, then
-   SW-49. The builders that were in work ran to their end; from here one builder at a time (the owner, 2026-12-15:
+   SW-41, then SW-15, SW-16, SW-29 and SW-42 to SW-46, then SW-40 and SW-47; in work: SW-48, then SW-49. SW-40: sizes and counts
+   stand at the end of their column in every table, held by the render check `column-side`; a column holds its declared least width
+   only up to its widest value, so the upstreams' list no longer wraps; the cleanup's words follow its unit, tags or files
+   (Q-STOR-804, Q-UI-2155; H-2173 deleted). SW-47: the item lookup of a download runs only the parts its request asks for, each
+   on a plan its connection keeps, and costs the database about half the statement time (migration 00282; Q-ARCH-1297).
+   The builders that were in work ran to their end; from here one builder at a time (the owner, 2026-12-15:
    "Vorhandenes laufen lassen dann erstmal auf 1 Builder reduzieren.").
    SW-29 and SW-44: a download asks the database once, outside a transaction and bounded by its context's deadline, for a lookup
    planned once per connection (the PL/pgSQL function `live_item`, migration 00280; Q-HA-565, Q-ARCH-1292), and the scan pressure
@@ -971,6 +975,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **SW-40's full English render pass (2026-12-15):** two Hugging Face screens failed once and passed when rerun alone: one on a
+  server `503`, one on a `hash-primary` finding at 390 px; the builder found no cause. Watched in the next full passes.
 - **Chain 27's run (f256ca921, 2026-12-15):** two jobs failed on tests the gate's areas and renders did not hold. `UI layout
   checks (screens, part 6 of 6)`: the docs shot `security-dashboard` stale, its row 211 without the "EPSS n%" the committed shot
   had there; findings of one severity stand in the order their scans wrote them, another on each machine, and only the renders'
