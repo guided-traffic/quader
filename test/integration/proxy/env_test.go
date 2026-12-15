@@ -58,6 +58,7 @@ import (
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
+	"github.com/guided-traffic/quader/internal/proxy/offline"
 	"github.com/guided-traffic/quader/internal/proxy/proxytest"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -422,6 +423,9 @@ type replicaOpts struct {
 	// outbound is called with the replica and its outbound factory before the clients are built, for a source of named
 	// proxies (R-REPO-037).
 	outbound func(*replica, *outbound.Factory)
+	// offline gives the replica the global offline switch of the database (R-REPO-031): the engine asks it and runs its upstream
+	// exchanges under its epoch, as the composition root wires it.
+	offline bool
 }
 
 // ringOf is the key ring a secret source seals under: a bearerSource's, nil for any other.
@@ -448,6 +452,7 @@ type replica struct {
 	vkReg   *prometheus.Registry
 	inv     *invalidation.Set
 	invSvc  *invalidation.Service
+	offline *offline.Switch
 	engine  *proxy.Engine
 	signals *cluster.Signals
 	rec     *recorder
@@ -498,6 +503,12 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	if r.inv != nil {
 		if err := r.inv.Start(ctx); err != nil {
 			t.Fatalf("invalidation set: %v", err)
+		}
+	}
+	if o.offline {
+		r.offline = offline.New(offline.Options{DB: r.db, Changes: r.changes, Audit: r.rec, Caches: r.caches, Log: quiet})
+		if err := r.offline.Start(ctx); err != nil {
+			t.Fatalf("offline switch: %v", err)
 		}
 	}
 
@@ -575,6 +586,9 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	if r.inv != nil {
 		po.Invalid = r.inv
 	}
+	if r.offline != nil {
+		po.GlobalOffline, po.OfflineCut = r.offline.On, r.offline.Cut
+	}
 	if o.signals {
 		if r.signals, err = cluster.NewSignals(cluster.SignalsOptions{Bus: r.vk, Config: clu, Log: quiet, Metrics: r.reg}); err != nil {
 			t.Fatal(err)
@@ -605,6 +619,9 @@ func (r *replica) stop() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		_ = r.inv.Stop(ctx)
 		cancel()
+	}
+	if r.offline != nil {
+		_ = r.offline.Stop(context.Background())
 	}
 	if r.changes != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

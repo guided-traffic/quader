@@ -7791,7 +7791,8 @@ remote request, in the mirror engine and in the upstream test.
 
 **Consequences.** One migration, no new change area and no new role step. The repository state of `upstream_state` ignores the
 switch's notes. A replica follows within the change log's poll; a failing reload keeps its last state, warned in its log. A fetch
-already sent completes (H-3573), and the installation's other outbound clients are not stopped (H-3574).
+already sent is cut at the replica's epoch since 2026-12-15 ([Q-REPO-606](spec/repositories-and-proxy.md#q-repo-606--the-switch-cuts-the-fetches-running-on-a-replica-at-its-epoch-there)),
+and the installation's other outbound clients are not stopped (H-3574).
 
 **Alternatives considered.** A row read on every remote request: a database round trip on the hot path. A Valkey key: R-REPO-031
 forbids a bound that depends on Valkey. A change area of its own: a migration of `cluster_epoch` for a row that `upstream_state`
@@ -17734,10 +17735,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-307 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+308 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 307 questions</summary>
+<summary>Q-REPO: 308 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18048,6 +18049,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-603](spec/repositories-and-proxy.md#q-repo-603--r-ops-022-is-merged-into-r-repo-016-and-only-a-repository-with-an-index-of-its-own-is-reindexed) | R-OPS-022 is merged into R-REPO-016, and only a repository with an index of its own is reindexed | Decided by the development agent on 2026-12-15 (sweep package SW-18) | (a) R-REPO-016 stands, R-OPS-022's promises go; a remote and a virtual repository answer `400 not_applicable`, except a virtual Debian one, whose index is built by a job | [ADR-584](#adr-584--a-reindex-is-offered-only-where-a-repository-keeps-an-index-of-its-own) |
 | [Q-REPO-604](spec/repositories-and-proxy.md#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window) | A client's take-over of a background fetch opens no yield window | Decided by the development agent on 2026-12-15 (package SW-51) | (b) No take-over opens a window, only a client that waits for a slot | [ADR-618](#adr-618--a-clients-take-over-of-a-background-fetch-opens-no-yield-window) |
 | [Q-REPO-605](spec/repositories-and-proxy.md#q-repo-605--a-body-a-remote-delivers-without-storing-it-is-a-download-of-the-audit-trail) | A body a remote delivers without storing it is a download of the audit trail | Decided by the development agent on 2026-12-15 (package LO-42) | (a) The engine hands every body its client received whole to `Request.Streamed`, stored or not; the host records an unstored one as `artifact.downloaded` with its path, `sha256` and `size`, and counts it on no item | — |
+| [Q-REPO-606](spec/repositories-and-proxy.md#q-repo-606--the-switch-cuts-the-fetches-running-on-a-replica-at-its-epoch-there) | The switch cuts the fetches running on a replica at its epoch there | Decided by the development agent on 2026-12-15 (package LO-81) | (a) Each replica's switch holds an epoch, a context that ends when the switch takes hold there; every upstream exchange of the engine runs under the epoch it took at its first request, and a fill's transaction refuses to commit once it has ended | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
 
 </details>
 

@@ -94,6 +94,15 @@ func (a *App) globalOffline(in infra) func() bool {
 	return in.offline.On
 }
 
+// offlineCut is proxy.Options.OfflineCut: the epoch of the runtime switch on this replica, which ends the upstream exchanges running
+// when the switch takes hold (Q-REPO-606). A replica built without the switch has none; its configuration's key never changes.
+func (a *App) offlineCut(in infra) func() context.Context {
+	if in.offline == nil {
+		return nil
+	}
+	return in.offline.Cut
+}
+
 // offlineForMaintenance is proxy.Options.GlobalOffline: the global offline mode (globalOffline), or read-only maintenance mode with
 // cache filling switched off (R-OPS-024: "remote repositories serve only what they already cache, as in global offline mode").
 func (a *App) offlineForMaintenance(in infra) func() bool {

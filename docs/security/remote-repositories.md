@@ -241,13 +241,17 @@ and `proxy.tls_untrusted`, at most once a minute per repository, kind and host (
   the holder of `settings:write`, never by a CI token, also in read-only maintenance; each replica holds it in memory and reads it again
   on the note its change writes into the PostgreSQL change log, so it holds within the poll also without Valkey. Switching it on is
   journaled and comes back after a restore ([backup-and-restore.md](backup-and-restore.md)); the mirror engine and the upstream test
-  stop with it.
+  stop with it. It also cuts what runs: the moment a replica puts it in force, every upstream exchange running there ends and a fill
+  that has not committed stores nothing (`Switch.Cut`, `fetcher.cutOff`,
+  [Q-REPO-606](../spec/repositories-and-proxy.md#q-repo-606--the-switch-cuts-the-fetches-running-on-a-replica-at-its-epoch-there));
+  another replica gets there within its poll, and what it receives in that second may still be stored.
 
 ```mermaid
 flowchart LR
   K["proxy.global_offline (configuration)"] --> On{"global offline"}
   S["proxy_offline_switch (runtime, PUT with If-Match)"] --> On
   On --> E["proxy engine: cache or 404 not_cached_offline"]
+  On --> C["running fetches: cut, nothing stored"]
   On --> M["mirror engine: pass ends offline"]
   On --> T["upstream test: offline, nothing sent"]
 ```
@@ -383,7 +387,6 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-613](#h-613--one-upstream-can-evict-the-tokens-of-other-repositories-from-a-replicas-cache): the token cache is shared, with no cap per repository.
 - [H-970](#h-970--a-presets-credential-host-is-fixed-in-the-repository-when-it-is-created): a preset's credential host is copied into a repository when it is created, and a later correction of the preset does not reach it.
 - [H-569](backup-and-restore.md#h-569--upstream-storage-and-format-settings-of-a-repository-come-back-with-a-restore): a restore brings back the upstream URL, the credential's hosts, the integrity settings and the offline mode of the restore point.
-- [H-3573](#h-3573--a-fetch-already-running-when-the-offline-switch-turns-on-completes): a fetch that is already running when the global offline switch turns on completes.
 - [H-3574](#h-3574--the-offline-switch-stops-the-remotes-not-the-installations-other-outbound-clients): the global offline switch stops the remotes, not the installation's other outbound clients.
 - [H-3610](malware-scanning.md#h-3610--an-artifact-passed-through-is-never-scanned): an artifact passed through is never scanned.
 - [H-3611](#h-3611--a-remote-that-passes-through-sends-the-upstream-one-request-per-download): a remote that passes through sends the upstream one request per download.
@@ -507,18 +510,6 @@ own request; when the remote's `url` names a remote of that installation, it ans
 request joined to the flight gets, and the circuit counts it as a failure of that path, once until a success (Q-REPO-498): opening the
 circuit takes `failureThreshold` distinct paths, as for any caller who may populate. A caller who sends the mark of the installation it
 calls only has its own fetch refused, before it joins a flight. The caller gains no read and no write.
-
-### H-3573 · A fetch already running when the offline switch turns on completes
-
-Component: the offline check of the proxy engine ([engine.go](../../internal/proxy/engine.go) `offline`) and of the mirror engine
-([pass.go](../../internal/mirror/pass.go)), asked when a request or a pass decides to fetch.
-
-Subject: the upstream an operator cuts off in an incident, and the content stored from it.
-
-Live today. The switch is read when a request decides; a fetch, a metadata refresh or a mirror's item already sent finishes and
-stores what it receives, and a replica follows only within the change log's poll (`cluster.epoch_poll_interval`, 1 s by default).
-What makes it real: a compromised upstream that answers a request sent in the second before the switch took hold. The integrity
-checks of the page still apply to that answer; the operator removes what was stored with the cache's invalidation.
 
 ### H-3574 · The offline switch stops the remotes, not the installation's other outbound clients
 

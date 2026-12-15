@@ -41,7 +41,14 @@ func (e *Engine) Exchange(ctx context.Context, rem Remote, req *http.Request, ca
 	}
 	// The exchange client has no overall timeout and no stall bound: a caller whose context has no deadline gets the longest
 	// bound a format sets, so a provider that stops answering cannot hold the request for good (Q-NPM-78).
-	ctx, cancel := boundExchange(ctx, upstream.ExchangeHeaderTimeout)
+	// The epoch of the global offline switch ends the exchange and its body wherever they are (Q-REPO-606).
+	cut := e.o.OfflineCut()
+	if cut.Err() != nil {
+		return nil, ErrOffline
+	}
+	ctx, cancelCut := underCut(ctx, cut)
+	ctx, cancelBound := boundExchange(ctx, upstream.ExchangeHeaderTimeout)
+	cancel := func() { cancelBound(); cancelCut() }
 	// No flight: flight_role stays empty in the upstream log record (Q-REPO-92).
 	rctx := outbound.WithCall(ctx, outbound.Call{OnBehalfOf: caller.Principal, Repo: rem.Repo.Name.String(), Attempt: 1})
 	out := req.Clone(rctx)
@@ -51,12 +58,22 @@ func (e *Engine) Exchange(ctx context.Context, rem Remote, req *http.Request, ca
 	if err != nil {
 		cancel()
 		e.m.request(rem.Repo.Name.String(), 0)
+		if cut.Err() != nil {
+			return nil, ErrOffline
+		}
 		return nil, e.exchangeFailure(ctx, rem, out, caller, err)
 	}
 	e.m.request(rem.Repo.Name.String(), resp.StatusCode)
 	e.m.upstreamDur.WithLabelValues(rem.Repo.Name.String()).Observe(time.Since(start).Seconds())
 	resp.Body = &cancelOnClose{ReadCloser: resp.Body, cancel: cancel} // the bound runs until the caller has read the body
 	return resp, nil
+}
+
+// underCut is ctx ended also by the epoch of the global offline switch (Q-REPO-606); the returned cancel releases both.
+func underCut(ctx, cut context.Context) (context.Context, context.CancelFunc) {
+	c, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(cut, cancel)
+	return c, func() { stop(); cancel() }
 }
 
 // boundExchange gives a context without a deadline the bound and leaves one that has a deadline as it is.

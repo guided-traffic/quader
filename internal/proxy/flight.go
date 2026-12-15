@@ -327,9 +327,10 @@ func (e *Engine) quiesced(res flightResult) flightResult {
 }
 
 // repeatable reports whether a flight's failure is one that a background fill may try again with a fetch of its own: any failure
-// but a negative answer, an unrepaired item and the shutdown (nothing is started under a cancelled engine).
+// but a negative answer, an unrepaired item, the shutdown (nothing is started under a cancelled engine) and the cut of the global
+// offline switch (nothing is sent while it is on).
 func repeatable(res flightResult) bool {
-	return res.err != nil && !res.negative && !errors.Is(res.err, errUnrepaired) && !isShuttingDown(res.err)
+	return res.err != nil && !res.negative && !errors.Is(res.err, errUnrepaired) && !isShuttingDown(res.err) && !isOfflineCut(res.err)
 }
 
 // isShuttingDown reports whether err is the shutdown's answer: a fetch is not repeated under a cancelled engine.

@@ -132,8 +132,12 @@ type Options struct {
 	// configuration's key or the runtime switch (offline.Switch.On), or read-only
 	// maintenance without cache filling (R-OPS-024); nil reads proxy.global_offline.
 	GlobalOffline func() bool
-	Audit         audit.Recorder
-	Config        config.Proxy
+	// OfflineCut is the epoch of the global offline switch on this replica (offline.Switch.Cut): a context that ends when the switch
+	// takes hold here. Every upstream exchange of a fetch runs under it and ends then, and a fill that sees it ended stores nothing
+	// (R-REPO-031, Q-REPO-606). Nil never ends.
+	OfflineCut func() context.Context
+	Audit      audit.Recorder
+	Config     config.Proxy
 	// Enforce applies the download policy of the vulnerability scanning (R-VULN-015): the lookup of a stored artifact
 	// reads its block with the repository's policy, and a miss of a version is evaluated before the fetch. Nil is a
 	// replica that has not wired the scanning.
@@ -256,6 +260,9 @@ func newEngine(o Options, readOnly bool) (*Engine, error) {
 	if o.GlobalOffline == nil {
 		off := o.Config.GlobalOffline
 		o.GlobalOffline = func() bool { return off }
+	}
+	if o.OfflineCut == nil {
+		o.OfflineCut = context.Background
 	}
 	if o.Now == nil {
 		o.Now = time.Now
@@ -445,6 +452,21 @@ func offlineMiss(rem Remote) error {
 	return errs.E(errs.NotFound, errs.CodeNotCachedOffline,
 		rem.Repo.Name.String()+" is offline and the item is not in its cache.")
 }
+
+// errOfflineCut is the cause of a fetch the global offline switch cut (Q-REPO-606): its upstream exchange ended when the switch took
+// hold, or its fill saw the switch on before it committed.
+var errOfflineCut = errors.New("proxy: the global offline switch cut the fetch")
+
+// offlineCut is the answer of a fetch the global offline switch cut: what a request that came after the switch gets, 404
+// not_cached_offline, and a stored copy of a document where there is one (metadataAnswer). Nothing of it reaches the circuit or the
+// negative cache.
+func offlineCut(rem Remote) error {
+	return errs.E(errs.NotFound, errs.CodeNotCachedOffline,
+		rem.Repo.Name.String()+" went offline while the item was fetched; it is not in its cache.", errs.WithCause(errOfflineCut))
+}
+
+// isOfflineCut reports whether err is the answer of a fetch the global offline switch cut.
+func isOfflineCut(err error) bool { return errors.Is(err, errOfflineCut) }
 
 func assumedOffline(retry time.Duration) *errs.Error {
 	return errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline,

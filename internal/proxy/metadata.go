@@ -248,6 +248,10 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 		return nil, withStatus(st.budget, CacheStatus{})
 	case res.own != nil:
 		return nil, res.own // a background request's own outcome: pre-empted, the circuit is open, the spool is busy, rate-limited
+	case isOfflineCut(res.err) && held.found:
+		// The global offline switch cut the refresh: the stored copy answers, as it answers every request after the switch (step 6).
+		e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
+		return held.doc(servedStale()), nil
 	case res.err != nil:
 		if held.found && e.mayServeStale(rem, held.en) {
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
@@ -398,6 +402,9 @@ func (f *fetcher) notModified(ctx context.Context, resp *http.Response) flightRe
 	ttl := int64(rem.Settings.Cache.MetadataTTLSeconds)
 	var renewed bool
 	err := e.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+		if f.cutOff() {
+			return errOfflineCut // the answer came before the switch, its renewal would commit after it (Q-REPO-606)
+		}
 		qs, err := queries(tx)
 		if err != nil {
 			return err
@@ -522,6 +529,8 @@ func (f *fetcher) unstoredDocument(sp *items.Spooled, resp *http.Response) fligh
 func (f *fetcher) bodyFailure(ctx context.Context, err error, idle *atomic.Bool) flightResult {
 	rem := f.rq.Remote
 	switch {
+	case f.cutOff():
+		return flightResult{err: f.cutAnswer()} // the switch ended the transfer (Q-REPO-606)
 	case errors.Is(err, errTooLargeBody):
 		return flightResult{err: tooLarge(rem)}
 	case errors.Is(err, blob.ErrBeyondSpool):
@@ -554,6 +563,9 @@ func (f *fetcher) fillLink(resp *http.Response, sp *items.Spooled, prepared Prep
 	rem := rq.Remote
 	return func(ctx context.Context, tx meta.Tx) error {
 		*out = fillOutcome{}
+		if f.cutOff() {
+			return errOfflineCut // the global offline switch took hold since the fetch was sent: nothing is stored (Q-REPO-606)
+		}
 		qs, err := queries(tx)
 		if err != nil {
 			return err

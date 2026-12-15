@@ -1,7 +1,9 @@
 package offline
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +36,40 @@ func TestR_REPO_031_EitherSwitchPutsEveryRemoteOffline(t *testing.T) {
 	var none *Switch
 	if none.On() || none.Configured() {
 		t.Error("a nil switch is on")
+	}
+}
+
+// TestR_REPO_031_TheSwitchsEpochEndsWhenItTakesHold: the epoch a fetch runs under ends, with ErrSwitchedOn, the moment the switch takes
+// hold on the replica; one taken while it is on has ended already, and switching off begins a new one that a later switch-on ends
+// again. Under the configuration's key no epoch is live; a nil switch's never ends (Q-REPO-606).
+func TestR_REPO_031_TheSwitchsEpochEndsWhenItTakesHold(t *testing.T) {
+	s := New(Options{})
+	first := s.Cut()
+	if first.Err() != nil {
+		t.Fatal("the epoch of a switch that is off has ended")
+	}
+	s.apply(true)
+	if !errors.Is(context.Cause(first), ErrSwitchedOn) || !errors.Is(context.Cause(s.Cut()), ErrSwitchedOn) {
+		t.Fatalf("after switching on: the running epoch ends with %v, a new one with %v", context.Cause(first), context.Cause(s.Cut()))
+	}
+	s.apply(true) // a reload that finds the switch on changes nothing
+	s.apply(false)
+	second := s.Cut()
+	if second.Err() != nil || second == first {
+		t.Fatal("switching off did not begin a new epoch")
+	}
+	s.apply(true)
+	if second.Err() == nil {
+		t.Fatal("switching on again did not end the second epoch")
+	}
+	configured := New(Options{Configured: true})
+	configured.apply(false)
+	if configured.Cut().Err() == nil {
+		t.Error("an epoch is live under proxy.global_offline")
+	}
+	var none *Switch
+	if none.Cut().Err() != nil || none.Cut().Done() != nil {
+		t.Error("a nil switch's epoch ends")
 	}
 }
 

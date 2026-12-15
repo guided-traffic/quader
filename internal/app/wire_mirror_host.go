@@ -226,7 +226,7 @@ func (b *mirrorHostBuilder) buildEngine() error {
 			Replicas: nil,
 			Audit:    b.in.rec, Config: backgroundProxyConfig(a.cfg.Proxy), Enforce: b.vz.enforcer, SafetyTTL: a.cfg.Cache.SnapshotSafetyTTL,
 			Metrics: a.tele.metrics.Registry(), Log: a.log.With("component", "proxy"),
-			GlobalOffline: a.offlineForMaintenance(b.in),
+			GlobalOffline: a.offlineForMaintenance(b.in), OfflineCut: a.offlineCut(b.in),
 			// The role api built the read-only view of the remote members first; the engine shares its caches, which a process registers
 			// once (remote-curation.md Q-CUR-163).
 			View: part[virtualEngineArea](a.parts).view,

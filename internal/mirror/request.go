@@ -40,6 +40,14 @@ func (p *pass) call(ctx context.Context, fn func(context.Context) error) error {
 			p.th.abandoned(tk)
 			return ctx.Err()
 		}
+		if p.offline() {
+			// The repository or the installation went offline while the request ran: the global offline switch cuts a request where it
+			// is (repositories-and-proxy.md Q-REPO-606), so its failure is no failure of the item; the attempt ends offline and the
+			// package stays pending (R-REPO-053).
+			p.th.abandoned(tk)
+			p.setHalt(haltOffline, nil)
+			return errHalted
+		}
 		var wait *WaitError
 		switch {
 		case errors.Is(err, ErrPreempted):

@@ -348,6 +348,9 @@ func (f *fetcher) queryBody(ctx context.Context, rq QueryRequest, resp *http.Res
 	case err != nil:
 		return nil, f.transportFailure(ctx, err, idle.Load()).err
 	}
+	if f.cutOff() {
+		return nil, ErrOffline // the global offline switch took hold during the transfer: the answer is not kept (Q-REPO-606)
+	}
 	f.e.qcircuit.success(rem)
 	now := f.e.now()
 	return &queryEntry{

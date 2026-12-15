@@ -3901,11 +3901,12 @@ Acceptance criteria:
 Priority: **P1** · Covers: RMT-031
 
 Built: the configuration key, and the runtime switch with its table, its API and the section **Offline** of Settings › Storage
-(package RS-2, [api-and-ui.md](api-and-ui.md) R-UI-034). Code: [internal/proxy/offline](../../internal/proxy/offline/),
-[system_proxy_offline_api.go](../../internal/api/v1/system_proxy_offline_api.go), `globalOffline` of
-[wire_keys.go](../../internal/app/wire_keys.go), which the proxy engine, the mirror engine and the upstream test ask
-([Q-REPO-577](#q-repo-577--every-replica-holds-the-switch-in-memory-and-follows-upstream_state),
-[Q-REPO-578](#q-repo-578--switching-on-is-journaled-switching-off-is-not), [Q-API-551](api-and-ui.md#q-api-551--the-offline-switch-answers-its-own-state-and-the-configurations-apart)).
+(package RS-2, [api-and-ui.md](api-and-ui.md) R-UI-034); the cut of the fetches already running (package LO-81). Code:
+[internal/proxy/offline](../../internal/proxy/offline/), [system_proxy_offline_api.go](../../internal/api/v1/system_proxy_offline_api.go),
+`globalOffline` and `offlineCut` of [wire_keys.go](../../internal/app/wire_keys.go), which the proxy engine, the mirror engine and the
+upstream test ask ([Q-REPO-577](#q-repo-577--every-replica-holds-the-switch-in-memory-and-follows-upstream_state),
+[Q-REPO-578](#q-repo-578--switching-on-is-journaled-switching-off-is-not), [Q-API-551](api-and-ui.md#q-api-551--the-offline-switch-answers-its-own-state-and-the-configurations-apart),
+[Q-REPO-606](#q-repo-606--the-switch-cuts-the-fetches-running-on-a-replica-at-its-epoch-there)).
 
 ```mermaid
 sequenceDiagram
@@ -3918,6 +3919,7 @@ sequenceDiagram
   R1-->>A: 200, new ETag
   R2->>PG: change-log poll (cluster.epoch_poll_interval)
   R2->>PG: read proxy_offline_switch
+  Note over R2: the epoch: every running upstream exchange ends, an uncommitted fill stores nothing
   Note over R2: every remote answers from its cache or 404 not_cached_offline
 ```
 
@@ -3935,6 +3937,14 @@ sequenceDiagram
   incident cannot end the new one unnoticed. To turn the switch on in an incident without a
   preceding `GET`, a script sends `If-Match: *`, the explicit blind write; the UI never does
   (R-UI-042).
+- The switch cuts what already runs ([Q-REPO-606](#q-repo-606--the-switch-cuts-the-fetches-running-on-a-replica-at-its-epoch-there)).
+  The moment a replica puts it in force is the switch's epoch there: every upstream exchange of a remote running on that replica
+  ends (a fetch, a metadata refresh, a mirror's item or discovery request, a pass-through query, a format's exchange), and a fill that
+  has not committed stores nothing (no item, entry, renewal, negative entry or gone mark); a fill committed before stays. A client
+  that waited gets what a request after the switch gets: a stored document as stale, else `404 not_cached_offline`; a download
+  whose status line is out is aborted (R-REPO-041). A mirror's pass ends `offline` and keeps the item's package without a failure.
+  The writing replica's epoch is its commit; every other replica's is its read of the note, within the change log's poll
+  (`cluster.epoch_poll_interval`, 1 s by default), and what it receives within that second may still be stored.
 
 | Method and path | Body | Response | Permission |
 |---|---|---|---|
@@ -3977,7 +3987,9 @@ Acceptance criteria:
   current `If-Match` returns 409 `offline_by_configuration`.
 
 The first two are `TestR_REPO_031_TheRuntimeSwitchStopsEveryReplicaWithinThePoll` (integration, two replicas of a generic remote,
-the integration stack's Valkey running); the third `TestR_REPO_031_TheConfigurationWins` (unit).
+the integration stack's Valkey running); the third `TestR_REPO_031_TheConfigurationWins` (unit). The cut of a running fetch is
+`TestR_REPO_031_TheOfflineSwitchCutsTheFetchesAlreadyRunning` (unit), `TestR_REPO_031_TheSwitchCutsAFetchRunningOnAnotherReplica`
+(integration, area `proxy`) and, for a mirror's item, `TestR_REPO_031_AnItemTheSwitchCutsEndsThePassOfflineWithoutAFailure` (unit).
 
 ### R-REPO-032 · Cache view and cached content
 Priority: **MVP** · Covers: RMT-003
@@ -6231,9 +6243,9 @@ MVP and P1 entries of the covered catalog pages that this page does not specify:
   (R-REPO-041). TLS verification cannot be switched off per repository (R-REPO-035).
 - **Cache poisoning through `Host`:** rewriting uses the configured base URLs at serve time
   (R-REPO-043).
-- **Kill switch:** the global offline switch stops the upstream traffic of every remote repository and mirror within seconds
-  (R-REPO-031), also while Valkey is unavailable, because it travels through the PostgreSQL change log. The installation's other
-  outbound clients are not stopped
+- **Kill switch:** the global offline switch stops the upstream traffic of every remote repository and mirror within seconds, the
+  fetches already running included (R-REPO-031), also while Valkey is unavailable, because it travels through the PostgreSQL change
+  log. The installation's other outbound clients are not stopped
   ([H-3574](../security/remote-repositories.md#h-3574--the-offline-switch-stops-the-remotes-not-the-installations-other-outbound-clients)).
 - **Valkey grants nothing on this page.** The proxy reads negative entries and flight locks from
   Valkey. A negative entry can only make a remote path answer 404, and a flight lock can only delay
@@ -13146,6 +13158,28 @@ audit trail, with `audit.record_downloads` on, only in the request log ([Q-REPO-
 **Choice:** (a). A body cut before its end (a refusal of the gate, a digest mismatch, a client gone) is no download, as for a stored one.
 **Applied in the spec:** R-REPO-044, [operations-and-observability.md](operations-and-observability.md) R-OPS-015 and its table of
 events, [bastion.md](bastion.md) H-1290.
+
+### Q-REPO-606 · The switch cuts the fetches running on a replica at its epoch there
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-81) — selected from the options below; it stands until the
+owner objects. Closes H-3573 of [remote-repositories.md](../security/remote-repositories.md). Built: `Switch.Cut` of
+[offline.go](../../internal/proxy/offline/offline.go), `Options.OfflineCut` of [engine.go](../../internal/proxy/engine.go), `epoch`,
+`cutOff` and `uncut` of [fetch.go](../../internal/proxy/fetch.go), the refusal in the fill's transactions (`entryWriter`, `fillLink`,
+`notModified`), `call` of [request.go](../../internal/mirror/request.go). Tests: `TestR_REPO_031_TheOfflineSwitchCutsTheFetchesAlreadyRunning`,
+`TestR_REPO_031_TheSwitchsEpochEndsWhenItTakesHold`, `TestR_REPO_031_AnItemTheSwitchCutsEndsThePassOfflineWithoutAFailure` (unit),
+`TestR_REPO_031_TheSwitchCutsAFetchRunningOnAnotherReplica` (integration).
+
+Context: the switch was read when a request decided to fetch. A fetch, a refresh or a mirror's item already sent finished and stored
+what it received, so an operator who cut a compromised upstream kept the answers it sent in the second before (H-3573).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Each replica's switch holds an epoch, a context that ends when the switch takes hold there; every upstream exchange of the engine runs under the epoch it took at its first request, and a fill's transaction refuses to commit once it has ended (chosen) | One context per replica, no statement on the fill path | A transfer ends at once, freeing its slot and the connection; nothing received after the epoch is stored | Another replica's epoch is its read of the note: what it receives within its poll may be stored |
+| (b) (a), and every fill's transaction reads the switch's row | One statement more in every fill | Nothing received after the commit is stored on any replica | A statement in every fill of every replica for the one second of the poll; the transfer on another replica still ends only at its note |
+| (c) The commit asks the switch, the transfer is left alone | One check per commit | Nothing stored after the switch on this replica | The transfer runs to its end, holding its slot and its connection to an upstream the operator cut |
+
+**Choice:** (a). The fetch the cut ends answers as a request after the switch does: its failure is the cut's, so nothing reaches the circuit
+or the negative cache and a background fill does not repeat it. **Applied in the spec:** R-REPO-031.
 
 ## What this does not cover
 

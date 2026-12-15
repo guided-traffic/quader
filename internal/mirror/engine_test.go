@@ -661,6 +661,49 @@ func TestR_REPO_053_OfflineEndsThePassWithoutAFailure(t *testing.T) {
 	mustEqual(t, "online again", fmt.Sprint(res.get("outcome")), "complete")
 }
 
+// R-REPO-031 (Q-REPO-606): the global offline switch cuts a pass's item while its fetch runs. The item's error is the cut's, not the
+// upstream's: the attempt ends offline, the package stays pending with no attempt counted and no item failed, and the pass goes on once
+// the switch is off. Unit tier, milliseconds, no data.
+func TestR_REPO_031_AnItemTheSwitchCutsEndsThePassOfflineWithoutAFailure(t *testing.T) {
+	g := newRig(t, nil, "")
+	g.names("a")
+	g.plan("a", "1.0.0")
+	off, fills := false, 0
+	g.host.fill = func(discover.Item, int) (FillResult, error) {
+		if fills++; fills > 1 {
+			return FillResult{Bytes: 100}, nil
+		}
+		off = true // the switch takes hold while the item's fetch runs, which ends with the cut's answer
+		return FillResult{}, errors.New("it/npm-mirror went offline while the item was fetched; it is not in its cache")
+	}
+	e, err := New(Options{
+		Share: testShare, Store: g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: "holder-a",
+		Clock: g.clock, Jitter: fixedJitter(0.5), GlobalOffline: func() bool { return off },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := g.runAs(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustEqual(t, "outcome", fmt.Sprint(res.get("outcome")), "offline")
+	mustEqual(t, "items failed", g.item(ResultFailed), 0.0)
+	mustEqual(t, "failures", g.store.state(rigRepoID).ConsecutiveFailures, 0)
+	g.store.mu.Lock()
+	p, pending := g.store.pending[rigRepoID]["a"]
+	g.store.mu.Unlock()
+	if !pending || p.attempts != 0 || p.lastError != "" {
+		t.Fatalf("the cut package: pending %v, %+v; want it kept without an attempt", pending, p)
+	}
+	off = false
+	g.clock.advance(10 * time.Minute)
+	if res, err = g.runAs(e); err != nil {
+		t.Fatal(err)
+	}
+	mustEqual(t, "online again", fmt.Sprint(res.get("outcome")), "complete")
+}
+
 // R-REPO-053 and Q-ARCH-287: every write of a pass is conditional on the fence; a write that matches no row stops the job at
 // once without writing; the next job takes over and ends the pass from the pending names, and a late write under the old fence
 // changes no row.

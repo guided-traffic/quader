@@ -753,6 +753,9 @@ func (f *fetcher) entryWriter(en entryFacts, changed *[32]byte) func(context.Con
 	e, rq := f.e, f.rq
 	rem := rq.Remote
 	return func(ctx context.Context, tx meta.Tx, ref items.Ref) error {
+		if f.cutOff() {
+			return errOfflineCut // the global offline switch took hold since the fetch was sent: nothing is stored (Q-REPO-606)
+		}
 		qs, err := queries(tx)
 		if err != nil {
 			return err

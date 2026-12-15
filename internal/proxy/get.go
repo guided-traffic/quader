@@ -109,8 +109,13 @@ func (e *Engine) Get(ctx context.Context, g Get) (*GetResult, error) {
 
 func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror bool, slotWait time.Duration) (*GetResult, error) {
 	rem := g.Remote
+	// The epoch of the global offline switch ends the request and its body wherever they are (Q-REPO-606).
+	cut := e.o.OfflineCut()
+	if cut.Err() != nil {
+		return nil, offlineCut(rem)
+	}
 	// Only a mirror host carries the mark: the credential policy of the client decides for every other host.
-	rctx, rcancel := context.WithCancel(ctx)
+	rctx, rcancel := underCut(ctx, cut)
 	defer rcancel()
 	if viaMirror {
 		rctx = outbound.WithSameHostRedirects(outbound.WithoutCredentials(rctx))
@@ -130,7 +135,7 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 	req.Header.Set("Accept-Encoding", "identity")
 	f := &fetcher{
 		e: e, rq: Request{Remote: rem, Path: g.URL.Path, Priority: PriorityBackground, JobID: g.JobID}, st: &reqState{role: roleMirror},
-		fl: &flight{done: make(chan struct{})}, cl: cl, target: g.URL,
+		fl: &flight{done: make(chan struct{})}, cl: cl, target: g.URL, cut: cut,
 	}
 	start := time.Now()
 	// The handshake of a format (R-REPO-033, Q-OCI-82) is run for a request to the upstream's own hosts: a mirror host never
@@ -204,6 +209,8 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 		return nil, tooLarge(rem)
 	case err != nil:
 		return nil, f.transportFailure(ctx, err, idle.Load()).err
+	case f.cutOff():
+		return nil, offlineCut(rem) // the switch took hold during the transfer: the pass plans nothing from what arrived (Q-REPO-606)
 	}
 	if rl, ok := upstream.RateLimitOf(resp.StatusCode, resp.Header, data[:min(len(data), upstream.SlowDownSniffBytes)], e.now()); ok {
 		rl.Address, rl.Body = answeredAddress(resp, g.URL), data[:min(len(data), excerptBytes)]

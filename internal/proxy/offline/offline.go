@@ -7,6 +7,9 @@
 // ask [Switch.On] per request, which reads memory. A change commits with a note in the change area upstream_state, so every replica
 // reads the row again within the propagation bound of R-ARCH-018 (2 s), through PostgreSQL's change log when Valkey is stopped; a
 // replica also reads it once a minute in case a note is lost.
+//
+// The moment a replica puts the switch in force is its epoch: [Switch.Cut] ends then, and with it every upstream exchange the remote
+// engine runs under it, so a fetch already sent stores nothing that arrives afterwards (Q-REPO-606).
 package offline
 
 import (
@@ -94,11 +97,19 @@ type State struct {
 	ChangedBy string
 }
 
+// ErrSwitchedOn is the cause with which [Switch.Cut] ends: the global offline mode took hold on this replica.
+var ErrSwitchedOn = errors.New("the global offline switch turned on")
+
 // Switch is the store of the runtime switch and the replica's copy of it.
 type Switch struct {
 	o    Options
 	on   atomic.Bool
 	kick chan struct{}
+
+	// emu orders a change of on with the epoch: Cut never hands out a live epoch while the switch is on.
+	emu      sync.Mutex
+	epoch    context.Context
+	endEpoch context.CancelCauseFunc
 
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -113,6 +124,10 @@ func New(o Options) *Switch {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
 	s := &Switch{o: o, kick: make(chan struct{}, 1)}
+	s.epoch, s.endEpoch = context.WithCancelCause(context.Background())
+	if o.Configured {
+		s.endEpoch(ErrSwitchedOn) // the key holds for the replica's life: no epoch of it is ever live
+	}
 	if o.Caches != nil {
 		cache.Register(o.Caches, CacheName, cache.Options[struct{}, struct{}]{
 			MaxEntries: 1, SafetyTTL: Reload, Areas: []string{cluster.AreaUpstreamState},
@@ -131,6 +146,18 @@ func New(o Options) *Switch {
 // switch is off.
 func (s *Switch) On() bool {
 	return s != nil && (s.o.Configured || s.on.Load())
+}
+
+// Cut is the epoch of the mode as this replica holds it: a context that ends, with the cause [ErrSwitchedOn], at the moment the
+// switch next takes hold here, and that has ended already while the mode is on. An upstream exchange that runs under it ends at that
+// moment, and a fill that sees it ended stores nothing (Q-REPO-606). A nil switch's never ends.
+func (s *Switch) Cut() context.Context {
+	if s == nil {
+		return context.Background()
+	}
+	s.emu.Lock()
+	defer s.emu.Unlock()
+	return s.epoch
 }
 
 // Configured reports proxy.global_offline of this replica's configuration.
@@ -199,9 +226,20 @@ func (s *Switch) load(ctx context.Context) error {
 	return nil
 }
 
-// apply puts the runtime switch in force on this replica and logs a transition.
+// apply puts the runtime switch in force on this replica and logs a transition. Turning on ends the epoch, and with it the exchanges
+// that run under it; turning off begins a new one, unless the configuration's key holds.
 func (s *Switch) apply(enabled bool) {
-	if s.on.Swap(enabled) == enabled {
+	s.emu.Lock()
+	changed := s.on.Swap(enabled) != enabled
+	switch {
+	case !changed, s.o.Configured:
+	case enabled:
+		s.endEpoch(ErrSwitchedOn)
+	default:
+		s.epoch, s.endEpoch = context.WithCancelCause(context.Background())
+	}
+	s.emu.Unlock()
+	if !changed {
 		return
 	}
 	if enabled {

@@ -101,6 +101,39 @@ type fetcher struct {
 	// admitted is the upstream request step 9a admitted for the fetch, given back when the fetch then sends nothing (nil for a
 	// background request).
 	admitted *limits.Fetch
+	// cut is the epoch of the global offline switch the fetch's upstream exchanges run under, taken when it sends its first request;
+	// nil before (Q-REPO-606).
+	cut context.Context
+}
+
+// epoch is the epoch of the global offline switch the fetch runs under ([Options.OfflineCut]), taken at its first call: an exchange
+// sent under it ends when the switch takes hold, and an epoch that has ended already sends nothing.
+func (f *fetcher) epoch() context.Context {
+	if f.cut == nil {
+		f.cut = f.e.o.OfflineCut()
+	}
+	return f.cut
+}
+
+// cutOff reports whether the global offline switch took hold since the fetch sent its first request: nothing it received is stored
+// from then on, and whatever step failed answers as a request after the switch does (Q-REPO-606).
+func (f *fetcher) cutOff() bool { return f.cut != nil && f.cut.Err() != nil }
+
+// cutAnswer is the answer of a fetch the switch cut: a pass-through query's is that of a query the offline mode refuses.
+func (f *fetcher) cutAnswer() error {
+	if f.query {
+		return ErrOffline
+	}
+	return offlineCut(f.rq.Remote)
+}
+
+// uncut gives the result of a fetch the switch cut the answer of a request after the switch, unless the fetch left something to read
+// that committed before it: the cut ends the upstream exchange wherever it was, so the step that saw it says nothing of the upstream.
+func (f *fetcher) uncut(res flightResult) flightResult {
+	if !f.cutOff() || res.usableStored() || res.passed || res.unrepaired {
+		return res
+	}
+	return flightResult{err: f.cutAnswer()}
 }
 
 // exchanged returns the repository's share of the fetch's slot: its upstream exchange has ended.
@@ -111,7 +144,7 @@ func (f *fetcher) exchanged() { f.hold.exchanged() }
 func (e *Engine) fetch(ctx context.Context, rq Request, st *reqState, fl *flight) flightResult {
 	st.fetched.Store(true)
 	f := &fetcher{e: e, rq: rq, st: st, fl: fl}
-	return f.run(ctx)
+	return f.uncut(f.run(ctx))
 }
 
 func (f *fetcher) run(ctx context.Context) flightResult {
@@ -409,6 +442,10 @@ func (f *fetcher) send(ctx context.Context, req *http.Request) (resp *http.Respo
 	// step 9a counted the fetch's first; a later one (the GET after a revalidation) and every exchange of a background
 	// request reach the counters at the flush, once each: a person's download is the one whose first exchange its decision
 	// counted (limits.Charge.Exchange, Q-LIM-54).
+	if f.epoch().Err() != nil {
+		// The global offline switch took hold before this request left: it is not sent (Q-REPO-606).
+		return nil, nil, new(atomic.Bool), errOfflineCut
+	}
 	f.exchanges++
 	switch {
 	case f.rq.background():
@@ -458,7 +495,7 @@ func (f *fetcher) sendOnce(ctx context.Context, req *http.Request) (resp *http.R
 		}
 	}
 	for attempt := 1; ; attempt++ {
-		rctx, rcancel := context.WithCancel(ctx)
+		rctx, rcancel := underCut(ctx, f.epoch()) // the switch's epoch ends the request and its body wherever they are (Q-REPO-606)
 		var wrote atomic.Bool
 		trace := &httptrace.ClientTrace{WroteHeaderField: func(string, []string) { wrote.Store(true) }}
 		rctx = httptrace.WithClientTrace(rctx, trace)
@@ -543,6 +580,10 @@ func (f *fetcher) target0() *url.URL {
 func (f *fetcher) failed(ctx context.Context, fail failure) flightResult {
 	e, rq := f.e, f.rq
 	rem := rq.Remote
+	if f.cutOff() {
+		// The switch ended the exchange: the failure is the cut's, not the upstream's, and counts nowhere (Q-REPO-606).
+		return flightResult{err: f.cutAnswer()}
+	}
 	// A background request counts toward the circuit nowhere: the circuit is the clients' (R-REPO-054, Q-REPO-139). A query counts
 	// toward the circuit of the remote's queries alone (Q-REPO-498).
 	switch {
@@ -676,6 +717,9 @@ func (f *fetcher) notFound(ctx context.Context, resp *http.Response) flightResul
 	rem := rq.Remote
 	_ = resp.Body.Close()
 	f.exchanged() // no body is read: the upstream's share ends (Q-REPO-235)
+	if f.cutOff() {
+		return flightResult{err: f.cutAnswer()} // the switch took hold since: neither the negative entry nor the gone mark (Q-REPO-606)
+	}
 	if err := e.neg.record(ctx, rem, rq.Path, rq.Variant, resp.StatusCode, f.sentAt); err != nil {
 		e.log.Warn("recording a negative entry failed", "repo", rem.Repo.Name, "error", err)
 	}
