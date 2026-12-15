@@ -805,11 +805,23 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    Q-BAS-581), LO-133 (a restored Terraform provider version names the signing key in use when the restore answers, and a backup's
    replay brings it back instead of failing; Q-TF-59 revised, Q-TF-111, H-3800) and LO-134 (a version restored from the trash is
    signed and attested at once, a copied file right after the copy, a file overwritten in place gets the attestation of its new
-   bytes; Q-SIG-507, Q-SIG-508).
+   bytes; Q-SIG-507, Q-SIG-508), LO-92 (a virtual npm repository refuses an external dependency key that names no generic remote of
+   its project, Q-NPM-112 revised, Q-NPM-121, Q-NPM-122) with LO-46 (malicious findings first by exploit probability, a reindex refuses a
+   body; Q-VULN-375, Q-API-580, H-3686 closed), LO-85 (a Terraform remote's provider zips attested) with LO-53 (a provider's documentation
+   left incomplete is completed by the task `describe` and says when it will stay incomplete; Q-TF-116 to Q-TF-118), LO-132 (a NuGet
+   version copied from a remote has its `.nuspec` when the copy answers; Q-NUGET-193 revised), LO-140 (every link to a page of the web
+   interface is the page's address, and a further endpoint names the address its links use or none; Q-EP-111 to Q-EP-113, H-3785
+   closed), LO-90 (Maven deploys take matrix parameters as properties, `/files/` takes Maven's checksum files and `maven-metadata.xml`;
+   ADR-665, Q-MVN-51, Q-MVN-52, H-3428, H-3429 and H-3820 closed) with LO-91 (a Maven virtual's group document marked partial, a rule by
+   package names serves the group's document, `maven-sweep`'s metric and default entry; Q-MVN-53, H-3464, H-3470 closed), LO-49 (a
+   chart's page reads its README and values from the stored row; ADR-670, Q-OCI-348, Q-OCI-349, Q-HELM-42, H-3677 and H-2115 closed)
+   and LO-50 (a Bastion answers a kept Hugging Face file's HEAD with the Xet signals and the linked identity and size, and counts an
+   abandoned handover; Q-HF-132, Q-BAS-583) with LO-51 (a Bastion shows a Terraform provider's documentation and a module's examples,
+   each version's documentation a catalogue unit of its own, interface version 29; Q-BAS-584 to Q-BAS-586).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
-   LO-50 with LO-51, LO-92 with LO-46, LO-85 with LO-53, LO-90 with LO-91, four builders (the owner, the same evening: "Geh auf 4
-   builder"). Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   none until 03:00 on 2026-12-16, then four builders (the owner: "Geh auf 4 builder", and later "Ab 3Uhr sind dann alle arbeiten mit
+   4 buildern freigegeben"). Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -836,6 +848,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   - A sign-in completed in another tab during the round trip of the person's own "Continue without signing in" is still cleared, as a
     sign-out sent at that instant would be (stated on the login security page, no H entry).
   - Copying an Ansible version whose archive yields no documentation reads that archive once in the target.
+
+- **What chain 43 left** (its builders, 2026-12-15), to be built from 03:00:
+  - LO-140: `internal/config/schema.json` describes `endpoints` as a free-form map, so `ui_base_url` is not in it; the management API's
+    list of endpoints does not show it; the manual's `operate/endpoints.md` stands at its 1,200 words and names it only in its example.
+  - Seen beside LO-51: `repository-terraform-details` shows the signing key's fingerprint as a column (against R-UI-283, a hash is a
+    detail); the German header says "Schwachstellen ungeprüft" where the English says "Vulnerabilities not scanned".
+  - LO-49: an OCI push reads a chart's content layer even when another manifest holds its text already (at most about 76 ms of the
+    pusher's own request).
+  - Not tested in a stack: a deploy with matrix parameters through `/files/` into an npm, PyPI, Go or Helm repository (the format
+    host's shared path is unit-tested).
 
 - **What LO-48, LO-135, LO-133 and LO-134 left** (their builders, 2026-12-15):
   - With the kept versions' fold open, the cleanup run's report shows two pairs of tables whose first two columns read the same in
@@ -994,6 +1016,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **The scheduled HA and Performance run of 2026-12-15 (49655900158, on v0.312.0)** ended green in 31 minutes because every leg's
+  step "Select the leg" skipped it: on the schedule a leg runs only without a recent full run. It tested nothing; the nightly is
+  dispatched by hand once chains 42 and 43 are released.
 - **The local integration stack's instance 2 (2026-12-15):** `quader-it2-valkey-replica` had been unhealthy for three days: it ran
   as the primary after a failover, so the runner's lock skipped the instance. A restart did not help; the instance was rebuilt
   (`make integration-down INSTANCE=2 && make integration-up INSTANCE=2` under its lock) and is healthy. Which test leaves the two

@@ -5,6 +5,18 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-15 late evening · Fewer tokens until 03:00, the nightly first; then four builders, the leftovers before the agent harness
+
+The owner, about 22:30: "Wir müssen bis 3Uhr etwas sparsamer mit tokens sein. Ich denke, wir lassen jetzt die builder zuende laufen und
+gehen danach auf die Durchführung des nightly. Ab 3Uhr sind dann alle arbeiten mit 4 buildern freigegeben, sowohl die restarbeiten als
+auch danach der ui harness." And on the check-ins: "Wenn du halbstündlich laufen würdest zahlen ich erheblich mehr für cold caches.
+Bitte immer halbstündlich".
+
+- Until 03:00 Europe/Berlin no builder starts; the running ones finish, their work lands, then the nightly is dispatched and followed.
+- From 03:00 four builders again: the leftover packages first, the agent harness ([agent-plan.md](plans/agent-plan.md)) after them.
+- The development agent's check-ins run every half hour, also while tokens are saved: a longer gap lets the cache go cold, which costs
+  more than the check. Tokens are saved inside a check.
+
 ## 2026-12-15 evening · The open builders, then the nightly; the agent harness from 03:00
 
 The owner, starting the night's run: "Bitte kümmere dich nun um die verbleibenden Aufgaben aus docs/projektplan/plans/leftover-plan.md
