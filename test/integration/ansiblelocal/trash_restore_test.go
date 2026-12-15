@@ -5,6 +5,8 @@ package ansiblelocal
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
+	"net/http"
 	"testing"
 	"time"
 
@@ -105,5 +107,38 @@ func TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack(t *testing.T)
 	waitFor(t, "the reindex to finish", 30*time.Second, func() bool { return job() != "" })
 	if got := job(); got != `{"missing": true} 1` {
 		t.Errorf("the restore's reindex: %q, want the narrowed job that read one archive", got)
+	}
+}
+
+// TestR_ANS_012_ARestoredVersionIsInTheDocumentsWhenTheRestoreAnswers: acme.tools 1.0.0 is deleted into the trash through /files/ and
+// restored through the management API on a replica of the role api. When the restore answers, the version's document answers 200 and its
+// generated documentation is there: the request wrote the row and the documentation itself once the restore committed, while the
+// queued narrowed reindex has not run yet, since it is queued the request's budget later (Q-ANS-166). Integration, area ansiblelocal,
+// one archive of about a kilobyte, three replicas; 1.7 to 2.9 s.
+func TestR_ANS_012_ARestoredVersionIsInTheDocumentsWhenTheRestoreAnswers(t *testing.T) {
+	e := newEnvOpts(t, envOpts{split: true})
+	e.mustPublish("1.0.0")
+	id, path := e.repoID(), archivePath("1.0.0")
+	e.deleteVersion("1.0.0")
+	if a := e.get(e.tokC, "v3/collections/acme/tools/versions/1.0.0/"); a.Status != http.StatusNotFound {
+		t.Fatalf("the trashed version's document: %d", a.Status)
+	}
+	op := e.st.Text(`SELECT trash_operation::text FROM items WHERE repo_id = $1 AND path = $2 AND trashed_at IS NOT NULL`, id, path)
+	a := e.st.Do(e.api, http.MethodPost, "/api/v1/trash-can/restorations", e.tokAdmin, map[string]any{"operationId": op})
+	var res struct{ Restored, Skipped int }
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &res) != nil || res.Restored != 1 || res.Skipped != 0 {
+		t.Fatalf("the restore: %d %s", a.Status, a.Body)
+	}
+
+	if a := e.get(e.tokC, "v3/collections/acme/tools/versions/1.0.0/"); a.Status != http.StatusOK {
+		t.Errorf("the restored version's document as the restore answered: %d %s", a.Status, a.Body)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM ansible_version_docs WHERE repo_id = $1 AND name = 'acme.tools' AND version = '1.0.0'
+		AND source = 'generated'`, id); n != 1 {
+		t.Errorf("%d generated documentation rows of the restored version as the restore answered, want 1", n)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'ansible-reindex' AND target_key = $1::bigint::text AND finished_at IS NULL
+		AND args->>'missing' = 'true'`, id); n != 1 {
+		t.Errorf("%d narrowed reindexes waiting behind the request's, want 1", n)
 	}
 }

@@ -185,7 +185,7 @@ func copyDocs(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent,
 		return err
 	}
 	if !found || d.Source != rows.DocSourceGenerated {
-		return st.QueueReindex(ctx, tx, e.Target.ID, e.Actor)
+		return st.QueueReindex(ctx, tx, e.Target.ID, name, stored, e.Actor)
 	}
 	cl, has, err := st.DocChangelog(ctx, e.Source.ID, name, stored)
 	if err != nil {

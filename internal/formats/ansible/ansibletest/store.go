@@ -330,7 +330,7 @@ func (s *Store) CopySignatures(_ context.Context, _ formats.Tx, in rows.Signatur
 }
 
 // QueueReindex records the repository's reindex in Reindexes.
-func (s *Store) QueueReindex(_ context.Context, _ formats.Tx, repoID int64, _ string) error {
+func (s *Store) QueueReindex(_ context.Context, _ formats.Tx, repoID int64, _, _, _ string) error {
 	defer s.lock()()
 	s.Reindexes = append(s.Reindexes, repoID)
 	return nil

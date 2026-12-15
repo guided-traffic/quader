@@ -70,10 +70,11 @@ func documentFingerprint(raw []byte) (string, bool) {
 
 // QueueReindex implements ansible.CopyStore: the repository's narrowed reindex in tx (Q-ANS-159), which generates the documentation of a
 // copied version whose source holds none generated from the archive (Q-ANS-157) and reads no archive that has its row and its
-// documentation. It coalesces on the key of R-REPO-016 with every other reindex.
-func (s localStore) QueueReindex(ctx context.Context, tx meta.Tx, repoID int64, by string) error {
+// documentation; the request generates it itself within its bound once the copy committed (Q-ANS-166). It coalesces on the key of
+// R-REPO-016 with every other reindex.
+func (s localStore) QueueReindex(ctx context.Context, tx meta.Tx, repoID int64, name, version, by string) error {
 	if s.o.Jobs == nil {
 		return errNotBuilt("the reindex queue")
 	}
-	return queueMissing(ctx, s.o.Jobs, tx, repoID, by)
+	return s.queueMissing(ctx, tx, repoID, name, version, by)
 }

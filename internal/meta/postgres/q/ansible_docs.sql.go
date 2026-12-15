@@ -877,6 +877,67 @@ func (q *Queries) AnsibleDocsStaleRepositories(ctx context.Context, arg AnsibleD
 	return items, nil
 }
 
+const ansibleDocsStaleVersion = `-- name: AnsibleDocsStaleVersion :many
+SELECT v.item_id, v.name, v.version, i.path, i.blob_sha256 AS sha256, COALESCE(i.size, 0)::bigint AS size
+  FROM ansible_collection_versions v
+  JOIN items i ON i.id = v.item_id AND i.trashed_at IS NULL
+  LEFT JOIN ansible_version_docs d ON d.repo_id = v.repo_id AND d.name = v.name AND d.version = v.version
+  LEFT JOIN ansible_changelogs c ON c.repo_id = v.repo_id AND c.name = v.name AND c.version = v.version
+ WHERE v.repo_id = $1::bigint AND v.name = $2::text AND v.version = $3::text
+   AND i.blob_sha256 IS NOT NULL
+   AND (d.generator IS NULL OR d.generator < $4::integer
+        OR c.generator IS NULL OR c.generator < $4::integer)
+`
+
+type AnsibleDocsStaleVersionParams struct {
+	RepoID    int64
+	Name      string
+	Version   string
+	Generator int32
+}
+
+type AnsibleDocsStaleVersionRow struct {
+	ItemID  int64
+	Name    string
+	Version string
+	Path    string
+	Sha256  []byte
+	Size    int64
+}
+
+// One version of AnsibleDocsStaleVersions: the reindex a restore or a copy runs in its request (Q-ANS-166).
+func (q *Queries) AnsibleDocsStaleVersion(ctx context.Context, arg AnsibleDocsStaleVersionParams) ([]AnsibleDocsStaleVersionRow, error) {
+	rows, err := q.db.Query(ctx, ansibleDocsStaleVersion,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Generator,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnsibleDocsStaleVersionRow{}
+	for rows.Next() {
+		var i AnsibleDocsStaleVersionRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Name,
+			&i.Version,
+			&i.Path,
+			&i.Sha256,
+			&i.Size,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ansibleDocsStaleVersions = `-- name: AnsibleDocsStaleVersions :many
 SELECT v.item_id, v.name, v.version, i.path, i.blob_sha256 AS sha256, COALESCE(i.size, 0)::bigint AS size
   FROM ansible_collection_versions v

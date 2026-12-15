@@ -49,8 +49,9 @@ func signedBy(t *testing.T) (func(name, version string) string, string) {
 // signature of the signing service, is cached through a remote and copied into a local repository through the version route
 // (Q-ANS-160). The target's version document lists the signature with its key's fingerprint, and the signature store attaches it at the
 // target's archive with the source upload, so a signature gate on the target sees it; the version page says the remote fetched it and
-// the target took it by a copy (Q-STOR-797). In process, one replica, one archive of a few hundred
-// bytes and one signature; 5.5 s as the area's first test, its one-time start included.
+// the target took it by a copy (Q-STOR-797). The target holds the documentation it generated from the archive when the copy answers
+// (Q-ANS-166). In process, one replica, one archive of a few hundred bytes and one signature; 5.5 s as the area's first test, its
+// one-time start included.
 func TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong(t *testing.T) {
 	sign, fp := signedBy(t)
 	e := newEnv(t, options{stub: ansiblestub.Config{SignatureOf: sign}})
@@ -70,6 +71,17 @@ func TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong(t *
 	}
 	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &res) != nil || res.Files != 1 || len(res.Messages) != 0 {
 		t.Fatalf("the copy: %d %s", a.Status, a.Body)
+	}
+
+	// The remote's documentation is its upstream's, so the target generates its own from the archive; the copy's request did so once
+	// the copy committed, and the queued reindex waits behind it (Q-ANS-157, Q-ANS-166).
+	if n := e.st.Number(`SELECT count(*) FROM ansible_version_docs WHERE repo_id = $1 AND name = 'acme.signed' AND version = '1.0.0'
+		AND source = 'generated'`, e.repoID(target)); n != 1 {
+		t.Errorf("%d generated documentation rows of the copy in the target as the copy answered, want 1", n)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'ansible-reindex' AND target_key = $1::bigint::text AND finished_at IS NULL`,
+		e.repoID(target)); n != 1 {
+		t.Errorf("%d reindexes of the target waiting behind the request's, want 1", n)
 	}
 
 	// How the version came to be in each repository (Q-STOR-797, H-2172): the remote fetched it, the target took it by a copy.

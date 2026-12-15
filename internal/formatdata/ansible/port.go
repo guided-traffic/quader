@@ -20,6 +20,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -43,6 +44,9 @@ type Options struct {
 	Blobs BlobReader
 	// Signatures records a posted signature in the signature store (signatures.md R-SIG-031); nil records none.
 	Signatures SignatureRecorder
+	// Archives reads the stored archives for the reindex a restore or a copy runs in its request (Q-ANS-166); nil leaves it all to
+	// the queued job.
+	Archives rows.ArchiveReader
 }
 
 // BlobReader opens a stored blob whole; the composition root implements it over the blob store. The read is verified against the

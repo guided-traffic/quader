@@ -172,6 +172,16 @@ SELECT i.id AS item_id, i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha
  ORDER BY i.path
  LIMIT sqlc.arg(row_limit)::int;
 
+-- name: AnsibleArchiveAt :many
+-- The live archive of a local repository at its path, with whether it has a row: the reindex a restore or a copy runs in its request
+-- (Q-ANS-166).
+SELECT i.id AS item_id, i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
+       (v.item_id IS NOT NULL)::boolean AS has_row
+  FROM items i
+  LEFT JOIN ansible_collection_versions v ON v.item_id = i.id
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = sqlc.arg(path)::text AND i.kind = 'file' AND i.trashed_at IS NULL
+   AND i.blob_sha256 IS NOT NULL;
+
 -- name: AnsibleBumpPackage :execrows
 -- Raises the revision of a package whose rows the reindex changed (R-ANS-012), so the documents' validators change.
 UPDATE packages SET rev_seq = rev_seq + 1 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text;

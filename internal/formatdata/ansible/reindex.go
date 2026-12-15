@@ -35,16 +35,6 @@ type ReindexArgs struct {
 	Missing bool `json:"missing,omitempty"`
 }
 
-// queueMissing enqueues the narrowed reindex in tx. A job that waits under the key already does at least as much, whole or narrowed,
-// since both read what is missing when they run; it is left as it is.
-func queueMissing(ctx context.Context, q Jobs, tx meta.Tx, repoID int64, by string) error {
-	_, err := q.Enqueue(ctx, tx, jobs.EnqueueSpec{
-		Kind: ReindexJobKind, Args: ReindexArgs{Missing: true}, DedupKey: ReindexDedupKey(repoID), TargetKind: "repository",
-		TargetKey: strconv.FormatInt(repoID, 10), CreatedBy: by,
-	})
-	return err
-}
-
 // narrowed reports whether a job's arguments are the narrowed reindex.
 func narrowed(args json.RawMessage) bool {
 	var a ReindexArgs
@@ -123,35 +113,49 @@ func (s localStore) RebuildStep(ctx context.Context, repoID int64, reader rows.A
 	for _, a := range list {
 		res.Next = a.Path
 		res.Read++
-		facts, err := reader.ReadArchive(ctx, rows.ArchiveRef{ItemID: a.ItemID, Path: a.Path, SHA256: digestOf(a.Sha256), Size: a.Size})
-		if err != nil {
-			var ce *collection.Error
-			if errors.As(err, &ce) {
-				res.Skipped++
-				continue
-			}
+		if err := s.rebuildArchive(ctx, repoID, reader, a, &res); err != nil {
 			return res, err
-		}
-		name := facts.Namespace + "." + facts.Name
-		sv, verr := version.Parse(facts.Version)
-		if verr != nil || a.Path != "collections/"+facts.Namespace+"/"+facts.Name+"/"+collection.FileName(facts.Namespace, facts.Name, facts.Version) {
-			res.Skipped++
-			continue
-		}
-		created, rewritten, skipped, err := s.rebuildOne(ctx, repoID, a, name, facts, sv)
-		if err != nil {
-			return res, err
-		}
-		switch {
-		case skipped:
-			res.Skipped++
-		case created:
-			res.Created++
-		case rewritten:
-			res.Rewritten++
 		}
 	}
 	return res, nil
+}
+
+// rebuildArchive reads one archive and writes its row, counting the outcome in res. An archive the reader refuses, a version that does
+// not parse and a path that is not the canonical path of the archive's identity are skipped.
+func (s localStore) rebuildArchive(ctx context.Context, repoID int64, reader rows.ArchiveReader, a q.AnsibleArchivesAfterRow, res *RebuildResult) error {
+	facts, err := reader.ReadArchive(ctx, rows.ArchiveRef{ItemID: a.ItemID, Path: a.Path, SHA256: digestOf(a.Sha256), Size: a.Size})
+	if err != nil {
+		var ce *collection.Error
+		if errors.As(err, &ce) {
+			res.Skipped++
+			return nil
+		}
+		return err
+	}
+	name := facts.Namespace + "." + facts.Name
+	sv, verr := version.Parse(facts.Version)
+	if verr != nil || a.Path != archivePath(facts.Namespace, facts.Name, facts.Version) {
+		res.Skipped++
+		return nil //nolint:nilerr // an archive whose identity is not its path's is a finding of the repository, counted, not a failure
+	}
+	created, rewritten, skipped, err := s.rebuildOne(ctx, repoID, a, name, facts, sv)
+	if err != nil {
+		return err
+	}
+	switch {
+	case skipped:
+		res.Skipped++
+	case created:
+		res.Created++
+	case rewritten:
+		res.Rewritten++
+	}
+	return nil
+}
+
+// archivePath is the canonical path of a collection version's archive.
+func archivePath(ns, name, version string) string {
+	return "collections/" + ns + "/" + name + "/" + collection.FileName(ns, name, version)
 }
 
 func (s localStore) rebuildOne(ctx context.Context, repoID int64, a q.AnsibleArchivesAfterRow, name string, facts rows.ArchiveFacts, sv version.Semver) (created, rewritten, skipped bool, err error) {

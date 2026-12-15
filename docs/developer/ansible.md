@@ -194,7 +194,9 @@ ones at the target's archive, Q-ANS-160), and the generated documentation and ch
 job `ansible-reindex` steps through the archives by path, reads each manifest through `rows.ArchiveReader` (implemented in
 [wire_ansible.go](../../internal/app/wire_ansible.go)), rewrites or creates the rows, skips tombstoned numbers and raises the revision of what it changed. A restore and a copy queue it with
 `ReindexArgs{Missing: true}`, which reads only the archives without a row; the endpoint's whole reindex upgrades a waiting narrowed one
-through `MergeArgs` (Q-ANS-159). The task
+through `MergeArgs` (Q-ANS-159). With `Options.Archives` set, the job is queued five seconds later and the request runs both steps itself
+for its first versions once its transaction committed: a rewindable slot of the transaction lists them and a `tx.After` hook reads them
+within the bound of [reindex_now.go](../../internal/formatdata/ansible/reindex_now.go) (Q-ANS-166). The task
 `ansible-import-task-sweep` deletes tasks older than `ansible.import_task_keep`. The replay handlers are in [journal_replay.go](../../internal/formatdata/ansible/journal_replay.go).
 
 **How the other classes hook in.** A class file registers `registerClass`, its handlers with `registerHandler(class, route, build)` and `registerBinder` (per-replica metrics), all from `init`.
@@ -222,4 +224,4 @@ The remote adapter implements `FillCommitter` (the commit of a cached archive) a
 
 Built: the skeleton, the leaves, the scheme, the tables, the data port, the local, remote and virtual classes, the setup, the guide, the
 screens (the import tasks and tombstones tabs, the package details; `web/src/app/features/repositories/ansible-*.ts`), the mirror, the hub
-exchange and the end-to-end set with the two ansible-core clients ([e2e.md](e2e.md#the-ansible-tests)); the virtual and mirror rows run (H-868 narrows what they do not prove). The restore from the trash writes the version again through the reindex (H-3505). The deploy dialog of the raw files is not offered (Q-ANS-34); the screens publish with **Upload collection** (R-ANS-061).
+exchange and the end-to-end set with the two ansible-core clients ([e2e.md](e2e.md#the-ansible-tests)); the virtual and mirror rows run (H-868 narrows what they do not prove). The restore from the trash writes the version again through the reindex, the request itself for its first versions (Q-ANS-166, H-3505). The deploy dialog of the raw files is not offered (Q-ANS-34); the screens publish with **Upload collection** (R-ANS-061).

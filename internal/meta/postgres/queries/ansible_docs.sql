@@ -113,6 +113,18 @@ SELECT v.item_id, v.name, v.version, i.path, i.blob_sha256 AS sha256, COALESCE(i
  ORDER BY v.name || '/' || v.version
  LIMIT sqlc.arg(row_limit)::integer;
 
+-- name: AnsibleDocsStaleVersion :many
+-- One version of AnsibleDocsStaleVersions: the reindex a restore or a copy runs in its request (Q-ANS-166).
+SELECT v.item_id, v.name, v.version, i.path, i.blob_sha256 AS sha256, COALESCE(i.size, 0)::bigint AS size
+  FROM ansible_collection_versions v
+  JOIN items i ON i.id = v.item_id AND i.trashed_at IS NULL
+  LEFT JOIN ansible_version_docs d ON d.repo_id = v.repo_id AND d.name = v.name AND d.version = v.version
+  LEFT JOIN ansible_changelogs c ON c.repo_id = v.repo_id AND c.name = v.name AND c.version = v.version
+ WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text
+   AND i.blob_sha256 IS NOT NULL
+   AND (d.generator IS NULL OR d.generator < sqlc.arg(generator)::integer
+        OR c.generator IS NULL OR c.generator < sqlc.arg(generator)::integer);
+
 -- name: AnsibleChangelogStaleVersions :many
 -- The changelog step of the reindex of a remote (R-ANS-053): the cached versions after the checkpoint whose changelog was not read, or was
 -- read by a generator older than the given one.

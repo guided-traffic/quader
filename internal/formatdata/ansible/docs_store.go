@@ -360,34 +360,38 @@ func (s docsStore) RebuildDocs(ctx context.Context, repoID int64, reader rows.Ar
 	next := checkpoint
 	for _, v := range list {
 		next = v.Name + "/" + v.Version
-		set, err := dr.ReadDocs(ctx, rows.ArchiveRef{ItemID: v.ItemID, Path: v.Path, SHA256: digestOf(v.Sha256), Size: v.Size})
-		if err != nil {
-			// An archive the reader refuses or cannot read is left as it is: the reindex of the rows reports it.
-			continue
-		}
-		if err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-			// The changelog is recorded whether the archive holds one or not, so the next reindex does not read it again (R-ANS-053).
-			if err := s.PutChangelog(ctx, tx, repoID, v.Name, v.Version, set.Changelog); err != nil {
-				return err
-			}
-			if set.Readme == nil && len(set.Files) == 0 && len(set.Entries) == 0 {
-				return nil
-			}
-			if err := s.PutDocs(ctx, tx, repoID, v.Name, v.Version, set); err != nil {
-				return err
-			}
-			// The documentation is part of what a virtual repository's cached documents are built from.
-			qs, err := txQueries(tx)
-			if err != nil {
-				return err
-			}
-			_, err = qs.AnsibleBumpPackage(ctx, q.AnsibleBumpPackageParams{RepoID: repoID, Name: v.Name})
-			return err
-		}); err != nil {
+		if err := s.rebuildVersionDocs(ctx, repoID, dr, v); err != nil {
 			return next, false, err
 		}
 	}
 	return next, len(list) < docsReindexBatch, nil
+}
+
+// rebuildVersionDocs generates the documentation and the changelog of one version from its archive, in a transaction of its own.
+func (s docsStore) rebuildVersionDocs(ctx context.Context, repoID int64, dr rows.DocsReader, v q.AnsibleDocsStaleVersionsRow) error {
+	set, err := dr.ReadDocs(ctx, rows.ArchiveRef{ItemID: v.ItemID, Path: v.Path, SHA256: digestOf(v.Sha256), Size: v.Size})
+	if err != nil {
+		return nil //nolint:nilerr // an archive the reader refuses or cannot read is left as it is: the reindex of the rows reports it
+	}
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		// The changelog is recorded whether the archive holds one or not, so the next reindex does not read it again (R-ANS-053).
+		if err := s.PutChangelog(ctx, tx, repoID, v.Name, v.Version, set.Changelog); err != nil {
+			return err
+		}
+		if set.Readme == nil && len(set.Files) == 0 && len(set.Entries) == 0 {
+			return nil
+		}
+		if err := s.PutDocs(ctx, tx, repoID, v.Name, v.Version, set); err != nil {
+			return err
+		}
+		// The documentation is part of what a virtual repository's cached documents are built from.
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		_, err = qs.AnsibleBumpPackage(ctx, q.AnsibleBumpPackageParams{RepoID: repoID, Name: v.Name})
+		return err
+	})
 }
 
 // RebuildRemoteDocs implements ansible.DocsStore: the step of the reindex of a remote. The documentation of a remote is derived from the

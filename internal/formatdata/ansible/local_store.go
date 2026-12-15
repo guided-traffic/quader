@@ -219,7 +219,8 @@ func (s localStore) RemoveVersion(ctx context.Context, tx meta.Tx, repoID int64,
 
 // RestoreVersion drops the tombstone of a restored archive's number with the journaled event ansible.tombstone.cleared, so that a restore
 // from an older backup does not withhold it again (R-ANS-029), and queues the repository's reindex, which writes the version's row and
-// documentation from the archive (R-ANS-012, Q-STOR-756). The reindex coalesces: a run that has passed the archive leaves one to wait.
+// documentation from the archive (R-ANS-012, Q-STOR-756), as the request does first within its bound (Q-ANS-166). The reindex
+// coalesces: a run that has passed the archive leaves one to wait.
 func (s localStore) RestoreVersion(ctx context.Context, tx meta.Tx, repoID int64, name, stored string, sha256 []byte, a rows.Audit) (bool, error) {
 	qs, err := txQueries(tx)
 	if err != nil {
@@ -247,8 +248,9 @@ func (s localStore) RestoreVersion(ctx context.Context, tx meta.Tx, repoID int64
 	if err := s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventAnsibleTombstoneCleared, a, name, number, details, entry)); err != nil {
 		return false, err
 	}
-	// The narrowed reindex writes the row and the documentation of the restored archive and reads no other (Q-ANS-159).
-	err = queueMissing(ctx, s.o.Jobs, tx, repoID, a.Actor.ID)
+	// The narrowed reindex writes the row and the documentation of the restored archive and reads no other (Q-ANS-159); the request
+	// writes them itself within its bound once the restore committed (Q-ANS-166).
+	err = s.queueMissing(ctx, tx, repoID, name, stored, a.Actor.ID)
 	return err == nil, err
 }
 

@@ -382,6 +382,10 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if jq, ok := queue.(ansibledata.Jobs); ok {
 		ansibleOpts.Jobs = jq
 	}
+	// A restore and a copy write the rows and documentation of their first versions in the request (formats/ansible.md Q-ANS-166).
+	if blobs != nil {
+		ansibleOpts.Archives = ansibleArchives{blobs: ansibleBlobs(blobs)}
+	}
 	ansible, err := ansibledata.New(ansibleOpts)
 	if err != nil {
 		return nil, fmt.Errorf("formats: ansible data port: %w", err)

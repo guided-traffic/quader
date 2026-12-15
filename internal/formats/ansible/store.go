@@ -38,8 +38,9 @@ type CopyStore interface {
 	// posted for the target's archive (Q-ANS-160). A signature of a key the target's row holds already stays.
 	CopySignatures(ctx context.Context, tx formats.Tx, in rows.SignatureCopy) error
 	// QueueReindex queues the repository's reindex (the job ansible-reindex, coalescing on the key of R-REPO-016), which generates the
-	// documentation of every version that has none from its archive.
-	QueueReindex(ctx context.Context, tx formats.Tx, repoID int64, by string) error
+	// documentation of every version that has none from its archive; the request generates the copied version's itself, within its
+	// bound, once tx committed (Q-ANS-166).
+	QueueReindex(ctx context.Context, tx formats.Tx, repoID int64, name, version, by string) error
 }
 
 // DeprecationStore keeps the deprecation of a collection (R-ANS-060, the table ansible_collection_deprecations of migration
@@ -76,7 +77,8 @@ type LocalStore interface {
 	// RestoreVersion brings a version back in the transaction that restores its archive from the trash (R-ANS-012, storage.md
 	// R-STOR-023): the tombstone of the number goes when it holds the digest of the restored archive, with the journaled event
 	// ansible.tombstone.cleared, and the repository's reindex is queued, which writes the version's row and documentation from the
-	// archive again (the removal deleted them, Q-STOR-756). restored is false when the number holds no tombstone of these bytes.
+	// archive again (the removal deleted them, Q-STOR-756); the request writes them itself, within its bound, once tx committed
+	// (Q-ANS-166). restored is false when the number holds no tombstone of these bytes.
 	RestoreVersion(ctx context.Context, tx formats.Tx, repoID int64, name, version string, sha256 []byte, a rows.Audit) (restored bool, err error)
 	// Version reads the row of a version; found is false when there is none.
 	Version(ctx context.Context, repoID int64, name, version string) (rows.VersionRow, bool, error)

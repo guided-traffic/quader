@@ -8531,7 +8531,8 @@ when the copy runs: the source's job may still be queued.
 - What the publish leaves to a job, the copy leaves to the same job in the target, queued by the same store call the publish makes.
 - A row the source cannot give yet (a remote's file its describe job has not read) refuses the unit with a reason that says to copy again.
 - A row the source holds in another form than the target's publish writes (a remote's documentation, its upstream's HTML) is not copied;
-  the target's job writes it from the bytes (Ansible's reindex).
+  the target's job writes it from the bytes (Ansible's reindex), and Ansible's copy request does so itself for its first versions after
+  the commit ([Q-ANS-166](spec/formats/ansible.md#q-ans-166--a-restore-and-a-copy-reindex-their-first-versions-in-the-request-after-the-commit)).
 
 ```mermaid
 flowchart LR
@@ -13945,10 +13946,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-ANS
 
-126 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+127 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 126 questions</summary>
+<summary>Q-ANS: 127 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14078,6 +14079,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-163](spec/formats/ansible.md#q-ans-163--a-remotes-docs-blob-validator-is-its-stored-documents-digest) | A remote's `docs-blob/` validator is its stored document's digest | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-ANS-164](spec/formats/ansible.md#q-ans-164--an-archive-address-is-checked-by-the-rule-the-fetch-applies) | An archive address is checked by the rule the fetch applies | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-ANS-165](spec/formats/ansible.md#q-ans-165--a-role-answer-names-no-github-repository) | A role answer names no GitHub repository | Decided by the development agent on 2026-12-15 | (a). | — |
+| [Q-ANS-166](spec/formats/ansible.md#q-ans-166--a-restore-and-a-copy-reindex-their-first-versions-in-the-request-after-the-commit) | A restore and a copy reindex their first versions in the request, after the commit | Decided by the development agent on 2026-12-15 | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
 
 </details>
 
