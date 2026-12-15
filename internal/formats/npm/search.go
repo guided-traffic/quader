@@ -173,12 +173,15 @@ func memberOf(rq *formats.Request, key qname.Repo) (admits func(name string, isP
 	return func(string, bool) bool { return false }, false
 }
 
-// candidate is a name the search keeps: the member that supplies it (its index), the version latest names there and the score.
+// candidate is a name the search keeps: the member that supplies it (its index), the version it is shown with and the score. moved is
+// the hit of a package whose latest the caller may not see, shown with the newest version the caller may see (Q-NPM-114); nil for a
+// package shown with its latest.
 type candidate struct {
 	member  int
 	name    string
 	version string
 	score   float64
+	moved   *rows.SearchHit
 }
 
 // searchRun is one request's search over its members.
@@ -289,18 +292,30 @@ func (s *searchRun) scan(ctx context.Context, q rows.SearchQuery) ([]candidate, 
 			if read += len(batch); read > maxSearchScan {
 				return nil, errs.E(errs.Invalid, errs.CodeInvalid, "The search matches too many packages to decide which you may see. Narrow the search.")
 			}
+			var moved []rows.SearchMatch
 			for _, x := range batch {
 				if seen[x.Name] {
 					continue
 				}
-				ok, err := s.admits(ctx, m, x.Name, x.Version)
+				pkg, latest, err := s.admits(ctx, m, x.Name, x.Version)
 				if err != nil {
 					return nil, err
 				}
-				if ok {
+				switch {
+				case pkg && latest:
 					seen[x.Name] = true
 					kept = append(kept, candidate{member: i, name: x.Name, version: x.Version, score: x.Score})
+				case pkg:
+					moved = append(moved, x)
 				}
+			}
+			found, err := s.newestSeen(ctx, i, m, mq, moved)
+			if err != nil {
+				return nil, err
+			}
+			for _, c := range found {
+				seen[c.name] = true
+				kept = append(kept, c)
 			}
 			if len(batch) < searchBatch {
 				break
@@ -319,29 +334,107 @@ func (s *searchRun) scan(ctx context.Context, q rows.SearchQuery) ([]candidate, 
 	return kept, nil
 }
 
-// admits decides one match of a member for the caller: the endpoint's exposure and the member's delivery rules of the package and of
-// the version latest names (a package whose latest they hide is not listed, H-3530), the caller's read, the member's include and
-// exclude patterns, and what keeps the name away from it (Resolver.KeepsAway): through a virtual repository its claims and pin rules,
-// on a remote addressed directly a global claim under the remote refusal.
-func (s *searchRun) admits(ctx context.Context, m searchMember, name, version string) (bool, error) {
+// admits decides one match of a member for the caller: whether the package may be listed (pkg: the endpoint's exposure and the member's
+// delivery rules of the package, the caller's read, the member's include and exclude patterns, and what keeps the name away from it,
+// Resolver.KeepsAway: through a virtual repository its claims and pin rules, on a remote addressed directly a global claim under the
+// remote refusal), and whether the caller may see the version latest names (latest). A package listed whose latest the caller may not
+// see is answered with the newest version the caller may see (newestSeen, Q-NPM-114).
+func (s *searchRun) admits(ctx context.Context, m searchMember, name, version string) (pkg, latest bool, err error) {
 	for _, v := range []tagView{s.view, m.delivers} {
-		if v != nil && (!v.Package(name) || !v.Version(name, version)) {
-			return false, nil
+		if v != nil && !v.Package(name) {
+			return false, false, nil
 		}
 	}
-	switch s.scope.Shape(m.ref.Name) {
-	case formats.ReadNone:
-		return false, nil
-	case formats.ReadRows:
-		if !s.scope.MayRead(m.ref.Name, name, version) {
-			return false, nil
-		}
+	if s.scope.Shape(m.ref.Name) == formats.ReadNone {
+		return false, false, nil
 	}
 	if m.admits != nil && !m.admits(name, false) {
-		return false, nil
+		return false, false, nil
 	}
 	away, err := s.rq.Host.Resolver().KeepsAway(ctx, s.rq, m.ref, name)
-	return !away, err
+	if err != nil || away {
+		return false, false, err
+	}
+	return true, s.sees(m, name, version), nil
+}
+
+// sees reports whether the caller may see a version of a member's package: the endpoint's exposure, the member's delivery rules and,
+// where the read is decided per row, the caller's read of it.
+func (s *searchRun) sees(m searchMember, name, version string) bool {
+	for _, v := range []tagView{s.view, m.delivers} {
+		if v != nil && !v.Version(name, version) {
+			return false
+		}
+	}
+	return s.scope.Shape(m.ref.Name) != formats.ReadRows || s.scope.MayRead(m.ref.Name, name, version)
+}
+
+// newestSeen answers the matches of a member whose latest the caller may not see (Q-NPM-114): each package by the newest
+// version the caller may see, by the rule that moves latest in a filtered document (R-NPM-016, R-NPM-048: the highest that is no
+// pre-release, else the highest), read in one statement for the batch. A local package is shown with that version's text and kept only
+// where that text matches the query, so a hidden version's text decides no hit; a remote's stored versions keep no text of their own,
+// and its package is found by its document's, which is the upstream's, and shown with the version and its time. A package without a
+// version the caller may see is left out.
+func (s *searchRun) newestSeen(ctx context.Context, member int, m searchMember, q rows.SearchQuery, moved []rows.SearchMatch) ([]candidate, error) {
+	if len(moved) == 0 {
+		return nil, nil
+	}
+	names := make([]string, len(moved))
+	for i, x := range moved {
+		names[i] = x.Name
+	}
+	vs, err := s.st.SearchVersions(ctx, m.ref.ID, m.remote, names)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string][]rows.SearchVersion{}
+	for _, v := range vs {
+		if s.sees(m, v.Name, v.Version) {
+			seen[v.Name] = append(seen[v.Name], v)
+		}
+	}
+	out := make([]candidate, 0, len(moved))
+	for _, x := range moved {
+		texts := make([]string, len(seen[x.Name]))
+		for i, v := range seen[x.Name] {
+			texts[i] = v.Version
+		}
+		newest, ok := highestText(texts)
+		if !ok {
+			continue
+		}
+		hit := rows.SearchHit{Name: x.Name, Version: newest, Maintainers: []string{}}
+		for _, v := range seen[x.Name] {
+			if v.Publisher != "" && !slices.Contains(hit.Maintainers, v.Publisher) {
+				hit.Maintainers = append(hit.Maintainers, v.Publisher)
+			}
+			if v.Version == newest {
+				hit.Description, hit.Keywords, hit.Date, hit.Publisher = v.Description, v.Keywords, v.Date, v.Publisher
+			}
+		}
+		slices.Sort(hit.Maintainers)
+		if !m.remote && !textMatches(q, hit) {
+			continue
+		}
+		out = append(out, candidate{member: member, name: x.Name, version: newest, score: x.Score, moved: &hit})
+	}
+	return out, nil
+}
+
+// textMatches reports whether a version's text answers the query as the statements match a package's (Q-NPM-99): every free word a prefix
+// of a word of the name, the keywords or the description, and one of the keywords: qualifier's keywords among its keywords. The scope:
+// qualifier is the name's, the same for every version.
+func textMatches(q rows.SearchQuery, h rows.SearchHit) bool {
+	if len(q.Keywords) > 0 && !slices.ContainsFunc(h.Keywords, func(k string) bool { return slices.Contains(q.Keywords, textfold.Fold(strings.TrimSpace(k))) }) {
+		return false
+	}
+	have := textfold.Words(h.Name + " " + strings.Join(h.Keywords, " ") + " " + h.Description)
+	for _, w := range textfold.Words(q.Exact) {
+		if !slices.ContainsFunc(have, func(h string) bool { return strings.HasPrefix(h, w) }) {
+			return false
+		}
+	}
+	return true
 }
 
 // hits reads what the page shows, each name from the member that supplies it, in the page's order. A name gone since the scan is left
@@ -349,7 +442,9 @@ func (s *searchRun) admits(ctx context.Context, m searchMember, name, version st
 func (s *searchRun) hits(ctx context.Context, page []candidate) ([]shownHit, error) {
 	byMember := map[int][]string{}
 	for _, c := range page {
-		byMember[c.member] = append(byMember[c.member], c.name)
+		if c.moved == nil {
+			byMember[c.member] = append(byMember[c.member], c.name)
+		}
 	}
 	found := map[int]map[string]rows.SearchHit{}
 	for i, names := range byMember {
@@ -365,6 +460,10 @@ func (s *searchRun) hits(ctx context.Context, page []candidate) ([]shownHit, err
 	}
 	out := make([]shownHit, 0, len(page))
 	for _, c := range page {
+		if c.moved != nil {
+			out = append(out, shownHit{SearchHit: *c.moved, score: c.score, project: s.members[c.member].ref.Name.Project})
+			continue
+		}
 		if h, ok := found[c.member][c.name]; ok && h.Version == c.version {
 			out = append(out, shownHit{SearchHit: h, score: c.score, project: s.members[c.member].ref.Name.Project})
 		}

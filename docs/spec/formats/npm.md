@@ -2213,7 +2213,11 @@ are [Q-NPM-99](#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-na
   version (`search_vector` of R-NPM-006 and R-NPM-024), updated inside the publish, unpublish and
   dist-tag transactions, so a package is searchable as soon as its publish returns. Remote
   repositories search their stored documents only and never send the query upstream; a result whose package the remote's delivery
-  rules do not deliver is dropped (R-NPM-049). Searching the upstream is the upstream catalogue's, a surface of the management API for
+  rules do not deliver is dropped (R-NPM-049). A package whose `latest` the caller may not see (the exposure, a remote's delivery rules,
+  a read decided per version) is answered with the newest version the caller may see, by the rule that moves `latest` in a filtered
+  document (R-NPM-016), and left out where there is none; a local package is then shown with that version's text and kept only where
+  that text matches, a remote's with the version and its time
+  ([Q-NPM-114](#q-npm-114--a-search-answers-a-hidden-latest-with-the-newest-visible-version-read-at-search-time)). Searching the upstream is the upstream catalogue's, a surface of the management API for
   a person, never this route ([remote-curation.md](../remote-curation.md) R-CUR-007). Virtual
   repositories search the members selected as in R-NPM-030, deduplicate by name in member order,
   and rank by text relevance, returned as score.
@@ -2225,7 +2229,12 @@ Acceptance criteria:
 
 - `npm search acme --registry https://quader.example.com/api/npm/web/npm-all/` lists `@acme/ui`
   immediately after its publish; `npm search scope:acme` lists only `@acme` packages; a caller
-  without `read` on `npm-local` gets no hit from it; the test upstream receives no search request.
+  without `read` on `npm-local` gets no hit from it; the test upstream receives no search request; after a block of a remote package's
+  `latest`, the search answers it with the version below, and the data port reads a local package's live versions with their own text
+  (integration `npm`, `TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead`, about 0.1 s each of its run, the
+  corpus's documents and one publish).
+- Unit (`TestR_NPM_037_AVersionShownForAHiddenLatestIsFoundByItsOwnText`, microseconds): the shown version's own text decides the free
+  words and `keywords:`.
 
 ### R-NPM-038 · Security audit endpoints
 Priority: **MVP** · Covers: PKG-NPM-049, PKG-NPM-059
@@ -2999,8 +3008,8 @@ document and before compression:
 - **Other documents.** `GET -/package/{name}/dist-tags` returns the filtered tags. The
   single-version document (R-NPM-014, P1) answers 404 for a hidden version or a dropped tag, and a
   tag names the version of the filtered tags, so `{name}/latest` is the moved `latest`. Search
-  (R-NPM-037, P1) returns only exposed packages; a package whose stored `latest` the rules hide is not listed
-  ([H-3530](#h-3530--a-package-whose-latest-a-view-hides-is-not-found-by-the-search)).
+  (R-NPM-037, P1) returns only exposed packages; a package whose stored `latest` the rules hide is listed with the version the filter
+  moves `latest` to ([Q-NPM-114](#q-npm-114--a-search-answers-a-hidden-latest-with-the-newest-visible-version-read-at-search-time)).
 - **Tarballs** of hidden versions answer the 404 of R-EP-013; the version is the one R-NPM-015
   parses from the file name.
 - **No writes.** `?write=true`, publish, dist-tag writes, deprecation and unpublish answer 403
@@ -5937,6 +5946,41 @@ gets with the `integrity` its lockfile holds, so the remote must fetch the same 
 integrity check, or a credential in a URL sent to another place, costs more than a URL that keeps going to the internet. **Applied in the
 spec:** R-NPM-034. Code: `externalURL`, `externalRest` in `external.go`; test: `TestR_NPM_034_TheRewriteTakesOnlyTheFilesANamedRemoteFetchesAsWritten`.
 
+### Q-NPM-114 · A search answers a hidden latest with the newest visible version, read at search time
+
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below, by a measurement; it stands until the
+owner objects.
+
+Context: the index holds the text of each package's stored `latest` (R-NPM-006, ADR-488). Where the exposure, a remote's delivery rules
+or a read per version hide that `latest`, the search dropped the package, while `npm view` and an install serve it with the moved
+`latest` (R-NPM-016). Measured once on PostgreSQL 18.7 (arm64, a laptop, a warm cache), not a test:
+
+| Data | Size |
+|---|---|
+| A remote | 20,000 packages, 1,118,692 listed versions (5 to 1,996 per package, median 33) |
+| A local repository | 5,000 packages × 20 versions, manifests of about 700 B |
+
+| Measured | (a) index every version's text | (b) read the visible versions at search time |
+|---|---|---|
+| A common word, decided name by name (1,000 matches) | 570 to 590 ms grouped per package | 19 ms the statement of today, plus 15 to 17 ms for the remote versions of 1,000 names (about 56,000 rows) or 30 to 104 ms for 1,000 local names (20,000 rows) |
+| A rare word (`react`) | 104 ms | 4 ms, plus 0.5 to 0.8 ms for 20 names |
+| Storage | 338 MB per-version table (GIN 17 MB), built in 13.7 s | none: today's 11 MB |
+| The write of a document of 1,996 versions | 38 to 63 ms rewriting its vectors | 1.25 ms, one vector as today |
+
+| Option | For | Against |
+|---|---|---|
+| (a) One text row per version, the search matches the visible versions | The hit is found by the text of the version it shows | 30 times the storage; a search of a word 25 to 30 times slower than the statement of today; every document write rewrites its versions' rows |
+| **(b) The index stays per package; a match whose `latest` the caller may not see is answered by one read of the batch's visible versions (chosen)** | Costs only where something is hidden, one statement per batch of 1,000; no migration | A package is found by the text of its stored `latest`; a local package whose shown version's text does not match is left out |
+| (c) Leave the package out, as built | Nothing | A package the caller can install is missing from its hits |
+
+**Choice:** (b). It keeps the bound of Q-NPM-100: the read is per batch of the scan, which counts the matches as before. The version
+shown is the highest that is no pre-release, else the highest (`highestText`, as R-NPM-016 moves `latest`). A local package shows that
+version's description, keywords, time and publisher, the maintainers being the publishers of the visible versions; a remote's stored
+versions keep no text of their own, so its hit shows the version and its time. **Applied in the spec:** R-NPM-037, R-NPM-048. Code:
+`admits`, `sees`, `newestSeen` and `textMatches` of [search.go](../../../internal/formats/npm/search.go); `SearchVersions` of
+[formatdata/npm/search.go](../../../internal/formatdata/npm/search.go) with the statements `NPMSearchLocalVersions` and
+`NPMSearchRemoteVersions`.
+
 ## What this does not cover
 
 ### H-31 · Trusted publishing widens the set of credentials that can publish
@@ -6032,13 +6076,6 @@ busy with index builds.
 Component: the package screens (R-NPM-051). Subject: a tarball whose README comes late in a large archive. Each README request of a
 cached version streams the stored tarball up to the file, within the bounds of R-ARCH-028 and 20 seconds, as an Ansible Galaxy version without a stored README row
 does (formats/ansible.md H-853). Live for every remote npm package page; the cost is the size of what precedes the README in the archive.
-
-### H-3530 · A package whose latest a view hides is not found by the search
-
-Component: the search (R-NPM-037) on an endpoint with exposure rules (R-NPM-048) or through a remote with delivery rules (R-NPM-049).
-Subject: a package whose stored `latest` the rules hide while they expose another of its versions. The index holds the text of the
-stored `latest` only, so the search drops the package where R-NPM-048 would list it with the filtered `latest`. Live wherever such
-rules hide a `latest`; nothing hidden is shown, a visible package is missing from the hits, and `npm view` and installs still serve it.
 
 ### H-3531 · A search whose hits are decided name by name reads at most 50,000 matches
 

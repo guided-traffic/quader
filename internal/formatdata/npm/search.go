@@ -195,6 +195,35 @@ func (s *Store) SearchHits(ctx context.Context, repoID int64, remote bool, names
 	return out, err
 }
 
+// SearchVersions implements the read of the versions of packages whose latest the caller may not see (R-NPM-037, Q-NPM-114), outside a
+// transaction and in one statement.
+func (s *Store) SearchVersions(ctx context.Context, repoID int64, remote bool, names []string) ([]rows.SearchVersion, error) {
+	var out []rows.SearchVersion
+	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		out = nil
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		if remote {
+			rs, err := qs.NPMSearchRemoteVersions(ctx, q.NPMSearchRemoteVersionsParams{RepoID: repoID, Names: names})
+			for _, r := range rs {
+				out = append(out, rows.SearchVersion{Name: r.Name, Version: r.Version, Date: parseHitTime(r.PublishedAt)})
+			}
+			return err
+		}
+		rs, err := qs.NPMSearchLocalVersions(ctx, q.NPMSearchLocalVersionsParams{RepoID: repoID, Names: names})
+		for _, r := range rs {
+			out = append(out, rows.SearchVersion{
+				Name: r.Name, Version: r.Version, Description: r.Description, Keywords: manifest.Keywords([]byte(r.Keywords)),
+				Date: parseHitTime(r.PublishedAt), Publisher: r.Publisher,
+			})
+		}
+		return err
+	})
+	return out, err
+}
+
 // parseHitTime reads a hit's time; the zero time for none.
 func parseHitTime(s string) time.Time {
 	t, err := time.Parse(time.RFC3339Nano, s)

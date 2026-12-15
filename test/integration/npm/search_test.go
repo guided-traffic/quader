@@ -3,13 +3,20 @@
 package npm
 
 import (
+	"context"
 	"encoding/json"
+	"maps"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/audit"
+	npmdata "github.com/guided-traffic/quader/internal/formatdata/npm"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/npmstub"
+	"github.com/guided-traffic/quader/test/npmstub/corpus"
 )
 
 // searchHits sends a search to a repository and returns name@version of every hit in order and the total.
@@ -126,4 +133,70 @@ func TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead(t
 			t.Errorf("the upstream saw %d search requests", n)
 		}
 	})
+
+	t.Run("a package whose latest a rule hides is found by the newest version the caller may see", func(t *testing.T) {
+		// Q-NPM-114: a block of the version latest names moves the hit to the version below it, as the rule moves latest in the
+		// package's document (R-NPM-016); the package is not left out.
+		p := hiddenLatestPackage(t, upstreamPackage(t, 2).Name)
+		latest, below := p.Versions[len(p.Versions)-1].Version, p.Versions[len(p.Versions)-2].Version
+		if a := r.view(rep, rRemote, p.Name, r.tokA); a.Status != 200 {
+			t.Fatalf("document: %d", a.Status)
+		}
+		if got, _ := r.searchHits(rep, rRemote, r.tokA, text(p.Name)); len(got) == 0 || got[0] != p.Name+"@"+latest {
+			t.Fatalf("before the rule: %v, want %s@%s first", got, p.Name, latest)
+		}
+		r.st.MustPutDeliveryRule(rep, r.opsPAT, rRemote, testenv.VersionRule(p.Name, latest, "block"))
+		r.st.WaitDelivered(t, rep, r.opsPAT, rRemote, p.Name, latest, false)
+		for _, repo := range []string{rRemote, rAll} {
+			if got, _ := r.searchHits(rep, repo, r.tokA, text(p.Name)); len(got) == 0 || got[0] != p.Name+"@"+below {
+				t.Errorf("%s after the block of %s: %v, want %s@%s first", repo, latest, got, p.Name, below)
+			}
+		}
+	})
+	t.Run("the visible candidates of a local package are its live versions with their own text", func(t *testing.T) {
+		// Q-NPM-114: the read newestSeen makes of a local member, against PostgreSQL (the twin of the unit tests holds no SQL).
+		r.publishTo(rep, rLocal, r.tokA, pkg{Name: "@acme/ui", Version: "1.1.0", Manifest: described("Tables and grids")})
+		db, err := postgres.Open(context.Background(), r.st.DatabaseConfig(), "search-test", "web", testenv.Quiet())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(db.Close)
+		st, err := npmdata.New(npmdata.Options{DB: db, Recorder: audit.Nop{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		repoID := r.st.Number(`SELECT id FROM repositories WHERE key = $1`, rLocal)
+		vs, err := st.SearchVersions(context.Background(), repoID, false, []string{"@acme/ui", "acme-cli"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]string{}
+		for _, v := range vs {
+			got[v.Name+"@"+v.Version] = v.Description
+			if v.Date.IsZero() || v.Publisher == "" {
+				t.Errorf("%s@%s without its time or publisher: %+v", v.Name, v.Version, v)
+			}
+		}
+		want := map[string]string{"@acme/ui@1.0.0": "Buttons and forms", "@acme/ui@1.1.0": "Tables and grids", "acme-cli@1.0.0": ""}
+		if !maps.Equal(got, want) {
+			t.Errorf("the versions %v, want %v", got, want)
+		}
+	})
+}
+
+// hiddenLatestPackage is an unscoped package of the corpus other than skip whose latest tag names its highest version and whose two
+// highest versions are no pre-release, so a block of latest moves it to the version below.
+func hiddenLatestPackage(t *testing.T, skip string) *corpus.Package {
+	t.Helper()
+	for _, p := range corpus.Default().Packages {
+		n := len(p.Versions)
+		if p.Name == skip || strings.HasPrefix(p.Name, "@") || n < 3 || n >= 30 || p.DistTags["latest"] != p.Versions[n-1].Version {
+			continue
+		}
+		if !strings.Contains(p.Versions[n-1].Version, "-") && !strings.Contains(p.Versions[n-2].Version, "-") {
+			return p
+		}
+	}
+	t.Fatal("the corpus has no such package")
+	return nil
 }

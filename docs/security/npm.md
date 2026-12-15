@@ -417,7 +417,6 @@ is on [backup-and-restore.md](backup-and-restore.md#the-revocation-journal).
 - [H-33](../spec/formats/npm.md#h-33--takedown-delay-and-earlier-downloads): with the default, an upstream's takedown never reaches the cache and a malicious version none of the gates knows stays served; with `serveRemovedVersions` false a takedown takes effect after the metadata period; earlier downloads stay.
 - [H-34](../spec/formats/npm.md#h-34--audit-forwarding-discloses-the-dependency-set): audit forwarding discloses the dependency set.
 - [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
-- [H-3530](../spec/formats/npm.md#h-3530--a-package-whose-latest-a-view-hides-is-not-found-by-the-search): a package whose `latest` a view hides is not found by the search; nothing hidden is shown.
 - [H-3531](../spec/formats/npm.md#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches): a search whose hits are decided name by name reads at most 50,000 matches.
 - [H-3571](../spec/formats/npm.md#h-3571--a-tarball-whose-bytes-lack-their-integrity-is-reported-only-in-the-reindexs-result): a tarball whose bytes lack their integrity is reported only in the reindex's result.
 - [H-3603](../spec/formats/npm.md#h-3603--yarn-4-fetches-a-rewritten-external-dependency-without-a-credential): Yarn 4 fetches a rewritten external dependency without a credential.

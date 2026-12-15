@@ -129,3 +129,27 @@ UPDATE npm_remote_packages
        search_keywords = sqlc.arg(keywords)::text[],
        search_hit = sqlc.arg(hit)::text::jsonb
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text;
+
+-- name: NPMSearchLocalVersions :many
+-- The versions of local packages whose latest the caller may not see, with what a hit shows of each (R-NPM-037, Q-NPM-114): the search
+-- answers such a package with the newest version the caller may see, which the format picks. Not trashed, not tombstoned; the manifest's
+-- description, keywords, time and publisher, as NPMSearchLocalHits reads them of latest.
+SELECT p.name, pv.version,
+       COALESCE(nv.manifest ->> 'description', '')::text AS description,
+       COALESCE(nv.manifest -> 'keywords', 'null'::jsonb)::text AS keywords,
+       to_char(nv.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')::text AS published_at,
+       COALESCE(nv.manifest -> '_npmUser' ->> 'name', '')::text AS publisher
+  FROM npm_packages n
+  JOIN packages p ON p.id = n.package_id
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+  JOIN npm_versions nv ON nv.version_id = pv.id
+ WHERE n.repo_id = sqlc.arg(repo_id)::bigint AND p.name = ANY (sqlc.arg(names)::text[])
+   AND NOT EXISTS (SELECT 1 FROM npm_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.version = pv.version);
+
+-- name: NPMSearchRemoteVersions :many
+-- The versions the stored documents of a remote list, of packages whose latest the caller may not see (R-NPM-037, Q-NPM-114), with each
+-- version's time: a remote keeps no other text of a version than its document's, whose top-level text is the upstream's latest.
+SELECT v.name, v.version,
+       COALESCE(to_char(v.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '')::text AS published_at
+  FROM npm_remote_versions v
+ WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = ANY (sqlc.arg(names)::text[]) AND v.listed;

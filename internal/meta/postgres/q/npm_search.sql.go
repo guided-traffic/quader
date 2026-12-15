@@ -201,6 +201,64 @@ func (q *Queries) NPMSearchLocalHits(ctx context.Context, arg NPMSearchLocalHits
 	return items, nil
 }
 
+const nPMSearchLocalVersions = `-- name: NPMSearchLocalVersions :many
+SELECT p.name, pv.version,
+       COALESCE(nv.manifest ->> 'description', '')::text AS description,
+       COALESCE(nv.manifest -> 'keywords', 'null'::jsonb)::text AS keywords,
+       to_char(nv.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')::text AS published_at,
+       COALESCE(nv.manifest -> '_npmUser' ->> 'name', '')::text AS publisher
+  FROM npm_packages n
+  JOIN packages p ON p.id = n.package_id
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+  JOIN npm_versions nv ON nv.version_id = pv.id
+ WHERE n.repo_id = $1::bigint AND p.name = ANY ($2::text[])
+   AND NOT EXISTS (SELECT 1 FROM npm_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.version = pv.version)
+`
+
+type NPMSearchLocalVersionsParams struct {
+	RepoID int64
+	Names  []string
+}
+
+type NPMSearchLocalVersionsRow struct {
+	Name        string
+	Version     string
+	Description string
+	Keywords    string
+	PublishedAt string
+	Publisher   string
+}
+
+// The versions of local packages whose latest the caller may not see, with what a hit shows of each (R-NPM-037, Q-NPM-114): the search
+// answers such a package with the newest version the caller may see, which the format picks. Not trashed, not tombstoned; the manifest's
+// description, keywords, time and publisher, as NPMSearchLocalHits reads them of latest.
+func (q *Queries) NPMSearchLocalVersions(ctx context.Context, arg NPMSearchLocalVersionsParams) ([]NPMSearchLocalVersionsRow, error) {
+	rows, err := q.db.Query(ctx, nPMSearchLocalVersions, arg.RepoID, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NPMSearchLocalVersionsRow{}
+	for rows.Next() {
+		var i NPMSearchLocalVersionsRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.Version,
+			&i.Description,
+			&i.Keywords,
+			&i.PublishedAt,
+			&i.Publisher,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nPMSearchPending = `-- name: NPMSearchPending :many
 SELECT n.package_id, COALESCE(n.dist_tags ->> 'latest', '')::text AS latest
   FROM npm_packages n
@@ -339,6 +397,46 @@ func (q *Queries) NPMSearchRemoteHits(ctx context.Context, arg NPMSearchRemoteHi
 	for rows.Next() {
 		var i NPMSearchRemoteHitsRow
 		if err := rows.Scan(&i.Name, &i.Hit); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nPMSearchRemoteVersions = `-- name: NPMSearchRemoteVersions :many
+SELECT v.name, v.version,
+       COALESCE(to_char(v.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '')::text AS published_at
+  FROM npm_remote_versions v
+ WHERE v.repo_id = $1::bigint AND v.name = ANY ($2::text[]) AND v.listed
+`
+
+type NPMSearchRemoteVersionsParams struct {
+	RepoID int64
+	Names  []string
+}
+
+type NPMSearchRemoteVersionsRow struct {
+	Name        string
+	Version     string
+	PublishedAt string
+}
+
+// The versions the stored documents of a remote list, of packages whose latest the caller may not see (R-NPM-037, Q-NPM-114), with each
+// version's time: a remote keeps no other text of a version than its document's, whose top-level text is the upstream's latest.
+func (q *Queries) NPMSearchRemoteVersions(ctx context.Context, arg NPMSearchRemoteVersionsParams) ([]NPMSearchRemoteVersionsRow, error) {
+	rows, err := q.db.Query(ctx, nPMSearchRemoteVersions, arg.RepoID, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NPMSearchRemoteVersionsRow{}
+	for rows.Next() {
+		var i NPMSearchRemoteVersionsRow
+		if err := rows.Scan(&i.Name, &i.Version, &i.PublishedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

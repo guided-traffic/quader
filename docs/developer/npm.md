@@ -419,7 +419,9 @@ flowchart TD
   W -- yes --> DB[store pages and counts<br/>OFFSET/LIMIT, count over]
   W -- no --> S[scan each member in resolution order<br/>1,000 a batch, 50,000 at most]
   S --> A[admits: view, delivery rules,<br/>read scope, patterns, KeepsAway]
-  A --> D[each name from the first member,<br/>order score, member, name]
+  A -- latest visible --> D[each name from the first member,<br/>order score, member, name]
+  A -- latest hidden --> N[newestSeen: SearchVersions of the batch,<br/>highestText of the visible, textMatches]
+  N --> D
   DB --> H[SearchHits of the page]
   D --> H
   H --> R[renderSearch]
@@ -431,6 +433,12 @@ The columns are written where `latest` is written ([decisions.md](../decisions.m
 document's top level and the `latest` version's `_npmUser`. `FillSearch` writes the local rows whose vector is still NULL; it is one of
 `quader migrate`'s text folds ([text_folds.go](../../internal/app/text_folds.go)). The statements read `package_versions` only through a
 live (untrashed) `latest`, and no item.
+
+A match whose `latest` the caller may not see (`admits` answers the package but not `sees` its `latest`) is answered by `newestSeen`:
+one `SearchVersions` per batch reads the live versions of a local member (`NPMSearchLocalVersions`) or the listed ones of a remote
+(`NPMSearchRemoteVersions`), `highestText` picks the newest visible, and a local package stays only where `textMatches` finds the query in
+that version's text. The candidate carries the hit, so `SearchHits` is not asked for it
+([Q-NPM-114](../spec/formats/npm.md#q-npm-114--a-search-answers-a-hidden-latest-with-the-newest-visible-version-read-at-search-time)).
 
 ## The build tool's lookup
 
@@ -526,7 +534,7 @@ complete tag map.
 | `Tombstoned` | one lookup, for `ServeCheck` when the item lookup did not read the tombstone with the item (R-ARCH-027) |
 | `ClearTombstone` | a restore: removes the tombstone when the stored version has the integrity it holds |
 | `QueueDescribe` | in the fill's transaction: queues `npm-remote-describe` for a package of a remote (R-NPM-050); with `ifHeld` only while the repository holds a live version of it |
-| `Search`, `SearchHits` | the matches of one member, ordered by score and name with the count of all ([Search](#search)); the fields of the page's hits |
+| `Search`, `SearchHits`, `SearchVersions` | the matches of one member, ordered by score and name with the count of all ([Search](#search)); the fields of the page's hits; the visible candidates of a hidden `latest` |
 | `StoredVersions` | one statement (`NPMVersionLookup`): the version in each of the given repositories that stores it live with its tarball, the blob's digests and size ([The build tool's lookup](#the-build-tools-lookup)) |
 | `AuditNames` | one statement (`NPMAuditNames`): per name of an audit body, the record of the forwarding remote, a package row or tombstone of any npm local repository, a claim of an npm local repository, a pin rule of the requesting virtual repository (R-NPM-038) |
 
@@ -549,7 +557,7 @@ cleaned for the columns (valid UTF-8, no NUL, 64 KiB) in `Publish`.
 | Unit, deploy | [deploy_test.go](../../internal/formats/npm/deploy_test.go) | the request read from tiny tarballs (`TestR_NPM_036_ADeployReadsThePublishFromTheTarball`: the normalized manifest, the canonical path, the name, version, tag and archive refusals), and the refusals before the body (`TestR_NPM_036_ADeployOfAnotherFileIsRefusedBeforeTheBody`) |
 | Scanner | [publish](../../internal/formats/npm/publish/) | the body rules, the 96 MiB streaming bound, `FuzzPublishScanner` |
 | Fuzz | `FuzzMatch` (own, escaped-path properties), `FuzzKitMatch` and `FuzzInspect` (the kit's, R-ARCH-028), `FuzzPublishScanner` | no panic, canonical names, classified errors |
-| Integration | [test/integration/npm](../../test/integration/npm/) | against PostgreSQL and the object store, with replicas started through `app.New` (`testenv.NewStack`, `Start`, `Do`): publish rows and item, tags and the latest guard, immutability, the retry on another replica, concurrent publishes of two versions, of one new name and of look-alike names, ownership races, auto claim, archive rules, limits, a slow 64 MiB publish (no transaction held while the body arrives, a live heap below the tarball's size), the route contract over the real chain and the store's writes; [documents_test.go](../../test/integration/npm/documents_test.go): publish then view on another of three replicas 100 times with Valkey reachable, 50 iterations of publish, tag and unpublish with Valkey unreachable, validators and `304` on every replica, the clock rules, 1,000 versions; [mutations_test.go](../../test/integration/npm/mutations_test.go): tag writes and concurrent writes of all kinds; [deploy_files_test.go](../../test/integration/npm/deploy_files_test.go): a tarball through `/files/` at another path and at its own, then the package document and the byte-identical tarball, then other bytes refused (R-NPM-036); [search_test.go](../../test/integration/npm/search_test.go): a package found right after its publish, `scope:`, a caller without `read` on a member, one name of two members, a remote's stored document and no search upstream (R-NPM-037); [reindex_test.go](../../test/integration/npm/reindex_test.go): a cleared file count restored after a seeded checkpoint and by a second reindex, the revisions only where values changed, a virtual's drop in `cache_invalidation` (R-NPM-035); [lookup_test.go](../../test/integration/npm/lookup_test.go): the lookup on the role `api` for a local version, through `npm-all` a local and a cached remote version, an uncached one 404 without an upstream request, `read` required (R-NPM-039); [exposure_test.go](../../test/integration/npm/exposure_test.go): R-NPM-048 and R-EP-018 on a second endpoint `customers` with the rule of R-EP-012 (see [endpoints.md](endpoints.md#tests)) |
+| Integration | [test/integration/npm](../../test/integration/npm/) | against PostgreSQL and the object store, with replicas started through `app.New` (`testenv.NewStack`, `Start`, `Do`): publish rows and item, tags and the latest guard, immutability, the retry on another replica, concurrent publishes of two versions, of one new name and of look-alike names, ownership races, auto claim, archive rules, limits, a slow 64 MiB publish (no transaction held while the body arrives, a live heap below the tarball's size), the route contract over the real chain and the store's writes; [documents_test.go](../../test/integration/npm/documents_test.go): publish then view on another of three replicas 100 times with Valkey reachable, 50 iterations of publish, tag and unpublish with Valkey unreachable, validators and `304` on every replica, the clock rules, 1,000 versions; [mutations_test.go](../../test/integration/npm/mutations_test.go): tag writes and concurrent writes of all kinds; [deploy_files_test.go](../../test/integration/npm/deploy_files_test.go): a tarball through `/files/` at another path and at its own, then the package document and the byte-identical tarball, then other bytes refused (R-NPM-036); [search_test.go](../../test/integration/npm/search_test.go): a package found right after its publish, `scope:`, a caller without `read` on a member, one name of two members, a remote's stored document and no search upstream, a remote package whose `latest` a block hides found by the version below, a local package's visible candidates read by the data port (R-NPM-037, Q-NPM-114); [reindex_test.go](../../test/integration/npm/reindex_test.go): a cleared file count restored after a seeded checkpoint and by a second reindex, the revisions only where values changed, a virtual's drop in `cache_invalidation` (R-NPM-035); [lookup_test.go](../../test/integration/npm/lookup_test.go): the lookup on the role `api` for a local version, through `npm-all` a local and a cached remote version, an uncached one 404 without an upstream request, `read` required (R-NPM-039); [exposure_test.go](../../test/integration/npm/exposure_test.go): R-NPM-048 and R-EP-018 on a second endpoint `customers` with the rule of R-EP-012 (see [endpoints.md](endpoints.md#tests)) |
 
 ```sh
 go test ./internal/formats/npm/...

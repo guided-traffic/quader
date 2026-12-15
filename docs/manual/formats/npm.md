@@ -70,6 +70,8 @@ A GitLab job publishes without a stored token by [trusted publishing](../use/npm
 | Remote | Only packages whose document it has fetched; it never asks the upstream |
 | Virtual | Each name once, from the first member in order that has it |
 
+A package whose `latest` a rule hides shows the newest version you may see.
+
 A search that would have to check more than 50,000 matches one by one answers `400`; add a word.
 
 ### Publish without the npm client

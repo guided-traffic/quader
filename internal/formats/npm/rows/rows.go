@@ -396,6 +396,16 @@ type SearchHit struct {
 	Maintainers                []string
 }
 
+// SearchVersion is a version of a package whose latest the caller may not see, which a search reads to answer the package with the
+// newest version the caller may see (R-NPM-037, Q-NPM-114): a local version's description, keywords, time and publisher from its
+// manifest; a remote's version its time alone, its stored document keeping no other text of it.
+type SearchVersion struct {
+	Name, Version, Description string
+	Keywords                   []string
+	Date                       time.Time
+	Publisher                  string
+}
+
 // StoredVersion is what the build tool's lookup answers of a version one repository stores (R-NPM-039): the digests and the size of the
 // stored tarball, the time the version was published and the name its manifest's _npmUser carries ("" for none).
 type StoredVersion struct {

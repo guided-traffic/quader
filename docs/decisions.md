@@ -16565,10 +16565,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-105 questions on [spec/formats/npm.md](spec/formats/npm.md).
+106 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 105 questions</summary>
+<summary>Q-NPM: 106 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16677,6 +16677,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-111](spec/formats/npm.md#q-npm-111--the-setting-is-a-list-of-generic-remotes-empty-rewrites-nothing) | The setting is a list of generic remotes; empty rewrites nothing | Decided by the development agent on 2026-12-14 | (b), a virtual repository's setting of at most 32 keys. | — |
 | [Q-NPM-112](spec/formats/npm.md#q-npm-112--a-key-is-read-against-the-repositories-as-they-are-when-a-document-is-served) | A key is read against the repositories as they are when a document is served | Decided by the development agent on 2026-12-14 | (a). | [ADR-525](#adr-525--a-format-hands-a-request-to-another-repositorys-routes-at-files-for-the-caller) |
 | [Q-NPM-113](spec/formats/npm.md#q-npm-113--a-url-is-rewritten-only-when-the-remote-fetches-it-exactly-as-written) | A URL is rewritten only when the remote fetches it exactly as written | Decided by the development agent on 2026-12-14 | (b); of several remotes the longest upstream path serves, the first listed on a tie. | — |
+| [Q-NPM-114](spec/formats/npm.md#q-npm-114--a-search-answers-a-hidden-latest-with-the-newest-visible-version-read-at-search-time) | A search answers a hidden latest with the newest visible version, read at search time | Decided by the development agent on 2026-12-15 | (b). | [ADR-488](#adr-488--npms-search-columns-are-written-with-every-write-of-a-packages-latest) |
 
 </details>
 

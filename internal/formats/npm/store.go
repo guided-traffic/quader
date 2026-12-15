@@ -147,6 +147,9 @@ type Store interface {
 	// SearchHits reads, outside a transaction and in one statement, what the hits of a page show of the named packages of one
 	// repository; a name the repository no longer finds is absent.
 	SearchHits(ctx context.Context, repoID int64, remote bool, names []string) ([]rows.SearchHit, error)
+	// SearchVersions reads, outside a transaction and in one statement, the versions of the named packages of one repository, for the
+	// packages whose latest the caller may not see (Q-NPM-114): a local package's live versions, a remote's listed ones.
+	SearchVersions(ctx context.Context, repoID int64, remote bool, names []string) ([]rows.SearchVersion, error)
 	// <<< FC-1 npm-search
 
 	// >>> FC-3 npm-lookup

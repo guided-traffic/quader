@@ -73,6 +73,48 @@ func (s *Store) SearchHits(_ context.Context, repoID int64, remote bool, names [
 	return out, nil
 }
 
+// SearchVersions implements the read of the versions of packages whose latest the caller may not see: a local package's versions that
+// are not tombstoned, with their manifest's text, and a remote's listed versions with their time.
+func (s *Store) SearchVersions(_ context.Context, repoID int64, remote bool, names []string) ([]rows.SearchVersion, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []rows.SearchVersion
+	if remote {
+		for _, r := range s.remote {
+			if r.fill.RepoID != repoID || !slices.Contains(names, r.fill.Name) {
+				continue
+			}
+			for _, v := range r.versions {
+				if v.listed {
+					out = append(out, rows.SearchVersion{Name: r.fill.Name, Version: v.Version, Date: v.PublishedAt})
+				}
+			}
+		}
+		return out, nil
+	}
+	for _, p := range s.pkgs {
+		if p.repo != repoID || !slices.Contains(names, p.name) {
+			continue
+		}
+		for _, x := range p.versions {
+			if _, gone := s.tombstones[key(p.repo, p.name, x.version)]; gone {
+				continue
+			}
+			var m struct {
+				Description string          `json:"description"`
+				Keywords    json.RawMessage `json:"keywords"`
+			}
+			_ = json.Unmarshal(x.manifest, &m) //nolint:errcheck // a manifest the twin was given; an unreadable one shows nothing
+			var keywords []string
+			_ = json.Unmarshal(m.Keywords, &keywords) //nolint:errcheck // a list of strings or none
+			out = append(out, rows.SearchVersion{
+				Name: p.name, Version: x.version, Description: m.Description, Keywords: keywords, Date: x.publishedAt, Publisher: publisherOf(x.manifest),
+			})
+		}
+	}
+	return out, nil
+}
+
 func matches(d searchDoc, words []string, q rows.SearchQuery) bool {
 	if len(q.Scopes) > 0 && !slices.Contains(q.Scopes, d.scope) {
 		return false

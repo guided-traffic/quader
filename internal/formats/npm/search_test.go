@@ -94,3 +94,34 @@ func TestR_NPM_037_TheAnswerIsWhatNpmAndPnpmRead(t *testing.T) {
 		t.Fatalf("%s", empty)
 	}
 }
+
+// TestR_NPM_037_AVersionShownForAHiddenLatestIsFoundByItsOwnText: a package whose latest the caller may not see is shown with the newest
+// version the caller may see, and kept only where that version's own text answers the query as the statements match (Q-NPM-114): every
+// free word a prefix of a word of the name, the keywords or the description, and one of the keywords: qualifier's keywords.
+func TestR_NPM_037_AVersionShownForAHiddenLatestIsFoundByItsOwnText(t *testing.T) {
+	shown := rows.SearchHit{Name: "@acme/ui-kit", Version: "1.4.0", Description: "Buttons and Forms", Keywords: []string{"React", " widgets "}}
+	cases := []struct {
+		query string
+		want  bool
+	}{
+		{"text=acme+kit", true},
+		{"text=butt+form", true},
+		{"text=reac", true},
+		{"text=", true},
+		{"text=tables", false},
+		{"text=acme+tables", false},
+		{"text=keywords:widgets", true},
+		{"text=keywords:vue,react+button", true},
+		{"text=keywords:vue", false},
+		{"text=keywords:reac", false},
+	}
+	for _, c := range cases {
+		v, err := url.ParseQuery(c.query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := textMatches(parseSearch(v).query, shown); got != c.want {
+			t.Errorf("%s: %v, want %v", c.query, got, c.want)
+		}
+	}
+}
