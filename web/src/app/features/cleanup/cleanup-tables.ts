@@ -9,6 +9,7 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { NoValue } from '../../shared/ui/no-value';
 import {
   CleanupUnit,
+  isTag,
   itemVersion,
   keptReasonText,
   runKindText,
@@ -284,12 +285,24 @@ export class CleanupMarks {
   protected readonly caption = computed(() =>
     this.unit() === 'file'
       ? $localize`:@@cleanup.marks.caption-files:Files scheduled for deletion`
-      : $localize`:@@cleanup.marks.caption:Versions scheduled for deletion`,
+      : isTag(this.unit())
+        ? $localize`:@@cleanup.marks.caption-tags:Tags scheduled for deletion`
+        : $localize`:@@cleanup.marks.caption:Versions scheduled for deletion`,
   );
   protected readonly emptyText = computed(() =>
     this.unit() === 'file'
       ? $localize`:@@cleanup.marks.empty-files:No file is scheduled for deletion.`
-      : $localize`:@@cleanup.marks.empty:No version is scheduled for deletion.`,
+      : isTag(this.unit())
+        ? $localize`:@@cleanup.marks.empty-tags:No tag is scheduled for deletion.`
+        : $localize`:@@cleanup.marks.empty:No version is scheduled for deletion.`,
+  );
+  /** When a unit is deleted, in its words (Q-STOR-804). */
+  private readonly executesHelp = computed(() =>
+    this.unit() === 'file'
+      ? $localize`:@@cleanup.col.executes-help-files:When the file is deleted: at a time the rule sets, or when someone deletes the rule's scheduled files. A file downloaded since stays.`
+      : isTag(this.unit())
+        ? $localize`:@@cleanup.col.executes-help-tags:When the tag is deleted: at a time the rule sets, or when someone deletes the rule's scheduled tags. A tag downloaded since stays.`
+        : $localize`:@@cleanup.col.executes-help:When the version is deleted: at a time the rule sets, or when someone deletes the rule's scheduled versions. A version downloaded since stays.`,
   );
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { id: 'package', label: packageColumn(this.unit()), wrap: true },
@@ -299,7 +312,7 @@ export class CleanupMarks {
     {
       id: 'executes',
       label: $localize`:@@cleanup.col.executes:Deletion on`,
-      help: $localize`:@@cleanup.col.executes-help:When the version is deleted: at a time the rule sets, or when someone deletes the rule's scheduled versions. A version downloaded since stays.`,
+      help: this.executesHelp(),
     },
     ...(this.canKeep() ? [{ id: 'actions', label: $localize`:@@cleanup.col.actions:Actions`, hideLabel: true }] : []),
   ]);

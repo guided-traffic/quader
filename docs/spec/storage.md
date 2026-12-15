@@ -14930,6 +14930,37 @@ decided Keep in whatever repositories the page passed.
 (`entry_id`) stays the version list's. `repository` is the `<project>/<key>` of the mark's row, named from the replica's snapshot; a mark
 of a repository that is gone is left out.
 
+### Q-STOR-804 · The button and the texts of a scheduled deletion name the rule's unit
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-40) — selected from the options below; it stands until the owner objects.
+Built: `executeNowText`, `executeText`, `firstMarksText`, `deletionFinalText` and `executeCheckText` of
+[cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts); unit
+`R-UI-282 names the button that deletes what a rule scheduled, its line and its question by the rule's unit`
+([cleanup-model.spec.ts](../../web/src/app/features/cleanup/cleanup-model.spec.ts), milliseconds).
+
+Context: the units of R-STOR-039 are versions, an image's or a model's tags (OCI, Ollama) and a generic repository's files. The columns,
+counts and reasons of the cleanup screens followed the unit (R-UI-282, Q-UI-2151); the button **Delete scheduled versions now**, the
+line that names it, its question and the marks' caption said "versions" for every unit.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every text of the scheduled deletion follows the unit, as the columns do (chosen) | One word per rule on its page; the line quotes the button it names | One text per unit (three) for each sentence |
+| (b) One neutral button for every unit ("Delete what is scheduled now") | One text | Says less than the page's columns beside it; reads as a different act |
+| (c) Keep "versions" | Nothing to build | Wrong for a tag, a model's tag and a file |
+
+**Choice:** (a). The words per unit:
+
+| Unit | Button | The question's check | What always stays |
+|---|---|---|---|
+| version | **Delete scheduled versions now** | "…, or now the newest of its package, stays" | "The newest version of every package stays." |
+| tag (OCI) | **Delete scheduled tags now** | "…, or now the newest of its image, stays" | "The newest tag of every image stays." |
+| model's tag (Ollama) | **Delete scheduled tags now** | "…, or now the newest of its model, stays" | "The newest tag of every model stays." |
+| file (generic) | **Delete scheduled files now** | "one downloaded since it was scheduled stays" | nothing: a file has no newest |
+
+The line of a rule that waits for the button ("Deleted when someone presses …") and the editor's choice quote the button's text. A rule over
+several formats speaks of versions, as its columns do; **Disable all** and the deletion's bytes ("once nothing else holds the content")
+name no unit.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks

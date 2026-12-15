@@ -111,9 +111,14 @@ export function packageColumn(unit: CleanupUnit): string {
   }
 }
 
+/** Whether a rule's unit is a tag, an image's or a model's. */
+export function isTag(unit: CleanupUnit): boolean {
+  return unit === 'tag' || unit === 'model-tag';
+}
+
 /** The heading of the column that names a unit's version: a tag or a version (a file has none). */
 export function versionColumn(unit: CleanupUnit): string {
-  return unit === 'tag' || unit === 'model-tag' ? $localize`:@@cleanup.col.tag:Tag` : $localize`:@@cleanup.col.version:Version`;
+  return isTag(unit) ? $localize`:@@cleanup.col.tag:Tag` : $localize`:@@cleanup.col.version:Version`;
 }
 
 /** "1 day", "180 days". */
@@ -231,8 +236,56 @@ export function whenText(rule: Pick<CleanupRule, 'lifetime' | 'schedule' | 'runA
   return $localize`:@@cleanup.when.once:Once`;
 }
 
-/** When the versions a rule scheduled for deletion are deleted; null for a rule that deletes at once. */
-export function executeText(rule: Pick<CleanupRule, 'action' | 'execute'>): string | null {
+/**
+ * The button that deletes what a rule scheduled, named by the rule's unit (storage.md Q-STOR-804): an image's or a model's tags, a
+ * generic repository's files, else versions.
+ */
+export function executeNowText(unit: CleanupUnit): string {
+  if (isTag(unit)) return $localize`:@@cleanup.execute.tags:Delete scheduled tags now`;
+  if (unit === 'file') return $localize`:@@cleanup.execute.files:Delete scheduled files now`;
+  return $localize`:@@cleanup.execute:Delete scheduled versions now`;
+}
+
+/** The note under a rule's scheduled units when it lists only the first 100 of them, in the unit's words. */
+export function firstMarksText(unit: CleanupUnit): string {
+  if (isTag(unit)) return $localize`:@@cleanup.marks.first-tags:The first 100\u00a0scheduled tags, those scheduled longest ago first.`;
+  if (unit === 'file') return $localize`:@@cleanup.marks.first-files:The first 100\u00a0scheduled files, those scheduled longest ago first.`;
+  return $localize`:@@cleanup.marks.first:The first 100\u00a0scheduled versions, those scheduled longest ago first.`;
+}
+
+/**
+ * What a deletion cannot undo and what it always keeps, in the unit's words (Q-STOR-804): the newest version of every package, the newest tag
+ * of every image or model. A generic file has no newest to keep (a module's latest version is a protection of its own, R-STOR-038).
+ */
+export function deletionFinalText(unit: CleanupUnit): string {
+  switch (unit) {
+    case 'tag':
+      return $localize`:@@cleanup.confirm-delete.final-tags:A deleted tag cannot be brought back from here. The newest tag of every image stays.`;
+    case 'model-tag':
+      return $localize`:@@cleanup.confirm-delete.final-model-tags:A deleted tag cannot be brought back from here. The newest tag of every model stays.`;
+    case 'file':
+      return $localize`:@@cleanup.confirm-delete.final-files:A deleted file cannot be brought back from here.`;
+    default:
+      return $localize`:@@cleanup.confirm-delete.final:A deleted version cannot be brought back from here. The newest version of every package stays.`;
+  }
+}
+
+/** What the deletion of a rule's scheduled units checks again first, in the unit's words (Q-STOR-804). */
+export function executeCheckText(key: string, n: string, unit: CleanupUnit): string {
+  switch (unit) {
+    case 'tag':
+      return $localize`:@@cleanup.confirm-execute.text-tags:The rule ${key}:rule: scheduled ${n}:units: for deletion. Each is checked again: one downloaded since it was scheduled, or now the newest of its image, stays.`;
+    case 'model-tag':
+      return $localize`:@@cleanup.confirm-execute.text-model-tags:The rule ${key}:rule: scheduled ${n}:units: for deletion. Each is checked again: one downloaded since it was scheduled, or now the newest of its model, stays.`;
+    case 'file':
+      return $localize`:@@cleanup.confirm-execute.text-files:The rule ${key}:rule: scheduled ${n}:units: for deletion. Each is checked again: one downloaded since it was scheduled stays.`;
+    default:
+      return $localize`:@@cleanup.confirm-execute.text:The rule ${key}:rule: scheduled ${n}:units: for deletion. Each is checked again: one downloaded since it was scheduled, or now the newest of its package, stays.`;
+  }
+}
+
+/** When the units a rule scheduled for deletion are deleted; null for a rule that deletes at once. */
+export function executeText(rule: Pick<CleanupRule, 'action' | 'execute'>, unit: CleanupUnit): string | null {
   if (rule.action === 'delete') return null;
   const e = rule.execute;
   if (e.mode === 'at' && e.at) {
@@ -243,7 +296,8 @@ export function executeText(rule: Pick<CleanupRule, 'action' | 'execute'>): stri
     const d = daysText(e.afterDays);
     return $localize`:@@cleanup.execute.after:Deleted ${d}:days: after being scheduled`;
   }
-  return $localize`:@@cleanup.execute.button:Deleted when someone presses Delete scheduled versions now`;
+  const button = executeNowText(unit);
+  return $localize`:@@cleanup.execute.button:Deleted when someone presses ${button}:button:`;
 }
 
 // ---- Runs ------------------------------------------------------------------------------------------------------------------------

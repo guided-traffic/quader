@@ -79,6 +79,9 @@
             @case ('tag') {
               <ng-container i18n="@@cleanup.editor.which-tags">Which tags</ng-container>
             }
+            @case ('model-tag') {
+              <ng-container i18n="@@cleanup.editor.which-tags">Which tags</ng-container>
+            }
             @default {
               <ng-container i18n="@@cleanup.editor.which">Which versions</ng-container>
             }
@@ -151,6 +154,8 @@
           <span class="tail">
             @if (unit() === 'tag') {
               <span class="help-anchor" i18n="@@cleanup.editor.keep-newest-after-tags">tags of each image</span>
+            } @else if (unit() === 'model-tag') {
+              <span class="help-anchor" i18n="@@cleanup.editor.keep-newest-after-model-tags">tags of each model</span>
             } @else {
               <span class="help-anchor" i18n="@@cleanup.editor.keep-newest-after">versions of each package</span>
             }<quader-help [text]="keepNewestHelp" [about]="keepNewestAria"
@@ -268,7 +273,7 @@
         <div class="nested" id="cleanup-afterDays">
           <label class="check-row">
             <input type="radio" name="execute" [checked]="d.execute === 'button'" (change)="set('execute', 'button')" />
-            <span i18n="@@cleanup.editor.execute-button">Delete them when someone presses Delete scheduled versions now</span>
+            <span i18n="@@cleanup.editor.execute-button">Delete them when someone presses {{ executeNow() }}</span>
           </label>
           <div class="inline-fields">
             <label class="check-row">

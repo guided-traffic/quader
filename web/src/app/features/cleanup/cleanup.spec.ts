@@ -191,8 +191,13 @@ describe('A cleanup rule\'s page (R-STOR-041, R-STOR-042)', () => {
       providers: [confirm.provider],
       setup: seeded,
     });
+    expect(text(root.querySelector('[data-testid="cleanup-execute"]')!)).toBe('Delete scheduled versions now');
     await answerOf(fixture, () => root.querySelector<HTMLButtonElement>('[data-testid="cleanup-execute"]')!.click());
     expect(confirm.asked[0]!.title).toBe('Delete 2\u00a0versions now?');
+    expect(confirm.asked[0]!.lines).toEqual([
+      'The rule stale-versions scheduled 2\u00a0versions for deletion. Each is checked again: one downloaded since it was scheduled, or now the newest of its package, stays.',
+      'A deleted version cannot be brought back from here. The newest version of every package stays.',
+    ]);
     expect(cleanup(get).calls.map((c) => c.op)).toEqual(['execute']);
   });
 
@@ -298,7 +303,7 @@ describe('The tab Cleanup and the admin area\'s page (R-STOR-037)', () => {
     await answerOf(fixture, () => root.querySelector<HTMLButtonElement>('[data-testid="cleanup-disable-all"]')!.click());
     expect(confirm.asked[0]!.title).toBe('Disable every cleanup rule and stop every run?');
     expect(confirm.asked[0]!.lines).toEqual([
-      'Every enabled rule of every repository and of the instance stops running and deleting scheduled versions. Every open run stops too: a waiting run at once, a running one before its next batch.',
+      'Every enabled rule of every repository and of the instance stops running and deleting what it scheduled. Every open run stops too: a waiting run at once, a running one before its next batch.',
     ]);
     expect(cleanup(get).calls.map((c) => c.op)).toEqual(['disableAll']);
     expect(get(Notifier).notices().map((n) => n.text)).toContain('1\u00a0cleanup rule is disabled. 2\u00a0open runs stop.');

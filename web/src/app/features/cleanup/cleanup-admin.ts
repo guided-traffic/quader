@@ -133,7 +133,7 @@ export class CleanupAdmin {
     const ok = await this.confirm.ask({
       title: $localize`:@@cleanup.disable-all.title:Disable every cleanup rule and stop every run?`,
       lines: [
-        $localize`:@@cleanup.disable-all.text:Every enabled rule of every repository and of the instance stops running and deleting scheduled versions. Every open run stops too: a waiting run at once, a running one before its next batch.`,
+        $localize`:@@cleanup.disable-all.text:Every enabled rule of every repository and of the instance stops running and deleting what it scheduled. Every open run stops too: a waiting run at once, a running one before its next batch.`,
       ],
       confirmLabel: $localize`:@@cleanup.disable-all.action:Disable all and stop runs`,
     });

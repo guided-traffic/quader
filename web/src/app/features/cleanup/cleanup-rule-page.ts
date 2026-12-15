@@ -32,7 +32,9 @@ import {
   CleanupUnit,
   actionText,
   conditionTexts,
+  executeNowText,
   executeText,
+  firstMarksText,
   itemVersion,
   keptText,
   runKindText,
@@ -196,7 +198,9 @@ export class CleanupRulePage {
   });
   protected readonly action = computed(() => (this.r() ? actionText(this.r()!.action) : ''));
   protected readonly when = computed(() => (this.r() ? whenText(this.r()!) : ''));
-  protected readonly execute = computed(() => (this.r() ? executeText(this.r()!) : null));
+  protected readonly execute = computed(() => (this.r() ? executeText(this.r()!, this.unit()) : null));
+  protected readonly executeNow = computed(() => executeNowText(this.unit()));
+  protected readonly firstMarks = computed(() => firstMarksText(this.unit()));
   /** The rule's patterns, one fact each: what it includes (everything without an include) and what it leaves out. */
   protected readonly patternFacts = computed(() => {
     const r = this.r();

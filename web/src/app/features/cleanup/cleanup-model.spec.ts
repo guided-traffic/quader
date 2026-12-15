@@ -5,8 +5,13 @@ import {
   capsOfAll,
   capsOfRepository,
   conditionTexts,
+  deletionFinalText,
   draftOf,
   draftProblems,
+  executeCheckText,
+  executeNowText,
+  executeText,
+  firstMarksText,
   inputOf,
   itemVersion,
   keptReasonText,
@@ -171,6 +176,27 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
     expect(itemVersion({ version: hash, createdAt: null, reasons: [{ kind: 'ref', detail: 'main' }, { kind: 'ref', detail: 'v1.0' }] })).toBe('main, v1.0');
     expect(itemVersion({ version: hash, createdAt: null, reasons: [] })).toBe('Commit');
     expect(itemVersion({ version: '1.2.3', createdAt: null })).toBe('1.2.3');
+  });
+
+  it("R-UI-282 names the button that deletes what a rule scheduled, its line and its question by the rule's unit", () => {
+    const button = { version: 'Delete scheduled versions now', tag: 'Delete scheduled tags now', 'model-tag': 'Delete scheduled tags now', file: 'Delete scheduled files now' } as const;
+    for (const [unit, label] of Object.entries(button) as [keyof typeof button, string][]) {
+      expect(executeNowText(unit)).toBe(label);
+      expect(executeText({ action: 'schedule', execute: { mode: 'button' } }, unit)).toBe(`Deleted when someone presses ${label}`);
+    }
+    expect(executeText({ action: 'delete', execute: { mode: 'button' } }, 'tag')).toBeNull();
+    expect(firstMarksText('tag')).toBe('The first 100\u00a0scheduled tags, those scheduled longest ago first.');
+    expect(firstMarksText('file')).toBe('The first 100\u00a0scheduled files, those scheduled longest ago first.');
+    expect(deletionFinalText('version')).toBe('A deleted version cannot be brought back from here. The newest version of every package stays.');
+    expect(deletionFinalText('tag')).toBe('A deleted tag cannot be brought back from here. The newest tag of every image stays.');
+    expect(deletionFinalText('model-tag')).toBe('A deleted tag cannot be brought back from here. The newest tag of every model stays.');
+    expect(deletionFinalText('file')).toBe('A deleted file cannot be brought back from here.');
+    expect(executeCheckText('stale', '2\u00a0tags', 'model-tag')).toBe(
+      'The rule stale scheduled 2\u00a0tags for deletion. Each is checked again: one downloaded since it was scheduled, or now the newest of its model, stays.',
+    );
+    expect(executeCheckText('stale', '2\u00a0files', 'file')).toBe(
+      'The rule stale scheduled 2\u00a0files for deletion. Each is checked again: one downloaded since it was scheduled stays.',
+    );
   });
 
   it('R-STOR-038 names the repositories a preview did not judge while a Bastion has not reported its downloads (R-BAS-140)', () => {

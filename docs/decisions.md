@@ -18040,10 +18040,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-358 questions on [spec/storage.md](spec/storage.md).
+359 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 358 questions</summary>
+<summary>Q-STOR: 359 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18405,6 +18405,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-801](spec/storage.md#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved) | A move journals its source's removal on its own artifact.moved | Decided by the development agent on 2026-12-15 (package SW-34) | (a) `artifact.moved` carries `{removed, replaced}`, each a removal's entry: the source's removal cut by version onto the last moved file of each version as `artifact.deleted`'s, the target's overwrite on the file's own event; the replay withholds each | — |
 | [Q-STOR-802](spec/storage.md#q-stor-802--the-scheduled-figure-counts-a-marked-cached-tags-manifest-as-a-local-tags-mark-counts-its-tag) | The scheduled figure counts a marked cached tag's manifest as a local tag's mark counts its tag | Decided by the development agent on 2026-12-15 (SW-35) | (a) The live item of the manifest the marked tag names, each item once | — |
 | [Q-STOR-803](spec/storage.md#q-stor-803--a-file-carries-the-mark-of-its-version-and-every-mark-names-its-repository) | A file carries the mark of its version, and every mark names its repository | Decided by the development agent on 2026-12-15 (SW-31) | (a) The read of files joins `items.version_id` to the marks of versions: a file's own mark or its version's, with `version` (format, package, version); every mark carries `repository` | — |
+| [Q-STOR-804](spec/storage.md#q-stor-804--the-button-and-the-texts-of-a-scheduled-deletion-name-the-rules-unit) | The button and the texts of a scheduled deletion name the rule's unit | Decided by the development agent on 2026-12-15 (SW-40) | (a) Every text of the scheduled deletion follows the unit, as the columns do | — |
 
 </details>
 

@@ -39,6 +39,7 @@ import {
   skippedRepositories,
   skippedText,
   unitOf,
+  executeNowText,
   packageColumn,
   versionColumn,
 } from './cleanup-model';
@@ -127,6 +128,7 @@ export class CleanupRuleEditor implements HasUnsavedChanges {
     return f ? capsOfRepository(f, this.moduleLayout()) : { versioned: true, lines: false, prereleases: false };
   });
   protected readonly unit = computed(() => unitOf(this.scope().kind === 'instance' ? this.draft().formats : this.format() ? [this.format()!] : []));
+  protected readonly executeNow = computed(() => executeNowText(this.unit()));
 
   protected readonly title = computed(() => {
     const s = this.scope();

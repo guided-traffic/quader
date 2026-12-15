@@ -42,7 +42,8 @@ several repositories shows it beside each repository it is deleted from, under *
 a generic file its own, a package's file its version's, as a link to that version. **Keep**, for whoever may delete in the repository the
 mark deletes from, removes the mark and keeps the version or file against that rule; the rule's page lists the kept versions, each
 removable. Whoever manages that repository finds the rule's name beside the badge as a link to the rule. **Delete scheduled versions now** on the rule's page deletes the rest; each is checked again first, and one downloaded since
-stays.
+stays. The button and its texts name the rule's unit: **Delete scheduled tags now** for an OCI or Ollama repository, **Delete scheduled
+files now** for a generic one.
 
 Every run is listed with its counts and a **Report (CSV)** of what it selected, scheduled, deleted or kept. A version the rule matched
 but one of the protections above keeps is counted as kept; **Details** of a run lists them behind **N versions kept**, each with why:

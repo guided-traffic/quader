@@ -14623,7 +14623,9 @@ description are **Advanced settings**, every help is behind its info sign.
   branch or tag main". The editor's preview has the same fold for its first 20
   ([Q-UI-2136](#q-ui-2136--a-runs-kept-versions-are-a-count-in-its-outcome-and-a-fold-in-its-details)).
 - **The unit's words** follow the format: an image's tag ("Image", "Tag"), a model's tag of Ollama ("Model", "Tag",
-  [Q-UI-2151](#q-ui-2151--an-ollama-rules-unit-is-a-models-tag)), a generic file, else a package's version.
+  [Q-UI-2151](#q-ui-2151--an-ollama-rules-unit-is-a-models-tag)), a generic file, else a package's version; so do the button and the
+  texts of a scheduled deletion, **Delete scheduled tags now** and **Delete scheduled files now** beside **Delete scheduled versions now**
+  ([storage.md](storage.md) [Q-STOR-804](storage.md#q-stor-804--the-button-and-the-texts-of-a-scheduled-deletion-name-the-rules-unit)).
 - **The badge Deletion scheduled** with the time of the deletion on every format's version list, opened item and version page, its tooltip
   naming the rule and when it was scheduled. Beside it (`CLEANUP_MARK_ACTS`), each decided in the repository the mark deletes from:
   **Keep** for a reader who may delete there, and outside a list's row the rule's link for a holder of `manage` there (an instance-wide
@@ -41201,7 +41203,8 @@ selected (storage.md R-STOR-039).
 | (b) OCI's unit, "Image" and "Tag" | No new sentence | An Ollama model is no image |
 | (c) A version of a package, as before | Nothing to change | Words no other screen of Ollama uses |
 
-**Choice:** (a). The heading of the marks stays "Versions scheduled for deletion", as for an image's tags.
+**Choice:** (a). The marks' caption and the button of a scheduled deletion name tags too
+([storage.md](storage.md) [Q-STOR-804](storage.md#q-stor-804--the-button-and-the-texts-of-a-scheduled-deletion-name-the-rules-unit)).
 
 ### Q-UI-2149 · No render reaches the internet, and a pass whose quader asked a host outside the machine fails
 
