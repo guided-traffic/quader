@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -37,6 +38,44 @@ const (
 	MaxNote   = 500
 	MaxReason = 1000
 )
+
+// ExaminationRefusal says why a request's examination did not start (R-CUR-015, Q-CUR-284): a code, which the decider's screen words in
+// the reader's language (api-and-ui.md R-UI-214); the column examination_refused holds one of the codes below.
+type ExaminationRefusal string
+
+// The codes of [ExaminationRefusal].
+const (
+	// RefusalGuarded: the search guard keeps the name from the upstream, and a reader's ask does not send it there (Q-CUR-282).
+	RefusalGuarded ExaminationRefusal = "guarded"
+	// RefusalBudget: a limit of the asker's own budget key refused the download (R-LIM-020: requests, downloads, parallel transfers).
+	RefusalBudget ExaminationRefusal = "budget"
+	// RefusalUpstreamLimit: the remote's ceiling of the asker's class is used up (upstream_limit_reached, R-LIM-037).
+	RefusalUpstreamLimit ExaminationRefusal = "upstreamLimit"
+	// RefusalBlocked: the asker's requests are refused for a while after too many refusals (caller_blocked, R-LIM-008).
+	RefusalBlocked ExaminationRefusal = "blocked"
+	// RefusalQueueFull: the repository's download queue holds as many waiting downloads as it may (R-CUR-012).
+	RefusalQueueFull ExaminationRefusal = "queueFull"
+)
+
+// refusalOf is the code of an error that refuses an examination: the asker's [Charge] refused it (a 429 of the limits, or a 403), or the
+// queue is full; ok is false for any other error, which fails the ask.
+func refusalOf(err error) (why ExaminationRefusal, ok bool) {
+	var fe *queue.FullError
+	if errors.As(err, &fe) {
+		return RefusalQueueFull, true
+	}
+	e, isErr := errs.As(err)
+	if !isErr || (e.Kind != errs.RateLimited && e.Kind != errs.Forbidden) {
+		return "", false
+	}
+	switch e.Code {
+	case limits.CodeUpstreamLimitReached:
+		return RefusalUpstreamLimit, true
+	case limits.CodeCallerBlocked:
+		return RefusalBlocked, true
+	}
+	return RefusalBudget, true
+}
 
 // Settings are the bounds of proxy.delivery and the bulk bounds of proxy.downloads (R-CUR-020), read at every use.
 type Settings struct {
@@ -106,19 +145,20 @@ func New(o Options) (*Service, error) {
 
 // Entry is a request entry (remote_delivery_requests).
 type Entry struct {
-	ID                 string          `json:"id"`
-	RepoID             int64           `json:"repo_id"`
-	Name               string          `json:"name"`
-	Version            *string         `json:"version"`
-	State              rc.RequestState `json:"state"`
-	Askers             int             `json:"askers"`
-	Refusals           int64           `json:"refusals"`
-	FirstAt            time.Time       `json:"first_at"`
-	LastAt             time.Time       `json:"last_at"`
-	DecidedBy          *string         `json:"decided_by"`
-	DecidedAt          *time.Time      `json:"decided_at"`
-	DeclineReason      *string         `json:"decline_reason"`
-	ExaminationRefused *string         `json:"examination_refused"`
+	ID            string          `json:"id"`
+	RepoID        int64           `json:"repo_id"`
+	Name          string          `json:"name"`
+	Version       *string         `json:"version"`
+	State         rc.RequestState `json:"state"`
+	Askers        int             `json:"askers"`
+	Refusals      int64           `json:"refusals"`
+	FirstAt       time.Time       `json:"first_at"`
+	LastAt        time.Time       `json:"last_at"`
+	DecidedBy     *string         `json:"decided_by"`
+	DecidedAt     *time.Time      `json:"decided_at"`
+	DeclineReason *string         `json:"decline_reason"`
+	// ExaminationRefused is why the examination did not start; nil when it started, when the switch is off or none was due.
+	ExaminationRefused *ExaminationRefusal `json:"examination_refused"`
 }
 
 // VersionText is the entry's version, "" for the package with its future versions.
@@ -343,9 +383,7 @@ func (s *Service) AskTx(ctx context.Context, tx meta.Tx, t Target, c Caller, sub
 	}
 	if sub.Withheld {
 		// The guard keeps the name from the upstream: a reader's ask does not send it there; a decider's allow or download ahead does.
-		why := cut(t.Repo.Name.String()+" keeps "+name+" away from its upstream, so the request did not send it there.", MaxReason)
-		out.Entry.ExaminationRefused = &why
-		return out, qs.DeliveryRequestSetExaminationRefused(ctx, q.DeliveryRequestSetExaminationRefusedParams{ID: e.ID, Reason: why})
+		return out, refuseExamination(ctx, qs, &out, RefusalGuarded)
 	}
 	if err := s.examine(ctx, tx, qs, t, c, &out, charge); err != nil {
 		return Asked{}, err
@@ -381,20 +419,12 @@ func (s *Service) countAskers(ctx context.Context, qs *q.Queries, id string, tou
 // examine starts the examination of a new entry (R-CUR-015 "Examination at once", Q-CUR-23).
 func (s *Service) examine(ctx context.Context, tx meta.Tx, qs *q.Queries, t Target, c Caller, out *Asked, charge Charge) error {
 	e := out.Entry
-	refuse := func(reason string) error {
-		out.Entry.ExaminationRefused = &reason
-		return qs.DeliveryRequestSetExaminationRefused(ctx, q.DeliveryRequestSetExaminationRefusedParams{ID: e.ID, Reason: reason})
-	}
 	var ticket []byte
 	if charge != nil {
 		tk, err := charge(ctx)
 		if err != nil {
-			if ek := errs.KindOf(err); ek == errs.RateLimited || ek == errs.Forbidden {
-				detail := ""
-				if pe, ok := errs.As(err); ok {
-					detail = pe.Detail
-				}
-				return refuse(cut(detail, MaxReason))
+			if why, ok := refusalOf(err); ok {
+				return refuseExamination(ctx, qs, out, why)
 			}
 			return err
 		}
@@ -405,13 +435,13 @@ func (s *Service) examine(ctx context.Context, tx meta.Tx, qs *q.Queries, t Targ
 			RepoID: t.id(), Name: e.Name, Version: v, Origin: rc.OriginRequest, RequestID: e.ID, StartedBy: c.PrincipalID, Ticket: ticket,
 		})
 		var qe *queue.QueuedError
-		var fe *queue.FullError
-		switch {
-		case errors.As(err, &qe):
+		if errors.As(err, &qe) {
 			return nil // a download of the version waits or runs already: it is fetched once
-		case errors.As(err, &fe):
-			return refuse("The download queue of " + t.Repo.Name.String() + " holds " + strconv.Itoa(fe.Waiting) + " waiting downloads, as many as it may.")
-		case err != nil:
+		}
+		if why, ok := refusalOf(err); ok {
+			return refuseExamination(ctx, qs, out, why)
+		}
+		if err != nil {
 			return err
 		}
 		out.Row = &row
@@ -429,15 +459,10 @@ func (s *Service) examine(ctx context.Context, tx meta.Tx, qs *q.Queries, t Targ
 	return nil
 }
 
-func cut(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		if s == "" {
-			return "The examination was refused."
-		}
-		return s
-	}
-	r := []rune(s)
-	return string(r[:n])
+// refuseExamination records why the entry's examination did not start.
+func refuseExamination(ctx context.Context, qs *q.Queries, out *Asked, why ExaminationRefusal) error {
+	out.Entry.ExaminationRefused = &why
+	return qs.DeliveryRequestSetExaminationRefused(ctx, q.DeliveryRequestSetExaminationRefusedParams{ID: out.Entry.ID, Reason: string(why)})
 }
 
 // locked reads an entry of the repository for a change; 404 for none.

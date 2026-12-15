@@ -72,7 +72,7 @@ UPDATE remote_delivery_requests
  WHERE id = sqlc.arg(id)::text::uuid;
 
 -- name: DeliveryRequestSetExaminationRefused :exec
--- Why the entry's examination did not start ('' clears it).
+-- Why the entry's examination did not start, a code of requests.ExaminationRefusal ('' clears it).
 UPDATE remote_delivery_requests
    SET examination_refused = NULLIF(sqlc.arg(reason)::text, '')
  WHERE id = sqlc.arg(id)::text::uuid;

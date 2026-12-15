@@ -15388,10 +15388,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-152 questions on [spec/remote-curation.md](spec/remote-curation.md).
+153 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 152 questions</summary>
+<summary>Q-CUR: 153 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15547,6 +15547,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-281](spec/remote-curation.md#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes) | The explicit act passes the guard, and the notes are codes | Decided by the development agent on 2026-12-15 | (a) `Target.Explicit` (was `DownloadAhead`) marks a person's explicit act, a preview or an ask's check, which the guard passes; a page's `note` is a code (`guarded`, `notAllowed`) and `withheldNote` goes, the screen writes each sentence | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note) |
 | [Q-CUR-282](spec/remote-curation.md#q-cur-282--a-readers-ask-asks-the-upstream-nothing-the-deciders-allow-checks-the-name) | A reader's ask asks the upstream nothing; the decider's allow checks the name | Decided by the development agent on 2026-12-15 | (a) The ask checks the upstream only where the reader's lookup would (mode `allExceptBlocked`, a name the guard passes); a name the guard withholds is not examined either; the allow looks the subject up as the decider's act where no examination stored it | — |
 | [Q-CUR-283](spec/remote-curation.md#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has) | A request's examination tells only the deciders what the upstream has | Decided by the development agent on 2026-12-15 | (a) The examination stays and is the deciders' alone: an entry, the queue, the tab, the packages API and the files view show a reader who does not decide nothing of it before a decision | [ADR-600](#adr-600--what-a-requests-examination-withholds-is-one-leaf-value-read-once-per-call-by-each-surface) |
+| [Q-CUR-284](spec/remote-curation.md#q-cur-284--a-refused-examination-is-stored-as-a-code) | A refused examination is stored as a code | Decided by the development agent on 2026-12-15 | (a) A code of five (`guarded`, `budget`, `upstreamLimit`, `blocked`, `queueFull`), stored, answered as an enum and said by the screen | — |
 
 </details>
 
@@ -18476,10 +18477,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1071 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1072 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1071 questions</summary>
+<summary>Q-UI: 1072 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19554,15 +19555,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2151](spec/api-and-ui.md#q-ui-2151--an-ollama-rules-unit-is-a-models-tag) | An Ollama rule's unit is a model's tag | Decided by the development agent on 2026-12-15 (SW-35) | (a) A unit of its own, a model's tag: "Model" and "Tag", "tags", "all but the newest tag of each model", "The newest tag of its model" | — |
 | [Q-UI-2152](spec/api-and-ui.md#q-ui-2152--an-askers-open-request-reads-waiting-for-a-decision-and-nothing-of-its-examination) | An asker's open request reads "Waiting for a decision" and nothing of its examination | Decided by the development agent on 2026-12-15 | (a) An open entry: one plain line "Waiting for a decision" under its subject and time, no badge, no examination line; a decided one the badge **Allowed** or **Declined** with the reason | [ADR-600](#adr-600--what-a-requests-examination-withholds-is-one-leaf-value-read-once-per-call-by-each-surface) |
 | [Q-UI-2153](spec/api-and-ui.md#q-ui-2153--a-marks-acts-are-decided-in-its-repository-and-the-rule-is-a-link-for-who-may-open-it) | A mark's acts are decided in its repository, and the rule is a link for who may open it | Decided by the development agent on 2026-12-15 (SW-31) | as the table's middle column. | — |
+| [Q-UI-2154](spec/api-and-ui.md#q-ui-2154--the-deciders-queue-says-per-code-why-a-request-was-not-examined) | The deciders' queue says per code why a request was not examined | Decided by the development agent on 2026-12-15 | (a) One sentence per code, in the reader's language, after "Not examined:" | — |
 
 </details>
 
 ### Q-VULN
 
-242 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+243 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 242 questions</summary>
+<summary>Q-VULN: 243 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19808,6 +19810,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-371](spec/vulnerability-scanning.md#q-vuln-371--a-client-audit-through-a-virtual-repository-honours-the-claims-of-the-local-repositories-it-reaches-through-nested-ones) | A client audit through a virtual repository honours the claims of the local repositories it reaches through nested ones | Decided by the development agent on 2026-12-14 in building package RS-11 | (a) The local effective members, nested ones' included | — |
 | [Q-VULN-372](spec/vulnerability-scanning.md#q-vuln-372--epss-scores-are-stored-per-cve-and-read-when-a-finding-is-listed) | EPSS scores are stored per CVE and read when a finding is listed | Decided by the development agent on 2026-12-15 in building package SW-17 | (a) `vuln_epss` per CVE (integers of 1/100,000) and `vuln_epss_file`, replaced whole by a run; the list reads a finding's score through a lateral over its alias group's names | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
 | [Q-VULN-373](spec/vulnerability-scanning.md#q-vuln-373--the-scores-carry-their-attribution-and-a-question-about-them-answers-400-while-the-source-is-off) | The scores carry their attribution, and a question about them answers 400 while the source is off | Decided by the development agent on 2026-12-15 in building package SW-17 | (a) `epssSource` (name, link, attribution, model, day) on the list and the detail while the source is on; `epssFrom` and the sort by `epss` answer `400` while it is off | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
+| [Q-VULN-374](spec/vulnerability-scanning.md#q-vuln-374--the-findings-lists-leave-out-what-a-requests-examination-keeps-from-a-reader) | The findings lists leave out what a request's examination keeps from a reader | Decided by the development agent on 2026-12-15 | (a) The report's scope carries the withheld versions and packages of the caller's remotes, and every findings statement leaves them out in SQL | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

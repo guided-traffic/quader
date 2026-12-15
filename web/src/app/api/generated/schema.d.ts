@@ -26281,8 +26281,15 @@ export interface components {
             /** @description The newest row of the download queue the entry caused (its examination, or the download its allow started). */
             examination: components["schemas"]["RemoteDownload"] | null;
             examined: components["schemas"]["DeliveryRequestExamined"][];
-            /** @description Why the examination did not start (the asker's budget, the bound of waiting rows); null otherwise. */
-            examinationRefused: string | null;
+            /**
+             * @description Why the examination did not start, a code the screen says in its own words (R-UI-214, Q-CUR-284); null when it started, when
+             *     `remote.delivery.examineOnRequest` is off or none was due. `guarded`: the search guard keeps the name from the upstream;
+             *     `budget`: a limit of the asker refused the download; `upstreamLimit`: the remote's upstream limit of the asker's class is used
+             *     up; `blocked`: the asker's requests are refused for a while after too many refusals; `queueFull`: the repository's download
+             *     queue holds as many waiting downloads as it may.
+             * @enum {string|null}
+             */
+            examinationRefused: "guarded" | "budget" | "upstreamLimit" | "blocked" | "queueFull" | null;
             decidedBy: components["schemas"]["DeliveryRequestPerson"] | null;
             /** Format: date-time */
             decidedAt: string | null;

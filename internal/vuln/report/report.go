@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/packages/view"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
@@ -82,6 +83,9 @@ type Options struct {
 	Epochs cache.Epochs
 	// Now returns the current time; nil is time.Now.
 	Now func() time.Time
+	// Withheld reads what the requests' examinations keep from a caller who may not decide a remote's requests (remote-curation.md
+	// R-CUR-015, Q-CUR-283), the reader the package view asks; nil withholds nothing (a report that only the system reads).
+	Withheld rc.WithheldReader
 }
 
 // ImageReader is what the version views and the grades read of the image scanning; *store.Images implements it.
@@ -110,6 +114,8 @@ type Service struct {
 	now      func() time.Time
 	// anon is the cache of the anonymous version reports; nil computes each.
 	anon *anonymousVersions
+	// withheld is Options.Withheld.
+	withheld rc.WithheldReader
 }
 
 // New returns the report.
@@ -117,7 +123,10 @@ func New(o Options) (*Service, error) {
 	if o.Store == nil || o.Repositories == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "vuln report: the store and the repository snapshot are required")
 	}
-	s := &Service{st: o.Store, repo: o.Repositories, cfg: o.Config, adv: o.Advisories, rule: o.Rule, images: o.Images, scanners: o.Scanners, now: o.Now}
+	s := &Service{
+		st: o.Store, repo: o.Repositories, cfg: o.Config, adv: o.Advisories, rule: o.Rule, images: o.Images, scanners: o.Scanners, now: o.Now,
+		withheld: o.Withheld,
+	}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -179,6 +188,10 @@ type Caller struct {
 	// Anonymous is the anonymous subject (R-VULN-019, Q-VULN-280): it reads the open findings only, and the public states of
 	// [vuln.CheckState.Public], never a dismissed or resolved finding, a reason, or the installation's cause of a version not checked.
 	Anonymous bool
+	// Decides reports whether the caller decides the requests of a remote repository (manage, remote-curation.md R-CUR-005, the system
+	// role admin everywhere); nil decides none. Of a remote it does not decide, the caller reads no finding of what a request's examination
+	// withholds (Q-CUR-283), as the package view does not show it.
+	Decides func(repoID int64) bool
 }
 
 // Scope is what a caller may read, with the snapshot it was built on.
@@ -296,11 +309,15 @@ func (s *Service) buildPackages(sn *Snapshot, c Caller, sc Scope, loadIDs []int6
 // Scope builds what the caller may read of the findings the filter selects: the candidates of the repositories read in part
 // are the versions that have such a finding.
 func (s *Service) Scope(ctx context.Context, sn *Snapshot, c Caller, f store.Filter) (Scope, error) {
-	return s.build(sn, c, f.Formats, false, func(repoIDs []int64, max int) ([]store.Candidate, error) {
+	sc, err := s.build(sn, c, f.Formats, false, func(repoIDs []int64, max int) ([]store.Candidate, error) {
 		return s.st.Candidates(ctx, narrowIDs(repoIDs, f), f, max)
 	}, func(repoIDs []int64, max int) ([]store.Pair, int, error) {
 		return s.st.CandidatePackages(ctx, narrowIDs(repoIDs, f), f, max)
 	})
+	if err != nil {
+		return Scope{}, err
+	}
+	return sc, s.withhold(ctx, &sc, c, s.st.WithheldImageDigests)
 }
 
 func narrowIDs(ids []int64, f store.Filter) []int64 {
@@ -319,9 +336,75 @@ func narrowIDs(ids []int64, f store.Filter) []int64 {
 // PackageScope builds what the caller may read of one package (every version when version is ""), and the repositories that
 // hold it, for the package views.
 func (s *Service) PackageScope(ctx context.Context, sn *Snapshot, c Caller, format, name, version string) (Scope, error) {
-	return s.build(sn, c, []string{format}, true, func(repoIDs []int64, max int) ([]store.Candidate, error) {
+	sc, err := s.build(sn, c, []string{format}, true, func(repoIDs []int64, max int) ([]store.Candidate, error) {
 		return s.st.PackageCandidates(ctx, repoIDs, format, name, version, max)
 	}, nil)
+	if err != nil {
+		return Scope{}, err
+	}
+	return sc, s.withhold(ctx, &sc, c, s.st.WithheldImageDigests)
+}
+
+// imageDigests reads the digests of the manifests that only the given tags of images stand for in a repository
+// (store.API.WithheldImageDigests).
+type imageDigests func(ctx context.Context, repoID int64, tags []store.NameVersion) ([]store.NameVersion, error)
+
+// withhold takes away from the scope what a request's examination keeps from the caller (remote-curation.md R-CUR-015, Q-CUR-283), read
+// by the reader the package view asks, in the remote repositories the caller reads and does not decide: the findings of a withheld
+// version and of a package withheld whole, in every list, count, grade and export, and the version as a holder of a package view. An
+// image's findings name the manifest, not the tag (R-VULN-037): of a tag withheld while another tag of its name is shown, the manifests
+// only withheld tags stand for are withheld as versions too (images). The anonymous subject decides nothing.
+func (s *Service) withhold(ctx context.Context, sc *Scope, c Caller, images imageDigests) error {
+	if s.withheld == nil {
+		return nil
+	}
+	var remotes []int64
+	for _, id := range sc.Readable {
+		if class, _ := sc.snap.Topo.Class(id); class == repository.Remote && (c.Decides == nil || c.Anonymous || !c.Decides(id)) {
+			remotes = append(remotes, id)
+		}
+	}
+	if len(remotes) == 0 {
+		return nil
+	}
+	all, err := s.withheld(ctx, remotes)
+	if err != nil {
+		return err
+	}
+	for _, id := range remotes {
+		w, ok := all[id]
+		if !ok || w.Empty() {
+			continue
+		}
+		r, _ := sc.snap.Repository(id)
+		var tags []store.NameVersion
+		for _, name := range w.Names() {
+			if w.Package(name) {
+				sc.WithheldPackages = append(sc.WithheldPackages, store.PackageEntry(id, name))
+				continue
+			}
+			for _, v := range w.Versions(name) {
+				sc.WithheldRows = append(sc.WithheldRows, store.RowEntry(id, name, v))
+				if r.Format == imageFormat {
+					tags = append(tags, store.NameVersion{Name: name, Version: v})
+				}
+			}
+		}
+		if len(tags) > 0 {
+			digests, err := images(ctx, id, tags)
+			if err != nil {
+				return err
+			}
+			for _, d := range digests {
+				sc.WithheldRows = append(sc.WithheldRows, store.RowEntry(id, d.Name, d.Version))
+			}
+		}
+	}
+	sc.Holders = slices.DeleteFunc(sc.Holders, func(h store.Candidate) bool {
+		w, ok := all[h.RepoID]
+		return ok && slices.Contains(remotes, h.RepoID) && w.Version(h.Package, h.Version)
+	})
+	return nil
 }
 
 // Anonymous reports whether the scope is the anonymous subject's (Caller.Anonymous).

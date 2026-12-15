@@ -2647,6 +2647,36 @@ func (e DeliveryDecisionReason) Valid() bool {
 	}
 }
 
+// Defines values for DeliveryRequestExaminationRefused.
+const (
+	DeliveryRequestExaminationRefusedBlocked       DeliveryRequestExaminationRefused = "blocked"
+	DeliveryRequestExaminationRefusedBudget        DeliveryRequestExaminationRefused = "budget"
+	DeliveryRequestExaminationRefusedGuarded       DeliveryRequestExaminationRefused = "guarded"
+	DeliveryRequestExaminationRefusedLessThannil   DeliveryRequestExaminationRefused = "<nil>"
+	DeliveryRequestExaminationRefusedQueueFull     DeliveryRequestExaminationRefused = "queueFull"
+	DeliveryRequestExaminationRefusedUpstreamLimit DeliveryRequestExaminationRefused = "upstreamLimit"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryRequestExaminationRefused enum.
+func (e DeliveryRequestExaminationRefused) Valid() bool {
+	switch e {
+	case DeliveryRequestExaminationRefusedBlocked:
+		return true
+	case DeliveryRequestExaminationRefusedBudget:
+		return true
+	case DeliveryRequestExaminationRefusedGuarded:
+		return true
+	case DeliveryRequestExaminationRefusedLessThannil:
+		return true
+	case DeliveryRequestExaminationRefusedQueueFull:
+		return true
+	case DeliveryRequestExaminationRefusedUpstreamLimit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeliveryRequestState.
 const (
 	RequestStateAllowed   DeliveryRequestState = "allowed"
@@ -18012,11 +18042,15 @@ type DeliveryRequest struct {
 	// Examination The newest row of the download queue the entry caused (its examination, or the download its allow started).
 	Examination *RemoteDownload `json:"examination"`
 
-	// ExaminationRefused Why the examination did not start (the asker's budget, the bound of waiting rows); null otherwise.
-	ExaminationRefused *string                   `json:"examinationRefused"`
-	Examined           []DeliveryRequestExamined `json:"examined"`
-	FirstAt            time.Time                 `json:"firstAt"`
-	Id                 openapi_types.UUID        `json:"id"`
+	// ExaminationRefused Why the examination did not start, a code the screen says in its own words (R-UI-214, Q-CUR-284); null when it started, when
+	// `remote.delivery.examineOnRequest` is off or none was due. `guarded`: the search guard keeps the name from the upstream;
+	// `budget`: a limit of the asker refused the download; `upstreamLimit`: the remote's upstream limit of the asker's class is used
+	// up; `blocked`: the asker's requests are refused for a while after too many refusals; `queueFull`: the repository's download
+	// queue holds as many waiting downloads as it may.
+	ExaminationRefused *DeliveryRequestExaminationRefused `json:"examinationRefused"`
+	Examined           []DeliveryRequestExamined          `json:"examined"`
+	FirstAt            time.Time                          `json:"firstAt"`
+	Id                 openapi_types.UUID                 `json:"id"`
 
 	// LastAt The last ask or refusal of a client.
 	LastAt   time.Time            `json:"lastAt"`
@@ -18027,6 +18061,13 @@ type DeliveryRequest struct {
 	// Version The version asked; null for the package with its future versions.
 	Version *string `json:"version"`
 }
+
+// DeliveryRequestExaminationRefused Why the examination did not start, a code the screen says in its own words (R-UI-214, Q-CUR-284); null when it started, when
+// `remote.delivery.examineOnRequest` is off or none was due. `guarded`: the search guard keeps the name from the upstream;
+// `budget`: a limit of the asker refused the download; `upstreamLimit`: the remote's upstream limit of the asker's class is used
+// up; `blocked`: the asker's requests are refused for a while after too many refusals; `queueFull`: the repository's download
+// queue holds as many waiting downloads as it may.
+type DeliveryRequestExaminationRefused string
 
 // DeliveryRequestState defines model for DeliveryRequest.State.
 type DeliveryRequestState string

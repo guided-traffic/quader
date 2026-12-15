@@ -461,7 +461,7 @@ func (q *Queries) VulnImageFindings(ctx context.Context, arg VulnImageFindingsPa
 
 const vulnImageGradeCounts = `-- name: VulnImageGradeCounts :many
 WITH wanted AS (
-    SELECT unnest($6::text[]) AS name, unnest($7::text[]) AS tag
+    SELECT unnest($8::text[]) AS name, unnest($9::text[]) AS tag
 ), tagged AS (
     SELECT p.repo_id, p.name, pv.version AS tag, i.blob_sha256 AS digest
       FROM wanted w
@@ -489,18 +489,22 @@ SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS versio
    AND (f.repo_id = ANY($3::bigint[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name, g.tag) = ANY($4::text[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY($5::text[]))
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name, g.tag) = ANY($6::text[])
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY($7::text[])
  GROUP BY g.repo_id, g.name, g.tag, f.severity
  ORDER BY g.repo_id, g.name, g.tag, f.severity
 `
 
 type VulnImageGradeCountsParams struct {
-	HasRepos    bool
-	Repos       []int64
-	Whole       []int64
-	Rows        []string
-	PackageRows []string
-	Names       []string
-	Tags        []string
+	HasRepos         bool
+	Repos            []int64
+	Whole            []int64
+	Rows             []string
+	PackageRows      []string
+	WithheldRows     []string
+	WithheldPackages []string
+	Names            []string
+	Tags             []string
 }
 
 type VulnImageGradeCountsRow struct {
@@ -522,6 +526,8 @@ func (q *Queries) VulnImageGradeCounts(ctx context.Context, arg VulnImageGradeCo
 		arg.Whole,
 		arg.Rows,
 		arg.PackageRows,
+		arg.WithheldRows,
+		arg.WithheldPackages,
 		arg.Names,
 		arg.Tags,
 	)
@@ -1460,6 +1466,70 @@ func (q *Queries) VulnOCIRepositoryImages(ctx context.Context, repoIds []int64) 
 	for rows.Next() {
 		var i VulnOCIRepositoryImagesRow
 		if err := rows.Scan(&i.RepoID, &i.Holds, &i.Images); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const vulnWithheldImageDigests = `-- name: VulnWithheldImageDigests :many
+WITH wanted AS (
+    SELECT w.name, w.tag
+      FROM (SELECT unnest($1::text[]) AS name, unnest($2::text[]) AS tag) w
+), tagged AS (
+    SELECT p.name, pv.version AS tag, i.blob_sha256 AS digest
+      FROM packages p
+      JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+      JOIN items i ON i.id = pv.lead_item_id
+     WHERE p.repo_id = $3::bigint AND p.name IN (SELECT name FROM wanted)
+    UNION ALL
+    SELECT t.name, t.version AS tag, t.manifest_sha256 AS digest
+      FROM oci_remote_tags t
+     WHERE t.repo_id = $3::bigint AND t.name IN (SELECT name FROM wanted)
+), images AS (
+    SELECT name, tag, digest FROM tagged
+    UNION
+    SELECT t.name, t.tag, r.target
+      FROM tagged t
+      JOIN oci_references r ON r.repo_id = $3::bigint AND r.name = t.name AND r.manifest = t.digest AND r.kind = 'manifest'
+)
+SELECT g.name::text AS name, ('sha256:' || encode(g.digest, 'hex'))::text AS digest
+  FROM images g
+  LEFT JOIN wanted w ON w.name = g.name AND w.tag = g.tag
+ GROUP BY g.name, g.digest
+HAVING bool_and(w.name IS NOT NULL)
+ ORDER BY 1, 2
+`
+
+type VulnWithheldImageDigestsParams struct {
+	Names  []string
+	Tags   []string
+	RepoID int64
+}
+
+type VulnWithheldImageDigestsRow struct {
+	Name   string
+	Digest string
+}
+
+// The manifests that withheld tags of images stand for in one repository and that no other tag of their name stands for, as a finding
+// names its version: what a findings list leaves out of a tag a request's examination withholds (remote-curation.md Q-CUR-283), since an
+// image's findings are keyed by the manifest and not by the tag (R-VULN-037). A manifest a tag that is not withheld stands for too stays:
+// its findings are that tag's as well. names and tags are parallel arrays of the tags as stored.
+func (q *Queries) VulnWithheldImageDigests(ctx context.Context, arg VulnWithheldImageDigestsParams) ([]VulnWithheldImageDigestsRow, error) {
+	rows, err := q.db.Query(ctx, vulnWithheldImageDigests, arg.Names, arg.Tags, arg.RepoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnWithheldImageDigestsRow{}
+	for rows.Next() {
+		var i VulnWithheldImageDigestsRow
+		if err := rows.Scan(&i.Name, &i.Digest); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

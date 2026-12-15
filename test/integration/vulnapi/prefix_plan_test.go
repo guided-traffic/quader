@@ -32,6 +32,7 @@ func TestR_VULN_028_ThePackagePrefixReadsItsIndex(t *testing.T) {
 	prefix := "'" + store.PackageFold("PKG-2711") + "'"
 	args := map[string]string{
 		"keys": repos, "whole": repos, "rows": "'{}'", "package_rows": "'{}'", "has_repos": "false", "repos": "'{}'", "formats": "'{}'",
+		"withheld_rows": "'{}'", "withheld_packages": "'{}'",
 		"packages": "'{}'", "nuget_packages": "'{}'", "package_prefix": prefix, "versions": "'{}'", "ecosystem": "''", "advisory": "''",
 		"severities": "'{}'", "statuses": "'{}'", "kind": "''", "has_known_exploited": "false", "known_exploited": "false",
 		"has_fix_available": "false", "fix_available": "false", "has_blocked": "false", "blocked": "false", "enabled_repos": "'{}'",

@@ -161,12 +161,14 @@ func TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun(t *testing.T) 
 	sorted := slices.Clone(samples)
 	slices.Sort(sorted)
 	t.Logf("pattern grant at the shape of the run, %d requests: first %s, median %s, slowest %s", n, first, sorted[n/2], sorted[n-1])
-	// The page costs two statements in two transactions, the pair read and the page (Q-VULN-77, Q-VULN-81); a third one, or the
-	// triples instead of the pairs, is the regression that would move V-7b before any runner's load does.
+	// The page costs two statements in two transactions, the pair read and the page (Q-VULN-77, Q-VULN-81), besides the withheld read
+	// below; another one, or the triples instead of the pairs, is the regression that would move V-7b before any runner's load does.
 	// The authentication stage reloads the caller's token, principal and groups when its caches pass their safety TTL
 	// (auth.tokens.cache_ttl, 15 s); a run slower than that meets the reload in one of its requests (Test and Release
 	// 43007020170: request 50 at a median of 196 ms). Those loads are the stage's, not the page's, so they are left out.
-	const wantCost = "[VulnScopePackages] [VulnFindingsList]"
+	// A caller who reads a remote and does not decide on it reads, in a transaction of its own, what a request's examination withholds
+	// from it (the open entries and the examination rows of its remotes, Q-VULN-374); an empty answer reads nothing more.
+	const wantCost = "[VulnScopePackages] [DeliveryRequestsPendingNames, DeliveryRequestsExamined] [VulnFindingsList]"
 	for _, i := range []int{0, n / 2, n - 1} {
 		if got := describeCost(withoutIdentityLoads(rt.Of(ids[i]))); got != wantCost {
 			t.Errorf("request %d ran %s, want %s", i, got, wantCost)

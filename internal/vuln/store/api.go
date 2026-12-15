@@ -41,9 +41,14 @@ func NewAPI(db DB) *API { return &API{db: db} }
 // "<repository id>\x1f<package>" entries of the packages it may read in the others at every version (the decision does not look
 // at the version, Q-VULN-81). Repositories travel as IDs so that the statements compare the indexed column vuln_finding.repo_id
 // and not an expression over the names they return (R-VULN-028).
+//
+// WithheldRows and WithheldPackages take away from the three what a request's examination keeps from a caller who may not decide a
+// remote's requests (remote-curation.md Q-CUR-283): [RowEntry] per withheld version as stored and [PackageEntry] per package withheld
+// whole. They are empty for a decider, an administrator and the system.
 type Scope struct {
-	Whole          []int64
-	Rows, Packages []string
+	Whole                          []int64
+	Rows, Packages                 []string
+	WithheldRows, WithheldPackages []string
 }
 
 // RowEntry is the entry of Scope.Rows for a version of a repository.
@@ -287,7 +292,7 @@ func (f Filter) listParams(sc Scope) q.VulnFindingsListParams {
 	hasBl, bl := tri(f.Blocked)
 	fo := f.folded()
 	return q.VulnFindingsListParams{
-		Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages), HasRepos: f.HasRepos, Repos: nid(f.Repos), Formats: nn(f.Formats),
+		Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages), WithheldRows: nn(sc.WithheldRows), WithheldPackages: nn(sc.WithheldPackages), HasRepos: f.HasRepos, Repos: nid(f.Repos), Formats: nn(f.Formats),
 		Packages: nn(f.Packages), NugetPackages: fo.nugetPackages, PackagePrefix: fo.prefix, Versions: nn(f.Versions), Ecosystem: f.Ecosystem,
 		Advisory: f.Advisory, Severities: nn(f.Severities), Statuses: nn(f.Statuses), Kind: f.Kind,
 		HasKnownExploited: hasKE, KnownExploited: ke, HasFixAvailable: hasFix, FixAvailable: fix, HasBlocked: hasBl, Blocked: bl,
@@ -374,7 +379,7 @@ func rowOf(r q.VulnFindingsListRow) Row {
 func (a *API) Count(ctx context.Context, sc Scope, f Filter, limit int) (int64, error) {
 	lp := f.listParams(sc)
 	p := q.VulnFindingsCountParams{
-		Whole: lp.Whole, Rows: lp.Rows, PackageRows: lp.PackageRows, HasRepos: lp.HasRepos, Repos: lp.Repos, Formats: lp.Formats, Packages: lp.Packages,
+		Whole: lp.Whole, Rows: lp.Rows, PackageRows: lp.PackageRows, WithheldRows: lp.WithheldRows, WithheldPackages: lp.WithheldPackages, HasRepos: lp.HasRepos, Repos: lp.Repos, Formats: lp.Formats, Packages: lp.Packages,
 		NugetPackages: lp.NugetPackages, PackagePrefix: lp.PackagePrefix, Versions: lp.Versions, Ecosystem: lp.Ecosystem, Advisory: lp.Advisory,
 		Severities: lp.Severities, Statuses: lp.Statuses, Kind: lp.Kind, HasKnownExploited: lp.HasKnownExploited,
 		KnownExploited: lp.KnownExploited, HasFixAvailable: lp.HasFixAvailable, FixAvailable: lp.FixAvailable,
@@ -504,7 +509,7 @@ func (a *API) GradeHolders(ctx context.Context, sc Scope, format string, pairs [
 	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
 		rows, err = q.New(db).VulnGradeHolders(ctx, q.VulnGradeHoldersParams{
 			Names: names, Versions: versions, Format: format, HasRepos: f.HasRepos, Repos: nid(f.Repos),
-			Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages),
+			Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages), WithheldRows: nn(sc.WithheldRows), WithheldPackages: nn(sc.WithheldPackages),
 		})
 		return err
 	})
@@ -523,7 +528,7 @@ func (a *API) GradeCounts(ctx context.Context, sc Scope, format string, pairs []
 	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
 		rows, err = q.New(db).VulnGradeCounts(ctx, q.VulnGradeCountsParams{
 			Names: names, Versions: versions, Format: format, HasRepos: f.HasRepos, Repos: nid(f.Repos),
-			Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages),
+			Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages), WithheldRows: nn(sc.WithheldRows), WithheldPackages: nn(sc.WithheldPackages),
 		})
 		return err
 	})
@@ -546,7 +551,7 @@ func (a *API) SummaryCounts(ctx context.Context, sc Scope, f Filter) ([]SummaryR
 	var rows []q.VulnSummaryCountsRow
 	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
 		rows, err = q.New(db).VulnSummaryCounts(ctx, q.VulnSummaryCountsParams{
-			Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages), HasRepos: f.HasRepos, Repos: nid(f.Repos), Formats: nn(f.Formats),
+			Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages), WithheldRows: nn(sc.WithheldRows), WithheldPackages: nn(sc.WithheldPackages), HasRepos: f.HasRepos, Repos: nid(f.Repos), Formats: nn(f.Formats),
 		})
 		return err
 	})
@@ -565,7 +570,7 @@ func (a *API) BlockedVersions(ctx context.Context, sc Scope, f Filter) (int64, e
 	var n int64
 	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
 		n, err = q.New(db).VulnSummaryBlocked(ctx, q.VulnSummaryBlockedParams{
-			EnabledRepos: nid(f.EnabledRepos), MaliciousRepos: nid(f.MaliciousRepos), Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages),
+			EnabledRepos: nid(f.EnabledRepos), MaliciousRepos: nid(f.MaliciousRepos), Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages), WithheldRows: nn(sc.WithheldRows), WithheldPackages: nn(sc.WithheldPackages),
 			HasRepos: f.HasRepos, Repos: nid(f.Repos), Formats: nn(f.Formats),
 		})
 		return err
@@ -586,7 +591,7 @@ func (a *API) Trend(ctx context.Context, sc Scope, f Filter, from, to string) (d
 	err = a.db.Read(ctx, func(db q.DBTX) error {
 		qs := q.New(db)
 		d, err := qs.VulnTrendDetected(ctx, q.VulnTrendDetectedParams{
-			FromDay: from, ToDay: to, Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages),
+			FromDay: from, ToDay: to, Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages), WithheldRows: nn(sc.WithheldRows), WithheldPackages: nn(sc.WithheldPackages),
 			HasRepos: f.HasRepos, Repos: nid(f.Repos), Formats: nn(f.Formats), Kind: f.Kind,
 		})
 		if err != nil {
@@ -596,7 +601,7 @@ func (a *API) Trend(ctx context.Context, sc Scope, f Filter, from, to string) (d
 			detected = append(detected, DayCount{Day: r.Day, Severity: advisory.Severity(r.Severity), N: r.N})
 		}
 		rs, err := qs.VulnTrendResolved(ctx, q.VulnTrendResolvedParams{
-			FromDay: from, ToDay: to, Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages),
+			FromDay: from, ToDay: to, Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages), WithheldRows: nn(sc.WithheldRows), WithheldPackages: nn(sc.WithheldPackages),
 			HasRepos: f.HasRepos, Repos: nid(f.Repos), Formats: nn(f.Formats), Kind: f.Kind,
 		})
 		if err != nil {
@@ -741,7 +746,7 @@ func (a *API) Lock(ctx context.Context, tx meta.Tx, sc Scope, ids []string) ([]L
 	if err != nil {
 		return nil, err
 	}
-	rows, err := qs.VulnFindingsLock(ctx, q.VulnFindingsLockParams{Ids: uuidTexts(ids), Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages)})
+	rows, err := qs.VulnFindingsLock(ctx, q.VulnFindingsLockParams{Ids: uuidTexts(ids), Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages), WithheldRows: nn(sc.WithheldRows), WithheldPackages: nn(sc.WithheldPackages)})
 	if err != nil {
 		return nil, err
 	}

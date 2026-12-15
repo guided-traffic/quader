@@ -52437,7 +52437,13 @@ components:
             $ref: "#/components/schemas/DeliveryRequestExamined"
         examinationRefused:
           type: [string, "null"]
-          description: Why the examination did not start (the asker's budget, the bound of waiting rows); null otherwise.
+          enum: [guarded, budget, upstreamLimit, blocked, queueFull, null]
+          description: |
+            Why the examination did not start, a code the screen says in its own words (R-UI-214, Q-CUR-284); null when it started, when
+            `remote.delivery.examineOnRequest` is off or none was due. `guarded`: the search guard keeps the name from the upstream;
+            `budget`: a limit of the asker refused the download; `upstreamLimit`: the remote's upstream limit of the asker's class is used
+            up; `blocked`: the asker's requests are refused for a while after too many refusals; `queueFull`: the repository's download
+            queue holds as many waiting downloads as it may.
         decidedBy:
           oneOf:
             - $ref: "#/components/schemas/DeliveryRequestPerson"

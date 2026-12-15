@@ -14,6 +14,7 @@ import { TimeAgo } from '../../../shared/ui/time-ago';
 import { versionCommands } from '../../packages/package-links';
 import { downloadStateText, failureLine } from '../downloads/download-words';
 import { AllowDialog, AllowDialogData, DeclineDialog, DeclineDialogData } from './request-dialogs';
+import { examinationRefusalText } from './request-words';
 import { UpstreamActions } from './upstream-actions';
 import { FailureToasts } from '../../../shared/failure-dialog';
 import { Busy } from '../../../shared/ui/busy';
@@ -87,7 +88,7 @@ const PANEL_PAGE = 20;
                         >
                       }
                     } @else if (r.examinationRefused; as why) {
-                      <span><ng-container i18n="@@requests.examination-refused">Not examined</ng-container>: {{ why }}</span>
+                      <span data-testid="request-refused"><ng-container i18n="@@requests.examination-refused">Not examined</ng-container>: {{ refusalText(why) }}</span>
                     } @else if (r.examined.length === 0) {
                       <span i18n="@@requests.not-examined">Not examined</span>
                     }
@@ -225,6 +226,7 @@ export class DeliveryRequestsPanel {
   protected readonly shownCount = computed(() => (this.actions.manager() ? (this.openCount() ?? this.rows().length) : this.rows().length));
 
   protected readonly downloadState = downloadStateText;
+  protected readonly refusalText = examinationRefusalText;
 
   constructor() {
     effect(() => {

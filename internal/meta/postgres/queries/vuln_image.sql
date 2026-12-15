@@ -394,6 +394,8 @@ SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.tag::text AS versio
    AND (f.repo_id = ANY(sqlc.arg(whole)::bigint[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name, g.tag) = ANY(sqlc.arg(rows)::text[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(package_rows)::text[]))
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name, g.tag) = ANY(sqlc.arg(withheld_rows)::text[])
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(withheld_packages)::text[])
  GROUP BY g.repo_id, g.name, g.tag, f.severity
  ORDER BY g.repo_id, g.name, g.tag, f.severity;
 
@@ -463,3 +465,35 @@ SELECT r.id::bigint AS repo_id,
                                                    'application/vnd.docker.distribution.manifest.list.v2+json')))::boolean AS images
   FROM unnest(sqlc.arg(repo_ids)::bigint[]) AS r(id)
  ORDER BY 1;
+
+-- name: VulnWithheldImageDigests :many
+-- The manifests that withheld tags of images stand for in one repository and that no other tag of their name stands for, as a finding
+-- names its version: what a findings list leaves out of a tag a request's examination withholds (remote-curation.md Q-CUR-283), since an
+-- image's findings are keyed by the manifest and not by the tag (R-VULN-037). A manifest a tag that is not withheld stands for too stays:
+-- its findings are that tag's as well. names and tags are parallel arrays of the tags as stored.
+WITH wanted AS (
+    SELECT w.name, w.tag
+      FROM (SELECT unnest(sqlc.arg(names)::text[]) AS name, unnest(sqlc.arg(tags)::text[]) AS tag) w
+), tagged AS (
+    SELECT p.name, pv.version AS tag, i.blob_sha256 AS digest
+      FROM packages p
+      JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+      JOIN items i ON i.id = pv.lead_item_id
+     WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name IN (SELECT name FROM wanted)
+    UNION ALL
+    SELECT t.name, t.version AS tag, t.manifest_sha256 AS digest
+      FROM oci_remote_tags t
+     WHERE t.repo_id = sqlc.arg(repo_id)::bigint AND t.name IN (SELECT name FROM wanted)
+), images AS (
+    SELECT name, tag, digest FROM tagged
+    UNION
+    SELECT t.name, t.tag, r.target
+      FROM tagged t
+      JOIN oci_references r ON r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = t.name AND r.manifest = t.digest AND r.kind = 'manifest'
+)
+SELECT g.name::text AS name, ('sha256:' || encode(g.digest, 'hex'))::text AS digest
+  FROM images g
+  LEFT JOIN wanted w ON w.name = g.name AND w.tag = g.tag
+ GROUP BY g.name, g.digest
+HAVING bool_and(w.name IS NOT NULL)
+ ORDER BY 1, 2;

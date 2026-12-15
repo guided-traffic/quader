@@ -231,6 +231,7 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   | the tab Upstream | the stored versions and verdicts, rows `queued` of origin `request` | `storedOf`, `packageRow` |
   | the packages API, package page, embedded documents | the versions, and the package while none is delivered (a row filter) | `Scope.withhold` |
   | the files view, its search, a download through the API | the files, and a folder that holds nothing else | `files.hides` |
+  | the findings lists, detail, summary, trend, export, advisory page, version and package reports, the list's and a hit's grades, badges | the findings of a withheld version (of an image, its tag's manifests no other tag stands for), not listed and not counted | `report.withhold` (R-VULN-019, Q-VULN-374) |
 
   What is withheld is read per request from the open entries with an asker and the requests' examination rows, the stored versions
   of their names and the files their examinations recorded, against the rules of the answering replica; a system subject and a
@@ -435,13 +436,13 @@ link, and an operator that logs searches per visitor.
 
 Component: the examination at once of a request (R-CUR-015, Q-CUR-283). Subject: a reader of a remote in mode `onlyAllowed` whose
 upstream is private, with `remote.delivery.examineOnRequest` on (the default). Live. The entry, the queue, the tab Upstream, the packages
-API and the files view keep what the examination found from the asker; three channels stay:
+API, the files view and the findings lists keep what the examination found from the asker; three channels stay:
 
 | Channel | What it tells | Why it stays |
 |---|---|---|
 | the asker's own usage (`GET /api/v1/users/me/usage`, R-LIM-034) | a background download and its bytes, charged to the asker in the repository | a person's charges are shown to that person |
 | a client's request for the examined version | `malware_found` before `not_allowed_in_repository` where the stored copy has malware (Q-CUR-7) | the finding comes first so nobody asks for malware |
-| the vulnerability findings lists (R-VULN-019) | the findings of the examined version, to a reader of the repository | they read their scope from the findings store, not from the package view |
+| the packages list sorted by grade (`sort=grade`, Q-UI-373) | a package whose stored grade names a withheld version sorts as one without a grade, so a reader sees that a version newer than the latest it sees was graded | the stored grade is computed once for every caller (R-VULN-038); a grade per caller would grade at every read |
 
 Each answers one guess per entry, at most 20 open entries per person and repository, each an audited entry the deciders see.
 Turning `examineOnRequest` off on such a remote closes it, at the cost of the verdicts before a decision. What makes it real: a private

@@ -428,12 +428,30 @@ func (a *API) ImageGradeCounts(ctx context.Context, sc Scope, pairs []NameVersio
 	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
 		rows, err = q.New(db).VulnImageGradeCounts(ctx, q.VulnImageGradeCountsParams{
 			Names: names, Tags: tags, HasRepos: f.HasRepos, Repos: nid(f.Repos), Whole: nid(sc.Whole), Rows: nn(sc.Rows), PackageRows: nn(sc.Packages),
+			WithheldRows: nn(sc.WithheldRows), WithheldPackages: nn(sc.WithheldPackages),
 		})
 		return err
 	})
 	out := make([]GradeCount, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, GradeCount{RepoID: r.RepoID, Name: r.Name, Version: r.Version, Severity: advisory.Severity(r.Severity), N: r.N, Fixable: r.Fixable})
+	}
+	return out, err
+}
+
+// WithheldImageDigests returns, per name, the digests ("sha256:<hex>") of the manifests the given tags of images stand for in a repository
+// and no other tag of the name does: the versions of the findings of tags a request's examination withholds (remote-curation.md
+// Q-CUR-283), whose findings name the manifest and not the tag (R-VULN-037). One statement however many tags.
+func (a *API) WithheldImageDigests(ctx context.Context, repoID int64, pairs []NameVersion) ([]NameVersion, error) {
+	names, tags := split(pairs)
+	var rows []q.VulnWithheldImageDigestsRow
+	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
+		rows, err = q.New(db).VulnWithheldImageDigests(ctx, q.VulnWithheldImageDigestsParams{RepoID: repoID, Names: names, Tags: tags})
+		return err
+	})
+	out := make([]NameVersion, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, NameVersion{Name: r.Name, Version: r.Digest})
 	}
 	return out, err
 }

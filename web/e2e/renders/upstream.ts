@@ -40,7 +40,7 @@ export const previewUrl = apiOf('downloads/preview');
 
 // ---- npm ----
 
-function npmCaps(over: Partial<Schema<'UpstreamCatalogue'>> = {}): Schema<'UpstreamCatalogue'> {
+export function npmCaps(over: Partial<Schema<'UpstreamCatalogue'>> = {}): Schema<'UpstreamCatalogue'> {
   return {
     search: 'upstream',
     searchWindow: 5250,

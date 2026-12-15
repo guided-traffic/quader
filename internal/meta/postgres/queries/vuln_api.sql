@@ -8,6 +8,11 @@
 --   package_rows
 --           one entry "<repository id>\x1f<package name>" per package the caller may read in the other repositories whose
 --           decision does not depend on the version (authz.VersionIndependent, Q-VULN-81): every version of it is readable.
+--   withheld_rows, withheld_packages
+--           what a request's examination keeps from a caller who may not decide the remote's requests (remote-curation.md
+--           Q-CUR-283): "<repository id>\x1f<package name>\x1f<version in lower case>" per withheld version (of an image, also the
+--           digest of a manifest only withheld tags stand for) and "<repository id>\x1f<package name>" per package withheld whole.
+--           They take away from the three lists above, never add; both are empty for a decider, an administrator and the system.
 -- A repository in neither list contributes no row. The filters narrow what a request asks about and never widen it.
 -- Repositories travel as their numeric IDs (f.repo_id = ANY(...)), never as the qualified name the statements return: a
 -- predicate on (project key || '/' || repository key) cannot use the index of vuln_finding.repo_id and is evaluated for every
@@ -116,6 +121,8 @@ WITH base AS NOT MATERIALIZED (
    WHERE (f.repo_id = ANY(sqlc.arg(whole)::bigint[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(rows)::text[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(package_rows)::text[]))
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(withheld_rows)::text[])
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(withheld_packages)::text[])
      AND (NOT sqlc.arg(has_repos)::boolean OR f.repo_id = ANY(sqlc.arg(repos)::bigint[]))
      AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]))
      AND (cardinality(sqlc.arg(packages)::text[]) = 0 OR f.package_name = ANY(sqlc.arg(packages)::text[])
@@ -278,6 +285,8 @@ SELECT count(*)::bigint AS n
          WHERE (f.repo_id = ANY(sqlc.arg(whole)::bigint[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(rows)::text[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(package_rows)::text[]))
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(withheld_rows)::text[])
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(withheld_packages)::text[])
            AND (NOT sqlc.arg(has_repos)::boolean OR f.repo_id = ANY(sqlc.arg(repos)::bigint[]))
      AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]))
      AND (cardinality(sqlc.arg(packages)::text[]) = 0 OR f.package_name = ANY(sqlc.arg(packages)::text[])
@@ -331,6 +340,8 @@ SELECT f.id::text AS id, f.repo_id, (rp.key || '/' || r.key)::text AS repo_key, 
    AND (f.repo_id = ANY(sqlc.arg(whole)::bigint[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(rows)::text[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(package_rows)::text[]))
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(withheld_rows)::text[])
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(withheld_packages)::text[])
  ORDER BY f.id
    FOR UPDATE OF f;
 
@@ -434,6 +445,8 @@ SELECT p.repo_id, p.name, pv.version
    AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
           OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
           OR concat_ws(chr(31), p.repo_id::text, p.name) = ANY(sqlc.arg(package_rows)::text[]))
+   AND NOT concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(withheld_rows)::text[])
+   AND NOT concat_ws(chr(31), p.repo_id::text, p.name) = ANY(sqlc.arg(withheld_packages)::text[])
  ORDER BY p.repo_id, p.name, pv.version;
 
 -- name: VulnRuntimeNeeds :many
@@ -490,6 +503,8 @@ SELECT f.repo_id, f.package_name, f.version, f.severity, count(*)::bigint AS n,
    AND (f.repo_id = ANY(sqlc.arg(whole)::bigint[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(rows)::text[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(package_rows)::text[]))
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(withheld_rows)::text[])
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(withheld_packages)::text[])
  GROUP BY f.repo_id, f.package_name, f.version, f.severity
  ORDER BY f.repo_id, f.package_name, f.version, f.severity;
 
@@ -504,6 +519,8 @@ SELECT f.severity, f.kind, count(*)::bigint AS total,
    AND (f.repo_id = ANY(sqlc.arg(whole)::bigint[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(rows)::text[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(package_rows)::text[]))
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(withheld_rows)::text[])
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(withheld_packages)::text[])
    AND (NOT sqlc.arg(has_repos)::boolean OR f.repo_id = ANY(sqlc.arg(repos)::bigint[]))
    AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]))
  GROUP BY f.severity, f.kind;
@@ -520,6 +537,8 @@ SELECT count(DISTINCT (f.repo_id, f.package_name, f.version))::bigint AS n
    AND (f.repo_id = ANY(sqlc.arg(whole)::bigint[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(rows)::text[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(package_rows)::text[]))
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(withheld_rows)::text[])
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(withheld_packages)::text[])
    AND (NOT sqlc.arg(has_repos)::boolean OR f.repo_id = ANY(sqlc.arg(repos)::bigint[]))
    AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]));
 
@@ -534,6 +553,8 @@ SELECT to_char(GREATEST((f.detected_at AT TIME ZONE 'UTC')::date, sqlc.arg(from_
    AND (f.repo_id = ANY(sqlc.arg(whole)::bigint[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(rows)::text[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(package_rows)::text[]))
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(withheld_rows)::text[])
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(withheld_packages)::text[])
    AND (NOT sqlc.arg(has_repos)::boolean OR f.repo_id = ANY(sqlc.arg(repos)::bigint[]))
    AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]))
    AND (sqlc.arg(kind)::text = '' OR f.kind = sqlc.arg(kind)::text)
@@ -551,6 +572,8 @@ SELECT to_char(GREATEST((f.resolved_at AT TIME ZONE 'UTC')::date, sqlc.arg(from_
    AND (f.repo_id = ANY(sqlc.arg(whole)::bigint[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(rows)::text[])
           OR concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(package_rows)::text[]))
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name, f.version) = ANY(sqlc.arg(withheld_rows)::text[])
+   AND NOT concat_ws(chr(31), f.repo_id::text, f.package_name) = ANY(sqlc.arg(withheld_packages)::text[])
    AND (NOT sqlc.arg(has_repos)::boolean OR f.repo_id = ANY(sqlc.arg(repos)::bigint[]))
    AND (cardinality(sqlc.arg(formats)::text[]) = 0 OR r.format = ANY(sqlc.arg(formats)::text[]))
    AND (sqlc.arg(kind)::text = '' OR f.kind = sqlc.arg(kind)::text)

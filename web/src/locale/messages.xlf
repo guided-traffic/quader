@@ -49226,7 +49226,7 @@
     </unit>
     <unit id="requests.title">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:42,43</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:43,44</note>
       </notes>
       <segment>
         <source>Requests</source>
@@ -49234,7 +49234,7 @@
     </unit>
     <unit id="requests.title-mine">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:44,46</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:45,47</note>
       </notes>
       <segment>
         <source>Your requests</source>
@@ -49242,7 +49242,7 @@
     </unit>
     <unit id="requests.every-version">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:59,61</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:60,62</note>
       </notes>
       <segment>
         <source>every version</source>
@@ -49250,7 +49250,7 @@
     </unit>
     <unit id="requests.refusals">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:70,71</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:71,72</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {refused to clients once} other {refused to clients <ph id="0" equiv="INTERPOLATION"/> times}}</source>
@@ -49258,7 +49258,7 @@
     </unit>
     <unit id="requests.examined">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:79</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:80</note>
       </notes>
       <segment>
         <source>Examined <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ x.version }}"/></pc></source>
@@ -49266,7 +49266,7 @@
     </unit>
     <unit id="requests.verdicts">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:79,80</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:80,81</note>
       </notes>
       <segment>
         <source>Verdicts</source>
@@ -49274,7 +49274,7 @@
     </unit>
     <unit id="requests.examination">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:86</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:87</note>
       </notes>
       <segment>
         <source>Examination</source>
@@ -49282,7 +49282,7 @@
     </unit>
     <unit id="requests.examination-refused">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:90,91</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:91</note>
       </notes>
       <segment>
         <source>Not examined</source>
@@ -49290,7 +49290,7 @@
     </unit>
     <unit id="requests.not-examined">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:92,94</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:93,95</note>
       </notes>
       <segment>
         <source>Not examined</source>
@@ -49298,7 +49298,7 @@
     </unit>
     <unit id="requests.declined-because">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:102</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:103</note>
       </notes>
       <segment>
         <source>Declined</source>
@@ -49306,7 +49306,7 @@
     </unit>
     <unit id="requests.allow">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:117,118</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:118,119</note>
       </notes>
       <segment>
         <source>Allow…</source>
@@ -49314,7 +49314,7 @@
     </unit>
     <unit id="requests.decline">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:118,119</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:119,120</note>
       </notes>
       <segment>
         <source>Decline…</source>
@@ -49322,7 +49322,7 @@
     </unit>
     <unit id="requests.withdraw">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:123</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:124</note>
       </notes>
       <segment>
         <source>Withdraw</source>
@@ -49330,7 +49330,7 @@
     </unit>
     <unit id="requests.more">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:130,132</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:131,133</note>
       </notes>
       <segment>
         <source>Load more</source>
@@ -49338,7 +49338,7 @@
     </unit>
     <unit id="requests.state.waiting">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:282</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:284</note>
       </notes>
       <segment>
         <source>Waiting for a decision</source>
@@ -49346,7 +49346,7 @@
     </unit>
     <unit id="requests.state.allowed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:284</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:286</note>
       </notes>
       <segment>
         <source>Allowed</source>
@@ -49354,7 +49354,7 @@
     </unit>
     <unit id="requests.state.declined">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:286</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:288</note>
       </notes>
       <segment>
         <source>Declined</source>
@@ -49362,7 +49362,7 @@
     </unit>
     <unit id="requests.state.withdrawn">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:288</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:290</note>
       </notes>
       <segment>
         <source>Withdrawn</source>
@@ -49370,7 +49370,7 @@
     </unit>
     <unit id="requests.asked-by-you">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:295</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:297</note>
       </notes>
       <segment>
         <source>asked by you</source>
@@ -49378,7 +49378,7 @@
     </unit>
     <unit id="requests.asked-by-one">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:297</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:299</note>
       </notes>
       <segment>
         <source>asked by <ph id="0" equiv="name" disp="name"/></source>
@@ -49386,7 +49386,7 @@
     </unit>
     <unit id="requests.asked-by-a-person">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:299</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:301</note>
       </notes>
       <segment>
         <source>asked by 1 person</source>
@@ -49394,7 +49394,7 @@
     </unit>
     <unit id="requests.asked-by-many">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:300</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:302</note>
       </notes>
       <segment>
         <source>asked by <ph id="0" equiv="count" disp="r.askerCount"/> people</source>
@@ -49402,7 +49402,7 @@
     </unit>
     <unit id="requests.menu">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:313</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:315</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="subject" disp="this.subject(r)"/></source>
@@ -49410,7 +49410,7 @@
     </unit>
     <unit id="requests.allowed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:345</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:347</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="subject" disp="this.subject(r)"/> is allowed; its download starts.</source>
@@ -49418,7 +49418,7 @@
     </unit>
     <unit id="requests.declined">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:356</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:358</note>
       </notes>
       <segment>
         <source>The request for <ph id="0" equiv="subject" disp="this.subject(r)"/> is declined.</source>
@@ -49426,7 +49426,7 @@
     </unit>
     <unit id="requests.withdrawn">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:364</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-requests-panel.ts:366</note>
       </notes>
       <segment>
         <source>Your request for <ph id="0" equiv="subject" disp="this.subject(r)"/> is withdrawn.</source>
@@ -51066,6 +51066,46 @@
       </notes>
       <segment>
         <source>Say why, in a sentence.</source>
+      </segment>
+    </unit>
+    <unit id="requests.refused.guarded">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/request-words.ts:16</note>
+      </notes>
+      <segment>
+        <source>this repository keeps the name away from its upstream, so the request did not send it there</source>
+      </segment>
+    </unit>
+    <unit id="requests.refused.budget">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/request-words.ts:18</note>
+      </notes>
+      <segment>
+        <source>the asker&apos;s download limits were used up</source>
+      </segment>
+    </unit>
+    <unit id="requests.refused.upstream-limit">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/request-words.ts:20</note>
+      </notes>
+      <segment>
+        <source>the repository&apos;s upstream limit was used up</source>
+      </segment>
+    </unit>
+    <unit id="requests.refused.blocked">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/request-words.ts:22</note>
+      </notes>
+      <segment>
+        <source>the asker&apos;s requests were refused for a while after too many refusals</source>
+      </segment>
+    </unit>
+    <unit id="requests.refused.queue-full">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream/request-words.ts:24</note>
+      </notes>
+      <segment>
+        <source>the repository&apos;s download queue was full</source>
       </segment>
     </unit>
     <unit id="upstream.show-downloads">

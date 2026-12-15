@@ -398,7 +398,7 @@ type DeliveryRequestSetExaminationRefusedParams struct {
 	ID     string
 }
 
-// Why the entry's examination did not start (” clears it).
+// Why the entry's examination did not start, a code of requests.ExaminationRefusal (” clears it).
 func (q *Queries) DeliveryRequestSetExaminationRefused(ctx context.Context, arg DeliveryRequestSetExaminationRefusedParams) error {
 	_, err := q.db.Exec(ctx, deliveryRequestSetExaminationRefused, arg.Reason, arg.ID)
 	return err

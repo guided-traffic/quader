@@ -21,8 +21,8 @@ func TestR_CUR_015_WhatARequestsExaminationWithholds(t *testing.T) {
 	if got := w.Names(); !slices.Equal(got, []string{"@acme/b", "@corp/c", "allowed"}) {
 		t.Errorf("Names = %v", got)
 	}
-	if got := w.Versions("@acme/b"); !slices.Equal(got, []string{"1.0.0-RC1"}) {
-		t.Errorf("Versions(@acme/b) = %v, want the one spelling stored first", got)
+	if got := w.Versions("@acme/b"); !slices.Equal(got, []string{"1.0.0-RC1", "1.0.0-rc1"}) {
+		t.Errorf("Versions(@acme/b) = %v, want each spelling stored", got)
 	}
 	for _, tc := range []struct {
 		name, version string

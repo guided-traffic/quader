@@ -79,7 +79,9 @@ func (s *Server) vulnRequest(r *http.Request, rep *report.Service) (context.Cont
 	if err != nil {
 		return ctx, nil, report.Caller{}, err
 	}
-	return ctx, sn, report.Caller{Reads: rs, VirtualReadable: sn.Topo.IDs(virtuals), Anonymous: acc.Subject.Anonymous}, nil
+	// What a request's examination stored of a remote is the deciders' until an allow, its findings too (remote-curation.md Q-CUR-283).
+	decides := func(id int64) bool { return downloadManager(ctx, acc, sn.Topo.Name(id)) }
+	return ctx, sn, report.Caller{Reads: rs, VirtualReadable: sn.Topo.IDs(virtuals), Anonymous: acc.Subject.Anonymous, Decides: decides}, nil
 }
 
 // vulnPublicReport is vulnReport for the three reads an anonymous caller may make (R-VULN-019, Q-VULN-280): the vulnerabilities of

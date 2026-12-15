@@ -1267,7 +1267,8 @@ CREATE TABLE remote_delivery_requests (
   decided_by      uuid        NULL REFERENCES principal (id) ON DELETE SET NULL,
   decided_at      timestamptz NULL,
   decline_reason  text        NULL CHECK (char_length(decline_reason) BETWEEN 1 AND 1000),
-  examination_refused text    NULL CHECK (char_length(examination_refused) BETWEEN 1 AND 1000) -- why the examination did not start
+  examination_refused text    NULL CHECK (examination_refused IN ('guarded', 'budget', 'upstreamLimit', 'blocked', 'queueFull'))
+                                                                    -- why the examination did not start, a code (Q-CUR-284)
 );
 CREATE UNIQUE INDEX remote_delivery_requests_open
   ON remote_delivery_requests (repo_id, name, coalesce(version, '')) WHERE state = 'open';
@@ -1304,9 +1305,11 @@ CREATE INDEX remote_delivery_request_askers_principal ON remote_delivery_request
   version: one mechanism.
 - **Examination at once** (Q-CUR-23): with the repository's `remote.delivery.examineOnRequest` on (the default), a new entry starts a
   download ahead of origin `request` (R-CUR-010): the version asked for, or of a package the newest version that is no prerelease
-  (`proxy.delivery.examine_versions_per_request`, 1), charged to the asker. A refusal by the asker's budget starts nothing and the entry
-  says so (`examinationRefused`), as does a name the search guard withholds, which a reader's ask does not send to the upstream. A second
-  asker starts nothing more. The newest versions of a package are named by the worker that expands a bulk of them (Q-CUR-141), whose
+  (`proxy.delivery.examine_versions_per_request`, 1), charged to the asker. A refusal starts nothing and the entry says why by a code
+  (`examinationRefused`, [Q-CUR-284](#q-cur-284--a-refused-examination-is-stored-as-a-code)): `budget` (a download limit of the asker),
+  `upstreamLimit` (the remote's upstream limit), `blocked` (the asker is refused for a while after too many refusals), `queueFull` (the
+  repository's download queue), and `guarded` for a name the search guard withholds, which a reader's ask does not send to the upstream.
+  The tab says each in the reader's language ([api-and-ui.md](api-and-ui.md) Q-UI-2154). A second asker starts nothing more. The newest versions of a package are named by the worker that expands a bulk of them (Q-CUR-141), whose
   rows carry the origin `request`, the entry and the asker's charge. What the examination finds tells what the upstream has, so it is
   the deciders' alone ([Q-CUR-283](#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has), below).
 - **Who sees them:** those who may set rules see every entry of the repository; the tab **Upstream** shows the count of open entries in
@@ -1323,6 +1326,7 @@ CREATE INDEX remote_delivery_request_askers_principal ON remote_delivery_request
   | the tab **Upstream** (R-CUR-009) | the stored versions and verdicts of a hit and of a lookup leave out what the examination stored; its rows are not `queued` |
   | the packages API and the package page (R-API-081) | an examined version not listed; a package with no delivered version not found |
   | the files view, its search, a download through the API (R-API-025, R-UI-010) | the examined files not listed and answered `404`; a folder that holds nothing else not listed |
+  | the findings lists, their counts, badges and export, a search hit's grade ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019) | a finding of a withheld version (of an image, of its tag's manifests) neither listed nor counted; read alone it answers `404` |
 
   What is withheld is what an open entry with an asker, or a request's examination row, names and the rules do not deliver: of its name
   every stored version that is not delivered (also one its examination is still writing), and the package itself while none of its
@@ -1369,7 +1373,13 @@ Acceptance criteria:
   (`internal/remotecuration`: the versions, the package and the folders withheld), `TestR_CUR_015_TheExaminationIsTheDecidersAlone`
   (`internal/api/v1`: an entry's examination for the decider, the asker and another reader in each state, the queue's rows and bulks,
   the tab's stored versions), `TestR_CUR_015_ThePackageViewWithholdsWhatAnExaminationStored` (`internal/packages/view`) and
-  `TestR_CUR_015_TheFilesViewWithholdsWhatAnExaminationStored` (`internal/files`).
+  `TestR_CUR_015_TheFilesViewWithholdsWhatAnExaminationStored` (`internal/files`), `TestR_VULN_019_TheFindingsOfAnExaminationAreTheDecidersAlone`
+  (`internal/vuln/report`: the scope's withheld rows and packages per kind of caller); integration (area `vulnapi`, the same name, about
+  4 s, three findings of three versions): a reader's list, detail, summary, export and package views leave out the findings of a
+  request's examination, a decider and an administrator see them.
+- Unit (`internal/remotecuration/requests`, `TestR_CUR_015_ARefusedExaminationIsStoredAsACode`, microseconds): each refusal's code;
+  `TestR_UI_214_EveryCodeASentenceStandsForIsInTheAPIsEnum` (`internal/api/v1`): each is a value of the API's enum. The integration test
+  of area `npm` reads `guarded` on the guarded ask's entry; its stack's OSV source is off, so it holds no finding to assert on.
 
 ### R-CUR-016 · What was fetched for examination is not kept for ever
 Priority: **P1** · Covers: quader-only
@@ -1479,8 +1489,8 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     **Change** to the setting for those who may set the configuration, and for those who may set rules **Rules (n)**, which opens the
     rule list.
   - For those who may set rules and while open entries exist, the section **Requests** first, set apart (a bordered panel with its count):
-    each entry's subject, who asked or how often clients were refused, the examination's state and verdicts, and **Allow** and
-    **Decline**; an asker sees **Your requests** in the same place, an open one as "Waiting for a decision" and nothing of its
+    each entry's subject, who asked or how often clients were refused, the examination's state and verdicts or "Not examined:" with
+    the sentence of its refusal's code (Q-CUR-284, [api-and-ui.md](api-and-ui.md) Q-UI-2154), and **Allow** and **Decline**; an asker sees **Your requests** in the same place, an open one as "Waiting for a decision" and nothing of its
     examination (R-CUR-015, [api-and-ui.md](api-and-ui.md) Q-UI-2152).
   - The search: a field as wide as a name, the toggle **Names only** where the format has it (Debian), and under it one sentence in the
     screen's language of what a person can type and find, by the code `searchHint` ("Search for an image name, for example nginx;
@@ -2438,6 +2448,9 @@ Made in the same change as this page, each named in a decision block below or on
 - Q-CUR-283 (2026-12-15): R-CUR-012 (the rows of a request's examination), R-CUR-014 (the listing), R-CUR-015 (the examination is the
   deciders'); [api-and-ui.md](api-and-ui.md) R-API-081 and Q-UI-2152; [../security/remote-curation.md](../security/remote-curation.md)
   closes H-3700 and records H-3701.
+- Q-CUR-284 (2026-12-15): R-CUR-015 (the codes of `examinationRefused`, the findings lists' row), R-CUR-018 (the sentence);
+  [api-and-ui.md](api-and-ui.md) R-UI-214 and Q-UI-2154; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019 and
+  Q-VULN-374; [../security/remote-curation.md](../security/remote-curation.md) narrows H-3701.
 - The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
   sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become
   `remote.mirror.include`.
@@ -4860,7 +4873,26 @@ R-CUR-015; [api-and-ui.md](api-and-ui.md) R-API-081, Q-UI-2152. Code: `Withheld`
 `requestView` of [delivery_requests_api.go](../../internal/api/v1/delivery_requests_api.go), `hiddenOrigin` of
 [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), `storedOf` of
 [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go), `withhold` of
-[service.go](../../internal/packages/view/service.go), [examined.go](../../internal/files/examined.go).
+[service.go](../../internal/packages/view/service.go), [examined.go](../../internal/files/examined.go). The findings lists followed on
+2026-12-15 ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019, Q-VULN-374): `withhold` of
+[report.go](../../internal/vuln/report/report.go).
+
+### Q-CUR-284 · A refused examination is stored as a code
+
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner objects.
+R-CUR-015. An entry's `examinationRefused` held the English sentence the server wrote ("npm-remote keeps axios away from its upstream, so
+the request did not send it there.", or the detail of a limit's error), and the tab showed it as it came, also on a
+German page (R-UI-214).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A code of five (`guarded`, `budget`, `upstreamLimit`, `blocked`, `queueFull`), stored, answered as an enum and said by the screen (chosen) | The refusal's cause, not its text | The decider reads it in their language; a CHECK keeps the column to the five | A new cause needs a code, a sentence and a migration of the CHECK |
+| (b) The problem's code of the refusal (`download_limit_reached`, `upstream_limit_reached`, …) | The limits' own codes | No vocabulary of its own | The guard and a full queue are no problems; the field would follow a catalogue that grows for other reasons |
+| (c) The English sentence as before | Nothing to change | — | Breaks R-UI-214 |
+
+**Choice:** (a). The column's CHECK names the five codes; the migration clears the sentences stored before (pre-alpha, no data migration).
+**Applied in the spec:** R-CUR-015, R-CUR-018; [api-and-ui.md](api-and-ui.md) R-UI-214, Q-UI-2154. Code: `ExaminationRefusal` and
+`refusalOf` of [requests.go](../../internal/remotecuration/requests/requests.go).
 
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 

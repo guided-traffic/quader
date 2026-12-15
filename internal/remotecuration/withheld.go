@@ -40,7 +40,7 @@ func NewWithheld(pending []string, stored map[string][]string, deliver func(name
 				n.shown = true
 				continue
 			}
-			if !n.folded[strings.ToLower(v)] {
+			if !slices.Contains(n.versions, v) {
 				n.versions = append(n.versions, v)
 			}
 			n.folded[strings.ToLower(v)] = true
@@ -89,7 +89,8 @@ func (w Withheld) Names() []string {
 	return out
 }
 
-// Versions are the stored versions of a pending name the rules do not deliver, as stored, sorted.
+// Versions are the stored versions of a pending name the rules do not deliver, each spelling as stored, sorted: a statement that
+// compares them exactly meets every stored spelling.
 func (w Withheld) Versions(name string) []string {
 	if n, ok := w.names[name]; ok {
 		return n.versions

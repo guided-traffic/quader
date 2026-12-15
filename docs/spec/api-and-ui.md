@@ -11666,6 +11666,7 @@ server knows, it sends as a code with its parameters
   | A version's signatures, a file's signatures | `SignatureEntry.detail` (a verifier's note) | inside the entry's **Technical details** as **Verifier's note** |
   | **System status**, Valkey: the replica's row and the card | `ValkeyView.reason` (the client's free text, which names addresses and replies) | the new `reasonCode` (the nine codes `/readyz?verbose=1` shows) said by the screen (`valkeyReasonText`); the text folded in the replica's row |
   | Tab **Downloads**, a failed row and a failed bulk | `RemoteDownloadFailure.detail` | said from the code by the download queue (Q-CUR-169); the sentence folded by the same component |
+  | Tab **Upstream**, the deciders' requests | `DeliveryRequest.examinationRefused` (`internal/remotecuration/requests`, an English sentence until 2026-12-15) | a code of five, said by the screen (`examinationRefusalText`, [Q-UI-2154](#q-ui-2154--the-deciders-queue-says-per-code-why-a-request-was-not-examined)) |
   | An Ansible Galaxy import's log | `AnsibleImportTask.messages[].message` | a log as the Galaxy import API answers it to `ansible-galaxy`, kept and marked English (`lang="en"`) |
 
 - **Held.** A lint rule refuses a template that interpolates a member the API gives to its English sentences (`detail`, `basis`,
@@ -11675,11 +11676,13 @@ server knows, it sends as a code with its parameters
   (`english` of [layout.ts](../../web/e2e/renders/layout.ts)).
 
 Acceptance criteria: `TestR_UI_214_EveryCodeASentenceStandsForIsInTheAPIsEnum` (unit, `internal/api/v1`, microseconds): every
-repository warning, CI warning, preview note, mirror error code and Valkey reason code the server sends is a value of the API's enum.
+repository warning, CI warning, preview note, mirror error code, Valkey reason code and refusal of a request's examination the server
+sends is a value of the API's enum.
 "R-UI-214 every code the server sends has a sentence of the screen, and a German one in the German build" and "R-UI-214 technical
 details are folded, English, not translated, and show the text as it came with its code"
 ([server-texts.spec.ts](../../web/src/app/shared/server-texts.spec.ts), about 0.1 s): 87 codes of nine kinds each give a sentence,
-none the API's, and a German one in the German build. The lint rule's two cases in `lint-rules.test.mjs` and the `english` check's
+none the API's, and a German one in the German build; the five refusals of a request's examination likewise
+([request-words.spec.ts](../../web/src/app/features/repositories/upstream/request-words.spec.ts), milliseconds). The lint rule's two cases in `lint-rules.test.mjs` and the `english` check's
 two fixtures in `layout-checks.spec.ts` (each under a second). The integration areas `npm` and `ansibleremote` (a preview's code),
 `ci` (a dry run's warning names its scope items).
 
@@ -41177,6 +41180,30 @@ Waiting", "Examined 1.4.0 · Verdicts", "Not examined").
 | (c) The examination's state in neutral words ("Being checked") | The asker sees activity | Still tells when the check ended, which follows the upstream's answer |
 
 **Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-018.
+
+### Q-UI-2154 · The deciders' queue says per code why a request was not examined
+
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built:
+`examinationRefusalText` of [request-words.ts](../../web/src/app/features/repositories/upstream/request-words.ts).
+
+Context: an entry's `examinationRefused` is a code ([remote-curation.md](remote-curation.md) R-CUR-015, Q-CUR-284). Before, the API's
+English sentence stood on a German screen, as the notes of Q-UI-2142 did.
+
+| Code | The line after "Not examined:" (English; German in `messages.de.xlf`) |
+|---|---|
+| `guarded` | this repository keeps the name away from its upstream, so the request did not send it there |
+| `budget` | the asker's download limits were used up |
+| `upstreamLimit` | the repository's upstream limit was used up |
+| `blocked` | the asker's requests were refused for a while after too many refusals |
+| `queueFull` | the repository's download queue was full |
+
+| Option | For | Against |
+|---|---|---|
+| (a) One sentence per code, in the reader's language, after "Not examined:" (chosen) | The decider reads why and whether asking again helps | Five units to translate |
+| (b) One sentence for every code | One unit | Does not say whether waiting helps |
+| (c) The code itself | Nothing to translate | A code is no sentence for a person |
+
+**Choice:** (a). **Applied in the spec:** R-UI-214, [remote-curation.md](remote-curation.md) R-CUR-018.
 
 ## What this does not cover
 

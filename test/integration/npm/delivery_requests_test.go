@@ -310,8 +310,8 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 		if e := a.JSON(t); a.Status != http.StatusCreated || e["examination"] != nil || e["examinationRefused"] != nil {
 			t.Errorf("alice's ask for a blocked name: %d %s, want 201 and nothing of an examination", a.Status, a.Body)
 		}
-		if e := entryOf(r.requestsList(rep, r.tokL, ""), a.JSON(t)["id"].(string)); e == nil || e["examination"] != nil || e["examinationRefused"] == nil {
-			t.Errorf("the blocked name's entry in lead's list: %v, want not examined, and why", e)
+		if e := entryOf(r.requestsList(rep, r.tokL, ""), a.JSON(t)["id"].(string)); e == nil || e["examination"] != nil || e["examinationRefused"] != "guarded" {
+			t.Errorf("the blocked name's entry in lead's list: %v, want not examined, guarded", e)
 		}
 		if n := r.stub.Counts().Documents(blocked); n != 0 {
 			t.Errorf("the blocked name was asked of the upstream %d times", n)

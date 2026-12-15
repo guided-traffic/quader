@@ -33,6 +33,8 @@ func (a *App) wireVulnAPI(_ context.Context, in infra, az authzArea, repo reposi
 	opts := report.Options{
 		Store: st, Repositories: repo.reader, Advisories: vz.advisories, Rule: vz.rule, Images: store.NewImages(in.db, a.imageTool()),
 		Scanners: scannerPresence{a: a},
+		// What a request's examination stored is the deciders' until an allow, its findings too (remote-curation.md Q-CUR-283).
+		Withheld: a.examinedReader(),
 		Config: report.Config{
 			// The deadline of the worker's call of the scanner (R-VULN-048): a mark older than it is a lost call's (Q-VULN-276).
 			ScanCallBound: cfg.Images.PullTimeout + cfg.Images.Timeout + time.Minute,
