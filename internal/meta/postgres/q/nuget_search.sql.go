@@ -13,8 +13,8 @@ import (
 const nuGetSearchCount = `-- name: NuGetSearchCount :one
 
 WITH terms AS MATERIALIZED (
-    SELECT e ->> 'field' AS field, e ->> 'value' AS value, NULLIF(e ->> 'tsq', '')::tsquery AS tsq,
-           NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
+    SELECT e ->> 'field' AS field, e ->> 'value' AS value, to_tsquery('simple', NULLIF(e ->> 'tsq', '')) AS tsq,
+           to_tsquery('simple', NULLIF(e ->> 'tsq_id', '')) AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
       FROM jsonb_array_elements($5::text::jsonb) AS e
 ), latest AS (
     SELECT DISTINCT ON (nv.lower_id)
@@ -73,7 +73,9 @@ type NuGetSearchCountParams struct {
 // to weight A, the ID tokens of search_doc, and sim the regular expression of an ID that holds
 // a word of the vocabulary like the term as a whole word (SearchSimilarWords,
 // textfold.WholeWords; Q-NUGET-180), ” for a term without similar words. An empty tsq is a
-// term without a word (only punctuation); the substring test on the ID still serves it.
+// term without a word (only punctuation); the substring test on the ID still serves it. tsq
+// and tsq_id are read by to_tsquery('simple', …), the parser that built the vectors, so a word
+// it splits (00e3f8 into 00e3 and f8) is split alike on both sides (Q-NUGET-198).
 //
 // A free-text term matches when the ID contains it, or search_doc has the words as ID
 // token prefixes, title, tags, authors, summary or description (Q-NUGET-12, Q-NUGET-46), or
@@ -114,8 +116,8 @@ func (q *Queries) NuGetSearchCount(ctx context.Context, arg NuGetSearchCountPara
 
 const nuGetSearchPage = `-- name: NuGetSearchPage :many
 WITH terms AS MATERIALIZED (
-    SELECT e ->> 'field' AS field, e ->> 'value' AS value, NULLIF(e ->> 'tsq', '')::tsquery AS tsq,
-           NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
+    SELECT e ->> 'field' AS field, e ->> 'value' AS value, to_tsquery('simple', NULLIF(e ->> 'tsq', '')) AS tsq,
+           to_tsquery('simple', NULLIF(e ->> 'tsq_id', '')) AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
       FROM jsonb_array_elements($5::text::jsonb) AS e
 ), latest AS (
     SELECT DISTINCT ON (nv.lower_id)
@@ -257,8 +259,8 @@ func (q *Queries) NuGetSearchPage(ctx context.Context, arg NuGetSearchPageParams
 
 const nuGetSearchScan = `-- name: NuGetSearchScan :many
 WITH terms AS MATERIALIZED (
-    SELECT e ->> 'field' AS field, e ->> 'value' AS value, NULLIF(e ->> 'tsq', '')::tsquery AS tsq,
-           NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
+    SELECT e ->> 'field' AS field, e ->> 'value' AS value, to_tsquery('simple', NULLIF(e ->> 'tsq', '')) AS tsq,
+           to_tsquery('simple', NULLIF(e ->> 'tsq_id', '')) AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
       FROM jsonb_array_elements($3::text::jsonb) AS e
 ), visible AS (
     SELECT nv.version_id, nv.lower_id, nv.declared_id, nv.sort_key, nv.package_types, nv.search_doc,

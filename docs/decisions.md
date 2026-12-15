@@ -13692,6 +13692,35 @@ still holds the background back for clients that wait for nothing.
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-055, R-REPO-065, R-REPO-078, Q-REPO-604;
 [architecture.md](spec/architecture.md) R-ARCH-018.
 
+### ADR-619 · A full-text question is read by the parser of its vector
+
+**Status:** Decided by the development agent on 2026-12-15 while building SW-52
+([Q-NPM-115](spec/formats/npm.md#q-npm-115--a-searchs-question-is-read-by-the-parser-of-its-vector)) — it stands until the owner
+objects.
+
+**Context.** Every search vector is `to_tsvector('simple', …)` of the folded words of `textfold.Words`. Inside such a word PostgreSQL's
+parser still cuts a number in scientific notation: `00e3f8` is `00e3` and `f8`. npm's and NuGet's statements cast their Go-built
+question to `tsquery`, which keeps `00e3f8` whole, so CI's `e2e (npm)` leg found nothing for `npm12-00e3f8` (run 49484564083). Measured
+on PostgreSQL 18.7 under `C`: of 324,726 pairs of a word over `0 1 9 e x é` and one of its prefixes, the cast missed 6,102 and
+`to_tsquery('simple', …)` none. Ansible's searches, the global search and the documentation search already used `to_tsquery`. A
+Bastion's browser matched the question's words against the vector's lexemes and missed the same words.
+
+**Decision.** A question of a vector is `to_tsquery('simple', …)` of a text of folded words (`textfold.PrefixQuery`, or NuGet's
+phrase), never a cast; the case-fold rule of `TestRealTree` names a cast to `tsquery` and a `to_tsquery` without `simple`. A Bastion's
+catalogue carries the vector's lexemes and the search text's words, so the browser finds what the main installation finds by a word or a
+prefix of it.
+
+**Consequences.** Vector and question agree for every word `textfold.Words` can produce, whatever a release of PostgreSQL changes in its
+parser. The prefix mark reaches each part of a cut word: `f8` finds `00e3f8`, and `1e5x` finds `1e55 xylophone`. No stored vector
+changes; a Bastion's catalogues are rendered again once (revision `catalogue/6`).
+
+**Alternatives considered.** Vectors written in Go as `tsvector` literals with a cast question: every writer and two generated columns
+change and every stored row is rebuilt, and `array_to_tsvector` would lose positions and weights. `textfold.Words` cutting as the parser
+does: Go would copy part of PostgreSQL's parser, which a release may change unseen.
+
+**Spec:** [formats/npm.md](spec/formats/npm.md) R-NPM-037, Q-NPM-115; [formats/nuget.md](spec/formats/nuget.md) R-NUGET-010,
+Q-NUGET-198; [ha-and-helm.md](spec/ha-and-helm.md) Q-HA-511; [bastion.md](spec/bastion.md) R-BAS-124, Q-BAS-418.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -15245,7 +15274,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-415](spec/bastion.md#q-bas-415--the-builder-asks-the-public-set-for-the-wiki-besides-the-anonymous-answer) | The builder asks the public set for the wiki besides the anonymous answer | Decided by the development agent on 2026-11-26 | (a) The builder builds a version's documentation only when a repository of its public set that holds the version has a public wiki, besides the answer | — |
 | [Q-BAS-416](spec/bastion.md#q-bas-416--a-debian-packages-changelog-and-copyright-follow-the-switch-docs-alone) | A Debian package's changelog and copyright follow the switch docs alone | Decided by the development agent on 2026-11-26 | (a) The switch docs alone; the wiki level does not gate them | — |
 | [Q-BAS-417](spec/bastion.md#q-bas-417--a-version-without-its-documentation-carries-no-wiki-member) | A version without its documentation carries no wiki member | Decided by the development agent on 2026-11-26 | (a), and the application hides the tabs as well, at once (R-BAS-126, Q-BAS-422). | — |
-| [Q-BAS-418](spec/bastion.md#q-bas-418--the-tree-carries-the-lexemes-of-the-search-vector-less-those-another-begins) | The tree carries the lexemes of the search vector, less those another begins | Decided by the development agent on 2026-11-26 | (a) The lexemes of the stored vector (`tsvector_to_array`), lower case, sorted, without a word another begins | — |
+| [Q-BAS-418](spec/bastion.md#q-bas-418--the-tree-carries-the-lexemes-of-the-search-vector-less-those-another-begins) | The tree carries the lexemes of the search vector, less those another begins | Decided by the development agent on 2026-11-26 | (a) The lexemes of the stored vector (`tsvector_to_array`), lower case, sorted, without a word another begins | [ADR-619](#adr-619--a-full-text-question-is-read-by-the-parser-of-its-vector) |
 | [Q-BAS-419](spec/bastion.md#q-bas-419--what-else-decides-the-documentations-html-is-in-the-salt-and-the-fingerprint-reads-the-documentation-built) | What else decides the documentation's HTML is in the salt, and the fingerprint reads the documentation built | Decided by the development agent on 2026-11-26 | (a) The README renderer's version and a version of the markup converter (`docgen.MarkupVersion`, raised with its output) in the salt; the fingerprint reads each version's generator, entries and bytes | — |
 | [Q-BAS-420](spec/bastion.md#q-bas-420--a-versions-search-runs-in-the-browser-over-the-whole-tree) | A version's search runs in the browser over the whole tree | Decided by the development agent on 2026-11-26 | (a) The Bastion's read of the tree with `q` reads the whole tree and narrows it with the shared function `narrowDocTree` | — |
 | [Q-BAS-421](spec/bastion.md#q-bas-421--the-search-across-packages-is-a-data-address-over-the-newest-versions-trees) | The search across packages is a data address over the newest versions' trees | Decided by the development agent on 2026-11-26 | (a) `/ui/data/v1/search/documentation` in the main installation's shape, over an index the replica builds with each round from the trees of the packages' newest versions, by every format that has a tree | — |
@@ -16321,7 +16350,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-508](spec/ha-and-helm.md#q-ha-508--the-chart-refuses-cache-budgets-that-reach-the-heap-gates-low-water-mark) | The chart refuses cache budgets that reach the heap gate's low-water mark | Decided by the development agent on 2026-11-28 | (a) Raise `api.resources.limits.memory` to 1280Mi (and the profiles' 1Gi limits of `api` and `packages`), then refuse values whose budgets plus 64 MiB reach 0.7 × ratio × the limit | — |
 | [Q-HA-509](spec/ha-and-helm.md#q-ha-509--drain-variant-d-stays-out-of-the-set-alerts-which-runs-without-the-poolers) | Drain variant D stays out of the set alerts, which runs without the poolers | Decided by the development agent on 2026-11-30 | (c) Keep variant D out of the set | — |
 | [Q-HA-510](spec/ha-and-helm.md#q-ha-510--quader-starts-only-on-a-database-that-orders-and-classifies-text-like-c) | Quader starts only on a database that orders and classifies text like C | Decided by the owner on 2026-12-01 | (a) `LC_COLLATE` and `LC_CTYPE` `C` or `POSIX` for every provider; the provider `libc`, or `builtin` with `C` | — |
-| [Q-HA-511](spec/ha-and-helm.md#q-ha-511--case-is-folded-by-quader-nfc-and-simple-case-folding-stored-folded) | Case is folded by Quader: NFC and simple case folding, stored folded | Decided by the development agent on 2026-12-01 | (d) NFC, then simple case folding: every code point to the lower-case member of its class of `unicode.SimpleFold` | — |
+| [Q-HA-511](spec/ha-and-helm.md#q-ha-511--case-is-folded-by-quader-nfc-and-simple-case-folding-stored-folded) | Case is folded by Quader: NFC and simple case folding, stored folded | Decided by the development agent on 2026-12-01 | (d) NFC, then simple case folding: every code point to the lower-case member of its class of `unicode.SimpleFold` | [ADR-619](#adr-619--a-full-text-question-is-read-by-the-parser-of-its-vector) |
 | [Q-HA-512](spec/ha-and-helm.md#q-ha-512--the-npm-ci-loops-of-the-drain-per-role-start-a-command-at-most-every-11-s) | The npm ci loops of the drain per role start a command at most every 11 s | Superseded in its rate by [Q-HA-563](spec/ha-and-helm.md#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small) | (a) Each loop starts its next `npm ci` at most every 11 s | — |
 | [Q-HA-540](spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel) | A managed Valkey behind a primary endpoint is a production topology beside Sentinel | Decided by the owner on 2026-12-06 | (a) Yes, beside Sentinel | [ADR-023](#adr-023--high-availability-and-horizontal-scale-on-ha-postgresql-ha-valkey-and-s3-inv-12), [ADR-092](#adr-092--high-availability-on-ha-postgresql-ha-valkey-with-sentinel-and-s3), [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
 | [Q-HA-541](spec/ha-and-helm.md#q-ha-541--how-the-endpoint-mode-follows-a-failover) | How the endpoint mode follows a failover | Decided by the development agent on 2026-12-06 | (a) Rebind on `READONLY`: a new client to the same address, checked by `HELLO`'s `mode` and `role`, swapped in; the Pub/Sub connection checks `ROLE` | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
@@ -16812,10 +16841,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-106 questions on [spec/formats/npm.md](spec/formats/npm.md).
+107 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 106 questions</summary>
+<summary>Q-NPM: 107 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16925,15 +16954,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-112](spec/formats/npm.md#q-npm-112--a-key-is-read-against-the-repositories-as-they-are-when-a-document-is-served) | A key is read against the repositories as they are when a document is served | Decided by the development agent on 2026-12-14 | (a). | [ADR-525](#adr-525--a-format-hands-a-request-to-another-repositorys-routes-at-files-for-the-caller) |
 | [Q-NPM-113](spec/formats/npm.md#q-npm-113--a-url-is-rewritten-only-when-the-remote-fetches-it-exactly-as-written) | A URL is rewritten only when the remote fetches it exactly as written | Decided by the development agent on 2026-12-14 | (b); of several remotes the longest upstream path serves, the first listed on a tie. | — |
 | [Q-NPM-114](spec/formats/npm.md#q-npm-114--a-search-answers-a-hidden-latest-with-the-newest-visible-version-read-at-search-time) | A search answers a hidden latest with the newest visible version, read at search time | Decided by the development agent on 2026-12-15 | (b). | [ADR-488](#adr-488--npms-search-columns-are-written-with-every-write-of-a-packages-latest) |
+| [Q-NPM-115](spec/formats/npm.md#q-npm-115--a-searchs-question-is-read-by-the-parser-of-its-vector) | A search's question is read by the parser of its vector | Decided by the development agent on 2026-12-15 | (a). | [ADR-619](#adr-619--a-full-text-question-is-read-by-the-parser-of-its-vector) |
 
 </details>
 
 ### Q-NUGET
 
-156 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+157 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 156 questions</summary>
+<summary>Q-NUGET: 157 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17093,6 +17123,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-195](spec/formats/nuget.md#q-nuget-195--the-version-page-offers-the-icon-and-the-licence-file-by-the-verdict-the-documents-link-by) | The version page offers the icon and the licence file by the verdict the documents link by | Decided by the development agent on 2026-12-15 (package SW-27) | (a). | — |
 | [Q-NUGET-196](spec/formats/nuget.md#q-nuget-196--the-version-page-never-links-the-licence-to-nugets-deprecation-notice) | The version page never links the licence to NuGet's deprecation notice | Decided by the development agent on 2026-12-15 (package SW-38) | (a). | — |
 | [Q-NUGET-197](spec/formats/nuget.md#q-nuget-197--the-tab-upstream-links-a-packages-licence-by-the-version-pages-rule) | The tab Upstream links a package's licence by the version page's rule | Decided by the development agent on 2026-12-15 (package SW-42) | (a). | — |
+| [Q-NUGET-198](spec/formats/nuget.md#q-nuget-198--the-searchs-questions-are-read-by-the-parser-of-their-vectors) | The search's questions are read by the parser of their vectors | Decided by the development agent on 2026-12-15 | the three statements read `tsq` and `tsq_id` with `to_tsquery('simple', …)`: `'00e3f8':*A` becomes `'00e3':*A <-> 'f8':*A`, in its place in the phrase, so the weight and the order hold. | [ADR-619](#adr-619--a-full-text-question-is-read-by-the-parser-of-its-vector) |
 
 </details>
 

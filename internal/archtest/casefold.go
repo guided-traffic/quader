@@ -14,7 +14,8 @@ import (
 // orders and classifies text like C (Q-HA-510), so lower(), upper(), ILIKE, ~* and its letter classes treat a letter outside ASCII as a
 // stranger, and a search that leaves the fold to it misses `Ölmann` for `ölmann`. CheckCaseFold reads every sqlc query, every migration
 // after the last one written before the rule (the earlier ones are history; migration 00172 removed what they built, and the test of
-// the migrated schema in test/integration/postgres holds that) and every string literal of Go that looks like SQL.
+// the migrated schema in test/integration/postgres holds that) and every string literal of Go that looks like SQL. The same read names a
+// question of a vector that its parser does not read (ADR-619): a cast to tsquery, or to_tsquery without 'simple'.
 
 // caseFoldWhy is the sentence every violation of the rule carries.
 const caseFoldWhy = "case is folded by Quader, not by the database (R-HA-013, Q-HA-511): store the text folded by internal/textfold " +
@@ -35,6 +36,10 @@ var (
 		{regexp.MustCompile(`\[\[:(?:alpha|alnum|upper|lower|word):\]\]`), "a letter class of the character type"},
 		{regexp.MustCompile(`(?i)\bjsonb_to_tsvector\s*\(`), "a vector the database builds of stored JSON"},
 	}
+	// tsqueryCast is a text cast to tsquery, tsqueryCall to_tsquery and what follows its parenthesis: a question is read by the parser
+	// of its vector, to_tsquery('simple', …), which cuts a word such as 00e3f8 as the vector's parser did (ADR-619).
+	tsqueryCast = regexp.MustCompile(`(?i)::\s*tsquery\b|\bAS\s+tsquery\b`)
+	tsqueryCall = regexp.MustCompile(`(?i)\bto_tsquery\s*\(\s*`)
 	// tsvectorCall is to_tsvector with the 'simple' configuration and what follows its comma.
 	tsvectorCall = regexp.MustCompile(`(?is)\bto_tsvector\s*\(\s*('simple'(?:::regconfig)?\s*,)?\s*`)
 	// foldedArg is the text a vector may be built of: an argument (Go folds it), a column or a field of folded words.
@@ -106,6 +111,30 @@ func caseFoldScan(rel string, line int, text string) []Violation {
 			})
 		}
 	}
+	out = append(out, tsqueryScan(from, text)...)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].To < out[j].To })
+	return out
+}
+
+// tsqueryWhy is the sentence every violation of the question's rule carries.
+const tsqueryWhy = "a question is read by the parser of its vector (ADR-619): to_tsquery('simple', …) of a text of folded words " +
+	"(textfold.PrefixQuery), so a word the parser cuts (00e3f8 into 00e3 and f8) is cut alike in the vector and the question"
+
+// tsqueryScan returns the questions of one piece of SQL that the vector's parser does not read: a cast to tsquery, and to_tsquery
+// without the 'simple' configuration.
+func tsqueryScan(from, text string) []Violation {
+	var out []Violation
+	for _, m := range tsqueryCast.FindAllString(text, -1) {
+		out = append(out, Violation{Rule: "R-HA-013", From: from, To: strings.Join(strings.Fields(m), " "), Detail: "a cast to tsquery: " + tsqueryWhy})
+	}
+	for _, loc := range tsqueryCall.FindAllStringIndex(text, -1) {
+		if rest := text[loc[1]:]; !strings.HasPrefix(rest, "'simple'") {
+			end := min(len(rest), 40)
+			out = append(out, Violation{
+				Rule: "R-HA-013", From: from, To: strings.Join(strings.Fields(text[loc[0]:loc[1]]+rest[:end]), " "),
+				Detail: "to_tsquery without the configuration 'simple': " + tsqueryWhy,
+			})
+		}
+	}
 	return out
 }

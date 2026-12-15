@@ -2208,7 +2208,9 @@ are [Q-NPM-99](#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-na
   a `from` beyond 5,000 answers an empty page with the total (Q-NPM-100); `quality`, `popularity` and `maintenance` are accepted and
   ignored. `links.npm` is the package's page in the project of the repository that supplied the hit.
 - Qualifiers `scope:<scope>` and `keywords:<k1,k2>` MUST be honoured; other qualifiers are free
-  text. The free words are prefixes, every one required; a text of qualifiers only lists every package they admit (Q-NPM-99).
+  text. The free words are prefixes, every one required; a text of qualifiers only lists every package they admit (Q-NPM-99). The
+  question is read by the parser that built the vector, so a word it cuts (`00e3f8` is the number `00e3` and the word `f8`) is found by
+  itself and by its prefixes ([Q-NPM-115](#q-npm-115--a-searchs-question-is-read-by-the-parser-of-its-vector)).
 - Index: PostgreSQL full-text over name, description and keywords of each package's `latest`
   version (`search_vector` of R-NPM-006 and R-NPM-024), updated inside the publish, unpublish and
   dist-tag transactions, so a package is searchable as soon as its publish returns. Remote
@@ -2233,6 +2235,8 @@ Acceptance criteria:
   `latest`, the search answers it with the version below, and the data port reads a local package's live versions with their own text
   (integration `npm`, `TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead`, about 0.1 s each of its run, the
   corpus's documents and one publish).
+- `e2e-npm12-00e3f8-plain` is found through `npm-all` by `npm12-00e3f8`, `00e3f8`, `00e3f` and `00e` (the same test's subtest, 0.4 s,
+  one publish of a tarball of bytes).
 - Unit (`TestR_NPM_037_AVersionShownForAHiddenLatestIsFoundByItsOwnText`, microseconds): the shown version's own text decides the free
   words and `keywords:`.
 
@@ -5980,6 +5984,34 @@ versions keep no text of their own, so its hit shows the version and its time. *
 `admits`, `sees`, `newestSeen` and `textMatches` of [search.go](../../../internal/formats/npm/search.go); `SearchVersions` of
 [formatdata/npm/search.go](../../../internal/formatdata/npm/search.go) with the statements `NPMSearchLocalVersions` and
 `NPMSearchRemoteVersions`.
+
+### Q-NPM-115 · A search's question is read by the parser of its vector
+
+Status: **Decided by the development agent on 2026-12-15** (package SW-52) — selected from the options below, by a measurement; it
+stands until the owner objects.
+
+Context: CI's run 49484564083 (`e2e (npm)`) found nothing for `npm12-00e3f8`, the virtual repository's search of
+`e2e-npm12-00e3f8-plain`. The vector is `to_tsvector('simple', …)` of the folded words (`textfold.Words`), and PostgreSQL's parser
+cuts a word that starts with digits, `e` and digits after the number in scientific notation: `00e3f8` is `00e3` and `f8`, `1e5x` is
+`1e5` and `x`. The question `'npm12':* & '00e3f8':*` was cast with `::tsquery`, which keeps `00e3f8` whole, so it matched no lexeme.
+Measured once on PostgreSQL 18.7 under `C`, not a test: every word of one to six characters over `0`, `1`, `9`, `e`, `x`, `é` against
+each of its prefixes (324,726 pairs) is missed 6,102 times by the cast and never by `to_tsquery('simple', …)`, also with NuGet's
+weight `A`.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The question goes through the parser of the vector, `to_tsquery('simple', …)`, as Ansible's and the global search already did (chosen)** | A word and each of its prefixes are cut alike: `'00e3f':*` is read `'00e3':* <-> 'f':*` and finds `00e3f8`; whatever a release of PostgreSQL changes in the parser changes both sides; five statements of npm and NuGet change, no stored row | The prefix mark lands on every part: `f8` alone finds `00e3f8`, and `1e5x` finds `1e55 xylophone` (`1e5…` followed by `x…`) |
+| (b) Neither side goes through the parser: Go writes the vector as a `tsvector` literal (`'00e3f8':3A`) and the question is cast | Quader alone decides where a word ends; the Bastion's and the tests' models equal the vector | Every writer of a vector changes (npm, NuGet's stored and per-field vectors, Ansible's collections, roles and documentation, the packages' generated `name_words`), with a migration and a rebuild of every stored row; `array_to_tsvector` instead of a literal loses positions and weights, so `ts_rank` ranks every word as `D` and NuGet's phrase operator loses the order |
+| (c) `textfold.Words` cuts as the parser does | The vector's lexemes are the words Go sees | Go copies part of PostgreSQL's parser, which a release may change unseen; npm's `&` loses that the two parts are neighbours |
+
+**Choice:** (a). **Rationale:** a question read by the parser that built its vector agrees with it for every word `textfold.Words` can
+produce, by construction and on any version of PostgreSQL; the over-match it brings needs a word of this rare shape and a neighbour of the
+right letters. Since then no statement casts a question: the case-fold rule of `TestRealTree` names a cast to `tsquery` and a `to_tsquery`
+without `simple` ([decisions.md](../../decisions.md) ADR-619). The vectors are built as before, so no stored row is rebuilt.
+**Applied in the spec:** R-NPM-037; NuGet's search ([Q-NUGET-198](nuget.md#q-nuget-198--the-searchs-questions-are-read-by-the-parser-of-their-vectors));
+[ha-and-helm.md](../ha-and-helm.md) Q-HA-511; [bastion.md](../bastion.md) Q-BAS-418. Code: `NPMSearchLocal` and `NPMSearchRemote` of
+[npm_search.sql](../../../internal/meta/postgres/queries/npm_search.sql), `tsqueryScan` of
+[casefold.go](../../../internal/archtest/casefold.go).
 
 ## What this does not cover
 

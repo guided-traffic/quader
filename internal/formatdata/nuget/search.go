@@ -84,7 +84,9 @@ func termsJSON(ctx context.Context, qs *q.Queries, terms []rows.SearchTerm) (str
 // the other (the phrase operator), limited to a weight when one is given. The words are
 // the folded words of the text (textfold.Words, Q-HA-511), as the stored search_doc and
 // search_fields hold them; no other character reaches the text, so the query cannot be
-// malformed or carry an operator of the user's. "" means the term holds no word.
+// malformed or carry an operator of the user's. "" means the term holds no word. The statements
+// read it with to_tsquery('simple', …), the parser of the vectors, which cuts a word such as
+// 00e3f8 into 00e3 and f8 as it did in the vector (Q-NUGET-198).
 func tsQuery(value, weight string) string {
 	words := textfold.Words(value)
 	if len(words) == 0 {

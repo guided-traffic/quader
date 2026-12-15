@@ -12,3 +12,8 @@ SELECT id FROM packages
     OR to_tsvector('simple'::regconfig, COALESCE(search_words, '')) @@ to_tsquery('simple', sqlc.arg(q)::text)
     OR to_tsvector('simple', sqlc.arg(words)::text) @@ to_tsquery('simple', sqlc.arg(q)::text)
     OR to_tsvector('simple', COALESCE(l.search_fields ->> 'title', '')) @@ to_tsquery('simple', sqlc.arg(q)::text);
+
+-- name: BadQuestion :many
+-- A comment may say ::tsquery.
+SELECT id FROM npm_packages n WHERE n.search_vector @@ NULLIF(sqlc.arg(tsq)::text, '')::tsquery
+    OR n.search_vector @@ CAST(sqlc.arg(tsq)::text AS tsquery) OR n.search_vector @@ to_tsquery(sqlc.arg(tsq)::text);

@@ -1,7 +1,8 @@
 -- npm's search (internal/formatdata/npm/search.go; formats/npm.md R-NPM-037, Q-NPM-99, ADR-488). The words, the scope and the keywords
 -- reach the database folded by Quader (internal/textfold, R-HA-013): the statements compare bytes they are given and fold nothing.
 --
--- A query is tsq, a to_tsquery text of prefix words joined by & (empty for a query without a word: every package matches), exact, the
+-- A query is tsq, a to_tsquery text of prefix words joined by & (empty for a query without a word: every package matches), read by
+-- to_tsquery('simple', …), the parser that built the vector, which splits 00e3f8 into 00e3 and f8 on both sides (Q-NPM-115), exact, the
 -- free text as the client sent it (a name equal to it scores 1), scopes and keywords, the folded values of the qualifiers scope: and
 -- keywords: (an empty array is no qualifier; a package matches one of the scopes and one of the keywords). The score is 1 for an exact
 -- name or a query without a word, else ts_rank of the weighted vector normalized to rank/(rank+1), so below 1. The order is the score,
@@ -15,7 +16,7 @@
 -- name: NPMSearchLocal :many
 -- One page of the matches of a local repository: the name, the version latest names, the score and the number of matches.
 WITH q AS (
-    SELECT NULLIF(sqlc.arg(tsq)::text, '')::tsquery AS tsq
+    SELECT to_tsquery('simple', NULLIF(sqlc.arg(tsq)::text, '')) AS tsq
 ), hits AS (
     SELECT p.name, pv.version,
            CASE WHEN q.tsq IS NULL OR p.name = sqlc.arg(exact)::text THEN 1
@@ -38,7 +39,7 @@ OFFSET sqlc.arg(row_offset)::bigint LIMIT sqlc.arg(row_limit)::bigint;
 -- name: NPMSearchRemote :many
 -- One page of the matches of a remote repository's stored documents, as NPMSearchLocal.
 WITH q AS (
-    SELECT NULLIF(sqlc.arg(tsq)::text, '')::tsquery AS tsq
+    SELECT to_tsquery('simple', NULLIF(sqlc.arg(tsq)::text, '')) AS tsq
 ), hits AS (
     SELECT n.name, n.search_hit ->> 'version' AS version,
            CASE WHEN q.tsq IS NULL OR n.name = sqlc.arg(exact)::text THEN 1

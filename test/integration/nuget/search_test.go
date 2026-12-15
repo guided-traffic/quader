@@ -225,7 +225,8 @@ func TestR_NUGET_010_RankingFollowsExactPrefixTokenAndOtherFields(t *testing.T) 
 }
 
 // TestR_NUGET_010_IDTokensAndSubstringsMatch: the words of an ID, a prefix of a word, the split
-// at a case change, a substring of the ID and a word like a word of the ID all find the package.
+// at a case change, a substring of the ID and a word like a word of the ID all find the package;
+// so do a word the database's parser cuts and its prefix, in a phrase of the ID and in a field.
 func TestR_NUGET_010_IDTokensAndSubstringsMatch(t *testing.T) {
 	e := newSearchEnv(t)
 	for _, c := range []struct {
@@ -250,6 +251,17 @@ func TestR_NUGET_010_IDTokensAndSubstringsMatch(t *testing.T) {
 	} {
 		if got := e.search(e.tokAll, q(c.q)); !slices.Equal(got.ids(), c.want) || got.TotalHits != len(c.want) {
 			t.Errorf("q=%s: %v (totalHits %d), want %v", c.q, got.ids(), got.TotalHits, c.want)
+		}
+	}
+	// Q-NUGET-198: the database's parser reads 00e3f8 as 00e3 and f8 (a number in scientific notation, then a word), and 1e5x as 1e5
+	// and x, in the vector and in the question alike. A phrase of the ID's words is no substring of the ID, so only the vector finds it.
+	body, ct := form(t, nupkg(t, pkgSpec{id: "Contoso.00e3f8", version: "1.0.0", title: "Revision 1e5x", description: "Gadgets"}))
+	if a := e.st.Do(e.r, "PUT", "/api/nuget/it/nuget-search/v3/package", e.tokPublisher, body, "Content-Type", ct); a.Status != 201 {
+		t.Fatalf("push: %d %s", a.Status, a.Body)
+	}
+	for _, c := range []string{`"contoso 00e3f8"`, `"contoso 00e3f"`, `"contoso 00e"`, "title:1e5x", "title:1e5", `title:"revision 1e5x"`} {
+		if got := e.search(e.tokAll, q(c)); !slices.Equal(got.ids(), []string{"Contoso.00e3f8"}) {
+			t.Errorf("q=%s: %v, want [Contoso.00e3f8]", c, got.ids())
 		}
 	}
 }

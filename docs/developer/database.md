@@ -218,7 +218,9 @@ live replica runs a release below its `requires-app` (the contract guard), and o
    case, or a text vector, holds text folded by [textfold](../../internal/textfold/textfold.go) (`Fold`, or `WordText` for a
    vector's words), written by the row's writer; the query folds its question the same way. A filter over a column that is not
    stored folded takes `textfold.Pattern` with `~`. No `lower()`, `upper()`, `ILIKE`, `~*`, letter class or `jsonb_to_tsvector`
-   in a query or a new migration: `TestRealTree` names it (R-HA-013). A folded column a step adds starts empty; its fill goes into
+   in a query or a new migration: `TestRealTree` names it (R-HA-013). A question of a vector is `to_tsquery('simple', …)` of
+   `textfold.PrefixQuery`, never a cast to `tsquery`: the parser cuts a word such as `00e3f8` into `00e3` and `f8` in the vector, and
+   only the same parser cuts the question alike (ADR-619, named by the same test). A folded column a step adds starts empty; its fill goes into
    `textFolds` of [text_folds.go](../../internal/app/text_folds.go), which `quader migrate` runs after the steps on every run.
 
 ### How to fix a migration that is on `main`

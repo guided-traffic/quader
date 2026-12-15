@@ -1085,7 +1085,8 @@ token (tokens of the ID as the version's `.nuspec` declares it, split at `.`, `-
 letter or a digit, so `Newtonsoft.Json` and `NewtonsoftJson` are found by `json` and `NewtonsoftJsonSchema` by the phrase
 `"json schema"`), title, tags, authors, summary or description. The words are folded (NFC and simple case folding, [ha-and-helm.md](../ha-and-helm.md) Q-HA-511) when the row is
 stored and in the question, so a letter outside ASCII matches in either case; a field term reads the same words of its field
-(`search_fields`). The ID's own comparisons keep NuGet's rule: ASCII letters only (`id.Lower`, R-NUGET-003). A package matches by its **latest visible version** (the highest listed, untrashed
+(`search_fields`); the question is read by the parser of the vector, so a word it cuts (`00e3f8` is `00e3` and `f8`) is found by
+itself and by its prefixes ([Q-NUGET-198](#q-nuget-198--the-searchs-questions-are-read-by-the-parser-of-their-vectors)). The ID's own comparisons keep NuGet's rule: ASCII letters only (`id.Lower`, R-NUGET-003). A package matches by its **latest visible version** (the highest listed, untrashed
 version under `prerelease` and `semVerLevel`): terms and `packageType` are tested against that
 version's row, so what matches is what the result shows (Q-NUGET-46). For a caller who may read
 only some versions, that is the latest version the caller may read: a version the caller may not
@@ -1183,6 +1184,8 @@ Acceptance criteria:
   finds both by the substring of the ID; `q=%22json+schema%22` finds `NewtonsoftJsonSchema` by the words of its ID.
 - `curl "<feed>/search?q=newtonsfot"` finds `Newtonsoft.Json` by the word `newtonsoft` of its ID; `q=newtonsoftjson` lists
   `NewtonsoftJsonSchema` (the ID starts with it) before `Newtonsoft.Json` (a word like it).
+- `Contoso.00e3f8` with the title `Revision 1e5x` is found by `q="contoso 00e3f8"`, `q="contoso 00e3f"`, `q=title:1e5x` and
+  `q=title:1e5` (integration `nuget`, `TestR_NUGET_010_IDTokensAndSubstringsMatch`, one push of a package of bytes).
 
 ### R-NUGET-011 · Autocomplete
 Priority: **P1** · Covers: PKG-NUGET-048
@@ -6859,6 +6862,22 @@ to that file's text, which is the licence.
 **Applied in the spec:** R-NUGET-035, [Q-UI-1340](../api-and-ui.md#q-ui-1340--an-upstream-packages-readme-shows-its-first-24-rem-and-the-versions-follow), H-3704. Code: `licenseLink` of
 [view.go](../../../internal/formats/nuget/view.go), `newestLeaf.about` of [catalogue_about.go](../../../internal/formats/nuget/catalogue_about.go). Tests:
 `TestR_CUR_028_TheTabUpstreamLinksANuGetLicenceByTheVersionPagesRule` (unit, microseconds).
+
+### Q-NUGET-198 · The search's questions are read by the parser of their vectors
+
+Status: **Decided by the development agent on 2026-12-15** (package SW-52) — it follows
+[Q-NPM-115](npm.md#q-npm-115--a-searchs-question-is-read-by-the-parser-of-its-vector), whose options and measurement it shares; it stands
+until the owner objects. **Built.**
+
+Context: R-NUGET-010 builds `tsq` and `tsq_id` in Go of the folded words (`'contoso':*A <-> '00e3f8':*A`) and cast them to `tsquery`,
+while `search_doc` and the per-field vectors are `to_tsvector('simple', …)`, which cuts `00e3f8` into `00e3` and `f8`. A phrase of the
+ID's words (`"contoso 00e3f8"`, no substring of `contoso.00e3f8`) and a field term (`title:1e5x`) found nothing.
+
+**Choice:** the three statements read `tsq` and `tsq_id` with `to_tsquery('simple', …)`: `'00e3f8':*A` becomes
+`'00e3':*A <-> 'f8':*A`, in its place in the phrase, so the weight and the order hold. The substring of the ID and the similar words
+(Q-NUGET-180) are unchanged. **Applied in the spec:** R-NUGET-010. Code: `NuGetSearchCount`, `NuGetSearchPage` and `NuGetSearchScan` of
+[nuget_search.sql](../../../internal/meta/postgres/queries/nuget_search.sql). Tests: `TestR_NUGET_010_IDTokensAndSubstringsMatch`
+(integration `nuget`).
 
 ## What this does not cover
 

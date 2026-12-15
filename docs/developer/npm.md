@@ -411,7 +411,9 @@ own 1 s, the credential only for the upstream origin, the settings through the m
 
 `GET -/v1/search` ([search.go](../../internal/formats/npm/search.go), R-NPM-037, Q-NPM-99, Q-NPM-100). `parseSearch` reads `size`, `from`
 and the text: `scope:` and `keywords:` become the store's alternatives, the other terms the folded prefix query
-(`textfold.PrefixQuery`). `runSearch` then takes one of two roads:
+(`textfold.PrefixQuery`), which the statements read with `to_tsquery('simple', …)`, the parser that built `search_vector`, never a cast:
+the parser cuts `00e3f8` into `00e3` and `f8`, and only the same parser cuts the question alike (Q-NPM-115). `runSearch` then takes one
+of two roads:
 
 ```mermaid
 flowchart TD

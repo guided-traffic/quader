@@ -182,6 +182,16 @@ func TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead(t
 			t.Errorf("the versions %v, want %v", got, want)
 		}
 	})
+	t.Run("a word the database's parser splits is found by itself and by a prefix", func(t *testing.T) {
+		// Q-NPM-115: the vector holds 00e3f8 as 00e3 and f8 (a number in scientific notation, then a word), so the question goes through
+		// the same parser. The words of CI's run 49484564083, through the virtual repository.
+		r.publishTo(rep, rLocal, r.tokA, pkg{Name: "e2e-npm12-00e3f8-plain"})
+		for _, q := range []string{"npm12-00e3f8", "00e3f8", "00e3f", "00e", "npm12 00e3f8 plain"} {
+			if got, _ := r.searchHits(rep, rAll, r.tokA, text(q)); !slices.Equal(got, []string{"e2e-npm12-00e3f8-plain@1.0.0"}) {
+				t.Errorf("%q through %s: %v", q, rAll, got)
+			}
+		}
+	})
 }
 
 // hiddenLatestPackage is an unscoped package of the corpus other than skip whose latest tag names its highest version and whose two

@@ -864,7 +864,8 @@ func TestSQLSourceRules(t *testing.T) {
 
 // TestR_HA_013_ANewDatabaseFoldFailsWithTheRule: the rule of Q-HA-511 names a fold function, ILIKE, ~*, a letter class and a vector of
 // text the database folds, in a query, in a migration after the baseline and in a Go literal that is SQL; a comment, a migration of the
-// history, a fold in Go and a vector of folded words pass.
+// history, a fold in Go and a vector of folded words pass. The rule of ADR-619 names a question the vector's parser does not read: a
+// cast to tsquery and to_tsquery without 'simple'.
 func TestR_HA_013_ANewDatabaseFoldFailsWithTheRule(t *testing.T) {
 	vs, err := CheckCaseFold(fixtureDir(t, "casefold"))
 	if err != nil {
@@ -879,16 +880,20 @@ func TestR_HA_013_ANewDatabaseFoldFailsWithTheRule(t *testing.T) {
 		{"internal/meta/postgres/queries/people.sql", "jsonb_to_tsvector("},
 		{"internal/meta/postgres/migrations/00200_new.sql", "upper("},
 		{"internal/proxy/users.go:5", "ILIKE"},
+		{"internal/meta/postgres/queries/people.sql", "::tsquery"},
+		{"internal/meta/postgres/queries/people.sql", "AS tsquery"},
+		{"internal/meta/postgres/queries/people.sql", "to_tsquery(sqlc.arg(tsq)"},
 	} {
 		if !hasViolation(vs, "R-HA-013", c.file, c.offence) {
 			t.Errorf("no violation naming %s and %q in:\n%s", c.file, c.offence, strings.Join(Strings(vs), "\n"))
 		}
 	}
-	if len(vs) != 8 {
-		t.Errorf("%d violations, want 8:\n%s", len(vs), strings.Join(Strings(vs), "\n"))
+	if len(vs) != 11 {
+		t.Errorf("%d violations, want 11:\n%s", len(vs), strings.Join(Strings(vs), "\n"))
 	}
 	for _, v := range vs {
-		if !strings.Contains(v.Detail, "case is folded by Quader, not by the database (R-HA-013, Q-HA-511)") {
+		if !strings.Contains(v.Detail, "case is folded by Quader, not by the database (R-HA-013, Q-HA-511)") &&
+			!strings.Contains(v.Detail, "a question is read by the parser of its vector (ADR-619)") {
 			t.Errorf("%s does not name the rule", v)
 		}
 	}

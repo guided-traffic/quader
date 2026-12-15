@@ -11,7 +11,9 @@
 -- to weight A, the ID tokens of search_doc, and sim the regular expression of an ID that holds
 -- a word of the vocabulary like the term as a whole word (SearchSimilarWords,
 -- textfold.WholeWords; Q-NUGET-180), '' for a term without similar words. An empty tsq is a
--- term without a word (only punctuation); the substring test on the ID still serves it.
+-- term without a word (only punctuation); the substring test on the ID still serves it. tsq
+-- and tsq_id are read by to_tsquery('simple', …), the parser that built the vectors, so a word
+-- it splits (00e3f8 into 00e3 and f8) is split alike on both sides (Q-NUGET-198).
 --
 -- A free-text term matches when the ID contains it, or search_doc has the words as ID
 -- token prefixes, title, tags, authors, summary or description (Q-NUGET-12, Q-NUGET-46), or
@@ -40,8 +42,8 @@
 -- name: NuGetSearchCount :one
 -- How many packages match (totalHits for a caller who reads the repository whole).
 WITH terms AS MATERIALIZED (
-    SELECT e ->> 'field' AS field, e ->> 'value' AS value, NULLIF(e ->> 'tsq', '')::tsquery AS tsq,
-           NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
+    SELECT e ->> 'field' AS field, e ->> 'value' AS value, to_tsquery('simple', NULLIF(e ->> 'tsq', '')) AS tsq,
+           to_tsquery('simple', NULLIF(e ->> 'tsq_id', '')) AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
       FROM jsonb_array_elements(sqlc.arg(terms)::text::jsonb) AS e
 ), latest AS (
     SELECT DISTINCT ON (nv.lower_id)
@@ -84,8 +86,8 @@ SELECT count(*)::bigint AS total
 -- the metadata of the latest version out (the scan of a caller whose reads are decided row
 -- by row needs the keys and the package types only).
 WITH terms AS MATERIALIZED (
-    SELECT e ->> 'field' AS field, e ->> 'value' AS value, NULLIF(e ->> 'tsq', '')::tsquery AS tsq,
-           NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
+    SELECT e ->> 'field' AS field, e ->> 'value' AS value, to_tsquery('simple', NULLIF(e ->> 'tsq', '')) AS tsq,
+           to_tsquery('simple', NULLIF(e ->> 'tsq_id', '')) AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
       FROM jsonb_array_elements(sqlc.arg(terms)::text::jsonb) AS e
 ), latest AS (
     SELECT DISTINCT ON (nv.lower_id)
@@ -201,8 +203,8 @@ SELECT l.lower_id, l.display_name, l.declared_id, l.version_id, l.lower_version,
 -- holds only the versions readable_packages or row_readable (00193) allows, so it walks what the caller may read; the
 -- format still asks the read scope about each, and decides the delivery rules of a remote.
 WITH terms AS MATERIALIZED (
-    SELECT e ->> 'field' AS field, e ->> 'value' AS value, NULLIF(e ->> 'tsq', '')::tsquery AS tsq,
-           NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
+    SELECT e ->> 'field' AS field, e ->> 'value' AS value, to_tsquery('simple', NULLIF(e ->> 'tsq', '')) AS tsq,
+           to_tsquery('simple', NULLIF(e ->> 'tsq_id', '')) AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
       FROM jsonb_array_elements(sqlc.arg(terms)::text::jsonb) AS e
 ), visible AS (
     SELECT nv.version_id, nv.lower_id, nv.declared_id, nv.sort_key, nv.package_types, nv.search_doc,
