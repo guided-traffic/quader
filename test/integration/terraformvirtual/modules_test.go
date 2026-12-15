@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
-	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -19,13 +18,12 @@ import (
 )
 
 // remoteModules runs the cases of a virtual repository whose remote member serves modules (R-TF-017, R-TF-020) in their order: tf-mods
-// over tf-c and tf-modules, the stub as registry.terraform.io; the pass-through through tf-all, whose tf-remote reaches the stub on its
-// own port. The first publish of the stub's module into tf-c is the first case's, and the merge's local version builds on it.
+// over tf-c and tf-modules, the stub as registry.terraform.io; tf-all, whose tf-remote reaches the stub on its own port. The first publish of the stub's module into tf-c is the first case's, and the merge's local version builds on it.
 func (e *venv) remoteModules(t *testing.T) {
 	t.Run("R-REPO-048 a first version of a module the remote member's upstream serves needs manage", e.shadowsRemote)
 	t.Run("R-TF-020 the lists of a local and a remote member are merged, the local member's version first", e.localAndRemote)
 	t.Run("R-TF-017 a version only the remote member has is its stored archive at the virtual repository's address", e.remoteArchive)
-	t.Run("R-TF-017 a location the remote member passes through reaches the client unchanged", e.passedThrough)
+	t.Run("R-TF-017 no location of the remote member's upstream reaches the client", e.noLocationPassed)
 	t.Run("R-TF-020 the archive comes from the member whose download answer named it, not from a later member's cache", e.answeringMember)
 }
 
@@ -129,22 +127,33 @@ func (e *venv) remoteArchive(t *testing.T) {
 	}
 }
 
-// passedThrough: tf-all's local members hold no version of the stub's module, and tf-remote's download answer for it is the stub's
-// GitHub address with the stub's port, which tf-remote passes through. tf-all answers that location as tf-remote does addressed directly,
-// and no archive is fetched.
-func (e *venv) passedThrough(t *testing.T) {
-	codeload := e.stub.Counts().OfKind(terraformstub.KindCodeload, "")
-	_, port, _ := net.SplitHostPort(e.run.Host)
-	via := e.get(e.carol, rVirtual, "v1/modules/"+stubModule+"/1.0.0/download")
-	loc := via.Header.Get("X-Terraform-Get")
-	if via.Status != http.StatusNoContent || !strings.HasPrefix(loc, "git::https://github.com:"+port+"/acme/terraform-aws-network?ref=") {
-		t.Fatalf("tf-all's download answer: %d %q, want the stub's location on port %s", via.Status, loc, port)
+// noLocationPassed: tf-all's local members hold no version of the stub's module, and tf-remote's upstream answers it with the stub's
+// GitHub address on the stub's port, a Git repository over HTTPS on a host tf-remote may not reach. tf-all and tf-remote each answer
+// their own archive address, never the upstream's location; tf-remote's archive answers 502 foreign_host_denied, and neither the stub's
+// GitHub host nor its codeload host is asked (R-TF-017, R-TF-020, the owner's rule of 2026-12-15, Q-TF-100).
+func (e *venv) noLocationPassed(t *testing.T) {
+	before := e.stub.Counts().Sum(func(x stubkit.Entry) bool {
+		h := stubkit.HostName(x.Host)
+		return h == "github.com" || h == "codeload.github.com"
+	})
+	for _, repo := range []string{rVirtual, rRemote} {
+		d := e.get(e.carol, repo, "v1/modules/"+stubModule+"/1.0.0/download")
+		loc := d.Header.Get("X-Terraform-Get")
+		if u, err := url.Parse(loc); d.Status != http.StatusNoContent || err != nil || u.Path != base(repo)+"v1/modules/"+stubModule+"/1.0.0/archive.tar.gz" {
+			t.Fatalf("%s's download answer: %d %q, want its own archive address", repo, d.Status, loc)
+		}
+		if repo == rRemote {
+			if a := e.fetchGranted(t, loc); a.Status != http.StatusBadGateway || problemCode(a.Body) != "foreign_host_denied" {
+				t.Errorf("tf-remote's archive: %d %s, want 502 foreign_host_denied", a.Status, a.Body)
+			}
+		}
 	}
-	if direct := e.get(e.carol, rRemote, "v1/modules/"+stubModule+"/1.0.0/download"); direct.Header.Get("X-Terraform-Get") != loc {
-		t.Errorf("tf-remote answers %q, tf-all %q", direct.Header.Get("X-Terraform-Get"), loc)
-	}
-	if n := e.stub.Counts().OfKind(terraformstub.KindCodeload, "") - codeload; n != 0 {
-		t.Errorf("the codeload route was asked %d times for a location passed through", n)
+	after := e.stub.Counts().Sum(func(x stubkit.Entry) bool {
+		h := stubkit.HostName(x.Host)
+		return h == "github.com" || h == "codeload.github.com"
+	})
+	if after != before {
+		t.Errorf("the stub's GitHub and codeload hosts were asked %d times", after-before)
 	}
 }
 

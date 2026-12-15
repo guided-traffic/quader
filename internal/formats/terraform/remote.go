@@ -108,6 +108,10 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	if rc.Upstream == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "terraform: the remote has no upstream URL")
 	}
+	if s, ok := ParsePath(p.Path); ok && (s.Archive != "" || s.Document == fileRefs) {
+		// A module's archive and a Git location's refs come from where the version's stored download answer points (Q-TF-100).
+		return moduleSourceRequest(ctx, rc, s)
+	}
 	u, err := upstreamURL(rc, p)
 	if err != nil {
 		return nil, err
@@ -123,14 +127,17 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 }
 
 // AcceptResponse takes every answer the engine accepts: the documents are checked by PrepareFill, a zip against its verified SHA-256.
-// A module's download answer is turned into the stored {"location": …} first, as the upstream sends it in a header (acceptLocation);
-// a module's GitHub archive is rewritten without its top directory as it arrives (acceptGitHubArchive).
+// A module's download answer is turned into the stored {"location": …} first, as the upstream sends it in a header (acceptLocation),
+// a Git location's ls-refs answer into the refs document (acceptModuleRefs), and a module's archive is read as its source serves it
+// (acceptModuleArchive).
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	switch {
 	case isModuleLocation(p):
 		return acceptLocation(resp)
+	case isModuleRefs(p):
+		return acceptModuleRefs(resp)
 	case isRemoteModuleArchive(p):
-		acceptGitHubArchive(p, resp)
+		return acceptModuleArchive(p, resp)
 	}
 	return nil
 }

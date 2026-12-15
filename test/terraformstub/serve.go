@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/guided-traffic/quader/test/gitstub"
 	"github.com/guided-traffic/quader/test/stubkit"
 )
 
@@ -23,6 +24,8 @@ const (
 	KindModuleDownload   = "module-download"
 	KindCodeload         = "codeload"
 	KindGitHub           = "github"
+	KindArchive          = "archive"
+	KindGit              = "git"
 	KindDocsIndex        = "docs-index"
 	KindDocsPage         = "docs-page"
 	KindOther            = "other"
@@ -49,6 +52,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		kind, serve = KindGitHub, s.serveGitHub
 	case s.cfg.DocsHost:
 		kind, serve = docsKind(seg), s.serveDocs
+	case s.cfg.GitHost:
+		// Git's smart HTTP is a POST: the Git host answers it before the read-only rule of the other hosts.
+		cw, done := s.counter.Record(w, r, KindGit)
+		defer done()
+		s.cfg.Logger.Info("request", "method", r.Method, "host", r.Host, "path", r.URL.EscapedPath())
+		if s.Mode().Down {
+			writeText(cw, http.StatusServiceUnavailable, "the test upstream is down")
+			return
+		}
+		s.gitServer().ServeHTTP(cw, r)
+		return
 	default:
 		kind, serve = registryKind(r.URL.Path, seg), s.serveRegistry
 	}
@@ -78,6 +92,8 @@ func registryKind(path string, seg []string) string {
 		return KindModuleVersions
 	case len(seg) == 7 && seg[0] == "v1" && seg[1] == "modules" && seg[6] == "download":
 		return KindModuleDownload
+	case len(seg) == 5 && seg[0] == "archives" && strings.HasSuffix(seg[4], ".tar.gz"):
+		return KindArchive
 	}
 	return KindOther
 }
@@ -109,6 +125,8 @@ func (s *Server) serveRegistry(w http.ResponseWriter, r *http.Request, seg []str
 		s.serveModuleVersions(w, seg[2], seg[3], seg[4])
 	case KindModuleDownload:
 		s.serveModuleDownload(w, r, seg[2], seg[3], seg[4], seg[5])
+	case KindArchive:
+		s.serveArchive(w, r, seg[1], seg[2], seg[3], strings.TrimSuffix(seg[4], ".tar.gz"))
 	default:
 		writeErrors(w, http.StatusNotFound, "not found")
 	}
@@ -255,20 +273,52 @@ func (s *Server) serveModuleVersions(w http.ResponseWriter, ns, name, system str
 	writeJSON(w, map[string]any{"modules": []any{map[string]any{"source": m.path(), "versions": vs}}})
 }
 
-// serveModuleDownload answers 204 with the location registry.terraform.io gives a module on GitHub: a Git address pinned to a commit, with
-// "//<dir>" for a module of a subdirectory.
+// serveModuleDownload answers 204 with the location of the version's source: for a module on GitHub the location registry.terraform.io
+// gives, a Git address pinned to a commit with "//<dir>" for a module of a subdirectory; for one of an HTTPS archive the archive on the
+// registry's host; for one of a Git repository the repository at the version's tag.
 func (s *Server) serveModuleDownload(w http.ResponseWriter, r *http.Request, ns, name, system, ver string) {
 	m := s.module(ns, name, system)
 	if m == nil || !slices.Contains(m.versions, ver) {
 		writeErrors(w, http.StatusNotFound, "Not Found")
 		return
 	}
-	repo := "git::https://" + withPort(s.cfg.GitHubHost, r.Host) + "/" + m.owner + "/" + m.repo
-	if m.dir != "" {
-		repo += "//" + m.dir
+	var loc string
+	switch m.source {
+	case sourceArchive:
+		loc = "https://" + r.Host + "/archives/" + m.path() + "/" + ver + ".tar.gz"
+	case sourceGit:
+		loc = "git::https://" + withPort(s.cfg.GitHost, r.Host) + m.gitPath() + "?ref=v" + ver
+	default:
+		loc = "git::https://" + withPort(s.cfg.GitHubHost, r.Host) + "/" + m.owner + "/" + m.repo
+		if m.dir != "" {
+			loc += "//" + m.dir
+		}
+		loc += "?ref=" + m.ref(ver)
 	}
-	w.Header().Set("X-Terraform-Get", repo+"?ref="+m.ref(ver))
+	w.Header().Set("X-Terraform-Get", loc)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// serveArchive answers /archives/<ns>/<name>/<system>/<version>.tar.gz with the version's tree of a module of the archive source.
+func (s *Server) serveArchive(w http.ResponseWriter, r *http.Request, ns, name, system, ver string) {
+	m := s.module(ns, name, system)
+	if m == nil || m.source != sourceArchive || !slices.Contains(m.versions, ver) {
+		writeText(w, http.StatusNotFound, "not found")
+		return
+	}
+	body, err := plainArchive(m, ver)
+	if err != nil {
+		writeText(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeBytes(w, r, "application/x-gzip", body)
+}
+
+// gitServer is the Git host's server of the moment; DropModuleVersion and ResetAll change its repositories.
+func (s *Server) gitServer() *gitstub.Server {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.git
 }
 
 // moduleByRepo finds a module version by its repository and the ref of its location.
@@ -276,7 +326,7 @@ func (s *Server) moduleByRepo(owner, repo, ref string) (*moduleDef, string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, m := range s.modules {
-		if m.owner != owner || m.repo != repo {
+		if m.source != sourceGitHub || m.owner != owner || m.repo != repo {
 			continue
 		}
 		for _, v := range m.versions {

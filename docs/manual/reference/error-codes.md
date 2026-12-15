@@ -555,7 +555,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>34 codes</summary>
+<summary>35 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -576,6 +576,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `nuget_invalid_upstream_document` | **Invalid NuGet upstream document.** The upstream answered a NuGet metadata request (version list, registration index or page) with a document that is not what the request promises. The previous copy, if any, is kept and served. |
 | `shrink_refused` | **Advisory data would shrink too much.** A full sync would delete more than max\_shrink of the stored records; the previous data stays in force. A manual run with acceptShrink overrides it once. |
 | `source_network_unavailable` | **Source network unavailable.** This replica has no interface address inside the remote repository's sourceNetwork, so it does not connect to the upstream. The failure does not count toward the circuit; another replica may have such an address. |
+| `terraform_module_source_refused` | **Terraform module source not served.** A remote repository's upstream names a location for the module version that Quader does not fetch (SSH, S3, GCS, Mercurial, an address that is not HTTPS, credentials in the address, an HTTPS address that names no archive, an archive type other than tar.gz, tgz or zip). Quader never hands a client a location outside it, so the version cannot be installed through Quader. The detail names the location's form and why. Publish the module into a local repository, or ask its author for an HTTPS archive or a Git repository over HTTPS. |
 | `terraform_upstream_unverified` | **Terraform upstream release not verified.** A remote repository could not verify a provider version of its upstream: the signature over SHA256SUMS does not verify with the keys the upstream returned, SHA256SUMS does not name the zip with the SHA-256 the download answer gives, or the download answer names another file. The detail names the check. Nothing was stored. |
 | `tls_untrusted` | **Upstream certificate not trusted.** The upstream's certificate is not signed by a CA in proxy.outbound.tls or does not match the host name. A security event is written; the circuit is not counted. |
 | `too_many_invalid_records` | **Too many invalid advisory records.** More than 1 % of the records of a full sync failed validation; records that a bound of their own rejects do not count. This indicates a truncated or tampered source; the previous data stays in force. |

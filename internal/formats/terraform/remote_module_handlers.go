@@ -88,11 +88,10 @@ func writeModuleVersions(rq *formats.Request, w http.ResponseWriter, vs []string
 	return writeDocument(rq, w, http.StatusOK, body)
 }
 
-// remoteModuleDownload is GET v1/modules/<ns>/<name>/<system>/<version>/download of a remote (R-TF-017, Q-TF-12, Q-TF-60): 204 with
-// X-Terraform-Get. A version whose archive the remote holds, and one whose upstream location is a GitHub source, are answered with
-// Quader's archive address, the stored archive without GitHub's top directory (acceptGitHubArchive, Q-TF-61), with the location's
-// subdirectory as "//<dir>"; the client fetches it with the grant of the request's token, as from a local repository, and descends into
-// the subdirectory itself. Every other location is passed on as the upstream wrote it, and the client fetches it from there (H-2963).
+// remoteModuleDownload is GET v1/modules/<ns>/<name>/<system>/<version>/download of a remote (R-TF-017, Q-TF-12, Q-TF-60, Q-TF-100): 204
+// with X-Terraform-Get naming Quader's archive of the version, with the location's subdirectory as "//<dir>"; the client fetches it with
+// the grant of the request's token, as from a local repository, and descends into the subdirectory itself. A location Quader does not
+// fetch is refused with terraform_module_source_refused: the upstream's location never reaches the client.
 func (f Format) remoteModuleDownload(ctx context.Context, rq *formats.Request, w http.ResponseWriter, m Module, ver string) error {
 	pkg := m.Package()
 	if set := formats.Delivery(rq); set != nil {
@@ -100,7 +99,7 @@ func (f Format) remoteModuleDownload(ctx context.Context, rq *formats.Request, w
 			return formats.RefusalOf(rq, set, pkg, ver, d.Reason, rules.KindDocument)
 		}
 	}
-	loc, err := remoteModuleLocation(ctx, rq, pkg, ver)
+	loc, err := remoteModuleLocation(ctx, rq, m, ver)
 	if err != nil {
 		return err
 	}
@@ -111,13 +110,14 @@ func (f Format) remoteModuleDownload(ctx context.Context, rq *formats.Request, w
 	return nil
 }
 
-// remoteModuleLocation is the location a remote answers for a module version: Quader's archive when it holds it or can fetch it from
-// GitHub, with the module's subdirectory, else the upstream's location unchanged. A held version names the subdirectory its fill recorded
-// on the archive, without the stored download answer and without the upstream (Q-TF-99), so it is served after the upstream removed it.
-// An archive whose fill did not know the subdirectory reads it from the stored download answer (Q-TF-62), and only when none is stored
-// asks the upstream, so that the subdirectory of a module is never guessed.
-func remoteModuleLocation(ctx context.Context, rq *formats.Request, pkg, ver string) (string, error) {
-	archive, held, err := heldArchive(ctx, rq, pkg, ver)
+// remoteModuleLocation is the location a remote answers for a module version: Quader's archive of the type it holds or will store, with
+// the module's subdirectory. A held version names the subdirectory its fill recorded on the archive, without the stored download answer
+// and without the upstream (Q-TF-99), so it is served after the upstream removed it. An archive whose fill did not know the subdirectory
+// reads it from the stored download answer (Q-TF-62), and only when none is stored asks the upstream, so that the subdirectory of a
+// module is never guessed. A version not held whose location Quader does not fetch is refused (Q-TF-100).
+func remoteModuleLocation(ctx context.Context, rq *formats.Request, m Module, ver string) (string, error) {
+	pkg := m.Package()
+	archive, typ, held, err := heldArchive(ctx, rq, pkg, ver)
 	if err != nil {
 		return "", err
 	}
@@ -127,7 +127,7 @@ func remoteModuleLocation(ctx context.Context, rq *formats.Request, pkg, ver str
 			return "", err
 		}
 		if found {
-			return archiveAddress(rq, pkg, ver, dir)
+			return archiveAddress(rq, pkg, ver, typ, dir)
 		}
 	}
 	var raw []byte
@@ -145,15 +145,18 @@ func remoteModuleLocation(ctx context.Context, rq *formats.Request, pkg, ver str
 	if err != nil {
 		return "", err
 	}
-	g, ok := parseGitHubLocation(loc)
-	if !ok && !held {
-		return loc, nil
+	src := parseModuleSource(loc)
+	if !held {
+		if src.Kind == sourceRefused {
+			return "", sourceRefusedError(m, ver, src)
+		}
+		typ = src.Archive
 	}
-	return archiveAddress(rq, pkg, ver, g.Dir)
+	return archiveAddress(rq, pkg, ver, typ, src.Dir)
 }
 
 // recordedSubdirectory is the subdirectory the fill recorded on a held archive (rows.PropertySubdirectory); one outside the grammar of a
-// translated location counts as none.
+// subdirectory counts as none.
 func recordedSubdirectory(ctx context.Context, rq *formats.Request, itemID int64) (string, bool, error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
@@ -163,35 +166,37 @@ func recordedSubdirectory(ctx context.Context, rq *formats.Request, itemID int64
 	return dir, err == nil && found && (dir == "" || validDirectory(dir)), err
 }
 
-// archiveAddress is Quader's address of a module version's archive with the grant of the request's token, and the module's subdirectory
-// as "//<dir>".
-func archiveAddress(rq *formats.Request, pkg, ver, dir string) (string, error) {
-	addr, err := rq.Host.DownloadGrants().URL(rq, rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, ArchiveTarGz)))
+// archiveAddress is Quader's address of a module version's archive of the type typ with the grant of the request's token, and the
+// module's subdirectory as "//<dir>".
+func archiveAddress(rq *formats.Request, pkg, ver, typ, dir string) (string, error) {
+	addr, err := rq.Host.DownloadGrants().URL(rq, rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, typ)))
 	return withDirectory(addr, dir), err
 }
 
-// heldArchive is the stored archive of a module version the remote holds; held is false when it holds none.
-func heldArchive(ctx context.Context, rq *formats.Request, pkg, ver string) (archive rows.File, held bool, err error) {
+// heldArchive is the stored archive of a module version the remote holds and its type; held is false when it holds none.
+func heldArchive(ctx context.Context, rq *formats.Request, pkg, ver string) (archive rows.File, typ string, held bool, err error) {
 	vs, err := heldOf(ctx, rq, pkg)
 	if err != nil {
-		return rows.File{}, false, err
+		return rows.File{}, "", false, err
 	}
 	for _, v := range vs {
 		if v.Version != ver || v.Kind != rows.KindModule {
 			continue
 		}
 		for _, fl := range v.Files {
-			if fl.Name == archiveFile(ArchiveTarGz) {
-				return fl, true, nil
+			for _, t := range []string{ArchiveTarGz, ArchiveZip} {
+				if fl.Name == archiveFile(t) {
+					return fl, t, true, nil
+				}
 			}
 		}
 	}
-	return rows.File{}, false, nil
+	return rows.File{}, "", false, nil
 }
 
-// remoteArchive is GET and HEAD v1/modules/<ns>/<name>/<system>/<version>/archive.tar.gz of a remote (R-TF-017, H-2965): the
-// stored archive, or one fetch from codeload.github.com through the remote's egress after the download answer named a GitHub source
-// (BeforeArtifact). archive.zip and a version whose location is no GitHub source answer 404.
+// remoteArchive is GET and HEAD v1/modules/<ns>/<name>/<system>/<version>/archive.<type> of a remote (R-TF-017, H-2965): the stored
+// archive, or one fetch through the remote's egress from where the version's download answer points (BeforeArtifact). A location Quader
+// does not fetch is refused, and the archive of the other type answers 404.
 func (f Format) remoteArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter, path string) error {
 	return rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: path}, formats.Digests{}, w)
 }
@@ -225,7 +230,7 @@ func commitRemoteModule(ctx context.Context, tx formats.Tx, st Store, c formats.
 		}
 	}
 	if !linked {
-		attrs, err := json.Marshal(versionAttributes{Archive: ArchiveTarGz})
+		attrs, err := json.Marshal(versionAttributes{Archive: a.archive})
 		if err != nil {
 			return err
 		}
@@ -246,6 +251,6 @@ func commitRemoteModule(ctx context.Context, tx formats.Tx, st Store, c formats.
 		RepoID: c.Repo.ID, Name: pkgName, Version: a.version, Kind: rows.KindModule, SortKey: version.Key(a.version),
 		PublishedBy: publisherOf(c), PublishedAt: at,
 		Readme: a.doc.Readme, Interface: a.doc.Interface, Views: a.doc.Views,
-		Files: []rows.File{{Name: archiveFile(ArchiveTarGz), ItemID: c.Item.ID, SHA256: sum32(c.Digests.SHA256), Size: c.Size}},
+		Files: []rows.File{{Name: archiveFile(a.archive), ItemID: c.Item.ID, SHA256: sum32(c.Digests.SHA256), Size: c.Size}},
 	})
 }

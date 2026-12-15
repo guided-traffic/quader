@@ -124,18 +124,26 @@ credentials "quader.example.com" {
 EOF
 ```
 
-A configuration's `required_providers` stays unchanged. Before a version's first zip is fetched, Quader verifies the signature over its `SHA256SUMS` with the keys the registry names, and the zip against its line; **Signatures** lists it as the registry's. A version that fails answers `502 terraform_upstream_unverified` and stores nothing. A zip is fetched once and kept after the registry drops the version.
+A configuration's `required_providers` stays unchanged. Before a version's first zip is fetched, Quader verifies the signature over its `SHA256SUMS` with the keys the registry names, and the zip against its line; **Signatures** lists it as the registry's. A zip is fetched once and kept after the registry drops the version.
 
-The remote's own token, if it has one, goes to the registry's host only, never to the hosts the zips are downloaded from.
+A remote's bound host also serves the registry's modules, always as Quader's copy of the source, fetched once:
 
-A remote also serves the registry's modules by its bound host (`source = "<host>/<namespace>/<name>/<system>"` with a `version`). A module in a GitHub repository or its subdirectory is fetched once and stored; any other is fetched by the client, past Quader.
+| Source | Fetched |
+|---|---|
+| GitHub at a ref | GitHub's archive |
+| HTTPS `.tar.gz`, `.tgz`, `.zip`, `?archive=` | the archive |
+| `git::https://…`, `bitbucket.org/…` | the ref's tree |
+| SSH, S3, GCS, HTTP | nothing |
+
+The remote's token goes only to the registry's host; other hosts must be extra hosts.
 
 | What happens | Why | What to do |
 |---|---|---|
 | `init` still asks the public registry | the CLI configuration has no `provider_installation` block, or the client reads another file | append the snippet's block to the file the client reads |
 | `401` from the mirror | no `credentials` block with a valid token for the mirror's host | write the block again as the snippet spells it |
 | `404` for a provider | its hostname is not the remote's registry | install it through a `direct` block or a remote of its registry |
-| `502 terraform_upstream_unverified` | the registry's release did not verify | pin another version and tell your administrator |
+| `502 terraform_upstream_unverified` | the registry's release did not verify; nothing is stored | pin another version, tell your administrator |
+| `502 terraform_module_source_refused` | Quader does not fetch the module's source | pin another version, or publish it |
 
 ## A virtual repository: one address for a team's modules and providers
 

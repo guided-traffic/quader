@@ -15,6 +15,7 @@ import (
 //	POST /-/stub/mode                replace them (a Mode as JSON; {} clears)
 //	POST /-/stub/versions/add        {"provider":"ns/type","version":"1.2.3"}: the upstream publishes a version on the default platforms
 //	POST /-/stub/versions/drop       {"provider":"ns/type","version":"1.2.3"}: the upstream removes a version
+//	POST /-/stub/modules/drop        {"module":"ns/name/system","version":"1.2.3"}: the upstream forgets a module version
 const maxControlBody = 1 << 16
 
 func (s *Server) serveControl(w http.ResponseWriter, r *http.Request) {
@@ -69,6 +70,19 @@ func (s *Server) serveControl(w http.ResponseWriter, r *http.Request) {
 		default:
 			w.WriteHeader(http.StatusNoContent)
 		}
+	case "POST /-/stub/modules/drop":
+		var req struct {
+			Module  string `json:"module"`
+			Version string `json:"version"`
+		}
+		if !decodeStrict(w, r, &req) {
+			return
+		}
+		if err := s.DropModuleVersion(req.Module, req.Version); err != nil {
+			writeText(w, http.StatusNotFound, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	default:
 		writeText(w, http.StatusNotFound, "not found")
 	}

@@ -328,38 +328,62 @@ download answer ──keys──▶ signature over SHA256SUMS ──▶ line of 
 
 A remote answers its upstream's module protocol ([R-TF-017](../spec/formats/terraform.md#r-tf-017--remote-modules)). The upstream's
 download answer names where a version's source lies; Quader stores that answer as a document of the remote and decides by its form
-([module_location.go](../../internal/formats/terraform/module_location.go), Q-TF-60):
+([module_location.go](../../internal/formats/terraform/module_location.go)). No location ever reaches a client (the owner, 2026-12-15,
+[Q-TF-100](../spec/formats/terraform.md#q-tf-100--no-location-outside-quader-reaches-a-client-an-https-archive-is-fetched-and-stored)):
+every answer names Quader's archive, or refuses the version.
 
 ```
  upstream download answer ──▶ AcceptResponse: {"location": …} (bounded, no control character) ──▶ stored as metadata
       │
-      ├─ git::https://github.com/<o>/<r>[//<dir>]?ref=<ref> ──▶ URL map: archive.tar.gz ◀── https://codeload.github.com/<o>/<r>/tar.gz/<ref>
-      │      answer: <repo URL>…/archive.tar.gz[//<dir>]?<grant>   fetched once through the remote's egress (codeload.github.com must be
-      │                                                            the upstream's host or an extra host; no credential goes there)
-      │      rewritten as it arrives without its one top directory, each entry checked as an upload's is, then stored with the
-      │      version's rows
+      ├─ GitHub at a ref ─────────▶ GET https://codeload.github.com/<o>/<r>/tar.gz/<ref>, without its top directory
+      ├─ HTTPS archive ───────────▶ GET the address (archive and checksum taken off, the rest as written), stored as served
+      ├─ Git over HTTPS ──────────▶ POST <repo>/git-upload-pack: ls-refs ──▶ stored refs ──▶ fetch of the commit, deepen 1
+      │                              every object checked against the commit's id, the tree written as a tar.gz
+      └─ anything else ───────────▶ 502 terraform_module_source_refused, the form named, the query and user information left out
       │
-      └─ every other location ──▶ answered unchanged: the client fetches it itself (H-2963)
+      ▼  every fetch through the remote's egress: a host that is neither the upstream's nor an extra host is 502 foreign_host_denied
+ stored archive.tar.gz or archive.zip, checked as an upload's ──▶ answer: <repo URL>…/archive.<type>[//<dir>]?<grant>
 ```
 
-**What a translation cannot do.** It never changes the tree a configuration installs: only a GitHub repository at one ref, with at most
-a subdirectory, is translated, and its `ref` must be a name codeload's path carries as it is (no `..`, no leading `-`, no escaped
-segment), so the codeload address is built from validated parts only and names no other host or path. The subdirectory never reaches
-codeload: it goes into Quader's answer, after the archive's path, and the client resolves it inside the archive it unpacked. Its grammar
-(plain segments, none `.` or `..`, no glob, no escape) keeps it inside that archive. A held version takes it from the archive's property
-`terraform.subdirectory`, which the fill writes in the format's reserved namespace (a client's write answers `422 reserved_property`,
-R-STOR-020) and which is read back through the same grammar; an archive without it takes the stored download answer, never a guess
-([Q-TF-99](../spec/formats/terraform.md#q-tf-99--a-held-module-archive-carries-its-subdirectory)). The location is the upstream's
-word: a compromised or hostile upstream can name any GitHub repository, as it could for a client without Quader; Quader fetches from
-`codeload.github.com` only, and only where the remote's egress rules let it.
+**Which credential goes where.** The remote's credential (its basic or bearer secret, its headers, its client certificate) goes to the
+upstream's host alone, and to an extra host only where the operator set `sendCredentials`; the engine decides this per request
+([client.go](../../internal/proxy/upstream/client.go), R-REPO-043), not the format.
 
-**The fetched archive.** It is untrusted input like an upload, and Quader rewrites it
+| Location | Host fetched | The remote's credential |
+|---|---|---|
+| GitHub at a ref | `codeload.github.com`, an extra host of both presets | never |
+| GitLab's module registry, another Quader, a relative location | the upstream's own host | yes, with the location's own `token=` or grant |
+| an HTTPS archive or a Git repository on another host | that host, which must be an extra host | only with `sendCredentials`; a host that demands one answers `401` or `403`, `502` to the client |
+| credentials in the location (`https://user:pass@…`), an SSH key (`sshkey=`) | none | refused; never sent on, never named in the problem |
+
+**What a location can make Quader do.** It is the upstream's word. A hostile upstream can name any repository or archive on a host the
+remote's egress reaches, as it could for a client without Quader; it cannot name a host outside the upstream and the extra hosts, a
+scheme other than HTTPS, a getter other than Git, a subdirectory outside the archive, or a credential of its own making. The GitHub
+form's `ref` is a name codeload's path carries as it is (no `..`, no leading `-`, no escaped segment), so its address is built from
+validated parts only. A subdirectory never reaches a fetch: it goes into Quader's answer, after the archive's path, and the client
+resolves it inside the archive it unpacked; its grammar (plain segments, none `.` or `..`, no glob, no escape) keeps it inside that
+archive. A held version takes it from the archive's property `terraform.subdirectory`, which the fill writes for every source in the
+format's reserved namespace (a client's write answers `422 reserved_property`, R-STOR-020) and which is read back through the same
+grammar; an archive without it takes the stored download answer, never a guess
+([Q-TF-99](../spec/formats/terraform.md#q-tf-99--a-held-module-archive-carries-its-subdirectory)).
+
+**The Git fetch.** Quader speaks only `ls-refs` and one `fetch` of Git's smart HTTP, protocol version 2, with a client of its own
+([git_source.go](../../internal/formats/terraform/git_source.go), [git_pack.go](../../internal/formats/terraform/git_pack.go),
+[Q-TF-102](../spec/formats/terraform.md#q-tf-102--quader-fetches-a-git-location-over-smart-http-with-a-client-of-its-own)): no `git`,
+no hooks, no configuration of the repository, no submodule (refused, as is a symbolic link and a `.git` entry). The pack is untrusted
+input: at most 64 MiB, 200,000 objects and a delta depth of 64, its trailer checked, nothing after it; each object's id is computed
+from its bytes and the tree is read only from the wanted commit down, so an object the pack carries that the commit does not name is
+never written. The ref is resolved once and the commit kept ([Q-TF-103](../spec/formats/terraform.md#q-tf-103--a-git-ref-is-stored-as-the-commit-it-named-at-the-first-fetch)).
+
+**The fetched archive.** It is untrusted input like an upload. GitHub's is rewritten
 ([module_repack.go](../../internal/formats/terraform/module_repack.go), Q-TF-61): the shared tar reader refuses links, devices and names
 outside the archive and passes over only the PAX global header of `git archive` (Q-TF-65), the format's bounds (entries, expanded bytes,
 compression ratio, time) apply to the stream, every entry must lie in one top directory, the form GitHub serves, and the stored archive
-holds each entry one level higher with its permission bits and no other header field of the upstream's. The rewrite streams and keeps
-nothing in memory; the engine answers the client only once the rewritten archive is stored and inspected again. A refusal is
-`502 upstream_failed` naming the rule; nothing is stored and the next request fetches again. No digest binds the fetch (H-2965); a remote with `checksumPolicy: require` therefore refuses every module archive (Q-TF-63).
+holds each entry one level higher with its permission bits and no other header field of the upstream's. An HTTPS archive is stored as
+served and read by the same bounded readers, a `zip` by the zip reader, before it is committed. The engine answers the client only once
+the archive is stored and inspected. A refusal is `502 upstream_failed` naming the rule; nothing is stored and the next request fetches
+again. Only a `checksum=sha256:` binds a fetch (H-2965); a remote with `checksumPolicy: require` refuses every other module archive
+(Q-TF-63).
 
 **What a reader gets.** The download answer, the version list and the archive are each a `read` on the module's path, decided as every
 read; the archive's URL carries the token's grant as a local repository's does. A remote's delivery rules (its include and exclude
@@ -386,8 +410,8 @@ A virtual repository holds no key, no file and no row of its own; every answer i
  version list: merged, each version as its first member wrote it
  one version: first member that holds it ──▶ its archive or zips, SHA256SUMS, signature and key
       │ the member's own URLs are rewritten to the virtual's path, with a grant of the reader's token;
-      │ a module's archive URL names that member (qdr_member) and keeps a remote member's //<dir>; an upstream location a remote
-      │ passes through stays as it is (H-2963)
+      │ a module's archive URL names that member (qdr_member) and keeps a remote member's //<dir>; any other location is
+      │ refused (502 terraform_module_source_refused), never handed on
       ▼
  a module's archive from the member its URL names, a zip through the engine's tiers; a grant is decided as the token's own read of the
  virtual
@@ -506,29 +530,30 @@ Live with R-TF-024 (FC-31). A set is fetched until it is complete and then kept 
 withdraws and a version it later withholds for its licence or blocks stay in the remote as fetched. The licence is judged once, at the
 fetch. Removing the version (R-TF-011) removes its set.
 
-### H-2963 · Remote module locations outside GitHub bypass Quader
-
-Live with R-TF-017 (TF-7), narrowed by FC-27 (2026-12-14), since when a subdirectory of a GitHub repository at one ref is translated. A
-module of a remote whose upstream location is not a translated GitHub source (another Git host, a GitHub location with something else in
-it: a parameter beside `ref`, no `ref`, a subdirectory the clients would clean or expand; S3, GCS, a URL of the upstream's own) is
-answered with the upstream's location unchanged, and the client fetches it from there: no cache, no malware scan, no delivery rule on the archive, and an installation without internet access
-fails at that fetch. The version list and the download answer still pass Quader's read and delivery rules. Real for modules of the public
-registries hosted elsewhere and for registries that serve their own archives (GitLab's, HCP Terraform, another Quader), also through a
-virtual repository that lists the remote (R-TF-020): it hands on the same location.
-
 ### H-2965 · A remote module is cached as its first fetch, with nothing to verify it against
 
-Live with R-TF-017 (TF-7). The registries announce no digest for a module, only a location. A location pinned to a commit (`ref=<sha>`, the
-form the sample answers carry) fixes the content; a location naming a tag or a branch is cached as it was at the first fetch, and a
-poisoned first fetch (a hostile codeload answer the remote's TLS accepted, a tag moved before it) is kept and served to every later
-reader. The archive's checks of R-TF-004 bound what such an archive can be, not what its configuration does.
+Live with R-TF-017 (TF-7, LO-110). The registries announce no digest for a module, only a location. A location pinned to a commit
+(`ref=<sha>`, the form the sample answers carry) fixes the content, a Git location's through every object's id (H-3734); a location
+naming a tag or a branch, or an HTTPS archive without `checksum=sha256:`, is cached as it was at the first fetch, and a poisoned first
+fetch (a hostile answer the remote's TLS accepted, a tag moved before it) is kept and served to every later reader. The archive's checks
+of R-TF-004 bound what such an archive can be, not what its configuration does.
 
-### H-3046 · A passed-through location is served from the stored download answer until it is revalidated
+### H-3046 · A signed location is fetched from the stored download answer until it is revalidated
 
-Live with R-TF-017 (TF-7). A location Quader passes through is read from the stored download answer, which the remote revalidates after
-its metadata period (600 s by default for Terraform). A location that expires sooner, such as a signed URL of HCP Terraform or the
-grant of another Quader (300 s by default), is handed to a client after it expired, and the client's fetch fails until the next
-revalidation. A remote whose upstream answers such locations needs a metadata period below their lifetime.
+Live with R-TF-017 (TF-7; since LO-110 Quader fetches the location, no client does). The fetch reads the location from the stored
+download answer, which the remote revalidates after its metadata period (600 s by default for Terraform). A location that expires
+sooner, such as the `token` of GitLab's module registry, the grant of another Quader (300 s by default) or a signed address of HCP
+Terraform, fails at Quader's fetch after it expired (`401` or `403` of the upstream, `502` to the client) until the next revalidation.
+A remote whose upstream answers such locations needs a metadata period below their lifetime. The lifetime of GitLab's `token` is not
+verified.
+
+### H-3734 · A Git location's tree is bound by SHA-1 without collision detection
+
+Live with R-TF-017 (LO-110). Quader checks every object of a Git fetch against its SHA-1 id from the wanted commit down
+(`crypto/sha1`); Git itself uses SHA-1 with the collision detection of `sha1collisiondetection`, which Go's library does not have. An
+upstream that holds a chosen-prefix collision pair of a blob can serve the other blob under the same commit to Quader than it serves to
+`git`. Real only for a repository whose author or host made such a pair on purpose; a repository of SHA-256 objects is refused, not
+read.
 
 ### H-3048 · Without a claim, a later publish into an earlier member changes a module version's bytes through a virtual repository
 

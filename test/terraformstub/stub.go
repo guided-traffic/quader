@@ -13,16 +13,24 @@
 //	  /v1/providers/<ns>/<type>/<version>/download/<os>/<arch>        the download answer: absolute URLs on the release host, the
 //	                                                                  zip's shasum and the upstream key
 //	  /v1/modules/<ns>/<name>/<system>/versions                       {"modules":[{"versions":[...]}]}
-//	  /v1/modules/<ns>/<name>/<system>/<version>/download             204, X-Terraform-Get: git::https://<github host>/<owner>/<repo>[//<dir>]?ref=<40 hex>
+//	  /v1/modules/<ns>/<name>/<system>/<version>/download             204, X-Terraform-Get: the version's location by its module's source:
+//	                                                                  git::https://<github host>/<owner>/<repo>[//<dir>]?ref=<40 hex>,
+//	                                                                  https://<registry>/archives/<ns>/<name>/<system>/<version>.tar.gz or
+//	                                                                  git::https://<git host>/<owner>/<repo>.git?ref=v<version>
+//	  /archives/<ns>/<name>/<system>/<version>.tar.gz                 an HTTPS archive: the version's tree at the archive's root
 //	the release host (Config.ReleaseHost)    /<ns>/<type>/<version>/<file>: the zips, SHA256SUMS and SHA256SUMS.<id>.sig
 //	the codeload host (Config.CodeloadHost)  /<owner>/<repo>/tar.gz/<ref>: the module's archive, one top directory
 //	the GitHub host (Config.GitHubHost)      /<owner>/<repo>/archive/<ref>.tar.gz: 302 to the codeload host
 //	the documentation host (Config.DocsHost) /registry/docs/providers/<ns>/<type>/v<version>/…: api.opentofu.org's index and pages
 //	                                         (docs.go)
+//	the Git host (Config.GitHost)            POST /<owner>/<repo>.git/git-upload-pack: Git's smart HTTP, protocol version 2 (gitstub), a
+//	                                         repository with a tag v<version> per version
 //
 // The corpus: the providers hashicorp/null (3.2.3 and 3.2.4 on darwin_arm64, linux_amd64 and linux_arm64) and acme/tiny (0.1.0 on two
-// Linux platforms), the module acme/network/aws (1.0.0 and 1.1.0) at its repository's root and the module acme/subnet/aws (2.0.0) in the
-// subdirectory modules/subnet of its repository (SubnetDir). AddVersion and DropVersion change what a provider lists.
+// Linux platforms), the module acme/network/aws (1.0.0 and 1.1.0) at its repository's root, the module acme/subnet/aws (2.0.0) in the
+// subdirectory modules/subnet of its repository (SubnetDir), the module acme/vault/aws (3.0.0) at an HTTPS archive (ArchiveModule) and
+// the module acme/dns/aws (4.0.0) in a Git repository at a tag (GitModule). AddVersion and DropVersion change what a provider lists,
+// DropModuleVersion what a module has.
 //
 // Use it in a Go test through New and Start, or as a container (cmd/terraformstub, Containerfile); a test reads what the upstream saw
 // through Counts and switches the failure cases with SetMode, or over the control API (/-/stub/) when the stub runs in a container.
@@ -37,6 +45,7 @@ import (
 	"sync"
 
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
+	"github.com/guided-traffic/quader/test/gitstub"
 	"github.com/guided-traffic/quader/test/stubkit"
 )
 
@@ -48,6 +57,7 @@ const (
 	DefaultCodeloadHost  = "codeload.localhost"
 	DefaultGitHubHost    = "github.localhost"
 	DefaultDocsHost      = "docs.localhost"
+	DefaultGitHost       = "git.localhost"
 )
 
 // Config configures a Server; the zero value serves the default corpus without a control API.
@@ -60,6 +70,8 @@ type Config struct {
 	GitHubHost   string
 	// DocsHost is the name of the documentation host; empty means DefaultDocsHost.
 	DocsHost string
+	// GitHost is the name of the Git host; empty means DefaultGitHost.
+	GitHost string
 	// ControlToken enables the control API under /-/stub/ for requests with this bearer token; empty: there is none.
 	ControlToken string
 	// Logger receives one line per request; nil discards.
@@ -108,6 +120,7 @@ type Server struct {
 	providers []*providerDef
 	modules   []*moduleDef
 	releases  map[string]*Release
+	git       *gitstub.Server
 }
 
 // ErrUnknown reports a provider or a version the stub does not have.
@@ -118,14 +131,20 @@ func New(cfg Config) (*Server, error) {
 	for _, d := range []struct {
 		field *string
 		def   string
-	}{{&cfg.ReleaseHost, DefaultReleaseHost}, {&cfg.CodeloadHost, DefaultCodeloadHost}, {&cfg.GitHubHost, DefaultGitHubHost}, {&cfg.DocsHost, DefaultDocsHost}} {
+	}{
+		{&cfg.ReleaseHost, DefaultReleaseHost},
+		{&cfg.CodeloadHost, DefaultCodeloadHost},
+		{&cfg.GitHubHost, DefaultGitHubHost},
+		{&cfg.DocsHost, DefaultDocsHost},
+		{&cfg.GitHost, DefaultGitHost},
+	} {
 		if *d.field == "" {
 			*d.field = d.def
 		}
 		*d.field = strings.ToLower(*d.field)
 	}
-	if names := []string{cfg.ReleaseHost, cfg.CodeloadHost, cfg.GitHubHost, cfg.DocsHost}; len(slices.Compact(slices.Sorted(slices.Values(names)))) != len(names) {
-		return nil, errors.New("terraformstub: the release, codeload, GitHub and documentation hosts need four names")
+	if names := []string{cfg.ReleaseHost, cfg.CodeloadHost, cfg.GitHubHost, cfg.DocsHost, cfg.GitHost}; len(slices.Compact(slices.Sorted(slices.Values(names)))) != len(names) {
+		return nil, errors.New("terraformstub: the release, codeload, GitHub, documentation and Git hosts need five names")
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.DiscardHandler)
@@ -146,7 +165,29 @@ func (s *Server) resetAllLocked() {
 	s.mode = Mode{}
 	s.providers, s.modules = defaultCorpus()
 	s.releases = map[string]*Release{}
+	s.git = &gitstub.Server{}
+	for _, m := range s.modules {
+		s.putGitLocked(m)
+	}
 	s.counter.Reset()
+}
+
+// putGitLocked serves the Git repository of a module of the Git source: a tag v<version> per version, each a commit of the version's
+// tree; a module without a version has no repository.
+func (s *Server) putGitLocked(m *moduleDef) {
+	if m.source != sourceGit {
+		return
+	}
+	if len(m.versions) == 0 {
+		s.git.Put(m.gitPath(), nil)
+		return
+	}
+	repo := gitstub.NewRepo(gitFiles(m, m.versions[len(m.versions)-1]))
+	for _, v := range m.versions {
+		commit, objs := gitstub.Commit(gitFiles(m, v), m.path()+" "+v)
+		repo.AddTag("v"+v, commit, objs)
+	}
+	s.git.Put(m.gitPath(), repo)
 }
 
 // Counts returns a snapshot of the request counters. The control API is not counted.
@@ -227,8 +268,8 @@ func (s *Server) DropVersion(provider, ver string) error {
 	return fmt.Errorf("%s %s: %w", provider, ver, ErrUnknown)
 }
 
-// DropModuleVersion makes the upstream remove a version of a module (<namespace>/<name>/<system>): its list leaves it out, and its
-// download answer and its codeload archive answer 404 from now on.
+// DropModuleVersion makes the upstream forget a version of a module (<namespace>/<name>/<system>): its list leaves it out, its download
+// answer, archive and Git tag answer as unknown from now on.
 func (s *Server) DropModuleVersion(module, ver string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -239,6 +280,7 @@ func (s *Server) DropModuleVersion(module, ver string) error {
 		n := *m
 		n.versions = slices.DeleteFunc(slices.Clone(m.versions), func(v string) bool { return v == ver })
 		s.modules[i] = &n
+		s.putGitLocked(&n)
 		return nil
 	}
 	return fmt.Errorf("%s %s: %w", module, ver, ErrUnknown)

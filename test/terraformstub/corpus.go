@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/test/gitstub"
 )
 
 //go:embed testdata/upstream.asc testdata/upstream.pub.asc testdata/stray.asc testdata/stray.pub.asc
@@ -96,16 +97,30 @@ func (p *providerDef) clone() *providerDef {
 	return &c
 }
 
-// moduleDef is a module of the corpus: its versions, oldest first, the GitHub repository its locations name and, for a module of a
-// subdirectory of that repository, the subdirectory ("" for the repository's root).
+// The sources of a module's locations.
+const (
+	// sourceGitHub is a GitHub repository at a commit, served by the codeload host.
+	sourceGitHub = iota
+	// sourceArchive is an HTTPS archive on the registry's host.
+	sourceArchive
+	// sourceGit is a Git repository at a tag, served by the Git host.
+	sourceGit
+)
+
+// moduleDef is a module of the corpus: its versions, oldest first, where its locations point (source), the repository they name and,
+// for a module of a subdirectory of that repository, the subdirectory ("" for the repository's root).
 type moduleDef struct {
 	ns, name, system string
+	source           int
 	owner, repo      string
 	dir              string
 	versions         []string
 }
 
 func (m *moduleDef) path() string { return m.ns + "/" + m.name + "/" + m.system }
+
+// gitPath is the path of the Git repository of a module of the Git source.
+func (m *moduleDef) gitPath() string { return "/" + m.owner + "/" + m.repo + ".git" }
 
 // ref is the commit a version's location pins: a deterministic stand-in of 40 hexadecimal digits.
 func (m *moduleDef) ref(version string) string {
@@ -123,8 +138,16 @@ func defaultCorpus() ([]*providerDef, []*moduleDef) {
 	}, []*moduleDef{
 		{ns: "acme", name: "network", system: "aws", owner: "acme", repo: "terraform-aws-network", versions: []string{"1.0.0", "1.1.0"}},
 		{ns: "acme", name: "subnet", system: "aws", owner: "acme", repo: "terraform-aws-platform", dir: SubnetDir, versions: []string{"2.0.0"}},
+		{ns: "acme", name: "vault", system: "aws", source: sourceArchive, versions: []string{"3.0.0"}},
+		{ns: "acme", name: "dns", system: "aws", source: sourceGit, owner: "acme", repo: "terraform-aws-dns", versions: []string{"4.0.0"}},
 	}
 }
+
+// ArchiveModule and GitModule are the modules of the corpus whose locations are an HTTPS archive and a Git repository at a tag.
+const (
+	ArchiveModule = "acme/vault/aws"
+	GitModule     = "acme/dns/aws"
+)
 
 // Release is what the stub serves of one provider version: the zip of each platform, SHA256SUMS over them and its signature by the
 // upstream key, each as the original bytes (before the switches of Mode).
@@ -229,6 +252,45 @@ func moduleEntries(m *moduleDef, version string) []archiveEntry {
 		{parent + "/shared/", ""},
 		{parent + "/shared/main.tf", "# The sibling of " + m.dir + " in a fixture of the Terraform test upstream.\n"},
 	}
+}
+
+// gitFiles are a module version's tree as the files of a Git commit.
+func gitFiles(m *moduleDef, version string) []gitstub.File {
+	var files []gitstub.File
+	for _, e := range moduleEntries(m, version) {
+		if !strings.HasSuffix(e.name, "/") {
+			files = append(files, gitstub.File{Path: e.name, Content: e.body})
+		}
+	}
+	return files
+}
+
+// plainArchive is the tar.gz of a module version of the archive source: the version's tree at the archive's root, as a release archive
+// has it.
+func plainArchive(m *moduleDef, version string) ([]byte, error) {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	gz.ModTime = zipTime
+	tw := tar.NewWriter(gz)
+	for _, e := range moduleEntries(m, version) {
+		h := &tar.Header{Name: e.name, Mode: 0o644, ModTime: zipTime, Size: int64(len(e.body)), Typeflag: tar.TypeReg, Format: tar.FormatPAX}
+		if strings.HasSuffix(e.name, "/") {
+			h.Typeflag, h.Mode = tar.TypeDir, 0o755
+		}
+		if err := tw.WriteHeader(h); err != nil {
+			return nil, err
+		}
+		if _, err := tw.Write([]byte(e.body)); err != nil {
+			return nil, err
+		}
+	}
+	if err := tw.Close(); err != nil {
+		return nil, err
+	}
+	if err := gz.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
 // moduleArchive is the tar.gz the codeload route answers for a module version: one top directory <repo>-<ref>/ with the version's tree

@@ -22,9 +22,10 @@ import (
 	"github.com/guided-traffic/quader/test/terraformstub"
 )
 
-// The remote modules (R-TF-017, Q-TF-12): the stub answers as registry.terraform.io on port 443, so its download answers carry the
-// production form git::https://github.com/<owner>/<repo>?ref=<commit>, and its codeload route answers as codeload.github.com; the
-// replicas dial both names to the stub. The module acme/network/aws has 1.0.0 and 1.1.0, each archive a few hundred bytes.
+// The remote modules (R-TF-017, Q-TF-12, Q-TF-100): the stub answers as registry.terraform.io on port 443, so its download answers carry
+// the production form git::https://github.com/<owner>/<repo>?ref=<commit>, and its codeload route answers as codeload.github.com; its
+// module acme/vault/aws lies at an HTTPS archive on the registry's host and acme/dns/aws in a Git repository of the stub's Git host at a
+// tag. The replicas dial every name to the stub. The module acme/network/aws has 1.0.0 and 1.1.0, each archive a few hundred bytes.
 const (
 	modProject  = testenv.DefaultProject
 	modUpstream = "registry.terraform.io"
@@ -41,10 +42,10 @@ type modEnv struct {
 }
 
 // newModEnv starts the stub and an installation with the remote repositories keys, each a remote of the stub with codeload.github.com
-// as its extra host.
+// and the stub's Git host as its extra hosts.
 func newModEnv(t *testing.T, keys ...string) *modEnv {
 	t.Helper()
-	hosts := []string{modUpstream, "github.com", "codeload.github.com", "releases.localhost", "127.0.0.1"}
+	hosts := []string{modUpstream, "github.com", "codeload.github.com", terraformstub.DefaultGitHost, "releases.localhost", "127.0.0.1"}
 	ss, err := stubkit.NewSelfSigned("terraformstub", hosts...)
 	if err != nil {
 		t.Fatal(err)
@@ -59,7 +60,7 @@ func newModEnv(t *testing.T, keys ...string) *modEnv {
 	}
 	t.Cleanup(func() { _ = run.Close() })
 	dial := map[string]string{}
-	for _, h := range []string{modUpstream, "github.com", "codeload.github.com"} {
+	for _, h := range []string{modUpstream, "github.com", "codeload.github.com", terraformstub.DefaultGitHost} {
 		dial[h+":443"] = run.Addr
 	}
 	ca := testenv.WriteFile(t, t.TempDir(), "stub-ca.pem", string(ss.CAPEM))
@@ -83,7 +84,10 @@ func newModEnv(t *testing.T, keys ...string) *modEnv {
 func (e *modEnv) repo(key string) {
 	e.t.Helper()
 	remote := map[string]any{
-		"url": "https://" + modUpstream + "/", "extraHosts": []any{map[string]any{"pattern": "codeload.github.com", "sendCredentials": false}},
+		"url": "https://" + modUpstream + "/", "extraHosts": []any{
+			map[string]any{"pattern": "codeload.github.com", "sendCredentials": false},
+			map[string]any{"pattern": terraformstub.DefaultGitHost, "sendCredentials": false},
+		},
 		"authMode": "none", "username": "", "password": nil, "clientCertificate": nil, "headers": []any{}, "forwardAuthOnRedirect": false,
 		"outboundProxy": map[string]any{"mode": "direct"}, "connectTimeoutMs": 5000, "readTimeoutMs": 15000, "sourceNetwork": nil,
 		"cacheFillAction": "read",
@@ -127,13 +131,49 @@ func (e *modEnv) repoID(key string) int64 {
 	return e.st.Number(`SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = $1 AND r.key = $2`, modProject, key)
 }
 
-// TestR_TF_017_ARemotesGitHubModules runs the three cases on one installation: an archive fetched once, a refused archive, and a module
-// of a subdirectory.
-func TestR_TF_017_ARemotesGitHubModules(t *testing.T) {
-	e := newModEnv(t, "tf-remote", "tf-refuse")
+// TestR_TF_017_ARemotesModules runs the cases on one installation: a GitHub archive fetched once, a refused archive, a module of a
+// subdirectory, and the modules of an HTTPS archive and of a Git tag served from the store after the upstream forgot them.
+func TestR_TF_017_ARemotesModules(t *testing.T) {
+	e := newModEnv(t, "tf-remote", "tf-refuse", "tf-sources")
 	t.Run("fetched once", func(t *testing.T) { fetchedOnce(t, e, "tf-remote") })
 	t.Run("a refused archive stores nothing", func(t *testing.T) { refusedArchive(t, e, "tf-refuse") })
 	t.Run("a module of a subdirectory", func(t *testing.T) { subdirectory(t, e, "tf-remote") })
+	t.Run("an HTTPS archive and a Git tag are Quader's", func(t *testing.T) { archiveAndGit(t, e, "tf-sources") })
+}
+
+// archiveAndGit: the download answer of a module at an HTTPS archive and of one in a Git repository at a tag names Quader's archive; the
+// archive is fetched once (the HTTPS archive by one GET, the Git tag by ls-refs and one fetch of its commit), holds the module's tree at
+// its root, and after the upstream forgot the version it is still served from the store, with the same bytes, as is the download answer
+// (R-TF-017, the owner's rule of 2026-12-15, Q-TF-100, Q-TF-102).
+func archiveAndGit(t *testing.T, e *modEnv, repo string) {
+	e.t = t
+	e.stub.Reset()
+	for _, tc := range []struct{ module, version, kind, method string }{
+		{terraformstub.ArchiveModule, "3.0.0", terraformstub.KindArchive, http.MethodGet},
+		{terraformstub.GitModule, "4.0.0", terraformstub.KindGit, http.MethodPost},
+	} {
+		download := "v1/modules/" + tc.module + "/" + tc.version + "/download"
+		archive := e.archiveOf(repo, e.get(repo, download))
+		first := e.get(repo, archive)
+		if names := gzipTarNames(first.Body); first.Status != http.StatusOK || !slices.Contains(names, "main.tf") || !slices.Contains(names, "README.md") {
+			t.Fatalf("%s: archive %d %v %.200s", tc.module, first.Status, names, first.Body)
+		}
+		if err := e.stub.DropModuleVersion(tc.module, tc.version); err != nil {
+			t.Fatal(err)
+		}
+		again := e.get(repo, archive)
+		if again.Status != http.StatusOK || !bytes.Equal(again.Body, first.Body) {
+			t.Errorf("%s: the archive after the upstream forgot it: %d, %d bytes of %d", tc.module, again.Status, len(again.Body), len(first.Body))
+		}
+		e.archiveOf(repo, e.get(repo, download))
+	}
+	counts := e.stub.Counts()
+	if n := counts.OfKind(terraformstub.KindArchive, http.MethodGet); n != 1 {
+		t.Errorf("the HTTPS archive was asked %d times, want once", n)
+	}
+	if n := counts.OfKind(terraformstub.KindGit, http.MethodPost); n != 2 {
+		t.Errorf("the Git repository was asked %d times, want twice (ls-refs and the fetch)", n)
+	}
 }
 
 // fetchedOnce: the version list is the upstream's; the download answer of a GitHub location is Quader's archive with the grant; the

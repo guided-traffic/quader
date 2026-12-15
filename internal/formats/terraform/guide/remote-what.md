@@ -2,4 +2,4 @@
 
 Before a version's zip is fetched, Quader checks the version as the clients check a registry's: the signature over the version's `SHA256SUMS` with the keys the registry names, and the zip's line in it. A version that fails is never stored and never served. A zip is fetched from the registry once and served from this repository afterwards, also after the registry dropped the version.
 
-A remote serves providers only; the registry's modules are not served through it.
+Through the host bound to it, a remote also serves the registry's modules: every module is installed from an archive Quader stores, never from where the registry names its source. Quader fetches a module's source once, from GitHub, from an HTTPS archive or from a Git repository over HTTPS at its ref, and serves it from this repository afterwards, also after the registry dropped the version. A version whose source is anything else (SSH, a bucket, an address that is not HTTPS) is not served: its download answers `502` with `terraform_module_source_refused`.

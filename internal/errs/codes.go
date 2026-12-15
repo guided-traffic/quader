@@ -1068,6 +1068,8 @@ const (
 	CodeTerraformKeyUnsupported = "terraform_key_unsupported"
 	// CodeTerraformUpstreamUnverified: terraform_upstream_unverified (UpstreamFailed).
 	CodeTerraformUpstreamUnverified = "terraform_upstream_unverified"
+	// CodeTerraformModuleSourceRefused: terraform_module_source_refused (UpstreamFailed), R-TF-017.
+	CodeTerraformModuleSourceRefused = "terraform_module_source_refused"
 )
 
 // Codes of the Ollama format (formats/ollama.md R-OLL-002 to R-OLL-009). The registry's error shape names the codes of the
@@ -1667,6 +1669,7 @@ var registry = []CodeInfo{
 	{CodeTerraformResignIncomplete, Conflict, "Provider versions not re-signed", "Provider versions the repository serves have no signature by the next key yet, so promoting it would leave them without a signature by the primary key. Re-sign with the next key, wait for the job, and promote then. The detail names the number."},
 	{CodeTerraformKeyInUse, Conflict, "Terraform signing key known", "The key is known to a Terraform repository in some state; a key is imported once, so a retired key never comes back."},
 	{CodeTerraformKeyUnsupported, Unprocessable, "Unsupported Terraform signing key", "The key is not an unprotected or passphrase-protected RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys: the keys Terraform from 1.5 and OpenTofu verify."},
+	{CodeTerraformModuleSourceRefused, UpstreamFailed, "Terraform module source not served", "A remote repository's upstream names a location for the module version that Quader does not fetch (SSH, S3, GCS, Mercurial, an address that is not HTTPS, credentials in the address, an HTTPS address that names no archive, an archive type other than tar.gz, tgz or zip). Quader never hands a client a location outside it, so the version cannot be installed through Quader. The detail names the location's form and why. Publish the module into a local repository, or ask its author for an HTTPS archive or a Git repository over HTTPS."},
 	{CodeTerraformUpstreamUnverified, UpstreamFailed, "Terraform upstream release not verified", "A remote repository could not verify a provider version of its upstream: the signature over SHA256SUMS does not verify with the keys the upstream returned, SHA256SUMS does not name the zip with the SHA-256 the download answer gives, or the download answer names another file. The detail names the check. Nothing was stored."},
 	{CodeOllamaNameUnknown, NotFound, "Ollama model unknown", "The path names no model of an Ollama repository: the name is outside Ollama's grammar (a namespace of letters, digits, _ and -, a model of those and ., each at most 80 characters), the path is none of the registry's routes, or the repository does not exist or is not visible to the caller."},
 	{CodeOllamaManifestUnknown, NotFound, "Ollama manifest unknown", "No manifest of this model is stored under the tag or the digest, or the tag is outside Ollama's grammar."},

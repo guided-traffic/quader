@@ -216,8 +216,8 @@ func listedModuleVersions(ctx context.Context, u discover.Upstream, pkg string) 
 }
 
 // VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): a provider version's zips of every platform the
-// upstream lists for it; a module version's archive where its download answer names a GitHub source, the one archive a remote stores of
-// a module (R-TF-017). A version the upstream does not list, and a module version whose source is elsewhere, is not there.
+// upstream lists for it; a module version's archive where its download answer names a source Quader fetches, the one archive a remote
+// stores of a module (R-TF-017). A version the upstream does not list, and a module version whose source Quader refuses, is not there.
 func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, ver string) (formats.Probe, bool, error) {
 	if !version.Valid(ver) {
 		return formats.Probe{}, false, nil
@@ -252,8 +252,9 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 	return p, true, nil
 }
 
-// moduleProbe is the probe of a module version: its download answer is read and stored through u, which maps a GitHub source's archive
-// to its codeload address (prepareModule), and the archive is the version's one file.
+// moduleProbe is the probe of a module version: its download answer is read and stored through u, which maps the archive to where it is
+// fetched from (prepareModule), and the archive, of the type its source gives, is the version's one file; a location Quader does not
+// fetch (Q-TF-100) is not there.
 func moduleProbe(ctx context.Context, u discover.Upstream, pkg, ver string) (formats.Probe, bool, error) {
 	vs, found, err := listedModuleVersions(ctx, u, pkg)
 	if err != nil || !found || !slices.Contains(vs, ver) {
@@ -267,8 +268,9 @@ func moduleProbe(ctx context.Context, u discover.Upstream, pkg, ver string) (for
 	if err != nil {
 		return formats.Probe{}, false, err
 	}
-	if _, ok := parseGitHubLocation(loc); !ok {
+	src := parseModuleSource(loc)
+	if src.Kind == sourceRefused {
 		return formats.Probe{}, false, nil
 	}
-	return formats.Probe{Name: pkg, Version: ver, Files: []formats.Path{{Path: ArchivePath(pkg, ver, ArchiveTarGz)}}}, true, nil
+	return formats.Probe{Name: pkg, Version: ver, Files: []formats.Path{{Path: ArchivePath(pkg, ver, src.Archive)}}}, true, nil
 }

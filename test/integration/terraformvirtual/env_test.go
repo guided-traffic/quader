@@ -5,7 +5,8 @@
 // answer, the network mirror's dispatch by the provider's host (a remote member of the stub's registry, a local member's provider only
 // on a host bound to the virtual repository) and a publish through the virtual repository with its gate and the claims of its members;
 // and a virtual repository over a local member and a remote member that serves the stub's modules (R-TF-017): the merged list, the
-// archive of a version only the remote has, a location the remote passes through, and the shadowing check of a first publish.
+// archive of a version only the remote has, a location the remote cannot fetch that still never reaches the client, and the shadowing
+// check of a first publish.
 // The merge's source rule, the left-out members and the documents' shapes are the unit tests' and the kit's (check 5); the remote
 // members read the counting stub of test/terraformstub in the test process, as in the area terraformremote.
 //
@@ -68,8 +69,8 @@ const (
 
 	// modUpstream is the stub's registry as tf-modules reaches it, on port 443: its download answers then carry the production form
 	// git::https://github.com/<owner>/<repo>?ref=<commit>, which tf-modules keeps as an archive fetched from codeload.github.com. tf-remote
-	// reaches the registry on the stub's own port, which its download answers carry into the GitHub address: a form Q-TF-60 passes
-	// through. stubModule is the stub's module, with the versions 1.0.0 and 1.1.0.
+	// reaches the registry on the stub's own port, which its download answers carry into the GitHub address: a Git repository on a host
+	// tf-remote may not reach (Q-TF-100). stubModule is the stub's module, with the versions 1.0.0 and 1.1.0.
 	modUpstream = "registry.terraform.io"
 	stubModule  = "acme/network/aws"
 

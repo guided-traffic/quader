@@ -25,13 +25,14 @@ import (
 )
 
 // The upstream's module of the remote cases: acme/network/aws with 1.0.0, whose location is a GitHub source at a commit, and 1.1.0, whose
-// location is a Git host Quader does not fetch from. The archive is the GitHub form: one top directory with a main.tf, a few hundred bytes.
+// location is a Git repository over SSH, which Quader does not fetch. The archive is the GitHub form: one top directory with a main.tf, a
+// few hundred bytes.
 const (
 	moduleUpstreamPkg = "acme/network/aws"
 	moduleGitHub      = "1.0.0"
-	modulePassed      = "1.1.0"
+	moduleRefused     = "1.1.0"
 	moduleCommit      = "0123456789abcdef0123456789abcdef01234567"
-	modulePassedLoc   = "git::https://git.example.com/acme/network.git?ref=v1.1.0"
+	moduleRefusedLoc  = "git::ssh://git@git.example.com/acme/network.git?ref=v1.1.0"
 )
 
 // moduleGitHubLoc is the location the upstream answers for moduleGitHub, as registry.terraform.io writes it.
@@ -79,7 +80,7 @@ func tarGzRaw(hs ...tar.Header) []byte {
 func stripped(archive []byte) ([]byte, error) {
 	resp := &http.Response{
 		StatusCode: http.StatusOK, Header: http.Header{"Content-Length": {strconv.Itoa(len(archive))}},
-		ContentLength: int64(len(archive)), Body: io.NopCloser(bytes.NewReader(archive)),
+		ContentLength: int64(len(archive)), Body: io.NopCloser(bytes.NewReader(archive)), Request: codeloadRequest(),
 	}
 	path := formats.Path{Path: ArchivePath(moduleUpstreamPkg, moduleGitHub, ArchiveTarGz)}
 	if err := (remoteAdapter{}).AcceptResponse(path, resp); err != nil {
@@ -87,6 +88,12 @@ func stripped(archive []byte) ([]byte, error) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	return io.ReadAll(resp.Body)
+}
+
+// codeloadRequest is the request of codeload's archive of moduleGitHub, as the engine sends it.
+func codeloadRequest() *http.Request {
+	req, _ := http.NewRequest(http.MethodGet, "https://codeload.github.com/acme/terraform-aws-network/tar.gz/"+moduleCommit, nil)
+	return req
 }
 
 // locationDoc is a stored download answer.
@@ -121,9 +128,9 @@ func moduleVersionsDoc(vs ...string) []byte {
 func moduleUpstream() *formattest.MemRemote {
 	return &formattest.MemRemote{
 		Docs: map[string][]byte{
-			VersionsDocumentPath(moduleUpstreamPkg):       moduleVersionsDoc(moduleGitHub, modulePassed),
-			LocationPath(moduleUpstreamPkg, moduleGitHub): locationDoc(moduleGitHubLoc),
-			LocationPath(moduleUpstreamPkg, modulePassed): locationDoc(modulePassedLoc),
+			VersionsDocumentPath(moduleUpstreamPkg):        moduleVersionsDoc(moduleGitHub, moduleRefused),
+			LocationPath(moduleUpstreamPkg, moduleGitHub):  locationDoc(moduleGitHubLoc),
+			LocationPath(moduleUpstreamPkg, moduleRefused): locationDoc(moduleRefusedLoc),
 		},
 		Artifacts: map[string][]byte{ArchivePath(moduleUpstreamPkg, moduleGitHub, ArchiveTarGz): githubArchive()},
 	}
@@ -141,7 +148,7 @@ func remoteModuleContent() []formattest.ContentCase {
 		{Name: "remote module versions", Path: base + "versions", Remote: onModuleRemote()},
 		{Name: "remote module versions of a module the upstream lacks", Path: "v1/modules/acme/nope/aws/versions", Remote: onModuleRemote(), Status: http.StatusNotFound},
 		{Name: "remote module download", Path: base + moduleGitHub + "/download", Remote: onModuleRemote(), Status: http.StatusNoContent},
-		{Name: "remote module download passed through", Path: base + modulePassed + "/download", Remote: onModuleRemote(), Status: http.StatusNoContent},
+		{Name: "remote module download refused", Path: base + moduleRefused + "/download", Remote: onModuleRemote(), Status: http.StatusBadGateway},
 		{Name: "remote module download of a version the upstream lacks", Path: base + "9.9.9/download", Remote: onModuleRemote(), Status: http.StatusNotFound},
 		{Name: "remote module archive", Path: base + moduleGitHub + "/archive.tar.gz", Remote: onModuleRemote(), Seed: cacheModuleArchive},
 	}
@@ -240,7 +247,8 @@ func moduleRemoteStore(m *formattest.MemRemote, edit func(*formattest.HostOption
 // subdirectory, becomes the archive at codeload.github.com and the subdirectory the client descends into, the shorthand's path below the
 // repository joined with the part after "//" as Terraform's and OpenTofu's detection join them; every other location (another host, a
 // subdirectory that is a glob or not as written, a parameter beside ref, no ref, a user, a port, SSH, a ref codeload's path would not
-// carry as it is) is passed to the client as the upstream wrote it (R-TF-017, Q-TF-12, Q-TF-60, H-2963). Microseconds.
+// carry as it is) is not GitHub's form and is read as another source or refused (TestR_TF_017_EveryLocationFormIsFetchedOrRefused;
+// R-TF-017, Q-TF-12, Q-TF-60). Microseconds.
 func TestR_TF_017_TheLocationOfARemoteModule(t *testing.T) {
 	const sha = moduleCommit
 	const net = "https://codeload.github.com/acme/net/tar.gz/v1.2.0"
@@ -259,7 +267,7 @@ func TestR_TF_017_TheLocationOfARemoteModule(t *testing.T) {
 		{"github.com/acme/net.git//vpc?ref=v1.2.0", net, "vpc"},
 		{"github.com/acme/net/modules/vpc?ref=v1.2.0", net, "modules/vpc"},
 		{"github.com/acme/net/modules//vpc?ref=v1.2.0", net, "modules/vpc"},
-		// passed through
+		// not GitHub's form
 		{"git::https://github.com/acme/net//modules/*?ref=v1.2.0", "", ""},
 		{"git::https://github.com/acme/net//?ref=v1.2.0", "", ""},
 		{"git::https://github.com/acme/net//modules/../x?ref=v1.2.0", "", ""},
@@ -295,7 +303,7 @@ func TestR_TF_017_TheLocationOfARemoteModule(t *testing.T) {
 		g, ok := parseGitHubLocation(tc.loc)
 		switch {
 		case tc.codeload == "" && ok:
-			t.Errorf("%s: translated to %s //%s, want it passed through", tc.loc, g.CodeloadURL(), g.Dir)
+			t.Errorf("%s: translated to %s //%s, want no GitHub source", tc.loc, g.CodeloadURL(), g.Dir)
 		case tc.codeload != "" && (!ok || g.CodeloadURL() != tc.codeload || g.Dir != tc.dir):
 			t.Errorf("%s: %v %q //%q, want %s //%q", tc.loc, ok, g.CodeloadURL(), g.Dir, tc.codeload, tc.dir)
 		}
@@ -379,8 +387,8 @@ func TestR_TF_017_TheUpstreamsDownloadAnswer(t *testing.T) {
 	if err != nil || !slices.Equal(p.Mappings, wantMap) {
 		t.Errorf("a GitHub location maps %+v (%v), want %+v", p.Mappings, err, wantMap)
 	}
-	if p, err := prepareModule(formats.Path{Path: LocationPath(moduleUpstreamPkg, modulePassed)}, locationDoc(modulePassedLoc)); err != nil || len(p.Mappings) != 0 {
-		t.Errorf("a location passed through maps %+v (%v)", p.Mappings, err)
+	if p, err := prepareModule(formats.Path{Path: LocationPath(moduleUpstreamPkg, moduleRefused)}, locationDoc(moduleRefusedLoc)); err != nil || len(p.Mappings) != 0 {
+		t.Errorf("a refused location maps %+v (%v)", p.Mappings, err)
 	}
 	if _, err := prepareModule(formats.Path{Path: VersionsDocumentPath(moduleUpstreamPkg)}, []byte(`{"versions":[]}`)); errs.KindOf(err) != errs.UpstreamFailed {
 		t.Errorf("a version list of another shape: %v, want 502", err)
@@ -388,9 +396,9 @@ func TestR_TF_017_TheUpstreamsDownloadAnswer(t *testing.T) {
 }
 
 // TestR_TF_017_TheModuleProtocolOfARemote: the version list is the upstream's with what the remote holds, newest first; the download
-// answer of a GitHub source is Quader's archive with the grant, of any other location that location unchanged, and of a version
-// the remote holds Quader's archive without a request to the upstream; the archive of a location outside GitHub, and archive.zip, answer
-// 404 at the gate. The discovery document announces modules.v1 alone (R-TF-017, Q-TF-12, H-2963).
+// answer of a GitHub source is Quader's archive with the grant, of a location Quader does not fetch the refusal naming why, and of a
+// version the remote holds Quader's archive without a request to the upstream; the archive of a refused location is refused at the gate,
+// archive.zip of a tar.gz source answers 404. The discovery document announces modules.v1 alone (R-TF-017, Q-TF-12, Q-TF-100).
 func TestR_TF_017_TheModuleProtocolOfARemote(t *testing.T) {
 	ctx := context.Background()
 	base := "v1/modules/" + moduleUpstreamPkg + "/"
@@ -406,14 +414,14 @@ func TestR_TF_017_TheModuleProtocolOfARemote(t *testing.T) {
 	if want := `{"modules":[{"versions":[{"version":"1.1.0"},{"version":"1.0.0"}]}]}`; r.Code != http.StatusOK || r.Body.String() != want {
 		t.Errorf("versions: %d %s, want %s", r.Code, r.Body, want)
 	}
-	for ver, want := range map[string]string{
-		moduleGitHub: quader + moduleGitHub + "/archive.tar.gz?qdr_sig=test",
-		modulePassed: modulePassedLoc,
-	} {
-		r, _ = h.Serve(ctx, http.MethodGet, base+ver+"/download", nil, false)
-		if r.Code != http.StatusNoContent || r.Header().Get("X-Terraform-Get") != want {
-			t.Errorf("download of %s: %d %q, want %q", ver, r.Code, r.Header().Get("X-Terraform-Get"), want)
-		}
+	r, _ = h.Serve(ctx, http.MethodGet, base+moduleGitHub+"/download", nil, false)
+	if want := quader + moduleGitHub + "/archive.tar.gz?qdr_sig=test"; r.Code != http.StatusNoContent || r.Header().Get("X-Terraform-Get") != want {
+		t.Errorf("download of %s: %d %q, want %q", moduleGitHub, r.Code, r.Header().Get("X-Terraform-Get"), want)
+	}
+	r, _ = h.Serve(ctx, http.MethodGet, base+moduleRefused+"/download", nil, false)
+	if r.Code != http.StatusBadGateway || r.Header().Get("X-Terraform-Get") != "" || !strings.Contains(r.Body.String(), "terraform_module_source_refused") ||
+		!strings.Contains(r.Body.String(), "not an HTTPS address") {
+		t.Errorf("download of %s: %d %q %s, want the refusal naming why", moduleRefused, r.Code, r.Header().Get("X-Terraform-Get"), r.Body)
 	}
 
 	for _, tc := range []struct {
@@ -421,7 +429,7 @@ func TestR_TF_017_TheModuleProtocolOfARemote(t *testing.T) {
 		code int
 	}{
 		{ArchivePath(moduleUpstreamPkg, moduleGitHub, ArchiveTarGz), 0},
-		{ArchivePath(moduleUpstreamPkg, modulePassed, ArchiveTarGz), http.StatusNotFound},
+		{ArchivePath(moduleUpstreamPkg, moduleRefused, ArchiveTarGz), http.StatusBadGateway},
 		{ArchivePath(moduleUpstreamPkg, moduleGitHub, ArchiveZip), http.StatusNotFound},
 		{ArchivePath(moduleUpstreamPkg, "9.9.9", ArchiveTarGz), http.StatusNotFound},
 	} {
@@ -443,7 +451,7 @@ func TestR_TF_017_TheModuleProtocolOfARemote(t *testing.T) {
 		t.Errorf("the stored version: %+v", live)
 	}
 	// The upstream drops 1.0.0 and its download answer: the held version is listed and answered from Quader.
-	m.Docs[VersionsDocumentPath(moduleUpstreamPkg)] = moduleVersionsDoc(modulePassed)
+	m.Docs[VersionsDocumentPath(moduleUpstreamPkg)] = moduleVersionsDoc(moduleRefused)
 	delete(m.Docs, LocationPath(moduleUpstreamPkg, moduleGitHub))
 	asked := len(m.Asked())
 	r, _ = h.Serve(ctx, http.MethodGet, base+"versions", nil, false)
@@ -531,7 +539,7 @@ func TestR_TF_017_AHeldModuleVersionNeedsNoDownloadAnswer(t *testing.T) {
 		if err := cacheModuleArchive(h); err != nil {
 			t.Fatalf("%s: store the archive: %v", tc.name, err)
 		}
-		m.Docs[VersionsDocumentPath(moduleUpstreamPkg)] = moduleVersionsDoc(modulePassed)
+		m.Docs[VersionsDocumentPath(moduleUpstreamPkg)] = moduleVersionsDoc(moduleRefused)
 		delete(m.Docs, location)
 		sr.forget(location)
 		r, _ := h.Serve(ctx, http.MethodGet, base+moduleGitHub+"/download", nil, false)
@@ -551,7 +559,7 @@ func TestR_TF_017_AGitHubArchiveIsStoredWithoutItsTopDirectory(t *testing.T) {
 	path := formats.Path{Path: ArchivePath(moduleUpstreamPkg, moduleGitHub, ArchiveTarGz)}
 	resp := &http.Response{
 		StatusCode: http.StatusOK, Header: http.Header{"Content-Length": {"1"}, "Etag": {`"x"`}}, ContentLength: 1,
-		Body: io.NopCloser(bytes.NewReader(githubArchive())),
+		Body: io.NopCloser(bytes.NewReader(githubArchive())), Request: codeloadRequest(),
 	}
 	if err := (remoteAdapter{}).AcceptResponse(path, resp); err != nil {
 		t.Fatal(err)
@@ -633,16 +641,16 @@ func TestR_TF_019_TheDeliveryRulesOfARemotesModules(t *testing.T) {
 		}
 	}
 	m := moduleUpstream()
-	h := moduleRemoteHost(m, refuse(rules.Rule{Kind: rc.KindVersion, Name: moduleUpstreamPkg, Version: modulePassed, Effect: rc.Block}))
+	h := moduleRemoteHost(m, refuse(rules.Rule{Kind: rc.KindVersion, Name: moduleUpstreamPkg, Version: moduleRefused, Effect: rc.Block}))
 	r, _ := h.Serve(ctx, http.MethodGet, base+"versions", nil, false)
 	if want := `{"modules":[{"versions":[{"version":"1.0.0"}]}]}`; r.Body.String() != want {
 		t.Errorf("versions with 1.1.0 refused: %s, want %s", r.Body, want)
 	}
-	r, _ = h.Serve(ctx, http.MethodGet, base+modulePassed+"/download", nil, false)
+	r, _ = h.Serve(ctx, http.MethodGet, base+moduleRefused+"/download", nil, false)
 	if r.Code != http.StatusForbidden || r.Header().Get("Cache-Control") != "no-store" || r.Header().Get("X-Terraform-Get") != "" {
 		t.Errorf("download of a refused version: %d %q", r.Code, r.Header().Get("X-Terraform-Get"))
 	}
-	if slices.Contains(m.Asked(), "metadata "+LocationPath(moduleUpstreamPkg, modulePassed)) {
+	if slices.Contains(m.Asked(), "metadata "+LocationPath(moduleUpstreamPkg, moduleRefused)) {
 		t.Errorf("a refused download asked the upstream: %v", m.Asked())
 	}
 

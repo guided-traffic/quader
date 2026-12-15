@@ -88,6 +88,10 @@ published 2026-11-30). No client was run against Quader; the e2e set (R-TF-014) 
 | Module download: Terraform's registry client (`internal/registry/client.go`, `main`) accepts `200` or `204` and requires `X-Terraform-Get`; OpenTofu's reads a JSON body's `location` on `200` and falls back to the header, and reads the header on `204`; a relative location starting with `/`, `./` or `../` resolves against the download URL | source of both | Q-TF-5 |
 | registry.terraform.io answers the download of `terraform-aws-modules/vpc/aws` 5.1.0 with `204` and `x-terraform-get: git::https://github.com/terraform-aws-modules/terraform-aws-vpc?ref=b588428cf7026e378c6438fc9b8a6e7d960c040b`; registry.opentofu.org answers `200` with a JSON `location` of the same source; both discovery documents are `{"modules.v1":"/v1/modules/","providers.v1":"/v1/providers/"}` | one `curl` each | R-TF-017 |
 | The module archive is fetched by go-getter's HTTP getter with `Netrc: true` and no registry credentials (Terraform and OpenTofu); `GetFile` sends a `HEAD` before the `GET`; the archive type comes from the path's suffix (`.zip`, `.tar.gz`) or `?archive=`, the parameter `archive` is stripped and other query parameters are kept | go-getter v1.8.6 and both clients' installers | R-TF-005, R-EP-021 |
+| The location forms: Terraform's `detect_remote_shorthands.go` detects GitHub (`github.com/<o>/<r>[/<a>]` becomes `git::https://github.com/<o>/<r>.git//<a>`, query kept), Git over SSH (`git@host:path`), Bitbucket (`bitbucket.org/<p>` becomes `git::https://bitbucket.org/<p>.git`), GCS and S3; OpenTofu's `getter.go` the same through go-getter's detectors, Bitbucket's after asking its API for the SCM; **neither detects GitLab** | [V] 2026-12-15, `internal/getmodules/moduleaddrs/` of Terraform `main` ff79b3b4, `internal/getmodules/getter.go` of OpenTofu `main` 08bf77f8 | R-TF-017, Q-TF-100 |
+| go-getter's client takes the archive type from `archive=` (taken off the address; `false` turns it off) or the longest path suffix of the decompressors (Terraform: `bz2`, `tbz2`, `tar.bz2`, `tar.tbz2`, `gz`, `tar.gz`, `tgz`, `xz`, `tar.xz`, `txz`, `zip`; OpenTofu the same without `tbz2`), checks `checksum=`, splits `//<dir>` before the query; its HTTP getter without an archive type reads another location from `X-Terraform-Get` or a `terraform-get` meta tag; its Git getter reads `ref`, `sshkey` and `depth`, checks out the ref as `git` resolves a name (a tag before a branch), no ref as the default branch, and clones submodules | [V] 2026-12-15, `client.go`, `get_http.go`, `get_git.go` of go-getter v1.8.6, v1.8.8 and v1.8.10 (the checkout identical) | Q-TF-100, Q-TF-102, Q-TF-103 |
+| GitLab's module registry answers a download `204` with `X-Terraform-Get: /api/v4/packages/terraform/modules/v1/<ns>/<name>/<system>/<version>/file?token=<jwt>&archive=tgz`, relative to its own host | [V] 2026-12-15, `lib/api/terraform/modules/v1/namespace_packages.rb` of gitlabhq `master` d7b9a617 | R-TF-017 |
+| Git's smart HTTP, protocol version 2: `POST <repo>/git-upload-pack` with `Git-Protocol: version=2` and `command=ls-refs` answers without a `GET …/info/refs` first on github.com, gitlab.com and bitbucket.org; gitlab.com names an annotated tag's commit as `peeled:`; bitbucket.org advertises `fetch=shallow` and `object-format=sha1` | [V] 2026-12-15, one `curl` each | Q-TF-102 |
 | Provider versions and download: the fields of the protocol (`protocols`, `os`, `arch`, `filename`, `download_url`, `shasums_url`, `shasums_signature_url` as a binary detached signature, `shasum`, `signing_keys.gpg_public_keys[]` with `key_id` and `ascii_armor`); Terraform `main` resolves the three URLs against the response's URL | the provider protocol; `internal/getproviders/registry_client.go` | R-TF-007 |
 | Terraform fetches `SHA256SUMS`, its signature and the zip without registry credentials (`getFile` with the plain HTTP client; the zip through go-getter with `Netrc: true`); OpenTofu fetches the zip with its own HTTP client (`PackageHTTPURL`) without credentials unless the newer `use_registry_credentials` says so | `internal/getproviders/registry_client.go`, `internal/providercache/package_install.go` (Terraform `main`); `internal/getproviders/package_location_http_archive.go` (OpenTofu `main`) | R-EP-021, R-TF-009 |
 | Signature check: Terraform tries every key the registry returned (`findSigningKey`, `ErrUnknownIssuer` moves on); HashiCorp's key makes a provider "official", a partner trust signature "partner", anything else "community"; every line of `SHA256SUMS` is recorded as a `zh:` hash in `.terraform.lock.hcl` | `internal/getproviders/package_authentication.go` (`main`) | Q-TF-8 |
@@ -107,7 +111,9 @@ published 2026-11-30). No client was run against Quader; the e2e set (R-TF-014) 
 | registry.opentofu.org serves no documentation API of its own; its documentation is the static `https://api.opentofu.org/registry/docs/providers/<ns>/<type>/v<version>/index.json` (aws 6.75.0: 793,405 bytes, groups `index`, `resources` 1,769, `datasources` 687, `functions` 4, `guides` 11, no ephemeral or list resources and no actions; each entry `name`, `title`, `subcategory`, `description`, `edit_link` into a fork at the tag; the version's `license` and `incompatible_license`) and one page as `…/v<version>/<kind>/<name>.md` (`text/markdown`, with its front matter) | [V] 2026-12-11, one `curl` each | R-TF-024 |
 | OSV's list of ecosystems (49 entries on 2026-12-10) names no Terraform or OpenTofu ecosystem; endoflife.date has `terraform` and `opentofu` products | `curl` of `ecosystems.txt` and `/api/v1/products/<p>` | Q-TF-16, Q-TF-17 |
 
-Not verified: that the Terraform 1.5.7 binary accepts Quader's signature (its library does, above; the e2e set proves the binary, R-TF-008);
+Not verified: HCP Terraform's form of a module's download answer (its public documents show none); the lifetime of GitLab's `token`
+in its location; that a client installs a module Quader fetched from an HTTPS archive or over Git (the address it gets is the archive
+route of every other module, which the e2e set installs). Not verified: that the Terraform 1.5.7 binary accepts Quader's signature (its library does, above; the e2e set proves the binary, R-TF-008);
 that `terraform init` never runs the provider's
 executable (the e2e set's tiny provider proves it); the name of the executable inside a provider zip that each client accepts beyond the
 prefix `terraform-provider-<type>`; which client log level prints a grant-bearing URL (H-2961). [NV]: whether api.opentofu.org bounds the requests of one client beyond
@@ -926,7 +932,8 @@ Acceptance criteria:
 ### R-TF-017 · Remote modules
 Priority: **P2** · Covers: PKG-TF-005, PKG-TF-006, PKG-TF-011
 
-Status: **Built** (TF-7; a location with a subdirectory FC-27).
+Status: **Built** (TF-7; a location with a subdirectory FC-27; HTTPS archives, Git over HTTPS and no location handed to a client
+LO-110).
 
 - A remote answers the module protocol of R-TF-005 for its upstream's modules, on a host bound to it as a local repository does; its
   discovery document names `modules.v1` alone (its providers go through the network mirror, R-TF-015).
@@ -937,57 +944,87 @@ Status: **Built** (TF-7; a location with a subdirectory FC-27).
   with a JSON `location` (registry.opentofu.org), is stored as `modules/<ns>/<name>/<system>/<version>/location`, the document
   `{"location":"<the upstream's location>"}`; a location starting with `/`, `./` or `../` is resolved against the download URL, as the
   clients do. An answer without a location, with a control character or longer than 4 KiB is refused with `502` before a byte is stored.
-  Quader answers `204` with its own `X-Terraform-Get`.
-- **A GitHub location becomes Quader's archive route** ([Q-TF-12](#q-tf-12--a-github-location-becomes-a-cached-archive-other-locations-pass-through),
-  [Q-TF-60](#q-tf-60--a-github-repository-at-one-ref-is-translated-also-with-a-subdirectory)): a location of one of the forms
-  below maps the version's archive to `https://codeload.github.com/<owner>/<repo>/tar.gz/<ref>` in the URL map (R-REPO-043), and the answer
-  is `<repo URL>v1/modules/<ns>/<name>/<system>/<version>/archive.tar.gz?<grant>`, as a local repository answers, with `//<dir>` before
-  the grant for a subdirectory: the client moves the grant back to the address, fetches the whole archive and descends into `<dir>` itself.
+- **No location outside Quader reaches a client** (the owner, 2026-12-15; [Q-TF-100](#q-tf-100--no-location-outside-quader-reaches-a-client-an-https-archive-is-fetched-and-stored)):
+  every download answer is `<repo URL>v1/modules/<ns>/<name>/<system>/<version>/archive.<type>?<grant>`, as a local repository answers,
+  with `//<dir>` before the grant for a subdirectory (the client moves the grant back to the address, fetches the whole archive and
+  descends into `<dir>` itself), or `502 terraform_module_source_refused` naming the location's form and why. Quader reads the location
+  as both clients' detection and go-getter read it ([module_location.go](../../../internal/formats/terraform/module_location.go)) and
+  maps the version's archive to where it fetches it in the URL map (R-REPO-043):
 
-  | Upstream's location | Subdirectory |
-  |---|---|
-  | `git::https://github.com/<owner>/<repo>[.git]?ref=<ref>`, `github.com/<owner>/<repo>[.git]?ref=<ref>` | none |
-  | `git::https://github.com/<owner>/<repo>[.git]//<dir>?ref=<ref>`, `github.com/<owner>/<repo>[.git]//<dir>?ref=<ref>` | `<dir>` |
-  | `github.com/<owner>/<repo>[.git]/<a>[//<b>]?ref=<ref>` | `<a>` or `<a>/<b>`, as both clients' GitHub detection joins them |
+  | Upstream's location | Quader fetches | Stored as |
+  |---|---|---|
+  | `git::https://github.com/<owner>/<repo>[.git][//<dir>]?ref=<ref>`, `github.com/<owner>/<repo>[.git][/<a>][//<b>]?ref=<ref>` (Q-TF-60) | `https://codeload.github.com/<owner>/<repo>/tar.gz/<ref>`, without its top directory (Q-TF-61) | `archive.tar.gz` |
+  | `https://<host>/<path>.tar.gz`, `.tgz`, `.zip`, or any HTTPS address with `archive=tar.gz`, `tgz` or `zip` (GitLab's module registry, another Quader, a release asset), `[//<dir>]` | the address without `archive` and `checksum`, every other parameter as written | `archive.tar.gz` or `archive.zip` |
+  | `git::https://<host>/<path>[//<dir>][?ref=<ref>][&depth=<n>]`, the GitHub forms above with anything else, `bitbucket.org/<path>[//<dir>][?ref=<ref>]` | the commit's tree over Git's smart HTTP, protocol version 2 ([Q-TF-102](#q-tf-102--quader-fetches-a-git-location-over-smart-http-with-a-client-of-its-own)) | `archive.tar.gz` |
+  | SSH (`git::ssh://`, `git@host:path`), `s3::`, `gcs::`, `hg::`, every other getter, `http://`, credentials in the address, an `sshkey` or unknown Git parameter, an HTTPS address of no archive type or of `tar.xz`, `tar.bz2`, `gz`, a shorthand of another host (GitLab's `gitlab.com/…` included: neither client detects one), a subdirectory outside the grammar below | nothing | refused |
+
+  ```mermaid
+  flowchart LR
+    L[stored download answer] --> F{location form}
+    F -->|GitHub| C[codeload.github.com archive]
+    F -->|HTTPS archive| A[the archive as served]
+    F -->|Git over HTTPS| G[ls-refs, fetch of the commit]
+    F -->|anything else| R[502 terraform_module_source_refused]
+    C --> S[stored archive.tar.gz or archive.zip]
+    A --> S
+    G --> S
+    S --> Q[client fetches Quader's archive address]
+  ```
 
   `<dir>` is segments of ASCII letters, digits, `.`, `-` and `_`, none empty, `.` or `..`, at most 255 bytes: a glob, an escaped name or
-  one the clients would clean (`a/`, `a/../b`) passes through.
-- **The archive** is fetched once through the remote's egress, so `codeload.github.com` must be the upstream's host or one of its extra
-  hosts (both presets of R-TF-018 carry it). GitHub packs the tree below one top directory `<repo>-<ref>/`, and both clients join the
-  subdirectory of a registry module's `X-Terraform-Get` to the unpacked archive as written, without expanding a glob; so Quader stores the
-  archive without that directory, rewritten as it arrives: every entry one level higher with its mode, the PAX global header of
-  `git archive` left out ([Q-TF-61](#q-tf-61--the-archive-is-stored-without-githubs-top-directory),
-  [Q-TF-65](#q-tf-65--the-pax-global-header-of-git-archive-is-passed-over)). The rewrite checks every entry as an uploaded archive is
-  checked (R-TF-004: regular files and directories only, relative names, the format's bounds) and requires one top directory with
-  something below it, in place of a configuration file at the root; a refusal answers `502 upstream_failed` naming the rule and stores
-  nothing. A location with a subdirectory stores the same whole archive, so a module's `../` source inside the repository resolves as
-  it does without Quader. Stored, it is a generic version of the remote with
-  the archive as its lead and the format's rows (`tf_versions`, `tf_files`, the README and the views read at the module's own directory,
-  R-TF-022, [Q-TF-89](#q-tf-89--a-remotes-module-of-a-subdirectory-is-documented-from-its-own-directory)), served from the store from
-  then on. The fill records the module's subdirectory on the archive as its property `terraform.subdirectory` (`""` at the repository's
-  root), and the download answer of a version the remote holds names the archive with it, without the stored download answer and
-  without the upstream, so a version the upstream removed installs as before
-  ([Q-TF-99](#q-tf-99--a-held-module-archive-carries-its-subdirectory)). An archive whose fill did not know the subdirectory reads it
-  from the stored download answer and, when none is stored, asks the upstream for it, so it is never guessed
-  ([Q-TF-62](#q-tf-62--the-download-answer-is-stored-as-a-document-of-its-own-and-a-held-archive-needs-no-upstream)). Nothing announces a
-  digest of a module, so none binds the fetch (H-2965), and a remote whose `integrity.checksumPolicy` is `require` refuses every module
-  archive ([Q-TF-63](#q-tf-63--checksumpolicy-require-refuses-a-module-archive)).
-- Every other location (another Git host, a subdirectory outside that grammar, a parameter beside `ref`, no `ref`, SSH, S3, GCS, a URL
-  of the upstream's own) is passed to the client unchanged from the stored download answer: the client fetches it itself, past Quader
-  (H-2963, H-3046). The archive route of such a version answers `404`.
+  one the clients would clean (`a/`, `a/../b`) is refused. A `checksum=sha256:<hex>` binds the fetch to that digest; another checksum
+  type is refused.
+- **Where the fetch goes and who gets the remote's credential.** Every fetch goes through the remote's egress (R-REPO-043): a host that is
+  neither the upstream's nor one of its extra hosts answers `502 foreign_host_denied` and nothing is sent. The remote's credential goes to
+  the upstream's host alone (and to an extra host with `sendCredentials`), so a relative location of the upstream (GitLab's
+  `/api/v4/packages/terraform/modules/v1/…/file?token=…&archive=tgz`, another Quader's archive) is fetched with it and a location on
+  any other host without it; a host that demands one answers the fetch `401` or `403`, `502` to the client. Both presets of R-TF-018
+  carry `codeload.github.com` and `github.com`.
+- **The archive** is fetched once. GitHub's is rewritten as it arrives without its one top directory: every entry one level higher with
+  its mode, the PAX global header of `git archive` left out ([Q-TF-61](#q-tf-61--the-archive-is-stored-without-githubs-top-directory),
+  [Q-TF-65](#q-tf-65--the-pax-global-header-of-git-archive-is-passed-over)); an HTTPS archive is stored as served; a Git location's ref
+  is resolved by `ls-refs` into the stored document `modules/<ns>/<name>/<system>/<version>/refs` (a tag before a branch, a peeled
+  annotated tag, a full commit id as it is), and the commit's tree, fetched with `deepen 1` and checked object by object against the
+  commit's id, is written as a tar.gz whose entries carry the Unix epoch and the modes `0644` and `0755`; a symbolic link, a submodule
+  and a `.git` entry are refused ([git_source.go](../../../internal/formats/terraform/git_source.go),
+  [git_pack.go](../../../internal/formats/terraform/git_pack.go)). Every stored archive is checked as an uploaded one is (R-TF-004:
+  regular files and directories only, relative names, the format's bounds); a GitHub archive also needs one top directory with something
+  below it, in place of a configuration file at the root. A refusal answers `502 upstream_failed` naming the rule and stores nothing. A
+  location with a subdirectory stores the same whole archive, so a module's `../` source inside the repository resolves as it does
+  without Quader. Stored, it is a generic version of the remote with the archive as its lead and the format's rows (`tf_versions`,
+  `tf_files`, the README and the views read at the module's own directory, R-TF-022,
+  [Q-TF-89](#q-tf-89--a-remotes-module-of-a-subdirectory-is-documented-from-its-own-directory)), served from the store from then on,
+  also after the upstream forgot the version; a branch or a tag stays the commit it named at the first fetch
+  ([Q-TF-103](#q-tf-103--a-git-ref-is-stored-as-the-commit-it-named-at-the-first-fetch)). The fill records the module's subdirectory on
+  the archive, whatever its source, as its property `terraform.subdirectory` (`""` at the archive's root), and the download answer of a
+  version the remote holds names the archive with it, without the stored download answer and without the upstream, so a version the
+  upstream removed installs as before ([Q-TF-99](#q-tf-99--a-held-module-archive-carries-its-subdirectory)). An archive whose fill did
+  not know the subdirectory reads it from the stored download answer and, when none is stored, asks the upstream for it, so it is never
+  guessed ([Q-TF-62](#q-tf-62--the-download-answer-is-stored-as-a-document-of-its-own-and-a-held-archive-needs-no-upstream)). Only a
+  `checksum=sha256:` binds a module's fetch (H-2965), and a remote whose `integrity.checksumPolicy` is `require` refuses every other
+  module archive ([Q-TF-63](#q-tf-63--checksumpolicy-require-refuses-a-module-archive)).
+- **The version list** keeps the versions whose location Quader refuses: the refusal comes with the version's download
+  ([Q-TF-101](#q-tf-101--the-version-list-stays-the-upstreams-a-refused-version-is-refused-at-its-download)).
 
 Acceptance criteria:
 
 - Two modules of the test upstream whose locations are GitHub sources, one at its repository's root and one in `modules/subnet` of a
   monorepo whose module sources `../shared`, install in one `init` through the remote `e2e/terraform-remote` on its bound host
   `tf-remote.quader.localhost` with the newest Terraform and the newest OpenTofu, each archive fetched once from the stub's codeload route
-  (e2e `terraform`, `TestTerraformRemoteModules`).
-- The translation of each location form, with and without a subdirectory, and the pass-through, the stored download answer of both
+  (e2e `terraform`, `TestTerraformRemoteModules`). The other sources are answered with the same archive address, so no client case of
+  its own is needed.
+- Every location form, served, fetched with or without the remote's credential, or refused with its reason
+  (`TestR_TF_017_EveryLocationFormIsFetchedOrRefused`); no location outside Quader in any download answer
+  (`TestR_TF_017_NoLocationOutsideQuaderReachesAClient`, which fails on the code before LO-110 for 13 of its 14 forms); the requests of a
+  source (`TestR_TF_017_TheRequestsOfAModulesSource`); a Git ref resolved and its commit's tree stored, packs with deltas and every
+  bound (`TestR_TF_017_AGitRefIsResolvedAndItsCommitStoredAsAnArchive`, `TestR_TF_017_APacksDeltasAndBoundsAreRead`); a zip checked
+  (`TestR_TF_017_AZipArchiveOfAnHTTPSLocationIsChecked`); the translation of the GitHub forms, the stored download answer of both
   upstream forms, the version list with a held version, the download answer with its subdirectory also of a held version, the archive's
   gate and the rewrite without the top directory with its refusals (unit, `TestR_TF_017_*`, and the kit's content cases).
 - Against the stub: the archive fetched once and stored with its rows, a held version answered without the upstream, a module of a
-  subdirectory answered with `//modules/subnet` and its whole repository stored, and an archive with a file beside its top directory
-  refused with `502` and nothing stored (integration area `terraformremote`, `TestR_TF_017_ARemotesGitHubModules`).
+  subdirectory answered with `//modules/subnet` and its whole repository stored, an archive with a file beside its top directory
+  refused with `502` and nothing stored, and a module at an HTTPS archive and one at a Git tag answered with Quader's archive and served
+  from the store after the stub forgot them (integration area `terraformremote`, `TestR_TF_017_ARemotesModules`).
 
 ### R-TF-018 · Upstreams: presets, terms and tokens
 Priority: **P2** · Covers: PKG-TF-011, PKG-TF-012
@@ -1077,10 +1114,10 @@ Acceptance criteria:
   ([Q-TF-69](#q-tf-69--a-virtual-repository-answers-through-its-members-own-handlers)).
 - **Built** (TF-8b, a remote member that serves modules): its list joins the merge as the remote answers it when addressed: with the
   versions it holds and without those its delivery rules refuse (R-TF-019) or the protocol does not accept (`remoteEntries`,
-  `parseList`). Its download answer names the virtual repository's archive, with a fresh grant, only when it names the member's own
-  archive address of the version (`ownArchive`), keeping the `//<dir>` of a module of a subdirectory; an upstream location the remote
-  passes through (Q-TF-60), also another registry's
-  archive URL, reaches the client unchanged, as from the remote addressed directly (R-TF-017). The archive comes from the member that
+  `parseList`). Its download answer names the virtual repository's archive, with a fresh grant, when it names the member's own archive
+  address of the version (`ownArchive`), keeping the `//<dir>` of a module of a subdirectory; a member's answer that names anything
+  else is refused with `502 terraform_module_source_refused` and never handed on (R-TF-017, Q-TF-100). A remote member refuses a
+  location it does not fetch itself, with `502`, so the walk goes on to the next member. The archive comes from the member that
   answered the download (FC-24, below), so codeload is asked once by that member. The shadowing check's probe asks the remote's upstream for a module's name: a first version of a
   name it serves needs `manage` (R-REPO-048). Tested by `remoteModules` of
   [modules_test.go](../../../test/integration/terraformvirtual/modules_test.go) (integration) and
@@ -1252,7 +1289,7 @@ Acceptance criteria:
   `TestR_TF_022_TheReadmesBound` (`internal/formats/terraform/moduledoc`), `TestR_TF_022_APublishAndAFillStoreTheModulesReadme`
   (`internal/formats/terraform`, a zip whose README fails its CRC is published without one); integration:
   `TestR_TF_022_AModulesReadmeIsReadOnItsVersion` of `terraformlocal` (the web and the api replica, `404` without one, the reindex) and
-  `TestR_TF_017_ARemotesGitHubModules` of `terraformremote` (the stub's archives carry a README below their top directory). The seed's
+  `TestR_TF_017_ARemotesModules` of `terraformremote` (the stub's archives carry a README below their top directory). The seed's
   module (`publishModules` of [seed.ts](../../../web/e2e/renders/seed.ts)) has a README with a usage block and two tables.
 - **Built** (FC-28): moduledoc's `Collector` reads the root's README and the views in the same pass; migration
   `00271_terraform_module_views.sql` (`tf_module_views`); the fill reads the module's root from the stored download answer
@@ -1430,7 +1467,7 @@ packages measure them; payloads are bytes to kilobytes.
 | Unit, `internal/formats/terraform` | grammars, route table, documents, archive and zip validation, a module's README, views, inputs and outputs (R-TF-022), the HCL read's bounds and its fuzz target (Q-TF-90), multipart, `h1:`, `SHA256SUMS`, location translation, snippets; the kit (`formattest.Run`) and the fuzz target of `Match` | fixture archives of under 2 KB, a test key | 60 to 90 package seconds (mean of today's formats 88) |
 | Unit, `internal/openpgp`, `internal/auth`, `internal/api/dispatch` | RSA generation, the signature read back, the grant, the bound-host paths | one RSA 3072 test key in `testdata` | under 5 |
 | Integration, `terraformlocal` (shard a) | publish, idempotence, conflicts, grants with a token and a CI token, delete, restore, reindex, rotation, a module's README | kilobytes | 60 to 90 |
-| Integration, `terraformremote` (shard c) | fill and verification against `test/terraformstub` (stubkit), refusals, presets | the stub's two providers and one module | 40 to 60 |
+| Integration, `terraformremote` (shard c) | fill and verification against `test/terraformstub` (stubkit), refusals, presets; a module at an HTTPS archive and one at a Git tag (`test/gitstub`) | the stub's two providers and four modules | 40 to 60 |
 | Integration, `terraformvirtual` (shard d) | merge, winning key, mirror dispatch, upload | kilobytes | 20 to 40 |
 | e2e `terraform` (its own leg) | Terraform 1.5.7, newest Terraform, newest OpenTofu: install of a module and a two-platform provider from the bound host, the key each names (Q-TF-38), a zip through a signed link and its altered bytes refused (R-STOR-071, about 6 s), each client at a refused download (R-LIM-039), the mirror and a remote module from the stub (TF-6, TF-7) | under 50 KB | about 1 to 2 minutes of tests in a leg of about 12 minutes |
 | Renders | creation, setup, repository with key panel, module version with its README, its inputs and outputs and a submodule's, provider version | one module, one provider | at most 12 pairs |
@@ -1439,8 +1476,9 @@ packages measure them; payloads are bytes to kilobytes.
 
 - The tiny provider is a zip of a shell script named `terraform-provider-inventory_v0.3.0` per platform: `init` verifies and unpacks it
   but does not run it (`TestTerraformProviders`).
-- `test/terraformstub` serves discovery, the module and provider protocols, release files under a second host name and a codeload route
-  from fixtures, with a counting mode; it is built on `test/stubkit` like the other formats' stubs.
+- `test/terraformstub` serves discovery, the module and provider protocols, release files under a second host name, a codeload route,
+  HTTPS archives and a Git host (`test/gitstub`, the smallest server of Git's smart HTTP protocol version 2) from fixtures, with a
+  counting mode; it is built on `test/stubkit` like the other formats' stubs.
 
 ## Catalog coverage
 
@@ -1457,7 +1495,7 @@ FULL.md; "Not offered" means Quader decided against it.
 | PKG-TF-003 State backend type | Deferred: the pipeline keeps its state in an `s3` bucket (Q-TF-19) | [Deferred](#deferred) |
 | PKG-TF-004 Module layout and deploy | Phase A as `PUT upload/modules/…` with a zip or tar.gz archive; the catalog's path `<version>.zip` is not offered | R-TF-004, Q-TF-6 |
 | PKG-TF-005 Module addresses | Phase A through a bound host; the repository key is never folded into the namespace | R-TF-002, R-TF-005, Q-TF-2 |
-| PKG-TF-006 Module source host override | Phase B as the translation of GitHub locations, always on; no switch | R-TF-017, Q-TF-12 |
+| PKG-TF-006 Module source host override | Phase B as Quader's archive for every location it fetches (GitHub, HTTPS archives, Git over HTTPS), always on; no switch | R-TF-017, Q-TF-12, Q-TF-100 |
 | PKG-TF-007 Provider registry protocol | Phase A | R-TF-007 |
 | PKG-TF-008 Provider network mirror | Phase B for remotes | R-TF-015 |
 | PKG-TF-009 Provider package layout and deploy | Phase A as one multipart request per version | R-TF-006, Q-TF-7 |
@@ -1515,8 +1553,9 @@ code by tests; the decision IDs below are reserved for those edits:
 - **Keys.** A repository's private key is sealed with the stored-secret key ring like the Debian keys (R-ARCH-021); whoever holds the key
   ring and a database dump can sign for that repository's host.
 - **Remotes.** A remote verifies the upstream's signature before it stores a provider; it cannot verify a module, for which the
-  registries announce no digest, and it does not fetch module locations outside GitHub: both gaps are on the security page
-  ([H-2965, H-2963](../../security/terraform.md#what-this-does-not-cover)).
+  registries announce no digest, beyond a location's own `checksum=sha256:` and a Git commit's object ids. No module location outside
+  Quader ever reaches a client: a location Quader does not fetch refuses the version (Q-TF-100). The gaps are on the security page
+  ([H-2965, H-3734](../../security/terraform.md#what-this-does-not-cover)).
 - **Documentation.** The archive is untrusted input, read by the bounded reader; its Markdown is rendered by the README renderer and is
   wiki content (R-TF-023, [security page](../../security/terraform.md)).
 - **Dependency confusion.** An address names its host, so a local provider and a public provider of the same name are distinct to the
@@ -1702,15 +1741,17 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Applied in the spec:** R-TF-015.
 
-### Q-TF-12 · A GitHub location becomes a cached archive; other locations pass through
+### Q-TF-12 · A GitHub location becomes a cached archive
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** (TF-7) — selected from the options below; it stands until the owner objects. What it left
+to the client, every other location, the owner's rule of 2026-12-15 forbids: those are fetched by Quader or refused since LO-110
+([Q-TF-100](#q-tf-100--no-location-outside-quader-reaches-a-client-an-https-archive-is-fetched-and-stored)).
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
-| (a) Translate `git::https://github.com/<o>/<r>?ref=<ref>` to a cached codeload archive, pass other locations through (chosen) | The public registries' modules are GitHub sources (the sample read) | About a day in TF-7 | The common case is cached and needs no Git on the runner | Other sources bypass Quader (H-2963) |
-| (b) Run Git in Quader for every Git location | A Git client in the fill | A Git dependency, its sandbox | Covers every Git host | Executes a foreign protocol on untrusted input inside Quader |
-| (c) Pass every location through | No archive of remotes | None | Simplest | No caching of modules at all |
+| (a) Translate `git::https://github.com/<o>/<r>?ref=<ref>` to a cached codeload archive (chosen); TF-7 answered other locations unchanged | The public registries' modules are GitHub sources (the sample read) | About a day in TF-7 | The common case is cached and needs no Git on the runner | Other sources bypassed Quader until Q-TF-100 |
+| (b) Run Git in Quader for every Git location | A Git client in the fill | A Git dependency, its sandbox | Covers every Git host | Executes a foreign protocol on untrusted input inside Quader; Q-TF-102 takes Git's fetch alone, without `git` |
+| (c) Answer every location unchanged | No archive of remotes | None | Simplest | No caching of modules at all; against the owner's rule |
 
 **Choice:** (a).
 
@@ -2102,7 +2143,7 @@ fetched from the location.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
-| (a) `git::https://github.com/<o>/<r>[.git]?ref=<ref>` and the shorthand `github.com/<o>/<r>[.git]?ref=<ref>`, nothing else (TF-7's choice) | A subdirectory, a parameter beside `ref`, no `ref`, a user, a port, SSH and a ref outside codeload's path grammar pass through | A table of forms | Every translated location names one tree at one ref; the sample answers of both public registries are this form | A module in a subdirectory of a GitHub repository bypasses Quader (H-2963) |
+| (a) `git::https://github.com/<o>/<r>[.git]?ref=<ref>` and the shorthand `github.com/<o>/<r>[.git]?ref=<ref>`, nothing else (TF-7's choice) | Every other form was answered unchanged (before Q-TF-100) | A table of forms | Every translated location names one tree at one ref; the sample answers of both public registries are this form | A module in a subdirectory of a GitHub repository bypassed Quader |
 | (b) Also a subdirectory, answered as `archive.tar.gz//<dir>?<grant>` of the whole archive stored without its top directory (Q-TF-61) (chosen) | The clients split `//<dir>` off, fetch the archive with the grant and descend into `<dir>` | A second e2e case per client | Covers monorepos; a module's `../` source inside the repository resolves as without Quader | The README stored was the repository's (H-3632, closed by Q-TF-89) |
 | (c) Also no `ref`, as the default branch | `codeload…/tar.gz/HEAD` | Small | Covers unpinned locations | The first fetch fixes a moving branch for every later install (H-2965 at its worst) |
 
@@ -2115,7 +2156,9 @@ own detector without OpenTofu's query wrapper escapes the `?` of `github.com/<o>
 
 **Rationale:** the translation must never change what a configuration installs. The archive is stored whole, not cut to `<dir>`, because a
 module of a monorepo commonly sources its siblings by `../`, which a cut archive would lose; the client descends as it does from GitHub.
-A subdirectory the clients would clean or expand (`a/`, `a/../b`, a glob) passes through, as do (c)'s and every other form.
+Since Q-TF-100 every other GitHub form (a parameter beside `ref`, no `ref` as in (c), a port, a ref outside codeload's path grammar) is
+fetched over Git ([Q-TF-102](#q-tf-102--quader-fetches-a-git-location-over-smart-http-with-a-client-of-its-own)), and a subdirectory the
+clients would clean or expand (`a/`, `a/../b`, a glob) is refused.
 
 **Applied in the spec:** R-TF-017. Code: `parseGitHubLocation`, `withDirectory` of
 [module_location.go](../../../internal/formats/terraform/module_location.go), `remoteModuleLocation` of
@@ -2672,13 +2715,90 @@ its README were stored.
 | (b) A column of `tf_files` | The row carries it | A migration, the copy and the reindex carry it | Typed | More code for one value of the remote's archives |
 | (c) Keep the stored download answer for as long as the archive is held | The purge spares it | An exception in the engine's purge | No new value | One format's rule in the shared cache; a purge that empties a cache would not |
 
-**Choice:** (a). The value is read back through the grammar of a translated location; one outside it counts as none. **Applied in the
-spec:** R-TF-017.
+**Choice:** (a). The value is read back through the grammar of a subdirectory; one outside it counts as none. Since LO-110 the fill
+records it for every source Quader fetches (GitHub, an HTTPS archive, a Git commit), and a held `archive.zip` is answered as such.
+**Applied in the spec:** R-TF-017.
+
+### Q-TF-100 · No location outside Quader reaches a client; an HTTPS archive is fetched and stored
+
+Status: **Decided by the owner on 2026-12-15** for the rule ("Unter keinen Umständen wird ein Client an einen Remote außerhalb von Quader
+weitergeleitet. Ein Download eines Terraform modules muss durch Quader-interne Daten abgedeckt werden."); the forms and the refusal
+**decided by the development agent** building LO-110 — selected from the options below; they stand until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) Fetch what can be fetched as the client would (GitHub, an HTTPS archive by `archive=` or its suffix, Git over HTTPS), refuse the rest with `502 terraform_module_source_refused` naming the form (chosen) | One parser of the clients' forms; the refusal's detail says why | LO-110 | Every module a client installs is Quader's stored archive; a refusal is readable | A version of SSH, S3 or GCS is not installable through a remote |
+| (b) Refuse every location but GitHub's | No new fetch | None | Smallest | GitLab's registry, another Quader and HCP Terraform answer archives on their own host: their modules would all be refused |
+| (c) Also follow an HTTPS address without an archive type (go-getter's `X-Terraform-Get` or meta tag indirection) | A second document per version | A day | One more form | A chain of upstream answers to bound and store; no registry answered one in the sample |
+
+**Choice:** (a). The archive types are those both clients decompress that Quader reads (`tar.gz`, `tgz`, `zip`; Terraform's and
+OpenTofu's `goGetterDecompressors`); a `zip` is stored as `archive.zip`. A `checksum=sha256:<hex>` binds the fetch, as go-getter checks
+it; the parameters `archive` and `checksum` are taken off and every other one kept as written, so a signed address keeps its signature.
+Credentials in the address, an SSH key, `http://` and a getter other than `git` are refused, never sent on. The refusal is `502`, an
+upstream failure, so a virtual repository's walk goes on to its next member.
+
+**Applied in the spec:** R-TF-017, R-TF-020. Code: `parseModuleSource` of
+[module_location.go](../../../internal/formats/terraform/module_location.go), `sourceRefusedError`, `moduleSourceRequest` of
+[remote_modules.go](../../../internal/formats/terraform/remote_modules.go), `virtualDownload` of
+[virtual_handlers.go](../../../internal/formats/terraform/virtual_handlers.go); the code `terraform_module_source_refused` of
+[codes.go](../../../internal/errs/codes.go).
+
+### Q-TF-101 · The version list stays the upstream's; a refused version is refused at its download
+
+Status: **Decided by the development agent** building LO-110 — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The list stays as it is; the download of a version whose location Quader refuses answers `502 terraform_module_source_refused` (chosen) | No request beyond today's | None | A constraint like `~> 1.0` meets the refusal with its reason instead of silently installing an older version | `terraform init` lists the version and fails at its download |
+| (b) Leave out a version whose stored download answer is a refused location | The list reads the stored answers | A query per list | A refused version does not look installable once someone asked for it | The list depends on what earlier clients asked; a constraint then resolves to another version without a word |
+| (c) Read every version's download answer before the list | One upstream request per version | Hundreds of requests for a long list | The list is exact | Against the registries' terms on load (Q-TF-13); a slow list |
+
+**Choice:** (a). The owner's rule is about where the bytes come from, which (a) holds; that a refused version stays in the list is a
+product question the owner may decide otherwise (the report of LO-110).
+
+**Applied in the spec:** R-TF-017.
+
+### Q-TF-102 · Quader fetches a Git location over smart HTTP with a client of its own
+
+Status: **Decided by the development agent** building LO-110 ([ADR-623](../../decisions.md#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary))
+— selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) A client of Git's smart HTTP, protocol version 2, `ls-refs` and one `fetch` with `deepen 1`, of its own (chosen) | About 900 lines with the pack reader, no dependency | LO-110 | No new module, no binary, no sandbox; every object is checked against the commit's id, every bound is Quader's | Quader keeps a pack reader; SHA-1 without collision detection (H-3734) |
+| (b) `github.com/go-git/go-git/v5` (Apache-2.0) | A complete Git in Go | About 40 modules in `go.mod` (go-billy, go-crypto, gcfg, ssh agents) | Every Git feature | Its clone writes a work tree through a filesystem abstraction; SSH and file transports Quader must keep off |
+| (c) The `git` binary in the image | `git clone --depth 1` | A binary of about 4 MB and its libraries in every image, a sandbox | The client's own tool | Runs a foreign program on untrusted input; hooks, config and submodules to turn off |
+
+**Choice:** (a). `ls-refs` (with `peel` and `symrefs`) runs once per version, stored as the document `…/<version>/refs`; the `fetch`
+wants the resolved commit, so a ref is never resolved twice. Measured with one `curl` each on 2026-12-15: github.com, gitlab.com and
+bitbucket.org answer a protocol version 2 `POST <repo>/git-upload-pack` without the `GET …/info/refs` first. Bounds: 64 MiB of pack,
+200,000 objects, a delta depth of 64, 10,000 entries of the tree; a symbolic link, a submodule and a `.git` entry are refused (go-getter
+clones submodules; Quader does not fetch a second repository); a SHA-256 repository is refused.
+
+**Applied in the spec:** R-TF-017. Code: [git_source.go](../../../internal/formats/terraform/git_source.go),
+[git_pack.go](../../../internal/formats/terraform/git_pack.go); the test server [gitstub](../../../test/gitstub/gitstub.go).
+
+### Q-TF-103 · A Git ref is stored as the commit it named at the first fetch
+
+Status: **Decided by the development agent** building LO-110 — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The first fetch's commit is the version: its archive is held and served, and the refs document is not read again for it (chosen) | As a GitHub tag is today (H-2965) | None | The same version always installs the same tree; an upstream that moves a tag cannot change a held version | A branch that moves is not followed |
+| (b) Revalidate the refs document and fetch again when it names another commit | A version's bytes change | A second archive per version | Follows a branch | A version number with two contents; a lock file holds no module hash, so nobody notices |
+| (c) Refuse a ref that is not a full commit id | Only pinned locations | None | No moving content at all | Refuses most locations: registries answer tags |
+
+**Choice:** (a). The stored refs document follows the metadata period; it only decides the commit of a version not yet held. A ref
+resolves as go-getter's `git checkout` would: a full commit id as it is, else `refs/tags/<ref>` before `refs/heads/<ref>`, an
+annotated tag by its peeled commit, no ref by `HEAD`.
+
+**Applied in the spec:** R-TF-017. Code: `resolveRef` of [git_source.go](../../../internal/formats/terraform/git_source.go),
+`gitCommitOf` of [remote_modules.go](../../../internal/formats/terraform/remote_modules.go).
 
 ## What this does not cover
 
 The gaps of what is built are on the security page [terraform.md](../../security/terraform.md#what-this-does-not-cover), the remote
-modules' H-2963, H-2965 and H-3046 among them since TF-7. Below are H-2962 and H-2964, gaps of the design that are live since TF-4 built
+modules' H-2965, H-3046 and H-3734 among them. Below are H-2962 and H-2964, gaps of the design that are live since TF-4 built
 the provider publish, and the gaps of mechanisms that are not built.
 
 ### H-2962 · A deploy permission on a Terraform repository runs code in every pipeline that installs from it

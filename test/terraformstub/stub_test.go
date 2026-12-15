@@ -285,3 +285,58 @@ func tarNames(b []byte) ([]string, error) {
 		}
 	}
 }
+
+// TestR_TF_017_TheStubsArchiveAndGitModules: the module of an HTTPS archive answers its archive on the registry's host, the tree at the
+// archive's root; the module of a Git repository answers the repository at the version's tag, whose ls-refs names the tag; after
+// DropModuleVersion both answer as unknown.
+func TestR_TF_017_TheStubsArchiveAndGitModules(t *testing.T) {
+	h := start(t)
+	status, hdr, _ := h.get(h.run.URL + "/v1/modules/" + ArchiveModule + "/3.0.0/download")
+	archive := h.run.URL + "/archives/" + ArchiveModule + "/3.0.0.tar.gz"
+	if loc := hdr.Get("X-Terraform-Get"); status != http.StatusNoContent || loc != archive {
+		t.Fatalf("download of the archive's module: %d %q, want %q", status, loc, archive)
+	}
+	status, _, body := h.get(archive)
+	if gz, err := gzip.NewReader(bytes.NewReader(body)); status != http.StatusOK || err != nil {
+		t.Fatalf("archive: %d %v", status, err)
+	} else if first, err := tar.NewReader(gz).Next(); err != nil || first.Name != "main.tf" {
+		t.Fatalf("archive's first entry: %v %v, want main.tf at the root", first, err)
+	}
+
+	status, hdr, _ = h.get(h.run.URL + "/v1/modules/" + GitModule + "/4.0.0/download")
+	repo := h.run.GitURL + "/acme/terraform-aws-dns.git"
+	if loc := hdr.Get("X-Terraform-Get"); status != http.StatusNoContent || loc != "git::"+repo+"?ref=v4.0.0" {
+		t.Fatalf("download of the Git module: %d %q", status, loc)
+	}
+	lsRefs := func() (int, string) {
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, repo+"/git-upload-pack",
+			strings.NewReader("0014command=ls-refs\n00010020ref-prefix refs/tags/v4.0.0\n0000"))
+		req.Header.Set("Git-Protocol", "version=2")
+		resp, err := h.c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+	if status, refs := lsRefs(); status != http.StatusOK || !strings.Contains(refs, " refs/tags/v4.0.0") {
+		t.Fatalf("ls-refs: %d %q", status, refs)
+	}
+
+	for _, m := range []string{ArchiveModule, GitModule} {
+		ver := map[string]string{ArchiveModule: "3.0.0", GitModule: "4.0.0"}[m]
+		if err := h.stub.DropModuleVersion(m, ver); err != nil {
+			t.Fatal(err)
+		}
+		if status, _, _ := h.get(h.run.URL + "/v1/modules/" + m + "/" + ver + "/download"); status != http.StatusNotFound {
+			t.Errorf("download of %s after the drop: %d", m, status)
+		}
+	}
+	if status, _, _ := h.get(archive); status != http.StatusNotFound {
+		t.Errorf("archive after the drop: %d", status)
+	}
+	if status, _ := lsRefs(); status != http.StatusNotFound {
+		t.Errorf("Git repository after the drop: %d", status)
+	}
+}

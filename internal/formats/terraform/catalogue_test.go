@@ -91,20 +91,25 @@ func TestR_CUR_029_ATerraformLookupTakesTheNamesTheRegistryShows(t *testing.T) {
 	}
 }
 
-// TestR_CUR_029_AModuleVersionIsDownloadedByItsGitHubArchive: the probe of a module version is its archive where the download answer
-// names a GitHub source, and none where it names a source elsewhere, which a remote does not store (R-TF-017).
-func TestR_CUR_029_AModuleVersionIsDownloadedByItsGitHubArchive(t *testing.T) {
+// TestR_CUR_029_AModuleVersionIsDownloadedByItsStoredArchive: the probe of a module version is the archive a remote stores of it, of the
+// type its source gives: tar.gz for a GitHub source, zip for an HTTPS zip; none where the download answer names a source Quader refuses
+// (R-TF-017, Q-TF-100) or the upstream does not list the version.
+func TestR_CUR_029_AModuleVersionIsDownloadedByItsStoredArchive(t *testing.T) {
 	ctx := context.Background()
 	u := &lookupUpstream{base: "https://registry.terraform.io/", docs: registryDocs()}
-	p, ok, err := (remoteAdapter{}).VersionProbe(ctx, u, "terraform-aws-modules/vpc/aws", "6.0.1")
-	want := []formats.Path{{Path: ArchivePath("terraform-aws-modules/vpc/aws", "6.0.1", ArchiveTarGz)}}
-	if err != nil || !ok || p.Name != "terraform-aws-modules/vpc/aws" || !slices.Equal(p.Files, want) {
-		t.Errorf("the probe of a GitHub module version = %+v %v %v, want the archive", p, ok, err)
-	}
-	for _, v := range []string{"5.21.0", "9.9.9"} {
-		if _, ok, err := (remoteAdapter{}).VersionProbe(ctx, u, "terraform-aws-modules/vpc/aws", v); ok || err != nil {
-			t.Errorf("the probe of %s = %v %v, want not there", v, ok, err)
+	for ver, typ := range map[string]string{"6.0.1": ArchiveTarGz, "5.21.0": ArchiveZip} {
+		p, ok, err := (remoteAdapter{}).VersionProbe(ctx, u, "terraform-aws-modules/vpc/aws", ver)
+		want := []formats.Path{{Path: ArchivePath("terraform-aws-modules/vpc/aws", ver, typ)}}
+		if err != nil || !ok || p.Name != "terraform-aws-modules/vpc/aws" || !slices.Equal(p.Files, want) {
+			t.Errorf("the probe of %s = %+v %v %v, want the archive %v", ver, p, ok, err, want)
 		}
+	}
+	if _, ok, err := (remoteAdapter{}).VersionProbe(ctx, u, "terraform-aws-modules/vpc/aws", "9.9.9"); ok || err != nil {
+		t.Errorf("the probe of 9.9.9 = %v %v, want not there", ok, err)
+	}
+	u.docs[LocationPath("terraform-aws-modules/vpc/aws", "5.21.0")] = `{"location":"git::ssh://git@example.com/vpc.git?ref=v5.21.0"}`
+	if _, ok, err := (remoteAdapter{}).VersionProbe(ctx, u, "terraform-aws-modules/vpc/aws", "5.21.0"); ok || err != nil {
+		t.Errorf("the probe of a refused source = %v %v, want not there", ok, err)
 	}
 	if p, ok, err := (remoteAdapter{}).VersionProbe(ctx, u, "registry.terraform.io/gitlabhq/gitlab", "17.11.0"); !ok || err != nil || len(p.Files) != 2 {
 		t.Errorf("the probe of a provider version = %+v %v %v, want its two zips", p, ok, err)

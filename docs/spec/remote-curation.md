@@ -2389,8 +2389,8 @@ Acceptance criteria:
   `Malformed` name answers `400 validation_failed` on `/name` without a read of the upstream (Terraform, Go, Maven, PyPI, Ollama, OCI's GitLab
   case).
 - Unit (one per format, microseconds to milliseconds, canned documents of bytes): Terraform's name forms, a module's versions and the
-  probe of a module whose location is a GitHub archive, each registry's sites
-  (`TestR_CUR_029_ATerraformLookupTakesTheNamesTheRegistryShows`, `TestR_CUR_029_AModuleVersionIsDownloadedByItsGitHubArchive`,
+  probe of a module by the archive its source is stored as, each registry's sites
+  (`TestR_CUR_029_ATerraformLookupTakesTheNamesTheRegistryShows`, `TestR_CUR_029_AModuleVersionIsDownloadedByItsStoredArchive`,
   `TestR_CUR_029_EachRegistryNamesTheSearchOfItsSite`); Maven's coordinates and the plugin ID
   (`TestR_CUR_029_AMavenLookupTakesTheCoordinatesTheSitesShow`); Ollama's names
   (`TestR_CUR_029_AnOllamaLookupTakesTheNamesTheSitesShow`); OCI's pull references

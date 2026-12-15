@@ -7,7 +7,8 @@ without its credential, the repository's signing key, delete, restore and the re
 the snippets on the bound host, the CI snippet, the bound host in the repository's read, the screens with the signing-key panel and a
 provider's platforms, and the e2e set with three clients; the key rotation (TF-9); the remote class: a remote of a registry
 serves its upstream's providers through the network mirror protocol, each version verified before a zip is fetched (TF-6), and its
-upstream's modules, a GitHub source kept as a stored archive (TF-7, [below](#a-remotes-modules)); and the virtual class (TF-8): one
+upstream's modules, each kept as a stored archive fetched from GitHub, an HTTPS archive or a Git repository over HTTPS, never a
+location handed to a client (TF-7, LO-110, [below](#a-remotes-modules)); and the virtual class (TF-8): one
 address for a team's modules and providers, merged over its members; and a module's README, views, inputs and outputs on its pages (TF-DOC, FC-28, FC-29,
 [below](#a-modules-readme-and-views)). The status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
 [security/terraform.md](../security/terraform.md).
@@ -174,8 +175,10 @@ sequenceDiagram
   end
   H->>D: addRegistryPages per 50 (pages += n, listed -= not served)
 ```
-| [module_location.go](../../internal/formats/terraform/module_location.go) | A remote module's location: `parseGitHubLocation` (the GitHub forms Q-TF-60 translates, with the subdirectory as both clients' detection joins it), the codeload address, `withDirectory` (`//<dir>` before the grant) |
-| [remote_modules.go](../../internal/formats/terraform/remote_modules.go) | The remote's module documents: the upstream's addresses below `modules.v1`, `acceptLocation` (the download answer as `{"location":…}`), `prepareModule` (the URL map of a GitHub archive), the archive's gate and the inspection of the stored archive |
+| [module_location.go](../../internal/formats/terraform/module_location.go) | A remote module's location: `parseModuleSource` (every form as both clients' detection and go-getter read it: GitHub, an HTTPS archive, Git over HTTPS, or refused with the reason, Q-TF-100), `parseGitHubLocation` (the GitHub forms Q-TF-60 translates), the codeload address, `withDirectory` (`//<dir>` before the grant), `quoteLocation` (a location in a problem, without query and user information) |
+| [remote_modules.go](../../internal/formats/terraform/remote_modules.go) | The remote's module documents: the upstream's addresses below `modules.v1`, `acceptLocation` (the download answer as `{"location":…}`), `prepareModule` (the URL map of each source), `moduleSourceRequest` (the archive's and the refs' requests, built from the stored location), the archive's gate (`moduleBeforeArtifact`, `gitCommitOf`), `acceptModuleArchive` (the reader by the first request: Git's pack, codeload's rewrite, an archive as served) and the inspection of the stored archive, tar.gz or zip |
+| [git_source.go](../../internal/formats/terraform/git_source.go) | Git's smart HTTP, protocol version 2 (Q-TF-102): pkt-lines, `lsRefsRequest` and `parseLsRefs` into the stored refs document, `resolveRef` (Q-TF-103), `fetchRequest`, the side bands of the fetch's answer |
+| [git_pack.go](../../internal/formats/terraform/git_pack.go) | The pack reader: header, objects, offset and reference deltas, the trailer, the bounds (`gitBounds`); `commitTree` and `treeArchive` (the commit's tree as a tar.gz, links, submodules and `.git` refused); `acceptGitPack`, the reader `AcceptResponse` puts around a fetch |
 | [module_repack.go](../../internal/formats/terraform/module_repack.go) | `acceptGitHubArchive`: codeload's archive rewritten as it arrives, without its top directory and the PAX global header, each entry checked and kept with its mode (Q-TF-61, Q-TF-65); the bounded reader's option `GlobalHeaders` is in [untrusted/tar.go](../../internal/formats/untrusted/tar.go) |
 | [remote_module_handlers.go](../../internal/formats/terraform/remote_module_handlers.go) | The module routes of a remote (version list, download answer, archive) and `commitRemoteModule`, the commit of a fetched archive |
 
@@ -216,7 +219,7 @@ A remote member that serves modules (R-TF-017) composes through the same paths, 
 | Read | What the remote member contributes |
 |---|---|
 | Version list | Its stored document at `VersionsDocumentPath`; `Merge` adds the versions it holds and drops those its delivery rules refuse (`remoteEntries` over `heldEntries`, its `tf_versions` rows), and `parseList` passes over a version the protocol does not accept, so the virtual lists what the remote lists when addressed. Left out (list unreadable): its held versions alone, with the same rules |
-| Download answer | Its `download` handler on `rq.Member`; `ownArchive` rewrites the location only when it is the member's own archive address of the version, to the virtual repository's address with `qdr_member=<project>/<key>` and a fresh grant (`archiveLocation`), keeping a remote member's `//<dir>`; any other location (a `git::` address, another registry's archive URL) passes unchanged (Q-TF-60) |
+| Download answer | Its `download` handler on `rq.Member`; `ownArchive` rewrites the location when it is the member's own archive address of the version, to the virtual repository's address with `qdr_member=<project>/<key>` and a fresh grant (`archiveLocation`), keeping a remote member's `//<dir>`; any other location is refused with `502 terraform_module_source_refused`, never handed on (Q-TF-100) |
 | Archive | `virtualArchive`: the member `qdr_member` names, if the plan admits it, answers through its own `archive` handler on `rq.Member` (its cache, else the fetch its adapter maps to codeload by the stored download answer); stored without the top directory (Q-TF-61). No member, or one the plan does not admit: 404 (Q-TF-87) |
 | Shadowing check | `Engine.Probe` asks the upstream's version list of the name: a first version of a name it serves needs `manage`. "Not served" without a request (Q-REPO-538) only when the upstream names no modules.v1 |
 | Same name in a local member | Merges with the remote's versions only while no claim takes the name (`local.autoClaim` off, no manual claim); otherwise the local member's first version claims the name and the remote's versions leave the virtual repository |
@@ -326,14 +329,15 @@ and `commitFill` of `mirror_handlers.go` hands a fetched archive to `commitRemot
 |---|---|---|
 | `modules/<ns>/<name>/<system>/versions` | `<modules.v1><ns>/<name>/<system>/versions` | metadata |
 | `modules/<ns>/<name>/<system>/<version>/location` | `…/<version>/download`; stored as `{"location":…}` (`acceptLocation`) | metadata |
-| `modules/<ns>/<name>/<system>/<version>/archive.tar.gz` | the URL map's codeload address, which `prepareModule` recorded from the stored location | artifact |
+| `modules/<ns>/<name>/<system>/<version>/refs` | a Git location's `ls-refs` (`POST <repo>/git-upload-pack`), stored as `{"refs":[…]}` (`acceptModuleRefs`) | metadata |
+| `modules/<ns>/<name>/<system>/<version>/archive.tar.gz` or `archive.zip` | built by `moduleSourceRequest` from the stored location: codeload's archive, the HTTPS archive, or a Git fetch of the resolved commit; the URL map records where it came from | artifact |
 
 ```mermaid
 sequenceDiagram
   participant C as terraform / tofu
   participant Q as Quader (remote)
   participant U as upstream registry
-  participant G as codeload.github.com
+  participant G as codeload, an HTTPS host or a Git host
   C->>Q: GET v1/modules/acme/network/aws/versions
   Q->>U: GET …/versions (stored, revalidated)
   Q-->>C: the upstream's versions and the held ones, delivery rules applied
@@ -341,15 +345,27 @@ sequenceDiagram
   Q->>U: GET …/1.0.0/download (204 X-Terraform-Get, stored as location)
   Q-->>C: 204 X-Terraform-Get: <repo URL>…/archive.tar.gz?qdr_…
   C->>Q: GET …/archive.tar.gz?qdr_… (no credential)
-  Q->>G: GET /acme/terraform-aws-network/tar.gz/<ref> (once)
-  Q-->>C: the archive without its top directory, checked and stored
+  alt GitHub or an HTTPS archive
+    Q->>G: GET the archive (once)
+  else Git over HTTPS
+    Q->>G: POST git-upload-pack: ls-refs (stored as refs), then fetch of the commit (once)
+  end
+  Q-->>C: the archive, checked and stored (GitHub's without its top directory, Git's commit tree as a tar.gz)
 ```
 
 - **The download answer's route stays volatile.** The kit holds a volatile route's canonical path to `PathVolatile`, so the upstream's
   answer is stored under its own path, `…/<version>/location`, which `Classify` makes metadata of the version.
-- **A held archive needs no upstream.** `holdsArchive` reads the format's rows (`Store.Held`); a version with a live `archive.tar.gz` is
-  answered with Quader's address and the subdirectory of the stored location, read with a copy of the request whose `CacheView` is set.
-  Only a held version whose location is no longer stored reads it through the upstream.
+- **No location reaches a client** (Q-TF-100). `remoteModuleLocation` answers Quader's archive address or `sourceRefusedError`
+  (`502 terraform_module_source_refused`), and the gate refuses the archive of a refused location the same way; a virtual repository
+  refuses a member's answer that is not the member's own archive (`virtualDownload`).
+- **The request is built from the stored location.** `UpstreamRequest` hands an archive or refs path to `moduleSourceRequest`, which
+  reads the stored location (and the refs) through `StoredDocument`: the gate read them through the engine first, so they are there.
+  `AcceptResponse` tells the source by the first request of the redirect chain: a `POST` is a Git fetch, `codeload.github.com` a GitHub
+  archive, anything else an archive as served.
+- **A held archive needs no upstream.** `heldArchive` reads the format's rows (`Store.Held`); a version with a live `archive.tar.gz` or
+  `archive.zip` is answered with Quader's address and the subdirectory the fill recorded on it (`recordedSubdirectory`,
+  `ModuleSubdirectory` of the data port, Q-TF-99), else the subdirectory of the stored location, read with a copy of the request whose
+  `CacheView` is set. Only a held version without either reads it through the upstream.
 - **A subdirectory is the client's to enter** (Q-TF-60). A location `…//<dir>?ref=…` stores the same whole archive as one without it
   and is answered as `…/archive.tar.gz//<dir>?<grant>`: the client splits `//<dir>` off before the query, fetches the archive with the
   grant and descends, so a module's `../` sources inside the repository still resolve.
@@ -361,7 +377,8 @@ sequenceDiagram
   the epoch as its time. The announced length is dropped, so the engine holds the client's answer until the item is stored, and a
   refusal is a `502`. A direct `http://…/archive.tar.gz//*?…` source does expand the glob (a local run of Terraform 1.17.3); the
   registry path does not.
-- **A module needs `codeload.github.com` in the remote's egress**: the upstream's host or an extra host (the presets carry it).
+- **A module's host needs to be in the remote's egress**: the upstream's host or an extra host (the presets carry `codeload.github.com`);
+  any other host answers `502 foreign_host_denied`. The remote's credential goes to the upstream's host alone.
 
 The guide of a remote says what a team writes in `source`: the remote's bound host, `<host>/<ns>/<name>/<system>`, with a `version`
 constraint ([install.md](../../internal/formats/terraform/guide/install.md)).
@@ -432,8 +449,8 @@ flowchart LR
 | Unit and kit | [virtual_test.go](../../internal/formats/terraform/virtual_test.go), [virtual_fixture_test.go](../../internal/formats/terraform/virtual_fixture_test.go) (check 5), `TestR_REPO_065_WhatAProbeOfTheMirrorIsThroughAVirtualRepository` | milliseconds | version lists of three members, a few hundred bytes; a remote member's two held rows and one delivery rule; the location table of `ownArchive` |
 | Integration | [test/integration/terraformvirtual](../../test/integration/terraformvirtual) | 5.6 to 6.8 s for the package, the remote module member's four cases ([modules_test.go](../../test/integration/terraformvirtual/modules_test.go)) 0.32 to 0.43 s together [V, 2026-12-11, three runs] | three local members, a remote member of the stub registry and one of the stub as registry.terraform.io and codeload.github.com (DialOverride), two virtual repositories, the fixture archives and zips, one zip and one archive of the stub (about 300 bytes); a replica of role `all` with an endpoint bound to the virtual repository and one of role `api` |
 | Integration | [test/integration/terraformlocal](../../test/integration/terraformlocal) | 12.6 s for the package; the provider test 11.9 s on its own, most of it the two replicas' start | the two fixture archives and the two fixture zips; one replica with a second endpoint bound to the repository, a second, public repository; for the provider test a replica of role `api` and the OIDC issuer double |
-| Unit and kit | `remote_modules_test.go`; `tar_global_test.go` of [untrusted](../../internal/formats/untrusted) | under 10 ms each [V, 2026-12-11] | the codeload-shaped archive with a PAX global header, a few hundred bytes; the crafted archives; the location table |
-| Integration | [test/integration/terraformremote](../../test/integration/terraformremote/modules_test.go) | `TestR_TF_017_ARemotesGitHubModules` 2.0 s, its two cases 0.26 s and 0.10 s, the rest the replica's start; the package 2.8 s [V, 2026-12-11; 5.9 s beside a lint run]; with the README read of the case `fetched once` (TF-DOC) 2.2 s, the cases 0.31 s and 0.09 s [V, 2026-12-11, one run of three areas] | `test/terraformstub` in process as registry.terraform.io and codeload.github.com (DialOverride), two archives of about 400 bytes, each with a README below its top directory |
+| Unit and kit | `remote_modules_test.go`, `remote_location_test.go`, `git_source_test.go`; `tar_global_test.go` of [untrusted](../../internal/formats/untrusted) | under 10 ms each [V, 2026-12-11]; the Git and location tests under 50 ms together [V, 2026-12-15] | the codeload-shaped archive with a PAX global header, a few hundred bytes; the crafted archives; the location tables; a `gitstub` repository of three files and crafted packs of a few hundred bytes |
+| Integration | [test/integration/terraformremote](../../test/integration/terraformremote/modules_test.go) | `TestR_TF_017_ARemotesModules` 3.0 s, its four cases 0.25 s, 0.09 s, 0.15 s and 0.25 s (the HTTPS archive and the Git tag, LO-110), the rest the replica's start [V, 2026-12-15, one run] | `test/terraformstub` in process as registry.terraform.io, codeload.github.com and git.localhost (DialOverride), archives of about 400 bytes, each with a README; a Git repository of `test/gitstub` with one tag |
 | Unit | [moduledoc](../../internal/formats/terraform/moduledoc/moduledoc_test.go), [readme_test.go](../../internal/formats/terraform/readme_test.go) | 0.01 s each, the packages 0.22 s and 0.36 s [V, 2026-12-11] | `module-nested.tar.gz` (689 B) and `module-nested.zip` (1.6 KB) of `testdata`, a module with a 410-byte README, a submodule and an example, made with bsdtar 3.5.3 and Info-ZIP 3.0 and accepted by `terraform validate` of Terraform 1.17.3; crafted archives of a few hundred bytes; a 64 KiB README and a 4 MiB one for the bounds; a zip whose README fails its CRC |
 | Unit | [hclread](../../internal/formats/terraform/hclread/hclread_test.go), `TestR_TF_022_TheInterfaceOfAModuleAndItsViews` of moduledoc, [interface_test.go](../../internal/formatdata/terraform/interface_test.go) | under 0.01 s each, the hclread package 0.10 s [V, 2026-12-14] | fixtures of under 2 KiB written in the tests; the seeds of `FuzzReadHCL`, under 2 KiB; `go test -fuzz FuzzReadHCL -fuzztime 60s` ran about 1.97 million inputs without a failure [V, 2026-12-14, by hand] |
 | Integration | `TestR_TF_022_AModulesReadmeIsReadOnItsVersion` of [terraformlocal](../../test/integration/terraformlocal/readme_test.go) | 2.1 s and 2.4 s, most of it the replica of role `api` [V, 2026-12-11, two runs of three areas] | the nested fixture and `module-v2.tar.gz`; the README read on the web and the api replica, `404` without one, the README columns emptied in the database and the reindex run |

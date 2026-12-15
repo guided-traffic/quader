@@ -12,14 +12,16 @@ import (
 )
 
 // LoopbackHosts are the names a certificate needs for a stub of the default configuration on a loopback address, and the address.
-var LoopbackHosts = []string{RegistryLoopbackHost, DefaultReleaseHost, DefaultCodeloadHost, DefaultGitHubHost, DefaultDocsHost, "localhost", "127.0.0.1"}
+var LoopbackHosts = []string{
+	RegistryLoopbackHost, DefaultReleaseHost, DefaultCodeloadHost, DefaultGitHubHost, DefaultDocsHost, DefaultGitHost, "localhost", "127.0.0.1",
+}
 
 // Running is a stub listening on a TLS socket.
 type Running struct {
 	// URL is the base address of the registry, "https://host:port"; URL + "/" is the upstream URL of a remote repository.
 	URL string
-	// ReleaseURL, CodeloadURL, GitHubURL and DocsURL are the base addresses of the other four hosts.
-	ReleaseURL, CodeloadURL, GitHubURL, DocsURL string
+	// ReleaseURL, CodeloadURL, GitHubURL, DocsURL and GitURL are the base addresses of the other five hosts.
+	ReleaseURL, CodeloadURL, GitHubURL, DocsURL, GitURL string
 	// Host is the registry's "host:port": the hostname of a provider address that a remote of this stub serves through its mirror.
 	Host string
 	// Addr is the listener's address.
@@ -52,8 +54,8 @@ func (s *Server) Start(addr string, cfg *tls.Config) (*Running, error) {
 	run := &Running{Addr: ln.Addr().String(), srv: srv, Host: net.JoinHostPort(host, port)}
 	url := func(h string) string { return "https://" + net.JoinHostPort(h, port) }
 	run.URL, run.ReleaseURL, run.CodeloadURL, run.GitHubURL = url(host), url(s.cfg.ReleaseHost), url(s.cfg.CodeloadHost), url(s.cfg.GitHubHost)
-	run.DocsURL = url(s.cfg.DocsHost)
-	for _, h := range []string{host, s.cfg.ReleaseHost, s.cfg.CodeloadHost, s.cfg.GitHubHost, s.cfg.DocsHost} {
+	run.DocsURL, run.GitURL = url(s.cfg.DocsHost), url(s.cfg.GitHost)
+	for _, h := range []string{host, s.cfg.ReleaseHost, s.cfg.CodeloadHost, s.cfg.GitHubHost, s.cfg.DocsHost, s.cfg.GitHost} {
 		run.hosts = append(run.hosts, net.JoinHostPort(strings.ToLower(h), port))
 	}
 	return run, nil

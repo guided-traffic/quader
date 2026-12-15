@@ -4498,7 +4498,7 @@ a local Terraform repository would show a mirror it does not serve.
 ([Q-TF-60](spec/formats/terraform.md#q-tf-60--a-github-repository-at-one-ref-is-translated-also-with-a-subdirectory), revised by
 [ADR-539](#adr-539--a-remotes-module-in-a-subdirectory-of-a-github-repository-is-answered-as-quaders-archive-with-the-subdirectory), to
 [Q-TF-65](spec/formats/terraform.md#q-tf-65--the-pax-global-header-of-git-archive-is-passed-over), after
-[Q-TF-12](spec/formats/terraform.md#q-tf-12--a-github-location-becomes-a-cached-archive-other-locations-pass-through)).
+[Q-TF-12](spec/formats/terraform.md#q-tf-12--a-github-location-becomes-a-cached-archive)).
 
 **Context.** A registry answers a module's download with a location, not with bytes: a go-getter address the client fetches itself, in
 the sample of both public registries a GitHub repository at a commit. The remote engine stores bodies, revalidates documents and fetches
@@ -13747,6 +13747,35 @@ does: Go would copy part of PostgreSQL's parser, which a release may change unse
 **Spec:** [formats/npm.md](spec/formats/npm.md) R-NPM-037, Q-NPM-115; [formats/nuget.md](spec/formats/nuget.md) R-NUGET-010,
 Q-NUGET-198; [ha-and-helm.md](spec/ha-and-helm.md) Q-HA-511; [bastion.md](spec/bastion.md) R-BAS-124, Q-BAS-418.
 
+### ADR-623 · Quader fetches a Git repository with a client of its own, not a Git library or binary
+
+**Status:** Decided by the development agent on 2026-12-15 while building LO-110
+([Q-TF-102](spec/formats/terraform.md#q-tf-102--quader-fetches-a-git-location-over-smart-http-with-a-client-of-its-own)) — it stands
+until the owner objects.
+
+**Context.** The owner's rule of 2026-12-15 forbids handing a client a module location outside Quader
+([Q-TF-100](spec/formats/terraform.md#q-tf-100--no-location-outside-quader-reaches-a-client-an-https-archive-is-fetched-and-stored)),
+so a Terraform remote must fetch a module that lies in a Git repository over HTTPS at a ref. ADR-354 kept Git out of Quader as a foreign
+protocol on untrusted input.
+
+**Decision.** Quader speaks two commands of Git's smart HTTP, protocol version 2, itself: `ls-refs` to resolve a ref and one `fetch` of
+the resolved commit with `deepen 1`. Its pack reader checks the trailer and every object's id, applies deltas within bounds (64 MiB of
+pack, 200,000 objects, a delta depth of 64) and reads the tree from the wanted commit down. No library joins `go.mod`, no `git` joins
+the image, nothing is written to a work tree. The code lies in the Terraform format; a second format that needs a Git fetch moves it to
+a package of its own.
+
+**Consequences.** A Git location costs one `ls-refs` per version and one `fetch` per first install. SSH, the dumb HTTP protocol,
+protocol version 0 and 1 answers, submodules, symbolic links and SHA-256 repositories are not fetched. SHA-1 is checked without
+collision detection (H-3734 of [security/terraform.md](security/terraform.md)). The test server is `test/gitstub`, the smallest server
+of the protocol.
+
+**Alternatives considered.** `go-git` (Apache-2.0): a complete Git with a filesystem abstraction, SSH and file transports to keep off,
+and its tree of modules for two commands. The `git` binary: a program of its own in every image, run on untrusted input, with hooks,
+configuration and submodules to turn off and a sandbox to keep.
+
+**Spec:** [formats/terraform.md](spec/formats/terraform.md) R-TF-017, Q-TF-100, Q-TF-102, Q-TF-103;
+[security/terraform.md](security/terraform.md) H-3734.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18585,10 +18614,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-71 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+75 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 71 questions</summary>
+<summary>Q-TF: 75 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18603,7 +18632,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-9](spec/formats/terraform.md#q-tf-9--the-key-is-rsa-3072) | The key is RSA 3072 | Decided by the development agent | (a) RSA 3072, version 4 | — |
 | [Q-TF-10](spec/formats/terraform.md#q-tf-10--a-ci-job-exports-its-exchanged-token-as-tf_token_host-and-needs-no-credentials-helper) | A CI job exports its exchanged token as TF_TOKEN_host and needs no credentials helper | Decided by the development agent | (a); (b) for a host with a port. | — |
 | [Q-TF-11](spec/formats/terraform.md#q-tf-11--remote-providers-are-served-through-the-network-mirror-under-their-origin-address) | Remote providers are served through the network mirror under their origin address | Decided by the development agent | (a) The network mirror protocol, addresses unchanged | — |
-| [Q-TF-12](spec/formats/terraform.md#q-tf-12--a-github-location-becomes-a-cached-archive-other-locations-pass-through) | A GitHub location becomes a cached archive; other locations pass through | Decided by the development agent | (a) Translate `git::https://github.com/<o>/<r>?ref=<ref>` to a cached codeload archive, pass other locations through | [ADR-354](#adr-354--a-remotes-module-answers-its-own-archive-address-for-a-github-source-and-passes-every-other-location-through) |
+| [Q-TF-12](spec/formats/terraform.md#q-tf-12--a-github-location-becomes-a-cached-archive) | A GitHub location becomes a cached archive | Decided by the development agent | (a) Translate `git::https://github.com/<o>/<r>?ref=<ref>` to a cached codeload archive; TF-7 answered other locations unchanged | [ADR-354](#adr-354--a-remotes-module-answers-its-own-archive-address-for-a-github-source-and-passes-every-other-location-through) |
 | [Q-TF-13](spec/formats/terraform.md#q-tf-13--registryterraformio-is-a-pull-through-preset-with-its-terms-and-no-mirror) | registry.terraform.io is a pull-through preset with its terms and no mirror | Decided by the development agent | (a) Preset, `pullThrough` only, the terms named on the form | — |
 | [Q-TF-14](spec/formats/terraform.md#q-tf-14--a-remote-verifies-the-upstreams-signature-at-the-fill-and-keeps-the-signed-files) | A remote verifies the upstream's signature at the fill and keeps the signed files | Decided by the development agent | (a) Verify the signature with the returned keys and the zip against `SHA256SUMS`, store all four byte for byte | — |
 | [Q-TF-15](spec/formats/terraform.md#q-tf-15--a-virtual-repository-takes-each-version-from-its-first-member) | A virtual repository takes each version from its first member | Decided by the development agent | (a) First member in order wins per version, with its signature and key | — |
@@ -18663,6 +18692,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-97](spec/formats/terraform.md#q-tf-97--registryterraformios-page-list-pages-by-number-without-links) | registry.terraform.io's page list pages by number, without links | Decided by the development agent on 2026-12-14 | (a) Record the fact; no reader | — |
 | [Q-TF-98](spec/formats/terraform.md#q-tf-98--a-virtual-repositorys-set-is-the-one-of-the-member-its-route-takes) | A virtual repository's set is the one of the member its route takes | Decided by the development agent on 2026-12-14 | (a) The member its route takes for the version, as for the files (R-TF-020); a local member that holds the version without a set shows none | — |
 | [Q-TF-99](spec/formats/terraform.md#q-tf-99--a-held-module-archive-carries-its-subdirectory) | A held module archive carries its subdirectory | Decided by the development agent on 2026-12-15 | (a) The fill writes `terraform.subdirectory` on the archive, a file property of the format's reserved namespace (`""` at the root); the held version's download answer reads it | — |
+| [Q-TF-100](spec/formats/terraform.md#q-tf-100--no-location-outside-quader-reaches-a-client-an-https-archive-is-fetched-and-stored) | No location outside Quader reaches a client; an HTTPS archive is fetched and stored | Decided by the owner on 2026-12-15 for the rule ("Unter keinen Umständen wird ein Client an einen Remote außerhalb von Quader weitergeleitet. Ein Download eines Terraform modules muss durch Quader-interne Daten abgedeckt werden.") | (a) Fetch what can be fetched as the client would (GitHub, an HTTPS archive by `archive=` or its suffix, Git over HTTPS), refuse the rest with `502 terraform_module_source_refused` naming the form | [ADR-623](#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary) |
+| [Q-TF-101](spec/formats/terraform.md#q-tf-101--the-version-list-stays-the-upstreams-a-refused-version-is-refused-at-its-download) | The version list stays the upstream's; a refused version is refused at its download | Decided by the development agent building LO-110 | (a) The list stays as it is; the download of a version whose location Quader refuses answers `502 terraform_module_source_refused` | — |
+| [Q-TF-102](spec/formats/terraform.md#q-tf-102--quader-fetches-a-git-location-over-smart-http-with-a-client-of-its-own) | Quader fetches a Git location over smart HTTP with a client of its own | Decided by the development agent building LO-110 ([ADR-623](#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary)) | (a) A client of Git's smart HTTP, protocol version 2, `ls-refs` and one `fetch` with `deepen 1`, of its own | [ADR-623](#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary) |
+| [Q-TF-103](spec/formats/terraform.md#q-tf-103--a-git-ref-is-stored-as-the-commit-it-named-at-the-first-fetch) | A Git ref is stored as the commit it named at the first fetch | Decided by the development agent building LO-110 | (a) The first fetch's commit is the version: its archive is held and served, and the refs document is not read again for it | [ADR-623](#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary) |
 
 </details>
 

@@ -166,10 +166,10 @@ func partialError() error {
 		errs.WithRetryAfter(time.Second), errs.WithHeader("Cache-Status", "detail=partial"))
 }
 
-// virtualDownload answers a module version's download (R-TF-020): the first member that answers it, local members first. A location
-// that names the member's archive is rewritten to the virtual repository's archive address naming that member (archiveLocation), with
-// the grant of the request's token, which the virtual repository then serves from that member alone (virtualArchive); any other
-// location, an upstream's, is passed on as it is.
+// virtualDownload answers a module version's download (R-TF-020): the first member that answers it, local members first. The location,
+// which names the member's archive, is rewritten to the virtual repository's archive address naming that member (archiveLocation), with
+// the grant of the request's token, which the virtual repository then serves from that member alone (virtualArchive). A member's answer
+// that names anything else is refused, never handed on (Q-TF-100): no member hands an upstream's location to a client.
 func (f Format) virtualDownload(ctx context.Context, rq *formats.Request, w http.ResponseWriter, m Module, ver string) error {
 	pkg := m.Package()
 	ms, plan, err := planMembers(ctx, rq, DownloadPath(pkg, ver))
@@ -193,13 +193,16 @@ func (f Format) virtualDownload(ctx context.Context, rq *formats.Request, w http
 	}
 	loc := answer.header.Get("X-Terraform-Get")
 	links := rq.Host.Links(res.served.rq)
-	if typ, dir, own := ownArchive(loc, func(typ string) string { return links.Path(protocolV1 + ArchivePath(pkg, ver, typ)) }); own {
-		addr := archiveLocation(rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, typ)), res.served.pm.Member.Name)
-		if loc, err = rq.Host.DownloadGrants().URL(rq, addr); err != nil {
-			return err
-		}
-		loc = withDirectory(loc, dir)
+	typ, dir, own := ownArchive(loc, func(typ string) string { return links.Path(protocolV1 + ArchivePath(pkg, ver, typ)) })
+	if !own {
+		return errs.E(errs.UpstreamFailed, errs.CodeTerraformModuleSourceRefused, "The member "+res.served.pm.Member.Name.String()+
+			" answered "+m.Display()+" "+ver+" with a location outside Quader, which is never handed to a client.")
 	}
+	addr := archiveLocation(rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, typ)), res.served.pm.Member.Name)
+	if loc, err = rq.Host.DownloadGrants().URL(rq, addr); err != nil {
+		return err
+	}
+	loc = withDirectory(loc, dir)
 	h := w.Header()
 	h.Set("X-Terraform-Get", loc)
 	h.Set("Cache-Control", "no-cache")
@@ -219,9 +222,8 @@ func archiveLocation(archiveURL string, member qname.Repo) string {
 
 // ownArchive reports whether a member's location names the member's own archive of the version, of which type, and the subdirectory a
 // remote member's answer adds ("//<dir>", Q-TF-60): the address its handler builds (archiveURL of the type, the member's links), with
-// whatever query its grant added. An upstream's location a remote member passes on is never its own, also one whose path ends as this
-// protocol's archive route does (another Quader's archive): that location is the client's to fetch, as from the remote addressed directly
-// (R-TF-017).
+// whatever query its grant added. Any other location, also one whose path ends as this protocol's archive route does (another Quader's
+// archive), is not the member's own.
 func ownArchive(loc string, archiveURL func(typ string) string) (typ, dir string, own bool) {
 	addr, _, _ := strings.Cut(loc, "?")
 	for _, t := range []string{ArchiveTarGz, ArchiveZip} {
