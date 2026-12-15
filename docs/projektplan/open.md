@@ -672,7 +672,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    has landed; two packages that own the same files never at once. SW-1, SW-2, SW-3, SW-12, SW-14, SW-22 and SW-23 landed on
    2026-12-14, SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 on 2026-12-15, then SW-7, SW-17, SW-18, SW-20,
    SW-21 and SW-25, then SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34, then SW-31, SW-35 to SW-39 and
-   SW-41, then SW-15, SW-16, SW-29 and SW-42 to SW-46, then SW-40 and SW-47, then SW-48 and SW-49, then SW-50 and SW-51; in work: SW-52. SW-51: a client's take-over of a background download
+   SW-41, then SW-15, SW-16, SW-29 and SW-42 to SW-46, then SW-40 and SW-47, then SW-48 and SW-49, then SW-50 and SW-51, then SW-52: the sweep and its follow-ups are done. SW-52: npm's and NuGet's search and a
+   Bastion's documentation search find a word PostgreSQL's parser splits (`00e3f8`: `00e3` and `f8`), by itself and by its start,
+   because the question goes through the parser the vector went through; the architecture test refuses a cast to `tsquery`
+   (Q-NPM-115, Q-NUGET-198, ADR-619). SW-51: a client's take-over of a background download
    opens no yield window, on another replica through the signal `flight_takeover` that names the one download, so a first pull no
    longer holds the remote's background work back for 30 s; a client that waits for a slot still does (Q-REPO-604). SW-50: a remote's signature fetch
    starts right after a pull, because a client's download no longer holds it back for half a minute (Q-SIG-501). SW-48: a Helm
@@ -817,6 +820,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
+- **What SW-52 left** (its builder, 2026-12-15): the question marks every part of a split word as a prefix, so `f8` alone finds
+  `00e3f8` and `1e5x` finds the text `1e55 xylophone` (measured); kept, as it needs that rare shape of word and a fitting neighbour.
+  Whether the parser cuts a run of letters and digits in another way than a number in scientific notation was not searched for;
+  the fix does not depend on it.
 - **What SW-50 and SW-51 left** (their builders, 2026-12-15):
   - Under a real shortage of slots every background fetch but the signature fetch still yields, as R-REPO-055 means it to. SW-49's
     `ocivirtual` case opens no window any more, so only the unit tests of `internal/formathost` and `internal/proxy` hold the
@@ -998,12 +1005,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   packages, through `npm-all` and in the replicas' scenarios, while every other scenario passed. The run's random tag was
   `00e3f8`: PostgreSQL's parser builds the vector of `00e3f8` as `00e3` (a number in scientific notation) and `f8`, and npm's and
   NuGet's search cast their question with `::tsquery`, which keeps `00e3f8` whole, so nothing matched. Not a change of chain 29 (its
-  one server change, migration 00282, reads no search row); a package whose name holds such a word was never found. SW-52 fixes
-  it. Release v0.307.2 is out and the owner's installation runs it.
+  one server change, migration 00282, reads no search row); a package whose name holds such a word was never found. Fixed by
+  SW-52. Release v0.307.2 is out and the owner's installation runs it.
 - **Chain 30's run (d70fd816c, 2026-12-15):** `Container Scan (Trivy, built image)` failed in the image's web stage: `npm run
   build:embed` ended with exit 1 and no message after its second "Building...", beside the image's Grype build. The same
   Containerfile built in the same run's `image (host architecture, no push)` on another small runner, and `build:embed` passes
-  on the commit locally; Semantic Release was skipped, chain 31's release carries chain 30. Watched in the next runs.
+  on the commit locally; Semantic Release was skipped. Chain 31's run (5ee8d47ab) failed the same way after 52 s of the web
+  build, beside the Grype build again, and skipped its release too; the job had passed in the 16 runs since 2026-12-14. The
+  script ran the Angular CLI through npx, which turns a build ended by a signal into exit 1 without a word; it now runs `ng`
+  directly and names the signal (measured with a `kill -9`: "ended with the signal SIGKILL"). Not verified: that the kernel's
+  OOM killer ended it. Since 2026-12-14 a small runner's Docker runs inside the pod's memory limit of 10 GiB, and the image's Go,
+  Grype and Angular builds run side by side there; the next red run names the signal.
 - **SW-40's full English render pass (2026-12-15):** two Hugging Face screens failed once and passed when rerun alone: one on a
   server `503`, one on a `hash-primary` finding at 390 px; the builder found no cause. Watched in the next full passes.
 - **Chain 27's run (f256ca921, 2026-12-15):** two jobs failed on tests the gate's areas and renders did not hold. `UI layout
