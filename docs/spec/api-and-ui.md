@@ -14249,7 +14249,8 @@ stale unnoticed.
   `![alt](../shots/<id>.light.png)` as a paragraph of its own. `make docs-shots` takes each shot of
   [docs-shots.ts](../../web/e2e/renders/docs-shots.ts), a region of a screen of the renders in a state of its walk, as one kind of user, at
   1,024 px, from the render seed, into `docs/manual/shots/<id>.light.png`, `<id>.dark.png` and `<id>.aria` (the region's accessibility
-  snapshot, times and digests masked). The site shows the picture of the reader's scheme under a hashed name below `/docs/_/`, which the
+  snapshot, times and digests masked: a time in any form a reader can choose, and a day with its clock time, is one `<time>`, so the
+  snapshot does not change with the hour or the day it is taken). The site shows the picture of the reader's scheme under a hashed name below `/docs/_/`, which the
   replicas publish to the UI's shared asset store (R-HA-020); a click shows it large.
 - **Fresh.** The renders of `make ui-renders` compare the snapshot of each shot's region whenever they show its screen, kind and state at
   1,024 px in English, the manual's language and the only one a shot is taken in (the German pass compares none): a difference fails
@@ -14282,6 +14283,8 @@ Acceptance criteria:
 - Handler ([illustrations_test.go](../../internal/docserver/illustrations_test.go)): `TestR_UI_276_TheDiagramsCarryTheResponsesNonce`.
 - Script ([docs.spec.ts](../../web/src/docs/docs.spec.ts), jsdom): the lightbox opens a diagram by moving it and a screenshot by a copy,
   and gives both back on Escape.
+- Fixture ([docs-shots-mask.spec.ts](../../web/e2e/renders/docs-shots-mask.spec.ts), no page, ms): the masks of a snapshot, a time
+  in every form a reader can choose among them.
 - Rendered: `docs-illustrated` (the pilot page) in both schemes at the three widths, and its lightbox open; every leg of `ui-layout`
   checks the fingerprints of the shots of its screens.
 

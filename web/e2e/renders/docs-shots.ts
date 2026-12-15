@@ -334,10 +334,11 @@ export async function shootRegion(page: Page, region: Locator, path: string, hei
 export const shotDir = join(root, 'docs', 'manual', 'shots');
 
 /**
- * The accessibility snapshot of a region with what changes from run to run masked: clock times and dates (also URL-encoded in a
- * link, and in a backup's ID), Unix seconds, relative times (a bare "now" too, which turns into "1 minute ago" while a run goes on,
- * "last week", an age in the short units), UUIDs (time-based: a finding's link, a user's ID), digests, the public hints of the seed's
- * tokens (a new random token every run), the ports of the profile's instance, with `maskNumbers` every number, and the shot's own `masks`.
+ * The accessibility snapshot of a region with what changes from run to run masked: clock times and dates in every form a reader can
+ * choose (also URL-encoded in a link, and in a backup's ID), a day and a time of one moment as one time, Unix seconds, relative times
+ * (a bare "now" too, which turns into "1 minute ago" while a run goes on, "last week", an age in the short units), UUIDs (time-based: a
+ * finding's link, a user's ID), digests, the public hints of the seed's tokens (a new random token every run), the ports of the
+ * profile's instance, with `maskNumbers` every number, and the shot's own `masks`.
  */
 export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers' | 'masks'>): Promise<string> {
   return maskAria(await region.ariaSnapshot(), shot);
@@ -359,7 +360,10 @@ export function maskAria(snapshot: string, shot?: Pick<DocsShot, 'maskNumbers' |
     .replace(/\b(?=[0-9a-f]*[a-f])[0-9a-f]{12,}\b/gi, '<digest>')
     .replace(/\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g, '<time>')
     .replace(/\b\d{1,2}\.\d{1,2}\.\d{4}(?: \d{1,2}:\d{2}(?::\d{2})?)?(?: \([A-Z][a-z]{1,2}\.\))?/g, '<time>')
-    .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, '<time>')
+    // The other forms a reader can choose (time-format.ts): 06/12/2026 and 12/06/2026, Dec 6, 2026, a time of 12 hours.
+    .replace(/\b\d{1,2}\/\d{1,2}\/\d{4}\b/g, '<time>')
+    .replace(/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}\b/g, '<time>')
+    .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b(?: [AP]M\b)?/g, '<time>')
     .replace(/\b(?:in )?(?:an?|\d+) (?:second|minute|hour|day|week|month|year)s?(?: ago| from now)?\b/g, '<time>')
     // An age in the short units (durationText: "3 h 12 min ago") and a backup's ID, which is its snapshot's time (20261129T020000Z-1c9e).
     .replace(/\b\d+ (?:d|h|min|s)(?: \d+ (?:h|min|s))? ago\b/g, '<time>')

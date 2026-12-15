@@ -39,3 +39,23 @@ test('R-UI-276 with numbers masked, every size unit is one unit, the SI kilobyte
     '- row "From the cache per hour <n> <unit> of <n> <unit> <n> <unit> of <n> <unit>"\n',
   );
 });
+
+test('R-UI-276 a time is one time in every form a reader can choose, on the day it was taken and on any other', () => {
+  // The Bastion's "As of" (time-format.ts, part stamp): "Today" and the time on the reader's today, the date and the time on another
+  // day, so a shot of the same seed read two hours apart or after midnight writes the same snapshot (bastion-package, 2026-12-15).
+  const written = [
+    'Today 08:49',
+    'Today 8:49 AM',
+    '06.12.2026 21:39',
+    '06.12.2026 21:39:22 (Sun.)',
+    '2026-12-06 21:39',
+    '06/12/2026 21:39',
+    '12/06/2026 9:39 PM',
+    '12/06/2026 9:39:22 PM',
+    'Dec 6, 2026, 9:39 PM',
+    'Dec 6, 2026, 9:39:22 PM',
+  ];
+  for (const at of written) {
+    expect(maskAria(`- paragraph:\n  - text: As of\n  - time: ${at}`, { maskNumbers: true }), at).toBe('- paragraph:\n  - text: As of\n  - time: <time>\n');
+  }
+});
