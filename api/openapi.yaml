@@ -56852,7 +56852,7 @@ components:
       type: object
       additionalProperties: false
       required: [id, ruleId, ruleKey, scope, repository, kind, trigger, status, queuedAt, startedAt, finishedAt, evaluated, selected, marked,
-                 unmarked, removed, unmatched, failed, kept, bytes, bytesFreed, error, rule]
+                 unmarked, removed, unmatched, failed, kept, keptUnlisted, bytes, bytesFreed, error, rule]
       properties:
         id:
           type: string
@@ -56904,8 +56904,14 @@ components:
         kept:
           type: integer
           description: >-
-            Versions the rule matched and a protection kept (Q-STOR-790): the items of the status `kept`, which say why. No bound of the run
-            counts them.
+            Versions the rule matched and a protection kept (Q-STOR-790), every one. The first `cleanup.max_kept_items_per_run` are the items
+            of the status `kept`, which say why; no bound that stops the run counts them.
+        keptUnlisted:
+          type: integer
+          minimum: 0
+          description: >-
+            Of `kept`, the versions past `cleanup.max_kept_items_per_run`, counted without an item (Q-STOR-816); 0 when every kept version
+            is listed.
         bytes:
           type: integer
           description: The logical size of what the run selected, marked or removed.

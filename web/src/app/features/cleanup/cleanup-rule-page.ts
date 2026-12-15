@@ -36,6 +36,7 @@ import {
   executeText,
   firstMarksText,
   itemVersion,
+  keptBoundedText,
   keptText,
   runKindText,
   runOpen,
@@ -306,6 +307,7 @@ export class CleanupRulePage {
   protected keptHeading(run: CleanupRun): string {
     return keptText(run.kept, this.unit());
   }
+  protected readonly keptBounded = keptBoundedText;
   protected readonly keptHint = $localize`:@@cleanup.kept.hint:The rule matched them, but a protection keeps them: the latest version, a person's exception or what the format protects.`;
 
   /** **Details** of a run: its detail stands under the rule, where the page scrolls to. */

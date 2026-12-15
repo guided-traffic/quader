@@ -155,7 +155,9 @@
             <!-- Details on demand: the count stands in the outcome, why each was kept behind the fold (Q-UI-2136). -->
             <quader-disclosure class="kept-fold" data-testid="cleanup-kept" [level]="3" [heading]="keptHeading(p)" [hint]="keptHint">
               <quader-cleanup-kept [items]="s.kept" [unit]="unit()" [showRepository]="scope().kind === 'instance'" />
-              @if (p.kept > s.kept.length) {
+              @if (p.keptUnlisted > 0) {
+                <p class="hint">{{ keptBounded(s.kept.length, p) }}</p>
+              } @else if (p.kept > s.kept.length) {
                 <p class="hint" i18n="@@cleanup.kept.first">The first {{ s.kept.length }} of them; the report lists every one with why.</p>
               }
             </quader-disclosure>

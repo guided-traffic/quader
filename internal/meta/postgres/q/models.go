@@ -785,6 +785,7 @@ type CleanupRun struct {
 	ErrorCode    pgtype.Text
 	ErrorDetail  pgtype.Text
 	Kept         int64
+	KeptUnlisted int64
 }
 
 type CleanupRunGate struct {

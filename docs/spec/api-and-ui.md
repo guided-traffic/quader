@@ -38341,8 +38341,9 @@ Context: a rule's page showed the first versions of its newest preview only; a r
 | (c) A page of its own per run | Room for long reports | A second place for what the rule's page already shows; the CSV report covers the long case |
 
 **Choice:** (a). A kept version is named by its package and version; a model's commit, whose version is its hash, by the refs its reasons
-name ("main, v2.0-release-candidate"), else by its date, never by the hash (R-UI-283). The fold reads the first 20; the report lists every
-one with its reasons.
+name ("main, v2.0-release-candidate"), else by its date, never by the hash (R-UI-283). The fold reads the first 20; the report lists the
+first `cleanup.max_kept_items_per_run` with their reasons, and when the run listed fewer than it kept, the line under the fold names both
+numbers ([storage.md](storage.md) [Q-STOR-816](storage.md#q-stor-816--a-run-lists-its-kept-versions-up-to-a-bound-of-their-own-and-counts-the-rest)).
 
 ### Q-UI-2137 · The Bastion token's lifetime starts with the installation's default
 

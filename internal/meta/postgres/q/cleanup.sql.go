@@ -853,7 +853,7 @@ func (q *Queries) CleanupMarksInsert(ctx context.Context, arg CleanupMarksInsert
 }
 
 const cleanupMarksOfItems = `-- name: CleanupMarksOfItems :many
-SELECT i.id AS item_id, m.id::text AS id, m.repo_id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
+SELECT i.id AS item_id, i.path, m.id::text AS id, m.repo_id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
        (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
        COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us,
        COALESCE(m.version_id, 0)::bigint AS version_id, COALESCE((p.name COLLATE "C")::text, '')::text AS package,
@@ -869,6 +869,7 @@ SELECT i.id AS item_id, m.id::text AS id, m.repo_id, r.key AS rule_key, COALESCE
 
 type CleanupMarksOfItemsRow struct {
 	ItemID      int64
+	Path        string
 	ID          string
 	RepoID      int64
 	RuleKey     string
@@ -881,9 +882,10 @@ type CleanupMarksOfItemsRow struct {
 	Version     string
 }
 
-// The marks that delete files, for a file's read and a folder's rows (the badge "deletion scheduled"), one statement for all of them: a
-// file's own, which a rule of a format without versions sets, and the mark of the version a file belongs to (items.version_id,
-// Q-STOR-803) with the version's package and name; the rule's key and scope, the marked repository and the times.
+// The marks that may delete files, for a file's read and a folder's rows (the badge "deletion scheduled"), one statement for all of them:
+// a file's own, which a rule of a format without versions sets, and the mark of the version a file belongs to (items.version_id,
+// Q-STOR-803) with the version's package and name; the rule's key and scope, the marked repository and the times. A version's mark is a
+// candidate: the caller keeps it only on a file CleanupVersionPaths names for the version, what the execution removes (Q-STOR-815).
 func (q *Queries) CleanupMarksOfItems(ctx context.Context, ids []int64) ([]CleanupMarksOfItemsRow, error) {
 	rows, err := q.db.Query(ctx, cleanupMarksOfItems, ids)
 	if err != nil {
@@ -895,6 +897,7 @@ func (q *Queries) CleanupMarksOfItems(ctx context.Context, ids []int64) ([]Clean
 		var i CleanupMarksOfItemsRow
 		if err := rows.Scan(
 			&i.ItemID,
+			&i.Path,
 			&i.ID,
 			&i.RepoID,
 			&i.RuleKey,
@@ -1801,23 +1804,24 @@ const cleanupRunProgress = `-- name: CleanupRunProgress :exec
 UPDATE cleanup_runs
    SET evaluated = $1::bigint, selected = $2::bigint, marked = $3::bigint,
        unmarked = $4::bigint, removed = $5::bigint, unmatched = $6::bigint,
-       failed = $7::bigint, kept = $8::bigint, bytes = $9::bigint,
-       bytes_freed = $10::bigint
- WHERE id = $11::text::uuid
+       failed = $7::bigint, kept = $8::bigint, kept_unlisted = $9::bigint,
+       bytes = $10::bigint, bytes_freed = $11::bigint
+ WHERE id = $12::text::uuid
 `
 
 type CleanupRunProgressParams struct {
-	Evaluated  int64
-	Selected   int64
-	Marked     int64
-	Unmarked   int64
-	Removed    int64
-	Unmatched  int64
-	Failed     int64
-	Kept       int64
-	Bytes      int64
-	BytesFreed int64
-	ID         string
+	Evaluated    int64
+	Selected     int64
+	Marked       int64
+	Unmarked     int64
+	Removed      int64
+	Unmatched    int64
+	Failed       int64
+	Kept         int64
+	KeptUnlisted int64
+	Bytes        int64
+	BytesFreed   int64
+	ID           string
 }
 
 // The counters of a running run, written after every batch.
@@ -1831,6 +1835,7 @@ func (q *Queries) CleanupRunProgress(ctx context.Context, arg CleanupRunProgress
 		arg.Unmatched,
 		arg.Failed,
 		arg.Kept,
+		arg.KeptUnlisted,
 		arg.Bytes,
 		arg.BytesFreed,
 		arg.ID,
@@ -2094,7 +2099,8 @@ type CleanupVersionPathsRow struct {
 	Path      string
 }
 
-// The files a version's removal takes: the items linked to it and its lead item.
+// The files a version's removal takes: the items linked to it and its lead item. The execution removes these paths (pathsOf) and a file
+// carries its version's mark only when it is one of them (MarksOfItems, Q-STOR-815).
 func (q *Queries) CleanupVersionPaths(ctx context.Context, ids []int64) ([]CleanupVersionPathsRow, error) {
 	rows, err := q.db.Query(ctx, cleanupVersionPaths, ids)
 	if err != nil {

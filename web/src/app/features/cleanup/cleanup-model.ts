@@ -385,6 +385,17 @@ export function keptText(n: number, unit: CleanupUnit): string {
 }
 
 /**
+ * The line under a run's kept fold when the run listed fewer than it kept (storage.md R-STOR-042, Q-STOR-816): the fold shows the first
+ * `shown`, the report lists the first `cleanup.max_kept_items_per_run` with why, and the rest is only counted (`keptUnlisted`).
+ */
+export function keptBoundedText(shown: number, run: { readonly kept: number; readonly keptUnlisted: number }): string {
+  const first = shown.toLocaleString(locale());
+  const listed = (run.kept - run.keptUnlisted).toLocaleString(locale());
+  const rest = run.keptUnlisted.toLocaleString(locale());
+  return $localize`:@@cleanup.kept.first-bounded:The first ${first}:first: of them; the report lists ${listed}:listed: with why, the other ${rest}:rest: are only counted.`;
+}
+
+/**
  * Why a run kept a unit its rule matched (storage.md R-STOR-042, Q-STOR-790), one sentence per reason: the core's (its package's latest, a
  * person's exception, withheld since a restore) and the format's with its detail (an npm tag, a Debian suite, a Hugging Face ref).
  */

@@ -7205,7 +7205,7 @@ Priority: **P1** · Covers: RET-001, RET-013, RET-019
   |---|---|
   | a version list's entry (`GET /api/v1/packages/{id}/versions`) | the row whose date it shows: the oldest, in a list narrowed to repositories the oldest of those |
   | a version (`…/versions/{version}`) | the row the page describes (the oldest); each entry of `repositories` its own rows', none on a virtual repository |
-  | a file (`…/items`) and a folder's row (`…/children`) | the file's own, of a format without versions (R-STOR-039); else its version's row's, with `version` |
+  | a file (`…/items`) and a folder's row (`…/children`) | the file's own, of a format without versions (R-STOR-039); else its version's row's, with `version`, where the version's removal takes the file ([Q-STOR-815](#q-stor-815--a-file-carries-its-versions-mark-only-where-the-versions-removal-takes-it)) |
 
 ```sql
 CREATE TABLE cleanup_rules (
@@ -7412,6 +7412,7 @@ cleanup:
   max_concurrent_runs: 3         # default
   queue_size: 10                 # default
   max_versions_per_run: 100000   # default
+  max_kept_items_per_run: 10000  # default; kept versions a run lists as items, R-STOR-042
   max_run_duration: 2h           # default
   error_threshold_percent: 10    # default
   batch_size: 500                # default; versions removed or marked per transaction
@@ -7477,8 +7478,8 @@ Priority: **P1** · Covers: RET-020, RET-021
 
 - A run's row keeps the rule as it ran, its kind, trigger, the person who asked, its status (`queued`, `running`, `stopping`,
   `completed`, `completed-with-errors`, `stopped`, `stopped-limit`, `failed`), its times, its error code and detail, and the counts
-  `evaluated`, `selected`, `marked`, `unmarked`, `removed`, `unmatched`, `kept`, `failed`, `bytes` (logical size) and `bytesFreed` (of
-  it, the content no other item held, which collection frees after its grace).
+  `evaluated`, `selected`, `marked`, `unmarked`, `removed`, `unmatched`, `kept` (of it `keptUnlisted`, without a row), `failed`, `bytes`
+  (logical size) and `bytesFreed` (of it, the content no other item held, which collection frees after its grace).
 - Each version a run selected, marked, unmarked, removed, found no longer matching, kept or failed on is a row of `cleanup_run_items`
   (repository, package, version, path, size, bytes freed, created, last download, status, message, reasons), kept for
   `cleanup.item_detail_retention`; the runs for `cleanup.history_retention`. The dispatch removes both in bounded batches. A repository
@@ -7499,8 +7500,9 @@ Priority: **P1** · Covers: RET-020, RET-021
   | `suite-newest` | `bookworm/main/amd64` | the newest version a Debian suite lists for a component and an architecture |
   | `ref` | `main` | a branch, a tag or a named revision of a Hugging Face remote names the commit |
 
-  `kept` rows are not counted by `cleanup.max_versions_per_run`; they are bounded by the versions the run evaluates. A preview of an
-  unsaved rule (Q-STOR-554) answers its first 20 kept versions apart from its first 20 selected ones.
+  `kept` counts every kept version and stops no run; the items list the first `cleanup.max_kept_items_per_run` and `keptUnlisted`
+  counts the rest ([Q-STOR-816](#q-stor-816--a-run-lists-its-kept-versions-up-to-a-bound-of-their-own-and-counts-the-rest)). A preview of
+  an unsaved rule (Q-STOR-554) answers its first 20 kept versions apart from its first 20 selected ones.
 
   ```mermaid
   flowchart LR
@@ -7524,7 +7526,8 @@ CREATE TABLE cleanup_runs (
     queued_at timestamptz NOT NULL, started_at timestamptz NULL, finished_at timestamptz NULL,
     evaluated bigint, selected bigint, marked bigint, unmarked bigint, removed bigint, unmatched bigint, failed bigint,
     bytes bigint, bytes_freed bigint, error_code text NULL, error_detail text NULL,
-    kept bigint NOT NULL DEFAULT 0                -- 00274_cleanup_kept
+    kept bigint NOT NULL DEFAULT 0,               -- 00274_cleanup_kept
+    kept_unlisted bigint NOT NULL DEFAULT 0       -- 00284_cleanup_kept_unlisted: of kept, the versions without an item
 );
 CREATE TABLE cleanup_run_items (
     run_id uuid NOT NULL REFERENCES cleanup_runs (id) ON DELETE CASCADE, seq bigint,
@@ -7936,6 +7939,7 @@ cleanup:                                 # the cleanup rules, R-STOR-040 and R-S
   max_concurrent_runs: 3                 # default
   queue_size: 10                         # default
   max_versions_per_run: 100000           # default
+  max_kept_items_per_run: 10000          # default
   max_run_duration: 2h                   # default
   error_threshold_percent: 10            # default
   batch_size: 500                        # default
@@ -14956,8 +14960,9 @@ decided Keep in whatever repositories the page passed.
 | (c) The UI reads the version's page for each file | No API change | One request per row of a folder |
 
 **Choice:** (a). `CleanupMarksOfItems` joins `cleanup_marks` on `m.item_id = i.id OR m.version_id = i.version_id` for the page's items
-(the partial indexes `cleanup_marks_item` and `cleanup_marks_version`), with the version's package and name; a cached tag's mark
-(`entry_id`) stays the version list's. `repository` is the `<project>/<key>` of the mark's row, named from the replica's snapshot; a mark
+(the partial indexes `cleanup_marks_item` and `cleanup_marks_version`), with the version's package and name; a version's mark stays where
+its removal takes the file ([Q-STOR-815](#q-stor-815--a-file-carries-its-versions-mark-only-where-the-versions-removal-takes-it)); a cached
+tag's mark (`entry_id`) stays the version list's. `repository` is the `<project>/<key>` of the mark's row, named from the replica's snapshot; a mark
 of a repository that is gone is left out.
 
 ### Q-STOR-804 · The button and the texts of a scheduled deletion name the rule's unit
@@ -15125,6 +15130,52 @@ Only a copy writes into a local repository from another repository; a target is 
 
 **Choice:** (a) for the move; the rest of the table follows from what happened at the row's date. **Applied in the spec:** api-and-ui.md
 R-API-029.
+
+### Q-STOR-815 · A file carries its version's mark only where the version's removal takes it
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-48) — selected from the options below; it stands until the owner
+objects. Built: `versionPaths`, `markedVersions` and `deletedWith` of [cleanup/run.go](../../internal/cleanup/run.go) and
+[cleanup/marks.go](../../internal/cleanup/marks.go); unit `TestR_STOR_041_AFileCarriesItsVersionsMarkOnlyWhereTheRemovalTakesIt`, integration
+`TestR_STOR_041_AnImagesSharedManifestCarriesNoMarkOfOneTag` (area `cleanup`).
+
+Context: [Q-STOR-803](#q-stor-803--a-file-carries-the-mark-of-its-version-and-every-mark-names-its-repository) shows a version's mark on
+every file linked to it (`items.version_id`). The execution removes the paths `CleanupVersionPaths` names (the version's live files and its
+lead item); the format's storage hook may remove companions with them (an `.asc`, a `.prov`). Read for every format: a file is linked to the
+one version its path names, and an OCI or Ollama version is its tag item alone, so a manifest two tags share is linked to neither and carries
+no mark today. The badge still read a second rule beside the execution's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The join of Q-STOR-803 gives the candidates; a version's mark stays on a file only when the execution's own statement names the file for the version (chosen) | One decision for the removal and the badge: what a format links tomorrow cannot show a badge the run does not keep | One more statement per page that holds a version's mark |
+| (b) Keep the join alone | Nothing to build | Holds only while every link equals what the removal takes |
+| (c) A view of what a version's removal takes, read by both statements | One definition in SQL | A migration; the reverse lookup of a lead item needs an index on `package_versions.lead_item_id` |
+
+**Choice:** (a). A file's own mark (a format without versions) stays: its execution removes that file. A companion the storage hook removes
+with a version and that is not linked to it shows no badge; the version's page shows the version's.
+
+### Q-STOR-816 · A run lists its kept versions up to a bound of their own and counts the rest
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-48) — selected from the options below; it stands until the owner
+objects. Built: `cleanup.max_kept_items_per_run` of [config/cleanup.go](../../internal/config/cleanup.go), `listKept` and `countKept` of
+[cleanup/run.go](../../internal/cleanup/run.go), migration `00284_cleanup_kept_unlisted`, `keptBoundedText` of
+[cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts); unit
+`TestR_STOR_042_ARunListsItsKeptVersionsUpToTheBoundAndCountsTheRest` and
+`R-STOR-042 says under the kept fold how many kept units the report lists with why and how many are only counted`
+([cleanup-model.spec.ts](../../web/src/app/features/cleanup/cleanup-model.spec.ts), milliseconds).
+
+Context: [Q-STOR-790](#q-stor-790--a-run-names-every-version-its-rule-matched-and-a-protection-kept-with-each-protection) writes a row per
+kept version, outside `cleanup.max_versions_per_run`. Every package's latest version is kept again in every run, so a rule over a repository
+of 200,000 packages wrote 200,000 rows per run, each kept for `cleanup.item_detail_retention`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A key of its own, `cleanup.max_kept_items_per_run` (default 10,000): the rows stop there, `kept` counts every one and `keptUnlisted` the ones past it (chosen) | The rows a run repeats are bounded apart from its work; the run never stops for what it keeps; the answer says how many are missing | One key and one counter more |
+| (b) `cleanup.max_versions_per_run` bounds the kept rows too | No new key | The default of 100,000 rows lets the repeated rows stand at the size of a run's whole work |
+| (c) A fixed bound in the code | No key | An operator who wants the whole list in the report cannot have it |
+
+**Choice:** (a). The answer of a run carries `keptUnlisted` beside `kept`; `kept - keptUnlisted` are its items of the status `kept`. The
+run's details on the rule's page say under the kept fold "The first 20 of them; the report lists 10,000 with why, the other 2,500 are only
+counted." when the run listed fewer than it kept.
 
 ## What this does not cover
 

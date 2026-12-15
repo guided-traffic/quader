@@ -75,7 +75,9 @@ type executor struct {
 	deadline time.Time
 	batch    int
 	maxUnits int64
-	pct      int
+	// maxKept is cleanup.max_kept_items_per_run: the kept units the run lists as items (listKept).
+	maxKept int64
+	pct     int
 	// all executes every mark (the button); otherwise only the marks whose time came.
 	all bool
 	// stop is the reason the run stops early: one of the codes above; err the failure that ends it.
@@ -101,7 +103,8 @@ func (s *Service) newExecutor(_ context.Context, run Run) (*executor, error) {
 	}
 	x := &executor{
 		s: s, run: run, snap: snap, ruleID: *run.RuleID, c: run.Counters, deadline: start.Add(st.MaxRunDuration),
-		batch: max(st.BatchSize, 1), maxUnits: int64(st.MaxVersionsPerRun), pct: st.ErrorThresholdPercent, all: run.Trigger == "person",
+		batch: max(st.BatchSize, 1), maxUnits: int64(st.MaxVersionsPerRun), maxKept: int64(st.MaxKeptItemsPerRun), pct: st.ErrorThresholdPercent,
+		all: run.Trigger == "person",
 	}
 	ev, err := newEval(snap.Spec, nil, start)
 	if err != nil {
@@ -220,8 +223,8 @@ func (x *executor) progress(ctx context.Context) {
 	err := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
 		return qs.CleanupRunProgress(ctx, q.CleanupRunProgressParams{
 			ID: x.run.ID, Evaluated: c.Evaluated, Selected: c.Selected, Marked: c.Marked,
-			Unmarked: c.Unmarked, Removed: c.Removed, Unmatched: c.Unmatched, Failed: c.Failed, Kept: c.Kept, Bytes: c.Bytes,
-			BytesFreed: c.BytesFreed,
+			Unmarked: c.Unmarked, Removed: c.Removed, Unmatched: c.Unmatched, Failed: c.Failed, Kept: c.Kept,
+			KeptUnlisted: c.KeptUnlisted, Bytes: c.Bytes, BytesFreed: c.BytesFreed,
 		})
 	})
 	if err != nil {
@@ -336,6 +339,21 @@ func keptRows(repo repository.Repository, held []Held, marked map[int64]bool) []
 		rows[i].Reasons = h.Reasons
 	}
 	return rows
+}
+
+// listKept are the rows of held units the run still lists and how many it does not: its items of the status kept stop at
+// cleanup.max_kept_items_per_run, its count goes on (R-STOR-042, Q-STOR-816). A run's latest versions are kept again in every run, so
+// without the bound a rule over a repository of many packages would write a row per package each time. The caller counts both with
+// countKept once its statements succeeded.
+func (x *executor) listKept(repo repository.Repository, held []Held, marked map[int64]bool) (rows []itemRow, unlisted int64) {
+	n := min(int64(len(held)), max(x.maxKept-(x.c.Kept-x.c.KeptUnlisted), 0))
+	return keptRows(repo, held[:n], marked), int64(len(held)) - n
+}
+
+// countKept counts held units, of them unlisted without a row.
+func (x *executor) countKept(held []Held, unlisted int64) {
+	x.c.Kept += int64(len(held))
+	x.c.KeptUnlisted += unlisted
 }
 
 // heldUnits are the units of held ones.
@@ -626,12 +644,13 @@ func (x *executor) keep(ctx context.Context, repo repository.Repository, held []
 		return
 	}
 	err := x.s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
-		if rows := keptRows(repo, held, nil); x.draft != nil {
+		rows, unlisted := x.listKept(repo, held, nil)
+		if x.draft != nil {
 			x.draft.add(rows)
 		} else if err := insertItems(ctx, qs, x.run.ID, rows); err != nil {
 			return err
 		}
-		x.c.Kept += int64(len(held))
+		x.countKept(held, unlisted)
 		return nil
 	})
 	if err != nil {
@@ -683,14 +702,15 @@ func (x *executor) preview(ctx context.Context, repo repository.Repository, pick
 			bytes += u.Size
 			free += fr[u.id()]
 		}
-		rows = append(rows, keptRows(repo, held, nil)...)
+		kept, unlisted := x.listKept(repo, held, nil)
+		rows = append(rows, kept...)
 		if x.draft != nil {
 			x.draft.add(rows)
 		} else if err := insertItems(ctx, qs, x.run.ID, rows); err != nil {
 			return err
 		}
 		x.c.Selected += int64(len(picked))
-		x.c.Kept += int64(len(held))
+		x.countKept(held, unlisted)
 		x.c.Bytes += bytes
 		x.c.BytesFreed += free
 		return nil
@@ -781,7 +801,8 @@ func (x *executor) mark(ctx context.Context, repo repository.Repository, picked,
 		for _, u := range unselected {
 			rows = append(rows, rowOf(repo, u, 0, ItemUnmarked, "The rule no longer selects it."))
 		}
-		rows = append(rows, keptRows(repo, held, heldMarked)...)
+		kept, unlisted := x.listKept(repo, held, heldMarked)
+		rows = append(rows, kept...)
 		if err := insertItems(ctx, qs, x.run.ID, rows); err != nil {
 			return err
 		}
@@ -794,7 +815,7 @@ func (x *executor) mark(ctx context.Context, repo repository.Repository, picked,
 		x.c.Selected += int64(len(picked))
 		x.c.Marked += int64(len(marks))
 		x.c.Unmarked += int64(len(unselected))
-		x.c.Kept += int64(len(held))
+		x.countKept(held, unlisted)
 		x.c.Bytes += bytes
 		x.c.BytesFreed += free
 		return nil
@@ -964,14 +985,15 @@ func (x *executor) removeUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, r
 	for _, u := range unmatched {
 		rows = append(rows, rowOf(repo, u, 0, ItemUnmatched, "The rule no longer selects it: its mark went, it stays."))
 	}
-	rows = append(rows, keptRows(repo, held, heldMarked)...)
+	kept, unlisted := x.listKept(repo, held, heldMarked)
+	rows = append(rows, kept...)
 	if err := insertItems(ctx, qs, x.run.ID, rows); err != nil {
 		return err
 	}
 	x.c.Selected += int64(len(sel))
 	x.c.Removed += int64(len(sel))
 	x.c.Unmatched += int64(len(unmatched))
-	x.c.Kept += int64(len(held))
+	x.countKept(held, unlisted)
 	x.c.Bytes += bytes
 	x.c.BytesFreed += free
 	if m := x.s.o.Metrics.Removed; m != nil && len(sel) > 0 {
@@ -1003,20 +1025,37 @@ func (x *executor) removeSelected(ctx context.Context, tx meta.Tx, qs *q.Queries
 	return nil
 }
 
-// pathsOf are the paths of the files the removal of units takes: a version's files and lead item, a file itself.
+// versionPaths are the paths of the files each version's removal takes, in the statement's order: the one decision the execution removes
+// by (pathsOf) and a file's mark of its version is shown by (MarksOfItems, Q-STOR-815).
+func versionPaths(ctx context.Context, qs *q.Queries, ids []int64) (map[int64][]string, error) {
+	out := map[int64][]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := qs.CleanupVersionPaths(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[r.VersionID] = append(out[r.VersionID], r.Path)
+	}
+	return out, nil
+}
+
+// pathsOf are the paths of the files the removal of units takes: a version's files and lead item (versionPaths), a file itself.
 func (x *executor) pathsOf(ctx context.Context, qs *q.Queries, us []Unit) ([]string, error) {
 	vs, _, _ := unitIDs(us)
 	var paths []string
 	seen := map[string]bool{}
-	if len(vs) > 0 {
-		rows, err := qs.CleanupVersionPaths(ctx, vs)
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range rows {
-			if !seen[r.Path] {
-				seen[r.Path] = true
-				paths = append(paths, r.Path)
+	byVersion, err := versionPaths(ctx, qs, vs)
+	if err != nil {
+		return nil, err
+	}
+	for _, v := range vs {
+		for _, p := range byVersion[v] {
+			if !seen[p] {
+				seen[p] = true
+				paths = append(paths, p)
 			}
 		}
 	}
@@ -1186,8 +1225,8 @@ func (s *Service) finish(ctx context.Context, run Run, status, code, detail stri
 	err := s.inTx(ctx, func(tx meta.Tx, qs *q.Queries) error {
 		if err := qs.CleanupRunProgress(ctx, q.CleanupRunProgressParams{
 			ID: run.ID, Evaluated: c.Evaluated, Selected: c.Selected, Marked: c.Marked,
-			Unmarked: c.Unmarked, Removed: c.Removed, Unmatched: c.Unmatched, Failed: c.Failed, Kept: c.Kept, Bytes: c.Bytes,
-			BytesFreed: c.BytesFreed,
+			Unmarked: c.Unmarked, Removed: c.Removed, Unmatched: c.Unmatched, Failed: c.Failed, Kept: c.Kept,
+			KeptUnlisted: c.KeptUnlisted, Bytes: c.Bytes, BytesFreed: c.BytesFreed,
 		}); err != nil {
 			return err
 		}

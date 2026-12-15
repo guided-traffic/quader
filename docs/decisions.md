@@ -18420,10 +18420,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-364 questions on [spec/storage.md](spec/storage.md).
+366 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 364 questions</summary>
+<summary>Q-STOR: 366 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18791,6 +18791,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-807](spec/storage.md#q-stor-807--the-format-kit-holds-that-a-move-journals-its-removal-in-a-formats-own-journal) | The format kit holds that a move journals its removal in a format's own journal | Decided by the development agent on 2026-12-15 (package LO-40) | (a) Check 9 compares what the format's own journal holds after each change case's removal for the reasons `delete` and `move`; the fixture shows the kit that journal | — |
 | [Q-STOR-808](spec/storage.md#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction) | A copy out of a remote fetches what its format names through the remote, as the caller's read, before the transaction | Decided by the owner on 2026-12-15 ("(b) .prov vorher holen") as to the fetch before the transaction | (a), in `fetchUnits` of [files/copy.go](../internal/files/copy.go) and `FilesSeam.CopyFetch` of [formathost/copy.go](../internal/formathost/copy.go): | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs), [ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
 | [Q-STOR-810](spec/storage.md#q-stor-810--a-copy-a-promotion-and-a-move-store-the-arrival-copy-a-restore-keeps-the-one-the-row-had) | A copy, a promotion and a move store the arrival copy; a restore keeps the one the row had | Decided by the development agent on 2026-12-15 (package LO-47) | (a) for the move; the rest of the table follows from what happened at the row's date. | — |
+| [Q-STOR-815](spec/storage.md#q-stor-815--a-file-carries-its-versions-mark-only-where-the-versions-removal-takes-it) | A file carries its version's mark only where the version's removal takes it | Decided by the development agent on 2026-12-15 (package LO-48) | (a) The join of Q-STOR-803 gives the candidates; a version's mark stays on a file only when the execution's own statement names the file for the version | — |
+| [Q-STOR-816](spec/storage.md#q-stor-816--a-run-lists-its-kept-versions-up-to-a-bound-of-their-own-and-counts-the-rest) | A run lists its kept versions up to a bound of their own and counts the rest | Decided by the development agent on 2026-12-15 (package LO-48) | (a) A key of its own, `cleanup.max_kept_items_per_run` (default 10,000): the rows stop there, `kept` counts every one and `keptUnlisted` the ones past it | — |
 
 </details>
 

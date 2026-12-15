@@ -175,3 +175,41 @@ func TestR_STOR_042_TheUnsavedPreviewNamesItsFirstKeptVersionsApart(t *testing.T
 		t.Fatal("no reason, no separator")
 	}
 }
+
+// TestR_STOR_042_ARunListsItsKeptVersionsUpToTheBoundAndCountsTheRest: with cleanup.max_kept_items_per_run 3, a run that keeps two
+// versions in one package and two in the next lists the first three as items and counts all four, the one past the bound in
+// keptUnlisted; a later batch lists none and counts on; an execution's kept unit keeps its message while it is listed. Unit,
+// milliseconds, no data.
+func TestR_STOR_042_ARunListsItsKeptVersionsUpToTheBoundAndCountsTheRest(t *testing.T) {
+	x := &executor{maxKept: 3}
+	r := repo(repository.Local, "npm")
+	held := func(vs ...string) []Held {
+		out := make([]Held, len(vs))
+		for i, v := range vs {
+			out[i] = Held{Unit: Unit{VersionID: int64(i + 1), Package: "w", Version: v}, Reasons: []Reason{{Kind: ReasonLatest}}}
+		}
+		return out
+	}
+	for _, c := range []struct {
+		held                    []Held
+		marked                  map[int64]bool
+		rows                    int
+		unlisted, kept, unlKept int64
+	}{
+		{held("1.0.0", "1.1.0"), map[int64]bool{1: true}, 2, 0, 2, 0},
+		{held("2.0.0", "2.1.0"), nil, 1, 1, 4, 1},
+		{held("3.0.0"), nil, 0, 1, 5, 2},
+	} {
+		rows, unlisted := x.listKept(r, c.held, c.marked)
+		x.countKept(c.held, unlisted)
+		if len(rows) != c.rows || unlisted != c.unlisted || x.c.Kept != c.kept || x.c.KeptUnlisted != c.unlKept {
+			t.Fatalf("%v: %d rows, %d unlisted, counters %+v", c.held, len(rows), unlisted, x.c)
+		}
+		if c.marked != nil && (rows[0].Message != keptMessage || rows[1].Message != "") {
+			t.Fatalf("the messages of the listed: %+v", rows)
+		}
+	}
+	if x.c.Kept-x.c.KeptUnlisted != x.maxKept {
+		t.Fatalf("listed %d, the bound is %d", x.c.Kept-x.c.KeptUnlisted, x.maxKept)
+	}
+}

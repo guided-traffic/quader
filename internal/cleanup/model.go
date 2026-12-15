@@ -303,10 +303,12 @@ type Counters struct {
 	Removed   int64 `json:"removed"`
 	Unmatched int64 `json:"unmatched"`
 	Failed    int64 `json:"failed"`
-	// Kept counts the versions the rule matched and a protection kept: the items of the status kept.
-	Kept       int64 `json:"kept"`
-	Bytes      int64 `json:"bytes"`
-	BytesFreed int64 `json:"bytes_freed"`
+	// Kept counts the versions the rule matched and a protection kept; the run lists the first cleanup.max_kept_items_per_run as items of
+	// the status kept and counts the rest in KeptUnlisted (R-STOR-042).
+	Kept         int64 `json:"kept"`
+	KeptUnlisted int64 `json:"kept_unlisted"`
+	Bytes        int64 `json:"bytes"`
+	BytesFreed   int64 `json:"bytes_freed"`
 }
 
 // Run is a stored run.

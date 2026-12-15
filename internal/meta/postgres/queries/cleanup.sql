@@ -148,8 +148,8 @@ UPDATE cleanup_runs
 UPDATE cleanup_runs
    SET evaluated = sqlc.arg(evaluated)::bigint, selected = sqlc.arg(selected)::bigint, marked = sqlc.arg(marked)::bigint,
        unmarked = sqlc.arg(unmarked)::bigint, removed = sqlc.arg(removed)::bigint, unmatched = sqlc.arg(unmatched)::bigint,
-       failed = sqlc.arg(failed)::bigint, kept = sqlc.arg(kept)::bigint, bytes = sqlc.arg(bytes)::bigint,
-       bytes_freed = sqlc.arg(bytes_freed)::bigint
+       failed = sqlc.arg(failed)::bigint, kept = sqlc.arg(kept)::bigint, kept_unlisted = sqlc.arg(kept_unlisted)::bigint,
+       bytes = sqlc.arg(bytes)::bigint, bytes_freed = sqlc.arg(bytes_freed)::bigint
  WHERE id = sqlc.arg(id)::text::uuid;
 
 -- name: CleanupRunFinish :many
@@ -270,7 +270,8 @@ SELECT i.id, i.path, COALESCE(i.size, 0)::bigint AS size, (extract(epoch FROM i.
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: CleanupVersionPaths :many
--- The files a version's removal takes: the items linked to it and its lead item.
+-- The files a version's removal takes: the items linked to it and its lead item. The execution removes these paths (pathsOf) and a file
+-- carries its version's mark only when it is one of them (MarksOfItems, Q-STOR-815).
 SELECT i.version_id::bigint AS version_id, i.path
   FROM items i
  WHERE i.version_id = ANY(sqlc.arg(ids)::bigint[]) AND i.kind = 'file' AND i.trashed_at IS NULL
@@ -428,10 +429,11 @@ SELECT COALESCE(m.version_id, -m.entry_id)::bigint AS version_id, m.id::text AS 
  ORDER BY 1, m.execute_at NULLS LAST, m.marked_at;
 
 -- name: CleanupMarksOfItems :many
--- The marks that delete files, for a file's read and a folder's rows (the badge "deletion scheduled"), one statement for all of them: a
--- file's own, which a rule of a format without versions sets, and the mark of the version a file belongs to (items.version_id,
--- Q-STOR-803) with the version's package and name; the rule's key and scope, the marked repository and the times.
-SELECT i.id AS item_id, m.id::text AS id, m.repo_id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
+-- The marks that may delete files, for a file's read and a folder's rows (the badge "deletion scheduled"), one statement for all of them:
+-- a file's own, which a rule of a format without versions sets, and the mark of the version a file belongs to (items.version_id,
+-- Q-STOR-803) with the version's package and name; the rule's key and scope, the marked repository and the times. A version's mark is a
+-- candidate: the caller keeps it only on a file CleanupVersionPaths names for the version, what the execution removes (Q-STOR-815).
+SELECT i.id AS item_id, i.path, m.id::text AS id, m.repo_id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id,
        (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
        COALESCE((extract(epoch FROM m.execute_at) * 1000000)::bigint, 0)::bigint AS execute_us,
        COALESCE(m.version_id, 0)::bigint AS version_id, COALESCE((p.name COLLATE "C")::text, '')::text AS package,

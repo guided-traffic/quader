@@ -108,7 +108,7 @@ func (s *Service) PreviewDraft(ctx context.Context, t Target, in Input) (DraftPr
 	}
 	x := &executor{
 		s: s, run: run, snap: SnapshotOf(r), deadline: now.Add(min(previewBound, st.MaxRunDuration)), batch: max(st.BatchSize, 1),
-		maxUnits: int64(st.MaxVersionsPerRun), pct: st.ErrorThresholdPercent, draft: &draftSink{},
+		maxUnits: int64(st.MaxVersionsPerRun), maxKept: int64(st.MaxKeptItemsPerRun), pct: st.ErrorThresholdPercent, draft: &draftSink{},
 	}
 	if x.ev, err = newEval(r.Spec, nil, now); err != nil {
 		return DraftPreview{}, err

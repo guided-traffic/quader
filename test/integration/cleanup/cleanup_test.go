@@ -31,7 +31,7 @@ import (
 
 func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 
-// env is one installation with an npm repository, a generic one, a generic one in the Maven 2 layout and two npm remotes, a maintainer
+// env is one installation with an npm repository, a generic one, a generic one in the Maven 2 layout, an OCI one and two npm remotes, a maintainer
 // (manage, delete, deploy, read on both), a reader (read only) and an administrator.
 type env struct {
 	t                       *testing.T
@@ -50,10 +50,11 @@ func newEnv(t *testing.T, extra ...string) *env {
 	st.Repository("debs", "local", "deb", "")
 	// A generic repository whose paths follow the Maven 2 layout (R-GENERIC-012).
 	st.Repository("tree", "local", "generic", `{"generic":{"moduleLayout":"maven"}}`)
+	st.Repository("images", "local", "oci", "")
 	// Two npm remotes whose upstream is never asked: one removes what no client used for two days (R-REPO-046), one keeps everything.
 	st.Repository("npm-up", "remote", "npm", `{"remote":{"url":"https://registry.npmjs.org/","cache":{"unusedRetentionHours":48}}}`)
 	st.Repository("npm-keep", "remote", "npm", `{"remote":{"url":"https://registry.npmjs.org/"}}`)
-	st.Policy("maintainers", []string{"read", "deploy", "delete", "manage"}, []string{"npm-ci", "files", "debs", "tree"}, maint)
+	st.Policy("maintainers", []string{"read", "deploy", "delete", "manage"}, []string{"npm-ci", "files", "debs", "tree", "images"}, maint)
 	st.Policy("readers", []string{"read"}, []string{"npm-ci", "files", "tree"}, reader)
 	st.Bind("admin", admin)
 	e.tokMaint, e.tokRead, e.tokA = st.Token(maint, scope.Default()), st.Token(reader, scope.Default()), st.Token(admin, scope.Scope{Inherit: true, Admin: true})

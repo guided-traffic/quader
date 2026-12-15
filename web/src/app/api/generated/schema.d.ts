@@ -29270,8 +29270,10 @@ export interface components {
             /** @description Marks an execution found the rule no longer selects; their versions stay. */
             unmatched: number;
             failed: number;
-            /** @description Versions the rule matched and a protection kept (Q-STOR-790): the items of the status `kept`, which say why. No bound of the run counts them. */
+            /** @description Versions the rule matched and a protection kept (Q-STOR-790), every one. The first `cleanup.max_kept_items_per_run` are the items of the status `kept`, which say why; no bound that stops the run counts them. */
             kept: number;
+            /** @description Of `kept`, the versions past `cleanup.max_kept_items_per_run`, counted without an item (Q-STOR-816); 0 when every kept version is listed. */
+            keptUnlisted: number;
             /** @description The logical size of what the run selected, marked or removed. */
             bytes: number;
             /** @description Of it, the content no other item holds, which collection frees after storage.gc.grace_period. */

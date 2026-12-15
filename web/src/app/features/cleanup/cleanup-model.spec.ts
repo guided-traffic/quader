@@ -14,6 +14,7 @@ import {
   firstMarksText,
   inputOf,
   itemVersion,
+  keptBoundedText,
   keptReasonText,
   newDraft,
   packageColumn,
@@ -176,6 +177,12 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
     expect(itemVersion({ version: hash, createdAt: null, reasons: [{ kind: 'ref', detail: 'main' }, { kind: 'ref', detail: 'v1.0' }] })).toBe('main, v1.0');
     expect(itemVersion({ version: hash, createdAt: null, reasons: [] })).toBe('Commit');
     expect(itemVersion({ version: '1.2.3', createdAt: null })).toBe('1.2.3');
+  });
+
+  it('R-STOR-042 says under the kept fold how many kept units the report lists with why and how many are only counted', () => {
+    expect(keptBoundedText(20, { kept: 12_500, keptUnlisted: 2_500 })).toBe(
+      'The first 20 of them; the report lists 10,000 with why, the other 2,500 are only counted.',
+    );
   });
 
   it("R-UI-282 names the button that deletes what a rule scheduled, its line and its question by the rule's unit", () => {

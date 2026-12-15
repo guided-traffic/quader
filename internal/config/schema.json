@@ -2056,6 +2056,14 @@
           "type": "integer",
           "x-quader-env": "QUADER_CLEANUP_MAX_CONCURRENT_RUNS"
         },
+        "max_kept_items_per_run": {
+          "default": 10000,
+          "description": "Kept versions (or files) one run lists as its items with why a protection kept them; it counts every one, and the ones past this bound only in keptUnlisted (R-STOR-042).",
+          "maximum": 10000000,
+          "minimum": 1,
+          "type": "integer",
+          "x-quader-env": "QUADER_CLEANUP_MAX_KEPT_ITEMS_PER_RUN"
+        },
         "max_run_duration": {
           "default": "2h",
           "description": "How long one cleanup run may run, counted from its first start; it then stops with stopped-limit and the next run goes on (R-STOR-040).",

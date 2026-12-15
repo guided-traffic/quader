@@ -39,7 +39,8 @@ uses them.
 
 A scheduled version shows **Deletion scheduled** on its package's version list and its page, with the time it is deleted; a version in
 several repositories shows it beside each repository it is deleted from, under **Details**. A file shows it on its page and in its folder:
-a generic file its own, a package's file its version's, as a link to that version. **Keep**, for whoever may delete in the repository the
+a generic file its own, a package's file its version's, as a link to that version. A file shows only a deletion that removes it: an
+image's tag does, the manifest it names does not. **Keep**, for whoever may delete in the repository the
 mark deletes from, removes the mark and keeps the version or file against that rule; the rule's page lists the kept versions, each
 removable. Whoever manages that repository finds the rule's name beside the badge as a link to the rule. **Delete scheduled versions now** on the rule's page deletes the rest; each is checked again first, and one downloaded since
 stays. The button and its texts name the rule's unit: **Delete scheduled tags now** for an OCI or Ollama repository, **Delete scheduled
@@ -57,7 +58,8 @@ but one of the protections above keeps is counted as kept; **Details** of a run 
 | The newest version in `bookworm/main/amd64` | a Debian suite lists it as its newest |
 | Named by the branch or tag `main` | a Hugging Face remote's branch or tag names the commit |
 
-A version that was scheduled and is kept by the time it is due loses its scheduled deletion. **Disable all** under **Admin area ›
+The report lists the first 10,000 kept versions of a run (`cleanup.max_kept_items_per_run`); the rest are counted, and the line under the
+fold says how many. A version that was scheduled and is kept by the time it is due loses its scheduled deletion. **Disable all** under **Admin area ›
 Settings › Cleanup rules** disables every rule and stops every open run at once: a waiting run ends at once, a running one before its next
 batch.
 

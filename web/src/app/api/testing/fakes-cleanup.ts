@@ -65,6 +65,7 @@ export function cleanupRun(over: Partial<CleanupRun> = {}): CleanupRun {
     unmatched: 0,
     failed: 0,
     kept: 0,
+    keptUnlisted: 0,
     bytes: 3_145_728,
     bytesFreed: 2_097_152,
     error: null,

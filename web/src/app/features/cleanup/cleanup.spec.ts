@@ -235,6 +235,25 @@ describe('A cleanup rule\'s page (R-STOR-041, R-STOR-042)', () => {
     ]);
   });
 
+  it('R-STOR-042 a run that listed fewer kept versions than it kept says under the fold how many the report lists and how many are only counted', async () => {
+    const kept = ['2.0.0', '2.1.0', '3.0.0'].map((v, i) => cleanupRunItem({ seq: i + 1, version: v, status: 'kept', reasons: [{ kind: 'latest', detail: '' }] }));
+    const { root, fixture } = await renderScreen(CleanupRulePage, {
+      inputs: { project: 'web', key: 'npm-internal', rule: 'stale-versions' },
+      setup: (g) => {
+        const api = seeded(g);
+        api.runList = [cleanupRun({ kept: 5, keptUnlisted: 2 })];
+        api.items = kept;
+      },
+    });
+    await answerOf(fixture, () => button(root.querySelector('quader-cleanup-runs')!, 'Details').click());
+    const fold = root.querySelector('[data-testid="cleanup-kept"]')!;
+    await answerOf(fixture, () => fold.querySelector<HTMLButtonElement>('button')!.click());
+    expect(fold.querySelectorAll('quader-cleanup-kept tbody tr').length).toBe(3);
+    expect([...fold.querySelectorAll('p.hint')].map((p) => text(p))).toContain(
+      'The first 3 of them; the report lists 3 with why, the other 2 are only counted.',
+    );
+  });
+
   it('R-STOR-042 R-UI-283 a kept Hugging Face commit is named by the ref that keeps it, never by its hash', async () => {
     const hash = 'a'.repeat(40);
     const { root, fixture } = await renderScreen(CleanupRulePage, {

@@ -184,29 +184,30 @@ type cleanupRunErr struct {
 
 // cleanupRunRep is a CleanupRun.
 type cleanupRunRep struct {
-	ID         string         `json:"id"`
-	RuleID     *string        `json:"ruleId"`
-	RuleKey    string         `json:"ruleKey"`
-	Scope      string         `json:"scope"`
-	Repository *string        `json:"repository"`
-	Kind       string         `json:"kind"`
-	Trigger    string         `json:"trigger"`
-	Status     string         `json:"status"`
-	QueuedAt   time.Time      `json:"queuedAt"`
-	StartedAt  *time.Time     `json:"startedAt"`
-	FinishedAt *time.Time     `json:"finishedAt"`
-	Evaluated  int64          `json:"evaluated"`
-	Selected   int64          `json:"selected"`
-	Marked     int64          `json:"marked"`
-	Unmarked   int64          `json:"unmarked"`
-	Removed    int64          `json:"removed"`
-	Unmatched  int64          `json:"unmatched"`
-	Failed     int64          `json:"failed"`
-	Kept       int64          `json:"kept"`
-	Bytes      int64          `json:"bytes"`
-	BytesFreed int64          `json:"bytesFreed"`
-	Error      *cleanupRunErr `json:"error"`
-	Rule       any            `json:"rule"`
+	ID           string         `json:"id"`
+	RuleID       *string        `json:"ruleId"`
+	RuleKey      string         `json:"ruleKey"`
+	Scope        string         `json:"scope"`
+	Repository   *string        `json:"repository"`
+	Kind         string         `json:"kind"`
+	Trigger      string         `json:"trigger"`
+	Status       string         `json:"status"`
+	QueuedAt     time.Time      `json:"queuedAt"`
+	StartedAt    *time.Time     `json:"startedAt"`
+	FinishedAt   *time.Time     `json:"finishedAt"`
+	Evaluated    int64          `json:"evaluated"`
+	Selected     int64          `json:"selected"`
+	Marked       int64          `json:"marked"`
+	Unmarked     int64          `json:"unmarked"`
+	Removed      int64          `json:"removed"`
+	Unmatched    int64          `json:"unmatched"`
+	Failed       int64          `json:"failed"`
+	Kept         int64          `json:"kept"`
+	KeptUnlisted int64          `json:"keptUnlisted"`
+	Bytes        int64          `json:"bytes"`
+	BytesFreed   int64          `json:"bytesFreed"`
+	Error        *cleanupRunErr `json:"error"`
+	Rule         any            `json:"rule"`
 }
 
 // cleanupRepoName is the qualified name of a repository by its id, nil when it is gone.
@@ -228,7 +229,7 @@ func (s *Server) cleanupRunRep(ctx context.Context, run cleanup.Run) cleanupRunR
 		ID: run.ID, RuleID: run.RuleID, RuleKey: run.RuleKey, Scope: run.Scope, Kind: run.Kind, Trigger: run.Trigger, Status: run.Status,
 		QueuedAt: run.QueuedAt, StartedAt: run.StartedAt, FinishedAt: run.FinishedAt, Evaluated: run.Evaluated, Selected: run.Selected,
 		Marked: run.Marked, Unmarked: run.Unmarked, Removed: run.Removed, Unmatched: run.Unmatched, Failed: run.Failed, Kept: run.Kept,
-		Bytes: run.Bytes, BytesFreed: run.BytesFreed, Rule: run.Snapshot,
+		KeptUnlisted: run.KeptUnlisted, Bytes: run.Bytes, BytesFreed: run.BytesFreed, Rule: run.Snapshot,
 	}
 	if run.RepoID != nil {
 		out.Repository = cleanupRepoName(ctx, rd, *run.RepoID)

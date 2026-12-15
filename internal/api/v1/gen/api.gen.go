@@ -17174,13 +17174,16 @@ type CleanupRun struct {
 	FinishedAt *time.Time         `json:"finishedAt"`
 	Id         openapi_types.UUID `json:"id"`
 
-	// Kept Versions the rule matched and a protection kept (Q-STOR-790): the items of the status `kept`, which say why. No bound of the run counts them.
-	Kept       int            `json:"kept"`
-	Kind       CleanupRunKind `json:"kind"`
-	Marked     int            `json:"marked"`
-	QueuedAt   time.Time      `json:"queuedAt"`
-	Removed    int            `json:"removed"`
-	Repository *string        `json:"repository"`
+	// Kept Versions the rule matched and a protection kept (Q-STOR-790), every one. The first `cleanup.max_kept_items_per_run` are the items of the status `kept`, which say why; no bound that stops the run counts them.
+	Kept int `json:"kept"`
+
+	// KeptUnlisted Of `kept`, the versions past `cleanup.max_kept_items_per_run`, counted without an item (Q-STOR-816); 0 when every kept version is listed.
+	KeptUnlisted int            `json:"keptUnlisted"`
+	Kind         CleanupRunKind `json:"kind"`
+	Marked       int            `json:"marked"`
+	QueuedAt     time.Time      `json:"queuedAt"`
+	Removed      int            `json:"removed"`
+	Repository   *string        `json:"repository"`
 
 	// Rule The rule as the run ran it.
 	Rule map[string]interface{} `json:"rule"`

@@ -2,6 +2,7 @@ package cleanup
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -176,17 +177,23 @@ func (s *Service) MarksOfVersions(ctx context.Context, ids []int64) (map[int64][
 	return out, nil
 }
 
-// MarksOfItems reads the marks that delete files, for a file's read and a folder's rows, in one statement: a file's own, which a rule
-// of a format without versions sets (storage.md R-STOR-039), and the mark of the version a file belongs to with that version
-// (storage.md Q-STOR-803); each file's in the order MarksOfVersions gives a version's. A file without one is absent.
+// MarksOfItems reads the marks that delete files, for a file's read and a folder's rows: a file's own, which a rule of a format without
+// versions sets (storage.md R-STOR-039), and the mark of the version a file belongs to with that version (storage.md Q-STOR-803), kept
+// only where the version's removal takes the file (Q-STOR-815); each file's in the order MarksOfVersions gives a version's. A file without
+// one is absent. One statement for the files, and one for the removal of the versions marked among them.
 func (s *Service) MarksOfItems(ctx context.Context, ids []int64) (map[int64][]UnitMark, error) {
 	out := map[int64][]UnitMark{}
 	if len(ids) == 0 {
 		return out, nil
 	}
 	var rows []q.CleanupMarksOfItemsRow
-	if err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) (err error) {
-		rows, err = qs.CleanupMarksOfItems(ctx, ids)
+	if err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
+		cand, err := qs.CleanupMarksOfItems(ctx, ids)
+		if err != nil {
+			return err
+		}
+		takes, err := versionPaths(ctx, qs, markedVersions(cand))
+		rows = deletedWith(cand, takes)
 		return err
 	}); err != nil {
 		return nil, err
@@ -204,6 +211,32 @@ func (s *Service) MarksOfItems(ctx context.Context, ids []int64) (map[int64][]Un
 		out[r.ItemID] = append(out[r.ItemID], m)
 	}
 	return out, nil
+}
+
+// markedVersions are the versions whose marks the rows name, each once.
+func markedVersions(rows []q.CleanupMarksOfItemsRow) []int64 {
+	var out []int64
+	seen := map[int64]bool{}
+	for _, r := range rows {
+		if r.VersionID != 0 && !seen[r.VersionID] {
+			seen[r.VersionID] = true
+			out = append(out, r.VersionID)
+		}
+	}
+	return out
+}
+
+// deletedWith keeps the marks that delete their file: a file's own (the execution removes the file itself) and a version's on a file the
+// version's removal takes (takes, versionPaths). An item linked to a version that its removal leaves, such as content another version
+// shares, carries no badge of that version (Q-STOR-815).
+func deletedWith(rows []q.CleanupMarksOfItemsRow, takes map[int64][]string) []q.CleanupMarksOfItemsRow {
+	out := rows[:0:0]
+	for _, r := range rows {
+		if r.VersionID == 0 || slices.Contains(takes[r.VersionID], r.Path) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // markRepos names the repositories of a read's marks from the replica's snapshot, each once; a repository that is gone takes its marks
