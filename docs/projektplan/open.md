@@ -397,8 +397,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    (`/api/v1/system/proxy-offline` with `If-Match`, `409 offline_by_configuration`, the section **Offline** of Settings › Storage, every
    replica within the poll through `upstream_state`; switching on is journaled for a restore; R-REPO-031, R-UI-034, Q-REPO-577, Q-REPO-578,
    Q-API-551, Q-UI-2094, ADR-509, migration 00265). It stops remote repositories, mirrors and the upstream test, not the installation's
-   other outbound clients (H-3574: the advisory sync, CI's and OIDC's keys, the signature trust roots); a fetch already sent completes
-   (H-3573). RS-8 landed the same day: a new repository starts as a **repository set**, a local, a remote of a well-known upstream and a
+   other outbound clients (H-3574: the advisory sync, CI's and OIDC's keys, the signature trust roots); since LO-81 it also cuts the
+   fetches already running. RS-8 landed the same day: a new repository starts as a **repository set**, a local, a remote of a well-known upstream and a
    virtual over both in one transaction (`POST …/repositories/quick-setup`, each part a savepoint of RS-7's batch, a refused part named
    by its pointer and rolling back all three; the chooser offers the set first, the keys under **Advanced settings**, the title "New npm
    repository set"; R-REPO-015, R-API-023, R-UI-023, Q-REPO-579 (a remote is created, superseding Q-REPO-385), Q-REPO-580, Q-API-552,
@@ -778,14 +778,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    instead of one coarse message: a burst of more than 14 takeovers had stopped every background download of the receiving process,
    and `mirror_yield`, `metadata_changed` and the verdict areas lost their payloads the same way; Q-ARCH-1299) and LO-129 (a local or
    remote repository's gate preview counts and names only what the caller may read, as LO-5 made the virtual one: a caller with
-   `repositories:read-config` and no read had seen every item; Q-SIG-504, H-3748 the release lists found).
+   `repositories:read-config` and no read had seen every item; Q-SIG-504), LO-64 (this file forgets the points the sweep found closed),
+   LO-130 (the lists of signature releases name a release only by a file the caller reads and leave out the rest; a virtual repository's
+   releases, which no caller had seen in the installation's list, are listed; Q-SIG-505, H-3748 closed) with LO-131 (the gate preview
+   says under its state line that it counts only what the reader may read, always, since a partial count cannot be told from a whole
+   one without disclosing hidden items; Q-SIG-506), LO-81 (turning the offline switch on, or read-only maintenance without cache
+   filling, cuts the upstream fetches already running: nothing that arrives after the replica's epoch ends is stored, the waiting
+   client gets `not_cached_offline`; a replica follows within its poll, 1 s for the switch; Q-REPO-606, Q-OPS-495, H-3573 closed) and
+   LO-41 (a replica a restore displaced logs once and stops shipping the journal instead of failing a job every 5 s; Q-BAK-139).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
-   LO-130 with LO-131 and LO-81 with LO-41, two builders. Planned from
-   the builders' reports, decided by the development agent on 2026-12-15: LO-127 (the well-known hosts of module sources offered as
-   one-click further hosts) and LO-128 (a version fetched over plain `http://` carries a visible mark in its details, not only the
-   reserved property), both from LO-112's report; LO-130 (the release lists name only releases the caller may read, H-3748) and LO-131
-   (an empty gate preview says it counts only what the caller may read), both from LO-129's report.
+   LO-89 and LO-86 with LO-87, two builders. Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
+   `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report.
 9. **A version the upstream deleted carries a pill, from what Quader learns anyway** (the owner, 2026-12-15: "Eine für Quader bekannte
    Version die im Remote gelöscht wurde, soll eine Pille bekommen die zeigt, dass die Version remote nicht mehr verfügbar ist. Die Info
    soll durch Quader aber nicht aktiv beschafft werden. Vielmehr soll Quader diese Info dann bereitstellen, wenn er doch einen anderen
@@ -801,6 +806,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    again, and the pill's words. Not started.
 
 ## 2 · Open work
+
+- **What LO-130 and LO-81 left** (their builders, 2026-12-15):
+  - Not tested: a holder of `content:metadata-read` among the readers of every repository a deleted release could live in
+    (`gateReader.readsAll`), a path grant on a virtual repository itself, and the impact's `released` under a path grant (it goes
+    through the same `releaseReps` as the tested lists). A configurator whose read hides every refused file is not asked before the
+    gate goes on; kept, since the preview now says its count is partial (Q-SIG-506).
+  - Accepted (Q-REPO-606): another replica stores a running fetch until its poll sees the switch, up to `cluster.epoch_poll_interval`
+    (1 s); read-only maintenance is followed within 30 s or at its change note. A displaced replica's shipper stays stopped until the
+    process restarts, as a displaced replica is to be replaced.
 
 - **What FC-23, RS-26, FC-11 and RS-4 left** (their builders, 2026-12-14; RS-23 built the rest):
   - Other formats opt in to pass-through only after a review of their routes, one kit run each.
@@ -867,7 +881,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   SW-35 to SW-39 of [sweep-plan.md](plans/sweep-plan.md):
   - SW-28's contrast check runs on all 749 screens and was measured on 373: the next layout run shows the rest, and a finding is
     fixed at its cause.
-  - Accepted: a displaced replica's shipper fails its job every 5 s until the replica is stopped; a PyPI remote shows an upstream's
+  - Accepted: a PyPI remote shows an upstream's
     yank as of its page's last fill (H-3698); a mirror-mode remote fetches a removed tag again on its next pass.
   - SW-33: a model's commit name in a version list starts with text and gets no reserve for its time (not measured); the cleanup
     rules' **When** moves 20 px at midnight with 78 px to spare.

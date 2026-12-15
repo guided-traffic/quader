@@ -14,8 +14,8 @@ then correctness, CI and tests, screens, the documentation last; two packages th
 
 | State | Packages |
 |---|---|
-| Landed | LO-1, LO-2, LO-3, LO-5, LO-6, LO-8, LO-40 (with LO-80, which planned the same restore gap), LO-42, LO-47, LO-83 (H-3666 narrowed to H-3733), LO-84, LO-110, LO-111, LO-112, LO-120, LO-121, LO-122, LO-126 (with H-3744), LO-129 |
-| In work | LO-130 with LO-131, LO-81 with LO-41 (since the evening of 2026-12-15; two slots, the open builder packages first, then the nightly, [decisions.md](../decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)) |
+| Landed | LO-1, LO-2, LO-3, LO-5, LO-6, LO-8, LO-40 (with LO-80, which planned the same restore gap), LO-42, LO-47, LO-83 (H-3666 narrowed to H-3733), LO-84, LO-110, LO-111, LO-112, LO-120, LO-121, LO-122, LO-126 (with H-3744), LO-129, LO-64, LO-130, LO-131, LO-81 (with read-only maintenance, Q-OPS-495), LO-41 |
+| In work | LO-89, LO-86 with LO-87 (since the evening of 2026-12-15; two slots, the open builder packages first, then the nightly, [decisions.md](../decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)) |
 | Dropped | LO-45 (the owner kept H-3701's three channels), LO-80 (in LO-40), LO-82 (LO-1), LO-101 (LO-57); LO-96's first test (TestR_BAS_039) landed in chain 34 |
 | Open | every other row below |
 
