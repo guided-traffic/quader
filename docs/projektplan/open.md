@@ -785,12 +785,27 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    one without disclosing hidden items; Q-SIG-506), LO-81 (turning the offline switch on, or read-only maintenance without cache
    filling, cuts the upstream fetches already running: nothing that arrives after the replica's epoch ends is stored, the waiting
    client gets `not_cached_offline`; a replica follows within its poll, 1 s for the switch; Q-REPO-606, Q-OPS-495, H-3573 closed) and
-   LO-41 (a replica a restore displaced logs once and stops shipping the journal instead of failing a job every 5 s; Q-BAK-139).
+   LO-41 (a replica a restore displaced logs once and stops shipping the journal instead of failing a job every 5 s; Q-BAK-139),
+   then LO-89 (a Go remote sends a module zip as it arrives and holds its last 64 KiB until the zip's check passed; a record counts only
+   for the checksum database and policy it was taken under, so a database set later or `require` looks stored versions up again; a
+   stored file the database contradicts is refused and writes `proxy.integrity_mismatch`; Q-GO-45, Q-GO-46, ADR-636, H-3384 and H-3446
+   closed, H-3761 what a reader who may not fill still reads), LO-86 (a page loaded in one tab no longer signs out a sign-in just
+   completed in another: only `whoami?forgetEnded=true`, sent after "Continue without signing in" or the ended-session dialog, clears
+   an ended session's cookie; Q-AUTH-410 and Q-UI-713 revised, H-1004 closed), LO-87 (nothing to build: the export was already oldest
+   first, `3f201d5e8` fixed the test that compared times as text), LO-44 (a copy out of a PyPI remote whose page is past its period and
+   whose upstream does not answer in 30 s is refused with `pypi_page_stale`; a current page is read without asking the upstream, which
+   every copy had done; Q-PYPI-64, H-3683 closed, H-3770), LO-43 (a NuGet registration and search link a licence file Quader does not
+   serve at the version's page in Quader, never NuGet's deprecation notice; `LinkBuilder.Page`; Q-NUGET-199, ADR-642, H-3704 closed)
+   and LO-88 (a version restored from the trash or copied into a local Ansible repository is in the documents when the request answers:
+   the request reindexes up to four versions of 32 MiB in 5 s after its commit, the rest stays queued; a version without documentation
+   records an empty set and is not read again; Q-ANS-166, Q-ANS-167, H-3505 and H-3547 narrowed to past the bound).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
-   LO-89 and LO-86 with LO-87, two builders. Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   LO-48 and LO-135, two builders. Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
-   `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report.
+   `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
+   (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
+   malware verdict), from LO-88's report by a planner, and LO-140 (links to the web interface's pages), from LO-43's report.
 9. **A version the upstream deleted carries a pill, from what Quader learns anyway** (the owner, 2026-12-15: "Eine für Quader bekannte
    Version die im Remote gelöscht wurde, soll eine Pille bekommen die zeigt, dass die Version remote nicht mehr verfügbar ist. Die Info
    soll durch Quader aber nicht aktiv beschafft werden. Vielmehr soll Quader diese Info dann bereitstellen, wenn er doch einen anderen
@@ -806,6 +821,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    again, and the pill's words. Not started.
 
 ## 2 · Open work
+
+- **What LO-89, LO-86, LO-44, LO-43 and LO-88 left** (their builders, 2026-12-15):
+  - Not run: the go command against a streamed zip cut before its end (the cut is derived to be a failed download); a NuGet client
+    reading the new `licenseUrl` (as H-1682); the copy dialog's new refusal `pypi_page_stale` has no render seed and was not rendered.
+  - A sign-in completed in another tab during the round trip of the person's own "Continue without signing in" is still cleared, as a
+    sign-out sent at that instant would be (stated on the login security page, no H entry).
+  - Copying an Ansible version whose archive yields no documentation reads that archive once in the target.
 
 - **What LO-130 and LO-81 left** (their builders, 2026-12-15):
   - Not tested: a holder of `content:metadata-read` among the readers of every repository a deleted release could live in
@@ -864,9 +886,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     whether a failed or timed-out leg still writes its report (SW-46).
 - **What SW-31, SW-35 to SW-39 and SW-41 left** (their builders, 2026-12-15); the follow-ups are SW-40, SW-42 and SW-43 of
   [sweep-plan.md](plans/sweep-plan.md):
-  - For the owner to know: H-3704, a NuGet client reading the registration or the search of a version whose licence file is outside
-    its limits, or not yet checked, gets the deprecation notice as `licenseUrl`, as the package was packed; the protocol asks nothing
-    of the value and leaving it out would change what clients read, so it stays until he says otherwise. H-3701: the asker's own
+  - H-3701: the asker's own
     usage and a client's `malware_found` still answer one guess per request about its examination (recorded, accepted).
   - H-3701 gained a row SW-41 read in the code and did not test: the packages list sorted by grade uses a grade stored for the
     newest version, an examined one included, so a package whose stored grade names a withheld version sorts as ungraded; closing
@@ -904,7 +924,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     revalidation (Q-BAS-578).
     H-3678: a fresh replica before a main installation of another release knows its own release's formats until the handshake.
   - H-3226's rest: a model without `latest` the remote never fetched is seen by the pushed tag only (no upstream lists tags,
-    H-3114). H-3683: a copy while the PyPI upstream does not answer in 30 s takes the last stored page's yank. Both accepted.
+    H-3114); accepted.
   - H-2760's rest: an egress pool wider than the prefix and not configured as an equivalent range is warned about its own login; an
     IPv4 start approved over IPv6 from another machine is not.
   - SW-13: the runner pod of `npm-ha` reached its 28 GiB in the Valkey outage of 12-14 (k6's virtual users suspected; the next
