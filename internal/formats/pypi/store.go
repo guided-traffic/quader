@@ -29,7 +29,7 @@ type Store interface {
 	// RecordPublished records package.published of an upload in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 	// ProjectFiles lists the live files of a project with their upload time, by file name (R-PYPI-006).
-	ProjectFiles(ctx context.Context, repoID int64, project string) ([]rows.File, error)
+	ProjectFiles(ctx context.Context, tx formats.Tx, repoID int64, project string) ([]rows.File, error)
 	// HeldItems says which of the paths hold a live file of the repository: the companions a copy of a version takes along with its
 	// files (R-PYPI-012, Q-PYPI-58); a remote holds a wheel's core metadata only once it fetched it.
 	HeldItems(ctx context.Context, repoID int64, paths []string) (map[string]bool, error)
@@ -41,6 +41,10 @@ type Store interface {
 	// SetYank yanks, changes the reason of or unyanks a version in tx and records package.metadata_changed with the change yank or
 	// unyank; changed is false, and nothing is recorded, when the version holds that yank already.
 	SetYank(ctx context.Context, tx formats.Tx, c rows.YankChange) (changed bool, err error)
+	// SetRemoteYanks writes the upstream's yank of a remote's versions in tx (R-PYPI-013, Q-PYPI-63): each version of yanked takes its
+	// reason, each of unyanked loses its yank. It records nothing, as the remote shows its upstream's state; changed says that a row
+	// changed.
+	SetRemoteYanks(ctx context.Context, tx formats.Tx, yanked map[int64]string, unyanked []int64) (changed bool, err error)
 	// EnqueueSignatureFetchAgain queues in tx the background fetch of a remote file's provenance (R-PYPI-029, signatures.md R-SIG-026):
 	// the target is the provenance's path, the subject the file's digest; an earlier fetch of the target is forgotten, since the file
 	// was stored anew. A replica without the fetch queue queues nothing.

@@ -169,6 +169,10 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		copyYankedRelease(t, e, eight[0], eight[1])
 	})
 
+	t.Run("R-PYPI-012 a remote's version loses the yank its upstream lifted", func(t *testing.T) {
+		upstreamUnyank(t, e, eight)
+	})
+
 	t.Run("R-BAK-008 the purger empties the remote's cache", func(t *testing.T) {
 		purgeAndRefetch(t, e, "py-remote", "six", whl16.Name)
 	})

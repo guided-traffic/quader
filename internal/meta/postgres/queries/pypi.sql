@@ -88,6 +88,18 @@ ON CONFLICT (version_id) DO UPDATE SET reason = EXCLUDED.reason, yanked_at = now
 -- Unyanks a version.
 DELETE FROM pypi_yanks WHERE version_id = sqlc.arg(version_id)::bigint;
 
+-- name: PyPIPutRemoteYanks :execrows
+-- Writes the upstream's yank of a remote's versions (formats/pypi.md R-PYPI-013, Q-PYPI-63): version_ids[i] takes reasons[i]. A version
+-- that holds that reason already is not touched, so the count says whether anything changed.
+INSERT INTO pypi_yanks (version_id, reason)
+SELECT unnest(sqlc.arg(version_ids)::bigint[]), unnest(sqlc.arg(reasons)::text[])
+ON CONFLICT (version_id) DO UPDATE SET reason = EXCLUDED.reason, yanked_at = now()
+ WHERE pypi_yanks.reason IS DISTINCT FROM EXCLUDED.reason;
+
+-- name: PyPIDeleteYanks :execrows
+-- Unyanks a remote's versions whose upstream lifted the yank (Q-PYPI-63).
+DELETE FROM pypi_yanks WHERE version_id = ANY(sqlc.arg(version_ids)::bigint[]);
+
 -- name: PyPIYanks :many
 -- The yanks of versions by their rows, for the pages and the package screens.
 SELECT version_id, reason FROM pypi_yanks WHERE version_id = ANY(sqlc.arg(version_ids)::bigint[]);

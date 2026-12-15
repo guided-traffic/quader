@@ -862,6 +862,11 @@ export class PackageVersionView {
   });
   /** The version's yank (R-API-085, Q-UI-2016): the banner says it, with the publisher's reason. */
   protected readonly yanked = computed<PackageYank | null>(() => this.detail()?.yanked ?? null);
+  /**
+   * The yank is the upstream's (Q-UI-2148): the details read it of the repository that holds the version longest, whose arrival they
+   * name, and a remote's yank is always its upstream's (formats/pypi.md Q-PYPI-63). A Go retraction keeps its own sentence.
+   */
+  protected readonly yankedUpstream = computed(() => this.detail()?.arrivedBy === 'fetch' && !this.goModule()?.retractedBy);
   protected readonly alternateRange = computed(() => {
     const r = this.deprecated()?.alternatePackage?.range;
     return r && r !== '*' ? r : null;

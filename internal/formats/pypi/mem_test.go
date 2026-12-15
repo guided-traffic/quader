@@ -204,7 +204,7 @@ func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published
 	return nil
 }
 
-func (t *twin) ProjectFiles(_ context.Context, repoID int64, project string) ([]rows.File, error) {
+func (t *twin) ProjectFiles(_ context.Context, _ formats.Tx, repoID int64, project string) ([]rows.File, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.File
@@ -283,6 +283,25 @@ func (t *twin) SetYank(_ context.Context, _ formats.Tx, c rows.YankChange) (bool
 	}
 	t.yankLog = append(t.yankLog, c)
 	return true, nil
+}
+
+// SetRemoteYanks writes the upstream's yanks of a remote's versions without an entry of the yank log, which records the events.
+func (t *twin) SetRemoteYanks(_ context.Context, _ formats.Tx, yanked map[int64]string, unyanked []int64) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	changed := false
+	for id, r := range yanked {
+		if held, ok := t.yanks[id]; !ok || held != r {
+			t.yanks[id], changed = r, true
+		}
+	}
+	for _, id := range unyanked {
+		if _, ok := t.yanks[id]; ok {
+			delete(t.yanks, id)
+			changed = true
+		}
+	}
+	return changed, nil
 }
 
 // proceedResolver lets every first version through the shadowing check.

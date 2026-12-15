@@ -45,7 +45,7 @@ func remotePage(ctx context.Context, rq *formats.Request, st Store, project stri
 	if err != nil {
 		return index.Page{}, "", err
 	}
-	held, err := st.ProjectFiles(ctx, rq.RepoRef().ID, project)
+	held, err := st.ProjectFiles(ctx, nil, rq.RepoRef().ID, project)
 	if err != nil {
 		return index.Page{}, "", err
 	}

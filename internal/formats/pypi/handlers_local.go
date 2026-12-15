@@ -115,7 +115,7 @@ func projectPage(ctx context.Context, rq *formats.Request, st Store, project str
 		return index.Page{}, err
 	}
 	repo := rq.RepoRef()
-	files, err := st.ProjectFiles(ctx, repo.ID, project)
+	files, err := st.ProjectFiles(ctx, nil, repo.ID, project)
 	if err != nil {
 		return index.Page{}, err
 	}

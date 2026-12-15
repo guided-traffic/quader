@@ -8,15 +8,18 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/pypistub"
 )
 
 // copyYankedRelease: a release the upstream yanked, whose wheel and sdist the remote stored and whose wheel's .metadata no client
 // fetched, is copied into a local repository. The target's page lists both files yanked with the upstream's reason and the wheel with
 // the digest of its core metadata, which the copy fetched once from the upstream and the target serves (R-PYPI-012, formats/pypi.md
-// Q-PYPI-61, Q-PYPI-62). Two files of about 300 bytes and a core metadata of about 200; six requests.
+// Q-PYPI-61, Q-PYPI-62); before the copy the remote's version is marked yanked (Q-PYPI-63). Two files of about 300 bytes and a core
+// metadata of about 200; seven requests.
 func copyYankedRelease(t *testing.T, e *tenv, whl, tgz pypistub.File) {
 	for _, f := range []pypistub.File{whl, tgz} {
 		if a := e.get("py-remote", "packages/eight/"+f.Name); a.Status != http.StatusOK {
@@ -25,6 +28,11 @@ func copyYankedRelease(t *testing.T, e *tenv, whl, tgz pypistub.File) {
 	}
 	if n := e.items("py-remote", "packages/eight/"+whl.Name+".metadata"); n != 0 {
 		t.Fatalf("the remote holds the wheel's core metadata before the copy")
+	}
+	// The remote's own version screens mark the upstream's yank (Q-PYPI-63).
+	if d := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("pypi", "eight")+"/versions/1", e.admin, nil); d.Status != http.StatusOK ||
+		!strings.Contains(string(d.Body), `"yanked":{"reason":"broken build"}`) {
+		t.Errorf("the remote's version: %d %.300s, want it yanked with the upstream's reason", d.Status, d.Body)
 	}
 	a := e.st.Do(e.r, http.MethodPost, "/api/v1/content/copy", e.admin, map[string]any{
 		"source": map[string]string{"repository": project + "/py-remote", "path": "packages/eight"},
@@ -63,5 +71,31 @@ func copyYankedRelease(t *testing.T, e *tenv, whl, tgz pypistub.File) {
 	}
 	if n := e.requests(pypistub.KindMetadata, "/"+whl.Name+".metadata"); n != 1 {
 		t.Errorf("the stub was asked for the core metadata %d times, want once", n)
+	}
+}
+
+// upstreamUnyank: once the upstream lifts the yank of a release the remote holds, the next fill of the project's page unyanks the remote's
+// version (formats/pypi.md Q-PYPI-63). The page is made stale and read once; one request of a page of two entries.
+func upstreamUnyank(t *testing.T, e *tenv, eight []pypistub.File) {
+	yanks := func() int64 {
+		return e.st.Number(`SELECT count(*) FROM pypi_yanks y JOIN package_versions pv ON pv.id = y.version_id
+		                      JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
+		                     WHERE r.key = 'py-remote' AND p.name = 'eight'`)
+	}
+	if n := yanks(); n != 1 {
+		t.Fatalf("the remote holds %d yanks of eight, want its one version's", n)
+	}
+	lifted := append([]pypistub.File(nil), eight...)
+	for i := range lifted {
+		lifted[i].Yanked, lifted[i].YankReason = false, ""
+	}
+	e.stub.SetProject("eight", lifted...)
+	e.st.Exec(`UPDATE remote_cache_entries c SET expires_at = now() - interval '1 hour', validated_at = now() - interval '2 hours'
+	             FROM repositories r WHERE r.id = c.repo_id AND r.key = 'py-remote' AND c.path = 'simple/eight'`)
+	if a := e.get("py-remote", "simple/eight/", "Accept", pypistub.MediaJSON); a.Status != http.StatusOK || strings.Contains(string(a.Body), "broken build") {
+		t.Fatalf("the renewed page: %d %.300s", a.Status, a.Body)
+	}
+	if n := yanks(); n != 0 {
+		t.Errorf("the remote still holds %d yanks of eight after the upstream lifted it", n)
 	}
 }

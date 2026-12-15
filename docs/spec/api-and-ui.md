@@ -2911,7 +2911,9 @@ because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-G
   ([Q-UI-2019](#q-ui-2019--the-versions-page-offers-the-yank-where-the-format-list-says-the-format-yanks)).
 - The mark **Yanked** (a warning badge, the reason as its title) stands beside a version wherever **Deprecated** does: the table of
   versions, the switch of the version's head, the opened row of a repository's content. A package's row carries no yank, which is a
-  version's. The version's page says **Yanked.** and the reason in its banner; for a format with `yanks` and a reader who may deploy, the
+  version's. The version's page says **Yanked.** and the reason in its banner, **Yanked upstream.** where the repository that holds the
+  version longest fetched it, since a remote's yank is its upstream's
+  ([Q-UI-2148](#q-ui-2148--a-remotes-yank-is-said-to-be-its-upstreams-by-the-arrival-of-the-version)); for a format with `yanks` and a reader who may deploy, the
   menu of the version's head offers **Yank version** with a small dialog for the reason, and on a yanked version **Change reason** and
   **Undo yank** (without a dialog), below the deprecation's acts.
 
@@ -40975,6 +40977,27 @@ installation: the tab reads its runs again while it is seen (R-UI-213), and it c
 decides, a stamp inside a sentence ("Once, at …", "Next …") makes none. The widest stamps are those of the 28th of each month of the year
 at 12:58 and 23:58, in both forms; a row's header is bold, so the width is measured per column in its cells' font and set as its
 header's own least. **Applied in the spec:** R-UI-103, R-UI-174.
+
+### Q-UI-2148 · A remote's yank is said to be its upstream's by the arrival of the version
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-30) — selected from the options below; it stands until the owner objects.
+Built: `yankedUpstream` of [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts); component test "R-API-085
+a remote's version says its upstream yanked it, and offers no act on the yank"; renders `repository-pypi-cache` and
+`package-version-pypi-cached-yanked`.
+
+Context: a PyPI remote now records its upstream's yank in the row a local yank takes
+([formats/pypi.md](formats/pypi.md#q-pypi-63--a-remote-records-its-upstreams-yank-at-each-fill) Q-PYPI-63), so every list marks it
+**Yanked** as one state. A reader of the version's page may still ask who yanked it: the page offers no act on a remote's yank, which
+follows the upstream.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The banner says **Yanked upstream.** where the version's details arrived by `fetch`; every mark stays **Yanked** (chosen) | The details read the yank of the repository whose `arrivedBy` they name, and a remote's yank is always its upstream's: nothing new is stored or sent | The word stands on the version's page only |
+| (b) A member `source` of `PackageYank` | Every list could say it | A column or a derivation on the server for what `arrivedBy` already says, and one more word in every mark |
+| (c) **Yanked.** everywhere | Nothing to build | The page does not say why it offers no act |
+
+**Choice:** (a). A Go retraction keeps its own sentence (formats/go.md Q-GO-29). **Applied in the spec:** R-API-085;
+[formats/pypi.md](formats/pypi.md) R-PYPI-012.
 
 ### Q-API-573 · The description of a file names its package as the search does
 

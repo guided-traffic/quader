@@ -104581,5 +104581,14 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="pkg.yanked-upstream">
+      <notes>
+        <note category="location">src/app/views/packages/package-version-view.html:377,378</note>
+      </notes>
+      <segment>
+        <source>Yanked upstream.</source>
+        <target>Upstream zurückgezogen.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

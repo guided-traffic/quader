@@ -605,6 +605,22 @@ describe('The page of a version (R-UI-111)', () => {
       expect(r.root.querySelector('[data-testid="yank-banner"]')).toBeNull();
     });
 
+    it("R-API-085 a remote's version says its upstream yanked it, and offers no act on the yank", async () => {
+      const r = await yanking(true, (fake) => {
+        for (const v of fake.versionList) {
+          if (v.version !== '1.4.0') continue;
+          v.yanked = { reason: 'broken build' };
+          v.arrivedBy = 'fetch';
+          v.repositories = [{ key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, arrivedBy: 'fetch', available: true, badge: false }];
+        }
+      });
+      const banner = r.root.querySelector('[data-testid="yank-banner"]')!;
+      expect(text(banner.querySelector('.deprecation-text')!)).toBe(
+        'Yanked upstream. Installers take this version only when a project asks for exactly it. Reason: broken build',
+      );
+      expect(r.root.querySelector('[data-testid="version-acts"]')).toBeNull();
+    });
+
     it("R-API-085 the refusal of Undo yank is shown above the tabs; a format whose versions are never yanked offers no yank", async () => {
       const r = await yanking(true, (fake) => {
         for (const v of fake.versionList) if (v.version === '1.4.0') v.yanked = { reason: '' };

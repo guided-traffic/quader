@@ -40,6 +40,8 @@ A remote's **Test connection** says when the address is a website and not an ind
 
 A yanked version carries **Yanked** and its reason: pip and uv install it only when a project pins exactly that version. **Yank version** in the version's menu sets or changes the reason.
 
+A remote repository marks a version its upstream yanked the same way; its page says **Yanked upstream**, and the mark follows the upstream each time the remote reads the project's page again.
+
 A release copied or moved out of a remote repository keeps the yank its upstream set. Quader also fetches the core metadata of its wheels from the upstream at the copy, so pip and uv resolve the release without downloading them. While the upstream does not answer, the copy takes what the remote holds.
 
 ## Attestations

@@ -15,9 +15,10 @@ import (
 // file name spells it and gives it its facts), the file's properties, and the file's row, which the remote's project list reads
 // (Q-PYPI-14) and its page keeps when the upstream no longer lists the file (Q-REPO-494). The facts come from the core metadata the fill
 // read (remote_fill.go): the version's attributes and its rows of the runtime and the dependencies, as an upload's (facts.go,
-// R-PYPI-021, R-PYPI-023); a file it read none of has only the name and the version its file name tells. A wheel's core metadata is no
-// fetch of its version (R-PYPI-008) and changes no row. A remote claims nothing: a remote's project is no publish. The fill of a
-// distribution file queues the background fetch of its provenance (R-PYPI-029).
+// R-PYPI-021, R-PYPI-023); a file it read none of has only the name and the version its file name tells. A version the file creates
+// takes the yank the stored page lists for the file (recordFileYank, Q-PYPI-63). A wheel's core metadata is no fetch of its version
+// (R-PYPI-008) and changes no row. A remote claims nothing: a remote's project is no publish. The fill of a distribution file queues the
+// background fetch of its provenance (R-PYPI-029).
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	d, ok := fileOf(c.Path.Path)
 	if !ok {
@@ -72,6 +73,10 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 			if err := st.PutVersionFacts(ctx, tx, int64(id), facts.RequiresPython, facts.RequiresDist); err != nil {
 				return err
 			}
+		}
+		// The page's fill found no version to mark (Q-PYPI-63).
+		if err := recordFileYank(ctx, tx, st, c.Repo.ID, d.Project, pathBase(c.Path.Path), d.Version.Canonical(), id); err != nil {
+			return err
 		}
 	}
 	if _, _, err := c.Packages.BumpRevision(ctx, pkg); err != nil {

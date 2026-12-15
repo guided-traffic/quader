@@ -368,12 +368,17 @@
         >
       </p>
     }
-    <!-- The yank (R-API-085, Q-UI-2016): the word, what it does, and the publisher's reason as text, never markup. -->
+    <!-- The yank (R-API-085, Q-UI-2016): the word, what it does, and the publisher's reason as text, never markup; a remote's is its
+         upstream's (Q-UI-2148). -->
     @if (yanked(); as y) {
       <p class="banner-warning" role="note" data-testid="yank-banner">
         <span class="material-icons inline warn" aria-hidden="true">remove_circle_outline</span>
         <span class="deprecation-text"
-          ><strong i18n="@@pkg.yanked">Yanked.</strong>&ngsp;@if (goModule()?.retractedBy; as by) {
+          >@if (yankedUpstream()) {
+            <strong i18n="@@pkg.yanked-upstream">Yanked upstream.</strong>&ngsp;
+          } @else {
+            <strong i18n="@@pkg.yanked">Yanked.</strong>&ngsp;
+          }@if (goModule()?.retractedBy; as by) {
             <!-- A Go module's retraction is its yank (formats/go.md Q-GO-29): the banner names the version whose go.mod retracts it. -->
             <span i18n="@@pkg.go.retracted-detail"
               >Retracted in the go.mod of <a [routerLink]="tagLink(by)" translate="no">{{ by }}</a>: the go command takes this version only when a project asks for exactly it.</span

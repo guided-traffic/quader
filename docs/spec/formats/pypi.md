@@ -473,7 +473,11 @@ The copy and the move (M8-6): [copy.go](../../../internal/formats/pypi/copy.go);
 `TestR_PYPI_012_ACopiedReleaseKeepsItsFilesCompanionsAndYank`, the case R-PYPI-012 of the integration test above (a project's folder copied
 with its core metadata and a yank, and again `unchanged`). Out of a remote (SW-9): `renewRemote` and `sourceYank` of the same file over the
 data port's `StoredPage` and `BackgroundUpstream`; unit `TestR_PYPI_012_ACopyOutOfARemoteTakesTheUpstreamsYankAndCoreMetadata`, the case
-R-PYPI-012 of `TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (a yanked release copied with the `.metadata` it fetched).
+R-PYPI-012 of `TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (a yanked release copied with the `.metadata` it fetched). A remote's own
+yank (SW-30): `recordPageYanks` and `recordFileYank` of [remote_yank.go](../../../internal/formats/pypi/remote_yank.go) over the data
+port's `SetRemoteYanks`; unit `TestR_PYPI_012_ARemoteMarksTheVersionsItsUpstreamYanked`, the cases R-PYPI-012 of
+`TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (the remote's version details yanked before the copy, unyanked after the upstream lifts it);
+the banner's word is the platform's (Q-UI-2148).
 
 - **Delete** is the platform's: a file, a version (all its files) or a project, by a holder of `delete`, through the items API, the
   package API or the screens (R-STOR-018); each leaves the tombstones of R-PYPI-010 and takes the companions (R-PYPI-008).
@@ -482,8 +486,13 @@ R-PYPI-012 of `TestR_PYPI_013_ARemoteServesAnUpstreamIndex` (a yanked release co
   `deploy` on the project. Every file of the version is then served with `data-yanked` and `yanked` (R-PYPI-007); the files stay
   downloadable, and pip and uv install a yanked version only for an exact pin. The audit event is `package.metadata_changed` with the
   change `yank` or `unyank`.
-- A remote shows its upstream's yank and a virtual its members': the operation answers `409 not_applicable` there.
-- A yanked version is marked **Yanked**, with its reason, in every place R-API-085 marks a deprecated one.
+- **A remote's yank is its upstream's** ([Q-PYPI-63](#q-pypi-63--a-remote-records-its-upstreams-yank-at-each-fill)): each fill of a
+  project's page records it on the versions the remote holds, in the row a local yank takes, without an audit event; a version is yanked
+  when a file of it the remote holds is listed yanked, with the first reason such a file names, and loses the yank when the upstream
+  lifts it. A version a file's fill creates takes the yank the stored page lists for that file. A virtual shows its members'. The
+  operation answers `409 not_applicable` on both. The page a client reads carries the upstream's `data-yanked` as it is stored.
+- A yanked version is marked **Yanked**, with its reason, in every place R-API-085 marks a deprecated one; a remote's version page says
+  **Yanked upstream.** ([api-and-ui.md](../api-and-ui.md) Q-UI-2148).
 - **Copy and move** (R-STOR-019, R-STOR-119): a release's closure is its files with the companions the source holds beside them, the
   core metadata and the provenance ([Q-PYPI-58](#q-pypi-58--a-copied-release-takes-the-companions-the-source-holds), ADR-494); a copy
   cannot rename (`422 rename_not_supported`): the format states no `CopyRenames` ([storage.md](../storage.md) Q-STOR-771), and the format
@@ -513,7 +522,8 @@ Acceptance criteria:
 - Integration (`pypilocal`): a yank with a reason makes the page's entries carry it, an unyank removes it; on a remote `409`; a holder of
   `read` alone `403`.
 - Integration (`pypiremote`): a release the upstream yanked, copied out of the remote before a client read its `.metadata`, is yanked in
-  the target with the upstream's reason, and its wheel is listed with `core-metadata` and serves it.
+  the target with the upstream's reason, and its wheel is listed with `core-metadata` and serves it. The remote's version details carry
+  the upstream's yank, and the next fill of the page after the upstream lifted it unyanks the version.
 
 ## The remote class
 
@@ -564,7 +574,8 @@ sequenceDiagram
   answers `502` and stores nothing (`checksumAlwaysVerified`). A page whose entry has no SHA-256 leaves its file unverified (H-3250).
 - **Periods**: a page is fresh for `cache.metadataTtlSeconds` (`600`, Q-PYPI-12) and revalidated with its `ETag` after it; an unknown
   project is remembered `1800` s (`cache.notFoundTtlSeconds`). A file and its `.metadata` never change.
-- **Yank, Requires-Python, core metadata and upload time** come from the upstream page, as the page is fresh.
+- **Yank, Requires-Python, core metadata and upload time** come from the upstream page, as the page is fresh; the yank is also recorded
+  on the remote's version rows (R-PYPI-012, Q-PYPI-63).
 - **What a remote stores** is a project row, version rows and file rows from the files it stored, so the screens, the scans and the
   cleanup rules see a remote's versions as a local's, and its project list names what it holds (Q-PYPI-14). The fill reads a wheel's or
   an sdist's core metadata from the spooled file (`FillInspector`, streamed to the client meanwhile) and the commit writes from it what an
@@ -1850,7 +1861,8 @@ version (Q-PYPI-9). The upstream may lift a yank later.
 **Choice:** (a). A release is yanked when a file the copy takes is listed yanked, with the first reason such a file names: pypi.org yanks a
 release whole, and a file pip would skip stays one. A page that is not stored, or no longer lists the files, yanks nothing; the target's
 own yank of a version it holds stays (Q-PYPI-59). **Applied in the spec:** R-PYPI-012, H-3543 (closed), H-3683;
-[decisions.md](../../decisions.md) ADR-580.
+[decisions.md](../../decisions.md) ADR-580. Option (b) is built besides for the remote's own screens since SW-30
+([Q-PYPI-63](#q-pypi-63--a-remote-records-its-upstreams-yank-at-each-fill)); the copy still reads the page it renewed.
 
 ### Q-PYPI-62 · A copy out of a remote fetches the core metadata of a wheel the remote has not stored
 
@@ -1871,7 +1883,52 @@ wheel to resolve it (H-3544). A copy links blobs the source holds and writes non
 target's row names the digest of the companion the copy brought. **Applied in the spec:** R-PYPI-012, H-3544 (closed), H-3683;
 [decisions.md](../../decisions.md) ADR-580.
 
+### Q-PYPI-63 · A remote records its upstream's yank at each fill
+
+Status: **Decided by the development agent** on 2026-12-15 while building SW-30 — selected from the options below; it stands until the
+owner objects. **Built**: [remote_yank.go](../../../internal/formats/pypi/remote_yank.go), `SetRemoteYanks` of
+[formatdata/pypi/store.go](../../../internal/formatdata/pypi/store.go); no migration.
+
+Context: the screens read a version's yank from `pypi_yanks` (`Describe` of [view.go](../../../internal/formats/pypi/view.go)), which held
+only a local's. A remote's page carried the upstream's `data-yanked` to pip, but its version list, its version page and its package page
+never said **Yanked** (Q-PYPI-61's option (b), left open by SW-9). A remote's versions are the files it stored; a page lists more.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The page's fill writes the yanks of the held versions into `pypi_yanks`; the fill of a version's first file reads the stored page (chosen) | One row and one display for every yank (R-API-085); the view and the API stay as they are; the file's fill closes the window of a version stored after its page | A write per changed version at a fill, in the fill's transaction under the package's lock; the screens show the page as last filled (H-3698) |
+| (b) `Describe` of a remote reads the stored page | No write | A page of up to 64 MiB parsed for every list and search hit that names the version |
+| (c) A column `source` in `pypi_yanks` | The screens could tell a person's yank from the upstream's by the row | A migration for what the repository's class already says: a remote's yank is always its upstream's, a local's always Quader's |
+
+**Choice:** (a). The rule is the copy's (Q-PYPI-61): a version is yanked when a file of it the remote holds is listed yanked, with the first
+reason such a file names in the page's order; a held file the page no longer lists yanks nothing. Nothing is recorded as an audit event: no
+one in Quader changed anything. A page older than the stored one changes no row (`FillEvent.StoredAt`). A change raises the package's
+revision. A project the remote holds no file of gets no row. **Applied in the spec:** R-PYPI-012, R-PYPI-013, H-3698;
+[api-and-ui.md](../api-and-ui.md) Q-UI-2148; [decisions.md](../../decisions.md) ADR-595.
+
+```mermaid
+sequenceDiagram
+    participant C as client
+    participant R as remote engine
+    participant F as PyPI format
+    participant DB as pypi_yanks
+    C->>R: GET simple/six/ (stale)
+    R->>F: PrepareFill: the page's files and yanks
+    R->>F: OnFill (fill tx, package locked)
+    F->>DB: yank held versions, unyank the rest
+    C->>R: GET packages/six/<new file>
+    R->>F: OnCommit: new version
+    F->>DB: the stored page's yank of the file
+```
+
 ## What this does not cover
+
+### H-3698 · A remote's screens show the yank of the page as last filled
+
+Component: the remote's fill (R-PYPI-012, R-PYPI-013, Q-PYPI-63). Subject: a release a remote holds whose upstream yanks it, or lifts its
+yank, after the remote last filled the project's page. Live since SW-30. The page is filled when a client, a mirror's pass or a copy reads
+it after its 600 s; until then the remote's version list and version page show the yank as last filled, while pip, which reads the page,
+gets the newest state at its next read. What makes it real: a person who decides from the remote's screens about a release nobody
+installed since the upstream yanked it, for a vulnerability among other reasons; installing through the remote refills the page first.
 
 ### H-3543 · A remote's yank does not travel with a copy
 

@@ -217,9 +217,9 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 }
 
 // ProjectFiles implements the port.
-func (s *Store) ProjectFiles(ctx context.Context, repoID int64, project string) ([]rows.File, error) {
+func (s *Store) ProjectFiles(ctx context.Context, tx meta.Tx, repoID int64, project string) ([]rows.File, error) {
 	var out []rows.File
-	err := s.run(ctx, nil, func(qs *q.Queries) error {
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
 		rs, err := qs.PyPIProjectFiles(ctx, q.PyPIProjectFilesParams{RepoID: repoID, Project: project})
 		if err != nil {
 			return err
@@ -318,6 +318,32 @@ func (s *Store) SetYank(ctx context.Context, tx meta.Tx, c rows.YankChange) (boo
 		return false, err
 	}
 	return true, s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackageMetadataChanged, c.RepoKey, c.Project, c.Actor, raw))
+}
+
+// SetRemoteYanks implements the port: the rows of the upstream's yanks, a reason that did not change left as it is, and no event.
+func (s *Store) SetRemoteYanks(ctx context.Context, tx meta.Tx, yanked map[int64]string, unyanked []int64) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	var n int64
+	if len(yanked) > 0 {
+		ids, reasons := make([]int64, 0, len(yanked)), make([]string, 0, len(yanked))
+		for id, r := range yanked {
+			ids, reasons = append(ids, id), append(reasons, r)
+		}
+		if n, err = qs.PyPIPutRemoteYanks(ctx, q.PyPIPutRemoteYanksParams{VersionIds: ids, Reasons: reasons}); err != nil {
+			return false, err
+		}
+	}
+	if len(unyanked) > 0 {
+		m, err := qs.PyPIDeleteYanks(ctx, unyanked)
+		if err != nil {
+			return false, err
+		}
+		n += m
+	}
+	return n > 0, nil
 }
 
 func (s *Store) event(ctx context.Context, typ, repoKey, project, actorID string, details []byte) audit.Event {

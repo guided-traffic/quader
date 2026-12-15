@@ -60,6 +60,8 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'new-pypi-remote',
     'setup-pypi-local',
     'package-pypi-versions',
+    'repository-pypi-cache',
+    'package-version-pypi-cached-yanked',
     'package-version-pypi-files',
     'package-version-pypi-details',
     'package-version-pypi-readme',

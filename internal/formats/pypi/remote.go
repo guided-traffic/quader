@@ -172,7 +172,8 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 // URL map at its canonical path with its address resolved against the page's, and a wheel's core metadata at `<file>.metadata` beside it
 // (PEP 658) where the page announces one; a link whose name is no wheel or sdist of the project is left out (an egg, an .exe, another
 // project's name), as pip skips it. A file's provenance is recorded at `<file>.provenance` where the entry names one (R-PYPI-029). A
-// fetched provenance is held to its bound and its form before it is stored (prepareProvenance).
+// fetched provenance is held to its bound and its form before it is stored (prepareProvenance). The files with their yanks go to OnFill
+// (pageFill, Q-PYPI-63).
 func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	if _, ok := provenanceOf(p.Path); ok {
 		return formats.Prepared{}, prepareProvenance(p.Path, body, size)
@@ -199,10 +200,12 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 		}
 	}
 	var maps []formats.URLMapping
+	fill := pageFill{project: project}
 	for _, e := range pg.Files {
 		if _, err := dist.ParseFor(e.Filename, project); err != nil || strings.Contains(e.Filename, "/") {
 			continue
 		}
+		fill.files = append(fill.files, e)
 		u, err := url.Parse(e.URL)
 		if err != nil {
 			continue
@@ -221,7 +224,7 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 			maps = append(maps, formats.URLMapping{Path: formats.Path{Path: ProvenancePath(project, e.Filename)}, Upstream: pu})
 		}
 	}
-	return formats.Prepared{Mappings: maps}, nil
+	return formats.Prepared{Mappings: maps, Data: fill}, nil
 }
 
 // provenanceURL resolves the provenance an entry names against the page's address; ok is false for none and for one that is no absolute
@@ -266,12 +269,22 @@ func notAPage(project, why string) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's page of "+project+" is no page of a simple index: "+why+".")
 }
 
-// OnFill keeps the engine's order of fetches and tells the merges of virtual repositories that the project's page changed
-// (R-REPO-020): the page is read at each request, so no row of the format describes it.
-func (remoteAdapter) OnFill(_ context.Context, _ formats.Tx, ev formats.FillEvent) (formats.FillDecision, error) {
+// OnFill keeps the engine's order of fetches, records the page's yanks on the versions the remote holds (recordPageYanks, Q-PYPI-63)
+// and tells the merges of virtual repositories that the project's page changed (R-REPO-020). The page itself is read at each request,
+// so no row describes it. A page older than the stored one, which the engine keeps, changes no row.
+func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillEvent) (formats.FillDecision, error) {
 	project, ok := pageOf(ev.Path.Path)
 	if !ok || ev.Packages == nil {
 		return formats.FillByFetchTime, nil
+	}
+	if pf, ok := ev.Prepared.Data.(pageFill); ok && (ev.StoredAt.IsZero() || !ev.StoredAt.After(ev.FetchedAt)) {
+		st, err := portOf(ev.Data)
+		if err != nil {
+			return formats.FillByFetchTime, err
+		}
+		if err := recordPageYanks(ctx, tx, st, ev.Packages, ev.Repo, pf); err != nil {
+			return formats.FillByFetchTime, err
+		}
 	}
 	return formats.FillByFetchTime, ev.Packages.Notify(catalog.MetadataChangedArea, catalog.PackageChanged(ev.Repo.ID, project))
 }

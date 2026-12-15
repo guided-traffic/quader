@@ -82,6 +82,19 @@ func (q *Queries) PyPIDeleteYank(ctx context.Context, versionID int64) (int64, e
 	return result.RowsAffected(), nil
 }
 
+const pyPIDeleteYanks = `-- name: PyPIDeleteYanks :execrows
+DELETE FROM pypi_yanks WHERE version_id = ANY($1::bigint[])
+`
+
+// Unyanks a remote's versions whose upstream lifted the yank (Q-PYPI-63).
+func (q *Queries) PyPIDeleteYanks(ctx context.Context, versionIds []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, pyPIDeleteYanks, versionIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const pyPIFile = `-- name: PyPIFile :many
 
 SELECT version, kind, sha256, size, requires_python, core_metadata_sha256, provenance_sha256, state
@@ -322,6 +335,28 @@ func (q *Queries) PyPIPutFile(ctx context.Context, arg PyPIPutFileParams) error 
 		arg.ProvenanceSha256,
 	)
 	return err
+}
+
+const pyPIPutRemoteYanks = `-- name: PyPIPutRemoteYanks :execrows
+INSERT INTO pypi_yanks (version_id, reason)
+SELECT unnest($1::bigint[]), unnest($2::text[])
+ON CONFLICT (version_id) DO UPDATE SET reason = EXCLUDED.reason, yanked_at = now()
+ WHERE pypi_yanks.reason IS DISTINCT FROM EXCLUDED.reason
+`
+
+type PyPIPutRemoteYanksParams struct {
+	VersionIds []int64
+	Reasons    []string
+}
+
+// Writes the upstream's yank of a remote's versions (formats/pypi.md R-PYPI-013, Q-PYPI-63): version_ids[i] takes reasons[i]. A version
+// that holds that reason already is not touched, so the count says whether anything changed.
+func (q *Queries) PyPIPutRemoteYanks(ctx context.Context, arg PyPIPutRemoteYanksParams) (int64, error) {
+	result, err := q.db.Exec(ctx, pyPIPutRemoteYanks, arg.VersionIds, arg.Reasons)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const pyPIPutYank = `-- name: PyPIPutYank :exec

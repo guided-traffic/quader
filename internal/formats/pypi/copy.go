@@ -33,7 +33,7 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 	if err != nil {
 		return nil, err
 	}
-	all, err := st.ProjectFiles(ctx, repo.ID, v.Package)
+	all, err := st.ProjectFiles(ctx, nil, repo.ID, v.Package)
 	if err != nil {
 		return nil, err
 	}
@@ -301,11 +301,11 @@ func copyYank(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent,
 	return err
 }
 
-// sourceYank reads the yank of the copied release in the source. A local repository's is the row of its version. A remote keeps no
-// row of one, since no yank is set on a remote (api-and-ui.md R-API-085): its yank is the upstream's, which the project page it stores
-// says and which the closure renewed (Q-PYPI-61). The release is yanked when a file the copy takes is listed yanked, with the first
-// reason such a file names: pypi.org yanks a release whole, and a broken file stays one pip skips. A page that is not stored, or that
-// no longer lists the files, yanks nothing.
+// sourceYank reads the yank of the copied release in the source. A local repository's is the row of its version. A remote's is the
+// upstream's, read from the project page it stores, which the closure renewed (Q-PYPI-61); its row records the same at each fill
+// (Q-PYPI-63) but may predate the renewal. The release is yanked when a file the copy takes is listed yanked, with the first reason such a
+// file names (heldYanks): pypi.org yanks a release whole, and a broken file stays one pip skips. A page that is not stored, or that no
+// longer lists the files, yanks nothing.
 func sourceYank(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, dists []copiedDist) (reason string, yanked bool, err error) {
 	if e.Source.Class == catalog.Remote {
 		doc, found, err := st.StoredPage(ctx, tx, e.Source.ID, pagePath(e.Package).Path, MaxDocumentBytes)
@@ -333,19 +333,11 @@ func pageYank(doc []byte, dists []copiedDist) (reason string, yanked bool) {
 	if err != nil {
 		return "", false
 	}
-	copied := make(map[string]bool, len(dists))
+	copied := make(map[string]string, len(dists))
 	for _, d := range dists {
-		copied[d.filename] = true
+		copied[d.filename] = ""
 	}
-	for _, f := range pg.Files {
-		if !copied[f.Filename] || !f.Yanked {
-			continue
-		}
-		if !yanked || reason == "" {
-			reason = f.YankReason
-		}
-		yanked = true
-	}
+	reason, yanked = heldYanks(pg.Files, copied)[""]
 	return reason, yanked
 }
 

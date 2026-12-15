@@ -8400,6 +8400,31 @@ it, and the data port already carries a background upstream for other formats.
 **Spec:** [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, Q-PYPI-61, Q-PYPI-62, H-3543, H-3544, H-3683;
 [storage.md](spec/storage.md) R-STOR-119.
 
+### ADR-595 · A PyPI remote records its upstream's yank on its version rows at each fill
+
+**Status:** Decided by the development agent on 2026-12-15 while building SW-30
+([Q-PYPI-63](spec/formats/pypi.md#q-pypi-63--a-remote-records-its-upstreams-yank-at-each-fill),
+[Q-UI-2148](spec/api-and-ui.md#q-ui-2148--a-remotes-yank-is-said-to-be-its-upstreams-by-the-arrival-of-the-version)) — it stands until
+the owner objects. Built: `recordPageYanks` and `recordFileYank` of [pypi/remote_yank.go](../internal/formats/pypi/remote_yank.go),
+`SetRemoteYanks` of [formatdata/pypi/store.go](../internal/formatdata/pypi/store.go).
+
+**Context.** ADR-580 left the remote's own screens without the upstream's yank: the screens read `pypi_yanks`, which only a local's
+yank wrote. Recording at the fill was the alternative it set aside, for a write per fill and a version stored after its page.
+
+**Decision.** The page's fill (`OnFill`) writes the yank of every version the remote holds into `pypi_yanks`, by the copy's rule, under
+the package's lock and without an audit event; the fill of a version's first file (`OnCommit`) reads the stored page for that file, so a
+version stored after its page is marked at once. The NuGet remote's deprecation takes the same road (`SetRemoteDeprecations`).
+
+**Consequences.** One meaning of **Yanked** on every screen; the version page says **Yanked upstream.** by the version's arrival. A
+page whose yanks did not change writes nothing; one that changed raises the package's revision. The screens follow the page as last
+filled (H-3698). The copy keeps reading the page it renewed (Q-PYPI-61).
+
+**Alternatives considered.** Reading the stored page in `Describe`: a page of up to 64 MiB parsed for every list. A column that says
+who yanked: a migration for what the repository's class says.
+
+**Spec:** [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, R-PYPI-013, Q-PYPI-61, Q-PYPI-63, H-3698;
+[api-and-ui.md](spec/api-and-ui.md) R-API-085, Q-UI-2148.
+
 ### ADR-496 · A copy writes what the target's publish writes at once from the source's rows, and leaves the rest to the target's jobs
 
 **Status:** Decided by the development agent on 2026-12-14 while building M8-9
@@ -17261,10 +17286,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-45 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+46 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 45 questions</summary>
+<summary>Q-PYPI: 46 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17311,8 +17336,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-58](spec/formats/pypi.md#q-pypi-58--a-copied-release-takes-the-companions-the-source-holds) | A copied release takes the companions the source holds | Decided by the development agent on 2026-12-14 while building M8-6 | (a) The closure names each companion the source holds; the target's row names the digest of a companion the copy brought, none of one it did not | [ADR-494](#adr-494--a-versions-companions-that-no-version-links-travel-in-the-formats-closure-and-a-format-states-whether-its-closure-renames) |
 | [Q-PYPI-59](spec/formats/pypi.md#q-pypi-59--a-yank-travels-with-a-new-version-a-held-version-keeps-its-own) | A yank travels with a new version; a held version keeps its own | Decided by the development agent on 2026-12-14 while building M8-6 | (a) A new version takes the source's yank and reason; a version the target holds keeps its own | — |
 | [Q-PYPI-60](spec/formats/pypi.md#q-pypi-60--a-removal-takes-no-package-row-before-its-items) | A removal takes no package row before its items | Decided by the development agent on 2026-12-14 while building FC-35 | (a) No `RemovalLocker`: a removal takes its items, then the package row, the order of every writer | — |
-| [Q-PYPI-61](spec/formats/pypi.md#q-pypi-61--a-copy-out-of-a-remote-reads-the-upstreams-yank-from-the-page-it-renews-at-the-copy) | A copy out of a remote reads the upstream's yank from the page it renews at the copy | Decided by the development agent on 2026-12-15 while building SW-9 | (a) The copy reads the remote's stored page, renewed by the closure through the engine's freshness | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
+| [Q-PYPI-61](spec/formats/pypi.md#q-pypi-61--a-copy-out-of-a-remote-reads-the-upstreams-yank-from-the-page-it-renews-at-the-copy) | A copy out of a remote reads the upstream's yank from the page it renews at the copy | Decided by the development agent on 2026-12-15 while building SW-9 | (a) The copy reads the remote's stored page, renewed by the closure through the engine's freshness | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks), [ADR-595](#adr-595--a-pypi-remote-records-its-upstreams-yank-on-its-version-rows-at-each-fill) |
 | [Q-PYPI-62](spec/formats/pypi.md#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored) | A copy out of a remote fetches the core metadata of a wheel the remote has not stored | Decided by the development agent on 2026-12-15 while building SW-9 | (a) The closure fetches each missing `.metadata` through the remote's upstream, as a download ahead does, before it names the companions | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
+| [Q-PYPI-63](spec/formats/pypi.md#q-pypi-63--a-remote-records-its-upstreams-yank-at-each-fill) | A remote records its upstream's yank at each fill | Decided by the development agent on 2026-12-15 while building SW-30 | (a) The page's fill writes the yanks of the held versions into `pypi_yanks`; the fill of a version's first file reads the stored page | [ADR-595](#adr-595--a-pypi-remote-records-its-upstreams-yank-on-its-version-rows-at-each-fill) |
 
 </details>
 
@@ -18415,10 +18441,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1065 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1066 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1065 questions</summary>
+<summary>Q-UI: 1066 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19487,6 +19513,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2142](spec/api-and-ui.md#q-ui-2142--the-tab-upstream-says-per-code-why-it-did-not-ask-the-upstream) | The tab Upstream says per code why it did not ask the upstream | Decided by the development agent on 2026-12-15 | (a) One sentence per code above the list or the package, a status line, the empty list's own sentence; a `notAllowed` package shows **Request** and no version table, documentation or filter | [ADR-585](#adr-585--the-catalogues-notes-are-codes-and-the-format-contract-drops-a-search-pages-note) |
 | [Q-UI-2143](spec/api-and-ui.md#q-ui-2143--a-mark-stands-beside-what-it-deletes-from) | A mark stands beside what it deletes from | Decided by the development agent on 2026-12-15 (SW-7) | a file's mark is the fact Cleanup of its page and a badge beside its name in its folder; a version page's head shows the described row's mark and Details › Repositories each repository's. | — |
 | [Q-UI-2145](spec/api-and-ui.md#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form) | A column of stamps holds the widest stamp of the reader's form | Decided by the development agent on 2026-12-15 (SW-33) | (a) A column whose cells start with a stamp holds the widest stamp of the reader's form and language, today's or a day's, measured in its cells' font | — |
+| [Q-UI-2148](spec/api-and-ui.md#q-ui-2148--a-remotes-yank-is-said-to-be-its-upstreams-by-the-arrival-of-the-version) | A remote's yank is said to be its upstream's by the arrival of the version | Decided by the development agent on 2026-12-15 (SW-30) | (a) The banner says **Yanked upstream.** where the version's details arrived by `fetch`; every mark stays **Yanked** | [ADR-595](#adr-595--a-pypi-remote-records-its-upstreams-yank-on-its-version-rows-at-each-fill) |
 
 </details>
 

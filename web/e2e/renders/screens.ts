@@ -3791,6 +3791,25 @@ async function* pypiSignatures(page: Page): AsyncGenerator<string> {
   yield 'unknown';
 }
 
+/**
+ * The version a PyPI remote fetched and its upstream yanked (formats/pypi.md Q-PYPI-63, Q-UI-2148): as the seed holds it, where the local
+ * repository holds it longest and its banner says **Yanked.**; then as a version only the remote holds, its details' arrival and holders
+ * narrowed to the remote's, whose banner says **Yanked upstream.** The seed's remote fetches from the local repository, which always
+ * holds the version first.
+ */
+async function* pypiUpstreamYank(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="yank-banner"]')).toBeVisible();
+  yield '';
+  const detail = `**/api/v1/packages/*/versions/${pypiProject.yanked}`;
+  await page.route(detail, (route) =>
+    amend<'PackageVersion'>(route, (b) => ({ ...b, arrivedBy: 'fetch', repositories: b.repositories.filter((r) => r.class === 'remote') })),
+  );
+  await page.reload();
+  await expect(page.locator('main [data-testid="yank-banner"]')).toBeVisible();
+  yield 'remote';
+  await page.unroute(detail);
+}
+
 /** A PyPI file's page (R-PYPI-030): its badge among the facts, then its section **Signatures** opened. */
 async function* pypiAttestationFile(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="signature-fact"] quader-signature-badge')).toBeVisible();
@@ -5337,7 +5356,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-ollama-remote-versions', path: pkg(O, ollamaCached), kinds: ['plain'], tables: versionList },
   { id: 'package-version-ollama-remote', path: ver(O, ollamaCached, ollamaCached.tag), kinds: ['plain'], de: true },
   // A PyPI version (formats/pypi.md R-PYPI-021, pypi.ts): its files in words, its facts and dependencies, its README of reStructuredText
-  // as written; the version a remote stored from its sdist alone; the yanked version among the versions.
+  // as written; the version a remote stored from its sdist alone; the yanked version among the versions; the remote's versions in its
+  // opened row and its version its upstream yanked (Q-PYPI-63).
   { id: 'package-version-pypi-files', path: `${ver(O, pypiProject, pypiProject.version)}?tab=files`, kinds: ['plain'], walk: checksumsOpened, de: true },
   // A PyPI version's attestations (R-SIG-083, R-PYPI-030): Published from and the sentence of each verdict, the details opened; a file's
   // page with its attestation's badge and its section Signatures.
@@ -5352,6 +5372,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-pypi-readme', path: `${ver(O, pypiProject, pypiProject.version)}?tab=readme`, kinds: ['plain'] },
   { id: 'package-version-pypi-cached-readme', path: `${ver(P, pypiProject, pypiProject.version)}?tab=readme`, kinds: ['plain'] },
   { id: 'package-pypi-versions', path: pkg(O, pypiProject), kinds: ['plain'], de: true, tables: versionList },
+  { id: 'repository-pypi-cache', path: `${P}/repositories/${pypiRepos.cache}`, kinds: ['plain'], walk: rowOpened },
+  { id: 'package-version-pypi-cached-yanked', path: ver(P, pypiProject, pypiProject.yanked), kinds: ['plain'], de: true, walk: pypiUpstreamYank },
   // A Helm chart's version (formats/helm.md R-HELM-021, helm.ts): the README first, the chart's facts, maintainers, three dependencies,
   // two images and the provenance block in the details, its values; the deprecated version with its banner; the signed fixture with its
   // provenance file; the versions with the deprecated one marked.

@@ -84,7 +84,7 @@ func (virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, me
 		return nil, 0, false, err
 	}
 	rev := revs[member.ID]
-	files, err := st.ProjectFiles(ctx, member.ID, project)
+	files, err := st.ProjectFiles(ctx, nil, member.ID, project)
 	if err != nil || len(files) == 0 {
 		return nil, rev, false, err
 	}
@@ -186,7 +186,7 @@ func memberFiles(ctx context.Context, st Store, project string, d formats.Member
 // heldFiles is a remote member's page with the files the member holds that it does not list (Q-REPO-494), each version spelled in
 // PEP 440's normal form.
 func heldFiles(ctx context.Context, st Store, project string, member formats.RepoRef, pg index.Page) ([]vfile, error) {
-	held, err := st.ProjectFiles(ctx, member.ID, project)
+	held, err := st.ProjectFiles(ctx, nil, member.ID, project)
 	if err != nil {
 		return nil, err
 	}

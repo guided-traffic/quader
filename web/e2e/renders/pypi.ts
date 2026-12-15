@@ -5,15 +5,16 @@ import { expectStatus, patient, tarGz } from './seed';
 /*
  * The PyPI project of the renders (formats/pypi.md R-PYPI-011, R-PYPI-021). The seed uploads through the repository's /files/ address,
  * as the screen's Upload does: each file a few hundred bytes, a wheel a zip with its METADATA, an sdist a tar.gz with its PKG-INFO; the
- * description is reStructuredText, which the README shows as written. A remote of the local repository fetches the sdist alone, so its
- * version's page, in the other project, reads the README from the PKG-INFO it stored (R-PYPI-013).
+ * description is reStructuredText, which the README shows as written. A remote of the local repository fetches the sdist of 2.1.3 alone,
+ * so its version's page, in the other project, reads the README from the PKG-INFO it stored (R-PYPI-013), and the wheel of 2.0.4, which
+ * its upstream's page lists yanked: the remote's screens mark it (Q-PYPI-63).
  *
  *   acme-client 2.1.3   seven wheels for CPython, PyPy and the stable ABI on Linux, macOS and Windows, and the sdist; the CPython 3.13
  *                       wheel has bytes of its own (its WHEEL names its tag), so the attestations of signatures.ts cover it alone
  *   acme-client 2.0.4   one pure wheel, yanked with its reason (R-PYPI-012)
  */
 
-/** The repositories of the platform team: the local one the seed uploads to, and a remote of it that fetched the sdist. */
+/** The repositories of the platform team: the local one the seed uploads to, and a remote of it that fetched the sdist and the yanked wheel. */
 export const pypiRepos = { local: 'pypi-local', cache: 'pypi-docs-cache' } as const;
 
 /** The project as the screens open it. */
@@ -88,7 +89,7 @@ function files(): [string, Buffer][] {
   ];
 }
 
-/** Uploads the project, yanks 2.0.4, and fetches the sdist of 2.1.3 through the remote. A file stored already answers 200. */
+/** Uploads the project, yanks 2.0.4, and fetches the sdist of 2.1.3 and the wheel of 2.0.4 through the remote. A file stored already answers 200. */
 export async function seedPypi(ctx: APIRequestContext, project: string, cacheProject: string, token: string): Promise<void> {
   const auth = { Authorization: `Bearer ${token}` };
   for (const [name, data] of files()) {
@@ -97,11 +98,19 @@ export async function seedPypi(ctx: APIRequestContext, project: string, cachePro
   }
   const yank = `/api/v1/projects/${project}/repositories/${pypiRepos.local}/packages/${pypiProject.name}/yank`;
   await expectStatus(await ctx.put(yank, { data: { version: pypiProject.yanked, reason: pypiYankReason }, headers: auth }), [200], 'yank acme-client 2.0.4');
-  // The remote reads the project's page, then fetches the sdist alone: its version has no wheel, so no .metadata beside one.
-  const page = await patient(() => ctx.get(`/api/pypi/${cacheProject}/${pypiRepos.cache}/simple/${pypiProject.name}/`, { headers: auth }));
+  // The remote reads the project's page, then fetches the sdist of 2.1.3 alone: its version has no wheel, so no .metadata beside one.
+  // The wheel of 2.0.4 the page lists yanked: its version in the remote takes the upstream's yank.
+  const base = `/api/pypi/${cacheProject}/${pypiRepos.cache}/simple/${pypiProject.name}/`;
+  const page = await patient(() => ctx.get(base, { headers: auth }));
   await expectStatus(page, [200], 'the remote project page of acme-client');
-  const href = /href="([^"#]*acme_client-2\.1\.3\.tar\.gz)[#"]/.exec(await page.text())?.[1];
-  if (!href) throw new Error('the remote project page names no sdist of acme-client 2.1.3');
-  const file = new URL(href, `http://x/api/pypi/${cacheProject}/${pypiRepos.cache}/simple/${pypiProject.name}/`).pathname;
-  await expectStatus(await patient(() => ctx.get(file, { headers: auth })), [200], 'the sdist through the remote');
+  const body = await page.text();
+  for (const [name, what] of [
+    [/href="([^"#]*acme_client-2\.1\.3\.tar\.gz)[#"]/, 'the sdist of 2.1.3'],
+    [/href="([^"#]*acme_client-2\.0\.4-py3-none-any\.whl)[#"]/, 'the yanked wheel of 2.0.4'],
+  ] as const) {
+    const href = name.exec(body)?.[1];
+    if (!href) throw new Error(`the remote project page names no ${what}`);
+    const file = new URL(href, `http://x${base}`).pathname;
+    await expectStatus(await patient(() => ctx.get(file, { headers: auth })), [200], `${what} through the remote`);
+  }
 }
