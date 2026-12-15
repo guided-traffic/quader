@@ -37,6 +37,7 @@ for (const shot of docsShots) {
     }, KEEP_OPEN);
     await page.setViewportSize({ width: SHOT_WIDTH, height: 768 });
     await page.emulateMedia({ colorScheme: 'light' });
+    if (screen!.answers) await screen!.answers(page);
     await page.goto(screen!.path);
     await settle(page);
     // A screen with a walk is walked to the shot's state, '' too, as the renders compare it: a walk's first state may wait for a part of

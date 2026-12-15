@@ -175,6 +175,7 @@ import { helmGroup, helmIssuer, helmRoleBinding, helmServiceAccount, helmUser } 
 import { scimSettings, scimUser } from './scim';
 import {
   ansibleFind,
+  answerGalaxy,
   deepImagePath,
   documentationHits,
   galaxyUpstream,
@@ -253,7 +254,7 @@ import {
   upstreamUnknownLevelWalk,
   upstreamVersions,
 } from './upstream';
-import { readmeExpected, upstreamReadmeGalaxyWalk, upstreamReadmeNpmWalk, upstreamReadmeNuGetWalk } from './upstream-docs';
+import { readmeExpected, readmeTab, upstreamReadmeGalaxyWalk, upstreamReadmeNpmWalk, upstreamReadmeNuGetWalk } from './upstream-docs';
 
 /**
  * Every screen of the app (web/src/app/app.routes.ts and the route files of the feature areas), with the parameters of the
@@ -285,6 +286,12 @@ export interface Screen {
    * walk the screen is rendered as it opens and with each of its tabs.
    */
   readonly walk?: (page: Page) => AsyncGenerator<string>;
+  /**
+   * Calls answered in the browser before each load of the screen, for a screen whose first load would ask an upstream of the internet
+   * through the server before its walk answers the calls (Q-UI-2149): the tab Upstream of a public remote asks its levels or its
+   * capabilities as it opens.
+   */
+  readonly answers?: (page: Page) => Promise<void>;
   /**
    * Widths beyond the run's three, for this screen only: where a list changes its form between them (R-UI-173, R-UI-174). The
    * start page's list was wider than the page at 1,100 px, which neither 1,024 nor 1,440 showed.
@@ -5021,7 +5028,7 @@ export const screens: readonly Screen[] = [
   { id: 'repository-deb-downloads', path: `${O}/repositories/debian/downloads`, kinds: ['power'], walk: debDownloadsWalk, de: true },
   // An Ansible Galaxy remote's catalogue (R-ANS-047): the hits' tags and signed state, a namespace's downloads at the upstream, an opened
   // collection with its count, tags and signed state (namespaces.ts).
-  { id: 'repository-ansible-upstream', path: `${O}/repositories/galaxy/upstream`, kinds: ['power'], walk: galaxyUpstream, expected: upstreamExpected, de: true, tables: upstreamVersions },
+  { id: 'repository-ansible-upstream', path: `${O}/repositories/galaxy/upstream`, kinds: ['power'], walk: galaxyUpstream, answers: answerGalaxy, expected: upstreamExpected, de: true, tables: upstreamVersions },
   // What a package of the upstream tells before a version is stored (R-CUR-028), answered in the browser (upstream-docs.ts): the facts of
   // its newest version, its README of 300 lines (its first 24 rem, then whole), folded in a row of the search, for a reader without the
   // wiki, on a host the repository does not reach, failed and held by a rate limit; NuGet's and a Galaxy collection's, in German too.
@@ -5030,13 +5037,14 @@ export const screens: readonly Screen[] = [
     path: `${P}/repositories/npmjs/upstream`,
     kinds: ['power'],
     walk: upstreamReadmeNpmWalk,
+    answers: readmeTab('npm'),
     expected: [...upstreamExpected, ...readmeExpected],
     notices: [{ match: /Internal Server Error \(500\) to the README/, why: 'the walk answers a README that failed to render its state' }],
     de: true,
     tables: upstreamVersions,
   },
-  { id: 'repository-nuget-upstream-readme', path: `${O}/repositories/nuget-org/upstream`, kinds: ['power'], walk: upstreamReadmeNuGetWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
-  { id: 'repository-ansible-upstream-readme', path: `${O}/repositories/galaxy/upstream`, kinds: ['power'], walk: upstreamReadmeGalaxyWalk, expected: upstreamExpected, de: true, tables: upstreamVersions },
+  { id: 'repository-nuget-upstream-readme', path: `${O}/repositories/nuget-org/upstream`, kinds: ['power'], walk: upstreamReadmeNuGetWalk, answers: readmeTab('nuget'), expected: upstreamExpected, de: true, tables: upstreamVersions },
+  { id: 'repository-ansible-upstream-readme', path: `${O}/repositories/galaxy/upstream`, kinds: ['power'], walk: upstreamReadmeGalaxyWalk, answers: readmeTab('ansible'), expected: upstreamExpected, de: true, tables: upstreamVersions },
   { id: 'repository-oci-upstream-own', path: `${O}/repositories/${remoteCache.key}/upstream`, kinds: ['power', 'admin'], walk: upstreamOwnWalk, tables: upstreamVersions },
   { id: 'repository-npm-virtual', path: `${P}/repositories/npm`, kinds: all, de: true, tables: repositoryItems },
   { id: 'repository-long-key', path: `${P}/repositories/${longNpmKey}`, kinds: all },

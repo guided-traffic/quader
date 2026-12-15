@@ -2,8 +2,8 @@ import { Page, Route, expect } from '@playwright/test';
 import { Schema, answer, problem } from './answer';
 
 /**
- * The tab Upstream of a remote repository (remote-curation.md R-CUR-018) and its states. The seed keeps the remotes of public
- * registries offline (no upstream of the internet is reachable for certain), so the walks answer the catalogue, the requests, the
+ * The tab Upstream of a remote repository (remote-curation.md R-CUR-018) and its states. No render reaches an upstream of the
+ * internet (Q-UI-2149: `make ui-renders` fails a pass whose server asked one), so the walks answer the catalogue, the requests, the
  * rules and the preview in the browser with what an npm, a Debian and an OCI remote answer: a search with every state of a hit, a
  * package with thousands of versions, the requests of several people and of clients, the upstream assumed offline, the budget used up,
  * a document too large, a reader in mode `onlyAllowed` with hits withheld, an OCI upstream that offers only the lookup by name, and a
@@ -407,11 +407,11 @@ async function requery(p: Page, query: string): Promise<void> {
 export const tab = 'main quader-remote-upstream';
 
 /**
- * The tab as it opens (the seed's offline remote: the offline mode's sentence), then answered as an npm remote: a search with every
- * state of a hit and the requests set apart (a reader sees its own), a package opened to its versions, the rule list and the preview
- * of a bulk for those who decide, a lookup by name, the upstream assumed offline, the budget used up, a document too large, a search
- * without a hit, a reader in mode `onlyAllowed` with hits withheld and a lookup of a package not allowed, and a search, a level and a
- * lookup the guard kept from the upstream. The controls by their place, never their words: the German
+ * The tab as it opens (the server's answers: an npm remote asks its upstream nothing until a search or a lookup), then answered as an
+ * npm remote: a search with every state of a hit and the requests set apart (a reader sees its own), a package opened to its versions,
+ * the rule list and the preview of a bulk for those who decide, a lookup by name, the upstream assumed offline, the budget used up, a
+ * document too large, a search without a hit, a reader in mode `onlyAllowed` with hits withheld and a lookup of a package not allowed,
+ * and a search, a level and a lookup the guard kept from the upstream. The controls by their place, never their words: the German
  * pass walks the tab too (UI_RENDERS_LOCALE=de).
  */
 export async function* upstreamTabWalk(p: Page): AsyncGenerator<string> {
@@ -563,7 +563,7 @@ export const upstreamVersions = 'quader-upstream-package quader-data-table';
 
 /** The answers of the npm walk that are its states, not failures. */
 export const upstreamExpected = [
-  { match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/upstream(\/package|\/search)?(\?\S*)? answered (409|429|502|503)$/, why: 'the seed keeps public remotes offline, and the walk answers the budget, the size bound and the circuit to render their states' },
+  { match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/upstream(\/package|\/search)?(\?\S*)? answered (409|429|502|503)$/, why: 'the walk answers the budget, the size bound and the circuit to render their states' },
 ];
 
 // ---- OCI: an upstream that offers only the lookup by name ----
@@ -669,7 +669,7 @@ const hubCaps: Schema<'UpstreamCatalogue'> = {
   hosts: ['hub.docker.com'],
 };
 
-const emptyLevel: Schema<'UpstreamLevelPage'> = { levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null, unknown: null };
+export const emptyLevel: Schema<'UpstreamLevelPage'> = { levels: [], unread: [], packages: [], total: 0, nextCursor: null, done: true, note: null, withheld: null, unknown: null };
 
 const hubLevels: Record<string, Schema<'UpstreamLevelPage'>> = {
   '': emptyLevel,
@@ -918,7 +918,7 @@ async function openGuide(p: Page): Promise<void> {
 }
 
 /**
- * A Terraform remote of registry.terraform.io (the seed's, offline, answered in the browser): the links to the registry's searches of
+ * A Terraform remote of registry.terraform.io (the seed's, answered in the browser): the links to the registry's searches of
  * providers and of modules beside the sentence; the guide opened; a name the registry does not have, with the links again; a name of no
  * shape with the shapes the lookup takes; and the provider looked up by the name its page shows, which the address names as stored.
  */

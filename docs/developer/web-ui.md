@@ -476,7 +476,7 @@ run writes into a folder of its own beside `.out/ui-renders` (`-de`, `-firefox`,
 | The pictures | `.out/ui-renders/<kind>/<screen>[-<tab>]-<scheme>-<width>.png`; `<kind>` is `plain`, `power`, `admin`, `auditor` or `anonymous`, `<scheme>` `light` or `dark`, `<width>` 1440, 1024 or 390 |
 | The contact sheet | `.out/ui-renders/index.html`: the failures, the screens whose page scrolls sideways at any width and those with a region that scrolls sideways at 1024 px and wider, each with its widest element, then every screen with a row per kind and tab |
 | What each picture measured | `.out/ui-renders/report.json` (how far the content and each region scroll sideways, the `offender`: the innermost element that reaches furthest past the panel's edge, hidden ones in closed sections included), `failures.txt` |
-| The logs of what it started | `.out/ui-renders.backend.log`, `.out/ui-renders.web.log` |
+| The logs of what it started | `.out/ui-renders.backend.log` (read for requests to the internet, below), `.out/ui-renders.web.log`, `.out/ui-renders.bastion.log` |
 
 **What it does.** [deploy/ui-dev/renders.sh](../../deploy/ui-dev/renders.sh) runs `up.sh` (idempotent), then starts what is not
 running and stops only what it started: the dev server first, which builds while Quader with the sign-in provider (`serve.sh`) and
@@ -498,8 +498,9 @@ the profile's Bastion (`bastion.sh`) build and start one after the other, and it
    `seed.ts`), the Debian package `acme-agent` (two versions, an `ar` archive of `control.tar.gz` and `data.tar.gz`) and the
    Ansible collection `acme.platform` (two versions, with the `MANIFEST.json` and `FILES.json` ansible-galaxy writes). Three
    versions of `chart-render-kit` are fetched once, so the column **Last download** has times and "Never" (R-API-065). Requests
-   that meet the rate limit are sent again after its `Retry-After` (`patient`). The remotes of public registries stay empty: nothing is fetched from an
-   upstream. Four of the public registries of the project `upstream`, none of them a format's default preset, are switched on
+   that meet the rate limit are sent again after its `Retry-After` (`patient`). The remotes of public registries (`publicRemotes`, no URL:
+   the format's well-known upstream) are offline through the seed and online after it, as configured, and stay empty: no render reaches a
+   host outside this machine (below, **No render reaches the internet**). Four of the public registries of the project `upstream`, none of them a format's default preset, are switched on
    (`switchedOnRegistries`: `ghcr`, `quay`, `ubuntu`, `debian-security`), so that its page shows some on and some off beside its two
    system repositories (R-UI-192); switching on fetches nothing, and the plain user reads those four at their level Internal. The remote `platform/image-cache` has this installation as its upstream (`platform/image-source`, under the namespace `vendor`): the seed pushes an image of two platforms there and pulls through the remote one single-platform tag, one platform of an index and an index alone, so that its rows show a known size, a size of the platforms fetched so far and one that is not known (W-24, R-API-080). The malware
    verdicts ([malware.ts](../../web/e2e/renders/malware.ts)) mark every stored part of `images`, `image-cache` and `image-source` clean
@@ -512,10 +513,10 @@ the profile's Bastion (`bastion.sh`) build and start one after the other, and it
    scan waits again and the image database's source row is gone, as on an instance no `vuln-scanner-trivy` has seen, so the images read
    **No database** with the render's backend, which runs no scanner; on an instance where one had run they read a grade with no findings.
    The run gives the instance its database back: the global teardown ([renders/teardown.ts](../../web/e2e/renders/teardown.ts)) writes the
-   contact sheet and then asks `vuln-sync-trivy-db` to run once through the API as the administrator, as **Import now** does
+   contact sheet and then asks `vuln-sync-grype-db` to run once through the API as the administrator, as **Import now** does
    (R-VULN-053), so an instance that scans images (`make ui-dev-backend`) does not wait for the task's next six-hourly slot with every image
-   waiting. The task revalidates the tag of `upstream/scanner-trivy` and records the layer the repository still holds. A job of CI (`CI`
-   set) skips it: its profile ends with the job. **Grades** ([advisories.ts](../../web/e2e/renders/advisories.ts), R-VULN-038): the profile's OSV
+   waiting. The task reads Grype's listing again and records the archive `upstream/scanner-grype` still holds. A job of CI (`CI` set) and
+   a run that started its backend skip it: that backend ends with the run, and the next one with scanners fetches the database at its start. **Grades** ([advisories.ts](../../web/e2e/renders/advisories.ts), R-VULN-038): the profile's OSV
    source reads npm advisories from the generic repository `platform/advisory-mirror` instead of the network (`mode: repository`
    in `up.sh`, R-VULN-005); the seed uploads an archive of its own `DEMO-…` records there that affect the packages it vendors into
    `web-frontend/npm-vendor` (`matchPublicAdvisories: always`), runs `vuln-sync-osv` and waits until `image-convert-tools@4.0.1`
@@ -619,6 +620,23 @@ the profile's Bastion (`bastion.sh`) build and start one after the other, and it
    are not reopened from the browser's memory (Q-UI-967), unless the walk sets `KEEP_OPEN` for its next load
    (`file-details-remembered`). A screen whose lists keep the form of a table from 1,024 px on whatever they hold names them in
    `tables` (a selector inside `main`; the signatures' screens, Q-UI-969; the audit log, the findings, the malware finds, the rules of the download limits and a version's files, Q-UI-997 to Q-UI-1002): one that stands as blocks there is the finding `stacked` (every format's table of versions, `versionList`, H-2173; `package-nuget-widest-row` with the widest German row; every list of packages, `packageList`, `repositoryItems` of [descriptions.ts](../../web/e2e/renders/descriptions.ts) and the search's `searchHits`, Q-UI-1702). An allowed finding may carry a bound (`atMost`, the most px its measurement may say): the exemption of a code block ends at 4,000 px, so a block of a value no page should print whole fails its screen (Q-UI-995).
+
+   **No render reaches the internet** ([Q-UI-2149](../spec/api-and-ui.md#q-ui-2149--no-render-reaches-the-internet-and-a-pass-whose-quader-asked-a-host-outside-the-machine-fails)).
+   A public remote is online after the seed, so a call of its tab Upstream that no walk answers went to the public registry, and the
+   screen failed only when that registry was slow (`repository-ansible-upstream-readme`, a 504 after 36 s). Once the screens are rendered,
+   `renders.sh` reads the log of the quader it started for upstream requests (`upstream request completed`) to a host other than
+   loopback or `localhost` and fails the pass on one, naming the request and the API call that asked it
+   ([render-egress.mjs](../../web/scripts/render-egress.mjs)). A walk answers such a call in the browser; a screen whose first load
+   already asks the upstream names its answers in `answers` of `screens.ts`, which are routed before every load. A backend the run found
+   running is not read.
+
+   | What asked the internet (full pass of 2026-12-15) | Answered by |
+   |---|---|
+   | `galaxy`'s tab Upstream: its first level, Galaxy's namespaces, as it opens and in the README walk | `readmeTab('ansible')`, `answerGalaxy` as `answers`; `upstream/levels` in the README walks |
+   | `nuget-org`'s tab Upstream: its capabilities, nuget.org's service index, as it opens | `readmeTab('nuget')` as `answers` |
+   | An image's dry-run copy into `base-images`, which shares `containers` with the Docker Hub remote (R-REPO-048) | the walk copies into `image-source` |
+   | The teardown's run of `vuln-sync-grype-db` | skipped for a backend the run started |
+
 5. **The layout checks** ([renders/layout.ts](../../web/e2e/renders/layout.ts), R-UI-170 to R-UI-176,
    [Q-UI-682](../spec/api-and-ui.md#q-ui-682--the-render-run-measures-the-layout-in-the-page-and-a-finding-fails-the-screen)) measure each
    picture's page once (one `page.evaluate`, in the light scheme: the dark one has the same layout; `contrast` in both). A finding is a line

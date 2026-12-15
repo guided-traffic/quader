@@ -11,11 +11,13 @@ import sheet from './sheet';
  * waited (the owner's instance 1 twice on 2026-11-27, R-VULN-053). The run asks the task once through the API as the administrator,
  * as **Import now** does; it does not wait for it. The task reads Grype's listing again and records the archive `upstream/scanner-grype` still
  * holds, so it fetches the archive only when the repository lost it or a newer one is published (R-VULN-057). A job of CI (`CI` set) renders against a profile of its
- * own that ends with the job, and asks nothing of the publisher.
+ * own that ends with the job, and asks nothing of the publisher. Nor does a run that started its backend (`UI_RENDERS_OWN_BACKEND`, renders.sh):
+ * that backend ends with the run, the next one with scanners fetches the database at its start (scanners.sh), and the request to Grype's
+ * publisher would fail the run's check that no render reaches the internet (Q-UI-2149).
  */
 export default async function teardown(): Promise<void> {
   sheet();
-  if (process.env['CI'] || !existsSync(authFile('admin'))) return;
+  if (process.env['CI'] || process.env['UI_RENDERS_OWN_BACKEND'] === '1' || !existsSync(authFile('admin'))) return;
   const ctx = await request.newContext({ baseURL: edge, ignoreHTTPSErrors: true, storageState: authFile('admin') });
   try {
     const api = await Api.of(ctx, edge);

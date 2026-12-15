@@ -154,7 +154,7 @@ What CI produces, by tier:
 |---|---|---|---|
 | Go unit | `go test -json` | `make test` | `test-unit` |
 | Angular unit (Vitest) | JUnit, `.out/test-web.xml` | `ng test` through the reporters in [angular.json](../../web/angular.json) | `test-web` |
-| Angular lint rules (R-UI-046) and the render selection | JUnit, `.out/test-web-lint.xml` | `npm run test:lint` ([lint-rules.test.mjs](../../web/scripts/lint-rules.test.mjs), [render-selection.test.mjs](../../web/scripts/render-selection.test.mjs), `node --test`) | `test-web` |
+| Angular lint rules (R-UI-046), the render selection and the renders' egress check | JUnit, `.out/test-web-lint.xml` | `npm run test:lint` ([lint-rules.test.mjs](../../web/scripts/lint-rules.test.mjs), [render-selection.test.mjs](../../web/scripts/render-selection.test.mjs), [render-egress.test.mjs](../../web/scripts/render-egress.test.mjs), `node --test`) | `test-web` |
 | Layout checks without the stack: the fixtures and the dialog states | JUnit, `.out/test-ui-layout.xml`, `.out/test-ui-states.xml`, `.out/test-ui-states-de.xml` (the German pass) | `make ui-layout-test` ([playwright.layout.config.ts](../../web/e2e/playwright.layout.config.ts)), `make ui-states` (the target `states` of [angular.json](../../web/angular.json)) | `test-ui-layout` |
 | Chart and promtool | `go test -json` | `make chart-test` | `test-chart` |
 | Integration | `go test -json` | `make test-integration` | `test-integration-a`, `-b`, `-c`, `-d` |

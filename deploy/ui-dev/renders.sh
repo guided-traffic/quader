@@ -17,6 +17,7 @@
 # out, which the job ui-layout-fixtures runs once for all parts (make ui-layout-test), and keeps the pictures of the other parts, so
 # that the parts run one after the other fill one contact sheet.
 # A grep chosen by hand (--grep, in English) compares the docs shots the change reaches besides its screens; UI_RENDERS_SHOTS=0 does not.
+# A pass whose own quader asked a host outside this machine fails once its screens are rendered (Q-UI-2149, web/scripts/render-egress.mjs).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -95,10 +96,14 @@ fi
 # A backend the run starts runs no scanner (Q-ARCH-1064): the screens' scanner replicas are rows the seed writes, and no render fetches
 # the analyser's database. UI_SCANNERS=1 starts them for a walk that needs them.
 export UI_SCANNERS="${UI_SCANNERS:-0}"
+export UI_RENDERS_OWN_BACKEND=0
 if ! curl -skf -o /dev/null "https://127.0.0.1:$UI_OPS_PORT/readyz"; then
   echo "ui-renders: starting quader and the sign-in provider (log: $backend_log)"
   deploy/ui-dev/serve.sh > "$backend_log" 2>&1 &
   started+=("$!")
+  # Its log is read for requests to the internet once the screens are rendered (below), and the teardown leaves the image database to the
+  # next backend with scanners, which fetches it at its start (teardown.ts).
+  export UI_RENDERS_OWN_BACKEND=1
   wait_for quader 600 "https://127.0.0.1:$UI_OPS_PORT/readyz" "$backend_log" "$!"
 fi
 
@@ -146,4 +151,12 @@ fi
 cd web
 # Without arguments every screen is rendered into an empty folder; with --grep, and in a part, the other pictures stay.
 if [ "$#" -eq 0 ] && [ -z "$shard" ] && [ "$docs_shots" != 1 ]; then export UI_RENDERS_CLEAN=1; fi
-npx playwright test -c e2e/playwright.renders.config.ts "$@"
+status=0
+npx playwright test -c e2e/playwright.renders.config.ts "$@" || status=$?
+# No render reaches the internet (Q-UI-2149): every walk answers an upstream's calls in the browser, and a call it forgot went to the
+# public registry and failed only when that was slow. The log of the quader this run started is read for a request to a host outside this
+# machine; one fails the pass and names the call of the screen that asked it. A backend the run found running is not read.
+if [ "${UI_RENDERS_OWN_BACKEND:-}" = 1 ]; then
+  node scripts/render-egress.mjs "$backend_log" || status=1
+fi
+exit "$status"

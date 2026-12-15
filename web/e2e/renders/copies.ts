@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { otherProject, remoteSource } from './seed';
 
 /*
  * The copy and move dialog (R-UI-013, Q-UI-515, Q-UI-2077): a folder's menu with Copy to… and Move to…, the dialog with its target
@@ -67,13 +68,18 @@ export async function* versionCopy(page: Page): AsyncGenerator<string> {
   await page.keyboard.press('Escape');
 }
 
-/** An image's Copy to…, whose format renames (OCI's copier): Advanced opened with the name and the tag in the target, and the dry run. */
+/**
+ * An image's Copy to…, whose format renames (OCI's copier): Advanced opened with the name and the tag in the target, and the dry run. The
+ * target is `image-source`, which no virtual repository shares with a remote: the first one offered, `base-images`, shares `containers`
+ * with the Docker Hub remote, so the dry run asked Docker Hub whether it serves the name (R-REPO-048) and showed its refusal (Q-UI-2149).
+ */
 export async function* imageCopy(page: Page): AsyncGenerator<string> {
   const acts = page.locator('main [data-testid="version-acts"]');
   await expect(acts).toBeVisible();
   await acts.click();
   await page.locator('.cdk-overlay-container [data-testid="version-copy"]').click();
   await dialogReady(page);
+  await dialog(page).locator('#copy-target').selectOption(`${otherProject}/${remoteSource.key}`);
   await dialog(page).locator('quader-disclosure.advanced button').first().click();
   await expect(dialog(page).locator('#copy-version')).toBeVisible();
   yield 'advanced';

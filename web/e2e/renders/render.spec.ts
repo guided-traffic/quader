@@ -107,6 +107,7 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
         for (width of [...widths.filter((w) => !screen.only || screen.only.includes(w)), ...(screen.widths ?? [])]) {
           await page.setViewportSize({ width, height: heightOf(width) });
           await page.emulateMedia({ colorScheme: 'light' });
+          if (screen.answers) await screen.answers(page);
           const t0 = Date.now();
           await page.goto(screen.path);
           debug(`goto: ${Date.now() - t0} ms`);

@@ -655,7 +655,10 @@ async function setAvailability(admin: Api, r: RepoSeed, mode: 'online' | 'offlin
   await expectStatus(res, [200], `${r.project}/${r.key} ${mode}`);
 }
 
-/** Puts the public registries' remotes online once nothing of the seed publishes any more: the screens show them as configured. */
+/**
+ * Puts the public registries' remotes online once nothing of the seed publishes any more: the screens show them as configured. A call a
+ * screen makes of their upstream is answered in the browser, and the pass fails when its server asked a public registry (Q-UI-2149).
+ */
 export async function publicRemotesOnline(admin: Api): Promise<void> {
   for (const r of publicRemotes) await setAvailability(admin, r, 'online');
 }

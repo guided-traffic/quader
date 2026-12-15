@@ -440,7 +440,8 @@ function galaxyVersions(): Schema<'UpstreamVersion'>[] {
   }));
 }
 
-async function answerGalaxy(page: Page): Promise<void> {
+/** The calls of an Ansible Galaxy remote's tab Upstream; also before each load of its screen, which asks Galaxy's namespaces as it opens (Q-UI-2149). */
+export async function answerGalaxy(page: Page): Promise<void> {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await page.route(capsUrl, (r) =>
     answer<'UpstreamCatalogue'>(r, {

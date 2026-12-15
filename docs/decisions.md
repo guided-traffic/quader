@@ -18445,10 +18445,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1068 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1069 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1068 questions</summary>
+<summary>Q-UI: 1069 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19519,6 +19519,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2145](spec/api-and-ui.md#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form) | A column of stamps holds the widest stamp of the reader's form | Decided by the development agent on 2026-12-15 (SW-33) | (a) A column whose cells start with a stamp holds the widest stamp of the reader's form and language, today's or a day's, measured in its cells' font | — |
 | [Q-UI-2147](spec/api-and-ui.md#q-ui-2147--the-render-check-contrast-measures-every-text-and-icon-against-what-it-is-painted-on-in-both-schemes) | The render check contrast measures every text and icon against what it is painted on, in both schemes | Decided by the development agent on 2026-12-15 | (a) A check of the renders: every visible text and icon glyph against its ancestors' fills composited, 4.5:1 (3:1 for large text and icons), in the light and the dark picture | — |
 | [Q-UI-2148](spec/api-and-ui.md#q-ui-2148--a-remotes-yank-is-said-to-be-its-upstreams-by-the-arrival-of-the-version) | A remote's yank is said to be its upstream's by the arrival of the version | Decided by the development agent on 2026-12-15 (SW-30) | (a) The banner says **Yanked upstream.** where the version's details arrived by `fetch`; every mark stays **Yanked** | [ADR-595](#adr-595--a-pypi-remote-records-its-upstreams-yank-on-its-version-rows-at-each-fill) |
+| [Q-UI-2149](spec/api-and-ui.md#q-ui-2149--no-render-reaches-the-internet-and-a-pass-whose-quader-asked-a-host-outside-the-machine-fails) | No render reaches the internet, and a pass whose quader asked a host outside the machine fails | Decided by the development agent on 2026-12-15 (SW-37) | (a) After the screens, read the log of the quader the run started and fail on an upstream request to a host other than loopback or `localhost`, naming the request and the API call whose trace asked it | — |
 | [Q-UI-2151](spec/api-and-ui.md#q-ui-2151--an-ollama-rules-unit-is-a-models-tag) | An Ollama rule's unit is a model's tag | Decided by the development agent on 2026-12-15 (SW-35) | (a) A unit of its own, a model's tag: "Model" and "Tag", "tags", "all but the newest tag of each model", "The newest tag of its model" | — |
 
 </details>

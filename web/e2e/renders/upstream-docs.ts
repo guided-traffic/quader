@@ -1,11 +1,11 @@
 import { Page, Route, expect } from '@playwright/test';
 import { Schema, answer as respond, problem } from './answer';
-import { capsUrl, open, packageUrl, searchUrl, tab } from './upstream';
+import { capsUrl, emptyLevel, levelsUrl, open, packageUrl, searchUrl, tab } from './upstream';
 
 /*
  * What a package of the upstream tells before a version of it is stored (W-30, G2: remote-curation.md R-CUR-028): the facts of its newest
- * version, its README read through and its dependencies, for an npm, a NuGet and an Ansible Galaxy remote. The seed keeps the remotes of
- * public registries offline, so the walks answer the catalogue in the browser with what the server answers: a README of 300 lines with
+ * version, its README read through and its dependencies, for an npm, a NuGet and an Ansible Galaxy remote. No render reaches a public
+ * registry (Q-UI-2149), so the walks answer every call of the catalogue in the browser with what the server answers: a README of 300 lines with
  * tables, code, headings and three external images shown as links (the server's renderer makes them links, R-UI-008), the README folded
  * in a row of the search, a reader who may not read the wiki, a README on a host the repository does not reach, a README that failed and
  * a rate limit that holds. The controls by their place, never their words: the German pass walks these screens too.
@@ -94,10 +94,23 @@ interface Answers {
   readonly keywords?: readonly string[];
 }
 
+/**
+ * The calls of the tab as it opens: the caps, the upstream's first level (the caps name one, a scope or a namespace; the screens show
+ * none) and the requests. Routed before every load of the screens too (`answers` of screens.ts): opened from the server, a NuGet
+ * remote's caps read nuget.org's service index and a Galaxy remote's first level Galaxy's namespaces, and a slow Galaxy failed the
+ * screen with 504 (Q-UI-2149).
+ */
+export function readmeTab(format: Answers['format']): (p: Page) => Promise<void> {
+  return async (p) => {
+    await p.route(capsUrl, (r) => respond<'UpstreamCatalogue'>(r, caps(format)));
+    await p.route(levelsUrl, (r) => respond<'UpstreamLevelPage'>(r, emptyLevel));
+    await p.route(requestsUrl, (r) => respond<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  };
+}
+
 async function answer(p: Page, a: Answers): Promise<void> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
-  await p.route(capsUrl, (r) => respond<'UpstreamCatalogue'>(r, caps(a.format)));
-  await p.route(requestsUrl, (r) => respond<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await readmeTab(a.format)(p);
   await p.route(verdictsUrl, (r) => respond<'UpstreamVulnerabilities'>(r, { notCovered: a.format !== 'npm', versions: [] }));
   await p.route(searchUrl, (r) =>
     respond<'UpstreamSearchPage'>(r, {

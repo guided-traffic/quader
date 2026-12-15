@@ -41104,6 +41104,34 @@ selected (storage.md R-STOR-039).
 
 **Choice:** (a). The heading of the marks stays "Versions scheduled for deletion", as for an image's tags.
 
+### Q-UI-2149 · No render reaches the internet, and a pass whose quader asked a host outside the machine fails
+
+Status: **Decided by the development agent** on 2026-12-15 (SW-37) — selected from the options below; it stands until the owner objects.
+Built: [render-egress.mjs](../../web/scripts/render-egress.mjs), run by [renders.sh](../../deploy/ui-dev/renders.sh) over the log of
+the quader it started; `answers` of [screens.ts](../../web/e2e/renders/screens.ts), routed before every load of a screen; `upstream/levels`
+answered by the README walks ([upstream-docs.ts](../../web/e2e/renders/upstream-docs.ts)); node tests of
+[render-egress.test.mjs](../../web/scripts/render-egress.test.mjs) (`make web-test`). Elsewhere:
+[web-ui.md](../developer/web-ui.md#renders-of-every-screen).
+
+Context: the render seed puts the remotes of public registries online at its end. The README walk of the Galaxy remote answered the
+catalogue in the browser but not `upstream/levels`, so the server asked galaxy.ansible.com, and a slow Galaxy failed
+`repository-ansible-upstream-readme` with 504 after 36 s (CI run 49431791936, and chain 20's local gate). A full pass found three more:
+the first load of the Galaxy and the NuGet remote's tab Upstream (Galaxy's namespaces, nuget.org's service index) and an image's dry-run
+copy into a repository that shares a virtual repository with the Docker Hub remote (R-REPO-048).
+
+| Option | For | Against |
+|---|---|---|
+| (a) After the screens, read the log of the quader the run started and fail on an upstream request to a host other than loopback or `localhost`, naming the request and the API call whose trace asked it (chosen) | Holds whatever a screen tolerates; milliseconds; the same failure on every run, not only when a registry is slow; a fixture log proves it | Reports after the pass, not in the screen; a backend the run found running is not read |
+| (b) Start the render backend with an egress rule that refuses every address but loopback (`address_policy.deny_cidrs` of every address) | A leak fails at once | It fails as 502 `egress_denied`, which `upstreamExpected` tolerates for `upstream/package` and `upstream/search`: such a leak passes unseen; a call in the background fails silently |
+| (c) Keep the public remotes offline after the seed | Nothing to check | The settings and the tab show them offline, unlike the configuration a person makes; a new screen can still reach an online remote of another kind |
+
+**Choice:** (a). **Rationale:** the check reads what the server did, so no screen's list of expected answers can hide a leak, and a leak
+fails every run instead of the one in which the registry is slow. Once no screen asks the internet, (b) would change no picture: the
+remotes' connection state is read from requests that no longer happen; it was not taken because it holds less, not because it shows
+something else. Measured on the development machine on 2026-12-15: the check reads the full pass's backend log of 139 MB (11 requests found) in 0.5 s.
+
+**Applied in the spec:** none (development tooling).
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search
