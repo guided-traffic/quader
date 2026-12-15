@@ -671,9 +671,20 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    external-marking group). **How a slot is filled:** the sweep's packages in its table's order, each once the package its row names
    has landed; two packages that own the same files never at once. SW-1, SW-2, SW-3, SW-12, SW-14, SW-22 and SW-23 landed on
    2026-12-14, SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 on 2026-12-15, then SW-7, SW-17, SW-18, SW-20,
-   SW-21 and SW-25, then SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34; in work: SW-35, SW-37, SW-39; then
-   SW-31, SW-36, SW-38, SW-29 (a measurement, on a quieter host), and SW-15 and SW-16 last (they write down what the others leave).
-   SW-19: a cleanup rule on a remote OCI repository removes cached tags by its selectors as the cache's own eviction does
+   SW-21 and SW-25, then SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34, then SW-31, SW-35 to SW-39 and
+   SW-41; built and landing with the next chain: SW-16, SW-29 and SW-42 to SW-45; in work: SW-15 (it writes down what the others
+   leave), SW-40, SW-46 and SW-47. SW-41: the vulnerability findings lists leave out what a request's examination found for a reader who may not
+   decide, and a refused examination is stored as a code the deciders' tab says in their language (migration 00279; Q-VULN-374,
+   Q-CUR-284, Q-UI-2154; H-3701 narrowed). SW-35: a cleanup rule on a remote Ollama repository removes cached model tags as one on OCI does (Q-OLL-64), the
+   scheduled-deletion figure counts a marked cached tag's manifest (Q-STOR-802, H-3691 closed), and a cleanup table's sizes and
+   counts stand at the end of their column. SW-36: `make versions-check` refuses a dev-profile chart whose images are another
+   release (cert-manager, internal-secrets-operator, HAProxy Ingress, Envoy Gateway), each in one Renovate group, and an amd64-only
+   operator image keeps its amd64 manifest's digest (Q-ARCH-1291, H-3703). SW-37: no render asks a public registry, and a pass whose
+   server did fails (`web/scripts/render-egress.mjs`, Q-UI-2149). SW-38: a NuGet version's licence never links NuGet's deprecation
+   notice, which had hidden the link to its licence file (Q-NUGET-196, H-3704). SW-39: what a request's examination found is shown
+   to the deciders alone; the asker reads **Waiting for a decision** (Q-CUR-283, H-3700 closed, H-3701). SW-31: a package's file
+   shows its version's scheduled deletion, and **Keep** and the rule's link are offered where the mark deletes (Q-STOR-803,
+   Q-UI-2153, H-3689 closed). SW-19: a cleanup rule on a remote OCI repository removes cached tags by its selectors as the cache's own eviction does
    (migration 00278; Q-OCI-342, Q-OCI-343), and a cached tag shows its manifest's properties (H-2577, H-2811 closed). SW-24: a
    replica a restore displaced writes nothing to the object stores (Q-BAK-137, H-3671 closed); an overwrite is journaled with what it
    replaced, and a removal's journal keeps each version whole (Q-STOR-800; H-3672 narrowed). SW-34: a move journals its source's
@@ -781,6 +792,26 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
+- **What SW-31, SW-35 to SW-39 and SW-41 left** (their builders, 2026-12-15); the follow-ups are SW-40, SW-42 and SW-43 of
+  [sweep-plan.md](plans/sweep-plan.md):
+  - For the owner to know: H-3704, a NuGet client reading the registration or the search of a version whose licence file is outside
+    its limits, or not yet checked, gets the deprecation notice as `licenseUrl`, as the package was packed; the protocol asks nothing
+    of the value and leaving it out would change what clients read, so it stays until he says otherwise. H-3701: the asker's own
+    usage and a client's `malware_found` still answer one guess per request about its examination (recorded, accepted).
+  - H-3701 gained a row SW-41 read in the code and did not test: the packages list sorted by grade uses a grade stored for the
+    newest version, an examined one included, so a package whose stored grade names a withheld version sorts as ungraded; closing
+    it would grade per caller at every read, so it stays recorded. A pattern grant's reader of a remote pays one more transaction a
+    page (`TestR_VULN_028`, 228 ms median, not measured before).
+  - A render pass's sheet counts the failures of earlier passes in its folder, and the Bastion handover's docs shot failed once in
+    a full English pass (SW-43).
+  - The tab Upstream links a NuGet upstream's `licenseUrl` without SW-38's check, and a package page offers a README tab for a
+    package without one (SW-42).
+  - Three more tables may not end-align their numbers with their header, the cleanup's **Delete scheduled versions now** says
+    versions where the unit is a tag or a file, and `all-repositories-upstream` is cramped for an administrator (SW-40).
+  - Upstream releases wait for their Renovate groups (the secret generator 1.6.21, HAProxy Ingress 0.16.4, Envoy Gateway v1.10.1);
+    their chart's SHA-256 pin needs a hand edit in those pull requests. An OCI item with a version id shows its version's mark,
+    which assumes it goes with the version (SW-31, not checked against the execution).
+
 - **What SW-19, SW-24, SW-26, SW-27, SW-28, SW-30, SW-32, SW-33 and SW-34 left** (their builders, 2026-12-15); the follow-ups are
   SW-35 to SW-39 of [sweep-plan.md](plans/sweep-plan.md):
   - For the owner to know, decided by the development agent: with `examineOnRequest` on (the default) a reader's ask still
@@ -908,6 +939,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Chain 26's gate (988e032a8, 2026-12-15):** one English render, `admin-audit-event`, saw every call answer `503` while the
+  lander ran two integration areas beside the renders; alone it passed. The German pass's index counted three failures of chain
+  24's pass, screens this pass did not render: a pass's report keeps the entries of earlier passes in its folder.
+- **Chain 25's run (209f206f8, 2026-12-15):** three jobs failed on tests the gate's areas did not hold: `integration (shard a)`,
+  the restore test's lists without SW-17's EPSS tables and source; `integration (shard c)`, `debkeys` expecting `405` where SW-18
+  answers `400` for a remote; `e2e (access-long)`, the tab Upstream's journey asking for a version a reader no longer sees
+  (SW-20). The lander's commit c7579edff fixed all three; `vulnrestore` and `debkeys` passed locally, the journey runs in CI.
+  Release v0.305.0's image build failed when proxy.golang.org closed a connection during `go mod download`; its rerun passed
+  and the owner's installation runs 0.305.0. The image build now tries the download three times (988e032a8).
 - **Chain 25's gate (209f206f8, 2026-12-15):** only `internal/manual`: the npm page reached 1,502 words of its 1,500, from two
   packages' sentences; one was shortened before the push.
 - **Chain 24's run (f9bc63e76, 2026-12-15):** only part 2 of 6 of the screens failed: `repository-ansible-upstream-readme` as power
