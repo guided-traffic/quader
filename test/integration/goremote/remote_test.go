@@ -34,7 +34,7 @@ func TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream(t *testing.T)
 	catalogueRepos(e)
 	e.start()
 
-	t.Run("the list twice is asked once", func(t *testing.T) {
+	t.Run("R-GO-011 the list twice is asked once", func(t *testing.T) {
 		for range 2 {
 			if a := e.get("go-remote", gostub.Hello+"/@v/list"); a.Status != http.StatusOK || string(a.Body) != "v1.0.0\nv1.1.0\n" {
 				t.Fatalf("the list: %d %q", a.Status, a.Body)
@@ -81,7 +81,7 @@ func TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream(t *testing.T)
 		}
 	})
 
-	t.Run("an absence is remembered, a 410 is one and a 500 is none", func(t *testing.T) {
+	t.Run("R-GO-011 an absence is remembered, a 410 is one and a 500 is none", func(t *testing.T) {
 		const absent = "gostub.example/pub/absent"
 		for range 2 {
 			want(t, e.get("go-remote", absent+"/@v/list"), http.StatusNotFound, "not_found")
@@ -93,7 +93,7 @@ func TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream(t *testing.T)
 		want(t, e.get("go-remote", gostub.Broken+"/@v/list"), http.StatusBadGateway, "upstream")
 	})
 
-	t.Run("the .info of a query is passed through and kept", func(t *testing.T) {
+	t.Run("R-GO-011 the .info of a query is passed through and kept", func(t *testing.T) {
 		for range 2 {
 			if a := e.get("go-remote", gostub.Hello+"/@v/master.info"); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"Version":"v1.0.0"`) {
 				t.Fatalf("master.info: %d %q", a.Status, a.Body)
@@ -104,7 +104,7 @@ func TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream(t *testing.T)
 		}
 	})
 
-	t.Run("a rule that holds v1.1.0 back leaves it out of the list and of @latest", func(t *testing.T) {
+	t.Run("R-GO-011 a rule that holds v1.1.0 back leaves it out of the list and of @latest", func(t *testing.T) {
 		if a := e.get("go-ruled", gostub.Hello+"/@v/list"); a.Status != http.StatusOK || string(a.Body) != "v1.0.0\n" {
 			t.Errorf("the list: %d %q, want v1.0.0 alone", a.Status, a.Body)
 		}

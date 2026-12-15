@@ -677,7 +677,7 @@ test('R-UI-223 the rule holds the files below src/app/views/ only, and not their
   assert.deepEqual(viewFindings('src/app/views/packages/probe.spec.ts', t, () => null), []);
 });
 
-test('R-UI-228 the Bastion bundle check names the client, the session, a screen and a dialog that put bytes into the build', () => {
+test('R-UI-228 R-BAS-119 the Bastion bundle check names the client, the session, a screen and a dialog that put bytes into the build', () => {
   const output = (inputs) => ({ outputs: { 'chunk-A.js': { inputs } } });
   const used = (...paths) => Object.fromEntries(paths.map((p) => [p, { bytesInOutput: 10 }]));
   const meta = output({

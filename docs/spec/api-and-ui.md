@@ -12856,7 +12856,7 @@ Acceptance criteria:
   page of versions without the view's filters, a README the catalogue lacks as none, what it holds no document for as `404` without a
   request; a version's set-up found by the package's catalogue ID; a failed read with its status, code and call; the format table names
   every format as the main installation's fakes do.
-- Unit (`lint-rules.test.mjs`, milliseconds): `R-UI-228 the Bastion bundle check names the client, the session, a screen and a dialog
+- Unit (`lint-rules.test.mjs`, milliseconds): `R-UI-228 R-BAS-119 the Bastion bundle check names the client, the session, a screen and a dialog
   that put bytes into the build`.
 - The specs of every package screen of the main installation pass unchanged (2,408 tests, measured 2026-11-26).
 

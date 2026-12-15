@@ -320,12 +320,12 @@ func signedChart(t testing.TB, name, version, source string) (archive, prov, key
 	return archive, prov, public
 }
 
-// TestR_HELM_019_HelmAndThePushPlugin is the three cases of R-HELM-024 and what helm prints on Quader's 403 and 503, each case in a home of
-// its own on one installation.
+// TestR_HELM_019_R_HELM_024_HelmAndThePushPlugin is the three cases of R-HELM-024 and what helm prints on Quader's 403 and 503, each case
+// in a home of its own on one installation.
 //
 // e2e, set helm: the installation (four repositories, two tokens) and three cases of a few helm commands each, about 20 s; the data are the
 // stub's three charts of about 400 bytes and three charts of the same size and one `.prov` of about 600 bytes built here.
-func TestR_HELM_019_HelmAndThePushPlugin(t *testing.T) {
+func TestR_HELM_019_R_HELM_024_HelmAndThePushPlugin(t *testing.T) {
 	e := newHelmEnv(t)
 
 	t.Run("R-HELM-009 R-HELM-019 R-HELM-023 helm cm-push, curl, search, pull --verify, verify and template against a local repository", func(t *testing.T) {

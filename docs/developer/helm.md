@@ -209,7 +209,7 @@ All three cascade with their repository and are purged with a retired one (`upst
 | Test | Tier, data | Seconds |
 |---|---|---|
 | `TestR_HELM_001_Conformance`, `FuzzR_ARCH_028_Match` | kit over the in-memory twin of the port ([mem_test.go](../../internal/formats/helm/mem_test.go)); archives of about 260 bytes built in the test, `.prov` files signed with an Ed25519 key made once; check 11 over five versions and six ranges | 0.09 |
-| `TestR_HELM_006_*`, `TestR_HELM_009_*` to `TestR_HELM_012_*`, `TestR_HELM_023_AProvenanceFile` of `helm` | unit, the same archives and `.prov` files | under 0.01 each |
+| `TestR_HELM_006_*`, `TestR_HELM_009_*` to `TestR_HELM_012_*`, `TestR_HELM_023_R_HELM_008_AProvenanceFile` of `helm` | unit, the same archives and `.prov` files | under 0.01 each |
 | `TestR_HELM_023_*` of `chartarchive` | unit, signed texts of a few lines, one key per case | under 0.01 |
 | `TestR_HELM_012_AVersionIsDeprecated…`, `TestR_HELM_021_*` of `helm` | unit over the twin's facts ([facts_mem_test.go](../../internal/formats/helm/facts_mem_test.go)); archives of about 900 bytes | under 0.01 each |
 | `TestR_HELM_022_*` of `chartarchive` and `formatdata/helm` | unit, annotation and `Chart.yaml` texts of a few lines | under 0.01 each |
@@ -220,7 +220,7 @@ All three cascade with their repository and are purged with a retired one (`upst
 | `TestR_HELM_005_*`, `TestR_OCI_042_*` of `chartarchive` | unit, archives of 110 to 340 bytes built in the test (the cases at a bound inflate to 64 to 128 KiB) | under 0.01 (0.1 package, 1.3 with the race detector) |
 | `TestR_HELM_006_*` | unit, the golden [index.yaml](../../internal/formats/helm/index/testdata/index.yaml) of three charts (3 KiB), its strict decode into a copy of Helm's types, the writer's allocations | 0.01 |
 | `TestR_HELM_009_TheChartRepositoryAPI`, `TestR_HELM_010_AVersionIsPublishedOnce` of [helmlocal](../../test/integration/helmlocal/) | integration, one installation each, about 25 requests with archives of about 250 bytes | 1.0 and 1.1 |
-| `TestR_HELM_006_TheIndexOfALocalRepository` of helmlocal | integration, a second replica, about ten requests | 3.9 |
+| `TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository` of helmlocal | integration, a second replica, about ten requests | 3.9 |
 | `TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified` of helmlocal | integration, a worker replica, the fixture of [testdata/](../../test/integration/helmlocal/testdata/): an archive of 211 bytes, its `.prov` of 556 bytes, the public key | 1.4 |
 | `TestR_HELM_012_ACopy…`, `TestR_HELM_012_ACopiedProvenance…` of `helm` ([copy_test.go](../../internal/formats/helm/copy_test.go)); the kit's check 31 | unit over the twin, keyed by repository: two repositories on one port, signed archives of about 260 bytes | under 0.01 each |
 | `TestR_HELM_012_ACopiedChartKeepsItsDigestItsProvenanceAndItsDeprecation` of helmlocal | integration, one installation, two local repositories, the signed fixture and one archive of about 250 bytes, about ten requests: the copy's SQL and the deprecation it carries | 2.7 |
@@ -253,7 +253,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [test/e2e/helm_test.go](../../test/e2e/helm_test.go) | `TestR_HELM_019_HelmAndThePushPlugin`: the installation, a helm home per case, the signed chart made in the test, the four cases |
+| [test/e2e/helm_test.go](../../test/e2e/helm_test.go) | `TestR_HELM_019_R_HELM_024_HelmAndThePushPlugin`: the installation, a helm home per case, the signed chart made in the test, the four cases |
 | [deploy/dev/helmstub.yaml](../../deploy/dev/helmstub.yaml) | The stub in the cluster: two Services on 443, one certificate, the control token's Secret |
 | [Makefile](../../Makefile) `helm-push`, `helm-stub-image` | The plugin of `HELM_PUSH_VERSION` into `.bin/helm-push-<pin>/cm-push` with its Helm 4 manifest, checked against the release's checksums; the stub's image |
 

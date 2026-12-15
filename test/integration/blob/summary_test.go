@@ -76,7 +76,7 @@ func TestR_STOR_028_TheSummaryAndTheConnectionsAgainstTheDatabase(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	t.Run("R-STOR-028 the installation's figures count live blobs, the unfolded deltas, the trash, what awaits collection and the damaged blobs", func(t *testing.T) {
+	t.Run("R-STOR-028 R-OPS-023 the installation's figures count live blobs, the unfolded deltas, the trash, what awaits collection and the damaged blobs", func(t *testing.T) {
 		if s.Blobs != (summary.Blobs{Count: 5, Bytes: 1500}) || s.Logical != (summary.Logical{Files: 2, Bytes: 300}) || s.Trash != (summary.Trash{Items: 1, Bytes: 300}) ||
 			s.PendingCollection != (summary.Pending{Blobs: 2, Bytes: 450}) || s.Damaged != (summary.Damaged{Corrupt: 1}) || s.DeduplicationRatio != 5 {
 			t.Errorf("summary = %+v", s)

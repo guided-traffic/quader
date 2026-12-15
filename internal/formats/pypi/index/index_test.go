@@ -113,9 +113,9 @@ func TestR_PYPI_006_PagesMatchTheirGoldenForms(t *testing.T) {
 	}
 }
 
-// TestR_PYPI_007_AFilesEntry: an entry with every fact, one without core metadata, a yanked one without a reason and an escaped
+// TestR_PYPI_007_R_PYPI_022_AFilesEntry: an entry with every fact, one without core metadata, a yanked one without a reason and an escaped
 // Requires-Python, each in both forms.
-func TestR_PYPI_007_AFilesEntry(t *testing.T) {
+func TestR_PYPI_007_R_PYPI_022_AFilesEntry(t *testing.T) {
 	h := string(page().Render(HTML))
 	for _, want := range []string{
 		`href="../../packages/six/six-1.17.0+local-py3-none-any.whl#sha256=` + strings.Repeat("b", 64) + `"`,

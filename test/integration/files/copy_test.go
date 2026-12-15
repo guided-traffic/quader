@@ -279,7 +279,7 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 		}
 	})
 
-	t.Run("R-STOR-019 a tree above storage.delete.max_sync_items is copied by the job items-copy", func(t *testing.T) {
+	t.Run("R-STOR-019 R-API-027 a tree above storage.delete.max_sync_items is copied by the job items-copy", func(t *testing.T) {
 		status, out := c.copy(t, "ci", "copy", "gen-staging", "job", "gen-release", "job", nil)
 		job, _ := out["job"].(map[string]any)
 		if status != http.StatusAccepted || job["kind"] != "items-copy" {

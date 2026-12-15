@@ -116,7 +116,7 @@ async function shell(state: BastionState | null, failure: ApiError | null): Prom
   await stable(fixture);
 }
 
-describe("the Bastion's pages in a browser (R-UI-227, R-UI-229)", () => {
+describe("the Bastion's pages in a browser (R-UI-227, R-UI-229, R-UI-230)", () => {
   it('the shell with an old state: the band, the footer with the legal links and As of', async () => {
     await expectState('bastion-shell-stale', () =>
       shell({ confirmedAt: '2026-11-26T07:15:00Z', staleAfterSeconds: 3600, stale: true, docs: true, timeFormat: 'dmy-weekday' }, null),

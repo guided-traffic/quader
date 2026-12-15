@@ -153,10 +153,10 @@ func repeat(c string) string {
 	return out
 }
 
-// TestR_OCI_047_AModelIsNoImage: each packaging's manifest is a model with its packaging, an ORAS artifact (the empty config) is another
-// artifact, and neither is an image to scan (R-VULN-059, Q-VULN-366); a modelcar and an image whose layer is a GGUF stay images, and a
-// KitOps index is a model too. Unit, milliseconds, the fixtures of modelFixtures.
-func TestR_OCI_047_AModelIsNoImage(t *testing.T) {
+// TestR_OCI_047_R_VULN_059_AModelIsNoImage: each packaging's manifest is a model with its packaging, an ORAS artifact (the empty config) is
+// another artifact, and neither is an image to scan (R-VULN-059, Q-VULN-366); a modelcar and an image whose layer is a GGUF stay images,
+// and a KitOps index is a model too. Unit, milliseconds, the fixtures of modelFixtures.
+func TestR_OCI_047_R_VULN_059_AModelIsNoImage(t *testing.T) {
 	for _, fx := range modelFixtures(t) {
 		m := parsed(t, fx.body, fx.contentType)
 		if got := IsImage(m); got != fx.image {

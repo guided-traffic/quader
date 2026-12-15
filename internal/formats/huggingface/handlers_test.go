@@ -44,10 +44,10 @@ func TestR_HF_009_WhoamiNamesTheCaller(t *testing.T) {
 	}
 }
 
-// TestR_HF_005_PathsInfoAnswersFromTheListing: paths-info answers the entries of the named paths from the stored listing, form-encoded
-// or JSON, leaves out a path the commit lacks, sends no POST upstream, and refuses a form of more than 1,000 paths (R-HF-005, R-HF-016).
-// Unit tier, milliseconds; the fixture's listing of three entries.
-func TestR_HF_005_PathsInfoAnswersFromTheListing(t *testing.T) {
+// TestR_HF_005_R_HF_016_PathsInfoAnswersFromTheListing: paths-info answers the entries of the named paths from the stored listing,
+// form-encoded or JSON, leaves out a path the commit lacks, sends no POST upstream, and refuses a form of more than 1,000 paths (R-HF-005,
+// R-HF-016). Unit tier, milliseconds; the fixture's listing of three entries.
+func TestR_HF_005_R_HF_016_PathsInfoAnswersFromTheListing(t *testing.T) {
 	for _, tc := range []struct {
 		name, contentType, body string
 		want                    []string
@@ -168,10 +168,10 @@ func TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks(t *testing
 	}
 }
 
-// TestR_HF_005_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeeps: a tree page as the Hub wrote it (recorded once,
+// TestR_HF_005_R_HF_016_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeeps: a tree page as the Hub wrote it (recorded once,
 // testdata/catalogue/tree.json, 1.6 KB) is stored with type, oid, size, lfs and path; the xetHash is dropped; a Link to the next page
 // becomes the page's cursor, and one to another host refuses the page (R-HF-005, R-HF-016). Unit tier, microseconds.
-func TestR_HF_005_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeeps(t *testing.T) {
+func TestR_HF_005_R_HF_016_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeeps(t *testing.T) {
 	raw, err := os.ReadFile("testdata/catalogue/tree.json")
 	if err != nil {
 		t.Fatal(err)

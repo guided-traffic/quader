@@ -146,10 +146,10 @@ func conformance() formattest.Fixture {
 	return fx
 }
 
-// TestR_GO_001_Conformance runs the conformance kit over the format (R-GO-001, R-ARCH-010): the routes and their examples, the error
-// shape, the crafted zips of check 6, the package rows of a publish, the view. Milliseconds to a second; module zips of a few hundred
+// TestR_GO_001_R_GO_022_Conformance runs the conformance kit over the format (R-GO-001, R-ARCH-010): the routes and their examples, the
+// error shape, the crafted zips of check 6, the package rows of a publish, the view. Milliseconds to a second; module zips of a few hundred
 // bytes.
-func TestR_GO_001_Conformance(t *testing.T) {
+func TestR_GO_001_R_GO_022_Conformance(t *testing.T) {
 	formattest.Run(t, New(), conformance())
 }
 

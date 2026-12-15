@@ -156,10 +156,10 @@ func conformance() formattest.Fixture {
 	}
 }
 
-// TestR_PYPI_001_Conformance runs the conformance kit over the format (R-PYPI-001, R-ARCH-010): the routes and their examples, the
-// error shape, the content headers, the crafted archives of check 6, the package rows of an upload and a removal, the view.
+// TestR_PYPI_001_R_PYPI_024_Conformance runs the conformance kit over the format (R-PYPI-001, R-ARCH-010): the routes and their examples,
+// the error shape, the content headers, the crafted archives of check 6, the package rows of an upload and a removal, the view.
 // Milliseconds to a second; distribution files of a few hundred bytes.
-func TestR_PYPI_001_Conformance(t *testing.T) {
+func TestR_PYPI_001_R_PYPI_024_Conformance(t *testing.T) {
 	formattest.Run(t, New(), conformance())
 }
 

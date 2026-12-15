@@ -94,8 +94,9 @@ func conformance(t testing.TB) formattest.Fixture {
 	}
 }
 
-// TestR_ARCH_010_Conformance runs the conformance kit over the generic format. Unit tier, about a second; files of a few dozen bytes.
-func TestR_ARCH_010_Conformance(t *testing.T) {
+// TestR_ARCH_010_R_GENERIC_032_Conformance runs the conformance kit over the generic format, the kit tier of its suites (R-GENERIC-032).
+// Unit tier, about a second; files of a few dozen bytes.
+func TestR_ARCH_010_R_GENERIC_032_Conformance(t *testing.T) {
 	formattest.Run(t, Format{}, conformance(t))
 }
 

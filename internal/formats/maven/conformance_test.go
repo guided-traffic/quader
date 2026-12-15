@@ -184,12 +184,12 @@ func twoBuilds(asc []byte) func(h *formattest.Host) error {
 	}
 }
 
-// TestR_MVN_001_Conformance runs the conformance kit over the format (R-MVN-001, R-ARCH-010): the routes and their examples, the error
-// shape, the crafted POMs of check 6, the package rows of a deploy and a removal (checks 9 and 10), the documents for every caller alike
-// (check 12), the `.asc` and the gate's classes (check 18), a Bastion's duties of a file and a document (check 19), the packages an
+// TestR_MVN_001_R_MVN_022_Conformance runs the conformance kit over the format (R-MVN-001, R-ARCH-010): the routes and their examples, the
+// error shape, the crafted POMs of check 6, the package rows of a deploy and a removal (checks 9 and 10), the documents for every caller
+// alike (check 12), the `.asc` and the gate's classes (check 18), a Bastion's duties of a file and a document (check 19), the packages an
 // answer names (check 21), the 404s it marks absent (check 25), the checksum files of a stored file (check 26). Milliseconds; files of a
 // few hundred bytes and one release key made by the test.
-func TestR_MVN_001_Conformance(t *testing.T) {
+func TestR_MVN_001_R_MVN_022_Conformance(t *testing.T) {
 	fx := conformance(t)
 	remoteConformance(&fx)
 	formattest.Run(t, New(), fx)

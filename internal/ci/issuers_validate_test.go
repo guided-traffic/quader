@@ -99,8 +99,8 @@ func TestR_CI_001_RefusalsOfTheSettings(t *testing.T) {
 		{"a role claim on a named kind", func(in *IssuerInput) { in.ProtectionClaim = claims.ClaimRef{"protected"} }, "/protectionClaim role_claim_fixed"},
 		{"an unknown recipe", func(in *IssuerInput) { in.Kind, in.Recipe = KindGeneric, "drone" }, "/recipe invalid_recipe"},
 		// R-CI-026: a public generic issuer pins on something, and requires at least iss, aud, exp and sub.
-		{"a public generic issuer without pin claims", func(in *IssuerInput) { in.Kind = KindGeneric }, "/pinClaims invalid_claims"},
-		{"a generic issuer that does not require sub", func(in *IssuerInput) {
+		{"R-CI-026 a public generic issuer without pin claims", func(in *IssuerInput) { in.Kind = KindGeneric }, "/pinClaims invalid_claims"},
+		{"R-CI-026 a generic issuer that does not require sub", func(in *IssuerInput) {
 			in.Kind, in.Recipe, in.RequiredClaims = KindGeneric, "buildkite", []string{"iss", "aud", "exp"}
 		}, "/requiredClaims invalid_claims"},
 		{"a role claim path with an empty member", func(in *IssuerInput) { in.Kind, in.RefClaim = KindGeneric, claims.ClaimRef{"a", ""} }, "/refClaim invalid_claims"},

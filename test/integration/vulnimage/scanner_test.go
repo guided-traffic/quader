@@ -362,7 +362,7 @@ func TestR_VULN_041_AnImageIsAnalysedBeforeAnyDatabaseExists(t *testing.T) {
 // R-HA-067, Q-ARCH-563: a replica of the role all builds no image scanner: it opens no scanner's listener and no scan listener, and with
 // no scanner named its image scanning's job ends at once with the result "no image scanner is configured" and touches no row (the UI
 // development profile runs this role). About 2 s.
-func TestR_ARCH_036_TheRoleAllBuildsNoImageScanner(t *testing.T) {
+func TestR_ARCH_036_R_HA_067_TheRoleAllBuildsNoImageScanner(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "vulnall", TLS: true, Env: []string{
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_VULNERABILITIES_SOURCES_KEV_MODE=off",
 		"QUADER_MAINTENANCE_TASKS=" + taskOff, "QUADER_VULNERABILITIES_IMAGES_SCAN_DELAY=0s", "QUADER_JOBS_POLL_INTERVAL=200ms",

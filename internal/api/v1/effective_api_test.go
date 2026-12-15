@@ -8,10 +8,10 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// TestR_AUTHZ_024_TheEffectiveReadTakesOneCoordinate: the parameters of GET /api/v1/authz/effective name a repository and at most
+// TestR_AUTHZ_024_R_API_034_TheEffectiveReadTakesOneCoordinate: the parameters of GET /api/v1/authz/effective name a repository and at most
 // one of a package, a path and a namespace; a repository that is no qualified name and two of the three answer 400, a path that is
 // not canonical is refused as every path. Unit tier, no data, < 10 ms.
-func TestR_AUTHZ_024_TheEffectiveReadTakesOneCoordinate(t *testing.T) {
+func TestR_AUTHZ_024_R_API_034_TheEffectiveReadTakesOneCoordinate(t *testing.T) {
 	s := &Server{}
 	req := httptest.NewRequest("GET", "/api/v1/authz/effective", nil)
 	str := func(v string) *string { return &v }

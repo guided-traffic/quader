@@ -33,7 +33,7 @@ import (
 // scannerDBKey is the generic local repository of the profile's image database (values-vuln.yaml).
 const scannerDBKey = "scanner-db"
 
-func TestVuln_R_VULN_041_AnImagePushedToALocalRepositoryIsAnalysedAndDetectedByAScannerPod(t *testing.T) {
+func TestVuln_R_VULN_041_R_VULN_046_AnImagePushedToALocalRepositoryIsAnalysedAndDetectedByAScannerPod(t *testing.T) {
 	v := vulnFx(t)
 	database := v.scannerDatabase(t)
 

@@ -75,7 +75,7 @@ PY-5) and the rows `name`, `clients` (pip and Twine, uv, Poetry: [setup.go](../.
 below (`remoteFacts`); it implements `ItemsRestorer`, `RawDeployer`, `ScreenPublisher`, `Yanker` (PY-3), `VulnerabilityAdapter`,
 `VersionLiner` and `DependencyRanges` (R-PYPI-023), and on its remote adapter `Catalogue`, `VersionProber`, `FillInspector` and
 `DocumentNamedArtifacts` (PY-4), `MirrorLister` (PY-8), `ProbeHinter` (PY-7, [probe_hint.go](../../../internal/formats/pypi/probe_hint.go)),
-and the `VirtualAdapter` of [virtual.go](../../../internal/formats/pypi/virtual.go) (PY-5). Kit `TestR_PYPI_001_Conformance`;
+and the `VirtualAdapter` of [virtual.go](../../../internal/formats/pypi/virtual.go) (PY-5). Kit `TestR_PYPI_001_R_PYPI_024_Conformance`;
 `TestR_API_079_…` holds `FetchAnyFile`. It implements no `RemovalLocker` ([Q-PYPI-60](#q-pypi-60--a-removal-takes-no-package-row-before-its-items)).
 
 The format `pypi` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `ollama`) with this
@@ -114,7 +114,7 @@ descriptor; `GET /api/v1/formats` returns it:
 Acceptance criteria:
 
 - Unit (`formats/all`): the descriptor registers; `TestR_API_079_…` holds `FetchAnyFile`; the kit runs over the format
-  (`TestR_PYPI_001_Conformance`).
+  (`TestR_PYPI_001_R_PYPI_024_Conformance`).
 
 ### R-PYPI-002 · The repository URL, the index and the files
 Priority: **P1** · Covers: PKG-PYPI-002, PKG-PYPI-004
@@ -313,7 +313,7 @@ Priority: **P1** · Covers: PKG-PYPI-028
 
 Status: **Built** (PY-3, PY-4; api-version 1.3 PY-11): every fact of a local repository's file, `File` of
 [index.go](../../../internal/formats/pypi/index/index.go), and of a remote's from its upstream's page, read by `Parse` of
-[parse.go](../../../internal/formats/pypi/index/parse.go) in either form; unit `TestR_PYPI_007_AFilesEntry`,
+[parse.go](../../../internal/formats/pypi/index/parse.go) in either form; unit `TestR_PYPI_007_R_PYPI_022_AFilesEntry`,
 `TestR_PYPI_013_PyPIOrgsTwoFormsParseToOneModel`. A file a remote holds that its upstream's page no longer lists carries the hash, size
 and fill time of its row (Q-REPO-494).
 
@@ -920,7 +920,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Status: **Built** (PY-3): the declaration of [signatures.go](../../../internal/formats/pypi/signatures.go) and the facts of
-[bastion.go](../../../internal/formats/pypi/bastion.go); the kit `TestR_PYPI_001_Conformance` runs checks 12, 19, 21 and 25 over them,
+[bastion.go](../../../internal/formats/pypi/bastion.go); the kit `TestR_PYPI_001_R_PYPI_024_Conformance` runs checks 12, 19, 21 and 25 over them,
 and `TestR_SIG_002_EveryFormatDeclaresItsRowOfTheSpecification` over the declaration's row.
 
 - **Signatures** (R-SIG-022): the declaration names the two kinds of R-PYPI-027, a publisher's PEP 740 attestations kept in the
@@ -1060,7 +1060,7 @@ Priority: **P1** · Covers: BEYOND-022
 Status: **Built** (PY-10): the companion in [upload.go](../../../internal/formats/pypi/upload.go) and
 [hooks.go](../../../internal/formats/pypi/hooks.go), the column `pypi_files.provenance_sha256` (migration 00250), `Detect`, `Gate` and the
 declaration in [signatures.go](../../../internal/formats/pypi/signatures.go); `TestR_PYPI_027_AnAttestedUploadKeepsItsProvenance`,
-`TestR_PYPI_027_DetectNamesEachAttestationOfAProvenance`, the kit's check 18 in `TestR_PYPI_001_Conformance`, and the integration case
+`TestR_PYPI_027_DetectNamesEachAttestationOfAProvenance`, the kit's check 18 in `TestR_PYPI_001_R_PYPI_024_Conformance`, and the integration case
 of R-PYPI-026.
 
 - **What is kept** (Q-PYPI-42): after the checks Quader writes PEP 740's provenance object at `packages/<project>/<file>.provenance`, in

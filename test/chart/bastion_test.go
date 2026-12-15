@@ -1099,7 +1099,7 @@ func TestR_BAS_041_PrometheusRuleAlerts(t *testing.T) {
 		"QuaderBastionValkeyUnavailable", "QuaderBastionValkeyRefused", "QuaderBastionTLSCertificateExpiring",
 		"QuaderBastionTLSCertificateExpired", "QuaderBastionReplicasNotReady",
 	}
-	t.Run("every alert is rendered with Valkey", func(t *testing.T) {
+	t.Run("R-BAS-078 every alert is rendered with Valkey", func(t *testing.T) {
 		t.Parallel()
 		got := ruleNames(t, []string{bastionSet("bucket-valkey")})
 		if strings.Join(got, ",") != strings.Join(all, ",") {

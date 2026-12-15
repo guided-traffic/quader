@@ -44,11 +44,11 @@ func (e *env) getIndex(r *testenv.Replica, token string, hdr ...string) (testenv
 	return a, ix
 }
 
-// TestR_HELM_006_TheIndexOfALocalRepository: the empty repository's index; an upload on one replica, then the index on another lists it
-// with its digest, the repository's contextPath and the headers of R-HELM-006; its ETag answers 304; a reader whose grant excludes
+// TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository: the empty repository's index; an upload on one replica, then the index on another
+// lists it with its digest, the repository's contextPath and the headers of R-HELM-006; its ETag answers 304; a reader whose grant excludes
 // charts/secret/ does not see that chart; a delete through the chart repository API drops the version on the other replica (R-HELM-006,
 // R-HELM-007, R-HELM-012). Two replicas, about ten requests of archives below 600 bytes.
-func TestR_HELM_006_TheIndexOfALocalRepository(t *testing.T) {
+func TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository(t *testing.T) {
 	e := newEnv(t)
 	other := e.st.Start(t, testenv.ReplicaOptions{Name: "web-2", Role: "web"})
 

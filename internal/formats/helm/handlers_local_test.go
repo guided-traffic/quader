@@ -58,11 +58,11 @@ func entryVersions(doc indexDoc, name string) []string {
 	return out
 }
 
-// TestR_HELM_006_TheIndexOfALocalRepository: the index lists the live versions by chart, each chart's versions in R-HELM-004's order with
-// the archive's URL and digest; it carries the headers of R-HELM-006, a matching If-None-Match answers 304, a removal through the chart
-// repository API drops the version and moves the ETag, and a caller whose read excludes a chart's archives does not see it (R-HELM-007,
-// R-AUTHZ-016). Milliseconds; archives of a few hundred bytes.
-func TestR_HELM_006_TheIndexOfALocalRepository(t *testing.T) {
+// TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository: the index lists the live versions by chart, each chart's versions in R-HELM-004's
+// order with the archive's URL and digest; it carries the headers of R-HELM-006, a matching If-None-Match answers 304, a removal through
+// the chart repository API drops the version and moves the ETag, and a caller whose read excludes a chart's archives does not see it
+// (R-HELM-007, R-AUTHZ-016). Milliseconds; archives of a few hundred bytes.
+func TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository(t *testing.T) {
 	ctx := context.Background()
 	h := newHost()
 	for _, s := range []func(*formattest.Host) error{push("nginx", "1.0.0"), push("nginx", "1.10.0"), push("nginx", "1.2.0-rc.1"), push("redis", "7.0.0")} {
@@ -161,11 +161,11 @@ func TestR_HELM_012_TheRemovalThroughTheChartRepositoryAPI(t *testing.T) {
 	}
 }
 
-// TestR_HELM_023_AProvenanceFile: api/prov stores a provenance file for a held version once (201, then 409), refuses one for a version
-// the repository does not hold (404) and one that names other bytes (400); a PUT through /files/ beside the archive takes the same road;
-// the stored file is served as text with the archive's caching, and a version without one answers 404 (R-HELM-008, R-HELM-009,
+// TestR_HELM_023_R_HELM_008_AProvenanceFile: api/prov stores a provenance file for a held version once (201, then 409), refuses one for a
+// version the repository does not hold (404) and one that names other bytes (400); a PUT through /files/ beside the archive takes the same
+// road; the stored file is served as text with the archive's caching, and a version without one answers 404 (R-HELM-008, R-HELM-009,
 // R-HELM-010, R-HELM-011). Milliseconds; one Ed25519 key made in the test.
-func TestR_HELM_023_AProvenanceFile(t *testing.T) {
+func TestR_HELM_023_R_HELM_008_AProvenanceFile(t *testing.T) {
 	ctx := context.Background()
 	h := newHost()
 	for _, s := range []func(*formattest.Host) error{push("nginx", "1.0.0"), push("nginx", "1.1.0")} {

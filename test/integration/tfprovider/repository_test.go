@@ -134,7 +134,7 @@ func (e *env) reposGone(project string, keys ...string) resource.TestCheckFunc {
 	}
 }
 
-func TestR_TFP_007_LocalRemoteAndVirtual(t *testing.T) {
+func TestR_TFP_007_R_TFP_010_LocalRemoteAndVirtual(t *testing.T) {
 	up := newUpstream(t)
 	e := newRemoteEnv(t, up)
 	const project = "tfp-repos"

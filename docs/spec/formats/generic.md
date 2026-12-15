@@ -350,7 +350,7 @@ Acceptance criteria:
 - The `configure`, `install` and `publish` snippets of `GET /api/v1/projects/web/repositories/generic-local/guide?client=curl`
   equal those of the client setup with `credentials=env` byte for byte
   (`TestR_GENERIC_016_TheGuideShowsTheSnippetsOfTheClientSetup`).
-- The conformance kit runs check 8 over the generic format (`TestR_ARCH_010_Conformance`); every code of the
+- The conformance kit runs check 8 over the generic format (`TestR_ARCH_010_R_GENERIC_032_Conformance`); every code of the
   troubleshooting table is a code of the problem catalog under the status Quader answers it with
   (`TestR_GENERIC_016_TheTroubleshootingCodesAreQuaders`), and the limits the guide names are the configured defaults
   (`TestR_GENERIC_016_TheGuideStatesTheLimits`).
@@ -704,7 +704,7 @@ Priority: **P1** · Covers: PKG-GENERIC-006
 
 Status: **Built** (GN-1): [generic.go](../../../internal/formats/generic/generic.go), [routes.go](../../../internal/formats/generic/routes.go),
 the purger of [generic.go](../../../internal/backup/fixup/generic.go); unit `TestR_REPO_065_WhatAProbeOfGenericIs`, the rows of
-`internal/formats/all`, the kit (`TestR_ARCH_010_Conformance`); integration `TestR_GENERIC_023_AHeadOfAFileDownloadsItInTheBackground`
+`internal/formats/all`, the kit (`TestR_ARCH_010_R_GENERIC_032_Conformance`); integration `TestR_GENERIC_023_AHeadOfAFileDownloadsItInTheBackground`
 and `TestR_BAK_008_TheGenericPurgerEmptiesARemoteCacheAndForgetsItsNames`. A `HEAD` of a path the remote knows nothing of asks its name
 first, so that the probe names the file a download stores.
 
@@ -735,7 +735,7 @@ Priority: **P1** · Covers: PKG-GENERIC-006
 Status: **Built** (GN-P4, GN-P4b): the platform's rule for every format without package names: the path decision of
 [remote-curation.md](../remote-curation.md) R-CUR-001, the `422` for what names a package, and kit check 23's path variant (`deliveryPaths`
 of [checks_delivery.go](../../../internal/formats/formattest/checks_delivery.go)), which the generic format's remote passes and may not
-skip (`remoteJudged` of [kit.go](../../../internal/formats/formattest/kit.go), `TestR_ARCH_010_Conformance`); integration
+skip (`remoteJudged` of [kit.go](../../../internal/formats/formattest/kit.go), `TestR_ARCH_010_R_GENERIC_032_Conformance`); integration
 `TestR_GENERIC_024_ASectionRuleDecidesAPathOfAGenericRemote` (area `genericremote`).
 
 A remote has no include and exclude patterns: its delivery rules say what it delivers (remote-curation.md R-CUR-002). The generic format

@@ -4183,7 +4183,7 @@ The contract a format keeps so that every Bastion serves it without a decision o
 Acceptance criteria:
 
 - Unit (`internal/formats/formattest/testformat`): each defect fails check 19 and no other check (`TestR_BAS_058_KitCheck19`); npm,
-  NuGet, OCI, Debian, Ansible Galaxy, the ClamAV definitions and generic pass it (each format's `TestR_ARCH_010_Conformance`; generic,
+  NuGet, OCI, Debian, Ansible Galaxy, the ClamAV definitions and generic pass it (each format's `…_Conformance` test; generic,
   which has no routes, skips it with its reason).
 
 ### R-BAS-091 · The longest wait a format's client is told, and the interface version 7
@@ -7697,9 +7697,9 @@ The owner's rule (W-35's B.13): "Der Bastion verrät keine internen Informatione
 
 Acceptance criteria:
 
-- Integration (area `bastion`): `walkWebInterface` inside `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`
-  scans every status line, header and body of eight addresses of the web interface for the main installation's host, its address and
-  `/api/v1/` (R-BAS-118's criterion).
+- Integration (area `bastion`): `walkWebInterface` in the subtest `R-BAS-118 R-BAS-120 …` of
+  `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut` scans every status line, header and body of eight addresses of
+  the web interface for the main installation's host, its address and `/api/v1/` (R-BAS-118's criterion).
 - Unit: `TestR_BAS_117_EveryAnswerCarriesTheHeadersAndNoCookie` (no `Quader-` header, no `Server`); the shell's spec finds no
   "main installation" on a page (`R-UI-227 an old state shows the band …`, [bastion.spec.ts](../../web/src/bastion/bastion.spec.ts)).
 

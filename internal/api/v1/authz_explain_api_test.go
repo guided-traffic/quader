@@ -11,11 +11,11 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// TestR_AUTHZ_024_TheExplanationTakesOneQuestion: the body of POST /api/v1/authz/explain names a repository and at most one of a
+// TestR_AUTHZ_024_R_API_034_TheExplanationTakesOneQuestion: the body of POST /api/v1/authz/explain names a repository and at most one of a
 // package and a path; a repository that is no qualified name and both answer 400, a path that is not canonical is refused as every
 // path, and a token is read by its ID. The answer shows a hidden owner list as null and a step's action, level and sources as the
 // document says. Unit tier, no data, < 10 ms.
-func TestR_AUTHZ_024_TheExplanationTakesOneQuestion(t *testing.T) {
+func TestR_AUTHZ_024_R_API_034_TheExplanationTakesOneQuestion(t *testing.T) {
 	s := &Server{}
 	req := httptest.NewRequest("POST", "/api/v1/authz/explain", nil)
 	str := func(v string) *string { return &v }

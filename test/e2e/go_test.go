@@ -269,11 +269,11 @@ func (h *goHome) must(t testing.TB, args ...string) string {
 	return out
 }
 
-// TestR_GO_017_TheGoCommand is the two cases of R-GO-023, each in a home of its own on one installation.
+// TestR_GO_017_R_GO_023_TheGoCommand is the two cases of R-GO-023, each in a home of its own on one installation.
 //
 // e2e, set go: the installation (three repositories, one token) and two cases of one go get each, about 3 s; the data are two modules of
 // one go.mod each, zips of about 200 bytes.
-func TestR_GO_017_TheGoCommand(t *testing.T) {
+func TestR_GO_017_R_GO_023_TheGoCommand(t *testing.T) {
 	e := newGoEnv(t)
 	h := e.home(t, true)
 	t.Logf("%s", strings.TrimSpace(h.must(t, "version")))

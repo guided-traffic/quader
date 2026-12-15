@@ -2098,7 +2098,7 @@ Priority: **P1** · Covers: quader-only
 
 Status: **Built** (OM-1): `ModelPackaging` and `PackagingOf` of [manifest/model.go](../../../internal/formats/oci/manifest/model.go),
 `IsImage` of [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go), `setKind` of
-[view_facts.go](../../../internal/formats/oci/view_facts.go); unit `TestR_OCI_047_AModelIsNoImage`, integration
+[view_facts.go](../../../internal/formats/oci/view_facts.go); unit `TestR_OCI_047_R_VULN_059_AModelIsNoImage`, integration
 `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`.
 
 - **A model** is an image manifest (OCI or Docker, no index) that is no attachment ([signatures.md](../signatures.md#r-sig-063--what-the-gate-judges-the-format-names-it)
@@ -2124,7 +2124,7 @@ Status: **Built** (OM-1): `ModelPackaging` and `PackagingOf` of [manifest/model.
 
 Acceptance criteria:
 
-- Unit (`internal/formats/oci`, milliseconds, `TestR_OCI_047_AModelIsNoImage`): Docker Hub's `ai/smollm2:latest` and `:360m` as Docker
+- Unit (`internal/formats/oci`, milliseconds, `TestR_OCI_047_R_VULN_059_AModelIsNoImage`): Docker Hub's `ai/smollm2:latest` and `:360m` as Docker
   Hub serves them (`testdata/models/`), and the shapes `docker model package` in both formats, `modctl` v0.2.3 and `main`, `kit pack` with
   and without `--use-model-pack` and `oras push` of a file and a folder write (assembled by the test from the tools' sources; each a few
   hundred bytes, a GGUF of 112 bytes, no weights) are `model` with their packaging, or `other`, and none is an image; a modelcar built

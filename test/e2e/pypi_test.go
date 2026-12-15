@@ -427,7 +427,7 @@ except urllib.error.HTTPError as e:
 func TestR_PYPI_019_FourClients(t *testing.T) {
 	e := newPYEnv(t)
 
-	t.Run("R-PYPI-010 R-PYPI-019 twine uploads a wheel and an sdist and stops on Quader's 409 with its text when the bytes changed", func(t *testing.T) {
+	t.Run("R-PYPI-010 R-PYPI-019 R-PYPI-025 twine uploads a wheel and an sdist and stops on Quader's 409 with its text when the bytes changed", func(t *testing.T) {
 		first := []pypistub.File{pypistub.Wheel(pyTwine, "1.0.0", "VALUE = 1\n"), pypistub.Sdist(pyTwine, "1.0.0", "VALUE = 1\n")}
 		changed := pypistub.Wheel(pyTwine, "1.0.0", "VALUE = 2\n")
 		files := map[string][]byte{
@@ -462,7 +462,7 @@ func TestR_PYPI_019_FourClients(t *testing.T) {
 		e.holds(t, pyTwine, first...)
 	})
 
-	t.Run("R-PYPI-017 R-PYPI-019 poetry publishes through the virtual repository into its deploy target and installs from it", func(t *testing.T) {
+	t.Run("R-PYPI-017 R-PYPI-019 R-PYPI-025 poetry publishes through the virtual repository into its deploy target and installs from it", func(t *testing.T) {
 		mod := pypistub.Module(pyPoetry)
 		home := pyHome(t, e.withToken(map[string][]byte{
 			"pub/pyproject.toml": []byte("[project]\nname = \"" + pyPoetry + "\"\nversion = \"1.0.0\"\ndescription = \"A test package of the PyPI e2e set\"\n" +
@@ -503,7 +503,7 @@ func TestR_PYPI_019_FourClients(t *testing.T) {
 		}
 	})
 
-	t.Run("R-PYPI-008 R-PYPI-019 uv skips the file its check URL finds and resolves over the remote from the core metadata alone", func(t *testing.T) {
+	t.Run("R-PYPI-008 R-PYPI-019 R-PYPI-025 uv skips the file its check URL finds and resolves over the remote from the core metadata alone", func(t *testing.T) {
 		wheel := pypistub.Wheel(pyUV, "1.0.0", "VALUE = \"uv\"\n")
 		// The snippets of R-PYPI-020: the index in pyproject.toml with its publish URL, the credential in UV_INDEX_QUADER_USERNAME and
 		// _PASSWORD. `uv publish --index quader` is `--publish-url <repo> --check-url <index>`, and it reads the check URL and uploads with
@@ -563,7 +563,7 @@ func TestR_PYPI_019_FourClients(t *testing.T) {
 		}
 	})
 
-	t.Run("R-PYPI-013 R-PYPI-019 pip installs with --require-hashes and the credential in .netrc, and an anonymous pip gets the 401", func(t *testing.T) {
+	t.Run("R-PYPI-013 R-PYPI-019 R-PYPI-025 pip installs with --require-hashes and the credential in .netrc, and an anonymous pip gets the 401", func(t *testing.T) {
 		wheel := pypistub.Corpus()[pypistub.ProjectPip][0]
 		mod := pypistub.Module(pypistub.ProjectPip)
 		pipConf := []byte("[global]\nindex-url = " + e.index(pyRemote) + "\n")

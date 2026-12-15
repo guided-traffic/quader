@@ -150,7 +150,7 @@ func TestR_STOR_023_RestoreAndPermanentRemoval(t *testing.T) {
 		}
 	})
 
-	t.Run("R-STOR-023 a restore above storage.delete.max_sync_items runs as the job trash-restore", func(t *testing.T) {
+	t.Run("R-STOR-023 R-API-027 a restore above storage.delete.max_sync_items runs as the job trash-restore", func(t *testing.T) {
 		for _, p := range []string{"job/1.bin", "job/2.bin", "job/3.bin", "job/4.bin"} {
 			if res := r.put("keeper", "/files/it/bin/"+p, "x"); res.status != http.StatusCreated {
 				t.Fatalf("%s: %d %s", p, res.status, res.body)

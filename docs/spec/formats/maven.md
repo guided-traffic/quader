@@ -82,7 +82,7 @@ remote (MVN-4, [remote.go](../../../internal/formats/maven/remote.go)) and virtu
 [virtual.go](../../../internal/formats/maven/virtual.go)), the remote's rows of the descriptor (`probePath`, the TTLs,
 `checksumAlwaysVerified`, `checksumRequireUnsupported`, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `Probes`, `Catalogue`,
 `NotifyAreas`), its data port ([formatdata/maven](../../../internal/formatdata/maven/store.go)), `RawDeployer`, `ScreenPublisher` and on
-the remote adapter `Catalogue` and `VersionProber`; kit `TestR_MVN_001_Conformance`. MVN-5 added `upstreamPresets`
+the remote adapter `Catalogue` and `VersionProber`; kit `TestR_MVN_001_R_MVN_022_Conformance`. MVN-5 added `upstreamPresets`
 ([presets.go](../../../internal/formats/maven/presets.go)) and on the remote adapter `MirrorLister` and `ProbeHinter`. MVN-10 added
 `clients` ([setup.go](../../../internal/formats/maven/setup.go)) and the guide ([guide.go](../../../internal/formats/maven/guide.go)), kit check 8.
 MVN-6 added the class virtual with `priorityMembers` and its adapter ([virtual.go](../../../internal/formats/maven/virtual.go), kit check 5).
@@ -133,7 +133,7 @@ Priority: **P1** · Covers: PKG-MAVEN-036
 Status: **Built**: every route of the class local is built: the `PUT` and the read of a file and its checksum files (MVN-2,
 [routes.go](../../../internal/formats/maven/routes.go), [handlers_local.go](../../../internal/formats/maven/handlers_local.go)), the
 documents and the base-version name on `maven.metadata.get` (MVN-3, [documents.go](../../../internal/formats/maven/documents.go)); kit
-`TestR_MVN_001_Conformance`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal`. The reads of the class
+`TestR_MVN_001_R_MVN_022_Conformance`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal`. The reads of the class
 remote are built (MVN-4, [handlers_remote.go](../../../internal/formats/maven/handlers_remote.go)); integration
 `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout` of `mavenremote`. The reads of the class virtual are built (MVN-6,
 [handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go)), and its `PUT` is the dispatcher's to the deploy target; integration
@@ -450,7 +450,7 @@ Priority: **P1** · Covers: PKG-MAVEN-006, PKG-MAVEN-007
 
 Status: **Built** (MVN-2, MVN-3) for the class local: a file's checksum files, read and deployed before and after their file
 ([handlers_local.go](../../../internal/formats/maven/handlers_local.go), the host's pending checksums of Q-MVN-29), a document's and a
-base-version name's ([documents.go](../../../internal/formats/maven/documents.go)); kit `TestR_MVN_001_Conformance` (check 26), unit
+base-version name's ([documents.go](../../../internal/formats/maven/documents.go)); kit `TestR_MVN_001_R_MVN_022_Conformance` (check 26), unit
 `TestR_STOR_010_AFormatsRouteDeclaresAChecksumFileAsFilesDoes` of the host's declaration, `TestR_MVN_010_TheLocalsDocumentsAreTheWritersGoldenBytes`,
 integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. Built for the class remote (MVN-4, R-MVN-014): unit
 `TestR_MVN_014_ARemoteRecordsWhatItFetchesAsALocalDoes`, integration `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout`.
@@ -507,7 +507,7 @@ Status: **Built** (MVN-4): the adapter of [remote.go](../../../internal/formats/
 [handlers_remote.go](../../../internal/formats/maven/handlers_remote.go), the fill's rows of
 [remote_fill.go](../../../internal/formats/maven/remote_fill.go), the reader of an upstream's document
 ([metadata/read.go](../../../internal/formats/maven/metadata/read.go)), the purge of a restore
-([remote_purge.go](../../../internal/formatdata/maven/remote_purge.go)); kit checks 4, 22, 23, 24 and 28 of `TestR_MVN_001_Conformance`,
+([remote_purge.go](../../../internal/formatdata/maven/remote_purge.go)); kit checks 4, 22, 23, 24 and 28 of `TestR_MVN_001_R_MVN_022_Conformance`,
 unit `TestR_MVN_014_AnUpstreamsDocumentIsReadAsMavenReadsIt`, `TestR_MVN_014_AFileIsCheckedAgainstItsUpstreamsSHA1`,
 `TestR_MVN_014_ARemoteRecordsWhatItFetchesAsALocalDoes`, `TestR_MVN_014_ARemotesDocumentListsTheUpstreamsVersionsAndTheHeld`,
 integration `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout` of `mavenremote` over the counting stub
@@ -611,7 +611,7 @@ Priority: **P1** · Covers: PKG-MAVEN-022
 
 Status: **Built** (MVN-6): the adapter ([virtual.go](../../../internal/formats/maven/virtual.go)) and the reads ([handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go));
 unit `TestR_MVN_016_AVersionComesFromTheFirstMemberThatHasIt`, `TestR_MVN_016_ALocalMembersPartIsWhatItHolds`, kit
-`TestR_MVN_001_Conformance` (check 5), integration
+`TestR_MVN_001_R_MVN_022_Conformance` (check 5), integration
 [`TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget`](../../../test/integration/mavenvirtual/virtual_test.go).
 
 ```mermaid
@@ -691,7 +691,7 @@ POM); e2e `TestR_MVN_026_MavenAndGradle` ([maven_test.go](../../../test/e2e/mave
 Priority: **P1** · Covers: PKG-MAVEN-029
 
 Status: **Built** (MVN-10): [setup.go](../../../internal/formats/maven/setup.go), the guide ([guide.go](../../../internal/formats/maven/guide.go),
-[guide/](../../../internal/formats/maven/guide/)); unit `TestR_MVN_020_TheSnippetsOfEveryClass`, kit `TestR_MVN_001_Conformance` (check 8);
+[guide/](../../../internal/formats/maven/guide/)); unit `TestR_MVN_020_TheSnippetsOfEveryClass`, kit `TestR_MVN_001_R_MVN_022_Conformance` (check 8);
 in an XML snippet the API marks the escaped placeholders of a class guide's address, so Maven's `<repository>` element is no reader's
 part (`snippetMarks` of [setup_snippets.go](../../../internal/api/v1/setup_snippets.go), unit `TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart`);
 the clients in `FORMAT_CLIENTS` and their captions ([clients.ts](../../../web/src/app/features/setup/clients.ts)); renders `setup-maven`,
@@ -862,7 +862,7 @@ Priority: **P1** · Covers: quader-only
 
 Status: **Built**: the unit tier of the leaves is built (MVN-1): five packages, 0.5 s together, 6.1 s as `make test` runs them
 with the race detector and coverage [measured 2026-12-13]. The local class's tiers are partly built (MVN-2): the kit's local fixture
-(`TestR_MVN_001_Conformance`, 0.01 s), the format's unit tests (0.23 s, 1.54 s with the race detector and coverage) and in
+(`TestR_MVN_001_R_MVN_022_Conformance`, 0.01 s), the format's unit tests (0.23 s, 1.54 s with the race detector and coverage) and in
 `mavenlocal` the deploy by one `PUT` per file (about 20 files under 300 bytes, 3.3 to 5.2 s with the stack's start) [measured 2026-12-13].
 MVN-3 adds to the same tiers [measured 2026-12-13]: kit checks 9, 12, 17, 18, 19, 21 and 25 over the local fixture (the fixture 0.02 s);
 five unit tests of the documents through the route, the level pick, the base-version read, removal and restore and the prefix's merge

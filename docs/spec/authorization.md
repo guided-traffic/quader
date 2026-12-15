@@ -8246,7 +8246,7 @@ named the effective read's list and gate but not how ownership, a reservation an
 (`Engine.HoldersOn`), [effective.go](../../internal/authz/effective.go) (`Ownership.Effective`),
 [effective_api.go](../../internal/api/v1/effective_api.go). Tests: `TestR_AUTHZ_024_TheHoldersOfACoordinate`,
 `TestR_AUTHZ_024_ThePublishVerdict`, `TestR_AUTHZ_024_HowAGrantPatternCoversANamespace`,
-`TestR_AUTHZ_024_TheEffectiveReadTakesOneCoordinate` (unit) and
+`TestR_AUTHZ_024_R_API_034_TheEffectiveReadTakesOneCoordinate` (unit) and
 `TestR_AUTHZ_024_EffectiveReadGate` (integration, authz).
 
 ### Q-AUTHZ-380 · The identity provider reaches every user but the local administrator through SCIM
@@ -8302,7 +8302,7 @@ the trace must be the evaluator's own.
 (`Ownership.Explain`), [explain_subject.go](../../internal/auth/explain_subject.go) (`auth.ExplainResolver`),
 [authz_explain_api.go](../../internal/api/v1/authz_explain_api.go). Tests: `TestR_AUTHZ_024_ExplainTheWorkedTrace`,
 `TestR_AUTHZ_024_TheExplanationIsTheDecision`, `TestR_AUTHZ_024_ExplainOwnership`, `TestR_AUTHZ_024_ExplainSources`,
-`TestR_AUTHZ_024_ExplainGate`, `TestR_AUTHZ_024_TheExplanationTakesOneQuestion`,
+`TestR_AUTHZ_024_ExplainGate`, `TestR_AUTHZ_024_R_API_034_TheExplanationTakesOneQuestion`,
 `TestR_AUTHZ_024_AGroupThatMarksItsMembersExternalIsExplainedForAnExternalMember`,
 `TestR_AUTHZ_024_TheExplanationResolvesAGroupWithItsSwitchOfExternalMembers` (unit) and the subtests R-AUTHZ-024 of
 `TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt` (integration, ci: `explainACIToken`).

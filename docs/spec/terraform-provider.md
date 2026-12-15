@@ -247,7 +247,7 @@ Acceptance criteria:
 ### R-TFP-005 · Projects
 Priority: **P1** · Covers: quader-only
 
-Built (TFP-3): [project.go](../../internal/tfprovider/project.go); `TestR_TFP_005_AProjectsLifeCycle` (area `tfprovider`).
+Built (TFP-3): [project.go](../../internal/tfprovider/project.go); `TestR_TFP_005_R_TFP_010_AProjectsLifeCycle` (area `tfprovider`).
 
 `quader_project` with `key` (forces a new resource), `display_name`, `description` and `visibility` (`private`, `internal`,
 `public`; computed when unset, the installation's `defaultLevel`). A change of `visibility` is sent as
@@ -281,7 +281,7 @@ Built (TFP-4, 2026-12-10): [repository.go](../../internal/tfprovider/repository.
 ([internal/tfprovider/blockgen](../../internal/tfprovider/blockgen/main.go)) writes from `Repository` (Q-TFP-22), and its mapping in
 [fields_schema.go](../../internal/tfprovider/fields_schema.go) and [fields_map.go](../../internal/tfprovider/fields_map.go); unit
 `TestR_TFP_007_EveryFormatBlockMapsBothWays`, `TestR_TFP_007_ABlockOfAnotherClassOrFormatIsRefusedAtPlan`,
-`TestR_TFP_007_ADestroyWaitsForItsJob`, area `tfprovider` `TestR_TFP_007_LocalRemoteAndVirtual`.
+`TestR_TFP_007_ADestroyWaitsForItsJob`, area `tfprovider` `TestR_TFP_007_R_TFP_010_LocalRemoteAndVirtual`.
 
 `quader_repository` is one resource for every format and class
 ([Q-TFP-5](#q-tfp-5--one-repository-resource-whose-format-blocks-are-generated)):
@@ -388,9 +388,9 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Built (TFP-3) for `quader_project` ([project_data.go](../../internal/tfprovider/project_data.go): the key, display name, description,
-level and owners), read in `TestR_TFP_005_AProjectsLifeCycle`; (TFP-4) for `quader_repository` and `quader_repository_defaults`
+level and owners), read in `TestR_TFP_005_R_TFP_010_AProjectsLifeCycle`; (TFP-4) for `quader_repository` and `quader_repository_defaults`
 ([repository_data.go](../../internal/tfprovider/repository_data.go), the members of the resource's table, every one computed; the
-defaults' `repository` block, `suggested_key` and `registry_presets`), read in `TestR_TFP_007_LocalRemoteAndVirtual`; (TFP-5) for
+defaults' `repository` block, `suggested_key` and `registry_presets`), read in `TestR_TFP_007_R_TFP_010_LocalRemoteAndVirtual`; (TFP-5) for
 `quader_ci_issuer` ([ci_issuer_data.go](../../internal/tfprovider/ci_issuer_data.go): kind, recipe, `issuer`, audiences, pin claims,
 whether it is public and available to projects, its source), read in `TestR_TFP_009_AProjectCiMappingFromAPick`; (TFP-7) for
 `quader_ci_pick` ([ci_pick_data.go](../../internal/tfprovider/ci_pick_data.go)) and `quader_format`

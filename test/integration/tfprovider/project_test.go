@@ -39,7 +39,7 @@ func (e *env) projectGone(key string) resource.TestCheckFunc {
 	}
 }
 
-func TestR_TFP_005_AProjectsLifeCycle(t *testing.T) {
+func TestR_TFP_005_R_TFP_010_AProjectsLifeCycle(t *testing.T) {
 	e := newEnv(t)
 	const key = "tfp-life"
 	first := config(e.endpoint(), e.token, `resource "quader_project" "p" {

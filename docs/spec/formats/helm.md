@@ -196,7 +196,7 @@ Priority: **P1** · Covers: PKG-HELM-010
 Status: **Built** (HELM-1: `Parse`, `Canonical`, `Compare`, `Order`, `ParseConstraint` and `Select` of
 [version/version.go](../../../internal/formats/helm/version/version.go); unit `TestR_HELM_004_*`; HELM-2: `SortKey`, the version row keyed by
 the canonical form and the `409` of a second spelling, unit `TestR_HELM_004_TheSortKeyOrdersAsCompare` and
-`TestR_HELM_010_AVersionIsPublishedOnce`; HELM-3: the index's order, unit `TestR_HELM_006_TheIndexOfALocalRepository`).
+`TestR_HELM_010_AVersionIsPublishedOnce`; HELM-3: the index's order, unit `TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository`).
 
 - **Read by Helm's library.** A version is what `semver.NewVersion` of [Masterminds/semver](https://github.com/Masterminds/semver) v3
   accepts, as Helm's validation and `helm repo index` read it: SemVer 2, a leading `v`, and a missing minor or patch (`v1.22.0-beta.0`,
@@ -262,7 +262,7 @@ Status: **Built** (HELM-1: the model and the streaming writer, `Writer`, `Write`
 `helm_index_revisions.revision`, raised by every commit, removal and restore ([hooks.go](../../../internal/formats/helm/hooks.go)); HELM-3:
 the rendering from the rows of one statement, the rendition and the ETag of its key, `304`, the filter by `PathsAllowed` in batches of
 whole charts, the headers ([handlers_local.go](../../../internal/formats/helm/handlers_local.go)); unit `TestR_HELM_006_*`, integration
-`TestR_HELM_006_TheIndexOfALocalRepository`).
+`TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository`).
 
 - **Computed, never stored** (Q-HELM-5): `index.yaml` is rendered from the live version rows of the repository at the request, as
   R-ARCH-012 asks of package metadata. After a publish or a delete has returned, the next request on any replica sees it. There is no
@@ -339,7 +339,7 @@ Priority: **P1** · Covers: PKG-HELM-003
 
 Status: **Built** (HELM-2: an archive of a local repository with its headers, `Range` and conditional requests, the kit's content
 cases and integration `TestR_HELM_009_TheChartRepositoryAPI`, built ahead of HELM-3 because the kit's checks 21 and 25 judge a read the
-format serves; HELM-3: the provenance file, `handleProv`, unit `TestR_HELM_023_AProvenanceFile`, integration
+format serves; HELM-3: the provenance file, `handleProv`, unit `TestR_HELM_023_R_HELM_008_AProvenanceFile`, integration
 `TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified`).
 
 - An archive is served with `Content-Type: application/gzip`, `Content-Length`, a strong `ETag` and `Cache-Control: private,
@@ -360,7 +360,7 @@ Priority: **P1** · Covers: PKG-HELM-004
 Status: **Built** (HELM-2: `POST api/charts` with the form and the raw body, the checks and the answers of
 [upload.go](../../../internal/formats/helm/upload.go); unit `TestR_HELM_009_*`, integration `TestR_HELM_009_TheChartRepositoryAPI`; the
 HELM-3: the field `prov` and `POST api/prov` ([upload_prov.go](../../../internal/formats/helm/upload_prov.go)), unit
-`TestR_HELM_023_AProvenanceFile`).
+`TestR_HELM_023_R_HELM_008_AProvenanceFile`).
 
 Helm has no command that uploads to a chart repository: `helm push` speaks only OCI. CI pipelines upload with the push plugin `helm
 cm-push` or with `curl`, both against ChartMuseum's API, which Quader serves for this (Q-HELM-9):
@@ -386,7 +386,7 @@ Priority: **P1** · Covers: PKG-HELM-009
 Status: **Built** (HELM-2: a version once, in the trash and after a delete by its tombstone in `helm_versions`, checked before the
 commit and again in `OnCommit` behind the repository's revision row ([hooks.go](../../../internal/formats/helm/hooks.go)); unit and
 integration `TestR_HELM_010_AVersionIsPublishedOnce`; HELM-3: a provenance file once, `409 helm_provenance_exists`, unit
-`TestR_HELM_023_AProvenanceFile`).
+`TestR_HELM_023_R_HELM_008_AProvenanceFile`).
 
 - A chart version (its canonical form, R-HELM-004) is published once (Q-HELM-10). A second upload answers `409` `{"error": "<name>
   <version> is published; a published chart version is never replaced"}`, with or without `?force`, for every caller, the holder of
@@ -407,7 +407,7 @@ Priority: **P1** · Covers: PKG-HELM-004
 
 Status: **Built** (HELM-2: `RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/helm/upload.go); unit
 `TestR_HELM_011_ADeployThroughFilesIsTheUpload`, integration `TestR_HELM_010_AVersionIsPublishedOnce`; HELM-3: a `PUT` of a `.prov`, unit
-`TestR_HELM_023_AProvenanceFile`; HELM-8: the answer's `canonicalPath` (Q-HELM-36), the screen's **Upload chart**
+`TestR_HELM_023_R_HELM_008_AProvenanceFile`; HELM-8: the answer's `canonicalPath` (Q-HELM-36), the screen's **Upload chart**
 ([helm-upload-dialog.ts](../../../web/src/app/features/repositories/content/helm-upload-dialog.ts), `HelmApi` of
 [helm-api.ts](../../../web/src/app/api/helm-api.ts)), web unit `helm-api.spec.ts`, `helm-upload-dialog.spec.ts` and
 `repository-content.spec.ts`, the render `repository-helm-upload`).
@@ -428,7 +428,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: PKG-HELM-005
 
 Status: **Built** (HELM-3: `DELETE api/charts/<name>/<version>` with the `.prov` in one transaction and the cascade of a
-permanent removal in `OnItemsRemoved`; unit `TestR_HELM_012_*`, integration `TestR_HELM_006_TheIndexOfALocalRepository` and
+permanent removal in `OnItemsRemoved`; unit `TestR_HELM_012_*`, integration `TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository` and
 `TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified`; the restore hook HELM-2's; HELM-7: the deprecation,
 [deprecation.go](../../../internal/formats/helm/deprecation.go) and the queries of [helm_view.sql](../../../internal/meta/postgres/queries/helm_view.sql),
 unit `TestR_HELM_012_AVersionIsDeprecatedByItsChartOrThroughThePlatform`, integration `TestR_HELM_022_AVersionsFactsReachThePlatform`;
@@ -723,7 +723,7 @@ Acceptance criteria:
 ### R-HELM-019 · Helm, the push plugin and the tools that read an index
 Priority: **P1** · Covers: PKG-HELM-002, PKG-HELM-023
 
-Status: **Built** (HELM-9): the three cases of `TestR_HELM_019_HelmAndThePushPlugin` in [helm_test.go](../../../test/e2e/helm_test.go),
+Status: **Built** (HELM-9): the three cases of `TestR_HELM_019_R_HELM_024_HelmAndThePushPlugin` in [helm_test.go](../../../test/e2e/helm_test.go),
 Helm 4.3.3 of the runner (`HELM_VERSION`) with the push plugin 0.11.1 (`HELM_PUSH_VERSION` of [versions.env](../../../tools/versions.env),
 `make helm-push`), the stub in the cluster from [deploy/dev/helmstub.yaml](../../../deploy/dev/helmstub.yaml), the leg `e2e (helm)` and
 the nightly's `format-helm` ([e2e.md](../../developer/e2e.md#the-helm-tests)). [V-e2e]: seen in runs of the set `helm` with those releases

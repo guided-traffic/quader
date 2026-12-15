@@ -404,7 +404,7 @@ the client's connection is cut, nothing is stored, a second request fetches agai
 ### R-HF-008 · No Xet
 Priority: **P2** · Covers: PKG-HF-018
 
-Status: **Built** (HF-12): unit `TestR_HF_004_TheModelInfoCarriesNoXetHash`, `TestR_HF_005_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeeps`;
+Status: **Built** (HF-12): unit `TestR_HF_004_TheModelInfoCarriesNoXetHash`, `TestR_HF_005_R_HF_016_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeeps`;
 integration `TestR_HF_008_NoXetSignalReachesAClient` (HF-3); e2e: `hf` with `hf_xet` 1.8.2 installed downloads every file of a model by a
 `GET` of `resolve` (`TestHuggingFace_R_HF_001_…`, HF-5).
 
@@ -723,7 +723,7 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (HF-7): [card.go](../../../internal/formats/huggingface/card.go), the card in the probes of
 [handlers.go](../../../internal/formats/huggingface/handlers.go), the README of [screens.go](../../../internal/formats/huggingface/screens.go)
 read through the data port's `File`, the upstream's card in [catalogue_card.go](../../../internal/formats/huggingface/catalogue_card.go);
-unit `TestR_HF_018_*`, `TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit`, kit check 15 of `TestR_ARCH_010_Conformance`
+unit `TestR_HF_018_*`, `TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit`, kit check 15 of `TestR_ARCH_010_R_HF_003_Conformance`
 (no protocol answer of a content case holds the card's body for a caller who may not read the wiki, Q-HF-122); integration
 `TestR_HF_018_AModelCardIsHeldWithItsCommit`; the web unit tests of `package-detail.spec.ts`, `package-version.spec.ts` and `upstream-docs.spec.ts`; the render
 `package-version-huggingface-card`. The card's relative images: `ReadmeBase` of screens.go, `ReadmeOf` of

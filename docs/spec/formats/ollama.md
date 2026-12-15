@@ -644,7 +644,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: quader-only
 
 Status: **Built** (2026-12-12, package OL-2): the platform's gate on every `Download` route and its model check, no code of the format's
-own; integration `TestR_MAL_045_AnOllamaModelIsGatedByItsBlobs` ([malware_test.go](../../../test/integration/ollamalocal/malware_test.go)),
+own; integration `TestR_MAL_045_R_OLL_017_AnOllamaModelIsGatedByItsBlobs` ([malware_test.go](../../../test/integration/ollamalocal/malware_test.go)),
 whose GGUF of 2 KiB is above the worker's ClamAV limit of 1 KiB and decided by `malware-model-check` alone. The version's `not_covered`
 shows with the screens (OL-5).
 

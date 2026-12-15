@@ -50,7 +50,7 @@ func TestR_HELM_009_TheChartRepositoryAPI(t *testing.T) {
 		}
 	})
 
-	t.Run("the routes answer their methods", func(t *testing.T) {
+	t.Run("R-HELM-002 the routes answer their methods", func(t *testing.T) {
 		a := e.send(http.MethodPut, base+"api/charts", e.tokA, "application/octet-stream", nginx, false)
 		if a.Status != http.StatusMethodNotAllowed || a.Header.Get("Allow") != "POST" {
 			t.Fatalf("PUT api/charts: %d, Allow %q", a.Status, a.Header.Get("Allow"))

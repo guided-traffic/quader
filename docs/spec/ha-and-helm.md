@@ -575,7 +575,7 @@ Priority: **P1** · Covers: quader-only
 - **With the detection in the scanner and the analyser from its own image** (owner, 2026-11-21): the role `all` builds no image scanner,
   and its worker part calls `vulnerabilities.images.scanner.url` when one is set; without one the image scanning's job ends at once and
   touches no row ([architecture.md](architecture.md) Q-ARCH-563), so the UI development profile shows images `pending_scan` and the API
-  `replicas: "none"`; the renders keep seeding the scanners' rows by SQL. Built on 2026-11-21 (`TestR_ARCH_036_TheRoleAllBuildsNoImageScanner`
+  `replicas: "none"`; the renders keep seeding the scanners' rows by SQL. Built on 2026-11-21 (`TestR_ARCH_036_R_HA_067_TheRoleAllBuildsNoImageScanner`
   in `vulnimage`); the integration stack's loader replica too (`flow.startLoader`). The profiles' part below (the image scanning off in
   `values-dev.yaml` and `values-restore.yaml`, the analyser's image loaded in `vuln`) is built with R-HA-070 (Q-HA-386, Q-HA-387). The local profile on kind runs the
   image scanning only in the profile `vuln` (and the profiles layered on it) and in the platform matrix, and loads the analyser's image into
@@ -862,7 +862,7 @@ Acceptance criteria:
   Containerfile remain; `make trivy` puts the binary of `TRIVY_IMAGE`'s tag on the path. Built in the [Makefile](../../Makefile), with a
   `trivy` on `PATH` compared as well (Q-HA-388).
 - End to end (set `vuln`, R-VULN-046): the analysis runs the copied binary, and the live pod's spec lists the three containers and their
-  mounts as above (Q-HA-342). Built in `TestVuln_R_VULN_041_AnImagePushedToALocalRepositoryIsAnalysedAndDetectedByAScannerPod`
+  mounts as above (Q-HA-342). Built in `TestVuln_R_VULN_041_R_VULN_046_AnImagePushedToALocalRepositoryIsAnalysedAndDetectedByAScannerPod`
   ([vuln_scanner_test.go](../../test/e2e/vuln_scanner_test.go)): the init container `trivy` terminated with exit code 0, its command and
   its one mount, `trivy-bin` read-only in `quader` alone, and every image scanner ready with the version of `TRIVY_IMAGE`'s tag, which only
   the copied binary can answer, the release image holding none.

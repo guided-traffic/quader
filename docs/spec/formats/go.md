@@ -76,7 +76,7 @@ Status: **Built** (GO-2 to GO-9): the format is registered with the classes loca
 ([format.go](../../../internal/formats/go/format.go)), the remote's rows `probePath`, the TTLs, `MaxDocumentBytes`, `VersionCanon`,
 `DownloadUnit` and `Probes` ([remote.go](../../../internal/formats/go/remote.go)), its data port
 ([formatdata/go](../../../internal/formatdata/go/store.go)), `RawDeployer`, `ScreenPublisher`, `ItemsRestorer`, `RemovalLocker` and, on the
-remote adapter, `FillInspector`, `Catalogue` and `VersionProber` (GO-4); kit `TestR_GO_001_Conformance`. GO-7 added `VersionLiner`,
+remote adapter, `FillInspector`, `Catalogue` and `VersionProber` (GO-4); kit `TestR_GO_001_R_GO_022_Conformance`. GO-7 added `VersionLiner`,
 `DependencyRanges`, `VulnerabilityAdapter`, `Exposure` and `DeprecationFinder` (R-GO-009, R-GO-020, R-GO-021). GO-5 added the settings
 schema of the member `go` ([settings.schema.json](../../../internal/formats/go/settings.schema.json)) and the catalog fact
 `ChecksumFormatChecked` (R-GO-012, Q-GO-32). GO-6 added
@@ -123,7 +123,7 @@ The format `go` is registered in `internal/formats/all` ([all.go](../../../inter
 Acceptance criteria:
 
 - Unit (`formats/all`): the descriptor registers; `TestR_API_079_…` holds `FetchLeadFile`; the kit runs over the format
-  (`TestR_GO_001_Conformance`).
+  (`TestR_GO_001_R_GO_022_Conformance`).
 
 ### R-GO-002 · The repository URL and the module proxy protocol
 Priority: **P1** · Covers: PKG-GO-002
@@ -351,7 +351,7 @@ Priority: **P1** · Covers: PKG-GO-006
 
 Status: **Built** (GO-3, GO-7, M8-8): the delete, its cascade, the tombstone and the restore's hook
 ([delete.go](../../../internal/formats/go/delete.go)); integration `TestR_GO_009_ADeleteTakesTheVersionAndLeavesItsTombstone`, unit
-`TestR_GO_009_TheTrashTakesTheModAndItsRestoreBringsBothBack`, kit `TestR_GO_001_Conformance` (check 9). Go's own marks are built
+`TestR_GO_009_TheTrashTakesTheModAndItsRestoreBringsBothBack`, kit `TestR_GO_001_R_GO_022_Conformance` (check 9). Go's own marks are built
 (GO-7): [view.go](../../../internal/formats/go/view.go) reads them with the summary, `DeprecatedVersions` answers the package list's filter
 ([queries/gomod_view.sql](../../../internal/meta/postgres/queries/gomod_view.sql)); unit
 `TestR_GO_009_TheNewestVersionMarksRetractedVersionsAndTheDeprecatedModule`, integration
@@ -472,7 +472,7 @@ Priority: **P1** · Covers: PKG-GO-007, PKG-GO-016
 Status: **Built** (GO-4): [remote.go](../../../internal/formats/go/remote.go),
 [handlers_remote.go](../../../internal/formats/go/handlers_remote.go); integration
 `TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream` (its subtests of absence, `410`, `500`, the query and the rule); the
-kit's remote, delivery and catalogue checks (`TestR_GO_001_Conformance`).
+kit's remote, delivery and catalogue checks (`TestR_GO_001_R_GO_022_Conformance`).
 
 - **Periods** (Q-GO-10): `@v/list`, `@latest` and a canonical `.info` are fresh for `cache.metadataTtlSeconds` (`600`) and revalidated
   after it (Q-GO-27); an answer of `404` or `410` is remembered `cache.notFoundTtlSeconds` (`600`), so that the go command's prefix probes
@@ -611,7 +611,7 @@ Status: **Built** (GO-5, GO-8): the route `go.sumdb.get` of a remote ([relay.go]
 its first relaying remote member and the refusal of its local members' modules (`virtualSumDB`, Q-GO-35), integration
 `TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase` (GO-8), its hint only to a caller
 who may read the module (`privateLookup`, Q-GO-39, FU-7); the go command checks a
-module through a virtual's relay, its database's own name unreachable, e2e `TestR_GO_017_TheGoCommand` (GO-10).
+module through a virtual's relay, its database's own name unreachable, e2e `TestR_GO_017_R_GO_023_TheGoCommand` (GO-10).
 
 A client that reaches no internet verifies a public module only if its proxy relays the database: proxy.golang.org relays none [V-live],
 so a go command behind Quader would need a connection to sum.golang.org of its own (Q-GO-14).
@@ -652,7 +652,7 @@ Priority: **P1** · Covers: PKG-GO-003, PKG-GO-016
 
 Status: **Built** (GO-8): the merge ([virtual.go](../../../internal/formats/go/virtual.go), the core's merged-metadata cache), the
 answers ([handlers_virtual.go](../../../internal/formats/go/handlers_virtual.go)); unit `TestR_GO_015_AVersionComesFromTheFirstMemberThatHasIt`,
-`TestR_REPO_065_WhatAProbeOfGoIsThroughAVirtualRepository`, kit check 5 (`TestR_GO_001_Conformance`), integration
+`TestR_REPO_065_WhatAProbeOfGoIsThroughAVirtualRepository`, kit check 5 (`TestR_GO_001_R_GO_022_Conformance`), integration
 `TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase`.
 
 ```mermaid
@@ -706,7 +706,7 @@ Acceptance criteria:
 ### R-GO-017 · The go command
 Priority: **P1** · Covers: PKG-GO-004, PKG-GO-005
 
-Status: **Built** (GO-10): the two cases of `TestR_GO_017_TheGoCommand` in [go_test.go](../../../test/e2e/go_test.go), the go command of
+Status: **Built** (GO-10): the two cases of `TestR_GO_017_R_GO_023_TheGoCommand` in [go_test.go](../../../test/e2e/go_test.go), the go command of
 the runner (`actions/setup-go` from `go.mod`), the stub in the cluster from [deploy/dev/gostub.yaml](../../../deploy/dev/gostub.yaml), the
 leg `e2e (go)` and the nightly's `format-go` ([e2e.md](../../developer/e2e.md#the-go-tests)).
 
@@ -727,7 +727,7 @@ Priority: **P1** · Covers: PKG-GO-004
 
 Status: **Built** (GO-9): [setup.go](../../../internal/formats/go/setup.go), the guide ([guide.go](../../../internal/formats/go/guide.go),
 [guide/](../../../internal/formats/go/guide/)), the prefixes of `GONOSUMDB` ([setup_prefixes.go](../../../internal/api/v1/setup_prefixes.go));
-unit `TestR_GO_018_*` of `formats/go` and `api/v1`, kit `TestR_GO_001_Conformance` (check 8); web unit `clients.spec.ts`; renders
+unit `TestR_GO_018_*` of `formats/go` and `api/v1`, kit `TestR_GO_001_R_GO_022_Conformance` (check 8); web unit `clients.spec.ts`; renders
 `setup-go-local`, `setup-go-remote`, `setup-go-virtual` (GO-11).
 
 The client setup (R-API-030) gives each client its snippets; the token is read from the environment, never typed into a command, a URL
@@ -802,7 +802,7 @@ default ecosystems ([vulnerabilities.go](../../../internal/config/vulnerabilitie
 transaction and read again by the task describe ([formatdata/go/facts.go](../../../internal/formatdata/go/facts.go)), `DependencyRanges`
 ([dependencies.go](../../../internal/formats/go/dependencies.go)) and `VersionLiner` ([cleanup.go](../../../internal/formats/go/cleanup.go));
 unit `TestR_GO_020_AnAdvisoryNamesAModuleByItsPathAndItsVersionsWithoutV`, `TestR_GO_020_TheExtractorReadsTheRequirementsOfAGoMod`, kit
-`TestR_GO_001_Conformance` (check 11), integration `TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits/R_GO_020_…`.
+`TestR_GO_001_R_GO_022_Conformance` (check 11), integration `TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits/R_GO_020_…`.
 
 - **Advisories** (R-VULN-009): `VulnerabilityAdapter` with the OSV ecosystem `Go`; an advisory's package is the module path as written,
   its versions OSV's without `v`, normalized by adding it; compared by the order of R-GO-004. A name that is no module path (Go's own
@@ -834,7 +834,7 @@ Priority: **P1** · Covers: quader-only
 
 Status: **Built** (GO-7): [exposure.go](../../../internal/formats/go/exposure.go), the filter of every list
 ([filter.go](../../../internal/formats/go/filter.go)); unit `TestR_GO_021_TheRangeGrammarIsGosComparisonsJoinedBySpaces`, kit
-`TestR_GO_001_Conformance` (check 29), integration `TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits`.
+`TestR_GO_001_R_GO_022_Conformance` (check 29), integration `TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits`.
 
 The format implements `Exposure()` (R-EP-018), so its repositories can be served on an endpoint with `exposure: rules` (Q-GO-20):
 
@@ -860,7 +860,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Status: **Built** (GO-2, GO-3): the signature adapter ([signatures.go](../../../internal/formats/go/signatures.go)) and the Bastion facts
-([bastion.go](../../../internal/formats/go/bastion.go)); kit `TestR_GO_001_Conformance` (checks 12, 18, 19, 21, 25). The route `sumdb/…`
+([bastion.go](../../../internal/formats/go/bastion.go)); kit `TestR_GO_001_R_GO_022_Conformance` (checks 12, 18, 19, 21, 25). The route `sumdb/…`
 (GO-5) is `Volatile` and passes through a Bastion as every format's.
 
 - **Signatures** (R-SIG-022): the format declares no kind (Q-GO-18), detects nothing, and the signature gate judges none of its items
@@ -888,7 +888,7 @@ seconds in the Tests table of [go.md](../../developer/go.md#tests):
 
 | Tier | Package | Seconds |
 |---|---|---|
-| Unit and kit | `internal/formats/go/...`, `internal/formatdata/go` with `-race -cover`; the kit's `TestR_GO_001_Conformance` alone | 9.7 package seconds; 0.13 |
+| Unit and kit | `internal/formats/go/...`, `internal/formatdata/go` with `-race -cover`; the kit's `TestR_GO_001_R_GO_022_Conformance` alone | 9.7 package seconds; 0.13 |
 | Integration | `golocal`, `goremote`, `govirtual`, each with its installations (under a machine load of 20 to 40 on 20 cores) | about 13, 10 and 7 |
 | e2e | the set `go` on the worktree's kind cluster: its go test, the step with the stub's image built ([e2e.md](../../developer/e2e.md#the-go-tests)) | 2.6 to 2.9; 26 to 46 |
 

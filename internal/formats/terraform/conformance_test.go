@@ -242,9 +242,10 @@ func conformance() formattest.Fixture {
 	}
 }
 
-// TestR_ARCH_010_Conformance runs the conformance kit over the format (R-TF-014): it passes with exactly the skips of the fixture, each
-// with its reason. Milliseconds to a few seconds; archives of a few hundred bytes and the kit's crafted inputs.
-func TestR_ARCH_010_Conformance(t *testing.T) {
+// TestR_ARCH_010_R_TF_001_R_TF_010_Conformance runs the conformance kit over the format (R-TF-014): the format's classes and clients
+// (R-TF-001), every protocol route to its action and its refusal (check 13, R-TF-010). It passes with exactly the skips of the fixture,
+// each with its reason. Milliseconds to a few seconds; archives of a few hundred bytes and the kit's crafted inputs.
+func TestR_ARCH_010_R_TF_001_R_TF_010_Conformance(t *testing.T) {
 	formattest.Run(t, Format{}, conformance())
 }
 

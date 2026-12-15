@@ -72,7 +72,9 @@ func TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut(t *
 	if st := b.srv.Catalogue().State(); !st.Ready || !st.Kept || v.srv.Catalogue().State().Kept {
 		t.Fatalf("the states: bucket %+v, volume %+v", st, v.srv.Catalogue().State())
 	}
-	walkWebInterface(t, b, entry.ID)
+	t.Run("R-BAS-118 R-BAS-120 the web interface answers its addresses and names nothing of the main installation", func(t *testing.T) {
+		walkWebInterface(t, b, entry.ID)
+	})
 	markOfAVersion(t, w, b, entry.ID)
 	crawlWebInterface(t, w, b)
 

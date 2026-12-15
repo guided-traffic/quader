@@ -256,7 +256,7 @@ func conformance() formattest.Fixture {
 		}, localContent(file)...),
 		OptionNames: []string{"HF_TOKEN", "--token"},
 		NoContent: map[string]string{
-			RoutePathsInfo:  "a POST, which the checks of a document's headers and of a Bastion's kept answers do not send: its case here only refuses, TestR_HF_005_PathsInfoAnswersFromTheListing serves it",
+			RoutePathsInfo:  "a POST, which the checks of a document's headers and of a Bastion's kept answers do not send: its case here only refuses, TestR_HF_005_R_HF_016_PathsInfoAnswersFromTheListing serves it",
 			RouteWhoami:     "the kit's caller is anonymous, and whoami answers 401 to an anonymous caller (R-HF-009); TestR_HF_009_WhoamiNamesTheCaller serves it signed in",
 			RouteXetReconV2: "answers 501 alone, on which hf_xet asks v1 (R-HF-034); its case is local Xet reconstruction by v2",
 		},
@@ -305,9 +305,10 @@ func conformance() formattest.Fixture {
 	}
 }
 
-// TestR_ARCH_010_Conformance runs the conformance kit over the format (R-HF-001 to R-HF-012): it passes with exactly the skips of the
-// fixture, each with its reason. Unit tier, about a second; files of a few dozen bytes and the kit's crafted inputs.
-func TestR_ARCH_010_Conformance(t *testing.T) {
+// TestR_ARCH_010_R_HF_003_Conformance runs the conformance kit over the format (R-HF-001 to R-HF-012, the routes of R-HF-003 by the
+// kit's route checks): it passes with exactly the skips of the fixture, each with its reason. Unit tier, about a second; files of a few
+// dozen bytes and the kit's crafted inputs.
+func TestR_ARCH_010_R_HF_003_Conformance(t *testing.T) {
 	formattest.Run(t, Format{}, conformance())
 }
 
