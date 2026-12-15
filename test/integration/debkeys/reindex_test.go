@@ -67,7 +67,9 @@ func TestR_REPO_016_ReindexUpgradesTheWaitingBuildAndConflictsWithAReindex(t *te
 	}
 }
 
-func TestR_REPO_016_ReindexWithoutAJobBuiltIndexAnswers405(t *testing.T) {
+// TestR_REPO_016_ReindexWhereNoIndexIsKeptIsRefused: a remote repository, whose index is the upstream's, answers 400 and a local
+// repository of a format without a reindex 405, both not_applicable (Q-API-575), and no refusal queues a build.
+func TestR_REPO_016_ReindexWhereNoIndexIsKeptIsRefused(t *testing.T) {
 	e := newEnv(t)
 	e.st.Repository("apt-remote", "remote", "deb", "{}")
 	// A local repository of a format without a reindex (npm has one since R-NPM-035): generic files.
@@ -75,10 +77,10 @@ func TestR_REPO_016_ReindexWithoutAJobBuiltIndexAnswers405(t *testing.T) {
 		t.Fatalf("create: %d %s", a.Status, a.Body)
 	}
 	e.localRepo("apt-perm-reindex")
-	for _, repo := range []string{"apt-remote", "files-local"} {
+	for repo, want := range map[string]int{"apt-remote": 400, "files-local": 405} {
 		a := e.call("admin", "POST", "/api/v1/projects/"+project+"/repositories/"+repo+"/reindex", nil)
-		if a.Status != 405 {
-			t.Errorf("%s: %d %s", repo, a.Status, a.Body)
+		if a.Status != want || !strings.Contains(string(a.Body), "not_applicable") {
+			t.Errorf("%s: %d %s, want %d not_applicable", repo, a.Status, a.Body, want)
 		}
 	}
 	if a := e.call("admin", "POST", "/api/v1/projects/"+project+"/repositories/no-such/reindex", nil); a.Status != 404 && a.Status != 403 {

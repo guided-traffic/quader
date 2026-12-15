@@ -1,9 +1,9 @@
 import { alicePassword, bobPassword, expect, expectAccessible, repositoryApi, signInWithKeycloak, signOut, test, unique, watchCsp } from '../support';
 
 // R-UI-047 journey "upstream" (remote-curation.md R-CUR-018, R-CUR-015, R-CUR-005): the main path of the tab Upstream of an npm remote
-// that delivers only what is allowed. alice, a Reader of the project, looks a package of the npm test upstream up by its exact name and
-// asks for a version; bob, a Maintainer, sees the request set apart and allows it; the version is then delivered through the package
-// protocol, and alice reads her request as allowed. The remote's upstream is the counting npm test upstream of the end-to-end tests
+// that delivers only what is allowed. alice, a Reader of the project, looks a package of the npm test upstream up by its exact name; she
+// is shown its name and state without its versions (Q-CUR-280) and asks for the package; bob, a Maintainer, sees the request set apart
+// and allows it; its version is then delivered through the package protocol, and alice reads her request as allowed. The remote's upstream is the counting npm test upstream of the end-to-end tests
 // (test/npmstub), which Quader reaches as https://npmstub.<ns>.svc; the browser needs nothing of it. TestE1_11Journeys publishes the
 // package of this run there (QUADER_E2E_UPSTREAM_PACKAGE, version 1.0.0, a few hundred bytes) and exports the stub's host
 // (QUADER_E2E_NPMSTUB_HOST, deploy/dev/e2e.sh with QUADER_E2E_NPMSTUB=1). Every other state of the tab is the renders' and the web unit
@@ -36,7 +36,7 @@ test.afterAll(async ({ admin }) => {
   await admin.delete(`/api/v1/projects/${project}`);
 });
 
-test('R-CUR-018 R-CUR-015 a reader looks a package up and asks for a version, a Maintainer allows it, and the version is delivered', async ({ browser, admin }) => {
+test('R-CUR-018 R-CUR-015 a reader looks a package up and asks for it, a Maintainer allows it, and its version is delivered', async ({ browser, admin }) => {
   // alice and bob sign in first, so that they exist (R-AUTH-007); then they become a Reader and a Maintainer of the project.
   const people = async (user: 'alice' | 'bob', password: string) => {
     const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US' });
@@ -62,42 +62,43 @@ test('R-CUR-018 R-CUR-015 a reader looks a package up and asks for a version, a 
   // The versions' table, not a table of the README the package shows above it (R-CUR-028).
   const versionRow = (page: typeof alice.page) => page.getByTestId('upstream-lookup').locator('quader-data-table').getByRole('row').filter({ hasText: version });
 
-  await test.step('alice opens the tab Upstream: the remote delivers only what is allowed; the lookup by exact name shows the package, not allowed', async () => {
+  await test.step('alice opens the tab Upstream: the remote delivers only what is allowed; the lookup by exact name shows the package, not allowed, without its versions', async () => {
     await alice.page.goto(tab);
     await expect(alice.page.getByTestId('upstream-mode')).toContainText('Delivers only what is allowed.');
     await alice.page.getByLabel('Search the upstream').fill(pkg);
     await alice.page.getByRole('button', { name: 'Look up by exact name' }).click();
     await expect(alice.page).toHaveURL(new RegExp(`[?&]name=${pkg}(&|$)`));
     await expect(alice.page.getByRole('heading', { name: pkg, level: 2 })).toBeVisible();
-    await expect(versionRow(alice.page)).toContainText('Not allowed');
+    await expect(alice.page.getByTestId('upstream-package-note')).toContainText('This package is not allowed in this repository.');
+    await expect(alice.page.getByTestId('upstream-lookup').locator('quader-data-table')).toHaveCount(0);
     await expectAccessible(alice.page, 'tab Upstream, a package looked up by a reader');
   });
 
-  await test.step('alice asks for the version with a note; her requests list it as open', async () => {
-    await versionRow(alice.page).getByRole('button', { name: `Request ${pkg} ${version}` }).click();
-    const dialog = alice.page.getByRole('dialog', { name: `Request ${pkg} ${version}` });
+  await test.step('alice asks for the package with a note; her requests list it as open', async () => {
+    await alice.page.getByRole('button', { name: 'Request every version' }).click();
+    const dialog = alice.page.getByRole('dialog', { name: `Request ${pkg}`, exact: true });
     await dialog.getByLabel('Why you need it (optional)').fill('For the journey of the tab Upstream.');
     await expectAccessible(alice.page, 'the dialog of a request');
     await dialog.getByRole('button', { name: 'Send request' }).click();
-    await expect(alice.page.getByText(`Your request for ${pkg} ${version} is sent to those who may allow it.`)).toBeVisible();
+    await expect(alice.page.getByText(`Your request for ${pkg} is sent to those who may allow it.`)).toBeVisible();
     const mine = alice.page.getByTestId('upstream-requests');
     await expect(mine.getByRole('heading', { name: /^Your requests/ })).toBeVisible();
     await expect(mine.getByRole('listitem').filter({ hasText: pkg })).toContainText('Open');
   });
 
-  await test.step('bob sees the request set apart with alice\'s note and allows the version', async () => {
+  await test.step('bob sees the request set apart with alice\'s note and allows the package', async () => {
     await bob.page.goto(tab);
     const requests = bob.page.getByTestId('upstream-requests');
     await expect(requests.getByRole('heading', { name: /^Requests/ })).toBeVisible();
     const entry = requests.getByRole('listitem').filter({ hasText: pkg });
     await expect(entry).toContainText('For the journey of the tab Upstream.');
     await expectAccessible(bob.page, 'tab Upstream with the requests, as a Maintainer');
-    await entry.getByRole('button', { name: `Actions for ${pkg} ${version}` }).click();
+    await entry.getByRole('button', { name: `Actions for ${pkg}`, exact: true }).click();
     await bob.page.getByRole('menuitem', { name: 'Allow…' }).click();
-    const dialog = bob.page.getByRole('dialog', { name: `Allow ${pkg} ${version}` });
-    await expect(dialog.getByRole('radio', { name: /This version/ })).toBeChecked();
+    const dialog = bob.page.getByRole('dialog', { name: `Allow ${pkg}`, exact: true });
+    await expect(dialog).toContainText(`${pkg} is delivered with every version, future ones included.`);
     await dialog.getByRole('button', { name: 'Allow', exact: true }).click();
-    await expect(bob.page.getByText(`${pkg} ${version} is allowed; its download starts.`)).toBeVisible();
+    await expect(bob.page.getByText(`${pkg} is allowed; its download starts.`)).toBeVisible();
     await expect(requests).toHaveCount(0);
   });
 

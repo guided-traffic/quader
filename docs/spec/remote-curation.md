@@ -1713,8 +1713,8 @@ Acceptance criteria:
 - UI layout checks (`web/e2e`, the existing walk, about 20 more screens at three widths as the three users): the two tabs in both
   schemes with the states listed above.
 - Browser journey (`web/e2e/tests/24-upstream.spec.ts`, the set `access-long`, the npm test upstream, one package of a few hundred bytes):
-  a Reader looks a package up by its exact name and asks for a version, a Maintainer allows it from the requests, the version is then
-  delivered by the package protocol and stored, the Reader reads the request as allowed, and **Documentation** on the tab names the
+  a Reader looks a package up by its exact name, is shown it without its versions and asks for the package, a Maintainer allows it from
+  the requests, its version is then delivered by the package protocol and stored, the Reader reads the request as allowed, and **Documentation** on the tab names the
   manual's page of curating a remote.
 
 ### R-CUR-019 · Audit events, metrics, webhooks

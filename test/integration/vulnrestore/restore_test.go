@@ -22,9 +22,9 @@ const (
 
 // seedInstallation reproduces an installation that had synced and triaged, then the state a restore leaves of it
 // (R-VULN-026): the backup job is phase 7 and does not exist, so the restore is a SQL emulation of its effect on this
-// feature's tables. Before: the advisory data of npm was complete, advisories, affected entries, a KEV row, a pending
-// evaluation and a claimed-name match existed, and three findings with their history: one dismissed, one blocked, one
-// open and malicious. After: the ten transient tables are empty and the two data tables are as they were (export class
+// feature's tables. Before: the advisory data of npm was complete, advisories, affected entries, a KEV row, an EPSS score
+// with its file's date, a pending evaluation and a claimed-name match existed, and three findings with their history: one
+// dismissed, one blocked, one open and malicious. After: the eleven transient tables are empty and the two data tables are as they were (export class
 // data restores them). Three versions are published through a replica before that, so the stored items are real.
 func (e *env) seedInstallation() {
 	e.t.Helper()
@@ -53,6 +53,8 @@ func (e *env) seedInstallation() {
 		VALUES ('npm', $1, 0, $2, '[]', false, '{1.0.0}'), ('npm', $3, 0, $4, '[]', false, '{1.0.0}')`,
 		osvstub.IDVuln, osvstub.NPMVuln, osvstub.IDMal, osvstub.NPMMal)
 	st.Exec(`INSERT INTO vuln_kev (cve_id, date_added) VALUES ('CVE-2026-0001', current_date)`)
+	st.Exec(`INSERT INTO vuln_epss (cve_id, epss, percentile) VALUES ('CVE-2026-0001', 1234, 56789)`)
+	st.Exec(`INSERT INTO vuln_epss_file (model_version, score_date) VALUES ('v2025.03.14', current_date)`)
 	st.Exec(`INSERT INTO vuln_pending_evaluation (ecosystem, advisory_id) VALUES ('npm', $1)`, osvstub.IDVuln)
 	st.Exec(`INSERT INTO vuln_claimed_match (ecosystem, advisory_id, name, kind) VALUES ('npm', $1, '@acme/ui', 'malicious')`, osvstub.IDMal)
 
@@ -129,13 +131,13 @@ func requireHeld(t *testing.T, when string, before, after snapshot) {
 }
 
 // TestR_VULN_026_TheStateARestoreLeaves: the export classes and the emulated state (R-VULN-026). The export of a database
-// carries the findings and their events and none of the ten transient tables.
+// carries the findings and their events and none of the eleven transient tables.
 func TestR_VULN_026_TheStateARestoreLeaves(t *testing.T) {
 	e := newEnv(t)
 	e.seedInstallation()
 
 	transient, data := transientTables()
-	if got := strings.Join(sorted(transient), ","); got != "vuln_advisory,vuln_affected,vuln_claimed_match,vuln_image_sbom,vuln_image_scan,vuln_kev,vuln_pending_evaluation,vuln_source_state,vuln_sync_touched" {
+	if got := strings.Join(sorted(transient), ","); got != "vuln_advisory,vuln_affected,vuln_claimed_match,vuln_epss,vuln_epss_file,vuln_image_sbom,vuln_image_scan,vuln_kev,vuln_pending_evaluation,vuln_source_state,vuln_sync_touched" {
 		t.Errorf("transient tables = %s", got)
 	}
 	if got := strings.Join(sorted(data), ","); got != "vuln_finding,vuln_finding_event" {
@@ -198,15 +200,15 @@ func TestR_VULN_026_FailSafeBeforeTheFirstSync(t *testing.T) {
 			t.Fatal("the system information has no vulnerabilityData block")
 		}
 		// The image scanning is on by default, so its database is a source here as on the sources API (R-VULN-045), and so is the
-		// end-of-life data of the runtimes (R-VULN-056). A restore empties runtime_eol_line as it empties the advisories: until eol
+		// end-of-life data of the runtimes (R-VULN-056); KEV and EPSS are listed with their mode off. A restore empties runtime_eol_line as it empties the advisories: until eol
 		// has synced no version gets a verdict on its runtime and none is capped (R-VULN-038), and an end of life blocks nothing, so
 		// the fail-safe of R-VULN-011 is the advisories' alone.
 		var names []string
 		for _, s := range v.Sources {
 			names = append(names, s.Source+"/"+s.Ecosystem)
 		}
-		if got := strings.Join(sorted(names), ","); v.Enforcement != "enforce" || got != "eol/,kev/,osv/npm,trivy/OCI" {
-			t.Fatalf("vulnerabilityData = %+v, want enforcement enforce and the sources eol, kev, osv/npm and trivy/OCI", v)
+		if got := strings.Join(sorted(names), ","); v.Enforcement != "enforce" || got != "eol/,epss/,kev/,osv/npm,trivy/OCI" {
+			t.Fatalf("vulnerabilityData = %+v, want enforcement enforce and the sources eol, epss, kev, osv/npm and trivy/OCI", v)
 		}
 		for _, s := range v.Sources {
 			if s.State != "empty" || s.Stale || s.SyncedAt != nil || s.Failures != 0 {
@@ -237,8 +239,10 @@ func TestR_VULN_026_FailSafeBeforeTheFirstSync(t *testing.T) {
 		if v := testenv.MetricValue(text, `quader_vuln_findings{kind="vulnerability",severity="high",status="blocked"}`); v != 1 {
 			t.Errorf("blocked high findings = %v, want 1", v)
 		}
-		if strings.Contains(text, `source="kev"`) {
-			t.Error("a series for the KEV source, whose mode is off")
+		for _, off := range []string{"kev", "epss"} {
+			if strings.Contains(text, `source="`+off+`"`) {
+				t.Errorf("a series for the source %s, whose mode is off", off)
+			}
 		}
 	})
 
