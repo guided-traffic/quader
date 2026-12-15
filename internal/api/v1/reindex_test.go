@@ -2,6 +2,9 @@ package v1
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -114,4 +117,60 @@ func TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed(t *testing.T) 
 			t.Fatalf("not reached: %v", missing)
 		}
 	})
+}
+
+// TestR_REPO_016_AReindexRefusesABodyThatAsksForAnything: a reindex takes no parameters, so a body with a member answers 400
+// malformed_request at the member's pointer and queues nothing, where it used to be ignored by a full reindex (Q-API-580); no body,
+// white space and {} ask for nothing and queue the reindex, and a body that is no object is malformed, whatever the media type. Unit
+// tier, milliseconds, bodies of a few bytes.
+func TestR_REPO_016_AReindexRefusesABodyThatAsksForAnything(t *testing.T) {
+	npm := &fakeReindexer{kind: "npm-reindex"}
+	store := &mirrorStore{}
+	s := newSetup(t, func(o *Options) {
+		o.Access = allowAll{}
+		o.API.Config = apiConfigForTest()
+		o.API.Config.MaxRequestBodyBytes = 1 << 20
+		o.API.Store = store
+		o.Repositories = RepositoryServices{Reader: reindexRepos{}}
+		o.Reindexers = map[string]Reindexer{"npm": npm}
+	}, authed)
+	const path = "/api/v1/projects/it/repositories/npm-local/reindex"
+	for _, c := range []struct {
+		name, body, contentType string
+		status                  int
+		code, pointer           string
+	}{
+		{"a dry run", `{"dryRun": true}`, "application/json", 400, errs.CodeInvalid, "/dryRun"},
+		{"a path", `{"path": "@acme/"}`, "application/json", 400, errs.CodeInvalid, "/path"},
+		{"an array", `[]`, "application/json", 400, errs.CodeInvalid, ""},
+		{"null", `null`, "application/json", 400, errs.CodeInvalid, ""},
+		{"a member as text", `{"dryRun": true}`, "text/plain", 400, errs.CodeInvalid, "/dryRun"},
+		{"no body", "", "", 202, "", ""},
+		{"white space", " \n", "application/json", 202, "", ""},
+		{"an empty object", `{}`, "application/json", 202, "", ""},
+	} {
+		t.Run("R-REPO-016 "+c.name, func(t *testing.T) {
+			asked := len(npm.asked)
+			r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(c.body))
+			if c.contentType != "" {
+				r.Header.Set("Content-Type", c.contentType)
+			}
+			w := httptest.NewRecorder()
+			s.handler.ServeHTTP(w, r)
+			if c.code == "" {
+				if w.Code != c.status || len(npm.asked) != asked+1 {
+					t.Fatalf("%d %s, asked %d times, want %d and once", w.Code, w.Body, len(npm.asked)-asked, c.status)
+				}
+				return
+			}
+			m := problem(t, w, c.status, c.code)
+			if fields, _ := m["errors"].([]any); c.pointer != "" && (len(fields) != 1 ||
+				fields[0].(map[string]any)["pointer"] != c.pointer || fields[0].(map[string]any)["code"] != "unknown") {
+				t.Errorf("errors %v, want one unknown at %s", fields, c.pointer)
+			}
+			if len(npm.asked) != asked {
+				t.Errorf("the refusal queued a reindex")
+			}
+		})
+	}
 }

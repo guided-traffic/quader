@@ -22315,7 +22315,8 @@ paths:
         on its repository, narrowed by the package-name patterns of the grant, evaluated in SQL; a virtual repository in a
         filter expands to the members the caller can read (R-VULN-019). A cursor grants nothing: every page is filtered again.
         `sort` is `-severity` (the default: level, then score), `severity`, `-detectedAt`, `detectedAt`, `package`, `-package`,
-        `advisory`, `-advisory`, `status`, `-status`, `-epss` or `epss` (a finding without a score counts as the lowest). Without a
+        `advisory`, `-advisory`, `status`, `-status`, `-epss` or `epss` (a finding without a score counts as the lowest, a malicious
+        finding as above every score, Q-VULN-375). Without a
         `status` filter resolved findings are left out. An unknown filter answers `400`, and so do `epssFrom` and the sort by `epss`
         while the source `epss` is off (Q-VULN-373). `blocked` and `blockReason` are computed with the rule of R-VULN-015 and the
         repository's current policy. While the source `epss` is on, the answer carries `epssSource`, the attribution of the
@@ -27143,7 +27144,9 @@ paths:
         that meets a waiting or running reindex answers `409 reindex_running` naming the job. A remote repository serves the
         upstream's index and a virtual one of another format merges its members at each request, so both answer
         `400 not_applicable` (invalidate the cache instead, R-REPO-045); a format without a reindex answers `405 not_applicable`. A
-        reindex runs over the whole repository: there is no path, mode or dry run. Needs `manage` on the repository.
+        reindex runs over the whole repository: there is no path, mode or dry run, and a body that asks for one, any member of a JSON
+        object, answers `400 malformed_request` at the member's pointer; no body and `{}` ask for nothing (Q-API-580). Needs
+        `manage` on the repository.
       x-quader-permission:
         action: manage
         repository: path.repoKey
@@ -27166,7 +27169,7 @@ paths:
         "400":
           description: >-
             The repository has no index of its own to rebuild (`not_applicable`): it is remote, or virtual of a format other than
-            Debian; or the request cannot be read (`malformed_request`, `invalid_header`).
+            Debian; or the request cannot be read or has a body that asks for something (`malformed_request`, `invalid_header`).
           content:
             application/problem+json:
               schema:

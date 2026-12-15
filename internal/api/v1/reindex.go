@@ -2,7 +2,10 @@ package v1
 
 import (
 	"context"
+	"encoding/json"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -114,8 +117,9 @@ func indexesVirtual(rx Reindexer) bool {
 
 // ReindexRepository implements POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex (R-REPO-016) for the formats that have
 // a reindex: 202 with the job, 409 reindex_running naming the job of a reindex that waits or runs, 400 not_applicable for a remote
-// repository and for a virtual one without an index of its own, and 405 not_applicable for a format without a reindex
-// (reindexerOf). The permission, `manage`, is declared in api/openapi.yaml and enforced before the handler runs.
+// repository and for a virtual one without an index of its own, 405 not_applicable for a format without a reindex (reindexerOf), and
+// 400 malformed_request for a body that asks for anything (asksNothing). The permission, `manage`, is declared in api/openapi.yaml and
+// enforced before the handler runs.
 //
 // npm's job reads the stored tarballs of a local repository again and rewrites what differs (R-NPM-035). NuGet's job reads the stored
 // packages of a local repository again and rewrites their rows, then brings its symbol packages to their indexing (R-NUGET-025,
@@ -132,6 +136,9 @@ func (s *Server) ReindexRepository(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 	body, err := readOptionalBody(w, r, int64(s.o.API.Config.MaxRequestBodyBytes))
+	if err == nil {
+		err = asksNothing(body)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -155,4 +162,27 @@ func (s *Server) ReindexRepository(w http.ResponseWriter, r *http.Request, proje
 	if err != nil {
 		httpserver.Problem(w, r, err)
 	}
+}
+
+// asksNothing refuses a request body that asks for something (Q-API-580): a reindex runs over the whole repository and takes no
+// parameters, so a member such as {"dryRun": true} answers 400 malformed_request at its pointer, as a parameter of a task that takes
+// none does (decodeTaskParams), instead of being ignored by a reindex that then runs in full. No body, a body of white space and {}
+// ask for nothing and pass, whatever their media type; a body that is no JSON object is malformed. The media type is not checked: the
+// operation declares no body, and anything but those three is refused already.
+func asksNothing(body []byte) error {
+	if body == nil {
+		return nil
+	}
+	var members map[string]json.RawMessage
+	if err := StrictUnmarshal(body, &members); err != nil {
+		return err
+	}
+	if members == nil {
+		return malformed("", "type", "the value must be an object", nil)
+	}
+	if len(members) > 0 {
+		first := slices.Min(slices.Collect(maps.Keys(members)))
+		return malformed("/"+pointerEscape(first), "unknown", "a reindex runs over the whole repository and takes no parameters", nil)
+	}
+	return nil
 }

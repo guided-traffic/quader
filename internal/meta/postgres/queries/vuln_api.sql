@@ -98,14 +98,16 @@ SELECT p.repo_id, p.name, pv.version
 -- same expression, so a page reads the first rows of one index in order and stops (Q-VULN-68); a branch whose sort is not
 -- asked does not run. The advisory's columns are looked up for the rows of the page only. The sort and the filter by the EPSS score
 -- (R-VULN-030) read the score of every finding the other filters leave, by the lookups of the lateral in base, and use no index: the
--- scores are read where they are stored, never copied into the findings (Q-VULN-372).
+-- scores are read where they are stored, never copied into the findings (Q-VULN-372). The sort key epss_k is the score (0 to 100,000),
+-- -1 for a finding without one, and 100,001 for a malicious finding, which is exploited by what it is whatever a CVE's score says, so it
+-- comes first under -epss and last under epss (Q-VULN-375); the filter by the score reads the score itself.
 WITH base AS NOT MATERIALIZED (
   SELECT f.id, f.repo_id, (rp.key || '/' || r.key)::text AS repo_key, r.format, f.ecosystem, f.package_name, f.version, f.advisory_id, f.kind, f.severity,
          f.severity_rank, f.cvss_score AS cvss_raw, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited, f.fix_available,
          f.fixed_versions, f.status, COALESCE(f.dismissal_reason, '')::text AS dismissal_reason,
          COALESCE(f.resolved_reason, '')::text AS resolved_reason, COALESCE(f.comment, '')::text AS comment,
          f.revision, f.detected_at, f.resolved_at, f.status_changed_at, f.status_changed_by, f.dismissed_until,
-         COALESCE(ep.epss, -1)::bigint AS epss_k
+         (CASE WHEN f.kind = 'malicious' THEN 100001 ELSE COALESCE(ep.epss, -1) END)::bigint AS epss_k
     FROM vuln_finding f
     JOIN repositories r ON r.id = f.repo_id
     JOIN project rp ON rp.id = r.project_id

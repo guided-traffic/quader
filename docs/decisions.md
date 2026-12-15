@@ -14086,10 +14086,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-235 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+236 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 235 questions</summary>
+<summary>Q-API: 236 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14328,6 +14328,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-575](spec/api-and-ui.md#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405) | A reindex refuses a class with 400 and a format with 405 | Decided by the development agent on 2026-12-15 (sweep package SW-18) | (a) `400 not_applicable` for the class, `405 not_applicable` for the format | [ADR-584](#adr-584--a-reindex-is-offered-only-where-a-repository-keeps-an-index-of-its-own) |
 | [Q-API-576](spec/api-and-ui.md#q-api-576--the-list-and-the-read-of-links-answer-a-schema-without-the-link) | The list and the read of links answer a schema without the link | Decided by the development agent on 2026-12-15 (sweep package LO-6) | (a) `FileLink` without `url` and `address` for the list and the read; `RevealedFileLink`, its members written out with `url` and `address` as strings, for the creation and the reveal; both `additionalProperties: false` | — |
 | [Q-API-577](spec/api-and-ui.md#q-api-577--the-reveal-of-a-link-that-ended-answers-404) | The reveal of a link that ended answers 404 | Decided by the development agent on 2026-12-15 (sweep package LO-6) | (a) `404 not_found`, as the revoke of such a link answers | — |
+| [Q-API-580](spec/api-and-ui.md#q-api-580--a-reindex-refuses-a-body-that-asks-for-anything) | A reindex refuses a body that asks for anything | Decided by the development agent on 2026-12-15 (package LO-46) | (a). | — |
 
 </details>
 
@@ -20034,10 +20035,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-243 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+244 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 243 questions</summary>
+<summary>Q-VULN: 244 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20284,6 +20285,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-372](spec/vulnerability-scanning.md#q-vuln-372--epss-scores-are-stored-per-cve-and-read-when-a-finding-is-listed) | EPSS scores are stored per CVE and read when a finding is listed | Decided by the development agent on 2026-12-15 in building package SW-17 | (a) `vuln_epss` per CVE (integers of 1/100,000) and `vuln_epss_file`, replaced whole by a run; the list reads a finding's score through a lateral over its alias group's names | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
 | [Q-VULN-373](spec/vulnerability-scanning.md#q-vuln-373--the-scores-carry-their-attribution-and-a-question-about-them-answers-400-while-the-source-is-off) | The scores carry their attribution, and a question about them answers 400 while the source is off | Decided by the development agent on 2026-12-15 in building package SW-17 | (a) `epssSource` (name, link, attribution, model, day) on the list and the detail while the source is on; `epssFrom` and the sort by `epss` answer `400` while it is off | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
 | [Q-VULN-374](spec/vulnerability-scanning.md#q-vuln-374--the-findings-lists-leave-out-what-a-requests-examination-keeps-from-a-reader) | The findings lists leave out what a request's examination keeps from a reader | Decided by the development agent on 2026-12-15 | (a) The report's scope carries the withheld versions and packages of the caller's remotes, and every findings statement leaves them out in SQL | — |
+| [Q-VULN-375](spec/vulnerability-scanning.md#q-vuln-375--a-malicious-finding-sorts-above-every-exploit-probability) | A malicious finding sorts above every exploit probability | Decided by the development agent on 2026-12-15 | (a). | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

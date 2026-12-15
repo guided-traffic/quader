@@ -1550,7 +1550,7 @@ of their owners:
 | Method | Path | Purpose | Permission | Priority | Owner |
 |---|---|---|---|---|---|
 | DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache` | Delete the cache of a disabled remote repository: 202 with the job `remote-cache-delete`; 409 `repository_enabled` for a remote that serves, 409 `cache_delete_running` naming a deletion that waits or runs, 400 `not_applicable` for another class, as [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045 and Q-REPO-505 state | `delete` | P1 | R-REPO-045 |
-| POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | Rebuild the derived metadata of a local repository from what it stores (npm, NuGet, Ansible Galaxy, Terraform, Debian; a virtual Debian repository too); 202 with a job; 409 `reindex_running` naming the job of a reindex that waits or runs; 400 `not_applicable` for a remote repository and another virtual one; 405 `not_applicable` for a format without a reindex ([Q-API-575](#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405)) | `manage` | P1 | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016, format pages |
+| POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | Rebuild the derived metadata of a local repository from what it stores (npm, NuGet, Ansible Galaxy, Terraform, Debian; a virtual Debian repository too); 202 with a job; 409 `reindex_running` naming the job of a reindex that waits or runs; 400 `not_applicable` for a remote repository and another virtual one; 405 `not_applicable` for a format without a reindex ([Q-API-575](#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405)); 400 `malformed_request` for a body that asks for anything ([Q-API-580](#q-api-580--a-reindex-refuses-a-body-that-asks-for-anything)) | `manage` | P1 | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016, format pages |
 | POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/invalidate` | Mark cached metadata (`scope` `metadata`), cached misses (`negative`) or both (`all`) of a remote or virtual repository under a path prefix as stale, on every replica within `cluster.epoch_poll_interval` plus 1 s, with or without Valkey; binaries stay cached (INV-11); `400` on a local repository | `manage`, or `admin` | MVP | R-OPS-021, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045 |
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/entries` | Cached metadata entries for diagnosis | `repositories:read-config` or `manage` | MVP | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-032 |
 | POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/vulnerabilities/rescan` | Re-evaluate every stored version of the repository against the advisory data; 202 with the `vuln-rescan` job, 409 with the running one | `manage`, or `settings:write` | MVP (M4b) | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011, R-VULN-019 |
@@ -23954,6 +23954,25 @@ without an index of its own. The reindex answered `405 not_applicable` for those
 | (c) A code of its own (`reindex_not_applicable`) | Telling | A new code for what `not_applicable` already says |
 
 **Choice:** (a). **Applied in the spec:** R-REPO-016, R-API-024's table.
+
+### Q-API-580 · A reindex refuses a body that asks for anything
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-46) — selected from the options below; it stands until the owner
+objects. Built: `asksNothing` of [reindex.go](../../internal/api/v1/reindex.go). Test:
+`TestR_REPO_016_AReindexRefusesABodyThatAsksForAnything` (unit).
+
+Context: the reindex takes no body (R-REPO-016 dropped the path, the mode and the dry run of R-OPS-022). It read a body and ignored it, so
+`{"dryRun": true}` ran a full reindex. A task trigger of a task without parameters answers a member with `400 malformed_request` at its
+pointer and the field code `unknown` (`decodeTaskParams`), the code of every unknown member of a body (R-REPO-008).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) No body, white space and `{}` pass; any member, and a body that is no JSON object, answer `400 malformed_request` (chosen)** | What the task trigger answers; a client that always sends a JSON object on a `POST` works, and `{}` asks for nothing that could be ignored | Two spellings of "nothing" |
+| (b) Only no body passes; `{}` answers 400 too | One spelling | Refuses a request that asks for nothing, the task trigger's rule aside |
+| (c) Ignore the body, as before | Nothing refused | A dry run that runs in full |
+
+**Choice:** (a). The media type is not read: the operation declares no body, and everything but those three is refused anyway.
+**Applied in the spec:** R-REPO-016, the operations table (R-API-024).
 
 ### Q-API-574 · A findings page names the source of its scores beside its items
 

@@ -39,9 +39,10 @@ func (e *env) epssList(r *testenv.Replica, query string) epssPage {
 
 // TestR_VULN_030_AFindingCarriesTheExploitProbabilityOfItsCVEs: with the source epss on, a finding carries the highest score among the CVEs
 // of its advisory's alias group (the advisory's own identifier included), the list names the source and the model, epssFrom keeps the
-// findings at or above a score, sort=-epss puts the highest first and a finding without a CVE last (sort=epss first, as the lowest), and the export carries the columns; a
-// replica with the source off shows no score and answers 400 to the filter and the sort (Q-VULN-373). The scores are written as the sync
-// stores them (its import is test/integration/vulnsync's). Three findings and three scores, about 3 s with the stack.
+// findings at or above a score, sort=-epss puts a malicious finding without a CVE first, then the highest score, and a finding without
+// a CVE last, sort=epss the reverse (Q-VULN-375), and the export carries the columns; a replica with the source off shows no score and
+// answers 400 to the filter and the sort (Q-VULN-373). The scores are written as the sync stores them (its import is
+// test/integration/vulnsync's). Four findings and three scores, about 3 s with the stack.
 func TestR_VULN_030_AFindingCarriesTheExploitProbabilityOfItsCVEs(t *testing.T) {
 	e := newEnv(t, "QUADER_VULNERABILITIES_SOURCES_EPSS_MODE=online")
 	off := e.st.Start(t, testenv.ReplicaOptions{Name: "epss-off", Env: []string{"QUADER_API_RATE_LIMITS_ENABLED=false"}})
@@ -52,27 +53,35 @@ func TestR_VULN_030_AFindingCarriesTheExploitProbabilityOfItsCVEs(t *testing.T) 
 	e.addFinding(finding{Repo: "npm-local", Package: "two-cves", Advisory: "GHSA-epss-0001-0001"})
 	e.addFinding(finding{Repo: "npm-local", Package: "own-cve", Advisory: "CVE-2026-0003", Severity: "critical"})
 	e.addFinding(finding{Repo: "npm-local", Package: "no-cve", Advisory: "GHSA-epss-0002-0002"})
+	e.addFinding(finding{Repo: "npm-local", Package: "malicious", Advisory: "MAL-2026-0001", Kind: "malicious", Severity: "critical"})
 
 	p := e.epssList(e.r, q("sort", "-epss"))
 	got := []string{}
 	for _, it := range p.Items {
 		got = append(got, it.Package)
 	}
-	if !slices.Equal(got, []string{"two-cves", "own-cve", "no-cve"}) {
+	if !slices.Equal(got, []string{"malicious", "two-cves", "own-cve", "no-cve"}) {
 		t.Fatalf("sort=-epss: %v", got)
 	}
-	if s := p.Items[0]; s.EPSS == nil || *s.EPSS != 0.94512 || s.EPSSPercentile == nil || *s.EPSSPercentile != 0.99987 {
+	if s := p.Items[0]; s.EPSS != nil {
+		t.Errorf("a malicious finding without a CVE carries a score: %+v", s)
+	}
+	if s := p.Items[1]; s.EPSS == nil || *s.EPSS != 0.94512 || s.EPSSPercentile == nil || *s.EPSSPercentile != 0.99987 {
 		t.Errorf("the alias group's highest score: %+v", s)
 	}
-	if s := p.Items[2]; s.EPSS != nil || s.EPSSPercentile != nil {
+	if s := p.Items[3]; s.EPSS != nil || s.EPSSPercentile != nil {
 		t.Errorf("a finding without a CVE carries a score: %+v", s)
 	}
 	if src := p.EPSSSource; src == nil || src.Name != "EPSS by FIRST" || src.URL != "https://www.first.org/epss" ||
 		!strings.Contains(src.Attribution, "FIRST") || src.ModelVersion != "v2025.03.14" || src.ScoreDate != "2026-12-14" {
 		t.Errorf("epssSource: %+v", p.EPSSSource)
 	}
-	if got := e.epssList(e.r, q("sort", "epss")).Items; len(got) != 3 || got[0].Package != "no-cve" || got[1].Package != "own-cve" {
-		t.Errorf("sort=epss: %+v", got)
+	got = got[:0]
+	for _, it := range e.epssList(e.r, q("sort", "epss")).Items {
+		got = append(got, it.Package)
+	}
+	if !slices.Equal(got, []string{"no-cve", "own-cve", "two-cves", "malicious"}) {
+		t.Errorf("sort=epss: %v", got)
 	}
 	if got := e.epssList(e.r, q("epssFrom", "0.01")).Items; len(got) != 2 {
 		t.Errorf("epssFrom=0.01: %+v", got)
@@ -92,7 +101,7 @@ func TestR_VULN_030_AFindingCarriesTheExploitProbabilityOfItsCVEs(t *testing.T) 
 
 	// The source off: no score, no source, and the filter and the sort refused.
 	p = e.epssList(off, "")
-	if len(p.Items) != 3 || p.EPSSSource != nil || slices.ContainsFunc(p.Items, func(it epssItem) bool { return it.EPSS != nil }) {
+	if len(p.Items) != 4 || p.EPSSSource != nil || slices.ContainsFunc(p.Items, func(it epssItem) bool { return it.EPSS != nil }) {
 		t.Errorf("the source off: %+v", p)
 	}
 	for _, query := range []string{q("epssFrom", "0.1"), q("sort", "-epss")} {

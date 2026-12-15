@@ -261,7 +261,7 @@ flowchart LR
 |---|---|
 | [osv/epss.go](../../internal/vuln/osv/epss.go) | `DecodeEPSS`: gzip or plain CSV, the comment with the model and the day, the header, rows of 1/100,000 (`EPSSScale`) within the fixed bounds; `EPSSSource` and `EPSSAttribution`, here and not in the frozen `advisory` package |
 | [sync/epss.go](../../internal/vuln/sync/epss.go) | `RunEPSS`, the job `vuln-sync-epss`: `If-None-Match` or the mirror file, the tables replaced in one transaction; with the source off `clearEPSS` |
-| [vuln_api.sql](../../internal/meta/postgres/queries/vuln_api.sql) | `VulnFindingsList`: the lateral `ep` (the filter and the sort, only when one asks for it, `epss_rows`) and `es` (the page's rows, `epss_on`); the branches `epss` of the keyset |
+| [vuln_api.sql](../../internal/meta/postgres/queries/vuln_api.sql) | `VulnFindingsList`: the lateral `ep` (the filter and the sort, only when one asks for it, `epss_rows`) and `es` (the page's rows, `epss_on`); the branches `epss` of the keyset, whose key `epss_k` puts a malicious finding above every score (Q-VULN-375) |
 | [report/epss.go](../../internal/vuln/report/epss.go) | `EPSSOn`, `EPSS`: the source with its attribution, model and day |
 | [vulnerabilities_api.go](../../internal/api/v1/vulnerabilities_api.go) | `epssFrom` (400 while off), `withEPSS`, `toEPSSSource`, `findingListPage`; the detail skips the `304` while the source is on |
 

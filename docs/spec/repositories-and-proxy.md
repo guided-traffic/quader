@@ -1097,9 +1097,9 @@ Priority: **P1** · Covers: REPO-009, API-041, OPS-070
 
 | | |
 |---|---|
-| Request | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex`, no body |
+| Request | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex`, no body (`{}` is taken as none) |
 | Success | 202 with a job reference |
-| Errors | 400 `not_applicable` for a remote repository and for a virtual one other than Debian's; 404; 405 `not_applicable` for a format without a reindex; 409 `reindex_running` naming the queued or running job; 503 in read-only maintenance |
+| Errors | 400 `not_applicable` for a remote repository and for a virtual one other than Debian's; 400 `malformed_request` at the member's pointer for a body that asks for anything, such as `{"dryRun": true}` ([api-and-ui.md](api-and-ui.md) [Q-API-580](api-and-ui.md#q-api-580--a-reindex-refuses-a-body-that-asks-for-anything)); 404; 405 `not_applicable` for a format without a reindex; 409 `reindex_running` naming the queued or running job; 503 in read-only maintenance |
 | Permission | `manage` on the repository (an administrator's `content:bypass` holds it everywhere) |
 
 What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is-merged-into-r-repo-016-and-only-a-repository-with-an-index-of-its-own-is-reindexed)):
@@ -1139,8 +1139,9 @@ What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is
   Debian one.
 
 Built: [reindex.go](../../internal/api/v1/reindex.go) (`reindexerOf` decides the class and the format; `VirtualIndexer` marks
-Debian's), the formats' data ports named in the table. Tests: `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed`
-([reindex_test.go](../../internal/api/v1/reindex_test.go), every answer validated against the document), the formats' reindexes in
+Debian's; `asksNothing` refuses a body), the formats' data ports named in the table. Tests:
+`TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` ([reindex_test.go](../../internal/api/v1/reindex_test.go), every answer
+validated against the document), `TestR_REPO_016_AReindexRefusesABodyThatAsksForAnything` (the same file), the formats' reindexes in
 their integration areas (`npm`, `nuget`, `ansiblelocal`, `terraformlocal`, `debkeys`, `debvirtual`).
 
 Acceptance criteria:
