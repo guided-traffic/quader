@@ -47,7 +47,8 @@ func (x *storageJobs) prepare(t *testing.T) {
 
 func (x *storageJobs) begin(*testing.T, *variantDrain, time.Time) {}
 
-// garbageBlobs uploads gcDrainFiles files of fresh bytes and deletes them again: their blobs are referenced by nothing.
+// garbageBlobs uploads gcDrainFiles files of fresh bytes, deletes them again and empties the trash can of them: their blobs are
+// referenced by nothing.
 func (x *storageJobs) garbageBlobs(t *testing.T, adm *api, round int) {
 	t.Helper()
 	for i := range gcDrainFiles {
@@ -64,6 +65,11 @@ func (x *storageJobs) garbageBlobs(t *testing.T, adm *api, round int) {
 			t.Fatalf("delete %s/%s: %v %s", x.repo, p, err, r)
 		}
 	}
+	// A delete keeps the files in the repository's trash can (R-STOR-018), whose rows hold their blobs for 14 days: the collection run
+	// would find no candidate and end at once, before the drain meets it. The trash can has no API yet (R-STOR-022 is P1), so the test
+	// empties it as the load of the backup drill does.
+	sql(t, fmt.Sprintf(`DELETE FROM quader.items WHERE kind = 'file' AND trashed_at IS NOT NULL AND path LIKE 'round-%02d/%%'
+		AND repo_id = (SELECT id FROM quader.repositories WHERE key = '%s')`, round, x.repo))
 	x.garbage += gcDrainFiles
 }
 
