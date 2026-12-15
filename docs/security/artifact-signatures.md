@@ -220,7 +220,8 @@ right, which reads unsigned images so that it can sign them, audited and counted
 the caller may read in the repository, and through a virtual repository a member's signatures for a path only where the caller may read
 that path through it (R-SIG-065, [Q-SIG-502](../spec/signatures.md#q-sig-502--the-preview-of-a-virtual-repository-reads-a-member-where-the-caller-pulls-through-it),
 Q-SIG-503, [Q-SIG-504](../spec/signatures.md#q-sig-504--every-repositorys-preview-counts-only-what-the-caller-may-read)). A holder of
-`repositories:read-config` without a read of the content gets a preview with nothing examined. The lists of releases (the repository's, the installation's and the impact's) ask the same read:
+`repositories:read-config` without a read of the content gets a preview with nothing examined, and the screen says under its count that
+it counts only what the reader may read. The lists of releases (the repository's, the installation's and the impact's) ask the same read:
 a release is named by a stored file the caller reads and left out where it reads none
 ([Q-SIG-505](../spec/signatures.md#q-sig-505--a-list-of-releases-names-a-release-by-a-file-the-caller-reads-and-leaves-out-the-others)).
 Before 2026-12-15 a holder of `repositories:read-config` saw the names, counts and verdicts of files outside its read in the preview of

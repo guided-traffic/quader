@@ -3926,7 +3926,8 @@ from locking a team out.
 - **It is never looser than a pull:** of every class it counts and names only the stored items whose path the caller may read in the
   repository; a caller who reads none gets the answer with nothing examined, not a refusal, so a configurator without a read of the content
   still sees that the gate exists and what it would require
-  ([Q-SIG-504](#q-sig-504--every-repositorys-preview-counts-only-what-the-caller-may-read)). A virtual repository previews its own gate over
+  ([Q-SIG-504](#q-sig-504--every-repositorys-preview-counts-only-what-the-caller-may-read)); the answer does not say whether the caller reads
+  everything, and the screen says under every count that it counts only what the reader may read ([Q-SIG-506](#q-sig-506--the-preview-says-always-that-it-counts-only-what-the-reader-may-read)). A virtual repository previews its own gate over
   the items of its members whose path the caller may read through it, each judged over the members the caller reads that path in
   ([Q-SIG-502](#q-sig-502--the-preview-of-a-virtual-repository-reads-a-member-where-the-caller-pulls-through-it)); a remote its cache (what it
   has not stored, it does not know).
@@ -4049,7 +4050,8 @@ in the main view of a repository; a plain user sees why a download is refused wh
   with "This includes the public Sigstore, where anyone can sign. Choose anchors to accept only your own signers.", and **These trust
   anchors**, a list of the scope's anchors with title, kind, scope and fingerprint to tick, a removed or switched-off one shown as **Trust anchor not in use (removed or switched off)**
   in red. Under them the stored setting's state when the section opens: "<n> of <m> artifacts pass. <k> are refused." (R-SIG-072), with a
-  link to the refused downloads on the page Signatures under Security audit for its readers.
+  link to the refused downloads on the page Signatures under Security audit for its readers, and under it, always, "It counts only the
+  artifacts you may read." ([Q-SIG-506](#q-sig-506--the-preview-says-always-that-it-counts-only-what-the-reader-may-read)).
   - On a virtual repository its help adds "Applies to everything this repository serves from its members."; on a remote with `fetch` off,
     the visible line under **Fetch the upstream's signatures** "Signatures of images are not fetched: an image whose signature no client
     pulled is refused." The fetch's own help: "Quader asks the upstream in the background for the signatures of what this repository
@@ -8266,6 +8268,24 @@ stands in every list it is in. **Applied in the spec:** R-SIG-065, R-SIG-070, R-
 [artifact-signatures.md](../security/artifact-signatures.md) (H-3748 closed). Code: `releaseReps` and `releaseName` of
 [signatures_gate_releases.go](../../internal/api/v1/signatures_gate_releases.go), `readableOf` of
 [signatures_gate.go](../../internal/api/v1/signatures_gate.go).
+
+### Q-SIG-506 · The preview says always that it counts only what the reader may read
+
+Status: **Decided by the development agent on 2026-12-15** in building package LO-131; it stands until the owner objects.
+
+Context: since Q-SIG-504 the preview counts only the items the caller reads. A configurator without a read sees "0 of 0 artifacts pass",
+one with a path grant a smaller count than the repository holds; either may read it as the repository's whole content and switch on a gate
+that refuses a team's files it cannot see. The answer says nothing of what it left out: a flag would disclose that hidden items exist.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The sentence only under an empty preview | | Nothing more for a reader of everything | A path grant's partial count, the case that misleads, gets no word: the screen cannot tell it apart without the API saying so |
+| (b) The sentence always, under the state line (chosen) | "It counts only the artifacts you may read." | True for every reader, discloses nothing, and stands where the count is read | One muted line also for an administrator, for whom it changes nothing |
+| (c) A flag in the answer that items were left out | | The screen could say it only when it matters | Tells a caller that content outside its read exists, which the pull withholds |
+
+**Choice:** (b). **Rationale:** the plan named the empty preview, but an empty one is the rarer and the less misleading case; the
+sentence must stand wherever a count may be partial, and without (c) that is every count. **Applied in the spec:** R-SIG-072, R-SIG-074.
+Code: `gate-scope` of [repository-signatures.ts](../../web/src/app/features/repositories/repository-signatures.ts).
 
 ## What this does not cover
 

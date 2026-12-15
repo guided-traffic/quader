@@ -18074,10 +18074,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-256 questions on [spec/signatures.md](spec/signatures.md).
+257 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 256 questions</summary>
+<summary>Q-SIG: 257 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18337,6 +18337,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-503](spec/signatures.md#q-sig-503--a-release-judges-the-stored-files-of-the-artifact-that-the-caller-reads) | A release judges the stored files of the artifact that the caller reads | Decided by the development agent on 2026-12-15 in building package LO-5 | (a) A virtual repository's read is its read as its listing decides it; the release judges the stored files with the digest that the caller reads (through a virtual repository: whose path the caller may read through it), each as the caller's pull judges it, at most 100; the first that does not pass gives the reason, none read answers 404 `not_found` | — |
 | [Q-SIG-504](spec/signatures.md#q-sig-504--every-repositorys-preview-counts-only-what-the-caller-may-read) | Every repository's preview counts only what the caller may read | Decided by the development agent on 2026-12-15 in building package LO-129 | (a) Every class asks the pull's read per item; a caller who reads nothing gets the empty answer, not a refusal | — |
 | [Q-SIG-505](spec/signatures.md#q-sig-505--a-list-of-releases-names-a-release-by-a-file-the-caller-reads-and-leaves-out-the-others) | A list of releases names a release by a file the caller reads, and leaves out the others | Decided by the development agent on 2026-12-15 in building package LO-130 | (a) The read per path: a release is named by a stored file the caller may read in the repository and left out where it reads none | — |
+| [Q-SIG-506](spec/signatures.md#q-sig-506--the-preview-says-always-that-it-counts-only-what-the-reader-may-read) | The preview says always that it counts only what the reader may read | Decided by the development agent on 2026-12-15 in building package LO-131 | (b) The sentence always, under the state line | — |
 
 </details>
 

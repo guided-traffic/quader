@@ -23409,7 +23409,7 @@
         <note category="location">src/app/features/repositories/repository-download-links.ts:82,84</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:51,53</note>
         <note category="location">src/app/features/repositories/repository-names.ts:210,212</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:213,215</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:214,216</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:51,53</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:103,105</note>
         <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:139,141</note>
@@ -37067,7 +37067,7 @@
         <note category="location">src/app/features/repositories/repository-download-links.ts:131</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:95</note>
         <note category="location">src/app/features/repositories/repository-names.ts:294</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:324</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:328</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:101</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:163</note>
         <note category="location">src/app/features/repositories/repository-visibility.ts:336</note>
@@ -48001,7 +48001,7 @@
         <note category="location">src/app/features/repositories/repository-download-links.ts:78,79</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:47,48</note>
         <note category="location">src/app/features/repositories/repository-names.ts:206,207</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:209,210</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:210,211</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:47,48</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:99,100</note>
         <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:135,136</note>
@@ -51028,7 +51028,7 @@
     <unit id="repo.gate.only-verified">
       <notes>
         <note category="location">src/app/features/repositories/repository-signatures.ts:101,102</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:467</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:471</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository</source>
@@ -51135,9 +51135,18 @@
         <target>Verweigerte Downloads</target>
       </segment>
     </unit>
+    <unit id="repo.gate.scope">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:178,179</note>
+      </notes>
+      <segment>
+        <source>It counts only the artifacts you may read.</source>
+        <target>Gezählt werden nur die Artefakte, die Sie lesen dürfen.</target>
+      </segment>
+    </unit>
     <unit id="repo.gate.counting">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:179,183</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:180,184</note>
       </notes>
       <segment>
         <source>Counting what the setting lets pass.</source>
@@ -51146,8 +51155,8 @@
     </unit>
     <unit id="repo.signatures.fetch">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:193,194</note>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:473</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:194,195</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:477</note>
       </notes>
       <segment>
         <source>Fetch the upstream&apos;s signatures</source>
@@ -51156,7 +51165,7 @@
     </unit>
     <unit id="repo.gate.fetch-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:199,201</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:200,202</note>
       </notes>
       <segment>
         <source>Signatures of images are not fetched: an image whose signature no client pulled is refused.</source>
@@ -51165,7 +51174,7 @@
     </unit>
     <unit id="repo.signatures.save-for">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:210,212</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:211,213</note>
       </notes>
       <segment>
         <source> (signatures)</source>
@@ -51174,7 +51183,7 @@
     </unit>
     <unit id="repo.signatures.hint-gate-remote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:328</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:332</note>
       </notes>
       <segment>
         <source>Whether only artifacts with a verified signature can be downloaded, and whether Quader fetches the upstream&apos;s signatures.</source>
@@ -51183,7 +51192,7 @@
     </unit>
     <unit id="repo.signatures.hint-gate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:329</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:333</note>
       </notes>
       <segment>
         <source>Whether only artifacts with a verified signature can be downloaded from this repository.</source>
@@ -51192,7 +51201,7 @@
     </unit>
     <unit id="repo.gate.ask-title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:456</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:460</note>
       </notes>
       <segment>
         <source>Refuse downloads of artifacts without an accepted signature?</source>
@@ -51201,7 +51210,7 @@
     </unit>
     <unit id="repo.gate.ask-confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:459</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:463</note>
       </notes>
       <segment>
         <source>Save and refuse them</source>
@@ -51210,7 +51219,7 @@
     </unit>
     <unit id="repo.gate.what">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:470</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:474</note>
       </notes>
       <segment>
         <source>Artifacts without a signature that a trust anchor of this repository knows are refused. A signature says who signed an artifact, not that it is safe.</source>
@@ -51219,7 +51228,7 @@
     </unit>
     <unit id="repo.gate.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:471</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:475</note>
       </notes>
       <segment>
         <source>Applies to everything this repository serves from its members.</source>
@@ -51228,7 +51237,7 @@
     </unit>
     <unit id="repo.signatures.help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:475</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:479</note>
       </notes>
       <segment>
         <source>Quader asks the upstream in the background for the signatures of what this repository stores, at most 600 requests an hour. Switch it off for an upstream with tight rate limits, such as Docker Hub without an account.</source>
@@ -51237,7 +51246,7 @@
     </unit>
     <unit id="repo.gate.examples">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signatures.ts:482</note>
+        <note category="location">src/app/features/repositories/repository-signatures.ts:486</note>
       </notes>
       <segment>
         <source>The newest <ph id="0" equiv="count" disp="count"/> of them:</source>

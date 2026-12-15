@@ -87,6 +87,15 @@ describe('The gate of a repository in its settings (R-SIG-074, R-SIG-061)', () =
     expect(text(root.querySelector('[data-testid="gate-state"]')!)).toContain('1,000 of 1,000 artifacts pass. 0 are refused. Refused downloads');
   });
 
+  it('R-SIG-072 the preview says under its state line that it counts only what the caller reads, empty or not', async () => {
+    const empty = gatePreview({ examined: 0, artifacts: 0, pass: 0 });
+    for (const answer of [gatePreview(), empty]) {
+      const { root } = await section({ onlyVerified: true }, { setup: (api) => (api.previewAnswer = answer) });
+      const scopeLine = root.querySelector('[data-testid="gate-state"] + [data-testid="gate-scope"]');
+      expect(scopeLine && text(scopeLine)).toBe('It counts only the artifacts you may read.');
+    }
+  });
+
   it('R-SIG-074 chosen anchors list the scope with kind, source and the owner of the key, never its fingerprint, and a removed reference in red', async () => {
     const { root } = await section({ onlyVerified: true, anchors: ['installation/company-ca', 'installation/gone-key'] });
     const rows = [...root.querySelectorAll('[data-testid="gate-anchor-list"] li')].map((li) =>

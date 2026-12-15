@@ -64,7 +64,7 @@ export function anchorOptions(
  * **Accepted trust anchors**: any anchor of the repository (with the sentence of Q-SIG-76 that this includes the public Sigstore) or
  * these anchors, ticked from the scope's anchors with their kind, source and fingerprint, a removed one in red. Under them the stored
  * setting's state from the preview of R-SIG-072 when the section opens, with a link to the refused downloads for the readers of the
- * security dashboard. A narrowing whose preview refuses anything asks first, with the numbers per reason and up to 20 examples. A writer
+ * security dashboard, and under it that the preview counts only what the caller may read (Q-SIG-506). A narrowing whose preview refuses anything asks first, with the numbers per reason and up to 20 examples. A writer
  * who may not weaken the gate (an Owner) sees what would weaken it read-only, and a narrowing stays open (the order of R-SIG-061). A
  * Debian repository says why it has no such setting; while the installation's checks are switched off the section says so. A remote
  * repository adds **Fetch the upstream's signatures** (R-SIG-026). One save writes the members that changed, with the page's `ETag`.
@@ -175,6 +175,7 @@ export function anchorOptions(
                 &ngsp;<a [routerLink]="['/security/signatures']" [queryParams]="{ repository: repository() }" i18n="@@repo.gate.refusals-link">Refused downloads</a>
               }
             </p>
+            <p class="secondary scope-line" data-testid="gate-scope" i18n="@@repo.gate.scope">It counts only the artifacts you may read.</p>
           } @else if (previewLoading()) {
             <p class="state-line muted" role="status" i18n="@@repo.gate.counting">Counting what the setting lets pass.</p>
           }
@@ -269,6 +270,9 @@ export function anchorOptions(
     }
     .state-line {
       margin-block: var(--quader-space-4) 0;
+    }
+    .scope-line {
+      margin-block: var(--quader-space-1) 0;
     }
     .field-error {
       margin-block: var(--quader-space-2) 0;
