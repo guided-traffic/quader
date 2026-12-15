@@ -14,7 +14,8 @@ import (
 // Pass-through (repositories-and-proxy.md R-REPO-044): a remote whose cache.storeArtifacts is false streams an artifact to the client
 // that asked for it and stores nothing. Each request is its own upstream request, outside every flight, since nothing is left for
 // another request to read; the body is verified as a fill is (R-REPO-041) and judged by the gate of a body the store does not hold
-// (Request.Unstored, R-MAL-013) before its withheld tail leaves. Metadata is cached as usual.
+// (Request.Unstored, R-MAL-013) before its withheld tail leaves. A body its client received whole is a download of the audit trail
+// (Request.Streamed, Q-REPO-605). Metadata is cached as usual.
 
 // detailPassThrough is the Cache-Status detail of an artifact passed through: forwarded, and not stored.
 const detailPassThrough = "pass-through"
@@ -85,7 +86,9 @@ func (f *fetcher) passStreamed(ctx context.Context, resp *http.Response, idle *a
 	if refused := f.passRefusal(ctx, d.SHA256); refused != nil {
 		return flightResult{err: refused, status: resp.StatusCode} // the stream started: the client's connection is cut
 	}
-	tee.finish()
+	if tee.finish() {
+		f.deliveredUnstored(d)
+	}
 	return flightResult{passed: true, status: resp.StatusCode}
 }
 
@@ -116,7 +119,9 @@ func (f *fetcher) passSpooled(ctx context.Context, resp *http.Response, idle *at
 	f.uncounted(ctx)
 	tee.begin(resp.Header.Get("Content-Type"), sp.Size, passStatus(resp.StatusCode).Header(), f.rq.Headers)
 	_, _ = io.Copy(tee, sp.Reader()) // the stream drops a client that went away and never fails
-	tee.finish()
+	if tee.finish() {
+		f.deliveredUnstored(sp.Digests)
+	}
 	return flightResult{passed: true, status: resp.StatusCode}
 }
 

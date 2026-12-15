@@ -150,14 +150,9 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 		h.Set("Accept-Ranges", "bytes")
 		h.Set("Cache-Control", edge.CacheControl(rq.Request))
 	}
-	// The first answer of a miss, streamed while it is fetched, is a download as much as the stored answers after it
-	// (R-STOR-015, Q-REPO-331).
-	preq.Streamed = func(ctx context.Context, it items.Item) {
-		r.h.o.Items.Served(ctx, items.ServedEvent{
-			Item: it, Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx),
-			Endpoint: rq.Subject.Endpoint, CountStats: true, Unit: r.h.downloadUnit(rq, it.Path),
-		})
-	}
+	// The first answer of a miss, given to its client from the transfer, is a download as much as the stored answers after it
+	// (R-STOR-015, Q-REPO-331), and so is a body the engine did not store (Q-REPO-605).
+	preq.Streamed = func(ctx context.Context, d proxy.Delivered) { r.h.o.Items.Served(ctx, r.h.deliveredEvent(ctx, rq, d)) }
 	// A body the engine does not store (a pass-through, a held fill the object store refused) counts nothing, and its status line
 	// carries no Quader-Bastion-Counted (Q-BAS-576).
 	preq.Uncounted = bastionmain.NoteUnstored
@@ -166,6 +161,16 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 	err = r.e.Artifact(ctx, preq, bastionmain.CountingWriter(rq.Request, w), rq.Request)
 	noteRemote(rq, err)
 	return err
+}
+
+// deliveredEvent is the download of a body the remote engine gave its client from the transfer (proxy.Request.Streamed). A stored
+// body counts on its item; one the engine did not store (a pass-through, a commit the object store refused) is recorded in the audit
+// trail with its path, digest and size and counts on no item, since none holds it (Q-REPO-605).
+func (h *Host) deliveredEvent(ctx context.Context, rq *formats.Request, d proxy.Delivered) items.ServedEvent {
+	return items.ServedEvent{
+		Item: d.Item, Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx),
+		Endpoint: rq.Subject.Endpoint, CountStats: d.Stored, Unit: h.downloadUnit(rq, d.Item.Path),
+	}
 }
 
 // noteRemote tells the marking of a Bastion request what an answer of the remote engine means (R-BAS-013): a

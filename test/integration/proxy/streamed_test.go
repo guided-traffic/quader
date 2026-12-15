@@ -14,8 +14,9 @@ import (
 
 // TestR_STOR_015_TheStreamedFirstAnswerOfAMissIsADownload: the client that leads the fetch of an artifact gets the body while it
 // arrives, not through Serve, which counts the stored answers (R-STOR-015). That answer is a download as much as the later ones: the
-// engine hands the stored item to Request.Streamed once the client has the whole body and the item is stored. A hit and a ranged
-// miss are answered through Serve and do not call it; a HEAD of a miss stores nothing and calls nothing.
+// engine hands the stored item to Request.Streamed once the client has the whole body and the item is stored (a body not stored is
+// handed over too, unit tier: TestR_OPS_015_EveryBodyARemoteGivesItsClientWholeIsADownload). A hit and a ranged miss are answered
+// through Serve and do not call it; a HEAD of a miss stores nothing and calls nothing.
 func TestR_STOR_015_TheStreamedFirstAnswerOfAMissIsADownload(t *testing.T) {
 	e := newEnv(t)
 	up := e.upstream()
@@ -25,10 +26,10 @@ func TestR_STOR_015_TheStreamedFirstAnswerOfAMissIsADownload(t *testing.T) {
 	rem := e.remote("streamed", up)
 	r := e.newReplica("a", replicaOpts{})
 
-	var streamed []items.Item
+	var streamed []proxy.Delivered
 	var serves int
 	count := func(rq *proxy.Request) {
-		rq.Streamed = func(_ context.Context, it items.Item) { streamed = append(streamed, it) }
+		rq.Streamed = func(_ context.Context, d proxy.Delivered) { streamed = append(streamed, d) }
 		inner := r.serveFunc()
 		rq.Serve = func(ctx context.Context, w http.ResponseWriter, it items.Item) error {
 			serves++
@@ -42,7 +43,8 @@ func TestR_STOR_015_TheStreamedFirstAnswerOfAMissIsADownload(t *testing.T) {
 	if s := r.artifact(rem, "pkg/big/-/big-1.tgz", count); s.status != http.StatusOK || len(s.body) != len(big) {
 		t.Fatalf("the miss: %d, %d bytes", s.status, len(s.body))
 	}
-	if len(streamed) != 1 || serves != 0 || streamed[0].Path != "pkg/big/-/big-1.tgz" || streamed[0].ID == 0 || streamed[0].Size != int64(len(big)) {
+	if len(streamed) != 1 || serves != 0 || !streamed[0].Stored || streamed[0].Item.Path != "pkg/big/-/big-1.tgz" || streamed[0].Item.ID == 0 ||
+		streamed[0].Item.Size != int64(len(big)) {
 		t.Fatalf("the streamed miss called Streamed %d times with %+v and Serve %d times, want once with the stored item", len(streamed), streamed, serves)
 	}
 	if s := r.artifact(rem, "pkg/big/-/big-1.tgz", count); s.status != http.StatusOK || len(streamed) != 1 || serves != 1 {

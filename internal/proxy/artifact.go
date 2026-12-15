@@ -546,13 +546,12 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 				f.uncounted(ctx)
 				tee = f.replay(sp, resp)
 			}
-			return f.passThrough(tee)
+			return f.passThrough(tee, sp.Digests)
 		}
 		return flightResult{err: err}
 	}
 	if f.finishTail(tee, early) { // the leader's client has the whole body: a download of the stored item (Q-REPO-331)
-		stored := committed.Item
-		f.st.streamed = &stored
+		f.st.streamed = &Delivered{Item: committed.Item, Stored: true}
 	}
 	f.box.set(CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode, Stored: true}.Header())
 	return flightResult{stored: true, status: resp.StatusCode}
@@ -681,12 +680,19 @@ func teeWriter(s *stream) io.Writer {
 // passThrough ends a fetch whose artifact could not be stored because the object
 // store is unavailable: the verified body goes to the leader's client and nothing is
 // stored; the requests that waited fetch for themselves (R-REPO-025).
-func (f *fetcher) passThrough(tee *stream) flightResult {
+func (f *fetcher) passThrough(tee *stream, d blob.Digests) flightResult {
 	f.e.log.Warn("the object store is unavailable: an artifact is streamed and not stored", "repo", f.rq.Remote.Repo.Name)
-	if tee != nil {
-		tee.finish()
+	if tee != nil && tee.finish() {
+		f.deliveredUnstored(d)
 	}
 	return flightResult{}
+}
+
+// deliveredUnstored notes that the leader's client received the whole body of an artifact the engine did not store: a download of the
+// audit trail that no item counts (Request.Streamed, Q-REPO-605).
+func (f *fetcher) deliveredUnstored(d blob.Digests) {
+	rem := f.rq.Remote
+	f.st.streamed = &Delivered{Item: items.Item{RepoID: rem.id, Repository: rem.Repo.Name, Path: f.rq.Path, Size: d.Size, Digest: d.SHA256}}
 }
 
 // integrityMismatch ends a fetch whose body does not match the announced digest:

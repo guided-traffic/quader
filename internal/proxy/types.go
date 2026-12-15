@@ -133,6 +133,15 @@ type Populate interface {
 // supplies it, because the engine does not import the edge.
 type ServeFunc func(ctx context.Context, w http.ResponseWriter, it items.Item) error
 
+// Delivered is a body the leader's own client received whole from the transfer (Request.Streamed).
+type Delivered struct {
+	// Item is the item the body was stored as. For a body the engine did not store it names the remote's repository, the path, and
+	// the body's size and SHA-256, and no ID: there is no item to count.
+	Item items.Item
+	// Stored says that the body was stored as Item: a download of the item, counted as a stored answer is (Q-REPO-331).
+	Stored bool
+}
+
 // Request is one request of a client for a path of a remote repository. The
 // dispatcher has already resolved the repository, matched the route and decided
 // R-REPO-025 steps 1 to 3 for the coordinate (the patterns, the claims and `read`):
@@ -215,10 +224,11 @@ type Request struct {
 	// in the validators the whole body decides (ETag, Last-Modified, Repr-Digest). The host
 	// supplies it, as it supplies Serve; nil sets none.
 	Headers func(h http.Header)
-	// Streamed runs once the leader's own client received the whole body the engine streamed to it while it fetched, and the
-	// artifact was stored as it: a download of the item it, like a stored answer through Serve (R-STOR-015, Q-REPO-331). It is not
-	// run for an answer that Serve wrote, which counts itself, nor for a body that was passed through unstored. nil counts nothing.
-	Streamed func(ctx context.Context, it items.Item)
+	// Streamed runs once the leader's own client received the whole body the engine gave it from the transfer: a download, like a
+	// stored answer through Serve (R-STOR-015, Q-REPO-331), also of a body the engine did not store (a pass-through, a commit the object
+	// store refused), which the audit trail records and no item counts (Q-REPO-605). It is not run for an answer that Serve wrote, which
+	// counts itself. nil records nothing.
+	Streamed func(ctx context.Context, d Delivered)
 	// Uncounted is told, before the status line, that the answer the engine starts is a body it does not store: a pass-through
 	// (R-REPO-044) or a held fill the object store could not take (R-STOR-036). Such an answer counts no download, and the host takes
 	// the counted note of a Bastion's marking back with it (bastion.md R-BAS-059, Q-BAS-576). nil tells nothing.

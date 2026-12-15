@@ -121,7 +121,10 @@ unchanged and the event `proxy.upstream_digest_changed` names both digests, at m
 
 Fetched artifacts become items of the remote through the commit of an upload (origin `fill`, the final URL without user info as
 `upstream_url`); documents are cache entries whose bytes are blobs. While the object store is unavailable a verified artifact is streamed to the
-leader's client and nothing is stored.
+leader's client and nothing is stored. A body its client receives whole, stored or not (this one, a pass-through below), is an
+`artifact.downloaded` of the audit trail under `audit.record_downloads`, with the caller, the path and the SHA-256 (`deliveredUnstored`,
+[Q-REPO-605](../spec/repositories-and-proxy.md#q-repo-605--a-body-a-remote-delivers-without-storing-it-is-a-download-of-the-audit-trail));
+one that is cut is none.
 
 **Pass-through** (`cache.storeArtifacts: false`, R-REPO-044, [passthrough.go](../../internal/proxy/passthrough.go)). Every check of the table
 runs, the store is skipped: the body streams through a hash to its one client, the last 64 KiB withheld until the digests match and the gate of

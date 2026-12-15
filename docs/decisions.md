@@ -17576,10 +17576,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-306 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+307 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 306 questions</summary>
+<summary>Q-REPO: 307 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17889,6 +17889,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-602](spec/repositories-and-proxy.md#q-repo-602--a-background-fill-refuses-a-path-that-breaks-the-rules-of-a-clients-path-as-invalid_path) | A background fill refuses a path that breaks the rules of a client's path as `invalid_path` | Decided by the development agent on 2026-12-14 (package FC-50) | (a) A reason of its own, `invalid_path`, the code `CheckPath` answers a client with | — |
 | [Q-REPO-603](spec/repositories-and-proxy.md#q-repo-603--r-ops-022-is-merged-into-r-repo-016-and-only-a-repository-with-an-index-of-its-own-is-reindexed) | R-OPS-022 is merged into R-REPO-016, and only a repository with an index of its own is reindexed | Decided by the development agent on 2026-12-15 (sweep package SW-18) | (a) R-REPO-016 stands, R-OPS-022's promises go; a remote and a virtual repository answer `400 not_applicable`, except a virtual Debian one, whose index is built by a job | [ADR-584](#adr-584--a-reindex-is-offered-only-where-a-repository-keeps-an-index-of-its-own) |
 | [Q-REPO-604](spec/repositories-and-proxy.md#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window) | A client's take-over of a background fetch opens no yield window | Decided by the development agent on 2026-12-15 (package SW-51) | (b) No take-over opens a window, only a client that waits for a slot | [ADR-618](#adr-618--a-clients-take-over-of-a-background-fetch-opens-no-yield-window) |
+| [Q-REPO-605](spec/repositories-and-proxy.md#q-repo-605--a-body-a-remote-delivers-without-storing-it-is-a-download-of-the-audit-trail) | A body a remote delivers without storing it is a download of the audit trail | Decided by the development agent on 2026-12-15 (package LO-42) | (a) The engine hands every body its client received whole to `Request.Streamed`, stored or not; the host records an unstored one as `artifact.downloaded` with its path, `sha256` and `size`, and counts it on no item | — |
 
 </details>
 

@@ -863,8 +863,9 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-1248](../spec/bastion.md#h-1248--a-binding-changed-at-the-main-installation-reaches-a-bastion-at-its-next-handshake): a binding
   changed at the main installation reaches a Bastion at its next handshake (dormant until a bound host is moved to another repository);
 - [H-1290](../spec/bastion.md#h-1290--a-miss-streamed-before-the-object-store-refused-its-commit-is-marked-as-counted): a miss streamed
-  before the object store refused its commit is marked as counted (live while the object store is unavailable; audit events only, until
-  the Bastion revalidates the entry, kept by Q-BAS-578);
+  before the object store refused its commit is marked as counted (live while the object store is unavailable; the Bastion's events name
+  real deliveries after the main installation's audited first one, and no count moves, until the Bastion revalidates the entry, kept by
+  Q-BAS-578);
 - [H-1296](../spec/bastion.md#h-1296--a-bastion-asks-the-main-installation-for-each-databases-cld-once-per-negative-period-and-replica):
   a Bastion asks the main installation for each database's `.cld` once per negative period and replica (live, a load and not a
   confidentiality matter);

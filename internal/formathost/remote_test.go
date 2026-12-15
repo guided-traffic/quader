@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
@@ -175,6 +176,21 @@ func TestR_REPO_043_ADocumentRecordsTheRowsOfItsOwnPackageOnly(t *testing.T) {
 	} {
 		if got := a.OwnPath(c.pkg, c.path); got != c.want {
 			t.Errorf("OwnPath(%q, %q) = %v, want %v", c.pkg, c.path, got, c.want)
+		}
+	}
+}
+
+// TestR_OPS_015_ABodyTheRemoteEngineDidNotStoreIsAuditedAndCountsOnNoItem: the host turns a body the remote engine gave its client from
+// the transfer into the item store's download event; a stored one counts on its item, one the engine did not store only reaches the
+// audit trail (Q-REPO-605). Milliseconds, no I/O.
+func TestR_OPS_015_ABodyTheRemoteEngineDidNotStoreIsAuditedAndCountsOnNoItem(t *testing.T) {
+	h := &Host{}
+	rq := &formats.Request{Subject: authz.Subject{Endpoint: "customers"}}
+	for _, stored := range []bool{true, false} {
+		it := items.Item{Path: "pkg/a.tgz", Size: 5}
+		ev := h.deliveredEvent(t.Context(), rq, proxy.Delivered{Item: it, Stored: stored})
+		if ev.CountStats != stored || ev.Item.Path != it.Path || ev.Item.Size != it.Size || ev.Endpoint != "customers" {
+			t.Fatalf("stored %v: %+v, want the item, the endpoint and a count only of a stored body", stored, ev)
 		}
 	}
 }

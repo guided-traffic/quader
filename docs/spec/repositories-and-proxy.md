@@ -4917,6 +4917,8 @@ in the section **Cache** of a remote's settings ([api-and-ui.md](api-and-ui.md) 
   body, `200`, and `Cache-Status` reads `fwd=uri-miss; fwd-status=200; detail=pass-through`
   ([Q-REPO-597](#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole)).
 - An item stored before the switch is still served from the store; a lost one is passed through, not filled again.
+- A body its client received whole is an `artifact.downloaded` of the audit trail and counts on no item
+  ([Q-REPO-605](#q-repo-605--a-body-a-remote-delivers-without-storing-it-is-a-download-of-the-audit-trail)).
 - Use case: a replica group next to another Quader instance that already caches the upstream.
 
 ```mermaid
@@ -4932,6 +4934,7 @@ flowchart LR
   P --> V
   V -- passes --> W[withheld tail released, nothing stored]
   V -- refused --> X[stream cut or refusal answered]
+  W -- body received whole --> A[artifact.downloaded, no item counted]
 ```
 
 Acceptance criteria:
@@ -4940,7 +4943,8 @@ Acceptance criteria:
   leave no item; the package document is fetched once within its period.
 
 Tests: unit, [passthrough_test.go](../../internal/proxy/passthrough_test.go) (two downloads, two upstream requests, nothing spooled
-or stored; a digest mismatch and the gate's refusal never complete; Fill refuses) and
+or stored; a digest mismatch and the gate's refusal never complete; Fill refuses),
+[delivered_test.go](../../internal/proxy/delivered_test.go) (each whole body is a download, Q-REPO-605) and
 [remote_test.go](../../internal/repository/remote_test.go) (the save's refusals),
 [pass_through_switch_test.go](../../internal/repository/pass_through_switch_test.go)
 `TestR_REPO_044_PassThroughIsRefusedUnderTheInstallationsSwitch` (which writes turn it on, the refusal under the switch, Q-REPO-598);
@@ -10522,7 +10526,7 @@ the first client of every remote artifact larger than 64 KiB was not counted: a 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The engine hands the stored item to `Request.Streamed` once the client has the whole body and the commit stored it; the host counts it as `Serve` does (chosen) | One callback | The leader's download counts, with its actor and endpoint, in the statistics and the audit of downloads | A body passed through unstored (the object store unavailable) is not counted: there is no item |
+| (a) The engine hands the stored item to `Request.Streamed` once the client has the whole body and the commit stored it; the host counts it as `Serve` does (chosen) | One callback | The leader's download counts, with its actor and endpoint, in the statistics and the audit of downloads | A body passed through unstored (the object store unavailable) is not counted: there is no item; since 2026-12-15 it is in the audit trail ([Q-REPO-605](#q-repo-605--a-body-a-remote-delivers-without-storing-it-is-a-download-of-the-audit-trail)) |
 | (b) Serve the leader from the stored item as the waiters are | One road | Counted by `Serve` | The client waits for the whole upstream transfer before its first byte |
 
 **Choice:** (a). **Applied in the spec:** [storage.md](storage.md) R-STOR-015, [api-and-ui.md](api-and-ui.md) R-API-079. Code: `artifact` and
@@ -13114,6 +13118,28 @@ one fetch for one; a client short of a slot opens the window as before. The pre-
 finds the client's commit. A forged `flight_takeover` pre-empts one fetch and opens nothing. Q-SIG-501 stays: it covers the window a
 client that waits for a slot opens. **Applied in the spec:** R-REPO-055, R-REPO-065, R-REPO-078 rule 1; [architecture.md](architecture.md)
 the signal area `flight_takeover`; [signatures.md](signatures.md) R-SIG-067.
+
+### Q-REPO-605 · A body a remote delivers without storing it is a download of the audit trail
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-42) — selected from the options below; it stands until the
+owner objects. Built: `deliveredUnstored` of [artifact.go](../../internal/proxy/artifact.go) (called by `passThrough` and by
+`passStreamed`, `passSpooled` of [passthrough.go](../../internal/proxy/passthrough.go)), `proxy.Delivered`, `deliveredEvent` of
+[remote.go](../../internal/formathost/remote.go). Tests: `TestR_OPS_015_EveryBodyARemoteGivesItsClientWholeIsADownload` (unit `proxy`),
+`TestR_OPS_015_ABodyTheRemoteEngineDidNotStoreIsAuditedAndCountsOnNoItem` (unit `formathost`).
+
+Context: the audit trail recorded a download through the item store's serve, so only a body some item held. A remote that passes through
+(R-REPO-044) and a miss whose commit the object store refused (R-STOR-036) deliver a verified body that no item holds: neither was in the
+audit trail, with `audit.record_downloads` on, only in the request log ([Q-REPO-331](#q-repo-331--the-first-answer-of-a-remote-miss-streamed-while-it-is-fetched-counts-as-a-download)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The engine hands every body its client received whole to `Request.Streamed`, stored or not; the host records an unstored one as `artifact.downloaded` with its path, `sha256` and `size`, and counts it on no item (chosen) | One callback, one event | The trail holds every delivery, with its actor and endpoint, under the one switch of downloads | The event does not say that nothing was stored; the request log's `Cache-Status` does |
+| (b) A detail that marks the body as not stored | (a) and a member | The event tells it itself | A second shape of one event for a fact the request log holds |
+| (c) An event of its own (`proxy.passed_through`) | A new type | Separable | A download a reader of downloads does not find |
+
+**Choice:** (a). A body cut before its end (a refusal of the gate, a digest mismatch, a client gone) is no download, as for a stored one.
+**Applied in the spec:** R-REPO-044, [operations-and-observability.md](operations-and-observability.md) R-OPS-015 and its table of
+events, [bastion.md](bastion.md) H-1290.
 
 ## What this does not cover
 

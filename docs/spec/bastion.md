@@ -4250,8 +4250,8 @@ The existing rules hold for every format: a hit at the Bastion is not counted at
   ([Q-BAS-186](#q-bas-186--a-counted-download-is-noted-at-the-status-line-of-the-serve-that-counts-it)). The fourth place the main
   installation counts, `ItemStore.RecordDownload` of a document a format answers itself (a remote OCI tag's manifest, Q-OCI-222), notes
   the count too, and the format records it before its status line (it counted after the body before; the bytes are in memory and a `200`
-  follows, so it counts the same requests). Every call of `items.Store.Served` is therefore preceded by the note on a Bastion request,
-  which is how the marking follows the main installation's own rule of a download for every format. The marking sets `Counted` on a `200`
+  follows, so it counts the same requests). Every call of `items.Store.Served` for a stored item is therefore preceded by the note on a
+  Bastion request, which is how the marking follows the main installation's own rule of a download for every format. The marking sets `Counted` on a `200`
   only. *Since 2026-12-14 ([Q-BAS-576](#q-bas-576--an-answer-the-main-installation-does-not-store-is-not-marked-counted-where-that-is-known-before-its-status-line)):*
   an answer the remote engine starts from a body it does not store is not marked: a remote's pass-through (R-REPO-044) and a held fill
   whose commit the object store refused (`proxy.Request.Uncounted`, `bastionmain.NoteUnstored`). Marked although not counted: a miss
@@ -18556,7 +18556,7 @@ although the main installation recorded nothing. What the mark moves, read from 
 
 | What reads the mark | Effect while the Bastion keeps the entry marked |
 |---|---|
-| The audit log (`artifact.downloaded`, `origin: bastion`, R-BAS-016) | one event per `GET` the Bastion serves from the entry, a hit or a follower of the fill, while `audit.record_downloads` is on; each names a real delivery, which the main installation's own trail lacks for the same request during the outage (Q-REPO-331: a body passed through unstored counts nothing) |
+| The audit log (`artifact.downloaded`, `origin: bastion`, R-BAS-016) | one event per `GET` the Bastion serves from the entry, a hit or a follower of the fill, while `audit.record_downloads` is on; each names a real delivery, which the main installation's own trail lacked for the same request during the outage (Q-REPO-331: a body passed through unstored counted nothing); *since 2026-12-15* that trail holds the first delivery too ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-605) |
 | Download counts, the last download, a cleanup rule's "not downloaded for", the remote cache's eviction, the usage screens | nothing: the report of R-BAS-140 moves only items that hold the content, and none does after the failed commit; once the main installation stores it, a delivery of it is a download and moves the item, as it should |
 | Usage and limits at the Bastion's place (R-BAS-096, R-LIM-045) | nothing: the charge does not read the mark |
 | The registration's event budget (Q-BAS-117) | one event per report above |
@@ -19229,13 +19229,14 @@ Stage: R-BAS-059, the counted note at the status line of the remote engine's art
 the main installation's audit trail of the downloads a Bastion serves from its cache.
 
 Live while the main installation's object store is unavailable: the remote engine streams a miss above 64 KiB to the first caller and
-writes its status line, with `Quader-Bastion-Counted`, before the commit; the commit fails and the body is passed through, not stored and
-not counted (`passThrough` in [artifact.go](../../internal/proxy/artifact.go)). A Bastion that keeps the answer (its `ETag` a content
-address, an OCI blob) reports each `GET` it serves from it as `artifact.downloaded` until it revalidates the entry, after
+writes its status line, with `Quader-Bastion-Counted`, before the commit; the commit fails and the body is passed through, not stored,
+counted on no item, and audited as the first delivery (`passThrough` in [artifact.go](../../internal/proxy/artifact.go),
+[repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-605). A Bastion that keeps the answer (its `ETag` a content address, an OCI
+blob) reports each `GET` it serves from it as `artifact.downloaded` until it revalidates the entry, after
 `bastion.cache.artifact_revalidate_after` (default 10 minutes) or a `content` entry of the feed; the revalidation's answer then replaces
-the mark. The events name real deliveries the main installation's rule counts none of; download counts, the last download, a cleanup
-rule's selection and the usage figures move nothing, since no item holds the content (R-BAS-140). Kept by decision
-([Q-BAS-578](#q-bas-578--a-miss-streamed-before-its-commit-failed-keeps-its-counted-mark-until-the-bastion-revalidates-it)): what would
+the mark. The events name real deliveries after an audited first one, as for a stored item; what the mark misstates is the count:
+download counts, the last download, a cleanup rule's selection and the usage figures move nothing, since no item holds the content
+(R-BAS-140). Kept by decision ([Q-BAS-578](#q-bas-578--a-miss-streamed-before-its-commit-failed-keeps-its-counted-mark-until-the-bastion-revalidates-it)): what would
 close it is a signal after the body every hop passes, or holding every fill until its commit.
 
 ### H-1296 · A Bastion asks the main installation for each database's .cld once per negative period and replica

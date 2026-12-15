@@ -55,6 +55,7 @@ files. Each download is then fetched from the server again and streamed to the c
 |---|---|---|
 | Server requests | One per file, then the stored copy | One per download |
 | Malware scan, download counts, file list | Yes | No: nothing is stored |
+| A download in the audit log (`audit.record_downloads`) | Yes | Yes |
 | While the server is down | The stored copy is served | One of the errors above |
 | `HEAD` and the tab **Downloads** | A `HEAD` downloads the file in the background | Nothing is downloaded ahead |
 | `<file>.sha256` the server lacks | Quader's digest | `404` |
