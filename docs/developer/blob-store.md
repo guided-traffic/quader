@@ -895,7 +895,7 @@ unit fake (`fakedb_test.go`) simulates only the table operations the commit prot
 behavior is what the integration tier checks, with the collector's reference check mutated away to see the tests fail.
 
 `QUADER_TEST_PG_POOLED=1` runs the blob and the coordination integration suites with the main pool through PgBouncer in transaction mode
-(`testenv.PgPooled`; the role defaults of R-HA-014 are set by `testenv.ThroughPgBouncer`). CI should run the suite once each way.
+(`testenv.PgPooled`; `testenv.ThroughPgBouncer` sets the role defaults of R-HA-014 and the control host).
 
 An object-store response without `Content-Length` has `object.Info.Size == -1` (unknown), never 0: the early size check
 of a download is skipped and the digest at the end of the body decides. A caller's own deadline ending a store call

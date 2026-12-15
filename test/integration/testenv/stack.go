@@ -60,6 +60,9 @@ type StackOptions struct {
 	// Empty creates the database from nothing with an empty schema instead of cloning the migrated template: what a restore starts
 	// from. It has no row, so no identity rows and no project either.
 	Empty bool
+	// Pooled runs the replicas' main pool and control connection through PgBouncer in transaction mode, as QUADER_TEST_PG_POOLED=1
+	// does for every stack (PgPooled): a test that must hold behind a pooler whatever the run's mode.
+	Pooled bool
 }
 
 // Stack is one installation under test.
@@ -218,14 +221,15 @@ func NewStack(tb testing.TB, o StackOptions) *Stack {
 	// Registered before any replica starts, so it runs after every replica has stopped (F-113).
 	RemoveObjectsAtCleanup(tb, S3Config(tb).BlobsBucket, s.ObjectPrefix())
 	var pooler []string
-	if PgPooled(tb) {
-		// The replicas' main pool goes through PgBouncer in transaction mode; the
-		// session class stays direct (R-ARCH-019, R-HA-058).
+	if o.Pooled || PgPooled(tb) {
+		// The replicas' main pool and control connection go through PgBouncer in
+		// transaction mode; the session class stays direct (R-ARCH-019, R-HA-058).
 		cfg = ThroughPgBouncer(tb, cfg, user, maint)
 		s.pg = cfg
 		pooler = []string{
 			"QUADER_DATABASE_PORT=" + strconv.Itoa(cfg.Port), "QUADER_DATABASE_SESSION_HOST=" + cfg.SessionHost,
 			"QUADER_DATABASE_SESSION_PORT=" + strconv.Itoa(cfg.SessionPort),
+			"QUADER_DATABASE_CONTROL_HOST=" + cfg.ControlHost, "QUADER_DATABASE_CONTROL_PORT=" + strconv.Itoa(cfg.ControlPort),
 			"QUADER_DATABASE_POOLER_MODE=transaction", "QUADER_DATABASE_POOLER_SERVER_CONNECTIONS=20",
 		}
 	}

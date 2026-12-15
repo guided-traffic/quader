@@ -62,10 +62,14 @@ type env struct {
 	pkg, ver string
 }
 
-func newEnv(t *testing.T) *env { return newEnvWith(t, false) }
+func newEnv(t *testing.T) *env { return newEnvWith(t, envOptions{}) }
 
-// newEnvWith is newEnv with Valkey for the replicas, which collapses concurrent fills across them.
-func newEnvWith(t *testing.T, valkey bool) *env {
+// envOptions are what an env changes of the installation: Valkey for the replicas, which collapses concurrent fills across them, and
+// the replicas' main pool through PgBouncer in transaction mode (testenv.StackOptions.Pooled).
+type envOptions struct{ valkey, pooled bool }
+
+// newEnvWith is newEnv with the options.
+func newEnvWith(t *testing.T, o envOptions) *env {
 	t.Helper()
 	dir := t.TempDir()
 
@@ -104,7 +108,7 @@ func newEnvWith(t *testing.T, valkey bool) *env {
 		t.Fatal(err)
 	}
 
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "querybudget", Valkey: valkey, Env: []string{
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "querybudget", Valkey: o.valkey, Pooled: o.pooled, Env: []string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(npmCA) + "," + strconv.Quote(nugetCA) + "]",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32","::1/128"]`,
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
