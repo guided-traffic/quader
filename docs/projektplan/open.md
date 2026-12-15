@@ -796,11 +796,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    LO-6 (the file links' list and details are sent compressed: they answer a `FileLink` without `url` and `address`, create and reveal a
    `RevealedFileLink`; the reveal of an ended link answers 404; Q-API-576, Q-API-577) and LO-126 (a model removed on the screen goes to
    the trash can whole: the removal that takes a model's last file trashes its commits that hold no file, as `delete_repo` does; the
-   same hook closes a backup's replay of the deletion; Q-HF-128, H-3744 and H-3745 closed). In work: LO-47 (a version copied between
-   two local repositories reads as copied: the arrival stored on the version row, migration 00283), LO-5 (a virtual repository's
-   signature view and the gate's preview never looser than a pull, with a path-pattern grant on a member). Planned from LO-112's
-   report, decided by the development agent: LO-127 (the well-known hosts of module sources offered as one-click further hosts) and
-   LO-128 (a version fetched over plain `http://` carries a visible mark in its details, not only the reserved property).
+   same hook closes a backup's replay of the deletion; Q-HF-128, H-3744 and H-3745 closed), LO-47 (a version copied, promoted or moved
+   between two local repositories reads as copied: the arrival is stored on the version row, `package_versions.arrived_by`, migration
+   00283, filled as the derived read named it; Q-STOR-797 moved to its option (b), Q-STOR-810 the arrival per writer, H-3680 closed),
+   LO-5 (a virtual repository's signature gate preview and release decide per path as the caller's pull does: the preview had named,
+   counted and judged files outside a path-pattern grant, a release through a virtual repository answered 404 to everyone; Q-SIG-502,
+   Q-SIG-503, the consequence on the security page), LO-8 (a batch of cluster signals too large for one message is sent as several
+   instead of one coarse message: a burst of more than 14 takeovers had stopped every background download of the receiving process,
+   and `mirror_yield`, `metadata_changed` and the verdict areas lost their payloads the same way; Q-ARCH-1299) and LO-129 (a local or
+   remote repository's gate preview counts and names only what the caller may read, as LO-5 made the virtual one: a caller with
+   `repositories:read-config` and no read had seen every item; Q-SIG-504, H-3748 the release lists found).
+   **Nothing is in work:** the owner closed the session on 2026-12-15 ("Bitte dokumentiere alles und starte keine neuen Builder. Lass
+   die Arbeit landen und schließe die aktuellen Aufgaben ab."); the next session fills two slots from the plan's order. Planned from
+   the builders' reports, decided by the development agent on 2026-12-15: LO-127 (the well-known hosts of module sources offered as
+   one-click further hosts) and LO-128 (a version fetched over plain `http://` carries a visible mark in its details, not only the
+   reserved property), both from LO-112's report; LO-130 (the release lists name only releases the caller may read, H-3748) and LO-131
+   (an empty gate preview says it counts only what the caller may read), both from LO-129's report.
 9. **A version the upstream deleted carries a pill, from what Quader learns anyway** (the owner, 2026-12-15: "Eine für Quader bekannte
    Version die im Remote gelöscht wurde, soll eine Pille bekommen die zeigt, dass die Version remote nicht mehr verfügbar ist. Die Info
    soll durch Quader aber nicht aktiv beschafft werden. Vielmehr soll Quader diese Info dann bereitstellen, wenn er doch einen anderen
@@ -1056,6 +1067,21 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Not run at the session's close (2026-12-15):** the nightly after the last release. The next nightly shows the fixes of
+  `e2e (backup)` (the point-in-time drill empties the trash can, 95fd69969) and of the drain sets' R-STOR-046 (the drain's collection
+  run, 6f27fced4), and whether the quota notice of `UI layout checks (every screen, part 6 of 6)` fails again.
+- **Chain 38's run (7e0125b1f, 2026-12-15):** Semantic Release published v0.310.0, which the owner's installation runs (both releases
+  Ready, every deployment updated, the migration job complete). `integration (shard d)` failed `TestRemoteSettings` (area
+  `repository`): the remote of R-REPO-024 created with only a URL reads back every member with its default, and LO-112 added
+  `remote.sources` (default `null`) without the test's expected document; neither LO-112's builder nor the lander's gate ran that area.
+  The expected document now names it (chain 39). `UI layout checks (screens, part 1 of 6)` failed `admin-ci-mapping-terraform` at
+  1024 px: the snippet still showed the npm text 15 s after the walk chose Terraform (`ciSnippetTerraform`,
+  `web/e2e/renders/terraform.ts`); chain 38 changed nothing of the CI screens, the render timed out once before under load (2026-12-11,
+  below), and one local pass of the screen was green. To watch: a third time is a finding of the walk or of the snippet's format select.
+- **Chain 37's run (5e07f3581, 2026-12-15):** every job passed; Semantic Release published v0.309.0, which the owner's installation
+  runs (both releases Ready, every deployment updated, the migration job complete).
+- **HA and Performance 49520075384, the drain sets:** `e2e (nuget-ha)` (drain variant A) failed the same way as `drain-load-pooler`
+  below: its first round's `gc-full` run had already ended on the worker the drain evicts, and the run the drain met ended with it.
 - **HA and Performance 49520075384, the drain sets:** `e2e (drain-load-pooler)` failed R-STOR-046: the `gc-full` run the drain is to meet
   in flight found no candidate (`candidates:0`) and ended in the second of the first eviction, so it finished on the evicted worker
   ("want a worker other than the evicted quader-worker-674c6c9f84-zvmw7"). The test makes its garbage by deleting files through
