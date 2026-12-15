@@ -670,8 +670,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    is the sweep's first: a namespace block that still told the upstream the namespace, and the effective read's explanation of an
    external-marking group). **How a slot is filled:** the sweep's packages in its table's order, each once the package its row names
    has landed; two packages that own the same files never at once. SW-1, SW-2, SW-3, SW-12, SW-14, SW-22 and SW-23 landed on
-   2026-12-14, SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 on 2026-12-15; in work: SW-7, SW-17, SW-18, SW-20; then
-   the table's order, SW-24 to SW-30 (what the landed packages left) after SW-21. SW-4: a chart's README and values are read once per
+   2026-12-14, SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 on 2026-12-15, then SW-7, SW-17, SW-18, SW-20,
+   SW-21 and SW-25; in work: SW-19, SW-24, SW-26, SW-33; then SW-27 to SW-32 (what the landed packages left), and SW-15 and SW-16 last (they
+   write down what the others leave). SW-7: a file whose version a cleanup rule marks shows **Deletion scheduled** (R-UI-282), and a
+   version held in several repositories shows each repository's mark (H-2584, H-2580 closed). SW-17: a finding carries its CVE's
+   EPSS score and percentile, synced by the task `vuln-sync-epss` (migration 00277), with the filter `epssFrom`, the sort `-epss`
+   and FIRST's attribution; off by default, the operator turns it on (the owner's Q-VULN-21 (a), ADR-583). SW-18: R-OPS-022 is merged
+   into R-REPO-016; a reindex of a remote repository, or of a virtual repository whose format builds no index of its own, answers
+   `400`, and a Debian virtual repository keeps its `202` (ADR-584). SW-20: an `onlyAllowed` remote's exact-name lookup answers a
+   reader as search does and a decider everything, a name a block covers is answered from what is stored, and `npm search` names
+   the newest version the caller may see (H-1721, H-3669, H-3530 closed; ADR-585). SW-21: a generic remote's `HEAD` follows a
+   redirect to another host as the `GET` does, without the remote's credential (H-3600 closed). SW-25: a Bastion keeps the counted
+   mark of an answer whose commit failed until it checks the artifact again, at most `artifact_revalidate_after` (10 min by
+   default): the cost is audit events of deliveries that happened, and every other way was dearer (Q-BAS-578; H-1290 narrowed). SW-4: a chart's README and values are read once per
    archive digest for OCI and Helm (a shared cache of 1,024 entries and 16 MiB; H-2462 closed), and an Ansible remote's
    `docs-blob/` answers a revalidation from the stored document's digest. SW-5: a Bastion carries its release's format table, so a
    fresh replica answers each format in its own way before its first handshake (H-2359 closed); an answer the main installation did
@@ -757,6 +768,24 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
+- **What SW-7, SW-17, SW-18, SW-20, SW-21 and SW-25 left** (their builders, 2026-12-15); the follow-ups are SW-31 and SW-32 of
+  [sweep-plan.md](plans/sweep-plan.md):
+  - For the owner to know: GitHub's release redirect states no SHA-256, and its asset host answers a `HEAD` with an MD5 only
+    (measured 2026-12-15, one `HEAD` each), so a generic remote of GitHub releases still learns a file's digest by fetching it
+    (H-3690 open). FIRST publishes EPSS as "All Rights Reserved" and asks for attribution: the score stays off until the operator
+    turns it on, as his Q-VULN-21 (a) decided.
+  - H-3689: a package's file in **Files** shows no mark of its version, and the version page's **Keep** is offered to anyone who
+    may delete in any repository of the package (SW-31).
+  - H-3688: in `onlyAllowed` a reader's ask tells by its answer (`404` or `201`) whether the upstream has the name; the ask is to be
+    created without asking the upstream, and the decider's allow checks it (SW-32, decided by the development agent: one rule for
+    one question, as H-1721).
+  - H-3686: a finding without a CVE has no EPSS score. A body sent to `POST …/reindex` is read and ignored, so `{"dryRun": true}`
+    reindexes (not destructive). A local package is found by `npm search` only by its stored `latest`'s text, and a remote's hit of a
+    moved package shows only its version and time. All accepted.
+  - `docs/security/authorization.md` still says an npm virtual repository's reindex is not built and answers `405` (SW-15).
+  - The first delivery of a miss streamed before its commit failed is in no audit trail, nor is any download of a remote that
+    stores nothing (Q-REPO-331's "Against"); no H entry names it yet (SW-15, on `docs/security/remote-repositories.md`).
+
 - **What SW-4, SW-5, SW-6a, SW-6b, SW-8, SW-9, SW-10, SW-11 and SW-13 left** (their builders, 2026-12-15); the follow-ups are SW-24 to
   SW-30 of [sweep-plan.md](plans/sweep-plan.md):
   - For the owner to know, decided by the development agent: SW-13 lowered R-HA-059's load (8 `npm ci` loops at most every 32 s,
@@ -765,7 +794,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     a dry run included (ADR-580).
   - H-3677: more charts than the cache holds, viewed in turn, cost one inflation a view; concurrent first views each inflate
     (no single-flight). Accepted.
-  - H-1290's rest: a miss streamed before its commit failed has sent the counted mark already; Q-BAS-576 names the options (SW-25).
+  - H-1290's rest: a miss streamed before its commit failed has sent the counted mark already; SW-25 kept it, bounded by the
+    revalidation (Q-BAS-578).
     H-3678: a fresh replica before a main installation of another release knows its own release's formats until the handshake.
   - H-3226's rest: a model without `latest` the remote never fetched is seen by the pushed tag only (no upstream lists tags,
     H-3114). H-3683: a copy while the PyPI upstream does not answer in 30 s takes the last stored page's yank. Both accepted.
@@ -848,6 +878,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Chain 24's gate (f9bc63e76, 2026-12-15):** integration failed in three packages no commit of the chain touches, each on a
+  timeout or a bound while the host's load stood at 73 on 20 cores (four builders' suites beside it): `TestR_OCI_025` (`503
+  database_unavailable` after the context's deadline), `TestR_SIG_026` (the signatures not stored within 15 s), `TestR_ANS_056`
+  (the test's own SQL connection `unexpected EOF`) and `TestR_CI_035` (2.018 s against a bound of 2 s). The three packages passed again at a load of about 30 (`ociremote`
+  244 s, `ansibleremote` 66 s, `ci` 328 s), so the chain was pushed; the bounds hold on an idle host and are no product finding.
+- **Chain 23's run (37634526b, 2026-12-15):** only part 4 of 6 of the screens failed: the docs shot `cleanup-tab` for
+  `cleanup-tab-npm` as power user read its runs table stacked, while the committed shot and chain 22's run read it in rows. The
+  table stands at the edge of fitting 1,024 px since RS-40 lengthened its Outcome, and the Started column's text may depend on the
+  clock (the job began at 00:00 UTC; a hypothesis, not verified): SW-33. Every e2e leg passed; release v0.303.0 runs on the owner's
+  installation.
+- **Chain 22's run (3c360e081, 2026-12-14):** every job passed, `e2e (deb)` included (FC-54's fix holds). Release v0.302.0.
 - **Chain 17's run (31aebeaab, 2026-12-14):** the fixtures job failed in WebKit: "a dialog that loads once its animation has
   ended is waited for" got `frames`: `standing()` of `web/e2e/renders/settle.ts` counts the running animations after its quiet
   watch, and on a loaded WebKit the dialog's 300 ms had ended by then while its end's fetch began later: RS-36. In part 3 of 6
