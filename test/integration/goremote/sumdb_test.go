@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -42,8 +43,9 @@ func (e *tenv) lookups(module, v string) int {
 
 // Integration, area goremote: one installation, a test checksum database at the stub's third host signed with a key made here, five
 // remotes that check against it (verify-if-available with a private prefix, require, a database that is down, a copy whose notes do not
-// verify, one that a reader may not fill) and one without a database (R-GO-012, R-GO-014). The stub's counts show each version looked up
-// once and each tile read once; the rows show the record of each version. Modules of one file; nothing reaches sum.golang.org.
+// verify, one that a reader may not fill), one that is given its database and require after it stored versions, and one without a
+// database (R-GO-012, R-GO-014). The stub's counts show each version looked up once and each tile read once; the rows show the record of
+// each version. Modules of one file, and one of a 96 KiB zip that streams; nothing reaches sum.golang.org.
 func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt(t *testing.T) {
 	e := newEnv(t)
 	skey, vkey, err := note.GenerateKey(rand.Reader, gostub.SumHost)
@@ -57,6 +59,10 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	e.repoWith("go-sum-down", sumRemote(vkey, e.run.DownSumURL(), "verify-if-available", "", "read"))
 	e.repoWith("go-sum-tampered", sumRemote(vkey, e.run.TamperedSumURL(), "verify-if-available", "", "read"))
 	e.repoWith("go-sum-deploy", sumRemote(vkey, e.run.SumURL(), "verify-if-available", "", "deploy"))
+	e.repoWith("go-sum-later", func(remote, doc map[string]any) {
+		remote["extraHosts"] = []any{map[string]any{"pattern": gostub.SumHost, "sendCredentials": false}}
+		doc["go"] = map[string]any{"checksumDatabase": "", "privatePaths": ""}
+	})
 	e.repo("go-plain")
 	reader := e.st.User("sum-reader")
 	e.st.Member(project, reader, "reader")
@@ -107,6 +113,52 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 				t.Fatal("no security event for each refused fill within 15 s")
 			}
 			time.Sleep(50 * time.Millisecond)
+		}
+	})
+
+	t.Run("a zip the database contradicts streams all but its tail to its client and is not stored", func(t *testing.T) {
+		full := gostub.ZipOf(gostub.Streamed, gostub.Version{Version: "v1.0.0", Pad: 96 << 10})
+		a := e.get("go-sum", zip(gostub.Streamed, "v1.0.0"))
+		// The status line left with the first bytes; the hook refused the spooled whole before the last 64 KiB, so the answer is cut.
+		if a.Status != http.StatusOK || a.Header.Get("Content-Length") != strconv.Itoa(len(full)) || len(a.Body) > len(full)-64<<10 ||
+			!bytes.Equal(a.Body, full[:len(a.Body)]) {
+			t.Fatalf("got %d, %d of %s bytes, want 200 and a prefix of the %d bytes without the withheld 64 KiB", a.Status, len(a.Body),
+				a.Header.Get("Content-Length"), len(full))
+		}
+		if v := e.versions("go-sum", gostub.Streamed); v != "" {
+			t.Errorf("the remote holds %q of a module whose zip the database contradicts", v)
+		}
+	})
+
+	t.Run("a database set later, with require, looks the stored versions up again", func(t *testing.T) {
+		for _, m := range []string{gostub.Summed, gostub.Lie, gostub.Unsummed} {
+			if a := e.get("go-sum-later", zip(m, "v1.0.0")); a.Status != http.StatusOK {
+				t.Fatalf("%s without a database: %d %q", m, a.Status, a.Body)
+			}
+			if got := e.record("go-sum-later", m, "v1.0.0"); got != "notChecked  " {
+				t.Fatalf("%s without a database is recorded %q, want notChecked", m, got)
+			}
+		}
+		a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/go-sum-later", e.admin, map[string]any{
+			"go":     map[string]any{"checksumDatabase": vkey + " " + e.run.SumURL()},
+			"remote": map[string]any{"integrity": map[string]any{"checksumPolicy": "require"}},
+		}, "Content-Type", "application/merge-patch+json", "If-Match", "*")
+		if a.Status != http.StatusOK {
+			t.Fatalf("the change of the database and the policy: %d %s", a.Status, a.Body)
+		}
+		if a := e.get("go-sum-later", zip(gostub.Summed, "v1.0.0")); a.Status != http.StatusOK {
+			t.Errorf("a stored version the database holds: %d %q", a.Status, a.Body)
+		}
+		if got, want := e.record("go-sum-later", gostub.Summed, "v1.0.0"), "verified "+zipHash+" "+modHash; got != want {
+			t.Errorf("a stored version the database holds is recorded %q, want %q", got, want)
+		}
+		want(t, e.get("go-sum-later", zip(gostub.Lie, "v1.0.0")), http.StatusBadGateway, "upstream_integrity_mismatch")
+		if got := e.record("go-sum-later", gostub.Lie, "v1.0.0"); got != "notChecked  " {
+			t.Errorf("a stored version the database contradicts is recorded %q, want its record kept", got)
+		}
+		want(t, e.get("go-sum-later", zip(gostub.Unsummed, "v1.0.0")), http.StatusBadGateway, "upstream_digest_missing")
+		if got := e.record("go-sum-later", gostub.Unsummed, "v1.0.0"); got != "notInDatabase  " {
+			t.Errorf("a stored version the database lacks is recorded %q, want notInDatabase", got)
 		}
 	})
 

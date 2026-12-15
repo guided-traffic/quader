@@ -31,13 +31,7 @@ func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query
 	ra, settings := f.Remote(), formatSettings(rq.Repo.Config, f.Descriptor().ID)
 	disc := formats.RemoteCapabilities(f.Descriptor().ID).Discovery
 	pr := principalOf(ctx)
-	info := queryInfo(f, q)
-	mode, pop := modeOf(rq), proxy.Populate(&populate{h: r.h, rq: rq, coord: populateCoordinate(rq, info, q.Path)})
-	if bg, ok := backgroundFrom(ctx); ok {
-		// A query a format makes while it works for a pass or a background download (Go's lookup in its checksum database before the
-		// version is stored, R-GO-012): the pass's populate check, which the system passes, as the pass's fetches do.
-		mode, pop = proxy.Normal, bg.populate(rq, info, q.Path)
-	}
+	mode, pop := r.queryChecks(ctx, rq, queryInfo(f, q), q.Path)
 	res, err := r.e.Query(ctx, proxy.QueryRequest{
 		Remote: rem, Path: q.Path.Path,
 		Build: func(ctx context.Context, b proxy.UpstreamBase) (*http.Request, error) {
@@ -70,6 +64,16 @@ func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query
 	return &formats.QueryResult{
 		ContentType: res.ContentType, Body: res.Body, FetchedAt: res.FetchedAt, Cached: res.Cached, Collapsed: res.Collapsed,
 	}, nil
+}
+
+// queryChecks are the mode and the populate check of a query: the caller's, or, for a query a format makes while it works for a pass or a
+// background download (Go's lookup in its checksum database before the version is stored, formats/go.md R-GO-012), the work's: the mode
+// Normal and the populate check the system passes, as the work's fetches have, whatever the request the work was handed carries.
+func (r *remote) queryChecks(ctx context.Context, rq *formats.Request, info formats.PathInfo, p formats.Path) (proxy.Mode, proxy.Populate) {
+	if bg, ok := backgroundFrom(ctx); ok {
+		return proxy.Normal, bg.populate(rq, info, p)
+	}
+	return modeOf(rq), &populate{h: r.h, rq: rq, coord: populateCoordinate(rq, info, p)}
 }
 
 // queryInfo classifies the path of a query for its populate check: the package is the format's Classify's or, where that names

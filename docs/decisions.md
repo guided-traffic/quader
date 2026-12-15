@@ -16169,10 +16169,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-40 questions on [spec/formats/go.md](spec/formats/go.md).
+42 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 40 questions</summary>
+<summary>Q-GO: 42 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16216,6 +16216,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-42](spec/formats/go.md#q-go-42--a-copy-carries-the-sources-verified-record-and-a-virtuals-relay-counts-it) | A copy carries the source's verified record, and a virtual's relay counts it | Decided by the development agent on 2026-12-14 | (b) The copy takes the source's `verified` record along (`GomodCopySumRecord`); the relay counts a local member's module as public when every live version it holds is proved by a record of the relayed database with its own hashes (`GomodHoldsUnverified`) | — |
 | [Q-GO-43](spec/formats/go.md#q-go-43--the-setup-names-the-checksum-database-at-the-repository) | The setup names the checksum database at the repository | Decided by the development agent on 2026-12-15 | (a) `go env -w GOSUMDB='sum.golang.org <repo>/sumdb/sum.golang.org'` for every class | — |
 | [Q-GO-44](spec/formats/go.md#q-go-44--supported-is-refused-with-403-never-404) | `supported` is refused with `403`, never `404` | Decided by the development agent on 2026-12-15 | (a) `403` `go_sumdb_not_relayed` with `Cache-Control: no-store`, the line naming `GOSUMDB` and `GONOSUMDB` | — |
+| [Q-GO-45](spec/formats/go.md#q-go-45--a-record-stands-for-the-plan-it-was-taken-under-and-a-stored-version-is-looked-up-again) | A record stands for the plan it was taken under, and a stored version is looked up again | Decided by the development agent on 2026-12-15 | (a) The gate reads a record against the remote's current plan: it stands when the remote's database gave it, an absence for `cache.notFoundTtlSeconds`; any other is looked up at the version's next fetch, stored or not, and the answer replaces it | — |
+| [Q-GO-46](spec/formats/go.md#q-go-46--a-remotes-zip-streams-and-is-checked-whole-before-its-last-64-kib) | A remote's zip streams and is checked whole before its last 64 KiB | Decided by the development agent on 2026-12-15 | (a) `StreamsFill` for a zip; the hook reads the spooled whole before the withheld tail | — |
 
 </details>
 

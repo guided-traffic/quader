@@ -420,8 +420,11 @@ Priority: **P1** · Covers: PKG-GO-007, PKG-GO-008
 
 Status: **Built** (GO-4): [remote.go](../../../internal/formats/go/remote.go) (the upstream requests),
 [handlers_remote.go](../../../internal/formats/go/handlers_remote.go) (the answers), [remote_fill.go](../../../internal/formats/go/remote_fill.go)
-(`InspectFill` and the version rows of a fill), the counting stub [test/gostub](../../../test/gostub/stub.go); unit
-`TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll`, integration `TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream`.
+(`InspectFill` and the version rows of a fill; `StreamsFill`, LO-89), the counting stub [test/gostub](../../../test/gostub/stub.go); unit
+`TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll`, the engine's
+`TestR_REPO_041_AFillTheFormatInspectsWhileItStreamsKeepsItsTailUntilTheHookAccepts`
+([streamed_fill_test.go](../../../internal/proxy/streamed_fill_test.go)), integration
+`TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream`.
 The lookup in the checksum database of the diagram below is R-GO-012's (GO-5); the priority member is the virtual's (GO-8, R-GO-015).
 
 ```mermaid
@@ -439,8 +442,9 @@ sequenceDiagram
     S-->>Q: the h1: lines, proven in the signed tree
     Q->>P: GET golang.org/x/text/@v/v0.3.0.zip
     P-->>Q: 200, 6.3 MB
-    Note over Q: zip rules, h1: computed and compared (R-GO-012)
-    Q-->>C: 200, stored as an item
+    Q-->>C: 200, the bytes as they arrive, the last 64 KiB withheld
+    Note over Q: zip rules, h1: computed and compared on the spooled whole (R-GO-012)
+    Q-->>C: the last 64 KiB; stored as an item
 ```
 
 - **The upstream URL is a module proxy's URL** (Q-GO-9), normalized with a trailing slash: proxy.golang.org, another Quader's repository,
@@ -453,6 +457,10 @@ sequenceDiagram
 - **A fill is stored as the upstream sent it or not at all**: a zip that breaks the rules of R-GO-005, that names another module or that
   `modzip.Read` would have to write anew (a folder's entry, a file the go command leaves out) answers `502` and stores nothing, so that no
   item carries another hash than the upstream's bytes; a `.mod` whose module line names another module likewise.
+- **A zip streams** to the client that leads its fetch while it arrives; its rules and its `h1:` are read from the spooled whole before
+  the last 64 KiB go out, so that client's answer of a refused zip is cut and every request that waited gets the `502`. A `.mod` and a
+  zip of at most 64 KiB are held until the check passed
+  ([Q-GO-46](#q-go-46--a-remotes-zip-streams-and-is-checked-whole-before-its-last-64-kib)).
 - **The list a remote answers** is the upstream's list joined with the versions the remote holds that the upstream no longer lists
   ([Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)), less pseudo-versions,
   held-back versions and those the caller may not read; `@latest` is the upstream's answer, or, when the version it names is held back or
@@ -502,7 +510,10 @@ Status: **Built** (GO-5): the settings ([settings.go](../../../internal/formats/
 ([formatdata/go/sumdb.go](../../../internal/formatdata/go/sumdb.go)), the stub's test database
 ([test/gostub/sumdb.go](../../../test/gostub/sumdb.go)); unit `TestR_GO_012_TheChecksumDatabasesPolicies`,
 `TestR_GO_012_ALookupProvesTheRecordAgainstTheLog`, `TestR_GO_012_ARefetchOfAnEvictedZipTakesOnlyItsBytes`,
-`TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes`, integration `TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt`.
+`TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes`, `TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder` (LO-89),
+`TestR_GO_012_AQueryOfABackgroundDownloadTakesTheDownloadsPopulateCheck` (`queryChecks` of
+[query.go](../../../internal/formathost/query.go)), integration
+`TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt`.
 A fill through a virtual's remote member and a mirror pass reach the same `BeforeArtifact` (GO-8, GO-6; integration `govirtual` records
 a fill through the virtual as verified).
 
@@ -510,16 +521,18 @@ R-REPO-041 applied to Go (Q-GO-12): the checksum database is where Go announces 
 
 ```mermaid
 flowchart LR
-  F["fill of .zip or .mod"] --> R{"hashes recorded<br/>for the version?"}
-  R -- "verified" --> I["InspectFill: h1: of the bytes<br/>equal to the recorded ones?"]
-  R -- "none" --> P{"policy and database"}
-  P -- "ignore, pass-through,<br/>no database, private path" --> N["stored, marked 'Not checked'"]
-  P -- "verify-if-available, require" --> L["lookup and tiles through the remote<br/>(x/mod sumdb.Client)"]
+  F["fetch of .zip or .mod"] --> P{"policy and database"}
+  P -- "ignore, pass-through,<br/>no database, private path" --> N["a fill stored, marked 'Not checked'"]
+  P -- "verify-if-available, require" --> R{"a record that stands?<br/>(Q-GO-45)"}
+  R -- "verified" --> I["a fill: InspectFill, h1: of the bytes<br/>equal to the recorded ones?"]
+  R -- "absent" --> A{"require?"}
+  R -- "none, 'Not checked', another<br/>database, an older absence" --> L["lookup and tiles through the remote<br/>(x/mod sumdb.Client)"]
   L -- "found, proven" --> V["recorded 'verified'"] --> I
-  L -- "404 or 410" --> A{"require?"}
-  A -- "no" --> AB["stored, marked 'Not in the checksum database'"]
+  L -- "found, a stored file's h1: differs" --> X4["502 upstream_integrity_mismatch,<br/>the record kept"]
+  L -- "404 or 410" --> AR["recorded 'Not in the checksum database'"] --> A
+  A -- "no" --> AB["stored or served"]
   A -- "yes" --> X1["502 upstream_digest_missing"]
-  L -- "unreachable, proof fails" --> X2["502, nothing stored"]
+  L -- "unreachable, proof fails" --> X2["502, nothing stored;<br/>a stored file served"]
   I -- "no" --> X3["502 upstream_integrity_mismatch,<br/>security event, nothing stored"]
   I -- "yes" --> S["stored"]
 ```
@@ -535,17 +548,24 @@ flowchart LR
   virtual's member, a mirror pass, a probe), through x/mod's `sumdb.Client` whose operations read the database by `RemoteFetcher.Query`
   under the remote's egress rules, keep the newest verified tree head per database in one row of the format's store (compare and swap),
   and keep tiles in a cache of 16 MiB per replica. The lines found are recorded with the version; a `404` or `410` of the database records
-  its absence. A recorded version is never looked up again (H-3446). A background download's lookup is the system's, as the download's
-  own fetches are.
+  its absence. A background download's lookup is the system's, as the download's own fetches are.
+- **A record stands for the plan it was taken under**
+  ([Q-GO-45](#q-go-45--a-record-stands-for-the-plan-it-was-taken-under-and-a-stored-version-is-looked-up-again)): one the remote's
+  database gave, `verified`, or `notInDatabase` for the remote's `cache.notFoundTtlSeconds` (`600`). A `notChecked` record under a plan
+  that looks up, a record of another database and an older absence are looked up again at the version's next fetch, stored or not, and
+  the answer replaces the record. A stored file whose `h1:` the database contradicts is refused with `502 upstream_integrity_mismatch`
+  and keeps its record, so every fetch of it asks again (from the replica's cache of lookups for an hour); a lookup that fails leaves a
+  stored file served.
 - **`require` is the format's** (Q-GO-32): the engine leaves it to this check (`ChecksumFormatChecked`, R-REPO-041); a remote whose policy
-  is `require` and that names no database refuses every module but a private one with `502 upstream_digest_missing`.
+  is `require` and that names no database refuses every module but a private one with `502 upstream_digest_missing`, and one that
+  names a database refuses every version the database lacks, stored or not.
 - **The check** is the remote's `FillInspector` on `.zip` and `.mod`: the `h1:` hash of the spooled bytes (R-GO-005) must equal the recorded
   one, and a refetch of an evicted zip the hashes of the version's row, which the eviction leaves (R-GO-007). A version the plan looks up
   that has no record (its caller could not reach the database) is refused. A mismatch writes the security event
-  `proxy.integrity_mismatch`. The zip is spooled whole before its first byte goes out (H-3384).
-- **The state** of every stored version (`Verified`, `Not in the checksum database`, `Not checked`) is a row of `gomod_sumdb_records`
-  written once, the first fill's: `verified` with the two lines, `notInDatabase`, or `notChecked` in the fill's transaction. The version's
-  details carry it as `checksumDatabase` (R-GO-019), a local version none.
+  `proxy.integrity_mismatch`. The zip streams to the client that leads the fetch and is checked before its last 64 KiB go out (Q-GO-46).
+- **The state** of every stored version (`Verified`, `Not in the checksum database`, `Not checked`) is a row of `gomod_sumdb_records`:
+  `verified` with the two lines or `notInDatabase`, written by a lookup and replaced by the next, or `notChecked`, written in the fill's
+  transaction where the version has no record. The version's details carry it as `checksumDatabase` (R-GO-019), a local version none.
 
 Acceptance criteria:
 
@@ -553,10 +573,14 @@ Acceptance criteria:
   `h1:` the database holds is stored `Verified` after one lookup; a second version of the module costs one lookup more and no tile
   already read; a zip whose bytes differ `502` and no item; a module the database lacks stored as `Not in the checksum database`, with
   `require` `502`; the database unreachable `502`; a path of `privatePaths` stored as `Not checked` with no lookup; a database note whose
-  signature fails `502`.
-- Unit (`go`): the gate's decision over every policy, record and answer of the database; a lookup over a fake log of x/mod's test server
-  (one lookup per version, the second version's tiles from the cache, a broken signature recording nothing); the refetch of an evicted zip;
-  the setting read as `GOSUMDB`.
+  signature fails `502`; a zip of 96 KiB the database contradicts answers `200` and is cut before its last 64 KiB, and nothing is
+  stored; a remote given its database and `require` after it stored three versions `Not checked` records the one the database holds
+  `Verified`, refuses the one it contradicts (its record kept) and the one it lacks.
+- Unit (`go`): the gate's decision over every policy, record and answer of the database, a record that no longer stands and a stored
+  file among them; a lookup over a fake log of x/mod's test server (one lookup per version, the second version's tiles from the cache, a
+  broken signature recording nothing); a record of the remote's settings that stands, does not, and an absence past its period; the
+  refetch of an evicted zip; the setting read as `GOSUMDB`. Unit (`formathost`): a query made for a background download takes the
+  download's populate check. Unit (`proxy`): a streamed fill keeps its last 64 KiB until the hook accepted it.
 
 ### R-GO-013 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P1** · Covers: PKG-GO-007, PKG-GO-008
@@ -1599,6 +1623,52 @@ caller the repository hides itself from is answered as for every route. **Applie
 `TestR_GO_014_TheRelayAnswersOnlyWhatTheRemoteMayAsk` (unit, milliseconds), the kit's content case of a remote that relays none, and
 the existing cases of `goremote`, `govirtual` and `golocal` (+0 s).
 
+### Q-GO-45 · A record stands for the plan it was taken under, and a stored version is looked up again
+
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built
+(package LO-89).
+
+Context: a remote's record of a version (R-GO-012) was written once and never looked up again, so a database set later, a policy changed
+to `require` or a module the database learned later left a stored version as first recorded. No hook of the format
+contract runs when a repository's settings change; every road to a version's file (a client's fetch, a virtual's member, a mirror pass, a
+probe) runs `BeforeArtifact`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The gate reads a record against the remote's current plan: it stands when the remote's database gave it, an absence for `cache.notFoundTtlSeconds`; any other is looked up at the version's next fetch, stored or not, and the answer replaces it (chosen) | No settings hook and no job; every road to a file is covered, however the setting changed; a version nobody fetches costs nothing; a database that learns a module is asked again after the negative period | A stored version is checked only when it is fetched; a stored file the database contradicts is refused at every fetch, each asking the replica's cache of lookups again |
+| (b) Drop a remote's records when its `checksumDatabase` or policy changes, so the next fetch looks up | One statement at the change | Needs a new hook of the format contract at the settings' save, which every other writer of the settings would have to call too; a stored file was admitted without a lookup before, so the gate must look stored files up anyway |
+| (c) A bounded background re-check of every stored version after a change | Every version is checked without a fetch | A job per change whose cost grows with the cache; it reaches the database for versions nobody reads |
+
+**Choice:** (a). A stored file whose `h1:` (the zip's from the version's row, the `.mod`'s from its bytes) the database contradicts is
+refused with `502 upstream_integrity_mismatch` and keeps its record; a lookup that fails or that the caller may not make leaves a stored
+file served, as the plan of its fill admitted it; `require` refuses an absence whether the version is stored or not. A fill compares with
+a record of the remote's database whatever its age, so that a fill that started within an absence's period is not refused at its end.
+**Applied:** `sumPlan.holds`, `sumPlan.stands`, `sumGate.lookUp` and `storedHash` of [verify.go](../../../internal/formats/go/verify.go);
+`GomodPutSumRecord` replaces, `GomodAddSumRecord` writes a fill's `notChecked` where none is
+([gomod_sumdb.sql](../../../internal/meta/postgres/queries/gomod_sumdb.sql)). Tests: `TestR_GO_012_TheChecksumDatabasesPolicies` and
+`TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder` (unit, milliseconds), the step of `goremote` that sets a database and `require`
+on a remote that stored three versions (integration, about 0.3 s). Gaps: H-3760, H-3761.
+
+### Q-GO-46 · A remote's zip streams and is checked whole before its last 64 KiB
+
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built
+(package LO-89).
+
+Context: `InspectFill` read a fetched zip for its rules and its `h1:` before the first byte went out, so a client waited for the whole
+fetch of a zip of up to 500 MiB. The engine streams a fill whose hook declares `StreamsFill` and holds its last 64 KiB
+until the hook accepted the spooled whole (R-REPO-041, as a Debian package file and a Python wheel do).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `StreamsFill` for a zip; the hook reads the spooled whole before the withheld tail (chosen) | The check is unchanged; the client's first byte comes with the upstream's; a refused zip never completes, and the waiting requests get the `502` | The leader's client of a refused zip sees a cut answer, not a `502` |
+| (b) Hash the zip in stream order from its local headers, sorted at the end | The hash is ready when the body ends | A zip's central directory at its end names its files and a local header may say otherwise, so the rules of R-GO-005 and `modzip.Read`'s verdict need the directory anyway; the spool is written either way |
+| (c) Hold every zip, as before | A refusal is always a `502` | A client waits for the whole fetch |
+
+**Choice:** (a). A `.mod` (at most 16 MiB, its own check is the whole file) stays held. **Applied:** `StreamsFill` of
+[remote_fill.go](../../../internal/formats/go/remote_fill.go). Tests: `TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll` (the
+declaration), the engine's `TestR_REPO_041_AFillTheFormatInspectsWhileItStreamsKeepsItsTailUntilTheHookAccepts` (unit, bodies of
+80 KiB, about 0.01 s), the step of `goremote` with a zip of 96 KiB the database contradicts (integration, about 0.02 s).
+
 ## What this does not cover
 
 ### H-3380 · A module the checksum database lacks is stored unverified
@@ -1627,13 +1697,6 @@ and the go command's prefix probes of internal paths. Live since GO-8. A public 
 probe of `git.example.com/acme/lib/sub` reaches the remote members' upstream, which learns the path. What makes it real: a virtual over a
 local and a remote of proxy.golang.org; a manual claim of the organization's prefix (`git.example.com/**`) closes both.
 
-### H-3384 · A remote's zip is spooled whole before its first byte goes out
-
-Component: the remote's fill (R-GO-010) and its check (R-GO-012). Subject: large module zips. Live since GO-4: `InspectFill` reads the
-whole zip for its rules and its `h1:` hash before the first byte goes out. The client waits for the whole fetch and the hash; a zip of up
-to 500 MiB is held on the replica's spool. What makes it real: modules of hundreds of megabytes fetched through a slow
-upstream by a client with a short timeout.
-
 ### H-3385 · A go command fails while Quader cannot reach the database
 
 Component: the relay (R-GO-014). Subject: every go command that checks a module new to its `go.sum`: since LO-122 none falls back to a
@@ -1646,7 +1709,7 @@ or the database down during a build, a remote without `checksumDatabase` (H-3386
 
 Component: the remote's settings (R-GO-012, Q-GO-13). Subject: a remote of a public mirror other than the preset. Live since GO-5. Its
 modules are stored as `Not checked`. What makes it real: a remote of goproxy.io or of another Quader without `checksumDatabase`;
-setting it closes the gap per remote.
+setting it closes the gap per remote, and the next fetch of each stored version looks it up (Q-GO-45).
 
 ### H-3387 · Quader checks the database's Ed25519 signature alone
 
@@ -1660,13 +1723,21 @@ Component: the remote's check (R-GO-012). Subject: the newest verified tree head
 remotes of the same database share it, so a remote whose path to the database is another mirror is held to the same log; a mirror that
 serves an older but consistent tree passes. What makes it real: two remotes reading one database through two mirrors, one of them stale.
 
-### H-3446 · A version's first record stands when the policy or the database changes
+### H-3760 · A stored version the database contradicts is refused without a security event
 
-Component: the remote's check (R-GO-012). Subject: a version a remote stored as `Not checked` or `Not in the checksum database`. Live since
-GO-5. The record is written once and a recorded version is never looked up again, so a database set later, a policy changed to `require`
-or a module the database learns later leaves the stored version as it was recorded; only its record is shown. What makes it real: a remote
-that stored modules before its `checksumDatabase` was set. Only the purge of the remote caches after a restore drops the records, so that
-the next fetch looks the version up; a version's deletion keeps its record.
+Component: the remote's gate (R-GO-012, Q-GO-45). Subject: a file a remote stored as `Not checked` or under another database, whose
+`h1:` the database it names now announces otherwise. Live since LO-89. The fetch is refused with `502 upstream_integrity_mismatch` and the
+record is kept, but no `proxy.integrity_mismatch` is written: the engine writes it for a fill it refused, and a format's gate has no
+audit. What makes it real: a remote that stored a module from a proxy that served other bytes than the public log, before
+`checksumDatabase` was set; the refusal and the log line name it, the audit trail does not.
+
+### H-3761 · Under `require`, a version stored before the change stays readable until a caller who may fill fetches it
+
+Component: the remote's gate (R-GO-012, Q-GO-45). Subject: a version a remote stored as `Not checked` before its policy became `require`
+or its database was set, read by a caller who may read but not fill the remote, or while the database cannot be asked. Live since LO-89.
+The lookup of such a caller is answered from the replica's cache of lookups only, and a failed lookup leaves a stored file served, so the
+stored bytes are read unverified until a caller who may fill fetches the version and the database answers. What makes it real: a remote
+with `cacheFillAction` that lets readers read but not fill, switched to `require` after it stored modules the database lacks.
 
 ### H-3389 · Retractions and deprecations are read from the newest version a repository holds
 

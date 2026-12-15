@@ -131,8 +131,8 @@ const (
 	SumUnchecked = "notChecked"
 )
 
-// SumRecord is what a remote recorded of a version against its checksum database (R-GO-012): a row of gomod_sumdb_records, written
-// once and never looked up again.
+// SumRecord is what a remote recorded of a version against its checksum database (R-GO-012): a row of gomod_sumdb_records. It stands
+// for the plan it was taken under; a lookup under another plan replaces it (Q-GO-45).
 type SumRecord struct {
 	// State is SumVerified, SumAbsent or SumUnchecked.
 	State string
@@ -140,6 +140,8 @@ type SumRecord struct {
 	ZipHash, ModHash string
 	// Database is the verifier key's name of the database asked, "" for SumUnchecked.
 	Database string
+	// RecordedAt is when it was recorded, as the store read it; a record to write leaves it zero.
+	RecordedAt time.Time
 }
 
 // TileCache keeps the tiles of checksum databases on a replica (R-GO-012): a tile at a path never changes, so an entry is dropped only

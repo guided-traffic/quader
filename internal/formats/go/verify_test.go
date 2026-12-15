@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"golang.org/x/mod/sumdb"
 	"golang.org/x/mod/sumdb/note"
@@ -105,6 +106,7 @@ func sumHost(t *testing.T, l *fakeLog, policy, private string) (*formattest.Host
 	o.Document = map[string]any{
 		"go":        map[string]any{"checksumDatabase": l.vkey + " https://" + l.name + "/", "privatePaths": private},
 		"integrity": map[string]any{"checksumPolicy": policy},
+		"cache":     map[string]any{"notFoundTtlSeconds": 600},
 	}
 	h := formattest.NewHost(New(), o)
 	return h, twinOf(h)
@@ -123,17 +125,26 @@ func gate(t *testing.T, h *formattest.Host, module, v string) error {
 }
 
 // TestR_GO_012_TheChecksumDatabasesPolicies: the decision of BeforeArtifact for a version's file over the policies, the records and the
-// answers of the database, without one (R-GO-012, R-REPO-041).
+// answers of the database, without one (R-GO-012, R-REPO-041), and when a record no longer stands for the plan (Q-GO-45): a record of
+// another database, a notChecked one under a plan that looks up and an absence past its period are looked up again, the stored file
+// included; a stored file the database contradicts is refused and keeps its record.
 func TestR_GO_012_TheChecksumDatabasesPolicies(t *testing.T) {
 	db, _, _ := databaseOf(settings{Database: "sum.golang.org"})
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 	verified := rows.SumRecord{State: rows.SumVerified, ZipHash: "h1:zip", ModHash: "h1:mod", Database: db.Name}
-	absent := rows.SumRecord{State: rows.SumAbsent, Database: db.Name}
+	absent := rows.SumRecord{State: rows.SumAbsent, Database: db.Name, RecordedAt: now.Add(-time.Minute)}
+	oldAbsent := rows.SumRecord{State: rows.SumAbsent, Database: db.Name, RecordedAt: now.Add(-11 * time.Minute)}
+	unchecked := rows.SumRecord{State: rows.SumUnchecked}
+	otherDB := rows.SumRecord{State: rows.SumVerified, ZipHash: "h1:zip", ModHash: "h1:mod", Database: "sum.example.com"}
 	failed := errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "down")
+	check := func(policy string) sumPlan {
+		return sumPlan{policy: policy, db: db, hasDB: true, absentFor: 10 * time.Minute}
+	}
 	for _, c := range []struct {
 		name    string
 		plan    sumPlan
 		record  *rows.SumRecord
-		cached  bool
+		stored  string // the stored file's h1: hash, "" for none
 		answer  rows.SumRecord
 		err     error
 		code    string // "" admits the file
@@ -146,50 +157,74 @@ func TestR_GO_012_TheChecksumDatabasesPolicies(t *testing.T) {
 		{name: "require without a database refuses", plan: sumPlan{policy: repository.ChecksumRequire}, code: errs.CodeUpstreamDigestMissing},
 		{name: "require without a database admits a private module", plan: sumPlan{policy: repository.ChecksumRequire, private: true}},
 		{name: "a private module is never looked up", plan: sumPlan{policy: repository.ChecksumRequire, db: db, hasDB: true, private: true}},
-		{name: "a recorded version is not looked up again", plan: sumPlan{policy: repository.ChecksumVerifyIfAvailable, db: db, hasDB: true}, record: &verified},
+		{name: "a verified record is not looked up again", plan: check(repository.ChecksumVerifyIfAvailable), record: &verified, stored: "h1:zip"},
+		{name: "an absence within its period is not looked up again", plan: check(repository.ChecksumVerifyIfAvailable), record: &absent, stored: "h1:zip"},
+		{name: "require refuses a recorded absence", plan: check(repository.ChecksumRequire), record: &absent, code: errs.CodeUpstreamDigestMissing},
 		{
-			name: "require refuses a recorded absence", plan: sumPlan{policy: repository.ChecksumRequire, db: db, hasDB: true}, record: &absent,
+			name: "require refuses a recorded absence it stored before", plan: check(repository.ChecksumRequire), record: &absent, stored: "h1:zip",
 			code: errs.CodeUpstreamDigestMissing,
 		},
-		{name: "require serves a recorded absence it stored before", plan: sumPlan{policy: repository.ChecksumRequire, db: db, hasDB: true}, record: &absent, cached: true},
-		{name: "a stored file without a record is not looked up", plan: sumPlan{policy: repository.ChecksumVerifyIfAvailable, db: db, hasDB: true}, cached: true},
 		{
-			name: "a version the database holds is recorded verified", plan: sumPlan{policy: repository.ChecksumRequire, db: db, hasDB: true},
+			name: "a version the database holds is recorded verified", plan: check(repository.ChecksumRequire),
 			answer: verified, lookups: 1, put: rows.SumVerified,
 		},
 		{
-			name: "verify-if-available records an absence and admits it", plan: sumPlan{policy: repository.ChecksumVerifyIfAvailable, db: db, hasDB: true},
+			name: "verify-if-available records an absence and admits it", plan: check(repository.ChecksumVerifyIfAvailable),
 			err: errSumAbsent, lookups: 1, put: rows.SumAbsent,
 		},
 		{
-			name: "require records an absence and refuses it", plan: sumPlan{policy: repository.ChecksumRequire, db: db, hasDB: true},
+			name: "require records an absence and refuses it", plan: check(repository.ChecksumRequire),
 			err: errSumAbsent, lookups: 1, put: rows.SumAbsent, code: errs.CodeUpstreamDigestMissing,
 		},
 		{
-			name: "a caller who may not contact the database records nothing", plan: sumPlan{policy: repository.ChecksumRequire, db: db, hasDB: true},
+			name: "a caller who may not contact the database records nothing", plan: check(repository.ChecksumRequire),
 			err: formats.ErrOffline, lookups: 1,
 		},
 		{
-			name: "a database that cannot be read refuses and records nothing", plan: sumPlan{policy: repository.ChecksumVerifyIfAvailable, db: db, hasDB: true},
+			name: "a database that cannot be read refuses and records nothing", plan: check(repository.ChecksumVerifyIfAvailable),
 			err: failed, lookups: 1, code: errs.CodeUpstreamError,
 		},
 		{
 			name: "a setting that names no database refuses", code: errs.CodeUpstreamError,
 			plan: sumPlan{policy: repository.ChecksumVerifyIfAvailable, invalid: errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "no database")},
 		},
+		{
+			name: "a stored version recorded notChecked is looked up once a database is set", plan: check(repository.ChecksumVerifyIfAvailable),
+			record: &unchecked, stored: "h1:zip", answer: verified, lookups: 1, put: rows.SumVerified,
+		},
+		{
+			name: "a stored version recorded notChecked is refused under require when the database lacks it", plan: check(repository.ChecksumRequire),
+			record: &unchecked, stored: "h1:zip", err: errSumAbsent, lookups: 1, put: rows.SumAbsent, code: errs.CodeUpstreamDigestMissing,
+		},
+		{
+			name: "a record of another database is looked up in the plan's", plan: check(repository.ChecksumVerifyIfAvailable),
+			record: &otherDB, stored: "h1:zip", answer: verified, lookups: 1, put: rows.SumVerified,
+		},
+		{
+			name: "an absence past its period asks whether the database learned the version", plan: check(repository.ChecksumVerifyIfAvailable),
+			record: &oldAbsent, stored: "h1:zip", answer: verified, lookups: 1, put: rows.SumVerified,
+		},
+		{
+			name: "a stored file the database contradicts is refused and keeps its record", plan: check(repository.ChecksumVerifyIfAvailable),
+			record: &unchecked, stored: "h1:other", answer: verified, lookups: 1, code: errs.CodeUpstreamIntegrityMismatch,
+		},
+		{
+			name: "a stored file stays served while the database cannot answer", plan: check(repository.ChecksumRequire),
+			record: &unchecked, stored: "h1:zip", err: failed, lookups: 1,
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var lookups int
 			var put string
 			g := sumGate{
-				plan: c.plan, module: "git.example.com/acme/lib",
+				plan: c.plan, file: coord{module: "git.example.com/acme/lib", version: "v1.0.0", kind: kindZip}, now: now,
 				record: func() (rows.SumRecord, bool, error) {
 					if c.record == nil {
 						return rows.SumRecord{}, false, nil
 					}
 					return *c.record, true, nil
 				},
-				cached: func() (bool, error) { return c.cached, nil },
+				stored: func() (string, bool, error) { return c.stored, c.stored != "", nil },
 				lookup: func() (rows.SumRecord, error) { lookups++; return c.answer, c.err },
 				put:    func(r rows.SumRecord) error { put = r.State; return nil },
 			}
@@ -268,6 +303,76 @@ func TestR_GO_012_ALookupProvesTheRecordAgainstTheLog(t *testing.T) {
 	}
 	if err := checkRecorded(t.Context(), rc, coord{module: lib, version: "v9.0.0", kind: kindZip}, "h1:x"); codeOf(err) != errs.CodeUpstreamError {
 		t.Errorf("a version the remote did not look up: %v, want upstream_error", err)
+	}
+}
+
+// TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder: over a fake log and the remote's own settings, a version recorded notChecked
+// before the remote named its database is looked up at its next fetch and recorded verified, a record of another database is looked up
+// in the remote's, and an absence is asked again once the remote's negative period (600 s) has passed; a fill that finds no record of the
+// remote's database is refused (R-GO-012). The plan's rule is Q-GO-45's. Milliseconds; no file stored.
+func TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder(t *testing.T) {
+	const lib = "git.example.com/acme/lib"
+	zipHash, modHash := "h1:"+strings.Repeat("A", 43)+"=", "h1:"+strings.Repeat("B", 43)+"="
+	l := newFakeLog(t)
+	l.hold(lib, "v1.0.0", zipHash, modHash)
+	h, tw := sumHost(t, l, repository.ChecksumVerifyIfAvailable, "")
+	rc := formats.RemoteContext{Repo: h.Repo(), Data: tw}
+	zip := coord{module: lib, version: "v1.0.0", kind: kindZip}
+	record := func() rows.SumRecord {
+		t.Helper()
+		r, _, err := tw.SumRecord(t.Context(), 1, lib, "v1.0.0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+
+	// What a fill recorded while the remote named no database.
+	if err := tw.AddSumRecord(t.Context(), nil, 1, lib, "v1.0.0", rows.SumRecord{State: rows.SumUnchecked}); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkRecorded(t.Context(), rc, zip, zipHash); codeOf(err) != errs.CodeUpstreamError {
+		t.Errorf("a fill over a notChecked record of a remote that now names a database: %v, want upstream_error", err)
+	}
+	if err := gate(t, h, lib, "v1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if r := record(); r.State != rows.SumVerified || r.ZipHash != zipHash || r.Database != l.name || l.lookups.Load() != 1 {
+		t.Fatalf("after the database was set: the record %+v after %d lookups, want verified after one", r, l.lookups.Load())
+	}
+	if err := checkRecorded(t.Context(), rc, zip, zipHash); err != nil {
+		t.Errorf("the fill of the bytes the log announces: %v", err)
+	}
+
+	// A record another database gave.
+	if err := tw.PutSumRecord(t.Context(), nil, 1, lib, "v1.0.0", rows.SumRecord{State: rows.SumAbsent, Database: "sum.other.test"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := gate(t, h, lib, "v1.0.0"); err != nil || record().Database != l.name || l.lookups.Load() != 2 {
+		t.Fatalf("a record of another database: %v, the record %+v after %d lookups, want the remote's after two", err, record(), l.lookups.Load())
+	}
+
+	// An absence: it stands for the negative period, then the database is asked whether it learned the version.
+	if err := gate(t, h, lib, "v1.5.0"); err != nil || l.lookups.Load() != 3 {
+		t.Fatalf("a version the log lacks: %v after %d lookups", err, l.lookups.Load())
+	}
+	if err := gate(t, h, lib, "v1.5.0"); err != nil || l.lookups.Load() != 3 {
+		t.Fatalf("the absence within its period: %v after %d lookups, want none more", err, l.lookups.Load())
+	}
+	tw.mu.Lock()
+	r := tw.sums[[2]string{lib, "v1.5.0"}]
+	r.RecordedAt = r.RecordedAt.Add(-601 * time.Second)
+	tw.sums[[2]string{lib, "v1.5.0"}] = r
+	tw.mu.Unlock()
+	if err := checkRecorded(t.Context(), rc, coord{module: lib, version: "v1.5.0", kind: kindZip}, "h1:x"); err != nil {
+		t.Errorf("a fill that started within the absence's period: %v", err)
+	}
+	l.hold(lib, "v1.5.0", "h1:"+strings.Repeat("C", 43)+"=", "h1:"+strings.Repeat("D", 43)+"=")
+	if err := gate(t, h, lib, "v1.5.0"); err != nil || l.lookups.Load() != 4 {
+		t.Fatalf("the absence past its period: %v after %d lookups, want one more", err, l.lookups.Load())
+	}
+	if r, _, _ := tw.SumRecord(t.Context(), 1, lib, "v1.5.0"); r.State != rows.SumVerified {
+		t.Errorf("a version the log learned is recorded %+v, want verified", r)
 	}
 }
 

@@ -55,3 +55,7 @@ A module's page names its other major versions the project holds (`…/v2`, `…
 | **Verified** | the zip's and the `go.mod`'s hashes are those the database's signed log records |
 | **Not in the checksum database** | the database does not know the version; the remote stored it as the upstream sent it |
 | **Not checked** | the remote checks no database for this module (**Private module paths**, or no database set) |
+
+When the **Checksum database** or the remote's checksum policy changes, the remote looks each stored version up again the next time it
+is fetched; a version the database contradicts is then refused. A version **Not in the checksum database** is asked again once the
+remote's **Negative cache period** (600 seconds) has passed.

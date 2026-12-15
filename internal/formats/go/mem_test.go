@@ -65,7 +65,16 @@ func (t *twin) SumRecord(_ context.Context, _ int64, module, version string) (ro
 func (t *twin) PutSumRecord(_ context.Context, _ formats.Tx, _ int64, module, version string, r rows.SumRecord) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	r.RecordedAt = time.Now()
+	t.sums[[2]string{module, version}] = r
+	return nil
+}
+
+func (t *twin) AddSumRecord(_ context.Context, _ formats.Tx, _ int64, module, version string, r rows.SumRecord) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if _, ok := t.sums[[2]string{module, version}]; !ok {
+		r.RecordedAt = time.Now()
 		t.sums[[2]string{module, version}] = r
 	}
 	return nil

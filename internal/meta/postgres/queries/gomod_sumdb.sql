@@ -1,14 +1,24 @@
 -- The statements of a Go remote's checksum database (internal/formatdata/go; formats/go.md R-GO-012, R-GO-014): the record of a stored
--- version, written once, and the newest verified tree head of a database, swapped only for the one the caller read.
+-- version, replaced when a lookup answers again (Q-GO-45), and the newest verified tree head of a database, swapped only for the one the
+-- caller read.
 
 -- name: GomodSumRecord :many
--- The record of a version a remote stored.
-SELECT state, zip_hash, mod_hash, database
+-- The record of a version a remote stored, with when it was taken.
+SELECT state, zip_hash, mod_hash, database, recorded_at
 FROM gomod_sumdb_records
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND module = sqlc.arg(module)::text AND version = sqlc.arg(version)::text;
 
 -- name: GomodPutSumRecord :exec
--- Records a version's check. A record is written once: the first decision on a version stands.
+-- Records what a lookup of a version answered: it replaces the version's record, which the plan it was taken under no longer holds
+-- (Q-GO-45).
+INSERT INTO gomod_sumdb_records (repo_id, module, version, state, zip_hash, mod_hash, database)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(module)::text, sqlc.arg(version)::text, sqlc.arg(state)::text, sqlc.arg(zip_hash)::text,
+        sqlc.arg(mod_hash)::text, sqlc.arg(database)::text)
+ON CONFLICT (repo_id, module, version) DO UPDATE
+SET state = EXCLUDED.state, zip_hash = EXCLUDED.zip_hash, mod_hash = EXCLUDED.mod_hash, database = EXCLUDED.database, recorded_at = now();
+
+-- name: GomodAddSumRecord :exec
+-- Records a version a fill stored without a lookup (notChecked) where it has no record: a lookup's record of the same fill stands.
 INSERT INTO gomod_sumdb_records (repo_id, module, version, state, zip_hash, mod_hash, database)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(module)::text, sqlc.arg(version)::text, sqlc.arg(state)::text, sqlc.arg(zip_hash)::text,
         sqlc.arg(mod_hash)::text, sqlc.arg(database)::text)

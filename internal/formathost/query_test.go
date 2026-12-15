@@ -1,12 +1,18 @@
 package formathost
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/oci"
+	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The wrapper that turns a formats.Query into the engine's request needs a repository with
@@ -43,5 +49,35 @@ func TestR_OCI_022_APassThroughQueryIsDecidedOnThePackageItCarries(t *testing.T)
 	}
 	if got := queryInfo(f, formats.Query{Path: formats.Path{Path: "acme/app/_taglist"}, Package: "other"}).Package; got != "acme/app" {
 		t.Errorf("a path the format classifies keeps its own package, got %q", got)
+	}
+}
+
+// TestR_GO_012_AQueryOfABackgroundDownloadTakesTheDownloadsPopulateCheck: a query a format makes on a client's request (Go's lookup in
+// its checksum database) is decided with the caller's mode and populate check; the same query made while the work of a background
+// download runs takes the work's: the mode Normal, whatever the request it was handed carries, and the system's populate check of the
+// download, whose subject and reason the fill records (R-GO-012, R-REPO-065). Microseconds.
+func TestR_GO_012_AQueryOfABackgroundDownloadTakesTheDownloadsPopulateCheck(t *testing.T) {
+	repo := repository.Repository{Name: qname.Repo{Project: "it", Key: "go-remote"}, Class: repository.Remote, Format: "go"}
+	hr := httptest.NewRequest(http.MethodGet, "/api/go/it/go-remote/golang.org/x/text/@v/v0.3.0.zip", nil)
+	hr.Header.Set("Cache-Control", "only-if-cached")
+	rq := &formats.Request{Request: hr, Repo: &repo, Route: &formats.Route{Name: "go.zip.get", Kind: formats.Download}, Subject: authz.Subject{Name: "alice"}}
+	info, p := formats.PathInfo{Package: "golang.org/x/text", Version: "v0.3.0"}, formats.Path{Path: "sumdb/sum.golang.org/lookup/golang.org/x/text@v0.3.0"}
+	r := &remote{h: &Host{}}
+
+	mode, pop := r.queryChecks(t.Context(), rq, info, p)
+	client, ok := pop.(*populate)
+	if mode != proxy.OnlyIfCached || !ok || client.rq != rq || client.coord.Path != p.Path || client.coord.Package != info.Package {
+		t.Fatalf("a client's query: mode %v, populate %+v; want only-if-cached and the caller's check of the path", mode, pop)
+	}
+
+	ctx := withBackground(t.Context(), &backgroundFacts{h: r.h, fill: fillBackgroundDownload})
+	mode, pop = r.queryChecks(ctx, rq, info, p)
+	work, ok := pop.(*mirrorPopulate)
+	if mode != proxy.Normal || !ok {
+		t.Fatalf("a background download's query: mode %v, populate %T; want normal and the work's check", mode, pop)
+	}
+	if work.subject.Name != authz.BackgroundDownloadSubject().Name || work.reason != authz.ReasonBackgroundDownload || work.coord.Kind != authz.KindWrite ||
+		work.coord.Repository != repo.Name || work.coord.Path != p.Path || work.coord.Package != info.Package || work.coord.Version != info.Version {
+		t.Errorf("a background download's query is decided as %+v for %s, %q; want the download's subject and reason on the path", work.coord, work.subject.Name, work.reason)
 	}
 }

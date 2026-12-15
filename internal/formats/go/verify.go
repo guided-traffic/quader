@@ -3,9 +3,12 @@ package gomod
 import (
 	"context"
 	"errors"
+	"io"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/go/gomodfile"
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
 )
 
@@ -17,12 +20,15 @@ const (
 )
 
 // What a remote checks against its checksum database (formats/go.md R-GO-012, Q-GO-12, Q-GO-13): R-REPO-041 applied to Go, where the
-// database's log announces a version's h1: hashes.
+// database's log announces a version's h1: hashes. A record stands for the plan it was taken under (Q-GO-45): a change of the database or
+// the policy, or an absence older than the negative period, makes the next fetch of the version look it up again, stored or not.
 //
-//	BeforeArtifact (.zip, .mod of a version, every road) ─▶ a record of the version?  yes ─▶ admitted (require refuses a recorded absence)
-//	                                                     ─▶ no: ignore, pass-through, no database, a private path ─▶ admitted, notChecked at the commit
-//	                                                     ─▶ no: stored already (cached) ─▶ admitted
-//	                                                     ─▶ no: lookup ─▶ verified, recorded | absent: recorded, require 502 | failure 502
+//	BeforeArtifact (.zip, .mod of a version, every road) ─▶ ignore, pass-through, no database, a private path ─▶ admitted, notChecked at the commit
+//	                                                     ─▶ a record that stands (the plan's database; an absence within its period)
+//	                                                          ─▶ admitted (require refuses an absence)
+//	                                                     ─▶ none, or one that does not stand ─▶ lookup: verified, recorded | absent: recorded,
+//	                                                          require 502 | failure 502, a stored file admitted
+//	                                                          a stored file whose h1: the database contradicts ─▶ 502 integrity mismatch
 //	InspectFill ─▶ h1: of the bytes = the verified record's and the version's row's (an evicted zip's refetch)? else 502 integrity mismatch
 //	OnCommit    ─▶ a version without a record is recorded notChecked
 
@@ -34,13 +40,18 @@ type sumPlan struct {
 	private bool
 	// invalid is the error of a go.checksumDatabase that names no database.
 	invalid error
+	// absentFor is how long the database's answer that it lacks a version stands: the remote's cache.notFoundTtlSeconds (Q-GO-45).
+	absentFor time.Duration
 }
 
 // planOf reads the plan of a module from the settings of the request's remote.
 func planOf(rq formats.Request, module string) sumPlan {
 	pl := sumPlan{policy: checksumVerifyIfAvailable}
-	if st, ok := rq.Repo.Remote(); ok && st.Integrity.ChecksumPolicy != "" {
-		pl.policy = st.Integrity.ChecksumPolicy
+	if st, ok := rq.Repo.Remote(); ok {
+		if st.Integrity.ChecksumPolicy != "" {
+			pl.policy = st.Integrity.ChecksumPolicy
+		}
+		pl.absentFor = time.Duration(st.Cache.NotFoundTTLSeconds) * time.Second
 	}
 	s := goSettingsOf(rq.Repo.Config)
 	pl.db, pl.hasDB, pl.invalid = databaseOf(s)
@@ -59,26 +70,39 @@ func (pl sumPlan) looksUp() bool {
 	return pl.checks() && (pl.hasDB || pl.invalid != nil) && !pl.private
 }
 
+// holds reports whether a record answers for the plan (Q-GO-45): one the plan's database gave, verified or absent. A record of another
+// database, and a notChecked one, which no lookup gave, do not.
+func (pl sumPlan) holds(r rows.SumRecord) bool {
+	return (r.State == rows.SumVerified || r.State == rows.SumAbsent) && r.Database == pl.db.Name
+}
+
+// stands reports whether the gate takes a record without asking the database again: one that holds, and of an absence one younger
+// than absentFor, after which the database is asked whether it learned the version since (Q-GO-45).
+func (pl sumPlan) stands(r rows.SumRecord, now time.Time) bool {
+	return pl.holds(r) && (r.State != rows.SumAbsent || now.Sub(r.RecordedAt) < pl.absentFor)
+}
+
 // sumGate is BeforeArtifact's decision for one file of a version, over the functions that reach the store, the cache and the database.
 type sumGate struct {
-	plan   sumPlan
-	module string
-	// record reads the version's record; cached reports whether the file is stored; lookup asks the database; put records.
+	plan sumPlan
+	// file is the .zip or .mod asked for; now is when.
+	file coord
+	now  time.Time
+	// record reads the version's record; stored reports whether the file is stored and its h1: hash; lookup asks the database; put
+	// records what it answered.
 	record func() (rows.SumRecord, bool, error)
-	cached func() (bool, error)
+	stored func() (hash string, ok bool, err error)
 	lookup func() (rows.SumRecord, error)
 	put    func(rows.SumRecord) error
 }
 
-// decide runs the gate (R-GO-012). Under require a remote without a database refuses every module but a private one. A recorded
-// version is never looked up again; one without a record is looked up only when the plan says so and the file is not stored already. A
-// lookup records what it found: the log's lines, or the database's absence, which require refuses with 502 upstream_digest_missing. A
-// failure records nothing and refuses the fill.
+// decide runs the gate (R-GO-012). Under require a remote without a database refuses every module but a private one. A record that
+// stands is taken; require refuses an absence, stored or not. Any other version is looked up (lookUp).
 func (g sumGate) decide() error {
 	if g.plan.policy == checksumRequire && !g.plan.hasDB && g.plan.invalid == nil && !g.plan.private {
 		// require is the format's own (Q-GO-32): without a database nothing announces a digest, so nothing is admitted.
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamDigestMissing, "The remote's integrity.checksumPolicy is require, and its "+
-			"go.checksumDatabase names no database that announces the hashes of "+g.module+".")
+			"go.checksumDatabase names no database that announces the hashes of "+g.file.module+".")
 	}
 	if !g.plan.looksUp() {
 		return nil
@@ -87,45 +111,51 @@ func (g sumGate) decide() error {
 	if err != nil {
 		return err
 	}
-	if found {
+	if found && g.plan.stands(rec, g.now) {
 		if rec.State == rows.SumAbsent && g.plan.policy == checksumRequire {
-			return g.refuseAbsentUnlessStored()
+			return digestMissing(g.file.module, g.plan.db.Name)
 		}
 		return nil
-	}
-	if stored, err := g.cached(); err != nil || stored {
-		return err
 	}
 	if g.plan.invalid != nil {
 		return g.plan.invalid
 	}
-	rec, err = g.lookup()
+	return g.lookUp()
+}
+
+// lookUp asks the database for a version whose record does not stand, stored or not (Q-GO-45), and records what it answers: the log's
+// lines or the database's absence, which require refuses. A stored file whose h1: hash the database contradicts is refused and nothing
+// is recorded, so that every fetch of it asks again. A failure records nothing: it refuses a file that is not stored and leaves a stored
+// one served, as the plan of its fill admitted it.
+func (g sumGate) lookUp() error {
+	have, stored, err := g.stored()
+	if err != nil {
+		return err
+	}
+	rec, err := g.lookup()
 	switch {
 	case errors.Is(err, errSumAbsent):
 		rec = rows.SumRecord{State: rows.SumAbsent, Database: g.plan.db.Name}
+	case err != nil && stored:
+		return nil
 	case errors.Is(err, formats.ErrOffline):
 		// The caller may not contact the upstream: the engine answers the fill as it answers every one of such a caller, and a fill
-		// that happens all the same finds no record and is refused (InspectFill).
+		// that happens all the same finds no record that holds and is refused (InspectFill).
 		return nil
 	case err != nil:
 		return err
+	}
+	if want := g.file.hashIn(rec); stored && rec.State == rows.SumVerified && want != have {
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The stored "+g.file.what()+" of "+g.file.module+" "+
+			g.file.version+" has the hash "+have+", not "+want+" that the checksum database "+rec.Database+" announces; it is not served.")
 	}
 	if err := g.put(rec); err != nil {
 		return err
 	}
 	if rec.State == rows.SumAbsent && g.plan.policy == checksumRequire {
-		return digestMissing(g.module, g.plan.db.Name)
+		return digestMissing(g.file.module, g.plan.db.Name)
 	}
 	return nil
-}
-
-// refuseAbsentUnlessStored refuses, under require, a file of a version the database lacks, unless it is stored already.
-func (g sumGate) refuseAbsentUnlessStored() error {
-	stored, err := g.cached()
-	if err != nil || stored {
-		return err
-	}
-	return digestMissing(g.module, g.plan.db.Name)
 }
 
 // digestMissing is require's refusal of a module the database does not hold (R-REPO-041).
@@ -144,7 +174,7 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 	}
 	pl := planOf(*rq, c.module)
 	if !pl.looksUp() {
-		return formats.Digests{}, sumGate{plan: pl, module: c.module}.decide()
+		return formats.Digests{}, sumGate{plan: pl, file: c}.decide()
 	}
 	st, err := portOf(h.FormatData(ID))
 	if err != nil {
@@ -152,22 +182,51 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 	}
 	repoID := rq.RepoRef().ID
 	g := sumGate{
-		plan: pl, module: c.module,
+		plan: pl, file: c, now: time.Now(),
 		record: func() (rows.SumRecord, bool, error) { return st.SumRecord(ctx, repoID, c.module, c.version) },
-		cached: func() (bool, error) {
-			_, stored, err := h.Remote().Cached(ctx, rq, p)
-			return stored, err
-		},
+		stored: func() (string, bool, error) { return storedHash(ctx, h, rq, st, repoID, c, p) },
 		lookup: func() (rows.SumRecord, error) { return lookup(ctx, rq, st, pl.db, c.module, c.version) },
 		put:    func(r rows.SumRecord) error { return st.PutSumRecord(ctx, nil, repoID, c.module, c.version, r) },
 	}
 	return formats.Digests{}, g.decide()
 }
 
-// checkRecorded compares the h1: hash of a fetched .zip or .mod with what the remote recorded of the version (R-GO-012): the database's
-// verified line, where the policy checks, and the hashes of a zip the remote stored before and evicted since, whose row stays live: a
-// version never changes, so a refetch of other bytes is refused (R-GO-007). A version the plan looks up and that has no record was not
-// looked up (its caller could not contact the database) and is refused, so that nothing is stored unchecked that should be checked.
+// storedHash is the h1: hash of the file at p where the remote stores it: a zip's from the version's row, which the zip's fill wrote from
+// the same bytes, a .mod's from its bytes (at most 16 MiB). ok is false when the file is not stored.
+func storedHash(ctx context.Context, h formats.Host, rq *formats.Request, st Store, repoID int64, c coord, p formats.Path) (string, bool, error) {
+	it, ok, err := h.Remote().Cached(ctx, rq, p)
+	if err != nil || !ok {
+		return "", false, err
+	}
+	if c.kind == kindZip {
+		row, held, err := st.Version(ctx, nil, repoID, c.module, c.version)
+		if err != nil {
+			return "", false, err
+		}
+		if !held || row.ZipHash == "" {
+			return "", false, errs.E(errs.Internal, errs.CodeInternal, "go: the stored zip of "+c.module+" "+c.version+" has no version row")
+		}
+		return row.ZipHash, true, nil
+	}
+	r, err := h.Items().Open(ctx, it)
+	if err != nil {
+		return "", false, err
+	}
+	defer r.Close()
+	data, err := io.ReadAll(io.LimitReader(r, gomodfile.MaxBytes+1))
+	if err != nil {
+		return "", false, err
+	}
+	sum, err := gomodfile.Hash(data)
+	return sum, err == nil, err
+}
+
+// checkRecorded compares the h1: hash of a fetched .zip or .mod with what the remote recorded of the version (R-GO-012): a verified line
+// of a database, where the policy checks, and the hashes of a zip the remote stored before and evicted since, whose row stays live: a
+// version never changes, so a refetch of other bytes is refused (R-GO-007). A version the plan looks up and that has no record of the
+// plan's database was not looked up (its caller could not contact the database) and is refused, so that nothing is stored unchecked
+// that should be checked. An absence of the plan's database holds here whatever its age: its period decides only when the gate asks
+// again, not whether a fill that started within it is stored.
 func checkRecorded(ctx context.Context, rc formats.RemoteContext, c coord, sum string) error {
 	st, err := portOf(rc.Data)
 	if err != nil {
@@ -183,43 +242,49 @@ func checkRecorded(ctx context.Context, rc formats.RemoteContext, c coord, sum s
 	if err != nil {
 		return err
 	}
-	want := func(r rows.SumRecord) string {
-		if c.kind == kindZip {
-			return r.ZipHash
-		}
-		return r.ModHash
-	}
 	switch {
-	case found && rec.State == rows.SumVerified && pl.checks() && want(rec) != sum:
-		return mismatch(c, sum, want(rec), "the checksum database "+rec.Database+" announces")
-	case !found && pl.looksUp():
+	case found && rec.State == rows.SumVerified && pl.checks() && c.hashIn(rec) != sum:
+		return mismatch(c, sum, c.hashIn(rec), "the checksum database "+rec.Database+" announces")
+	case pl.looksUp() && (!found || !pl.holds(rec)):
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The remote did not look "+c.module+" "+c.version+" up in its checksum database; nothing is stored.")
 	}
 	row, held, err := st.Version(ctx, nil, repoID, c.module, c.version)
 	if err != nil || !held {
 		return err
 	}
-	if prior := want(rows.SumRecord{ZipHash: row.ZipHash, ModHash: row.ModHash}); prior != sum {
+	if prior := c.hashIn(rows.SumRecord{ZipHash: row.ZipHash, ModHash: row.ModHash}); prior != sum {
 		return mismatch(c, sum, prior, "the remote recorded when it stored the version before")
 	}
 	return nil
 }
 
+// hashIn is the hash a record holds of the file: its zip's or its go.mod's.
+func (c coord) hashIn(r rows.SumRecord) string {
+	if c.kind == kindZip {
+		return r.ZipHash
+	}
+	return r.ModHash
+}
+
+// what names the file in a refusal: zip or .mod.
+func (c coord) what() string {
+	if c.kind == kindMod {
+		return ".mod"
+	}
+	return "zip"
+}
+
 // mismatch is the refusal of a fetched file whose h1: hash is not the one recorded: 502 upstream_integrity_mismatch, which the engine
 // answers with the security event proxy.integrity_mismatch, and nothing is stored (R-REPO-041).
 func mismatch(c coord, got, want, whose string) error {
-	what := "zip"
-	if c.kind == kindMod {
-		what = ".mod"
-	}
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The upstream's "+what+" of "+c.module+" "+c.version+" has the hash "+got+
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The upstream's "+c.what()+" of "+c.module+" "+c.version+" has the hash "+got+
 		", not "+want+" that "+whose+"; it is not stored.")
 }
 
 // recordUnchecked records, in the fill's transaction, a version a remote stored without a record as notChecked: the policy ignored the
 // database, there was none, or the path is private. A version recorded before keeps its record.
 func recordUnchecked(ctx context.Context, tx formats.Tx, st Store, repoID int64, module, v string) error {
-	return st.PutSumRecord(ctx, tx, repoID, module, v, rows.SumRecord{State: rows.SumUnchecked})
+	return st.AddSumRecord(ctx, tx, repoID, module, v, rows.SumRecord{State: rows.SumUnchecked})
 }
 
 // repoIDOf is the numeric id of a repository, as RepoRef reads it.

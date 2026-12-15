@@ -7,6 +7,8 @@ package q
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const backupGomodDeleteRemoteSumRecords = `-- name: BackupGomodDeleteRemoteSumRecords :execrows
@@ -20,6 +22,37 @@ func (q *Queries) BackupGomodDeleteRemoteSumRecords(ctx context.Context, repoID 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const gomodAddSumRecord = `-- name: GomodAddSumRecord :exec
+INSERT INTO gomod_sumdb_records (repo_id, module, version, state, zip_hash, mod_hash, database)
+VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::text,
+        $6::text, $7::text)
+ON CONFLICT (repo_id, module, version) DO NOTHING
+`
+
+type GomodAddSumRecordParams struct {
+	RepoID   int64
+	Module   string
+	Version  string
+	State    string
+	ZipHash  string
+	ModHash  string
+	Database string
+}
+
+// Records a version a fill stored without a lookup (notChecked) where it has no record: a lookup's record of the same fill stands.
+func (q *Queries) GomodAddSumRecord(ctx context.Context, arg GomodAddSumRecordParams) error {
+	_, err := q.db.Exec(ctx, gomodAddSumRecord,
+		arg.RepoID,
+		arg.Module,
+		arg.Version,
+		arg.State,
+		arg.ZipHash,
+		arg.ModHash,
+		arg.Database,
+	)
+	return err
 }
 
 const gomodCopySumRecord = `-- name: GomodCopySumRecord :exec
@@ -97,7 +130,8 @@ const gomodPutSumRecord = `-- name: GomodPutSumRecord :exec
 INSERT INTO gomod_sumdb_records (repo_id, module, version, state, zip_hash, mod_hash, database)
 VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::text,
         $6::text, $7::text)
-ON CONFLICT (repo_id, module, version) DO NOTHING
+ON CONFLICT (repo_id, module, version) DO UPDATE
+SET state = EXCLUDED.state, zip_hash = EXCLUDED.zip_hash, mod_hash = EXCLUDED.mod_hash, database = EXCLUDED.database, recorded_at = now()
 `
 
 type GomodPutSumRecordParams struct {
@@ -110,7 +144,8 @@ type GomodPutSumRecordParams struct {
 	Database string
 }
 
-// Records a version's check. A record is written once: the first decision on a version stands.
+// Records what a lookup of a version answered: it replaces the version's record, which the plan it was taken under no longer holds
+// (Q-GO-45).
 func (q *Queries) GomodPutSumRecord(ctx context.Context, arg GomodPutSumRecordParams) error {
 	_, err := q.db.Exec(ctx, gomodPutSumRecord,
 		arg.RepoID,
@@ -151,7 +186,7 @@ func (q *Queries) GomodSumHead(ctx context.Context, key string) ([][]byte, error
 
 const gomodSumRecord = `-- name: GomodSumRecord :many
 
-SELECT state, zip_hash, mod_hash, database
+SELECT state, zip_hash, mod_hash, database, recorded_at
 FROM gomod_sumdb_records
 WHERE repo_id = $1::bigint AND module = $2::text AND version = $3::text
 `
@@ -163,15 +198,17 @@ type GomodSumRecordParams struct {
 }
 
 type GomodSumRecordRow struct {
-	State    string
-	ZipHash  string
-	ModHash  string
-	Database string
+	State      string
+	ZipHash    string
+	ModHash    string
+	Database   string
+	RecordedAt pgtype.Timestamptz
 }
 
 // The statements of a Go remote's checksum database (internal/formatdata/go; formats/go.md R-GO-012, R-GO-014): the record of a stored
-// version, written once, and the newest verified tree head of a database, swapped only for the one the caller read.
-// The record of a version a remote stored.
+// version, replaced when a lookup answers again (Q-GO-45), and the newest verified tree head of a database, swapped only for the one the
+// caller read.
+// The record of a version a remote stored, with when it was taken.
 func (q *Queries) GomodSumRecord(ctx context.Context, arg GomodSumRecordParams) ([]GomodSumRecordRow, error) {
 	rows, err := q.db.Query(ctx, gomodSumRecord, arg.RepoID, arg.Module, arg.Version)
 	if err != nil {
@@ -186,6 +223,7 @@ func (q *Queries) GomodSumRecord(ctx context.Context, arg GomodSumRecordParams) 
 			&i.ZipHash,
 			&i.ModHash,
 			&i.Database,
+			&i.RecordedAt,
 		); err != nil {
 			return nil, err
 		}

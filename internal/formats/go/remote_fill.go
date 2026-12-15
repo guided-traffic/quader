@@ -15,9 +15,17 @@ import (
 
 // A remote's .zip and .mod are read before they are stored (R-GO-010): the zip by the rules of a module zip within the hash pass's bounds
 // (R-GO-005, Q-GO-24), the .mod as a go.mod of the module. What the fill read reaches OnCommit (commitFill), which gives the version its
-// rows. Neither streams: no byte goes out before the hook took the file, so the zip is spooled whole (H-3384).
+// rows. The zip streams to the client that leads the fetch while it arrives and the hook reads the spooled whole before the engine's
+// withheld tail (the last 64 KiB) goes out, so a zip the hook refuses never completes (Q-GO-46); a .mod is held until the hook took it.
+//
+//	upstream ─▶ spool ─┬─▶ leader's client: every byte but the last 64 KiB as it arrives
+//	                   └─▶ end of the body: InspectFill (modzip.Read, h1:, checkRecorded) ─▶ accepted: the tail, the commit
+//	                                                                                     ─▶ refused: the client's answer cut, 502 to the rest
 
-var _ formats.FillInspector = remoteAdapter{}
+var (
+	_ formats.FillInspector = remoteAdapter{}
+	_ formats.FillStreamer  = remoteAdapter{}
+)
 
 // fillFile is the payload of a remote's fill: what the zip or the .mod says of the version.
 type fillFile struct {
@@ -33,6 +41,14 @@ type fillFile struct {
 func (remoteAdapter) InspectsFill(p formats.Path) bool {
 	c, ok := parse(p.Path)
 	return ok && c.canonical() && (c.kind == kindZip || c.kind == kindMod)
+}
+
+// StreamsFill: a module zip may be hundreds of megabytes, so it reaches the client that leads the fetch while it arrives (Q-GO-46). Its
+// rules and its h1: hash are read from the spooled whole, not in stream order: a zip's central directory at its end is what names its
+// files, and a local header before it may say otherwise.
+func (remoteAdapter) StreamsFill(p formats.Path) bool {
+	c, ok := parse(p.Path)
+	return ok && c.kind == kindZip
 }
 
 // InspectFill reads the spooled file (R-GO-010). A zip the rules of R-GO-005 refuse is 502 upstream_error and nothing is stored; so is a

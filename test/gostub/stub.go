@@ -24,6 +24,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"strconv"
@@ -71,6 +72,9 @@ type Version struct {
 	// NotInSumDB leaves the version out of the checksum database; SumLie records it there with the hashes of other files.
 	NotInSumDB bool
 	SumLie     bool
+	// Pad adds a file pad.bin of that many bytes that do not compress, so that the zip is larger than the tail a remote withholds
+	// while it streams a fill (64 KiB). The database's record covers the go.mod alone, so a padded version is set with SumLie.
+	Pad int
 }
 
 // Module is a module the stub holds: modules of one file, its go.mod.
@@ -92,19 +96,32 @@ func Mod(path string) []byte { return []byte("module " + path + "\n\ngo 1.24\n")
 // Zip is a version's module zip as the go command writes it: its go.mod below `<path>@<version>/`, and with folders a folder entry
 // before it.
 func Zip(path, v string, folders bool) []byte {
+	return ZipOf(path, Version{Version: v, Folders: folders})
+}
+
+// ZipOf is the zip of a version as the stub serves it: Zip's, with the version's pad file.
+func ZipOf(path string, x Version) []byte {
 	var b bytes.Buffer
 	zw := zip.NewWriter(&b)
-	prefix := path + "@" + v + "/"
-	if folders {
+	prefix := path + "@" + x.Version + "/"
+	if x.Folders {
 		if _, err := zw.CreateHeader(&zip.FileHeader{Name: prefix, Method: zip.Store, Modified: fixedTime}); err != nil {
 			panic(err)
 		}
 	}
-	w, err := zw.CreateHeader(&zip.FileHeader{Name: prefix + "go.mod", Method: zip.Deflate, Modified: fixedTime})
-	if err != nil {
-		panic(err)
+	file := func(name string, data []byte) {
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: prefix + name, Method: zip.Deflate, Modified: fixedTime})
+		if err != nil {
+			panic(err)
+		}
+		_, _ = w.Write(data)
 	}
-	_, _ = w.Write(Mod(path))
+	file("go.mod", Mod(path))
+	if x.Pad > 0 {
+		pad := make([]byte, x.Pad)
+		_, _ = rand.NewChaCha8([32]byte{}).Read(pad)
+		file("pad.bin", pad)
+	}
 	if err := zw.Close(); err != nil {
 		panic(err)
 	}
@@ -328,7 +345,7 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request, host, port string,
 			http.Redirect(w, r, "https://"+storage+r.URL.Path, http.StatusFound) //nolint:gosec // G710: the stub's own storage host, as a module mirror redirects to its storage
 			return
 		}
-		body(w, r, "application/zip", Zip(m.Path, v.Version, v.Folders))
+		body(w, r, "application/zip", ZipOf(m.Path, v))
 	}
 }
 

@@ -75,24 +75,43 @@ func (s *Store) SumRecord(ctx context.Context, repoID int64, module, version str
 			return err
 		}
 		r := rs[0]
-		out, found = rows.SumRecord{State: r.State, ZipHash: r.ZipHash, ModHash: r.ModHash, Database: r.Database}, true
+		out, found = rows.SumRecord{State: r.State, ZipHash: r.ZipHash, ModHash: r.ModHash, Database: r.Database, RecordedAt: r.RecordedAt.Time}, true
 		return nil
 	})
 	return out, found, err
 }
 
-// PutSumRecord implements the port: the first record of a version stands.
+// PutSumRecord implements the port: the record replaces the version's.
 func (s *Store) PutSumRecord(ctx context.Context, tx meta.Tx, repoID int64, module, version string, r rows.SumRecord) error {
-	switch r.State {
-	case rows.SumVerified, rows.SumAbsent, rows.SumUnchecked:
-	default:
-		return errs.E(errs.Internal, errs.CodeInternal, "go: no state of a version against the checksum database: "+r.State)
+	if err := knownState(r); err != nil {
+		return err
 	}
 	return s.run(ctx, tx, func(qs *q.Queries) error {
 		return qs.GomodPutSumRecord(ctx, q.GomodPutSumRecordParams{
 			RepoID: repoID, Module: module, Version: version, State: r.State, ZipHash: r.ZipHash, ModHash: r.ModHash, Database: r.Database,
 		})
 	})
+}
+
+// AddSumRecord implements the port: a version recorded before keeps its record.
+func (s *Store) AddSumRecord(ctx context.Context, tx meta.Tx, repoID int64, module, version string, r rows.SumRecord) error {
+	if err := knownState(r); err != nil {
+		return err
+	}
+	return s.run(ctx, tx, func(qs *q.Queries) error {
+		return qs.GomodAddSumRecord(ctx, q.GomodAddSumRecordParams{
+			RepoID: repoID, Module: module, Version: version, State: r.State, ZipHash: r.ZipHash, ModHash: r.ModHash, Database: r.Database,
+		})
+	})
+}
+
+// knownState refuses a record whose state the column does not take.
+func knownState(r rows.SumRecord) error {
+	switch r.State {
+	case rows.SumVerified, rows.SumAbsent, rows.SumUnchecked:
+		return nil
+	}
+	return errs.E(errs.Internal, errs.CodeInternal, "go: no state of a version against the checksum database: "+r.State)
 }
 
 // HoldsUnverified implements the port.

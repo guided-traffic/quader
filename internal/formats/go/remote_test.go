@@ -75,11 +75,22 @@ func TestR_REPO_065_WhatAProbeOfGoIs(t *testing.T) {
 // TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll: a remote's zip that the go command would write anew (a folder entry) is refused
 // with 502 and nothing to store, never kept under another h1: hash than the upstream's; so are a zip of another module and a .mod whose
 // module line names another. A .mod stored first gives the version its row; the zip after it becomes the version's lead and gives it
-// both hashes. Milliseconds; zips of a few hundred bytes.
+// both hashes. The zip streams to the client that leads its fetch, the engine withholding its last 64 KiB until the hook accepted it
+// (Q-GO-46); the .mod is held until the hook took it. Milliseconds; zips of a few hundred bytes.
 func TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll(t *testing.T) {
 	h := remoteHost(kitRemote())
 	v := "v1.0.0"
 	zip, mod := kitPath(kindZip, v), kitPath(kindMod, v)
+	caps := formats.CapabilitiesOf(h.Format()).Remote
+	if caps.Fill == nil || caps.FillStreams == nil {
+		t.Fatalf("the remote adapter's fill hook = %v, streams %v: want a hook that streams", caps.Fill, caps.FillStreams)
+	}
+	for p, want := range map[string]bool{zip: true, mod: false} {
+		if !caps.Fill.InspectsFill(formats.Path{Path: p}) || caps.FillStreams.StreamsFill(formats.Path{Path: p}) != want {
+			t.Errorf("%s: inspected %v, streams %v; want inspected, streams %v", p, caps.Fill.InspectsFill(formats.Path{Path: p}),
+				caps.FillStreams.StreamsFill(formats.Path{Path: p}), want)
+		}
+	}
 	at := time.Date(2026, 12, 13, 10, 15, 0, 0, time.UTC)
 	refused := map[string]struct {
 		path string
