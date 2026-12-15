@@ -58,6 +58,17 @@ func (t *twin) RecordManifestDeleted(_ context.Context, _ formats.Tx, in rows.Ma
 	return nil
 }
 
+// journaled are the events ollama.manifest.deleted, "<name>@sha256:<digest>" in order.
+func (t *twin) journaled() []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for _, d := range t.deleted {
+		out = append(out, fmt.Sprintf("%s@sha256:%x", d.Name, d.Digest))
+	}
+	return out
+}
+
 func (t *twin) RecordManifestRestored(_ context.Context, _ formats.Tx, in rows.ManifestRestored) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()

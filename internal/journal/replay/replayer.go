@@ -96,26 +96,24 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 	env := journal.Env{
 		Now: r.o.Now(), RestoredTo: opts.RestoredTo, Notifier: r.o.Notifier, StorageConnections: r.o.StorageConnections, Content: r.o.Content,
 	}
+	var held groups
 	for _, o := range entries {
 		if o.Warning != "" {
 			sum.Warnings = append(sum.Warnings, o.ID+": "+o.Warning)
 			line(opts, "warning: "+strconv.Quote(o.Event)+" "+o.ID+": "+o.Warning)
 		}
+		o, ready := held.add(o)
+		if !ready {
+			continue
+		}
 		res, err := r.apply(ctx, env, o)
 		if err != nil {
 			return sum, fmt.Errorf("journal: replaying %s %s: %w", strconv.Quote(o.Event), o.ID, err)
 		}
-		sum.Add(res)
-		for _, r := range res.Flat() {
-			line(opts, r.Line())
-			if r.Note != "" {
-				sum.Warnings = append(sum.Warnings, r.ID+": "+r.Note)
-				line(opts, "  warning: "+r.Note)
-			}
-			if len(r.Detail) > 0 && (r.Outcome == journal.Suspended || r.Outcome == journal.Revived) {
-				line(opts, "  "+string(r.Detail))
-			}
-		}
+		emit(opts, sum, withParts(o, res))
+	}
+	for _, res := range held.incomplete() {
+		emit(opts, sum, res)
 	}
 	if err := r.finish(ctx, sum); err != nil {
 		return sum, err
@@ -124,6 +122,21 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 		line(opts, "no enabled administrator is left (a service account that holds the role counts as one, though nobody can sign in as it): sign in with the local administrator (R-AUTH-014), then bind the admin role again or re-attach or fill the group that holds it")
 	}
 	return sum, nil
+}
+
+// emit records the result of an entry and prints its lines.
+func emit(opts journal.ReplayOptions, sum *journal.Summary, res journal.Result) {
+	sum.Add(res)
+	for _, r := range res.Flat() {
+		line(opts, r.Line())
+		if r.Note != "" {
+			sum.Warnings = append(sum.Warnings, r.ID+": "+r.Note)
+			line(opts, "  warning: "+r.Note)
+		}
+		if len(r.Detail) > 0 && (r.Outcome == journal.Suspended || r.Outcome == journal.Revived) {
+			line(opts, "  "+string(r.Detail))
+		}
+	}
 }
 
 // newest returns the time of the newest audit event of the restored database.

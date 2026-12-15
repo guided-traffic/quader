@@ -1522,7 +1522,9 @@ of its files, the trash can's answer for a refused unit
   Q-STOR-792): a backup's replay moves a removed commit's or model's files into the trash again through the format's hooks, which take
   its version rows and refs with them, and brings back what a restore from the trash brought back. A commit's files stand in one entry
   and one batch of the delete job, so the hook takes them together at the replay as at the removal
-  ([storage.md](../storage.md#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions) Q-STOR-800). A
+  ([storage.md](../storage.md#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions) Q-STOR-800); a
+  commit too large for one entry is journaled in parts the replay withholds together
+  ([Q-STOR-805](../storage.md#q-stor-805--a-version-too-large-for-one-entry-is-journaled-in-parts-that-the-replay-withholds-together)). A
   move out of the repository, to a quarantine repository say, is journaled as its removal
   ([storage.md](../storage.md#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved) Q-STOR-801).
 - A remote's cache bypasses the trash (Q-STOR-745).

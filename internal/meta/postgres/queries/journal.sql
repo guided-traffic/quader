@@ -164,6 +164,15 @@ ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
 -- the restore point is (the replay starts at the earlier of the two).
 SELECT COALESCE((extract(epoch FROM max(occurred_at)) * 1000000)::bigint, 0)::bigint AS newest_us FROM audit_event;
 
+-- name: JournalEventHeld :one
+-- Whether the restored database holds the audit event of a journal entry, by the entry's id and time: the act the entry records is then
+-- part of what the database holds (storage.md Q-STOR-806). The time selects the partition; a second around it covers its rounding.
+SELECT EXISTS (
+  SELECT 1 FROM audit_event
+   WHERE id = sqlc.arg(id)::text::uuid
+     AND occurred_at BETWEEN sqlc.arg(at)::text::timestamptz - interval '1 second' AND sqlc.arg(at)::text::timestamptz + interval '1 second'
+)::boolean AS held;
+
 -- name: JournalQuarantine :exec
 -- An outbox row that cannot be encoded as a journal object. It leaves the outbox so that it does not hold back the rows
 -- behind it, and stays visible here (post-restore prints it) and in quader_revocation_journal_quarantined_total.

@@ -1158,6 +1158,7 @@ func (r *run) revision() {
 			r.failf("change %q: %s", c.Name, v)
 		}
 	}
+	r.ownJournal()
 	names := map[string]bool{}
 	for _, rt := range r.f.Routes() {
 		names[rt.Name] = true

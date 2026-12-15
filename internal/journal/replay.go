@@ -107,6 +107,11 @@ type Handler struct {
 	// Domain names the owner for the log: identity, authz, ci, exposure, npm, nuget, vuln.
 	Domain string
 	Apply  func(ctx context.Context, tx meta.Tx, env Env, o Object) (Result, error)
+	// PartOf says which part of a group an entry is, for a domain whose act can be cut into several entries (Q-BAK-138); nil, or
+	// false, for an entry that stands alone. The replayer holds a group's parts until it holds every place, then applies the group
+	// once, in one transaction, with Object.Parts set. It is handed untrusted entries: it verifies what it can, and an entry it does
+	// not answer for is applied alone.
+	PartOf func(o Object) (Part, bool)
 }
 
 var reg = struct {

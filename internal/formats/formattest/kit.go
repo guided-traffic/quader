@@ -188,6 +188,10 @@ type Fixture struct {
 	// Yank is the version check 9 yanks, for a format whose versions are yanked (formats.Yanker, api-and-ui.md R-API-085); a format
 	// that yanks fails check 9 without it.
 	Yank *YankFixture
+	// Journaled returns what the format's own journal holds on h, one string per journaled removal, from the twin of its data port: a
+	// format with a journal of its own (Descriptor.RemovalJournal) must set it, and check 9 holds that a removal journals the same for
+	// the reason "move" as for "delete", so a move's removal of its sources comes back with no restore (storage.md Q-STOR-807).
+	Journaled func(h *Host) []string
 	// NoLocalDocument is the reason the merged-metadata cache of a virtual repository never asks the format's
 	// VirtualAdapter.LocalDocument: its virtual handlers do not ask Resolver.Metadata. Empty: check 9 holds the revision LocalDocument
 	// answers after every change case to the package's rev_seq; with a reason, LocalDocument renders no document.
@@ -643,6 +647,8 @@ type run struct {
 	res *Result
 	// refusalsMet are the routes whose answer to a refusal of their own decision check 13 judged.
 	refusalsMet map[string]bool
+	// journaledDelete is set by check 9 once a removal with the reason "delete" journaled something in the format's own journal.
+	journaledDelete bool
 }
 
 func (r *run) failf(format string, a ...any) {

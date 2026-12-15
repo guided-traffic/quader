@@ -2,11 +2,14 @@ package items
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -36,16 +39,23 @@ import (
 
 // The bounds of one entry. A removal's batch is cut into entries between two versions, never inside one, so that the replay hands a
 // format's storage hook a version's files together, as the removal did (Q-STOR-800): an entry closes at the end of the first version
-// that reaches journalFiles files or about journalBytes of paths, and only a version beyond maxEntryFiles or maxEntryBytes, which no
-// format stores, is cut inside. maxEntryBytes stays below the audit writer's limit of an entry (1 MiB).
+// that reaches journalFiles files or about journalBytes of paths. Only a version beyond maxEntryFiles or maxEntryBytes is cut inside,
+// into parts that name each other (Q-STOR-805), which the replay withholds together; the parts' sums take at most maxParts × 67 bytes
+// beside the paths, so an entry stays below the audit writer's limit of 1 MiB.
 const (
 	journalFiles  = 1000
 	journalBytes  = 256 << 10
 	maxEntryFiles = 10000
 	maxEntryBytes = 960 << 10
+	maxParts      = 800
 	maxEntryPath  = 1024 // a canonical path's bound (R-STOR-003), applied to an entry before it reaches a statement
 	entryFileSize = 88   // what a file adds to an entry besides its path: the digest and the JSON around both
 )
+
+// entryBounds are the bounds a cut applies; a test lowers them.
+type entryBounds struct{ files, bytes, maxFiles, maxBytes int }
+
+var defaultBounds = entryBounds{files: journalFiles, bytes: journalBytes, maxFiles: maxEntryFiles, maxBytes: maxEntryBytes}
 
 // FilesEntry is the journal entry of a removal's, an overwrite's or a restore's files (Q-STOR-792, Q-STOR-800): the repository by its
 // id, the trash operation of the deletion or the overwrite ("" for one that took the files for good), the principal, and each file with
@@ -55,6 +65,15 @@ type FilesEntry struct {
 	Operation  string      `json:"operation,omitempty"`
 	ActorID    string      `json:"actorId,omitempty"`
 	Files      []EntryFile `json:"files"`
+	Part       *EntryPart  `json:"part,omitempty"`
+}
+
+// EntryPart is the place of an entry among the parts a version too large for one entry was cut into (Q-STOR-805): I from 1, and Sums,
+// the SHA-256 of each part's files in order ([filesSum]), which every part carries. A part is checked against its own sum, and the sums
+// with the repository, the operation and the principal key the group, so a part that names other files joins no genuine group.
+type EntryPart struct {
+	I    int      `json:"i"`
+	Sums []string `json:"sums"`
 }
 
 // EntryFile is one file of a [FilesEntry].
@@ -133,44 +152,78 @@ type entryFile struct {
 
 // cutEntries cuts files into entries of base and places each on its last file; off places none. The files of a version go together: they
 // are grouped by version in the order each version first appears, and a cut falls only between two versions (a file of no version is a
-// version of its own), so an entry holds whole versions; only a version that alone passes maxEntryFiles or maxEntryBytes is cut inside.
+// version of its own), so an entry holds whole versions; only a version that alone passes maxEntryFiles or maxEntryBytes is cut inside,
+// and the entries it spans are the parts of one group (Q-STOR-805), the last of them closing at the version's end.
 func cutEntries(on bool, base FilesEntry, files []entryFile) ([]json.RawMessage, error) {
+	return cutWithin(defaultBounds, on, base, files)
+}
+
+// cutWithin is cutEntries with the bounds given.
+func cutWithin(b entryBounds, on bool, base FilesEntry, files []entryFile) ([]json.RawMessage, error) {
 	out := make([]json.RawMessage, len(files))
 	if !on {
 		return out, nil
 	}
+	type cut struct {
+		files   []EntryFile
+		carrier int
+		group   int // the group of a version cut inside, -1 for an entry that stands alone
+	}
+	var cuts []cut
 	order := byVersion(files)
 	var cur []EntryFile
-	size := 0
-	flush := func(carrier int) error {
-		e := base
-		e.Files = cur
-		raw, err := json.Marshal(e)
-		if err != nil {
-			return err
-		}
-		out[carrier] = raw
+	size, group, groups := 0, -1, 0
+	flush := func(carrier int) {
+		cuts = append(cuts, cut{files: cur, carrier: carrier, group: group})
 		cur, size = nil, 0
-		return nil
 	}
 	for k, i := range order {
 		f := files[i]
-		if len(cur) > 0 && (len(cur)+1 > maxEntryFiles || size+len(f.Path)+entryFileSize > maxEntryBytes) {
-			if err := flush(order[k-1]); err != nil { // only a version beyond the hard bounds is cut inside
-				return nil, err
+		if len(cur) > 0 && (len(cur)+1 > b.maxFiles || size+len(f.Path)+entryFileSize > b.maxBytes) {
+			if group < 0 && f.version != 0 && files[order[k-1]].version == f.version {
+				group, groups = groups, groups+1 // the cut falls inside f's version: the entries it spans are one group's parts
 			}
+			flush(order[k-1])
 		}
 		cur = append(cur, f.EntryFile)
 		size += len(f.Path) + entryFileSize
 		last := k+1 == len(order)
 		versionEnds := last || f.version == 0 || files[order[k+1]].version != f.version
-		if last || versionEnds && (len(cur) >= journalFiles || size >= journalBytes) {
-			if err := flush(i); err != nil {
-				return nil, err
+		if last || versionEnds && (group >= 0 || len(cur) >= b.files || size >= b.bytes) {
+			flush(i)
+			if versionEnds {
+				group = -1
 			}
 		}
 	}
+	parts := make([][]string, groups)
+	for _, c := range cuts {
+		if c.group >= 0 {
+			parts[c.group] = append(parts[c.group], filesSum(c.files))
+		}
+	}
+	place := make([]int, groups)
+	for _, c := range cuts {
+		e := base
+		e.Files = c.files
+		if c.group >= 0 && len(parts[c.group]) <= maxParts {
+			place[c.group]++
+			e.Part = &EntryPart{I: place[c.group], Sums: parts[c.group]}
+		}
+		raw, err := json.Marshal(e)
+		if err != nil {
+			return nil, err
+		}
+		out[c.carrier] = raw
+	}
 	return out, nil
+}
+
+// filesSum is the SHA-256 of a part's files, in hex: the sum each part of a group carries for every part (Q-STOR-805).
+func filesSum(files []EntryFile) string {
+	raw, _ := json.Marshal(files) //nolint:errcheck // a slice of strings marshals
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
 }
 
 // byVersion is the order of files with each version's files together, the versions in the order each first appears and a file of no
@@ -199,9 +252,50 @@ func byVersion(files []entryFile) []int {
 func init() {
 	journal.Register(journal.Handler{Domain: "storage", Events: []string{
 		audit.EventArtifactDeleted, audit.EventArtifactDeployed, audit.EventArtifactCopied,
-	}, Apply: replayRemoval(true)})
-	journal.Register(journal.Handler{Domain: "storage", Events: []string{audit.EventArtifactMoved}, Apply: replayMove})
-	journal.Register(journal.Handler{Domain: "storage", Events: []string{audit.EventArtifactRestored}, Apply: replayRemoval(false)})
+	}, Apply: replayRemoval(true), PartOf: filesPart})
+	journal.Register(journal.Handler{Domain: "storage", Events: []string{audit.EventArtifactMoved}, Apply: replayMove, PartOf: movePart})
+	journal.Register(journal.Handler{Domain: "storage", Events: []string{audit.EventArtifactRestored}, Apply: replayRemoval(false), PartOf: filesPart})
+}
+
+// filesPart is the PartOf of an entry of files (Q-STOR-805): its place in the group of a version cut inside, when its own files hold the
+// sum its place names. The key is the SHA-256 over the repository, the operation, the principal and every sum, so the parts of a
+// group name one repository, operation and principal, and a part that names other files than its sum joins no group.
+func filesPart(o journal.Object) (journal.Part, bool) {
+	var e FilesEntry
+	if !o.Into(&e) {
+		return journal.Part{}, false
+	}
+	return partOf(e)
+}
+
+// movePart is the PartOf of a move's entry: the part of its source's removal.
+func movePart(o journal.Object) (journal.Part, bool) {
+	var m MoveEntry
+	if !o.Into(&m) || len(m.Removed) == 0 {
+		return journal.Part{}, false
+	}
+	var e FilesEntry
+	if json.Unmarshal(m.Removed, &e) != nil {
+		return journal.Part{}, false
+	}
+	return partOf(e)
+}
+
+func partOf(e FilesEntry) (journal.Part, bool) {
+	p := e.Part
+	if p == nil || len(p.Sums) < 2 || len(p.Sums) > maxParts || p.I < 1 || p.I > len(p.Sums) || len(e.Files) == 0 {
+		return journal.Part{}, false
+	}
+	for _, sum := range p.Sums {
+		if !sha256Hex.MatchString(sum) {
+			return journal.Part{}, false
+		}
+	}
+	if filesSum(e.Files) != p.Sums[p.I-1] {
+		return journal.Part{}, false
+	}
+	key := sha256.Sum256(fmt.Appendf(nil, "%d\n%s\n%s\n%s", e.Repository, e.Operation, e.ActorID, strings.Join(p.Sums, "\n")))
+	return journal.Part{Of: hex.EncodeToString(key[:]), I: p.I, N: len(p.Sums)}, true
 }
 
 // replayRemoval is the handler of artifact.deleted and of an overwrite's artifact.deployed or artifact.copied (withhold), or of
@@ -221,7 +315,8 @@ func replayRemoval(withhold bool) func(context.Context, meta.Tx, journal.Env, jo
 
 // replayMove is the handler of artifact.moved (Q-STOR-801): each part of its MoveEntry, the source's removal and the target's overwrite,
 // is withheld as a removal's entry, in that order, and the second part's line rides as the first's Also. An entry with neither part is
-// malformed.
+// malformed. For the moves whose source's removal is a group's parts (Q-STOR-805) the removal is withheld once with every part, then
+// each move's overwrite.
 func replayMove(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
 	if env.Content == nil {
 		return noItemStore(o), nil
@@ -230,14 +325,36 @@ func replayMove(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Obje
 	if !o.Into(&e) {
 		return o.Malformed("the entry is not {removed, replaced}"), nil
 	}
+	type step struct {
+		obj   journal.Object
+		entry json.RawMessage
+	}
+	steps := []step{{o, e.Removed}, {o, e.Replaced}}
+	var removed []journal.Object
+	for _, p := range o.Parts {
+		var pe MoveEntry
+		if !p.Into(&pe) {
+			continue // a part answered PartOf, so it reads; a copy that does not is no part of the group
+		}
+		sub := p
+		sub.Entry, sub.Parts = pe.Removed, nil
+		removed = append(removed, sub)
+		if p.ID != o.ID {
+			steps = append(steps, step{p, pe.Replaced})
+		}
+	}
 	var out journal.Result
 	n := 0
-	for _, part := range []json.RawMessage{e.Removed, e.Replaced} {
+	for k, st := range steps {
+		part := st.entry
 		if len(part) == 0 || string(part) == "null" {
 			continue
 		}
-		sub := o
-		sub.Entry = part
+		sub := st.obj
+		sub.Entry, sub.Parts = part, nil
+		if k == 0 {
+			sub.Parts = removed
+		}
 		res, err := env.Content.Withhold(ctx, tx, env, sub)
 		if err != nil {
 			return journal.Result{}, err
@@ -267,8 +384,35 @@ var _ journal.Content = (*Store)(nil)
 var sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // decodeEntry parses a platform entry; the second result says why it is no entry the replay can act on, "" for a usable one. An entry is
-// a claim to be checked against the restored database, not a fact.
+// a claim to be checked against the restored database, not a fact. The entry of a group's parts (Object.Parts, Q-STOR-805) is their
+// files together, each part checked as an entry of its own; the replayer joined only parts whose files hold their sums.
 func decodeEntry(o journal.Object, needOperation bool) (FilesEntry, string) {
+	if len(o.Parts) == 0 {
+		return decodeOne(o, needOperation)
+	}
+	var whole FilesEntry
+	seen := map[string]bool{}
+	for k, p := range o.Parts {
+		e, why := decodeOne(p, needOperation)
+		if why != "" {
+			return e, why
+		}
+		if k == 0 {
+			whole = e
+			whole.Files, whole.Part = nil, nil
+		}
+		for _, f := range e.Files {
+			if !seen[f.Path] { // a copy of a part names its files again
+				seen[f.Path] = true
+				whole.Files = append(whole.Files, f)
+			}
+		}
+	}
+	return whole, ""
+}
+
+// decodeOne is decodeEntry of one entry.
+func decodeOne(o journal.Object, needOperation bool) (FilesEntry, string) {
 	var e FilesEntry
 	switch {
 	case !o.Into(&e):
@@ -379,6 +523,13 @@ func (s *Store) Withhold(ctx context.Context, tx meta.Tx, _ journal.Env, o journ
 	if len(m.live) == 0 {
 		if len(m.trashed) > 0 {
 			res.Outcome = journal.AlreadyInEffect
+			return res, nil
+		}
+		// Nothing at the paths with the digests: a backup from after the removal, a move's or one for good, holds the removal's own
+		// audit event (Q-STOR-806); anything else is unknown.
+		if held, err := eventHeld(ctx, qs, o); err != nil || held {
+			res.Outcome = journal.AlreadyInEffect
+			return res, err
 		}
 		return res, nil
 	}
@@ -412,6 +563,14 @@ func (s *Store) Withhold(ctx context.Context, tx meta.Tx, _ journal.Env, o journ
 	res.Outcome = journal.Applied
 	res.Detail, err = json.Marshal(map[string]any{"withheld": len(rows), "repository": repo.Name.String(), "operation": op.id})
 	return res, err
+}
+
+// eventHeld reports whether the restored database holds the audit event of the entry: the act it records is then in the database.
+func eventHeld(ctx context.Context, qs *q.Queries, o journal.Object) (bool, error) {
+	if !journal.IsUUID(o.ID) || o.At.IsZero() {
+		return false, nil // an id that is no UUID, or no time, names no event
+	}
+	return qs.JournalEventHeld(ctx, q.JournalEventHeldParams{ID: o.ID, At: o.At.UTC().Format(time.RFC3339Nano)})
 }
 
 // replayOp is the trash operation the replay withholds a journaled deletion's files in: the one an earlier entry of the deletion created,

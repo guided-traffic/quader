@@ -211,7 +211,10 @@ a missing member, an oversized value or a digest that is not the expected shape 
   ([Q-STOR-801](../spec/storage.md#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)) acts only on a local
   repository of a format without a journal of its own, and only on live files at the paths it names that hold exactly the digests it names;
   an entry of more than 10,000 files, a path beyond 1,024 bytes, an id that is no UUID or a digest that is no SHA-256 is skipped before a
-  statement runs. A forged entry can move such files into the trash can, through the
+  statement runs. The parts of a version too large for one entry are withheld together, and a part joins its group only when its files
+  hold the SHA-256 that every part names for its place
+  ([Q-STOR-805](../spec/storage.md#q-stor-805--a-version-too-large-for-one-entry-is-journaled-in-parts-that-the-replay-withholds-together)),
+  so a forged part cannot hold a genuine group back; it is replayed alone. A forged entry can move such files into the trash can, through the
   format's hooks; the replay's output lists each one and an administrator restores them from the trash can, but once the trash can's
   retention (14 days by default) has passed they go for good, as any deletion does. It adds nothing to what the same credential does to the blobs directly
   ([H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks)). An `artifact.restored` entry
@@ -474,7 +477,6 @@ The mechanisms of this page add:
 - [H-37](../spec/ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants): a database restore revives revoked credentials and removed grants where the journal does not reach.
 - [H-50](../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers): a restore revives NuGet versions deleted after the backup's snapshot and can free lost version numbers.
 - [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
-- [H-3672](../spec/storage.md#h-3672--a-removal-of-a-version-too-large-for-one-journal-entry-comes-back-with-a-restore): a restore serves again a removed version too large for one journal entry.
 - [H-585](nuget-publish.md#h-585--a-forged-nuget-journal-entry-takes-a-version-number-out-of-use-for-good): a forged NuGet journal entry takes a version number out of use for good.
 - [H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential): a journal object can be overwritten with the runtime credential.
 - [H-554](../spec/backup-and-restore.md#h-554--a-compromised-backup-pod-can-hold-garbage-collection): a compromised backup pod can hold garbage collection.

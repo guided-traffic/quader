@@ -191,20 +191,20 @@ kubectl -n quader exec deploy/quader-worker -- \
 
 ## Access removed after the restore point
 
-Both restores replay the **revocation journal** (`_journal/revocations/` in the connections' buckets), so revoked tokens, disabled
-accounts, removed memberships, bindings and narrowed policies stay removed. The replay never grants access and deletes nothing.
+Both restores replay the **revocation journal** (`_journal/revocations/` in the buckets): revoked tokens, disabled accounts, removed
+memberships, bindings, narrowed policies and removed files stay removed. The replay never grants access or deletes.
 The last upgrade applies the Helm values again: restore with them in force.
 
 | Line | Means | Do |
 |---|---|---|
 | `applied`, `already in effect`, `subject unknown` | The removal holds | Nothing |
-| `skipped` | An update that only added access | Grant it again if it should exist |
+| `skipped` | An update that only added access, or a removal not replayed | Grant it or repeat the removal |
 | `suspended` | Applying it could widen access: the object is disabled | Correct it and enable it ([After a restore](../administer/repositories.md#after-a-restore)) |
 | `revived` | A deleted NuGet version is present | Delete it again |
 | `unreadable` | A journal object could not be read | Repeat that removal by hand |
 
-Entries not yet shipped (`QuaderRevocationJournalBacklog`), set aside (`QuaderRevocationJournalQuarantined`), or lost with the buckets
-are not replayed: repeat those removals from the log stream `audit`.
+Entries not shipped (`QuaderRevocationJournalBacklog`), set aside (`QuaderRevocationJournalQuarantined`) or lost with the buckets
+are not replayed: repeat them from the log stream `audit`.
 
 ## Read an encrypted bucket without Quader
 

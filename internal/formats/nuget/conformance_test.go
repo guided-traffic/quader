@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -172,6 +173,8 @@ func seedVersions(lowerID string, versions ...string) func(h *formattest.Host) e
 func conformance(f *Format) formattest.Fixture {
 	feed := func(p string) string { return "v3/" + p }
 	return formattest.Fixture{
+		// The journal is package.published and package.deleted, one entry each (R-NUGET-033).
+		Journaled: func(h *formattest.Host) []string { return slices.Clone(h.FormatData(ID).(*docStore).Journal) },
 		// The README is the text of a file inside the stored nupkg, which the view's port and the README route read (seedEmbedded).
 		// What the format owes check 15 is the route of the README declared Wiki (routes.go) and a description search that finds no
 		// version by it: the twin's rows carry the host's version ids and check 15 binds the host's repository (BindView).

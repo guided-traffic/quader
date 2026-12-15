@@ -290,7 +290,7 @@ type Descriptor struct {
 	// them. Empty, the default: the platform journals a person's removal and a restore from the trash (artifact.deleted,
 	// artifact.restored), and a backup's replay withholds the files through the removal path, the format's storage hook taking its
 	// versions and rows with them (storage.md Q-STOR-792). Kit check 9 replays the journal's removal and restore of a format that
-	// states none.
+	// states none, and holds the journal of one that states it to journal a move's removal as a deletion's (Q-STOR-807).
 	RemovalJournal string
 }
 

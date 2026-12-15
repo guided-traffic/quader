@@ -166,7 +166,7 @@ func TestR_HA_054_AReplayWithoutAnItemStoreSkipsThePlatformsEntries(t *testing.T
 
 // A version's files go together into one entry, so that the replay hands a format's storage hook a version's files as the removal did
 // (storage.md Q-STOR-800, formats/huggingface.md R-HF-036): a Hugging Face commit whose files straddle the bound of journalFiles, or a
-// removal job's batch, is journaled whole; only a version beyond the hard bounds is cut inside. The chunks of a removal's statements and
+// removal job's batch, is journaled whole; only a version beyond the hard bounds is cut inside, into the parts of one group (Q-STOR-805). The chunks of a removal's statements and
 // the delete job's batches keep a version whole the same way. Unit, milliseconds, no database.
 func TestR_HF_036_ACommitsFilesAreJournaledInOneEntryAndOneBatch(t *testing.T) {
 	digest := strings.Repeat("cd", 32)
@@ -223,7 +223,7 @@ func TestR_HF_036_ACommitsFilesAreJournaledInOneEntryAndOneBatch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		named := 0
+		named, place := 0, 0
 		for _, raw := range out {
 			if raw == nil {
 				continue
@@ -234,6 +234,9 @@ func TestR_HF_036_ACommitsFilesAreJournaledInOneEntryAndOneBatch(t *testing.T) {
 			e := decode(t, raw)
 			if len(e.Files) > maxEntryFiles {
 				t.Errorf("an entry of %d files", len(e.Files))
+			}
+			if place++; e.Part == nil || len(e.Part.Sums) != 2 || e.Part.I != place {
+				t.Errorf("entry %d is no part of two in its place: %+v", place, e.Part)
 			}
 			named += len(e.Files)
 		}

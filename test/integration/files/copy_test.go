@@ -245,6 +245,12 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 			if rename := m.source == "rename/r.bin"; rename != strings.Contains(entry, `"replaced":{"repository":`+staging+`,`) {
 				t.Errorf("the artifact.moved of %s carries %s: the overwrite's part only on the rename", m.source, entry)
 			}
+			// A restore to after the move holds no source and the move's own audit event: the replay finds the move done (Q-STOR-806).
+			id, at := uuid.NewString(), time.Now().UTC()
+			c.e.exec(`INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type) VALUES ($1, $2, 'artifact.moved', 'content', 'success', 'user')`, id, at)
+			if res := r.replayAs(t, id, at, audit.EventArtifactMoved, entry); res.Outcome != journal.AlreadyInEffect {
+				t.Errorf("the replay of the move of %s onto a database that holds it: %q %s, want already in effect", m.source, res.Outcome, res.Detail)
+			}
 			// A restore to before the move holds the source live: an upload of the same bytes stands for its row.
 			if res := r.put("ci", "/files/it/gen-staging/"+m.source, m.content); res.status != 201 {
 				t.Fatalf("the source as a restore holds it: %d %s", res.status, res.body)
@@ -300,13 +306,19 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 // restore's replay does through the restore's (R-HA-054): the restore's item store binds no port of this area's probe format.
 func (r *replica) replay(t *testing.T, event, entry string) journal.Result {
 	t.Helper()
+	return r.replayAs(t, uuid.NewString(), time.Now().UTC(), event, entry)
+}
+
+// replayAs is replay with the object's id and time given: those of an audit event the database holds or not.
+func (r *replica) replayAs(t *testing.T, id string, at time.Time, event, entry string) journal.Result {
+	t.Helper()
 	h, ok := journal.HandlerFor(event)
 	if !ok {
 		t.Fatalf("no replay handler for %s", event)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	o := journal.Object{V: journal.Version, ID: uuid.NewString(), At: time.Now().UTC(), Event: event, Entry: json.RawMessage(entry)}
+	o := journal.Object{V: journal.Version, ID: id, At: at, Event: event, Entry: json.RawMessage(entry)}
 	var res journal.Result
 	if err := r.db.InTx(ctx, func(tx meta.Tx) error {
 		var err error

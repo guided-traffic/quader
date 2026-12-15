@@ -28,7 +28,22 @@ type Object struct {
 	// Warning is set by the reader, never stored: the entry exists in more than one copy, or one object diverges between
 	// its versions. Every copy is replayed (the handlers fail closed) and the warning is printed (R-HA-054).
 	Warning string `json:"-"`
+	// Parts is set by the replayer, never stored, on the object it applies for an entry cut into parts ([Part]): every object of
+	// the group, this one included, in the replay's order. The handler acts on the group as on one entry (backup-and-restore.md
+	// Q-BAK-138).
+	Parts []Object `json:"-"`
 }
+
+// Part names an object as one of several that one act was cut into because its entry would pass the audit writer's bound
+// (backup-and-restore.md Q-BAK-138): Of is the key the parts share, which the handler's PartOf derives from the entry so that only a
+// part it verified joins the group, I its place from 1 and N the number of parts.
+type Part struct {
+	Of   string
+	I, N int
+}
+
+// Valid reports whether p names a place in a group of two parts or more.
+func (p Part) Valid() bool { return p.Of != "" && p.N >= 2 && p.I >= 1 && p.I <= p.N }
 
 // OutboxRow is a row of revocation_outbox.
 type OutboxRow struct {

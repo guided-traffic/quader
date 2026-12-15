@@ -1720,8 +1720,9 @@ be weaker than a PITR restore.
 - **Removals and restores of every format.** A person's removal in a local repository made after the snapshot is withheld whatever
   the format: the item store journals the files it took, and the replay moves the files the backup brought back with those digests
   into the trash can through the format's storage hooks, so they are not served, not listed and not counted; a restore from the trash
-  can made after the snapshot brings them back. A format with a journal of its own replays that instead
-  ([storage.md](storage.md) R-STOR-023, [Q-STOR-792](storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)).
+  can made after the snapshot brings them back. A version too large for one entry is withheld whole from its parts
+  ([Q-BAK-138](#q-bak-138--the-replay-applies-an-entry-cut-into-parts-once-it-holds-every-part)). A format with a journal of its own
+  replays that instead ([storage.md](storage.md) R-STOR-023, [Q-STOR-792](storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)).
 
   ```mermaid
   sequenceDiagram
@@ -3928,6 +3929,24 @@ next run ships it.
 [ha-and-helm.md](ha-and-helm.md) R-HA-054. Code: `refuse` in [fence.go](../../internal/blob/fence.go), the writes of
 [guard.go](../../internal/blob/guard.go); tests `TestR_BAK_025_ADisplacedReplicaWritesAndDeletesNothing`,
 `TestR_BAK_025_ADisplacedReplicaShipsNoJournalEntry`.
+
+### Q-BAK-138 · The replay applies an entry cut into parts once it holds every part
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-40) — selected from the options below; it stands until the owner
+objects. **Built**: `journal.Part`, `Handler.PartOf` and `Object.Parts` of [internal/journal](../../internal/journal/object.go), the
+groups of [parts.go](../../internal/journal/replay/parts.go); unit `TestR_STOR_022_AVersionCutIntoPartsIsReplayedWhole`.
+
+Context: the replay applies each entry in a transaction of its own (R-HA-054). An act whose entry passes the audit writer's 1 MiB is cut
+into several entries ([storage.md](storage.md#q-stor-805--a-version-too-large-for-one-entry-is-journaled-in-parts-that-the-replay-withholds-together)
+Q-STOR-805), and a handler that sees one of them acts on part of the act.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A handler says which part of which group an entry is (`PartOf`, which verifies the part); the replayer holds the parts until it holds every place and applies the group once, in one transaction, the parts in `Object.Parts`, with a line per part; a group the journal does not hold whole is reported `skipped`, each part, and changes nothing (chosen) | The handler acts on the whole act; the domain decides what a part is and how it is verified; entries of other domains are untouched | Parts wait for the last one: the entries of the same transaction between them are applied first |
+| (b) Each handler keeps the parts it has seen between calls | No change to the replayer | State across transactions in every domain that cuts; a lost part leaves earlier parts applied |
+
+**Choice:** (a). The parts of one act are written in one transaction, so their entries share a time and lie together in the replay's
+order. A resumed replay applies the same group again and the handler answers `already in effect`.
 
 ## What this does not cover
 

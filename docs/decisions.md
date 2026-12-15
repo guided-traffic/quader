@@ -14835,10 +14835,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAK
 
-81 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
+82 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
 
 <details>
-<summary>Q-BAK: 81 questions</summary>
+<summary>Q-BAK: 82 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14923,6 +14923,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-135](spec/backup-and-restore.md#q-bak-135--resume-deletions-is-refused-while-a-displaced-installation-still-signals) | Resume deletions is refused while a displaced installation still signals | Decided by the development agent | (a) A displaced replica (Q-BAK-134) writes `<prefix>/_probe/predecessor-<incarnation>` on every connection each minute; a resume lists `_probe/predecessor-` per connection and is refused while one younger than 10 minutes names another incarnation | — |
 | [Q-BAK-136](spec/backup-and-restore.md#q-bak-136--a-copy-restored-from-a-backup-keeps-the-sources-quader-tokens) | A copy restored from a backup keeps the source's Quader tokens | Decided by the owner on 2026-12-14 | (b) Keep them always (chosen by the owner) | — |
 | [Q-BAK-137](spec/backup-and-restore.md#q-bak-137--a-displaced-replica-writes-nothing-its-uploads-and-its-journal-objects-are-refused) | A displaced replica writes nothing: its uploads and its journal objects are refused | Decided by the development agent on 2026-12-15 (package SW-24) | (a) The guard refuses every write outside `_probe/` as it refuses a delete: a put, a multipart upload's start, part, completion and abort, a copy; the journal shipper, which writes through the guard (R-STOR-059), fails the target as for a connection that is down and keeps the row | — |
+| [Q-BAK-138](spec/backup-and-restore.md#q-bak-138--the-replay-applies-an-entry-cut-into-parts-once-it-holds-every-part) | The replay applies an entry cut into parts once it holds every part | Decided by the development agent on 2026-12-15 (package LO-40) | (a) A handler says which part of which group an entry is (`PartOf`, which verifies the part); the replayer holds the parts until it holds every place and applies the group once, in one transaction, the parts in `Object.Parts`, with a line per part; a group the journal does not hold whole is reported `skipped`, each part, and changes nothing | — |
 
 </details>
 
@@ -18180,10 +18181,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-359 questions on [spec/storage.md](spec/storage.md).
+362 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 359 questions</summary>
+<summary>Q-STOR: 362 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18546,6 +18547,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-802](spec/storage.md#q-stor-802--the-scheduled-figure-counts-a-marked-cached-tags-manifest-as-a-local-tags-mark-counts-its-tag) | The scheduled figure counts a marked cached tag's manifest as a local tag's mark counts its tag | Decided by the development agent on 2026-12-15 (SW-35) | (a) The live item of the manifest the marked tag names, each item once | — |
 | [Q-STOR-803](spec/storage.md#q-stor-803--a-file-carries-the-mark-of-its-version-and-every-mark-names-its-repository) | A file carries the mark of its version, and every mark names its repository | Decided by the development agent on 2026-12-15 (SW-31) | (a) The read of files joins `items.version_id` to the marks of versions: a file's own mark or its version's, with `version` (format, package, version); every mark carries `repository` | — |
 | [Q-STOR-804](spec/storage.md#q-stor-804--the-button-and-the-texts-of-a-scheduled-deletion-name-the-rules-unit) | The button and the texts of a scheduled deletion name the rule's unit | Decided by the development agent on 2026-12-15 (SW-40) | (a) Every text of the scheduled deletion follows the unit, as the columns do | — |
+| [Q-STOR-805](spec/storage.md#q-stor-805--a-version-too-large-for-one-entry-is-journaled-in-parts-that-the-replay-withholds-together) | A version too large for one entry is journaled in parts that the replay withholds together | Decided by the development agent on 2026-12-15 (package LO-40) | (a) The entries a version spans are the parts of one group: each carries `part: {i, sums}`, the SHA-256 of every part's files in order; the replayer holds the parts until it holds every place and hands the item store the group as one entry | — |
+| [Q-STOR-806](spec/storage.md#q-stor-806--a-removal-the-restored-database-holds-replays-as-already-in-effect) | A removal the restored database holds replays as already in effect | Decided by the development agent on 2026-12-15 (package LO-40) | (a), for every entry the item store withholds (a removal's, an overwrite's, each part of a move's). | — |
+| [Q-STOR-807](spec/storage.md#q-stor-807--the-format-kit-holds-that-a-move-journals-its-removal-in-a-formats-own-journal) | The format kit holds that a move journals its removal in a format's own journal | Decided by the development agent on 2026-12-15 (package LO-40) | (a) Check 9 compares what the format's own journal holds after each change case's removal for the reasons `delete` and `move`; the fixture shows the kit that journal | — |
 
 </details>
 

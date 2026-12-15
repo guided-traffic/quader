@@ -3070,9 +3070,14 @@ flowchart LR
   `artifact.restored` ([ha-and-helm.md](ha-and-helm.md) R-HA-054). A backup's or a database's restore replays them, so a removal after the
   restore point stays withheld and a restore after it stays served, for every format ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)). A person's overwrite is journaled
   the same way, the replaced content on the overwrite's own event, and an entry holds a version's files together
-  ([Q-STOR-800](#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions)); a move's removal of its source
-  on its `artifact.moved` ([Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)). A format that journals its
-  removals with events of its own says so (`RemovalJournal` of the format's descriptor) and the item store writes nothing for it.
+  ([Q-STOR-800](#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions)), a version too large for one
+  entry in parts the replay withholds together ([Q-STOR-805](#q-stor-805--a-version-too-large-for-one-entry-is-journaled-in-parts-that-the-replay-withholds-together));
+  a move's removal of its source on its `artifact.moved` ([Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)).
+  A removal the restored database already holds replays as `already in effect`
+  ([Q-STOR-806](#q-stor-806--a-removal-the-restored-database-holds-replays-as-already-in-effect)). A format that journals its removals with
+  events of its own says so (`RemovalJournal` of the format's descriptor), journals a move's removal as a deletion's
+  ([Q-STOR-807](#q-stor-807--the-format-kit-holds-that-a-move-journals-its-removal-in-a-formats-own-journal)), and the item store writes
+  nothing for it.
 - Trashed items are invisible to every protocol endpoint, `/files`, listings and package
   metadata; they remain blob references, count toward physical storage, and do not count
   toward the storage quotas (R-STOR-029). Every statement over `items` names `trashed_at` or says why not, held by a rule of the
@@ -14813,7 +14818,7 @@ the tag names, had its own.
 ### Q-STOR-800 · An overwrite is journaled on its own event, and an entry holds whole versions
 
 Status: **Decided by the development agent** on 2026-12-15 (package SW-24) — selected from the options below; it stands until the owner
-objects. Narrows H-3672. **Built**: `overwriteEntry`, `cutEntries` and the handlers of [journal.go](../../internal/items/journal.go),
+objects. **Built**: `overwriteEntry`, `cutEntries` and the handlers of [journal.go](../../internal/items/journal.go),
 `versionChunks` and `wholeVersions` of [delete.go](../../internal/items/delete.go) with the statement `ListVersionFilesInRemoval`.
 
 Context: Q-STOR-792 journaled a person's removal, not a person's overwrite, so a restore from before an overwrite served the replaced
@@ -14843,8 +14848,8 @@ brings back where the tag pointed, not content someone removed.
 | (b) The replay hands the hook the whole operation: the scope of an entry spans the other entries of the same deletion | The writers stay as they are | A removal for good has no shared id across its entries; the replay would read ahead and keep state across entries |
 
 **Choice:** (a) and (a). An entry holds up to `maxEntryFiles` (10,000) files and 960 KiB of paths, below the audit writer's 1 MiB; only a
-version beyond those is cut inside (H-3672). A forged entry still withholds only the bytes it names, now in versions as they were
-journaled. **Applied in the spec:** R-STOR-022, [ha-and-helm.md](ha-and-helm.md) R-HA-054,
+version beyond those is cut inside, into parts the replay withholds together (Q-STOR-805). A forged entry still withholds only the bytes it
+names, now in versions as they were journaled. **Applied in the spec:** R-STOR-022, [ha-and-helm.md](ha-and-helm.md) R-HA-054,
 [operations-and-observability.md](operations-and-observability.md) R-OPS-014, [bastion.md](bastion.md) R-BAS-015,
 [formats/huggingface.md](formats/huggingface.md) R-HF-036. Tests `TestR_STOR_022_AnOverwriteIsJournaledWithTheContentItReplaced`,
 `TestR_HF_036_ACommitsFilesAreJournaledInOneEntryAndOneBatch`.
@@ -14882,7 +14887,7 @@ sequenceDiagram
 one (a rename), with the trash can on or off: the `removed` part names no operation, as a removal for good, and the replay withholds the
 source into the trash can (Q-STOR-792). A file the source keeps (Q-STOR-778) is in no entry. A format with a journal of its own gets none,
 as for a deletion; its removal hook runs for the reason `move`. The replay withholds `removed`, then `replaced`, the second's line as the
-first's `Also`; after a backup from after the move it finds no source (`subject unknown`). A move of a generic folder is one unit per file
+first's `Also`; after a backup from after the move it finds the move done (`already in effect`, Q-STOR-806). A move of a generic folder is one unit per file
 (Q-STOR-742), so it writes one entry per file. **Applied in the spec:** R-STOR-019, R-STOR-022, [ha-and-helm.md](ha-and-helm.md)
 R-HA-054, [operations-and-observability.md](operations-and-observability.md) R-OPS-014, [bastion.md](bastion.md) R-BAS-015,
 [formats/huggingface.md](formats/huggingface.md) R-HF-036. Tests: unit `TestR_STOR_022_AMoveJournalsTheRemovalOfItsSource`; integration
@@ -14960,6 +14965,77 @@ line that names it, its question and the marks' caption said "versions" for ever
 The line of a rule that waits for the button ("Deleted when someone presses …") and the editor's choice quote the button's text. A rule over
 several formats speaks of versions, as its columns do; **Disable all** and the deletion's bytes ("once nothing else holds the content")
 name no unit.
+
+### Q-STOR-805 · A version too large for one entry is journaled in parts that the replay withholds together
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-40) — selected from the options below; it stands until the owner
+objects. Closes H-3672. **Built**: `cutWithin`, `filesSum`, `partOf` and `decodeEntry` of [journal.go](../../internal/items/journal.go),
+the replayer's groups of [parts.go](../../internal/journal/replay/parts.go)
+([backup-and-restore.md](backup-and-restore.md#q-bak-138--the-replay-applies-an-entry-cut-into-parts-once-it-holds-every-part) Q-BAK-138);
+unit `TestR_STOR_022_AVersionCutIntoPartsIsReplayedWhole`.
+
+Context: an entry stays below the audit writer's 1 MiB, so a version of more than 10,000 files or 960 KiB of paths (some 5,000 files of
+a Hugging Face model) was cut into entries the replay applied one by one, and the hook that takes a commit's files together (R-HF-036)
+refused each: a restore from an older backup served the removed commit again.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The entries a version spans are the parts of one group: each carries `part: {i, sums}`, the SHA-256 of every part's files in order; the replayer holds the parts until it holds every place and hands the item store the group as one entry (chosen) | The replay withholds the version as the removal took it, in one transaction, or skips it whole; a part whose files are not its sum joins no group, so a forged part cannot hold a genuine group back | A part grows by 67 bytes a part; a group the journal does not hold whole withholds nothing |
+| (b) Larger entries | Nothing new in the replay | The audit writer's bound is 1 MiB; a 100,000-file commit of long paths needs 100 MiB |
+| (c) One key per removal, every entry of a removal replayed together | Covers every cut | One transaction for a removal of any size; the whole-version entries of Q-STOR-800 need no group |
+
+**Choice:** (a). The parts of one version are written in one transaction, so only the entries of that transaction lie between them. A
+group is keyed by the repository, the operation, the principal and the sums; the last part closes at the version's end, so an entry
+belongs to one group at most. At most 800 parts carry a group (8 million files, or 750 MiB of paths); a version beyond that is journaled
+in entries of its own as before. No format stores one: a Hugging Face commit refuses a listing of more than 100,000 files (R-HF-016). A move's removal is cut and
+replayed the same way (Q-STOR-801).
+
+```mermaid
+flowchart LR
+  V[version of 25,000 files] --> P1[part 1 of 3]
+  V --> P2[part 2 of 3]
+  V --> P3[part 3 of 3]
+  P1 & P2 & P3 --> R{replayer holds\nevery place?}
+  R -- yes --> W[Withhold the group\nin one transaction]
+  R -- no --> S[each part skipped]
+```
+
+### Q-STOR-806 · A removal the restored database holds replays as already in effect
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-40) — selected from the options below; it stands until the owner
+objects. **Built**: `Withhold` and `eventHeld` of [journal.go](../../internal/items/journal.go), the statement `JournalEventHeld` of
+[journal.sql](../../internal/meta/postgres/queries/journal.sql); integration `TestR_STOR_019_CopyAndMove` (`files`: a move's entry replayed
+onto a database that holds its audit event).
+
+Context: the replay window starts before the restore point (`replay_margin`), so it replays entries the restored database already holds.
+A removal into the trash finds its files there (`already in effect`); a move's, and a removal for good, leave nothing at the source, and
+the replay answered `subject unknown`, as for an entry that names files the database never held.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Nothing at the entry's paths with its digests, and the restored database holds the entry's own audit event (by its id and time): `already in effect` (chosen) | The audit event is written in the removal's transaction, so the database holds it exactly when it holds the removal; one indexed read, only when nothing was found | An entry whose audit event a retention dropped answers `subject unknown` as before |
+| (b) The move's entry names its targets, and the replay finds them | No read of the audit log | Covers a move, not a removal for good; the entry grows by a target per file |
+| (c) Keep `subject unknown` | Nothing to build | The output reads as if the backup lacked what it holds |
+
+**Choice:** (a), for every entry the item store withholds (a removal's, an overwrite's, each part of a move's). Files found live are
+withheld as before: a forged entry that reuses a genuine event's id changes only the outcome's word.
+
+### Q-STOR-807 · The format kit holds that a move journals its removal in a format's own journal
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-40) — selected from the options below; it stands until the owner
+objects. **Built**: `Fixture.Journaled`, `journaled` and `ownJournal` of [checks_removal.go](../../internal/formats/formattest/checks_removal.go)
+(check 9, R-ARCH-010), the accessor in the fixtures of npm, NuGet, Ansible, OCI, Debian and Ollama; unit
+`TestR_STOR_022_Check9HoldsThatAMoveJournalsItsRemovalInAFormatsOwnJournal`.
+
+Context: a format with a journal of its own writes it from its removal hook, which a move reaches with the reason `move` (Q-STOR-801).
+npm, NuGet and Ansible did so when read; no test held it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Check 9 compares what the format's own journal holds after each change case's removal for the reasons `delete` and `move`; the fixture shows the kit that journal (chosen) | Runs on the removals check 9 already makes; a format adds one accessor and no host | The accessor reads the format's twin, not its PostgreSQL store |
+| (b) An integration test of a move per format | The real store | A stack per format; grows with every format |
+
+**Choice:** (a). A format with `RemovalJournal` fails check 9 without the accessor, or when no change case's removal journaled anything.
 
 ## What this does not cover
 
@@ -15151,15 +15227,6 @@ between the shadowing check and the commit, or a version of the name the check f
 answers `503 shadow_check_unavailable` with `Retry-After` for the whole transaction, every unit of the request included, not only the
 version whose name moved. It fails closed: nothing is stored, and the retried copy is checked on the new configuration. What makes it
 worse: a large synchronous copy into a repository whose virtual repositories change often.
-
-### H-3672 · A removal of a version too large for one journal entry comes back with a restore
-
-Stage: R-STOR-022, R-HA-054 ([Q-STOR-800](#q-stor-800--an-overwrite-is-journaled-on-its-own-event-and-an-entry-holds-whole-versions)).
-**Narrowed on 2026-12-15** by Q-STOR-800: an overwrite is journaled, and an entry, a removal's chunk and a delete job's batch hold whole
-versions. What is left: a version of more than 10,000 files, or of more than 960 KiB of paths (some 5,000 files of a Hugging Face model),
-is cut into two entries, and the hook that takes a commit's files together refuses each part at the replay: it is reported `skipped` with
-the hook's code and stays served. What makes it real: a model commit of that many files removed, followed by a restore from an older
-backup.
 
 ### H-3680 · A version copied from a local repository reads as uploaded
 

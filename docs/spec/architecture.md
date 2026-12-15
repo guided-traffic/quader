@@ -1663,7 +1663,8 @@ type Descriptor struct {
 	DocumentRows bool
 	// RemovalJournal is why the format journals its local repositories' removals and restores with events and a replay of its own
 	// (ha-and-helm.md R-HA-054); empty, the platform journals them and its replay withholds through the removal path (storage.md
-	// Q-STOR-792, ADR-569). Kit check 9 replays the platform's journal of a format that states none.
+	// Q-STOR-792, ADR-569). Kit check 9 replays the platform's journal of a format that states none, and holds the journal of one that
+	// states it to journal a move's removal as a deletion's (Q-STOR-807).
 	RemovalJournal string
 }
 

@@ -91,7 +91,7 @@ internal/api/v1/system_deletions_api.go  GET /system/maintenance/deletions and P
 | [ports.go](../../internal/backup/ports.go) | `Snapshotter`/`Snapshot`, `Facts`, `BlobSource`, `BlobStateReader`, `BlobSink` |
 | [runner.go](../../internal/backup/runner.go) | `Creator`, `Lister`, `Verifier`, `Deleter`, `Pruner`, `PruneStage`, `Restorer`, `PostRestorer`, options, results, `NotBuilt` |
 | [metrics.go](../../internal/backup/metrics.go) | the families of R-BAK-014, all set by the replicas |
-| [journal/object.go](../../internal/journal/object.go) | `Object`, `Encode`, `Decode`, `Key`, `ParseKey`, `DayPrefixes` |
+| [journal/object.go](../../internal/journal/object.go) | `Object` (with `Parts`, set by the replayer), `Part`, `Encode`, `Decode`, `Key`, `ParseKey`, `DayPrefixes` |
 | [journal/ports.go](../../internal/journal/ports.go) | `Store`, `Outbox`, `Shipper`, `Reader` |
 | [journal/replay.go](../../internal/journal/replay.go) | outcomes, `Handler` registry, `Narrower[T]`, `ApplyUpdate[T]`, `Summary`, `Replayer` |
 
@@ -150,7 +150,9 @@ the same-bucket check of R-BAK-002 what it compares against the source.
 2. In a file `journal_replay.go` of the package that owns the object, call `journal.Register(journal.Handler{Domain, Events, Apply})`
    from `init`. `Apply` runs in its own transaction as the owner, must be idempotent and must never grant or delete.
 3. For an update event implement `journal.Narrower[T]` for the object's access-bearing state and call `journal.ApplyUpdate`.
-4. Test with the cases of the owning page's acceptance criteria: `applied`, `already in effect`, `subject unknown`, `skipped`,
+4. An act whose entry can pass the audit writer's 1 MiB is cut into parts: set `Handler.PartOf`, which verifies a part and names its
+   group, and let `Apply` act on `Object.Parts` together (Q-BAK-138; the item store's `filesPart` is the example).
+5. Test with the cases of the owning page's acceptance criteria: `applied`, `already in effect`, `subject unknown`, `skipped`,
    `suspended`.
 
 **A restore fix-up.** Add a file to `internal/backup/fixup/` that calls `fixup.Register(fixup.Fixup{Name, Order, Apply})` from
@@ -420,6 +422,7 @@ link them (`internal/backup/fixup` imports both, `internal/app` binds them).
 | [journal/ship/store.go](../../internal/journal/ship/store.go) | `ConnectionStore`: the journal's store over a connection's guard, with the connection's payload checksum on every write |
 | [journal/replay/reader.go](../../internal/journal/replay/reader.go) | `Reader` over one `Source` per connection (`ReaderOf`; `NewReader` for one store): day prefixes, forged-key checks, the contents merged by the key below each prefix (the same bytes on two connections are one copy, different bytes each replayed and flagged with their connections), a connection that cannot be listed reported and left out, none listed an error (Q-STOR-271), sorted by time and ID |
 | [journal/replay/replayer.go](../../internal/journal/replay/replayer.go) | `Replayer`: one transaction per entry, panic and unknown event become `skipped`, summary event |
+| [journal/replay/parts.go](../../internal/journal/replay/parts.go) | the groups of an act cut into parts (Q-BAK-138): held until every place is there, applied once with `Object.Parts`, a line per part; an incomplete group `skipped` |
 | [journal/replay/open.go](../../internal/journal/replay/open.go) | `CredentialsFile` and `LoadCredentials` (one element per connection, Q-BAK-73), `Location` and `OpenJournal` (shared by the restore and the post-restore): a client per connection, with its element of the file and the version listing, or with the blob-store credential |
 | [blob/s3/journalstore.go](../../internal/blob/s3/journalstore.go) | `JournalStore`: put, list (with versions on request), get; the reader's store |
 | [jobs/journal.go](../../internal/jobs/journal.go), [app/wire_journal.go](../../internal/app/wire_journal.go) | the job kind `revocation-journal-ship` on its own queue `journal` (Q-HA-544), the timer that enqueues it, `journalTargets` (the connections without drain, each through its guard) and `journalConnections` (the label values of the backlog gauge) |
