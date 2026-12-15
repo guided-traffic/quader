@@ -65,16 +65,20 @@ if (mark !== '' && mark !== '1') {
   console.error(`build-embed: QUADER_UI_BUNDLE_MARK is "${mark}"; it is empty or 1`);
   process.exit(1);
 }
-const release = (project) => ['--no-install', 'ng', 'build', project, '--configuration', 'production'];
+const release = (project) => ['build', project, '--configuration', 'production'];
 if (mark === '1') {
   console.log(
     'build-embed: QUADER_UI_BUNDLE_MARK=1, the second bundle: licence comments stay in the scripts',
   );
 }
 
-function ng(cmd) {
-  const r = spawnSync('npx', cmd, { cwd: root, stdio: 'inherit' });
-  if (r.status !== 0) process.exit(r.status ?? 1);
+// ng runs the workspace's own Angular CLI as the direct child, so a build the kernel ends (the OOM killer's SIGKILL in a container
+// with too little memory) is reported by its signal; through npx such a build ended with exit 1 and no word.
+function ng(args) {
+  const r = spawnSync(join(root, 'node_modules', '.bin', 'ng'), args, { cwd: root, stdio: 'inherit' });
+  if (r.status === 0) return;
+  const how = r.error ? r.error.message : r.signal ? `the signal ${r.signal}` : `exit ${r.status}`;
+  fail(`ng ${args.join(' ')} ended with ${how}`);
 }
 
 function fail(message, lines = []) {
