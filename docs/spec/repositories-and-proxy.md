@@ -478,7 +478,7 @@ leaves the operator believing it is in effect.
 | Upstream URL not absolute `http`/`https`, or carrying user info, a query or a fragment (R-REPO-024, Q-REPO-195) | `invalid_upstream_url` |
 | Numeric setting outside its range (R-REPO-024 and others) | `out_of_range` |
 | `remote.sourceNetwork` not a CIDR prefix (R-REPO-024) | `invalid_source_network` |
-| Referenced client certificate or outbound proxy missing | `unknown_reference` |
+| Referenced client certificate or outbound proxy missing, or a key of `npm.externalDependencies` that names no generic remote of the project ([Q-NPM-112](formats/npm.md#q-npm-112--a-key-is-checked-when-it-is-written-and-again-when-a-document-is-served)) | `unknown_reference` |
 | Secret field with both `value` and `secretRef`, or a `secretRef` outside the rules of R-OPS-029 | `invalid_secret` |
 | Custom header name or value invalid (R-REPO-036) | `invalid_header` |
 | Member not applicable to class or format | `not_applicable` |

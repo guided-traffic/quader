@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"sync"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -45,6 +46,8 @@ type Format struct {
 	replicas replicas
 	ports    replicas
 	exposure *exposure
+	// skippedExternal holds the keys of npm.externalDependencies whose loss this process has logged (externalSkipped).
+	skippedExternal sync.Map
 }
 
 var _ formats.Format = (*Format)(nil)

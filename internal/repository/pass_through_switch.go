@@ -8,10 +8,13 @@ import (
 )
 
 // checkInTx is what a create and an update check in their transaction beyond the document itself: what the document names in other
-// tables (checkReferences) and the installation's malware switch under a write that turns pass-through on (checkPassThroughSwitch).
+// tables (checkReferences), the repositories npm.externalDependencies names (checkNPMExternal) and the installation's malware switch under a write that turns pass-through on (checkPassThroughSwitch).
 // cur is the stored document of an update, nil on a create.
 func (s *Service) checkInTx(ctx context.Context, qs *q.Queries, v *validation, project string, cur, d *Document) error {
 	if err := checkReferences(ctx, qs, v, project, cur, d); err != nil {
+		return err
+	}
+	if err := s.checkNPMExternal(ctx, qs, v, project, d); err != nil {
 		return err
 	}
 	return s.checkPassThroughSwitch(ctx, qs, v, cur, d)

@@ -2029,14 +2029,16 @@ step in `serveFull` of [handlers_remote.go](../../../internal/formats/npm/handle
 ([handover.go](../../../internal/api/dispatch/handover.go),
 [ADR-525](../../decisions.md#adr-525--a-format-hands-a-request-to-another-repositorys-routes-at-files-for-the-caller)). The setting is
 [Q-NPM-111](#q-npm-111--the-setting-is-a-list-of-generic-remotes-empty-rewrites-nothing), how its keys are read
-[Q-NPM-112](#q-npm-112--a-key-is-read-against-the-repositories-as-they-are-when-a-document-is-served), which URL is rewritten
+[Q-NPM-112](#q-npm-112--a-key-is-checked-when-it-is-written-and-again-when-a-document-is-served), which URL is rewritten
 [Q-NPM-113](#q-npm-113--a-url-is-rewritten-only-when-the-remote-fetches-it-exactly-as-written).
 
 A dependency on a tarball URL makes a client fetch from the internet directly. A virtual repository rewrites such a dependency so the
 client fetches it through a generic remote of its project.
 
-- `npm.externalDependencies` of a virtual repository lists generic remote repositories of its project by key. A key that names no generic
-  remote that serves today (missing, another format or class, disabled, being deleted) is skipped.
+- `npm.externalDependencies` of a virtual repository lists generic remote repositories of its project by key. A write whose key names no
+  generic remote of the project (missing, another format or class, being deleted) answers `422 unknown_reference` at
+  `/npm/externalDependencies/<i>`, on every write (Q-NPM-121). A key whose remote stops serving later (deleted, disabled, changed) is
+  skipped and logged once (Q-NPM-122).
 - An `http` or `https` URL in `dependencies`, `optionalDependencies` and `peerDependencies` of every version of a served document (full,
   abbreviated, single version) becomes `<virtual registry URL>-/external/<key>/<rest>` when a listed remote fetches it exactly as written;
   of several, the longest upstream path wins. Anything else stays: another host, a query, a fragment, user information, a git URL (Q-NPM-7).
@@ -5915,9 +5917,12 @@ Context: R-NPM-034's draft proposed `externalDependencies: {enabled, remotes}`.
 default"); an administrator who routes external tarballs through Quader names the remotes that may serve them, and only those.
 **Applied in the spec:** R-NPM-034. Code: `settings.go`, `settings.schema.json`, `NpmSettings` of the API.
 
-### Q-NPM-112 · A key is read against the repositories as they are when a document is served
+### Q-NPM-112 · A key is checked when it is written and again when a document is served
 
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
+**Revised by the development agent on 2026-12-15** (package LO-92): the 2026-12-14 choice was to skip an unusable key at serve time only,
+because the repository service had no hook to read other repositories; it has one (`checkInTx`, which already checks an outbound proxy
+and a client certificate), and a mistyped key that rewrites nothing and says nothing is the mistake the setting invites.
 
 Context: the keys name other repositories, which may be created, disabled, deleted or changed after the virtual repository's setting
 was written. [Q-NPM-59](#q-npm-59--npms-settings-are-the-npm-member-of-the-repository-document-with-a-schema-and-four-settings) named this
@@ -5925,13 +5930,16 @@ setting as the reason to revisit a validation against another repository.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) At serve time from the snapshot: a key that names no generic remote that serves today is skipped (chosen)** | Follows every later change of the remote without a write to the virtual repository; no hook into the repository service | A mistyped key is silent: nothing is rewritten for it |
-| (b) A `422` when the setting is written, through a format hook that reads other repositories | The typo is refused | Needs a validation hook the repository service does not have; a remote deleted later still has to be handled at serve time |
-| (c) Both | Both benefits | Both costs, for one setting |
+| **(a) Refuse at the write with `422 unknown_reference` a key that names no generic remote of the project, and skip at serve time a key whose remote stops serving later (chosen)** | The typo is refused where it is typed, with the code a missing outbound proxy or client certificate answers; a later change of the remote still needs no write to the virtual repository | One read of the named repositories in the write's transaction |
+| (b) Skip at serve time only, silently (the choice of 2026-12-14) | No read at the write | A mistyped key is silent: nothing is rewritten for it, and the document gives no sign why |
+| (c) Accept the write with a warning | Nothing is refused | A warning code the screens must translate, for a value that is never right |
 
-**Choice:** (a). The skipped key also answers 404 on the external route. **Rationale:** serve time has to read the remotes in any case;
-(b) adds a mechanism for a mistake the documents show at once (the URL stays the upstream's). **Applied in the spec:** R-NPM-034. Code:
-`externalRemotes` in `external.go`, `Host.Files().Remote` (ADR-525).
+**Choice:** (a). The skipped key also answers 404 on the external route. A remote is not locked by the check: a delete that runs after
+it is a later change, which serve time handles. **Rationale:** what can only be wrong is refused where it is written; serve time has to
+read the remotes in any case. **Applied in the spec:** R-NPM-034, R-REPO-008 of [repositories-and-proxy.md](../repositories-and-proxy.md).
+Code: `checkNPMExternal` in [validate_npm.go](../../../internal/repository/validate_npm.go), `externalRemotes` in `external.go`,
+`Host.Files().Remote` (ADR-525); tests: `TestR_NPM_034_AnExternalDependenciesKeyThatNamesNoGenericRemoteIsRefused` (unit), the area
+`npm`'s `TestR_NPM_034_AVirtualRepositoryServesAnExternalTarballThroughANamedGenericRemote`.
 
 ### Q-NPM-113 · A URL is rewritten only when the remote fetches it exactly as written
 
@@ -6012,6 +6020,41 @@ without `simple` ([decisions.md](../../decisions.md) ADR-619). The vectors are b
 [ha-and-helm.md](../ha-and-helm.md) Q-HA-511; [bastion.md](../bastion.md) Q-BAS-418. Code: `NPMSearchLocal` and `NPMSearchRemote` of
 [npm_search.sql](../../../internal/meta/postgres/queries/npm_search.sql), `tsqueryScan` of
 [casefold.go](../../../internal/archtest/casefold.go).
+
+### Q-NPM-121 · Every write checks every key, a key the stored document lists included
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-92) — selected from the options below; it stands until the owner
+objects.
+
+Context: a remote named by `npm.externalDependencies` can be deleted after the write that checked it (Q-NPM-112). The next write of the
+virtual repository, for any member, carries the key again.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Every key on every write (chosen)** | One rule; after any write the stored keys all name a generic remote; the key does nothing in the document, so removing it changes nothing a client sees | A write that changes something else is refused until the stale key is removed |
+| (b) Only keys the stored document does not list, as a retired member of the project `upstream` stays (R-REPO-071) | A write of another member is never refused for a remote someone else deleted | A stale key stays for good, and the refusal of a key depends on what was stored before |
+
+**Choice:** (a). **Rationale:** R-REPO-071 keeps a retired member because removing it changes what the virtual repository resolves; a
+stale key here resolves nothing, and the refusal names it at its pointer. **Applied in the spec:** R-NPM-034. Code: `checkNPMExternal`.
+
+### Q-NPM-122 · A key whose remote went away is logged once per process and key
+
+Status: **Decided by the development agent on 2026-12-15** (package LO-92) — selected from the options below; it stands until the owner
+objects.
+
+Context: a key whose remote is deleted, disabled or changed after the write is skipped when a document is served (Q-NPM-112): the tarball
+URLs it served go to the internet again. Every document of the virtual repository reads the keys.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A line at every read | Nothing is held | One line per served document, the same line thousands of times |
+| **(b) One warning per process for a virtual repository and a key, forgotten when the key serves again (chosen)** | An operator hears of it once per replica, and again after a second loss | A replica that restarts logs it again; held in memory per process |
+| (c) Once in the cluster, through Valkey | One line | A write to the cluster's store from a read path, for a log line |
+
+**Choice:** (b): level `WARN`, the fields `component` `npm-external` (registered, so an override of R-OPS-012 can raise it), `repo` and `remote`, held in a map of the npm format keyed by the virtual
+repository's id and the key; the map holds at most the 32 keys of each virtual repository whose remote went away while the process runs.
+**Rationale:** the change is the administrator's to notice, not a failure of a request. **Applied in the spec:** R-NPM-034. Code:
+`externalSkipped` in `external.go`; test: `TestR_NPM_034_AKeyWhoseRemoteWentAwayIsLoggedOnce` (unit).
 
 ## What this does not cover
 

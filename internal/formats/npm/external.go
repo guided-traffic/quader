@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/npm/remote"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
@@ -38,9 +39,10 @@ type externalRemote struct {
 
 // externalRemotes reads npm.externalDependencies of the virtual repository rq addresses and keeps, in order, the keys that name a
 // remote of its project the host's hand-over serves today (FileHandover.Remote: a generic remote, not being deleted, not disabled,
-// not a system repository, with an http or https upstream). A key that names nothing usable contributes nothing (Q-NPM-112): the setting is read against the repositories as
-// they are now, and a remote removed or turned into something else later stops the rewrite without a write to the virtual one.
-func externalRemotes(ctx context.Context, rq *formats.Request) ([]externalRemote, error) {
+// not a system repository, with an http or https upstream). A write refuses a key that names no generic remote (Q-NPM-112); one whose
+// remote is deleted, disabled or changed after the write contributes nothing and is logged once (Q-NPM-122): the setting is read
+// against the repositories as they are now, so a later change stops the rewrite without a write to the virtual one.
+func (f *Format) externalRemotes(ctx context.Context, rq *formats.Request) ([]externalRemote, error) {
 	keys := settingsOf(rq.Repo.Config).ExternalDependencies
 	if len(keys) == 0 || rq.Repo.Class != formats.Virtual {
 		return nil, nil
@@ -50,13 +52,36 @@ func externalRemotes(ctx context.Context, rq *formats.Request) ([]externalRemote
 		u, err := rq.Host.Files().Remote(ctx, rq, k)
 		if err != nil {
 			if errs.KindOf(err) == errs.NotFound {
+				f.externalSkipped(ctx, rq, k)
 				continue
 			}
 			return nil, err
 		}
+		f.skippedExternal.Delete(skippedExternalKey(rq, k))
 		out = append(out, externalRemote{Key: k, Upstream: u})
 	}
 	return out, nil
+}
+
+// externalSkipped logs, once per process for a virtual repository and a key, that a key of npm.externalDependencies serves no more
+// (Q-NPM-122): at warning level, since the tarball URLs it named go to the internet again, which an administrator wants to hear of
+// once and not at every document. The memory is f.skippedExternal; a read that finds the key served again forgets it, so a later
+// loss is logged again. It holds at most the keys of the virtual repositories (32 each) whose remote went away in this process.
+func (f *Format) externalSkipped(ctx context.Context, rq *formats.Request, key string) {
+	if _, logged := f.skippedExternal.LoadOrStore(skippedExternalKey(rq, key), struct{}{}); logged {
+		return
+	}
+	log := rq.Log
+	if log == nil {
+		log = observability.LoggerFrom(ctx)
+	}
+	log.WarnContext(ctx, "a key of npm.externalDependencies names no generic remote repository that serves, so the tarball URLs it would serve stay the upstream's",
+		"component", "npm-external", "repo", rq.Repo.Name.String(), "remote", key)
+}
+
+// skippedExternalKey is the key of f.skippedExternal: the virtual repository's id and the key of its setting.
+func skippedExternalKey(rq *formats.Request, key string) string {
+	return rq.Repo.ID + "\x00" + key
 }
 
 // externalFingerprint is what the rewrite of a document is a function of besides its bytes: each usable remote's key and upstream
@@ -199,7 +224,7 @@ func (f *Format) handleExternal(ctx context.Context, rq *formats.Request, w http
 		return notFound()
 	}
 	key, rest := rq.Params["remote"], rq.Params["path"]
-	remotes, err := externalRemotes(ctx, rq)
+	remotes, err := f.externalRemotes(ctx, rq)
 	if err != nil {
 		return err
 	}

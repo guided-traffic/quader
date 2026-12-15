@@ -21939,7 +21939,8 @@ type NpmSettings struct {
 	// ExternalDependencies Virtual repositories (R-NPM-034, Q-NPM-111). The keys of generic remote repositories of the same project. An `http` or
 	// `https` tarball URL in `dependencies`, `optionalDependencies` or `peerDependencies` of a served version that one of them
 	// fetches exactly as written becomes `<registry URL>-/external/<key>/<rest>`, served by that remote for the caller; every
-	// other spec stays. A key that names no generic remote serving today is skipped (Q-NPM-112).
+	// other spec stays. A write that names a key of no generic remote of the project answers 422 `unknown_reference` at the
+	// key's pointer; a key whose remote is deleted or disabled later is skipped (Q-NPM-112).
 	ExternalDependencies *[]string `json:"externalDependencies,omitempty"`
 
 	// LatestGuard Local repositories (R-NPM-016). A publish under `latest` does not move `latest` backwards or onto a pre-release in front of a release; the version is stored and `latest` stays.

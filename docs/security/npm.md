@@ -384,6 +384,11 @@ remotes fetch exactly as written to its own `-/external/<key>/…` route
 | 3 | `read` on the remote, for the caller, with the endpoint's exposure; the Bastion marks the answer as `files.get` of the remote | `Host.Files().ServeFile` → `Dispatcher.ServeFiles` ([handover.go](../../internal/api/dispatch/handover.go), ADR-525) | the remote's 404 or 403, a problem body |
 | 4 | The fetch, the cache, the egress rules, the gates and the download limits of the remote | the generic format's route | as for `/files/` |
 
+A write refuses a key that names no generic remote of the project (`422 unknown_reference`,
+[Q-NPM-112](../spec/formats/npm.md#q-npm-112--a-key-is-checked-when-it-is-written-and-again-when-a-document-is-served)); a key whose
+remote goes away later is skipped, its URLs go to their upstream again, and each replica logs that once
+([Q-NPM-122](../spec/formats/npm.md#q-npm-122--a-key-whose-remote-went-away-is-logged-once-per-process-and-key)).
+
 The virtual repository's own grants never stand in for the remote's: a reader of the virtual repository who may not read the remote gets
 the rewritten URL in the document and a refusal on it. Only URLs below an upstream an administrator gave a remote are rewritten, and the
 remote sends no query or user information (Q-NPM-113), so the rewrite reaches no host the remote's own configuration does not.

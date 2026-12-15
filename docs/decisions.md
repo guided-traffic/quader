@@ -17072,10 +17072,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-107 questions on [spec/formats/npm.md](spec/formats/npm.md).
+109 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 107 questions</summary>
+<summary>Q-NPM: 109 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17182,10 +17182,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-108](spec/formats/npm.md#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository) | The exchange routes are the composition root's and look up no repository | Decided by the development agent on 2026-12-14 | (c). | — |
 | [Q-NPM-109](spec/formats/npm.md#q-npm-109--switched-off-each-route-answers-as-a-path-without-it) | Switched off, each route answers as a path without it | Decided by the development agent on 2026-12-14 | (b). | — |
 | [Q-NPM-111](spec/formats/npm.md#q-npm-111--the-setting-is-a-list-of-generic-remotes-empty-rewrites-nothing) | The setting is a list of generic remotes; empty rewrites nothing | Decided by the development agent on 2026-12-14 | (b), a virtual repository's setting of at most 32 keys. | — |
-| [Q-NPM-112](spec/formats/npm.md#q-npm-112--a-key-is-read-against-the-repositories-as-they-are-when-a-document-is-served) | A key is read against the repositories as they are when a document is served | Decided by the development agent on 2026-12-14 | (a). | [ADR-525](#adr-525--a-format-hands-a-request-to-another-repositorys-routes-at-files-for-the-caller) |
+| [Q-NPM-112](spec/formats/npm.md#q-npm-112--a-key-is-checked-when-it-is-written-and-again-when-a-document-is-served) | A key is checked when it is written and again when a document is served | Decided by the development agent on 2026-12-14 | (a). | [ADR-525](#adr-525--a-format-hands-a-request-to-another-repositorys-routes-at-files-for-the-caller) |
 | [Q-NPM-113](spec/formats/npm.md#q-npm-113--a-url-is-rewritten-only-when-the-remote-fetches-it-exactly-as-written) | A URL is rewritten only when the remote fetches it exactly as written | Decided by the development agent on 2026-12-14 | (b); of several remotes the longest upstream path serves, the first listed on a tie. | — |
 | [Q-NPM-114](spec/formats/npm.md#q-npm-114--a-search-answers-a-hidden-latest-with-the-newest-visible-version-read-at-search-time) | A search answers a hidden latest with the newest visible version, read at search time | Decided by the development agent on 2026-12-15 | (b). | [ADR-488](#adr-488--npms-search-columns-are-written-with-every-write-of-a-packages-latest) |
 | [Q-NPM-115](spec/formats/npm.md#q-npm-115--a-searchs-question-is-read-by-the-parser-of-its-vector) | A search's question is read by the parser of its vector | Decided by the development agent on 2026-12-15 | (a). | [ADR-619](#adr-619--a-full-text-question-is-read-by-the-parser-of-its-vector) |
+| [Q-NPM-121](spec/formats/npm.md#q-npm-121--every-write-checks-every-key-a-key-the-stored-document-lists-included) | Every write checks every key, a key the stored document lists included | Decided by the development agent on 2026-12-15 | (a). | — |
+| [Q-NPM-122](spec/formats/npm.md#q-npm-122--a-key-whose-remote-went-away-is-logged-once-per-process-and-key) | A key whose remote went away is logged once per process and key | Decided by the development agent on 2026-12-15 | (b): level `WARN`, the fields `component` `npm-external` (registered, so an override of R-OPS-012 can raise it), `repo` and `remote`, held in a map of the npm format keyed by the virtual repository's id and the key; the map holds at most the 32 keys of each virtual repository whose remote went away while the process runs. | — |
 
 </details>
 

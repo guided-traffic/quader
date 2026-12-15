@@ -1,10 +1,13 @@
 package npm
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -137,7 +140,7 @@ func TestR_NPM_034_TheAllowListKeepsTheRemotesTheHostServes(t *testing.T) {
 		return &formats.Request{Request: &http.Request{Method: http.MethodGet}, Repo: &r, Host: h}
 	}
 	rq := virtual("missing", "npm-remote", "generic-loc", "ext-tarballs")
-	got, err := externalRemotes(context.Background(), rq)
+	got, err := New().externalRemotes(context.Background(), rq)
 	if err != nil || len(got) != 1 || got[0].Key != "ext-tarballs" {
 		t.Fatalf("remotes: %+v, %v", got, err)
 	}
@@ -175,6 +178,49 @@ func TestR_NPM_034_TheAllowListKeepsTheRemotesTheHostServes(t *testing.T) {
 	if err := New().handleExternal(context.Background(), rq, &statusRecorder{header: http.Header{}}); errs.KindOf(err) != errs.NotFound {
 		t.Errorf("local repository: %v", err)
 	}
+}
+
+// TestR_NPM_034_AKeyWhoseRemoteWentAwayIsLoggedOnce covers Q-NPM-122: a key whose remote the host no longer serves (deleted after the
+// write that the repository service checked) is skipped, so the document still serves with the other remotes, and is logged once per
+// process and key at warning level; a read that finds it served again forgets it, so a second loss is logged again. Unit tier,
+// microseconds, a few bytes of configuration.
+func TestR_NPM_034_AKeyWhoseRemoteWentAwayIsLoggedOnce(t *testing.T) {
+	ho := &fakeHandover{remotes: map[string]string{"ext-tarballs": "https://downloads.example.org/"}}
+	cfg, _ := json.Marshal(map[string]any{"npm": map[string]any{"externalDependencies": []string{"ext-tarballs", "ext-gone"}}})
+	r := builtRepo(t, "npm-all", repository.Virtual, "npm", string(cfg))
+	var logged bytes.Buffer
+	rq := &formats.Request{
+		Request: &http.Request{Method: http.MethodGet}, Repo: &r,
+		Host: formattest.NewHost(New(), formattest.HostOptions{Data: newRepo(t).st, Files: ho}),
+		Log:  slog.New(slog.NewJSONHandler(&logged, &slog.HandlerOptions{Level: slog.LevelWarn})),
+	}
+	f := New()
+	read := func(lines int) {
+		t.Helper()
+		got, err := f.externalRemotes(context.Background(), rq)
+		if err != nil || len(got) != 1 || got[0].Key != "ext-tarballs" {
+			t.Fatalf("remotes: %+v, %v", got, err)
+		}
+		if n := strings.Count(logged.String(), "\n"); n != lines {
+			t.Fatalf("%d log lines, want %d: %s", n, lines, logged.String())
+		}
+	}
+	read(1)
+	read(1)
+	var line struct{ Level, Component, Repo, Remote string }
+	if err := json.Unmarshal([]byte(strings.SplitN(logged.String(), "\n", 2)[0]), &line); err != nil {
+		t.Fatal(err)
+	}
+	if line.Level != "WARN" || line.Component != "npm-external" || line.Repo != "acme/npm-all" || line.Remote != "ext-gone" {
+		t.Errorf("the log line: %+v", line)
+	}
+
+	ho.remotes["ext-gone"] = "https://other.example.org/"
+	if got, err := f.externalRemotes(context.Background(), rq); err != nil || len(got) != 2 {
+		t.Fatalf("remotes with the key served again: %+v, %v", got, err)
+	}
+	delete(ho.remotes, "ext-gone")
+	read(2)
 }
 
 type statusRecorder struct {

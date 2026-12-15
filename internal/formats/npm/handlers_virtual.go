@@ -31,7 +31,7 @@ func (f *Format) virtualSource(ctx context.Context, rq *formats.Request, n name.
 	bytes := m.Bytes
 	// The rewrite of the external dependencies is applied to every response after the merged-metadata cache, onto the serving
 	// registry URL; what it reads of the named remotes is part of the content (R-NPM-034).
-	external, err := externalRemotes(ctx, rq)
+	external, err := f.externalRemotes(ctx, rq)
 	if err != nil {
 		return fullSource{}, err
 	}

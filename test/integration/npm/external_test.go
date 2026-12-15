@@ -70,7 +70,8 @@ func TestR_NPM_034_AVirtualRepositoryServesAnExternalTarballThroughANamedGeneric
 	st.Repository("npm-all", "virtual", "npm", `{"npm":{"externalDependencies":["ext-tarballs","no-such-remote"]}}`)
 	st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
 		SELECT v.id, 0, m.id FROM repositories v, repositories m WHERE v.key = 'npm-all' AND m.key = 'npm-local'`)
-	alice, carol := st.User("alice"), st.User("carol")
+	alice, carol, ops := st.User("alice"), st.User("carol"), st.User("ops")
+	st.Bind("admin", ops)
 	st.Policy("npm-writers", []string{"read", "deploy"}, []string{"npm-local"}, alice)
 	st.Policy("npm-readers", []string{"read"}, []string{"npm-local", "npm-all"}, alice, carol)
 	st.Policy("ext-readers", []string{"read"}, []string{"ext-tarballs", "ext-other"}, alice)
@@ -78,6 +79,7 @@ func TestR_NPM_034_AVirtualRepositoryServesAnExternalTarballThroughANamedGeneric
 	rep := st.Start(t, testenv.ReplicaOptions{Name: "web-1", DialOverride: map[string]string{
 		net.JoinHostPort(extHost, port): net.JoinHostPort("127.0.0.1", port),
 	}})
+	createRefusesUnknownExternalKeys(t, st, st.Token(ops, scope.Scope{Inherit: true, Admin: true}))
 
 	e := &env{t: t, st: st}
 	e.mustPublish(rep, "npm-local", tokA, pkg{Name: "app", Deps: map[string]string{
@@ -127,6 +129,35 @@ func TestR_NPM_034_AVirtualRepositoryServesAnExternalTarballThroughANamedGeneric
 		if a := st.Do(rep, http.MethodGet, c.path, c.token, nil); a.Status != http.StatusNotFound {
 			t.Errorf("%s: %d %.200s, want 404", c.what, a.Status, a.Body)
 		}
+	}
+}
+
+// createRefusesUnknownExternalKeys: the management API on the role api refuses a virtual npm repository whose npm.externalDependencies
+// names a key of no repository or a repository that is no generic remote, with unknown_reference at each key's pointer, and creates
+// it once every key names a generic remote (Q-NPM-112). npm-all above was written around the service, so its stale key stays for the
+// serve path.
+func createRefusesUnknownExternalKeys(t *testing.T, st *testenv.Stack, admin string) {
+	t.Helper()
+	api := st.Start(t, testenv.ReplicaOptions{Name: "api-1", Role: "api"})
+	create := func(keys ...string) testenv.Answer {
+		return st.Do(api, http.MethodPost, "/api/v1/projects/it/repositories", admin, map[string]any{
+			"key": "npm-typo", "class": "virtual", "format": "npm", "npm": map[string]any{"externalDependencies": keys},
+		})
+	}
+	a := create("ext-tarballs", "ext-tarbals", "npm-local")
+	var problem struct {
+		Code   string `json:"code"`
+		Errors []struct{ Pointer, Code string }
+	}
+	if a.Status != http.StatusUnprocessableEntity || json.Unmarshal(a.Body, &problem) != nil {
+		t.Fatalf("a create with unknown keys: %d %.300s", a.Status, a.Body)
+	}
+	if len(problem.Errors) != 2 || problem.Errors[0].Pointer != "/npm/externalDependencies/1" || problem.Errors[1].Pointer != "/npm/externalDependencies/2" ||
+		problem.Errors[0].Code != "unknown_reference" || problem.Errors[1].Code != "unknown_reference" {
+		t.Errorf("the refusal: %s", a.Body)
+	}
+	if a := create("ext-tarballs"); a.Status != http.StatusCreated {
+		t.Errorf("a create that names a generic remote: %d %.300s", a.Status, a.Body)
 	}
 }
 

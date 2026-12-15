@@ -456,6 +456,52 @@ func (q *Queries) MarkRepositoryDeleting(ctx context.Context, arg MarkRepository
 	return items, nil
 }
 
+const repositoriesOfProjectByKeys = `-- name: RepositoriesOfProjectByKeys :many
+SELECT r.key, r.class, r.format, r.lifecycle
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE p.key = $1::text AND r.key = ANY($2::text[])
+`
+
+type RepositoriesOfProjectByKeysParams struct {
+	Project string
+	Keys    []string
+}
+
+type RepositoriesOfProjectByKeysRow struct {
+	Key       string
+	Class     string
+	Format    string
+	Lifecycle string
+}
+
+// The class, format and lifecycle of the repositories of a project that a format setting names by key (npm.externalDependencies,
+// R-NPM-034), without a lock: the setting is read again against the repositories when a document is served (Q-NPM-112).
+func (q *Queries) RepositoriesOfProjectByKeys(ctx context.Context, arg RepositoriesOfProjectByKeysParams) ([]RepositoriesOfProjectByKeysRow, error) {
+	rows, err := q.db.Query(ctx, repositoriesOfProjectByKeys, arg.Project, arg.Keys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RepositoriesOfProjectByKeysRow{}
+	for rows.Next() {
+		var i RepositoriesOfProjectByKeysRow
+		if err := rows.Scan(
+			&i.Key,
+			&i.Class,
+			&i.Format,
+			&i.Lifecycle,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const repositoryLogicalBytes = `-- name: RepositoryLogicalBytes :many
 SELECT r.id::bigint AS repo_id,
        (COALESCE(u.logical_bytes, 0)

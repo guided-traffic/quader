@@ -132,6 +132,14 @@ SELECT r.key
   JOIN project p ON p.id = r.project_id
  WHERE p.key = sqlc.arg(project)::text AND r.key = ANY(sqlc.arg(keys)::text[]);
 
+-- name: RepositoriesOfProjectByKeys :many
+-- The class, format and lifecycle of the repositories of a project that a format setting names by key (npm.externalDependencies,
+-- R-NPM-034), without a lock: the setting is read again against the repositories when a document is served (Q-NPM-112).
+SELECT r.key, r.class, r.format, r.lifecycle
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE p.key = sqlc.arg(project)::text AND r.key = ANY(sqlc.arg(keys)::text[]);
+
 -- name: RepositoryLogicalBytes :many
 -- The gross size of the listed repositories (R-REPO-012, R-STOR-049): repository_usage.logical_bytes, the folded sum of their
 -- untrashed files, each in full however often the blob store keeps its content (R-STOR-003), plus the deltas the fold has not taken

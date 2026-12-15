@@ -827,11 +827,13 @@ A virtual repository rewrites the tarball URL dependencies its listed generic re
 
 | Step | Where |
 |---|---|
-| The list's keys, read against the snapshot: generic remotes of the project that serve today | `externalRemotes`, `Host.Files().Remote` |
+| A write refuses a key that names no generic remote of the project (422 `unknown_reference`) | `checkNPMExternal` ([repository/validate_npm.go](../../internal/repository/validate_npm.go)) |
+| The list's keys, read against the snapshot: generic remotes of the project that serve today; a key that stopped serving is logged once per process | `(*Format).externalRemotes`, `externalSkipped`, `Host.Files().Remote` |
 | Their keys and upstream URLs join the merged document's content, so its ETag and rendition follow them | `virtualSource` ([handlers_virtual.go](../../internal/formats/npm/handlers_virtual.go)), `externalFingerprint` |
 | The rewrite of `dependencies`, `optionalDependencies`, `peerDependencies` of every version, after the merged-metadata cache | `rewriteExternal` in `serveFull` ([handlers_remote.go](../../internal/formats/npm/handlers_remote.go)) |
 | `GET -/external/{remote}/{path}` handed to the remote's route at `/files/`, decided for the caller there | `handleExternal`, `Host.Files().ServeFile` ([dispatch/handover.go](../../internal/api/dispatch/handover.go), ADR-525) |
 
-Tests: the rule, the list and the route in [external_test.go](../../internal/formats/npm/external_test.go) (unit), the hand-over in
+Tests: the rule, the list, the log and the route in [external_test.go](../../internal/formats/npm/external_test.go) (unit), the write's
+refusal in [validate_npm_test.go](../../internal/repository/validate_npm_test.go) (unit), the hand-over in
 [dispatch/handover_test.go](../../internal/api/dispatch/handover_test.go) (unit), the install through a virtual repository in
-[test/integration/npm/external_test.go](../../test/integration/npm/external_test.go).
+[test/integration/npm/external_test.go](../../test/integration/npm/external_test.go), with the refusal on the role `api`.
