@@ -158,25 +158,27 @@ func TestR_BAS_139_ADownloadThroughALinkIsSentWhileRecordDownloadsIsFalse(t *tes
 	}
 }
 
-// TestR_BAS_039_ABatchGoesAtBatchSizeAndAPartialOneAtTheFlushInterval: a full batch does not wait for the
-// interval; the rest goes with the next interval; the events keep their time.
+// TestR_BAS_039_ABatchGoesAtBatchSizeAndAPartialOneAtTheFlushInterval: a partial batch waits for the interval; a full batch
+// does not; the events keep their time. The partial batch is held before any batch is full: a flush that a full batch starts
+// sends the whole buffer, so events added while it runs go with it, which is what R-BAS-039 says ("sent … at batch_size events")
+// and what a test that added them right after the full batch saw on a loaded runner (chain 33, 2026-12-15).
 func TestR_BAS_039_ABatchGoesAtBatchSizeAndAPartialOneAtTheFlushInterval(t *testing.T) {
 	e := newEnv(t, func(c *config.BastionAudit, _ *downloads.ReporterOptions) { c.FlushInterval = time.Hour })
 	e.r.SetEnabled(true)
 	e.run(t)
-	for i := 0; i < 10; i++ {
+	for i := 0; i < 3; i++ {
+		e.r.Add(ev(i))
+	}
+	time.Sleep(100 * time.Millisecond)
+	if n := len(e.snd.events()); n != 0 {
+		t.Fatalf("a partial batch was sent before the flush interval: %d", n)
+	}
+	for i := 3; i < 10; i++ {
 		e.r.Add(ev(i))
 	}
 	eventually(t, "the full batch", func() bool { return len(e.snd.events()) == 10 })
 	if b := e.snd.all(); len(b) != 1 || len(b[0].Events) != 10 || b[0].Dropped != 0 || b[0].DroppedSince != nil {
 		t.Errorf("batches: %+v", b)
-	}
-	for i := 0; i < 3; i++ {
-		e.r.Add(ev(100 + i))
-	}
-	time.Sleep(100 * time.Millisecond)
-	if n := len(e.snd.events()); n != 10 {
-		t.Fatalf("a partial batch was sent before the flush interval: %d", n)
 	}
 
 	e2 := newEnv(t, nil) // flush interval 20 ms
