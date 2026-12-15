@@ -14016,10 +14016,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-233 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+235 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 233 questions</summary>
+<summary>Q-API: 235 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14256,6 +14256,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-573](spec/api-and-ui.md#q-api-573--the-description-of-a-file-names-its-package-as-the-search-does) | The description of a file names its package as the search does | Decided by the development agent on 2026-12-14 (SW-6b) | (a) The same `FilePackage` as the hit, `{id, name, key, version}`, from the same read of the version row | — |
 | [Q-API-574](spec/api-and-ui.md#q-api-574--a-findings-page-names-the-source-of-its-scores-beside-its-items) | A findings page names the source of its scores beside its items | Decided by the development agent on 2026-12-15 (SW-17) | (a) `epssSource` beside `items` and `nextCursor` on every page, absent while the source is off | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
 | [Q-API-575](spec/api-and-ui.md#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405) | A reindex refuses a class with 400 and a format with 405 | Decided by the development agent on 2026-12-15 (sweep package SW-18) | (a) `400 not_applicable` for the class, `405 not_applicable` for the format | [ADR-584](#adr-584--a-reindex-is-offered-only-where-a-repository-keeps-an-index-of-its-own) |
+| [Q-API-576](spec/api-and-ui.md#q-api-576--the-list-and-the-read-of-links-answer-a-schema-without-the-link) | The list and the read of links answer a schema without the link | Decided by the development agent on 2026-12-15 (sweep package LO-6) | (a) `FileLink` without `url` and `address` for the list and the read; `RevealedFileLink`, its members written out with `url` and `address` as strings, for the creation and the reveal; both `additionalProperties: false` | — |
+| [Q-API-577](spec/api-and-ui.md#q-api-577--the-reveal-of-a-link-that-ended-answers-404) | The reveal of a link that ended answers 404 | Decided by the development agent on 2026-12-15 (sweep package LO-6) | (a) `404 not_found`, as the revoke of such a link answers | — |
 
 </details>
 

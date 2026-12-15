@@ -22,7 +22,8 @@ export const linkedFilePage = `/ui/projects/${mainProject}/repositories/assets/f
 interface SeededLink {
   readonly id: string;
   readonly state: string;
-  readonly address: string | null;
+  /** The link itself, in the answer of a creation only (api-and-ui.md Q-API-576). */
+  readonly address?: string;
   readonly downloads: number;
   readonly createdBy: string;
   readonly createdByCaller: boolean;
@@ -148,7 +149,7 @@ export async function* shareByLink(page: Page): AsyncGenerator<string> {
     const api = await Api.of(page.context().request, edge);
     const live = (await listLinks(api)).find((l) => l.state === 'active' && l.createdByCaller);
     const shown = await api.post(`${linksOf}/${live?.id ?? ''}/reveal`, undefined);
-    await answer<'FileLink'>(route, await read<'FileLink'>(shown), { status: 201 });
+    await answer<'RevealedFileLink'>(route, await read<'RevealedFileLink'>(shown), { status: 201 });
   });
   await page.locator('quader-file-link-dialog [data-testid="link-create"]').click();
   await expect(page.locator('quader-file-link-dialog #link-shown-heading')).not.toContainText('qdr_lnk_');

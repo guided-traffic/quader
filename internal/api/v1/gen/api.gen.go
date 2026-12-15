@@ -7459,6 +7459,30 @@ func (e RestoreMessageLevel) Valid() bool {
 	}
 }
 
+// Defines values for RevealedFileLinkState.
+const (
+	RevealedFileLinkStateActive               RevealedFileLinkState = "active"
+	RevealedFileLinkStateCreatorWithoutAccess RevealedFileLinkState = "creatorWithoutAccess"
+	RevealedFileLinkStateFileDeleted          RevealedFileLinkState = "fileDeleted"
+	RevealedFileLinkStateRevoked              RevealedFileLinkState = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the RevealedFileLinkState enum.
+func (e RevealedFileLinkState) Valid() bool {
+	switch e {
+	case RevealedFileLinkStateActive:
+		return true
+	case RevealedFileLinkStateCreatorWithoutAccess:
+		return true
+	case RevealedFileLinkStateFileDeleted:
+		return true
+	case RevealedFileLinkStateRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RoleBindingSource.
 const (
 	RoleBindingSourceApi           RoleBindingSource = "api"
@@ -19265,11 +19289,9 @@ type FileHitList struct {
 	NextCursor *string   `json:"nextCursor"`
 }
 
-// FileLink A link to one stored file (storage.md R-STOR-112, R-API-088). `url` and `address` carry the link itself: in the answer of
-// its creation and of its creator's `POST …/links/{linkId}/reveal` while it is live, `null` everywhere else.
+// FileLink A link to one stored file as the list and the read show it (storage.md R-STOR-112, R-API-088): never with the link itself,
+// which only `RevealedFileLink` carries, so these answers are compressed (R-API-017, Q-API-576).
 type FileLink struct {
-	// Address The link's path below a base URL: `/files/-/<link>/<name>`, for a Bastion's base URL as well.
-	Address   *string   `json:"address"`
 	CreatedAt time.Time `json:"createdAt"`
 
 	// CreatedBy `<kind>:<name>` of the principal who created the link, empty when it is gone.
@@ -19300,9 +19322,6 @@ type FileLink struct {
 	// active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
 	// `fileDeleted` ended with the delete of its file.
 	State FileLinkState `json:"state"`
-
-	// Url The link at the main installation's base URL of the request.
-	Url *string `json:"url"`
 }
 
 // FileLinkState `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
@@ -25563,6 +25582,52 @@ type RestoreMessage struct {
 
 // RestoreMessageLevel defines model for RestoreMessage.Level.
 type RestoreMessageLevel string
+
+// RevealedFileLink A live link with the link itself in `url` and `address`: the answer of its creation and of its creator's
+// `POST …/links/{linkId}/reveal` (storage.md R-STOR-112, R-API-088), never compressed (R-API-017). The members of `FileLink`,
+// written out so that both stay closed (Q-API-576).
+type RevealedFileLink struct {
+	// Address The link's path below a base URL: `/files/-/<link>/<name>`, for a Bastion's base URL as well.
+	Address   string    `json:"address"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CreatedBy `<kind>:<name>` of the principal who created the link, empty when it is gone.
+	CreatedBy string `json:"createdBy"`
+
+	// CreatedByCaller Whether the caller created the link; only its creator is shown it again (storage.md Q-STOR-646).
+	CreatedByCaller bool `json:"createdByCaller"`
+
+	// Downloads The downloads through the link the replicas counted, written every 30 seconds.
+	Downloads int64 `json:"downloads"`
+
+	// Hint The prefix and the first four characters of the link's random part, which tell links apart; no secret.
+	Hint       string             `json:"hint"`
+	Id         openapi_types.UUID `json:"id"`
+	LastUsedAt *time.Time         `json:"lastUsedAt"`
+
+	// Name The file's own name, the last segment of the link's address.
+	Name string `json:"name"`
+
+	// Path The path of the file the link opens, as it was when the link was created.
+	Path      string     `json:"path"`
+	RevokedAt *time.Time `json:"revokedAt"`
+
+	// RevokedBy `<kind>:<name>` of who revoked the link or deleted its file; null while it is live.
+	RevokedBy *string `json:"revokedBy"`
+
+	// State `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+	// active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
+	// `fileDeleted` ended with the delete of its file.
+	State RevealedFileLinkState `json:"state"`
+
+	// Url The link at the main installation's base URL of the request.
+	Url string `json:"url"`
+}
+
+// RevealedFileLinkState `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+// active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
+// `fileDeleted` ended with the delete of its file.
+type RevealedFileLinkState string
 
 // RevokeByValueRequest defines model for RevokeByValueRequest.
 type RevokeByValueRequest struct {

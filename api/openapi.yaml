@@ -15677,9 +15677,9 @@ paths:
         the links of that file, without it every link of the repository whose file's path the caller may deploy to. Live, revoked,
         ended with their file and those whose creator may no longer deploy there (`creatorWithoutAccess`, Q-STOR-647) are listed
         alike, each with its state, who created and revoked it, whether the caller created it, and how often it was downloaded. No
-        entry carries the link itself: its creator is shown it again with `POST …/links/{linkId}/reveal`. Needs `deploy` on the path,
-        or on the repository without one; the entries are decided per path on the coordinate the format gives it, and a creator's
-        access once per creator and path.
+        entry has the link itself, so the answer is compressed (R-API-017): its creator is shown it again with
+        `POST …/links/{linkId}/reveal`. Needs `deploy` on the path, or on the repository without one; the entries are decided per
+        path on the coordinate the format gives it, and a creator's access once per creator and path.
       x-quader-permission:
         action: deploy
         repository: path.repoKey
@@ -15713,8 +15713,6 @@ paths:
                     revokedBy: null
                     downloads: 12
                     lastUsedAt: "2026-12-01T16:40:00Z"
-                    url: null
-                    address: null
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -15760,11 +15758,11 @@ paths:
             type: string
       responses:
         "201":
-          description: The link, with the link itself in `url` and `address`.
+          description: The link, with the link itself in `url` and `address`; never compressed (R-API-017).
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/FileLink"
+                $ref: "#/components/schemas/RevealedFileLink"
               example:
                 id: 0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12
                 path: tools/installer/2.4.1/installer-2.4.1.msi
@@ -15814,8 +15812,8 @@ paths:
       tags: [items]
       summary: Read a link
       description: |
-        One link of the repository (R-API-088), as the list shows it: never with the link itself (`url` and `address` are null);
-        its creator is shown it again with `POST …/links/{linkId}/reveal`. Needs `deploy` on the link's file, decided on the
+        One link of the repository (R-API-088), as the list shows it: never with the link itself, so the answer is compressed
+        (R-API-017); its creator is shown it again with `POST …/links/{linkId}/reveal`. Needs `deploy` on the link's file, decided on the
         coordinate the format gives its path; a link the caller may not manage answers `404` like a missing one.
       x-quader-permission:
         action: deploy
@@ -15891,9 +15889,9 @@ paths:
       tags: [items]
       summary: Show a link again to its creator
       description: |
-        One link of the repository with the link itself in `url` and `address` while it is live, so that a publisher who lost it gets
-        it back without breaking what he sent out (R-API-088, storage.md Q-STOR-535); a revoked one, or one whose file was deleted,
-        without them. Only the link's creator is shown it (Q-STOR-646), in a signed-in session with a recent sign-in
+        One live link of the repository with the link itself in `url` and `address`, so that a publisher who lost it gets it back
+        without breaking what he sent out (R-API-088, storage.md Q-STOR-535); a revoked one, or one whose file was deleted, answers
+        `404` as its revoke does (Q-API-577). Only the link's creator is shown it (Q-STOR-646), in a signed-in session with a recent sign-in
         (`401 reauthentication_required`, R-API-007) and with the rights of a creation now: `deploy` on the link's file and, while
         `public` is restricted to administrators, `security-settings:write` (`403 visibility_level_restricted`). Every token is
         answered `403 session_required` before anything is read; anyone else who may manage the link `403 forbidden`; a link the
@@ -15905,11 +15903,11 @@ paths:
         project: path.projectKey
       responses:
         "200":
-          description: The link, with the link itself in `url` and `address` while it is live.
+          description: The link, with the link itself in `url` and `address`; never compressed (R-API-017).
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/FileLink"
+                $ref: "#/components/schemas/RevealedFileLink"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -43395,8 +43393,58 @@ components:
       type: object
       additionalProperties: false
       description: |
-        A link to one stored file (storage.md R-STOR-112, R-API-088). `url` and `address` carry the link itself: in the answer of
-        its creation and of its creator's `POST …/links/{linkId}/reveal` while it is live, `null` everywhere else.
+        A link to one stored file as the list and the read show it (storage.md R-STOR-112, R-API-088): never with the link itself,
+        which only `RevealedFileLink` carries, so these answers are compressed (R-API-017, Q-API-576).
+      required: [id, path, name, hint, state, createdAt, createdBy, createdByCaller, revokedAt, revokedBy, downloads, lastUsedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        path:
+          type: string
+          description: The path of the file the link opens, as it was when the link was created.
+        name:
+          type: string
+          description: The file's own name, the last segment of the link's address.
+        hint:
+          type: string
+          description: The prefix and the first four characters of the link's random part, which tell links apart; no secret.
+        state:
+          type: string
+          enum: [active, creatorWithoutAccess, revoked, fileDeleted]
+          description: |
+            `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+            active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
+            `fileDeleted` ended with the delete of its file.
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          description: "`<kind>:<name>` of the principal who created the link, empty when it is gone."
+        createdByCaller:
+          type: boolean
+          description: Whether the caller created the link; only its creator is shown it again (storage.md Q-STOR-646).
+        revokedAt:
+          type: [string, "null"]
+          format: date-time
+        revokedBy:
+          type: [string, "null"]
+          description: "`<kind>:<name>` of who revoked the link or deleted its file; null while it is live."
+        downloads:
+          type: integer
+          format: int64
+          description: The downloads through the link the replicas counted, written every 30 seconds.
+        lastUsedAt:
+          type: [string, "null"]
+          format: date-time
+    RevealedFileLink:
+      type: object
+      additionalProperties: false
+      description: |
+        A live link with the link itself in `url` and `address`: the answer of its creation and of its creator's
+        `POST …/links/{linkId}/reveal` (storage.md R-STOR-112, R-API-088), never compressed (R-API-017). The members of `FileLink`,
+        written out so that both stay closed (Q-API-576).
       required: [id, path, name, hint, state, createdAt, createdBy, createdByCaller, revokedAt, revokedBy, downloads, lastUsedAt, url, address]
       properties:
         id:
@@ -43441,11 +43489,11 @@ components:
           type: [string, "null"]
           format: date-time
         url:
-          type: [string, "null"]
+          type: string
           description: The link at the main installation's base URL of the request.
           x-quader-secret: true
         address:
-          type: [string, "null"]
+          type: string
           description: "The link's path below a base URL: `/files/-/<link>/<name>`, for a Bastion's base URL as well."
           x-quader-secret: true
     FileLinkList:

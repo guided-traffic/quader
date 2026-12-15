@@ -1,6 +1,6 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { Component, computed, inject, signal } from '@angular/core';
-import { FileLink, FileLinksApi } from '../../api/file-links-api';
+import { FileLink, FileLinksApi, RevealedFileLink } from '../../api/file-links-api';
 import { ApiError } from '../../api/problem';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
@@ -239,7 +239,7 @@ export class FileLinkDialog {
   protected readonly listFailure = signal<ApiError | null>(null);
   protected readonly failure = signal<ApiError | null>(null);
   /** The link shown with its addresses: the one just created, or one shown again. */
-  protected readonly shown = signal<{ readonly link: FileLink; readonly addresses: readonly LinkAddress[]; readonly created: boolean } | null>(null);
+  protected readonly shown = signal<{ readonly link: RevealedFileLink; readonly addresses: readonly LinkAddress[]; readonly created: boolean } | null>(null);
   protected readonly creating = signal(false);
   /** The act that runs on a row: `<id>:show` or `<id>:revoke`. */
   protected readonly acting = signal<string | null>(null);
@@ -338,7 +338,7 @@ export class FileLinkDialog {
   }
 
   /** The addresses of a live link: the repository's destinations are read once per dialog; a failed read leaves this installation's. */
-  private async addresses(link: FileLink): Promise<readonly LinkAddress[]> {
+  private async addresses(link: RevealedFileLink): Promise<readonly LinkAddress[]> {
     this.destinations ??= this.destinationReads ? this.destinationReads.of(this.data.repository).catch(() => null) : Promise.resolve(null);
     return linkAddresses(link, await this.destinations);
   }

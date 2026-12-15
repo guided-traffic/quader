@@ -31,6 +31,7 @@ const (
 	linkAlice = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10" // the creator of the link, a developer
 	linkBob   = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11" // another developer: may deploy and manage the link
 	linkID    = "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12"
+	linkEnded = "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e13" // alice's link that ended with the delete of its file; listed by its ID only
 	linkFile  = "releases/1.0/app.zip"
 )
 
@@ -66,7 +67,8 @@ func (d linkDecider) PathsAllowedOn(_ context.Context, _ *authz.Index, sub authz
 	return out, nil
 }
 
-// linkRows is the table file_link with one live link of alice's; its sealed secret is the secret itself.
+// linkRows is the table file_link with one live link of alice's, and by its ID one that ended with its file; its sealed secret is the
+// secret itself.
 type linkRows struct{ filelinks.Store }
 
 func (linkRows) List(_ context.Context, _ int64, _, id string, _ int) ([]filelinks.Link, error) {
@@ -74,10 +76,14 @@ func (linkRows) List(_ context.Context, _ int64, _, id string, _ int) ([]filelin
 		ID: linkID, ItemID: 42, Path: linkFile, Hint: "qdr_lnk_7Hq2", CreatedAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC),
 		CreatedBy: "user:alice", CreatorID: linkAlice, FilePresent: true,
 	}
-	if id != "" && id != l.ID {
-		return nil, nil
+	switch id {
+	case "", l.ID:
+		return []filelinks.Link{l}, nil
+	case linkEnded:
+		l.ID, l.Hint, l.FilePresent = linkEnded, "qdr_lnk_9Zr4", false
+		return []filelinks.Link{l}, nil
 	}
-	return []filelinks.Link{l}, nil
+	return nil, nil
 }
 
 func (linkRows) Sealed(context.Context, int64, string, bool) (string, bool, error) {
@@ -136,7 +142,8 @@ type noLinkItems struct{ files.Items }
 // TestR_API_088_OnlyASessionMakesAndRevealsALink: making a link and showing it again are a person's acts in a signed-in session
 // (Q-STOR-644, Q-STOR-646): a personal access token, a service account's token and a CI token each pass the shared step's deploy and get
 // 403 session_required, before anything is read. A second deploy holder in a session reads and may revoke the link, but its reveal is
-// 403 forbidden; the creator's reveal shows the link. A read of one link never carries the link itself.
+// 403 forbidden; the creator's reveal shows the link, and of a link that ended with its file answers 404 (Q-API-577). A read of one link
+// has no member for the link itself (Q-API-576).
 func TestR_API_088_OnlyASessionMakesAndRevealsALink(t *testing.T) {
 	links := "/api/v1/projects/it/repositories/files-local/links"
 	person := func(id, name string, cred httpcaller.Credential) httpcaller.Principal {
@@ -172,14 +179,18 @@ func TestR_API_088_OnlyASessionMakesAndRevealsALink(t *testing.T) {
 
 	s := New(Options{})
 	linkOptions(t, linkAlice, linkBob)(&s.o)
-	call := func(p httpcaller.Principal, method string) (*httptest.ResponseRecorder, gen.FileLink) {
+	call := func(p httpcaller.Principal, method string, ids ...string) (*httptest.ResponseRecorder, map[string]any) {
 		t.Helper()
-		r := httptest.NewRequest(method, links+"/"+linkID, nil)
+		target := linkID
+		if len(ids) > 0 {
+			target = ids[0]
+		}
+		r := httptest.NewRequest(method, links+"/"+target, nil)
 		ctx := httpserver.WithResolved(httpcaller.WithPrincipal(r.Context(), p), httpserver.RequestInfo{BaseURL: "https://quader.example.com"})
 		r = r.WithContext(ctx)
 		w := httptest.NewRecorder()
 		var id openapi_types.UUID
-		if err := id.UnmarshalText([]byte(linkID)); err != nil {
+		if err := id.UnmarshalText([]byte(target)); err != nil {
 			t.Fatal(err)
 		}
 		if method == http.MethodGet {
@@ -187,7 +198,7 @@ func TestR_API_088_OnlyASessionMakesAndRevealsALink(t *testing.T) {
 		} else {
 			s.RevealFileLink(w, r, "it", "files-local", id)
 		}
-		var v gen.FileLink
+		var v map[string]any
 		if w.Code == http.StatusOK {
 			if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
 				t.Fatal(err)
@@ -196,19 +207,27 @@ func TestR_API_088_OnlyASessionMakesAndRevealsALink(t *testing.T) {
 		return w, v
 	}
 	bob, alice := sessionOf(linkBob, "bob"), sessionOf(linkAlice, "alice")
-	if w, v := call(bob, http.MethodGet); w.Code != http.StatusOK || v.Url != nil || v.Address != nil || strings.Contains(w.Body.String(), "secret") ||
-		v.State != gen.FileLinkStateActive || v.CreatedByCaller {
+	noLink := func(v map[string]any) bool {
+		_, url := v["url"]
+		_, address := v["address"]
+		return !url && !address
+	}
+	if w, v := call(bob, http.MethodGet); w.Code != http.StatusOK || !noLink(v) || strings.Contains(w.Body.String(), "secret") ||
+		v["state"] != string(gen.FileLinkStateActive) || v["createdByCaller"] != false {
 		t.Errorf("another deploy holder's read: %d %s", w.Code, w.Body.String())
 	}
-	if w, v := call(alice, http.MethodGet); w.Code != http.StatusOK || v.Url != nil || v.Address != nil || !v.CreatedByCaller {
+	if w, v := call(alice, http.MethodGet); w.Code != http.StatusOK || !noLink(v) || v["createdByCaller"] != true {
 		t.Errorf("the creator's read: %d %s", w.Code, w.Body.String())
 	}
 	if w, _ := call(bob, http.MethodPost); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "Only the person who created a link") ||
 		strings.Contains(w.Body.String(), "secret") {
 		t.Errorf("another deploy holder's reveal: %d %s, want 403", w.Code, w.Body.String())
 	}
-	if w, v := call(alice, http.MethodPost); w.Code != http.StatusOK || v.Url == nil ||
-		*v.Url != "https://quader.example.com/files/-/qdr_lnk_7Hq2secret/app.zip" {
+	if w, v := call(alice, http.MethodPost); w.Code != http.StatusOK || v["url"] != "https://quader.example.com/files/-/qdr_lnk_7Hq2secret/app.zip" ||
+		v["address"] != "/files/-/qdr_lnk_7Hq2secret/app.zip" || v["state"] != string(gen.FileLinkStateActive) {
 		t.Errorf("the creator's reveal: %d %s", w.Code, w.Body.String())
+	}
+	if w, _ := call(alice, http.MethodPost, linkEnded); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "secret") {
+		t.Errorf("the creator's reveal of a link that ended with its file: %d %s, want 404", w.Code, w.Body.String())
 	}
 }

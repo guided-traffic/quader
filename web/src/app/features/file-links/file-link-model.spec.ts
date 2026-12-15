@@ -18,7 +18,7 @@ function destinations(over: Partial<RepositoryDestinations>): RepositoryDestinat
 function link(id: string, state: FileLink['state'], createdByCaller = true): FileLink {
   return {
     id, path: 'tools/x.msi', name: 'x.msi', hint: 'qdr_lnk_7Hq2', state, createdAt: '2026-12-01T10:00:00Z', createdBy: 'user:alice',
-    createdByCaller, revokedAt: null, revokedBy: null, downloads: 0, lastUsedAt: null, url: null, address: null,
+    createdByCaller, revokedAt: null, revokedBy: null, downloads: 0, lastUsedAt: null,
   };
 }
 
@@ -43,9 +43,8 @@ describe('Share by link (R-UI-278)', () => {
     expect(got[2]?.label).toContain('quader.internal.example');
   });
 
-  it("offers this installation's address alone without destinations, and none for a link that is not shown", () => {
+  it("offers this installation's address alone without destinations", () => {
     expect(linkAddresses(LIVE, null).map((a) => a.url)).toEqual([LIVE.url]);
-    expect(linkAddresses({ url: null, address: null }, destinations({}))).toEqual([]);
   });
 
   it('words the four states and lists the live links first, a paused one among them', () => {

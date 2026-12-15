@@ -78,7 +78,7 @@ BREACH class), so an answer that carries a secret is never compressed:
 
 | Layer | What it catches | Where |
 |---|---|---|
-| `x-quader-secret: true` on the property that carries the secret | every operation whose success answer can reach the property: 19 today, the 17 that create or rotate a token, a device code or a link, and the list and read of links, whose schema can carry one | `secretFinder` in [answer_marks.go](../../internal/api/v1/answer_marks.go), Q-API-560 |
+| `x-quader-secret: true` on the property that carries the secret | every operation whose success answer can reach the property: 18 today, those that issue, rotate or exchange a token or a device code, and the creation and the reveal of a file's link; the list and the read of links answer a schema without the link and are compressed ([Q-API-576](../spec/api-and-ui.md#q-api-576--the-list-and-the-read-of-links-answer-a-schema-without-the-link)) | `secretFinder` in [answer_marks.go](../../internal/api/v1/answer_marks.go), Q-API-560 |
 | The bytes of the answer | a token Quader issued (`qdr_`, the length and the checksum of `token.Check`) in an answer of an unmarked operation: sent plain, the defect logged | `HoldsSecret` of `AnswerStage` |
 | The document's own words | an operation whose `Cache-Control` note says its answer holds a secret but that reaches no mark | `TestR_API_017_EveryAnswerTheDocumentSaysHoldsASecretIsMarked` |
 

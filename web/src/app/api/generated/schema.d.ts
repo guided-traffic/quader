@@ -5880,9 +5880,9 @@ export interface paths {
          *     the links of that file, without it every link of the repository whose file's path the caller may deploy to. Live, revoked,
          *     ended with their file and those whose creator may no longer deploy there (`creatorWithoutAccess`, Q-STOR-647) are listed
          *     alike, each with its state, who created and revoked it, whether the caller created it, and how often it was downloaded. No
-         *     entry carries the link itself: its creator is shown it again with `POST …/links/{linkId}/reveal`. Needs `deploy` on the path,
-         *     or on the repository without one; the entries are decided per path on the coordinate the format gives it, and a creator's
-         *     access once per creator and path.
+         *     entry has the link itself, so the answer is compressed (R-API-017): its creator is shown it again with
+         *     `POST …/links/{linkId}/reveal`. Needs `deploy` on the path, or on the repository without one; the entries are decided per
+         *     path on the coordinate the format gives it, and a creator's access once per creator and path.
          */
         get: operations["listFileLinks"];
         put?: never;
@@ -5921,8 +5921,8 @@ export interface paths {
         };
         /**
          * Read a link
-         * @description One link of the repository (R-API-088), as the list shows it: never with the link itself (`url` and `address` are null);
-         *     its creator is shown it again with `POST …/links/{linkId}/reveal`. Needs `deploy` on the link's file, decided on the
+         * @description One link of the repository (R-API-088), as the list shows it: never with the link itself, so the answer is compressed
+         *     (R-API-017); its creator is shown it again with `POST …/links/{linkId}/reveal`. Needs `deploy` on the link's file, decided on the
          *     coordinate the format gives its path; a link the caller may not manage answers `404` like a missing one.
          */
         get: operations["getFileLink"];
@@ -5956,9 +5956,9 @@ export interface paths {
         put?: never;
         /**
          * Show a link again to its creator
-         * @description One link of the repository with the link itself in `url` and `address` while it is live, so that a publisher who lost it gets
-         *     it back without breaking what he sent out (R-API-088, storage.md Q-STOR-535); a revoked one, or one whose file was deleted,
-         *     without them. Only the link's creator is shown it (Q-STOR-646), in a signed-in session with a recent sign-in
+         * @description One live link of the repository with the link itself in `url` and `address`, so that a publisher who lost it gets it back
+         *     without breaking what he sent out (R-API-088, storage.md Q-STOR-535); a revoked one, or one whose file was deleted, answers
+         *     `404` as its revoke does (Q-API-577). Only the link's creator is shown it (Q-STOR-646), in a signed-in session with a recent sign-in
          *     (`401 reauthentication_required`, R-API-007) and with the rights of a creation now: `deploy` on the link's file and, while
          *     `public` is restricted to administrators, `security-settings:write` (`403 visibility_level_restricted`). Every token is
          *     answered `403 session_required` before anything is read; anyone else who may manage the link `403 forbidden`; a link the
@@ -20144,8 +20144,8 @@ export interface components {
             cleanup?: components["schemas"]["ScheduledDeletion"];
         };
         /**
-         * @description A link to one stored file (storage.md R-STOR-112, R-API-088). `url` and `address` carry the link itself: in the answer of
-         *     its creation and of its creator's `POST …/links/{linkId}/reveal` while it is live, `null` everywhere else.
+         * @description A link to one stored file as the list and the read show it (storage.md R-STOR-112, R-API-088): never with the link itself,
+         *     which only `RevealedFileLink` carries, so these answers are compressed (R-API-017, Q-API-576).
          */
         FileLink: {
             /** Format: uuid */
@@ -20180,10 +20180,49 @@ export interface components {
             downloads: number;
             /** Format: date-time */
             lastUsedAt: string | null;
+        };
+        /**
+         * @description A live link with the link itself in `url` and `address`: the answer of its creation and of its creator's
+         *     `POST …/links/{linkId}/reveal` (storage.md R-STOR-112, R-API-088), never compressed (R-API-017). The members of `FileLink`,
+         *     written out so that both stay closed (Q-API-576).
+         */
+        RevealedFileLink: {
+            /** Format: uuid */
+            id: string;
+            /** @description The path of the file the link opens, as it was when the link was created. */
+            path: string;
+            /** @description The file's own name, the last segment of the link's address. */
+            name: string;
+            /** @description The prefix and the first four characters of the link's random part, which tell links apart; no secret. */
+            hint: string;
+            /**
+             * @description `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+             *     active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
+             *     `fileDeleted` ended with the delete of its file.
+             * @enum {string}
+             */
+            state: "active" | "creatorWithoutAccess" | "revoked" | "fileDeleted";
+            /** Format: date-time */
+            createdAt: string;
+            /** @description `<kind>:<name>` of the principal who created the link, empty when it is gone. */
+            createdBy: string;
+            /** @description Whether the caller created the link; only its creator is shown it again (storage.md Q-STOR-646). */
+            createdByCaller: boolean;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** @description `<kind>:<name>` of who revoked the link or deleted its file; null while it is live. */
+            revokedBy: string | null;
+            /**
+             * Format: int64
+             * @description The downloads through the link the replicas counted, written every 30 seconds.
+             */
+            downloads: number;
+            /** Format: date-time */
+            lastUsedAt: string | null;
             /** @description The link at the main installation's base URL of the request. */
-            url: string | null;
+            url: string;
             /** @description The link's path below a base URL: `/files/-/<link>/<name>`, for a Bastion's base URL as well. */
-            address: string | null;
+            address: string;
         };
         FileLinkList: {
             items: components["schemas"]["FileLink"][];
@@ -42052,9 +42091,7 @@ export interface operations {
                      *           "revokedAt": null,
                      *           "revokedBy": null,
                      *           "downloads": 12,
-                     *           "lastUsedAt": "2026-12-01T16:40:00Z",
-                     *           "url": null,
-                     *           "address": null
+                     *           "lastUsedAt": "2026-12-01T16:40:00Z"
                      *         }
                      *       ]
                      *     }
@@ -42087,7 +42124,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The link, with the link itself in `url` and `address`. */
+            /** @description The link, with the link itself in `url` and `address`; never compressed (R-API-017). */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -42111,7 +42148,7 @@ export interface operations {
                      *       "address": "/files/-/qdr_lnk_7Hq2000000000000000000000000000000000000002Xb9Qa/installer-2.4.1.msi"
                      *     }
                      */
-                    "application/json": components["schemas"]["FileLink"];
+                    "application/json": components["schemas"]["RevealedFileLink"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -42199,13 +42236,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The link, with the link itself in `url` and `address` while it is live. */
+            /** @description The link, with the link itself in `url` and `address`; never compressed (R-API-017). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FileLink"];
+                    "application/json": components["schemas"]["RevealedFileLink"];
                 };
             };
             400: components["responses"]["BadRequest"];

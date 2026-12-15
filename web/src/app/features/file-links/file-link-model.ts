@@ -1,4 +1,4 @@
-import type { FileLink, FileLinkState } from '../../api/file-links-api';
+import type { FileLink, FileLinkState, RevealedFileLink } from '../../api/file-links-api';
 import { RepositoryDestinations, destinationLabel, mainDestinationLabel } from '../../views/packages/destinations';
 
 /** One address a link works at: where it is, in words, and the link at its base URL. */
@@ -12,12 +12,11 @@ export interface LinkAddress {
 /**
  * The addresses of a live link (R-UI-278, bastion.md R-BAS-139): each deployment of a Bastion that distributes the repository first, in
  * the member's order (they face the internet, where a link is usually sent), then this installation's. The installation's is the API's
- * `url`; a Bastion's is its base URL and the link's `address`. A link without them (revoked, or listed) has none; where the repository's
- * destinations could not be read, the installation's alone.
+ * `url`; a Bastion's is its base URL and the link's `address`. Where the repository's destinations could not be read, the installation's
+ * alone.
  */
-export function linkAddresses(link: Pick<FileLink, 'url' | 'address'>, destinations: RepositoryDestinations | null): readonly LinkAddress[] {
+export function linkAddresses(link: Pick<RevealedFileLink, 'url' | 'address'>, destinations: RepositoryDestinations | null): readonly LinkAddress[] {
   const { url, address } = link;
-  if (!url || !address) return [];
   const out: LinkAddress[] = [];
   const seen = new Set<string>();
   for (const d of destinations?.bastions ?? []) {

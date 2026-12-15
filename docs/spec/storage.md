@@ -7043,9 +7043,10 @@ revocation of a removed file's links in [items/delete.go](../../internal/items/d
   user, or unknown, opens nothing.
 - **The operations** ([api-and-ui.md](api-and-ui.md) R-API-088): create (`201` with `url` at the request's base URL and `address`, the path
   for any base URL), list a file's or a repository's links (state `active`, `creatorWithoutAccess`, `revoked`, `fileDeleted`, who created
-  and revoked, whether the caller created it, downloads, last use; never the link), read one as the list shows it, show one again to its
-  creator (`POST …/reveal`, a live one with `url` and `address`), revoke one (`204`). A link the caller may not manage is the `404` of a
-  missing one.
+  and revoked, whether the caller created it, downloads, last use), read one as the list shows it, show a live one again to its creator
+  (`POST …/reveal`, with `url` and `address`), revoke one (`204`). Only the creation and the reveal answer the link, in a schema of their
+  own, so the list and the read are compressed (R-API-017, [Q-API-576](api-and-ui.md#q-api-576--the-list-and-the-read-of-links-answer-a-schema-without-the-link)).
+  A link the caller may not manage, and the reveal or revoke of one that ended, is the `404` of a missing one.
 - **A leaked link** is revoked by whoever finds it at the revocation of a token by its value, `POST /api/v1/tokens/revoke`, without a
   credential ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-029, [Q-STOR-541](#q-stor-541--a-leaked-link-is-handed-in-where-a-leaked-token-is)).
 - **Events** ([operations-and-observability.md](operations-and-observability.md) R-OPS-016): `file.link.created`, and `file.link.revoked`
@@ -7069,7 +7070,7 @@ Acceptance criteria:
   creator; a creator without `deploy`, a disabled one, an unknown one, a service account and a CI mapping that may deploy open nothing
   (unit, `internal/authz`; `TestR_STOR_112_ALinkOpensOnlyWhileItsCreatorMayDeploy`, milliseconds).
 - A personal, a service account's and a CI token each get `403 session_required` for a creation and a reveal; another deploy holder's
-  reveal is `403`, the creator's shows the link; a read carries no `url` (unit, `internal/api/v1`, role `api`;
+  reveal is `403`, the creator's shows the link; a read has no `url` member (unit, `internal/api/v1`, role `api`;
   `TestR_API_088_OnlyASessionMakesAndRevealsALink`, milliseconds).
 - Against PostgreSQL through the HTTP stack: a token's creation is refused and a session's made, a link to a file of a private repository
   answers anonymous `curl`, an overwrite serves the new bytes, the creator is shown the link again and a read carries none, a revoke and the

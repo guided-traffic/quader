@@ -175,3 +175,21 @@ func TestR_API_017_TheAnswerStageReadsTheMarks(t *testing.T) {
 		}
 	})
 }
+
+// TestR_API_088_OnlyTheAnswersThatRevealALinkStayUncompressed: the list and the read of file links answer `FileLink`, which carries no
+// link, so they are compressed like every JSON answer; the creation and the reveal answer `RevealedFileLink` with the link in `url` and
+// `address`, and stay plain (R-API-017, storage.md R-STOR-112). Unit, milliseconds (the shared parse of the embedded document), no data.
+func TestR_API_088_OnlyTheAnswersThatRevealALinkStayUncompressed(t *testing.T) {
+	want := map[string]bool{"listFileLinks": false, "getFileLink": false, "createFileLink": true, "revealFileLink": true}
+	for _, o := range testDocument(t).Operations() {
+		if secret, ok := want[o.ID]; ok {
+			if o.SecretAnswer != secret {
+				t.Errorf("%s: answers a secret %v, want %v", o.ID, o.SecretAnswer, secret)
+			}
+			delete(want, o.ID)
+		}
+	}
+	for id := range want {
+		t.Errorf("%s: not in the document", id)
+	}
+}

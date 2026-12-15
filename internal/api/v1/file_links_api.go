@@ -91,7 +91,7 @@ func (s *Server) CreateFileLink(w http.ResponseWriter, r *http.Request, projectK
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusCreated, fileLinkView(r, created.Link, p.ID, created.Secret, gen.FileLinkStateActive))
+	writeJSON(w, r, http.StatusCreated, revealedFileLinkView(r, created.Link, p.ID, created.Secret))
 }
 
 // ListFileLinks implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/links (R-API-088): the links of a file, or of the
@@ -133,7 +133,7 @@ func (s *Server) ListFileLinks(w http.ResponseWriter, r *http.Request, projectKe
 		if state == gen.FileLinkStateActive && !opens[creatorPath{l.CreatorID, l.Path}] {
 			state = gen.FileLinkStateCreatorWithoutAccess
 		}
-		out.Items = append(out.Items, fileLinkView(r, l, caller, "", state))
+		out.Items = append(out.Items, fileLinkView(l, caller, state))
 	}
 	writeJSON(w, r, http.StatusOK, out)
 }
@@ -270,7 +270,7 @@ func (s *Server) GetFileLink(w http.ResponseWriter, r *http.Request, projectKey,
 	if state == gen.FileLinkStateActive && !opens[creatorPath{l.CreatorID, l.Path}] {
 		state = gen.FileLinkStateCreatorWithoutAccess
 	}
-	writeJSON(w, r, http.StatusOK, fileLinkView(r, l, httpcaller.PrincipalFrom(r.Context()).ID, "", state))
+	writeJSON(w, r, http.StatusOK, fileLinkView(l, httpcaller.PrincipalFrom(r.Context()).ID, state))
 }
 
 // errNotTheCreator is the refusal of a reveal by anyone but the link's creator who may manage the link (Q-STOR-646).
@@ -281,7 +281,7 @@ func errNotTheCreator() error {
 // RevealFileLink implements POST /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}/reveal (R-API-088, Q-STOR-646):
 // a live link with the link itself, to its creator in a signed-in session who holds the creation's rights now: deploy on the file
 // (fileLink) and, while public is restricted, security-settings:write (filelinks.Service.Reveal). Its creator holds deploy there, so a
-// link shown again is active.
+// link shown again is active; one that is no longer live answers the 404 its revoke answers (Q-API-577).
 func (s *Server) RevealFileLink(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, linkID openapi_types.UUID) {
 	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
 	ctx := r.Context()
@@ -295,21 +295,24 @@ func (s *Server) RevealFileLink(w http.ResponseWriter, r *http.Request, projectK
 	if err == nil && (l.CreatorID == "" || l.CreatorID != p.ID) {
 		err = errNotTheCreator()
 	}
+	if err == nil && linkState(l) != gen.FileLinkStateActive {
+		err = authz.NotFound()
+	}
 	secret := ""
-	if err == nil && l.Active() {
+	if err == nil {
 		var admin, found bool
 		if admin, err = s.holds(ctx, string(authz.SecuritySettingsWrite)); err == nil {
 			secret, found, err = links.Reveal(ctx, filelinks.Caller{Admin: admin}, repo.NumericID(), l.ID)
 		}
 		if err == nil && !found {
-			secret = "" // revoked since it was read: shown without the link
+			err = authz.NotFound() // revoked since it was read
 		}
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, fileLinkView(r, l, p.ID, secret, linkState(l)))
+	writeJSON(w, r, http.StatusOK, revealedFileLinkView(r, l, p.ID, secret))
 }
 
 // RevokeFileLink implements DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId} (R-API-088): whoever may manage
@@ -344,9 +347,8 @@ func linkState(l filelinks.Link) gen.FileLinkState {
 	return gen.FileLinkStateActive
 }
 
-// fileLinkView is the API's form of a link in its state; caller is the principal ID of the request, secret the link's own secret where
-// the answer shows it (a creation, a reveal of a live link), "" elsewhere.
-func fileLinkView(r *http.Request, l filelinks.Link, caller, secret string, state gen.FileLinkState) gen.FileLink {
+// fileLinkView is the API's form of a link in its state, without the link itself (Q-API-576); caller is the principal ID of the request.
+func fileLinkView(l filelinks.Link, caller string, state gen.FileLinkState) gen.FileLink {
 	v := gen.FileLink{
 		Path: l.Path, Name: path.Base(l.Path), Hint: l.Hint, State: state, CreatedAt: l.CreatedAt, CreatedBy: l.CreatedBy,
 		CreatedByCaller: caller != "" && l.CreatorID == caller, RevokedAt: l.RevokedAt, Downloads: l.Downloads, LastUsedAt: l.LastUsedAt,
@@ -356,10 +358,17 @@ func fileLinkView(r *http.Request, l filelinks.Link, caller, secret string, stat
 		by := l.RevokedBy
 		v.RevokedBy = &by
 	}
-	if secret != "" && state == gen.FileLinkStateActive {
-		address := filelinks.Address(secret, l.Path)
-		url := strings.TrimSuffix(httpserver.InfoFrom(r.Context()).BaseURL, "/") + address
-		v.Address, v.Url = &address, &url
-	}
 	return v
+}
+
+// revealedFileLinkView is the form of a live link with the link itself, secret, at the request's base URL and as a path for any base URL:
+// the answer of a creation and of a reveal (Q-API-576).
+func revealedFileLinkView(r *http.Request, l filelinks.Link, caller, secret string) gen.RevealedFileLink {
+	v := fileLinkView(l, caller, gen.FileLinkStateActive)
+	address := filelinks.Address(secret, l.Path)
+	return gen.RevealedFileLink{
+		Id: v.Id, Path: v.Path, Name: v.Name, Hint: v.Hint, State: gen.RevealedFileLinkState(v.State), CreatedAt: v.CreatedAt,
+		CreatedBy: v.CreatedBy, CreatedByCaller: v.CreatedByCaller, RevokedAt: v.RevokedAt, RevokedBy: v.RevokedBy, Downloads: v.Downloads,
+		LastUsedAt: v.LastUsedAt, Address: address, Url: strings.TrimSuffix(httpserver.InfoFrom(r.Context()).BaseURL, "/") + address,
+	}
 }

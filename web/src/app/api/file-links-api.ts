@@ -5,11 +5,13 @@ import { Schema } from './types';
 import { seg } from './query';
 
 /**
- * A link to one stored file (storage.md R-STOR-112, api-and-ui.md R-API-088): opens the file to whoever holds it, while its creator may
- * publish there, until it is revoked or the file is deleted. `url` and `address` carry the link itself only in the answer of its creation
- * and of its creator's `reveal` while it is live; `createdByCaller` says whether the caller made it.
+ * A link to one stored file as the list and the read show it (storage.md R-STOR-112, api-and-ui.md R-API-088): opens the file to whoever
+ * holds it, while its creator may publish there, until it is revoked or the file is deleted; `createdByCaller` says whether the caller
+ * made it. It has no member for the link itself (Q-API-576).
  */
 export type FileLink = Schema<'FileLink'>;
+/** A live link with the link itself in `url` and `address`: the answer of its creation and of its creator's `reveal` (Q-API-576). */
+export type RevealedFileLink = Schema<'RevealedFileLink'>;
 /** `active`, `creatorWithoutAccess`, `revoked`, `fileDeleted`. */
 export type FileLinkState = FileLink['state'];
 
@@ -23,9 +25,9 @@ export abstract class FileLinksApi {
   /** `GET …/links?path=`: the file's links, newest first, without the link itself. */
   abstract list(repository: string, path: string): Promise<readonly FileLink[]>;
   /** `POST …/links?path=`: a new link, with `url` and `address`. */
-  abstract create(repository: string, path: string): Promise<FileLink>;
-  /** `POST …/links/{id}/reveal`: the caller's own link shown again, with `url` and `address` while it is live; another's is 403. */
-  abstract reveal(repository: string, id: string): Promise<FileLink>;
+  abstract create(repository: string, path: string): Promise<RevealedFileLink>;
+  /** `POST …/links/{id}/reveal`: the caller's own live link shown again, with `url` and `address`; another's is 403, an ended one 404. */
+  abstract reveal(repository: string, id: string): Promise<RevealedFileLink>;
   /** `DELETE …/links/{id}`: revoked for good. */
   abstract revoke(repository: string, id: string): Promise<void>;
 }
@@ -38,12 +40,12 @@ export class HttpFileLinksApi extends FileLinksApi {
     return (await this.client.getJson<Schema<'FileLinkList'>>(`${repositoryUrl(repository)}/links`, { params: { path } })).body.items;
   }
 
-  override async create(repository: string, path: string): Promise<FileLink> {
-    return (await this.client.post<FileLink>(`${repositoryUrl(repository)}/links`, undefined, { params: { path } })).body;
+  override async create(repository: string, path: string): Promise<RevealedFileLink> {
+    return (await this.client.post<RevealedFileLink>(`${repositoryUrl(repository)}/links`, undefined, { params: { path } })).body;
   }
 
-  override async reveal(repository: string, id: string): Promise<FileLink> {
-    return (await this.client.post<FileLink>(`${repositoryUrl(repository)}/links/${seg(id)}/reveal`, undefined)).body;
+  override async reveal(repository: string, id: string): Promise<RevealedFileLink> {
+    return (await this.client.post<RevealedFileLink>(`${repositoryUrl(repository)}/links/${seg(id)}/reveal`, undefined)).body;
   }
 
   override async revoke(repository: string, id: string): Promise<void> {
