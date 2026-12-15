@@ -104,12 +104,19 @@ UPDATE packages SET attributes = sqlc.arg(attributes)::text::jsonb
 
 -- name: InsertPackageVersion :many
 -- A live version of the same name is left as it is and nothing comes back. sort_key and prerelease are the format's (R-API-029,
--- Q-API-429); with document the version names its lead item's content, whose digest it stores (Q-API-432, ADR-280).
-INSERT INTO package_versions (package_id, version, display_version, lead_item_id, attributes, created_by, sort_key, prerelease, document_sha256)
+-- Q-API-429); with document the version names its lead item's content, whose digest it stores (Q-API-432, ADR-280). arrived_by is how
+-- the version came to its repository (storage.md Q-STOR-810): copy for a copy's writer, else fetch in a remote and upload in a local
+-- repository, the only writes a remote and a local repository take besides a copy.
+INSERT INTO package_versions (package_id, version, display_version, lead_item_id, attributes, created_by, sort_key, prerelease, document_sha256,
+                              arrived_by)
 VALUES (sqlc.arg(package_id)::bigint, sqlc.arg(version)::text, sqlc.arg(display_version)::text,
         NULLIF(sqlc.arg(lead_item_id)::bigint, 0), sqlc.arg(attributes)::text::jsonb,
         NULLIF(sqlc.arg(created_by)::text, '')::uuid, sqlc.arg(sort_key)::bytea, sqlc.arg(prerelease)::boolean,
-        CASE WHEN sqlc.arg(document)::boolean THEN (SELECT i.blob_sha256 FROM items i WHERE i.id = sqlc.arg(lead_item_id)::bigint) END)
+        CASE WHEN sqlc.arg(document)::boolean THEN (SELECT i.blob_sha256 FROM items i WHERE i.id = sqlc.arg(lead_item_id)::bigint) END,
+        CASE WHEN sqlc.arg(copied)::boolean THEN 'copy'
+             WHEN (SELECT r.class FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE p.id = sqlc.arg(package_id)::bigint) = 'remote'
+             THEN 'fetch'
+             ELSE 'upload' END)
 ON CONFLICT (package_id, version) WHERE trashed_at IS NULL DO NOTHING
 RETURNING id;
 

@@ -30496,10 +30496,10 @@ type Version struct {
 	Version string `json:"version"`
 }
 
-// VersionArrival How a version came to be in a repository (storage.md Q-STOR-797): `upload`, a client's push or publish to a local repository;
-// `copy`, a copy or promotion from a remote repository into a local one, whose files keep the upstream address the remote fetched
-// them from; `fetch`, a remote repository's fetch from its upstream. A copy between two local repositories carries no upstream
-// address and reads `upload` (H-3680). An image's page and lists word the date by it: Pushed, Copied, Fetched (Q-UI-2140).
+// VersionArrival How a version came to be in a repository, stored on the version's row when it is written (storage.md Q-STOR-797, Q-STOR-810):
+// `upload`, a client's push or publish to a local repository; `copy`, a copy, a promotion or a move from another repository into a
+// local one; `fetch`, a remote repository's fetch from its upstream. An image's page and lists word the date by it: Pushed, Copied,
+// Fetched (Q-UI-2140).
 type VersionArrival string
 
 // VersionCopyInput The copy of a version to another repository (R-STOR-119).

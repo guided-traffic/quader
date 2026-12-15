@@ -14758,34 +14758,44 @@ move's removal of its source is journaled on its `artifact.moved`.
 [backup-and-restore.md](backup-and-restore.md) R-BAK-024; [operations-and-observability.md](operations-and-observability.md) R-OPS-014;
 [formats/huggingface.md](formats/huggingface.md) R-HF-036; [architecture.md](architecture.md) R-ARCH-008, R-ARCH-010.
 
-### Q-STOR-797 · How a version arrived is read from the repository's class and the lead item's upstream address
+### Q-STOR-797 · How a version arrived is stored on its row when the version is written
 
-Status: **Decided by the development agent** on 2026-12-14 (SW-6b) — selected from the options below; it stands until the owner objects.
-Built: the column `copied` of `PackageViewVersions` in [package_view.sql](../../internal/meta/postgres/queries/package_view.sql),
-`arrivalOf` of [view/service.go](../../internal/packages/view/service.go), `TestR_API_029_EachHolderSaysHowTheVersionArrivedThere`,
-integration `TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong` (area `ansibleremote`).
+Status: **Decided by the development agent** on 2026-12-14 (SW-6b), its choice moved from (a) to (b) on 2026-12-15 (package LO-47) —
+selected from the options below; it stands until the owner objects. Built: `package_versions.arrived_by`
+([00283_version_arrival.sql](../../internal/meta/postgres/migrations/00283_version_arrival.sql)), written by `InsertPackageVersion` of
+[packages.sql](../../internal/meta/postgres/queries/packages.sql) and read by `PackageViewVersions` of
+[package_view.sql](../../internal/meta/postgres/queries/package_view.sql) and `arrivalOf` of
+[view/service.go](../../internal/packages/view/service.go); unit `TestR_API_029_EachHolderSaysHowTheVersionArrivedThere`, integration
+`TestR_API_029_AVersionCopiedOrMovedBetweenLocalRepositoriesReadsCopied` (area `packages`) and
+`TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong` (area `ansibleremote`). Closes H-3680.
 
-Context: an image's date reads Pushed, Copied or Fetched by how it came to each repository (api-and-ui.md Q-UI-2140); the version rows
-store no such mark. A remote's row is always a fetch. An upload never writes `upstream_url`; a fill writes it, and a copy carries the
-source item's along (`InsertCopiedFile`).
+Context: an image's date reads Pushed, Copied or Fetched by how it came to each repository (api-and-ui.md Q-UI-2140). The read had
+derived it: a remote's row `fetch`, a local repository's row whose lead item carries an upstream address `copy`, else `upload`. A copy
+carries the source item's `upstream_url` along, and an uploaded file has none, so a copy between two local repositories read `upload`.
 
 ```mermaid
 flowchart LR
-  R["a repository's row<br/>of the version"] --> C{"class remote?"}
-  C -- yes --> F["fetch"]
-  C -- no --> U{"lead item has<br/>upstream_url?"}
-  U -- yes --> K["copy"]
-  U -- no --> P["upload"]
+  W["a writer inserts<br/>the version row"] --> C{"the copy's writer?"}
+  C -- yes --> K["copy"]
+  C -- no --> R{"class remote?"}
+  R -- yes --> F["fetch"]
+  R -- no --> P["upload"]
+  K & F & P --> S[("package_versions.arrived_by")] --> V["arrivedBy of the read"]
 ```
 
 | Option | For | Against |
 |---|---|---|
-| (a) Derive it in the view's read: remote is `fetch`, a local repository's lead item with an upstream address is `copy`, else `upload` (chosen) | No migration; one `EXISTS` on the lead item, which the read joins anyway; true for every copy of a fetched version | A copy from a local repository is not told from an upload (H-3680) |
-| (b) Store an arrival column on each version row, written by upload, fill and copy | Exact for every copy | A migration and a write in every format's ingest and in the copy; none reserved for this change |
-| (c) Read the audit log for a copy event | Exact | A read of the audit store per row of a list; a retention that drops the event changes the word |
+| (a) Derive it in the view's read from the class and the lead item's upstream address | No migration | A copy from a local repository is not told from an upload: nothing on the row says it |
+| **(b) Store the arrival on each version row, written where the row is written (chosen)** | Exact for every copy; the read is a column; one statement writes every row, so no format's code changes | A migration; the rows stored before keep what (a) named them |
+| (c) Read the audit log for a copy event | Exact while the event is kept | A read of the audit store per row of a list; a retention that drops the event changes the word |
 
-**Choice:** (a). A virtual repository holds nothing of its own: its entry takes its oldest member's arrival. **Applied in the spec:**
-api-and-ui.md R-API-029, Q-UI-2140.
+**Choice:** (b). The choice moved because (a)'s gap is not a corner: every promotion between local repositories, the plain path of
+R-STOR-119, read Pushed. `InsertPackageVersion` is the only statement that inserts a version row, so the arrival needs no change in any
+format: the copy's writer says `copy` (`packages.Copying`), and any other write is a fetch in a remote and an upload in a local
+repository, the only writes each class takes besides a copy (Q-STOR-810). A remote's tag that owns no row (`oci_remote_tags`,
+`ollama_remote_tags`) reads `fetch` in `package_version_listing`. The migration fills the rows stored before as (a) named them, and the
+column's default `upload` is the arrival of a row an insert of SQL alone writes. A virtual repository holds nothing of its own: its
+entry takes its oldest member's arrival. **Applied in the spec:** api-and-ui.md R-API-029, Q-UI-2140.
 
 ### Q-STOR-798 · A mark's read is the row or the file it marks, each repository its own
 
@@ -15085,6 +15095,37 @@ unsigned ([formats/helm.md](formats/helm.md) Q-HELM-41). A fetch must not hold t
 
 **Applied in the spec:** R-STOR-019.
 
+### Q-STOR-810 · A copy, a promotion and a move store the arrival copy; a restore keeps the one the row had
+
+Status: **Decided by the development agent** on 2026-12-15 (package LO-47) — selected from the options below; it stands until the owner
+objects. Built: `packages.Copying` of [writer.go](../../internal/packages/writer.go), the writer of `Hooks.OnItemsCopied` of
+[formathost/copy.go](../../internal/formathost/copy.go); integration `TestR_API_029_AVersionCopiedOrMovedBetweenLocalRepositoriesReadsCopied`
+(area `packages`).
+
+Context: the arrival is stored when a version row is written (Q-STOR-797). A person reads it as the word of the version's date in that
+repository (api-and-ui.md Q-UI-2140): Pushed, Copied or Fetched. A version row is written by these, and its date is the time of the write:
+
+| Writer | Target | Stored arrival | Why |
+|---|---|---|---|
+| A client's push or publish, the UI's upload | local | `upload` | A person or a client put it there |
+| A remote's fetch, its fill, a mirror's pull | remote | `fetch` | The remote took it from its upstream |
+| A copy, out of a local repository or a remote | local | `copy` | It was taken from another repository at that time |
+| A promotion (R-STOR-119, the version route's copy, Q-STOR-740) | local | `copy` | It is a copy of a version with its closure |
+| A move | local | `copy` | As a copy; see the options |
+| A restore from the trash can, a backup's restore, a journal's replay | the row's own | unchanged | The row lives again with its date; no new row is written |
+
+Only a copy writes into a local repository from another repository; a target is always local (`writtenTo` of
+[files/deploy.go](../../internal/files/deploy.go)), and a move takes from a local repository only.
+
+| Option for a move | For | Against |
+|---|---|---|
+| **(a) `copy`, as every write of the copy's transaction (chosen)** | The date is the move's time, and Copied says that it came from another repository then; one writer, one rule | Copied for an act a person called a move |
+| (b) Keep the source row's arrival | Says how the version first entered Quader | A moved upload reads Pushed at a time nobody pushed; a writer would read the source row in every format's copier |
+| (c) A fourth word, Moved | Says exactly what happened | A word, an API value and a translation more for what reads the same to a client of the target |
+
+**Choice:** (a) for the move; the rest of the table follows from what happened at the row's date. **Applied in the spec:** api-and-ui.md
+R-API-029.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -15284,14 +15325,6 @@ The job carries the caller's subject, not a request, so its fetches run without 
 its circuit) bound them, and no budget key or ceiling of the download limits counts them. What makes it real: a caller over its upstream
 budget who copies many unsigned versions of a remote at once, each asking the upstream for a `.prov` once (a 404 is remembered for the
 remote's `notFoundTtlSeconds`).
-
-### H-3680 · A version copied from a local repository reads as uploaded
-
-Stage: `arrivedBy` of a version's holders (Q-STOR-797), and the date word Pushed of an image (api-and-ui.md Q-UI-2140). A copy carries
-the source item's `upstream_url`; a file uploaded to a local repository has none, so its copy into another local repository is stored
-exactly as an upload and reads `upload`, Pushed for an image. Live for every copy between local repositories; nothing of access or
-content depends on it, the word is the only effect. What would end it: a stored arrival on the version row (Q-STOR-797 option b), written
-by the copy.
 
 ### H-3691 · A remote Ollama repository's tags are not selected by a cleanup rule
 

@@ -1123,18 +1123,8 @@ func (g versionGroup) shown(only []int64) q.PackageViewVersionsRow {
 	return g.rows[0]
 }
 
-// arrivalOf is how the version of a row came to be in its repository (Q-STOR-797): a remote fetched it; a local repository took it by
-// a copy from a remote where its lead item keeps the upstream address, else by an upload. A copy between local repositories carries no
-// upstream address and reads as an upload (H-3680).
-func arrivalOf(r q.PackageViewVersionsRow) Arrival {
-	switch {
-	case r.RepoClass == string(repository.Remote):
-		return ArrivalFetch
-	case r.Copied:
-		return ArrivalCopy
-	}
-	return ArrivalUpload
-}
+// arrivalOf is how the version of a row came to be in its repository, as the row stores it (storage.md Q-STOR-797, Q-STOR-810).
+func arrivalOf(r q.PackageViewVersionsRow) Arrival { return Arrival(r.ArrivedBy) }
 
 // holderEntries are the repositories that show a version, from its rows: each physical repository with its oldest row's date and how
 // the version arrived there, and each virtual repository that contains one with the oldest of its members' (a virtual repository holds

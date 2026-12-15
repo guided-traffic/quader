@@ -1313,6 +1313,14 @@ vulnerability scanning, the entry probe and each kind of facts are statements of
 a plan on each run, the ones a one-time filter skips as well, so 00280's one plan for every kind spent most of a call on the other kinds'
 parts. Each statement keeps its generic plan for the session. Expand phase only.
 
+## A version row stores how it arrived (00283)
+
+[00283_version_arrival](../../internal/meta/postgres/migrations/00283_version_arrival.sql) adds `package_versions.arrived_by` (`upload`,
+`copy`, `fetch`; default `upload`, the arrival of a fixture's insert) and gives `package_version_listing` the column as its last, `fetch`
+for a remote's tag ([storage.md](../spec/storage.md) Q-STOR-797, Q-STOR-810). `InsertPackageVersion` writes it: `copy` for the writer
+`packages.Copying` that `Hooks.OnItemsCopied` binds, else `fetch` in a remote and `upload` in a local repository. The stored rows are
+filled as the read had derived them. Expand phase only.
+
 ## The rows of changes in the audit log (00144)
 
 [00144_audit_change_rows](../../internal/meta/postgres/migrations/00144_audit_change_rows.sql) replaces 00142's key and index with

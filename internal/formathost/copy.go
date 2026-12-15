@@ -55,8 +55,8 @@ func (h *Hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.
 }
 
 // OnItemsCopied implements [items.CopyHooks]: the target format's copier (formats.ItemsCopier, Q-STOR-741) with a package writer bound
-// to the target and, through the copy's binding (files.CopyBinding), to the caller, so that ownership and the auto claim are decided
-// as a publish decides them (Q-STOR-762), and with the target's configuration, whose settings a publish applies (Q-NPM-101). A copy without a binding gets the writer bound to no request, whose Claim and AutoClaim fail
+// to the target, whose versions arrived by a copy (Q-STOR-810), and, through the copy's binding (files.CopyBinding), to the caller, so
+// that ownership and the auto claim are decided as a publish decides them (Q-STOR-762), and with the target's configuration, whose settings a publish applies (Q-NPM-101). A copy without a binding gets the writer bound to no request, whose Claim and AutoClaim fail
 // closed. A target without a copier keeps no rows of its own (generic) or was refused before the copy began.
 func (h *Hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEvent) error {
 	f, ok := h.d.lookup(e.Target.Format)
@@ -67,7 +67,7 @@ func (h *Hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEve
 	if c == nil {
 		return nil
 	}
-	pw, err := h.d.writerForEvent(tx, refOf(e.Target), e.Target.Format)
+	pw, err := h.d.writerForCopy(tx, refOf(e.Target), e.Target.Format)
 	if err != nil {
 		return err
 	}

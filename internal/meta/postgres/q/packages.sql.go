@@ -250,11 +250,16 @@ func (q *Queries) InsertPackage(ctx context.Context, arg InsertPackageParams) (i
 }
 
 const insertPackageVersion = `-- name: InsertPackageVersion :many
-INSERT INTO package_versions (package_id, version, display_version, lead_item_id, attributes, created_by, sort_key, prerelease, document_sha256)
+INSERT INTO package_versions (package_id, version, display_version, lead_item_id, attributes, created_by, sort_key, prerelease, document_sha256,
+                              arrived_by)
 VALUES ($1::bigint, $2::text, $3::text,
         NULLIF($4::bigint, 0), $5::text::jsonb,
         NULLIF($6::text, '')::uuid, $7::bytea, $8::boolean,
-        CASE WHEN $9::boolean THEN (SELECT i.blob_sha256 FROM items i WHERE i.id = $4::bigint) END)
+        CASE WHEN $9::boolean THEN (SELECT i.blob_sha256 FROM items i WHERE i.id = $4::bigint) END,
+        CASE WHEN $10::boolean THEN 'copy'
+             WHEN (SELECT r.class FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE p.id = $1::bigint) = 'remote'
+             THEN 'fetch'
+             ELSE 'upload' END)
 ON CONFLICT (package_id, version) WHERE trashed_at IS NULL DO NOTHING
 RETURNING id
 `
@@ -269,10 +274,13 @@ type InsertPackageVersionParams struct {
 	SortKey        []byte
 	Prerelease     bool
 	Document       bool
+	Copied         bool
 }
 
 // A live version of the same name is left as it is and nothing comes back. sort_key and prerelease are the format's (R-API-029,
-// Q-API-429); with document the version names its lead item's content, whose digest it stores (Q-API-432, ADR-280).
+// Q-API-429); with document the version names its lead item's content, whose digest it stores (Q-API-432, ADR-280). arrived_by is how
+// the version came to its repository (storage.md Q-STOR-810): copy for a copy's writer, else fetch in a remote and upload in a local
+// repository, the only writes a remote and a local repository take besides a copy.
 func (q *Queries) InsertPackageVersion(ctx context.Context, arg InsertPackageVersionParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, insertPackageVersion,
 		arg.PackageID,
@@ -284,6 +292,7 @@ func (q *Queries) InsertPackageVersion(ctx context.Context, arg InsertPackageVer
 		arg.SortKey,
 		arg.Prerelease,
 		arg.Document,
+		arg.Copied,
 	)
 	if err != nil {
 		return nil, err

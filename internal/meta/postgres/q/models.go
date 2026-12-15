@@ -1848,6 +1848,7 @@ type PackageVersion struct {
 	SortKey        []byte
 	Prerelease     bool
 	DocumentSha256 []byte
+	ArrivedBy      string
 }
 
 type PackageVersionListing struct {
@@ -1860,6 +1861,7 @@ type PackageVersionListing struct {
 	DocumentSha256 []byte
 	SortKey        []byte
 	Prerelease     bool
+	ArrivedBy      string
 }
 
 type PendingSidecar struct {

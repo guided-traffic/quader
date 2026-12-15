@@ -142,9 +142,9 @@ func TestR_API_029_HoldersShowOnlyReadableVirtualRepositories(t *testing.T) {
 	}
 }
 
-// TestR_API_029_EachHolderSaysHowTheVersionArrivedThere: a remote fetched the version, a local repository whose lead item kept an
-// upstream address took it by a copy, another by an upload, and a virtual repository shows its oldest member's date and arrival
-// (Q-STOR-797, H-2172). No database; microseconds.
+// TestR_API_029_EachHolderSaysHowTheVersionArrivedThere: each repository says the arrival its row stores, a remote's fetch, a local
+// repository's copy and another's upload, and a virtual repository shows its oldest member's date and arrival (Q-STOR-797, H-2172). No
+// database; microseconds.
 func TestR_API_029_EachHolderSaysHowTheVersionArrivedThere(t *testing.T) {
 	a, b, c := repoOf("npm-a", repository.Local), repoOf("npm-b", repository.Local), repoOf("npm-remote", repository.Remote)
 	all := repository.Assemble(repoOf("npm-all", repository.Virtual), []repository.Repository{a, b, c}, nil, 0)
@@ -154,9 +154,9 @@ func TestR_API_029_EachHolderSaysHowTheVersionArrivedThere(t *testing.T) {
 		return pgtype.Timestamptz{Time: time.Date(2026, 12, day, 9, 0, 0, 0, time.UTC), Valid: true}
 	}
 	rows := []q.PackageViewVersionsRow{
-		{RepoID: idOf(topo, "npm-remote"), RepoClass: "remote", CreatedAt: at(1)},
-		{RepoID: idOf(topo, "npm-a"), RepoClass: "local", Copied: true, CreatedAt: at(2)},
-		{RepoID: idOf(topo, "npm-b"), RepoClass: "local", CreatedAt: at(3)},
+		{RepoID: idOf(topo, "npm-remote"), ArrivedBy: "fetch", CreatedAt: at(1)},
+		{RepoID: idOf(topo, "npm-a"), ArrivedBy: "copy", CreatedAt: at(2)},
+		{RepoID: idOf(topo, "npm-b"), ArrivedBy: "upload", CreatedAt: at(3)},
 	}
 	got := map[string]Arrival{}
 	dates := map[string]time.Time{}
@@ -186,9 +186,9 @@ func TestR_STOR_041_EachHolderNamesTheRowsWhoseMarksAreItsOwn(t *testing.T) {
 		return pgtype.Timestamptz{Time: time.Date(2026, 12, d, 9, 0, 0, 0, time.UTC), Valid: true}
 	}
 	rows := []q.PackageViewVersionsRow{
-		{VersionID: 7, RepoID: idOf(topo, "npm-remote"), RepoClass: "remote", CreatedAt: day(1)},
-		{VersionID: 8, RepoID: idOf(topo, "npm-a"), RepoClass: "local", CreatedAt: day(2)},
-		{VersionID: 9, RepoID: idOf(topo, "npm-a"), RepoClass: "local", CreatedAt: day(3)},
+		{VersionID: 7, RepoID: idOf(topo, "npm-remote"), ArrivedBy: "fetch", CreatedAt: day(1)},
+		{VersionID: 8, RepoID: idOf(topo, "npm-a"), ArrivedBy: "upload", CreatedAt: day(2)},
+		{VersionID: 9, RepoID: idOf(topo, "npm-a"), ArrivedBy: "upload", CreatedAt: day(3)},
 	}
 	got := map[string][]int64{}
 	for _, e := range holderEntries(sc, rows) {

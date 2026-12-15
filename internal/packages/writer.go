@@ -61,6 +61,11 @@ func WithRaised(fn Raised) Option { return func(w *Writer) { w.raised = fn } }
 // (formats.FetchDocument, OCI). The list by content groups versions by it (api-and-ui.md Q-API-432, ADR-280).
 func WithDocuments() Option { return func(w *Writer) { w.documents = true } }
 
+// Copying makes the writer a copy's: a version it inserts arrived in its repository by a copy, a promotion or a move
+// (package_versions.arrived_by copy, storage.md Q-STOR-810). Any other writer's version is a fetch in a remote repository and an
+// upload in a local one.
+func Copying() Option { return func(w *Writer) { w.copying = true } }
+
 // Writer writes the package rows inside one transaction. Writers made for the same
 // transaction share the record of which revisions were raised, so a revision is
 // raised once per package per transaction however many writers (a hook of the
@@ -72,6 +77,8 @@ type Writer struct {
 	raised Raised
 	// documents says that a version names its lead item's content (WithDocuments).
 	documents bool
+	// copying says that the writer is a copy's (Copying).
+	copying bool
 }
 
 // NewWriter binds a writer to tx. propertyPrefix is the namespace SetProperties
@@ -207,6 +214,7 @@ func (w *Writer) InsertVersion(ctx context.Context, pkg Ref, v NewVersion) (int6
 	ids, err := w.qs.InsertPackageVersion(ctx, q.InsertPackageVersionParams{
 		PackageID: pkg.ID, Version: v.Version, DisplayVersion: v.DisplayVersion, LeadItemID: v.LeadItem,
 		Attributes: attrs, CreatedBy: v.CreatedBy, SortKey: v.SortKey, Prerelease: v.Prerelease, Document: w.documents,
+		Copied: w.copying,
 	})
 	if err != nil {
 		return 0, err

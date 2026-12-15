@@ -325,8 +325,8 @@ type RepositoryEntry struct {
 	VersionIDs []int64
 }
 
-// Arrival is how a version came to be in a repository (Q-STOR-797): an upload to a local repository (a push, a publish), a copy from a
-// remote into a local repository, or a remote's fetch from its upstream.
+// Arrival is how a version came to be in a repository, stored on its row (storage.md Q-STOR-797, Q-STOR-810): an upload to a local
+// repository (a push, a publish), a copy, a promotion or a move into a local repository, or a remote's fetch from its upstream.
 type Arrival string
 
 // The arrivals of a version.

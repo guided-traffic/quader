@@ -343,12 +343,10 @@ SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_c
 -- The visible rows of the given packages (by id) and versions, one per version per repository, with the repository, the size of the
 -- version's files (when asked), the downloads that are fetches of the version by its format's rule and when the latest of them was
 -- (R-API-029, R-API-079). The caller names the versions of one page or one version, so the per-row subplans run for those rows alone
--- (Q-API-417); versions empty names every version, which no caller asks. The caller groups the rows per version. copied says that a
--- local repository's version arrived by a copy from a remote: its lead item kept the upstream address the copy took along, which no
--- upload writes (Q-STOR-797); one probe of the lead item by its key.
+-- (Q-API-417); versions empty names every version, which no caller asks. The caller groups the rows per version. arrived_by is how the
+-- version came to the repository, as its row stores it (storage.md Q-STOR-797).
 SELECT pv.id AS version_id, r.format, p.name, p.display_name, pv.version, pv.created_at,
-       r.id AS repo_id, r.class AS repo_class,
-       (r.class = 'local' AND EXISTS (SELECT 1 FROM items l WHERE l.id = pv.lead_item_id AND l.upstream_url IS NOT NULL))::boolean AS copied,
+       r.id AS repo_id, pv.arrived_by,
        CASE WHEN sqlc.arg(with_size)::boolean
             THEN COALESCE((SELECT sum(i.size) FROM items i WHERE i.version_id = pv.id AND i.kind = 'file' AND i.trashed_at IS NULL), 0)
             ELSE 0 END::bigint AS size_bytes,

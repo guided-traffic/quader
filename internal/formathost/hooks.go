@@ -38,10 +38,15 @@ func (d Deps) writerForEvent(tx meta.Tx, repo formats.RepoRef, format string) (f
 	return d.newWriter(tx, nil, &repo, format)
 }
 
+// writerForCopy is writerForEvent's writer for a copy's target: the versions it inserts arrived by a copy (storage.md Q-STOR-810).
+func (d Deps) writerForCopy(tx meta.Tx, repo formats.RepoRef, format string) (formats.PackageWriter, error) {
+	return d.newWriter(tx, nil, &repo, format, packages.Copying())
+}
+
 // newWriter builds the writer. The writer may write properties below the format's
 // PropertyPrefix only, notifies the areas the format declared, and attaches the
 // signal of a package it raised (Q-ARCH-259).
-func (d Deps) newWriter(tx meta.Tx, rq *formats.Request, bound *formats.RepoRef, format string) (formats.PackageWriter, error) {
+func (d Deps) newWriter(tx meta.Tx, rq *formats.Request, bound *formats.RepoRef, format string, extra ...packages.Option) (formats.PackageWriter, error) {
 	var desc formats.Descriptor
 	order := orderOf(nil)
 	if f, ok := d.lookup(format); ok {
@@ -53,7 +58,7 @@ func (d Deps) newWriter(tx meta.Tx, rq *formats.Request, bound *formats.RepoRef,
 		// A version of the format names its document's content: the list by content groups by it (api-and-ui.md Q-API-432, ADR-280).
 		opts = append(opts, packages.WithDocuments())
 	}
-	pw, err := packages.NewWriter(tx, desc.PropertyPrefix, opts...)
+	pw, err := packages.NewWriter(tx, desc.PropertyPrefix, append(opts, extra...)...)
 	if err != nil {
 		return nil, err
 	}

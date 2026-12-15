@@ -1831,12 +1831,14 @@ remain as their owners define them.)
   UI offers no install command and no download through such a repository
   ([Q-UI-965](#q-ui-965--a-disabled-repository-offers-no-download-address-or-command-and-says-why-once)). `badge` says whether the
   repository's status badges answer the version's state (R-API-087).
-- `arrivedBy` says how the version came to a repository: `upload` (pushed or published there), `copy` (copied there from a remote's
-  stored copy) or `fetch` (a remote fetched it from its upstream), derived from the version's lead item and the repository's class
-  ([storage.md](storage.md) [Q-STOR-797](storage.md#q-stor-797--how-a-version-arrived-is-read-from-the-repositorys-class-and-the-lead-items-upstream-address)).
+- `arrivedBy` says how the version came to a repository: `upload` (pushed or published there), `copy` (copied, promoted or moved there
+  from another repository) or `fetch` (a remote fetched it from its upstream), as the version's row stores it when it is written
+  ([storage.md](storage.md) [Q-STOR-797](storage.md#q-stor-797--how-a-version-arrived-is-stored-on-its-row-when-the-version-is-written),
+  [Q-STOR-810](storage.md#q-stor-810--a-copy-a-promotion-and-a-move-store-the-arrival-copy-a-restore-keeps-the-one-the-row-had)).
   Each entry of `repositories` carries it, a virtual repository its oldest member's; the details carry the one of the repository that
   holds the version longest, and a list entry the one of its `publishedAt`'s row. Built: `arrivalOf` and `holderEntries` of
-  [view/service.go](../../internal/packages/view/service.go), unit `TestR_API_029_EachHolderSaysHowTheVersionArrivedThere`.
+  [view/service.go](../../internal/packages/view/service.go), unit `TestR_API_029_EachHolderSaysHowTheVersionArrivedThere`, integration
+  `TestR_API_029_AVersionCopiedOrMovedBetweenLocalRepositoriesReadsCopied` (area `packages`).
 - The `versions` list entries hold `version`, `prerelease`, `publishedAt`, `arrivedBy`, `sizeBytes`, `sizePartial` (R-API-080), `repositories`
   (the qualified names `<projectKey>/<repoKey>` of the repositories the caller may read), `downloadCount` and `lastDownloadedAt`
   (R-API-065); with `include=digest` also
@@ -41504,8 +41506,8 @@ Stage: `arrivedLabel` (Q-UI-1314). Subject: an image a local and a remote reposi
 different classes. The word is one per screen: Pushed where any holder is local, Fetched where all are remote, read from the version (its
 page) or from the package's newest version (its table). A row of an image only a remote holds, in a table whose newest version a local
 repository holds, reads Pushed. **Closed on 2026-12-14** by [Q-UI-2140](#q-ui-2140--an-images-date-says-how-each-row-came-to-its-repository-and-mixed-rows-are-headed-stored):
-each row reads how it came to its repository (Pushed, Copied, Fetched), from `arrivedBy`. What remains: a copy between two local
-repositories reads Pushed ([storage.md](storage.md) [H-3680](storage.md#h-3680--a-version-copied-from-a-local-repository-reads-as-uploaded)).
+each row reads how it came to its repository (Pushed, Copied, Fetched), from `arrivedBy`, which the version's row stores
+([storage.md](storage.md) Q-STOR-797): a copy between two local repositories reads Copied as well.
 
 ### H-2143 · A version's changelog is announced from one holder
 
