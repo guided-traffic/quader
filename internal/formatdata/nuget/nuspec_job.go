@@ -146,8 +146,7 @@ func (x *NuspecExtractor) extract(ctx context.Context, versionID int64, bound *r
 		return NuspecResult{}, ctx.Err() // the request's budget ran out, not the package
 	}
 	if nupkg.IsRefusal(err) {
-		x.log(ctx).Warn("the .nupkg of a copied NuGet version no longer reads; it stays without a .nuspec",
-			"repo", qname.Repo{Project: t.ProjectKey, Key: t.RepositoryKey}.String(), "package", t.LowerID, "version", t.LowerVersion, "error", err)
+		x.unreadable(ctx, t, err, bound != nil)
 		return NuspecResult{State: NuspecUnreadable}, nil
 	}
 	if err != nil {
@@ -212,6 +211,19 @@ func (x *NuspecExtractor) store(ctx context.Context, st NuspecItemStore, t q.NuG
 		return NuspecResult{}, err
 	}
 	return NuspecResult{State: NuspecStored}, nil
+}
+
+// unreadable logs a .nupkg the reader refuses. The job, which decides the version stays without a .nuspec, warns; the request leaves the
+// version to the queued job and logs it at debug with its own logger, so that one package warns once (Q-NUGET-193).
+func (x *NuspecExtractor) unreadable(ctx context.Context, t q.NuGetNuspecTargetRow, err error, inRequest bool) {
+	attrs := []any{
+		"repo", qname.Repo{Project: t.ProjectKey, Key: t.RepositoryKey}.String(), "package", t.LowerID, "version", t.LowerVersion, "error", err,
+	}
+	if inRequest {
+		observability.LoggerFrom(ctx).Debug("nuget: the .nupkg of a copied version does not read in the request; the queued job decides", attrs...)
+		return
+	}
+	x.log(ctx).Warn("the .nupkg of a copied NuGet version no longer reads; it stays without a .nuspec", attrs...)
 }
 
 func (x *NuspecExtractor) log(ctx context.Context) *slog.Logger {

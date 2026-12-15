@@ -6684,8 +6684,9 @@ copy's transaction, as the symbol indexing does (Q-NUGET-11), and as an Ansible 
 
 - **The extraction:** ranged reads of the stored `.nupkg` (the central directory, then the `.nuspec` entry) within the push's reader
   limits, committed as the push's item `{id}/{version}/{id}.nuspec`, which the format's hook links to the version. The write is the
-  system's (`system:nuget-nuspec-extract` in the audit), in the request as in the job; a version that left, a path a write took meanwhile
-  and a `.nuspec` held already end it without a write; a `.nupkg` that no longer reads leaves the version without one, logged.
+  system's (`system:nuget-nuspec-extract` in the audit), in the request as in the job, not the copy's caller, whom `package.published`
+  names already; a version that left, a path a write took meanwhile and a `.nuspec` held already end it without a write; a `.nupkg` that
+  no longer reads leaves the version without one, and only the job warns of it (the request logs it at debug and leaves it to the job).
 - **The bound:** the versions in the order the copy brought them, until four have read their package, a read would pass 32 MiB of the
   packages together, or five seconds have passed. A version that left or holds its `.nuspec` reads nothing and does not count. The bound
   counts the bytes read, not the package's size: a large package whose directory and `.nuspec` are small is done in the request. The
@@ -6717,7 +6718,8 @@ sequenceDiagram
 [wire_nuget_symbols.go](../../../internal/app/wire_nuget_symbols.go). Tests:
 `TestR_NUGET_005_AVersionCopiedWithoutItsNuspecGetsItFromItsPackage`,
 `TestR_NUGET_005_TheCopysRequestExtractsAtMostFourNuspecsWithin32MiB`,
-`TestR_NUGET_005_ACopyQueuesTheExtractionBehindItsOwnAndTakesBackARolledBackUnit` (unit, microseconds to milliseconds),
+`TestR_NUGET_005_ACopyQueuesTheExtractionBehindItsOwnAndTakesBackARolledBackUnit`,
+`TestR_NUGET_005_AnUnreadablePackageWarnsOnceFromTheJob` (unit, microseconds to milliseconds),
 `TestR_NUGET_005_AVersionCopiedFromARemoteHasItsNuspecWhenTheCopyAnswers` (`nuget`, 3.3 s, a web and an api replica, no worker; 4.6 s with
 the worker it needed before).
 

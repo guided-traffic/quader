@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 type fakeTx struct{ meta.TxState }
@@ -120,5 +123,46 @@ func TestR_NUGET_005_ACopyQueuesTheExtractionBehindItsOwnAndTakesBackARolledBack
 	}
 	if len(q.specs) != 1 || q.specs[0].Delay != 0 || notedNuspecs(tx) != nil {
 		t.Errorf("without an extractor: queued %+v, noted %v; want the job at once and nothing noted", q.specs, notedNuspecs(tx))
+	}
+}
+
+// levels records the level of every record a logger writes.
+type levels struct{ got []slog.Level }
+
+func (l *levels) Enabled(context.Context, slog.Level) bool { return true }
+func (l *levels) Handle(_ context.Context, r slog.Record) error {
+	l.got = append(l.got, r.Level)
+	return nil
+}
+func (l *levels) WithAttrs([]slog.Attr) slog.Handler { return l }
+func (l *levels) WithGroup(string) slog.Handler      { return l }
+
+func (l *levels) warnings() int {
+	n := 0
+	for _, lv := range l.got {
+		if lv >= slog.LevelWarn {
+			n++
+		}
+	}
+	return n
+}
+
+// TestR_NUGET_005_AnUnreadablePackageWarnsOnceFromTheJob: a copied .nupkg the reader refuses is warned of by the job, which decides the
+// version stays without a .nuspec; the request's extraction leaves it to that job and writes no warning, to the job's logger or to its
+// own, so that one package warns once (Q-NUGET-193). Unit, microseconds.
+func TestR_NUGET_005_AnUnreadablePackageWarnsOnceFromTheJob(t *testing.T) {
+	job, request := &levels{}, &levels{}
+	x := &NuspecExtractor{Log: slog.New(job)}
+	ctx := observability.ContextWithLogger(context.Background(), slog.New(request))
+	row := q.NuGetNuspecTargetRow{ProjectKey: "it", RepositoryKey: "local", LowerID: "acme.widgets", LowerVersion: "1.0.0"}
+	refused := errors.New("the content is not a ZIP archive")
+
+	x.unreadable(ctx, row, refused, true)
+	if job.warnings() != 0 || request.warnings() != 0 || len(request.got) != 1 {
+		t.Errorf("the request: job logger %v, request logger %v; want one record below warn on the request's logger", job.got, request.got)
+	}
+	x.unreadable(ctx, row, refused, false)
+	if job.warnings() != 1 || request.warnings() != 0 {
+		t.Errorf("the job: job logger %v, request logger %v; want one warning on the job's logger", job.got, request.got)
 	}
 }
