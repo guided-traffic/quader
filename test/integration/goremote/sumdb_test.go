@@ -5,6 +5,8 @@ package goremote
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"strconv"
 	"strings"
@@ -131,10 +133,13 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	})
 
 	t.Run("a database set later, with require, looks the stored versions up again", func(t *testing.T) {
+		stored := map[string][]byte{}
 		for _, m := range []string{gostub.Summed, gostub.Lie, gostub.Unsummed} {
-			if a := e.get("go-sum-later", zip(m, "v1.0.0")); a.Status != http.StatusOK {
+			a := e.get("go-sum-later", zip(m, "v1.0.0"))
+			if a.Status != http.StatusOK {
 				t.Fatalf("%s without a database: %d %q", m, a.Status, a.Body)
 			}
+			stored[m] = a.Body
 			if got := e.record("go-sum-later", m, "v1.0.0"); got != "notChecked  " {
 				t.Fatalf("%s without a database is recorded %q, want notChecked", m, got)
 			}
@@ -155,6 +160,16 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 		want(t, e.get("go-sum-later", zip(gostub.Lie, "v1.0.0")), http.StatusBadGateway, "upstream_integrity_mismatch")
 		if got := e.record("go-sum-later", gostub.Lie, "v1.0.0"); got != "notChecked  " {
 			t.Errorf("a stored version the database contradicts is recorded %q, want its record kept", got)
+		}
+		// The refusal writes the security event of a contradicted fill, with the stored bytes' SHA-256, after the answer: it is awaited.
+		lie, sum := zip(gostub.Lie, "v1.0.0"), sha256.Sum256(stored[gostub.Lie])
+		deadline := time.Now().Add(15 * time.Second)
+		for e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'proxy.integrity_mismatch' AND repository = $1 AND path = $2
+			AND details->>'computedSha256' = $3`, project+"/go-sum-later", lie, hex.EncodeToString(sum[:])) < 1 {
+			if time.Now().After(deadline) {
+				t.Fatal("no security event with the stored bytes' SHA-256 for the refused stored zip within 15 s")
+			}
+			time.Sleep(50 * time.Millisecond)
 		}
 		want(t, e.get("go-sum-later", zip(gostub.Unsummed, "v1.0.0")), http.StatusBadGateway, "upstream_digest_missing")
 		if got := e.record("go-sum-later", gostub.Unsummed, "v1.0.0"); got != "notInDatabase  " {

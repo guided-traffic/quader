@@ -663,6 +663,11 @@ type RemoteFetcher interface {
 	// decides on that member, with step 9a of the probe's caller (Q-REPO-367). A handler that answered from one member's own handler (a
 	// request derived through [Request.Member]) calls it with that request, which is the same.
 	Probed(ctx context.Context, rq *Request, p Probe)
+	// IntegrityMismatch records that the stored artifact at p is not what the format knows of it (a Go version's stored file that its
+	// checksum database contradicts, Q-GO-45): the security event proxy.integrity_mismatch with the path and the stored bytes' SHA-256
+	// (sha256), and the mismatch of the integrity metric, as a fill the format refuses for that reason records them (R-REPO-041). The
+	// format refuses the request itself; the call never fails and changes no answer.
+	IntegrityMismatch(ctx context.Context, rq *Request, p Path, sha256 []byte)
 }
 
 // Query is one Volatile request a format passes through to an upstream: a package search.

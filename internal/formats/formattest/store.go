@@ -1177,6 +1177,8 @@ type MemRemote struct {
 	// remembered: a document without content whose status is Negative. Without it the miss is errs.UpstreamMissing, the engine's 404 of
 	// a file. Check 30 asks both.
 	NegativeMisses bool
+	// Mismatches are the integrity mismatches of stored artifacts the format told the fake of (IntegrityMismatch), in order.
+	Mismatches []MemMismatch
 
 	note  func([]byte)
 	asked []string
@@ -1219,6 +1221,27 @@ func (m *MemRemote) ProbesSeen() []formats.Probe {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return append([]formats.Probe(nil), m.Probes...)
+}
+
+// MemMismatch is one integrity mismatch of a stored artifact a format told a [MemRemote] of: the artifact's path and the SHA-256 of
+// its stored bytes.
+type MemMismatch struct {
+	Path   string
+	SHA256 []byte
+}
+
+// IntegrityMismatch records the mismatch: the fake writes no security event.
+func (m *MemRemote) IntegrityMismatch(_ context.Context, _ *formats.Request, p formats.Path, sha256 []byte) {
+	m.mu.Lock()
+	m.Mismatches = append(m.Mismatches, MemMismatch{Path: p.Path, SHA256: append([]byte(nil), sha256...)})
+	m.mu.Unlock()
+}
+
+// MismatchesSeen returns a copy of the integrity mismatches recorded so far.
+func (m *MemRemote) MismatchesSeen() []MemMismatch {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]MemMismatch(nil), m.Mismatches...)
 }
 
 var _ formats.RemoteFetcher = (*MemRemote)(nil)

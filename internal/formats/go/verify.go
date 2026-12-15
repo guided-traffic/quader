@@ -89,11 +89,12 @@ type sumGate struct {
 	file coord
 	now  time.Time
 	// record reads the version's record; stored reports whether the file is stored and its h1: hash; lookup asks the database; put
-	// records what it answered.
-	record func() (rows.SumRecord, bool, error)
-	stored func() (hash string, ok bool, err error)
-	lookup func() (rows.SumRecord, error)
-	put    func(rows.SumRecord) error
+	// records what it answered; contradicted writes the security event of a stored file the database contradicts.
+	record       func() (rows.SumRecord, bool, error)
+	stored       func() (hash string, ok bool, err error)
+	lookup       func() (rows.SumRecord, error)
+	put          func(rows.SumRecord) error
+	contradicted func()
 }
 
 // decide runs the gate (R-GO-012). Under require a remote without a database refuses every module but a private one. A record that
@@ -126,7 +127,8 @@ func (g sumGate) decide() error {
 // lookUp asks the database for a version whose record does not stand, stored or not (Q-GO-45), and records what it answers: the log's
 // lines or the database's absence, which require refuses. A stored file whose h1: hash the database contradicts is refused and nothing
 // is recorded, so that every fetch of it asks again. A failure records nothing: it refuses a file that is not stored and leaves a stored
-// one served, as the plan of its fill admitted it.
+// one served, as the plan of its fill admitted it. A contradicted file writes the security event a fill the database contradicts writes
+// (R-REPO-041).
 func (g sumGate) lookUp() error {
 	have, stored, err := g.stored()
 	if err != nil {
@@ -146,6 +148,7 @@ func (g sumGate) lookUp() error {
 		return err
 	}
 	if want := g.file.hashIn(rec); stored && rec.State == rows.SumVerified && want != have {
+		g.contradicted()
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The stored "+g.file.what()+" of "+g.file.module+" "+
 			g.file.version+" has the hash "+have+", not "+want+" that the checksum database "+rec.Database+" announces; it is not served.")
 	}
@@ -181,44 +184,50 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 		return formats.Digests{}, err
 	}
 	repoID := rq.RepoRef().ID
+	var sha256 []byte // the stored item's, for the security event
 	g := sumGate{
 		plan: pl, file: c, now: time.Now(),
 		record: func() (rows.SumRecord, bool, error) { return st.SumRecord(ctx, repoID, c.module, c.version) },
-		stored: func() (string, bool, error) { return storedHash(ctx, h, rq, st, repoID, c, p) },
-		lookup: func() (rows.SumRecord, error) { return lookup(ctx, rq, st, pl.db, c.module, c.version) },
-		put:    func(r rows.SumRecord) error { return st.PutSumRecord(ctx, nil, repoID, c.module, c.version, r) },
+		stored: func() (hash string, ok bool, err error) {
+			hash, sha256, ok, err = storedHash(ctx, h, rq, st, repoID, c, p)
+			return hash, ok, err
+		},
+		lookup:       func() (rows.SumRecord, error) { return lookup(ctx, rq, st, pl.db, c.module, c.version) },
+		put:          func(r rows.SumRecord) error { return st.PutSumRecord(ctx, nil, repoID, c.module, c.version, r) },
+		contradicted: func() { h.Remote().IntegrityMismatch(ctx, rq, p, sha256) },
 	}
 	return formats.Digests{}, g.decide()
 }
 
 // storedHash is the h1: hash of the file at p where the remote stores it: a zip's from the version's row, which the zip's fill wrote from
-// the same bytes, a .mod's from its bytes (at most 16 MiB). ok is false when the file is not stored.
-func storedHash(ctx context.Context, h formats.Host, rq *formats.Request, st Store, repoID int64, c coord, p formats.Path) (string, bool, error) {
+// the same bytes, a .mod's from its bytes (at most 16 MiB). sha256 is the stored item's SHA-256; ok is false when the file is not stored.
+func storedHash(ctx context.Context, h formats.Host, rq *formats.Request, st Store, repoID int64, c coord, p formats.Path) (hash string, sha256 []byte, ok bool, err error) {
 	it, ok, err := h.Remote().Cached(ctx, rq, p)
 	if err != nil || !ok {
-		return "", false, err
+		return "", nil, false, err
 	}
+	sha256 = it.Digests.SHA256
 	if c.kind == kindZip {
 		row, held, err := st.Version(ctx, nil, repoID, c.module, c.version)
 		if err != nil {
-			return "", false, err
+			return "", nil, false, err
 		}
 		if !held || row.ZipHash == "" {
-			return "", false, errs.E(errs.Internal, errs.CodeInternal, "go: the stored zip of "+c.module+" "+c.version+" has no version row")
+			return "", nil, false, errs.E(errs.Internal, errs.CodeInternal, "go: the stored zip of "+c.module+" "+c.version+" has no version row")
 		}
-		return row.ZipHash, true, nil
+		return row.ZipHash, sha256, true, nil
 	}
 	r, err := h.Items().Open(ctx, it)
 	if err != nil {
-		return "", false, err
+		return "", nil, false, err
 	}
 	defer r.Close()
 	data, err := io.ReadAll(io.LimitReader(r, gomodfile.MaxBytes+1))
 	if err != nil {
-		return "", false, err
+		return "", nil, false, err
 	}
 	sum, err := gomodfile.Hash(data)
-	return sum, err == nil, err
+	return sum, sha256, err == nil, err
 }
 
 // checkRecorded compares the h1: hash of a fetched .zip or .mod with what the remote recorded of the version (R-GO-012): a verified line

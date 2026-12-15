@@ -3247,7 +3247,11 @@ returns a `QueryResult` (the upstream's answer as received, shared with the cach
 answered from a metadata entry, that entry and its digest) once a format answered one of the probes its `Descriptor.Probes` declares;
 it never fails or delays the answer, and the host decides afterwards whether the background download starts
 ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065, ADR-207). A format calls it on a virtual repository as on a
-remote one; the host then decides on the member that serves the probe's content (Q-REPO-367). `ProbeFiles` is the content of a probe whose files are
+remote one; the host then decides on the member that serves the probe's content (Q-REPO-367). `RemoteFetcher.IntegrityMismatch` takes
+the path of a stored artifact the format refuses because its bytes are not those the format knows of it, and the SHA-256 of the stored
+bytes; the engine writes the security event `proxy.integrity_mismatch` and counts the mismatch, as for a fill the format refused, and the
+call never fails or changes the answer ([ADR-636](../decisions.md#adr-636--a-format-records-the-integrity-mismatch-of-a-stored-artifact-through-its-remote-fetcher),
+formats/go.md Q-GO-45). `ProbeFiles` is the content of a probe whose files are
 all of it, which `ProbeContent` returns for the formats whose version is one file, and `MaxProbeFiles` (1,000) bounds the files of one
 background download.
 `VirtualAdapter.Merge` returns a `MergeResult`: the merged document and, as `LeftOutMember`s, the remote members it left out because
@@ -3500,7 +3504,7 @@ type Host interface {
 	Ingest() Ingestor            // upload pipeline of storage.md: admission, spool, digests, commit; Commit takes the request's other files as Companions, in one transaction (Q-ARCH-228)
 	Items() ItemStore            // repository paths <-> blobs, Range and conditional reads (storage.md); RecordDownload counts a document the format answered itself (R-STOR-015, ADR-205); Check decides the checks of an item's download without serving it (signatures.md Q-SIG-241, ADR-256); OpenRange reads a range of a stored item for bytes the format writes itself (formats/huggingface.md R-HF-034, ADR-535)
 	Packages() PackageStore      // package and version rows behind the package view (FMT-007)
-	Remote() RemoteFetcher       // remote engine (repositories-and-proxy.md); Exchange sends one request through a remote's upstream client outside the cache (Q-NPM-62); Query passes a Volatile request through with a registered per-replica cache (Q-ARCH-270); Gate runs the artifact gate without fetching (Q-ARCH-272)
+	Remote() RemoteFetcher       // remote engine (repositories-and-proxy.md); Exchange sends one request through a remote's upstream client outside the cache (Q-NPM-62); Query passes a Volatile request through with a registered per-replica cache (Q-ARCH-270); Gate runs the artifact gate without fetching (Q-ARCH-272); IntegrityMismatch writes the security event of a stored artifact the format refuses (ADR-636)
 	Resolver() Resolver          // virtual resolution (repositories-and-proxy.md); Plan, KeepsAway and ReadScope serve a format that fans a request out over the members (Q-ARCH-271); Check decides the checks of the first stored hit without serving it (Q-SIG-241, ADR-256)
 	Links(rq *Request) LinkBuilder // absolute URLs on the response base URL of rq's endpoint and host (R-ARCH-006)
 	Renditions() RenditionCache  // rendered documents (R-ARCH-012), keyed by a struct the core hashes

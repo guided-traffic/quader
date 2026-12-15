@@ -127,7 +127,7 @@ func gate(t *testing.T, h *formattest.Host, module, v string) error {
 // TestR_GO_012_TheChecksumDatabasesPolicies: the decision of BeforeArtifact for a version's file over the policies, the records and the
 // answers of the database, without one (R-GO-012, R-REPO-041), and when a record no longer stands for the plan (Q-GO-45): a record of
 // another database, a notChecked one under a plan that looks up and an absence past its period are looked up again, the stored file
-// included; a stored file the database contradicts is refused and keeps its record.
+// included; a stored file the database contradicts is refused, keeps its record and writes the security event.
 func TestR_GO_012_TheChecksumDatabasesPolicies(t *testing.T) {
 	db, _, _ := databaseOf(settings{Database: "sum.golang.org"})
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
@@ -150,6 +150,7 @@ func TestR_GO_012_TheChecksumDatabasesPolicies(t *testing.T) {
 		code    string // "" admits the file
 		lookups int
 		put     string
+		events  int // the security events of a contradicted stored file
 	}{
 		{name: "ignore looks nothing up", plan: sumPlan{policy: repository.ChecksumIgnore, db: db, hasDB: true}},
 		{name: "pass-through looks nothing up", plan: sumPlan{policy: repository.ChecksumPassThrough, db: db, hasDB: true}},
@@ -206,7 +207,7 @@ func TestR_GO_012_TheChecksumDatabasesPolicies(t *testing.T) {
 		},
 		{
 			name: "a stored file the database contradicts is refused and keeps its record", plan: check(repository.ChecksumVerifyIfAvailable),
-			record: &unchecked, stored: "h1:other", answer: verified, lookups: 1, code: errs.CodeUpstreamIntegrityMismatch,
+			record: &unchecked, stored: "h1:other", answer: verified, lookups: 1, code: errs.CodeUpstreamIntegrityMismatch, events: 1,
 		},
 		{
 			name: "a stored file stays served while the database cannot answer", plan: check(repository.ChecksumRequire),
@@ -214,7 +215,7 @@ func TestR_GO_012_TheChecksumDatabasesPolicies(t *testing.T) {
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			var lookups int
+			var lookups, events int
 			var put string
 			g := sumGate{
 				plan: c.plan, file: coord{module: "git.example.com/acme/lib", version: "v1.0.0", kind: kindZip}, now: now,
@@ -224,16 +225,17 @@ func TestR_GO_012_TheChecksumDatabasesPolicies(t *testing.T) {
 					}
 					return *c.record, true, nil
 				},
-				stored: func() (string, bool, error) { return c.stored, c.stored != "", nil },
-				lookup: func() (rows.SumRecord, error) { lookups++; return c.answer, c.err },
-				put:    func(r rows.SumRecord) error { put = r.State; return nil },
+				stored:       func() (string, bool, error) { return c.stored, c.stored != "", nil },
+				lookup:       func() (rows.SumRecord, error) { lookups++; return c.answer, c.err },
+				put:          func(r rows.SumRecord) error { put = r.State; return nil },
+				contradicted: func() { events++ },
 			}
 			err := g.decide()
 			if code := codeOf(err); code != c.code {
 				t.Errorf("the decision is %v, want the code %q", err, c.code)
 			}
-			if lookups != c.lookups || put != c.put {
-				t.Errorf("%d lookups and the record %q, want %d and %q", lookups, put, c.lookups, c.put)
+			if lookups != c.lookups || put != c.put || events != c.events {
+				t.Errorf("%d lookups, the record %q and %d events, want %d, %q and %d", lookups, put, events, c.lookups, c.put, c.events)
 			}
 		})
 	}
@@ -373,6 +375,49 @@ func TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder(t *testing.T) {
 	}
 	if r, _, _ := tw.SumRecord(t.Context(), 1, lib, "v1.5.0"); r.State != rows.SumVerified {
 		t.Errorf("a version the log learned is recorded %+v, want verified", r)
+	}
+}
+
+// storedRemote is a remote whose cache holds every file it is asked for, an item with the SHA-256 sha256.
+type storedRemote struct {
+	*formattest.MemRemote
+	sha256 []byte
+}
+
+func (r storedRemote) Cached(context.Context, *formats.Request, formats.Path) (formats.Item, bool, error) {
+	return formats.Item{Digests: formats.Digests{SHA256: r.sha256}}, true, nil
+}
+
+// TestR_GO_012_AStoredFileTheDatabaseContradictsWritesTheSecurityEvent: a stored zip whose h1: hash the log contradicts, looked up once
+// the remote names a database, is refused and asks the host for the security event a contradicted fill writes, with its path and the
+// stored item's SHA-256 (R-GO-012, R-REPO-041, Q-GO-45); nothing is recorded. A fake log, one version row; well under 0.1 s.
+func TestR_GO_012_AStoredFileTheDatabaseContradictsWritesTheSecurityEvent(t *testing.T) {
+	const lib = "git.example.com/acme/lib"
+	l := newFakeLog(t)
+	l.hold(lib, "v1.0.0", "h1:"+strings.Repeat("A", 43)+"=", "h1:"+strings.Repeat("B", 43)+"=")
+	mem := &formattest.MemRemote{Queries: l.query}
+	sum := []byte{0xde, 0xad, 0xbe, 0xef}
+	o := hostOptions()
+	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, storedRemote{MemRemote: mem, sha256: sum}
+	o.Document = map[string]any{
+		"go":        map[string]any{"checksumDatabase": l.vkey + " https://" + l.name + "/"},
+		"integrity": map[string]any{"checksumPolicy": repository.ChecksumVerifyIfAvailable},
+	}
+	h := formattest.NewHost(New(), o)
+	tw := twinOf(h)
+	stored := rows.Version{RepoID: 1, Module: lib, Folded: lib, Version: "v1.0.0", ZipHash: "h1:" + strings.Repeat("Z", 43) + "=", ModHash: "h1:mod"}
+	if err := tw.PutVersion(t.Context(), nil, stored); err != nil {
+		t.Fatal(err)
+	}
+	if err := gate(t, h, lib, "v1.0.0"); codeOf(err) != errs.CodeUpstreamIntegrityMismatch {
+		t.Fatalf("the contradicted stored zip: %v, want upstream_integrity_mismatch", err)
+	}
+	p, _ := ZipPath(lib, "v1.0.0")
+	if got := mem.MismatchesSeen(); len(got) != 1 || got[0].Path != p || !bytes.Equal(got[0].SHA256, sum) {
+		t.Errorf("the mismatches the host was told of: %+v, want one of %s with the stored item's SHA-256", got, p)
+	}
+	if r, ok, _ := tw.SumRecord(t.Context(), 1, lib, "v1.0.0"); ok {
+		t.Errorf("the contradicted version is recorded %+v, want no record", r)
 	}
 }
 

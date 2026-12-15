@@ -13861,6 +13861,34 @@ the same HTTP client problem.
 **Spec:** [formats/terraform.md](spec/formats/terraform.md) R-TF-017, Q-TF-105, Q-TF-106, Q-TF-107;
 [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-025; [security/terraform.md](security/terraform.md) H-3738.
 
+### ADR-636 · A format records the integrity mismatch of a stored artifact through its remote fetcher
+
+**Status:** Decided by the development agent on 2026-12-15 while building LO-89
+([Q-GO-45](spec/formats/go.md#q-go-45--a-record-stands-for-the-plan-it-was-taken-under-and-a-stored-version-is-looked-up-again)) — it
+stands until the owner objects. An addition to the frozen format contract: `ContractVersion` stays 25. Built: `RemoteFetcher.IntegrityMismatch`
+in [internal/formats/remote.go](../internal/formats/remote.go), [internal/formathost/remote.go](../internal/formathost/remote.go),
+`Engine.IntegrityMismatch` in [internal/proxy/artifact.go](../internal/proxy/artifact.go), the kit's `MemRemote`.
+
+**Context.** A Go remote looks a stored version up again when its checksum database or policy changed (Q-GO-45) and refuses a stored file
+whose `h1:` the database contradicts. The engine writes the security event `proxy.integrity_mismatch` for a fill the format refuses as
+`upstream_integrity_mismatch` (R-REPO-041), but a format's gate has no audit: the refusal of a stored file left no trace in the audit trail.
+
+**Decision.** `RemoteFetcher.IntegrityMismatch(ctx, rq, p, sha256)` records that the stored artifact at `p` is not what the format knows of
+it. The host builds the engine's request for it, as for every other call of the fetcher, and the engine writes the event of a refused fill:
+`proxy.integrity_mismatch` about the repository, with the caller as its actor, the path and the stored bytes' SHA-256 (`computedSha256`),
+and counts it in `quader_remote_integrity_failures_total` (reason `mismatch`). The format refuses the request itself; the call never fails.
+
+**Consequences.** A contradicted stored file and a contradicted fill leave the same event. A stored file the database contradicts keeps no
+record, so every fetch of it is refused and writes the event again, as every refetch of a contradicted fill does. Every implementation of
+`RemoteFetcher` gains the method; the stubs without an engine record nothing.
+
+**Alternatives considered.** A `Host.Audit` for formats: an open writer of any event, where the formats need one event the engine already
+defines. Mark the gate's error and let the host write the event when `BeforeArtifact` refuses: the gate runs on roads that are no fetch (a
+virtual's member, a mirror pass), and the error would have to carry the stored item's digest out of the format.
+
+**Spec:** [formats/go.md](spec/formats/go.md) R-GO-012, Q-GO-45; [architecture.md](spec/architecture.md) R-ARCH-009, R-ARCH-025;
+[repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-041.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16216,7 +16244,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-42](spec/formats/go.md#q-go-42--a-copy-carries-the-sources-verified-record-and-a-virtuals-relay-counts-it) | A copy carries the source's verified record, and a virtual's relay counts it | Decided by the development agent on 2026-12-14 | (b) The copy takes the source's `verified` record along (`GomodCopySumRecord`); the relay counts a local member's module as public when every live version it holds is proved by a record of the relayed database with its own hashes (`GomodHoldsUnverified`) | — |
 | [Q-GO-43](spec/formats/go.md#q-go-43--the-setup-names-the-checksum-database-at-the-repository) | The setup names the checksum database at the repository | Decided by the development agent on 2026-12-15 | (a) `go env -w GOSUMDB='sum.golang.org <repo>/sumdb/sum.golang.org'` for every class | — |
 | [Q-GO-44](spec/formats/go.md#q-go-44--supported-is-refused-with-403-never-404) | `supported` is refused with `403`, never `404` | Decided by the development agent on 2026-12-15 | (a) `403` `go_sumdb_not_relayed` with `Cache-Control: no-store`, the line naming `GOSUMDB` and `GONOSUMDB` | — |
-| [Q-GO-45](spec/formats/go.md#q-go-45--a-record-stands-for-the-plan-it-was-taken-under-and-a-stored-version-is-looked-up-again) | A record stands for the plan it was taken under, and a stored version is looked up again | Decided by the development agent on 2026-12-15 | (a) The gate reads a record against the remote's current plan: it stands when the remote's database gave it, an absence for `cache.notFoundTtlSeconds`; any other is looked up at the version's next fetch, stored or not, and the answer replaces it | — |
+| [Q-GO-45](spec/formats/go.md#q-go-45--a-record-stands-for-the-plan-it-was-taken-under-and-a-stored-version-is-looked-up-again) | A record stands for the plan it was taken under, and a stored version is looked up again | Decided by the development agent on 2026-12-15 | (a) The gate reads a record against the remote's current plan: it stands when the remote's database gave it, an absence for `cache.notFoundTtlSeconds`; any other is looked up at the version's next fetch, stored or not, and the answer replaces it | [ADR-636](#adr-636--a-format-records-the-integrity-mismatch-of-a-stored-artifact-through-its-remote-fetcher) |
 | [Q-GO-46](spec/formats/go.md#q-go-46--a-remotes-zip-streams-and-is-checked-whole-before-its-last-64-kib) | A remote's zip streams and is checked whole before its last 64 KiB | Decided by the development agent on 2026-12-15 | (a) `StreamsFill` for a zip; the hook reads the spooled whole before the withheld tail | — |
 
 </details>

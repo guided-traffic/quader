@@ -591,6 +591,7 @@ formats.RemoteFetcher: method EntryState(context.Context, *Request, Path) (Entry
 formats.RemoteFetcher: method Exchange(context.Context, *Request, Exchange) (*http.Response, error)
 formats.RemoteFetcher: method Gate(context.Context, *Request, Path) error
 formats.RemoteFetcher: method GateWith(context.Context, *Request, Path, ServeFacts) (ServeFacts, error)
+formats.RemoteFetcher: method IntegrityMismatch(context.Context, *Request, Path, []byte)
 formats.RemoteFetcher: method Metadata(context.Context, *Request, Path, string) (*RemoteDocument, error)
 formats.RemoteFetcher: method Probed(context.Context, *Request, Probe)
 formats.RemoteFetcher: method Query(context.Context, *Request, Query) (*QueryResult, error)

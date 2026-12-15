@@ -15,6 +15,10 @@ there. `Request.CacheView` is set by the dispatcher from `<key>~cache`, and `Hos
 transport failure is classified as a fetch's and an egress or TLS refusal is a security event, but no fetch slot is taken and the circuit is neither read
 nor moved, because the provider may be another host than the upstream (Q-NPM-62). An offline repository answers `proxy.ErrOffline` (`formats.ErrOffline`)
 and sends nothing; the upstream log record has no `flight_role`. npm: [npm.md](npm.md).
+`RemoteFetcher.IntegrityMismatch` records that a stored artifact is not what its format knows of it (a Go version's stored file its checksum
+database contradicts, Q-GO-45): `Engine.IntegrityMismatch` in [artifact.go](../../internal/proxy/artifact.go) writes `proxy.integrity_mismatch`
+with the path and the stored bytes' SHA-256 and counts the mismatch, the event `fillRefused` writes for a fill the format refused
+(R-REPO-041, ADR-636). The format refuses the request itself; the call never fails.
 
 Capabilities only some formats have are optional interfaces of the adapter, read off it once by `formats.Register` into `formats.RemoteCaps`
 (`formats.RemoteCapabilities(id)`), and adapted by `formathost` to `proxy.Adapter` (Q-ARCH-267, Q-ARCH-268):

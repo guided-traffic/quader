@@ -65,6 +65,9 @@ func (unsupportedRemote) GateWith(context.Context, *formats.Request, formats.Pat
 // Probed starts nothing: there is no remote engine.
 func (unsupportedRemote) Probed(context.Context, *formats.Request, formats.Probe) {}
 
+// IntegrityMismatch records nothing: there is no remote engine.
+func (unsupportedRemote) IntegrityMismatch(context.Context, *formats.Request, formats.Path, []byte) {}
+
 type unsupportedResolver struct{}
 
 // Resolved counts nothing: there is no virtual engine.

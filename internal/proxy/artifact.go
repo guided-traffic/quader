@@ -642,12 +642,19 @@ func (f *fetcher) fillRefused(ctx context.Context, err error, status int, sp *it
 	e, rq := f.e, f.rq
 	e.log.Warn("the format refused a fetched artifact", "repo", rq.Remote.Repo.Name, "path", rq.Path, "error", err)
 	if ee, ok := errs.As(err); ok && ee.Code == errs.CodeUpstreamIntegrityMismatch {
-		e.m.integrity.WithLabelValues(rq.Remote.Repo.Name.String(), "mismatch").Inc()
-		e.o.Audit.Record(ctx, e.event(rq, audit.EventProxyIntegrityMismatch, map[string]any{
-			"path": rq.Path, "computedSha256": hex.EncodeToString(sp.SHA256[:]),
-		}))
+		e.IntegrityMismatch(ctx, rq, sp.SHA256[:])
 	}
 	return flightResult{err: asUpstreamError(err), status: status}
+}
+
+// IntegrityMismatch writes the security event of an artifact whose bytes are not those its format knows of it, with the path and
+// the bytes' SHA-256, and counts the mismatch (R-REPO-041): a fill the format refused (fillRefused) and a stored artifact the format
+// found contradicted when it checked it again (formats.RemoteFetcher.IntegrityMismatch, Q-GO-45).
+func (e *Engine) IntegrityMismatch(ctx context.Context, rq Request, sha256 []byte) {
+	e.m.integrity.WithLabelValues(rq.Remote.Repo.Name.String(), "mismatch").Inc()
+	e.o.Audit.Record(ctx, e.event(rq, audit.EventProxyIntegrityMismatch, map[string]any{
+		"path": rq.Path, "computedSha256": hex.EncodeToString(sha256),
+	}))
 }
 
 // replay hands the spooled body to the leader's client: the artifact could not be stored

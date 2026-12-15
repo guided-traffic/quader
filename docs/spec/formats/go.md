@@ -510,7 +510,8 @@ Status: **Built** (GO-5): the settings ([settings.go](../../../internal/formats/
 ([formatdata/go/sumdb.go](../../../internal/formatdata/go/sumdb.go)), the stub's test database
 ([test/gostub/sumdb.go](../../../test/gostub/sumdb.go)); unit `TestR_GO_012_TheChecksumDatabasesPolicies`,
 `TestR_GO_012_ALookupProvesTheRecordAgainstTheLog`, `TestR_GO_012_ARefetchOfAnEvictedZipTakesOnlyItsBytes`,
-`TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes`, `TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder` (LO-89),
+`TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes`, `TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder`,
+`TestR_GO_012_AStoredFileTheDatabaseContradictsWritesTheSecurityEvent` (LO-89),
 `TestR_GO_012_AQueryOfABackgroundDownloadTakesTheDownloadsPopulateCheck` (`queryChecks` of
 [query.go](../../../internal/formathost/query.go)), integration
 `TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt`.
@@ -528,7 +529,7 @@ flowchart LR
   R -- "absent" --> A{"require?"}
   R -- "none, 'Not checked', another<br/>database, an older absence" --> L["lookup and tiles through the remote<br/>(x/mod sumdb.Client)"]
   L -- "found, proven" --> V["recorded 'verified'"] --> I
-  L -- "found, a stored file's h1: differs" --> X4["502 upstream_integrity_mismatch,<br/>the record kept"]
+  L -- "found, a stored file's h1: differs" --> X4["502 upstream_integrity_mismatch,<br/>security event, the record kept"]
   L -- "404 or 410" --> AR["recorded 'Not in the checksum database'"] --> A
   A -- "no" --> AB["stored or served"]
   A -- "yes" --> X1["502 upstream_digest_missing"]
@@ -553,9 +554,10 @@ flowchart LR
   ([Q-GO-45](#q-go-45--a-record-stands-for-the-plan-it-was-taken-under-and-a-stored-version-is-looked-up-again)): one the remote's
   database gave, `verified`, or `notInDatabase` for the remote's `cache.notFoundTtlSeconds` (`600`). A `notChecked` record under a plan
   that looks up, a record of another database and an older absence are looked up again at the version's next fetch, stored or not, and
-  the answer replaces the record. A stored file whose `h1:` the database contradicts is refused with `502 upstream_integrity_mismatch`
-  and keeps its record, so every fetch of it asks again (from the replica's cache of lookups for an hour); a lookup that fails leaves a
-  stored file served.
+  the answer replaces the record. A stored file whose `h1:` the database contradicts is refused with `502 upstream_integrity_mismatch`,
+  writes the security event `proxy.integrity_mismatch` with the stored bytes' SHA-256, as a contradicted fill does, and keeps its
+  record, so every fetch of it asks again (from the replica's cache of lookups for an hour); a lookup that fails leaves a stored file
+  served.
 - **`require` is the format's** (Q-GO-32): the engine leaves it to this check (`ChecksumFormatChecked`, R-REPO-041); a remote whose policy
   is `require` and that names no database refuses every module but a private one with `502 upstream_digest_missing`, and one that
   names a database refuses every version the database lacks, stored or not.
@@ -575,7 +577,7 @@ Acceptance criteria:
   `require` `502`; the database unreachable `502`; a path of `privatePaths` stored as `Not checked` with no lookup; a database note whose
   signature fails `502`; a zip of 96 KiB the database contradicts answers `200` and is cut before its last 64 KiB, and nothing is
   stored; a remote given its database and `require` after it stored three versions `Not checked` records the one the database holds
-  `Verified`, refuses the one it contradicts (its record kept) and the one it lacks.
+  `Verified`, refuses the one it contradicts (its record kept, its security event written) and the one it lacks.
 - Unit (`go`): the gate's decision over every policy, record and answer of the database, a record that no longer stands and a stored
   file among them; a lookup over a fake log of x/mod's test server (one lookup per version, the second version's tiles from the cache, a
   broken signature recording nothing); a record of the remote's settings that stands, does not, and an absence past its period; the
@@ -1640,14 +1642,17 @@ probe) runs `BeforeArtifact`.
 | (c) A bounded background re-check of every stored version after a change | Every version is checked without a fetch | A job per change whose cost grows with the cache; it reaches the database for versions nobody reads |
 
 **Choice:** (a). A stored file whose `h1:` (the zip's from the version's row, the `.mod`'s from its bytes) the database contradicts is
-refused with `502 upstream_integrity_mismatch` and keeps its record; a lookup that fails or that the caller may not make leaves a stored
+refused with `502 upstream_integrity_mismatch`, keeps its record and writes the security event of a contradicted fill through
+`RemoteFetcher.IntegrityMismatch` ([ADR-636](../../decisions.md#adr-636--a-format-records-the-integrity-mismatch-of-a-stored-artifact-through-its-remote-fetcher));
+a lookup that fails or that the caller may not make leaves a stored
 file served, as the plan of its fill admitted it; `require` refuses an absence whether the version is stored or not. A fill compares with
 a record of the remote's database whatever its age, so that a fill that started within an absence's period is not refused at its end.
 **Applied:** `sumPlan.holds`, `sumPlan.stands`, `sumGate.lookUp` and `storedHash` of [verify.go](../../../internal/formats/go/verify.go);
 `GomodPutSumRecord` replaces, `GomodAddSumRecord` writes a fill's `notChecked` where none is
 ([gomod_sumdb.sql](../../../internal/meta/postgres/queries/gomod_sumdb.sql)). Tests: `TestR_GO_012_TheChecksumDatabasesPolicies` and
-`TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder` (unit, milliseconds), the step of `goremote` that sets a database and `require`
-on a remote that stored three versions (integration, about 0.3 s). Gaps: H-3760, H-3761.
+`TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder`, `TestR_GO_012_AStoredFileTheDatabaseContradictsWritesTheSecurityEvent` (unit,
+milliseconds), the step of `goremote` that sets a database and `require`
+on a remote that stored three versions (integration, about 1 s, most of it the wait for the audit event). Gap: H-3761.
 
 ### Q-GO-46 · A remote's zip streams and is checked whole before its last 64 KiB
 
@@ -1722,14 +1727,6 @@ forged note that only a broken Ed25519 key could sign; a release of x/mod that r
 Component: the remote's check (R-GO-012). Subject: the newest verified tree head, one row per database. Live since GO-5. Two
 remotes of the same database share it, so a remote whose path to the database is another mirror is held to the same log; a mirror that
 serves an older but consistent tree passes. What makes it real: two remotes reading one database through two mirrors, one of them stale.
-
-### H-3760 · A stored version the database contradicts is refused without a security event
-
-Component: the remote's gate (R-GO-012, Q-GO-45). Subject: a file a remote stored as `Not checked` or under another database, whose
-`h1:` the database it names now announces otherwise. Live since LO-89. The fetch is refused with `502 upstream_integrity_mismatch` and the
-record is kept, but no `proxy.integrity_mismatch` is written: the engine writes it for a fill it refused, and a format's gate has no
-audit. What makes it real: a remote that stored a module from a proxy that served other bytes than the public log, before
-`checksumDatabase` was set; the refusal and the log line name it, the audit trail does not.
 
 ### H-3761 · Under `require`, a version stored before the change stays readable until a caller who may fill fetches it
 

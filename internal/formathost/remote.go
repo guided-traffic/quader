@@ -33,6 +33,7 @@ type RemoteEngine interface {
 	EntryState(ctx context.Context, repoID int64, path string) (proxy.EntryState, error)
 	Exchange(ctx context.Context, rem proxy.Remote, req *http.Request, caller proxy.CallerFacts) (*http.Response, error)
 	Query(ctx context.Context, rq proxy.QueryRequest) (*proxy.QueryResponse, error)
+	IntegrityMismatch(ctx context.Context, rq proxy.Request, sha256 []byte)
 }
 
 var _ RemoteEngine = (*proxy.Engine)(nil)
@@ -220,6 +221,17 @@ func (r *remote) Gate(ctx context.Context, rq *formats.Request, p formats.Path) 
 func (r *remote) GateWith(ctx context.Context, rq *formats.Request, p formats.Path, have formats.ServeFacts) (formats.ServeFacts, error) {
 	_, facts, err := r.gateWith(ctx, rq, p, have)
 	return facts, err
+}
+
+// IntegrityMismatch implements [formats.RemoteFetcher]: the engine writes the security event for the request it builds of rq, with
+// the caller's actor, source and endpoint. A request that is no remote's records nothing.
+func (r *remote) IntegrityMismatch(ctx context.Context, rq *formats.Request, p formats.Path, sha256 []byte) {
+	preq, err := r.request(ctx, rq, p, "", proxy.Artifact)
+	if err != nil {
+		r.h.o.Log.Warn("the integrity mismatch of a stored artifact could not be recorded", "path", p.Path, "error", err)
+		return
+	}
+	r.e.IntegrityMismatch(ctx, preq, sha256)
 }
 
 // Cached implements [formats.RemoteFetcher].
