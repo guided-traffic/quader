@@ -12,11 +12,19 @@ import (
 const CheckExposure Check = 29
 
 // ExposureFixture is the fixture of check 29: ranges of the format's syntax with versions inside and outside each, and texts the
-// syntax refuses.
+// syntax refuses; and of check 35's local class: the documents of the View fixture's package and the version an endpoint's rule hides.
 type ExposureFixture struct {
 	Ranges []ExposureRange
 	// Refused are texts ValidateRange refuses.
 	Refused []string
+	// Documents are the escaped request paths of every document of the local class that names the View fixture's package's versions (a
+	// package document, a version list, a latest pointer, a tag list, a registration): check 35 serves each over the View fixture's seed
+	// on an endpoint whose rule hides Hidden.
+	Documents []string
+	// Hidden is the version of the View fixture check 35's rule hides, best its newest, so that a pointer to the newest version is held
+	// too. The check reads a body for it as text, so it is chosen not to occur in the documents otherwise (no other version or digest
+	// contains it).
+	Hidden string
 }
 
 // ExposureRange is one range of check 29 and versions of the format inside and outside it.

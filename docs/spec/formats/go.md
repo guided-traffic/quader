@@ -885,7 +885,7 @@ Priority: **P1** · Covers: quader-only
 
 Status: **Built** (GO-7): [exposure.go](../../../internal/formats/go/exposure.go), the filter of every list
 ([filter.go](../../../internal/formats/go/filter.go)); unit `TestR_GO_021_TheRangeGrammarIsGosComparisonsJoinedBySpaces`, kit
-`TestR_GO_001_R_GO_022_Conformance` (check 29), integration `TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits`.
+`TestR_GO_001_R_GO_022_Conformance` (checks 29 and 35), integration `TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits`.
 
 The format implements `Exposure()` (R-EP-018), so its repositories can be served on an endpoint with `exposure: rules` (Q-GO-20):
 

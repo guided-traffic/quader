@@ -4129,6 +4129,23 @@ Check 34 is specified with the rows of a removed document ([storage.md](storage.
     and the hook, called on the kit's remote repository in a transaction with the `Remote` fixture's documents, twice, and with a path
     that names no document, answers no error. A format that states neither skips with that reason. In process, no data, milliseconds.
 
+Check 35 is specified with the documents of an endpoint with exposure rules ([endpoints.md](endpoints.md) R-EP-018, H-295, built in
+`checks_exposed.go`, [Q-ARCH-1304](#q-arch-1304--check-35-serves-a-formats-documents-on-an-endpoint-whose-rule-hides-one-version)):
+
+35. Exposed documents, for a format whose exposure adapter narrows versions: every document a client reads to learn a package's
+    versions is served on an endpoint whose one rule hides one version, and once on an endpoint without rules. With the rule it answers
+    `200`, does not name the hidden version, and still names every other version it named without the rule; one document of each class
+    at least names the hidden version without the rule. The in-memory host applies the endpoint's view as the decision point's ceiling
+    (a read of a hidden version is a missing resource), so a format may filter with its own view or by deciding each version.
+
+    | Class | Documents | Package and seed | Hidden |
+    |---|---|---|---|
+    | local | `Fixture.Exposure.Documents` | the `View` fixture's | `Fixture.Exposure.Hidden` |
+    | remote | the `Delivery` fixture's `Documents` and `Listings` | the `Delivery` fixture's upstream and seed | its `Refused` |
+
+    The virtual class is not held: its documents are the format's unit tests' (H-295). A format whose adapter narrows no versions passes
+    with no documents and fails with them. Never skipped. In process, bytes, milliseconds.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
@@ -4138,7 +4155,7 @@ answers `FirstMatch` for every path), check 6 with an `Upload` route, check 8 wi
 package names or a route that writes, check 10 with package names, check 11 with a view adapter, check 14 with a
 vulnerability adapter, check 15 with wiki content, checks 16 and 17 with a `Download` route, check 26 on a format that declares
 `ChecksumSidecars`, check 27 on one with package names and a route that writes or `PinsAndClaims`, check 34 on one that states
-`DocumentRows`. Checks 2, 18 and 29 are never
+`DocumentRows`. Checks 2, 18, 29 and 35 are never
 skipped. A check with nothing to run over (an empty fixture) fails unless it
 is skipped. npm and NuGet skip no check (`TestR_ARCH_010_NoCheckIsSkipped`); what a check of theirs does not look at
 is an entry of `NoRevision` or `NoContent`, each with its reason, in the format's `conformance_test.go`.
@@ -4211,6 +4228,9 @@ Acceptance criteria:
 - An exposure adapter whose `InRange` ignores the range, whose `ValidateRange` accepts every text, or whose range admits what the
   catalog's versioning calls no version fails kit check 29, and so does a fixture missing for an adapter that narrows versions or given for a
   format without one (`TestR_EP_018_KitCheck29`).
+- A test format whose package document forgets the endpoint's view (`IgnoresExposure`) fails kit check 35 and no other check, on the
+  local and the remote class; so do a fixture without documents, a hidden version that is no version of the `View` fixture or is part of
+  another, and documents given for a format whose adapter narrows no versions (`TestR_EP_018_KitCheck35`).
 - A test format whose missing tarball says why it is missing (`SaysWhyMissing`) fails kit check 30 and no other check, and so does a
   fixture none of whose reads answers `404` (`TestR_AUTHZ_016_KitCheck30`).
 - A test format that declares pass-through and reads the stored copy after the engine answered (`ReadsStoredCopy`) fails kit check 32
@@ -16480,6 +16500,30 @@ goroutine; a lost one costs its payloads alone. **Applied in the spec:** R-ARCH-
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-078 rule 1. Code: `encodeSignal` and `flush` of
 [signal_coalescer.go](../../internal/cluster/signal_coalescer.go). Tests: `TestR_REPO_078_ABurstOfTakeOversIsSentKeyByKeyInSeveralMessages`,
 the subtests of `TestSignals` on a batch above 1 KiB and on what stays coarse (unit, `internal/cluster`).
+
+### Q-ARCH-1304 · Check 35 serves a format's documents on an endpoint whose rule hides one version
+
+Status: **Decided by the development agent on 2026-12-16**, building package LO-98 — selected from the options below; it stands until
+the owner objects.
+
+Context: what an endpoint hides from a document is the format's own filter (Q-ARCH-257); the core calls none. Check 29 held the range
+syntax alone, so a document handler that forgot the filter failed no kit check (H-295); five formats narrow versions (npm, NuGet, Maven,
+Go, OCI), each with unit tests of its own per class.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A check that serves each document on an endpoint whose one rule hides one version, reads the body for that version as text, and takes the local documents from a fixture field over the `View` seed and the remote ones from the `Delivery` fixture; the host applies the view as the ceiling (chosen) | Two fixture fields; the remote half reuses check 23's documents and version | Every narrowing format and every later one, a few milliseconds each; the text check catches a pointer to the hidden version (a latest tag, `<latest>`, an upper bound) as well as a list entry | A version's text must not occur otherwise in the documents, as check 23 already asks |
+| (b) A function per format that parses the versions out of each document | Exact | No text collision | Data per format per document; a parser and a filter can share a mistake |
+| (c) Also the virtual class over the `Merge` fixture, the hidden version picked from the merge | No new field | Closes H-295 whole | Measured: the pick collides with text that is no version (Maven's `<?xml version="1.0"`), and a per-case hidden version is more data per format |
+
+**Choice:** (a). **Rationale:** the leak H-295 names is a version the document names, wherever it names it, and a text search finds it in
+a list, a tag and a bound alike; the documents and seeds the fixtures already hold make it a constant per format. The ceiling is applied
+because the decision point applies it to every decision of a request, so a format that filters by deciding each version (OCI's tags) is
+held to what production answers. The virtual class stays with the formats' unit tests and H-295.
+
+**Applied:** check 35 ([checks_exposed.go](../../internal/formats/formattest/checks_exposed.go)), `HostOptions.Endpoint` and the
+host's `ceiling` ([host.go](../../internal/formats/formattest/host.go)), `ExposureFixture.Documents` and `Hidden`, the test format's
+`IgnoresExposure` (`TestR_EP_018_KitCheck35`); the fixtures of npm, NuGet, Maven, Go and OCI.
 
 ## What this does not cover
 

@@ -303,6 +303,10 @@ const (
 	// a rule blocks: in mode onlyAllowed it lists every version and answers a package no rule allows. Check 23 (remote-curation.md
 	// R-CUR-001, R-CUR-003).
 	IgnoresOnlyAllowed Defect = "ignores-only-allowed"
+	// IgnoresExposure lets the package document filter by a remote's delivery rules and not by the endpoint's exposure view: on an
+	// endpoint whose rule hides a version it still lists it, as a document handler that forgets the format's filter (H-295). Check 35
+	// (endpoints.md R-EP-018).
+	IgnoresExposure Defect = "ignores-exposure"
 	// LostAsNotFound answers a tarball whose stored object Serve finds lost (content_unavailable) 404, as a file that does not exist: a
 	// client stops asking for a file a restore or a fill brings back. Check 17 (storage.md R-STOR-012, repositories-and-proxy.md
 	// R-REPO-025).
@@ -1260,13 +1264,16 @@ func (f Format) document(ctx context.Context, rq *formats.Request, name string) 
 		if err := formats.Undelivered(rq, name, "", rules.KindDocument); err != nil {
 			return nil, false, err
 		}
-		kept := rows[:0:0]
-		for _, v := range rows {
-			if dv.Version(name, v.Version) {
-				kept = append(kept, v)
-			}
-		}
-		rows = kept
+		rows = keptBy(dv, name, rows)
+	}
+	// An endpoint's exposure rules (endpoints.md R-EP-018): the versions its view hides are not listed, nor a tag that points to one
+	// (kit check 35).
+	ev := rq.Endpoint.Exposure
+	if f.has(string(IgnoresExposure)) {
+		ev = nil
+	}
+	if ev != nil {
+		rows = keptBy(ev, name, rows)
 	}
 	ln := rq.Host.Links(rq)
 	base := name[strings.LastIndex(name, "/")+1:]
@@ -1277,7 +1284,9 @@ func (f Format) document(ctx context.Context, rq *formats.Request, name string) 
 	}
 	doc := map[string]any{"name": name, "rev": rev, "versions": versions}
 	if st, ok := rq.Host.FormatData(ID).(Store); ok {
-		doc["dist-tags"] = st.Tags(name)
+		tags := st.Tags(name)
+		maps.DeleteFunc(tags, func(_, v string) bool { return ev != nil && !ev.Version(name, v) })
+		doc["dist-tags"] = tags
 	}
 	if f.has(string(WithWiki)) && (f.has(string(LeaksWiki)) || rq.Host.WikiReadable(ctx, rq, f.documentTarget(name, formats.ActionRead))) {
 		doc["readme"] = ReadmeSample
@@ -1291,6 +1300,17 @@ func (f Format) document(ctx context.Context, rq *formats.Request, name string) 
 	}
 	b, err := json.Marshal(doc)
 	return b, true, err
+}
+
+// keptBy keeps the version rows of the package the view lets through.
+func keptBy(v formats.ExposureView, name string, rows []formats.VersionRow) []formats.VersionRow {
+	kept := rows[:0:0]
+	for _, r := range rows {
+		if v.Version(name, r.Version) {
+			kept = append(kept, r)
+		}
+	}
+	return kept
 }
 
 // otherPackages lists the packages of the repository besides name that the caller may read, through the read scope as a listing

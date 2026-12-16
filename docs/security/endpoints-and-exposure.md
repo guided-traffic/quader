@@ -210,27 +210,28 @@ the answer, which told the same and more, is removed on such an endpoint (Q-EP-6
 the addressed virtual repository. What makes it real: a deployment whose consumers must not know that a repository proxies a public
 registry.
 
-### H-295 · A merged or rewritten document is filtered only where its handler calls the filter
+### H-295 · A merged virtual document is filtered only where its handler calls the filter
 
-Stage: the document handlers of the remote and virtual classes of every format (R-EP-018).
+Stage: the document handlers of the virtual class of every format with an exposure adapter (R-EP-018).
 
-Dormant: every format that declares an exposure adapter filters the documents of each class it serves:
+Dormant. The filter is the format's call (Q-ARCH-257): nothing in the core stops a virtual handler that serves a merged document on an
+endpoint with rules without the format's filter over `rq.Endpoint.Exposure`, and the ceiling, which decided the package, would let every
+version of that document through. Downloads stay bound by the ceiling. The local and the remote class are held by kit check 35
+([architecture.md](../spec/architecture.md) R-ARCH-010, Q-ARCH-1304) for every format whose adapter narrows versions; the virtual class by
+each format's own tests:
 
-| Format | On an endpoint with exposure rules |
+| Format | A virtual document on an endpoint with rules |
 |---|---|
-| npm | local, remote and virtual handlers filter (`exposeRows`, `exposedDocument`; the R-EP-012 fixture of a virtual repository with a remote member) |
+| npm | `exposedDocument` over the merged packument (the R-EP-012 fixture of a virtual repository with a remote member) |
 | NuGet | documents and search filter by the endpoint's view ([documents.go](../../internal/formats/nuget/documents.go), [search_virtual.go](../../internal/formats/nuget/search_virtual.go), [R-NUGET-034](../spec/formats/nuget.md#r-nuget-034--nuget-documents-on-an-endpoint-with-exposure-rules)) |
-| Maven | local, remote and virtual documents filter by the request's view (`visible`, `readableVersions`, `remotePlugins`; [R-MVN-024](../spec/formats/maven.md#r-mvn-024--exposure)) |
-| Go | every list of every class goes through `readable` of [filter.go](../../internal/formats/go/filter.go), a virtual's on the request made for each member ([R-GO-021](../spec/formats/go.md#r-go-021--endpoint-exposure); one unit test per class) |
-| OCI | the tags list of every class asks the decision point per tag and `exposedMask` for an attachment tag; the referrers list, a manifest by digest and a blob ask `hiddenDigest` ([R-OCI-057](../spec/formats/oci.md#r-oci-057--the-exposure-rules-of-the-format); one unit test per class) |
-| generic, ClamAV | no documents |
-| PyPI, Helm, Hugging Face, Terraform, Ollama, Debian, Ansible | no exposure adapter: their repositories are hidden, and a rule that names one is refused (`format_not_exposable`) |
+| Maven | `readableVersions` on the request made for each member ([R-MVN-024](../spec/formats/maven.md#r-mvn-024--exposure)) |
+| Go | `readable` of [filter.go](../../internal/formats/go/filter.go) on the request made for each member (`TestR_GO_021_AVirtualListNamesOnlyWhatTheEndpointExposes`) |
+| OCI | the tags list asks the decision point per tag and `exposedMask` for an attachment tag ([R-OCI-057](../spec/formats/oci.md#r-oci-057--the-exposure-rules-of-the-format)) |
 
-The filter is the format's call: nothing in the core stops a handler that serves a merged or rewritten document on an endpoint with rules
-without calling the format's own filter with `rq.Endpoint.Exposure`, and the ceiling, which decided the package, would let every version of
-that document through to the listing. Downloads stay bound by the ceiling. Subject: the version list of every exposed package of such a
-class. What makes it real: a new document handler, or a new format with an adapter, without the call; the checklist in
-[developer/endpoints.md](../developer/endpoints.md#extension-checklists) and a test per class are the guard.
+The kit does not hold the class because a merged document's hidden version would have to be picked per merge case: picked from the
+merge, its text collides with what is no version (Maven's `<?xml version="1.0"`). Subject: the version list of every exposed package of a
+virtual repository. What makes it real: a new virtual document handler, or a new format with an adapter, without the call; the checklist
+in [developer/endpoints.md](../developer/endpoints.md#extension-checklists) and a unit test of the class are the guard.
 
 ### H-345 · The rank of a NuGet search result can follow the ID casing of a hidden version
 

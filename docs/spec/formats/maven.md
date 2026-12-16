@@ -819,7 +819,7 @@ Priority: **P1** · Covers: PKG-MAVEN-001
 Status: **Built** (MVN-8): the adapter of [exposure.go](../../../internal/formats/maven/exposure.go), the documents' filter (`visible` of
 [documents.go](../../../internal/formats/maven/documents.go); `readableVersions` and `remotePlugins` of the remote and the virtual), a
 missing path's `404` in the decision point's sentence (`notFound` of [errors.go](../../../internal/formats/maven/errors.go)); unit
-`TestR_MVN_024_*`, kit check 29, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its subtest `R-MVN-024`, a rule by
+`TestR_MVN_024_*`, kit checks 29 and 35, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its subtest `R-MVN-024`, a rule by
 package names). The group's level alone on an endpoint whose exposure hides the folder's artifact (Q-MVN-53, LO-91): `groupAlone` and
 `authorizeDocument` of [exposure.go](../../../internal/formats/maven/exposure.go), unit `TestR_MVN_024_ARuleByPackageNamesServesTheGroupsDocument`.
 

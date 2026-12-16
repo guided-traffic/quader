@@ -1,0 +1,125 @@
+package testformat_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
+)
+
+// majorRange is an exposure adapter whose range is ">=N" over a version's major number, so that the test format narrows versions.
+type majorRange struct{}
+
+func (majorRange) bound(expr string) (int, bool) {
+	rest, ok := strings.CutPrefix(expr, ">=")
+	n, err := strconv.Atoi(rest)
+	return n, ok && err == nil
+}
+
+func (m majorRange) ValidateRange(expr string) error {
+	if _, ok := m.bound(expr); !ok {
+		return errors.New("not >=N")
+	}
+	return nil
+}
+
+func (m majorRange) InRange(v, expr string) bool {
+	major, _, _ := strings.Cut(v, ".")
+	n, err := strconv.Atoi(major)
+	lo, ok := m.bound(expr)
+	return err == nil && ok && n >= lo
+}
+
+func (majorRange) Dimensions() formats.ExposureDimensions {
+	return formats.ExposureDimensions{Packages: true, Versions: true}
+}
+
+// exposed is the test format with an exposure adapter that narrows versions and the package view such a format needs (Register).
+type exposed struct{ testformat.Searcher }
+
+func (exposed) Exposure() formats.ExposureAdapter { return majorRange{} }
+
+// exposedFixture is the shared fixture with check 35's local documents: left-pad at 1.0.0 and 2.0.0, the package document with 2.0.0
+// hidden. The remote half reads the Delivery fixture, whose rule refuses 2.0.0.
+func exposedFixture() formattest.Fixture {
+	fx := sharedFixture()
+	both := func(h *formattest.Host) error {
+		for _, v := range []string{"1.0.0", "2.0.0"} {
+			if err := testformat.Publish(context.Background(), h, "left-pad", v); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	fx.View = &formattest.ViewFixture{Versions: []string{"1.0.0", "2.0.0"}, Package: "left-pad", Seed: both}
+	fx.Exposure = &formattest.ExposureFixture{
+		Ranges:    []formattest.ExposureRange{{Range: ">=2", In: []string{"2.0.0"}, Out: []string{"1.0.0"}}},
+		Refused:   []string{"", "2", "<=2"},
+		Documents: []string{"left-pad"},
+		Hidden:    "2.0.0",
+	}
+	return fx
+}
+
+// TestR_EP_018_KitCheck35: a format whose exposure adapter narrows versions serves its local and remote documents on an endpoint whose
+// rule hides a version without naming it (endpoints.md R-EP-018, H-295). The test format, which filters its package document by the
+// endpoint's view, passes check 35; with IgnoresExposure, a handler that forgets the filter, it fails check 35 and no other check, on
+// both classes. A fixture without documents, with a hidden version that is no version of the View fixture or is part of another, and a
+// format without an adapter that is given documents fail it too. That npm, NuGet, Maven, Go and OCI pass it is each format's conformance
+// test. Unit, the kit's in-memory host, tarballs of a few hundred bytes; milliseconds.
+func TestR_EP_018_KitCheck35(t *testing.T) {
+	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })
+	check := func(f formats.Format, fx formattest.Fixture) formattest.Result {
+		return formattest.EvaluateChecks(f, fx, formattest.CheckExposedDocuments).Result(formattest.CheckExposedDocuments)
+	}
+	t.Run("R-EP-018 the test format passes check 35", func(t *testing.T) {
+		if res := check(exposed{testformat.Searching(testformat.New())}, exposedFixture()); !res.Passed() {
+			t.Fatalf("check 35 fails: %v", res.Failures)
+		}
+	})
+	t.Run("R-EP-018 a document handler that forgets the exposure filter fails check 35 and no other check", func(t *testing.T) {
+		// The wrapped search view stores and ranks nothing, so checks 11 and 23 fail for the sound format too (the view's own tests are
+		// kit_view_test.go): the defect changes check 35 alone.
+		sound := formattest.EvaluateChecks(exposed{testformat.Searching(testformat.New())}, exposedFixture(), notInspect...).Failed()
+		rep := formattest.EvaluateChecks(exposed{testformat.Searching(testformat.With(testformat.IgnoresExposure))}, exposedFixture(), notInspect...)
+		if failed := rep.Failed(); !slices.Equal(failed, append(sound, formattest.CheckExposedDocuments)) {
+			t.Fatalf("failed checks = %v, want %v and 35:\n%v", failed, sound, rep)
+		}
+		got := strings.Join(rep.Result(formattest.CheckExposedDocuments).Failures, "\n")
+		for _, want := range []string{"the local document left-pad names 2.0.0", "the remote document left-pad names 2.0.0"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("failures do not say %q:\n%s", want, got)
+			}
+		}
+	})
+	for _, c := range []struct {
+		name string
+		f    formats.Format
+		edit func(fx *formattest.Fixture)
+		says string
+	}{
+		{"no documents", exposed{testformat.Searching(testformat.New())}, func(fx *formattest.Fixture) { fx.Exposure.Documents = nil }, "names no Documents"},
+		{"a hidden version the View fixture does not name", exposed{testformat.Searching(testformat.New())}, func(fx *formattest.Fixture) { fx.Exposure.Hidden = "3.0.0" }, "is no version"},
+		{"a hidden version that is part of another", exposed{testformat.Searching(testformat.New())}, func(fx *formattest.Fixture) {
+			fx.View.Versions, fx.Exposure.Hidden = []string{"1.0.0", "2.0.0", "12.0.0"}, "2.0.0"
+		}, "is part of the version"},
+		{"documents for a format whose adapter narrows no versions", testformat.New(), func(*formattest.Fixture) {}, "narrows no versions"},
+	} {
+		t.Run("R-EP-018 "+c.name+" fails check 35", func(t *testing.T) {
+			fx := exposedFixture()
+			x := *fx.Exposure
+			v := *fx.View
+			fx.Exposure, fx.View = &x, &v
+			c.edit(&fx)
+			if res := check(c.f, fx); res.Passed() || !strings.Contains(strings.Join(res.Failures, "\n"), c.says) {
+				t.Fatalf("passed %v, want a failure saying %q: %v", res.Passed(), c.says, res.Failures)
+			}
+		})
+	}
+}

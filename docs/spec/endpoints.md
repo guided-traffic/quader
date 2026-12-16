@@ -1497,7 +1497,9 @@ type ExposureView interface {
   ([formats/debian.md](formats/debian.md) Q-DEB-148).
 - **Order.** Filtering runs on every response, after the merge of a virtual repository and after
   the rewrite of a remote document, and before compression. Stored upstream documents stay
-  unchanged.
+  unchanged. Check 35 of the conformance kit serves every local and remote document of a format whose rules narrow versions
+  on an endpoint whose rule hides one version, and holds the answer to naming it nowhere
+  ([architecture.md](architecture.md) Q-ARCH-1304; the virtual class is H-295).
 - **URLs.** Every URL in a served document is built at serve time from the response base URL of the
   request's endpoint and host (R-EP-003, [repositories-and-proxy.md](repositories-and-proxy.md)
   R-REPO-043).

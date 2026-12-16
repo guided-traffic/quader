@@ -125,6 +125,9 @@ type HostOptions struct {
 	// Members are the members of a virtual repository, its deployment target among them: the repositories below the addressed one
 	// that a request may name (formats.RepositoryAllowed). The items stay one store for every repository.
 	Members []repository.Repository
+	// Endpoint is the endpoint every request the Host builds arrived on (formats.Request.Endpoint): the zero value is one without
+	// exposure rules. Check 35 sets one whose rule hides a version (R-EP-018).
+	Endpoint formats.EndpointFacts
 }
 
 // Host is the in-memory implementation of formats.Host: an item store, the
@@ -550,8 +553,31 @@ func (h *Host) authorize(t formats.Target) error {
 	if t.Part == authz.PartWiki && h.opts.WikiDenied {
 		return authz.NotFound()
 	}
+	if err := h.ceiling(t); err != nil {
+		return err
+	}
 	if h.opts.Allow != nil {
 		return h.opts.Allow(t)
+	}
+	return nil
+}
+
+// ceiling is the endpoint's exposure as the decision point applies it before any grant (authz.Ceiling, R-EP-013): on an endpoint with
+// rules, a read of a package or a version its view hides is a missing resource, and so is every read where the view is missing (fail
+// closed); any other action is refused as a write on such an endpoint. Without rules it admits everything.
+func (h *Host) ceiling(t formats.Target) error {
+	ep := h.opts.Endpoint
+	if !ep.Rules {
+		return nil
+	}
+	for _, a := range t.Actions {
+		if a != formats.ActionRead {
+			return errs.E(errs.Forbidden, errs.CodeEndpointReadOnly, "The endpoint is read-only.")
+		}
+	}
+	v := ep.Exposure
+	if v == nil || (t.Package != "" && !v.Package(t.Package)) || (t.Version != "" && !v.Version(t.Package, t.Version)) {
+		return authz.NotFound()
 	}
 	return nil
 }
@@ -562,7 +588,7 @@ func (h *Host) WikiReadable(_ context.Context, _ *formats.Request, t formats.Tar
 	ok := !h.opts.WikiDenied
 	if ok {
 		t.Part, t.Actions = authz.PartWiki, []formats.Action{formats.ActionRead}
-		ok = h.opts.Allow == nil || h.opts.Allow(t) == nil
+		ok = h.ceiling(t) == nil && (h.opts.Allow == nil || h.opts.Allow(t) == nil)
 	}
 	h.noteDecision(Decision{Via: "WikiReadable", Package: t.Package, Version: t.Version, Path: t.Path, Allowed: ok})
 	return ok
@@ -584,7 +610,8 @@ func (h *Host) allowedPaths(a formats.Action, paths []string) []bool {
 	out := make([]bool, len(paths))
 	for i, p := range paths {
 		info := h.f.Classify(formats.Path{Path: p})
-		out[i] = h.opts.Allow == nil || h.opts.Allow(formats.Target{Package: info.Package, Version: info.Version, Path: p, Actions: []formats.Action{a}}) == nil
+		t := formats.Target{Package: info.Package, Version: info.Version, Path: p, Actions: []formats.Action{a}}
+		out[i] = h.ceiling(t) == nil && (h.opts.Allow == nil || h.opts.Allow(t) == nil)
 	}
 	return out
 }
@@ -736,7 +763,7 @@ type kitScope struct {
 }
 
 func (s kitScope) Shape(qname.Repo) formats.ReadShape {
-	if s.h.opts.Allow == nil {
+	if s.h.opts.Allow == nil && !s.h.opts.Endpoint.Rules {
 		return formats.ReadAll
 	}
 	return formats.ReadRows
@@ -749,14 +776,18 @@ func (s kitScope) MayRead(repo qname.Repo, pkg, version string) bool {
 	return ok
 }
 
-func (s kitScope) mayRead(_ qname.Repo, pkg, _ string) bool {
+func (s kitScope) mayRead(_ qname.Repo, pkg, version string) bool {
+	read := []formats.Action{formats.ActionRead}
+	if s.h.ceiling(formats.Target{Package: pkg, Version: version, Actions: read}) != nil {
+		return false
+	}
 	allow := s.h.opts.Allow
 	if allow == nil {
 		return true
 	}
 	// A format without a package document (an APT archive) decides a package on the paths of its files alone.
 	doc, ok := s.h.f.PackageDocumentPath(pkg)
-	return !ok || allow(formats.Target{Package: pkg, Path: doc.Path, Actions: []formats.Action{formats.ActionRead}}) == nil
+	return !ok || allow(formats.Target{Package: pkg, Path: doc.Path, Actions: read}) == nil
 }
 
 // Uploads implements formats.Host.
@@ -1167,7 +1198,7 @@ func (h *Host) NewRequest(ctx context.Context, method, escapedPath string, body 
 	}
 	return &formats.Request{
 		Request: hr, Repo: h.repo, Route: route, Params: params, Path: clean, Escaped: escapedPath,
-		Subject: h.opts.Subject, Host: h, Log: slog.New(slog.DiscardHandler),
+		Subject: h.opts.Subject, Host: h, Log: slog.New(slog.DiscardHandler), Endpoint: h.opts.Endpoint,
 	}, nil
 }
 
@@ -1183,7 +1214,7 @@ func (h *Host) bareRequest(ctx context.Context, method, escapedPath string) *for
 	clean, _ := repository.CleanPath(escapedPath)
 	return &formats.Request{
 		Request: hr, Repo: h.repo, Route: &formats.Route{Name: "formattest"}, Path: clean, Escaped: escapedPath,
-		Subject: h.opts.Subject, Host: h, Log: slog.New(slog.DiscardHandler),
+		Subject: h.opts.Subject, Host: h, Log: slog.New(slog.DiscardHandler), Endpoint: h.opts.Endpoint,
 	}
 }
 

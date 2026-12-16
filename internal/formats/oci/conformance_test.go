@@ -254,6 +254,9 @@ func conformance() formattest.Fixture {
 				{Range: "=1.0", In: []string{"1.0"}, Out: []string{"1.00", "v1.0"}},
 			},
 			Refused: []string{"", "1.0", ">=latest", ">=1.0  <2", "~1.0"},
+			// Check 35 (R-OCI-057): the tags list, with the newest tag hidden.
+			Documents: []string{"app/tags/list"},
+			Hidden:    "3.0",
 		},
 		View: &formattest.ViewFixture{
 			// A variant (1.0-alpine) is no pre-release, a tag whose suffix is a pre-release marker is (Q-OCI-270).
@@ -273,6 +276,8 @@ func conformance() formattest.Fixture {
 					if err := pushManifest(h, "app/manifests/"+tag, seedManifest); err != nil {
 						return err
 					}
+					// The twin's tags list is kept apart from the push, so the seed names the tag there too (check 35 reads it).
+					bind(h).putTag("app", tag, sha256.Sum256(seedManifest))
 				}
 				return nil
 			},

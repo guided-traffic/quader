@@ -53,43 +53,45 @@ var kitChecks = [...]Check{
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
 	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden, CheckCopy, CheckPassThrough, CheckFileProperties, CheckDocumentRows,
+	CheckExposedDocuments,
 }
 
 // checkNames are the short names of the checks, by number.
 var checkNames = [...]string{
-	CheckAmbiguity:       "route ambiguity",
-	CheckTraversal:       "path traversal",
-	CheckClassify:        "classification",
-	CheckRewrite:         "rewrite",
-	CheckMerge:           "merge",
-	CheckInspect:         "inspect limits",
-	CheckHeaders:         "content headers",
-	CheckSetup:           "setup templates",
-	CheckRevision:        "revision",
-	CheckNames:           "package names",
-	CheckView:            "package view",
-	CheckShared:          "shared documents",
-	CheckAuthzPaths:      "authorization",
-	CheckWiki:            "wiki content",
-	CheckAdmission:       "download admission",
-	CheckMalware:         "malware answers",
-	CheckSignatures:      "signatures",
-	CheckBastion:         "bastion",
-	CheckLinks:           "signed links",
-	CheckPackageShape:    "package shapes",
-	CheckCatalogue:       "upstream catalogue",
-	CheckDelivery:        "delivery rules",
-	CheckUpstreamDeleted: "upstream deleted",
-	CheckAbsent:          "absent answers",
-	CheckSidecars:        "checksum sidecars",
-	CheckWriteRefusals:   "write refusals",
-	CheckVersionPlan:     "version plan",
-	CheckExposure:        "exposure rules",
-	CheckHidden:          "hidden answers",
-	CheckCopy:            "copy",
-	CheckPassThrough:     "pass-through",
-	CheckFileProperties:  "file properties",
-	CheckDocumentRows:    "document rows",
+	CheckAmbiguity:        "route ambiguity",
+	CheckTraversal:        "path traversal",
+	CheckClassify:         "classification",
+	CheckRewrite:          "rewrite",
+	CheckMerge:            "merge",
+	CheckInspect:          "inspect limits",
+	CheckHeaders:          "content headers",
+	CheckSetup:            "setup templates",
+	CheckRevision:         "revision",
+	CheckNames:            "package names",
+	CheckView:             "package view",
+	CheckShared:           "shared documents",
+	CheckAuthzPaths:       "authorization",
+	CheckWiki:             "wiki content",
+	CheckAdmission:        "download admission",
+	CheckMalware:          "malware answers",
+	CheckSignatures:       "signatures",
+	CheckBastion:          "bastion",
+	CheckLinks:            "signed links",
+	CheckPackageShape:     "package shapes",
+	CheckCatalogue:        "upstream catalogue",
+	CheckDelivery:         "delivery rules",
+	CheckUpstreamDeleted:  "upstream deleted",
+	CheckAbsent:           "absent answers",
+	CheckSidecars:         "checksum sidecars",
+	CheckWriteRefusals:    "write refusals",
+	CheckVersionPlan:      "version plan",
+	CheckExposure:         "exposure rules",
+	CheckHidden:           "hidden answers",
+	CheckCopy:             "copy",
+	CheckPassThrough:      "pass-through",
+	CheckFileProperties:   "file properties",
+	CheckDocumentRows:     "document rows",
+	CheckExposedDocuments: "exposed documents",
 }
 
 // name is the short name of the check.
@@ -243,8 +245,9 @@ type Fixture struct {
 	// one; a format without signatures is held to GateNone over every content case and needs none, unless Quader attests its artifacts
 	// (Go's module zips): then it names what is attested and what is not, each GateNone.
 	GateCases []GateCase
-	// Exposure is the fixture of check 29 (endpoints.md R-EP-012): ranges of the format's syntax and texts it refuses, for a format whose
-	// exposure adapter narrows versions; a format whose adapter narrows none gives none.
+	// Exposure is the fixture of checks 29 and 35 (endpoints.md R-EP-012, R-EP-018): ranges of the format's syntax and texts it refuses,
+	// and the documents of the local class the endpoint's view filters, for a format whose exposure adapter narrows versions; a format
+	// whose adapter narrows none gives none.
 	Exposure *ExposureFixture
 	// Copy is the fixture of check 31 for a format with a copier and without a View fixture: the version it copies into a second
 	// repository (storage.md R-STOR-019).
@@ -579,39 +582,40 @@ func Run(t *testing.T, f formats.Format, fx Fixture) {
 // checkRun is what a check runs; nil for a check this table does not name.
 func checkRun(c Check) func(*run) {
 	return map[Check]func(*run){
-		CheckAmbiguity:       (*run).ambiguity,
-		CheckTraversal:       (*run).traversal,
-		CheckClassify:        (*run).classify,
-		CheckRewrite:         (*run).rewrite,
-		CheckMerge:           (*run).merge,
-		CheckInspect:         (*run).inspect,
-		CheckHeaders:         (*run).headers,
-		CheckSetup:           (*run).setup,
-		CheckRevision:        (*run).revision,
-		CheckNames:           (*run).names,
-		CheckView:            (*run).view,
-		CheckShared:          (*run).shared,
-		CheckAuthzPaths:      (*run).authzPaths,
-		CheckWiki:            (*run).wiki,
-		CheckAdmission:       (*run).admission,
-		CheckMalware:         (*run).malware,
-		CheckSignatures:      (*run).signatures,
-		CheckBastion:         (*run).bastion,
-		CheckLinks:           (*run).links,
-		CheckPackageShape:    (*run).packageShapes,
-		CheckCatalogue:       (*run).catalogue,
-		CheckDelivery:        (*run).delivery,
-		CheckUpstreamDeleted: (*run).upstreamDeleted,
-		CheckAbsent:          (*run).absentAnswers,
-		CheckSidecars:        (*run).sidecars,
-		CheckWriteRefusals:   (*run).writeRefusals,
-		CheckVersionPlan:     (*run).versionPlan,
-		CheckExposure:        (*run).exposure,
-		CheckHidden:          (*run).hiddenAnswers,
-		CheckCopy:            (*run).copyCheck,
-		CheckPassThrough:     (*run).passThrough,
-		CheckFileProperties:  (*run).fileProperties,
-		CheckDocumentRows:    (*run).documentRows,
+		CheckAmbiguity:        (*run).ambiguity,
+		CheckTraversal:        (*run).traversal,
+		CheckClassify:         (*run).classify,
+		CheckRewrite:          (*run).rewrite,
+		CheckMerge:            (*run).merge,
+		CheckInspect:          (*run).inspect,
+		CheckHeaders:          (*run).headers,
+		CheckSetup:            (*run).setup,
+		CheckRevision:         (*run).revision,
+		CheckNames:            (*run).names,
+		CheckView:             (*run).view,
+		CheckShared:           (*run).shared,
+		CheckAuthzPaths:       (*run).authzPaths,
+		CheckWiki:             (*run).wiki,
+		CheckAdmission:        (*run).admission,
+		CheckMalware:          (*run).malware,
+		CheckSignatures:       (*run).signatures,
+		CheckBastion:          (*run).bastion,
+		CheckLinks:            (*run).links,
+		CheckPackageShape:     (*run).packageShapes,
+		CheckCatalogue:        (*run).catalogue,
+		CheckDelivery:         (*run).delivery,
+		CheckUpstreamDeleted:  (*run).upstreamDeleted,
+		CheckAbsent:           (*run).absentAnswers,
+		CheckSidecars:         (*run).sidecars,
+		CheckWriteRefusals:    (*run).writeRefusals,
+		CheckVersionPlan:      (*run).versionPlan,
+		CheckExposure:         (*run).exposure,
+		CheckHidden:           (*run).hiddenAnswers,
+		CheckCopy:             (*run).copyCheck,
+		CheckPassThrough:      (*run).passThrough,
+		CheckFileProperties:   (*run).fileProperties,
+		CheckDocumentRows:     (*run).documentRows,
+		CheckExposedDocuments: (*run).exposedDocuments,
 	}[c]
 }
 
@@ -759,7 +763,7 @@ func alwaysApplies(c Check) string {
 		return fmt.Sprintf("%s always applies, to a format without routes as well: Match must refuse every traversal input", c)
 	case CheckSignatures:
 		return fmt.Sprintf("%s always applies: every format declares its signatures or why it has none (R-SIG-022)", c)
-	case CheckExposure:
+	case CheckExposure, CheckExposedDocuments:
 		return fmt.Sprintf("%s always applies: a format whose exposure adapter narrows no versions passes it with no fixture", c)
 	}
 	return ""

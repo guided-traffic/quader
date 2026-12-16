@@ -14566,10 +14566,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-350 questions on [spec/architecture.md](spec/architecture.md).
+351 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 350 questions</summary>
+<summary>Q-ARCH: 351 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14923,6 +14923,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1298](spec/architecture.md#q-arch-1298--without-valkey-the-per-change-check-of-p-13-and-p-14-is-that-the-poll-carried-the-work-and-the-p99-bound-moves-to-the-nightly-run) | Without Valkey, the per-change check of P-13 and P-14 is that the poll carried the work, and the p99 bound moves to the nightly run | Decided by the development agent on 2026-12-15 | (b) Per change: at most one sample in ten above `poll` + 1 s; the p99 bound in the nightly run | — |
 | [Q-ARCH-1299](spec/architecture.md#q-arch-1299--a-batch-of-signals-too-large-for-one-message-is-sent-as-several) | A batch of signals too large for one message is sent as several | Decided by the development agent on 2026-12-15 | (b) A batch is sent as several messages, each within the limit; coarse only for a signal without a payload or a payload too long for a message | — |
 | [Q-ARCH-1303](spec/architecture.md#q-arch-1303--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day) | The lint and GoSec jobs share a Go build cache of the day | Decided by the development agent on 2026-12-16 | (a) One entry of the day, restored by lint and GoSec, saved by the first lint of the day without it, trimmed to what that job used | — |
+| [Q-ARCH-1304](spec/architecture.md#q-arch-1304--check-35-serves-a-formats-documents-on-an-endpoint-whose-rule-hides-one-version) | Check 35 serves a format's documents on an endpoint whose rule hides one version | Decided by the development agent on 2026-12-16 | (a) A check that serves each document on an endpoint whose one rule hides one version, reads the body for that version as text, and takes the local documents from a fixture field over the `View` seed and the remote ones from the `Delivery` fixture; the host applies the view as the ceiling | — |
 
 </details>
 

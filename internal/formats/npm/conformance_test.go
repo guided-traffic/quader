@@ -290,6 +290,10 @@ func conformance(t *testing.T) formattest.Fixture {
 		Exposure: &formattest.ExposureFixture{
 			Ranges:  []formattest.ExposureRange{{Range: ">=1.0.0 <2.0.0", In: []string{"1.0.0", "1.9.9", "1.5.0-beta.1"}, Out: []string{"2.0.0", "0.9.9"}}},
 			Refused: []string{">=1.0.0 <", "one point oh"},
+			// Check 35 (R-NPM-048): the packument, its dist-tags and the latest version, with 1.10.0 hidden; 2.0.0 is part of 2.0.0-beta.1,
+			// and the remote's 2.0.0 holds the latest tag (Delivery).
+			Documents: []string{"view-sample", "-/package/view-sample/dist-tags", "view-sample/latest"},
+			Hidden:    "1.10.0",
 		},
 		View: &formattest.ViewFixture{
 			Versions:    []string{"1.0.0", "1.10.0", "1.2.0", "2.0.0-beta.1", "2.0.0"},

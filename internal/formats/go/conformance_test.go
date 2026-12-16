@@ -115,6 +115,9 @@ func conformance() formattest.Fixture {
 				{Range: ">v2.0.0", In: []string{"v3.1.0+incompatible"}, Out: []string{"v2.0.0"}},
 			},
 			Refused: []string{"", ">=1.2.0", ">=v1.2.0  <v2.0.0", "~v1.2.0", ">=v1.2", ">= v1.2.0", ">=v1.2.0 " + strings.Repeat("<v9.9.9 ", 32)},
+			// Check 35 (R-GO-021): the list and @latest, with the newest release hidden.
+			Documents: []string{lib + "/@v/list", lib + "/@latest"},
+			Hidden:    "v1.1.0",
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,

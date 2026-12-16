@@ -111,6 +111,9 @@ func conformance(t testing.TB) formattest.Fixture {
 				{Range: "[1.0],[3.0,)", In: []string{"1.0", "1.0.0", "3.0", "10.0"}, Out: []string{"2.0", "1.0.1"}},
 			},
 			Refused: []string{"", "1.0", "[1.0", "[2.0,1.0]", ">=1.0", "[1.0,2.0)x", "[1.0 2.0]", "[1.0,2.0)" + strings.Repeat(",[3.0]", 50)},
+			// Check 35 (R-MVN-024): the artifact's document, with the newest version hidden, its <latest> among them.
+			Documents: []string{"org/acme/lib/maven-metadata.xml"},
+			Hidden:    "4.3-SNAPSHOT",
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,

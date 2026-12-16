@@ -246,6 +246,13 @@ func conformance(f *Format) formattest.Fixture {
 		Exposure: &formattest.ExposureFixture{
 			Ranges:  []formattest.ExposureRange{{Range: "[1.0,2.0)", In: []string{"1.0", "1.9.9", "1.5.0-beta.1"}, Out: []string{"2.0", "0.9"}}},
 			Refused: []string{"", "[1.0,2.0", "1.*"},
+			// Check 35 (R-NUGET-034): the version list and the registration index of every hive, with 1.10.0 hidden; 2.0.0 is part of
+			// 2.0.0-beta.1, and the remote's 2.0.0 holds the upper bound (Delivery).
+			Documents: []string{
+				"v3/flatcontainer/view.sample/index.json", "v3/registration/view.sample/index.json",
+				"v3/registration-gz/view.sample/index.json", "v3/registration-semver2/view.sample/index.json",
+			},
+			Hidden: "1.10.0",
 		},
 		View: &formattest.ViewFixture{
 			Versions:    []string{"1.0.0", "1.10.0", "1.2.0", "2.0.0-beta.1", "2.0.0"},
