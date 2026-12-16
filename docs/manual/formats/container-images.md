@@ -150,5 +150,5 @@ On the bound host `/v2/<name>/…` is that repository with the name as sent. Whe
 
 - An endpoint with exposure rules serves no images; a Bastion does, at its own address.
 - No search: `/v2/_catalog` lists names only.
-- No retention of untagged manifests; mirrors copy no referrers but signatures and attestations, and no index inside an index.
+- Mirrors copy no referrers but signatures and attestations, and no index inside an index.
 - A local repository keeps no `sha256-<digest>` fallback tags of the older referrers scheme; use the referrers API.
