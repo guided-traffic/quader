@@ -5,6 +5,33 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-16 · The assistant: usage per user, who may use it, anonymous users, the view it answers in
+
+The owner: "Mir sind noch Dinge zum Agent eingefallen.
+- ein Admin muss die Usage pro User (token in / out) nachvollziehen können.
+- es muss möglich sein den Agent Chat für alle User freizugeben oder zu sperren und mit white/black-lists für spezifische User zu
+  konkretisieren
+- es müssen auch anonyme user freigegeben oder gesperrt werden können, damit sie sich beim einrichten von public repos unterstützen
+  lassen können
+- der Agent muss wissen wohin der Nutzer gerade Navigiert hat und muss daduech in der Lage seine eine Nutzerfrage im aktuellen
+  Kontext zu beantworten"
+
+What the branches of AG-7 and AG-8 hold today, and what follows (packages AG-10 and AG-11 of
+[agent-plan.md](plans/agent-plan.md)); the details below are decided by the development agent and stand until the owner objects:
+
+- **Usage per user:** `agent_usage` counts one sum of tokens per user and day and deletes a user's earlier days. It counts prompt and
+  completion tokens apart, keeps the days for a retention of the setting (90 days `# default (proposed)`), and an administrator reads
+  it per user and period in the admin area and through the API (anonymous callers as one row).
+- **Who may use the chat:** a switch for every signed-in user (on by default once an endpoint is set), an allow list and a deny list of
+  users and groups; with the switch on the deny list takes users out, with it off the allow list lets users in; a user on both lists is
+  denied.
+- **Anonymous users:** a switch of their own, off by default. An anonymous turn reads with an anonymous reader's rights (public
+  content only), prepares nothing that needs a sign-in, and has its own limits: per client address and one shared daily budget of
+  tokens for all anonymous callers, both in the setting.
+- **The view it answers in:** each turn's view (the page, the project, repository or package it shows, the open dialog and form) is in
+  the model's context of that turn without a tool call, with the pages the user opened since the previous turn; `ui_state` stays for
+  the open form's values.
+
 ## 2026-12-16 night · The tokens are reset; four builders again
 
 The owner, about 02:20: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit beginnen."
