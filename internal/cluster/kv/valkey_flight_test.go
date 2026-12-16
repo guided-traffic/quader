@@ -309,6 +309,92 @@ func TestFlightLockLost(t *testing.T) {
 	})
 }
 
+// closedWithin fails the case when ch is not closed within the guard, which is no bound of the case.
+func closedWithin(t *testing.T, what string, ch <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(waitGuard):
+		t.Fatalf("%s did not happen within the guard of %s", what, waitGuard)
+	}
+}
+
+// A caller that leaves while the SET of its Acquire is on its way (Q-REPO-618): a client's request pre-empts the background fetch
+// that takes the lock (R-REPO-078 rule 1), or the last client of a flight leaves (R-REPO-026). The in-memory Valkey applies the SET
+// and holds its reply; the case ends the caller's context and then lets the reply go. Before Q-REPO-618 Acquire returned the
+// context's error at once and the key stayed with no hold to extend or release it, so every request for the flight waited until it
+// expired: 30 s with the default TTL, the wait of the Ollama remote's render seed in run 49729497454. The cases run on a manual clock
+// that does not move, so no expiry frees the flight here. A few milliseconds, no payload.
+func TestR_ARCH_033_ACallerThatLeavesWhileItTakesTheLockLeavesNoLock(t *testing.T) {
+	type acquired struct {
+		h   *FlightHold
+		ok  bool
+		err error
+	}
+	for _, tc := range []struct {
+		name    string
+		acquire func(FlightLock, context.Context, FlightKey) (*FlightHold, bool, error)
+	}{
+		{"R-REPO-078 a background fetch pre-empted while it takes the lock gives the key back, and the client acquires at once", FlightLock.AcquireBackground},
+		{"R-REPO-026 a flight whose last client left while it takes the lock gives the key back", FlightLock.Acquire},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newFlightFixture(t, fixtureTTL, fixturePoll)
+			held := fx.srv.holdReply("SET", lockKeyName(testFlight))
+			ctx, leave := context.WithCancel(t.Context())
+			got := make(chan acquired, 1)
+			go func() {
+				h, ok, err := tc.acquire(fx.lock, ctx, testFlight)
+				got <- acquired{h, ok, err}
+			}()
+			closedWithin(t, "the SET taking the key", held.applied)
+			leave()
+			close(held.release)
+			var a acquired
+			select {
+			case a = <-got:
+			case <-time.After(waitGuard):
+				t.Fatal("Acquire did not return")
+			}
+			if a.h != nil || a.ok || !errors.Is(a.err, context.Canceled) {
+				t.Fatalf("Acquire = %v, %v, %v, want no hold and the context's error", a.h, a.ok, a.err)
+			}
+			if token, found := fx.srv.value(lockKeyName(testFlight)); found {
+				t.Fatalf("the key %q stayed after its taker left: every request for the flight waits until it expires", token)
+			}
+			// The give-back is the release of a holder that gave up: DELIFEQ, then the outcome failed, which wakes a waiter that saw
+			// the key meanwhile (R-ARCH-033 Release).
+			var order []string
+			fx.srv.mu.Lock()
+			for _, c := range fx.srv.cmds {
+				if name := strings.ToUpper(c[0]); name == "DELIFEQ" || name == "PUBLISH" {
+					order = append(order, name+" "+c[1]+" "+c[2])
+				}
+			}
+			fx.srv.mu.Unlock()
+			if len(order) != 2 || !strings.HasPrefix(order[0], "DELIFEQ "+lockKeyName(testFlight)+" ") || order[1] != "PUBLISH "+fillChannel(testFlight)+" failed" {
+				t.Fatalf("commands after the SET = %v, want DELIFEQ of the lock with its token, then PUBLISH failed", order)
+			}
+			h, ok, err := fx.lock.Acquire(t.Context(), testFlight)
+			if err != nil || !ok {
+				t.Fatalf("a client's Acquire after the give-back = %v, %v, want the flight at once", ok, err)
+			}
+			_ = h.Release(t.Context(), OutcomeStored, "")
+		})
+	}
+	t.Run("R-ARCH-033 a caller whose context had ended sends no SET", func(t *testing.T) {
+		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
+		ctx, leave := context.WithCancel(t.Context())
+		leave()
+		if h, ok, err := fx.lock.AcquireBackground(ctx, testFlight); h != nil || ok || !errors.Is(err, context.Canceled) {
+			t.Fatalf("AcquireBackground = %v, %v, %v, want the context's error", h, ok, err)
+		}
+		if n := fx.srv.keyCommands(lockKeyName(testFlight)); n != 0 {
+			t.Fatalf("%d commands named the lock, want none", n)
+		}
+	})
+}
+
 func TestFlightLockRelease(t *testing.T) {
 	t.Run("R-ARCH-033 Release deletes the lock if it is ours, then publishes the outcome", func(t *testing.T) {
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)

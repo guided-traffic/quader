@@ -18077,10 +18077,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-310 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+311 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 310 questions</summary>
+<summary>Q-REPO: 311 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18394,6 +18394,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-606](spec/repositories-and-proxy.md#q-repo-606--the-switch-cuts-the-fetches-running-on-a-replica-at-its-epoch-there) | The switch cuts the fetches running on a replica at its epoch there | Decided by the development agent on 2026-12-15 (package LO-81) | (a) Each replica's switch holds an epoch, a context that ends when the switch takes hold there; every upstream exchange of the engine runs under the epoch it took at its first request, and a fill's transaction refuses to commit once it has ended | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
 | [Q-REPO-616](spec/repositories-and-proxy.md#q-repo-616--a-remote-that-passes-artifacts-through-fetches-no-signature-in-the-background) | A remote that passes artifacts through fetches no signature in the background | Decided by the development agent on 2026-12-16 (package LO-10) | (a) The run reads `fetch` false on such a remote: it asks nothing and detects again what the store holds, as with `signatures.fetch: false` | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
 | [Q-REPO-617](spec/repositories-and-proxy.md#q-repo-617--an-image-a-remote-passes-through-is-not-scanned-and-a-missing-data-block-refuses-pass-through) | An image a remote passes through is not scanned, and a missing-data block refuses pass-through | Decided by the development agent on 2026-12-16 (package LO-10) | (a) The discovery leaves out a remote with `cache.storeArtifacts: false`; the save refuses pass-through on a format of images beside `onMissingData: block` | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
+| [Q-REPO-618](spec/repositories-and-proxy.md#q-repo-618--a-leader-that-leaves-while-it-takes-the-flight-lock-leaves-no-lock) | A leader that leaves while it takes the flight lock leaves no lock | Decided by the development agent on 2026-12-16 (package fix-ollama-hang) | (a) `Acquire` waits for the `SET`'s answer whatever the caller's context does (within `valkey.command_timeout`) and gives a key it took for a caller that left back at once, released `failed` | — |
 
 </details>
 

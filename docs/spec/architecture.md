@@ -5711,7 +5711,10 @@ func (h *FlightHold) Lost() bool
 ```
 
 - **Acquire.** `SET quader:<ks>:lock:fetch:v1:<f> <token> NX PX <cluster.flight_lock_ttl>`. The token is
-  `<instance uid>.<16 random bytes, base64url>`, unique for each acquisition.
+  `<instance uid>.<16 random bytes, base64url>`, unique for each acquisition. A caller whose context has ended sends nothing; one
+  whose context ends while the `SET` is on its way gets no hold, but the `SET` runs to its answer (within `valkey.command_timeout`),
+  and a key it took is given back at once as a release with `failed` (`DELIFEQ`, then `PUBLISH`), never left for its expiry
+  ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-618).
 - **Hold.** While the holder fetches, verifies and commits, the hold extends the lock every third
   of the TTL with `SET <key> <token> IFEQ <token> PX <ttl>`. If an extension finds the key gone or
   owned by another token, the holder carries on, because its fetch stays correct. It stops
@@ -5784,6 +5787,9 @@ Acceptance criteria (two replicas, a counting stub upstream that delays every re
   identical, and exactly one cache entry exists.
 - A test over `internal/proxy` fails on an import of the Valkey client and on any `pg_advisory*`
   call.
+- Unit (`internal/cluster/kv`, `TestR_ARCH_033_ACallerThatLeavesWhileItTakesTheLockLeavesNoLock`): a caller whose context ends while
+  the server holds the answer of its `SET` gets the context's error, the key is gone with `DELIFEQ` and `PUBLISH failed`, and a client
+  acquires the flight at once on a clock that never reaches the TTL; a caller whose context had ended sends no `SET`.
 
 ### R-ARCH-034 · Cluster-wide rate-limit counters
 Priority: **MVP** · Covers: quader-only

@@ -271,7 +271,13 @@ func (l *flightLock) acquire(ctx context.Context, f FlightKey, mark string) (*Fl
 		return nil, false, l.fail(ctx, err)
 	}
 	token := l.uid + "." + randomToken() + mark
-	ok, err := l.v.setNX(ctx, k, token)
+	// A caller that leaves while the SET is on its way (a pre-empted background fetch, a flight its last client left) gets no hold,
+	// and the key the SET took is given back with the outcome failed, as a holder that gives up releases it: a waiter that saw it
+	// meanwhile acquires at once instead of at the key's expiry (Q-REPO-618).
+	ok, given, err := l.v.takeLock(ctx, k, token)
+	if given {
+		_ = l.v.publish(context.WithoutCancel(ctx), ch, string(OutcomeFailed))
+	}
 	if err != nil {
 		return nil, false, l.fail(ctx, err)
 	}

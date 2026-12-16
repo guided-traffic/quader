@@ -2026,7 +2026,9 @@ evicts a document of the catalogue.
   a miss and is removed when it is read; the sweep itself does not read entries (Q-BAS-88, H-452).
 - **Who sweeps.** With the volume backend every replica sweeps its own volume. With the bucket backend and Valkey one replica
   sweeps, under a lease in Valkey (`quader-bastion:<prefix>:sweep`, 2 × `sweep_interval`); without Valkey every replica sweeps at
-  a randomized interval around `sweep_interval`, which is safe because a sweep only deletes, and may evict more than needed.
+  a randomized interval around `sweep_interval`, which is safe because a sweep only deletes, and may evict more than needed. A
+  replica that stops while it takes the lease leaves none behind
+  ([Q-REPO-618](repositories-and-proxy.md#q-repo-618--a-leader-that-leaves-while-it-takes-the-flight-lock-leaves-no-lock)).
 - `quader_bastion_cache_bytes{area="artifacts|documents"}`, `quader_bastion_cache_capacity_bytes`,
   `quader_bastion_cache_evictions_total{reason="size|stale|missing"}`.
 
@@ -2048,6 +2050,8 @@ Acceptance criteria:
   100 MiB.
 - Two replicas sweeping the same bucket without Valkey never delete an entry that was accessed within `access_resolution`
   while the total is below 85 %.
+- A replica whose context ends while its `SET` of the sweep lease is on its way holds no lease, and the lease is gone at once
+  (`TestR_BAS_031_AReplicaThatStopsWhileItTakesTheLeaseLeavesNoLease`, unit).
 
 ### R-BAS-089 · The cache stays below its size between sweeps
 Priority: **MVP** · Covers: quader-only

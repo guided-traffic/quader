@@ -422,6 +422,10 @@ loop:
 		}
 		h, ok, err := e.acquireFlight(ctx, f, rq)
 		switch {
+		case err != nil && ctx.Err() != nil:
+			// The flight was pre-empted (R-REPO-078 rule 1) or its last client left (R-REPO-026) while it took the lock: it fetches
+			// nothing, and Acquire gave back a key it took meanwhile (Q-REPO-618). Valkey did not fail: no bypass is counted.
+			return flightResult{err: ctx.Err()}
 		case err != nil && errors.Is(err, kv.ErrUnavailable):
 			bypass = bypassValkey
 			break loop

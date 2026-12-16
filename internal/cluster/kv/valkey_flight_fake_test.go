@@ -17,10 +17,12 @@ import (
 // memServer is a small in-memory Valkey for the tests of the mechanisms built
 // on keys and channels: GET, SET with NX, PX and IFEQ, DELIFEQ, PUBLISH and
 // SUBSCRIBE with RESP3 pushes. Expiry uses the wall clock, or the manual clock
-// of useClock. The tests reach into it to lose a key, drop messages or cut the
-// Pub/Sub connection.
+// of useClock. The tests reach into it to lose a key, drop messages, cut the
+// Pub/Sub connection or hold a reply on its way.
 type memServer struct {
 	ln net.Listener
+	// closed ends with the test: a reply held for it is let go.
+	closed chan struct{}
 
 	mu    sync.Mutex
 	now   func() time.Time
@@ -28,8 +30,18 @@ type memServer struct {
 	subs  map[string]map[*memConn]bool
 	conns map[*memConn]bool
 	cmds  [][]string
+	held  map[string]*heldReply
 
 	dropPublish atomic.Bool
+}
+
+// heldReply is the reply of one command that took effect and waits for the
+// test to let it go: an answer on its way while its caller's context ends.
+type heldReply struct {
+	// applied is closed once the command took effect; its reply waits.
+	applied chan struct{}
+	// release is closed by the test to send the reply.
+	release chan struct{}
 }
 
 type memValue struct {
@@ -55,8 +67,12 @@ func newMemServer(t *testing.T) *memServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &memServer{ln: ln, now: time.Now, data: map[string]memValue{}, subs: map[string]map[*memConn]bool{}, conns: map[*memConn]bool{}}
+	s := &memServer{
+		ln: ln, closed: make(chan struct{}), now: time.Now, data: map[string]memValue{}, subs: map[string]map[*memConn]bool{},
+		conns: map[*memConn]bool{}, held: map[string]*heldReply{},
+	}
 	t.Cleanup(func() {
+		close(s.closed)
 		_ = ln.Close()
 		s.mu.Lock()
 		for c := range s.conns {
@@ -106,10 +122,43 @@ func (s *memServer) serve(c *memConn) {
 		if err != nil {
 			return
 		}
-		if reply := s.handle(c, args); reply != "" {
+		reply := s.handle(c, args)
+		if h := s.heldFor(args); h != nil {
+			close(h.applied)
+			select {
+			case <-h.release:
+			case <-s.closed:
+			}
+		}
+		if reply != "" {
 			c.write(reply)
 		}
 	}
+}
+
+// holdReply holds the reply of the next command name that names key as its
+// first argument: the command takes effect, and its reply waits until the test
+// closes release. The connection answers nothing else meanwhile, as a reply
+// stuck on the wire would.
+func (s *memServer) holdReply(name, key string) *heldReply {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	h := &heldReply{applied: make(chan struct{}), release: make(chan struct{})}
+	s.held[strings.ToUpper(name)+" "+key] = h
+	return h
+}
+
+// heldFor takes the hold of a command, nil for one nobody holds.
+func (s *memServer) heldFor(args []string) *heldReply {
+	if len(args) < 2 {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	k := strings.ToUpper(args[0]) + " " + args[1]
+	h := s.held[k]
+	delete(s.held, k)
+	return h
 }
 
 const respNull = "_\r\n"

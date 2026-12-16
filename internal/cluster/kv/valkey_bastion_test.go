@@ -194,6 +194,38 @@ func TestR_BAS_031_OneReplicaHoldsTheSweepLease(t *testing.T) {
 	}
 }
 
+// A replica that stops while the SET of its lease is on its way leaves no lease that would keep the others from sweeping until it
+// expires (Q-REPO-618): the in-memory Valkey applies the SET and holds its reply while the case ends the replica's context.
+func TestR_BAS_031_AReplicaThatStopsWhileItTakesTheLeaseLeavesNoLease(t *testing.T) {
+	f := newBastionFixture(t)
+	key := bastionPrefix + "sweep:v1"
+	held := f.srv.holdReply("SET", key)
+	ctx, stop := context.WithCancel(t.Context())
+	type taken struct {
+		held bool
+		err  error
+	}
+	got := make(chan taken, 1)
+	go func() {
+		ok, _, err := f.store.AcquireSweep(ctx, time.Minute)
+		got <- taken{ok, err}
+	}()
+	closedWithin(t, "the SET taking the lease", held.applied)
+	stop()
+	close(held.release)
+	if r := <-got; r.held || !errors.Is(r.err, context.Canceled) {
+		t.Fatalf("AcquireSweep = %v, %v, want no lease and the context's error", r.held, r.err)
+	}
+	if token, found := f.srv.value(key); found {
+		t.Fatalf("the lease %q stayed after its replica stopped", token)
+	}
+	again, release, err := f.store.AcquireSweep(t.Context(), time.Minute)
+	if err != nil || !again {
+		t.Fatalf("another replica's AcquireSweep = %v, %v, want the lease at once", again, err)
+	}
+	release()
+}
+
 func TestR_BAS_025_AFlightIsNamedByTheHashOfTheCacheKey(t *testing.T) {
 	f := newBastionFixture(t)
 	key, err := FlightKeyFromHash(hashOf("/api/npm/npm-all/lodash"))

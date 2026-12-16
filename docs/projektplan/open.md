@@ -1105,9 +1105,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   runs. The lander gate of chain 37 failed once in the setup of the English renders: the seed of the Ollama cleanup screens
   (`seedOllamaCacheTags`, `web/e2e/renders/ollama-cleanup.ts`) waited 30 s for a blob of the second model tag through the remote
   `ollama-docs-cache` (`pullOllamaModel`, `web/e2e/renders/ollama.ts:167`). The German pass of the same gate served every blob of
-  both tags in about 5 ms from the stored object, and a second English pass was green; the backend log of the failed pass was
-  overwritten, so whether the client's read waited on the background download its manifest read started (R-REPO-065) is not shown.
-  To watch: a second hang of that read is a finding of the remote's blob path, not of the renders.
+  both tags in about 5 ms from the stored object, and a second English pass was green. It hung again in run 49729497454 (UI layout
+  checks, part 2 of 6: the q8 config blob answered after 29,998 ms, then fetched in 23 ms as `waiter`), and it was a flight lock no
+  hold owned: the client's read pre-empted the background download its tag's probe had queued (R-REPO-065, R-REPO-078 rule 1) while
+  that download's `SET … NX` was on its way; `Acquire` returned with the cancellation, the server still set the key, and the client
+  waited out `cluster.flight_lock_ttl` (30 s). Every remote and the Bastion's leases had the race. Fixed in package fix-ollama-hang
+  ([Q-REPO-618](../spec/repositories-and-proxy.md#q-repo-618--a-leader-that-leaves-while-it-takes-the-flight-lock-leaves-no-lock)):
+  the `SET` runs to its answer and a key taken for a caller that left is released `failed` at once.
 
 - **HA and Performance 49520075384 (728bbc5ff, the nightly of 2026-12-15):** `e2e (backup)` failed in the point-in-time restore drill,
   as in the cancelled run of 2026-12-14: the collector never deleted the object of the file the drill deletes after t ("timed out

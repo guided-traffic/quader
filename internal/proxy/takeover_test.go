@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	dto "github.com/prometheus/client_model/go"
+
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 )
@@ -192,4 +194,51 @@ func TestR_REPO_055_AClientsTakeOverOfABackgroundFetchOpensNoYieldWindow(t *test
 			t.Fatalf("a coarse batch left the fetch beside: %v", context.Cause(sctx))
 		}
 	})
+}
+
+// takingFlights is a flight lock whose background acquisition is on its way until its caller leaves, and then answers the caller's
+// error, as kv.FlightLock does once it gave back the key its SET took (Q-REPO-618). A client's Acquire finds Valkey unavailable.
+type takingFlights struct {
+	kv.FlightLock
+	taking chan struct{}
+}
+
+func (f takingFlights) AcquireBackground(ctx context.Context, _ kv.FlightKey) (*kv.FlightHold, bool, error) {
+	close(f.taking)
+	<-ctx.Done()
+	return nil, false, ctx.Err()
+}
+
+// A client's request that pre-empts a background fetch while it takes the flight lock (R-REPO-078 rule 1, Q-REPO-618): the pre-empted
+// flight stops there, fetches nothing and counts no bypass of the lock, since Valkey did not fail; the client fetches for itself. Before,
+// the flight read the error as an unavailable Valkey, logged that it fetched without the lock and counted
+// quader_flight_lock_bypass_total{reason="valkey_unavailable"}. Bodies of 1 KiB, a few milliseconds.
+func TestR_REPO_078_AFetchPreemptedWhileItTakesTheLockStopsThere(t *testing.T) {
+	var gets atomic.Int64
+	w := newLargeWorld(t, func(rw http.ResponseWriter, _ *http.Request) {
+		gets.Add(1)
+		_, _ = rw.Write(bodyOf(1 << 10))
+	})
+	fl := takingFlights{FlightLock: w.e.o.Flights, taking: make(chan struct{})}
+	w.e.o.Flights = fl
+	ended, results := w.background(t, "layer")
+	within(t, "the background fetch taking the lock", 2*time.Second, fl.taking)
+	_, answers := w.client(w.artifact("layer"))
+	if sctx := within(t, "the background request's end", 2*time.Second, ended); !errors.Is(context.Cause(sctx), ErrPreempted) {
+		t.Fatalf("the background request ended with %v, want a pre-emption", context.Cause(sctx))
+	}
+	if res := within(t, "the background request's result", 2*time.Second, results); res.usable() {
+		t.Fatalf("the background request's result: %+v, want none: it was pre-empted", res)
+	}
+	if res := within(t, "the client's answer", 5*time.Second, answers); !res.stored {
+		t.Fatalf("the client's fetch: %+v", res)
+	}
+	if n := gets.Load(); n != 1 {
+		t.Fatalf("the upstream was asked %d times, want once: by the client alone", n)
+	}
+	var m dto.Metric
+	if err := w.e.m.bypass.WithLabelValues(bypassValkey).Write(&m); err != nil || m.GetCounter().GetValue() != 1 {
+		t.Fatalf("quader_flight_lock_bypass_total{reason=valkey_unavailable} = %v (%v), want 1: the client's own fetch, not the pre-empted one",
+			m.GetCounter().GetValue(), err)
+	}
 }

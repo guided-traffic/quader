@@ -184,6 +184,29 @@ func (v *Valkey) setNX(ctx context.Context, k Key, value string) (ok bool, err e
 	})
 }
 
+// takeLock is setNX for a lock or a lease whose taker may leave while the SET is on its way (a pre-empted or abandoned fetch, a
+// shutdown): token is unique to this call. The SET runs to its answer whatever ctx does, bounded by valkey.command_timeout as every
+// call: a SET the server applies after its caller left would leave a key that no holder extends or releases, and every other taker
+// would wait for its expiry (repositories-and-proxy.md Q-REPO-618). A key taken for a caller that has left is deleted again before
+// takeLock returns, and given says so; taken is then false and err the context's. A caller whose context had ended sends nothing.
+func (v *Valkey) takeLock(ctx context.Context, k Key, token string) (taken, given bool, err error) {
+	if err := callerEnded(ctx); err != nil {
+		return false, false, err
+	}
+	ok, err := v.setNX(context.WithoutCancel(ctx), k, token)
+	if err != nil {
+		return false, false, err
+	}
+	left := callerEnded(ctx)
+	if left == nil || !ok {
+		return ok && left == nil, false, left
+	}
+	// The caller left while its key was being taken: give it back. A DELIFEQ that fails leaves the key until it expires, as a
+	// SET given up on at command_timeout does.
+	given, _ = v.delIfEq(context.WithoutCancel(ctx), k, token)
+	return false, given, left
+}
+
 // setIfEq replaces the value of k with value and renews k's expiry, only if the
 // current value is old; ok reports whether it replaced. It is the extension of
 // a lock held with value old.

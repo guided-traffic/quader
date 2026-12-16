@@ -3476,7 +3476,11 @@ PostgreSQL advisory lock. The protocol:
 3. **Cross-replica lock.** The leader calls `FlightLock.Acquire` and never talks to Valkey itself.
    `Acquire` tries once: `SET quader:<ks>:lock:fetch:v1:<f> <token> NX PX 30000`, with the TTL
    `cluster.flight_lock_ttl` (30 s by default) and a token unique to this acquisition
-   ([architecture.md](architecture.md) R-ARCH-033).
+   ([architecture.md](architecture.md) R-ARCH-033). **A leader that leaves while it takes the lock leaves no lock**
+   ([Q-REPO-618](#q-repo-618--a-leader-that-leaves-while-it-takes-the-flight-lock-leaves-no-lock)): when a client pre-empts the
+   background fetch that leads (R-REPO-078 rule 1), or the last client of a flight leaves (the detached fetch below), while the `SET` is on its way,
+   `Acquire` still waits for its answer and gives a key it took back at once, released `failed`; the flight fetches nothing and counts
+   no bypass. A key no hold owns would keep every request for the flight waiting until it expires.
    If it acquires the flight, it repeats the checks of R-REPO-025 steps 4 to 8, because another
    replica may have just stored the entry, recorded an upstream 404 as a negative entry or opened
    the circuit. If one of them decides, the leader answers from it and releases the flight.
@@ -4730,7 +4734,7 @@ timeouts.
 
 | Rule | Where it is built |
 |---|---|
-| 1 | `preemptFlight`, `acquireFlight`, `raiseTakeover` and `onTakeover` of [background.go](../../internal/proxy/background.go), `slots.preemptRun` of [slots.go](../../internal/proxy/slots.go); the signal area `flight_takeover` of [areas.go](../../internal/cluster/areas.go), whose bursts `encodeSignal` of [signal_coalescer.go](../../internal/cluster/signal_coalescer.go) sends key by key; the lock's mark `AcquireBackground` and `HeldInBackground` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go) |
+| 1 | `preemptFlight`, `acquireFlight`, `raiseTakeover` and `onTakeover` of [background.go](../../internal/proxy/background.go), `slots.preemptRun` of [slots.go](../../internal/proxy/slots.go); the signal area `flight_takeover` of [areas.go](../../internal/cluster/areas.go), whose bursts `encodeSignal` of [signal_coalescer.go](../../internal/cluster/signal_coalescer.go) sends key by key; the lock's mark `AcquireBackground` and `HeldInBackground` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go); a pre-emption while the lock is taken, `takeLock` of [valkey_ops.go](../../internal/cluster/kv/valkey_ops.go) and `lead` of [flight.go](../../internal/proxy/flight.go) |
 | 2 | `tailAtVerification` of [artifact.go](../../internal/proxy/artifact.go); the format declares the address with `formats.DigestAddressed` (Debian's by-hash paths, OCI's blobs and manifests by digest, a Hugging Face file of a commit) |
 | 3 | `formats.RefusalReader` of [remote.go](../../internal/formats/remote.go) ([ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal)), read by `respond` of [fetch.go](../../internal/proxy/fetch.go), the HEAD of [artifact.go](../../internal/proxy/artifact.go) and the probe of [probe.go](../../internal/proxy/probe.go); implemented by Hugging Face ([refusal.go](../../internal/formats/huggingface/refusal.go)) |
 | 4 | `RateLimitWait` of [ratelimit.go](../../internal/proxy/upstream/ratelimit.go), read by `RateLimitOf` for a mirror pass and a background download and by `retryAfterOf` of [classify.go](../../internal/proxy/classify.go) for the circuit a client's request opens, there capped at `availability.circuitOpenSeconds` as `Retry-After` is |
@@ -4753,7 +4757,8 @@ sequenceDiagram
    ([Q-REPO-510](#q-repo-510--a-clients-request-pre-empts-a-background-fetch-of-the-artifact-it-asks-for)). A client's request that finds
    the flight of the artifact it asks for led by a background fetch (a pass, a background download, a run of R-REPO-055) whose upstream
    exchange has not ended pre-empts that fetch at once and waits only for that flight's release: the pre-empted flight is released with
-   `failed`, and the client's request leads a fetch of its own and streams it (R-REPO-041). On the background fetch's own replica the
+   `failed`, also when the pre-emption lands while it takes the lock (R-REPO-026 step 3, Q-REPO-618), and the client's request leads a
+   fetch of its own and streams it (R-REPO-041). On the background fetch's own replica the
    client's request pre-empts it directly, a follower of another background request notwithstanding; on another replica it reads the flight
    lock's mark of a background holder and raises the signal `flight_takeover` with the flight's key, at most once a second per flight, and
    the holder's process pre-empts that fetch alone. The take-overs of one coalescing window reach it key by key, in as many messages as
@@ -4790,6 +4795,9 @@ Acceptance criteria:
 - Unit (`internal/proxy`): a client's request for an artifact a background fetch transfers pre-empts it, raises no signal and
   receives its first byte from its own fetch within a second; a background fetch whose exchange has ended is not pre-empted and the
   client is served from its commit. The lock's token of a background holder names it as one (`internal/cluster/kv`).
+- Unit (`internal/proxy`, `TestR_REPO_078_AFetchPreemptedWhileItTakesTheLockStopsThere`): a background fetch pre-empted while its
+  `AcquireBackground` is on its way fetches nothing and counts no bypass, and the client's fetch is the upstream's one request; the
+  lock itself is held to Q-REPO-618 in `internal/cluster/kv` ([architecture.md](architecture.md) R-ARCH-033).
 - Unit (`internal/cluster`): 14, 15 and 40 flight keys of one window are 1, 2 and 3 messages of at most 960 bytes, none coarse, and
   another replica's subscriber receives every key.
 - Unit (`internal/proxy`): with the commit held on purpose, the leader's client of a body verified against a SHA-256 its address fixes
@@ -5217,8 +5225,10 @@ worker ([remote-curation.md](remote-curation.md) R-CUR-011, R-CUR-013; [Q-REPO-3
 there): queue `downloads`, one row of a version at a time across replicas, five attempts that the row schedules, 30 minutes per attempt. It runs
 through the same gate and engine as a mirror pass: every request takes a background slot within the repository's background share
 and yields to client fetches (R-REPO-055), reads the upstream's circuit without moving it and waits out a rate limit (R-REPO-054); the
-probing client's own fetch of a file takes that file's request over (R-REPO-078 rule 1) and holds the download's other requests back
-for no time ([Q-REPO-604](#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window));
+probing client's own fetch of a file takes that file's request over (R-REPO-078 rule 1), holds the download's other requests back
+for no time ([Q-REPO-604](#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window)) and waits for no lock the
+taken request was taking ([Q-REPO-618](#q-repo-618--a-leader-that-leaves-while-it-takes-the-flight-lock-leaves-no-lock)): a read
+never waits for work that only starts after it ends;
 every file goes through the format's gate, the claims ([Q-REPO-365](#q-repo-365--the-include-and-exclude-patterns-hold-for-every-background-fill),
 whose patterns a remote no longer has), the vulnerability scanning's rule for a miss and the integrity checks of a client's fill. A file another fetch stored meanwhile costs
 nothing; a refused file is counted and the rest goes on. One background download stores at most 1,000 files and at most the
@@ -13269,6 +13279,51 @@ and holds no layer. Its discovery queued every such manifest, which waited 30 mi
 **Choice:** (a). The advisory formats are not touched: their gate decides a miss by the advisory data and needs no stored copy.
 **Applied in the spec:** R-REPO-024 (the refusals), R-REPO-044, Q-REPO-595, [vulnerability-scanning.md](vulnerability-scanning.md)
 R-VULN-033.
+
+### Q-REPO-618 · A leader that leaves while it takes the flight lock leaves no lock
+
+Status: **Decided by the development agent** on 2026-12-16 (package fix-ollama-hang) — selected from the options below; it stands until
+the owner objects. Built: `takeLock` of [valkey_ops.go](../../internal/cluster/kv/valkey_ops.go), read by `acquire` of
+[valkey_flight.go](../../internal/cluster/kv/valkey_flight.go) and `acquireLease` of
+[valkey_bastion.go](../../internal/cluster/kv/valkey_bastion.go); `lead` of [flight.go](../../internal/proxy/flight.go).
+Tests: `TestR_ARCH_033_ACallerThatLeavesWhileItTakesTheLockLeavesNoLock`,
+`TestR_BAS_031_AReplicaThatStopsWhileItTakesTheLeaseLeavesNoLease` (unit, `internal/cluster/kv`),
+`TestR_REPO_078_AFetchPreemptedWhileItTakesTheLockStopsThere` (unit, `internal/proxy`).
+
+Context, measured: in CI run 49729497454 (UI layout checks, the Ollama screens) a client's `GET` of a model's config blob, right after the
+probe of its tag had queued the background download (R-REPO-065), answered after 29,998 ms; its upstream fetch then took 23 ms, as
+`waiter`. Reproduced in `internal/cluster/kv`: `Acquire` sent `SET … NX` under its caller's context, and a context that ended while the
+`SET` was on its way returned at once while the server still applied it. The key, with no hold to extend or release it, stood for
+`cluster.flight_lock_ttl` (30 s). The client's take-over pre-empts the download exactly while it takes the lock (R-REPO-078 rule 1); the
+pre-empted flight read the error as an unavailable Valkey, and the client's own flight then found the orphaned key marked background,
+raised `flight_takeover` that nothing answered and waited for the key's expiry. A flight whose last client leaves while it takes the lock
+leaves the same key.
+
+```mermaid
+sequenceDiagram
+  participant W as Background download
+  participant V as Valkey
+  participant C as Client
+  W->>V: SET lock NX (token .bg)
+  C-->>W: pre-empts the flight
+  Note over W: before: returns at once, the SET lands, nobody owns the key, C waits 30 s
+  V-->>W: OK (after: Acquire waits for the answer)
+  W->>V: DELIFEQ lock token, PUBLISH failed
+  C->>V: SET lock NX: won, fetch and stream
+```
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `Acquire` waits for the `SET`'s answer whatever the caller's context does (within `valkey.command_timeout`) and gives a key it took for a caller that left back at once, released `failed` (chosen) | One helper below every lock and lease of `kv` | Every flight lock and lease, every format; a waiter that saw the key acquires on the release, not at the expiry | The caller that left waits up to `valkey.command_timeout` (500 ms by default) more, which only a pre-emption or a departure pays |
+| (b) `Acquire` returns at once and gives the key back in a goroutine | The same release, later | The caller returns at once | A goroutine per departure to own and bound; a `DELIFEQ` on another connection of the multiplexed client may run before the `SET` it should undo |
+| (c) A pre-emption does not cancel the lock step | `preemptFlight` waits for `Acquire` to end | — | A flight whose last client leaves keeps the case; it is the same race in another place |
+| (d) A waiter takes a key marked background that no flight of its process holds | A steal | Ends the wait on one replica | Cannot tell an orphan from another replica's live holder; two fetches where the lock collapses one |
+| (e) A shorter `cluster.flight_lock_ttl` | Shorter orphans | — | Shortens the wait without ending it; a live holder's extension runs three times as often |
+
+**Choice:** (a). **Rationale:** the key exists exactly when the server applied the `SET`, and only the answer says so; waiting for the
+answer, bounded as every call is, is the one place that knows. A `SET` given up on at `valkey.command_timeout` keeps the degraded mode of
+R-REPO-026 ("Valkey unavailable"): its answer never came, so no release can be ordered after it. **Applied in the spec:** R-REPO-026
+step 3, R-REPO-065, R-REPO-078 rule 1, [bastion.md](bastion.md) R-BAS-031, [architecture.md](architecture.md) R-ARCH-033.
 
 ## What this does not cover
 

@@ -245,7 +245,7 @@ func (s *BastionStore) acquireLease(ctx context.Context, fam *KeyFamily, ttl, as
 		return false, func() {}, err
 	}
 	token := s.v.instance + "." + randomToken()
-	ok, err := s.v.setNX(ctx, k, token)
+	ok, _, err := s.v.takeLock(ctx, k, token) // a replica that leaves while it takes the lease leaves no lease behind (Q-REPO-618)
 	if err != nil {
 		return false, func() {}, s.fail(ctx, err)
 	}
