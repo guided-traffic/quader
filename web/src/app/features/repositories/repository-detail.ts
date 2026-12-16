@@ -89,7 +89,7 @@ import { MemberState, stateBadge, systemLevelSentence } from '../upstream/upstre
 import { repositoryWarningText } from './repository-warnings';
 import { MalwareSwitchStore } from '../../core/malware-switch';
 import { RepositoryMalwareSection } from './repository-malware';
-import { RepositoryVulnerabilitiesSection, VulnerabilitySettings } from './repository-vulnerabilities';
+import { RepositoryVulnerabilitiesSection, VulnerabilitySettings, vulnerabilitySettingsOf } from './repository-vulnerabilities';
 import { RepositorySignaturesSection, SignatureSettingsChange } from './repository-signatures';
 import { RepositoryNamesSection } from './repository-names';
 // >>> download-links
@@ -1153,7 +1153,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
   });
   /**
    * What needs the stored copy, so that the box cannot be cleared (Q-REPO-595): the mirror mode, a malware gate, a signature gate; the
-   * installation's switch while the scanning is on, which the save refuses pass-through under too (Q-REPO-598).
+   * installation's switch while the scanning is on, which the save refuses pass-through under too (Q-REPO-598); the image gate of an OCI
+   * remote, whose scan reads the stored layers (Q-REPO-617; OCI is the one format of images, as in the search's grades).
    */
   protected readonly storeArtifactsFixedBy = computed(() => {
     const repo = this.stored();
@@ -1166,6 +1167,10 @@ export class RepositoryDetail implements HasUnsavedChanges {
     }
     if (repo?.signatures?.onlyVerified) {
       return $localize`:@@repo.cache.store.fixed-signatures:Only artifacts with a verified signature can be downloaded from this repository, and only a kept copy is verified.`;
+    }
+    const vulnerabilities = vulnerabilitySettingsOf(repo?.vulnerabilities);
+    if (repo?.format === 'oci' && vulnerabilities.enabled && vulnerabilities.onMissingData === 'block') {
+      return $localize`:@@repo.cache.store.fixed-images:Only images scanned for vulnerabilities can be downloaded from this repository, and only a kept copy is scanned.`;
     }
     return '';
   });

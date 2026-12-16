@@ -322,8 +322,8 @@ export class CacheInvalidateDialog {
  * On the settings page of a remote whose format can pass artifacts through (`passThrough` of its format, repositories-and-proxy.md
  * R-REPO-044, Q-UI-2114), the section holds `remote.cache.storeArtifacts` above it: one check box, **Keep a copy of every downloaded
  * artifact**, checked by default and saved on its own with the page's `ETag` (`save`). What stops working without a copy is its help; a
- * gate that needs the copy (`fixedBy`: the repository's malware or signature gate, a mirror) holds it checked and read-only, which is its
- * tooltip. `storeArtifacts` null shows no box: the format stores every artifact, or the view is not the settings page.
+ * gate that needs the copy (`fixedBy`: the repository's malware or signature gate, the installation's malware switch, the image gate of an
+ * OCI remote, a mirror) holds it checked and read-only, which is its tooltip. `storeArtifacts` null shows no box: the format stores every artifact, or the view is not the settings page.
  */
 @Component({
   selector: 'quader-remote-cache-invalidation',

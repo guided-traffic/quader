@@ -12985,8 +12985,8 @@ pass-through on is refused under the installation's switch as well; *and on 2026
 images beside `vulnerabilities.onMissingData: block`. Where the save does not see the gate, the download fails closed: under the installation's switch or a strict virtual
 repository the body is spooled (`HoldFill`) and the gate of an unstored body ([malware-scanning.md](malware-scanning.md) R-MAL-013)
 answers it pending before its first byte unless its digest already has a clean verdict. The settings page shows the box read-only
-with the reason for a mirror, the repository's own malware and signature gates and the installation's switch ([api-and-ui.md](api-and-ui.md)
-Q-UI-2114); beside the image gate the box can be cleared and the save answers the refusal.
+with the reason for a mirror, the repository's own malware and signature gates, the installation's switch and the image gate of an OCI
+remote ([api-and-ui.md](api-and-ui.md) Q-UI-2114).
 
 Which formats declare it (package LO-10, 2026-12-16): each route of a format that answers an artifact was read for a stored copy read
 back after the engine answered, and each background job that fetches an artifact for one that a remote passing through refuses; kit
@@ -13245,8 +13245,12 @@ again by each run.
 
 Status: **Decided by the development agent** on 2026-12-16 (package LO-10) — selected from the options below; it stands until the
 owner objects. Built: `VulnImageDiscover` of [vuln_image.sql](../../internal/meta/postgres/queries/vuln_image.sql), `passThrough` of
-[validate_remote.go](../../internal/repository/validate_remote.go). Tests: `TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy`
-(unit), `TestR_VULN_042_ARemoteImageWithoutItsLayersEndsLayerMissing` (integration `vulnimage`). Open gap:
+[validate_remote.go](../../internal/repository/validate_remote.go), `storeArtifactsFixedBy` of
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) (the box **Keep a copy** read-only with the reason
+"Only images scanned for vulnerabilities can be downloaded from this repository, and only a kept copy is scanned.").
+Tests: `TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy` (unit), the case "R-REPO-044 the image gate of an OCI remote …" of
+[repository-detail.spec.ts](../../web/src/app/features/repositories/repository-detail.spec.ts) (web unit),
+`TestR_VULN_042_ARemoteImageWithoutItsLayersEndsLayerMissing` (integration `vulnimage`). Open gap:
 [H-3843](../security/image-scanning.md#h-3843--an-image-a-remote-passes-through-is-never-scanned).
 
 Context: the image scanning ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-033, R-VULN-042) reads an image's layers

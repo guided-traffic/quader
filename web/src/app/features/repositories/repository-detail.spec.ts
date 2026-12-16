@@ -7,6 +7,7 @@ import {
   DEB_FORMAT,
   FakeRepositoriesApi,
   GENERIC_FORMAT,
+  OCI_FORMAT,
   PACKAGE_FORMAT,
   sampleMirrorStatus,
 } from '../../api/testing/fakes-catalog';
@@ -31,6 +32,7 @@ import {
   settle,
   text,
   type,
+  unavailableReason,
 } from '../../testing/screen';
 import { RepositoryDetail } from './repository-detail';
 
@@ -402,6 +404,35 @@ describe('Repository edit form', () => {
     const stored = await open(remote('storing-remote', 'storing'), 'storing-remote');
     await openSection(stored.fixture, stored.root, 'Cache');
     expect(keep(stored.root)).toBeNull();
+  });
+
+  it('R-REPO-044 the image gate of an OCI remote holds Keep a copy with its reason; the same gate of a package format does not', async () => {
+    const remote = (key: string, format: string, onMissingData: 'block' | 'allow') => (fake: FakeRepositoriesApi) => {
+      fake.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, OCI_FORMAT];
+      fake.repositories.push({
+        key,
+        project: 'web',
+        class: 'remote',
+        format,
+        description: 'Images',
+        disabled: false,
+        vulnerabilities: { enabled: true, matchPublicAdvisories: 'auto', blockMalicious: true, onMissingData },
+      } as never);
+    };
+    const keep = (root: ParentNode) => root.querySelector<HTMLInputElement>('[data-testid="cache-store"] .check-row input')!;
+    const gated = await open(remote('hub-remote', 'oci', 'block'), 'hub-remote');
+    await openSection(gated.fixture, gated.root, 'Cache');
+    expect(keep(gated.root).getAttribute('aria-disabled')).toBe('true');
+    expect(unavailableReason(keep(gated.root))).toBe(
+      'Only images scanned for vulnerabilities can be downloaded from this repository, and only a kept copy is scanned.',
+    );
+    await expectAccessible(gated.root);
+
+    for (const [key, format, onMissingData] of [['hub-allow', 'oci', 'allow'], ['npm-remote', 'npm', 'block']] as const) {
+      const free = await open(remote(key, format, onMissingData), key);
+      await openSection(free.fixture, free.root, 'Cache');
+      expect(keep(free.root).getAttribute('aria-disabled')).toBeNull();
+    }
   });
 
   describe('Debian', () => {

@@ -40991,7 +40991,9 @@ objects. Built: the hint `storage-outbound-proxies` of
 Status: **Decided by the development agent** on 2026-12-14 (RS-4) — selected from the options below; it stands until the owner
 objects. Built: the box of `RemoteCacheInvalidation` ([remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts)),
 `storeArtifacts`, `storeArtifactsFixedBy` and `saveStorage` of
-[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts).
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts). Rendered: `repository-settings-oci-remote-keep-copy`
+(free, then held by the image gate with its reason pinned) and `repository-settings-huggingface-remote-keep-copy`, both also in German
+(`keepCopySection` of [screens.ts](../../web/e2e/renders/screens.ts)).
 
 Context: pass-through ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044) is a setting only an expert needs; the product
 rule keeps it out of the creation flow and the main form. What it costs a plain user (every download asks the upstream, nothing is
@@ -40999,7 +41001,7 @@ scanned or counted) has to stand where it is set.
 
 | Option | For | Against |
 |---|---|---|
-| (a) A check box **Keep a copy of every downloaded artifact**, checked by default, in the closed section **Cache** above **Invalidate cache**, saved on its own with the page's `ETag`; offered only where the format declares `passThrough`; its help says what stops working; a mirror, the repository's malware or signature gate and the installation's malware switch (while the scanning is on, the save refusing pass-through under it too, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-598) hold it checked and read-only with the reason as its tooltip (chosen) | One section for what the repository keeps and asks again; the words say what is kept, not the API's term; the closed section's hint says whether copies are kept | Two actions in one section |
+| (a) A check box **Keep a copy of every downloaded artifact**, checked by default, in the closed section **Cache** above **Invalidate cache**, saved on its own with the page's `ETag`; offered only where the format declares `passThrough`; its help says what stops working; a mirror, the repository's malware or signature gate, the installation's malware switch (while the scanning is on, the save refusing pass-through under it too, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-598) and the image gate of an OCI remote (`vulnerabilities.onMissingData: block` while the scanning is on, Q-REPO-617 there) hold it checked and read-only with the reason as its tooltip (chosen) | One section for what the repository keeps and asks again; the words say what is kept, not the API's term; the closed section's hint says whether copies are kept | Two actions in one section |
 | (b) A section **Pass-through** of its own | Easy to find by the API's name | A technical term in the plain words of the page; one more section |
 | (c) A field of the remote's main form or of the creation flow | Visible at once | A detail in the plain path, against the product rule |
 

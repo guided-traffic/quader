@@ -2427,6 +2427,33 @@ async function* malwareSection(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * **Keep a copy of every downloaded artifact** in the closed section Cache of a remote's settings (R-REPO-044, Q-UI-2114): as stored,
+ * checked and free. With `doc`, the repository's read answered in the browser with the image gate of an OCI remote
+ * (`vulnerabilities.onMissingData: block`, repositories-and-proxy.md Q-REPO-617), which holds the box checked and read-only, its reason
+ * pinned by a tap; the seed's repository stays as it is.
+ */
+function keepCopySection(doc?: string): Screen['walk'] {
+  return async function* (page) {
+    // The section by its component, not its heading: the German pass walks the page too (UI_RENDERS_LOCALE=de).
+    await openSectionOf(page, 'quader-remote-cache-invalidation');
+    yield '';
+    if (!doc) return;
+    await answerWith<'Repository'>(page, doc, (body) => ({
+      ...body,
+      vulnerabilities: { enabled: true, matchPublicAdvisories: 'auto', blockMalicious: true, onMissingData: 'block' },
+    }));
+    await openSectionOf(page, 'quader-remote-cache-invalidation');
+    const box = page.locator('main quader-remote-cache-invalidation .check-row input[aria-disabled="true"]');
+    await box.scrollIntoViewIfNeeded();
+    await box.click({ force: true });
+    await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
+    yield 'image-gate';
+    await page.keyboard.press('Escape');
+    await page.unroute(doc);
+  };
+}
+
+/**
  * The section **Vulnerability scanning** of a repository's settings (R-VULN-002, Q-UI-1880), opened by the fragment the report's reasons
  * link with (Q-UI-1881): the defaults in the fields; for the project's Owner the loosening choices read-only with whom to ask. Then, for
  * the administrator, the server's weakening refusal at the field it names, as it stands when the caller's capabilities changed after the
@@ -6229,6 +6256,16 @@ export const screens: readonly Screen[] = [
 
   // The administrator's area (Q-UI-127).
   { id: 'repository-settings-oci-remote', path: `${O}/repositories/docker-hub-remote/settings`, kinds: all, walk: remoteSections },
+  // Keep a copy of every downloaded artifact (R-REPO-044, Q-UI-2114): free on an OCI remote, then held by its image gate with the reason;
+  // free on a Hugging Face remote, which passes files through over HTTP alone (formats/huggingface.md Q-HF-134).
+  {
+    id: 'repository-settings-oci-remote-keep-copy',
+    path: `${O}/repositories/docker-hub-remote/settings`,
+    kinds: admins,
+    walk: keepCopySection(`**/api/v1/projects/${otherProject}/repositories/docker-hub-remote`),
+    de: true,
+  },
+  { id: 'repository-settings-huggingface-remote-keep-copy', path: `${O}/repositories/${hfModel.key}/settings`, kinds: admins, walk: keepCopySection(), de: true },
   { id: 'repository-settings-oci-virtual', path: `${O}/repositories/containers/settings`, kinds: admins, walk: allSections },
   { id: 'repository-settings-deb', path: `${O}/repositories/${longDebKey}/settings`, kinds: admins, walk: allSections, de: true },
   { id: 'repository-settings-nuget-remote', path: `${O}/repositories/nuget-org/settings`, kinds: admins, walk: storedPasswordAddress, de: true },
