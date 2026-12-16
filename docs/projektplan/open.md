@@ -863,13 +863,23 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    the vulnerability measurement seeds the folds; a package that a replay or a reinstate brings back is found by the search again: one
    write path folds every package row and an architecture rule keeps it the only one, Q-HA-571; A7 closed: no handler was cut in 80
    integration shard logs of 20 runs on main, and 15 s would cost about 240 s of the area's tests).
+   Chain 53: LO-124 with LO-125 (a dependency address a package's author wrote is recorded as fetched past Quader for npm and PyPI,
+   H-3892 and H-3893; the gaps the owner chose to keep say so on their own pages, with his answers), LO-123 (a local repository's guide
+   names the project's virtual repository for everything its client still reads elsewhere, Q-UI-2194, ADR-682), LO-13 with LO-61 (a
+   Bastion keeps a model file from its first download through a remote, Q-BAS-588; a download that breaks off after its first bytes is
+   in the request log and its metrics; pnpm 11.29.1 and 12.29.0 unpublish through a virtual repository), the measurement AG-1 (granite
+   on hugot's pure Go backend for the manual's search, Q-AGENT-14) and AG-2 (the spec [agent.md](../spec/agent.md) and the security
+   page [agent.md](../security/agent.md)), and the render harness's wait for a fade a resize starts frames late (chain 52's red fixture
+   job).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
    beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next as
-   chain 53: LO-124 with LO-125, LO-123 and LO-13 with LO-61; at work: LO-145 (the nightly's red legs: the queue of first publishes on
-   a repository's row), LO-15 and, since about 11:00, the agent harness's AG-1 (the measurement of the embedding runtime and model) and
-   AG-2 (its spec and security page). Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   chain 54: LO-15 (no region of a phone's screen scrolls sideways but tab strips, documentation tables and code; a detail card keeps
+   its gutter, Q-UI-2191 to Q-UI-2193); at work: LO-145 (the nightly's red legs: the queue of first publishes on a repository's row),
+   GONE-1 (item 9), LO-146 (the virtual class's guide of APT, OCI and Ollama) and LO-18 (closed gaps lose their headings; the
+   Terraform page gets room). Next: LO-63 once GONE-1 has landed (both touch a remote's version screens), then the agent harness's
+   AG-3, AG-7 and AG-8; LO-103 on a quiet host; LO-105 last. Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -886,7 +896,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    version that a revalidated upstream document no longer names (Q-REPO-494). What does not exist: a fact per version that the
    upstream dropped it, and any mark of it in the API or the UI. To settle in the build: where the fact is kept per version (from a
    document's `GoneAt` and from a revalidated list that lacks a held version), that it clears when the upstream lists the version
-   again, and the pill's words. Not started.
+   again, and the pill's words. In work since 2026-12-16 (GONE-1).
 
 ## 2 · Open work
 
@@ -1046,6 +1056,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Chain 52's run (49768271967, da9dd4fa6, 2026-12-16):** Semantic Release published v0.319.0. `UI layout checks (fixtures and
+  dialog states)` failed `requests.spec.ts:249` ("a resize waits for the fade it starts"): the render harness asked for running
+  animations right after the window changed, before the resize's event started the fade, so on a loaded runner the still frames passed
+  while it ran and the wait answered `frames`; chain 53's gate met the same case. Since chain 53 the still frames come first and a
+  finite animation that ran in them is waited for (`web/e2e/renders/settle.ts`); its fixture starts the fade two frames late and failed
+  24 of 30 runs without the fix.
+- **v0.318.0's release (49765131118, 05d00c2a6, 2026-12-16):** `Build Docker Image` failed once: `ng build` ended with `SIGSEGV` on a
+  small runner; the rerun of the failed job passed and published the image, the chart and the Terraform provider. Once; watched.
 - **The nightly of 2026-12-16 (49678236850, dispatched by hand on d64c096df, v0.313.0):** `UI layout checks (every screen, part 1
   of 6)` passed its 204 screens with no layout finding but failed its render walk: the backend asked `registry.npmjs.org` for
   `gitlab-ai-provider` through a remote's upstream search (Q-UI-2149); LO-142 seeds it. `e2e (backup)` failed its point-in-time

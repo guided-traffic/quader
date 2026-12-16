@@ -79,10 +79,6 @@ The questions, one at a time, each with its options and the recommendation:
 | Question | His answer | What follows |
 |---|---|---|
 | H-3698: a remote's screens show a yank, deprecation or unlisting as last filled | "(b) Ansicht lädt nach" | LO-63: a view of a stale page refills it in the background and shows the new state in place |
-| H-3546: a Helm chart copied out of a remote that never cached its `.prov` | "(b) .prov vorher holen" | LO-111 |
-| H-2963: Terraform module locations outside GitHub | the rule that no client is sent outside Quader | LO-110 |
-| H-2760: the approval page's address warning on wide egress pools and dual stack | "(c) Seite benennt Fall" | LO-62: the page says when the login started over the other address family, and names the equivalent ranges |
-| An OCI image with a foreign layer, whose client fetches it from its `urls` | "(a) Solche Images ablehnen" | LO-120: push, remote, mirror and virtual refuse it |
 | Bytes passed through without being stored (generic `storeArtifacts: false`, the Go checksum database's relay) | "(a) Erlaubt" | as built |
 | After LO-110, his question "Wieso können wir das nicht supporten? Können wir ein über ssh ausgeliefertes module nicht über https ausliefern?": which module sources a Terraform remote fetches itself | "SSH + S3 + GCS (Empfohlen)", then "Wieso können wir keine hg:: oder http Links mit Zugangsdaten verarbeiten?" | LO-112 fetches all of them; only a local path, an hg server without archives and a failed fetch stay refused |
 | A version the upstream deleted, which Quader still holds (his own point, not a question) | "soll eine Pille bekommen … Die Info soll durch Quader aber nicht aktiv beschafft werden", only from what another trigger brings | open.md §1 item 9; not built |
