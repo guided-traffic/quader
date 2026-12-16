@@ -4920,19 +4920,6 @@ upstream bound: real for a role its author retired, which Galaxy's role API does
 option is not read, because it would cost a read of another entry per reference. A link to an option that entry does not have opens the entry
 at its top. Live for every such reference with a wrong path; the documentation site's build reports it as a broken reference instead.
 
-### H-2101 · A reference to another collection is no link
-
-Stage: R-ANS-048, the prose and the see-also of an entry. **Closed on 2026-12-05** by the owner's decision #122: a reference to a collection
-the reader may read here links to the entry on its page, one to `ansible.builtin` to the public documentation with the host beside the link,
-and anything else is code. What remains, each by design and named here so that nobody reads it as a gap:
-
-- The other collection's tree is not read (as H-2100 for an option): a link to an entry its newest version does not hold opens that
-  collection's first page. Live for a reference to an entry the other collection renamed or dropped.
-- `ansible.builtin` links to the `latest` documentation, not to the ansible-core release the collection's `requires_ansible` names: an option
-  ansible-core added or removed since reads differently there. Live for every such reference; the documentation site does the same.
-- A Bastion's catalogue links no other collection (its pages may name no project of the main installation). Live on every Bastion with
-  `docs` on whose collections refer to one another; `ansible.builtin` links there too.
-
 ### H-2141 · A remote's role has no entry points
 
 The upstream's `docs-blob/` carries `doc_strings` `{}` for a role (community.sops 2.2.1, read on 2026-11-26), and a remote's

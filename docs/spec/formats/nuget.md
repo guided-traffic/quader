@@ -6982,18 +6982,6 @@ while the client reaches the upstream: the upstream's `iconUrl` stays in the doc
 repository whose member holding the version is a remote that has not cached it; real for a user browsing an upstream's packages through
 Quader before installing one.
 
-### H-1681 · A link to an embedded file outside its limits answers 404
-
-**Closed on 2026-12-15** by SW-11: the reading of a package checks the icon and the license file against their limits and the documents
-link only a file within them ([Q-NUGET-194](#q-nuget-194--the-reading-of-a-package-checks-the-limits-of-its-icon-and-its-license-file-and-the-documents-link-only-a-file-within-them)).
-The remainder: a version stored before the check links neither file, nor offers one on its page (Q-NUGET-195), until the reindex re-reads it (a local repository) or the remote
-fetches it anew after its deletion (H-2891).
-
-The registration and the search link an icon and a license file when the `.nuspec` names one (R-NUGET-024); whether the file is within
-its limits (1 MiB, PNG or JPEG by content, UTF-8 text) is known only when it is read (Q-NUGET-135), so a package whose icon is a GIF or
-larger than 1 MiB gets a link that answers 404, where R-NUGET-024 said the URL is not emitted. Live today; a client shows its default
-icon, as for a missing one.
-
 ### H-1682 · No client that asks for the embedded files was run against them
 
 The routes are held by unit tests, the kit and one integration case (R-NUGET-024's acceptance criteria). The clients that ask for them,

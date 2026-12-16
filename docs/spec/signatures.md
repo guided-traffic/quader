@@ -1531,7 +1531,7 @@ carry the tarball's SHA-512.
   version's `repository` reads **Invalid signature**; what npm's clients get stays as above.
 - **Through a virtual repository with a remote member, a local package reads as missing a registry signature** to `npm audit signatures`
   until stage 2 signs local packages, and in an installation without a signing identity after it
-  ([H-1176](#h-1176--through-a-virtual-npm-repository-npm-audit-signatures-reports-local-packages-as-missing-a-registry-signature)).
+  ([H-1176](#h-1176--without-a-current-p-256-signing-identity-npm-audit-signatures-through-a-virtual-npm-repository-reports-local-packages-as-missing-a-registry-signature)).
 
 Acceptance criteria:
 
@@ -2522,7 +2522,7 @@ What Quader does ([Q-SIG-58](#q-sig-58--npm-quader-signs-the-versions-of-local-r
   the DER key does not). Go computes it with `ssh.FingerprintSHA256` of `golang.org/x/crypto/ssh`, a module already in the build.
   `expires` is ISO 8601 UTC with milliseconds. Every local npm repository of the installation lists the same keys.
 - **A virtual repository** answers the union of its members' keys by keyid (R-SIG-028, unchanged), which now holds Quader's keys for a
-  local member: [H-1176](#h-1176--through-a-virtual-npm-repository-npm-audit-signatures-reports-local-packages-as-missing-a-registry-signature)
+  local member: [H-1176](#h-1176--without-a-current-p-256-signing-identity-npm-audit-signatures-through-a-virtual-npm-repository-reports-local-packages-as-missing-a-registry-signature)
   closes for an installation with a signing identity. A remote in front of another Quader's local repository receives that installation's
   keys and signatures like any upstream's.
 - **What `npm audit signatures` then reports** for a project that installs `@acme/ui` of `npm-local` and `lodash` of npmjs through
@@ -5043,7 +5043,7 @@ Its entry in the decision log: [ADR-226](../decisions.md#adr-226--quader-detects
 ### Q-SIG-34 · The keys of a local, a remote and a virtual npm repository
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Put to the owner
-as a question, because a client's result changes ([H-1176](#h-1176--through-a-virtual-npm-repository-npm-audit-signatures-reports-local-packages-as-missing-a-registry-signature)).
+as a question, because a client's result changes ([H-1176](#h-1176--without-a-current-p-256-signing-identity-npm-audit-signatures-through-a-virtual-npm-repository-reports-local-packages-as-missing-a-registry-signature)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7344,7 +7344,7 @@ digest, not a path.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The section asks for a repository (the view's repository filter by default) and lists its releases; a release's artifact is named where a refused download of the same bytes shows it (chosen) | | Uses the operation as it is; a release is a repository's decision (Q-SIG-88) | No list of every release at once ([H-1239](#h-1239--no-list-of-every-release-and-a-release-names-a-digest)) |
+| (a) The section asks for a repository (the view's repository filter by default) and lists its releases; a release's artifact is named where a refused download of the same bytes shows it (chosen) | | Uses the operation as it is; a release is a repository's decision (Q-SIG-88) | No list of every release at once (H-1239, closed by [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)) |
 | (b) A new operation that lists every release the caller reads | | One list | An operation more, which this package does not need to show a release where it acts |
 
 **Choice:** (a). A released row of the refused downloads also says by whom and when, and offers **Withdraw release**. **Applied in the spec:**
@@ -8369,7 +8369,7 @@ or a rule he already gave is decided, not presented.
 Context: a holder of the triage right releases an artifact a repository's gate refuses (R-SIG-070). A block of its signer as stolen left the
 release passing it, the block's impact subtracted it without a word, and releases were listed one repository at a time
 ([H-1223](../security/artifact-signatures.md#h-1223--a-release-keeps-passing-an-artifact-after-its-signer-is-blocked),
-[H-1239](#h-1239--no-list-of-every-release-and-a-release-names-a-digest)).
+H-1239).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8469,7 +8469,7 @@ Status: **Decided by the development agent** on 2026-12-09, with Q-SIG-53 (b); i
 **Choice:** (a). cert-manager writes an RSA key in PKCS#1, which the key file takes (R-SIG-046). `rotationPolicy` stays `Always`.
 **Applied in the spec:** [ha-and-helm.md](ha-and-helm.md) R-HA-071, Q-HA-385.
 
-### H-1176 · Through a virtual npm repository, `npm audit signatures` reports local packages as missing a registry signature
+### H-1176 · Without a current P-256 signing identity, `npm audit signatures` through a virtual npm repository reports local packages as missing a registry signature
 
 Component: the keys endpoint of a virtual npm repository (R-SIG-028, Q-SIG-34). Subject: a project whose virtual npm repository lists a local
 repository and a remote of a registry with keys (npmjs). Live in an installation without a signing identity, in one whose identity is
@@ -8477,8 +8477,8 @@ removed or whose `signing.enabled` is false while previous signatures are not se
 (Q-SIG-53). The union of the members' keys makes npm treat the
 virtual repository as a registry with keys, and a package of the local member carries no registry signature without stage 2's signing, so
 `npm audit signatures` lists it as missing and exits 1; upstream packages verify. What makes it real: a pipeline that runs `npm audit
-signatures` against such a repository. Closed by stage 2's package 2 for an installation with a current signing identity of a P-256 key: Quader signs every
-local version and its keys join the union (R-SIG-050, built); what remains of it there is the window of
+signatures` against such a repository. Narrowed by stage 2's package 2: in an installation with a current signing identity of a P-256 key Quader
+signs every local version and its keys join the union (R-SIG-050, built); what remains of it there is the window of
 [H-1183](#h-1183--npm-audit-signatures-reports-a-local-version-as-missing-until-quader-has-signed-it).
 
 ### H-1183 · `npm audit signatures` reports a local version as missing until Quader has signed it
@@ -8589,11 +8589,3 @@ Subject: readers of a multi-platform image whose index the gate refuses while a 
 The version's tab **Signatures** lists each platform with its decision; the page of the tag's own file (`<name>/_tags/<tag>`) in a
 repository's files lists no platforms, and each platform's manifest under `_manifests/` has its own page with its own decision. Live for
 such an image.
-
-### H-1239 · No list of every release, and a release names a digest
-
-Component: the section **Releases** of the dashboard's view ([Q-SIG-227](#q-sig-227--the-section-releases-lists-one-repositorys-releases)).
-Subject: an auditor who reviews releases after blocking a signer ([H-1223](../security/artifact-signatures.md#h-1223--a-release-keeps-passing-an-artifact-after-its-signer-is-blocked)).
-Closed by [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself): the section lists every release of the repositories the reader reads, filtered by repository and by a signer or an
-anchor, and a release names its artifact as its pages do. What remains: a release whose repository holds no stored file of its bytes any
-more is named by its digest alone.

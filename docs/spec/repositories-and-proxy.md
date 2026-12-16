@@ -13380,7 +13380,7 @@ virtual repositories with different local members, and internal names that nobod
 `global` claim. The warning `dependency_confusion_unprotected` covers only virtual repositories
 whose local members have no claims at all.
 
-### H-10 · Deploy on a local member shadows public packages for every consumer
+### H-10 · A publish the shadowing check allows or cannot see shadows public packages for every consumer
 
 Component: virtual resolution (R-REPO-019, tier order), auto claims (R-REPO-023) and the shadowing
 check (R-REPO-048). Subject: clients of virtual repositories that contain a local repository next

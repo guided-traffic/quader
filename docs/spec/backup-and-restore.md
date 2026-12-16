@@ -4055,26 +4055,7 @@ Component: the end-to-end suite (E5.12, R-BAK-024, R-HA-054, R-AUTHZ-031). Subje
 
 Component: the end-to-end suite (R-BAK-023 criteria, R-BAK-029 scenario 6). Subject: that a backup taken by release N−1 is restored by release N and that a backup taken on PostgreSQL 16 restores onto 18. The drill backs up and restores with one image and one PostgreSQL version. The compatibility of the schema steps is checked by the checksums of R-BAK-020 check 2 and `TestR_BAK_023_*`/`TestR_BAK_020_Preconditions` (an edited migration refuses with exit 6); the CI matrix of R-HA-013 runs the integration tier on both versions but does not restore a backup across them. Before the first stable release a changed migration file needs a new database anyway (Q-ARCH-340), so a cross-release restore has no meaning yet.
 
-### H-2750 · A restore onto existing blob stores does not see an idle old installation's deletions or a later restart of it
-
-Component: `quader backup restore --existing-blobs reuse` (R-BAK-025). **Closed on 2026-12-14** by Q-BAK-133 and Q-BAK-134: the restore
-writes its incarnation into every marker before step 3 and waits for a running predecessor to read it; the predecessor's replicas then
-delete nothing and are not ready, and its next start is refused. What remains is H-3671.
-
 ### H-2800 · Resume deletions does not check that the old installation is stopped
 
 Component: **Resume deletions** on Settings › Storage and `quader admin maintenance resume-deletions` (Q-BAK-130). **Closed on
 2026-12-14** by Q-BAK-135: the resume is refused while a displaced installation's sign of life is younger than 10 minutes.
-
-### H-3671 · A displaced replica keeps writing into the restored installation's locations
-
-Component: the fence of Q-BAK-134. **Closed on 2026-12-15** by Q-BAK-137: a displaced replica's guards refuse its
-uploads and its journal objects as they refuse its deletes; its outbox keeps the rows. What it wrote before the watch read the claim
-(up to a minute and a request in flight) lies before step 3, which the restore's wait of Q-BAK-133 covers. The text as it was found:
-the reused connections and the revocation journal on them. The fence stopped deletes only.
-A displaced worker that still runs jobs uploads what they fetch, and its journal shipper writes the old database's entries below
-`_journal/`. The uploads are orphans for the restored installation, which its sweep removes after the resume (Q-BAK-135 holds the
-resume while the writer signals). A journal entry stays: a later restore of the restored installation replays it, and the replay
-applies only removals (ADR-158), so a token or grant that the old database removed after the restore is removed there too, or is
-reported unknown. Live only while a displaced installation keeps running, which its readiness, its `ERROR` line and the refused resume
-show. Mitigation: stop the old installation as the refusal says.

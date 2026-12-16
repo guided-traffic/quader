@@ -1151,20 +1151,6 @@ service" and "this address" and the problem type is `about:blank`; since E7 the 
 `bad_gateway`, `gateway_timeout`, `busy`, `not_found`, `read_only`), and a `502` or `504` still says, as any gateway's does, that
 something stands behind the address.
 
-### H-2295 · Problem texts the main installation relays are inventoried only in part
-
-Stage: R-BAS-099 rows 7 and 15 (package E16), R-BAS-114 (W-35's P8). Subject: the texts of the main installation's problems a forward
-relays. Closed by E16 for the remote engine: a forward reads "The package could not be fetched right now." for every code of the remote
-engine and its upstream clients, whatever text made it ([Q-BAS-426](../spec/bastion.md#q-bas-426--a-forward-reads-a-neutral-detail-for-every-failure-of-the-remote-engine-chosen-by-the-code-when-the-problem-is-rendered)),
-and kit check 19 holds every format's error shape to the rendering that applies it. Closed by P8 for the rest as it stood on
-2026-11-26: every text of the formats and the core on a forwarded route was read, the six that named a member, a page of the web
-interface or a finding carry their forward text (R-BAS-029's table of what a forward relays), and every status of 500 or more that is
-no rate limit reads the neutral text of its status unless its error vouches for its own, so a server's failure fails closed
-([Q-BAS-386](../spec/bastion.md#q-bas-386--every-5xx-of-a-forward-reads-the-neutral-text-of-its-status-unless-its-error-vouches-for-its-own)).
-What stays live is a 4xx text written after P8 ([H-2323](#h-2323--a-4xx-text-written-later-reaches-a-forward-as-written-until-it-is-given-its-forward-text)).
-A writer that renders a request's problem with `errs.ProblemOf` instead of `errs.ProblemFor` fails a unit test: the two files that may
-call it answer no forwarded route (`TestR_BAS_114_AnErrorAnswerRendersThroughProblemFor`).
-
 ### H-2296 · An administrator's or an author's words in content are passed on
 
 Stage: R-BAS-099 rows 10 and 11. Subject: names an administrator or a package's author wrote into content. Live: a repository's Debian

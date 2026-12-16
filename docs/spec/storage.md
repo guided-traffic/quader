@@ -13945,7 +13945,7 @@ fourteen items of an image; and a hash is a detail ([api-and-ui.md](api-and-ui.m
 
 - `GET /api/v1/trash-can/items?operationId=` lists an operation's items: its details.
 - A restore re-links each version: the version row's `trashed_at` is cleared where no live row of the version exists, and the format's
-  `OnItemsRestored` runs ([formats/pypi.md](formats/pypi.md) H-3260). A unit whose version was published again meanwhile, or whose format's
+  `OnItemsRestored` runs, so a PyPI version comes back with its yank (H-3260, closed). A unit whose version was published again meanwhile, or whose format's
   restore hook refuses with a code, is skipped with that code.
 - Audit: `artifact.deleted` with `trashed: true` and the operation's id; `artifact.restored` per file; `artifact.purged` per file for a
   person's permanent removal; the expiry's purge is counted by the collection run (`trashPurged`, R-STOR-025).

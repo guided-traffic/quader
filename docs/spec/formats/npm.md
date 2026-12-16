@@ -6146,7 +6146,7 @@ Component: the npm format's signatures ([signatures.md](../signatures.md) R-SIG-
 packages who run `npm audit signatures`. Live in an installation without a signing identity: R-SIG-028 is built, so upstream signatures and
 provenance verify through every class (the keys and the attestations endpoints, `dist.attestations.url` onto the serving repository), and a
 local package carries no registry signature (Q-SIG-10): a client reads it as unsigned, and through a virtual repository with a
-remote member as missing a signature ([signatures.md](../signatures.md#h-1176--through-a-virtual-npm-repository-npm-audit-signatures-reports-local-packages-as-missing-a-registry-signature)
+remote member as missing a signature ([signatures.md](../signatures.md#h-1176--without-a-current-p-256-signing-identity-npm-audit-signatures-through-a-virtual-npm-repository-reports-local-packages-as-missing-a-registry-signature)
 H-1176). pnpm's trust policy works on the passed-through fields. Stage 2 (R-SIG-050, built) closes it for an installation with a signing
 identity; there a version reads as missing only in the moments before it is signed
 ([signatures.md](../signatures.md#h-1183--npm-audit-signatures-reports-a-local-version-as-missing-until-quader-has-signed-it) H-1183).

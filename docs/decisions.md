@@ -7418,7 +7418,7 @@ refused with `403 shadows_remote_package` ([R-REPO-048](spec/repositories-and-pr
 
 **Consequences.** The protection sits on the server and does not depend on each project's client
 configuration. Claimed names are observable ([H-7](spec/repositories-and-proxy.md#h-7--claimed-names-are-observable)); member-scoped claims do not protect other
-virtual repositories ([H-9](spec/repositories-and-proxy.md#h-9--member-scoped-claims-do-not-protect-other-virtual-repositories)). [H-10](spec/repositories-and-proxy.md#h-10--deploy-on-a-local-member-shadows-public-packages-for-every-consumer), a deploy to a local member that shadows a public package for
+virtual repositories ([H-9](spec/repositories-and-proxy.md#h-9--member-scoped-claims-do-not-protect-other-virtual-repositories)). [H-10](spec/repositories-and-proxy.md#h-10--a-publish-the-shadowing-check-allows-or-cannot-see-shadows-public-packages-for-every-consumer), a deploy to a local member that shadows a public package for
 every consumer, is narrowed by R-REPO-048:
 - **Deploy alone no longer suffices.** A first version of a name that shadows a remote package
   needs `manage` or a prior manual claim, also when it arrives through copy, move or restore (P1).

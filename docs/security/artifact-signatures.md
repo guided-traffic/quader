@@ -241,7 +241,7 @@ object store is answered pending (Q-SIG-140). PostgreSQL down fails the download
 
 ## What this does not cover
 
-- [H-1176](../spec/signatures.md#h-1176--through-a-virtual-npm-repository-npm-audit-signatures-reports-local-packages-as-missing-a-registry-signature):
+- [H-1176](../spec/signatures.md#h-1176--without-a-current-p-256-signing-identity-npm-audit-signatures-through-a-virtual-npm-repository-reports-local-packages-as-missing-a-registry-signature):
   through a virtual npm repository, `npm audit signatures` reports local packages as missing a registry signature (closed by stage 2's
   package 2 for an installation with a current signing identity).
 - [H-1183](../spec/signatures.md#h-1183--npm-audit-signatures-reports-a-local-version-as-missing-until-quader-has-signed-it):
@@ -597,7 +597,7 @@ client takes `ecdsa-sha2-nistp256` registry keys alone, so Quader lists no key a
 also none of a previous P-256 identity; its attestations are made as with P-256. A local repository then reads as a registry without keys,
 and `npm audit signatures` does not count its packages: nothing tells a client that a package went through Quader unchanged. Through a
 virtual repository with a remote of a registry with keys, those keys make npm report the local packages as missing, exit 1
-([H-1176](../spec/signatures.md#h-1176--through-a-virtual-npm-repository-npm-audit-signatures-reports-local-packages-as-missing-a-registry-signature)).
+([H-1176](../spec/signatures.md#h-1176--without-a-current-p-256-signing-identity-npm-audit-signatures-through-a-virtual-npm-repository-reports-local-packages-as-missing-a-registry-signature)).
 The identity page and the key request say that npm packages are not signed with such a key. What makes it real: a CA whose code-signing
 profile issues RSA or P-384 only, and a consumer that relies on npm's registry signatures; a P-256 certificate of that CA, or the
 receipt attestation checked with cosign, is what remains.

@@ -1977,25 +1977,6 @@ it after its 600 s; until then the remote's version list and version page show t
 gets the newest state at its next read. What makes it real: a person who decides from the remote's screens about a release nobody
 installed since the upstream yanked it, for a vulnerability among other reasons; installing through the remote refills the page first.
 
-### H-3543 · A remote's yank does not travel with a copy
-
-**Closed on 2026-12-15** by SW-9: a copy out of a remote reads the yank from the project page the remote stores, renewed at the copy
-([Q-PYPI-61](#q-pypi-61--a-copy-out-of-a-remote-reads-the-upstreams-yank-from-the-page-it-renews-at-the-copy), `sourceYank` of
-[copy.go](../../../internal/formats/pypi/copy.go)); a page the upstream cannot renew refuses the copy
-([Q-PYPI-64](#q-pypi-64--a-copy-out-of-a-remote-refuses-a-release-whose-page-the-upstream-did-not-renew)).
-
-Component: the copier (R-PYPI-012). Subject: a release copied from a remote repository whose upstream yanked it. The copy read only the
-source version row's yank, which a remote never has, so the target's version was not yanked and pip installed it without a pin.
-
-### H-3544 · A copy from a remote announces no core metadata the remote never fetched
-
-**Closed on 2026-12-15** by SW-9: the closure fetches the `.metadata` of a wheel the remote has not stored through the remote's upstream
-([Q-PYPI-62](#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored), `renewRemote` of
-[copy.go](../../../internal/formats/pypi/copy.go)); what stays is H-3770.
-
-Component: the closure (Q-PYPI-58). Subject: a wheel copied from a remote repository before a client fetched its `.metadata`. The
-target's page carried no `core-metadata` for it, so uv and pip downloaded the wheel to resolve.
-
 ### H-3770 · A copy out of a remote the upstream does not answer lists a wheel without core metadata
 
 Component: the closure (R-PYPI-012, Q-PYPI-62, Q-PYPI-64). Subject: a wheel copied out of a remote that has not stored its `.metadata`,
@@ -2051,21 +2032,6 @@ project name someone registered upstream. A manual claim of the name (R-REPO-023
 Component: the local and remote classes. Subject: the client that installs an sdist, whose build backend runs code from the archive.
 Live for every sdist once PY-2 lands. Quader scans the archive for malware (R-MAL-013) and serves it; what `setup.py` or a build backend
 does on the client is outside what any index checks. What makes it real: a malicious sdist that the scanner's signatures do not know.
-
-### H-3260 · A version whose every file was trashed comes back from the trash without its yank
-
-**Closed on 2026-12-14** by M8-P2: the restore makes the trashed version row live again where no live row of the version exists, with every
-attribute it had, the yank among them (`UntrashVersions` of
-[trash_restore.sql](../../../internal/meta/postgres/queries/trash_restore.sql), storage.md R-STOR-023).
-
-Component: the restore of a local repository (R-PYPI-012, `OnItemsRestored` of [hooks.go](../../../internal/formats/pypi/hooks.go)).
-Subject: a yanked version all of whose files were trashed. Dormant while the platform has no trash (R-STOR-022). The last file's trash
-trashes the version row, and the yank hangs on that row; a restore makes the files' rows live again, but the format's writer has no way to
-bring a trashed version back, so the page lists the restored files unyanked and without their version's facts. A restore of some of the
-files keeps the yank (`TestR_PYPI_012_AYankIsShownOnThePagesAndInTheView`). What makes it real: the trash being built without a restore of
-the version row. The platform's restore clears the version row's `trashed_at`
-([Q-STOR-748](../storage.md#q-stor-748--a-deletion-is-one-trash-operation-listed-restored-and-removed-as-one), package M8-P2 of
-[m8-plan.md](../../projektplan/plans/m8-plan.md)), which closes it.
 
 ### H-3261 · The project list of a local repository reads every live file's row
 

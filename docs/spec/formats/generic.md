@@ -808,7 +808,7 @@ result (`tryFile` of [upstream-settings.ts](../../../web/src/app/features/reposi
   An installation's own file servers stay its administrator's registry presets (R-REPO-076).
 - **The public-address rule** is R-REPO-038's, with one addition: a generic remote reaches the private ranges only with an administrator's
   `privateAddresses` (R-GENERIC-033), because it reads any path below its URL
-  ([H-3230](#h-3230--a-generic-remote-reads-every-path-of-the-host-it-names)).
+  ([Q-GENERIC-40](#q-generic-40--a-generic-remote-reaches-private-addresses-only-with-an-administrators-flag)).
 
 Acceptance criteria:
 
@@ -2042,16 +2042,6 @@ wget 1.21.2, 1.21.4 and 1.25.0 on Linux under sh, bash, dash and zsh against an 
 test runs PowerShell (`Invoke-WebRequest -InFile`, the form type of a `PUT`), and wget's run is not repeated. No e2e leg is added for
 them (CLAUDE.md, "a format adds a constant").
 
-### H-3230 · A generic remote reads every path of the host it names
-
-Component: the generic remote (R-GENERIC-009, R-GENERIC-026). Subject: the HTTP services of the networks Quader's pods reach. Live since GN-1.
-**Closed on 2026-12-12** by GN-P6 (R-GENERIC-033, Q-GENERIC-40): a remote of a format without package names reaches the private ranges
-only with `privateAddresses`, which only a holder of `repositories:write-config` sets, checked on every connection of its client, so a
-project's Owner no longer reads an internal service through it. What remains, each H-6's: the remote a holder of
-`repositories:write-config` allows reads every path of the private host it names; an address outside the listed ranges (`198.18.0.0/15`, a
-public address of an internal service) is reached as by every remote; behind an outbound proxy Quader checks the name it resolves, and the
-proxy connects on its own ([H-40](../operations-and-observability.md#h-40--outbound-address-checks-are-weaker-through-an-outbound-proxy)).
-
 ### H-3231 · A file that changes without a redirect is served as first fetched
 
 Component: the generic remote's cache (R-GENERIC-021, Q-GENERIC-23). Subject: a client of a path whose content the upstream changes in
@@ -2086,14 +2076,6 @@ no package row whose lock would hold the module while a run removes, so the run 
 stored after it is never selected, but a version a person deletes meanwhile still counts among the newest N, so the module may be left
 with fewer than N versions. A `maven-metadata.xml` a client uploaded is no version's file and keeps naming a removed version. What
 makes it real: a person deleting a module's newest versions by hand while a rule that keeps the newest N runs.
-
-### H-3600 · A digest stated only past a redirect to another origin is not answered
-
-Component: the stated digest of a generic remote (R-GENERIC-013, Q-GENERIC-50; `acceptName` of
-[names.go](../../../internal/formats/generic/names.go)). Subject: a client's `HEAD` of a file the remote does not store. Live since FC-42.
-**Closed on 2026-12-15** by SW-21 ([Q-GENERIC-51](#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest)):
-the question of a name follows the redirect to another host as the `GET` would, without a credential, and reads the digest that host
-states. What remains is [H-3690](#h-3690--a-host-past-the-redirect-that-states-no-sha-256-gives-no-digest-until-the-file-is-stored).
 
 ### H-3690 · A host past the redirect that states no SHA-256 gives no digest until the file is stored
 
