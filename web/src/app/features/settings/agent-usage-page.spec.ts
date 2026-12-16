@@ -8,8 +8,8 @@ type Get = <A>(token: abstract new (...args: never[]) => A) => A;
 const fake = (get: Get): FakeAgentSettingsApi => get(AgentSettingsApi) as FakeAgentSettingsApi;
 
 describe("The assistant's usage per user (R-AGENT-009)", () => {
-  it('R-AGENT-009 shows each user and the visitors as one row with tokens in and out, and the sums of the period', async () => {
-    const { root, get } = await renderScreen(AgentUsagePage, {
+  it('R-AGENT-009 shows each user and the visitors as one row with tokens in and out, the sums of the period, and asks again sorted', async () => {
+    const { root, fixture, get } = await renderScreen(AgentUsagePage, {
       capabilities: ['usage:read'],
       setup: (get) =>
         (fake(get).usageRows = [
@@ -25,9 +25,13 @@ describe("The assistant's usage per user (R-AGENT-009)", () => {
     expect(rows[1]).toContain('Visitors who are not signed in');
     expect(text(root.querySelector('[data-testid="agent-usage-sums"]')!)).toContain('49,100');
     expect(fake(get).calls.at(-1)!.body).toEqual({ period: '7d', sort: '-promptTokens' });
+    const questions = [...root.querySelectorAll<HTMLButtonElement>('th button.th-sort')].find((b) => text(b).includes('Questions'))!;
+    questions.click();
+    await settle(fixture);
+    expect((fake(get).calls.at(-1)!.body as { sort: string }).sort).toMatch(/^-?turns$/);
   });
 
-  it('R-AGENT-009 asks again for another period and another sort, and says when nobody used it', async () => {
+  it('R-AGENT-009 asks again for another period and a range of days, and says when nobody used it', async () => {
     const { root, fixture, get } = await renderScreen(AgentUsagePage, { capabilities: ['usage:read'] });
     expect(text(root)).toContain('Nobody used the assistant in this period.');
     button(root, 'Today').click();
