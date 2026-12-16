@@ -40,9 +40,10 @@ marks and names the digests the upstream announced for an artifact, and the engi
 
 Built ([remote-curation.md](remote-curation.md)): besides a client's miss, a probe's background download and a mirror's pass,
 Quader asks the upstream for a person's download ahead of a client and for the upstream catalogue's calls; a remote's delivery rules
-decide a client's miss before the steps below, and a catalogue call stores nothing. A person's package or version screen of a PyPI, npm
-or NuGet remote renews the stored pages of the package that are past their period, in the background
-([Q-REPO-625](../spec/repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background)).
+decide a client's miss before the steps below, and a catalogue call stores nothing. A person's package or version screen of a remote of
+any format but Debian and generic renews the stored pages of the package (and of the version) that are past their period, in the background
+([Q-REPO-625](../spec/repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background),
+the pages per format in [Q-REPO-627](../spec/repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)).
 
 A request for an artifact passes these checks in this order before anything is sent ([artifact.go](../../internal/proxy/artifact.go)
 `Artifact`; a metadata document the same in [metadata.go](../../internal/proxy/metadata.go) `metadata` and `beforeFetch`):
@@ -64,12 +65,16 @@ Around these steps:
 - A request authenticated by the session cookie never populates, so a link or an image in a page cannot make a browser bring a package into
   the cache; a request on an endpoint with `cache_fill: false` never populates either, and the refusal is counted in
   `quader_endpoint_cache_fill_refused_total{endpoint}` ([endpoints-and-exposure.md](endpoints-and-exposure.md#upstream-contact-from-an-endpoint)).
-- One exception to the cookie's refusal: a screen's read of a package asks the populate check without it
+- One exception to the cookie's refusal: a screen's read of a package or a version asks the populate check without it
   ([Q-REPO-626](../spec/repositories-and-proxy.md#q-repo-626--a-screens-refresh-asks-the-remotes-populate-check-without-the-session-cookies-refusal),
-  `MayPopulateOnView` of [access.go](../../internal/api/edge/access.go)). It renews only a page the remote already stores, of a package it
-  holds, at most once per page and 30 s on a replica and 32 at a time, never for an offline remote; so another site that makes a
-  browser read a package's API address causes at most the conditional request a client's read after the period sends, and fills
-  nothing new. `cacheFillAction`, `cache_fill: false` and the Bastion's refusal of an anonymous caller still hold.
+  `MayPopulateOnView` of [access.go](../../internal/api/edge/access.go)). What another site that makes a person's browser read a
+  package's or a version's API address can cause is exactly this: for each page the format names (one to three per screen,
+  Q-REPO-627) that the remote already stores past its period, one revalidation, conditional where the stored copy has an `ETag` or
+  `Last-Modified`, at most once per page on each replica in every pause of 30 s (so at most one per replica that serves such reads),
+  joined with a fetch of the page already running, and at most 32 at once on a replica. For NuGet the registration index brings the
+  registration pages it does not inline that hold a version the remote holds, which `nuget-remote-describe` reads after every cached
+  package anyway. Never a page the remote does not store, an artifact, or a package it does not hold, and nothing for an offline remote:
+  no new fill. `cacheFillAction`, `cache_fill: false` and the Bastion's refusal of an anonymous caller still decide.
 - A `HEAD` for an uncached artifact passes the same steps and then asks the upstream with `HEAD`, storing nothing (`head`).
 - A format whose addressing follows a discovery document (NuGet's service index) resolves that document as an ordinary metadata entry of the
   repository under the caller's populate check before the fetch; a caller who may not populate gets the stored one or the refusal
@@ -282,7 +287,7 @@ flowchart LR
 | A client's miss that passed the populate check | the artifact as an item, the document as a cache entry |
 | A pass of a remote in mode `mirror`, as the system ([mirror.md](mirror.md)) | the same, through the same fetch |
 | The background download a probe started (R-REPO-065): a caller that asked for one version without fetching it and may populate the repository | the content of that version, through a pass's fetch, charged to the caller's upstream budget and the remote's ceiling; at most 1,000 files and `limits.maxArtifactBytes` per version, one per version at a time, `limits.maxConcurrentFetches` per repository; the repository's patterns apply to every file; off with `remote.downloadOnProbe: false`. A probe through a virtual repository fills the member that serves the version, under the member's settings and the caller's populate permission on it (Q-REPO-367) |
-| A person's package or version screen of a PyPI, npm or NuGet remote that may populate it (Q-REPO-625) | a page of the package the remote already stores, past its period, renewed as a background request recorded as the mirror's fill; nothing new |
+| A person's package or version screen of a remote that may populate it, every format but Debian and generic (Q-REPO-625, Q-REPO-627) | a page of the package or the version the remote already stores, past its period, renewed as a background request recorded as the mirror's fill; nothing new |
 | A `HEAD` of an uncached artifact | nothing |
 | A probe of the shadowing check (R-REPO-048) | nothing, but for the discovery document of a format that has one |
 | A pass-through query (NuGet's forwarded search) | the answer in the replica's memory only (`proxy_query_results`, at most one hour, within `proxy.query_cache_bytes`), served to every caller of the repository while current; the format filters it per caller ([query.go](../../internal/proxy/query.go)) |
@@ -564,7 +569,7 @@ Component: the mark of R-REPO-079 ([upstream_versions.go](../../internal/formath
 Subject: a reader of the packages API or the UI who takes the missing mark as "the upstream still offers this version". Live for every
 remote. What makes it real: a takedown upstream (a malicious npm version removed by the registry) while the remote's clients install
 from a lock file, which fetches the cached tarball and never the package's document; the mark then appears only when a client, a mirror
-pass, a background download or, for PyPI, npm and NuGet, a person's screen of the package
+pass, a background download or a person's screen of the package or the version
 ([Q-REPO-625](../spec/repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background))
 next fetches the document, and never where nothing does. A format without a `VersionLister` (Debian,
 generic) never shows it, nor does Maven or Helm for an upstream's 404. The mark is no takedown signal: what stops a malicious version is the
