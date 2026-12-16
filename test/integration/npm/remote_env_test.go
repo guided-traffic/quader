@@ -59,6 +59,8 @@ type remoteOptions struct {
 	Env []string
 	// Recorded is the upstream's recorded set (npmstub.Config); nil the embedded one.
 	Recorded fs.FS
+	// SignIn lists the stack's login provider, so a test can read with a browser's session (testenv.StackOptions.SignIn).
+	SignIn bool
 }
 
 // The repositories of the installation.
@@ -104,7 +106,7 @@ func newRemoteEnv(t *testing.T, o remoteOptions) *renv {
 	if err := os.WriteFile(ca, ss.CAPEM, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "npmr", Valkey: o.Valkey, Env: append([]string{
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "npmr", Valkey: o.Valkey, SignIn: o.SignIn, Env: append([]string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(ca) + "]",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
