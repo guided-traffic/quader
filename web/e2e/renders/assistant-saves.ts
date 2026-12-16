@@ -14,8 +14,20 @@ const TURNS = '**/api/v1/agent/turns';
 
 /** What the person asks and the model answers, in the pass's language: a model answers in the language it is asked in. */
 const words = {
-  en: { ask: 'Fill it in for me.', filling: 'I fill it in for you.', filled: 'Filled. Check the marked fields, then save.' },
-  de: { ask: 'Füllen Sie es für mich aus.', filling: 'Ich fülle es für Sie aus.', filled: 'Ausgefüllt. Prüfen Sie die markierten Felder und speichern Sie dann.' },
+  en: {
+    ask: 'Fill it in for me.',
+    filling: 'I fill it in for you.',
+    filled: 'Filled. Check the marked fields, then save.',
+    accountDescription: 'Publishes the nightly builds of the release pipeline.',
+    issuerDescription: 'The self-managed GitLab of the platform team.',
+  },
+  de: {
+    ask: 'Füllen Sie es für mich aus.',
+    filling: 'Ich fülle es für Sie aus.',
+    filled: 'Ausgefüllt. Prüfen Sie die markierten Felder und speichern Sie dann.',
+    accountDescription: 'Veröffentlicht die nächtlichen Builds der Release-Pipeline.',
+    issuerDescription: 'Das selbst betriebene GitLab des Plattform-Teams.',
+  },
 }[locale];
 
 type Message = Schema<'AgentMessage'>;
@@ -58,7 +70,7 @@ async function fillThroughPanel(page: Page, form: string, values: Record<string,
   await page.unroute(TURNS, turns);
 }
 
-const account = { name: 'live-fill-bot', description: 'Filled by the assistant, saved by the person.' };
+const account = { name: 'live-fill-bot', description: words.accountDescription };
 
 /** A new service account: the page's opener opens the dialog, the helper's map fills it, Create service account stores it. */
 export async function* assistantSavesServiceAccount(page: Page): AsyncGenerator<string> {
@@ -82,7 +94,7 @@ export async function* assistantSavesServiceAccount(page: Page): AsyncGenerator<
 const issuer = {
   name: 'live-fill-gitlab',
   issuer: 'https://gitlab.live-fill.renders.invalid',
-  description: 'Filled by the assistant, saved by the person.',
+  description: words.issuerDescription,
   enabled: false,
   clockSkewSeconds: 45,
   validate: false,
