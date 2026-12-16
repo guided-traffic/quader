@@ -123,6 +123,8 @@ func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDo
 		}
 	})
 	t.Run("a local repository's preview counts and names what the pull serves the caller", func(t *testing.T) {
+		st := st.For(t)
+		e := e.at(t)
 		if a := st.Do(e.r, "GET", "/files/web/files-a/priv/y.bin", tokPia, nil); a.Status != http.StatusNotFound {
 			t.Fatalf("pia's pull of files-a's y.bin: %d, want 404", a.Status)
 		}
@@ -144,6 +146,8 @@ func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDo
 			http.StatusNotFound, `"code":"not_found"`)
 	})
 	t.Run("the release check decides as the pull", func(t *testing.T) {
+		e := e.at(t)
+		st := st.For(t)
 		sha := func(b []byte) string { return hex.EncodeToString(sha256Of(b)) }
 		releases := "/api/v1/projects/web/repositories/files-all/signatures/releases"
 		// The file pia cannot read is not found as a file, in a repository she reads (not repository_not_found).
@@ -163,6 +167,8 @@ func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDo
 		}
 	})
 	t.Run("the gate of the virtual repository decides as for the pull, and a path grant on it narrows nothing", func(t *testing.T) {
+		st := st.For(t)
+		e := e.at(t)
 		// The gate is a read of the virtual repository itself, decided once (R-AUTHZ-009 rule 1); the content is decided on the member, so
 		// vic, whose read of files-all is narrowed to pub/**, pulls priv/z.bin from the members he reads in full. walt reads the members
 		// and not files-all: his pull of every path stops at the gate.
@@ -194,6 +200,8 @@ func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDo
 		e.call("GET", releases, tokWalt, nil, http.StatusNotFound)
 	})
 	t.Run("the lists of releases name only a release the caller reads a file of", func(t *testing.T) {
+		e := e.at(t)
+		st := st.For(t)
 		sha := hex.EncodeToString(sha256Of(y))
 		// named answers the path of y's release in a list of releases, "" for one listed without a name, absent when not listed.
 		named := func(list, token string) (string, bool) {
@@ -252,6 +260,8 @@ func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDo
 		}
 	})
 	t.Run("the impact lists a release only to a caller who reads a file of it", func(t *testing.T) {
+		e := e.at(t)
+		st := st.For(t)
 		// w.bin, only at files-a's priv/, is released at files-all while unsigned and signed by the release key afterwards: a block of the
 		// key would refuse it and z.bin there but for their releases.
 		w := []byte("w: released, then signed")

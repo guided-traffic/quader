@@ -26,6 +26,13 @@ type gateEnv struct {
 	env    []string
 }
 
+// at is the gateEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *gateEnv) at(t *testing.T) *gateEnv {
+	c := *e
+	c.trustEnv = e.trustEnv.at(t)
+	return &c
+}
+
 func newGateEnv(t *testing.T) *gateEnv {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "signatures"})
@@ -155,6 +162,7 @@ func TestR_SIG_064_TheGateAtTheServePointOfFiles(t *testing.T) {
 	wantStatus(t, e.patchRepo(e.tokRita, "files-internal", `{"signatures":{"onlyVerified":true}}`), 200, "")
 
 	t.Run("R-SIG-064 R-SIG-068 an unsigned file is refused for GET, HEAD and a conditional request", func(t *testing.T) {
+		e := e.at(t)
 		a := e.eventually(e.r, "files-internal/tools/unsigned.bin", http.StatusForbidden)
 		p := a.JSON(t)
 		if p["code"] != "signature_not_verified" || p["reason"] != "missing" || !strings.Contains(a.Header.Get("Cache-Control"), "no-store") ||
@@ -171,6 +179,7 @@ func TestR_SIG_064_TheGateAtTheServePointOfFiles(t *testing.T) {
 		e.waitFor("the refusal's event", `SELECT count(*)::text FROM audit_event WHERE action = 'signature.download_refused'`, "1")
 	})
 	t.Run("R-SIG-064 a signed file and its signature are served; an ungated repository serves everything", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.download(e.r, "GET", "files-internal/tools/signed.bin"), 200, "")
 		wantStatus(t, e.download(e.r, "GET", "files-internal/tools/signed.bin.asc"), 200, "")
 		for _, p := range []string{"tools/signed.bin", "tools/unsigned.bin"} {
@@ -183,6 +192,7 @@ func TestR_SIG_064_TheGateAtTheServePointOfFiles(t *testing.T) {
 		}
 	})
 	t.Run("R-SIG-066 a block acts at once on another replica, before a trust row changed", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.download(e.r2, "GET", "files-internal/tools/signed.bin"), 200, "")
 		if err := e.worker.Stop(); err != nil {
 			t.Fatal(err)
@@ -198,6 +208,7 @@ func TestR_SIG_064_TheGateAtTheServePointOfFiles(t *testing.T) {
 		}
 	})
 	t.Run("R-SIG-067 a pending check waits download_wait, answers 503, and is served once the check ran", func(t *testing.T) {
+		e := e.at(t)
 		fresh := []byte("fresh file")
 		e.put(e.tokRita, "web/files-internal/tools/fresh.bin", fresh)
 		e.put(e.tokRita, "web/files-internal/tools/fresh.bin.asc", newReleaseKey(t).sign(t, fresh))

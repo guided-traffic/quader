@@ -318,7 +318,7 @@ func (in *installation) saveLogs(t *testing.T) string {
 // whose need did not finish is recorded as not measured and does not run.
 func TestR_VULN_028_PerformanceRun(t *testing.T) {
 	in := newInstallation(t)
-	rep := &report{t: t}
+	rep := &report{t: t, rowsOf: &rowsOf{}}
 	defer rep.write()
 
 	web := in.web("web-1")

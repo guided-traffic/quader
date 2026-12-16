@@ -95,6 +95,14 @@ type env struct {
 	pkg, ver string
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // options are what a test changes.
 type options struct {
 	// Valkey: the replicas use the stack's Valkey; false is "Valkey stopped".

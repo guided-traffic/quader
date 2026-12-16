@@ -110,6 +110,7 @@ func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 	}
 
 	t.Run("R-SIG-070 a release passes in its repository alone, an Owner cannot release, a withdrawal is journaled", func(t *testing.T) {
+		e := e.at(t)
 		body := func(path string) map[string]string {
 			return map[string]string{"sha256": sha(path), "reason": "confirmed with the vendor"}
 		}
@@ -149,9 +150,11 @@ func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 	e.waitFor("the trust of c.bin", signedTrust, "1", "files-second", "tools/c.bin")
 
 	t.Run("R-SIG-070 a file the gate passes cannot be released", func(t *testing.T) {
+		e := e.at(t)
 		e.call("POST", releases, u.tokAuditor, map[string]string{"sha256": sha("tools/a.bin"), "reason": "x"}, http.StatusConflict)
 	})
 	t.Run("R-SIG-071 the impact counts what only the release key passes", func(t *testing.T) {
+		e := e.at(t)
 		id := e.st.Number(`SELECT id FROM signature_anchors WHERE key = 'release-key'`)
 		e.call("POST", "/api/v1/signatures/impact", e.tokOwen, map[string]any{"anchor": id, "change": "remove"}, http.StatusForbidden)
 		imp := e.call("POST", "/api/v1/signatures/impact", e.tokRita, map[string]any{"anchor": id, "change": "remove"}, http.StatusOK).JSON(t)
@@ -164,6 +167,7 @@ func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 		}
 	})
 	t.Run("R-SIG-072 the preview counts per reason with any and with chosen anchors", func(t *testing.T) {
+		e := e.at(t)
 		preview := "/api/v1/projects/web/repositories/files-internal/signatures/preview"
 		var p struct {
 			Examined, Artifacts, Pass int
@@ -189,6 +193,7 @@ func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 		e.call("GET", preview, e.tokMia, nil, http.StatusForbidden)
 	})
 	t.Run("R-SIG-073 the refused downloads, the members refused and gate, and the releases list", func(t *testing.T) {
+		e := e.at(t)
 		download("files-internal", "tools/u.bin")
 		if got := e.st.Text(`SELECT f.reason || ' ' || f.count::text FROM signature_refusals f JOIN repositories r ON r.id = f.repo_id WHERE r.key = 'files-internal'`); got != "missing 2" {
 			t.Fatalf("the refused download: %q", got)
@@ -228,6 +233,7 @@ func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 		e.call("GET", releases, e.tokDave, nil, http.StatusNotFound)
 	})
 	t.Run("R-SIG-064 a writer reads an image of a gated repository to sign it; a reader is refused in the client's words", func(t *testing.T) {
+		e := e.at(t)
 		cfg, layer := []byte(`{"architecture":"amd64","os":"linux"}`), []byte("a layer of a few bytes")
 		digest := func(b []byte) string { return "sha256:" + hex.EncodeToString(sha256Of(b)) }
 		v2 := "/v2/web/docker-local/app"

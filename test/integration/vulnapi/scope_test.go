@@ -32,6 +32,7 @@ func TestR_VULN_019_Scope(t *testing.T) {
 	teamA, other := e.seedTeams()
 
 	t.Run("R-VULN-019 the list shows only the packages of the grant", func(t *testing.T) {
+		e := e.at(t)
 		got := e.list(e.r, e.tokCarol, "").packages()
 		slices.Sort(got)
 		if want := []string{"@team-a/api", "@team-a/db", "@team-a/ui"}; !slices.Equal(got, want) {
@@ -52,6 +53,7 @@ func TestR_VULN_019_Scope(t *testing.T) {
 	})
 
 	t.Run("R-VULN-019 a filter never widens the grant", func(t *testing.T) {
+		e := e.at(t)
 		if got := e.list(e.r, e.tokCarol, q("package", "left-pad")).packages(); len(got) != 0 {
 			t.Errorf("package filter: %v", got)
 		}
@@ -69,6 +71,7 @@ func TestR_VULN_019_Scope(t *testing.T) {
 	})
 
 	t.Run("R-VULN-019 the same user's GET of another package's finding answers 404", func(t *testing.T) {
+		e := e.at(t)
 		for _, id := range other {
 			if a := e.get(e.r, "/api/v1/vulnerabilities/findings/"+id, e.tokCarol); a.Status != 404 {
 				t.Errorf("%s: %d %s", id, a.Status, a.Body)
@@ -80,6 +83,7 @@ func TestR_VULN_019_Scope(t *testing.T) {
 	})
 
 	t.Run("R-VULN-019 the summary counts the readable findings only", func(t *testing.T) {
+		e := e.at(t)
 		var s struct {
 			BySeverity                struct{ Critical, High, Medium, Low int64 } `json:"bySeverity"`
 			ByKind                    struct{ Vulnerability, Malicious int64 }    `json:"byKind"`
@@ -101,6 +105,7 @@ func TestR_VULN_019_Scope(t *testing.T) {
 	})
 
 	t.Run("R-VULN-019 the trend counts the readable findings only", func(t *testing.T) {
+		e := e.at(t)
 		today := time.Now().UTC().Format(time.DateOnly)
 		var tr struct {
 			Points []struct {
@@ -119,6 +124,7 @@ func TestR_VULN_019_Scope(t *testing.T) {
 	})
 
 	t.Run("R-VULN-019 the export holds the readable findings only", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get(e.r, "/api/v1/vulnerabilities/findings/export", e.tokCarol)
 		if a.Status != 200 || !strings.HasPrefix(a.Header.Get("Content-Type"), "text/csv") {
 			t.Fatalf("%d %s %s", a.Status, a.Header.Get("Content-Type"), a.Body)
@@ -139,6 +145,7 @@ func TestR_VULN_019_Scope(t *testing.T) {
 	})
 
 	t.Run("R-VULN-019 a cursor grants nothing: another caller's cursor is filtered again", func(t *testing.T) {
+		e := e.at(t)
 		p := e.list(e.r, e.tokRita, q("limit", "1"))
 		if p.NextCursor == nil {
 			t.Fatal("no cursor")
@@ -154,6 +161,7 @@ func TestR_VULN_019_Scope(t *testing.T) {
 	})
 
 	t.Run("R-VULN-019 the package views are narrowed the same way", func(t *testing.T) {
+		e := e.at(t)
 		e.addVersion("npm-local", "@team-b/core", "1.0.0")
 		e.addVersion("npm-local", "@team-a/ui", "1.0.0")
 		id := packageID("npm", "@team-b/core")

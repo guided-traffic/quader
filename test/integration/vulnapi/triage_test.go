@@ -38,6 +38,7 @@ func TestR_VULN_013_Patch(t *testing.T) {
 	path := "/api/v1/vulnerabilities/findings/" + id
 
 	t.Run("R-VULN-013 a reader without the capability gets 403 on the PATCH, an administrator succeeds", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.patch(e.tokAlice, id, `"1"`, `{"status":"confirmed"}`); a.Status != 403 {
 			t.Fatalf("alice: %d %s", a.Status, a.Body)
 		}
@@ -75,6 +76,7 @@ func TestR_VULN_013_Patch(t *testing.T) {
 	})
 
 	t.Run("R-VULN-013 a second PATCH with the old ETag answers 412", func(t *testing.T) {
+		e := e.at(t)
 		a := e.patch(e.tokRita, id, `"1"`, `{"status":"needs_triage"}`)
 		if a.Status != 412 || a.Header.Get("Content-Type") == "" {
 			t.Fatalf("%d %s", a.Status, a.Body)
@@ -85,6 +87,7 @@ func TestR_VULN_013_Patch(t *testing.T) {
 	})
 
 	t.Run("R-VULN-013 a PATCH without If-Match answers 428", func(t *testing.T) {
+		e := e.at(t)
 		a := e.st.Do(e.r, "PATCH", path, e.tokRita, []byte(`{"status":"confirmed"}`), "Content-Type", "application/merge-patch+json")
 		if a.Status != 428 {
 			t.Fatalf("%d %s", a.Status, a.Body)
@@ -92,6 +95,7 @@ func TestR_VULN_013_Patch(t *testing.T) {
 	})
 
 	t.Run("R-VULN-012 resolved is not settable and blocked needs a confirmed finding", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.patch(e.tokRita, id, `*`, `{"status":"resolved"}`); a.Status != 422 || a.Code(t) != "status_not_settable" {
 			t.Errorf("resolved: %d %s", a.Status, a.Body)
 		}
@@ -106,6 +110,7 @@ func TestR_VULN_013_Patch(t *testing.T) {
 	})
 
 	t.Run("R-VULN-013 a dismissal needs a reason, and a reason goes with a dismissal only", func(t *testing.T) {
+		e := e.at(t)
 		other := e.addFinding(finding{Repo: "npm-local", Package: "dismiss-me"})
 		if a := e.patch(e.tokRita, other, `*`, `{"status":"dismissed"}`); a.Status != 422 {
 			t.Errorf("dismissed without a reason: %d %s", a.Status, a.Body)
@@ -134,6 +139,7 @@ func TestR_VULN_013_Patch(t *testing.T) {
 	})
 
 	t.Run("R-VULN-013 the block is set and lifted, with block set and lifted in the audit events", func(t *testing.T) {
+		e := e.at(t)
 		blk := e.addFinding(finding{Repo: "npm-local", Package: "evil", Status: "confirmed"})
 		a := e.patch(e.tokRita, blk, `"1"`, `{"status":"blocked","comment":"confirmed by the security team"}`)
 		if a.Status != 200 || !strings.Contains(string(a.Body), `"blocked":true`) || !strings.Contains(string(a.Body), `"blockReason":"triage"`) {
@@ -173,6 +179,7 @@ func TestR_VULN_013_Patch(t *testing.T) {
 	})
 
 	t.Run("R-OPS-014 only a change that sets a block is journaled, and the Bastion feed reads it", func(t *testing.T) {
+		e := e.at(t)
 		before := e.st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = 'vulnerability.finding.status_changed'`)
 		other := e.addFinding(finding{Repo: "npm-local", Package: "journal", Status: "confirmed"})
 		e.patch(e.tokRita, other, `*`, `{"status":"blocked"}`)
@@ -188,6 +195,7 @@ func TestR_VULN_013_Patch(t *testing.T) {
 	})
 
 	t.Run("R-VULN-013 an unchanged status is 200 and writes nothing", func(t *testing.T) {
+		e := e.at(t)
 		same := e.addFinding(finding{Repo: "npm-local", Package: "same", Status: "confirmed"})
 		events := len(e.auditEvents("vulnerability.finding.status_changed"))
 		a := e.patch(e.tokRita, same, `"1"`, `{"status":"confirmed"}`)
@@ -220,6 +228,7 @@ func TestR_VULN_013_Bulk(t *testing.T) {
 	}
 
 	t.Run("R-VULN-013 a bulk dismissal of 3 readable and 1 unreadable id answers three changed and one 404", func(t *testing.T) {
+		e := e.at(t)
 		// sam holds the capability and reads @team-a/* in npm-local only.
 		all := append(slices.Clone(ids), unreadable)
 		a := e.bulk(e.tokSam, body(all, `,"status":"dismissed","dismissalReason":"test_only"`))
@@ -260,6 +269,7 @@ func TestR_VULN_013_Bulk(t *testing.T) {
 	})
 
 	t.Run("R-VULN-013 a bulk blocked over a confirmed and a needs_triage finding answers changed and 409 finding_not_confirmed", func(t *testing.T) {
+		e := e.at(t)
 		c := e.addFinding(finding{Repo: "npm-local", Package: "c", Status: "confirmed"})
 		n := e.addFinding(finding{Repo: "npm-local", Package: "n"})
 		r := e.addFinding(finding{Repo: "npm-local", Package: "r", Status: "resolved"})
@@ -287,6 +297,7 @@ func TestR_VULN_013_Bulk(t *testing.T) {
 	})
 
 	t.Run("R-VULN-013 a batch over 500 ids and an empty batch answer 422, a bad id too", func(t *testing.T) {
+		e := e.at(t)
 		many := make([]string, 501)
 		for i := range many {
 			many[i] = ids[0]
@@ -307,6 +318,7 @@ func TestR_VULN_013_Bulk(t *testing.T) {
 	})
 
 	t.Run("R-API-014 an idempotency key replays the first answer and changes nothing twice", func(t *testing.T) {
+		e := e.at(t)
 		f := e.addFinding(finding{Repo: "npm-local", Package: "idem"})
 		b := body([]string{f}, `,"status":"confirmed"`)
 		first := e.bulk(e.tokRita, b, "Idempotency-Key", "bulk-1")

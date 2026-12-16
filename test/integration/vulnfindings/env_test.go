@@ -36,6 +36,14 @@ type env struct {
 	adm string
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // remoteCfg is the canonical document of a remote repository of the given upstream: every member present, as the repository
 // service stores it, so that a later merge patch validates.
 func remoteCfg(url, vulnerabilities string) string {

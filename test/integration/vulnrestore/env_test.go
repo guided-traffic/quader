@@ -50,6 +50,14 @@ type env struct {
 	tokReader     string
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // newEnv creates the installation: two npm local repositories, an administrator and a reader, the advisory source and the
 // environment that points every replica at it (the OSV source narrowed to npm, the KEV source off, whose series the gauges
 // then leave out as the restore test expects, the database gauges every second).

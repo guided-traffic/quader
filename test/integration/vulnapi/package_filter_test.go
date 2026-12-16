@@ -28,6 +28,7 @@ func TestR_VULN_020_ThePackageFilterFollowsTheNameRuleOfTheFormat(t *testing.T) 
 	}
 
 	t.Run("R-VULN-020 the prefix and the text filter find a letter outside ASCII in either case", func(t *testing.T) {
+		e := e.at(t)
 		e.addAdvisory("NuGet", "GHSA-olmn-0000-0001", "Überlauf im Parser", "high", "CVE-2099-ÄRGER")
 		// The stored name of a NuGet ID has its ASCII letters lowered and keeps the Ö (id.Lower).
 		e.addFinding(finding{Repo: "nuget-local", Package: "Ölmann.json", Advisory: "GHSA-olmn-0000-0001", Severity: "high", Detected: "now()"})

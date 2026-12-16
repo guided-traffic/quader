@@ -34,6 +34,7 @@ func TestR_VULN_015_AVersionBlockedDuringARevalidationIsRefused(t *testing.T) {
 		"the virtual tier":      tgzPath(rVirtual, e.pkg, e.ver),
 	} {
 		t.Run(name, func(t *testing.T) {
+			e := e.at(t)
 			e.setStatus(id, "dismissed")
 			e.st.Exec(`UPDATE remote_cache_entries c SET expires_at = now() - interval '1 minute' FROM repositories r
 				WHERE r.id = c.repo_id AND r.key = $1 AND c.kind = 'metadata'`, rRemote)

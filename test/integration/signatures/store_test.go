@@ -32,6 +32,14 @@ type env struct {
 	tok string
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // newEnv is one installation with two generic repositories of the project web and an administrator, rita.
 func newEnv(t *testing.T) *env {
 	t.Helper()
@@ -113,6 +121,7 @@ func TestR_SIG_003_ASignatureIsStoredOncePerObjectAndSubjectAndAttachedPerReposi
 	}
 
 	t.Run("a replaced file takes its attachment to a signature against the new bytes", func(t *testing.T) {
+		e := e.at(t)
 		e.deploy("files-internal", "tools/tool.tar.gz", []byte("other bytes"))
 		if n := e.count(`SELECT count(*) FROM signatures`); n != "2" {
 			t.Fatalf("%s signatures, want 2 (one per subject)", n)
@@ -125,6 +134,7 @@ func TestR_SIG_003_ASignatureIsStoredOncePerObjectAndSubjectAndAttachedPerReposi
 	// The signature file goes to the trash can (R-STOR-022) and its attachment stays with its trashed row, for the restore; the purge
 	// removes both. The file's report no longer lists it (Q-STOR-779).
 	t.Run("a deleted signature file takes its attachment", func(t *testing.T) {
+		e := e.at(t)
 		listed := func() int {
 			t.Helper()
 			a := e.st.Do(e.r, "GET", "/api/v1/projects/web/repositories/files-other/signatures?path=tools/tool.tar.gz", e.tok, nil)

@@ -177,6 +177,7 @@ func TestR_VULN_026_FailSafeBeforeTheFirstSync(t *testing.T) {
 	web := e.web("web-1")
 
 	t.Run("the facts of the system information say empty", func(t *testing.T) {
+		e := e.at(t)
 		a := e.st.Do(web, "GET", "/api/v1/system/info", e.tokAdmin, nil)
 		if a.Status != 200 {
 			t.Fatalf("system info: %d %s", a.Status, a.Body)
@@ -247,6 +248,7 @@ func TestR_VULN_026_FailSafeBeforeTheFirstSync(t *testing.T) {
 	})
 
 	t.Run("the blocks hold and the dismissal holds", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.download(web, repoLocal, osvstub.NPMMal, "1.0.0"); a.Status != 403 {
 			t.Errorf("the open malicious version answers %d, want 403: %s", a.Status, a.Body)
 		}
@@ -262,6 +264,7 @@ func TestR_VULN_026_FailSafeBeforeTheFirstSync(t *testing.T) {
 	})
 
 	t.Run("an evaluation without data resolves nothing", func(t *testing.T) {
+		e := e.at(t)
 		// The worker has no source (mode off), so the data stays empty. The pending row names an advisory that is not in
 		// vuln_advisory: an evaluation that read the absence as "no longer affected" would resolve the findings of
 		// GHSA-aaaa-aaaa-0001, which is what R-VULN-011 forbids until an import has completed.

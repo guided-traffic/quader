@@ -43,6 +43,7 @@ func TestR_VULN_019_TheFindingsOfAnExaminationAreTheDecidersAlone(t *testing.T) 
 	inAsked := q("repository", testenv.DefaultProject+"/npm-asked")
 
 	t.Run("R-VULN-019 alice's list holds only the finding of the delivered version; lena's and rita's hold all three", func(t *testing.T) {
+		e := e.at(t)
 		if got := e.list(e.r, e.tokAlice, inAsked).Items; len(got) != 1 || got[0].ID != shown {
 			t.Errorf("alice's list of npm-asked: %+v, want only %s", got, shown)
 		}
@@ -53,6 +54,7 @@ func TestR_VULN_019_TheFindingsOfAnExaminationAreTheDecidersAlone(t *testing.T) 
 		}
 	})
 	t.Run("R-VULN-019 alice reads no detail of a withheld finding", func(t *testing.T) {
+		e := e.at(t)
 		for _, id := range []string{whole, part} {
 			if a := e.get(e.r, "/api/v1/vulnerabilities/findings/"+id, e.tokAlice); a.Status != 404 {
 				t.Errorf("alice's GET of %s: %d %.200s, want 404", id, a.Status, a.Body)
@@ -63,6 +65,7 @@ func TestR_VULN_019_TheFindingsOfAnExaminationAreTheDecidersAlone(t *testing.T) 
 		}
 	})
 	t.Run("R-VULN-019 alice's summary and export count the shown finding only", func(t *testing.T) {
+		e := e.at(t)
 		var s struct {
 			BySeverity struct{ Critical, High int64 } `json:"bySeverity"`
 		}
@@ -81,6 +84,7 @@ func TestR_VULN_019_TheFindingsOfAnExaminationAreTheDecidersAlone(t *testing.T) 
 		}
 	})
 	t.Run("R-VULN-019 alice's package views: the package withheld whole is not found, the withheld version is not listed", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get(e.r, "/api/v1/packages/"+packageID("npm", "asked-whole")+"/vulnerabilities", e.tokAlice); a.Status != 404 {
 			t.Errorf("alice's report of asked-whole: %d %.200s, want 404", a.Status, a.Body)
 		}

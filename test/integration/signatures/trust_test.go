@@ -47,6 +47,14 @@ type trustEnv struct {
 	tokRita, tokOlga, tokOwen, tokMia, tokDave string
 }
 
+// at is the trustEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *trustEnv) at(t *testing.T) *trustEnv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 func newTrustEnv(t *testing.T) *trustEnv {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "signatures"})
@@ -199,6 +207,7 @@ func TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors(t *testing.T)
 	}
 
 	t.Run("R-SIG-020 a block of the fingerprint acts on the signature at once", func(t *testing.T) {
+		e := e.at(t)
 		b := e.call("POST", "/api/v1/signatures/blocks", e.tokRita, map[string]string{
 			"kind": "fingerprint", "value": k.fp, "reason": "the key left the build machine",
 		}, http.StatusCreated)
@@ -220,6 +229,7 @@ func TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors(t *testing.T)
 	})
 
 	t.Run("R-SIG-011 a row removed is found again by discovery", func(t *testing.T) {
+		e := e.at(t)
 		e.st.Exec(`DELETE FROM signatures`)
 		e.st.Exec(`UPDATE signature_settings SET discovery_after = 0, discovery_pass_at = now()`)
 		// The task signature-verify runs discovery first (every five minutes by default); here it is run at once.
@@ -228,6 +238,7 @@ func TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors(t *testing.T)
 	})
 
 	t.Run("R-SIG-038 a file replaced by other bytes makes its signature invalid", func(t *testing.T) {
+		e := e.at(t)
 		e.put(e.tokRita, "web/files-internal/tools/tool.tar.gz", []byte("other bytes"))
 		e.waitFor("the replaced file's signature", stateOf, "invalid", "files-internal", "tools/tool.tar.gz")
 		if got := e.badge(e.tokRita, "web", "files-internal", "tools/tool.tar.gz"); got != "invalid" {
@@ -246,6 +257,7 @@ func TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors(t *testing.T)
 	})
 
 	t.Run("R-SIG-016 removing the anchor leaves the integrity and drops the trust", func(t *testing.T) {
+		e := e.at(t)
 		e.put(e.tokRita, "web/files-internal/tools/b.bin", []byte("b"))
 		e.put(e.tokRita, "web/files-internal/tools/b.bin.asc", k.sign(t, []byte("b")))
 		e.waitFor("the second signature", installationTrust, "internal", "files-internal", "tools/b.bin")

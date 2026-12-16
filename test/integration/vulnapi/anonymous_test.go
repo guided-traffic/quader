@@ -132,6 +132,7 @@ func TestR_VULN_019_AnAnonymousVisitorReadsTheOpenFindingsOfPublicRepositories(t
 	})
 
 	t.Run("R-VULN-020 a signed-in reader sees what it saw before: every holder it reads, the dismissed finding beside the open ones", func(t *testing.T) {
+		e := e.at(t)
 		r := decodeReport(t, e.get(api, "/api/v1/packages/"+pubID+"/versions/1.0.0/vulnerabilities", e.tokAlice))
 		if len(r.Repositories) != 2 {
 			t.Fatalf("alice reads %d holders", len(r.Repositories))
@@ -178,6 +179,7 @@ func TestR_VULN_019_AnAnonymousVisitorReadsTheOpenFindingsOfPublicRepositories(t
 	})
 
 	t.Run("R-VULN-020 the advisory page lists the open findings the levels admit, and is the 404 of a missing one otherwise", func(t *testing.T) {
+		e := e.at(t)
 		a := anon("/api/v1/vulnerabilities/advisories/npm/" + high)
 		noPrivate(t, a)
 		var d struct {

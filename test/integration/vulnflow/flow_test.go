@@ -61,6 +61,14 @@ type flow struct {
 	web  [2]*testenv.Replica
 }
 
+// at is the flow as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (f *flow) at(t *testing.T) *flow {
+	c := *f
+	c.t = t
+	c.st = f.st.For(t)
+	return &c
+}
+
 func newFlow(t *testing.T) *flow {
 	t.Helper()
 	dir := t.TempDir()
@@ -288,6 +296,7 @@ func TestR_VULN_015_E4b3_E4b4_TheFlowFromTheAdvisorySourceToTheBlockedDownload(t
 	}
 
 	t.Run("R-VULN-004 the sync through the task API imports the test advisory source", func(t *testing.T) {
+		f := f.at(t)
 		a := f.st.Do(web1, "POST", "/api/v1/system/tasks/vuln-sync-osv/run", f.adm, nil)
 		if a.Status != http.StatusAccepted {
 			t.Fatalf("run vuln-sync-osv: %d %s", a.Status, a.Body)
@@ -302,6 +311,7 @@ func TestR_VULN_015_E4b3_E4b4_TheFlowFromTheAdvisorySourceToTheBlockedDownload(t
 
 	var local, cached finding
 	t.Run("R-VULN-011 the vuln-evaluate job writes the findings of the stored versions", func(t *testing.T) {
+		f := f.at(t)
 		testenv.WaitFor(t, "the full evaluation", 120*time.Second, func() bool {
 			return f.st.Number(`SELECT count(*) FROM vuln_source_state WHERE source = 'osv' AND ecosystem = 'npm' AND full_evaluation_requested_at IS NULL`) == 1 &&
 				f.st.Number(`SELECT count(*) FROM job WHERE kind = 'vuln-evaluate' AND state IN ('queued', 'running')`) == 0 &&
@@ -332,6 +342,7 @@ func TestR_VULN_015_E4b3_E4b4_TheFlowFromTheAdvisorySourceToTheBlockedDownload(t
 	})
 
 	t.Run("R-VULN-011 a publish after the import is evaluated in its own commit", func(t *testing.T) {
+		f := f.at(t)
 		f.publish(web1, repoHook, pkgVuln)
 		testenv.WaitFor(t, "the finding of the publish commit", 30*time.Second, func() bool {
 			_, ok := f.find(web2, repoHook, pkgVuln)
@@ -340,6 +351,7 @@ func TestR_VULN_015_E4b3_E4b4_TheFlowFromTheAdvisorySourceToTheBlockedDownload(t
 	})
 
 	t.Run("R-VULN-013 a triage PATCH confirms the finding and sets the block", func(t *testing.T) {
+		f := f.at(t)
 		if a := f.patch(web1, local.ID, `{"status":"confirmed","comment":"reachable from our service"}`); a.Status != http.StatusOK {
 			t.Fatalf("confirm: %d %s", a.Status, a.Body)
 		}
@@ -358,6 +370,7 @@ func TestR_VULN_015_E4b3_E4b4_TheFlowFromTheAdvisorySourceToTheBlockedDownload(t
 
 	path := tgzPath(repoLocal, pkgVuln)
 	t.Run("R-VULN-016 the other replica refuses the download in npm's shape, and only in the blocked repository", func(t *testing.T) {
+		f := f.at(t)
 		body := npmRefusal(t, f.st.Do(web2, "GET", path, f.read, nil), errs.CodeVulnerabilityBlocked)
 		for _, want := range []string{pkgVuln + "@" + version, repoLocal, osvstub.IDVuln} {
 			if !strings.Contains(body["error"], want) {
@@ -378,6 +391,7 @@ func TestR_VULN_015_E4b3_E4b4_TheFlowFromTheAdvisorySourceToTheBlockedDownload(t
 	})
 
 	t.Run("R-VULN-013 lifting the block serves the download again on both replicas", func(t *testing.T) {
+		f := f.at(t)
 		if a := f.patch(web2, local.ID, `{"status":"confirmed","comment":"fixed in the consumer"}`); a.Status != http.StatusOK {
 			t.Fatalf("lift: %d %s", a.Status, a.Body)
 		}
@@ -389,6 +403,7 @@ func TestR_VULN_015_E4b3_E4b4_TheFlowFromTheAdvisorySourceToTheBlockedDownload(t
 	})
 
 	t.Run("R-VULN-015 a malicious version is refused on a remote miss before any upstream tarball request", func(t *testing.T) {
+		f := f.at(t)
 		before := f.npm.Counts().Tarballs(pkgMal)
 		body := npmRefusal(t, f.st.Do(web2, "GET", tgzPath(repoRemote, pkgMal), f.read, nil), errs.CodeVulnerabilityBlocked)
 		if !strings.Contains(body["error"], pkgMal+"@"+version) || !strings.Contains(body["error"], osvstub.IDMal) {
@@ -407,6 +422,7 @@ func TestR_VULN_015_E4b3_E4b4_TheFlowFromTheAdvisorySourceToTheBlockedDownload(t
 	})
 
 	t.Run("R-VULN-017 npm's bulk audit endpoint names the advisory from quader's data without an upstream request", func(t *testing.T) {
+		f := f.at(t)
 		asked := f.npm.Counts().Total()
 		for _, repo := range []string{repoLocal, repoRemote, repoAll} {
 			a := f.st.Do(web2, "POST", "/api/npm/it/"+repo+"/"+bulk, f.read, []byte(`{"`+pkgVuln+`":["1.0.0","1.0.1"],"`+pkgMal+`":["1.0.0"]}`))

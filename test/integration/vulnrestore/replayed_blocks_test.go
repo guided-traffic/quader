@@ -74,6 +74,7 @@ func TestR_VULN_026_TheFirstSyncAfterTheRestoreReconcilesReplayedBlocks(t *testi
 	web := e.web("web-1")
 	e.worker("worker-1")
 	t.Run("before the first sync both versions are refused", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.download(web, repoLocal, osvstub.NPMVuln, "1.0.0"); a.Status != 403 {
 			t.Errorf("the replayed block of the affected version answers %d, want 403: %s", a.Status, a.Body)
 		}
@@ -95,6 +96,7 @@ func TestR_VULN_026_TheFirstSyncAfterTheRestoreReconcilesReplayedBlocks(t *testi
 	})
 
 	t.Run("after the first complete sync the advisory data decides", func(t *testing.T) {
+		e := e.at(t)
 		if got := e.st.Text(`SELECT status FROM vuln_finding WHERE repo_id = (SELECT id FROM repositories WHERE key = $1) AND package_name = $2 AND advisory_id = $3`,
 			repoLocal, osvstub.NPMVuln, osvstub.IDVuln); got != "blocked" {
 			t.Errorf("the block of an advisory that still affects the version is %q, want blocked", got)

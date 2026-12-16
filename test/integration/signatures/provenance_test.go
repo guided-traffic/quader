@@ -67,6 +67,7 @@ func TestR_SIG_084_AProvenanceHeldToAnotherRepositoryIsStillOfferedToNpm(t *test
 	}
 
 	t.Run("without the record", func(t *testing.T) {
+		st := st.For(t)
 		st.Exec(`UPDATE signatures SET evidence = convert_to('{"sigstore":{"bundle":{},"digestAlg":"sha512","digest":"AA=="}}', 'UTF8')`)
 		defer st.Exec(`UPDATE signatures SET evidence = convert_to('{"publicRoot":true}', 'UTF8')`)
 		if offered() {
@@ -74,6 +75,7 @@ func TestR_SIG_084_AProvenanceHeldToAnotherRepositoryIsStillOfferedToNpm(t *test
 		}
 	})
 	t.Run("invalid by another reason", func(t *testing.T) {
+		st := st.For(t)
 		st.Exec(`UPDATE signatures SET reason = 'digest_mismatch'`)
 		defer st.Exec(`UPDATE signatures SET reason = 'publisher_mismatch'`)
 		if offered() {
@@ -81,6 +83,7 @@ func TestR_SIG_084_AProvenanceHeldToAnotherRepositoryIsStillOfferedToNpm(t *test
 		}
 	})
 	t.Run("sigstore-public switched off", func(t *testing.T) {
+		st := st.For(t)
 		st.Exec(`UPDATE signature_anchors SET enabled = false WHERE scope = 'shipped' AND key = 'sigstore-public'`)
 		defer st.Exec(`UPDATE signature_anchors SET enabled = true WHERE scope = 'shipped' AND key = 'sigstore-public'`)
 		if offered() {
@@ -91,6 +94,7 @@ func TestR_SIG_084_AProvenanceHeldToAnotherRepositoryIsStillOfferedToNpm(t *test
 		t.Fatal("the bundle is not offered again")
 	}
 	t.Run("a block of its signer", func(t *testing.T) {
+		st := st.For(t)
 		st.Exec(`INSERT INTO signature_blocks (kind, value, issuer, reason)
 			VALUES ('identity', 'https://github\.com/acme/tools/.*', 'https://token.actions.githubusercontent.com', 'the workflow was taken over')`)
 		if offered() {

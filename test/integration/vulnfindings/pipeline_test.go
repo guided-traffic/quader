@@ -101,6 +101,7 @@ func TestR_VULN_011_PipelineAnswersLikeTheStatementsOneByOne(t *testing.T) {
 	})
 
 	t.Run("R-VULN-011 the statements that take the item answer like the ones that take the name", func(t *testing.T) {
+		e := e.at(t)
 		e.publish("npm-vendor", "pipe-a", "1.0.0") // the version has a finding, and the first publish claims the name
 		item := e.st.Number(`SELECT pv.lead_item_id FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
 			WHERE r.key = 'npm-vendor' AND p.name = 'pipe-a'`)

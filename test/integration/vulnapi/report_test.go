@@ -62,6 +62,7 @@ func TestR_VULN_020_Export(t *testing.T) {
 	}
 
 	t.Run("R-VULN-020 an export that would exceed max_rows answers 422 export_too_large before anything is streamed", func(t *testing.T) {
+		e := e.at(t)
 		for i := range 3 {
 			e.addFinding(finding{Repo: "npm-local", Package: fmt.Sprintf("more-%d", i)})
 		}
@@ -76,6 +77,7 @@ func TestR_VULN_020_Export(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 the export takes no paging parameter", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get(e.r, "/api/v1/vulnerabilities/findings/export"+q("limit", "1"), e.tokRita); a.Status != 400 {
 			t.Errorf("%d", a.Status)
 		}

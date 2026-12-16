@@ -43,6 +43,7 @@ func TestR_VULN_028_ThePackagePrefixReadsItsIndex(t *testing.T) {
 	}
 	for _, name := range []string{"VulnScopeCandidates", "VulnScopePackages", "VulnFindingsList", "VulnFindingsCount"} {
 		t.Run("R-VULN-028 "+name+" reads vuln_finding_package_fold", func(t *testing.T) {
+			st := st.For(t)
 			st.Exec(`SET enable_seqscan = off`)
 			defer st.Exec(`RESET enable_seqscan`)
 			var plan []string

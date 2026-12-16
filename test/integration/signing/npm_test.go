@@ -263,6 +263,7 @@ func TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories(t *testing.T) {
 	}
 
 	t.Run("R-SIG-049 discovery signs a version published before the identity existed", func(t *testing.T) {
+		e := e.at(t)
 		e.eventually("early@1.0.0 is signed", func() bool {
 			return slices.Equal(e.doc(npmLocal, "early").keyIDsOf("1.0.0"), []string{first.NpmKeyID})
 		})
@@ -270,6 +271,7 @@ func TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories(t *testing.T) {
 	})
 
 	t.Run("R-SIG-049 a publish is signed right after its answer", func(t *testing.T) {
+		e := e.at(t)
 		answered := e.publish("@acme/ui", "1.0.0")
 		e.eventually("@acme/ui@1.0.0 is signed", func() bool { return len(e.doc(npmLocal, "@acme/ui").keyIDsOf("1.0.0")) == 1 })
 		took := time.Since(answered)
@@ -280,6 +282,7 @@ func TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories(t *testing.T) {
 	})
 
 	t.Run("R-SIG-050 the documents and the keys of every class", func(t *testing.T) {
+		e := e.at(t)
 		for _, repo := range []string{npmLocal, npmAll} {
 			if got := e.doc(repo, "@acme/ui").keyIDsOf("1.0.0"); !slices.Equal(got, []string{first.NpmKeyID}) {
 				t.Errorf("%s: keyids %v", repo, got)
@@ -302,6 +305,7 @@ func TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories(t *testing.T) {
 	})
 
 	t.Run("R-SIG-062 Quader's own signature never passes a repository's gate", func(t *testing.T) {
+		e := e.at(t)
 		// The gate of npm-local on: the version Quader signed carries no publisher's signature and no provenance, so its tarball is
 		// refused as missing, while its document still lists it with Quader's signature (Q-SIG-78, Q-SIG-89); then the gate off again.
 		patch := func(body string) {
@@ -326,6 +330,7 @@ func TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories(t *testing.T) {
 	})
 
 	t.Run("R-SIG-048 a rotation keeps the old signature and signs new versions with the new key", func(t *testing.T) {
+		e := e.at(t)
 		second, _ := e.importIdentity(ca)
 		if second.State != "announced" {
 			t.Fatalf("the second identity: %+v", second)
@@ -363,6 +368,7 @@ func TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories(t *testing.T) {
 		e.verified(npmLocal, "@acme/ui", "1.1.0")
 
 		t.Run("R-SIG-048 a retirement takes the old key off the wire and the job signs its versions again", func(t *testing.T) {
+			e := e.at(t)
 			// early@1.0.0 lies in the trash can while its identity is retired: the retirement passes it by, and its restore writes the
 			// work of its signature and its attestation at once (Q-SIG-507).
 			if a := e.st.Do(e.web, "DELETE", "/files/it/"+npmLocal+"/early/-/early-1.0.0.tgz", e.admin, nil); a.Status != http.StatusNoContent {
@@ -402,6 +408,7 @@ func TestR_SIG_050_QuaderSignsTheVersionsOfLocalNpmRepositories(t *testing.T) {
 		})
 
 		t.Run("R-SIG-048 a removal leaves no key and no signature on the wire", func(t *testing.T) {
+			e := e.at(t)
 			e.call("DELETE", "/api/v1/signing/identity", e.admin, nil, http.StatusNoContent)
 			e.eventually("the keys are none", func() bool { return len(e.keys(npmLocal)) == 0 })
 			e.eventually("the documents carry no signature", func() bool {

@@ -102,10 +102,18 @@ type result struct {
 // QUADER_PERF_GATE=1 a measured value above its target fails the test (the workflow sets it); without it the run reports only,
 // which is how a run on a developer machine is read. A scenario that does not finish fails the test either way.
 type report struct {
-	t    *testing.T
+	t *testing.T
+	*rowsOf
+}
+
+// rowsOf is what every view of a report shares: the rows of the run.
+type rowsOf struct {
 	mu   sync.Mutex
 	rows []result
 }
+
+// at is the report as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *report) at(t *testing.T) *report { return &report{t: t, rowsOf: r.rowsOf} }
 
 // rowOf returns the row of an ID; an ID that is not in rows is a mistake of the run, found by its first run.
 func (r *report) rowOf(id string) row {
@@ -196,6 +204,7 @@ func (r *report) notMeasured(id, note string) {
 func (r *report) scenario(t *testing.T, title string, ids, needs []string, fn func(t *testing.T)) {
 	t.Helper()
 	t.Run(title, func(t *testing.T) {
+		r := r.at(t)
 		for _, n := range needs {
 			res, ok := r.lookup(n)
 			if ok && res.Outcome == outcomeMeasured {

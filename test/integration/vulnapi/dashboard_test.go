@@ -36,6 +36,7 @@ func TestR_VULN_020_TheProjectFilterAndTheSearchAcrossProjects(t *testing.T) {
 	e := dashboardEnv(t)
 
 	t.Run("R-VULN-020 an item names its project and the instance-wide list holds every project", func(t *testing.T) {
+		e := e.at(t)
 		p := e.list(e.r, e.tokRita, "")
 		projects := map[string]int{}
 		for _, it := range p.Items {
@@ -50,6 +51,7 @@ func TestR_VULN_020_TheProjectFilterAndTheSearchAcrossProjects(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 project narrows the list; it repeats; an unknown project is empty, not 404", func(t *testing.T) {
+		e := e.at(t)
 		if got := e.list(e.r, e.tokRita, q("project", "shop")).packages(); !slices.Equal(sorted(got), []string{"lodash", "minimist"}) {
 			t.Errorf("project=shop: %v", got)
 		}
@@ -65,6 +67,7 @@ func TestR_VULN_020_TheProjectFilterAndTheSearchAcrossProjects(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 project and repository intersect", func(t *testing.T) {
+		e := e.at(t)
 		if n := len(e.list(e.r, e.tokRita, q("project", "shop", "repository", "it/npm-local")).Items); n != 0 {
 			t.Errorf("shop and it/npm-local: %d items, want 0", n)
 		}
@@ -74,6 +77,7 @@ func TestR_VULN_020_TheProjectFilterAndTheSearchAcrossProjects(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 a malformed project key is 400", func(t *testing.T) {
+		e := e.at(t)
 		for _, key := range []string{"Bad Key", "a/b", "-x"} {
 			if a := e.get(e.r, "/api/v1/vulnerabilities/findings"+q("project", key), e.tokRita); a.Status != 400 {
 				t.Errorf("project=%q: %d %s", key, a.Status, a.Body)
@@ -82,6 +86,7 @@ func TestR_VULN_020_TheProjectFilterAndTheSearchAcrossProjects(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 a search by alias finds the finding of every project; the package search combines with it", func(t *testing.T) {
+		e := e.at(t)
 		p := e.list(e.r, e.tokRita, q("advisory", "CVE-2021-23337"))
 		var projects []string
 		for _, it := range p.Items {
@@ -102,6 +107,7 @@ func TestR_VULN_020_TheProjectFilterAndTheSearchAcrossProjects(t *testing.T) {
 	})
 
 	t.Run("R-VULN-019 a caller without a grant on the project sees an empty answer for it", func(t *testing.T) {
+		e := e.at(t)
 		if n := len(e.list(e.r, e.tokAlice, q("project", "shop")).Items); n != 0 {
 			t.Errorf("alice, project=shop: %d items", n)
 		}
@@ -111,6 +117,7 @@ func TestR_VULN_020_TheProjectFilterAndTheSearchAcrossProjects(t *testing.T) {
 	})
 
 	t.Run("R-VULN-021 the summary and the trend take the project filter", func(t *testing.T) {
+		e := e.at(t)
 		count := func(query string) (int64, int64) {
 			a := e.get(e.r, "/api/v1/vulnerabilities/summary"+query, e.tokRita)
 			if a.Status != 200 {
@@ -149,6 +156,7 @@ func TestR_VULN_020_TheProjectFilterAndTheSearchAcrossProjects(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 the export takes the project filter and carries the project column", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get(e.r, "/api/v1/vulnerabilities/findings/export"+q("project", "shop"), e.tokRita)
 		if a.Status != 200 {
 			t.Fatalf("%d %s", a.Status, a.Body)
@@ -166,6 +174,7 @@ func TestR_VULN_020_TheProjectFilterAndTheSearchAcrossProjects(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 a finding whose advisory record is gone is still found by its canonical identifier", func(t *testing.T) {
+		e := e.at(t)
 		e.addFinding(finding{Repo: "shop-npm", Package: "orphan", Advisory: "GHSA-gone-gone-gone"})
 		if got := e.list(e.r, e.tokRita, q("advisory", "GHSA-gone-gone-gone")).packages(); !slices.Equal(got, []string{"orphan"}) {
 			t.Errorf("orphan: %v", got)

@@ -58,6 +58,7 @@ func TestR_VULN_020_Scatter(t *testing.T) {
 	}
 
 	t.Run("R-VULN-027 a change through one replica is read through another at once", func(t *testing.T) {
+		e := e.at(t)
 		id := e.addFinding(finding{Repo: "npm-local", Package: "visible"})
 		for i, r := range replicas {
 			next := replicas[(i+1)%3]

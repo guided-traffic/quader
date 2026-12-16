@@ -323,6 +323,7 @@ func TestR_VULN_004_IntegrityGuardsLeaveTheStoredDataAsItIs(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			e := e.at(t)
 			if err := e.stub.SetFault("npm", c.fault); err != nil {
 				t.Fatal(err)
 			}
@@ -347,6 +348,7 @@ func TestR_VULN_004_IntegrityGuardsLeaveTheStoredDataAsItIs(t *testing.T) {
 	}
 
 	t.Run("accept shrink", func(t *testing.T) {
+		e := e.at(t)
 		if err := e.stub.SetFault("npm", osvstub.Fault{Scope: "archive", ShrinkPercent: 30}); err != nil {
 			t.Fatal(err)
 		}
@@ -369,6 +371,7 @@ func TestR_VULN_004_IntegrityGuardsLeaveTheStoredDataAsItIs(t *testing.T) {
 	})
 
 	t.Run("an incremental run skips an invalid record and moves the watermark past it", func(t *testing.T) {
+		e := e.at(t)
 		if err := e.stub.SetFault("npm", osvstub.Fault{}); err != nil {
 			t.Fatal(err)
 		}

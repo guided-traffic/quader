@@ -231,6 +231,7 @@ func TestR_VULN_004_AFailedRunNamesWhatWasCrossed(t *testing.T) {
 	}
 
 	t.Run("a truncated archive", func(t *testing.T) {
+		e := e.at(t)
 		if err := e.stub.SetFault("npm", osvstub.Fault{Scope: "archive", Truncate: true}); err != nil {
 			t.Fatal(err)
 		}
@@ -247,6 +248,7 @@ func TestR_VULN_004_AFailedRunNamesWhatWasCrossed(t *testing.T) {
 		}
 	})
 	t.Run("too many rejected records", func(t *testing.T) {
+		e := e.at(t)
 		if err := e.stub.SetFault("npm", osvstub.Fault{Scope: "archive", InvalidPercent: 2}); err != nil {
 			t.Fatal(err)
 		}
@@ -259,6 +261,7 @@ func TestR_VULN_004_AFailedRunNamesWhatWasCrossed(t *testing.T) {
 		}
 	})
 	t.Run("a shrink", func(t *testing.T) {
+		e := e.at(t)
 		if err := e.stub.SetFault("npm", osvstub.Fault{Scope: "archive", ShrinkPercent: 30}); err != nil {
 			t.Fatal(err)
 		}

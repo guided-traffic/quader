@@ -123,6 +123,7 @@ func TestR_SIG_011_AnObjectRecordedWithoutItsSchemeIsCheckedAnewOnceARecordNames
 	})
 
 	t.Run("a Notation envelope the tag named notation-jws takes notation-cose without its verdict", func(t *testing.T) {
+		st := st.For(t)
 		env := listed{object: sha256.Sum256([]byte("a Notation COSE envelope's manifest"))}
 		record(env, signatures.SchemeNotationJWS, signatures.RolePublisher, "referrers_tag")
 		c := read(env)

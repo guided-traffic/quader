@@ -23,6 +23,7 @@ func TestR_VULN_020_List(t *testing.T) {
 	e.addFinding(finding{Repo: "npm-local", Package: "p-mal", Severity: "critical", Kind: "malicious", Advisory: "MAL-2026-1234"})
 
 	t.Run("R-VULN-020 sort -severity is the default and orders the levels", func(t *testing.T) {
+		e := e.at(t)
 		got := e.list(e.r, e.tokRita, q("package", "p-crit", "package", "p-high", "package", "p-low")).packages()
 		if want := []string{"p-crit", "p-high", "p-low"}; !slices.Equal(got, want) {
 			t.Fatalf("order = %v, want %v", got, want)
@@ -34,6 +35,7 @@ func TestR_VULN_020_List(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 severity filter repeats", func(t *testing.T) {
+		e := e.at(t)
 		got := e.list(e.r, e.tokRita, q("severity", "high", "severity", "critical", "package", "p-crit", "package", "p-high", "package", "p-low")).packages()
 		if len(got) != 2 {
 			t.Fatalf("got %v, want two", got)
@@ -41,6 +43,7 @@ func TestR_VULN_020_List(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 the advisory filter finds a finding by its alias", func(t *testing.T) {
+		e := e.at(t)
 		p := e.list(e.r, e.tokRita, q("advisory", "CVE-2021-23337"))
 		if len(p.Items) != 1 || p.Items[0].Advisory != "GHSA-aaaa-bbbb-cccc" || p.Items[0].Package != "p-high" {
 			t.Fatalf("got %+v", p.Items)
@@ -48,6 +51,7 @@ func TestR_VULN_020_List(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 an unknown filter, sort or value answers 400", func(t *testing.T) {
+		e := e.at(t)
 		for _, query := range []string{"?nope=1", "?sort=colour", "?severity=urgent", "?status=gone", "?blocked=maybe", "?detectedFrom=yesterday"} {
 			if a := e.get(e.r, "/api/v1/vulnerabilities/findings"+query, e.tokRita); a.Status != 400 {
 				t.Errorf("%s: %d %s", query, a.Status, a.Body)
@@ -56,6 +60,7 @@ func TestR_VULN_020_List(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 resolved findings are left out unless the status filter asks", func(t *testing.T) {
+		e := e.at(t)
 		if slices.Contains(e.list(e.r, e.tokRita, "").packages(), "p-gone") {
 			t.Error("a resolved finding is listed without a status filter")
 		}
@@ -65,6 +70,7 @@ func TestR_VULN_020_List(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 format, repository, version, kind, fixAvailable, knownExploited, text and prefix filters", func(t *testing.T) {
+		e := e.at(t)
 		for _, c := range []struct {
 			query string
 			want  []string
@@ -88,6 +94,7 @@ func TestR_VULN_020_List(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 detectedFrom and detectedTo bound the detection time", func(t *testing.T) {
+		e := e.at(t)
 		from := time.Now().Add(-36 * time.Hour).UTC().Format(time.RFC3339)
 		to := time.Now().Add(-12 * time.Hour).UTC().Format(time.RFC3339)
 		if got := e.list(e.r, e.tokRita, q("detectedFrom", from, "detectedTo", to)).packages(); !slices.Equal(got, []string{"p-low"}) {
@@ -96,6 +103,7 @@ func TestR_VULN_020_List(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 blocked and blockReason follow the repository's policy", func(t *testing.T) {
+		e := e.at(t)
 		if got := e.list(e.r, e.tokRita, q("blocked", "true")).packages(); !slices.Equal(got, []string{"p-mal"}) {
 			t.Fatalf("blocked=true: %v", got)
 		}
@@ -115,6 +123,7 @@ func TestR_VULN_020_List(t *testing.T) {
 	})
 
 	t.Run("R-VULN-020 a triage block is blocked with the reason triage", func(t *testing.T) {
+		e := e.at(t)
 		e.addFinding(finding{Repo: "npm-local", Package: "p-triage", Severity: "medium", Status: "blocked"})
 		p := e.list(e.r, e.tokRita, q("package", "p-triage"))
 		if len(p.Items) != 1 || !p.Items[0].Blocked || p.Items[0].BlockReason == nil || *p.Items[0].BlockReason != "triage" {
@@ -126,6 +135,7 @@ func TestR_VULN_020_List(t *testing.T) {
 	})
 
 	t.Run("R-API-010 the cursor walks every finding once, in order, for each sort", func(t *testing.T) {
+		e := e.at(t)
 		for _, sort := range []string{"-severity", "severity", "-detectedAt", "detectedAt", "package", "-package", "advisory", "-advisory", "status", "-status"} {
 			var ids []string
 			cursor := ""
@@ -160,6 +170,7 @@ func TestR_VULN_020_List(t *testing.T) {
 	})
 
 	t.Run("R-API-010 a cursor of other filters answers 400 invalid_cursor", func(t *testing.T) {
+		e := e.at(t)
 		p := e.list(e.r, e.tokRita, q("limit", "1"))
 		if p.NextCursor == nil {
 			t.Fatal("no next cursor")
@@ -171,6 +182,7 @@ func TestR_VULN_020_List(t *testing.T) {
 	})
 
 	t.Run("R-VULN-019 the list needs an authenticated caller", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get(e.r, "/api/v1/vulnerabilities/findings", ""); a.Status != 401 {
 			t.Fatalf("anonymous: %d %s", a.Status, a.Body)
 		}

@@ -382,6 +382,7 @@ func TestR_VULN_026_AnEvaluationBlockIsReplayedBeforeTheFirstSync(t *testing.T) 
 		}
 	}
 	t.Run("R-VULN-013 the stored version is blocked and linked, and the download is refused", func(t *testing.T) {
+		e := e.at(t)
 		if got := e.shape(stored); got != "blocked - - true" {
 			t.Errorf("the created finding reads %q", got)
 		}
@@ -393,6 +394,7 @@ func TestR_VULN_026_AnEvaluationBlockIsReplayedBeforeTheFirstSync(t *testing.T) 
 		}
 	})
 	t.Run("R-VULN-015 the version the repository does not store is blocked for the remote miss", func(t *testing.T) {
+		e := e.at(t)
 		if got := e.shape(evicted); got != "resolved version_removed blocked false" {
 			t.Errorf("the created finding reads %q", got)
 		}
@@ -403,6 +405,7 @@ func TestR_VULN_026_AnEvaluationBlockIsReplayedBeforeTheFirstSync(t *testing.T) 
 		}
 	})
 	t.Run("R-VULN-026 a forged entry denies the one version it names", func(t *testing.T) {
+		e := e.at(t)
 		if n := e.st.Number(`SELECT count(*) FROM vuln_finding`); n != 2 {
 			t.Errorf("%d findings, want the 2 the entries name", n)
 		}
@@ -418,6 +421,7 @@ func TestR_VULN_026_AnEvaluationBlockIsReplayedBeforeTheFirstSync(t *testing.T) 
 		}
 	})
 	t.Run("R-BAK-024 a second replay applies nothing again", func(t *testing.T) {
+		e := e.at(t)
 		rev := e.st.Text(`SELECT string_agg(revision::text, ',' ORDER BY id) FROM vuln_finding`)
 		events := e.st.Number(`SELECT count(*) FROM vuln_finding_event`)
 		apply()
@@ -431,6 +435,7 @@ func TestR_VULN_026_AnEvaluationBlockIsReplayedBeforeTheFirstSync(t *testing.T) 
 		}
 	})
 	t.Run("R-HA-054 the replay writes no audit event", func(t *testing.T) {
+		e := e.at(t)
 		if n := e.events(statusChanged); n != 0 {
 			t.Errorf("%d audit events", n)
 		}
@@ -451,6 +456,7 @@ func TestR_VULN_026_AReplayedBlockFindsItsFindingByIdentity(t *testing.T) {
 		       (VALUES ('018f4c1e-0000-7000-8000-0000000000c1', 'quader-test-ident'), ('018f4c1e-0000-7000-8000-0000000000c2', 'quader-test-other')) AS x(id, name)
 		 WHERE r.key = 'npm-vendor' AND p.name = x.name`)
 	t.Run("an ID of another package version leaves that finding alone and the block lands by identity", func(t *testing.T) {
+		e := e.at(t)
 		// The entry names the ID of the finding of quader-test-other and the identity of quader-test-ident.
 		res := e.replay(db, "018f4c1e-0000-7000-8000-0000000000e2", e.blockEntryJSON("018f4c1e-0000-7000-8000-0000000000c2", "npm-vendor", "quader-test-ident", "1.0.0", "GHSA-aaaa-aaaa-0401", "vulnerability"))
 		if res.Outcome != journal.Applied {
@@ -464,6 +470,7 @@ func TestR_VULN_026_AReplayedBlockFindsItsFindingByIdentity(t *testing.T) {
 		}
 	})
 	t.Run("an entry whose ID is another finding's and whose identity is unknown creates a finding with a new ID", func(t *testing.T) {
+		e := e.at(t)
 		res := e.replay(db, "018f4c1e-0000-7000-8000-0000000000e3", e.blockEntryJSON("018f4c1e-0000-7000-8000-0000000000c2", "npm-vendor", "quader-test-ident", "1.0.0", "GHSA-aaaa-aaaa-0402", "vulnerability"))
 		if res.Outcome != journal.Applied {
 			t.Fatalf("%s", res.Line())
@@ -473,6 +480,7 @@ func TestR_VULN_026_AReplayedBlockFindsItsFindingByIdentity(t *testing.T) {
 		}
 	})
 	t.Run("a repository that cannot hold the finding is unknown", func(t *testing.T) {
+		e := e.at(t)
 		good := func() map[string]string {
 			var m map[string]string
 			_ = json.Unmarshal(e.blockEntryJSON("018f4c1e-0000-7000-8000-0000000000c9", "npm-vendor", "quader-test-unknown", "1.0.0", "GHSA-aaaa-aaaa-0403", "vulnerability"), &m)
@@ -493,6 +501,7 @@ func TestR_VULN_026_AReplayedBlockFindsItsFindingByIdentity(t *testing.T) {
 		}
 	})
 	t.Run("an entry without a kind is skipped", func(t *testing.T) {
+		e := e.at(t)
 		var m map[string]string
 		_ = json.Unmarshal(e.blockEntryJSON("018f4c1e-0000-7000-8000-0000000000c9", "npm-vendor", "quader-test-nokind", "1.0.0", "GHSA-aaaa-aaaa-0404", "vulnerability"), &m)
 		delete(m, "kind")
