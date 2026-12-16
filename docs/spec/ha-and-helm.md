@@ -1309,7 +1309,9 @@ A lease works as follows:
    session. (The S3 deletes of storage maintenance follow R-STOR-024's hand-over rule instead,
    because no database fence can stop a request that was already sent.)
 3. The worker checks the session every `database.lease_check_interval` (`SELECT 1`). On failure it
-   cancels the work, records the loss (`quader_lease_lost_total{task}`), and does not try to
+   cancels the work, records the loss (`quader_lease_lost_total{task}`), closes the session's socket
+   at once, so the server ends the session and the lock as soon as it reads the close
+   ([Q-HA-582](#q-ha-582--a-cut-transactions-socket-closes-before-its-caller-returns-so-the-server-ends-it-without-the-cancel-request)), and does not try to
    re-acquire in the same run. The next scheduled run starts fresh. All singleton jobs MUST be
    restartable from their persisted cursor.
 4. A partitioned replica detects the loss of its session through TCP keepalive and user timeout
@@ -15002,16 +15004,27 @@ sequenceDiagram
 | (b) Wait in the attempt until the driver's cleanup is done | The caller returns only when the server has closed | The rows are free when the caller returns | A request whose bound cut its statement waits up to 30 s more for a server that does not answer; R-ARCH-019's bound no longer holds |
 | (c) Run the job's work under a context the quiesce does not cancel | The transaction commits | No cut transaction at a stop | Every handler would outlive its release, against R-ARCH-024 step 4; the cut of a request stays |
 
-**Choice:** (a), `destroy` in [discard.go](../../internal/meta/postgres/discard.go), called by `attempt`, `readOnce` and the primary
-check of [tx.go](../../internal/meta/postgres/tx.go) and [db.go](../../internal/meta/postgres/db.go). **Rationale:** a transaction the
+**Choice:** (a), `Destroy` in [discard.go](../../internal/meta/postgres/discard.go), called by `attempt`, `readOnce` and the primary
+check of [tx.go](../../internal/meta/postgres/tx.go) and [db.go](../../internal/meta/postgres/db.go), and by the lease manager for a
+lease connection it gives up on ([lease_held.go](../../internal/cluster/lease_held.go) `release` and `destroy`,
+[lease_manager.go](../../internal/cluster/lease_manager.go) `acquire`). **Rationale:** a transaction the
 replica has given up on should end when the replica lets it go, not when a database that is short of capacity takes a new connection.
 
-**Applied:** [database.md](../developer/database.md). Test: `TestR_ARCH_024_ACutTransactionLetsItsRowsGoWithoutItsCancelRequest`
+**Applied:** R-HA-006 step 3, [database.md](../developer/database.md), [coordination.md](../developer/coordination.md). Test: `TestR_ARCH_024_ACutTransactionLetsItsRowsGoWithoutItsCancelRequest`
 ([stall_test.go](../../test/integration/postgres/stall_test.go); integration, area `postgres`, 0.9 s, one row of `system_state`): a proxy
 holds every new connection, the cancel request's among them; the row a cut transaction updated is free 0.3 s after `InTx` returned, when
 the server's sleep of 0.5 s has ended. Without the change the row was still held when the test's lock timeout of 5 s ran out (three of
-three runs). Seen and not changed: the lease connections of [internal/cluster](../../internal/cluster/lease_held.go) are closed the
-driver's way as well (`Hijack().Close`), so a lost lease's advisory lock may outlive its holder for the same cleanup; not measured.
+three runs).
+
+The lease connections were closed the driver's way as well, so a lost lease's advisory lock outlived its holder for the same cleanup,
+and no other replica took the lease over in that time (R-HA-006). They now close the same way: a lost lease (`destroy`), a lease whose
+connection was closed or whose unlock failed (`release`), and a `pg_try_advisory_lock` that failed, after which the server may still have
+granted the lock (`acquire`). A lease whose unlock reported no lock held, on a healthy connection, still closes the courteous way, as
+`Destroy` decides for any healthy connection. Test: `TestR_HA_006_ALeaseWhoseConnectionIsGivenUpOnIsFreeWithoutItsCancelRequest` (same
+file; integration, area `postgres`, 0.5 s, no data): with every new connection held, the holder's statement on the lease connection is
+cut at 0.1 s, the lease is lost, and another session takes the lease's advisory lock 0.2 s after the cut, when the server's sleep of
+0.3 s has ended; the bound is 0.75 s. Without the change the lock was held past the bound in three of three runs, and 15.0 s, the
+driver's cleanup deadline, in one run without a bound.
 
 ### H-37 · A database restore revives revoked credentials and removed grants
 

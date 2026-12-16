@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -143,33 +144,32 @@ func (h *Held) Tx(ctx context.Context, fn func(q.DBTX) error) error {
 	return h.check(tx.Commit(ctx))
 }
 
-// release unlocks explicitly and returns the connection to the pool; a failed
-// unlock destroys the connection, which ends the session and so the lock.
+// release unlocks explicitly and returns the connection to the pool; a closed connection or a failed unlock destroys the connection,
+// which ends the session and so the lock. A connection given up on closes its socket at once (postgres.Destroy, Q-HA-582), so another
+// replica can take the lease as soon as the server has read the close, not after the driver's cancel request on a new connection.
 func (h *Held) release() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.conn.Conn().IsClosed() {
+		postgres.Destroy(h.conn)
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var ok bool
-	if h.conn.Conn().IsClosed() {
-		_ = h.conn.Conn().Close(ctx)
-		h.conn.Release()
-		return
-	}
 	if err := h.conn.QueryRow(ctx, "SELECT pg_advisory_unlock($1::int, $2::int)", LockLease, h.ID.number).Scan(&ok); err != nil || !ok {
-		_ = h.conn.Hijack().Close(ctx)
+		postgres.Destroy(h.conn)
 		return
 	}
 	h.conn.Release()
 }
 
-// destroy closes the connection of a lost lease.
+// destroy closes the connection of a lost lease the way of a connection given up on (postgres.Destroy, Q-HA-582): its lock ends as
+// soon as the server reads the close.
 func (h *Held) destroy() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	_ = h.conn.Hijack().Close(ctx)
+	postgres.Destroy(h.conn)
 }
 
 // heldDB implements q.DBTX on the lease connection.

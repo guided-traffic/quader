@@ -12,6 +12,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
 // ErrNoLeasePool is returned when a lease manager is created without a lease
@@ -239,10 +240,10 @@ func (l *Leases) acquire(ctx context.Context, id LeaseID) (*Held, error) {
 	if err != nil {
 		return nil, fmt.Errorf("taking a lease connection: %w", err)
 	}
-	destroy := func() { _ = conn.Hijack().Close(context.WithoutCancel(ctx)) }
 	var got bool
 	if err := conn.QueryRow(actx, "SELECT pg_try_advisory_lock($1::int, $2::int)", LockLease, id.number).Scan(&got); err != nil {
-		destroy()
+		// The server may have granted the lock before the statement was cut: the socket closes now, and the session with it (Q-HA-582).
+		postgres.Destroy(conn)
 		return nil, err
 	}
 	if !got {

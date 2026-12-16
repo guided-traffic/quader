@@ -125,8 +125,9 @@ The connection string carries neither.
   connection that is closed, busy or inside a transaction, its `BeforeClose` (`discard`) ends the driver's cancel request (also one
   still dialing), closes the socket below TLS, and sends the cancel request again on a connection of its own, outside the pool and
   bounded by `database.connect_timeout`; the driver's cleanup then has nothing left to wait for and the place is free at once. An
-  attempt of `InTx` or `Read` that takes a wrong connection out of the pool (`destroy`) lets it go the same way, so the server ends a cut
-  transaction, and its row locks, when it reads the closed socket, not after the driver's cancel request
+  attempt of `InTx` or `Read` that takes a wrong connection out of the pool, and the lease manager with a lease connection it gives up on
+  (`Destroy`), let it go the same way, so the server ends a cut transaction, and its row locks and advisory locks, when it reads the
+  closed socket, not after the driver's cancel request
   ([Q-HA-582](../spec/ha-and-helm.md#q-ha-582--a-cut-transactions-socket-closes-before-its-caller-returns-so-the-server-ends-it-without-the-cancel-request)). A
   healthy idle connection (lifetime, idle time, the close of the pool) still closes with a terminate message. A connection that comes
   back closed is logged with its pool and the borrower whose statement was cut (`a database connection came back closed and is
@@ -140,7 +141,9 @@ The connection string carries neither.
   Tests: [stall_test.go](../../test/integration/postgres/stall_test.go) puts a proxy that stops forwarding between the pools and the
   stack's PostgreSQL (the stack itself is not touched) and requires the control pool's place back and a clean stop within the
   connect timeout; `TestR_ARCH_019_TheCancelRequestOfADiscardedConnectionLeavesThePool` and
-  `TestR_ARCH_024_AClosePhaseDoesNotWaitForTheDriversOwnWork` hold the parts.
+  `TestR_ARCH_024_AClosePhaseDoesNotWaitForTheDriversOwnWork` hold the parts; with every new connection held,
+  `TestR_ARCH_024_ACutTransactionLetsItsRowsGoWithoutItsCancelRequest` requires a cut transaction's row free and
+  `TestR_HA_006_ALeaseWhoseConnectionIsGivenUpOnIsFreeWithoutItsCancelRequest` a lost lease's lock taken by another session within 0.75 s.
   `Ready` returns `ErrStandby` for a server in recovery and destroys that connection (the control pool holds one, so
   the next check connects again and finds the new primary); `Read` destroys the connection when `fn` panics;
   `classify` treats a failed TLS verification of the server (`x509` and `tls.CertificateVerificationError` inside the

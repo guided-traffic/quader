@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -312,4 +313,58 @@ func TestR_ARCH_024_ACutTransactionLetsItsRowsGoWithoutItsCancelRequest(t *testi
 		t.Fatalf("the row of the cut transaction was free only %s after InTx returned", took.Round(time.Millisecond))
 	}
 	t.Logf("the row was free %s after InTx returned, with every new connection held", time.Since(returned).Round(time.Millisecond))
+}
+
+var itStallLease = cluster.RegisterLease("it_stall_lease", 79)
+
+// R-HA-006, Q-HA-582: a lease whose connection the holder gives up on is free for another replica once the server has read the close of
+// the connection's socket, not after the driver's cancel request, whose connect a starved database answers late. The proxy holds every
+// new connection, the cancel request's among them; the holder's statement is cut at 100 ms and ends on the server at 300 ms, and
+// another session takes the lease's advisory lock within 0.75 s of the cut.
+func TestR_HA_006_ALeaseWhoseConnectionIsGivenUpOnIsFreeWithoutItsCancelRequest(t *testing.T) {
+	cfg, p := stalledConfig(t)
+	admin := getStackAdmin(t, getStack(t), cfg)
+	db, err := postgres.Open(ctxT(t, 30*time.Second), cfg, "pod-stall-lease", meta.RoleWorker, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	leases, err := cluster.NewLeases(cluster.LeaseOptions{
+		Pool: db.LeasePool(), Config: config.Cluster{LeaseRetryInterval: time.Hour}, CheckInterval: time.Hour,
+		WatchdogTimeout: 30 * time.Second, Log: quiet,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cut := make(chan time.Time, 1)
+	leases.Hold(itStallLease, func(ctx context.Context, h *cluster.Held) {
+		p.holdNew()
+		sctx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+		_, err := h.DB().Exec(sctx, "SELECT pg_sleep(0.3)")
+		cancel()
+		if err == nil {
+			t.Error("the holder's statement was not cut")
+		}
+		cut <- time.Now()
+		<-ctx.Done()
+	})
+	if err := leases.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = leases.Stop(ctxT(t, 20*time.Second)) })
+	var at time.Time
+	select {
+	case at = <-cut:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the lease was not acquired")
+	}
+	for !scalar[bool](t, admin, "SELECT pg_try_advisory_lock($1::int, $2::int)", cluster.LockLease, itStallLease.Number()) {
+		if took := time.Since(at); took > 750*time.Millisecond {
+			t.Fatalf("the lease was still held %s after its holder's connection was given up on", took.Round(time.Millisecond))
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Logf("another session took the lease %s after its holder's connection was given up on, with every new connection held",
+		time.Since(at).Round(time.Millisecond))
+	_ = scalar[bool](t, admin, "SELECT pg_advisory_unlock($1::int, $2::int)", cluster.LockLease, itStallLease.Number())
 }

@@ -250,7 +250,11 @@ commit as the lock would (Q-ARCH-1314). The lock diagnostics read the repository
 There is no fencing token. Fencing is "the singleton's writes run on the lease's own session" (R-HA-006): a holder that lost the lock has
 no session to write on, and `Tx` proves the lock with `pg_locks` before the first statement. (An `xid8` token was removed: it is not
 monotonic across an asynchronous failover and nothing consumed it.) The loss of a lease (failed `SELECT 1` of the check loop every `database.lease_check_interval`, or a
-failing statement on a closed connection) cancels `Held.Context()`, counts `quader_lease_lost_total{task}`, and destroys the connection. The holder loop retries
+failing statement on a closed connection) cancels `Held.Context()`, counts `quader_lease_lost_total{task}`, and destroys the connection with `postgres.Destroy`:
+its socket closes at once, without waiting for the driver's cancel request, so the server ends the session and its lock as soon as it reads the close and
+another replica takes the lease at its next try ([Q-HA-582](../spec/ha-and-helm.md#q-ha-582--a-cut-transactions-socket-closes-before-its-caller-returns-so-the-server-ends-it-without-the-cancel-request),
+`TestR_HA_006_ALeaseWhoseConnectionIsGivenUpOnIsFreeWithoutItsCancelRequest` in [stall_test.go](../../test/integration/postgres/stall_test.go)). A failed
+unlock and a failed `pg_try_advisory_lock` destroy their connection the same way. The holder loop retries
 every `cluster.lease_retry_interval`. `Leases.Release(ctx, id)` unlocks at once and stops retrying (the scheduler lease at drain); `Leases.Stop` unlocks all.
 
 The server's side of a holder that is gone: a vanished one (its node lost, its network cut) is ended by the server keepalive
