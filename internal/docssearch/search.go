@@ -80,15 +80,24 @@ func Open(ctx context.Context, db DB, e Embedder, site string) (*Index, error) {
 	return &Index{db: db, e: e, meta: meta, site: site}, nil
 }
 
-// OpenAt opens the index of the database of dsn as Open does, through a pool whose every transaction is read-only, and answers the
-// pool's Close.
-func OpenAt(ctx context.Context, dsn string, e Embedder, site string) (*Index, func(), error) {
+// PoolConfig is the configuration of the search's pool for the database of dsn: every transaction read-only, whatever the role may
+// do (R-AGENT-019).
+func PoolConfig(dsn string) (*pgxpool.Config, error) {
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
-		return nil, nil, fmt.Errorf("docssearch: the database: %w", err)
+		return nil, fmt.Errorf("docssearch: the database: %w", err)
 	}
 	cfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
 	cfg.ConnConfig.RuntimeParams["application_name"] = "quader-docs-search"
+	return cfg, nil
+}
+
+// OpenAt opens the index of the database of dsn as Open does, through a pool of PoolConfig, and answers the pool's Close.
+func OpenAt(ctx context.Context, dsn string, e Embedder, site string) (*Index, func(), error) {
+	cfg, err := PoolConfig(dsn)
+	if err != nil {
+		return nil, nil, err
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, nil, fmt.Errorf("docssearch: %w", err)

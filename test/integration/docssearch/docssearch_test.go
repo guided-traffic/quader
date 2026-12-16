@@ -24,6 +24,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/guided-traffic/quader/internal/docssearch"
 	"github.com/guided-traffic/quader/internal/manual"
@@ -230,7 +232,8 @@ func newFixture(t *testing.T) *fixture {
 // that index (R-AGENT-018) a query that only the lexical ranking finds (an exact name, which no concept of the stub knows) and one
 // that only the vector ranking finds (German words, which the English text search does not know) each return their page first with
 // every field, and read_page reads a section and a page and answers a tool's error for an unknown page or anchor; the search refuses
-// an index of another model, naming both (R-AGENT-017); and the reader role reads the index and writes nothing.
+// an index of another model, naming both (R-AGENT-017); the search's own pool refuses an INSERT whatever its role (R-AGENT-019); and
+// the reader role reads the index and writes nothing.
 func TestR_AGENT_016_TheManualIsIndexedWithVectorsAndTextSearch(t *testing.T) {
 	f := newFixture(t)
 	conn, err := pgx.Connect(f.ctx, f.dsn)
@@ -312,6 +315,23 @@ func TestR_AGENT_016_TheManualIsIndexedWithVectorsAndTextSearch(t *testing.T) {
 		_, err := docssearch.Open(f.ctx, conn, stub{"stub/other@2"}, "")
 		if err == nil || !strings.Contains(err.Error(), stubModel) || !strings.Contains(err.Error(), "stub/other@2") {
 			t.Errorf("Open: %v", err)
+		}
+	})
+	t.Run("R-AGENT-019 the search's connection refuses a write even for a role that may write", func(t *testing.T) {
+		// The pool of the binary (docssearch.PoolConfig) as the database's owner: the read-only transactions alone refuse the INSERT.
+		cfg, err := docssearch.PoolConfig(f.dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pool, err := pgxpool.NewWithConfig(f.ctx, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer pool.Close()
+		_, err = pool.Exec(f.ctx, `INSERT INTO docs_pages (key, position, title, section, markdown) VALUES ('a/b', 0, 'x', 'y', 'z')`)
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "25006" {
+			t.Errorf("INSERT through the search's pool: %v, want 25006 read_only_sql_transaction", err)
 		}
 	})
 	t.Run("R-AGENT-016 the reader role may read the index and write nothing", func(t *testing.T) {
