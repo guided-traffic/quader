@@ -1,0 +1,73 @@
+# The Go build cache of the lint (Q-CI-147). golangci-lint has the go command build the export data of every package it loads into the
+# build cache, which is new in every job (no setup-go cache, Q-ARCH-523): with its own cache warm and the build cache cold a lint of the
+# tree took 105 s on the development machine, with both warm 4.5 s (docs/developer/test-cost.md, section 50). The jobs lint and gosec,
+# which load the same packages with the same build tags (.golangci.yml), restore one shared entry of the day, keyed by the runner's
+# environment, OS, architecture and Go version; a day without its own entry takes the newest entry of an earlier day.
+# With save: 'true', run at the end of the lint job only (its cache holds GoSec's and more: go vet, cmd/quader-grype), the files the
+# job did not use are deleted and the rest is saved under the day's key. The go command marks an entry used by its modification time,
+# at most an hour stale, so a file older than an hour before the restore was not used by the job; the entry stays one job's working
+# set and does not grow from day to day.
+# Run after .github/actions/go-modules, before the lint; the save only when the restore of the same job ran and found no entry of
+# the day (the job's condition).
+name: Go build cache of the lint
+description: Restore the Go build cache of the day for golangci-lint, or trim it to what the job used and save it under the day's key
+inputs:
+  save:
+    description: "'true' deletes the build cache's files the job did not use and saves the rest under the day's key"
+    required: false
+    default: 'false'
+outputs:
+  cache-hit:
+    description: "'true' when the restore found the entry of the day itself"
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - name: The key of the build cache
+      id: key
+      shell: bash
+      env:
+        ENVIRONMENT: ${{ runner.environment }}
+      run: |
+        set -euo pipefail
+        echo "dir=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+        echo "prefix=go-build-lint-${ENVIRONMENT}-${RUNNER_OS}-${RUNNER_ARCH}-$(go env GOVERSION)-" >> "$GITHUB_OUTPUT"
+        echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+    # Older than every file the job will mark as used: what is not newer at the save was not used.
+    - name: Mark the start of the job's use
+      if: inputs.save != 'true'
+      shell: bash
+      run: touch -d '61 minutes ago' "$RUNNER_TEMP/go-build-cache.since"
+
+    - name: Restore the build cache of the day
+      id: restore
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@v6
+      env:
+        # actions/cache waits 10 minutes on a stalled segment by default; a stalled restore is a miss after 3.
+        SEGMENT_DOWNLOAD_TIMEOUT_MINS: '3'
+      with:
+        path: ${{ steps.key.outputs.dir }}
+        key: ${{ steps.key.outputs.prefix }}${{ steps.key.outputs.day }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
+
+    - name: Keep the files the job used
+      if: inputs.save == 'true'
+      shell: bash
+      env:
+        DIR: ${{ steps.key.outputs.dir }}
+      run: |
+        set -euo pipefail
+        since="$RUNNER_TEMP/go-build-cache.since"
+        [ -f "$since" ] || { echo "::error::no restore of the build cache ran in this job; nothing to trim"; exit 1; }
+        before="$(du -sm "$DIR" | cut -f1)"
+        find "$DIR" -type f ! -newer "$since" -delete
+        echo "the Go build cache: ${before} MiB, $(du -sm "$DIR" | cut -f1) MiB after the files this job did not use"
+
+    - name: Save the build cache of the day
+      if: inputs.save == 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ steps.key.outputs.dir }}
+        key: ${{ steps.key.outputs.prefix }}${{ steps.key.outputs.day }}

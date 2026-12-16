@@ -2605,8 +2605,8 @@ line of that command to the next command's line, [I]); GoSec (n = 47, 29, 12, 36
 - GoSec's step rose from C to D (237 → 334 s) under the same two settings, without a cache. Not by `GOMEMLIMIT` [I]: a cold `make gosec`
   on the development machine (`GOMAXPROCS=8`, `--concurrency 8`, no limit, run once) peaked at 3.5 GiB resident, half the limit, so the
   limit never acts on it; with a warm build cache it took 11 s with the limit, without it and with `--concurrency 32` alike. What is left, the concurrency or the nodes' load, is not separated.
-- **Where the minutes are: the Go build cache** [V on the development machine, run once each]. CI restores golangci-lint's own cache
-  (about 7 MB compressed, job 152158537547) but no Go build cache (`setup-go` with `cache: false`). On the development machine, each
+- **Where the minutes are: the Go build cache** [V on the development machine, run once each]. Until Q-CI-147, CI restored golangci-lint's own
+  cache (about 7 MB compressed, job 152158537547) but no Go build cache (`setup-go` with `cache: false`). On the development machine, each
   run once with `GOMAXPROCS=8` and `--concurrency 8`, at a load of 17 to 43:
 
   | `golangci-lint run` | Go build cache | golangci-lint's cache | Wall | Peak resident |
@@ -2620,12 +2620,24 @@ line of that command to the next command's line, [I]); GoSec (n = 47, 29, 12, 36
   With a cold build cache golangci-lint's own cache saves a fifth (130 → 105 s; in CI, B → C, a quarter), and the run still holds
   7 GiB; with both warm it takes 4.5 s and 0.24 GiB.
 
-  **Proposed, not built:** the lint job, and GoSec, which reads the same packages with the same build tags, restore a Go build cache
-  of the day beside the lint's own. The build cache this run filled is 3.7 GiB, 0.8 GB as tar.zst; at the 13 MB/s of the module
-  cache's restore in job 153153877528 (604 MB in 45 s), or the 4 to 12 MB/s of Q-ARCH-523, that is 60 to 200 s against a run of
-  402 s (median, D), and a run whose packages mostly did not change since the save also leaves the heap that `GOMEMLIMIT` holds under
-  the pod's limit [I]. It is no one-line change and it reverses [Q-ARCH-523](../spec/architecture.md#q-arch-523--the-go-module-cache-the-download-cache-keyed-by-gosum-completed-by-every-job-saved-by-the-first-that-missed)'s
-  "the build cache is no longer cached" for two jobs, so it waits for that decision; only CI's runs after it show the gain.
+  **Built since: the Go build cache of the day** ([Q-CI-147](../spec/architecture.md#q-ci-147--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day),
+  [go-build-cache](../../.github/actions/go-build-cache/action.yml)). The lint and GoSec jobs restore one entry of the day; the first
+  lint of a day without it trims the build cache to the files it used and saves it. In a Linux container the trim kept 299 of 1,423
+  files after one of two programs was built again, and that program then compiled nothing, the other 140 packages [V, run once].
+
+  What it costs in the Actions cache [V, `gh api …/actions/cache/usage` and `…/caches` on 2026-12-16]: 10.35 GB in 50 entries, at
+  the 10 GB limit, of which 4.55 GB were read since 2026-12-15 and 5.80 GB wait for eviction (clients images of older inputs, earlier
+  module keys, the daily ClamAV, Trivy and lint entries of 1.14 GB). One entry of about 0.8 to 1 GB a day [I: 0.8 GB zstd for the root
+  module's run, plus `go vet` and `cmd/quader-grype`] raises the working set to about 5.5 GB, 6.5 GB while the day before's entry is not
+  yet evicted: a new entry evicts stale entries, not the module cache or a clients image, which every run reads [I].
+
+  What the jobs are expected to gain [I, from the medians of window D and the development machine's ratios]: of the lint step's 574 s,
+  the three loads of the tree (402 s golangci-lint, 63 s `cmd/quader-grype`, 52 s `go vet`) are what the build cache serves; the step
+  is expected to fall to one or two minutes and the restore to add one to three and a half, so the job falls from 13.7 to about 9 to
+  11 min, and its heap from 7 GiB to well under the limit on a run with few changes. GoSec's step (334 s; 67 → 11 s locally) is expected
+  to fall to about one minute plus the restore, its job from 7.8 to about 5 to 7 min. The first lint of a day pays the save, about one to
+  three and a half minutes. The first CI runs that carry it measure all of it: the log names the restored key, the trim's sizes and the
+  saved entry's size.
 
 ### 50.3 The layout legs: new screens did not eat UT-10 and UT-11's gain, the seed grew more with the runners' change
 
@@ -2648,3 +2660,9 @@ set-up) and the screens (`Running` to `N passed`, three workers) [I].
   (08:58 UTC) the first of 257 to 274 s, and no commit between them touches `web/e2e/renders/` [V]. The seed writes through Quader into the
   profile's PostgreSQL, Valkey and SeaweedFS, which since then run inside the pod's two requested CPUs [I]. The step is back where UT-11
   left it (1299 s) only because the screens phase fell further (863 s).
+- **Which part of the seed grew is not measured.** The legs' logs carry no time of the seed's steps: between the line that starts the
+  profile's Bastion and `Running N tests` they print nothing, in the fast leg (job 151482614703: 3 min 10 s) as in the slow one (job
+  151514406257: 5 min 9 s), and the backend's log is printed only on a failure. The same two legs show the backend's start grew too
+  (61 → 145 s from its start to the Bastion's). What would show it: one leg run with a time printed at each of the seed's phases
+  (`web/e2e/renders/setup.ts`: the users and projects, `seedContent`'s files and image layers, the links' downloads), or the backend's
+  log of a green leg kept as an artifact, read once beside a leg of before 2026-12-14 08:00.

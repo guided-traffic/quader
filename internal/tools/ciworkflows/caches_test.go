@@ -539,3 +539,123 @@ func TestTheBastionLegsLoadTheBastionImageOfTheRun(t *testing.T) {
 		}
 	}
 }
+
+// goBuildCacheJobs are the jobs that restore the Go build cache of the lint (Q-CI-147), with what they do with it: golangci-lint
+// loads every package through the build cache, which no other cache keeps (Q-ARCH-523).
+var goBuildCacheJobs = map[string]string{
+	"release.yml/lint":  "restores and, once a day, trims and saves",
+	"release.yml/gosec": "restores; it loads the same packages with the same build tags as the lint, whose save holds them",
+}
+
+func isGoBuildCache(s step) bool { return s.Uses == "./.github/actions/go-build-cache" }
+
+// The lint and GoSec jobs restore the build cache after the module cache and before golangci-lint runs; only the lint saves, after
+// its make lint, also after findings, and only when its own restore ran and found no entry of the day. No other job uses the cache,
+// so an entry of the day stays one (about 0.8 GB zstd, test-cost.md section 50).
+func TestTheLintJobsShareOneGoBuildCacheOfTheDay(t *testing.T) {
+	t.Parallel()
+	targets := map[string]string{"release.yml/lint": "make lint", "release.yml/gosec": "make gosec"}
+	for file, w := range loadWorkflows(t) {
+		for name, j := range w.Jobs {
+			key := file + "/" + name
+			where := file + " job " + name
+			uses := stepIndex(j, isGoBuildCache)
+			if _, ok := goBuildCacheJobs[key]; !ok {
+				if uses >= 0 {
+					t.Errorf("%s uses .github/actions/go-build-cache; only the jobs of goBuildCacheJobs share the lint's entry", where)
+				}
+				continue
+			}
+			restore, saves, run := -1, []int{}, -1
+			for i, s := range j.Steps {
+				switch {
+				case isGoBuildCache(s) && s.With["save"] == "true":
+					saves = append(saves, i)
+				case isGoBuildCache(s):
+					if restore >= 0 {
+						t.Errorf("%s restores the build cache twice", where)
+					}
+					restore = i
+				case regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(targets[key]) + `\b`).MatchString(s.Run):
+					run = i
+				}
+			}
+			lastModules := -1
+			for i, s := range j.Steps {
+				if isGoModules(s) {
+					lastModules = i
+				}
+			}
+			if restore < 0 || run < 0 || restore < lastModules || restore > run {
+				t.Errorf("%s: the restore of the build cache (step %d) is not between the module cache (step %d) and %s (step %d)", where, restore, lastModules, targets[key], run)
+			}
+			if key != "release.yml/lint" {
+				if len(saves) > 0 {
+					t.Errorf("%s saves the build cache; only the lint saves it", where)
+				}
+				continue
+			}
+			if len(saves) != 1 {
+				t.Fatalf("%s: %d saves of the build cache, want one", where, len(saves))
+			}
+			save := j.Steps[saves[0]]
+			id := j.Steps[restore].ID
+			for _, want := range []string{"always()", "steps." + id + ".outcome == 'success'", "steps." + id + ".outputs.cache-hit != 'true'"} {
+				if id == "" || !strings.Contains(save.If, want) {
+					t.Errorf("%s step %q runs if %q; it needs %s (restore id %q)", where, save.Name, save.If, want, id)
+				}
+			}
+			if saves[0] < run {
+				t.Errorf("%s saves the build cache before %s", where, targets[key])
+			}
+		}
+	}
+}
+
+// The entry's key holds the runner's environment, OS, architecture, Go version and the UTC day, a miss of the day restores the newest
+// entry of an earlier day, and the save first deletes the files the job did not use, so the entry does not grow from day to day.
+func TestTheGoBuildCacheIsKeyedByTheDayAndTrimmedBeforeItsSave(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile(filepath.Join(repoRoot, ".github", "actions", "go-build-cache", "action.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a struct {
+		Runs struct {
+			Steps []step `yaml:"steps"`
+		} `yaml:"runs"`
+	}
+	if err := yaml.Unmarshal(raw, &a); err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]step{}
+	for _, s := range a.Runs.Steps {
+		byID[s.ID] = s
+	}
+	k := byID["key"]
+	for _, want := range []string{"${{ runner.environment }}", "${RUNNER_OS}", "${RUNNER_ARCH}", "$(go env GOVERSION)", "$(go env GOCACHE)", "date -u +%Y-%m-%d"} {
+		if !strings.Contains(k.Run+k.Env["ENVIRONMENT"], want) {
+			t.Errorf("the key step does not use %s", want)
+		}
+	}
+	r := byID["restore"]
+	if !strings.HasPrefix(r.Uses, "actions/cache/restore@") || r.With["key"] != "${{ steps.key.outputs.prefix }}${{ steps.key.outputs.day }}" ||
+		r.With["restore-keys"] != "${{ steps.key.outputs.prefix }}" || r.Env["SEGMENT_DOWNLOAD_TIMEOUT_MINS"] == "" {
+		t.Errorf("the restore: key %q, restore-keys %q, segment timeout %q", r.With["key"], r.With["restore-keys"], r.Env["SEGMENT_DOWNLOAD_TIMEOUT_MINS"])
+	}
+	trim, save := -1, -1
+	for i, s := range a.Runs.Steps {
+		if strings.Contains(s.Run, "-type f ! -newer") && strings.Contains(s.Run, "-delete") {
+			trim = i
+		}
+		if strings.HasPrefix(s.Uses, "actions/cache/save@") {
+			save = i
+			if s.With["key"] != r.With["key"] {
+				t.Errorf("the save's key %q is not the restore's %q", s.With["key"], r.With["key"])
+			}
+		}
+	}
+	if trim < 0 || save < 0 || trim > save {
+		t.Errorf("the trim (step %d) does not come before the save (step %d)", trim, save)
+	}
+}

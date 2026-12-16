@@ -13545,7 +13545,8 @@ module with requirements; the eight `go.mod` files under `internal/archtest/test
 | (b) A job that fills and saves the cache, needed by every Go job | | One download per change of `go.sum` | Every Go job waits for it: the gating jobs start a minute or two later on every push, and a red fill job skips the release |
 | (c) setup-go's cache, plus `go mod download` after it | | Small change | The entry still holds whatever the first job's build cache held (GOCACHE is part of it), and a hit is never re-saved, so a short entry stays short until `go.sum` changes |
 
-**Choice:** (a). The build cache (`GOCACHE`) is no longer cached: on the self-hosted runners setup-go's entry held 24 MB of it, so the
+**Choice:** (a). The build cache (`GOCACHE`) is no longer cached, except the lint's, which the lint and GoSec jobs share since
+[Q-CI-147](#q-ci-147--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day): on the self-hosted runners setup-go's entry held 24 MB of it, so the
 jobs there compiled from scratch already; the GitHub-hosted legs lose a 416 MB entry of one leg's build cache and compile their stubs
 and the driver again (not measured). Jobs whose Go builds nothing of `go.sum` skip the step, each named with its reason in
 `goModulesExempt` of [caches_test.go](../../internal/tools/ciworkflows/caches_test.go): `image` of both workflows and `container-scan`
@@ -13556,6 +13557,37 @@ faster entry there). `TestEveryGoJobRestoresTheCompleteModuleCache` holds that e
 before any step that runs make or go.
 
 **Applied:** [go-modules](../../.github/actions/go-modules/action.yml), both workflows.
+
+### Q-CI-147 · The lint and GoSec jobs share a Go build cache of the day
+
+Status: **Decided by the development agent on 2026-12-16**, building package LO-102 — selected from the options below; it stands until
+the owner objects. It revises [Q-ARCH-523](#q-arch-523--the-go-module-cache-the-download-cache-keyed-by-gosum-completed-by-every-job-saved-by-the-first-that-missed)'s
+"the build cache is no longer cached" for these two jobs.
+
+Context ([test-cost.md §50](../developer/test-cost.md#50-the-image-scans-memory-code-lintings-minutes-and-the-layout-legs-seed-measured-lo-102-2026-12-16)):
+golangci-lint loads every package through the go command's build cache, and every job starts with an empty one. On the development
+machine a lint of the tree took 130 s with both caches cold, 105 s with golangci-lint's own cache warm and the build cache cold (what
+CI has since [Q-ARCH-1271](#q-arch-1271--ci-keeps-the-lints-cache-from-one-run-to-the-next)), and 4.5 s with both warm; `make gosec`
+67 s cold and 11 s with a warm build cache. In CI the lint's golangci-lint run took 402 s and GoSec's step 334 s (medians since
+2026-12-14 12:30). The build cache the lint filled is 3.7 GiB, 0.8 GB as tar.zst. The repository's Actions cache held 10.35 GB in 50
+entries on 2026-12-16, at its 10 GB limit; the entries read since 2026-12-15 are 4.55 GB, the rest wait for eviction.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One entry of the day, restored by lint and GoSec, saved by the first lint of the day without it, trimmed to what that job used (chosen) | Key `go-build-lint-<runner environment>-<OS>-<arch>-<Go version>-<UTC day>`; a miss of the day restores the newest earlier entry | One entry of about 0.8 to 1 GB a day; GoSec needs no save of its own, the lint's holds what it loads; the trim keeps the entry one job's working set | A restore of about 60 to 200 s at the self-hosted runners' 4 to 13 MB/s; the first lint of a day saves for about as long |
+| (b) An entry per job | GoSec saves its own | No ordering between the two | Two entries a day, the second mostly a copy of the first |
+| (c) An entry per commit | Saved by every lint | The freshest entry | One upload of up to 1 GB per push; the cache's 10 GB fill in about ten pushes and evict the live entries of the other caches |
+| (d) No build cache (Q-ARCH-523 as it was) | | Nothing to restore | Every lint and GoSec run loads the tree cold, and the lint's heap peaks at 7 GiB of its 10 GiB pod |
+
+**Choice:** (a). **Rationale:** the build cache is where the lint's minutes are; one entry a day adds about 1 GB to a working set of
+4.55 GB, so a new day's entry evicts stale entries, not the module cache or the clients images, which every run reads. The go command
+marks an entry used by its modification time, at most an hour stale, so the save deletes every file not newer than an hour before
+the restore and the entry does not grow from day to day. The save runs also after findings, and only in the lint job, whose run adds
+`go vet` and `cmd/quader-grype` to what GoSec loads. Its gain is measured by the first CI runs that carry it.
+
+**Applied:** [go-build-cache](../../.github/actions/go-build-cache/action.yml), [release.yml](../../.github/workflows/release.yml) (jobs
+`lint` and `gosec`); `TestTheLintJobsShareOneGoBuildCacheOfTheDay` and `TestTheGoBuildCacheIsKeyedByTheDayAndTrimmedBeforeItsSave`
+([caches_test.go](../../internal/tools/ciworkflows/caches_test.go)); [releasing.md](../developer/releasing.md#the-caches).
 
 ### Q-ARCH-524 · The module download is a step of its own, bounded at 300 s, and names the request that got no answer
 

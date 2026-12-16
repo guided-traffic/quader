@@ -158,7 +158,11 @@ first run of a checkout with an empty cache took 9 min 12 s of linting, the next
 `.out/` is new in every job: cold, the lint took 2.2 to 2.6 minutes in November and 15 minutes and more on the small runners of
 2026-12-13, where it ran past the job's 25 minutes (run 49170736868). So the lint job restores the newest cache of its golangci-lint
 and Go from the Actions cache and saves it once a day, under a key that moves with the day
-([Q-ARCH-1271](../spec/architecture.md#q-arch-1271--ci-keeps-the-lints-cache-from-one-run-to-the-next)).
+([Q-ARCH-1271](../spec/architecture.md#q-arch-1271--ci-keeps-the-lints-cache-from-one-run-to-the-next)). That cache alone does not make a run
+warm: golangci-lint loads the packages through the go command's build cache, and with that cold a lint of the tree took 105 s on the
+development machine against 4.5 s with both warm. So the lint and GoSec jobs also restore one Go build cache of the day, which the
+first lint of the day trims to the files it used and saves ([go-build-cache](../../.github/actions/go-build-cache/action.yml),
+[Q-CI-147](../spec/architecture.md#q-ci-147--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day)).
 
 ### The lint's memory
 
