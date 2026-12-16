@@ -90,6 +90,38 @@ describe("The repository's vulnerability scanning (R-VULN-002)", () => {
     expect(text(radio(r.root, 'auto').closest('label')!)).toContain('Every image is checked by what it holds.');
   });
 
+  it('R-VULN-010 a repository of images offers every image or none, in the words of images, keeps a stored always and has no malicious block', async () => {
+    const choices = (root: ParentNode) =>
+      [...root.querySelectorAll('label.match-option')].map((l) => [
+        (l.querySelector('input') as HTMLInputElement).value,
+        text(l.querySelector('.match-title')!),
+        text(l.querySelector('.hint')!),
+      ]);
+    const r = await render({ stored: undefined, remote: true, images: true });
+    // An image is read for what it holds: auto and always both match every image, so one choice carries them.
+    expect(choices(r.root)).toEqual([
+      ['auto', 'Every image', 'Every image is checked by what it holds. This is the default.'],
+      ['never', 'No image', 'No image is checked against public advisories: the images are counted as not covered.'],
+    ]);
+    expect(text(r.root.querySelector('fieldset.match')!)).not.toContain('package');
+    // The image database names no malicious package: no box that would act on nothing; the save keeps the stored value.
+    expect(helpSigns(r.root).map(([about]) => about)).toEqual([
+      "About Check this repository's versions for vulnerabilities",
+      'About Block versions that cannot be checked yet',
+    ]);
+    const saved = vi.spyOn(r.fixture.componentInstance.save, 'emit');
+    radio(r.root, 'never').click();
+    await settle(r.fixture);
+    r.root.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    expect(saved.mock.calls).toEqual([[{ enabled: true, matchPublicAdvisories: 'never', blockMalicious: true, onMissingData: 'allow' }]]);
+    const always = await render({ stored: { matchPublicAdvisories: 'always' }, images: true });
+    expect(choices(always.root)[0]).toEqual(['always', 'Every image', 'Every image is checked by what it holds.']);
+    expect(radio(always.root, 'always').checked).toBe(true);
+    // A writer who may not weaken it keeps every image; none is a weakening.
+    const owner = await render({ stored: { matchPublicAdvisories: 'always' }, images: true, canWeaken: false });
+    expect([radio(owner.root, 'always').disabled, radio(owner.root, 'never').disabled]).toEqual([false, true]);
+  });
+
   it('R-VULN-002 a weakening is what the server counts as one: scanning off, fewer advisories, either block off', () => {
     const d = VULNERABILITY_DEFAULTS;
     expect(weakenedMembers(d, { ...d, enabled: false, matchPublicAdvisories: 'never', blockMalicious: false })).toEqual([

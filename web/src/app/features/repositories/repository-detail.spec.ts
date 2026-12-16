@@ -464,8 +464,8 @@ describe('Repository edit form', () => {
       'This repository keeps no copy of downloaded artifacts, and only a kept copy is checked.',
     );
     await openSection(r.fixture, r.root, 'Vulnerability scanning');
-    // The third box of the section: Block versions that cannot be checked yet.
-    expect(unavailableReason(boxIn('quader-repository-vulnerabilities', 2))).toBe(
+    // The second box of a section of images, which has no Block malicious packages: Block versions that cannot be checked yet.
+    expect(unavailableReason(boxIn('quader-repository-vulnerabilities', 1))).toBe(
       'This repository keeps no copy of downloaded images, and only a kept copy is scanned.',
     );
     await openSection(r.fixture, r.root, 'Signatures');

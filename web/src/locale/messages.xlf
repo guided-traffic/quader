@@ -20884,7 +20884,7 @@
         <note category="location">src/app/features/repositories/repository-signatures.ts:223,225</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:51,53</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:105,107</note>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:140,142</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:144,146</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:343,345</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:450,452</note>
       </notes>
@@ -33046,7 +33046,7 @@
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:101</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:167</note>
         <note category="location">src/app/features/repositories/repository-visibility.ts:336</note>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:229</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:240</note>
       </notes>
       <segment>
         <source>Unsaved changes</source>
@@ -42827,7 +42827,7 @@
         <note category="location">src/app/features/repositories/repository-signatures.ts:219,220</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:47,48</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:101,102</note>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:136,137</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:140,141</note>
         <note category="location">src/app/features/repositories/virtual-members.html:56,57</note>
       </notes>
       <segment>
@@ -46024,7 +46024,7 @@
     </unit>
     <unit id="repo.vuln.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:59,60</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:60,61</note>
       </notes>
       <segment>
         <source>Vulnerability scanning</source>
@@ -46032,7 +46032,7 @@
     </unit>
     <unit id="repo.vuln.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:61,62</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:62,63</note>
       </notes>
       <segment>
         <source>Whether this repository&apos;s versions are checked against advisories, and what is blocked.</source>
@@ -46040,8 +46040,8 @@
     </unit>
     <unit id="repo.vuln.enabled">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:77,78</note>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:323</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:78,79</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:341</note>
       </notes>
       <segment>
         <source>Check this repository&apos;s versions for vulnerabilities</source>
@@ -46049,7 +46049,7 @@
     </unit>
     <unit id="repo.vuln.match">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:83,84</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:84,85</note>
       </notes>
       <segment>
         <source>Public advisories apply to</source>
@@ -46057,8 +46057,8 @@
     </unit>
     <unit id="repo.vuln.block-malicious">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:114,115</note>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:325</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:117,118</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:343</note>
       </notes>
       <segment>
         <source>Block malicious packages</source>
@@ -46066,8 +46066,8 @@
     </unit>
     <unit id="repo.vuln.block-missing">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:127,128</note>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:327</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:131,132</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:345</note>
       </notes>
       <segment>
         <source>Block versions that cannot be checked yet</source>
@@ -46075,7 +46075,7 @@
     </unit>
     <unit id="repo.vuln.save-for">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:137,139</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:141,143</note>
       </notes>
       <segment>
         <source> (vulnerability scanning)</source>
@@ -46083,7 +46083,7 @@
     </unit>
     <unit id="repo.vuln.no-copy">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:252</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:263</note>
       </notes>
       <segment>
         <source>This repository keeps no copy of downloaded images, and only a kept copy is scanned.</source>
@@ -46091,15 +46091,31 @@
     </unit>
     <unit id="repo.vuln.match-locked">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:296</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:307</note>
       </notes>
       <segment>
         <source>Only an administrator or someone who triages vulnerabilities can choose a value that applies fewer advisories.</source>
       </segment>
     </unit>
+    <unit id="repo.vuln.match.never-images">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:313</note>
+      </notes>
+      <segment>
+        <source>No image</source>
+      </segment>
+    </unit>
+    <unit id="repo.vuln.match.every-image">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:313</note>
+      </notes>
+      <segment>
+        <source>Every image</source>
+      </segment>
+    </unit>
     <unit id="repo.vuln.match.auto">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:303</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:317</note>
       </notes>
       <segment>
         <source>Public packages</source>
@@ -46107,7 +46123,7 @@
     </unit>
     <unit id="repo.vuln.match.always">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:305</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:319</note>
       </notes>
       <segment>
         <source>Every package</source>
@@ -46115,7 +46131,7 @@
     </unit>
     <unit id="repo.vuln.match.never">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:307</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:321</note>
       </notes>
       <segment>
         <source>No package</source>
@@ -46123,7 +46139,7 @@
     </unit>
     <unit id="repo.vuln.match.auto-images">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:313</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:327</note>
       </notes>
       <segment>
         <source>Every image is checked by what it holds. This is the default.</source>
@@ -46131,7 +46147,7 @@
     </unit>
     <unit id="repo.vuln.match.auto-remote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:315</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:329</note>
       </notes>
       <segment>
         <source>Checked when the upstream is a known public registry of the format. This is the default.</source>
@@ -46139,23 +46155,39 @@
     </unit>
     <unit id="repo.vuln.match.auto-local">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:316</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:330</note>
       </notes>
       <segment>
         <source>Checked unless a name claim marks the package as internal. This is the default.</source>
       </segment>
     </unit>
+    <unit id="repo.vuln.match.always-images">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:333</note>
+      </notes>
+      <segment>
+        <source>Every image is checked by what it holds.</source>
+      </segment>
+    </unit>
     <unit id="repo.vuln.match.always-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:318</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:334</note>
       </notes>
       <segment>
         <source>Checked whatever the upstream or a name claim says, for copies of public packages.</source>
       </segment>
     </unit>
+    <unit id="repo.vuln.match.never-images-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:336</note>
+      </notes>
+      <segment>
+        <source>No image is checked against public advisories: the images are counted as not covered.</source>
+      </segment>
+    </unit>
     <unit id="repo.vuln.match.never-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:319</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:337</note>
       </notes>
       <segment>
         <source>Nothing is checked against public advisories: the versions are counted as not covered.</source>
@@ -46163,7 +46195,7 @@
     </unit>
     <unit id="repo.vuln.locked">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:322</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:340</note>
       </notes>
       <segment>
         <source>Only an administrator or someone who triages vulnerabilities can loosen this.</source>
@@ -46171,7 +46203,7 @@
     </unit>
     <unit id="repo.vuln.enabled-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:324</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:342</note>
       </notes>
       <segment>
         <source>Off, the versions are neither checked nor blocked, and the open findings are resolved; on again, they are found again with their earlier statuses.</source>
@@ -46179,7 +46211,7 @@
     </unit>
     <unit id="repo.vuln.block-malicious-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:326</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:344</note>
       </notes>
       <segment>
         <source>A version an advisory names as malicious cannot be downloaded until its finding is dismissed.</source>
@@ -46187,7 +46219,7 @@
     </unit>
     <unit id="repo.vuln.block-missing-images">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:330</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:348</note>
       </notes>
       <segment>
         <source>An image is refused until its scan has finished. Off, it is served while it waits.</source>
@@ -46195,7 +46227,7 @@
     </unit>
     <unit id="repo.vuln.block-missing-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:331</note>
+        <note category="location">src/app/features/repositories/repository-vulnerabilities.ts:349</note>
       </notes>
       <segment>
         <source>A version is refused while the advisory data of its ecosystem has never been imported completely. Off, it is served while it waits.</source>

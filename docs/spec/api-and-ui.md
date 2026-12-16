@@ -39458,6 +39458,9 @@ and when the server answers it anyway (the capabilities changed meanwhile) the s
 section **Malware scan** beside it has none; the audit event carries `block: lifted` (R-VULN-002). While `enabled` is off the other fields
 are disabled: they act on nothing.
 
+*Amended on 2026-12-16 (package LO-10)*: on a repository of images the choices are **Every image** and **No image**
+([Q-UI-2178](#q-ui-2178--a-repository-of-images-offers-every-image-or-no-image-against-public-advisories)).
+
 **Applied in the spec:** R-UI-087, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002. Code:
 [repository-vulnerabilities.ts](../../web/src/app/features/repositories/repository-vulnerabilities.ts) (`weakenedMembers`,
 `vulnerabilitySettingsOf`), `vulnSettingsShown` and `saveVulnerabilities` of
@@ -41516,6 +41519,60 @@ format's. Under the box a link, "What a repository without a copy serves", opens
 [Remote repositories without a copy](../manual/administer/remote-without-a-copy.md) in a tab of its own (R-UI-050, Q-UI-1672): the help
 is a sentence in a bubble and holds no link, and the page says what the help cannot, what holds the box and the table of every format.
 **Applied in the spec:** Q-UI-2114.
+
+### Q-UI-2178 · A repository of images offers every image or no image against public advisories
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-10) — selected from the options below; it stands until the owner
+objects. Amends [Q-UI-1880](#q-ui-1880--a-repositorys-vulnerability-scanning-is-a-closed-section-of-its-settings-its-defaults-in-the-fields).
+Built: `matches`, `matchTitle` and `matchSentence` of
+[repository-vulnerabilities.ts](../../web/src/app/features/repositories/repository-vulnerabilities.ts). Tests: the case "R-VULN-010 a
+repository of images offers every image or none …" of
+[repository-vulnerabilities.spec.ts](../../web/src/app/features/repositories/repository-vulnerabilities.spec.ts) (web unit). Rendered: the
+section **Vulnerability scanning** of `repository-settings-oci-remote-keep-copy`, also in German.
+
+Context: the section offered every repository the three values of `matchPublicAdvisories` as **Public packages**, **Every package** and
+**No package**; on an OCI repository only the sentence of `auto` spoke of images. [vulnerability-scanning.md](vulnerability-scanning.md)
+R-VULN-010 reads a container image for what it holds, so neither its name nor its upstream decides: it is matched unless the repository
+sets `never`. On a repository of images `auto` and `always` therefore do the same, and "public packages" names a difference that does not
+exist there; only the order of a weakening still ranks `always` above `auto` (R-VULN-002).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two choices on a repository of images: **Every image** ("Every image is checked by what it holds. This is the default."), which carries `auto`, or `always` where that is stored, and **No image** ("No image is checked against public advisories: the images are counted as not covered.") (chosen) | The format's words; one choice per effect; a stored `always` stays as it is, so an Owner who may not weaken keeps it without a refusal | A stored `always` and `auto` look alike; the API still tells them apart |
+| (b) The three choices in the words of images: **Public images**, **Every image**, **No image** | One shape for every format | Two choices that do the same, one of them named for a distinction images do not have |
+| (c) The three choices as they are | Nothing changes | Package words on a repository of images; "for copies of public packages" says nothing about an image |
+
+**Choice:** (a). The check boxes **Check this repository's versions for vulnerabilities** and **Block versions that cannot be checked
+yet** keep their words: a tag of an image is a version of its package in the package views and the API, graded by its manifests
+([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-037, R-VULN-039), and the sentence of the second says "An image is refused
+until its scan has finished.". **Block malicious packages** is
+[Q-UI-2179](#q-ui-2179--a-repository-of-images-shows-no-block-malicious-packages).
+
+**Applied in the spec:** [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-010.
+
+### Q-UI-2179 · A repository of images shows no Block malicious packages
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-10) — selected from the options below; it stands until the owner
+objects. Amends [Q-UI-1880](#q-ui-1880--a-repositorys-vulnerability-scanning-is-a-closed-section-of-its-settings-its-defaults-in-the-fields).
+Built: the `@if (!images())` around the box in
+[repository-vulnerabilities.ts](../../web/src/app/features/repositories/repository-vulnerabilities.ts). Tests: the case "R-VULN-010 a
+repository of images offers every image or none … and has no malicious block" of
+[repository-vulnerabilities.spec.ts](../../web/src/app/features/repositories/repository-vulnerabilities.spec.ts) (web unit). Rendered: as
+Q-UI-2178.
+
+Context: [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-037: a finding of an image has the kind `vulnerability`, since the
+image database has no malicious-package source (Q-VULN-1), "so `blockMalicious` does not apply to images". The section showed the box
+**Block malicious packages**, checked by default, on every repository of images, where it blocks nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No box on a repository of images; the stored value stays and the save sends it unchanged (chosen) | Nothing on the page that acts on nothing; the member keeps its value for a source of malicious packages of images, should one come | The API still holds a member the page does not show |
+| (b) The box read-only, with "The image database names no malicious package." as its tooltip | Says why | A setting a plain user reads and can never use, in a section that is already details on demand |
+| (c) The box as it was | Nothing changes | A checked box that promises a block that never happens |
+
+**Choice:** (a).
+
+**Applied in the spec:** [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002.
 
 ## What this does not cover
 

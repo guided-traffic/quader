@@ -42,8 +42,9 @@ export function weakenedMembers(from: Required<VulnerabilitySettings>, to: Requi
 /**
  * The closed section **Vulnerability scanning** of a repository's settings (R-VULN-002, Q-UI-1880): details on demand (R-UI-067), never
  * a step of the creation form, on a local or remote repository of a format with the vulnerability adapter. The switch of the scanning,
- * which public advisories apply (three choices with their sentences, R-VULN-010), the block of malicious versions and the block of what
- * cannot be checked yet, each set to its stored value or its default and saved on their own with the page's `ETag`. The address's
+ * which public advisories apply (three choices with their sentences, R-VULN-010; on a repository of images **Every image** and **No image**,
+ * Q-UI-2178), the block of malicious versions (not on a repository of images, whose database names no malicious package, Q-UI-2179)
+ * and the block of what cannot be checked yet, each set to its stored value or its default and saved on their own with the page's `ETag`. The address's
  * fragment `#vulnerabilities` (the report's reasons, Q-UI-1881) opens the section. A writer who may not weaken it (a project's Owner)
  * sees each loosening choice read-only with whom to ask, so the `403 vulnerability_weakening_refused` is not met by surprise; a refusal
  * the server answers anyway stands at the fields it names, a field's `422` at its field. On a remote of images that passes its artifacts
@@ -81,7 +82,7 @@ export function weakenedMembers(from: Required<VulnerabilitySettings>, to: Requi
         }
         <fieldset class="match" [disabled]="readOnly() || !enabled()">
           <legend i18n="@@repo.vuln.match">Public advisories apply to</legend>
-          @for (m of matches; track m) {
+          @for (m of matches(); track m) {
             <label class="match-option">
               <input
                 type="radio"
@@ -103,18 +104,21 @@ export function weakenedMembers(from: Required<VulnerabilitySettings>, to: Requi
           <p class="field-error" role="alert">{{ e }}</p>
         }
         <div class="blocks">
-          <quader-checkbox
-            [checked]="blockMalicious()"
-            [disabled]="readOnly() || !enabled() || locked().blockMalicious"
-            [unavailable]="locked().blockMalicious ? lockedText : ''"
-            [help]="maliciousHelp"
-            [about]="maliciousName"
-            (checkedChange)="blockMalicious.set($event)"
-          >
-            <ng-container i18n="@@repo.vuln.block-malicious">Block malicious packages</ng-container>
-          </quader-checkbox>
-          @if (errorAt('blockMalicious'); as e) {
-            <p class="field-error" role="alert">{{ e }}</p>
+          <!-- The image database names no malicious package, so the box would act on nothing in a repository of images (Q-UI-2179). -->
+          @if (!images()) {
+            <quader-checkbox
+              [checked]="blockMalicious()"
+              [disabled]="readOnly() || !enabled() || locked().blockMalicious"
+              [unavailable]="locked().blockMalicious ? lockedText : ''"
+              [help]="maliciousHelp"
+              [about]="maliciousName"
+              (checkedChange)="blockMalicious.set($event)"
+            >
+              <ng-container i18n="@@repo.vuln.block-malicious">Block malicious packages</ng-container>
+            </quader-checkbox>
+            @if (errorAt('blockMalicious'); as e) {
+              <p class="field-error" role="alert">{{ e }}</p>
+            }
           }
           <quader-checkbox
             [checked]="missingBlocks()"
@@ -220,7 +224,14 @@ export class RepositoryVulnerabilitiesSection {
   readonly failure = input<ApiError | null>(null);
   readonly save = output<Required<VulnerabilitySettings>>();
 
-  protected readonly matches: readonly MatchPublic[] = ['auto', 'always', 'never'];
+  /**
+   * The choices of `matchPublicAdvisories`: three, and on a repository of images two (Q-UI-2178). An image is read for what it holds, so
+   * `auto` and `always` both match every image (R-VULN-010): **Every image** carries `auto`, or `always` where that is stored, and
+   * **No image** `never`.
+   */
+  protected readonly matches = computed<readonly MatchPublic[]>(() =>
+    this.images() ? [this.current().matchPublicAdvisories === 'always' ? 'always' : 'auto', 'never'] : ['auto', 'always', 'never'],
+  );
   protected readonly enabled = signal(true);
   protected readonly match = signal<MatchPublic>('auto');
   protected readonly blockMalicious = signal(true);
@@ -292,12 +303,15 @@ export class RepositoryVulnerabilitiesSection {
     return this.canChange() && !this.canWeaken() && MATCH_RANK[m] < MATCH_RANK[this.current().matchPublicAdvisories];
   }
   protected readonly lockedMatchNote = computed(() =>
-    this.matches.some((m) => this.lockedMatch(m))
+    this.matches().some((m) => this.lockedMatch(m))
       ? $localize`:@@repo.vuln.match-locked:Only an administrator or someone who triages vulnerabilities can choose a value that applies fewer advisories.`
       : '',
   );
 
   protected matchTitle(m: MatchPublic): string {
+    if (this.images()) {
+      return m === 'never' ? $localize`:@@repo.vuln.match.never-images:No image` : $localize`:@@repo.vuln.match.every-image:Every image`;
+    }
     switch (m) {
       case 'auto':
         return $localize`:@@repo.vuln.match.auto:Public packages`;
@@ -315,7 +329,11 @@ export class RepositoryVulnerabilitiesSection {
         ? $localize`:@@repo.vuln.match.auto-remote:Checked when the upstream is a known public registry of the format. This is the default.`
         : $localize`:@@repo.vuln.match.auto-local:Checked unless a name claim marks the package as internal. This is the default.`;
     }
-    if (m === 'always') return $localize`:@@repo.vuln.match.always-hint:Checked whatever the upstream or a name claim says, for copies of public packages.`;
+    if (m === 'always') {
+      if (this.images()) return $localize`:@@repo.vuln.match.always-images:Every image is checked by what it holds.`;
+      return $localize`:@@repo.vuln.match.always-hint:Checked whatever the upstream or a name claim says, for copies of public packages.`;
+    }
+    if (this.images()) return $localize`:@@repo.vuln.match.never-images-hint:No image is checked against public advisories: the images are counted as not covered.`;
     return $localize`:@@repo.vuln.match.never-hint:Nothing is checked against public advisories: the versions are counted as not covered.`;
   }
 
