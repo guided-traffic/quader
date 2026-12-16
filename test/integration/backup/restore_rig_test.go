@@ -38,14 +38,11 @@ type source struct {
 	m      *format.Manifest
 }
 
-func newSource(t *testing.T, files int) *source { return newSourceRows(t, files, 0) }
-
-// newSourceRows is newSource with bulkAudit extra audit events, to make the load of audit_event slow.
-func newSourceRows(t *testing.T, files, bulkAudit int) *source {
+func newSource(t *testing.T, files int) *source {
 	t.Helper()
 	src := testenv.NewStack(t, testenv.StackOptions{Name: "bksrc"})
 	ring, _ := keyRingOf(t, src, "2026-10", 42)
-	seed := seedSource(t, src, files, bulkAudit, ring)
+	seed := seedSource(t, src, files, ring)
 	cfg := targetConfig(t, testenv.Get(t, "QUADER_TEST_S3_BUCKET_BACKUPS"), "none")
 	tgt := newTarget(t, cfg)
 	cleanup(t, tgt, cfg.Target.Prefix+"/")

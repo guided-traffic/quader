@@ -40,7 +40,7 @@ func digestOf(content []byte) format.Digest { return format.Digest(sha256.Sum256
 // seedSource fills an installation with the state a restore must carry: a repository with files, a package with a version
 // whose lead item closes the foreign-key cycle, a mirror's pass in progress, jobs in every state a restore resets, an audit
 // event from a month without a partition, and the canary row of the key ring.
-func seedSource(t *testing.T, s *testenv.Stack, files, bulkAudit int, ring *secrets.KeyRing) *seeded {
+func seedSource(t *testing.T, s *testenv.Stack, files int, ring *secrets.KeyRing) *seeded {
 	t.Helper()
 	out := &seeded{blobs: map[format.Digest][]byte{}, repo: "gen-local"}
 	s.Repository(out.repo, "local", "generic", "{}")
@@ -75,13 +75,6 @@ func seedSource(t *testing.T, s *testenv.Stack, files, bulkAudit int, ring *secr
 	// An audit event in a month the fresh schema has no partition for.
 	s.Exec("SELECT audit_create_partitions('2025-03-15 00:00+00', '2025-03-15 00:00+00')")
 	s.Exec(`INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type) VALUES (gen_random_uuid(), '2025-03-15 10:00+00', 'x.old', 'system', 'success', 'system')`)
-
-	if bulkAudit > 0 {
-		// Enough rows in the current month's partition that the load of audit_event lasts for many polls of a test.
-		s.Exec(`INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type, details)
-			SELECT gen_random_uuid(), date_trunc('month', now()) + (g || ' seconds')::interval, 'x.bulk', 'system', 'success', 'system', jsonb_build_object('n', g, 'pad', repeat('p', 80))
-			  FROM generate_series(1, $1) g`, bulkAudit)
-	}
 
 	// The canary row the key ring check opens (R-ARCH-021): a replica seeds it at start-up.
 	for _, id := range ring.KeyIDs() {

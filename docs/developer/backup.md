@@ -238,7 +238,8 @@ on removal needs its stand-in replaced there. Test: `restore_caches_test.go`.
 **Tests.** Unit: `go test ./internal/backup/restore/ ./internal/meta/postgres/ -run 'R_BAK'` (the checks table, the phases, the load order).
 Integration, against the shared stack: `restore_full_test.go` (the end-to-end criteria and the derived state), `restore_checks_test.go`
 (every check, the edited migration, the lock), `restore_kill_test.go` (`kill -9` at steps 2, 3 and 4 with the `quader` binary of
-`testenv.QuaderBinary`, `.out/integration-bin/quader`, and the exit codes of the command). A backup is built by hand from the `format` package (`restore_fixture_test.go`).
+`testenv.QuaderBinary`, `.out/integration-bin/quader`, and the exit codes of the command; step 4's kill comes while the load, every table
+copied, waits for a sequence the test holds with `ALTER SEQUENCE`). A backup is built by hand from the `format` package (`restore_fixture_test.go`).
 ## The backups screen
 
 `/admin/system/backups` (R-UI-048), the tab **Backups** of the page **System status** (R-UI-164), renders the three operations of

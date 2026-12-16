@@ -7,9 +7,12 @@ import (
 	"context"
 	"os/exec"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/blob/object"
@@ -115,9 +118,7 @@ func (d *destination) resume(t *testing.T, id string) int {
 }
 
 func TestR_BAK_021_KillNine(t *testing.T) {
-	// 60,000 audit events keep the COPY of the load in pg_stat_activity for about 0.4 s on a workstation, forty polls of the kill
-	// during step 4; the 250,000 of before held it 1.9 s and cost every restore of the test that long.
-	src := newSourceRows(t, 300, 60000)
+	src := newSource(t, 300)
 	tablesOf := exportedTables(src)
 	ref := src.destination()
 	if _, err := ref.restore(backup.RestoreOptions{SkipRevocationJournal: true}); err != nil {
@@ -189,15 +190,41 @@ func TestR_BAK_021_KillNine(t *testing.T) {
 		t.Parallel()
 		restoreSlot(t)
 		dst := src.destinationFor(t)
+		if len(src.m.Sequences) == 0 {
+			t.Fatal("the manifest names no sequence to hold the load at")
+		}
+		const phase = "SELECT value ->> 'phase' FROM system_state WHERE key = 'restore_in_progress'"
 		p := dst.startQuader(t, "restore-first", "restore", id, "--skip-revocation-journal")
-		p.until(t, "the COPY of the load", 3*time.Minute, func() bool {
-			n, err := dst.stack.TryNumber("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND state = 'active' AND query ILIKE 'COPY%audit%'")
+		// The marker in phase blobs reports the end of step 2, whose migrations made the sequences. The gate holds the lock the
+		// load's setval of the manifest's first sequence needs after every table is copied (ALTER SEQUENCE takes SHARE ROW
+		// EXCLUSIVE, setval ROW EXCLUSIVE), so the kill lands inside the load transaction, never after its commit.
+		p.until(t, "the marker of step 2", 3*time.Minute, func() bool {
+			got, err := dst.stack.TryText(phase)
+			return err == nil && got == "blobs"
+		})
+		seq := pgx.Identifier{"quader", src.m.Sequences[0].Name}.Sanitize()
+		release := dst.hold(t, "ALTER SEQUENCE "+seq+" INCREMENT BY 1")
+		// The gate is held and the marker still says blobs: the load has not committed, and it cannot commit past the gate.
+		if got := dst.stack.Text(phase); got != "blobs" {
+			t.Fatalf("the load committed before the gate was held: phase = %q", got)
+		}
+		var backend int64
+		p.until(t, "the load waiting at the gate with every table copied", 3*time.Minute, func() bool {
+			n, err := dst.stack.TryNumber(`SELECT coalesce(max(l.pid), 0)::bigint FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+				WHERE NOT l.granted AND l.relation = to_regclass($1) AND a.query ILIKE '%setval%'
+				  AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())`, seq)
+			backend = n
 			return err == nil && n > 0
 		})
 		p.kill(t)
+		release()
+		// The killed load's backend gets its setval through the opened gate, finds its client gone and rolls the load back.
+		testenv.WaitFor(t, "the end of the killed load's session", time.Minute, func() bool {
+			n, err := dst.stack.TryNumber("SELECT count(*) FROM pg_stat_activity WHERE pid = $1", backend)
+			return err == nil && n == 0
+		})
 		// The load is one transaction: nothing of it is visible and the marker still says blobs.
-		time.Sleep(500 * time.Millisecond)
-		if got := dst.stack.Text("SELECT value ->> 'phase' FROM system_state WHERE key = 'restore_in_progress'"); got != "blobs" {
+		if got := dst.stack.Text(phase); got != "blobs" {
 			t.Fatalf("phase = %q", got)
 		}
 		if n := dst.stack.Number("SELECT count(*) FROM items"); n != 0 {
@@ -206,6 +233,28 @@ func TestR_BAK_021_KillNine(t *testing.T) {
 		dst.resume(t, id)
 		check(t, dst)
 	})
+}
+
+// hold runs stmt on the destination's database in a transaction of its own and keeps the transaction, with the locks stmt took,
+// until release is called or the test ends.
+func (d *destination) hold(t *testing.T, stmt string) (release func()) {
+	t.Helper()
+	ctx := context.Background()
+	c, err := pgx.Connect(ctx, testenv.PgDSN(t, d.stack.Database()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var once sync.Once
+	release = func() { once.Do(func() { _ = c.Close(ctx) }) } // the server rolls back the transaction of a closed session
+	t.Cleanup(release)
+	tx, err := c.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, stmt); err != nil {
+		t.Fatalf("%s: %v", stmt, err)
+	}
+	return release
 }
 
 // TestR_BAK_020_CommandExitCodes runs the quader binary for the exit codes of a restore that does not start.
