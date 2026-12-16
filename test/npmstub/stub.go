@@ -64,7 +64,7 @@ type Server struct {
 	mode    Mode
 	overlay map[string]*corpus.Package // packages changed by Publish, as clones
 	dropped map[string]map[string]bool
-	touched map[string]time.Time // when a package last lost a version
+	touched map[string]time.Time // when a package last lost or regained a version
 	cache   map[cacheKey]*rendered
 	// stale holds the older copies still to be served, by package name (Mode.StaleCopy).
 	stale map[string]*staleLeft
@@ -350,15 +350,18 @@ func (s *Server) viewLocked(name string) (*corpus.Package, bool) {
 	drops := s.dropped[name]
 	bad := s.mode.has(s.mode.BadIntegrity, name)
 	algo := s.mode.IntegrityAlgorithm[name]
-	if len(drops) == 0 && !bad && algo == "" {
+	// A package that lost or regained a version was modified then, as a registry's time.modified says.
+	touched, ok := s.touched[name]
+	retouched := ok && touched.After(base.Modified)
+	if len(drops) == 0 && !bad && algo == "" && !retouched {
 		return base, true
 	}
 	p := base.Clone()
 	for v := range drops {
 		p.Remove(v)
 	}
-	if t, ok := s.touched[name]; ok && t.After(p.Modified) {
-		p.Modified = t
+	if retouched {
+		p.Modified = touched
 	}
 	for i := range p.Versions {
 		v := &p.Versions[i]

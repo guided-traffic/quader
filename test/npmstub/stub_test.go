@@ -571,6 +571,9 @@ func TestDropAndRestoreAVersion(t *testing.T) {
 	if _, ok := versionsOf()[latest]; !ok {
 		t.Fatal("the restored version is not listed")
 	}
+	if restored := f.get(docPath(name), "Accept", abbreviated); restored.header.Get("Last-Modified") == first.header.Get("Last-Modified") {
+		t.Fatal("the document that lists the restored version again was not modified: a remote would keep the copy without it")
+	}
 	if f.stub.Drop(name, "0.0.0-none") == nil || f.stub.Restore(name, latest) == nil {
 		t.Fatal("Drop of a missing and Restore of a listed version must fail")
 	}
