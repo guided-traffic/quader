@@ -71,8 +71,8 @@ func restoredNPMVersions(t testing.TB, token, name string) []string {
 }
 
 // blobObjectsMatch runs a Job in the restored namespace that reads the object of every digest from the restored blob bucket
-// and compares its SHA-256 (the files in the trash can have no API: R-STOR-022 is P1). It fails the test on a missing or damaged
-// object.
+// and compares its SHA-256 (the trash can serves no file's bytes, so its entries are checked here). It fails the test on a missing or
+// damaged object.
 func blobObjectsMatch(t testing.TB, digests []string) {
 	t.Helper()
 	image := readVersionPin(t, "DEV_AWSCLI_IMAGE")

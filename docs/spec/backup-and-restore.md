@@ -3158,7 +3158,7 @@ R-BAK-021 and R-HA-060 name the drill: "restore the newest backup of the local p
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-R-BAK-029 scenario 1 says that every untrashed and trashed file item returns bytes whose SHA-256 equals its digest, "`GET /files/…` (or the trash API)". The trash can has no API yet (R-STOR-022 is P1), so a trashed item cannot be fetched.
+R-BAK-029 scenario 1 says that every untrashed and trashed file item returns bytes whose SHA-256 equals its digest, "`GET /files/…` (or the trash API)". The trash can's API (R-STOR-023) lists, restores and removes entries and serves no file's bytes, so a trashed item cannot be fetched.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3166,9 +3166,9 @@ R-BAK-029 scenario 1 says that every untrashed and trashed file item returns byt
 | (b) `GET` for untrashed items, and a Job in the restored namespace that reads the object of every referenced blob from the restored bucket and hashes it (chosen) | The blob keys derive from the digests (R-STOR-001), so reading `sha256/<h0h1>/<h2h3>/<hex>` and hashing it is the check, whoever references the blob | Covers the trashed items and every other reference; independent of the API | The Job reads the bucket with the S3 login; a blob that is referenced twice is read once |
 | (c) A debug route in the release image | A route that serves a trashed item | Direct | A route the product does not have, only for the test |
 
-**Choice:** (b). The load marks a file item trashed with its `trashed_at` column (no API exists), empties the trash by deleting those rows after five seconds, and so the garbage collector with grace period 0s meets the blobs of trashed and of emptied items.
+**Choice:** (b). The load deletes files into the trash can, removes some of them for good at once and empties the trash can of the rest every ninth round, through the trash can's API (since 2026-12-16; before, it set `trashed_at` by SQL), and so the garbage collector with grace period 0s meets the blobs of trashed and of emptied items.
 
-**Rationale:** The invariant of the backup is on blobs, not on routes: a blob that an item (trashed or not) references must be in the restored bucket with its digest. (b) checks exactly that. The development agent would revisit it when the trash API exists (R-STOR-022): then the trashed items are fetched through it as well.
+**Rationale:** The invariant of the backup is on blobs, not on routes: a blob that an item (trashed or not) references must be in the restored bucket with its digest. (b) checks exactly that. The development agent would revisit it when the trash can serves a trashed file's bytes: then the trashed items are fetched through it as well.
 
 **Applied:** `test/e2e/backup_drill_test.go` (`blobObjectsMatch`), `test/e2e/backup_env_test.go` (the load).
 

@@ -16,6 +16,7 @@ package e2e
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -65,11 +66,12 @@ func (x *storageJobs) garbageBlobs(t *testing.T, adm *api, round int) {
 			t.Fatalf("delete %s/%s: %v %s", x.repo, p, err, r)
 		}
 	}
-	// A delete keeps the files in the repository's trash can (R-STOR-018), whose rows hold their blobs for 14 days: the collection run
-	// would find no candidate and end at once, before the drain meets it. The trash can has no API yet (R-STOR-022 is P1), so the test
-	// empties it as the load of the backup drill does.
-	sql(t, fmt.Sprintf(`DELETE FROM quader.items WHERE kind = 'file' AND trashed_at IS NOT NULL AND path LIKE 'round-%02d/%%'
-		AND repo_id = (SELECT id FROM quader.repositories WHERE key = '%s')`, round, x.repo))
+	// A delete keeps the files in the repository's trash can (R-STOR-018), whose entries hold their blobs for 14 days: the collection run
+	// would find no candidate and end at once, before the drain meets it. Their removal from the trash can releases the blobs.
+	trashed := "/api/v1/trash-can/items?repository=" + url.QueryEscape(repoRef(x.repo)) + "&path=" + url.QueryEscape(fmt.Sprintf("round-%02d", round))
+	if r, err := retrying(func() (reply, error) { return adm.send(http.MethodDelete, trashed, nil) }); err != nil || r.Status != 204 {
+		t.Fatalf("remove round %d of %s from the trash can: %v %s", round, x.repo, err, r)
+	}
 	x.garbage += gcDrainFiles
 }
 

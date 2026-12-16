@@ -4392,8 +4392,8 @@ the bucket the source writes to; the Jobs of the second namespace use the dev Se
 
 **What the drill checks** (`TestBackupDrill`).
 
-1. *Scenario 1.* A reference data set (12 files of 1 MiB, four npm and four NuGet packages) is published; the load then publishes an npm and a NuGet package and a file every 0.7 s, deletes a file every third round,
-   marks a file trashed every fourth (the trash can has no API, R-STOR-022 is P1, so the row of the item is marked `trashed_at`), empties the trash every ninth round and posts `POST /api/v1/system/tasks/gc/run` every 10 s. A Job
+1. *Scenario 1.* A reference data set (12 files of 1 MiB, four npm and four NuGet packages) is published; the load then publishes an npm and a NuGet package and a file every 0.7 s, deletes a file for good every third round
+   (into the trash can and out of it again), trashes one every fourth, empties the trash can of its files every ninth round, each through the API, and posts `POST /api/v1/system/tasks/gc/run` every 10 s. A Job
    made from the CronJob runs with `QUADER_BACKUP_COPY_BYTES_PER_SECOND=2MiB` and one copy worker, so that it runs for a while beside the load; the test requires that the load published npm, NuGet and
    file items **during** the Job. The backup is restored with the commands of R-BAK-021. In the restored database every untrashed file item is fetched with `GET /files/…` and its bytes hash to the recorded digest; the
    objects of **all** referenced blobs, trashed items included, are read from the restored bucket by a Job (`blob-check`, the AWS CLI image of the profile) and hashed; `npm view <name> versions` of a client pod lists
@@ -4466,7 +4466,7 @@ The runs of 2026-11-07 each ran on this cluster after `make image`; `TestBackupD
   endpoint only), so no request reaches a rule there.
 - The browser journey `16-backups.spec.ts` runs against the source installation (the restored one has no edge and no identity provider); the restored installation's side of the screen is the summary
   of the API (`restoredFrom`), which `TestBackupJournal` reads.
-- The trash can has no API (R-STOR-022 is P1): a trashed item is marked in its row, and its blob is judged through the restored bucket (Q-BAK-46).
+- The trash can serves no file's bytes: a trashed item's blob is judged through the restored bucket (Q-BAK-46).
 
 ## The point-in-time restore drill
 

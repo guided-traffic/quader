@@ -24,6 +24,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -160,6 +161,17 @@ func bakPutFile(a *api, path string, data []byte) (reply, error) {
 	return a.send(http.MethodPut, filesAddr(bakFiles)+"/"+path, data, "Content-Type", "application/octet-stream")
 }
 
+// bakTrashed is the address of the entries of the trash can at path and below it in the files repository (R-STOR-023): a DELETE
+// removes them for good and releases their blobs.
+func bakTrashed(path string) string {
+	return "/api/v1/trash-can/items?repository=" + url.QueryEscape(repoRef(bakFiles)) + "&path=" + url.QueryEscape(path)
+}
+
+// bakDeleteFile deletes a file of the files repository, which keeps it in the trash can (R-STOR-018).
+func bakDeleteFile(a *api, path string) (reply, error) {
+	return retrying(func() (reply, error) { return a.send(http.MethodDelete, filesAddr(bakFiles)+"/"+path, nil) })
+}
+
 // retrying repeats a request that the write class refused (R-API-016) a few times.
 func retrying(f func() (reply, error)) (reply, error) {
 	var r reply
@@ -216,8 +228,9 @@ type bakStats struct {
 	Errors                                                               []string
 }
 
-// bakLoad publishes npm packages and NuGet packages and puts files, deletes and trashes some, empties the trash and runs the
-// garbage collection of grace period 0s every 10 seconds, until it is stopped (R-BAK-029 scenario 1).
+// bakLoad publishes npm packages and NuGet packages and puts files, deletes some for good and trashes others, empties the trash can
+// of its files and runs the garbage collection of grace period 0s every 10 seconds, until it is stopped (R-BAK-029 scenario 1). Each
+// goes through the API: a delete keeps the file in the trash can (R-STOR-018), and its removal from there releases the blob.
 type bakLoad struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -277,30 +290,30 @@ func startBakLoad(a *api, run string) *bakLoad {
 				l.note(func(s *bakStats) { s.Files++ })
 			}
 			switch {
-			case i%3 == 2 && len(files) > 4: // a delete
+			case i%3 == 2 && len(files) > 4: // a delete for good: into the trash can and out of it again
 				victim := files[0]
 				files = files[1:]
-				if r, err := retrying(func() (reply, error) { return a.send(http.MethodDelete, filesAddr(bakFiles)+"/"+victim, nil) }); err != nil || (r.Status != 204 && r.Status != 200) {
+				if r, err := bakDeleteFile(a, victim); err != nil || (r.Status != 204 && r.Status != 200) {
 					l.fail("file delete %s: %v %s", victim, err, r)
+				} else if r, err := retrying(func() (reply, error) { return a.send(http.MethodDelete, bakTrashed(victim), nil) }); err != nil || r.Status != 204 {
+					l.fail("remove %s from the trash can: %v %s", victim, err, r)
 				} else {
 					l.note(func(s *bakStats) { s.Deleted++ })
 				}
-			case i%4 == 3 && len(files) > 4: // a trashed item: the trash can has no API yet (R-STOR-022 is P1), so its row is marked
+			case i%4 == 3 && len(files) > 4: // a trashed item, whose blob the trash can holds
 				victim := files[0]
 				files = files[1:]
-				q := fmt.Sprintf(`UPDATE quader.items SET trashed_at = now() WHERE kind = 'file' AND trashed_at IS NULL AND path = '%s'`, victim)
-				if _, err := bakSQL(ctx, q); err != nil {
-					if ctx.Err() == nil {
-						l.fail("trash %s: %v", victim, err)
-					}
+				if r, err := bakDeleteFile(a, victim); err != nil || (r.Status != 204 && r.Status != 200) {
+					l.fail("trash %s: %v %s", victim, err, r)
 				} else {
 					l.note(func(s *bakStats) { s.Trashed++ })
 				}
 			}
-			if i%9 == 8 { // the trash is emptied: its rows go and release their blobs
-				if _, err := bakSQL(ctx, `DELETE FROM quader.items WHERE trashed_at < now() - interval '5 seconds'`); err != nil && ctx.Err() == nil {
-					l.fail("empty the trash: %v", err)
-				} else {
+			if i%9 == 8 { // the trash can is emptied of the load's files; 404: none of them is in it
+				switch r, err := retrying(func() (reply, error) { return a.send(http.MethodDelete, bakTrashed("load-"+run), nil) }); {
+				case err != nil || (r.Status != 204 && r.Status != 404):
+					l.fail("empty the trash can: %v %s", err, r)
+				case r.Status == 204:
 					l.note(func(s *bakStats) { s.Emptied++ })
 				}
 			}

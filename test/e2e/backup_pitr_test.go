@@ -17,7 +17,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -283,13 +282,12 @@ func TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLa
 		if r, err := retrying(func() (reply, error) { return bakPublishNPM(adm, st.pkg, "1.1.0") }); err != nil || r.Status != 201 {
 			t.Fatalf("publish %s@1.1.0 after t: %v %s", st.pkg, err, r)
 		}
-		if r, err := retrying(func() (reply, error) { return adm.send(http.MethodDelete, filesAddr(bakFiles)+"/"+st.gone.path, nil) }); err != nil || (r.Status != 204 && r.Status != 200) {
+		if r, err := bakDeleteFile(adm, st.gone.path); err != nil || (r.Status != 204 && r.Status != 200) {
 			t.Fatalf("delete %s after t: %v %s", st.gone.path, err, r)
 		}
 		// The delete keeps the file in the repository's trash can (R-STOR-018), which holds its blob: its removal from there for good
 		// releases the blob. The deletion is journaled (storage.md Q-STOR-792); the removal from the trash can is not.
-		trashed := "/api/v1/trash-can/items?repository=" + url.QueryEscape(repoRef(bakFiles)) + "&path=" + url.QueryEscape(st.gone.path)
-		if r, err := retrying(func() (reply, error) { return adm.send(http.MethodDelete, trashed, nil) }); err != nil || r.Status != 204 {
+		if r, err := retrying(func() (reply, error) { return adm.send(http.MethodDelete, bakTrashed(st.gone.path), nil) }); err != nil || r.Status != 204 {
 			t.Fatalf("remove %s from the trash can: %v %s", st.gone.path, err, r)
 		}
 		// The grace period of the profile is 0s: the collector deletes the blob, and the versioned bucket answers with a delete marker.
@@ -427,8 +425,7 @@ func TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLa
 				OperationID string `json:"operationId"`
 			} `json:"items"`
 		}
-		adm.get("/api/v1/trash-can/items?repository="+url.QueryEscape(repoRef(bakFiles))+"&path="+url.QueryEscape(st.gone.path)).
-			want(t, "the trash can at "+st.gone.path, 200).JSON(t, &page)
+		adm.get(bakTrashed(st.gone.path)).want(t, "the trash can at "+st.gone.path, 200).JSON(t, &page)
 		if len(page.Items) != 1 || page.Items[0].SHA256 != st.gone.digest {
 			t.Fatalf("the trash can holds %+v at %s, want the one file of digest %s the replay withheld", page.Items, st.gone.path, st.gone.digest)
 		}
