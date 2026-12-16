@@ -1,9 +1,10 @@
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CopyApi } from '../../../api/copy-api';
 import { FilesApi } from '../../../api/files-api';
 import { RepositoriesApi } from '../../../api/repositories-api';
 import { FakeFilesApi, FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
 import { FakeCopyApi, copyResult } from '../../../api/testing/fakes-copy';
+import { AgentForms } from '../../../shared/agent-fill';
 import { Get, click, expectState, openDialog, serverFailure, until } from '../../../testing/states';
 import { CopyDialog, CopyDialogData } from './copy-dialog';
 
@@ -107,6 +108,25 @@ describe('the copy and move dialog in a browser (R-UI-013, R-UI-173, R-UI-175, R
       });
       await click(panel, 'Dry run');
       await until(() => !!panel.querySelector('[data-testid="copy-report"]'), 'the report');
+    });
+  });
+
+  it('R-AGENT-014 the replacement the assistant filled: the bar at the checkbox\'s row and its line, not over Advanced', async () => {
+    await expectState('copy-dialog-overwrite-filled', async () => {
+      const { panel, get } = await openDialog(CopyDialog, { width: '40rem', data: file, setup: (g) => fill(g) });
+      await until(() => !!panel.querySelector('quader-disclosure button[aria-expanded]'), 'Advanced');
+      panel.querySelector<HTMLButtonElement>('quader-disclosure button[aria-expanded]')!.click();
+      await until(() => !!panel.querySelector('.check-row'), 'the replacement');
+      expect(get(AgentForms).current()!.fill({ overwrite: true }).set).toEqual(['overwrite']);
+      await until(() => !!panel.querySelector('quader-agent-mark.on .agent-mark-line'), 'the mark');
+      const row = panel.querySelector<HTMLElement>('.check-row')!;
+      const mark = panel.querySelector<HTMLElement>('quader-agent-mark.on')!;
+      // The row and the mark carry the bar, the disclosure's content does not; the bar joins the row exactly, also where it is short.
+      expect(getComputedStyle(row).borderInlineStartWidth).toBe('3px');
+      expect(getComputedStyle(row.parentElement!).borderInlineStartWidth).toBe('0px');
+      await until(() => mark.style.getPropertyValue('--agent-mark-reach') !== '', 'the reach');
+      const reach = mark.getBoundingClientRect().top - row.getBoundingClientRect().bottom;
+      expect(parseFloat(getComputedStyle(mark, '::before').height)).toBeCloseTo(reach, 0);
     });
   });
 

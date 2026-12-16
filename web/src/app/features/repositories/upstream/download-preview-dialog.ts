@@ -294,10 +294,13 @@ function count(n: number): string {
               />
               <quader-agent-mark [on]="marks.has('maxBytes')" />
             </div>
-            <quader-checkbox [checked]="prereleases() ?? top.includePrereleases" (checkedChange)="prereleases.set($event)">
-              <ng-container i18n="@@upstream.preview.prereleases">Include pre-releases</ng-container>
-            </quader-checkbox>
-            <quader-agent-mark [on]="marks.has('includePrereleases')" />
+            <!-- The box and its mark in a row of their own: the mark's bar stands at the box, not at the whole fieldset. -->
+            <div class="bound-row">
+              <quader-checkbox [checked]="prereleases() ?? top.includePrereleases" (checkedChange)="prereleases.set($event)">
+                <ng-container i18n="@@upstream.preview.prereleases">Include pre-releases</ng-container>
+              </quader-checkbox>
+              <quader-agent-mark [on]="marks.has('includePrereleases')" />
+            </div>
           </fieldset>
         }
         @if (startFailure(); as f) {

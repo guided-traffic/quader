@@ -43914,7 +43914,7 @@
     <unit id="upstream.dialog.cancel">
       <notes>
         <note category="location">src/app/features/repositories/delivery-mode-dialog.ts:86,87</note>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:308,309</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:311,312</note>
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:47,48</note>
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:123,124</note>
         <note category="location">src/app/features/repositories/upstream/request-dialogs.ts:223,224</note>
@@ -56821,7 +56821,7 @@
     </unit>
     <unit id="upstream.preview.prereleases">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:298,299</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:300,301</note>
       </notes>
       <segment>
         <source>Include pre-releases</source>
@@ -56830,7 +56830,7 @@
     </unit>
     <unit id="upstream.preview.start-sync">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:311,313</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:314,316</note>
       </notes>
       <segment>
         <source>Keep in sync</source>
@@ -56839,7 +56839,7 @@
     </unit>
     <unit id="upstream.preview.start">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:313,315</note>
+        <note category="location">src/app/features/repositories/upstream/download-preview-dialog.ts:316,318</note>
       </notes>
       <segment>
         <source>Start download</source>
@@ -89187,7 +89187,7 @@
     </unit>
     <unit id="agent.mark.fields">
       <notes>
-        <note category="location">src/app/shared/agent-fill.ts:242,243</note>
+        <note category="location">src/app/shared/agent-fill.ts:245,246</note>
       </notes>
       <segment>
         <source>Filled by the assistant: <ph id="0" equiv="INTERPOLATION" disp="{{ f }}"/></source>
@@ -89196,7 +89196,7 @@
     </unit>
     <unit id="agent.mark">
       <notes>
-        <note category="location">src/app/shared/agent-fill.ts:244,246</note>
+        <note category="location">src/app/shared/agent-fill.ts:247,249</note>
       </notes>
       <segment>
         <source>Filled by the assistant</source>

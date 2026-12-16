@@ -1,4 +1,4 @@
-import { Component, DestroyRef, Injectable, Signal, computed, effect, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injectable, Signal, ViewEncapsulation, afterRenderEffect, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import type { AgentFormId } from '../core/agent-registry';
 import { AGENT_FORM_SECRETS } from '../core/agent-registry.generated';
 
@@ -229,11 +229,14 @@ function strip(value: unknown, paths: readonly (readonly string[])[]): unknown {
 
 /**
  * The line under a field the assistant set (R-AGENT-014): "Filled by the assistant", shown while `on`, and no room while off. Put it as
- * the field's last child or right after the field: the bar of `_controls.scss` finds the field from where the mark stands, no wrapper.
+ * the field's last child or right after the field: the bar of `agent-mark.scss` finds the field from where the mark stands, no wrapper.
  */
 @Component({
   selector: 'quader-agent-mark',
   host: { '[class.on]': 'on()' },
+  // The bar's rules reach the field around or before the mark, outside the component.
+  encapsulation: ViewEncapsulation.None,
+  styleUrl: './agent-mark.scss',
   template: `
     @if (on()) {
       <p class="agent-mark-line">
@@ -251,4 +254,24 @@ export class AgentMark {
   readonly on = input(false);
   /** The fields of a group the line stands under, where it marks more than one field. */
   readonly fields = input('');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  constructor() {
+    // The bar of a mark under the field it follows reaches up exactly to that field (`--agent-mark-reach`, agent-mark.scss), however
+    // large the room between them; measured while the mark shows and again whenever its container changes size.
+    afterRenderEffect((onCleanup) => {
+      if (!this.on() || typeof ResizeObserver === 'undefined') return;
+      const parent = this.host.parentElement;
+      if (!parent) return;
+      const watch = new ResizeObserver(() => this.reach());
+      watch.observe(parent);
+      onCleanup(() => watch.disconnect());
+    });
+  }
+
+  private reach(): void {
+    const field = this.host.previousElementSibling?.getBoundingClientRect();
+    const reach = field && field.height > 0 ? Math.max(0, this.host.getBoundingClientRect().top - field.bottom) : 0;
+    this.host.style.setProperty('--agent-mark-reach', `${reach}px`);
+  }
 }
