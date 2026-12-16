@@ -1647,6 +1647,21 @@ The site and the ops listener serve this pair and read it again every reloadInte
 </details>
 
 <details>
+<summary>The manual's search for agents · 5 values</summary>
+
+/mcp of the site's hosts routed to the Service of the chart quader-docs-search in this namespace, by an Ingress of its own beside the site's and, with gateway.enabled, a rule of the HTTPRoute; llms.txt then names the endpoint. The search's limits per client are its own chart's; its network policy admits the ingress controller.
+
+| Value | Default and description |
+|---|---|
+| `mcp.service` | `""`; empty = no /mcp; example: quader-docs-search, the Service of the chart quader-docs-search |
+| `mcp.port` | `8443`; the Service's port (quader-docs-search service.port) |
+| `mcp.tls` | `true`; the search's pods serve TLS (quader-docs-search tls.enabled) |
+| `mcp.caSecret` | `""`; empty = \<service\>-tls, the Secret of the search's Certificate; HAProxy Ingress verifies the pods with its ca.crt while ingress.backendTLS.verify |
+| `mcp.annotations` | `{}`; the Ingress of /mcp: ingress.annotations stay on the site's, so a certificate annotation does not claim the host's Secret twice |
+
+</details>
+
+<details>
 <summary>Network policy: ingress rules only · 4 values</summary>
 
 | Value | Default and description |

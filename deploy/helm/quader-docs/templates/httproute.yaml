@@ -1,8 +1,9 @@
 {{- if .Values.gateway.enabled }}
 {{- /*
 The Gateway API edge (as the chart quader's, R-HA-038): one HTTPRoute attached to gateway.parentRefs (the platform's Gateway; the
-chart creates none) with one rule, the base path, to the Service's site port. With gateway.backendTLSPolicy a BackendTLSPolicy
-makes the Gateway verify the pods' certificate by the Service's name (R-HA-063's form).
+chart creates none) with one rule, the base path, to the Service's site port, and with mcp.service a second, /mcp exactly, to the
+search's Service (agent.md R-AGENT-021). With gateway.backendTLSPolicy a BackendTLSPolicy makes the Gateway verify the pods'
+certificate by the Service's name (R-HA-063's form), and one more the search's.
 */ -}}
 {{- $gw := .Values.gateway }}
 {{- $fullname := include "quader-docs.fullname" . }}
@@ -36,6 +37,15 @@ spec:
       backendRefs:
         - name: {{ $fullname }}
           port: {{ .Values.service.port }}
+    {{- with .Values.mcp.service }}
+    - matches:
+        - path:
+            type: Exact
+            value: /mcp
+      backendRefs:
+        - name: {{ . }}
+          port: {{ $.Values.mcp.port }}
+    {{- end }}
 {{- if and .Values.tls.enabled $gw.backendTLSPolicy.enabled }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
@@ -56,6 +66,30 @@ spec:
       sectionName: {{ include "quader-docs.portName" . }}
   validation:
     hostname: {{ printf "%s.%s.svc" $fullname .Release.Namespace | quote }}
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: {{ $gw.backendTLSPolicy.caConfigMapName }}
+{{- end }}
+{{- if and .Values.mcp.service .Values.mcp.tls $gw.backendTLSPolicy.enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: {{ $fullname }}-mcp
+  labels:
+    {{- include "quader-docs.labels" (dict "root" . "component" "docs") | nindent 4 }}
+  {{- with (include "quader-docs.commonAnnotations" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: {{ .Values.mcp.service }}
+  validation:
+    hostname: {{ printf "%s.%s.svc" .Values.mcp.service .Release.Namespace | quote }}
     caCertificateRefs:
       - group: ""
         kind: ConfigMap

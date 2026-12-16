@@ -103,7 +103,7 @@ reader ──HTTPS (the edge's public certificate)──► Ingress / Gateway �
 
 | What | How it is held |
 |---|---|
-| What it exposes | The release's pages, the search index, the styles, script, fonts, diagrams and screenshots, `sitemap.xml`, `robots.txt`, a 404 page, and the operator's `/imprint` and `/privacy`: text that is public anyway, no gate. No page names an installation, a user or a setting; the generated reference shows built-in defaults only |
+| What it exposes | The release's pages, the search index, the styles, script, fonts, diagrams and screenshots, `sitemap.xml`, `robots.txt`, `llms.txt` (the pages' list for language models, with the MCP endpoint's address where `mcp.service` routes one), a 404 page, and the operator's `/imprint` and `/privacy`: text that is public anyway, no gate. No page names an installation, a user or a setting; the generated reference shows built-in defaults only |
 | What it holds | The binary's embedded pages, rendered once at start, and its TLS key. No session, no database, no other secret; it writes nothing (read-only root, no writable volume) and dials nothing |
 | What it may link | Only the site, its renderer, the README sanitizer, the TLS reloader and the version of this module; never the product's configuration, listeners, stores or outbound client (`CheckDocsSiteImports`, [internal/archtest](../../internal/archtest/docsite.go)) |
 | Headers | A document: the CSP above as a header with a fresh nonce per response, `frame-ancestors 'none'` included. Any other answer: `default-src 'none'; frame-ancestors 'none'; sandbox`. Every answer: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`; `GET` and `HEAD` only |

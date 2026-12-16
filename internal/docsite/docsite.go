@@ -1,7 +1,8 @@
 // Package docsite is the public documentation site of a release (R-ARCH-039, Q-ARCH-1076): every document internal/manual lays
 // out from the release's embedded sources, for a base path of the site's own host, with the files below `_/`, `sitemap.xml`,
-// `robots.txt`, a 404 page in the layout and the operator's imprint and privacy notice, held in memory and served by Site.
-// cmd/quader-docs runs it in an image of its own; the product's binary never links it (internal/archtest, CheckDocsSiteImports).
+// `robots.txt`, `llms.txt` (R-AGENT-023), a 404 page in the layout and the operator's imprint and privacy notice, held in memory
+// and served by Site. cmd/quader-docs runs it in an image of its own; the product's binary never links it (internal/archtest,
+// CheckDocsSiteImports).
 //
 // The pages are the renderer's, not a second rendering: manual.Load and manual.NewPublicSite, the same templates, links and CSP as
 // /docs/ of an installation, without an installation's parts (the gate, the account's theme, the link that opens Quader, the
@@ -39,6 +40,7 @@ const (
 	PrivacyPath = "privacy"
 	SitemapPath = "sitemap.xml"
 	RobotsPath  = "robots.txt"
+	LLMSPath    = "llms.txt"
 )
 
 // Options configures Build.
@@ -54,6 +56,9 @@ type Options struct {
 	// URL is the public address of Base (`https://docs.example.com/`), for the sitemap's absolute addresses and the line of
 	// robots.txt that names it. Empty leaves the sitemap out.
 	URL string
+	// MCP is the public address of the manual's search over MCP (`https://docs.example.com/mcp`, R-AGENT-021), which llms.txt
+	// names. Empty names none.
+	MCP string
 	// Imprint and Privacy are the operator's texts in Markdown (R-ARCH-039): a blank one leaves its page and its footer link out.
 	// A first line `# Title` is the page's title; without one the title is "Imprint" or "Privacy notice".
 	Imprint, Privacy string
@@ -90,6 +95,9 @@ func Build(o Options) (*Site, error) {
 	}
 	siteURL, err := checkURL(o.URL, o.Base)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkMCP(o.MCP); err != nil {
 		return nil, err
 	}
 	m, err := manual.Load(o.Sources, o.Base)
@@ -147,6 +155,7 @@ func Build(o Options) (*Site, error) {
 	name, index := m.SearchIndex()
 	s.files[manual.AssetDir+name] = static(name, index)
 	s.files[RobotsPath] = static(RobotsPath, robots(siteURL))
+	s.files[LLMSPath] = static(LLMSPath, llmsTxt(m, siteURL, o))
 	if siteURL != "" {
 		sitemap, err := sitemapOf(siteURL, paths)
 		if err != nil {
@@ -173,6 +182,18 @@ func checkURL(raw, base string) (string, error) {
 		return "", fmt.Errorf("docsite: the URL %q does not end in the base path %q", raw, base)
 	}
 	return u.String(), nil
+}
+
+// checkMCP refuses an MCP address that is not an absolute http(s) URL without a query.
+func checkMCP(raw string) error {
+	if raw == "" {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return fmt.Errorf("docsite: the MCP address %q is not an http(s) URL", raw)
+	}
+	return nil
 }
 
 // legalPages renders the operator's texts under the README renderer's sanitizer, as an installation renders its own (R-UI-225):
@@ -288,6 +309,45 @@ func robots(siteURL string) []byte {
 	}
 	return []byte(out)
 }
+
+// llmsTxt is the site's index for language models (R-AGENT-023, the format of llmstxt.org): the site's title, what Quader is, the
+// manual's search over MCP where the site knows its address, and every page of the navigation by section, with its title, its
+// address (absolute where the site knows its own, else below the base) and its summary.
+func llmsTxt(m *manual.Manual, siteURL string, o Options) []byte {
+	var b strings.Builder
+	b.WriteString("# Quader documentation\n\n")
+	b.WriteString("> Quader keeps the packages, container images and files of every team on its own Kubernetes cluster: what the teams " +
+		"publish, and the public registries they depend on, cached on demand behind one address per format.\n\n")
+	if o.Version != "" {
+		fmt.Fprintf(&b, "This is the manual of Quader %s. ", o.Version)
+	}
+	b.WriteString("Each page below is an HTML page of this site.\n")
+	if o.MCP != "" {
+		fmt.Fprintf(&b, "\nAgents search this manual over MCP (streamable HTTP, POST only, no credential) at %s, with the tools "+
+			"search_docs and read_page; every hit names the release its manual is from.\n", o.MCP)
+	}
+	prefix := o.Base
+	if siteURL != "" {
+		prefix = siteURL
+	}
+	for _, sec := range m.Sections() {
+		fmt.Fprintf(&b, "\n## %s\n\n", oneLine(sec.Title))
+		if sec.Summary != "" {
+			b.WriteString(oneLine(sec.Summary) + "\n\n")
+		}
+		for _, p := range sec.Pages {
+			fmt.Fprintf(&b, "- [%s](%s%s)", strings.NewReplacer("[", "(", "]", ")").Replace(oneLine(p.Title)), prefix, p.Key())
+			if p.Summary != "" {
+				b.WriteString(": " + oneLine(p.Summary))
+			}
+			b.WriteString("\n")
+		}
+	}
+	return []byte(b.String())
+}
+
+// oneLine collapses a text's white space into single spaces.
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // sitemapOf lists every document of the site by its absolute address (sitemaps.org protocol 0.9).
 func sitemapOf(siteURL string, paths []string) ([]byte, error) {

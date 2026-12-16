@@ -513,7 +513,11 @@ export interface DocPages {
     | 'tls'
     | 'what-each-part-holds'
     | 'what-is-exposed';
-  'operate/public-documentation': 'install' | 'what-it-keeps-of-a-reader' | 'what-the-site-answers';
+  'operate/public-documentation':
+    | 'install'
+    | 'offer-the-search-to-agents'
+    | 'what-it-keeps-of-a-reader'
+    | 'what-the-site-answers';
   'operate/docs-search':
     | 'start-it-with-quader'
     | 'the-embedding-model-and-its-licence'

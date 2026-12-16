@@ -290,3 +290,50 @@ func TestR_ARCH_039_TheReleaseBuildsThePublicDocumentation(t *testing.T) {
 		t.Errorf("the generator's registry goes at step %d, before the docs image's build at %d", r, b)
 	}
 }
+
+// TestR_AGENT_021_TheDocsChartRoutesMCPToTheSearch: with mcp.service the chart routes /mcp of the site's hosts exactly to the
+// search's Service, in an Ingress of its own that verifies the search's certificate by its Service's name and carries no annotation
+// of the site's Ingress, and in the HTTPRoute with a BackendTLSPolicy of the search; the site's llms.txt names the endpoint. Without
+// it nothing of the kind renders.
+func TestR_AGENT_021_TheDocsChartRoutesMCPToTheSearch(t *testing.T) {
+	t.Parallel()
+	off := docsRender(t, []string{docsSet("required-only")})
+	if find(off, "Ingress", docsRelease+"-mcp") != nil || slices.ContainsFunc(docsArgsOf(t, off), func(a string) bool { return strings.HasPrefix(a, "--mcp-url") }) {
+		t.Error("without mcp.service the chart routes /mcp or names it")
+	}
+
+	on := docsRender(t, []string{docsSet("required-only")}, "mcp.service=quader-docs-search", "ingress.annotations.cert-manager\\.io/cluster-issuer=letsencrypt")
+	ing := find(on, "Ingress", docsRelease+"-mcp")
+	if ing == nil {
+		t.Fatal("no Ingress quader-docs-mcp")
+	}
+	rule := at(ing, "spec", "rules", "0")
+	if str(rule, "host") != "docs.example.com" || str(rule, "http", "paths", "0", "path") != "/mcp" || str(rule, "http", "paths", "0", "pathType") != "Exact" ||
+		str(rule, "http", "paths", "0", "backend", "service", "name") != "quader-docs-search" ||
+		at(rule, "http", "paths", "0", "backend", "service", "port", "number") != 8443 {
+		t.Errorf("the rule %v", rule)
+	}
+	ann := at(ing, "metadata", "annotations")
+	if str(ann, "haproxy-ingress.github.io/secure-backends") != "true" || str(ann, "haproxy-ingress.github.io/secure-sni") != "quader-docs-search.docs.svc" ||
+		str(ann, "haproxy-ingress.github.io/secure-verify-ca-secret") != "quader-docs-search-tls" || str(ann, "cert-manager.io/cluster-issuer") != "" {
+		t.Errorf("the annotations %v", ann)
+	}
+	if !slices.Contains(docsArgsOf(t, on), "--mcp-url=https://docs.example.com/mcp") {
+		t.Errorf("the site's args %v", docsArgsOf(t, on))
+	}
+	plain := docsRender(t, []string{docsSet("required-only")}, "mcp.service=quader-docs-search", "mcp.tls=false")
+	if a := at(find(plain, "Ingress", docsRelease+"-mcp"), "metadata", "annotations"); str(a, "haproxy-ingress.github.io/secure-backends") != "" {
+		t.Errorf("mcp.tls=false keeps the TLS keys: %v", a)
+	}
+
+	gw := docsRender(t, []string{docsSet("gateway-legal")}, "mcp.service=quader-docs-search")
+	route := find(gw, "HTTPRoute", docsRelease)
+	if r := at(route, "spec", "rules", "1"); str(r, "matches", "0", "path", "type") != "Exact" || str(r, "matches", "0", "path", "value") != "/mcp" ||
+		str(r, "backendRefs", "0", "name") != "quader-docs-search" {
+		t.Errorf("the HTTPRoute's rule of /mcp %v", r)
+	}
+	if p := find(gw, "BackendTLSPolicy", docsRelease+"-mcp"); p == nil || str(p, "spec", "validation", "hostname") != "quader-docs-search.docs.svc" ||
+		str(p, "spec", "targetRefs", "0", "name") != "quader-docs-search" {
+		t.Errorf("the search's BackendTLSPolicy %v", p)
+	}
+}

@@ -395,3 +395,49 @@ func TestR_ARCH_039_TheRequestLogKeepsNoClientAddress(t *testing.T) {
 		t.Errorf("the line: %s", line)
 	}
 }
+
+// TestR_AGENT_023_LlmsTxtListsEveryPageOfTheNavigationOnce: llms.txt of the release's manual lists every page of the navigation once,
+// by its section and with its absolute address, names the MCP endpoint only where it is given, and is plain text with the headers
+// of every answer; without the site's address the pages' addresses lie below the base.
+func TestR_AGENT_023_LlmsTxtListsEveryPageOfTheNavigationOnce(t *testing.T) {
+	s := mustBuild(t, Options{
+		Sources: docs.Files, Build: build(), Base: "/", Version: "1.2.3", URL: "https://docs.example.com/",
+		MCP: "https://docs.example.com/mcp",
+	})
+	w := get(s, "/"+LLMSPath)
+	body := w.Body.String()
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "text/plain; charset=utf-8" || w.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("llms.txt: %d, %v", w.Code, w.Header())
+	}
+	if !strings.HasPrefix(body, "# Quader documentation\n\n> ") || !strings.Contains(body, "Quader 1.2.3") ||
+		!strings.Contains(body, "over MCP (streamable HTTP, POST only, no credential) at https://docs.example.com/mcp, with the tools search_docs and read_page") {
+		t.Errorf("llms.txt's head:\n%s", body[:min(len(body), 800)])
+	}
+	m, err := manual.Load(docs.Files, "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pages := 0
+	for _, sec := range m.Sections() {
+		if !strings.Contains(body, "\n## "+sec.Title+"\n") {
+			t.Errorf("no section %q", sec.Title)
+		}
+		for _, p := range sec.Pages {
+			pages++
+			if n := strings.Count(body, "](https://docs.example.com/"+p.Key()+")"); n != 1 {
+				t.Errorf("the page %s is listed %d times", p.Key(), n)
+			}
+		}
+	}
+	if links := strings.Count(body, "\n- ["); links != pages || pages < 50 {
+		t.Errorf("%d links for %d pages", links, pages)
+	}
+
+	plain := get(mustBuild(t, Options{Base: "/handbook/"}), "/handbook/"+LLMSPath).Body.String()
+	if strings.Contains(plain, "MCP") || !strings.Contains(plain, "- [Tokens](/handbook/use/tokens): What the page is for.\n") {
+		t.Errorf("llms.txt without the site's address or an MCP endpoint:\n%s", plain)
+	}
+	if _, err := Build(Options{Sources: sources(), Build: build(), Base: "/", MCP: "docs.example.com/mcp"}); err == nil {
+		t.Error("an MCP address that is no URL is accepted")
+	}
+}

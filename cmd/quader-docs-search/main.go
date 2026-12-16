@@ -1,10 +1,11 @@
-// Command quader-docs-search is the search over Quader's manual (R-AGENT-016 to R-AGENT-018): one binary and one embedding model for
-// the index and the queries (Q-AGENT-11).
+// Command quader-docs-search is the search over Quader's manual (R-AGENT-016 to R-AGENT-018, R-AGENT-021, R-AGENT-022): one binary
+// and one embedding model for the index and the queries (Q-AGENT-11).
 //
 //	quader-docs-search index --database <dsn> --model <dir>     the release's index build: the manual this binary embeds, split at
 //	                                                            its headings, embedded and written into PostgreSQL with pgvector
-//	quader-docs-search serve --database <dsn> --model <dir> …   the docs-search pod: queries embedded in process, the search over the
-//	                                                            index, read-only; the probes on the ops listener
+//	quader-docs-search serve --database <dsn> --model <dir> …   the docs-search pod: the tools over MCP at /mcp, anonymous and
+//	                                                            limited per client address; queries embedded in process, the
+//	                                                            index read-only; the probes and the metrics on the ops listener
 //	quader-docs-search version
 //
 // Both modes check the model's files against their pins and the model card's example before they use it (internal/docssearch/granite).

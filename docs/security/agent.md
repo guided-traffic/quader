@@ -1,10 +1,10 @@
 # The agent
 
 Status: specified on 2026-12-16 ([spec/agent.md](../spec/agent.md)); built are the manual's index, its model, its search and the pod
-that runs them (R-AGENT-016 to R-AGENT-019) and the server half of the chat (AG-7: the setting, the turn endpoint, the loop, the
-limits, the docs client) and the tool registry (AG-8); the panel is not. This page says whom the assistant and the manual's search
-trust with what, what each party sees, and what a text the agent reads can make it do. Every gap below says whether it is live or
-dormant until the requirement it names is built.
+that runs them (R-AGENT-016 to R-AGENT-019), the public endpoint with its limits (R-AGENT-021 to R-AGENT-023), the server half of the
+chat (AG-7: the setting, the turn endpoint, the loop, the limits, the docs client) and the tool registry (AG-8); the panel is not.
+This page says whom the assistant and the manual's search trust with what, what each party sees, and what a text the agent reads can
+make it do. Every gap below says whether it is live or dormant until the requirement it names is built.
 
 ## Trust boundaries
 
@@ -133,19 +133,40 @@ The chart [quader-docs-search](../../deploy/helm/quader/charts/quader-docs-searc
 
 ## The public endpoint
 
-`docs-search` serves `search_docs` and `read_page` over MCP to anyone, without a credential (R-AGENT-021, R-AGENT-022):
+`docs-search` serves `search_docs` and `read_page` over MCP to anyone, without a credential (R-AGENT-021, R-AGENT-022). A request
+passes the bounds in this order ([endpoint.go](../../internal/docssearch/endpoint.go)):
+
+```mermaid
+flowchart LR
+  R["request to /mcp"] --> B{"token of the<br/>client's bucket?"}
+  B -- no --> E1["429, Retry-After"]
+  B -- yes --> C{"a slot of 16?"}
+  C -- no --> E2["503, Retry-After: 1"]
+  C -- yes --> S{"body ≤ 16 KiB,<br/>no batch?"}
+  S -- no --> E3["413 / 400"]
+  S -- yes --> M{"POST of JSON?"}
+  M -- no --> E4["405 / 415"]
+  M -- yes --> T["search_docs or read_page,<br/>bounded answer"]
+```
 
 | Bound | Default (proposed) | Against |
 |---|---|---|
-| Token bucket per client address (an IPv6 `/64` as one) | 0.5 a second, burst 20 | one caller's loop |
-| The address | the TCP peer, or the right-most untrusted entry of `X-Forwarded-For` when the peer is in `--trusted-proxies` | a forged header from outside the edge |
-| Buckets held | 100,000 in the pod's memory; a refilled bucket is dropped | memory growth by many addresses |
-| Requests at once per pod | 16 | the embedding's CPU |
+| Token bucket per client address (an IPv6 `/64` as one); every request to `/mcp` takes a token | 0.5 a second, burst 20 (`--rate`, `--burst`) | one caller's loop |
+| The address | the TCP peer, or the right-most untrusted entry of `X-Forwarded-For` when the peer is in `--trusted-proxies`; a prefix of length 0 is refused | a forged header from outside the edge |
+| Buckets held | 100,000 in the pod's memory (`--max-clients`); a refilled bucket is dropped, and beyond the bound new addresses share one | memory growth by many addresses |
+| Requests at once per pod | 16 (`--max-concurrent`) | the embedding's CPU |
 | Request body | 16 KiB | large inputs |
+| JSON-RPC batch | refused, `400` | one token paying for as many calls as 16 KiB hold (go-sdk serves batches to a client of a protocol version before 2025-06-18) |
 | Answers | 10 hits of 600 characters; a page of 64 KiB | large outputs |
 
 A query travels only in a `POST` body, so the edge's request log, which keeps each request line with its address, never holds one. The
-pod logs method, path, status, duration and bytes, never an address, a forwarded header or a query, and no metric label holds either.
+pod logs method, path, status, duration and bytes, never an address, a forwarded header or a query, and no metric label holds either;
+a failure of the search is logged with its error, never with the tool's arguments. The MCP library's own logger is off. A browser of
+another origin cannot call the endpoint with a reader's cookies: the endpoint reads none, and a `POST` of `application/json` needs a
+preflight `OPTIONS`, which answers `405`.
+
+The chart `quader-docs` routes `/mcp` to the search through an Ingress of its own that verifies the search's certificate by its
+Service's name (Q-AGENT-43); the site's `llms.txt` names the endpoint.
 
 ## What this does not cover
 
@@ -163,20 +184,22 @@ every later turn.
 
 ### H-3901 · Callers behind one address share the public endpoint's bucket
 
-Component: the limiter of R-AGENT-022. Subject: anonymous callers of the central endpoint behind one NAT, proxy or IPv6 `/64`. Dormant
-until R-AGENT-022 is built. One caller's burst refuses the others for the bucket's refill. What makes it real: a company's agents
-behind one egress address, or an edge whose address is not in `--trusted-proxies`, which makes every caller the edge.
+Component: the limiter of R-AGENT-022 ([limit.go](../../internal/docssearch/limit.go)). Subject: anonymous callers of the central
+endpoint behind one NAT, proxy or IPv6 `/64`. Live once the central endpoint runs (AG-6). One caller's burst refuses the others for
+the bucket's refill. What makes it real: a company's agents behind one egress address, or an edge whose address is not in
+`--trusted-proxies` (the chart's `search.trustedProxies`, empty by default), which makes every caller the edge: all of them then share
+one bucket of 20.
 
 ### H-3902 · Each docs-search pod keeps its own buckets
 
-Component: the limiter of R-AGENT-022. Subject: the central endpoint's budget per address. Dormant until R-AGENT-022 is built; live
-once the central deployment runs more than one pod. The buckets live in each pod's memory, so with `n` pods a caller whose requests
+Component: the limiter of R-AGENT-022. Subject: the central endpoint's budget per address. Live once the central deployment runs more
+than one pod. The buckets live in each pod's memory, so with `n` pods a caller whose requests
 the Service spreads gets about `n` times the budget.
 
 ### H-3903 · Many addresses within their limits take the concurrency from everyone
 
-Component: the cap of requests at once of R-AGENT-022. Subject: every caller of the central endpoint. Dormant until R-AGENT-022 is
-built. A caller with many addresses stays under each bucket and holds the pod's 16 slots, so the others get `503`. The cap protects the
+Component: the cap of requests at once of R-AGENT-022. Subject: every caller of the central endpoint. Live once the central endpoint
+runs. A caller with many addresses stays under each bucket and holds the pod's 16 slots, so the others get `503`. The cap protects the
 pod's CPU, not the callers' share of it; the edge's own limits are the next bound.
 
 ### H-3904 · A text a tool read can prepare a form the user saves without reading it

@@ -49,7 +49,7 @@ type options struct {
 	certFile, keyFile string
 	plainHTTP         bool
 	reloadInterval    time.Duration
-	base, url         string
+	base, url, mcp    string
 	imprint, privacy  string
 	logLevel          string
 	shutdownDelay     time.Duration
@@ -69,6 +69,7 @@ func parse(args []string, out io.Writer) (options, error) {
 	fs.DurationVar(&o.reloadInterval, "tls-reload-interval", 10*time.Second, "how often the certificate and key are read and compared by content")
 	fs.StringVar(&o.base, "base", "/", "path the site is served under, with a trailing slash")
 	fs.StringVar(&o.url, "url", "", "public address of the site's base, for the sitemap (example: https://docs.example.com/)")
+	fs.StringVar(&o.mcp, "mcp-url", "", "public address of the manual's search over MCP, which llms.txt names (example: https://docs.example.com/mcp); empty: none")
 	fs.StringVar(&o.imprint, "imprint-file", "", "Markdown file of the operator's imprint; empty: no imprint page")
 	fs.StringVar(&o.privacy, "privacy-file", "", "Markdown file of the operator's privacy notice; empty: no privacy page")
 	fs.StringVar(&o.logLevel, "log-level", "info", "debug, info, warn or error")
@@ -121,7 +122,7 @@ func run(ctx context.Context, args []string, stderr io.Writer, started func(addr
 	}
 	version := buildinfo.Get().Version
 	site, err := docsite.Build(docsite.Options{
-		Sources: docsmanual.Files, Build: dist.FS(), Base: o.base, Version: version, URL: o.url, Imprint: imprint, Privacy: privacy,
+		Sources: docsmanual.Files, Build: dist.FS(), Base: o.base, Version: version, URL: o.url, MCP: o.mcp, Imprint: imprint, Privacy: privacy,
 	})
 	if err != nil {
 		return err
@@ -162,7 +163,7 @@ func run(ctx context.Context, args []string, stderr io.Writer, started func(addr
 	go func() { errs <- serve(siteSrv, siteLn) }()
 	go func() { errs <- serve(opsSrv, opsLn) }()
 	logger.Info("serving the documentation", "version", version, "base", o.base, "listen", siteLn.Addr().String(),
-		"ops_listen", opsLn.Addr().String(), "tls", !o.plainHTTP, "imprint", imprint != "", "privacy", privacy != "",
+		"ops_listen", opsLn.Addr().String(), "tls", !o.plainHTTP, "imprint", imprint != "", "privacy", privacy != "", "mcp_url", o.mcp,
 		"files", len(site.Paths()))
 	if started != nil {
 		started(addrs{site: siteLn.Addr().String(), ops: opsLn.Addr().String()})

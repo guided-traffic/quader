@@ -139,7 +139,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 | [ui-style-guide.md](ui-style-guide.md) | How to build and style a screen: page anatomy, lists, settings pages, forms, buttons, text, and the checklist before a commit |
 | [terraform-provider.md](terraform-provider.md) | The Terraform provider `quader` (core and repositories built): what runs where, the one door every request passes, the files, the generated repository members, how to add a resource, the area `tfprovider` and the pinned Terraform and OpenTofu |
 | [manual.md](manual.md) | The documentation site under `/docs/`: the pipeline, the page, how to write and add a page, the tests |
-| [docs-search.md](docs-search.md) | The docs search over the manual (AG-3 built): the binary `quader-docs-search`, the index the release builds, the pinned model, the fused ranking, the two images, the commands, the cost, the seams left for the MCP endpoint and the chart |
+| [docs-search.md](docs-search.md) | The docs search over the manual (AG-3 and AG-5 built): the binary `quader-docs-search`, the index the release builds, the pinned model, the fused ranking, the public MCP endpoint and its limits, the two images, the commands, the cost, the seams left for the chart |
 
 ## Core flows
 
@@ -203,7 +203,7 @@ quader/
 │                             # (the recovery and bootstrap commands of R-AUTH-015)
 ├── cmd/quader-bastion/       # the Bastion's own binary, the image guidedtraffic/quader-bastion: --config, --log-level, --version, no subcommand (R-BAS-001, Q-BAS-22)
 ├── cmd/quader-docs/          # the public documentation site's binary (R-ARCH-039)
-├── cmd/quader-docs-search/   # the docs search: index (the release's index build) and serve (docs-search.md)
+├── cmd/quader-docs-search/   # the docs search: index (the release's index build) and serve, the public MCP endpoint (docs-search.md)
 ├── cmd/terraform-provider-quader/  # the Terraform provider's binary: providerserver over internal/tfprovider (terraform-provider.md)
 ├── api/openapi.yaml          # OpenAPI 3.1 source of truth; go generate copies it into internal/api/v1
 ├── internal/

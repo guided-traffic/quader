@@ -1,0 +1,54 @@
+{{- if and .Values.ingress.enabled .Values.mcp.service }}
+{{- /*
+The manual's search for agents (agent.md R-AGENT-021): /mcp of the site's hosts, pathType Exact, to the Service of the chart
+quader-docs-search, in an Ingress of its own because HAProxy Ingress takes the backend's TLS keys per Ingress: secure-backends, and
+with ingress.backendTLS.verify secure-verify-ca-secret and secure-sni, so the controller verifies the search's certificate by its
+Service's name. ingress.tls names the hosts' certificate as on the site's Ingress; ingress.annotations stay there, so that an
+annotation that makes a certificate (cert-manager's) does not claim the same Secret from two Ingresses.
+*/ -}}
+{{- $hp := "haproxy-ingress.github.io/" }}
+{{- $fullname := include "quader-docs.fullname" . }}
+{{- $ann := dict }}
+{{- if .Values.mcp.tls }}
+{{- $_ := set $ann (print $hp "secure-backends") "true" }}
+{{- if .Values.ingress.backendTLS.verify }}
+{{- $_ := set $ann (print $hp "secure-verify-ca-secret") (default (printf "%s-tls" .Values.mcp.service) .Values.mcp.caSecret) }}
+{{- $_ := set $ann (print $hp "secure-sni") (printf "%s.%s.svc" .Values.mcp.service .Release.Namespace) }}
+{{- end }}
+{{- end }}
+{{- $ann = merge $ann (merge (dict) .Values.mcp.annotations .Values.commonAnnotations) }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $fullname }}-mcp
+  labels:
+    {{- include "quader-docs.labels" (dict "root" . "component" "docs") | nindent 4 }}
+    {{- with .Values.ingress.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- if $ann }}
+  annotations:
+    {{- toYaml $ann | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range .Values.ingress.hosts }}
+    - host: {{ . | quote }}
+      http:
+        paths:
+          - path: /mcp
+            pathType: Exact
+            backend:
+              service:
+                name: {{ $.Values.mcp.service }}
+                port:
+                  number: {{ $.Values.mcp.port }}
+    {{- end }}
+{{- end }}

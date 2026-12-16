@@ -91,6 +91,10 @@ spec:
             - --base={{ .Values.site.basePath }}
             {{- with $url }}
             - --url={{ . }}
+            {{- if $.Values.mcp.service }}
+            {{- $u := urlParse . }}
+            - --mcp-url={{ printf "%s://%s/mcp" $u.scheme $u.host }}
+            {{- end }}
             {{- end }}
             - --log-level={{ .Values.site.logLevel }}
             {{- if .Values.tls.enabled }}

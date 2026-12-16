@@ -62,11 +62,36 @@ value, with its default: [Helm values › Chart quader-docs](../reference/helm-v
 | `/`, `/<section>/`, `/<section>/<page>` | The home page, a section's index, a page |
 | `/imprint`, `/privacy` | Your texts of `legal.imprint` and `legal.privacy`, linked from every page's footer, opened there in a panel from the right; without a text neither the page nor the link |
 | `/sitemap.xml`, `/robots.txt` | Every page for search engines, by the site's address (`site.url`, by default `https://<first host>/`) |
+| `/llms.txt` | Every page by section with its title, address and first sentence, for language models; with `mcp.service` also the search's address |
+| `/mcp` | With `mcp.service`: the manual's search for agents, answered by the chart `quader-docs-search` (below) |
 | `/_/…` | Styles, script, fonts, the search index and the screenshots |
 | Any other address | The page "Page not found" in the site's layout |
 
 A legal text is Markdown of at most 64 KiB. A first line `# Title` becomes the page's title; an image becomes a link, so no page loads
 anything from another host. A changed text rolls the pods; a renewed certificate serves within `tls.reloadInterval` without a restart.
+
+## Offer the search to agents
+
+Agents such as a coding assistant can search the manual over MCP at `https://docs.example.com/mcp`, without an account, with the tools
+`search_docs` and `read_page`. Install the chart `quader-docs-search` of the same release in the same namespace, then name its Service:
+
+```yaml
+mcp:
+  service: quader-docs-search         # example: the release quader-docs-search of the chart quader-docs-search
+```
+
+The site's hosts then route `/mcp` exactly to the search, which asks for no credential and limits each address:
+
+| Limit | Default | Beyond it |
+|---|---|---|
+| Requests of one address (an IPv6 `/64` counts as one) | 20 at once, then one every two seconds | `429` with `Retry-After` |
+| Requests at once per search pod | 16 | `503` with `Retry-After: 1` |
+| Size of one request | 16 KiB, one call | `413`, or `400` for several calls in one |
+
+Install the search [on its own](docs-search.md) with the ingress controller in its `networkPolicy.ingress.search.from` and the
+controller's addresses in its `search.trustedProxies`; without them every caller counts as the controller's address and all of them
+share one limit. The search logs no address and no question. Every value: [Helm values › Chart
+quader-docs](../reference/helm-values.md#chart-quader-docs).
 
 ## What it keeps of a reader
 

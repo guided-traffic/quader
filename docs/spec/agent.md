@@ -1,11 +1,11 @@
 # The agent: a chat that prepares, and the manual's search
 
 Status: specified on 2026-12-16. Built: the manual's index and search (AG-3: R-AGENT-016 to R-AGENT-018), the docs-search pod (AG-4:
-R-AGENT-019), the server half of the chat (AG-7: R-AGENT-001 to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020) and
-the tool registry (AG-8: R-AGENT-004, R-AGENT-005, R-AGENT-010 to R-AGENT-012); the packages AG-3 to AG-9 of the plan
-([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
-are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-36, Q-AGENT-39 to
-Q-AGENT-41 and Q-AGENT-45 are the development agent's.
+R-AGENT-019), the public endpoint with its limits (AG-5: R-AGENT-021 to R-AGENT-023), the server half of the chat (AG-7: R-AGENT-001
+to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020) and the tool registry (AG-8: R-AGENT-004, R-AGENT-005, R-AGENT-010
+to R-AGENT-012); the packages AG-3 to AG-9 of the plan ([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each
+requirement names its package. Q-AGENT-1 to Q-AGENT-13 are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the
+measurement AG-1, Q-AGENT-15 to Q-AGENT-36, Q-AGENT-39 to Q-AGENT-43 and Q-AGENT-45 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
 
 The owner, 2026-12-14: "Ich möchte für quader und quader-docs eine Agent Harness aufbauen, darüber soll der Nutzer Informationen über
@@ -534,7 +534,7 @@ Priority: **P1** · Covers: quader-only
 
 **Built** (AG-3): [search.go](../../internal/docssearch/search.go), [fuse.go](../../internal/docssearch/fuse.go),
 [tools.go](../../internal/docssearch/tools.go); the measurement [hack/docs-search-eval](../../hack/docs-search-eval/README.md). The MCP
-endpoint that offers the two tools is R-AGENT-021 (AG-5); `serve` leaves the route for it.
+endpoint that offers the two tools is R-AGENT-021.
 
 - A query is ranked twice ([Q-AGENT-22](#q-agent-22--the-search-fuses-the-vector-ranking-with-a-ranking-of-exact-names)): by the
   cosine distance of its embedding to every chunk's (an exact scan, the top 50), and by the exact names it holds. A name is a word of the
@@ -648,58 +648,84 @@ Acceptance criteria:
 ### R-AGENT-021 · The public endpoint: MCP over streamable HTTP, stateless, anonymous
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-5).
+**Built** (AG-5): `NewEndpoint` of [endpoint.go](../../internal/docssearch/endpoint.go), served by `serve` of
+[cmd/quader-docs-search](../../cmd/quader-docs-search/serve.go) on its search listener; the Ingress
+[ingress-mcp.yaml](../../deploy/helm/quader-docs/templates/ingress-mcp.yaml) and the rule of
+[httproute.yaml](../../deploy/helm/quader-docs/templates/httproute.yaml) of the chart `quader-docs`. The central deployment is AG-6.
 
-- `docs-search` serves MCP over streamable HTTP at `/mcp` in the stateless mode of `modelcontextprotocol/go-sdk`, with the tools
-  `search_docs` and `read_page` and nothing else ([Q-AGENT-3](#q-agent-3--no-view-control-from-outside-the-manuals-search-may-be-public)).
-  No credential is asked for or read.
-- A query travels only in a `POST` body; `GET` and `DELETE` answer `405`, and no URL carries a query
+- `docs-search` serves MCP over streamable HTTP at `/mcp` in the stateless mode of `modelcontextprotocol/go-sdk` (v1.9.1), with the
+  tools `search_docs` and `read_page` and nothing else, both marked read-only
+  ([Q-AGENT-3](#q-agent-3--no-view-control-from-outside-the-manuals-search-may-be-public)). No credential is asked for or read. Each
+  `POST` is answered by one JSON document, not an event stream
+  ([Q-AGENT-42](#q-agent-42--the-public-endpoint-answers-json-not-an-event-stream)); every other path of the listener answers `404`.
+- A caller's mistake (an argument out of bounds, a page or anchor the index lacks) is the tool's error with its message; any other
+  failure is logged without the arguments and answered as a failed search.
+- A query travels only in a `POST` body; `GET` and `DELETE` answer `405` with `Allow: POST`, and no URL carries a query
   ([Q-AGENT-13](#q-agent-13--the-central-endpoint-and-llmstxt)).
-- The chart `quader-docs` routes `/mcp` of its host to the Service of `quader-docs-search` by an ingress path rule
-  (`mcp.service` of its values, off by default).
+- The chart `quader-docs` routes `/mcp` of its hosts, exactly, to the Service of `quader-docs-search` in its namespace when
+  `mcp.service` names it (empty by default): an Ingress of its own whose HAProxy Ingress keys verify the search's certificate by its
+  Service's name and carry none of the site's annotations, and with `gateway.enabled` a rule of the HTTPRoute and a
+  BackendTLSPolicy of the search ([Q-AGENT-43](#q-agent-43--mcp-gets-an-ingress-of-its-own)).
 - The central endpoint at `quader-docs.guided-traffic.com/mcp` runs the newest release's chart, and every hit names its version.
 
 Acceptance criteria:
 
-- In the integration area `docssearch`, the go-sdk's client lists the two tools and searches; a `GET /mcp` answers `405`.
-- A chart case of `quader-docs` with `mcp.service` set renders the path rule.
+- In the integration area `docssearch`, the go-sdk's client lists the two tools, searches and reads a section, and gets a tool's error
+  for an unknown page and a limit out of bounds; `GET` and `DELETE /mcp` answer `405`
+  ([docssearch_test.go](../../test/integration/docssearch/docssearch_test.go)).
+- A chart case of `quader-docs` with `mcp.service` set renders the Ingress of `/mcp` with its keys, the HTTPRoute's rule and the
+  search's BackendTLSPolicy, and names the endpoint to the site; without it none of them
+  ([docs_chart_test.go](../../test/chart/docs_chart_test.go)).
 
 ### R-AGENT-022 · The public endpoint's limits, and what it keeps of a caller
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-5).
+**Built** (AG-5): [limit.go](../../internal/docssearch/limit.go) (`Limiter`, `ClientAddress`), the gate and the counters of
+[endpoint.go](../../internal/docssearch/endpoint.go), the request log of [log.go](../../internal/docssearch/log.go); the flags of `serve`
+([serve.go](../../cmd/quader-docs-search/serve.go)) and its `/metrics` on the ops listener.
 
 - **Per address:** a token bucket per client address, an IPv6 client's `/64` as one ([Q-AGENT-19](#q-agent-19--the-public-endpoints-limits)):
-  0.5 requests a second, a burst of 20 `# default (proposed)`. The address is the TCP peer, or, when the peer lies in
-  `--trusted-proxies`, the right-most address of `X-Forwarded-For` that is not a trusted proxy (as R-ARCH-006); no other header is
-  read. A refusal answers `429` with `Retry-After`.
-- **Its memory:** the buckets live in the pod's memory, at most 100,000 `# default (proposed)`; a bucket that has refilled is dropped,
-  and beyond the bound new addresses share one bucket.
-- **All callers:** at most 16 requests at once per pod `# default (proposed)`; one more answers `503` with `Retry-After: 1`.
+  0.5 requests a second, a burst of 20 `# default (proposed)` (`--rate`, `--burst`). Every request to `/mcp` takes a token, a client's
+  handshake included. The address is the TCP peer, or, when the peer lies in `--trusted-proxies` (addresses or CIDRs, a prefix of
+  length 0 refused), the right-most address of `X-Forwarded-For` that is not a trusted proxy (as R-ARCH-006); no other header is read.
+  A refusal answers `429` with `Retry-After`, the whole seconds until the bucket's next token.
+- **Its memory:** the buckets live in the pod's memory, at most 100,000 `# default (proposed)` (`--max-clients`); a bucket that has
+  refilled is dropped, every minute and when the bound is reached, and beyond the bound new addresses share one bucket.
+- **All callers:** at most 16 requests at once per pod `# default (proposed)` (`--max-concurrent`); one more answers `503` with
+  `Retry-After: 1`.
 - **Sizes:** a request body of at most 16 KiB (`413` beyond); answers bounded by R-AGENT-018.
+- **One call a request:** a JSON-RPC batch answers `400`. go-sdk serves batches to a client of a protocol version before 2025-06-18,
+  and one token would pay for as many calls as 16 KiB hold.
 - **What it keeps:** nothing. The request log line holds method, path, status, duration and bytes, never an address, a forwarded
-  header or a query; no metric label holds either. Metrics: `quader_docs_search_requests_total{tool,outcome}`,
-  `quader_docs_search_refused_total{reason}`.
+  header or a query; no metric label holds either. Metrics on the ops listener's `/metrics`:
+  `quader_docs_search_requests_total{tool,outcome}` (`ok`, `invalid_argument`, `unknown_page`, `error`) and
+  `quader_docs_search_refused_total{reason}` (`rate`, `concurrency`, `body`, `batch`).
 
 Acceptance criteria:
 
-- A unit test of the limiter: the 21st request of an address within a second is refused, another address passes; a peer outside
-  `--trusted-proxies` is keyed by itself whatever `X-Forwarded-For` says.
+- A unit test of the limiter: the 21st request of an address within a second is refused, another address passes, an IPv6 `/64` is one
+  bucket, the bound shares a bucket and a refilled bucket is dropped; a peer outside `--trusted-proxies` is keyed by itself whatever
+  `X-Forwarded-For` says ([limit_test.go](../../internal/docssearch/limit_test.go)).
+- A unit test of the endpoint: one request beyond the bound at once answers `503` with `Retry-After: 1`, a body above 16 KiB `413`, a
+  batch `400`, each counted by its reason, and no log line holds the address or the query.
 - In the integration area `docssearch`, a burst from one address is refused with `429`, and the log holds neither the address nor the
-  query.
+  query ([docssearch_test.go](../../test/integration/docssearch/docssearch_test.go)).
 
 ### R-AGENT-023 · `llms.txt` at the site's root
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-5).
+**Built** (AG-5): `llmsTxt` of [docsite.go](../../internal/docsite/docsite.go), the flag `--mcp-url` of
+[cmd/quader-docs](../../cmd/quader-docs/main.go), which the chart sets to `/mcp` of the site's origin when `mcp.service` is set.
 
-- `quader-docs` serves `llms.txt` at the root of its base path (`/llms.txt` with the default `/`), built with the manual: the site's
-  title, one paragraph of what Quader is, the MCP endpoint's address when `mcp.service` is set, and every page of the manual by section
-  with its title and address. `text/plain; charset=utf-8`, the headers of every answer of the site.
+- `quader-docs` serves `llms.txt` at the root of its base path (`/llms.txt` with the default `/`), built with the manual in the form of
+  llmstxt.org: the site's title, one paragraph of what Quader is, the release, the MCP endpoint's address when `mcp.service` is set, and
+  every page of the manual by section with its title, its address (absolute where the site knows its own, else below the base) and its
+  summary. `text/plain; charset=utf-8`, the headers of every answer of the site.
 
 Acceptance criteria:
 
-- A unit test of `internal/docsite`: `llms.txt` lists every page of the manual's navigation once.
+- A unit test of `internal/docsite`: `llms.txt` lists every page of the manual's navigation once, names the MCP endpoint only where it is
+  given, and lists the pages below the base without the site's address ([docsite_test.go](../../internal/docsite/docsite_test.go)).
 
 ## Tests and what they cost
 
@@ -712,7 +738,8 @@ runs against the stub.
 | Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool | about 8 s, kilobytes (built: three tests, one replica, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
 | Unit | the model's SPDX document from `model.sums`, and the release job's `model-refs.sh` against it | tens of milliseconds, bytes |
 | Unit (`ciworkflows`) | the stage `docs-search-source` copies every package of the three programs' closure for linux/amd64 and linux/arm64; the indexer is built without the commit and the date | 0.8 s (two `go list -deps`), no data |
-| Integration `docssearch` | a ten-page manual indexed with a stub embedder of 8 dimensions and searched, a refused write, a refused model; later through MCP and a refused burst | 1.8 to 2.9 s of a throwaway pgvector container (its image 174 MB compressed, pulled once per runner), kilobytes |
+| Unit (`docssearch`) | the limiter, the client address, the endpoint's `503`, `413`, batch refusal and log | about 10 ms, bytes |
+| Integration `docssearch` | a ten-page manual indexed with a stub embedder of 8 dimensions and searched, a refused write, a refused model; the go-sdk's client over `/mcp` (0.01 s), a refused burst of 21 requests (0.04 s) | 2.7 to 2.9 s of a throwaway pgvector container (its image 174 MB compressed, pulled once per runner), kilobytes |
 | SBOM generator (`sbom-generator` of Test and Release) | the test image carries a 1 KB SPDX document; both attestations must name its package with the document's CPE alone | one more file in the two-platform build the check runs anyway; not measured apart |
 | Nightly `docs-search-index` (large, lane 3) | the release's index build on amd64 with the real model, the card, the product's ranking of 54 questions against the floors | about 12 minutes estimated (not yet run): the model's 390 MB, the pgvector image, the builds of the indexer and the check, the index (3.6 to 5.5 min in Docker on the development machine) |
 | Chart | `quader-docs-search`, `docsSearch.enabled`, the release's digests of the chart, the path rule of `quader-docs` | about 0.4 s for the docs search's five tests, no data |
@@ -1180,6 +1207,41 @@ transaction is read-only, so it cannot run on a read-only root.
 revisit this if the index outgrows a copy at start.
 
 **Applied in the spec:** R-AGENT-019.
+
+### Q-AGENT-42 · The public endpoint answers JSON, not an event stream
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+Streamable HTTP lets a server answer a `POST` with one JSON document or with an event stream; go-sdk's default is the stream.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One JSON document per `POST` (`JSONResponse`, chosen) | nothing for an edge to buffer or keep open; the answer's bytes are known when it is logged; `curl` reads it | no progress notifications during a call |
+| (b) An event stream per `POST` | progress notifications | a stateless server of two tools that answer in milliseconds has nothing to stream; an edge that buffers holds each answer until it ends |
+
+**Choice:** (a). Both are the transport the specification names, and every client reads both.
+
+**Rationale:** the tools answer at once and the stateless server sends no request of its own. The development agent would revisit this
+if a tool ever runs long enough to report progress.
+
+**Applied in the spec:** R-AGENT-021.
+
+### Q-AGENT-43 · /mcp gets an Ingress of its own
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An Ingress of its own for `/mcp`, with the search's backend keys and none of the site's annotations (chosen) | HAProxy Ingress takes `secure-sni` and `secure-verify-ca-secret` per Ingress, so each backend is verified by its own Service's name; a certificate annotation of the site (cert-manager's) does not claim the host's Secret from a second Ingress | a second object; an annotation the edge needs on `/mcp` goes into `mcp.annotations` |
+| (b) A second path in the site's Ingress | one object | the search's certificate would be checked against the site's Service name and fail |
+| (c) The operator writes the rule beside the chart | no chart change | untested, and every operator writes it again |
+
+**Choice:** (a), `pathType: Exact`.
+
+**Rationale:** both backends speak TLS with certificates of their own Service names; the edge must verify each by its own. The
+development agent would revisit this if the chart takes an ingress controller whose backend keys are per path.
+
+**Applied in the spec:** R-AGENT-021.
 
 ### Q-AGENT-27 · A turn is one answer, and done carries what the history appends
 

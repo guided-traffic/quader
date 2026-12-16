@@ -17,6 +17,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+
 	"github.com/guided-traffic/quader/internal/docssearch"
 	"github.com/guided-traffic/quader/internal/docssearch/granite"
 	"github.com/guided-traffic/quader/internal/tlsfiles"
@@ -32,6 +35,8 @@ type serveOptions struct {
 	databaseWait      time.Duration
 	modelDir          string
 	site              string
+	trustedProxies    string
+	limits            docssearch.Limits
 	logLevel          string
 	shutdownDelay     time.Duration
 	shutdownTimeout   time.Duration
@@ -47,12 +52,18 @@ func parseServe(args []string, out io.Writer) (serveOptions, error) {
 	fs.StringVar(&o.keyFile, "tls-key", "", "PEM private key of --tls-cert")
 	fs.BoolVar(&o.plainHTTP, "plain-http", false, "serve plain HTTP without a certificate (a local run only)")
 	fs.DurationVar(&o.reloadInterval, "tls-reload-interval", 10*time.Second, "how often the certificate and key are read and compared by content")
-	fs.StringVar(&o.database, "database", "host=/var/run/postgresql dbname=quader_docs user="+DefaultReaderRole,
+	fs.StringVar(&o.database, "database", "host=/run/postgresql dbname=quader_docs user="+DefaultReaderRole,
 		"PostgreSQL connection string of the index; every transaction is read-only")
 	fs.DurationVar(&o.databaseWait, "database-wait", time.Minute,
 		"how long serve tries the database at start, every two seconds, while the PostgreSQL beside it starts")
 	fs.StringVar(&o.modelDir, "model", DefaultModelDir, "directory of the model's files (internal/docssearch/granite/model.sums)")
 	fs.StringVar(&o.site, "site-url", "", "public address of the manual's base, for each hit's url (example: https://docs.example.com/); empty: no url")
+	fs.StringVar(&o.trustedProxies, "trusted-proxies", "",
+		"comma-separated addresses or CIDRs of the edge: a request from one is limited by the right-most untrusted address of X-Forwarded-For")
+	fs.Float64Var(&o.limits.Rate, "rate", docssearch.DefaultRate, "requests a second one client address earns at /mcp")
+	fs.IntVar(&o.limits.Burst, "burst", docssearch.DefaultBurst, "requests one client address may make at once at /mcp")
+	fs.IntVar(&o.limits.MaxBuckets, "max-clients", docssearch.DefaultMaxBuckets, "client addresses held in memory; beyond it new ones share one bucket")
+	fs.IntVar(&o.limits.MaxConcurrent, "max-concurrent", docssearch.DefaultMaxConcurrent, "requests /mcp serves at once; one more answers 503")
 	fs.StringVar(&o.logLevel, "log-level", "info", "debug, info, warn or error")
 	fs.DurationVar(&o.shutdownDelay, "shutdown-delay", 5*time.Second, "how long the server answers not ready before it stops accepting")
 	fs.DurationVar(&o.shutdownTimeout, "shutdown-timeout", 15*time.Second, "how long running requests may take to finish at shutdown")
@@ -71,6 +82,12 @@ func parseServe(args []string, out io.Writer) (serveOptions, error) {
 		return o, errors.New("serve: --tls-reload-interval is at least 1s")
 	case o.site != "" && !strings.HasPrefix(o.site, "https://") && !strings.HasPrefix(o.site, "http://"):
 		return o, errors.New("serve: --site-url is an http or https address")
+	case !(o.limits.Rate > 0) || o.limits.Burst < 1 || o.limits.MaxBuckets < 1 || o.limits.MaxConcurrent < 1:
+		return o, errors.New("serve: --rate is above 0 and --burst, --max-clients and --max-concurrent at least 1")
+	}
+	var err error
+	if o.limits.TrustedProxies, err = docssearch.ParseTrustedProxies(o.trustedProxies); err != nil {
+		return o, fmt.Errorf("serve: --trusted-proxies: %w", err)
 	}
 	return o, nil
 }
@@ -158,15 +175,31 @@ func serveIndex(ctx context.Context, o serveOptions, logger *slog.Logger, ix *do
 		_ = searchLn.Close()
 		return err
 	}
+	reg := prometheus.NewRegistry()
+	metrics, err := docssearch.NewMetrics(reg)
+	if err != nil {
+		_ = searchLn.Close()
+		_ = opsLn.Close()
+		return err
+	}
+	endpoint, err := docssearch.NewEndpoint(ix, docssearch.EndpointOptions{
+		Limits: o.limits, Version: version(), Logger: logger, Metrics: metrics,
+	})
+	if err != nil {
+		_ = searchLn.Close()
+		_ = opsLn.Close()
+		return err
+	}
 	errLog := log.New(redacting{logger}, "", 0)
-	searchSrv := newServer(routes(ix), errLog)
-	opsSrv := newServer(opsHandler(ready), errLog)
+	searchSrv := newServer(endpoint, errLog)
+	opsSrv := newServer(opsHandler(ready, reg), errLog)
 	errs := make(chan error, 2)
 	go func() { errs <- serve(searchSrv, searchLn) }()
 	go func() { errs <- serve(opsSrv, opsLn) }()
 	meta := ix.Meta()
 	logger.Info("serving the search", "version", meta.Version, "model", meta.Model.String(), "listen", searchLn.Addr().String(),
-		"ops_listen", opsLn.Addr().String(), "tls", !o.plainHTTP, "site_url", o.site)
+		"ops_listen", opsLn.Addr().String(), "tls", !o.plainHTTP, "site_url", o.site, "rate", o.limits.Rate, "burst", o.limits.Burst,
+		"max_concurrent", o.limits.MaxConcurrent, "trusted_proxies", len(o.limits.TrustedProxies))
 	if started != nil {
 		started(addrs{search: searchLn.Addr().String(), ops: opsLn.Addr().String()}, ix)
 	}
@@ -186,13 +219,6 @@ func serveIndex(ctx context.Context, o serveOptions, logger *slog.Logger, ix *do
 	err = errors.Join(searchSrv.Shutdown(sctx), opsSrv.Shutdown(sctx))
 	logger.Info("stopped")
 	return err
-}
-
-// routes is the search's listener. The tools search_docs and read_page are ix.SearchDocs and ix.ReadPage; the public endpoint
-// that serves them over MCP at /mcp, with its limits, is R-AGENT-021 and R-AGENT-022 (package AG-5), mounted here. Until then the
-// listener answers 404 to every path.
-func routes(_ *docssearch.Index) http.Handler {
-	return http.NewServeMux()
 }
 
 func listen(ctx context.Context, addr string, cfg *tls.Config) (net.Listener, error) {
@@ -226,9 +252,11 @@ func serve(srv *http.Server, ln net.Listener) error {
 	return nil
 }
 
-// opsHandler answers the probes: /healthz while the process runs, /readyz while the index answers and the certificate loaded.
-func opsHandler(ready func(*http.Request) error) http.Handler {
+// opsHandler answers the probes: /healthz while the process runs, /readyz while the index answers and the certificate loaded; and
+// /metrics, the endpoint's counters of reg.
+func opsHandler(ready func(*http.Request) error, reg *prometheus.Registry) http.Handler {
 	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = io.WriteString(w, "alive\n")

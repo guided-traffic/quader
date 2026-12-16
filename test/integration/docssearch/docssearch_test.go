@@ -9,11 +9,16 @@ package docssearch
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,6 +31,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/guided-traffic/quader/internal/docssearch"
 	"github.com/guided-traffic/quader/internal/manual"
@@ -232,8 +238,9 @@ func newFixture(t *testing.T) *fixture {
 // that index (R-AGENT-018) a query that only the lexical ranking finds (an exact name, which no concept of the stub knows) and one
 // that only the vector ranking finds (German words, which the English text search does not know) each return their page first with
 // every field, and read_page reads a section and a page and answers a tool's error for an unknown page or anchor; the search refuses
-// an index of another model, naming both (R-AGENT-017); the search's own pool refuses an INSERT whatever its role (R-AGENT-019); and
-// the reader role reads the index and writes nothing.
+// an index of another model, naming both (R-AGENT-017); the search's own pool refuses an INSERT whatever its role (R-AGENT-019); the
+// public endpoint serves both tools over MCP (R-AGENT-021) within its limits (R-AGENT-022); and the reader role reads the index and
+// writes nothing.
 func TestR_AGENT_016_TheManualIsIndexedWithVectorsAndTextSearch(t *testing.T) {
 	f := newFixture(t)
 	conn, err := pgx.Connect(f.ctx, f.dsn)
@@ -334,6 +341,12 @@ func TestR_AGENT_016_TheManualIsIndexedWithVectorsAndTextSearch(t *testing.T) {
 			t.Errorf("INSERT through the search's pool: %v, want 25006 read_only_sql_transaction", err)
 		}
 	})
+	t.Run("R-AGENT-021 the go-sdk's client lists the two tools, searches and reads over /mcp, and GET answers 405", func(t *testing.T) {
+		testMCPClient(t, f)
+	})
+	t.Run("R-AGENT-022 a burst from one address is refused with 429, and the log holds neither the address nor the query", func(t *testing.T) {
+		testBurst(t, f)
+	})
 	t.Run("R-AGENT-016 the reader role may read the index and write nothing", func(t *testing.T) {
 		if _, err := conn.Exec(f.ctx, `SET ROLE quader_docs_search`); err != nil {
 			t.Fatal(err)
@@ -351,4 +364,136 @@ func TestR_AGENT_016_TheManualIsIndexedWithVectorsAndTextSearch(t *testing.T) {
 			}
 		}
 	})
+}
+
+// testMCPClient: the go-sdk's own client connects to the endpoint over streamable HTTP, finds search_docs and read_page and nothing
+// else, searches the index and reads a section; an unknown page is the tool's error, not a failure of the call; and GET /mcp,
+// the stream a stateful server would open, answers 405 (R-AGENT-021).
+func testMCPClient(t *testing.T, f *fixture) {
+	h, err := docssearch.NewEndpoint(f.ix, docssearch.EndpointOptions{Version: "1.2.3"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	client := mcp.NewClient(&mcp.Implementation{Name: "quader-it", Version: "1"}, nil)
+	cs, err := client.Connect(f.ctx, &mcp.StreamableClientTransport{Endpoint: srv.URL + docssearch.MCPPath, HTTPClient: srv.Client()}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cs.Close() }()
+	tools, err := cs.ListTools(f.ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tool := range tools.Tools {
+		names = append(names, tool.Name)
+		if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
+			t.Errorf("%s is not marked read-only", tool.Name)
+		}
+	}
+	if strings.Join(names, ",") != "read_page,search_docs" {
+		t.Errorf("the tools %v", names)
+	}
+	call := func(name string, args map[string]any, out any) *mcp.CallToolResult {
+		t.Helper()
+		res, err := cs.CallTool(f.ctx, &mcp.CallToolParams{Name: name, Arguments: args})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if out != nil && !res.IsError {
+			raw, _ := json.Marshal(res.StructuredContent)
+			if err := json.Unmarshal(raw, out); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		}
+		return res
+	}
+	var found docssearch.SearchResult
+	call("search_docs", map[string]any{"query": "What is QUADER_DATABASE_POOL_MAX_CONNS?", "limit": 2}, &found)
+	if len(found.Hits) != 2 || found.Hits[0].Page != "operate/configuration" || found.Hits[0].Version != "1.2.3" ||
+		found.Hits[0].URL != "https://docs.example.com/operate/configuration#the-database" {
+		t.Errorf("search_docs: %+v", found)
+	}
+	var page docssearch.PageText
+	call("read_page", map[string]any{"page": "operate/bastion", "anchor": "set-up-a-bastion"}, &page)
+	if page.Markdown != "## Set up a bastion\n\nInstall the chart of the bastion.\n" || page.Version != "1.2.3" {
+		t.Errorf("read_page: %+v", page)
+	}
+	for _, c := range []struct {
+		name string
+		args map[string]any
+		want string
+	}{
+		{"read_page", map[string]any{"page": "use/nothing"}, "unknown page"},
+		{"search_docs", map[string]any{"query": "x", "limit": 11}, "invalid argument"},
+	} {
+		res := call(c.name, c.args, nil)
+		text := ""
+		if len(res.Content) > 0 {
+			if tc, ok := res.Content[0].(*mcp.TextContent); ok {
+				text = tc.Text
+			}
+		}
+		if !res.IsError || !strings.Contains(text, c.want) {
+			t.Errorf("%s %v: error %v, %q", c.name, c.args, res.IsError, text)
+		}
+	}
+
+	for _, method := range []string{http.MethodGet, http.MethodDelete} {
+		req, _ := http.NewRequestWithContext(f.ctx, method, srv.URL+docssearch.MCPPath+"?query=bastion", nil)
+		req.Header.Set("Accept", "text/event-stream")
+		resp, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusMethodNotAllowed || resp.Header.Get("Allow") != "POST" {
+			t.Errorf("%s /mcp: %d, Allow %q", method, resp.StatusCode, resp.Header.Get("Allow"))
+		}
+	}
+}
+
+// testBurst: 20 requests of one address pass at once and the 21st answers 429 with Retry-After; the pod's log lines name method,
+// path, status, duration and bytes, never the address or a query (R-AGENT-022).
+func testBurst(t *testing.T, f *fixture) {
+	var logs bytes.Buffer
+	h, err := docssearch.NewEndpoint(f.ix, docssearch.EndpointOptions{Version: "1.2.3", Logger: slog.New(slog.NewJSONHandler(&logs, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	const query = "Wie richte ich einen Vorposten ein?"
+	body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_docs","arguments":{"query":"` + query + `","limit":1}}}`
+	codes := map[int]int{}
+	retry := ""
+	for range docssearch.DefaultBurst + 1 {
+		req, _ := http.NewRequestWithContext(f.ctx, http.MethodPost, srv.URL+docssearch.MCPPath, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("X-Forwarded-For", "198.51.100.23")
+		resp, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		codes[resp.StatusCode]++
+		if resp.StatusCode == http.StatusTooManyRequests {
+			retry = resp.Header.Get("Retry-After")
+		}
+	}
+	if codes[http.StatusOK] != docssearch.DefaultBurst || codes[http.StatusTooManyRequests] != 1 || retry != "2" {
+		t.Errorf("answers %v, Retry-After %q", codes, retry)
+	}
+	out := logs.String()
+	if strings.Count(out, `"msg":"request"`) != docssearch.DefaultBurst+1 || !strings.Contains(out, `"status":429`) {
+		t.Errorf("the request lines:\n%s", out)
+	}
+	for _, leak := range []string{"127.0.0.1", "198.51.100.23", "Vorposten", "X-Forwarded-For"} {
+		if strings.Contains(out, leak) {
+			t.Errorf("the log holds %q", leak)
+		}
+	}
 }

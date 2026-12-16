@@ -1,8 +1,8 @@
 # The docs search
 
-The search over the manual of a release ([agent.md](../spec/agent.md) R-AGENT-016 to R-AGENT-019, packages AG-3 and AG-4): the binary
-`quader-docs-search`, its index in a PostgreSQL of its own, the two images and the chart `quader-docs-search` the release publishes. The
-MCP endpoint (AG-5) is not built yet; [What is left for AG-5](#what-is-left-for-ag-5) names the seam it takes.
+The search over the manual of a release ([agent.md](../spec/agent.md) R-AGENT-016 to R-AGENT-019, R-AGENT-021, R-AGENT-022, packages
+AG-3, AG-4 and AG-5): the binary `quader-docs-search`, its index in a PostgreSQL of its own, the two images and the chart
+`quader-docs-search` the release publishes, and the public MCP endpoint with its limits.
 
 What to have in your head first:
 
@@ -17,6 +17,9 @@ What to have in your head first:
 - **No model runs per push.** The integration area uses a stub embedder of 8 dimensions. The real model is checked every night on amd64
   (the job `docs-search-index` of the nightly, `make docs-search-check`), at the release's index build, at every start of `serve`, and on
   demand with `QUADER_DOCS_SEARCH_MODEL`.
+- **The endpoint is anonymous and bounded.** `/mcp` serves the two tools over MCP to anyone, stateless, one JSON answer per `POST`;
+  a token bucket per client address, 16 requests at once, 16 KiB of body and no JSON-RPC batch hold it. Its log lines and metrics
+  hold no address and no query.
 - **The SBOM names the model.** The image carries `model.spdx.json`, written from `model.sums`; the SBOM generator reads it into the
   attestation, and the release tags no image whose attestation lacks the model's package URL or gives the model a CPE syft guessed.
   The document names the model's CPE, so syft guesses none; the pinned syft has no setting for it.
@@ -31,14 +34,17 @@ What to have in your head first:
 | [internal/docssearch/fuse.go](../../internal/docssearch/fuse.go) | `Fuse`: weighted reciprocal rank, k = 60 |
 | [internal/docssearch/search.go](../../internal/docssearch/search.go) | `Open`, `OpenAt` (the read-only pool), `ReadMeta`, `VectorRank`, `Names`, `NameRank`, `Rank` with the weights of Q-AGENT-22 |
 | [internal/docssearch/tools.go](../../internal/docssearch/tools.go) | `SearchDocs` and `ReadPage`: their arguments, bounds, fields and errors; `Snippet` and `Cut` |
+| [internal/docssearch/endpoint.go](../../internal/docssearch/endpoint.go) | `NewEndpoint`: the go-sdk's stateless MCP server of the two tools at `/mcp`, the gate (bucket, slots, body, batch), the errors a caller reads; `Metrics` |
+| [internal/docssearch/limit.go](../../internal/docssearch/limit.go) | `Limits` and their defaults, `ParseTrustedProxies`, `ClientAddress` (R-ARCH-006's rule), `Limiter` (a bucket per address or IPv6 `/64`, bounded) |
+| [internal/docssearch/log.go](../../internal/docssearch/log.go) | the request line: method, path, status, duration, bytes |
 | [internal/docssearch/granite/](../../internal/docssearch/granite/granite.go) | the pinned model: `Pinned`, `Verify`, `Load`, `Embed` (CLS state, L2), `CheckCard`; [spdx.go](../../internal/docssearch/granite/spdx.go): `SPDX`, `PURL` and `CPE`, the model as an SPDX 2.3 document |
 | [tools/model-spdx/](../../tools/model-spdx/main.go) | writes the model's SPDX document in the image build (stage `docs-search-indexer`), dated with the commit's time |
 | [tools/sbom-generator/package.sh](../../tools/sbom-generator/package.sh) | fails when an image's SBOM attestation or SPDX file does not name a package URL, or, with a CPE given, gives that package another CPE; build.yml asserts the model with it |
 | [tools/sbom-generator/model-refs.sh](../../tools/sbom-generator/model-refs.sh) | the model's package URL and CPE from `model.sums`, for the release job, which has no Go; a unit test holds them equal to `PURL` and `CPE` |
-| [cmd/quader-docs-search/](../../cmd/quader-docs-search/main.go) | the modes `index` (the release's index build) and `serve` (the ops listener and the search listener, whose mux is empty until AG-5) |
+| [cmd/quader-docs-search/](../../cmd/quader-docs-search/main.go) | the modes `index` (the release's index build) and `serve` (the search listener with `/mcp`; the ops listener with the probes and `/metrics`) |
 | [deploy/helm/quader/charts/quader-docs-search/](../../deploy/helm/quader/charts/quader-docs-search/values.yaml) | the pod: the search, PostgreSQL as a native sidecar on a copy of the image's data directory, TLS, the network policy; the chart `quader`'s subchart `docsSearch` ([helm-chart.md](helm-chart.md#the-docs-search-chart)) |
 | [hack/docs-search-eval/](../../hack/docs-search-eval/README.md) | the fusion's measurement; with `--check` the nightly's check of the card and the hit@5 floors |
-| [test/integration/docssearch/](../../test/integration/docssearch/docssearch_test.go) | the integration area: a ten-page manual against a throwaway pgvector container |
+| [test/integration/docssearch/](../../test/integration/docssearch/docssearch_test.go) | the integration area: a ten-page manual against a throwaway pgvector container, searched directly and through the go-sdk's client over `/mcp` |
 | [internal/archtest/docssearch.go](../../internal/archtest/docssearch.go) | who may import the search, what the binary may hold, and no native library loader in it |
 | [tools/check-docs-search-pins.sh](../../tools/check-docs-search-pins.sh) | one hugot, GoMLX and model revision in the product and the measurement (`make versions-check`) |
 
@@ -93,14 +99,36 @@ sequenceDiagram
 | `make chart-lint`, `make chart-test` | the chart's value sets and its render cases (`TestR_AGENT_019_*`, about 0.4 s of the chart tests) |
 | `QUADER_DOCS_SEARCH_MODEL=<dir> GOEXPERIMENT=simd go test -tags NODOWNLOAD -run TheModelRunsAsItsCardSays ./internal/docssearch/granite/` | the real model against its card, where its files are at hand |
 
-Run the two images together locally (`--plain-http` is for a local run only):
+Run the two images together locally (`--plain-http` is for a local run only) and call a tool:
 
 ```sh
 docker volume create dss-sock                                                                 # example
-docker run -d --name dss-pg -v dss-sock:/var/run/postgresql guidedtraffic/quader-docs-search-postgres:dev
-docker run -d --name dss -v dss-sock:/var/run/postgresql -p 127.0.0.1:8081:8081 guidedtraffic/quader-docs-search:dev serve --plain-http
+docker run -d --name dss-pg -v dss-sock:/run/postgresql guidedtraffic/quader-docs-search-postgres:dev
+docker run -d --name dss -v dss-sock:/run/postgresql -p 127.0.0.1:8081:8081 -p 127.0.0.1:8443:8443 \
+  guidedtraffic/quader-docs-search:dev serve --plain-http
 curl -s http://127.0.0.1:8081/readyz
+curl -s http://127.0.0.1:8443/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_docs","arguments":{"query":"bastion","limit":1}}}'
 ```
+
+## The public endpoint
+
+`serve`'s flags of the endpoint ([serve.go](../../cmd/quader-docs-search/serve.go)); the bounds and their order are on
+[security/agent.md](../security/agent.md#the-public-endpoint).
+
+| Flag | Default | What it bounds |
+|---|---|---|
+| `--trusted-proxies` | empty | the edge's addresses or CIDRs, whose `X-Forwarded-For` names the client; empty keys every request by its TCP peer |
+| `--rate`, `--burst` | `0.5`, `20` | the requests a client address earns a second, and makes at once |
+| `--max-clients` | `100000` | the buckets held in memory |
+| `--max-concurrent` | `16` | the requests served at once |
+
+The chart `quader-docs-search` passes them from `search.trustedProxies` and `search.limits`. `serve`'s `--database` defaults to the
+reader role over the socket in `/run/postgresql`, where the chart's pod mounts it.
+
+A tool's error a caller made (`ErrInvalidArgument`, `ErrUnknownPage`) reaches the caller with its message; any other is logged with
+its error and answered "the search failed". The counters `quader_docs_search_requests_total{tool,outcome}` and
+`quader_docs_search_refused_total{reason}` are on the ops listener's `/metrics`.
 
 ## The cost of the index build
 
@@ -156,9 +184,3 @@ Measured once on a single-node kind cluster (Kubernetes 1.37, arm64, the images 
 `make docs-search-index`): the pod was ready 11 s after the install; `docs-search` held 928 MiB of working set at rest, `postgres`
 30 MiB; a pod with the api labels reached `:8443` over TLS verified with the issuer's CA, and a pod without them, and the ops port from
 any pod, timed out under kindnet's network policy.
-
-## What is left for AG-5
-
-**AG-5** registers `/mcp` in `routes` of [serve.go](../../cmd/quader-docs-search/serve.go) and calls `Index.SearchDocs` and
-`Index.ReadPage`, whose argument types carry the JSON schema tags. Until then the search's listener answers 404 to every path, the
-address the chart `quader` sets included.
