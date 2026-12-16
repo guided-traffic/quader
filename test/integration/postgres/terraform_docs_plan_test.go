@@ -13,9 +13,9 @@ import (
 // TestR_TF_024_TheDocumentationStatementsReadTheirIndexes holds two statements of the Terraform providers' documentation sets
 // (formats/terraform.md R-TF-023, R-TF-024) to what they read, on 1,000 seeded pages of about 100 bytes: the search by a resource's name
 // (TerraformDocFind, Q-TF-82) reads the pages through the partial index tf_doc_pages_names (00272), as a custom and as a generic plan,
-// and finds a remote's provider (<hostname>/<namespace>/<type>) as a published one; the task describe's selection
-// (TerraformDocSetsToResume, Q-TF-116) names the registry sets in part whose version is live, whose fetch is not queued or running and
-// whose take-ups are not spent, and no other. The statements are read from the query files, so the test follows them.
+// finds a remote's provider (<hostname>/<namespace>/<type>) as a published one and answers the versions stored last first (Q-API-569);
+// the task describe's selection (TerraformDocSetsToResume, Q-TF-116) names the registry sets in part whose version is live, whose fetch
+// is not queued or running and whose take-ups are not spent, and no other. The statements are read from the query files, so the test follows them.
 func TestR_TF_024_TheDocumentationStatementsReadTheirIndexes(t *testing.T) {
 	st := getStack(t)
 	ensureRuntimeRole(t, st)
@@ -142,6 +142,20 @@ func TestR_TF_024_TheDocumentationStatementsReadTheirIndexes(t *testing.T) {
 		}
 		if got := ids64(t, find, []string{"acme_" + slug, slug}, "acme_"+slug, repos, 11); len(got) != 0 {
 			t.Errorf("the namespace as the type found %v, want nothing", got)
+		}
+	})
+	t.Run("R-API-062 the search by a resource's name answers the versions stored last, so the suggestions offer the newest", func(t *testing.T) {
+		// Q-API-569: rung D takes at most as many versions as it asks for; two more versions of hashicorp/aws hold the page, and a bound
+		// of two answers those two, the newest first, not 6.0.0.
+		var newer []int64
+		for _, v := range []string{"6.1.0", "6.2.0"} {
+			id := version(local, "hashicorp/aws", v, "publish", 1, 1)
+			mustExec(t, admin, `INSERT INTO tf_doc_pages (repo_id, name, version, kind, slug, title, body) VALUES ($1, 'hashicorp/aws', $2,
+				'resources', 's3_bucket', 'aws_s3_bucket', 'x')`, local, v)
+			newer = append(newer, id)
+		}
+		if got := ids64(t, find, []string{"aws_s3_bucket", "s3_bucket"}, "aws_s3_bucket", repos, 2); !slices.Equal(got, []int64{newer[1], newer[0]}) {
+			t.Errorf("aws_s3_bucket with the bound 2 found %v, want [%d %d] (6.0.0 is %d)", got, newer[1], newer[0], aws)
 		}
 	})
 

@@ -49,12 +49,13 @@ func (m *MemStore) NoteWiki(repo string, id formats.VersionID, text string) {
 	m.wiki = append(m.wiki, wikiNote{repo: repo, id: id, text: text})
 }
 
-// FindWiki implements Store: everyRepo reads every repository's notes, which only the defect WikiFindsAnyRepository asks for.
+// FindWiki implements Store: the notes noted last first (Q-API-569); everyRepo reads every repository's notes, which only the defect
+// WikiFindsAnyRepository asks for.
 func (m *MemStore) FindWiki(repos []string, everyRepo bool, text string, limit int) []formats.VersionID {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []formats.VersionID
-	for _, n := range m.wiki {
+	for _, n := range slices.Backward(m.wiki) {
 		if len(out) < limit && (everyRepo || slices.Contains(repos, n.repo)) && strings.Contains(strings.ToLower(n.text), strings.ToLower(text)) {
 			out = append(out, n.id)
 		}

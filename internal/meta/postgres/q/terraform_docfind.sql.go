@@ -25,7 +25,7 @@ SELECT DISTINCT pv.id
   JOIN package_versions pv ON pv.package_id = p.id AND pv.version = d.version COLLATE "default"
  WHERE r.format = 'terraform' AND (rp.key || '/' || r.key) = ANY($1::text[])
    AND pv.trashed_at IS NULL
- ORDER BY pv.id
+ ORDER BY pv.id DESC
  LIMIT $2::int
 `
 
@@ -42,7 +42,8 @@ type TerraformDocFindParams struct {
 // slugs name can end in (name itself and the part after its first underscore, since a provider's type holds none). The pages are read
 // first, through tf_doc_pages_names (00272), in a materialized step: a generic plan otherwise starts at the repositories and reads every
 // page of each for each of its packages (measured, TestR_TF_024_TheDocumentationStatementsReadTheirIndexes). Live versions only, at most
-// max_rows; the caller asks for one more than it accepts and keeps the versions whose wiki the subject may read.
+// max_rows, the ones stored last (the highest id first: the suggestions' rung D offers the newest, api-and-ui.md Q-API-569); the caller
+// asks for one more than it accepts and keeps the versions whose wiki the subject may read.
 func (q *Queries) TerraformDocFind(ctx context.Context, arg TerraformDocFindParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, terraformDocFind,
 		arg.Repos,

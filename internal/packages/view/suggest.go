@@ -350,8 +350,8 @@ func ladderRank(text, name, displayName string) int {
 }
 
 // suggestWiki is rung D (Q-API-569): the formats with a wiki finder name at most SuggestCandidates versions each whose wiki text matches
-// the text, one statement reads their repositories and names, and keep decides each by the wiki of its version. A withheld version is
-// none.
+// the text, the ones they stored last, one statement reads their repositories and names, and keep decides each by the wiki of its
+// version. A withheld version is none.
 func (s *Service) suggestWiki(ctx context.Context, topo Topology, repos, withheld []int64, text string, keep func([]candidate)) error {
 	f := Find{Repos: topo.Texts(repos), Text: text}
 	var found []int64

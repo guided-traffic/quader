@@ -273,7 +273,7 @@ runs `SearchCustomPlans` (each statement planned for its text), statement A `Sea
 `packages_name_fold`) and, while A found no more than `limit` readable packages, statement B `SearchPackagesByWords` (the word prefixes
 on `packages_name_words`, without A's rows), each at most `SuggestCandidates` (200) rows with a live, served version
 ([search.sql](../../internal/meta/postgres/queries/search.sql)). While the statements found no more than `limit`, rung D (`suggestWiki`) asks each
-format's `WikiFinder` for at most `SuggestCandidates` versions whose wiki text holds the text, reads them with `PackageViewVersionsByID` and keeps
+format's `WikiFinder` for at most `SuggestCandidates` versions whose wiki text holds the text, the ones it stored last, reads them with `PackageViewVersionsByID` and keeps
 one only where `ReadScope.MayReadWiki` allows it, rank 5 (Q-API-569). A row of a repository read in part is decided on the package's
 document, `ReadScope.MayRead(repo, name, "")`, and the repository's patterns, `Topology.Admits` (Q-API-275). A package held by several
 repositories is one `Suggestion`, in the first readable repository by qualified name; its rank is computed on the name

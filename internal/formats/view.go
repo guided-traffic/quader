@@ -278,8 +278,9 @@ type ViewRanker interface {
 
 // ViewWikiFinder is the optional hook of a format whose package search finds a version by its wiki text (api-and-ui.md R-API-029,
 // authorization.md R-AUTHZ-034): FindWiki returns the ids of at most limit+1 versions in the repositories (by key) whose wiki content
-// matches f.Text, as the format decides what of it a text matches (a Terraform provider version: a resource's or a data source's name of
-// its documentation, formats/terraform.md Q-TF-82). Like Find it does not know what a caller may read: the core keeps an id only while
+// matches f.Text, the ones it stored last (the highest id first: the suggestions offer the newest, Q-API-569), as the format decides
+// what of it a text matches (a Terraform provider version: a resource's or a data source's name of its documentation, formats/terraform.md
+// Q-TF-82). Like Find it does not know what a caller may read: the core keeps an id only while
 // the caller may read the wiki of that version in the repository whose row it is, so a version whose wiki the caller may not read is
 // never found by its wiki text. [CapabilitiesOf] finds it; a format without it is never asked.
 type ViewWikiFinder interface {

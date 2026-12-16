@@ -78,6 +78,7 @@ func (m *memStore) DocFind(_ context.Context, repos []string, name string, slugs
 		}
 	}
 	slices.Sort(out)
+	slices.Reverse(out) // the versions stored last first, as the statement answers them (Q-API-569)
 	return out[:min(len(out), limit)], nil
 }
 

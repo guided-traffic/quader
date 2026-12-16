@@ -180,8 +180,8 @@ type Ranker interface {
 }
 
 // WikiFinder is the optional part of an [Adapter] that finds versions by their wiki text (formats.ViewWikiFinder, R-API-029,
-// R-AUTHZ-034): FindWiki returns the ids of at most limit+1 versions whose wiki content matches f.Text, none for a format without the
-// hook. The view keeps an id only while the caller may read the wiki of that version (Scope.MayReadWiki) and ranks it [WikiRank].
+// R-AUTHZ-034): FindWiki returns the ids of at most limit+1 versions whose wiki content matches f.Text, the ones stored last, none for
+// a format without the hook. The view keeps an id only while the caller may read the wiki of that version (Scope.MayReadWiki) and ranks it [WikiRank].
 type WikiFinder interface {
 	FindWiki(ctx context.Context, f Find, limit int) ([]int64, error)
 }

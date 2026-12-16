@@ -23899,9 +23899,12 @@ objects. Built: `suggestWiki` of [suggest.go](../../internal/packages/view/sugge
 | (a) Rung D after statements A to C while they leave room: at most 200 versions per format with the hook, one lookup, each kept while `MayReadWiki` says yes, rank 5 (chosen) | The list's rule of Q-API-568 in the suggestions | The field finds what the list finds, for the same caller | One statement more per format with the hook when the names leave room |
 | (b) No wiki match in the suggestions | Names only | No statement more | `aws_s3_bucket` typed in the field suggests nothing, and the list finds the provider |
 
-**Choice:** (a). A suggestion shows its package and nothing of the wiki; the 200 versions are the oldest the format found, so a package
-whose 200 oldest matching versions the caller may not read the wiki of is not suggested and the list still finds it.
-**Applied in the spec:** R-API-062, R-API-064.
+**Choice:** (a). A suggestion shows its package and nothing of the wiki; the 200 versions are the ones the format stored last, so a
+package whose matching versions are all older than those 200 is not suggested and the list still finds it.
+**Applied in the spec:** R-API-062, R-API-064. *Amended on 2026-12-16 by the development agent* (package LO-54): the hook
+answers the versions it stored last (`formats.ViewWikiFinder`, `TerraformDocFind` orders by the version's id, highest first); before, it
+answered the first it stored, so a package's new versions went unsuggested behind 200 old ones of another. Test: the subtest `R-API-062 the search by a resource's name answers the versions stored
+last …` of `TestR_TF_024_TheDocumentationStatementsReadTheirIndexes` (integration `postgres`, 0.02 s, two versions of one page each).
 
 ### Q-API-570 · The description search is held to the artifacts on the in-memory port and on the statement
 
