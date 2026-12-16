@@ -90,7 +90,10 @@ func (s stack) admin(t testing.TB, database string) *pgx.Conn {
 
 // env is one test's database and Valkey keyspace.
 type env struct {
-	t     *testing.T
+	t *testing.T
+	// owner is the test that made the env. A replica lives as long as the env: its stop is registered on owner, also when a
+	// subtest's view starts it, so that a later subtest still finds its row (Cleanup may be called from any goroutine).
+	owner *testing.T
 	st    stack
 	db    string
 	cfg   config.Database
@@ -146,7 +149,7 @@ func newEnv(t *testing.T) *env {
 	if testenv.PgPooled(t) {
 		cfg = testenv.ThroughPgBouncer(t, cfg, st.user, maint)
 	}
-	return &env{t: t, st: st, db: name, cfg: cfg, admin: st.admin(t, name), ks: randHex(8), vcfg: valkeyConfig(t)}
+	return &env{t: t, owner: t, st: st, db: name, cfg: cfg, admin: st.admin(t, name), ks: randHex(8), vcfg: valkeyConfig(t)}
 }
 
 func writeFile(t *testing.T, name, content string) string {
@@ -305,7 +308,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	if err != nil {
 		t.Fatalf("Open(%s, %s): %v", name, o.role, err)
 	}
-	t.Cleanup(func() { r.stop() })
+	e.owner.Cleanup(func() { r.stop() })
 
 	switch o.valkey {
 	case vkLive, vkDead:

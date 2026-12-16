@@ -16942,9 +16942,12 @@ measurements.
 `stack.Replica.For`, `stack.Cluster.For`, `ollamaclient.Client.For`); an area's own type has `at(t *testing.T)`, a copy with the test
 rebound and the views of the helpers it holds. What the views share and a helper changes (a counter of scratch repositories or blob
 names, a round-robin turn, the tokens and answers a cleanup reads, a stub's switches) sits behind a pointer, so a view's change is the
-parent's. A helper is parent-bound when its method reads a field of type `testing.TB`, `*testing.T` or `*testing.B` through its
-receiver or calls such a method through it; a call is named when its receiver starts at a variable declared outside the subtest's
-function, through selections and method results. The harness's TLS client configuration is built when the stack is made, so a
+parent's. A view of nil is nil. What a view's helper starts ends with the subtest, as what `st.For(t).Start(t)` starts does; an env
+whose helpers add what they start to state the views share (the replicas of the area `login`), or whose later subtests read what an
+earlier one started (a replica's row in the area `coordination`), registers that stop on `owner`, the test that made the env, which
+`Cleanup` allows from a subtest's goroutine. A helper is parent-bound when its method reads a field of type `testing.TB`,
+`*testing.T` or `*testing.B` through its receiver or calls such a method through it; a call is named when its receiver starts at a
+variable declared outside the subtest's function, through selections and method results. The harness's TLS client configuration is built when the stack is made, so a
 request reads no test at all (`Stack.client`).
 **Rationale:** the line at the top of a subtest is the whole cost for the test's author, and the check makes it the rule for the next
 one.

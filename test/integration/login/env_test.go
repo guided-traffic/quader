@@ -76,7 +76,10 @@ type env struct {
 
 // envState is what every view of an env shares: the installation, its identity provider, its replicas and what they served.
 type envState struct {
-	cfg config.Database
+	// owner is the test that made the env. A replica lives as long as the env: its stop is registered on owner, also when a
+	// subtest's view adds it, so that a later subtest still reaches it through replicas (Cleanup may be called from any goroutine).
+	owner *testing.T
+	cfg   config.Database
 	// direct is cfg without the pooler, which `quader migrate` needs (removed_provider_test.go).
 	direct config.Database
 	admin  *pgx.Conn
@@ -156,7 +159,7 @@ func newEnv(t *testing.T) *env {
 	if testenv.PgPooled(t) {
 		cfg = testenv.ThroughPgBouncer(t, cfg, user, maint)
 	}
-	e := &env{t: t, envState: &envState{cfg: cfg, direct: direct, admin: connect(t, name), ca: tlstest.NewCA(t, "login-it"), audit: &spy{}}}
+	e := &env{t: t, envState: &envState{owner: t, cfg: cfg, direct: direct, admin: connect(t, name), ca: tlstest.NewCA(t, "login-it"), audit: &spy{}}}
 	e.caPEM = e.ca.WriteCA(t, dir, "ca.crt")
 	e.secretFile = filepath.Join(dir, "client-secret")
 	writeFile(t, e.secretFile, "s3cret-one\n")
@@ -381,7 +384,7 @@ func (e *env) newReplica(name string, auth config.Auth, wait bool) *replica {
 			w.WriteHeader(http.StatusCreated)
 		})
 	}
-	t.Cleanup(func() {
+	e.owner.Cleanup(func() {
 		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		_ = svc.Stop(sctx)
