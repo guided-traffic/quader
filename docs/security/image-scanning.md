@@ -454,7 +454,7 @@ Component: the release image ([ADR-373](../decisions.md#adr-373--syft-and-grype-
 Subject: every pod of every role. Live since 2026-12-11. `/usr/local/bin/quader-grype`, about 80 MB of Syft's and Grype's libraries for
 linux/arm64, is in the image of `api`, `packages` and `worker` too, which never run it; only the scanner of the kind `grype` and its loader
 start it. A vulnerability in its dependencies is a finding of the container scan of the release image and of `make vuln`
-([H-3314](vulnerability-scanning.md#h-3314--grypes-analyser-carries-an-ar-reader-with-two-advisories-that-have-no-fix)), and is
+([H-3314](vulnerability-scanning.md#h-3314--grypes-analyser-carries-an-ar-reader-with-an-advisory-that-has-no-fix)), and is
 reachable only by a process that starts the program. What makes it real: an attacker with code execution in another pod, who finds one
 more program to start.
 

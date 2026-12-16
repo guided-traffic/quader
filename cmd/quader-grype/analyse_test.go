@@ -22,7 +22,7 @@ import (
 
 // craftedDeb is a Debian package archive of 196 bytes whose member control.tar.gz declares the size -1: the first read of the member
 // slices its buffer to [:-1] in github.com/blakesmith/ar (GO-2026-6905), and a size of -60 would seek the reader back onto its own header
-// (GO-2026-7043). Neither advisory has a fix (H-3314).
+// (filed as GO-2026-7043, withdrawn as a duplicate of GO-2026-6905). The advisory has no fix (H-3314).
 func craftedDeb() []byte {
 	header := func(name, size string) string {
 		return fmt.Sprintf("%-16s%-12s%-6s%-6s%-8s%-10s`\n", name, "0", "0", "0", "100644", size)

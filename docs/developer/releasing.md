@@ -379,8 +379,8 @@ analyser as a command for one scan and never as a server, and the finding stays 
 | a listed advisory no longer called | yes | fails: remove the entry |
 
 An entry names one advisory, the `H-<n>` of the security page that describes it (the heading must exist) and why it is accepted; an
-output without govulncheck's configuration message is refused, so an empty file does not pass. Today: GO-2026-6905 and GO-2026-7043 of
-`github.com/blakesmith/ar` ([H-3314](../security/vulnerability-scanning.md#h-3314--grypes-analyser-carries-an-ar-reader-with-two-advisories-that-have-no-fix)).
+output without govulncheck's configuration message is refused, so an empty file does not pass. Today: GO-2026-6905 of
+`github.com/blakesmith/ar` (its duplicate GO-2026-7043 was withdrawn on 2026-12-11 and its entry removed; [H-3314](../security/vulnerability-scanning.md#h-3314--grypes-analyser-carries-an-ar-reader-with-an-advisory-that-has-no-fix)).
 Measured on the development machine: the second run adds about 48 s with the modules present; the job first restores or downloads the
 module's own `go.sum` (about 290 modules, 440 MiB of archives).
 

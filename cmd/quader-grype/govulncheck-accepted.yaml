@@ -10,8 +10,4 @@ accepted:
   - id: GO-2026-6905
     gap: H-3314
     page: docs/security/vulnerability-scanning.md
-    statement: A panic on a negative member size in Reader.Read; no fix exists, and no analysis of an image reads a .deb archive.
-  - id: GO-2026-7043
-    gap: H-3314
-    page: docs/security/vulnerability-scanning.md
-    statement: A loop on a negative member size in Reader.Next over a seekable reader; no fix exists, and no analysis of an image reads a .deb archive.
+    statement: A negative member size panics Reader.Read and loops Reader.Next; no fix exists, and no analysis of an image reads a .deb archive.
