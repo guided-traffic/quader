@@ -42,6 +42,7 @@ func TestR_ANS_021_APassOfTheCollectionIndexStoresTheCollectionsThePatternsSelec
 	r.waitPass(t0, "full", "complete", passWithin)
 
 	t.Run("R-ANS-021 every version of every acme collection is stored, nothing of another", func(t *testing.T) {
+		r := r.at(t)
 		// acme.base 2, acme.tools 4 (a pre-release among them), acme.signed 1.
 		if n := r.ansibleArchives(); n != 7 {
 			t.Errorf("%d archives stored, want 7", n)
@@ -63,6 +64,7 @@ func TestR_ANS_021_APassOfTheCollectionIndexStoresTheCollectionsThePatternsSelec
 	})
 
 	t.Run("R-ANS-040 the pass queues the documentation fetch of every version it keeps, one job each", func(t *testing.T) {
+		r := r.at(t)
 		// ansible.fetchDocumentation is on by default; the fill of each version document the pass reads queues the job (R-ANS-042).
 		if n := r.st.Number(`SELECT count(DISTINCT dedup_key) FROM job WHERE kind = 'ansible-docs-fill' AND dedup_key LIKE 'ansible-docs:' || $1::bigint::text || ':%'`, r.repoN); n != 7 {
 			t.Errorf("%d documentation fetches queued for the 7 versions the pass kept", n)
@@ -77,6 +79,7 @@ func TestR_ANS_021_APassOfTheCollectionIndexStoresTheCollectionsThePatternsSelec
 	})
 
 	t.Run("R-ANS-021 an install afterwards makes no request to the stub, the collection document first", func(t *testing.T) {
+		r := r.at(t)
 		// The upstream is cut: every request it still got would be answered 503, so a document the mirror did not keep fails the install.
 		if err := stub.SetMode(ansiblestub.Mode{Down: ansiblestub.DownUnavailable}); err != nil {
 			t.Fatal(err)
@@ -179,6 +182,7 @@ func TestR_ANS_019_AMirrorOfAHubListsItsIndexWithTheExchangedToken(t *testing.T)
 	r.waitPass(t0, "full", "complete", passWithin)
 
 	t.Run("R-ANS-019 the pass lists by the index and stores the collections the patterns select", func(t *testing.T) {
+		r := r.at(t)
 		if st := r.summary(); st["method"] != "listing" || st["itemsStored"] != float64(7) {
 			t.Errorf("summary %v", st)
 		}

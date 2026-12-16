@@ -65,6 +65,13 @@ type rulesEnv struct {
 	tok map[string]string
 }
 
+// at is the rulesEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *rulesEnv) at(t *testing.T) *rulesEnv {
+	c := *r
+	c.st = r.st.For(t)
+	return &c
+}
+
 const (
 	rulesRemote = "web/npm-remote"
 	rulesLocal  = "web/npm-local"
@@ -180,6 +187,7 @@ func TestR_CUR_006_TheRulesAreWrittenCheckedAndPropagated(t *testing.T) {
 	var id string
 
 	t.Run("R-CUR-006 a block is created, journaled and refuses on the second replica", func(t *testing.T) {
+		e := e.at(t)
 		ans := post(map[string]any{"kind": "package", "name": "left-pad", "effect": "block", "note": "under review"})
 		if ans.Status != http.StatusCreated {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
@@ -200,6 +208,7 @@ func TestR_CUR_006_TheRulesAreWrittenCheckedAndPropagated(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-006 the subject's second write replaces its effect: 200, the same rule, no narrowing", func(t *testing.T) {
+		e := e.at(t)
 		ans := post(map[string]any{"kind": "package", "name": "left-pad", "effect": "allow"})
 		if ans.Status != http.StatusOK || ans.JSON(t)["id"] != id {
 			t.Fatalf("%d %s, want 200 with the rule %s", ans.Status, ans.Body, id)
@@ -214,6 +223,7 @@ func TestR_CUR_006_TheRulesAreWrittenCheckedAndPropagated(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-006 the removal answers 204 and the mode decides again", func(t *testing.T) {
+		e := e.at(t)
 		if ans := e.st.Do(a, http.MethodDelete, rulesPath(rulesRemote)+"/"+id, admin, nil); ans.Status != http.StatusNoContent {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
@@ -227,6 +237,7 @@ func TestR_CUR_006_TheRulesAreWrittenCheckedAndPropagated(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-006 422 for a name npm refuses, a range and a 101st section; 400 on a local repository", func(t *testing.T) {
+		e := e.at(t)
 		for body, code := range map[string]string{
 			`{"kind":"package","name":"@acme","effect":"block"}`:                       errs.CodeInvalidName, // a scope without a name
 			`{"kind":"version","name":"left-pad","version":"^1.0.0","effect":"block"}`: errs.CodeInvalidVersion,

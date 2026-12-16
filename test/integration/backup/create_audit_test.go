@@ -5,6 +5,7 @@ package backup
 import (
 	"context"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -131,7 +132,7 @@ func TestR_BAK_015_DefaultPrivilegesReachTablesTheMigrationLoginCreatesLater(t *
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = maint.Exec(context.Background(), `DROP DATABASE IF EXISTS `+name+` WITH (FORCE)`) })
-	in := &install{t: t, dbName: name}
+	in := &install{pods: new(atomic.Int32), t: t, dbName: name}
 	cfg := pgConfig(t, t.TempDir(), name)
 	dir := t.TempDir()
 	cfg.UsernameFile, cfg.PasswordFile = secretFile(t, dir, "u", owner), secretFile(t, dir, "p", "pw")

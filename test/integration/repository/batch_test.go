@@ -71,6 +71,7 @@ func TestR_REPO_014_BatchOperations(t *testing.T) {
 	})
 
 	t.Run("R-REPO-014 a batch-update entry without ifMatch fails the batch with 428 naming it; with * it goes through", func(t *testing.T) {
+		e := e.at(t)
 		update := func(second repository.Precondition) error {
 			return r.db.InTx(ctx, func(tx meta.Tx) error {
 				_, err := r.svc.BatchUpdateTx(ctx, tx, caller, "it", []repository.BatchUpdate{

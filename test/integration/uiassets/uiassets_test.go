@@ -156,6 +156,7 @@ func TestR_HA_020_SharedUIAssets(t *testing.T) {
 	})
 
 	t.Run("R-HA-020 a file both releases have is served by each from its own build", func(t *testing.T) {
+		st := st.For(t)
 		for _, l := range []string{"en", "de"} {
 			wantFile(t, st, ra, l, "chunk-TRANSLAT.js", a.file(t, l, "chunk-TRANSLAT.js"))
 			wantFile(t, st, rb, l, "chunk-TRANSLAT.js", b.file(t, l, "chunk-TRANSLAT.js"))
@@ -172,6 +173,7 @@ func TestR_HA_020_SharedUIAssets(t *testing.T) {
 	})
 
 	t.Run("R-HA-020 the documentation's search index is in the store once a replica rendered its site", func(t *testing.T) {
+		st := st.For(t)
 		// The index is rendered with the site, on its first request (Q-OPS-157), so it cannot be part of the publish at start-up.
 		tok := st.Token(st.User("docs-reader"), scope.Default())
 		page := st.Do(ra, "GET", "/docs/", tok, nil)
@@ -203,6 +205,7 @@ func TestR_HA_020_SharedUIAssets(t *testing.T) {
 	})
 
 	t.Run("R-HA-020 an unhashed path is never served from the store and never put there", func(t *testing.T) {
+		st := st.For(t)
 		// the favicon is each replica's own; A's unhashed notes.txt is not on B
 		wantFile(t, st, rb, "en", "favicon.ico", []byte("favicon of B"))
 		wantFile(t, st, ra, "en", "favicon.ico", []byte("favicon of A"))
@@ -240,6 +243,7 @@ func TestR_HA_020_SharedUIAssets(t *testing.T) {
 	})
 
 	t.Run("R-HA-020 a replica that starts again renews its rows and puts back the ones that are gone", func(t *testing.T) {
+		st := st.For(t)
 		// a restore leaves the table empty (export class transient): the next start of a replica of B publishes B again
 		st.Exec(`DELETE FROM ui_assets WHERE path LIKE '%BBBBBBBB%'`)
 		st.Exec(`UPDATE ui_assets SET seen_at = now() - interval '2 hours' WHERE path LIKE '%bB_b-BB1%'`)
@@ -256,6 +260,7 @@ func TestR_HA_020_SharedUIAssets(t *testing.T) {
 	})
 
 	t.Run("R-HA-020 R-STOR-013 a file whose blob a read marked damaged is committed again by a replica of its build, which repairs it", func(t *testing.T) {
+		st := st.For(t)
 		const blobOfMain = `(SELECT blob_sha256 FROM ui_assets WHERE locale = 'en' AND path = 'main-AAAAAAAA.js')`
 		st.Exec(`UPDATE blobs SET content_status = 'missing' WHERE sha256 = ` + blobOfMain)
 		st.Start(t, testenv.ReplicaOptions{Name: "ui-a2", Role: "api", UI: a.tree})
@@ -279,6 +284,7 @@ func TestR_HA_020_SharedUIAssets(t *testing.T) {
 	}
 
 	t.Run("R-HA-020 a name two builds fill with other bytes: renewed only by the build whose bytes it holds, replaced when they went stale", func(t *testing.T) {
+		st := st.For(t)
 		if rowOf("en") != digest(a, "en") {
 			t.Fatalf("the row of en/chunk-TRANSLAT.js holds %s, want A's bytes %s (A published first)", rowOf("en"), digest(a, "en"))
 		}
@@ -304,6 +310,7 @@ func TestR_HA_020_SharedUIAssets(t *testing.T) {
 	})
 
 	t.Run("R-HA-020 R-STOR-013 a row whose blob is damaged takes the bytes of a build that has the name, whoever published it first", func(t *testing.T) {
+		st := st.For(t)
 		if rowOf("de") != digest(a, "de") {
 			t.Fatalf("the row of de/chunk-TRANSLAT.js holds %s, want A's bytes", rowOf("de"))
 		}
@@ -325,6 +332,7 @@ func TestR_HA_020_SharedUIAssets(t *testing.T) {
 	})
 
 	t.Run("R-HA-020 a file no replica renewed within the retention is pruned and its blob queued for collection", func(t *testing.T) {
+		st := st.For(t)
 		st.Exec(`UPDATE ui_assets SET seen_at = now() - interval '8 days' WHERE path LIKE '%lazyA000%'`)
 		digests := st.Number(`SELECT count(DISTINCT blob_sha256) FROM ui_assets WHERE path LIKE '%lazyA000%'`)
 		// any replica's start-up cycle prunes; A's own replica renews at its start and then hourly, so a replica of a third
@@ -383,6 +391,7 @@ func TestR_HA_020_SharedUIAssetsWithoutTheObjectStore(t *testing.T) {
 
 	proxy.setDown(false)
 	t.Run("R-HA-020 the object store back: the other release's file serves again", func(t *testing.T) {
+		st := st.For(t)
 		testenv.WaitFor(t, "the polyfills of A on C", 90*time.Second, func() bool {
 			res := st.Do(rc, "GET", "/ui/en/polyfills-AAAAAAAA.js", "", nil)
 			return res.Status == 200 && bytes.Equal(res.Body, a.file(t, "en", "polyfills-AAAAAAAA.js"))

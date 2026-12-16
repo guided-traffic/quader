@@ -120,6 +120,7 @@ func (e *env) ansibleRow(a *ansibleSource) importRow {
 // preflight that refuses a repository of another format.
 func (e *env) ansibleCases(t *testing.T, a *ansibleSource) {
 	t.Run("R-ANS-027 a search copies every collection it finds and the dry run writes nothing", func(t *testing.T) {
+		e := e.at(t)
 		search := "other."
 		o := e.ansibleOptions(a, e.writer)
 		o.Search = &search

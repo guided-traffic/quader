@@ -100,6 +100,7 @@ func TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob(t *testing.T) {
 	})
 
 	t.Run("the run of the waiting job does not start while an enqueue that coalesced into it is open", func(t *testing.T) {
+		e := e.at(t)
 		first, err := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.share", DedupKey: "share:2", Delay: time.Second})
 		if err != nil || !first.Created {
 			t.Fatalf("first: %+v, %v", first, err)
@@ -135,6 +136,7 @@ func TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob(t *testing.T) {
 	})
 
 	t.Run("the waiting job runs while enqueues keep sharing it, after those that shared it before the claim committed", func(t *testing.T) {
+		e := e.at(t)
 		spec := jobs.EnqueueSpec{Kind: "it.share", DedupKey: "share:3", Delay: time.Second}
 		first, err := web.enqueueTx(ctx, spec)
 		if err != nil || !first.Created {

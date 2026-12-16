@@ -78,6 +78,7 @@ func TestR_BAK_029_DerivedState(t *testing.T) {
 	}
 
 	t.Run("R-BAK-022 jobs and keyspace", func(t *testing.T) {
+		dst := dst.at(t)
 		row := func(kind string) string {
 			return dst.stack.Text(`SELECT state::text || '/' || attempt || '/' || (locked_by IS NULL) FROM job WHERE kind = $1`, kind)
 		}

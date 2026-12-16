@@ -17,6 +17,7 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 	f := newFixture(t)
 
 	t.Run("R-REPO-066 a fresh database ends with every preset off and internal and the two system repositories", func(t *testing.T) {
+		f := f.at(t)
 		presets, all := declared()
 		n := f.e.Number(`SELECT count(*) FROM repositories r JOIN project p ON p.id = r.project_id JOIN upstream_repository u ON u.repository_id = r.id
 		                 WHERE p.key = 'upstream'`)
@@ -42,6 +43,7 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-070 scanner-trivy holds the image scanning's database and nothing else", func(t *testing.T) {
+		f := f.at(t)
 		if scope, ok := f.trivyScope("scanner-trivy"); !ok {
 			t.Errorf("scanner-trivy delivers %s, want onlyAllowed with the product's rule for aquasec/trivy-db alone", scope)
 		}
@@ -55,6 +57,7 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-075 clamav is a local repository of the format clamav, private, its clients off", func(t *testing.T) {
+		f := f.at(t)
 		row := f.e.Text(`SELECT r.class || '/' || r.format || '/' || r.visibility_artifacts || '/' || r.visibility_wiki || '/' || u.kind || '/' || u.clients_enabled
 		                 FROM repositories r JOIN upstream_repository u ON u.repository_id = r.id WHERE r.id = $1`, f.id("clamav"))
 		if row != "local/clamav/private/private/system/false" {
@@ -66,6 +69,7 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-062 the Debian and Ubuntu presets carry their archive keys", func(t *testing.T) {
+		f := f.at(t)
 		if fps := f.config("debian", "{deb,upstreamKeyList}"); !strings.Contains(fps, "04B54C3CDCA79751B16BC6B5225629DF75B188BD") {
 			t.Errorf("debian keys %s", fps)
 		}
@@ -80,6 +84,7 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-067 a second run against the same catalog writes nothing and records nothing", func(t *testing.T) {
+		f := f.at(t)
 		before := f.e.Number("SELECT count(*) FROM audit_event WHERE repository LIKE 'upstream/%'")
 		versions := f.e.Number("SELECT sum(config_version) FROM repositories r JOIN upstream_repository u ON u.repository_id = r.id")
 		if err := reconcile(t, f.e, nil); err != nil {
@@ -101,6 +106,7 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 	f.e.Exec("UPDATE upstream_repository SET address_overridden = true WHERE repository_id = $1", f.id("quay"))
 
 	t.Run("R-REPO-067 step 2 the product's address follows the catalog; the account stays while its host stays", func(t *testing.T) {
+		f := f.at(t)
 		cat := catalogWith(t, func(_ catalog.ID, ps []catalog.UpstreamPreset) []catalog.UpstreamPreset {
 			for i := range ps {
 				switch ps[i].ID {
@@ -130,6 +136,7 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 	})
 	t.Run("step 2 an account goes when the product moves its host", func(t *testing.T) {
+		f := f.at(t)
 		cat := catalogWith(t, func(_ catalog.ID, ps []catalog.UpstreamPreset) []catalog.UpstreamPreset {
 			for i := range ps {
 				if ps[i].ID == "npmjs" {
@@ -151,6 +158,7 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-067 step 3 the override flag goes once the product's address caught up with the administrator's", func(t *testing.T) {
+		f := f.at(t)
 		cat := catalogWith(t, func(_ catalog.ID, ps []catalog.UpstreamPreset) []catalog.UpstreamPreset {
 			for i := range ps {
 				if ps[i].ID == "quay" {
@@ -169,6 +177,7 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 
 	f.listVirtual("web", "galaxy-all", "ansible", "galaxy")
 	t.Run("step 5 a preset the catalog no longer declares is retired and keeps its rows", func(t *testing.T) {
+		f := f.at(t)
 		cat := catalogWith(t, func(id catalog.ID, ps []catalog.UpstreamPreset) []catalog.UpstreamPreset {
 			if id == "ansible" {
 				return nil
@@ -195,6 +204,7 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-067 step 4 a retired preset declared again is no longer retired and stays off", func(t *testing.T) {
+		f := f.at(t)
 		if err := reconcile(t, f.e, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -204,6 +214,7 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-067 step 6 a declared key of another format fails the run and changes nothing", func(t *testing.T) {
+		f := f.at(t)
 		cat := catalogWith(t, func(id catalog.ID, ps []catalog.UpstreamPreset) []catalog.UpstreamPreset {
 			switch id {
 			case "npm":
@@ -223,6 +234,7 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-067 step 5 a system repository the catalog no longer declares is removed, not kept as a tombstone", func(t *testing.T) {
+		f := f.at(t)
 		// The owner's development database: upstream/scanner-clamav of a release that is gone, retired and purged by an earlier run.
 		f.e.Exec(`WITH r AS (
 				INSERT INTO repositories (key, class, format, config, project_id, visibility_artifacts, visibility_wiki)

@@ -84,6 +84,13 @@ type env struct {
 	admin *pgx.Conn
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	return &c
+}
+
 // newEnv creates a database quader_repo_<random>, migrates it and drops it when the
 // test ends.
 func newEnv(t *testing.T) *env {
@@ -235,7 +242,14 @@ type replica struct {
 	rec     *recorder
 	queue   *jobs.Queue
 	worker  *jobs.Worker
-	stopped sync.Once
+	stopped *sync.Once
+}
+
+// at is the replica as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *replica) at(t *testing.T) *replica {
+	c := *r
+	c.t = t
+	return &c
 }
 
 func (e *env) newReplica(name string, o replicaOpts) *replica {
@@ -254,7 +268,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 		LeaseRetryInterval: 500 * time.Millisecond, EpochPollInterval: o.poll, EpochMaxStaleness: 20 * time.Second,
 		ChangeRetention: time.Hour, SignalCoalesceWindow: 20 * time.Millisecond,
 	}
-	r := &replica{t: t, name: name, reg: prometheus.NewRegistry(), rec: o.rec}
+	r := &replica{stopped: new(sync.Once), t: t, name: name, reg: prometheus.NewRegistry(), rec: o.rec}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	var err error

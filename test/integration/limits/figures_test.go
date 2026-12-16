@@ -90,6 +90,7 @@ func TestR_LIM_021_TheDownloadThatCrossesTheDayCompletesAndTheNextIsRefusedBefor
 	}
 
 	t.Run("R-LIM-004 requestsPerHour refuses the request after the hour's last with rate_limited", func(t *testing.T) {
+		e := e.at(t)
 		e.rule(t, rFiles, map[string]any{"kind": "user", "user": "ada"}, map[string]any{"requestsPerHour": 2})
 		// ada is an administrator: decided at the instance only (R-LIM-012), so the rule above never applies to her
 		for i := range 4 {
@@ -138,6 +139,7 @@ func TestR_LIM_024_AFurtherDownloadIsRefusedWhileTheOnlyPlaceIsTakenAndTheFirstI
 	t.Logf("64 KiB paced at the floor of 16 KiB/s took %s; the parallel one was refused at once", took.Round(10*time.Millisecond))
 
 	t.Run("R-LIM-026 in audit neither is applied", func(t *testing.T) {
+		e := e.at(t)
 		e.setMode(t, "audit")
 		e.awaitIndex(t)
 		var wg sync.WaitGroup
@@ -208,6 +210,7 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 	missing := "/files/it/" + rFiles + "/missing.bin"
 
 	t.Run("R-LIM-008 a reader's misses are not refused requests", func(t *testing.T) {
+		e := e.at(t)
 		for range 5 {
 			if a := e.st.Do(e.r, "GET", missing, e.reader, nil); a.Status != 404 {
 				t.Fatalf("a miss: %d", a.Status)
@@ -220,6 +223,7 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 	})
 
 	t.Run("a token that may not write the repository is blocked after its fourth refusal", func(t *testing.T) {
+		e := e.at(t)
 		// prober reads the public file, as everyone may, and is refused every write: a 403 of the decision point
 		for i := range 4 {
 			if a := e.st.Do(e.r, "PUT", "/files/it/"+rFiles+"/p"+strconv.Itoa(i)+".bin", prober, []byte("x"), "Content-Type", "application/octet-stream"); a.Status != 403 {
@@ -238,6 +242,7 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 	})
 
 	t.Run("R-BAS-011 the Bastion check renews nothing for the blocked token", func(t *testing.T) {
+		e := e.at(t)
 		// A Bastion asks the check to renew a caller's answers (R-BAS-011): the blocked token is answered throttled with its wait and
 		// no shape, so the Bastion serves it no hit past its answers' period; another token is answered as before. The look counts
 		// nothing: the other token's read after it is admitted.
@@ -273,6 +278,7 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 	})
 
 	t.Run("H-1010 an address blocked by wrong credentials still serves a valid one", func(t *testing.T) {
+		e := e.at(t)
 		// A failed credential is a refused request of the address at the place of the repository it named (R-LIM-003); "open" has no
 		// rule, so the address's rule at the instance applies.
 		e.rule(t, "", map[string]any{"kind": "address", "prefix": "198.51.100.20/32"}, map[string]any{"refusedPerHour": 3})
@@ -293,6 +299,7 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 	})
 
 	t.Run("R-LIM-033 lifting the block ends it", func(t *testing.T) {
+		e := e.at(t)
 		a := e.st.Do(e.r, "GET", "/api/v1/limits/blocks?place=repository:it/"+rFiles, e.admin, nil)
 		items, _ := a.JSON(t)["items"].([]any)
 		lifted := 0
@@ -315,6 +322,7 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 	})
 
 	t.Run("R-LIM-026 in audit no block is set and would_limit is recorded", func(t *testing.T) {
+		e := e.at(t)
 		e.setMode(t, "audit")
 		e.awaitIndex(t)
 		for i := range 5 {
@@ -344,6 +352,7 @@ func TestR_LIM_017_ARefusedRequestFillsNoRequestWindowAndAHammeringCallerIsNotBl
 	e.rule(t, rFiles, every("technicalToken"), map[string]any{"requestsPerSecond": 1, "requestsBurst": 1, "refusedPerHour": 5})
 
 	t.Run("R-LIM-017 R-LIM-020 a caller that retries every second is admitted again, and after the Retry-After of a refusal", func(t *testing.T) {
+		e := e.at(t)
 		admitted, refused := 0, 0
 		for range 6 {
 			switch a := e.st.Do(e.r, "HEAD", e.filePath, e.reader, nil); a.Status {
@@ -378,6 +387,7 @@ func TestR_LIM_017_ARefusedRequestFillsNoRequestWindowAndAHammeringCallerIsNotBl
 	})
 
 	t.Run("R-LIM-008 R-LIM-025 a caller that keeps sending gets its figure's rate, counts no refused request and is not blocked", func(t *testing.T) {
+		e := e.at(t)
 		// 3 s of 20 requests a second at a figure of one a second and refusedPerHour 5: under the taken-back rule the ~55 refusals
 		// would have blocked the token within the first second.
 		admitted, limited := 0, 0
@@ -476,6 +486,7 @@ func TestR_LIM_001_EachSubjectSpendsItsOwnBudget(t *testing.T) {
 		refused(t, "the first token again", pat1)
 	})
 	t.Run("R-LIM-038 two technical tokens of one account have two budgets, at every level", func(t *testing.T) {
+		e := e.at(t)
 		levels := map[string][2]string{"instance": {inst1, inst2}}
 		for level, path := range map[string]string{
 			"project":    "/api/v1/projects/" + testenv.DefaultProject + "/service-accounts",
@@ -559,6 +570,7 @@ func TestR_LIM_022_WhatIsCachedIsStillServedAndTheCeilingHoldsTheWholeClass(t *t
 	e.rule(t, remote, every("user"), map[string]any{"uncachedBytesPerHour": 1})
 
 	t.Run("the anonymous ceiling holds a second address", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.st.Do(e.r, "GET", doc(names[0]), "", nil, from("198.51.100.40")...); a.Status != 200 {
 			t.Fatalf("the first anonymous fill: %d %s", a.Status, a.Body)
 		}
@@ -573,6 +585,7 @@ func TestR_LIM_022_WhatIsCachedIsStillServedAndTheCeilingHoldsTheWholeClass(t *t
 		}
 	})
 	t.Run("a signed-in caller is served beside the anonymous ceiling, until its own upstream bytes are used up", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.st.Do(e.r, "GET", doc(names[1]), e.reader, nil); a.Status != 200 {
 			t.Fatalf("the reader's fill: %d %s", a.Status, a.Body)
 		}

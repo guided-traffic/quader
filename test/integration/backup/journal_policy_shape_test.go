@@ -44,6 +44,7 @@ func TestR_AUTHZ_031_APolicyUpdateAlreadyInEffectIsNotSuspended(t *testing.T) {
 	cur := producerState(repo, "npm-internal", "local", []string{"@web/*"}, map[string][]string{team: full, lead: full})
 
 	t.Run("the stored state as the producer journals it is already in effect and the entries stay", func(t *testing.T) {
+		e := e.at(t)
 		_, out := e.replayEvents(policyUpdated(policy, cur, cur))
 		e.want(out, journal.AlreadyInEffect)
 		if got := e.policyActions(policy, team); got != "annotate,deploy,read" {
@@ -55,6 +56,7 @@ func TestR_AUTHZ_031_APolicyUpdateAlreadyInEffectIsNotSuspended(t *testing.T) {
 	})
 
 	t.Run("a before-state wider than the after-state does not matter when the after-state is the stored one", func(t *testing.T) {
+		e := e.at(t)
 		wider := producerState(repo, "npm-internal", "local", nil, map[string][]string{team: full, lead: full})
 		_, out := e.replayEvents(policyUpdated(policy, wider, cur))
 		e.want(out, journal.AlreadyInEffect)
@@ -64,6 +66,7 @@ func TestR_AUTHZ_031_APolicyUpdateAlreadyInEffectIsNotSuspended(t *testing.T) {
 	})
 
 	t.Run("a narrowing in the producer's shape is applied", func(t *testing.T) {
+		e := e.at(t)
 		after := producerState(repo, "npm-internal", "local", []string{"@web/*"}, map[string][]string{team: {"read"}, lead: full})
 		_, out := e.replayEvents(policyUpdated(policy, cur, after))
 		e.want(out, journal.Applied)
@@ -73,6 +76,7 @@ func TestR_AUTHZ_031_APolicyUpdateAlreadyInEffectIsNotSuspended(t *testing.T) {
 	})
 
 	t.Run("another repository is not a narrowing and suspends the policy", func(t *testing.T) {
+		e := e.at(t)
 		after := producerState("999999", "other", "local", []string{"@web/*"}, map[string][]string{team: {"read"}, lead: full})
 		_, out := e.replayEvents(policyUpdated(policy, cur, after))
 		e.want(out, journal.Suspended)

@@ -30,6 +30,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 	f.start()
 
 	t.Run("R-REPO-073 the list holds the presets in catalog order and the system repositories last", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(f.admin, "GET", items, nil)
 		wantStatus(t, r, 200, "")
 		list := r.Items(t)
@@ -79,6 +80,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-073 each item says what the repository holds: the folded counter plus the deltas the fold has not taken", func(t *testing.T) {
+		f := f.at(t)
 		// Docker Hub's cache: 3 files and 3 KiB folded, one file of 1 KiB written since; quay holds nothing. The figures are the rows'
 		// own, without an item behind them, so no task of the stack changes their sum (the fold moves a delta, it never recounts).
 		f.e.Exec(`INSERT INTO repository_usage (repo_id, logical_bytes, files) VALUES ($1, 3072, 3)`, f.id("docker-hub"))
@@ -100,6 +102,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		f.e.Exec(`DELETE FROM repository_usage WHERE repo_id = $1`, f.id("docker-hub"))
 	})
 	t.Run("R-REPO-073 an item carries its ETag, its listing and its archive keys", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(f.admin, "GET", items+"/npmjs", nil)
 		wantStatus(t, r, 200, "")
 		if r.Header.Get("ETag") != fmt.Sprintf(`"%v"`, r.JSON(t)["configVersion"]) || r.JSON(t)["listedBy"] != float64(3) || r.JSON(t)["name"] != "upstream/npmjs" {
@@ -115,12 +118,14 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "GET", items+"/nope", nil), 404, "repository_not_found")
 	})
 	t.Run("R-AUTHZ-041 the auditor reads and is refused the writes; a caller without the capability gets 403", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.auditor, "GET", items, nil), 200, "")
 		wantStatus(t, f.do(f.auditor, "PUT", items+"/npmjs/state", map[string]any{"state": "on"}), 403, "")
 		wantStatus(t, f.do(f.alice, "GET", items, nil), 403, "")
 		wantStatus(t, f.do(f.alice, "GET", items+"/npmjs", nil), 403, "")
 	})
 	t.Run("R-REPO-068 switching on and off records its events and its listing", func(t *testing.T) {
+		f := f.at(t)
 		on := f.do(f.admin, "PUT", items+"/npmjs/state", map[string]any{"state": "on"})
 		wantStatus(t, on, 200, "")
 		if on.JSON(t)["state"] != "active" || f.detail("repository.updated", "npmjs", "reason") != "switched_on" ||
@@ -149,11 +154,13 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-068 a retired repository is not switched on, and a system repository has no state", func(t *testing.T) {
+		f := f.at(t)
 		f.e.Exec("UPDATE upstream_repository SET retired_at = now() WHERE repository_id = $1", f.id("ubuntu-ports"))
 		wantStatus(t, f.do(f.admin, "PUT", items+"/ubuntu-ports/state", map[string]any{"state": "on"}), 409, "upstream_retired")
 		wantStatus(t, f.do(f.admin, "PUT", items+"/scanner-trivy/state", map[string]any{"state": "on"}), 409, "managed_by_product")
 	})
 	t.Run("R-API-083 the member picker's read answers an Owner the state and the level, and nothing else", func(t *testing.T) {
+		f := f.at(t)
 		const picker = "/api/v1/formats/%s/upstream-repositories"
 		wantStatus(t, f.do(stack.Person{}, "GET", fmt.Sprintf(picker, "npm"), nil), 401, "")
 		wantStatus(t, f.do(dave, "GET", fmt.Sprintf(picker, "npm"), nil), 403, "")
@@ -175,6 +182,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-068 Switch all on switches on what is off and not retired, internal, and leaves the active ones' levels", func(t *testing.T) {
+		f := f.at(t)
 		// quay is lowered to private and switched on: an active repository's level is an administrator's, which Switch all on keeps.
 		wantStatus(t, f.do(f.admin, "PUT", items+"/quay/visibility", map[string]any{"level": "private"}), 200, "")
 		wantStatus(t, f.do(f.admin, "PUT", items+"/quay/state", map[string]any{"state": "on"}), 200, "")
@@ -201,6 +209,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-073 the level of one and of all; scanner-trivy's is fixed", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "PUT", items+"/scanner-trivy/visibility", map[string]any{"level": "internal"}), 409, "managed_by_product")
 		wantStatus(t, f.do(f.admin, "PUT", items+"/clamav/visibility", map[string]any{"level": "internal"}), 409, "managed_by_product")
 		r := f.do(f.admin, "PUT", items+"/npmjs/visibility", map[string]any{"level": "public"})
@@ -220,6 +229,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 	f.e.Exec(`INSERT INTO repository_secrets (repo_id, field, secret_ref) VALUES ($1, '/remote/password', '{"file":"docker.io/hub"}')`, f.id("docker-hub"))
 	f.e.Exec("UPDATE repositories SET config_version = config_version + 1 WHERE id = $1", f.id("docker-hub"))
 	t.Run("R-REPO-069 an address that moves the account's host needs the account; the reset brings the product's back", func(t *testing.T) {
+		f := f.at(t)
 		cur := f.do(f.admin, "GET", items+"/docker-hub", nil)
 		tag := cur.Header.Get("ETag")
 		wantStatus(t, f.do(f.admin, "PUT", items+"/docker-hub/address", map[string]any{"url": "https://mirror.example.com/"}), 428, "precondition_required")
@@ -244,6 +254,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "PUT", items+"/npmjs/address", map[string]any{"upstreamKeys": "x"}, "If-Match", "*"), 422, "not_applicable")
 	})
 	t.Run("R-REPO-069 an account is stored without its secret and removed; a reference is refused", func(t *testing.T) {
+		f := f.at(t)
 		// Q-REPO-487: an account from a file is the configuration's (R-REPO-077), so the operation takes a value only.
 		ref := f.do(f.admin, "PUT", items+"/quay/account", map[string]any{"authMode": "basic", "username": "robot", "password": map[string]any{"secretRef": map[string]any{"file": "quay.io/robot"}}}, "If-Match", "*")
 		if !hasField(t, ref, "/password/secretRef", "secret_value_required") {
@@ -263,6 +274,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-075 clamav has no state, no address and no account", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "PUT", items+"/clamav/state", map[string]any{"state": "on"}), 409, "managed_by_product")
 		wantStatus(t, f.do(f.admin, "PUT", items+"/clamav/address", map[string]any{"url": "https://db.example.org/"}, "If-Match", "*"), 409, "managed_by_product")
 		wantStatus(t, f.do(f.admin, "PUT", items+"/clamav/account", map[string]any{"authMode": "basic", "username": "u", "password": map[string]any{"secretRef": map[string]any{"file": "quay.io/robot"}}}, "If-Match", "*"), 409, "managed_by_product")
@@ -272,6 +284,7 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-070 scanner-trivy takes an administrator's address", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(f.admin, "PUT", items+"/scanner-trivy/address", map[string]any{"url": "https://ghcr.example.org/"}, "If-Match", "*")
 		wantStatus(t, r, 200, "")
 		scope, ok := f.trivyScope("scanner-trivy")

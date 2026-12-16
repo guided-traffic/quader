@@ -200,6 +200,7 @@ func TestRemoteSettings(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("R-REPO-024 a remote created with only url reads back every member with its default", func(t *testing.T) {
+		e := e.at(t)
 		st := r.create(t, "npm-defaults", `{"url":"https://registry.example.com"}`)
 		got, err := r.svc.Get(ctx, qr("npm-defaults"))
 		if err != nil {
@@ -231,6 +232,7 @@ func TestRemoteSettings(t *testing.T) {
 	})
 
 	t.Run("R-REPO-024 the snapshot of another replica parses the settings", func(t *testing.T) {
+		e := e.at(t)
 		b := e.newRemoteReplica("remote-b", r.ring, stub.srv)
 		repo, err := b.reader.ByName(ctx, qr("npm-defaults"))
 		if err != nil {
@@ -255,6 +257,7 @@ func TestRemoteSettings(t *testing.T) {
 	})
 
 	t.Run("R-REPO-024 R-REPO-008 a value outside its range answers 422 out_of_range and writes nothing", func(t *testing.T) {
+		e := e.at(t)
 		before := e.scalar(`SELECT count(*) FROM repositories`)
 		_, err := r.svc.Create(ctx, caller, "it", []byte(`{"key":"npm-bad","class":"remote","format":"npmlike","remote":{"url":"https://r.example/","connectTimeoutMs":50}}`))
 		wantCode(t, err, 422, errs.CodeValidation)
@@ -298,6 +301,7 @@ func TestRemoteSettings(t *testing.T) {
 	})
 
 	t.Run("R-REPO-037 a remote names an outbound proxy that exists, and only one", func(t *testing.T) {
+		e := e.at(t)
 		named := `{"key":"npm-named","class":"remote","format":"npmlike","remote":{"url":"https://r.example/","outboundProxy":{"mode":"named","name":"corp"}}}`
 		_, err := r.svc.Create(ctx, caller, "it", []byte(named))
 		wantCode(t, err, 422, errs.CodeValidation)
@@ -311,6 +315,7 @@ func TestRemoteSettings(t *testing.T) {
 	})
 
 	t.Run("R-REPO-034 R-REPO-036 a remote names a client certificate that exists and seals a sensitive header", func(t *testing.T) {
+		e := e.at(t)
 		doc := `{"key":"npm-mtls","class":"remote","format":"npmlike","remote":{"url":"https://r.example/","clientCertificate":"partner",` +
 			`"headers":[{"name":"X-Tenant","value":"team-a"},{"name":"X-Api-Key","value":{"value":"k-` + "123" + `"},"sensitive":true}]}}`
 		_, err := r.svc.Create(ctx, caller, "it", []byte(doc))
@@ -491,6 +496,7 @@ func TestRemoteSecrets(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 the new value reaches another replica with the new version", func(t *testing.T) {
+		e := e.at(t)
 		b := e.newRemoteReplica("secrets-b", ring, stub.srv)
 		if res, err := b.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-token" {
 			t.Fatalf("%+v %q %v", res, stub.last(t), err)
@@ -504,6 +510,7 @@ func TestRemoteSecrets(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 a copied sealed value fails the other repository with 502 upstream_secret_unavailable", func(t *testing.T) {
+		e := e.at(t)
 		r.create(t, "npm-other", fmt.Sprintf(`{"url":%q,"authMode":"bearer","password":{"value":"other-token"}}`, stub.srv.URL))
 		partnerID, otherID := r.repoID(t, e, "npm-partner"), r.repoID(t, e, "npm-other")
 		e.exec(`UPDATE repository_secrets SET sealed = (SELECT sealed FROM repository_secrets WHERE repo_id = $1 AND field = '/remote/password')
@@ -547,6 +554,7 @@ func TestRemoteSecrets(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 a file reference is stored as the reference and read from its domain folder by the replica that uses it", func(t *testing.T) {
+		e := e.at(t)
 		if err := os.MkdirAll(filepath.Join(r.dir, "127.0.0.1"), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -566,6 +574,7 @@ func TestRemoteSecrets(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 the marker of a value that does not exist is 422 invalid_secret", func(t *testing.T) {
+		e := e.at(t)
 		_, err := r.svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(`{"key":"npm-marker","class":"remote","format":"npmlike","remote":{"url":%q,"authMode":"bearer","password":{"set":true}}}`, stub.srv.URL)))
 		wantCode(t, err, 422, errs.CodeValidation)
 		if got := fieldCodes(t, err); got["/remote/password"] != "invalid_secret" {
@@ -577,6 +586,7 @@ func TestRemoteSecrets(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 removing the password removes its row", func(t *testing.T) {
+		e := e.at(t)
 		id := r.repoID(t, e, "npm-basic")
 		if _, err := r.svc.Patch(ctx, caller, qr("npm-basic"), repository.MatchAny(), mergePatch(`{"remote":{"authMode":"none","password":null}}`)); err != nil {
 			t.Fatal(err)
@@ -598,6 +608,7 @@ func TestRemoteSecrets(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 a rotation reseals the rows under the new key and the repositories keep working", func(t *testing.T) {
+		e := e.at(t)
 		st, err := ring.StatusWithCounts(ctx, listq.SealedCounter{DB: r.db.Main()})
 		if err != nil {
 			t.Fatal(err)
@@ -791,6 +802,7 @@ func TestUpstreamTestAgainstThePrivateUpstream(t *testing.T) {
 	})
 
 	t.Run("R-REPO-024 the test of an unsaved section validates, probes and stores nothing", func(t *testing.T) {
+		e := e.at(t)
 		before := e.scalar(`SELECT count(*) FROM repositories`)
 		res, err := r.svc.UpstreamTestUnsaved(ctx, caller, []byte(fmt.Sprintf(`{"format":"npmlike","remote":{"url":%q,"authMode":"bearer","password":{"value":"probe-only"}}}`, stub.srv.URL)))
 		if err != nil || !res.Reachable || stub.last(t) != "Bearer probe-only" {

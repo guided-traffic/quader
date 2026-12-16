@@ -127,7 +127,7 @@ func TestR_AUTH_016_ARemovedPendingLinkStaysRemovedAfterARestore(t *testing.T) {
 		t.Fatal("the copy at t must hold alice's pending link of corp")
 	}
 	before := rst.epoch("auth")
-	sum, _ := rst.replay(store, tw.at, rst.changes)
+	sum, _ := rst.replay(store, tw.copied, rst.changes)
 	got := outcomes(sum)
 	if o := got["user.updated alice"]; !slices.Equal(o, []journal.Outcome{journal.Applied, journal.AlreadyInEffect}) {
 		t.Errorf("user.updated alice: %v, want applied for the removal, already in effect for the profile change", o)
@@ -149,13 +149,14 @@ func TestR_AUTH_016_ARemovedPendingLinkStaysRemovedAfterARestore(t *testing.T) {
 	}
 
 	t.Run("a hand-written entry naming a linked provider changes nothing; an unknown user and a malformed entry are not applied", func(t *testing.T) {
+		rst := rst.at(t)
 		forged := newMemStore()
 		handWritten(t, forged, "user.updated", entryJSON(t, userEntry(erin.ID, "erin", "corp")))
 		handWritten(t, forged, "user.updated", entryJSON(t, userEntry("0192f1c4-0000-7000-8000-00000000dead", "ghost", "corp")))
 		handWritten(t, forged, "user.updated", []byte(`{"principalId":"`+erin.ID+`"}`))
 		// A provider with a NUL would fail the statement that carries it and stop the replay: it is skipped before any statement.
 		handWritten(t, forged, "user.updated", entryJSON(t, userEntry(erin.ID, "erin", "co\x00rp")))
-		fs, _ := rst.replay(forged, tw.at, rst.changes)
+		fs, _ := rst.replay(forged, tw.copied, rst.changes)
 		res := outcomes(fs)
 		if o := res["user.updated erin"]; !slices.Equal(o, []journal.Outcome{journal.AlreadyInEffect}) {
 			t.Errorf("user.updated erin: %v, want already in effect", o)
@@ -168,7 +169,8 @@ func TestR_AUTH_016_ARemovedPendingLinkStaysRemovedAfterARestore(t *testing.T) {
 		}
 	})
 	t.Run("R-BAK-024 a second replay applies nothing again", func(t *testing.T) {
-		again, _ := rst.replay(store, tw.at, rst.changes)
+		rst := rst.at(t)
+		again, _ := rst.replay(store, tw.copied, rst.changes)
 		if again.Counts[journal.AlreadyInEffect] != 2 || again.Counts[journal.Applied] != 0 {
 			t.Errorf("second replay: %v, want both already in effect", again.Counts)
 		}
@@ -251,7 +253,7 @@ func TestR_AUTH_018_AGroupRenamedAfterTheRestorePointIsDetached(t *testing.T) {
 	if d, o, m, b := state("sre"); d || o != 1 || m != 1 || b != 1 {
 		t.Fatalf("the copy at t: detached %v, oidc %d, manual %d, bindings %d", d, o, m, b)
 	}
-	sum, _ := rst.replay(store, tw.at, rst.changes)
+	sum, _ := rst.replay(store, tw.copied, rst.changes)
 	const sreSubject = "group.updated sre (detached from group synchronization; holds the role binding repository-admin)"
 	if o := outcomes(sum)[sreSubject]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
 		t.Errorf("%s: %v, want applied; the line names the group and the role it holds", sreSubject, outcomes(sum))
@@ -271,6 +273,7 @@ func TestR_AUTH_018_AGroupRenamedAfterTheRestorePointIsDetached(t *testing.T) {
 	}
 
 	t.Run("a restored group that already carries the journaled name is in effect; a forged entry detaches only the group it names", func(t *testing.T) {
+		rst := rst.at(t)
 		forged := newMemStore()
 		entry := func(id, name, from string) []byte {
 			return entryJSON(t, map[string]any{"principalId": id, "name": name, "renamedFrom": from, "autoJoin": map[string]bool{"before": false, "after": false}})
@@ -281,7 +284,7 @@ func TestR_AUTH_018_AGroupRenamedAfterTheRestorePointIsDetached(t *testing.T) {
 		handWritten(t, forged, "group.updated", entry("0192f1c4-0000-7000-8000-00000000dead", "ghost", "spirit"))
 		handWritten(t, forged, "group.deleted", entryJSON(t, map[string]string{"principalId": "0192f1c4-0000-7000-8000-00000000dead", "name": "a\x00b"}))
 		handWritten(t, forged, "group.updated", entryJSON(t, map[string]any{"principalId": platID, "name": "Bad Name", "renamedFrom": "plat", "autoJoin": map[string]bool{"before": false, "after": false}}))
-		fs, printed := rst.replayChecked(forged, tw.at)
+		fs, printed := rst.replayChecked(forged, tw.copied)
 		res := outcomes(fs)
 		if !strings.Contains(printed, "holds the role binding admin") {
 			t.Errorf("the replay printed no line for the detached group that holds the admin role:\n%s", printed)
@@ -314,7 +317,8 @@ func TestR_AUTH_018_AGroupRenamedAfterTheRestorePointIsDetached(t *testing.T) {
 		}
 	})
 	t.Run("R-BAK-024 a second replay applies nothing again", func(t *testing.T) {
-		again, _ := rst.replay(store, tw.at, rst.changes)
+		rst := rst.at(t)
+		again, _ := rst.replay(store, tw.copied, rst.changes)
 		if again.Counts[journal.AlreadyInEffect] != 1 || again.Counts[journal.Applied] != 0 {
 			t.Errorf("second replay: %v, want already in effect", again.Counts)
 		}
@@ -361,7 +365,7 @@ func TestR_AUTH_026_ALoweredMaximumStaysLoweredAfterARestore(t *testing.T) {
 	}
 	revision := rst.number(`SELECT revision FROM auth_settings`)
 	epoch := rst.epoch("auth")
-	sum, _ := rst.replay(store, tw.at, rst.changes)
+	sum, _ := rst.replay(store, tw.copied, rst.changes)
 	got := outcomes(sum)["settings.auth.changed settings"]
 	if !slices.Equal(got, []journal.Outcome{journal.Applied, journal.Skipped}) {
 		t.Errorf("settings.auth.changed: %v, want applied for the lowering, skipped for the raise after it", got)
@@ -377,7 +381,8 @@ func TestR_AUTH_026_ALoweredMaximumStaysLoweredAfterARestore(t *testing.T) {
 	}
 
 	t.Run("R-BAK-024 a second replay applies nothing again", func(t *testing.T) {
-		again, _ := rst.replay(store, tw.at, rst.changes)
+		rst := rst.at(t)
+		again, _ := rst.replay(store, tw.copied, rst.changes)
 		if again.Counts[journal.Applied] != 0 {
 			t.Errorf("second replay: %v, want nothing applied", again.Counts)
 		}
@@ -386,6 +391,7 @@ func TestR_AUTH_026_ALoweredMaximumStaysLoweredAfterARestore(t *testing.T) {
 		}
 	})
 	t.Run("a journaled null, a longer value and a value below a minute change nothing; a shorter value for the unset maximum applies", func(t *testing.T) {
+		rst := rst.at(t)
 		forged := newMemStore()
 		max := func(before, after any) map[string]any {
 			return map[string]any{"maxTTLSeconds": map[string]any{"before": before, "after": after}}
@@ -396,7 +402,7 @@ func TestR_AUTH_026_ALoweredMaximumStaysLoweredAfterARestore(t *testing.T) {
 		handWritten(t, forged, "settings.auth.changed", settingsEntry(max(7200, nil), max(nil, nil)))
 		handWritten(t, forged, "settings.auth.changed", settingsEntry(max(3600, 14400), max(nil, nil)))
 		handWritten(t, forged, "settings.auth.changed", settingsEntry(max(nil, nil), max(nil, 59)))
-		fs, _ := rst.replay(forged, tw.at, rst.changes)
+		fs, _ := rst.replay(forged, tw.copied, rst.changes)
 		if fs.Counts[journal.Applied] != 0 || fs.Counts[journal.Skipped] != 3 || fs.Counts[journal.AlreadyInEffect] != 0 {
 			t.Errorf("counts %v, want three skipped (a null, a longer value and the null beside the unreadable sat maximum, which is dropped alone)", fs.Counts)
 		}
@@ -408,13 +414,13 @@ func TestR_AUTH_026_ALoweredMaximumStaysLoweredAfterARestore(t *testing.T) {
 		handWritten(t, mixed, "settings.auth.changed", entryJSON(t, map[string]any{
 			"tokens": map[string]any{"pat": max(7200, 99999999999), "sat": max(nil, "x")},
 		}))
-		ms, _ := rst.replay(mixed, tw.at, rst.changes)
+		ms, _ := rst.replay(mixed, tw.copied, rst.changes)
 		if ms.Counts[journal.Applied] != 0 || ms.Counts[journal.Skipped] != 1 || rst.ttl("pat_max_ttl") != 7200 {
 			t.Errorf("counts %v, pat max %d: the entry must be skipped and the maximum stay", ms.Counts, rst.ttl("pat_max_ttl"))
 		}
 		shorter := newMemStore()
 		handWritten(t, shorter, "settings.auth.changed", settingsEntry(max(nil, nil), max(nil, 3600)))
-		ss, _ := rst.replay(shorter, tw.at, rst.changes)
+		ss, _ := rst.replay(shorter, tw.copied, rst.changes)
 		if ss.Counts[journal.Applied] != 1 || rst.ttl("sat_max_ttl") != 3600 || rst.ttl("sat_default_ttl") != -1 {
 			t.Errorf("counts %v, sat max %d, sat default %d: a number below the YAML value applies and a NULL default stays NULL", ss.Counts, rst.ttl("sat_max_ttl"), rst.ttl("sat_default_ttl"))
 		}

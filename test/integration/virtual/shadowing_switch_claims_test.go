@@ -97,6 +97,7 @@ func TestR_REPO_048_SwitchingOnAWellKnownRepositoryAsksFirst(t *testing.T) {
 	a.create("other", "virtual", `"virtual":{"members":["team-local","upstream/otherreg"]}`)
 
 	t.Run("R-REPO-048 switching on a well-known repository a virtual repository lists beside a local member asks first", func(t *testing.T) {
+		a := a.at(t)
 		err := a.switchOn("pubreg", "")
 		shadowed, unchecked := unconfirmed(t, err)
 		if !slices.Equal(shadowed, []string{"left-pad", "lodash"}) || len(unchecked) != 0 {
@@ -140,6 +141,7 @@ func TestR_REPO_048_SwitchingOnAWellKnownRepositoryAsksFirst(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 switching off asks nothing, and Switch all on asks once over the names of every repository it switches on", func(t *testing.T) {
+		a := a.at(t)
 		if _, err := a.svc.SetUpstreamState(context.Background(), caller, "pubreg", false); err != nil {
 			t.Fatalf("switching off: %v", err)
 		}
@@ -221,6 +223,7 @@ func TestR_REPO_048_RemovingAClaimAsksFirst(t *testing.T) {
 	before := a.claimPatterns("team-local")
 
 	t.Run("R-REPO-048 a removal that frees no held name asks nothing", func(t *testing.T) {
+		a := a.at(t)
 		if err := a.putClaims("team-local", "", all[:3]...); err != nil {
 			t.Fatalf("removing unused-*: %v", err)
 		}
@@ -232,6 +235,7 @@ func TestR_REPO_048_RemovingAClaimAsksFirst(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 removing a claim that kept a held name from a remote member asks first", func(t *testing.T) {
+		a := a.at(t)
 		err := a.putClaims("team-local", "", kept...)
 		shadowed, unchecked := unconfirmed(t, err)
 		if !slices.Equal(shadowed, []string{"lodash"}) || len(unchecked) != 0 {

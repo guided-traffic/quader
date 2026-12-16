@@ -53,6 +53,7 @@ func TestR_REPO_056_StatusOfEachState(t *testing.T) {
 		pass_packages_done = 80, pass_packages_failed = 2, pass_items_stored = 311, pass_bytes_stored = 52428800, pass_discovery_done = true`
 
 	t.Run("R-REPO-056 a remote in mode mirror without a state row answers scheduled with nulls", func(t *testing.T) {
+		e := e.at(t)
 		a := e.status("rita", "npm-bounded").JSON(t)
 		if a["mode"] != "mirror" || a["state"] != "scheduled" || a["pass"] != nil || a["lastCompletePass"] != nil || a["nextPassAt"] != nil || a["lastFullPassAt"] != nil {
 			t.Fatalf("%v", a)
@@ -66,18 +67,21 @@ func TestR_REPO_056_StatusOfEachState(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-056 off: a remote in mode pullThrough, even with a row", func(t *testing.T) {
+		e := e.at(t)
 		e.seedState("npm-pull", "consecutive_failures = 5")
 		if got := state("npm-pull"); got != "off" {
 			t.Errorf("state = %s", got)
 		}
 	})
 	t.Run("R-REPO-056 paused", func(t *testing.T) {
+		e := e.at(t)
 		e.seedState("npm-paused", pass)
 		if got := state("npm-paused"); got != "paused" {
 			t.Errorf("state = %s", got)
 		}
 	})
 	t.Run("R-REPO-056 scheduled: no pass in progress, with the last complete pass and the next one", func(t *testing.T) {
+		e := e.at(t)
 		e.seedState("npm-state", `next_pass_at = '2026-11-04T11:00:00Z', last_full_pass_at = '2026-11-03T13:12:09Z',
 			last_pass = '{"kind":"full","method":"feed","startedAt":"2026-11-03T10:00:00Z","finishedAt":"2026-11-03T13:12:09Z","outcome":"complete",
 			"packages":1200,"packagesFailed":0,"itemsStored":5021,"bytesStored":9126805504,"discoveryComplete":true,"discoveryNote":null}'::jsonb`)
@@ -91,6 +95,7 @@ func TestR_REPO_056_StatusOfEachState(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-056 running: a pass in progress whose job runs, with the counts, the pending names and the job", func(t *testing.T) {
+		e := e.at(t)
 		job := e.seedJob("running")
 		e.seedState("npm-state", pass+`, pass_job_id = '`+job+`'`)
 		e.st.Exec(`INSERT INTO mirror_pending (repo_id, name) SELECT id, n FROM repositories, unnest(ARRAY['a','b','c']) AS n WHERE key = 'npm-state'`)
@@ -118,6 +123,7 @@ func TestR_REPO_056_StatusOfEachState(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-056 waiting: a pass in progress and no job that runs it", func(t *testing.T) {
+		e := e.at(t)
 		for _, jobState := range []string{"failed", "queued"} {
 			job := e.seedJob(jobState)
 			e.seedState("npm-state", pass+`, pass_job_id = '`+job+`'`)
@@ -132,6 +138,7 @@ func TestR_REPO_056_StatusOfEachState(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-056 failing: three failures in a row, with the stored message", func(t *testing.T) {
+		e := e.at(t)
 		e.seedState("npm-state", `consecutive_failures = 2, last_error_at = now(), last_error_code = 'discovery_failed', last_error = 'discovery at registry.example.org answered 500'`)
 		if got := state("npm-state"); got != "scheduled" {
 			t.Errorf("two failures: state = %s", got)
@@ -144,6 +151,7 @@ func TestR_REPO_056_StatusOfEachState(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-056 bound_reached: the bound, when it was reached", func(t *testing.T) {
+		e := e.at(t)
 		e.seedState("npm-bounded", `bound_reached = 'bytes', bound_reached_at = '2026-11-04T10:30:00Z'`)
 		a := e.status("rita", "npm-bounded").JSON(t)
 		if a["state"] != "bound_reached" || e.member(a, "bound", "reached") != "bytes" || e.member(a, "bound", "at") != "2026-11-04T10:30:00Z" ||
@@ -152,6 +160,7 @@ func TestR_REPO_056_StatusOfEachState(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-056 the rate-limit wait of the passes", func(t *testing.T) {
+		e := e.at(t)
 		e.seedState("npm-state", `rate_limit_waits = 12, rate_limit_wait_seconds = 340, last_rate_limit_at = '2026-11-04T10:20:31Z', last_rate_limit_status = 429,
 			rate_limited_until = now() + interval '1 hour'`)
 		a := e.status("rita", "npm-state").JSON(t)
@@ -168,6 +177,7 @@ func TestR_REPO_056_StatusOfEachState(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-056 a local and a virtual repository are 400 not_applicable, an unknown one 404", func(t *testing.T) {
+		e := e.at(t)
 		e.wantStatus(e.status("rita", "npm-local"), http.StatusBadRequest, "not_applicable")
 		e.wantStatus(e.status("rita", "npm-all"), http.StatusBadRequest, "not_applicable")
 		e.wantStatus(e.status("rita", "no-such-repo"), http.StatusNotFound, "repository_not_found")

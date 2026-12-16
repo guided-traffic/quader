@@ -65,6 +65,14 @@ type claimsServer struct {
 	rep *replica
 }
 
+// at is the claimsServer as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (s *claimsServer) at(t *testing.T) *claimsServer {
+	c := *s
+	c.t = t
+	c.rep = s.rep.at(t)
+	return &c
+}
+
 func (e *env) serveClaims(rep *replica) *claimsServer {
 	t := e.t
 	url := "http://" + testenv.FreeAddr(t) // an address no other listener of the process was handed (F-047)
@@ -169,6 +177,7 @@ func TestClaimsAPI(t *testing.T) {
 	const path = "/api/v1/projects/it/repositories/npm-local/claims"
 
 	t.Run("R-REPO-023 GET answers the claims with ETag claims_version", func(t *testing.T) {
+		srv := srv.at(t)
 		a := srv.do("reader", "GET", path, "")
 		if a.status != 200 || a.header.Get("ETag") != `"1"` {
 			t.Fatalf("%d %q %s", a.status, a.header.Get("ETag"), a.body)
@@ -181,6 +190,7 @@ func TestClaimsAPI(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-023 a caller who cannot read the repository gets 404, an anonymous one 401", func(t *testing.T) {
+		srv := srv.at(t)
 		if a := srv.do("other", "GET", path, ""); a.status != 404 {
 			t.Fatalf("%d %s", a.status, a.body)
 		}
@@ -189,6 +199,8 @@ func TestClaimsAPI(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-023 R-API-012 PUT without If-Match answers 428 and changes no claim", func(t *testing.T) {
+		srv := srv.at(t)
+		e := e.at(t)
 		a := srv.do("lead", "PUT", path, `{"claims":[{"pattern":"@acme/*"}]}`)
 		if a.status != 428 || a.json(t)["code"] != "precondition_required" {
 			t.Fatalf("%d %s", a.status, a.body)
@@ -198,6 +210,7 @@ func TestClaimsAPI(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-023 manage is enough for a members claim: 200 with the new tag", func(t *testing.T) {
+		srv := srv.at(t)
 		a := srv.do("lead", "PUT", path, `{"claims":[{"pattern":"@acme/*"}]}`, "If-Match", `"1"`)
 		if a.status != 200 || a.header.Get("ETag") != `"2"` {
 			t.Fatalf("%d %q %s", a.status, a.header.Get("ETag"), a.body)
@@ -213,6 +226,7 @@ func TestClaimsAPI(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-023 a stale If-Match answers 412 with currentEtag", func(t *testing.T) {
+		srv := srv.at(t)
 		a := srv.do("lead", "PUT", path, `{"claims":[{"pattern":"@acme/*"}]}`, "If-Match", `"1"`)
 		m := a.json(t)
 		if a.status != 412 || m["currentEtag"] != `"2"` {
@@ -220,6 +234,7 @@ func TestClaimsAPI(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-023 a global claim without repositories:write-config is 403, with it 200; manage alone keeps the same pattern as members", func(t *testing.T) {
+		srv := srv.at(t)
 		body := `{"claims":[{"pattern":"@acme/*","scope":"global"}]}`
 		if a := srv.do("lead", "PUT", path, body, "If-Match", `"2"`); a.status != 403 {
 			t.Fatalf("lead: %d %s", a.status, a.body)
@@ -244,6 +259,8 @@ func TestClaimsAPI(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-023 an automatic claim moves the tag: the PUT with the tag read before answers 412 with the new one", func(t *testing.T) {
+		srv := srv.at(t)
+		rep := rep.at(t)
 		before := srv.do("lead", "GET", path, "").header.Get("ETag")
 		if _, err := rep.autoClaim("npm-local", "fresh-name"); err != nil {
 			t.Fatal(err)
@@ -256,6 +273,7 @@ func TestClaimsAPI(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-023 R-API-009 an invalid pattern is 422 invalid_pattern, an unknown member 400", func(t *testing.T) {
+		srv := srv.at(t)
 		tag := srv.do("lead", "GET", path, "").header.Get("ETag")
 		a := srv.do("lead", "PUT", path, `{"claims":[{"pattern":"a*b"}]}`, "If-Match", tag)
 		m := a.json(t)
@@ -270,6 +288,8 @@ func TestClaimsAPI(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-023 removeAuto drops an automatic claim and keeps the manual set", func(t *testing.T) {
+		srv := srv.at(t)
+		e := e.at(t)
 		tag := srv.do("lead", "GET", path, "").header.Get("ETag")
 		a := srv.do("lead", "PUT", path, `{"claims":[{"pattern":"@acme/*"}],"removeAuto":["fresh-name"]}`, "If-Match", tag)
 		if a.status != 200 {

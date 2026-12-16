@@ -46,10 +46,19 @@ type webOpts struct {
 type webEnv struct {
 	t     *testing.T
 	stack *testenv.Stack
+	*webShared
+}
 
+// webShared is what every view of a webEnv shares: the tokens and the replicas.
+type webShared struct {
 	mu     sync.Mutex
 	tokens map[string]string // bearer name -> token
 	reps   []*webReplica
+}
+
+// at is the webEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *webEnv) at(t *testing.T) *webEnv {
+	return &webEnv{t: t, stack: e.stack.For(t), webShared: e.webShared}
 }
 
 func newWebEnv(t *testing.T) *webEnv {
@@ -65,7 +74,7 @@ func newWebEnvOpts(t *testing.T, o testenv.StackOptions) *webEnv {
 	o.Name = "files"
 	o.Env = append(o.Env, "QUADER_AUTH_BREAK_GLASS_USERNAME=bg-admin")
 	s := testenv.NewStack(t, o)
-	e := &webEnv{t: t, stack: s, tokens: map[string]string{}}
+	e := &webEnv{t: t, stack: s, webShared: &webShared{tokens: map[string]string{}}}
 	return e
 }
 
@@ -155,6 +164,16 @@ type webReplica struct {
 	policy  *authz.Service
 	rec     auditView
 	obj     objectStore
+}
+
+// at is the webReplica as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *webReplica) at(t *testing.T) *webReplica {
+	c := *r
+	c.t = t
+	c.e = r.e.at(t)
+	c.rec = auditView{e: c.e, r: &c}
+	c.obj = objectStore{r: &c}
+	return &c
 }
 
 func (e *webEnv) newReplica(name string, o webOpts) *webReplica {

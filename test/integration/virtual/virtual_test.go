@@ -64,6 +64,8 @@ func TestR_ARCH_015_LocalPublishIsVisibleThroughVirtualOnEveryReplica(t *testing
 	alice := subject("alice")
 
 	t.Run("R-REPO-020 a document cached on replica B shows a local publish to replica A at once, with no Valkey", func(t *testing.T) {
+		b := b.at(t)
+		a := a.at(t)
 		// lodash is served only by the remote member and cached on B.
 		upstreamDoc(remote, "lodash", "4.17.21")
 		m, err := b.metadata("all", alice, "lodash")
@@ -78,6 +80,7 @@ func TestR_ARCH_015_LocalPublishIsVisibleThroughVirtualOnEveryReplica(t *testing
 	})
 
 	t.Run("R-ARCH-015 R-ARCH-012 publish on A, view through the virtual repository on B and C, 50 iterations, no sleep", func(t *testing.T) {
+		a := a.at(t)
 		for i := 0; i < 50; i++ {
 			v := fmt.Sprintf("1.0.%d", i)
 			a.publish("team-local", "@acme/lib", v)
@@ -91,6 +94,7 @@ func TestR_ARCH_015_LocalPublishIsVisibleThroughVirtualOnEveryReplica(t *testing
 	})
 
 	t.Run("R-REPO-020 a hit is validated with one RevSeqs query and merges nothing", func(t *testing.T) {
+		b := b.at(t)
 		before := b.merger.Merges.Load()
 		for range 3 {
 			if _, err := b.metadata("all", alice, "@acme/lib"); err != nil {
@@ -264,6 +268,7 @@ func TestR_REPO_019_ExplanationAgainstTheRealRouting(t *testing.T) {
 	})
 
 	t.Run("R-REPO-021 the deploy target is the member the document names; without one the repository is read-only", func(t *testing.T) {
+		a := a.at(t)
 		tgt, err := a.engine.DeployTarget(a.repo("all"))
 		if err != nil || tgt.Name != qr("team-local") {
 			t.Fatalf("target %q err %v", tgt.Name, err)
@@ -337,6 +342,7 @@ func TestR_REPO_048_ShadowingCheckAgainstTheRealExposureSet(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a manual claim of the local repository that covers the name satisfies the check", func(t *testing.T) {
+		a := a.at(t)
 		if _, err := a.svc.PutClaims(context.Background(), caller, qr("team-local"), repository.MatchAny(),
 			repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "left-pad"}}}, allowGlobal); err != nil {
 			t.Fatal(err)
@@ -353,6 +359,7 @@ func TestR_REPO_048_ShadowingCheckAgainstTheRealExposureSet(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 the check does not run when the local repository already holds a version", func(t *testing.T) {
+		a := a.at(t)
 		a.publish("team-local", "react", "1.0.0")
 		before := probes()
 		out := check("ci-bot", "team-local", "react")

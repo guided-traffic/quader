@@ -38,6 +38,8 @@ func TestR_STOR_022_ADeletionGoesToTheTrash(t *testing.T) {
 	}
 
 	t.Run("R-STOR-022 a delete through /files/ trashes the file in one operation, and no read finds it", func(t *testing.T) {
+		web := web.at(t)
+		e := e.at(t)
 		hooks.mu.Lock()
 		hooks.removed = nil
 		hooks.mu.Unlock()
@@ -76,6 +78,8 @@ func TestR_STOR_022_ADeletionGoesToTheTrash(t *testing.T) {
 	})
 
 	t.Run("R-STOR-022 a folder's delete trashes its files in one operation and removes the folders", func(t *testing.T) {
+		web := web.at(t)
+		e := e.at(t)
 		if res := web.do("admin", http.MethodDelete, "/files/it/bin/tree", nil); res.status != http.StatusNoContent {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
@@ -88,6 +92,8 @@ func TestR_STOR_022_ADeletionGoesToTheTrash(t *testing.T) {
 	})
 
 	t.Run("R-STOR-022 an overwrite keeps the replaced content as a trashed entry of its own", func(t *testing.T) {
+		web := web.at(t)
+		e := e.at(t)
 		if res := web.put("admin", "/files/it/bin/docs/a.txt", "third"); res.status/100 != 2 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
@@ -101,6 +107,8 @@ func TestR_STOR_022_ADeletionGoesToTheTrash(t *testing.T) {
 
 	var etag string
 	t.Run("R-STOR-022 the storage settings carry the trash can under If-Match (R-API-012)", func(t *testing.T) {
+		web := web.at(t)
+		e := e.at(t)
 		res := web.get("admin", "/api/v1/settings/storage")
 		if res.status != http.StatusOK || res.hdr("ETag") == "" {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -143,6 +151,8 @@ func TestR_STOR_022_ADeletionGoesToTheTrash(t *testing.T) {
 	})
 
 	t.Run("R-STOR-022 with the trash can off a delete removes for good", func(t *testing.T) {
+		web := web.at(t)
+		e := e.at(t)
 		if res := web.do("admin", http.MethodDelete, "/files/it/bin/docs/a.txt", nil); res.status != http.StatusNoContent {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
@@ -155,6 +165,8 @@ func TestR_STOR_022_ADeletionGoesToTheTrash(t *testing.T) {
 	})
 
 	t.Run("R-STOR-022 a purge's cascade purges what its operation holds and never the live file at the path", func(t *testing.T) {
+		web := web.at(t)
+		e := e.at(t)
 		if res := web.put("admin", "/files/it/bin/tree/x.txt", "v2 tree/x.txt"); res.status != http.StatusCreated {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
@@ -184,6 +196,7 @@ func TestR_STOR_022_ADeletionGoesToTheTrash(t *testing.T) {
 	})
 
 	t.Run("R-STOR-022 the purge removes what the retention no longer keeps, and their blobs go to the collection", func(t *testing.T) {
+		e := e.at(t)
 		n, err := web.items.PurgeExpiredTrash(t.Context(), true)
 		if err != nil || n != 4 {
 			t.Fatalf("dry run: %d, %v; want the four entries", n, err)

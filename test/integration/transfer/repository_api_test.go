@@ -108,6 +108,7 @@ func TestR_REPO_003_Formats(t *testing.T) {
 	r := e.newReplica("a", webOpts{})
 
 	t.Run("R-REPO-003 R-GENERIC-001 the catalog lists generic with the values of its descriptor", func(t *testing.T) {
+		r := r.at(t)
 		res := r.get("alice", "/api/v1/formats")
 		if res.status != 200 {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -142,6 +143,8 @@ func TestR_REPO_003_Formats(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-003 an anonymous caller is answered 401 while nothing is public, and 200 when something is", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		problemOf(t, r.get("", "/api/v1/formats"), 401, "unauthenticated")
 		defer e.makePublic("generic-local")()
 		if res := r.get("", "/api/v1/formats"); res.status != 200 {
@@ -165,6 +168,7 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 	}
 
 	t.Run("R-REPO-009 R-API-022 create answers 201 with Location and ETag, defaults applied, and never an upsert", func(t *testing.T) {
+		a := a.at(t)
 		res := a.postJSON("admin", "/api/v1/projects/it/repositories", map[string]any{"key": "gen-one", "class": "local", "format": "generic", "description": "one"})
 		if res.status != 201 || res.header.Get("ETag") != `"1"` || !strings.HasSuffix(res.header.Get("Location"), "/api/v1/projects/it/repositories/gen-one") {
 			t.Fatalf("%d %v\n%s", res.status, res.header, res.body)
@@ -182,6 +186,8 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-REPO-009 a repository created on A is usable on B at once (R-API-052)", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
 		if res := a.postJSON("admin", "/api/v1/projects/it/repositories", map[string]any{"key": "gen-two", "class": "local", "format": "generic"}); res.status != 201 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
@@ -194,6 +200,8 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-API-052 a repository created on A is usable on B through every items operation at once", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
 		if res := a.postJSON("admin", "/api/v1/projects/it/repositories", map[string]any{"key": "gen-items", "class": "local", "format": "generic"}); res.status != 201 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
@@ -217,6 +225,7 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-REPO-008 the validation reports unknown members, classes, formats, keys and several violations at once", func(t *testing.T) {
+		a := a.at(t)
 		post := func(body map[string]any) response {
 			return a.postJSON("admin", "/api/v1/projects/it/repositories", body)
 		}
@@ -246,6 +255,8 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-REPO-009 a caller without repositories:write-config gets 403 and nothing is created; anonymous gets 401", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		problemOf(t, a.postJSON("bob", "/api/v1/projects/it/repositories", map[string]any{"key": "bobs", "class": "local", "format": "generic"}), 403, "forbidden")
 		problemOf(t, a.postJSON("", "/api/v1/projects/it/repositories", map[string]any{"key": "bobs", "class": "local", "format": "generic"}), 401, "credentials_required")
 		if n := e.number("SELECT count(*) FROM repositories WHERE key = 'bobs'"); n != 0 {
@@ -254,6 +265,7 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-012 the repository administrator creates a repository and still cannot read its content", func(t *testing.T) {
+		a := a.at(t)
 		waitFor(t, "the role binding on replica A", 5*time.Second, func() bool {
 			return a.h.App.Authorizer().Require(context.Background(), authz.Subject{Kind: "user", ID: rita.ID, Name: rita.Name}, "repositories:write-config") == nil
 		})
@@ -272,6 +284,9 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-REPO-010 R-API-022 a holder of read-config reads the document; a reader gets the consumer view; the rest get the same 404 as for a missing repository", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
+		b := b.at(t)
 		e.user("carol")
 		e.user("dave")
 		e.grant(a, "gen-one-read", []string{"gen-one"}, authz.PatternLists{}, map[string][]string{"user:carol": {"read"}})
@@ -309,6 +324,7 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-REPO-011 two PATCH calls with one If-Match: the first wins, the second is 412 with currentEtag; without If-Match 428; with * 200", func(t *testing.T) {
+		a := a.at(t)
 		patch := func(rep *webReplica, body string, hdr ...string) response {
 			return rep.do("admin", "PATCH", "/api/v1/projects/it/repositories/gen-one", strings.NewReader(body),
 				append([]string{"Content-Type", "application/merge-patch+json"}, hdr...)...)
@@ -338,11 +354,14 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-REPO-011 PUT never creates a repository", func(t *testing.T) {
+		a := a.at(t)
 		problemOf(t, a.do("admin", "PUT", "/api/v1/projects/it/repositories/no-such-repository", strings.NewReader(`{"key":"no-such-repository","class":"local","format":"generic"}`),
 			"Content-Type", "application/json", "If-Match", "*"), 404, "repository_not_found")
 	})
 
 	t.Run("R-REPO-012 the list filters by class, format and q and a walk with limit=1 returns every repository once", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		list := func(user, query string) map[string]any {
 			res := a.get(user, "/api/v1/repositories"+query)
 			if res.status != 200 {
@@ -398,6 +417,9 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-REPO-012 R-AUTHZ-016 the list holds the repositories the caller may read, anonymous included", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
+		b := b.at(t)
 		if m := a.get("carol", "/api/v1/repositories").json(t); len(m["items"].([]any)) != 1 || m["items"].([]any)[0].(map[string]any)["key"] != "gen-one" {
 			t.Errorf("carol sees %v", m["items"])
 		}
@@ -415,6 +437,9 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-REPO-013 delete answers 202 with the job, a repeat the same job; the repository is gone for readers at once and its key is free when the job is done", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
+		b := b.at(t)
 		w := e.newReplica("w", webOpts{worker: true})
 		a.createRepository("to-delete", nil)
 		for i := range 5 {
@@ -447,6 +472,9 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-REPO-009 R-API-014 an Idempotency-Key on create is replayed through another replica, byte for byte", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
+		e := e.at(t)
 		body := map[string]any{"key": "idem-" + randHex(2), "class": "local", "format": "generic", "description": "once"}
 		key := "key-" + randHex(4)
 		first := a.postJSON("admin", "/api/v1/projects/it/repositories", body, "Idempotency-Key", key)
@@ -462,6 +490,7 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-REPO-009 R-REPO-011 R-REPO-013 the audit events of the writes are recorded in their transactions", func(t *testing.T) {
+		a := a.at(t)
 		for _, typ := range []string{"repository.created", "repository.updated", "repository.deleted"} {
 			if len(a.rec.ofType(typ)) == 0 {
 				t.Errorf("no %s event on A", typ)

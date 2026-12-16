@@ -35,6 +35,7 @@ func TestR_API_064_ThePackageStatementsUseTheirIndexes(t *testing.T) {
 	st.Exec(`ANALYZE package_versions`)
 
 	t.Run("R-API-064 the generated column holds the folded words of the name", func(t *testing.T) {
+		st := st.For(t)
 		if got := st.Text(`SELECT name_words::text FROM packages WHERE name = 'microsoft.extensions.logging'`); got != `'extensions':2 'logging':3 'microsoft':1` {
 			t.Fatalf("name_words = %s", got)
 		}
@@ -83,6 +84,7 @@ func TestR_API_064_ThePackageStatementsUseTheirIndexes(t *testing.T) {
 		})
 	}
 	t.Run("R-API-064 a display name that is more than the name's casing is found by its words", func(t *testing.T) {
+		st := st.For(t)
 		got := st.Text(`SELECT string_agg(name, ',') FROM packages WHERE name_words @@ to_tsquery('simple', 'geerlingguy:*')`)
 		if got != "role/16" {
 			t.Fatalf("matched %q", got)

@@ -51,12 +51,14 @@ func TestR_NPM_047_ReplayWithholdsALiveVersionAndNoRouteServesIt(t *testing.T) {
 	}
 
 	t.Run("R-NPM-047 the tombstone has the source journal and names the entry", func(t *testing.T) {
+		e := e.at(t)
 		source, got, entry := e.tombstone(repoNPMLocal, acmeUI, "1.4.0")
 		if source != "journal" || got != integrity || entry != res.ID {
 			t.Errorf("tombstone = %q %q %q, want journal %q %q", source, got, entry, integrity, res.ID)
 		}
 	})
 	t.Run("R-NPM-047 nothing is deleted: the version row and its items stay stored", func(t *testing.T) {
+		e := e.at(t)
 		if n := e.storedVersions(repoNPMLocal, acmeUI); n != 2 {
 			t.Errorf("%d version rows, want 2", n)
 		}
@@ -71,6 +73,7 @@ func TestR_NPM_047_ReplayWithholdsALiveVersionAndNoRouteServesIt(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-047 the document omits the version, latest moved and rev_seq grew", func(t *testing.T) {
+		e := e.at(t)
 		vs, tags := e.npmDoc(r, repoNPMLocal, acmeUI)
 		if len(vs) != 1 || vs[0] != "1.3.0" || tags["latest"] != "1.3.0" {
 			t.Errorf("versions %v, tags %v", vs, tags)
@@ -83,6 +86,7 @@ func TestR_NPM_047_ReplayWithholdsALiveVersionAndNoRouteServesIt(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-047 the tarball answers 404 on the npm route, through the virtual repository and on /files", func(t *testing.T) {
+		e := e.at(t)
 		for _, c := range []struct{ repo, path string }{{repoNPMLocal, tarball}, {repoNPMAll, tarball}} {
 			if a := e.npmGet(r, c.repo, c.path); a.Status != 404 {
 				t.Errorf("GET %s/%s = %d %.200s, want 404", c.repo, c.path, a.Status, a.Body)
@@ -97,12 +101,14 @@ func TestR_NPM_047_ReplayWithholdsALiveVersionAndNoRouteServesIt(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-047 the virtual repository takes no version from the member", func(t *testing.T) {
+		e := e.at(t)
 		vs, tags := e.npmDoc(r, repoNPMAll, acmeUI)
 		if len(vs) != 1 || vs[0] != "1.3.0" || tags["latest"] != "1.3.0" {
 			t.Errorf("npm-all lists %v, tags %v", vs, tags)
 		}
 	})
 	t.Run("R-NPM-047 R-NPM-008 publishing the number again answers 409 npm_version_unpublished", func(t *testing.T) {
+		e := e.at(t)
 		a, _ := e.tryPublish(r, repoNPMLocal, npmPkg{Name: acmeUI, Version: "1.4.0"})
 		var b struct {
 			Code string `json:"code"`
@@ -113,6 +119,7 @@ func TestR_NPM_047_ReplayWithholdsALiveVersionAndNoRouteServesIt(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-047 a second replay of the entry is already in effect", func(t *testing.T) {
+		e := e.at(t)
 		rev := e.revSeq(repoNPMLocal, acmeUI)
 		again := e.replay(audit.EventNPMUnpublish, e.unpublishEntry(repoNPMLocal, acmeUI, "1.4.0", integrity), at)
 		if again.Outcome != journal.AlreadyInEffect || e.revSeq(repoNPMLocal, acmeUI) != rev {
@@ -121,6 +128,7 @@ func TestR_NPM_047_ReplayWithholdsALiveVersionAndNoRouteServesIt(t *testing.T) {
 	})
 
 	t.Run("R-NPM-047 reinstate brings back the same bytes and writes npm.reinstate", func(t *testing.T) {
+		e := e.at(t)
 		store, err := npm.New(npm.Options{DB: e.db, Recorder: e.recorder()})
 		if err != nil {
 			t.Fatal(err)

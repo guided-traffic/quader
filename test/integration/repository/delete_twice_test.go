@@ -36,6 +36,7 @@ func TestDeleteTwice(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-013 a repeated delete while the job runs answers with the same job", func(t *testing.T) {
+		e := e.at(t)
 		for _, detach := range []bool{false, true} {
 			again, err := web.svc.Delete(ctx, caller, qr("doomed"), detach)
 			if err != nil || again.JobID != first.JobID || again.Done {

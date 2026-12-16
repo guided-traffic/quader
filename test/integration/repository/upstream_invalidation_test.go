@@ -38,6 +38,7 @@ func TestUpstreamChangeInvalidatesTheCache(t *testing.T) {
 	}
 
 	t.Run("R-REPO-011 R-REPO-045 a change that is not the upstream's identity records no invalidation", func(t *testing.T) {
+		e := e.at(t)
 		if err := patch(`{"description":"x"}`); err != nil {
 			t.Fatal(err)
 		}
@@ -47,6 +48,7 @@ func TestUpstreamChangeInvalidatesTheCache(t *testing.T) {
 	})
 
 	t.Run("R-REPO-011 R-REPO-045 a new url records one scope-all invalidation of the whole repository, with its change and its event", func(t *testing.T) {
+		e := e.at(t)
 		changes := e.scalar(`SELECT count(*) FROM cluster_change WHERE area = 'cache_invalidation'`)
 		events := len(r.rec.types())
 		if err := patch(`{"remote":{"url":"https://other.example.com/"}}`); err != nil {
@@ -65,6 +67,7 @@ func TestUpstreamChangeInvalidatesTheCache(t *testing.T) {
 	})
 
 	t.Run("R-REPO-045 an invalidation that cannot be recorded rolls the update back", func(t *testing.T) {
+		e := e.at(t)
 		rows, before := e.invalidationRows(), e.scalar(`SELECT config_version FROM repositories WHERE key = 'npm-inv'`)
 		r.rec.setFail(true)
 		defer r.rec.setFail(false)

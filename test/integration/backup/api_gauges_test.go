@@ -163,6 +163,7 @@ func TestR_BAK_014_GaugesOverPostgres(t *testing.T) {
 	})
 
 	t.Run("R-BAK-014 a run with a valid lease is running; its pins come from the heartbeat, not from the pin table", func(t *testing.T) {
+		st := st.For(t)
 		runRow{
 			ID: rid(4), Op: "create", State: "copying", Hold: "pinned", StartedAgo: 600, LeaseIn: 300,
 			Progress: `{"phase":"copying","pinsLeft":399999,"snapshotOpenSince":"` + time.Now().Add(-5*time.Minute).UTC().Format(time.RFC3339) + `"}`,
@@ -190,6 +191,7 @@ func TestR_BAK_014_GaugesOverPostgres(t *testing.T) {
 	})
 
 	t.Run("R-BAK-014 a run whose lease expired counts as a failure at its lease expiry and is no longer running", func(t *testing.T) {
+		st := st.For(t)
 		st.Exec(`UPDATE backup_run SET lease_expires_at = now() - interval '1 minute' WHERE id = $1::uuid`, rid(4))
 		refresh()
 		if v, ok := value(backup.MetricLastFailure); !ok || math.Abs(v-epoch(st, rid(4), "lease_expires_at")) > 1e-3 {
@@ -207,6 +209,7 @@ func TestR_BAK_014_GaugesOverPostgres(t *testing.T) {
 	})
 
 	t.Run("R-BAK-014 verifications feed the verify gauges; the journal backlog is counted from the outbox", func(t *testing.T) {
+		st := st.For(t)
 		st.Exec(`UPDATE backup_run SET state = 'abandoned', hold = 'none', finished_at = now() WHERE id = $1::uuid`, rid(4))
 		st.Exec(`INSERT INTO backup_verification (id, trigger, scope, deep, target, pod, quader_version, state, newest_backup_id, newest_snapshot_at,
 		                                          complete_backups, findings_count, result, started_at, finished_at)
@@ -243,6 +246,7 @@ func TestR_BAK_014_GaugesOverPostgres(t *testing.T) {
 	})
 
 	t.Run("R-BAK-014 a second evaluation inside 30 seconds does not read the table", func(t *testing.T) {
+		st := st.For(t)
 		st.Exec(`DELETE FROM backup_run WHERE operation = 'create' AND state = 'completed'`)
 		before, _ := value(backup.MetricLastSuccess)
 		clock = clock.Add(gauges.Reuse - time.Second)
@@ -429,6 +433,7 @@ func TestR_API_050_BackupAPIOverPostgres(t *testing.T) {
 	})
 
 	t.Run("R-API-050 the verifications and the summary's verification block over real rows", func(t *testing.T) {
+		st := st.For(t)
 		if a := get("/api/v1/system/backups/verifications", nobody); a.Status != 403 {
 			t.Errorf("without settings:read: %d", a.Status)
 		}

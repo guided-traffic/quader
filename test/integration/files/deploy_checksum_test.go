@@ -44,6 +44,7 @@ func deployByChecksum(t *testing.T, e *env, r *replica) {
 	}
 
 	t.Run("R-STOR-008 R-API-026 the explicit form creates the file from the stored blob, without an object write", func(t *testing.T) {
+		r := r.at(t)
 		puts := r.obj.puts.Load()
 		res := explicit("ci", "/files/it/generic-c/copy/widget.bin", digest)
 		if digests, _ := res.json(t)["digests"].(map[string]any); res.status != 201 || digests["sha256"] != hex.EncodeToString(sum[:]) {
@@ -61,6 +62,7 @@ func deployByChecksum(t *testing.T, e *env, r *replica) {
 	})
 
 	t.Run("R-STOR-008 R-API-026 a reference the caller may not read answers exactly as unknown content", func(t *testing.T) {
+		r := r.at(t)
 		hidden := problemOf(t, explicit("outsider", "/files/it/generic-b/mine.bin", digest), 404, "content_not_found")
 		other := sha256.Sum256([]byte("nobody stores this"))
 		unknown := problemOf(t, explicit("outsider", "/files/it/generic-b/mine.bin", "sha-256=:"+base64.StdEncoding.EncodeToString(other[:])+":"),

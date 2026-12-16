@@ -30,6 +30,7 @@ func (f *fixture) listed(t *testing.T, token, query string) []string {
 func TestR_API_063_TheRepositoryListAnswersNamedRepositories(t *testing.T) {
 	f := newFixture(t)
 	t.Run("R-API-063 Frank names npm-public, npm-private and nope and gets npm-public alone", func(t *testing.T) {
+		f := f.at(t)
 		if got := f.listed(t, f.tokFrank, "name=web/npm-public&name=web/npm-private&name=web/nope"); !slices.Equal(got, []string{"web/npm-public"}) {
 			t.Fatalf("%v", got)
 		}
@@ -38,6 +39,7 @@ func TestR_API_063_TheRepositoryListAnswersNamedRepositories(t *testing.T) {
 		}
 	})
 	t.Run("R-API-063 51 names or a malformed name answer 400", func(t *testing.T) {
+		f := f.at(t)
 		for _, q := range []string{"name=" + strings.TrimSuffix(strings.Repeat("web/npm,", 51), ","), "name=npm-public"} {
 			if a := f.st.Do(f.r, "GET", "/api/v1/repositories?"+q, f.tokFrank, nil); a.Status != 400 || a.Code(t) != "malformed_request" {
 				t.Fatalf("%.30s: %d %s", q, a.Status, a.Body)
@@ -48,6 +50,7 @@ func TestR_API_063_TheRepositoryListAnswersNamedRepositories(t *testing.T) {
 		}
 	})
 	t.Run("R-API-062 q=web/npm lists web/npm-local, and every repository the suggestions name for it", func(t *testing.T) {
+		f := f.at(t)
 		got := f.listed(t, f.tokAda, "q=web/npm&limit=50")
 		if !slices.Contains(got, "web/npm-local") {
 			t.Fatalf("%v", got)

@@ -92,6 +92,7 @@ func TestR_VULN_013_ABlockSetAfterTheRestorePointIsReplayed(t *testing.T) {
 		outcome[r.ID] = r.Outcome
 	}
 	t.Run("R-VULN-013 a finding without a block is blocked again, whatever its restored status", func(t *testing.T) {
+		db := db.at(t)
 		for _, status := range []string{"confirmed", "needs_triage", "dismissed", "resolved"} {
 			if outcome[ids[status]] != journal.Applied {
 				t.Errorf("%s: %s, want applied", status, outcome[ids[status]])
@@ -117,6 +118,7 @@ func TestR_VULN_013_ABlockSetAfterTheRestorePointIsReplayed(t *testing.T) {
 		}
 	})
 	t.Run("R-VULN-026 an ID of another package version leaves that finding alone, and a finding the database lacks is created", func(t *testing.T) {
+		db := db.at(t)
 		if db.text("SELECT status FROM vuln_finding WHERE id = $1::uuid", findings["other"]) != "confirmed" {
 			t.Error("the finding of the forged entry's ID must stay confirmed")
 		}
@@ -133,6 +135,7 @@ func TestR_VULN_013_ABlockSetAfterTheRestorePointIsReplayed(t *testing.T) {
 		}
 	})
 	t.Run("R-VULN-013 the replay writes no audit event, and a second replay changes nothing", func(t *testing.T) {
+		db := db.at(t)
 		if n := db.number("SELECT count(*) FROM audit_event") - eventsBefore; n != 0 {
 			t.Errorf("%d audit events written (Q-AUTHZ-232)", n)
 		}
@@ -220,6 +223,7 @@ func TestR_VULN_026_AnEvaluationBlockIsReplayedBeforeTheFirstSync(t *testing.T) 
 		}
 	})
 	t.Run("R-VULN-026 a finding the database lacks is created blocked and linked when the repository stores the version", func(t *testing.T) {
+		db := db.at(t)
 		if got := shape("id = $1::uuid", stored); got != "blocked - - true true" {
 			t.Errorf("the finding reads %q", got)
 		}
@@ -233,11 +237,13 @@ func TestR_VULN_026_AnEvaluationBlockIsReplayedBeforeTheFirstSync(t *testing.T) 
 		}
 	})
 	t.Run("R-VULN-026 a repository that cannot hold the finding creates nothing", func(t *testing.T) {
+		db := db.at(t)
 		if n := db.number(`SELECT count(*) FROM vuln_finding WHERE package_name IN ('p-virtual', 'p-nuget', 'p-deleting', 'p-nowhere', 'p-nokind')`); n != 0 {
 			t.Errorf("%d findings created", n)
 		}
 	})
 	t.Run("R-BAK-024 a second replay applies nothing again, and the replay writes no audit event", func(t *testing.T) {
+		db := db.at(t)
 		if n := db.number("SELECT count(*) FROM audit_event") - eventsBefore; n != 0 {
 			t.Errorf("%d audit events written (Q-AUTHZ-232)", n)
 		}

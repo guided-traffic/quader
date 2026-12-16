@@ -221,6 +221,13 @@ type replica struct {
 	engine  *virtual.Resolver
 }
 
+// at is the replica as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *replica) at(t *testing.T) *replica {
+	c := *r
+	c.t = t
+	return &c
+}
+
 type replicaOpts struct {
 	grants grants
 	remote *vt.Remote

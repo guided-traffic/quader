@@ -114,6 +114,7 @@ func TestR_REPO_048_FirstPublishMeetsAMembershipChange(t *testing.T) {
 	}
 
 	t.Run("R-REPO-048 a first publish into a repository that joins a virtual repository with a remote member before the commit is refused, and its retry is checked as a member", func(t *testing.T) {
+		a := a.at(t)
 		a.mustCreate("exp-join", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("exp-v", "virtual", "pkgfmt", `"virtual":{"members":["exp-remote"]}`)
 		release := make(chan struct{})
@@ -151,6 +152,7 @@ func TestR_REPO_048_FirstPublishMeetsAMembershipChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a first publish into a member of a virtual repository that gains a remote member before the commit is refused", func(t *testing.T) {
+		a := a.at(t)
 		a.mustCreate("exp-in", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("exp-in-v", "virtual", "pkgfmt", `"virtual":{"members":["exp-in"]}`)
 		release := make(chan struct{})
@@ -171,6 +173,8 @@ func TestR_REPO_048_FirstPublishMeetsAMembershipChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a membership change that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("exp-wait", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("exp-wait-v", "virtual", "pkgfmt", `"virtual":{"members":["exp-remote"]}`)
 		release, committing := make(chan struct{}), make(chan struct{})
@@ -338,6 +342,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	}
 
 	t.Run("R-REPO-048 a first publish into a member of a virtual repository whose patterns widen before the commit is refused", func(t *testing.T) {
+		a := a.at(t)
 		a.mustCreate("cfg-v-local", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("cfg-v-remote", "remote", "pkgfmt", "")
 		a.mustCreate("cfg-v", "virtual", "pkgfmt", `"excludePatterns":["cfg-v-pkg"],"virtual":{"members":["cfg-v-local","cfg-v-remote"]}`)
@@ -347,6 +352,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a first publish into a repository whose own patterns widened after its check is refused", func(t *testing.T) {
+		a := a.at(t)
 		a.mustCreate("cfg-own-local", "local", "pkgfmt", `"local":{"autoClaim":false},"excludePatterns":["cfg-own-pkg"]`)
 		a.mustCreate("cfg-own-remote", "remote", "pkgfmt", "")
 		a.mustCreate("cfg-own-v", "virtual", "pkgfmt", `"virtual":{"members":["cfg-own-local","cfg-own-remote"]}`)
@@ -373,6 +379,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	// A remote repository has no patterns of its own (its delivery rules say what it delivers, R-CUR-002); what makes it take part
 	// is its switch, which an administrator's switch-on of a well-known repository (R-REPO-068) writes the same way.
 	t.Run("R-REPO-048 a first publish into a member of a virtual repository whose remote member is switched on before the commit is refused", func(t *testing.T) {
+		a := a.at(t)
 		a.mustCreate("cfg-r-local", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("cfg-r-remote", "remote", "pkgfmt", `"disabled":true`)
 		a.mustCreate("cfg-r-v", "virtual", "pkgfmt", `"virtual":{"members":["cfg-r-local","cfg-r-remote"]}`)
@@ -382,6 +389,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a switch-on of a remote member that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		a := a.at(t)
 		a.mustCreate("cfg-rw-local", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("cfg-rw-remote", "remote", "pkgfmt", `"disabled":true`)
 		a.mustCreate("cfg-rw-v", "virtual", "pkgfmt", `"virtual":{"members":["cfg-rw-local","cfg-rw-remote"]}`)
@@ -392,6 +400,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a first publish of a name the repository's own claim covers is refused when the claim is removed before the commit, and commits with local.autoClaim off while it stays", func(t *testing.T) {
+		a := a.at(t)
 		a.mustCreate("cfg-own-claim", "local", "pkgfmt", "")
 		a.mustCreate("cfg-off-claim", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("cfg-claim-remote", "remote", "pkgfmt", "")
@@ -415,6 +424,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	// The step shares the configuration lock of the claims, which every write of claims takes exclusively first (Q-REPO-624): the
 	// removal of the claim that approved the publish waits for the commit and then sees the name.
 	t.Run("R-REPO-048 a write of the repository's own claims that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		a := a.at(t)
 		a.mustCreate("cfg-ownw-claim", "local", "pkgfmt", "")
 		a.mustCreate("cfg-ownw-remote", "remote", "pkgfmt", "")
 		a.mustCreate("cfg-ownw-v", "virtual", "pkgfmt", `"virtual":{"members":["cfg-ownw-claim","cfg-ownw-remote"]}`)
@@ -425,6 +435,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a first publish of a name another member's claim keeps from the remote member is refused when the claim is removed before the commit", func(t *testing.T) {
+		a := a.at(t)
 		a.mustCreate("cfg-m-local", "local", "pkgfmt", "")
 		a.mustCreate("cfg-m-owner", "local", "pkgfmt", "")
 		a.mustCreate("cfg-m-remote", "remote", "pkgfmt", "")
@@ -437,6 +448,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a write of another member's claims that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		a := a.at(t)
 		a.mustCreate("cfg-mw-local", "local", "pkgfmt", "")
 		a.mustCreate("cfg-mw-owner", "local", "pkgfmt", "")
 		a.mustCreate("cfg-mw-remote", "remote", "pkgfmt", "")
@@ -523,6 +535,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	// refused switch leaves its presets off for the next. The second preset of a pair is created first, so its id is the lower one
 	// and its key the later one.
 	t.Run("R-REPO-048 a first publish into a member of a virtual repository whose well-known members Switch all on turns on before the commit is refused", func(t *testing.T) {
+		a := a.at(t)
 		a.preset("cfg-all-b")
 		a.preset("cfg-all-a")
 		beside("cfg-all-v", "cfg-all-local", "cfg-all-a", "cfg-all-b")
@@ -531,6 +544,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 Switch all on that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		a := a.at(t)
 		a.preset("cfg-allw-b")
 		a.preset("cfg-allw-a")
 		beside("cfg-allw-v", "cfg-allw-local", "cfg-allw-a", "cfg-allw-b")
@@ -538,6 +552,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a first publish into a member of a virtual repository whose well-known member is switched on before the commit is refused", func(t *testing.T) {
+		a := a.at(t)
 		a.preset("cfg-one")
 		beside("cfg-one-v", "cfg-one-local", "cfg-one")
 		h := during(t, "cfg-one-local", "cfg-one-pkg", switchOn("cfg-one"))
@@ -545,6 +560,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a switch-on of a well-known repository that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		a := a.at(t)
 		a.preset("cfg-onew")
 		beside("cfg-onew-v", "cfg-onew-local", "cfg-onew")
 		asked(t, meets(t, "cfg-onew-local", "cfg-onew-pkg", switchOn("cfg-onew")), "cfg-onew-pkg")
@@ -555,6 +571,8 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	// breaks only after its deadlock timeout by aborting one side. Held at the preset of the lower id, the bulk holds no other row
 	// of the pair, whose key comes first.
 	t.Run("R-REPO-048 the bulk operations of the project upstream take their rows in the order of a first publish's pre-commit step", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.preset("cfg-lock-b")
 		a.preset("cfg-lock-a")
 		id := func(key string) int64 {
@@ -593,6 +611,8 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	// which the FOR KEY SHARE of a first publish's pre-commit step on its remote members and claim owners never waits for, and in
 	// id order. The rows are written so that both the heap and the key order put the higher id first.
 	t.Run("R-REPO-048 R-AUTHZ-033 the lowering of a project's level does not wait for a first publish's pre-commit step and takes its repositories in id order", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
 		e.exec(`INSERT INTO project (id, key, display_name, visibility) VALUES (gen_random_uuid(), 'cfg-low', 'cfg-low', 'internal')`)
 		for _, key := range []string{"low-b", "low-a"} {
 			if _, err := a.svc.Create(ctx, caller, "cfg-low", doc(key, "local", "pkgfmt", "")); err != nil {
@@ -670,6 +690,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	// that took its row first could hold a row the lowering waits for while it waits for one the lowering holds. It takes the
 	// project FOR SHARE first, as every update does, and waits there.
 	t.Run("R-REPO-013 R-AUTHZ-033 a delete takes its project before the repository, as the lowering of the project's level orders its locks", func(t *testing.T) {
+		e := e.at(t)
 		held, end, done := make(chan error, 1), make(chan struct{}), make(chan struct{})
 		go func() {
 			defer close(done)

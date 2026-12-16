@@ -52,6 +52,7 @@ func TestR_STOR_008_AStoredBlobIsLinkedWithoutABody(t *testing.T) {
 	}
 
 	t.Run("an item is linked to the stored blob with its hook and audit row", func(t *testing.T) {
+		f := f.at(t)
 		res, err := link("pkg/copy.txt", digests(src.Item), func(s *items.CommitSpec) { s.Extra = f.extraRow("l") })
 		if err != nil || !res.Created {
 			t.Fatalf("%+v %v", res, err)
@@ -91,6 +92,7 @@ func TestR_STOR_008_AStoredBlobIsLinkedWithoutABody(t *testing.T) {
 	})
 
 	t.Run("a digest that names no blob is not found and leaves no item", func(t *testing.T) {
+		f := f.at(t)
 		var d blob.Digests
 		d.SHA256[0], d.Size = 0xfe, 5
 		if _, err := link("pkg/none.txt", d, nil); errs.KindOf(err) != errs.NotFound {
@@ -102,6 +104,7 @@ func TestR_STOR_008_AStoredBlobIsLinkedWithoutABody(t *testing.T) {
 	})
 
 	t.Run("a blob that is being deleted is not found", func(t *testing.T) {
+		f := f.at(t)
 		other, err := f.commit(t, "pkg/doomed.txt", "doomed content", nil)
 		if err != nil {
 			t.Fatal(err)

@@ -125,6 +125,7 @@ func TestR_AUTHZ_031_PolicyUpdateRule(t *testing.T) {
 	full := []string{"annotate", "deploy", "read"}
 
 	t.Run("a narrowing is applied and the lead entry is left alone", func(t *testing.T) {
+		e := e.at(t)
 		before := state(repo, []string{"@web/*"}, map[string][]string{team: full, lead: full})
 		after := state(repo, []string{"@web/*"}, map[string][]string{team: {"read"}, lead: full})
 		_, out := e.replayEvents(policyUpdated(policy, before, after))
@@ -140,6 +141,7 @@ func TestR_AUTHZ_031_PolicyUpdateRule(t *testing.T) {
 	})
 
 	t.Run("an emptied include list is skipped and the policy keeps its include", func(t *testing.T) {
+		e := e.at(t)
 		e.stack.Exec(`UPDATE authz_policy_entry SET actions = $2 WHERE policy_id = $1::uuid AND principal_id = $3::uuid`, policy, full, team)
 		before := state(repo, []string{"@web/*"}, map[string][]string{team: full, lead: full})
 		after := state(repo, nil, map[string][]string{team: full, lead: full})
@@ -151,6 +153,7 @@ func TestR_AUTHZ_031_PolicyUpdateRule(t *testing.T) {
 	})
 
 	t.Run("a pattern that merely looks narrower suspends the policy", func(t *testing.T) {
+		e := e.at(t)
 		before := state(repo, []string{"@web/*"}, map[string][]string{team: full, lead: full})
 		after := state(repo, []string{"@web/ui-*"}, map[string][]string{team: full, lead: full})
 		sum, out := e.replayEvents(policyUpdated(policy, before, after))
@@ -164,6 +167,7 @@ func TestR_AUTHZ_031_PolicyUpdateRule(t *testing.T) {
 	})
 
 	t.Run("an unknown policy is subject unknown", func(t *testing.T) {
+		e := e.at(t)
 		after := state(repo, nil, nil)
 		_, out := e.replayEvents(policyUpdated("0192f0d2-0000-7000-8000-000000000001", after, after))
 		e.want(out, journal.SubjectUnknown)

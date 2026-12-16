@@ -49,6 +49,7 @@ func TestR_STOR_010_ChecksumFiles(t *testing.T) {
 	}
 
 	t.Run("R-STOR-010 each checksum file answers the file's digest in lowercase hex, text/plain, HEAD without a body", func(t *testing.T) {
+		r := r.at(t)
 		for _, alg := range sidecar.Algorithms {
 			res := r.get("admin", base+"tools/w.bin"+alg.Suffix())
 			if res.status != 200 || res.text() != want[alg] || !strings.HasPrefix(res.hdr("Content-Type"), "text/plain") || res.hdr("X-Content-Type-Options") != "nosniff" {
@@ -64,6 +65,8 @@ func TestR_STOR_010_ChecksumFiles(t *testing.T) {
 	})
 
 	t.Run("R-STOR-010 an upload after the file is checked: equal is recorded and stores no item, different is 409", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		if res := r.put("admin", base+"tools/w.bin.sha1", strings.ToUpper(want[sidecar.SHA1])+"  w.bin\n"); res.status != 201 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
@@ -82,6 +85,8 @@ func TestR_STOR_010_ChecksumFiles(t *testing.T) {
 	})
 
 	t.Run("R-STOR-010 an upload before the file waits for it; a differing one refuses the file, an equal one is recorded", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		late := "the bytes of late.bin"
 		if res := r.put("admin", base+"late.bin.sha256", strings.Repeat("ab", 32)); res.status != 202 || res.json(t)["state"] != "pending" {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -106,6 +111,7 @@ func TestR_STOR_010_ChecksumFiles(t *testing.T) {
 	})
 
 	t.Run("R-STOR-010 another uploader's pending checksum does not refuse a file", func(t *testing.T) {
+		r := r.at(t)
 		if res := r.put("bob", base+"shared.bin.sha1", strings.Repeat("cd", 20)); res.status != 202 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
@@ -115,6 +121,8 @@ func TestR_STOR_010_ChecksumFiles(t *testing.T) {
 	})
 
 	t.Run("R-STOR-010 at most 10,000 pending checksum files per uploader and repository, 429 with Retry-After", func(t *testing.T) {
+		e := e.at(t)
+		r := r.at(t)
 		uploader := e.text("SELECT uploader FROM pending_sidecars WHERE path = 'shared.bin'")
 		e.exec(`INSERT INTO pending_sidecars (repo_id, path, uploader, algorithm, digest)
 		        SELECT (SELECT id FROM repositories WHERE key = 'generic-sums'), 'bulk/' || g, $1, 'md5', decode(repeat('00', 16), 'hex')
@@ -127,6 +135,7 @@ func TestR_STOR_010_ChecksumFiles(t *testing.T) {
 	})
 
 	t.Run("R-STOR-010 the sweep removes what waited longer than storage.sidecars.pending_ttl, in batches", func(t *testing.T) {
+		e := e.at(t)
 		e.exec("UPDATE pending_sidecars SET created_at = now() - interval '2 hours' WHERE path LIKE 'bulk/%'")
 		n, err := r.items.SweepPendingSidecars(context.Background(), time.Hour)
 		if err != nil || n != int64(sidecar.MaxPending-1) {

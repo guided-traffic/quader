@@ -19,7 +19,7 @@ import (
 func TestOCIMigrations(t *testing.T) {
 	st := getStack(t)
 	_, _, admin := migrated(t, st)
-	f := &m2Fixture{t: t, admin: admin}
+	f := newM2Fixture(t, admin)
 
 	t.Run("R-BAK-004 the upload session tables are transient and the OCI tables are data", func(t *testing.T) {
 		want := map[string]tables.Class{
@@ -68,6 +68,7 @@ func TestOCIMigrations(t *testing.T) {
 	})
 
 	t.Run("an upload session belongs to the repository it writes to and the one addressed", func(t *testing.T) {
+		f := f.at(t)
 		target := f.repo("oci-target", "oci", "local")
 		addressed := f.repo("oci-virtual", "oci", "virtual")
 		// a session stays on its connection (storage.md R-STOR-054), whose row it refers to
@@ -107,6 +108,7 @@ func TestOCIMigrations(t *testing.T) {
 	})
 
 	t.Run("the manifest rows and the reference graph", func(t *testing.T) {
+		f := f.at(t)
 		repo := f.repo("oci-local", "oci", "local")
 		const man = `INSERT INTO quader.oci_manifests (repo_id, name, digest, media_type, size%s) VALUES ($1, $2, $3, 'application/vnd.oci.image.manifest.v1+json', 10%s)`
 		plain := strings.NewReplacer("%s", "")

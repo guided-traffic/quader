@@ -75,15 +75,24 @@ type Person struct {
 	Kind     principal.Kind
 }
 
-// Env is one test's migrated database.
+// Env is one test's migrated database, as one test sees it: T is the test a helper's failure is reported against and stopped in.
+// A subtest takes its own view with For (Q-ARCH-1327).
 type Env struct {
-	T   *testing.T
+	T *testing.T
+	*envState
+}
+
+// envState is what every view of an Env shares.
+type envState struct {
 	Cfg config.Database
 
 	admin  *pgx.Conn
 	mu     sync.Mutex // the admin connection is not safe for concurrent use
 	people sync.Map   // name -> Person
 }
+
+// For is the same database seen from the subtest t: its helpers report a failure against t and stop t's goroutine.
+func (e *Env) For(t *testing.T) *Env { return &Env{T: t, envState: e.envState} }
 
 // New creates a database quader_stack_<random>, a clone of the migrated template
 // (testenv.MigratedDatabase, audit retention 365 days), and drops it when the test
@@ -142,7 +151,7 @@ func New(t *testing.T) *Env {
 	if testenv.PgPooled(t) {
 		cfg = testenv.ThroughPgBouncer(t, cfg, user, maint)
 	}
-	return &Env{T: t, Cfg: cfg, admin: connect(name)}
+	return &Env{T: t, envState: &envState{Cfg: cfg, admin: connect(name)}}
 }
 
 // Exec runs a statement as the superuser.
@@ -477,7 +486,14 @@ type Replica struct {
 	Server *httptest.Server
 
 	reg     *prometheus.Registry
-	stopped sync.Once
+	stopped *sync.Once // shared by the views (For)
+}
+
+// For is the same replica seen from the subtest t: its requests report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *Replica) For(t *testing.T) *Replica {
+	c := *r
+	c.E = r.E.For(t)
+	return &c
 }
 
 // NewReplica starts a replica on the environment's database. Create the people,
@@ -502,7 +518,7 @@ func (e *Env) NewReplica(name string, o Options) *Replica {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	r := &Replica{Name: name, E: e, reg: prometheus.NewRegistry(), Log: &LogSink{}}
+	r := &Replica{Name: name, E: e, reg: prometheus.NewRegistry(), Log: &LogSink{}, stopped: new(sync.Once)}
 	var err error
 	if r.DB, err = postgres.Open(ctx, e.Cfg, name, "web", quiet()); err != nil {
 		t.Fatalf("Open(%s): %v", name, err)

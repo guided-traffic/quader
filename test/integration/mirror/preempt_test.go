@@ -82,6 +82,7 @@ func TestR_REPO_055_AClientFetchThatHasToWaitPreemptsThePassOfAnotherProcess(t *
 
 	results := make(chan fetchResult, clients)
 	t.Run("R-REPO-055 eight client fetches take the client-serving replica's eight slots without a wait", func(t *testing.T) {
+		r := r.at(t)
 		waited := r.metric(web, "quader_remote_fetch_queue_wait_seconds_sum")
 		for i := range slots {
 			r.startFetch(web, tarballPath(fmt.Sprintf("@acme/c%03d", i), "1.0.0"), results)
@@ -97,6 +98,7 @@ func TestR_REPO_055_AClientFetchThatHasToWaitPreemptsThePassOfAnotherProcess(t *
 
 	var ninth time.Time
 	t.Run("R-REPO-055 a ninth waits, the process that runs the pass pre-empts both background fetches, and 1 s later the stub has at most eight open fetches", func(t *testing.T) {
+		r := r.at(t)
 		r.traf.resetPeak()
 		ninth = time.Now()
 		r.startFetch(web, tarballPath(fmt.Sprintf("@acme/c%03d", slots), "1.0.0"), results)

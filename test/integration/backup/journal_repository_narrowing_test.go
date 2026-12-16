@@ -46,6 +46,15 @@ type narrowWorld struct {
 	svc *repository.Service
 }
 
+// at is the narrowWorld as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (w *narrowWorld) at(t *testing.T) *narrowWorld {
+	c := *w
+	c.t = t
+	c.tw = w.tw.at(t)
+	c.src = w.src.at(t)
+	return &c
+}
+
 func newNarrowWorld(t *testing.T) *narrowWorld {
 	t.Helper()
 	tw := newTwin(t)
@@ -168,6 +177,7 @@ func (s *twinSide) configVersion(key string) int64 {
 func secondPass(t *testing.T, rst *twinSide, store journal.Store, at time.Time, want int) {
 	t.Helper()
 	t.Run("R-BAK-024 a second replay applies nothing again", func(t *testing.T) {
+		rst := rst.at(t)
 		before := rst.number("SELECT COALESCE(sum(config_version), 0) FROM repositories")
 		again, _ := rst.replay(store, at, rst.changes)
 		if again.Counts[journal.Applied] != 0 || again.Counts[journal.Suspended] != 0 || again.Counts[journal.AlreadyInEffect] != want {
@@ -210,7 +220,7 @@ func TestR_REPO_061_AnExcludeAddedAfterTheRestorePointIsReplayed(t *testing.T) {
 	rst := w.tw.open(w.tw.restored)
 	rst.exec("UPDATE repositories SET lifecycle = 'deleting' WHERE key = 'npm-deleting'")
 	before := rst.configVersion("npm-local")
-	sum, _ := rst.replay(store, w.tw.at, rst.changes)
+	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
 	if o := outcomes(sum)["repository.narrowed web/npm-local"]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
 		t.Errorf("repository.narrowed web/npm-local: %v, want applied", o)
 	}
@@ -227,6 +237,7 @@ func TestR_REPO_061_AnExcludeAddedAfterTheRestorePointIsReplayed(t *testing.T) {
 		t.Error("the replay wrote an audit event")
 	}
 	t.Run("R-HA-054 an entry that cannot be replayed writes nothing", func(t *testing.T) {
+		rst := rst.at(t)
 		for id, want := range map[string]journal.Outcome{
 			forgedGone: journal.SubjectUnknown, forgedDel: journal.SubjectUnknown, forgedBad: journal.Skipped, forgedNoID: journal.Skipped,
 		} {
@@ -238,7 +249,7 @@ func TestR_REPO_061_AnExcludeAddedAfterTheRestorePointIsReplayed(t *testing.T) {
 			t.Error("a refused entry changed a repository")
 		}
 	})
-	secondPass(t, rst, store, w.tw.at, 1)
+	secondPass(t, rst, store, w.tw.copied, 1)
 }
 
 // TestR_REPO_061_AnIncludeListIsIntersectedAndAnEmptyIntersectionDisables: an include list narrowed after t is the
@@ -259,7 +270,7 @@ func TestR_REPO_061_AnIncludeListIsIntersectedAndAnEmptyIntersectionDisables(t *
 	w.src.close()
 
 	rst := w.tw.open(w.tw.restored)
-	sum, _ := rst.replay(store, w.tw.at, rst.changes)
+	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
 	got := outcomes(sum)
 	for _, k := range []string{"shrunk", "firstlist"} {
 		if o := got["repository.narrowed web/"+k]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
@@ -288,7 +299,7 @@ func TestR_REPO_061_AnIncludeListIsIntersectedAndAnEmptyIntersectionDisables(t *
 			}
 		}
 	}
-	secondPass(t, rst, store, w.tw.at, 3)
+	secondPass(t, rst, store, w.tw.copied, 3)
 }
 
 // TestR_REPO_061_AMemberRemovedIsRemovedAgain: a member taken out of a virtual repository after t is taken out of the restored
@@ -305,7 +316,7 @@ func TestR_REPO_061_AMemberRemovedIsRemovedAgain(t *testing.T) {
 	w.src.close()
 
 	rst := w.tw.open(w.tw.restored)
-	sum, _ := rst.replay(store, w.tw.at, rst.changes)
+	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
 	if o := outcomes(sum)["repository.narrowed web/all"]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
 		t.Fatalf("repository.narrowed web/all: %v, want applied", o)
 	}
@@ -318,7 +329,7 @@ func TestR_REPO_061_AMemberRemovedIsRemovedAgain(t *testing.T) {
 	if rst.disabledRepo("all") {
 		t.Error("a member without claims was removed and the repository was disabled")
 	}
-	secondPass(t, rst, store, w.tw.at, 1)
+	secondPass(t, rst, store, w.tw.copied, 1)
 }
 
 // TestR_REPO_061_AMemberWhoseClaimsWouldLeaveEffectDisablesTheVirtualRepository: the removal of a local member that holds a
@@ -345,7 +356,7 @@ func TestR_REPO_061_AMemberWhoseClaimsWouldLeaveEffectDisablesTheVirtualReposito
 	w.src.close()
 
 	rst := w.tw.open(w.tw.restored)
-	sum, _ := rst.replay(store, w.tw.at, rst.changes)
+	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
 	got := outcomes(sum)
 	if o := got["repository.narrowed web/with-remote"]; !slices.Equal(o, []journal.Outcome{journal.Suspended}) {
 		t.Errorf("with-remote: %v, want suspended", o)
@@ -376,7 +387,7 @@ func TestR_REPO_061_AMemberWhoseClaimsWouldLeaveEffectDisablesTheVirtualReposito
 			}
 		}
 	}
-	secondPass(t, rst, store, w.tw.at, 3)
+	secondPass(t, rst, store, w.tw.copied, 3)
 }
 
 // TestR_REPO_061_APinRuleIsAddedOnlyWithoutAnOverlap: a pin rule added after t is added to the restored repository when no
@@ -406,7 +417,7 @@ func TestR_REPO_061_APinRuleIsAddedOnlyWithoutAnOverlap(t *testing.T) {
 	w.src.close()
 
 	rst := w.tw.open(w.tw.restored)
-	sum, _ := rst.replay(store, w.tw.at, rst.changes)
+	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
 	got := outcomes(sum)
 	if o := got["repository.narrowed web/free"]; !slices.Equal(o, []journal.Outcome{journal.Applied}) || rst.pin("free", "@acme/*") != "l-free" || rst.disabledRepo("free") {
 		t.Errorf("free: %v, rule %s, disabled %v: the rule is added with the journaled member", o, rst.pin("free", "@acme/*"), rst.disabledRepo("free"))
@@ -420,7 +431,7 @@ func TestR_REPO_061_APinRuleIsAddedOnlyWithoutAnOverlap(t *testing.T) {
 	if outcomeOf(t, sum, reduce) != journal.Applied || rst.pin("held", "@held/*") != "l-held" {
 		t.Errorf("held: %s, rule %s: a rule the restored repository holds is reduced to the entry's members", outcomeOf(t, sum, reduce), rst.pin("held", "@held/*"))
 	}
-	secondPass(t, rst, store, w.tw.at, 4)
+	secondPass(t, rst, store, w.tw.copied, 4)
 }
 
 // TestR_REPO_061_APinMemberRemovedIsRemovedAgain: a member taken out of a pin rule after t is taken out of the restored rule;
@@ -442,14 +453,14 @@ func TestR_REPO_061_APinMemberRemovedIsRemovedAgain(t *testing.T) {
 	w.src.close()
 
 	rst := w.tw.open(w.tw.restored)
-	sum, _ := rst.replay(store, w.tw.at, rst.changes)
+	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
 	if o := outcomes(sum)["repository.narrowed web/all"]; !slices.Equal(o, []journal.Outcome{journal.Applied}) || rst.pin("all", "@acme/*") != "internal" {
 		t.Errorf("all: %v, rule %s, want applied with internal alone", o, rst.pin("all", "@acme/*"))
 	}
 	if outcomeOf(t, sum, missing) != journal.Suspended || !rst.disabledRepo("norule") || rst.pin("norule", "@acme/*") != "-" {
 		t.Errorf("norule: %s, disabled %v, rule %s: no rule holds the pattern, so the repository is disabled", outcomeOf(t, sum, missing), rst.disabledRepo("norule"), rst.pin("norule", "@acme/*"))
 	}
-	secondPass(t, rst, store, w.tw.at, 2)
+	secondPass(t, rst, store, w.tw.copied, 2)
 }
 
 func newUUID() string {
@@ -522,7 +533,7 @@ func TestR_REPO_061_AStrongerVulnerabilitiesMemberIsReplayedAndARescanIsQueued(t
 	if rst.number("SELECT count(*) FROM job WHERE kind = 'vuln-rescan'") != 0 {
 		t.Fatal("setup: the restored database holds a rescan")
 	}
-	sum, _ := rst.replay(store, w.tw.at, rst.changes)
+	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
 	got := outcomes(sum)
 	for _, k := range []string{"npmjs", "mirror"} {
 		if o := got["repository.narrowed web/"+k]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
@@ -539,6 +550,7 @@ func TestR_REPO_061_AStrongerVulnerabilitiesMemberIsReplayedAndARescanIsQueued(t
 		t.Errorf("mirror vulnerabilities = %v: the weaker advisory matching of the journal does not lower the restored value", v)
 	}
 	t.Run("R-HA-054 a rescan row exists in the restored database, written without a wake-up", func(t *testing.T) {
+		rst := rst.at(t)
 		key := vuln.RescanKey(npmjsID)
 		if n := rst.number("SELECT count(*) FROM job WHERE kind = 'vuln-rescan' AND dedup_key = $1 AND state = 'queued' AND queue = 'default' AND dedup_mode = 'coalesce'", key); n != 1 {
 			t.Fatalf("%d queued rescan rows for %s", n, key)
@@ -550,7 +562,7 @@ func TestR_REPO_061_AStrongerVulnerabilitiesMemberIsReplayedAndARescanIsQueued(t
 			t.Errorf("max_attempts = %d, want the kind's default", n)
 		}
 	})
-	secondPass(t, rst, store, w.tw.at, 2)
+	secondPass(t, rst, store, w.tw.copied, 2)
 	t.Run("R-HA-054 a worker that starts after the restore finds the row by polling", func(t *testing.T) {
 		ran := rescanWorker(t, rst)
 		select {
@@ -640,7 +652,7 @@ func TestR_REPO_061_AnAutoClaimIsCreatedAgain(t *testing.T) {
 
 	rst := w.tw.open(w.tw.restored)
 	version := rst.number("SELECT claims_version FROM repositories WHERE key = 'internal'")
-	sum, _ := rst.replay(store, w.tw.at, rst.changes)
+	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
 	got := outcomes(sum)["repository.claims_changed web/internal"]
 	if !slices.Equal(got, []journal.Outcome{journal.Applied, journal.Applied, journal.AlreadyInEffect}) {
 		t.Errorf("repository.claims_changed web/internal: %v, want the auto claim and the manual change applied, the covered one in effect", got)
@@ -660,7 +672,7 @@ func TestR_REPO_061_AnAutoClaimIsCreatedAgain(t *testing.T) {
 	if rst.disabledRepo("internal") {
 		t.Error("the repository was disabled")
 	}
-	secondPass(t, rst, store, w.tw.at, 3)
+	secondPass(t, rst, store, w.tw.copied, 3)
 }
 
 // TestR_REPO_061_AnOverlappingManualClaimDisablesItsRepository: a manual claim created after t is created in the restored
@@ -682,7 +694,7 @@ func TestR_REPO_061_AnOverlappingManualClaimDisablesItsRepository(t *testing.T) 
 	w.src.close()
 
 	rst := w.tw.open(w.tw.restored)
-	sum, _ := rst.replay(store, w.tw.at, rst.changes)
+	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
 	got := outcomes(sum)
 	for key, want := range map[string]journal.Outcome{"team-a": journal.Suspended, "solo": journal.Suspended, "elsewhere": journal.Applied} {
 		if o := got["repository.claims_changed web/"+key]; !slices.Equal(o, []journal.Outcome{want}) {
@@ -698,6 +710,7 @@ func TestR_REPO_061_AnOverlappingManualClaimDisablesItsRepository(t *testing.T) 
 		t.Errorf("claims: team-a %s, elsewhere %s: the claim of a suspended repository is created", rst.claimList("team-a"), rst.claimList("elsewhere"))
 	}
 	t.Run("R-HA-054 an entry for a repository that cannot hold claims", func(t *testing.T) {
+		rst := rst.at(t)
 		store := newMemStore()
 		gone := forged(t, store, "repository.claims_changed", map[string]any{
 			"repositoryId": "999999999", "key": "web/ghost", "source": "manual",
@@ -711,14 +724,14 @@ func TestR_REPO_061_AnOverlappingManualClaimDisablesItsRepository(t *testing.T) 
 			"repositoryId": fmt.Sprint(rst.repoID("solo")), "key": "web/solo", "source": "manual",
 			"added": []map[string]string{{"pattern": "a/b/*/c", "scope": "members"}},
 		})
-		s2, _ := rst.replay(store, w.tw.at, rst.changes)
+		s2, _ := rst.replay(store, w.tw.copied, rst.changes)
 		for id, want := range map[string]journal.Outcome{gone: journal.SubjectUnknown, remote: journal.SubjectUnknown, bad: journal.Skipped} {
 			if got := outcomeOf(t, s2, id); got != want {
 				t.Errorf("entry %s: %s, want %s", id, got, want)
 			}
 		}
 	})
-	secondPass(t, rst, store, w.tw.at, 3)
+	secondPass(t, rst, store, w.tw.copied, 3)
 }
 
 // failingHook fails the update after the audit events were recorded in its transaction.
@@ -747,6 +760,7 @@ func TestR_REPO_061_ANarrowingUpdateWritesItsEntryInTheSameTransaction(t *testin
 		return w.src.number("SELECT count(*) FROM revocation_outbox WHERE event = 'repository.narrowed'")
 	}
 	t.Run("R-REPO-061 a rollback after the events were recorded leaves no entry", func(t *testing.T) {
+		w := w.at(t)
 		reg := jobs.NewRegistry()
 		reg.RegisterKind(repository.DeleteJobKind, repository.DeleteJobSpec(func(context.Context, *jobs.Run) error { return nil }))
 		failing, err := repository.NewService(repository.Options{
@@ -770,6 +784,7 @@ func TestR_REPO_061_ANarrowingUpdateWritesItsEntryInTheSameTransaction(t *testin
 		}
 	})
 	t.Run("R-REPO-061 the update without the failure leaves its entry in the same transaction", func(t *testing.T) {
+		w := w.at(t)
 		if err := patch(w.svc); err != nil {
 			t.Fatal(err)
 		}
@@ -821,7 +836,7 @@ func TestR_HA_054_AnEntryTheDatabaseRefusesDoesNotStopTheReplay(t *testing.T) {
 	w.src.close()
 
 	rst := w.tw.open(w.tw.restored)
-	sum, printed := rst.replay(store, w.tw.at, rst.changes)
+	sum, printed := rst.replay(store, w.tw.copied, rst.changes)
 	if got := outcomeOf(t, sum, bad); got != journal.Skipped {
 		t.Errorf("the refused entry: %s, want skipped", got)
 	}
@@ -831,15 +846,16 @@ func TestR_HA_054_AnEntryTheDatabaseRefusesDoesNotStopTheReplay(t *testing.T) {
 	if !strings.Contains(printed, `"refusetest.exec" "web/ali\nce \x00" `) {
 		t.Errorf("the refused entry's subject is not printed quoted:\n%s", printed)
 	}
-	again, _ := rst.replay(store, w.tw.at, rst.changes)
+	again, _ := rst.replay(store, w.tw.copied, rst.changes)
 	if outcomeOf(t, again, bad) != journal.Skipped || again.Counts[journal.Applied] != 0 {
 		t.Errorf("second replay: %v", again.Counts)
 	}
 
 	t.Run("R-HA-054 only the errors a forged value can cause are skipped", func(t *testing.T) {
+		rst := rst.at(t)
 		notNull := forged(t, store, "refusetest.exec", map[string]any{"SQL": "INSERT INTO project (id, key, display_name) VALUES (gen_random_uuid(), NULL, 'x')"})
 		divide := forged(t, store, "refusetest.exec", map[string]any{"SQL": "SELECT 1/0"})
-		again, _ := rst.replay(store, w.tw.at, rst.changes)
+		again, _ := rst.replay(store, w.tw.copied, rst.changes)
 		for name, id := range map[string]string{"not_null_violation": notNull, "division_by_zero": divide} {
 			if got := outcomeOf(t, again, id); got != journal.Skipped {
 				t.Errorf("%s: %s, want skipped", name, got)
@@ -849,7 +865,7 @@ func TestR_HA_054_AnEntryTheDatabaseRefusesDoesNotStopTheReplay(t *testing.T) {
 		dup := newMemStore()
 		forged(t, dup, "refusetest.exec", map[string]any{"SQL": "INSERT INTO project (id, key, display_name) VALUES (gen_random_uuid(), 'web', 'x')"})
 		r := replay.New(replay.Options{DB: rst.db, Reader: replay.NewReader(dup, twinPrefix), Notifier: rst.changes, Log: testenv.Quiet()})
-		if _, err := r.Replay(context.Background(), journal.ReplayOptions{RestoredTo: w.tw.at, Margin: 5 * time.Minute, Out: io.Discard}); err == nil {
+		if _, err := r.Replay(context.Background(), journal.ReplayOptions{RestoredTo: w.tw.copied, Margin: 5 * time.Minute, Out: io.Discard}); err == nil {
 			t.Error("a unique violation was skipped: it must stop the replay")
 		}
 	})
@@ -886,7 +902,7 @@ func TestR_REPO_061_AForgedAutoClaimIsAnExactNameOfScopeMembers(t *testing.T) {
 	w.src.close()
 
 	rst := w.tw.open(w.tw.restored)
-	sum, printed := rst.replay(store, w.tw.at, rst.changes)
+	sum, printed := rst.replay(store, w.tw.copied, rst.changes)
 	for name, tc := range map[string]struct {
 		id   string
 		want journal.Outcome

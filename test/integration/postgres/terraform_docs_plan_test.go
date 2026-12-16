@@ -21,7 +21,7 @@ func TestR_TF_024_TheDocumentationStatementsReadTheirIndexes(t *testing.T) {
 	_, _, admin := migrated(t, st)
 	ctx := context.Background()
 	mustExec(t, admin, "SET search_path = quader, public")
-	f := &m2Fixture{t: t, admin: admin}
+	f := newM2Fixture(t, admin)
 	remote := f.repo("tf-docs-remote", "terraform", "remote")
 	local := f.repo("tf-docs-local", "terraform", "local")
 

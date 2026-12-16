@@ -33,6 +33,7 @@ func TestReplicaRegistry(t *testing.T) {
 	w1.leases.Hold(itLease, func(ctx context.Context, h *cluster.Held) { <-ctx.Done() })
 
 	t.Run("R-OPS-003 every web and worker replica registers with its role", func(t *testing.T) {
+		e := e.at(t)
 		got := e.list(web, sys)
 		for name, role := range map[string]string{"reg-web": "web", "reg-worker-1": "worker", "reg-worker-2": "worker"} {
 			r, ok := got[name]
@@ -49,11 +50,13 @@ func TestReplicaRegistry(t *testing.T) {
 	})
 
 	t.Run("R-OPS-003 the heartbeat refreshes the row on PostgreSQL's clock", func(t *testing.T) {
+		e := e.at(t)
 		first := e.list(web, sys)["reg-web"].HeartbeatAt
 		waitFor(t, "a newer heartbeat", 5*time.Second, func() bool { return e.list(web, sys)["reg-web"].HeartbeatAt.After(first) })
 	})
 
 	t.Run("R-OPS-003 the leases a worker holds are listed", func(t *testing.T) {
+		e := e.at(t)
 		waitFor(t, "the lease in the registry", 5*time.Second, func() bool {
 			r := e.list(web, sys)["reg-worker-1"]
 			return len(r.Leases) == 1 && r.Leases[0].Name == "it_singleton" && !r.Leases[0].Since.IsZero()
@@ -61,6 +64,7 @@ func TestReplicaRegistry(t *testing.T) {
 	})
 
 	t.Run("R-OPS-003 R-HA-003 a replica that stops heartbeating is listed as lost, and its replacement is listed", func(t *testing.T) {
+		e := e.at(t)
 		w2.registry.StopHeartbeat() // as a killed process: the row stays
 		killed := time.Now()
 		if e.list(web, sys)["reg-worker-2"].Lost {
@@ -83,6 +87,7 @@ func TestReplicaRegistry(t *testing.T) {
 	})
 
 	t.Run("R-OPS-003 a draining replica shows draining and a clean shutdown deletes its row", func(t *testing.T) {
+		e := e.at(t)
 		ctx := context.Background()
 		w1.registry.Drain(ctx)
 		if st := e.list(web, sys)["reg-worker-1"].State; st != "draining" {
@@ -99,6 +104,7 @@ func TestReplicaRegistry(t *testing.T) {
 	})
 
 	t.Run("R-OPS-003 the prune deletes rows stale for 24 hours and a live replica re-registers", func(t *testing.T) {
+		e := e.at(t)
 		e.exec(`UPDATE replica SET heartbeat_at = now() - interval '25 hours' WHERE name = 'reg-worker-2'`)
 		e.exec(`UPDATE replica SET heartbeat_at = now() - interval '23 hours' WHERE name = 'reg-worker-3'`)
 		n, err := cluster.PruneReplicas(context.Background(), web.db.Main(), 24*time.Hour, sys.HeartbeatStaleAfter)
@@ -143,6 +149,7 @@ func TestReplicaSignOff(t *testing.T) {
 	}
 
 	t.Run("R-OPS-003 R-HA-003 a replica killed while draining has signed off: it is not listed and not counted once its heartbeat is stale", func(t *testing.T) {
+		e := e.at(t)
 		drained.registry.Drain(context.Background())
 		drained.registry.StopHeartbeat() // killed inside its drain: the row stays in the state draining
 		if r, ok := e.list(host, sys)["so-drained"]; !ok || r.State != "draining" || r.Lost {
@@ -160,6 +167,7 @@ func TestReplicaSignOff(t *testing.T) {
 	})
 
 	t.Run("R-OPS-003 R-HA-003 a replica killed while ready is listed as lost and leaves the counts", func(t *testing.T) {
+		e := e.at(t)
 		crashed.registry.StopHeartbeat() // killed without a drain: a crash, a kill or the loss of its node
 		waitFor(t, "so-crashed turning lost", 8*time.Second, func() bool { return e.list(host, sys)["so-crashed"].Lost })
 		if r := e.list(host, sys)["so-crashed"]; r.State != "ready" {
@@ -171,6 +179,7 @@ func TestReplicaSignOff(t *testing.T) {
 	})
 
 	t.Run("R-OPS-003 the prune deletes the signed-off row at its next run and keeps the lost one for 24 hours", func(t *testing.T) {
+		e := e.at(t)
 		n, err := cluster.PruneReplicas(context.Background(), host.db.Main(), 24*time.Hour, sys.HeartbeatStaleAfter)
 		if err != nil || n != 1 {
 			t.Fatalf("PruneReplicas = %d, %v, want 1 (the signed-off row)", n, err)
@@ -194,6 +203,7 @@ func TestReplicaLostWithDefaults(t *testing.T) {
 	victim := e.newReplica("def-worker-1", replicaOpts{role: "worker", sys: sys, noWorker: true})
 
 	t.Run("R-OPS-003 a stopped replica is lost within 30 s and its replacement is listed", func(t *testing.T) {
+		e := e.at(t)
 		victim.registry.StopHeartbeat()
 		start := time.Now()
 		e.newReplica("def-worker-2", replicaOpts{role: "worker", sys: sys, noWorker: true})
@@ -224,6 +234,7 @@ func TestReplicaListLostLeases(t *testing.T) {
 	holder.leases.Hold(itLease, func(ctx context.Context, h *cluster.Held) { <-ctx.Done() })
 
 	t.Run("R-OPS-003 the leases of a lost replica are not listed", func(t *testing.T) {
+		e := e.at(t)
 		stale.registry.StopHeartbeat() // a killed process: the row stays, with the leases it last wrote
 		e.exec(`UPDATE replica SET leases = '[{"name":"it_singleton","since":"2026-01-01T00:00:00Z"}]' WHERE name = 'll-stale'`)
 		waitFor(t, "ll-stale turning lost", 8*time.Second, func() bool { return e.list(holder, sys)["ll-stale"].Lost })
@@ -289,6 +300,7 @@ func TestReplicaRegistryRoles(t *testing.T) {
 	}
 
 	t.Run("R-OPS-003 every role value of the cut is stored as given, the pool next to it", func(t *testing.T) {
+		e := e.at(t)
 		register("roles-api", "api", "")
 		register("roles-pk", "packages", "")
 		pooled = register("roles-pk-ep", "packages", "ep-customers")
@@ -315,6 +327,7 @@ func TestReplicaRegistryRoles(t *testing.T) {
 	})
 
 	t.Run("R-REPO-040 a lost replica leaves the count and a new one joins it", func(t *testing.T) {
+		e := e.at(t)
 		pooled.StopHeartbeat() // as a killed process: the row stays and ages
 		e.exec(`UPDATE replica SET heartbeat_at = now() - interval '1 hour' WHERE name = 'roles-pk-ep'`)
 		if n := count(); n != 3 {

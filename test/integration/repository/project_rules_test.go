@@ -43,6 +43,7 @@ func TestR_REPO_002_AKeyIsUniqueWithinItsProject(t *testing.T) {
 	two := a.createIn("other", "npm-remote", "remote", "pkgfmt", "")
 
 	t.Run("R-REPO-002 R-API-022 the same key in two projects is two repositories with two ids", func(t *testing.T) {
+		e := e.at(t)
 		if one.Repository.ID == two.Repository.ID {
 			t.Fatalf("one id for it/npm-remote and other/npm-remote: %s", one.Repository.ID)
 		}
@@ -143,6 +144,7 @@ func TestR_REPO_017_AVirtualRepositoryListsRepositoriesOfItsOwnProject(t *testin
 	a.createIn("other", "team-local", "local", "pkgfmt", "")
 
 	t.Run("R-REPO-017 a member of another project is not found and the virtual repository is not created", func(t *testing.T) {
+		e := e.at(t)
 		before := e.scalar(`SELECT count(*) FROM repositories`)
 		_, err := a.svc.Create(ctx, caller, "it", doc("all", "virtual", "pkgfmt", `"virtual":{"members":["team-local","other-local"]}`))
 		ee := wantCode(t, err, 422, errs.CodeValidation)
@@ -178,6 +180,7 @@ func TestR_REPO_017_AVirtualRepositoryListsRepositoriesOfItsOwnProject(t *testin
 	})
 
 	t.Run("R-REPO-017 a key that two projects share resolves to the repository of the virtual repository's project", func(t *testing.T) {
+		a := a.at(t)
 		st := a.createIn("it", "all", "virtual", "pkgfmt", `"virtual":{"members":["team-local"],"deployTarget":"team-local"}`)
 		other := a.createIn("other", "all", "virtual", "pkgfmt", `"virtual":{"members":["team-local"],"deployTarget":"team-local"}`)
 		want := func(virtual repository.Stored, project string) {
@@ -202,6 +205,7 @@ func TestR_REPO_017_AVirtualRepositoryListsRepositoriesOfItsOwnProject(t *testin
 	})
 
 	t.Run("R-REPO-017 the trigger refuses a member row of another project written around the service (AI006)", func(t *testing.T) {
+		e := e.at(t)
 		virtualRow := e.scalar(`SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = 'it' AND r.key = 'all'`)
 		foreign := e.scalar(`SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = 'other' AND r.key = 'other-local'`)
 		_, err := e.admin.Exec(ctx, `INSERT INTO virtual_members (virtual_id, position, member_id) VALUES ($1, 5, $2)`, virtualRow, foreign)

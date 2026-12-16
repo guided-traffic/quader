@@ -90,6 +90,7 @@ func TestR_HA_052_SpoolExhaustionAnswers503AndEvictsNothing(t *testing.T) {
 		t.Fatalf("the upload that held the budget ended %d %v, want 201 (no eviction)", got.status, got.err)
 	}
 	t.Run("R-HA-007 R-HA-052 R-STOR-004 the refused upload succeeds when the space frees, and both files return their bytes", func(t *testing.T) {
+		a := a.at(t)
 		retry := newGenerator(size, 32)
 		res := putSized(t, a, "/files/it/generic-local/spool/refused.bin", retry, size)
 		if res.status != http.StatusCreated {

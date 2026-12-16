@@ -95,6 +95,7 @@ func TestR_OPS_048_TheRowsOfTheScannerReplicas(t *testing.T) {
 	})
 
 	t.Run("H-1161 a kind has at most MaxRows live rows, and a stale row does not count", func(t *testing.T) {
+		e := e.at(t)
 		if !record("clamav", b, clamav) {
 			t.Fatal("the second row was refused")
 		}
@@ -121,6 +122,7 @@ func TestR_OPS_048_TheRowsOfTheScannerReplicas(t *testing.T) {
 	})
 
 	t.Run("draining is the last state, and a row that went stale while draining is not listed", func(t *testing.T) {
+		e := e.at(t)
 		draining := clamav
 		draining.State, draining.Reason = "draining", ""
 		record("clamav", a, draining)
@@ -144,6 +146,7 @@ func TestR_OPS_048_TheRowsOfTheScannerReplicas(t *testing.T) {
 	})
 
 	t.Run("the prune deletes a lost row after its day and a signed-off row at once", func(t *testing.T) {
+		e := e.at(t)
 		// a: draining and stale (signed off); b: lost for a minute, then for a day.
 		n, err := cluster.PruneScannerReplicas(ctx, db, 24*time.Hour, sys.HeartbeatStaleAfter)
 		if err != nil || n != 1 {

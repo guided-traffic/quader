@@ -63,6 +63,7 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 	events := func() int { return len(r.rec.ofType(audit.EventArtifactPropertiesChanged)) }
 
 	t.Run("R-STOR-020 R-API-026 a merge patch sets, replaces and removes keys; a read returns them, the reserved namespaces and the keys of one file", func(t *testing.T) {
+		r := r.at(t)
 		before := events()
 		if res := patch("writer", "?path=a/one.bin", `{"stage":"qa","targets":["linux","darwin"]}`); res.status != 204 {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -92,6 +93,7 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 	})
 
 	t.Run("R-STOR-020 a reader is refused, a reserved key is 422, the root is no item", func(t *testing.T) {
+		r := r.at(t)
 		problemOf(t, patch("reader", "?path=a/one.bin", `{"x":"1"}`), 403, "forbidden")
 		problemOf(t, patch("writer", "?path=a/one.bin", `{"npm.deprecated":"no"}`), 422, "reserved_property")
 		problemOf(t, r.do("writer", "DELETE", props+"?path=a/one.bin&keys=quader.x", nil), 422, "reserved_property")
@@ -101,6 +103,7 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 	})
 
 	t.Run("R-STOR-020 a recursive change is bounded, and an item's values are", func(t *testing.T) {
+		r := r.at(t)
 		m := problemOf(t, patch("writer", "?path=a&recursive=true", `{"team":"web"}`), 422, "property_subtree_too_large")
 		if m["items"] != float64(5) || m["limit"] != float64(3) {
 			t.Errorf("the problem names %v items and the limit %v", m["items"], m["limit"])
@@ -126,6 +129,7 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 	})
 
 	t.Run("R-STOR-009 a deploy carries properties by its header and its matrix parameters, with annotate", func(t *testing.T) {
+		r := r.at(t)
 		res := r.put("writer", "/files/it/gen;build.number=17;targets=linux,darwin/c/x.bin", "x",
 			"Quader-Properties", `ci.run="8812", name=%"caf%c3%a9"`)
 		if res.status != 201 {
@@ -163,6 +167,8 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 	})
 
 	t.Run("R-STOR-020 through a virtual repository the serving member's properties are read and never written", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		r.createRepository("npm-local", map[string]any{"format": "npm"})
 		r.createRepository("npm-virtual", map[string]any{"format": "npm", "class": "virtual", "virtual": map[string]any{"members": []string{"npm-local"}}})
 		e.exec(`INSERT INTO items (repo_id, path, parent_path, kind) SELECT id, 'acme', '', 'folder' FROM repositories WHERE key = 'npm-local'`)
@@ -190,6 +196,7 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 	})
 
 	t.Run("R-STOR-021 property sets: create, assign, refuse a delete while assigned, delete", func(t *testing.T) {
+		r := r.at(t)
 		const sets = "/api/v1/property-sets"
 		body := map[string]any{
 			"name": "build", "description": "What the CI records.",

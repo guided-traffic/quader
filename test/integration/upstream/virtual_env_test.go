@@ -53,6 +53,14 @@ type virtEnv struct {
 	admin, ann, erin, deployer string
 }
 
+// at is the virtEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *virtEnv) at(t *testing.T) *virtEnv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // virtWellKnownConfig is the stored document of a well-known remote repository whose upstream is url, disabled while it is not on.
 func virtWellKnownConfig(url string, disabled bool) string {
 	doc := map[string]any{

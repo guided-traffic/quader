@@ -73,6 +73,7 @@ func TestR_REPO_048_DeletingARepositoryWhoseClaimsDecidedNamesAsksFirst(t *testi
 	remote.SetPathProbe("upstream", "acme-b", virtual.ProbeResult{Outcome: virtual.NotServed})
 
 	t.Run("R-REPO-048 a delete that frees no held name asks nothing", func(t *testing.T) {
+		a := a.at(t)
 		if err := a.deleteRepo("lone", ""); err != nil {
 			t.Fatalf("deleting the only local member that holds its claimed name: %v", err)
 		}
@@ -82,6 +83,7 @@ func TestR_REPO_048_DeletingARepositoryWhoseClaimsDecidedNamesAsksFirst(t *testi
 	})
 
 	t.Run("R-REPO-048 deleting a repository whose claims decided held names asks first, and the confirmed delete audits each name", func(t *testing.T) {
+		a := a.at(t)
 		claims := a.claimPatterns("owner")
 		err := a.deleteRepo("owner", "")
 		shadowed, unchecked := unconfirmed(t, err)
@@ -113,6 +115,7 @@ func TestR_REPO_048_DeletingARepositoryWhoseClaimsDecidedNamesAsksFirst(t *testi
 	})
 
 	t.Run("R-REPO-048 while the deletion job runs, a first publish is checked against what serves the name once the claims are gone", func(t *testing.T) {
+		a := a.at(t)
 		// The global claim acme-* of owner is still in the table and in routing; the check of a first publish of acme-c into
 		// sandbox meets the remote member, which serves it beside sandbox once the row goes.
 		ctx := context.Background()

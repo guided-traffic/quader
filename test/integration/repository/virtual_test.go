@@ -105,6 +105,7 @@ func TestVirtualMembers(t *testing.T) {
 	a.mustCreate("other-local", "local", "otherfmt", "")
 
 	t.Run("R-REPO-008 R-REPO-017 a member of another format and a missing key are two invalid_member entries", func(t *testing.T) {
+		e := e.at(t)
 		_, err := a.svc.Create(ctx, caller, "it", doc("bad-all", "virtual", "pkgfmt", `"virtual":{"members":["other-local","ghost"]}`))
 		ee := wantCode(t, err, 422, errs.CodeValidation)
 		if len(ee.Fields) != 2 {
@@ -120,6 +121,8 @@ func TestVirtualMembers(t *testing.T) {
 	})
 
 	t.Run("R-REPO-017 R-REPO-021 a virtual repository is created with members and a deploy target, stored as rows", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		st := a.mustCreate("pkg-all", "virtual", "pkgfmt",
 			`"virtual":{"members":["pkg-local","pkg-remote"],"deployTarget":"pkg-local","mergedMetadataTtlSeconds":600}`)
 		v := st.Document.Virtual
@@ -225,6 +228,8 @@ func TestVirtualMembers(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-021 a deploy target is removed with null and the repository becomes read-only", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("pkg-ro", "virtual", "pkgfmt", `"virtual":{"members":["pkg-local"],"deployTarget":"pkg-local"}`)
 		st, err := a.svc.Patch(ctx, caller, qr("pkg-ro"), repository.MatchAny(), mergePatch(`{"virtual":{"deployTarget":null}}`))
 		if err != nil || st.Document.Virtual.DeployTarget != nil {
@@ -242,6 +247,7 @@ func TestVirtualMembers(t *testing.T) {
 	})
 
 	t.Run("R-REPO-013 a repository that a virtual repository lists cannot be deleted without detach", func(t *testing.T) {
+		e := e.at(t)
 		_, err := a.svc.Delete(ctx, caller, qr("pkg-local"), false)
 		ee := wantCode(t, err, 409, errs.CodeRepositoryReferenced)
 		if !strings.Contains(ee.Detail, "pkg-all") || !strings.Contains(ee.Detail, "pkg-ro") {
@@ -252,6 +258,7 @@ func TestVirtualMembers(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-013 R-REPO-021 detach removes the references, moves the versions and records updates in one transaction", func(t *testing.T) {
+		e := e.at(t)
 		w := e.newReplica("virt-w", replicaOpts{role: "worker", poll: poll, catalog: pkgCatalog(), maxMembers: 3})
 		before, _ := a.svc.Get(ctx, qr("pkg-all"))
 		res, err := a.svc.Delete(ctx, caller, qr("pkg-local"), true)
@@ -280,6 +287,8 @@ func TestVirtualMembers(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-017 a repository being deleted is not accepted as a member", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("pkg-dying", "local", "pkgfmt", "")
 		e.exec(`UPDATE repositories SET lifecycle = 'deleting' WHERE key = 'pkg-dying'`)
 		_, err := a.svc.Patch(ctx, caller, qr("pkg-all"), repository.MatchAny(), mergePatch(`{"virtual":{"members":["pkg-remote","pkg-dying"]}}`))
@@ -288,6 +297,7 @@ func TestVirtualMembers(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-013 the row of a virtual repository goes with its member rows", func(t *testing.T) {
+		e := e.at(t)
 		res, err := a.svc.Delete(ctx, caller, qr("pkg-ro"), false)
 		if err != nil || !res.Done {
 			t.Fatalf("delete = %+v, %v", res, err)
@@ -326,18 +336,22 @@ func TestVirtualPinsAndWarnings(t *testing.T) {
 	}
 
 	t.Run("R-REPO-023 R-REPO-008 dependency_confusion_unprotected: local and remote members, no pin rule, nothing claims", func(t *testing.T) {
+		a := a.at(t)
 		st := a.mustCreate("v-open", "virtual", "pkgfmt", `"virtual":{"members":["loc-open","rem-pub"]}`)
 		if !slices.Equal(warnings(st), []string{"dependency_confusion_unprotected"}) {
 			t.Fatalf("warnings = %v", warnings(st))
 		}
 	})
 	t.Run("R-REPO-023 an automatically claiming local member protects the repository", func(t *testing.T) {
+		a := a.at(t)
 		st := a.mustCreate("v-auto", "virtual", "pkgfmt", `"virtual":{"members":["loc-auto","rem-pub"]}`)
 		if len(warnings(st)) != 0 {
 			t.Fatalf("warnings = %v", warnings(st))
 		}
 	})
 	t.Run("R-REPO-023 a pin rule, or a claim of the local member, protects the repository", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		st := a.mustCreate("v-pinned", "virtual", "pkgfmt",
 			`"virtual":{"members":["loc-open","rem-pub"],"pinning":{"rules":[{"packages":["@acme/*"],"members":["loc-open"]}]}}`)
 		if len(warnings(st)) != 0 {
@@ -350,6 +364,7 @@ func TestVirtualPinsAndWarnings(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-005 R-REPO-008 pattern_unscoped_only is returned by the service", func(t *testing.T) {
+		a := a.at(t)
 		// A local repository: a remote has no patterns (remote-curation.md R-CUR-002).
 		st := a.mustCreate("loc-star", "local", "pkgfmt", `"excludePatterns":["*"]`)
 		if !slices.Equal(warnings(st), []string{"pattern_unscoped_only"}) {
@@ -358,6 +373,8 @@ func TestVirtualPinsAndWarnings(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 pin rules are rows, read back in the member order, and reach the other replica", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		st := a.mustCreate("v-partner", "virtual", "pkgfmt", `"virtual":{"members":["loc-auto","rem-pub","rem-partner"],"pinning":{"rules":[
 			{"packages":["@partner/*"],"members":["rem-partner"]},
 			{"packages":["@partner/internal-*"],"members":["loc-auto"]}]}}`)
@@ -395,6 +412,8 @@ func TestVirtualPinsAndWarnings(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-023 a pin rule member that is deleted is detached from the rule", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("rem-gone", "remote", "pkgfmt", "")
 		a.mustCreate("v-gone", "virtual", "pkgfmt", `"virtual":{"members":["loc-auto","rem-gone"],"pinning":{"rules":[{"packages":["x"],"members":["rem-gone"]}]}}`)
 		if _, err := a.svc.Delete(ctx, caller, qr("rem-gone"), false); err == nil {

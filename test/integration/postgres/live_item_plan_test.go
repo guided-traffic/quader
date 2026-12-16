@@ -27,7 +27,7 @@ import (
 func TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps(t *testing.T) {
 	st := getStack(t)
 	_, name, admin := migrated(t, st)
-	f := &m2Fixture{t: t, admin: admin}
+	f := newM2Fixture(t, admin)
 	repo := f.repo("plan-npm-local", "npm", "local")
 	const path = "left-pad/-/left-pad-1.0.0.tgz"
 	f.item(repo, path, f.blob())

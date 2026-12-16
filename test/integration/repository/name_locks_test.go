@@ -69,6 +69,7 @@ func TestR_ARCH_017_ALockOfANameIsKeyedByTheNamesRow(t *testing.T) {
 	close(secondRelease)
 	second := r.holdNameLock(cluster.LockDebRemoteDirectory, repo, dir, secondRelease)
 	t.Run("a second lock of a new name waits for the first", func(t *testing.T) {
+		e := e.at(t)
 		waitFor(t, "the second lock waits", 5*time.Second, func() bool { return e.lockWaits() > 0 })
 		select {
 		case err := <-second.done:
@@ -113,6 +114,7 @@ func TestR_ARCH_017_ALockOfANameIsKeyedByTheNamesRow(t *testing.T) {
 	}
 
 	t.Run("the lock diagnostics name the holder and the waiter of a name by its repository and the name", func(t *testing.T) {
+		e := e.at(t)
 		hold := make(chan struct{})
 		holder := r.holdNameLock(cluster.LockDebRemoteDirectory, repo, dir, hold)
 		<-holder.locked

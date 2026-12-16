@@ -24,21 +24,25 @@ func TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead(t *testing.T) {
 	}
 
 	t.Run("R-API-061 without a credential, q=npm suggests web/npm-public alone and q=button its @web/button", func(t *testing.T) {
+		f := f.at(t)
 		wantRepos(t, f.suggest("", "npm"), "web/npm-public")
 		if got := f.suggest("", "button").pkgs(); !slices.Equal(got, []string{"@web/button@web/npm-public"}) {
 			t.Fatalf("packages %v", got)
 		}
 	})
 	t.Run("R-API-061 Frank, internal: npm-all, npm-internal and npm-public, never npm-private", func(t *testing.T) {
+		f := f.at(t)
 		wantRepos(t, f.suggest(f.tokFrank, "npm"), "web/npm-all", "web/npm-internal", "web/npm-public")
 	})
 	t.Run("R-API-061 Erin, external with read on npm-private: npm-private and npm-public, never npm-internal or npm-all", func(t *testing.T) {
+		f := f.at(t)
 		wantRepos(t, f.suggest(f.tokErin, "npm"), "web/npm-private", "web/npm-public")
 		if got := f.suggest(f.tokErin, "button").pkgs(); !slices.Equal(got, []string{"@other/button@web/npm-private", "@web/button@web/npm-private"}) {
 			t.Fatalf("packages %v", got)
 		}
 	})
 	t.Run("R-API-061 Frank with a token scoped to mobile/*: npm-public alone, which public opens whatever the scope", func(t *testing.T) {
+		f := f.at(t)
 		got := f.suggest(f.tokFrankMobile, "npm")
 		wantRepos(t, got, "web/npm-public")
 		if p := f.suggest(f.tokFrankMobile, "button").pkgs(); !slices.Equal(p, []string{"@web/button@web/npm-public"}) {
@@ -46,17 +50,20 @@ func TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead(t *testing.T) {
 		}
 	})
 	t.Run("R-API-061 a package held by several readable repositories is one entry, in the first of them by name", func(t *testing.T) {
+		f := f.at(t)
 		if got := f.suggest(f.tokFrank, "button").pkgs(); !slices.Equal(got, []string{"@web/button@web/npm-internal"}) {
 			t.Fatalf("packages %v", got)
 		}
 	})
 	t.Run("R-API-061 a repository read in part suggests the packages its grant admits only", func(t *testing.T) {
+		f := f.at(t)
 		got := f.suggest(f.tokCarol, "button").pkgs()
 		if !slices.Equal(got, []string{"@web/button@web/npm-internal"}) {
 			t.Fatalf("packages %v: carol reads @web/* of npm-private only, and npm-internal by its level", got)
 		}
 	})
 	t.Run("R-API-061 a project shows by its key in a repository's and a package's entry, by its display name in its own", func(t *testing.T) {
+		f := f.at(t)
 		got := f.suggest(f.tokFrank, "web", "&kind=project")
 		if got.Projects == nil || len(got.Projects.Items) != 1 || got.Projects.Items[0].Key != "web" || got.Projects.Items[0].DisplayName != "web" {
 			t.Fatalf("projects %+v", got.Projects)
@@ -66,6 +73,7 @@ func TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead(t *testing.T) {
 		}
 	})
 	t.Run("R-API-061 twenty packages button-<n> in npm-private change neither Frank's answer to q=button nor its more", func(t *testing.T) {
+		f := f.at(t)
 		before := f.suggest(f.tokFrank, "button", "&limit=1")
 		for n := range 20 {
 			f.pkg("web/npm-private", fmt.Sprintf("button-%d", n))
@@ -79,6 +87,7 @@ func TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead(t *testing.T) {
 		}
 	})
 	t.Run("R-API-061 a repository with hideExistence false is suggested no more than any other the caller cannot read", func(t *testing.T) {
+		f := f.at(t)
 		for _, tok := range []string{"", f.tokFrank, f.tokFrankMobile} {
 			if got := f.suggest(tok, "private", "&kind=repository"); len(got.repos()) != 0 || got.Repositories.More {
 				t.Fatalf("npm-private is suggested: %v", got.repos())
@@ -86,6 +95,7 @@ func TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead(t *testing.T) {
 		}
 	})
 	t.Run("R-API-061 on an endpoint with exposure rules, the rules narrow the suggestions", func(t *testing.T) {
+		f := f.at(t)
 		a := f.st.DoAt(f.r.Addr("customers"), "customers.example.test", "GET", "/api/v1/search/suggestions?q=npm", f.tokBot, nil)
 		if a.Status != 200 {
 			t.Fatalf("%d %s", a.Status, a.Body)
@@ -101,6 +111,7 @@ func TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead(t *testing.T) {
 		}
 	})
 	t.Run("R-API-061 users and groups: the administrator gets them, Frank 403 for every text with the same body", func(t *testing.T) {
+		f := f.at(t)
 		got := f.suggest(f.tokAda, "fr", "&kind=user,group")
 		if got.Users == nil || len(got.Users.Items) != 1 || got.Users.Items[0].Username != "frank" || got.Groups == nil || len(got.Groups.Items) != 0 {
 			t.Fatalf("users %+v groups %+v", got.Users, got.Groups)
@@ -117,6 +128,7 @@ func TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead(t *testing.T) {
 		}
 	})
 	t.Run("R-API-078 service accounts and avatars: the administrator's q=bot names the instance-wide bot, Frank 403 for every text", func(t *testing.T) {
+		f := f.at(t)
 		if sa := f.suggest(f.tokAda, "bot", "&kind=service_account"); sa.ServiceAccounts == nil || len(sa.ServiceAccounts.Items) != 1 ||
 			sa.ServiceAccounts.Items[0].Name != "bot" || sa.ServiceAccounts.Items[0].Project != nil {
 			t.Fatalf("an instance-wide service account: %+v", sa.ServiceAccounts)
@@ -130,6 +142,7 @@ func TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead(t *testing.T) {
 		}
 	})
 	t.Run("R-UI-037 tokens: the administrator finds a person's tokens by the owner and one token by its value, Frank 403 for every text", func(t *testing.T) {
+		f := f.at(t)
 		got := f.suggest(f.tokAda, "frank", "&kind=token")
 		if got.Tokens == nil || len(got.Tokens.Items) != 2 {
 			t.Fatalf("frank's two tokens: %+v", got.Tokens)
@@ -159,6 +172,7 @@ func TestR_API_062_SuggestionsAreRankedByTheirNames(t *testing.T) {
 		f.pkg("web/npm-public", n)
 	}
 	t.Run("R-API-062 q=npm orders web/npm, then the keys that start with npm, then web/my-npm", func(t *testing.T) {
+		f := f.at(t)
 		got := f.suggest(f.tokAda, "npm", "&kind=repository&limit=10")
 		want := []string{"web/npm", "mobile/npm-local", "web/npm-all", "web/npm-internal", "web/npm-local", "web/npm-private", "web/npm-public", "web/my-npm"}
 		if !slices.Equal(got.repos(), want) || got.Repositories.More {
@@ -166,6 +180,7 @@ func TestR_API_062_SuggestionsAreRankedByTheirNames(t *testing.T) {
 		}
 	})
 	t.Run("R-API-062 web npm, two terms, matches the qualified name", func(t *testing.T) {
+		f := f.at(t)
 		if got := f.suggest(f.tokFrank, "web public", "&kind=repository").repos(); !slices.Equal(got, []string{"web/npm-public"}) {
 			t.Fatalf("%v", got)
 		}
@@ -191,6 +206,7 @@ func TestR_API_062_SuggestionsAreRankedByTheirNames(t *testing.T) {
 		}
 	})
 	t.Run("R-API-062 a word of a dotted name finds it; tsquery syntax in the text is no operator", func(t *testing.T) {
+		f := f.at(t)
 		if got := pkgs("logging"); !slices.Equal(got, []string{"microsoft.extensions.logging"}) {
 			t.Fatalf("%v", got)
 		}
@@ -208,6 +224,7 @@ func TestR_API_060_TheSuggestionsOperation(t *testing.T) {
 	f := newFixture(t)
 	for _, q := range []string{"q=n", "q=" + strings.Repeat("a", 101), "q=npm&kind=folder", "q=npm&limit=11"} {
 		t.Run("R-API-060 "+q[:min(len(q), 20)]+" answers 400", func(t *testing.T) {
+			f := f.at(t)
 			if a := f.get(f.tokFrank, q); a.Status != 400 || a.Code(t) != "malformed_request" {
 				t.Fatalf("%d %s", a.Status, a.Body)
 			}
@@ -216,6 +233,7 @@ func TestR_API_060_TheSuggestionsOperation(t *testing.T) {
 	// The general rate limits are off on the stack's replicas; this one has them on.
 	limited := f.st.Start(t, testenv.ReplicaOptions{Name: "limited", Env: []string{"QUADER_API_RATE_LIMITS_ENABLED=true"}})
 	t.Run("R-API-060 kind=repository answers only the member repositories, in the read class, never stored", func(t *testing.T) {
+		f := f.at(t)
 		a := f.st.Do(limited, "GET", "/api/v1/search/suggestions?q=npm&kind=repository", f.tokFrank, nil)
 		if a.Status != 200 || !strings.HasPrefix(string(a.Body), `{"repositories":`) || strings.Contains(string(a.Body), `"packages"`) {
 			t.Fatalf("%d %s", a.Status, a.Body)
@@ -229,6 +247,7 @@ func TestR_API_060_TheSuggestionsOperation(t *testing.T) {
 		}
 	})
 	t.Run("R-API-060 without a credential the class is anonymous", func(t *testing.T) {
+		f := f.at(t)
 		if p := f.st.Do(limited, "GET", "/api/v1/search/suggestions?q=npm", "", nil).Header.Get("RateLimit-Policy"); !strings.HasPrefix(p, `"anonymous";`) {
 			t.Errorf("RateLimit-Policy %q", p)
 		}

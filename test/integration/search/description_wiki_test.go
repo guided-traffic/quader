@@ -123,6 +123,7 @@ func TestR_API_029_TheDescriptionSearchStatementsFindNoWikiText(t *testing.T) {
 	}
 
 	t.Run("R-API-029 npm: the README column and a manifest's readme member are not searched", func(t *testing.T) {
+		st := st.For(t)
 		st.Repository("npm-local", "local", "npm", `{}`)
 		port, err := npmdata.New(npmdata.Options{DB: db, Recorder: audit.Nop{}})
 		if err != nil {
@@ -148,6 +149,7 @@ func TestR_API_029_TheDescriptionSearchStatementsFindNoWikiText(t *testing.T) {
 	})
 
 	t.Run("R-API-029 NuGet: the README file of the stored package is not searched", func(t *testing.T) {
+		st := st.For(t)
 		st.Repository("nuget-local", "local", "nuget", `{}`)
 		nupkg := zipOf(t, map[string]string{
 			"Acme.Widgets.nuspec": `<?xml version="1.0"?><package><metadata><id>Acme.Widgets</id><version>1.0.0</version></metadata></package>`,
@@ -176,6 +178,7 @@ func TestR_API_029_TheDescriptionSearchStatementsFindNoWikiText(t *testing.T) {
 	})
 
 	t.Run("R-API-029 Ansible Galaxy: a collection's README, documentation and entries and a role's README are not searched", func(t *testing.T) {
+		st := st.For(t)
 		st.Repository("ansible-local", "local", "ansible", `{}`)
 		st.Repository("ansible-remote", "remote", "ansible", `{"remote":{"url":"https://galaxy.example.test/api/"}}`)
 		port, err := ansibledata.New(ansibledata.Options{DB: db, Recorder: audit.Nop{}})

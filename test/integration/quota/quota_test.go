@@ -37,6 +37,14 @@ type env struct {
 	tokDeploy, tokAdm string
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // newEnv is one installation with two generic repositories (raw-a with a quota of 1 MiB, raw-b without) and an npm one in the project
 // it, a deployer and an administrator; the task quota-watch runs only when a test asks for it.
 func newEnv(t *testing.T) *env {
@@ -135,6 +143,7 @@ func TestR_STOR_029_QuotasRefuseUploadsBeforeTheBody(t *testing.T) {
 	e := newEnv(t)
 
 	t.Run("R-STOR-029 a repository's quota", func(t *testing.T) {
+		e := e.at(t)
 		e.must(e.do("PUT", "/files/it/raw-a/one.txt", e.tokDeploy, "hello"), 201)
 		e.hold("raw-a", mib)
 		e.refused(e.do("PUT", "/files/it/raw-a/two.txt", e.tokDeploy, "hello"), "it/raw-a", "repository", mib)
@@ -151,6 +160,7 @@ func TestR_STOR_029_QuotasRefuseUploadsBeforeTheBody(t *testing.T) {
 
 	var etag string
 	t.Run("R-STOR-029 a project's quota and its API", func(t *testing.T) {
+		e := e.at(t)
 		e.must(e.do("PUT", "/api/v1/projects/it/storage-quota", e.tokDeploy, map[string]any{"quotaBytes": 4 * mib}), 403)
 		e.must(e.do("PUT", "/api/v1/projects/it/storage-quota", e.tokAdm, map[string]any{"quotaBytes": 1000}), 422)
 		a := e.do("PUT", "/api/v1/projects/it/storage-quota", e.tokAdm, map[string]any{"quotaBytes": 4 * mib})
@@ -181,6 +191,7 @@ func TestR_STOR_029_QuotasRefuseUploadsBeforeTheBody(t *testing.T) {
 	})
 
 	t.Run("R-STOR-029 quota-watch records each transition once", func(t *testing.T) {
+		e := e.at(t)
 		e.runWatch(map[string]int64{"storage.quota.reached": 2, "storage.quota.cleared": 0})
 		// raw-a gets room, the project's quota goes: one cleared event for raw-a, the project's state goes silently.
 		e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{storage,quota}', to_jsonb($1::bigint)) WHERE key = 'raw-a'`, int64(64*mib))

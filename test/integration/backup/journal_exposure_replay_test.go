@@ -129,10 +129,11 @@ func TestR_EP_020_ExposureEntriesReplayIntoTheRestoredDatabase(t *testing.T) {
 	authzEpoch := rst.epoch(cluster.AreaAuthz)
 	outboxAtT := rst.number("SELECT count(*) FROM revocation_outbox")
 	eventsAtT := rst.number("SELECT count(*) FROM audit_event")
-	sum, printed := rst.replay(store, tw.at, rst.changes)
+	sum, printed := rst.replay(store, tw.copied, rst.changes)
 	got := outcomes(sum)
 
 	t.Run("R-EP-020 a narrowing and a deletion after the snapshot are applied", func(t *testing.T) {
+		rst := rst.at(t)
 		if o := got["endpoint.exposure.updated customers/acme-sdk"]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
 			t.Errorf("acme-sdk: %v, want applied", o)
 		}
@@ -147,6 +148,7 @@ func TestR_EP_020_ExposureEntriesReplayIntoTheRestoredDatabase(t *testing.T) {
 		}
 	})
 	t.Run("R-EP-020 a widened include list is skipped, a replaced one suspended and read back disabled", func(t *testing.T) {
+		rst := rst.at(t)
 		if o := got["endpoint.exposure.updated partners/gamma"]; !slices.Equal(o, []journal.Outcome{journal.Skipped}) {
 			t.Errorf("gamma: %v, want skipped", o)
 		}
@@ -175,6 +177,7 @@ func TestR_EP_020_ExposureEntriesReplayIntoTheRestoredDatabase(t *testing.T) {
 		}
 	})
 	t.Run("R-EP-020 a moved range is no narrowing the comparator proves: the rule is suspended", func(t *testing.T) {
+		rst := rst.at(t)
 		if o := got["endpoint.exposure.updated customers/epsilon"]; !slices.Equal(o, []journal.Outcome{journal.Suspended}) {
 			t.Errorf("epsilon: %v, want suspended", o)
 		}
@@ -183,6 +186,7 @@ func TestR_EP_020_ExposureEntriesReplayIntoTheRestoredDatabase(t *testing.T) {
 		}
 	})
 	t.Run("R-EP-020 the replayed writes move the authz epoch; they write no audit event and no journal row of their own", func(t *testing.T) {
+		rst := rst.at(t)
 		if e := rst.epoch(cluster.AreaAuthz); e <= authzEpoch {
 			t.Errorf("authz epoch %d, was %d", e, authzEpoch)
 		}
@@ -194,7 +198,8 @@ func TestR_EP_020_ExposureEntriesReplayIntoTheRestoredDatabase(t *testing.T) {
 		}
 	})
 	t.Run("R-BAK-024 a second replay applies nothing again", func(t *testing.T) {
-		again, _ := rst.replay(store, tw.at, rst.changes)
+		rst := rst.at(t)
+		again, _ := rst.replay(store, tw.copied, rst.changes)
 		want := map[string]journal.Outcome{
 			"endpoint.exposure.updated customers/acme-sdk": journal.AlreadyInEffect,
 			"endpoint.exposure.deleted customers/beta":     journal.AlreadyInEffect,
@@ -210,6 +215,7 @@ func TestR_EP_020_ExposureEntriesReplayIntoTheRestoredDatabase(t *testing.T) {
 		}
 	})
 	t.Run("R-HA-054 hand-written entries: another rule's ID, a foreign repository, no subject, an unreadable state", func(t *testing.T) {
+		rst := rst.at(t)
 		acme, err := rsvc.Get(context.Background(), endpointCustomers, "acme-sdk")
 		if err != nil {
 			t.Fatal(err)
@@ -242,6 +248,7 @@ func TestR_EP_020_ExposureEntriesReplayIntoTheRestoredDatabase(t *testing.T) {
 		}
 	})
 	t.Run("R-EP-020 a restore without a change log replays as well; only the epoch stays", func(t *testing.T) {
+		rst := rst.at(t)
 		g, err := rsvc.Get(context.Background(), endpointPartners, "gamma")
 		if err != nil {
 			t.Fatal(err)

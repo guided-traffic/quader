@@ -173,6 +173,7 @@ func TestR_AUTH_016_TokensADisableRevokedStayRevokedAfterARestore(t *testing.T) 
 		t.Fatal(err)
 	}
 	t.Run("R-AUTH-029 each revoked token has its token.revoked and journal row", func(t *testing.T) {
+		src := src.at(t)
 		if n := src.number("SELECT count(*) FROM revocation_outbox WHERE event = 'token.revoked'"); n != 3+2+2+2 {
 			t.Errorf("%d token.revoked journal rows, want 9 (the tokens of alice, bob, deploy and builder; none of kept)", n)
 		}
@@ -191,7 +192,7 @@ func TestR_AUTH_016_TokensADisableRevokedStayRevokedAfterARestore(t *testing.T) 
 	if n := before.valid(slices.Concat(values["alice"], values["bob"], values["deploy"], values["builder"])); n != 9 {
 		t.Fatalf("setup: %d of the 9 tokens validate in the database of t", n)
 	}
-	sum, _ := rst.replay(store, tw.at, rst.changes)
+	sum, _ := rst.replay(store, tw.copied, rst.changes)
 	if sum.Counts[journal.Applied] != 14 {
 		t.Errorf("replay: %v, want 14 entries applied", sum.Counts)
 	}
@@ -224,7 +225,8 @@ func TestR_AUTH_016_TokensADisableRevokedStayRevokedAfterARestore(t *testing.T) 
 		}
 	})
 	t.Run("R-BAK-024 a second replay applies nothing again", func(t *testing.T) {
-		again, _ := rst.replay(store, tw.at, rst.changes)
+		rst := rst.at(t)
+		again, _ := rst.replay(store, tw.copied, rst.changes)
 		if again.Counts[journal.Applied] != 5 || again.Counts[journal.AlreadyInEffect] != 9 {
 			// The five principals were enabled by hand above, so their disables apply again; the tokens stay revoked.
 			t.Errorf("second replay: %v, want the 9 tokens already in effect and the 5 principals disabled again", again.Counts)
@@ -357,6 +359,7 @@ func TestR_BAS_004_ADisabledOrDeletedRegistrationStaysDisabledAfterARestore(t *t
 		t.Fatal(err)
 	}
 	t.Run("R-BAS-004 the disable and the deletion carry a journal row, the description and the enable none", func(t *testing.T) {
+		src := src.at(t)
 		got := map[string]int64{}
 		for _, ev := range []string{audit.EventBastionUpdated, audit.EventBastionDisabled, audit.EventBastionEnabled, audit.EventBastionDeleted, audit.EventTokenRevoked} {
 			got[ev] = src.number("SELECT count(*) FROM revocation_outbox WHERE event = $1", ev)
@@ -381,7 +384,7 @@ func TestR_BAS_004_ADisabledOrDeletedRegistrationStaysDisabledAfterARestore(t *t
 	if n := newIdentity(t, rst).bastionsAccept(values["partners"], values["dmz"]); n != 2 {
 		t.Fatalf("setup: %d of the two Bastion tokens are accepted in the database of t", n)
 	}
-	sum, _ := rst.replay(store, tw.at, rst.changes)
+	sum, _ := rst.replay(store, tw.copied, rst.changes)
 	got := outcomes(sum)
 	if o := got["bastion.disabled partners"]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
 		t.Errorf("bastion.disabled partners: %v, want applied", o)
@@ -477,6 +480,7 @@ func TestR_AUTHZ_031_ADisabledOrDeletedRepositoryStaysDisabledAfterARestore(t *t
 		t.Fatal(err)
 	}
 	t.Run("R-AUTHZ-031 only the disable and the deletion are journaled", func(t *testing.T) {
+		src := src.at(t)
 		rows := map[string]int64{}
 		for _, ev := range []string{"repository.updated", "repository.disabled", "repository.deleted"} {
 			rows[ev] = src.number("SELECT count(*) FROM revocation_outbox WHERE event = $1", ev)
@@ -501,7 +505,7 @@ func TestR_AUTHZ_031_ADisabledOrDeletedRepositoryStaysDisabledAfterARestore(t *t
 	if disabled("npm-off") != "false" || disabled("npm-gone") != "false" {
 		t.Fatal("setup: npm-off and npm-gone are enabled at t")
 	}
-	sum, _ := rst.replay(store, tw.at, rst.changes)
+	sum, _ := rst.replay(store, tw.copied, rst.changes)
 	got := outcomes(sum)
 	if o := got["repository.disabled web/npm-off"]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
 		t.Errorf("repository.disabled web/npm-off: %v, want applied", o)
@@ -526,7 +530,8 @@ func TestR_AUTHZ_031_ADisabledOrDeletedRepositoryStaysDisabledAfterARestore(t *t
 		t.Errorf("the repository service reads npm-gone as %+v, %v: disabled", st.Repository, err)
 	}
 	t.Run("R-BAK-024 a second replay applies nothing again", func(t *testing.T) {
-		again, _ := rst.replay(store, tw.at, rst.changes)
+		rst := rst.at(t)
+		again, _ := rst.replay(store, tw.copied, rst.changes)
 		if again.Counts[journal.AlreadyInEffect] != 2 || again.Counts[journal.Applied] != 0 {
 			t.Errorf("second replay: %v, want both already in effect", again.Counts)
 		}
@@ -568,7 +573,7 @@ func TestR_AUTH_019_AClearedAutoJoinStaysClearedAfterARestore(t *testing.T) {
 	src.close()
 
 	rst := tw.open(tw.restored)
-	sum, _ := rst.replay(store, tw.at, rst.changes)
+	sum, _ := rst.replay(store, tw.copied, rst.changes)
 	got := outcomes(sum)
 	if o := got["group.updated everyone"]; !slices.Equal(o, []journal.Outcome{journal.Applied, journal.AlreadyInEffect}) {
 		t.Errorf("group.updated everyone: %v, want applied, then already in effect for the description", o)

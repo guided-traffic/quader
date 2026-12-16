@@ -66,6 +66,7 @@ func TestJobQueues(t *testing.T) {
 	}
 
 	t.Run("R-ARCH-016 two workers with disjoint queue sets split the kinds", func(t *testing.T) {
+		e := e.at(t)
 		const n = 50
 		idx, gc := make([]string, 0, n), make([]string, 0, n)
 		for i := range n {
@@ -95,6 +96,7 @@ func TestJobQueues(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 a running sync on the queue vuln does not delay a maintenance job", func(t *testing.T) {
+		e := e.at(t)
 		syncJob, err := only.queue.EnqueueNow(ctx, jobs.EnqueueSpec{Kind: "it.q.sync"})
 		if err != nil {
 			t.Fatal(err)
@@ -118,6 +120,7 @@ func TestJobQueues(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 a row of a kind whose queue moved runs on a process that claims the row's queue", func(t *testing.T) {
+		e := e.at(t)
 		res, err := only.queue.EnqueueNow(ctx, jobs.EnqueueSpec{Kind: "it.q.moved", Delay: 3 * time.Second})
 		if err != nil {
 			t.Fatal(err)

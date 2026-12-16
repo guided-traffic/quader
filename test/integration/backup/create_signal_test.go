@@ -108,6 +108,7 @@ func TestR_BAK_015_TheBackupRole(t *testing.T) {
 	}
 
 	t.Run("the granted role creates a backup and cannot delete from a data table", func(t *testing.T) {
+		in := in.at(t)
 		r := in.newRig(t)
 		r.dbCfg = as(granted)
 		if _, err := in.run(ctx, r, backup.CreateOptions{NoPrune: true}); err != nil {
@@ -119,6 +120,7 @@ func TestR_BAK_015_TheBackupRole(t *testing.T) {
 		}
 	})
 	t.Run("a role that cannot write the run record exits 2 and writes nothing", func(t *testing.T) {
+		in := in.at(t)
 		r := in.newRig(t)
 		r.dbCfg = as(bare)
 		_, err := in.run(ctx, r, backup.CreateOptions{NoPrune: true})

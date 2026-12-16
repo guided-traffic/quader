@@ -56,12 +56,14 @@ func TestR_REPO_053_AnUpstreamThatFailsEveryDiscoveryRequestBacksOffAndTheNextPa
 	}
 
 	t.Run("R-REPO-057 each failure writes one mirror.pass_failed", func(t *testing.T) {
+		r := r.at(t)
 		if n := r.waitAudit("mirror.pass_failed", 3); n != 3 {
 			t.Errorf("%d mirror.pass_failed events, want 3", n)
 		}
 	})
 
 	t.Run("R-REPO-056 after three failures the status is failing with a message that names hosts and no URL", func(t *testing.T) {
+		r := r.at(t)
 		a := r.api(web, http.MethodGet, "/api/v1/projects/it/repositories/"+repoKey+"/mirror", nil)
 		doc := a.JSON(t)
 		errs, _ := doc["errors"].(map[string]any)
@@ -75,6 +77,7 @@ func TestR_REPO_053_AnUpstreamThatFailsEveryDiscoveryRequestBacksOffAndTheNextPa
 	})
 
 	t.Run("R-REPO-053 after the stub recovers the next pass completes and the count is 0", func(t *testing.T) {
+		r := r.at(t)
 		r.setStub(npmstub.Mode{})
 		at := r.pass(run)
 		r.waitPass(at, "full", "complete", passWithin)

@@ -409,6 +409,7 @@ func TestR_BAK_020_CommandExitCodes(t *testing.T) {
 	id := string(src.id)
 
 	t.Run("R-BAK-020 --check exits 0, a key ring without the backup's key ID exits 6 with the message on stderr", func(t *testing.T) {
+		src := src.at(t)
 		dst := src.destination()
 		p := dst.startQuader(t, "restore-check", "restore", id, "--check", "--skip-revocation-journal")
 		if code := p.wait(t, time.Minute); code != 0 {
@@ -435,6 +436,7 @@ func TestR_BAK_020_CommandExitCodes(t *testing.T) {
 	})
 
 	t.Run("R-BAK-021 the whole command restores and a second pod after the first finished exits 0 saying so", func(t *testing.T) {
+		src := src.at(t)
 		dst := src.destination()
 		p := dst.startQuader(t, "restore-one", "restore", id, "--skip-revocation-journal")
 		if code := p.wait(t, 3*time.Minute); code != 0 {

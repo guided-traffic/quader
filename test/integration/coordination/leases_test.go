@@ -119,6 +119,7 @@ func TestLeases(t *testing.T) {
 	waitFor(t, "a holder", 10*time.Second, func() bool { return len(log.valid()) == 1 })
 
 	t.Run("R-ARCH-017 exactly one session holds the lease across two workers", func(t *testing.T) {
+		e := e.at(t)
 		time.Sleep(1500 * time.Millisecond) // both have retried a few times
 		if pids := e.lockSessions(); len(pids) != 1 {
 			t.Fatalf("pg_locks shows %d holders of (1, %d), want 1", len(pids), itLease.Number())
@@ -129,6 +130,7 @@ func TestLeases(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-017 a web replica holds no lease connection", func(t *testing.T) {
+		e := e.at(t)
 		if web.db.LeasePool() != nil {
 			t.Fatal("a web replica has a lease pool")
 		}
@@ -152,6 +154,7 @@ func TestLeases(t *testing.T) {
 	})
 
 	t.Run("R-HA-006 a holder's session ends: it commits nothing afterwards and another replica takes the lease", func(t *testing.T) {
+		e := e.at(t)
 		first := log.valid()[0]
 		write := func(h *hold) error {
 			return h.held.Tx(context.Background(), func(db q.DBTX) error {
@@ -239,6 +242,7 @@ func TestLeases(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-024 stopping the holder releases its lease explicitly", func(t *testing.T) {
+		e := e.at(t)
 		cur := log.valid()[0]
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

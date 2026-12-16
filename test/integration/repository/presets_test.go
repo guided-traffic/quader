@@ -76,6 +76,7 @@ func TestR_REPO_062_TheOCIPresetsBringTheirHosts(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-052 a mirror of Quay without a bound answers mirror_unbounded", func(t *testing.T) {
+		e := e.at(t)
 		_, err := rep.svc.Create(ctx, caller, "it", []byte(`{"key":"oci-quay-mirror","class":"remote","format":"oci","remote":{"url":"https://quay.io/","mode":"mirror"}}`))
 		ferr := wantCode(t, err, 422, errs.CodeValidation)
 		found := false

@@ -163,6 +163,7 @@ func TestR_STOR_014_TheSwitchReachesEveryReplica(t *testing.T) {
 		t.Errorf("switching off took %s to reach the other replica, the bound is 2 s", took)
 	}
 	t.Run("R-STOR-014 switching off is journaled and switching on is not", func(t *testing.T) {
+		st := st.For(t)
 		if n := st.Number(`SELECT count(*) FROM revocation_outbox WHERE event = $1`, audit.EventStorageDownloadLinksChanged); n != 1 {
 			t.Fatalf("%d journal entries, want the one of switching off", n)
 		}

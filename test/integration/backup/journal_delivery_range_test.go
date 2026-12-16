@@ -69,7 +69,7 @@ func TestR_CUR_026_TheReplayKeepsTheNarrowerRange(t *testing.T) {
 	if got := rst.rangesOf("npm-ranged"); got != "lodash:allow 1.0.0..-,react:allow 2.0.0..-,vue:allow 1.0.0..3.0.0" {
 		t.Fatalf("the rules at t: %s", got)
 	}
-	sum, _ := rst.replay(js, w.tw.at, rst.changes)
+	sum, _ := rst.replay(js, w.tw.copied, rst.changes)
 	if o := outcomes(sum)["repository.narrowed web/npm-ranged"]; len(o) != 4 || slices.ContainsFunc(o, func(x journal.Outcome) bool { return x == journal.Suspended }) {
 		t.Errorf("repository.narrowed web/npm-ranged: %v, want four, none suspended", o)
 	}
@@ -80,5 +80,5 @@ func TestR_CUR_026_TheReplayKeepsTheNarrowerRange(t *testing.T) {
 	if rst.disabledRepo("npm-ranged") {
 		t.Error("npm-ranged was disabled")
 	}
-	secondPass(t, rst, js, w.tw.at, 4)
+	secondPass(t, rst, js, w.tw.copied, 4)
 }

@@ -275,10 +275,11 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 	epochs := map[string]int64{cluster.AreaAuthz: rst.epoch(cluster.AreaAuthz), cluster.AreaCIMappings: rst.epoch(cluster.AreaCIMappings), cluster.AreaAuth: rst.epoch(cluster.AreaAuth)}
 	eventsAtT := rst.number("SELECT count(*) FROM audit_event")
 	outboxAtT := rst.number("SELECT count(*) FROM revocation_outbox")
-	sum, printed := rst.replay(store, tw.at, rst.changes)
+	sum, printed := rst.replay(store, tw.copied, rst.changes)
 	got := outcomes(sum)
 
 	t.Run("R-CI-020 a deleted shadowing mapping is disabled, and the later mappings of its tier are suspended", func(t *testing.T) {
+		rst := rst.at(t)
 		if o := got["ci.mapping.deleted gitlab-a/acme-mr-readonly"]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
 			t.Errorf("acme-mr-readonly: %v, want applied", o)
 		}
@@ -303,6 +304,7 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 		}
 	})
 	t.Run("R-CI-020 deploy removed from an inline grant is applied; a leaf removed from all suspends the mapping", func(t *testing.T) {
+		rst := rst.at(t)
 		if o := got["ci.mapping.updated gitlab-b/publish"]; !slices.Equal(o, []journal.Outcome{journal.Applied, journal.Suspended}) {
 			t.Errorf("publish: %v, want applied then suspended", o)
 		}
@@ -325,6 +327,7 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 		}
 	})
 	t.Run("R-CI-020 an issuer narrowing is applied, a disable revokes the issuer's tokens, a deleted issuer is disabled with its mappings", func(t *testing.T) {
+		rst := rst.at(t)
 		if o := got["ci.issuer.updated gitlab-c"]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
 			t.Errorf("gitlab-c: %v, want applied", o)
 		}
@@ -365,6 +368,7 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 		}
 	})
 	t.Run("R-CI-035 a withdrawal of an issuer's availability is replayed: the restore does not offer it to projects again", func(t *testing.T) {
+		rst := rst.at(t)
 		if o := got["ci.issuer.updated gitlab-a"]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
 			t.Errorf("gitlab-a: %v, want applied", o)
 		}
@@ -387,6 +391,7 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 		}
 	})
 	t.Run("R-CI-020 the replayed writes move the change areas; they write no audit event and no journal row of their own", func(t *testing.T) {
+		rst := rst.at(t)
 		for area, was := range epochs {
 			if e := rst.epoch(area); e <= was {
 				t.Errorf("area %s: epoch %d, was %d", area, e, was)
@@ -400,7 +405,8 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 		}
 	})
 	t.Run("R-BAK-024 a second replay applies nothing again", func(t *testing.T) {
-		again, _ := rst.replay(store, tw.at, rst.changes)
+		rst := rst.at(t)
+		again, _ := rst.replay(store, tw.copied, rst.changes)
 		for _, r := range again.Results {
 			if strings.HasPrefix(r.Event, "ci.") && r.Outcome == journal.Applied {
 				t.Errorf("second pass: %s", r.Line())
@@ -408,6 +414,7 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 		}
 	})
 	t.Run("R-CI-020 a hand-written ci.issuer.updated that adds an audience is skipped, a forged before-state suspends the issuer", func(t *testing.T) {
+		rst := rst.at(t)
 		cur, err := rsvc.issuers.Get(ctx, "gitlab-c")
 		if err != nil {
 			t.Fatal(err)
@@ -462,6 +469,7 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 		}
 	})
 	t.Run("R-CI-020 a forged after-state that removes a bound or turns the clock skew negative suspends; a genuine narrowing applies", func(t *testing.T) {
+		rst := rst.at(t)
 		is := rsvc.issuer(t, "gitlab-f")
 		ttl := int64(600)
 		m := rsvc.mapping(t, "gitlab-f", ci.MappingInput{

@@ -95,12 +95,14 @@ func (e *env) document(repo, name, token string) map[string]any {
 // short, and a source without a search endpoint.
 func (e *env) npmCases(t *testing.T) {
 	t.Run("R-IMP-006 a token the target does not know stops the run before a package is read", func(t *testing.T) {
+		e := e.at(t)
 		_, err := e.run("npm", e.npmURL, npmTarget(rNPM), "qdr_pat_doesnotexist", "imp-full")
 		if err == nil || !strings.Contains(err.Error(), "not usable") {
 			t.Errorf("unknown token: %v, want the target is not usable", err)
 		}
 	})
 	t.Run("R-IMP-007 a run that was cut short resumes from its state file without duplicates or gaps", func(t *testing.T) {
+		e := e.at(t)
 		names := []string{"@imp/resume", "imp-resume-a", "imp-resume-b"}
 		seedNPM(t, e.npm, names...)
 		state := filepath.Join(t.TempDir(), "state.jsonl")
@@ -151,6 +153,7 @@ func (e *env) npmCases(t *testing.T) {
 		}
 	})
 	t.Run("R-IMP-003 the registry's search adds the names it finds to the given ones", func(t *testing.T) {
+		e := e.at(t)
 		seedNPM(t, e.npm, "imp-search-a", "imp-search-b")
 		o := e.options("npm", e.npmURL, npmTarget(rNPM), e.writer, "imp-search-a")
 		q := "imp-search"

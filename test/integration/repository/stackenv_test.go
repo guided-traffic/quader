@@ -37,6 +37,14 @@ type stackEnv struct {
 	stack *testenv.Stack
 }
 
+// at is the stackEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *stackEnv) at(t *testing.T) *stackEnv {
+	c := *e
+	c.t = t
+	c.stack = e.stack.For(t)
+	return &c
+}
+
 // newStackEnv creates a database quader_repo_<random> and migrates it. No replica
 // has Valkey: every bound of this suite holds without it (R-REPO-049).
 func newStackEnv(t *testing.T) *stackEnv {

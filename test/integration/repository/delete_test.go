@@ -68,6 +68,7 @@ func TestDelete(t *testing.T) {
 
 	var job string
 	t.Run("R-REPO-013 the first transaction marks the repository deleting and enqueues the job", func(t *testing.T) {
+		e := e.at(t)
 		// Stop the worker from racing the assertions below: the job is claimed within
 		// a poll interval, so look at the state in the same transaction instead.
 		res, err := web.svc.Delete(ctx, caller, qr("to-delete"), false)
@@ -86,6 +87,7 @@ func TestDelete(t *testing.T) {
 
 	var finished jobs.Job
 	t.Run("R-REPO-013 the job removes the items in batches and the row last", func(t *testing.T) {
+		e := e.at(t)
 		finished = e.waitJob(w.App.Queue(), job)
 		if finished.State != jobs.StateSucceeded {
 			t.Fatalf("job = %+v", finished)
@@ -108,6 +110,7 @@ func TestDelete(t *testing.T) {
 	})
 
 	t.Run("R-REPO-013 the completion is audited and announced to every replica", func(t *testing.T) {
+		e := e.at(t)
 		if evs := e.events(web.Name); len(evs) < 3 { // two creates, the started event
 			t.Fatalf("events on the web replica: %v", types(evs))
 		}
@@ -124,6 +127,7 @@ func TestDelete(t *testing.T) {
 	})
 
 	t.Run("R-REPO-013 the key is free again and the new repository is empty", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := web.svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(genericBody, "to-delete"))); err != nil {
 			t.Fatal(err)
 		}
@@ -133,6 +137,7 @@ func TestDelete(t *testing.T) {
 	})
 
 	t.Run("R-REPO-013 a repository being deleted is not resolvable by clients and its key stays taken", func(t *testing.T) {
+		e := e.at(t)
 		// A paused world: mark the row by hand-free means by deleting through a replica
 		// that has no worker to run the job (the web replica enqueues, the worker
 		// would claim it), so use a repository the worker cannot start on yet.

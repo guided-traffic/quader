@@ -91,6 +91,7 @@ func TestR_LIM_006_TheLeaderIsChargedWhatCameFromUpstreamAndEveryOtherCallerTheC
 
 	var size int64
 	t.Run("R-LIM-006 the leader of the fill is charged its upstream request and the uncached bytes, the others the cached bytes", func(t *testing.T) {
+		e := e.at(t)
 		var wg sync.WaitGroup
 		var mu sync.Mutex
 		for subject, tok := range tokens {
@@ -125,6 +126,7 @@ func TestR_LIM_006_TheLeaderIsChargedWhatCameFromUpstreamAndEveryOtherCallerTheC
 		}
 	})
 	t.Run("R-LIM-006 a range of an uncached tarball is charged the whole tarball uncached and the range cached", func(t *testing.T) {
+		e := e.at(t)
 		before := of(e.readerPrincipl)
 		a := e.st.Do(e.r, "GET", tarballs[1], e.reader, nil, "Range", "bytes=0-99")
 		if a.Status != 206 || len(a.Body) != 100 {

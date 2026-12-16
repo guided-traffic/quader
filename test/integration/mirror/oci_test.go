@@ -54,6 +54,13 @@ type ociRig struct {
 	run  *ocistub.Running
 }
 
+// at is the ociRig as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *ociRig) at(t *testing.T) *ociRig {
+	c := *r
+	c.rig = r.rig.at(t)
+	return &c
+}
+
 func newOCIRig(t *testing.T, o ociOptions) *ociRig {
 	t.Helper()
 	hosts := append([]string(nil), ocistub.LoopbackHosts...)
@@ -244,6 +251,7 @@ func TestR_OCI_026_ACatalogPassStoresTheSelectedTagsWithTheirBlobsAndSurvivesThe
 	_ = two
 
 	t.Run("R-OCI-026 the pass lists the catalog and stores 1.2, 1.1 and latest of acme/a with their blobs", func(t *testing.T) {
+		r := r.at(t)
 		r.summaryIs("listing", "full")
 		for _, tag := range []string{"1.2", "1.1", "latest"} {
 			if r.tagEntries("acme/a", tag) != 1 {
@@ -276,12 +284,14 @@ func TestR_OCI_026_ACatalogPassStoresTheSelectedTagsWithTheirBlobsAndSurvivesThe
 	})
 
 	t.Run("R-OCI-026 the images of acme/b are mirrored with the same tag patterns", func(t *testing.T) {
+		r := r.at(t)
 		if r.tagEntries("acme/b", "1.0") != 1 || r.tagEntries("acme/b", "latest") != 1 {
 			t.Error("acme/b is not stored")
 		}
 	})
 
 	t.Run("R-OCI-026 with the stub stopped, a mirrored tag pulls and an unmirrored one does not", func(t *testing.T) {
+		r := r.at(t)
 		if err := r.run.Close(); err != nil {
 			t.Fatal(err)
 		}
@@ -349,6 +359,7 @@ func TestR_OCI_026_APlatformFilterKeepsTheArm64ManifestWithItsAttestationOnly(t 
 	}
 
 	t.Run("R-OCI-026 the index, the arm64 manifest, its attestation and their blobs are stored", func(t *testing.T) {
+		r := r.at(t)
 		if r.tagEntries("acme/b", "1.0") != 1 {
 			t.Error("the index is not stored")
 		}
@@ -366,6 +377,7 @@ func TestR_OCI_026_APlatformFilterKeepsTheArm64ManifestWithItsAttestationOnly(t 
 	})
 
 	t.Run("R-OCI-026 nothing of the amd64 manifest is stored or asked for", func(t *testing.T) {
+		r := r.at(t)
 		have := map[string]bool{}
 		for _, p := range r.paths("acme/b/") {
 			have[p] = true
@@ -388,6 +400,7 @@ func TestR_OCI_026_APlatformFilterKeepsTheArm64ManifestWithItsAttestationOnly(t 
 	})
 
 	t.Run("R-OCI-026 a client pulls the amd64 manifest through the remote all the same", func(t *testing.T) {
+		r := r.at(t)
 		if a := r.do(web, http.MethodGet, "acme/b", "manifests/"+amd.Digest); a.Status != http.StatusOK {
 			t.Errorf("GET the amd64 manifest: %d", a.Status)
 		}
@@ -407,6 +420,7 @@ func TestR_OCI_026_ASecondPassCostsAHeadAndAMovedTagCostsAGet(t *testing.T) {
 	}
 
 	t.Run("R-OCI-026 nothing changed: the tags list and one HEAD per kept tag, no manifest GET", func(t *testing.T) {
+		r := r.at(t)
 		r.stub.Reset()
 		r.waitPass(r.pass(one), "full", "complete", passWithin)
 		c := r.stub.Counts()
@@ -425,6 +439,7 @@ func TestR_OCI_026_ASecondPassCostsAHeadAndAMovedTagCostsAGet(t *testing.T) {
 	})
 
 	t.Run("R-OCI-026 latest moved: one manifest GET, the new blobs are stored and the old manifest stays", func(t *testing.T) {
+		r := r.at(t)
 		if _, err := r.stub.MoveTag("acme/a", "latest"); err != nil {
 			t.Fatal(err)
 		}
@@ -462,6 +477,7 @@ func TestR_OCI_025_ADockerHubQuotaAnswerIsAQuotaHeaderRateLimitOfThePass(t *test
 	r.waitPass(t0, "full", "complete", 3*passWithin)
 
 	t.Run("R-OCI-025 the answer is counted with the reason quota_header", func(t *testing.T) {
+		r := r.at(t)
 		got := r.metric(one, "quader_mirror_rate_limited_total", "reason", "quota_header")
 		if two := r.metric(r.st.Replicas()[1], "quader_mirror_rate_limited_total", "reason", "quota_header"); got+two < 1 {
 			t.Errorf("quader_mirror_rate_limited_total{reason=quota_header} = %v and %v", got, two)
@@ -469,6 +485,7 @@ func TestR_OCI_025_ADockerHubQuotaAnswerIsAQuotaHeaderRateLimitOfThePass(t *test
 	})
 
 	t.Run("R-OCI-026 the pass stores library/nginx under its Docker Hub name once the limit lifts", func(t *testing.T) {
+		r := r.at(t)
 		for _, tag := range []string{"1", "latest"} {
 			if r.tagEntries("library/nginx", tag) != 1 {
 				t.Errorf("library/nginx:%s is not stored", tag)

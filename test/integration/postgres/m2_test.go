@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -35,7 +36,18 @@ const (
 type m2Fixture struct {
 	t     *testing.T
 	admin *pgx.Conn
-	next  byte
+	next  *atomic.Int32 // the last blob's byte; every view shares it
+}
+
+func newM2Fixture(t *testing.T, admin *pgx.Conn) *m2Fixture {
+	return &m2Fixture{t: t, admin: admin, next: new(atomic.Int32)}
+}
+
+// at is the m2Fixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (f *m2Fixture) at(t *testing.T) *m2Fixture {
+	c := *f
+	c.t = t
+	return &c
 }
 
 func (f *m2Fixture) repo(key, format, class string) int64 {
@@ -46,10 +58,10 @@ func (f *m2Fixture) repo(key, format, class string) int64 {
 
 func (f *m2Fixture) blob() []byte {
 	f.t.Helper()
-	f.next++
+	b := byte(f.next.Add(1))
 	sum := make([]byte, 32)
 	for i := range sum {
-		sum[i] = f.next
+		sum[i] = b
 	}
 	mustExec(f.t, f.admin, `INSERT INTO quader.blobs (sha256, sha1, md5, sha512, size) VALUES ($1, $2, $3, $4, 10)`,
 		sum, make([]byte, 20), make([]byte, 16), make([]byte, 64))
@@ -73,7 +85,7 @@ func (f *m2Fixture) count(table string, where string, args ...any) int {
 func TestM2Migrations(t *testing.T) {
 	st := getStack(t)
 	_, _, admin := migrated(t, st)
-	f := &m2Fixture{t: t, admin: admin}
+	f := newM2Fixture(t, admin)
 
 	t.Run("R-BAK-004 every M2 table exists and is a data table", func(t *testing.T) {
 		for _, name := range m2Tables {
@@ -130,6 +142,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-009 repositories.claims_version is a registered revision column that starts at 1", func(t *testing.T) {
+		f := f.at(t)
 		if !meta.IsRevisionColumn("repositories", "claims_version") {
 			t.Fatal("repositories.claims_version is not registered")
 		}
@@ -155,6 +168,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-REPO-025 remote_cache_entries checks", func(t *testing.T) {
+		f := f.at(t)
 		remote := f.repo("npm-remote", "npm", "remote")
 		b1, b2 := f.blob(), f.blob()
 		item := f.item(remote, "lodash/-/lodash-4.17.21.tgz", b1)
@@ -185,17 +199,20 @@ func TestM2Migrations(t *testing.T) {
 			wantState(t, admin, "23514", ins, remote, "e", "", "negative", nil, b1, "2030-01-01T00:00:00Z")
 		})
 		t.Run("the blob reference is guarded: a blob that is not live is refused", func(t *testing.T) {
+			f := f.at(t)
 			dying := f.blob()
 			mustExec(t, admin, "UPDATE quader.blobs SET state = 'deleting' WHERE sha256 = $1", dying)
 			wantState(t, admin, "AS001", ins, remote, "f", "", "metadata", nil, dying, "2030-01-01T00:00:00Z")
 		})
 		t.Run("the id is generated and unique", func(t *testing.T) {
+			f := f.at(t)
 			if n := scalar[int](t, admin, "SELECT count(DISTINCT id) FROM quader.remote_cache_entries"); n != f.count("remote_cache_entries", "true") {
 				t.Errorf("distinct ids = %d", n)
 			}
 			wantState(t, admin, "428C9", "UPDATE quader.remote_cache_entries SET id = id + 1000 WHERE path = 'lodash' AND variant = 'full'")
 		})
 		t.Run("replacing the blob of an entry queues the replaced blob for collection", func(t *testing.T) {
+			f := f.at(t)
 			mustExec(t, admin, "DELETE FROM quader.blob_gc_queue")
 			fresh := f.blob()
 			mustExec(t, admin, "UPDATE quader.remote_cache_entries SET blob_sha256 = $1 WHERE path = 'lodash' AND variant = 'abbreviated'", fresh)
@@ -211,6 +228,7 @@ func TestM2Migrations(t *testing.T) {
 			}
 		})
 		t.Run("deleting an entry queues its blob; deleting the artifact item removes the entry", func(t *testing.T) {
+			f := f.at(t)
 			mustExec(t, admin, "DELETE FROM quader.blob_gc_queue")
 			mustExec(t, admin, "DELETE FROM quader.remote_cache_entries WHERE path = 'lodash' AND variant = 'full'")
 			if f.count("blob_gc_queue", "sha256 = $1", b2) != 1 {
@@ -224,6 +242,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-REPO-029 remote_upstream_state holds one row per repository with bounded counters", func(t *testing.T) {
+		f := f.at(t)
 		remote := f.repo("npm-circuit", "npm", "remote")
 		mustExec(t, admin, "INSERT INTO quader.remote_upstream_state (repo_id) VALUES ($1)", remote)
 		if f.count("remote_upstream_state", "repo_id = $1 AND consecutive_failures = 0 AND open_until IS NULL", remote) != 1 {
@@ -236,12 +255,14 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-REPO-043 remote_url_map keeps one URL per repository and path", func(t *testing.T) {
+		f := f.at(t)
 		remote := f.repo("npm-urls", "npm", "remote")
 		mustExec(t, admin, "INSERT INTO quader.remote_url_map (repo_id, path, upstream_url) VALUES ($1, 'a/-/a-1.tgz', 'https://cdn.example/a-1.tgz')", remote)
 		wantState(t, admin, "23505", "INSERT INTO quader.remote_url_map (repo_id, path, upstream_url) VALUES ($1, 'a/-/a-1.tgz', 'https://other.example/a-1.tgz')", remote)
 	})
 
 	t.Run("R-REPO-045 remote_cache_invalidations: scope, fold bookkeeping, byte-wise prefixes", func(t *testing.T) {
+		f := f.at(t)
 		remote := f.repo("npm-inval", "npm", "remote")
 		mustExec(t, admin, "INSERT INTO quader.remote_cache_invalidations (repo_id, prefix, scope) VALUES ($1, '@acme', 'metadata')", remote)
 		mustExec(t, admin, "INSERT INTO quader.remote_cache_invalidations (repo_id, prefix, scope) VALUES ($1, '', 'all')", remote)
@@ -260,6 +281,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 repository_secrets holds a sealed value or a reference, never both", func(t *testing.T) {
+		f := f.at(t)
 		remote := f.repo("npm-secret", "npm", "remote")
 		mustExec(t, admin, "INSERT INTO quader.repository_secrets (repo_id, field, sealed) VALUES ($1, '/remote/password', 'sealed-v1')", remote)
 		mustExec(t, admin, `INSERT INTO quader.repository_secrets (repo_id, field, secret_ref) VALUES ($1, '/remote/token', '{"file":"npm-token"}')`, remote)
@@ -275,6 +297,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-REPO-017 a member cannot be deleted while listed", func(t *testing.T) {
+		f := f.at(t)
 		virt := f.repo("npm-all", "npm", "virtual")
 		local := f.repo("npm-local", "npm", "local")
 		rem := f.repo("npm-rem", "npm", "remote")
@@ -293,6 +316,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-REPO-021 a deploy target cannot be deleted while it is the target", func(t *testing.T) {
+		f := f.at(t)
 		virt := f.repo("npm-vt", "npm", "virtual")
 		target := f.repo("npm-vt-local", "npm", "local")
 		mustExec(t, admin, "INSERT INTO quader.virtual_deploy_targets (virtual_id, target_id) VALUES ($1, $2)", virt, target)
@@ -303,6 +327,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 an auto claim cannot be global", func(t *testing.T) {
+		f := f.at(t)
 		local := f.repo("npm-claims", "npm", "local")
 		mustExec(t, admin, "INSERT INTO quader.namespace_claims (repo_id, pattern, source, scope) VALUES ($1, '@acme/*', 'manual', 'global')", local)
 		mustExec(t, admin, "INSERT INTO quader.namespace_claims (repo_id, pattern, source) VALUES ($1, 'left-pad', 'auto')", local)
@@ -317,6 +342,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 pin rules hold 1 to 50 patterns and their members are protected from deletion", func(t *testing.T) {
+		f := f.at(t)
 		virt := f.repo("npm-pins", "npm", "virtual")
 		pinned := f.repo("npm-pinned", "npm", "remote")
 		mustExec(t, admin, "INSERT INTO quader.virtual_pin_rules (virtual_id, position, package_patterns) VALUES ($1, 0, ARRAY['@acme/*'])", virt)
@@ -334,6 +360,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-018 the owner unique index", func(t *testing.T) {
+		f := f.at(t)
 		repo := f.repo("npm-owned", "npm", "local")
 		domain := fmt.Sprintf("repo:%d", repo)
 		mustExec(t, admin, "INSERT INTO quader.principal (id, kind, name) VALUES ($1, 'user', 'alice'), ($2, 'user', 'bob')", m2Alice, m2Bob)
@@ -389,6 +416,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-NPM-002 name_fold is unique per repository", func(t *testing.T) {
+		f := f.at(t)
 		a := f.repo("npm-fold-a", "npm", "local")
 		b := f.repo("npm-fold-b", "npm", "local")
 		pkg := func(repo int64, name string) int64 {
@@ -412,6 +440,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-NPM-006 npm_versions rows follow their version and carry the limits", func(t *testing.T) {
+		f := f.at(t)
 		repo := f.repo("npm-versions", "npm", "local")
 		mustExec(t, admin, "INSERT INTO quader.packages (repo_id, name, display_name) VALUES ($1, 'v', 'v')", repo)
 		pid := scalar[int64](t, admin, "SELECT id FROM quader.packages WHERE repo_id = $1", repo)
@@ -434,6 +463,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-NPM-008 a tombstone outlives the version row", func(t *testing.T) {
+		f := f.at(t)
 		repo := f.repo("npm-tomb", "npm", "local")
 		mustExec(t, admin, "INSERT INTO quader.packages (repo_id, name, display_name) VALUES ($1, 'gone', 'gone')", repo)
 		pid := scalar[int64](t, admin, "SELECT id FROM quader.packages WHERE repo_id = $1", repo)
@@ -459,6 +489,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-NPM-024 npm_remote_versions follow their package document and the digest has 32 bytes", func(t *testing.T) {
+		f := f.at(t)
 		remote := f.repo("npm-remote-docs", "npm", "remote")
 		const pkg = "INSERT INTO quader.npm_remote_packages (repo_id, name, doc_sha256) VALUES ($1, 'evil', $2)"
 		wantState(t, admin, "23514", pkg, remote, make([]byte, 31))
@@ -476,6 +507,7 @@ func TestM2Migrations(t *testing.T) {
 	})
 
 	t.Run("R-REPO-049 deleting a repository removes every M2 row that names it", func(t *testing.T) {
+		f := f.at(t)
 		repo := f.repo("npm-sweep", "npm", "remote")
 		blob := f.blob()
 		mustExec(t, admin, "INSERT INTO quader.remote_cache_entries (repo_id, path, kind, blob_sha256, upstream_url, fetched_at, validated_at, expires_at, last_used_at) VALUES ($1, 'p', 'metadata', $2, 'https://r.example/p', now(), now(), now(), now())", repo, blob)

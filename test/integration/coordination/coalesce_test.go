@@ -58,6 +58,7 @@ func TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob(t *testing.T) {
 	}
 
 	t.Run("an enqueue with an earlier run time moves the waiting job there", func(t *testing.T) {
+		e := e.at(t)
 		first, err := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.move", DedupKey: "index:1", Delay: time.Hour, Args: map[string]any{"full": false}})
 		if err != nil || !first.Created {
 			t.Fatalf("first: %+v, %v", first, err)
@@ -98,6 +99,7 @@ func TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob(t *testing.T) {
 	})
 
 	t.Run("MergeArgs upgrades the waiting job, and only that", func(t *testing.T) {
+		e := e.at(t)
 		auto, err := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.move", DedupKey: "index:2", Delay: time.Hour, Args: map[string]any{"full": false}})
 		if err != nil || !auto.Created {
 			t.Fatal(err)
@@ -131,6 +133,7 @@ func TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob(t *testing.T) {
 	})
 
 	t.Run("a running job is not touched: the enqueue waits as the one job behind it", func(t *testing.T) {
+		e := e.at(t)
 		running, err := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.long", DedupKey: "index:4", Args: map[string]any{"n": 1}})
 		if err != nil || !running.Created {
 			t.Fatal(err)

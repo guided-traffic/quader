@@ -7,6 +7,7 @@ import (
 	"context"
 	"io"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"filippo.io/age"
@@ -114,7 +115,7 @@ func createdBackup(t *testing.T, files int, mutate func(*create.Deps)) (*source,
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := &install{t: t, dbName: src.stack.Database(), dbCfg: cfg.Database, s3cfg: firstS3(cfg.Storage), obj: client, client: client, prefix: firstS3(cfg.Storage).Prefix}
+	in := &install{pods: new(atomic.Int32), t: t, dbName: src.stack.Database(), dbCfg: cfg.Database, s3cfg: firstS3(cfg.Storage), obj: client, client: client, prefix: firstS3(cfg.Storage).Prefix}
 	in.dbCfg.Preflight.AllowSuperuser = true
 
 	// A target of its own, so that the backup under test is the pipeline's and not the fixture's.

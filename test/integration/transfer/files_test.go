@@ -48,6 +48,15 @@ type webTransferEnv struct {
 	val  *apitest.Validator // the stack's: it records the operations the answers of the suite reached
 }
 
+// at is the webTransferEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (te *webTransferEnv) at(t *testing.T) *webTransferEnv {
+	c := *te
+	c.webEnv = te.webEnv.at(t)
+	c.a = te.a.at(t)
+	c.b = te.b.at(t)
+	return &c
+}
+
 func newWebTransferEnv(t *testing.T, opts ...func(*webOpts)) *webTransferEnv {
 	t.Helper()
 	e := newWebEnv(t)
@@ -95,6 +104,9 @@ func TestE1_4_RawTransfer(t *testing.T) {
 	path := "/files/it/generic-local/tools/widget/2.3/widget-2.3.bin"
 
 	t.Run("R-STOR-007 R-GENERIC-004 E1.4 a deploy answers 201 with the item description, a repeat of the same bytes 200", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
+		te := te.at(t)
 		res := a.put("ci", path, string(data), "Content-Type", "application/x-widget")
 		if res.status != 201 {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -123,6 +135,7 @@ func TestE1_4_RawTransfer(t *testing.T) {
 	})
 
 	t.Run("R-STOR-012 E1.4 a range request returns exactly 100 bytes, equal to the first 100 bytes of the file", func(t *testing.T) {
+		a := a.at(t)
 		for _, r := range []*webReplica{a, b} {
 			res := r.get("reader", path, "Range", "bytes=0-99")
 			if res.status != 206 || !bytes.Equal(res.body, data[:100]) || res.hdr("Content-Length") != "100" || res.hdr("Content-Range") != fmt.Sprintf("bytes 0-99/%d", len(data)) {
@@ -138,6 +151,7 @@ func TestE1_4_RawTransfer(t *testing.T) {
 	})
 
 	t.Run("R-STOR-012 a download carries Content-Length and no chunked coding, the content address as ETag, the digests and the validators", func(t *testing.T) {
+		a := a.at(t)
 		resp, err := a.raw("reader", "GET", path, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -162,6 +176,7 @@ func TestE1_4_RawTransfer(t *testing.T) {
 	})
 
 	t.Run("R-STOR-012 HEAD and conditional requests are answered from PostgreSQL without a request to the object store", func(t *testing.T) {
+		a := a.at(t)
 		before := a.obj.gets()
 		head := a.do("reader", "HEAD", path, nil)
 		if head.status != 200 || head.hdr("Content-Length") != strconv.Itoa(len(data)) || head.hdr("ETag") != `"`+sum(data)+`"` || head.hdr("Accept-Ranges") != "bytes" || len(head.body) != 0 {
@@ -185,6 +200,7 @@ func TestE1_4_RawTransfer(t *testing.T) {
 	})
 
 	t.Run("R-STOR-012 an unsatisfiable range answers 416 with the size", func(t *testing.T) {
+		a := a.at(t)
 		res := a.get("reader", path, "Range", "bytes=5000000000-")
 		if res.status != 416 || res.hdr("Content-Range") != fmt.Sprintf("bytes */%d", len(data)) {
 			t.Fatalf("%d %v", res.status, res.header)
@@ -208,6 +224,8 @@ func TestE1_4_RawTransfer(t *testing.T) {
 	})
 
 	t.Run("R-GENERIC-004 R-STOR-007 a Repr-Digest that differs from the content is refused with 409 and stores nothing", func(t *testing.T) {
+		te := te.at(t)
+		a := a.at(t)
 		body := content(5000, 2)
 		blobs := te.number("SELECT count(*) FROM blobs")
 		items := te.number("SELECT count(*) FROM items")
@@ -227,6 +245,7 @@ func TestE1_4_RawTransfer(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-007 R-GENERIC-005 E1.4 an uploaded evil.svg is served with the four content headers", func(t *testing.T) {
+		a := a.at(t)
 		svg := `<svg xmlns="http://www.w3.org/2000/svg" onload="alert(document.domain)"><script>alert(1)</script></svg>`
 		if res := a.put("ci", "/files/it/generic-local/web/evil.svg", svg, "Content-Type", "image/svg+xml"); res.status != 201 {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -263,6 +282,8 @@ func TestE1_4_RawTransfer(t *testing.T) {
 	})
 
 	t.Run("R-GENERIC-017 a file deployed without a type gets the text type of its name, a deployed type wins, and HTML is never guessed", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
 		for _, c := range []struct{ path, sent, want string }{
 			{"guess/README.md", "", "text/markdown"},
 			{"guess/values.YAML", "application/x-www-form-urlencoded", "application/yaml"}, // wget's and PowerShell's default is no type
@@ -284,6 +305,8 @@ func TestE1_4_RawTransfer(t *testing.T) {
 	})
 
 	t.Run("R-GENERIC-004 any file is accepted: package.json, x.tgz and an empty file are not special (500 MiB: TestR_STOR_004_LargeUploadIsStreamedThroughTheSpool)", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
 		for _, name := range []string{"package.json", "x.tgz", "empty.bin"} {
 			body := "{}"
 			if name == "empty.bin" {
@@ -302,6 +325,8 @@ func TestE1_4_RawTransfer(t *testing.T) {
 	})
 
 	t.Run("R-API-012 If-None-Match: * makes a deploy create-only", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
 		p := "/files/it/generic-local/ci/create-only.bin"
 		if res := a.put("ci", p, "one", "If-None-Match", "*"); res.status != 201 {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -327,6 +352,8 @@ func TestR_AUTHZ_006_OverwriteNeedsItsOwnAction(t *testing.T) {
 		t.Fatalf("%d %s", res.status, res.body)
 	}
 	t.Run("R-GENERIC-004 R-AUTHZ-006 with deploy but not overwrite, a second PUT of different bytes answers 403 and the first content is still served", func(t *testing.T) {
+		b := b.at(t)
+		a := a.at(t)
 		before := a.obj.puts() + b.obj.puts()
 		res := b.put("ci", p, string(second))
 		if res.status != 403 || !strings.Contains(res.json(t)["detail"].(string), "overwrite") {
@@ -343,6 +370,9 @@ func TestR_AUTHZ_006_OverwriteNeedsItsOwnAction(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-006 deploy and overwrite replace the content, answer 201 and keep the creator", func(t *testing.T) {
+		b := b.at(t)
+		a := a.at(t)
+		te := te.at(t)
 		res := b.put("maint", p, string(second))
 		if res.status != 201 {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -370,6 +400,7 @@ func TestR_AUTHZ_006_OverwriteNeedsItsOwnAction(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-006 a caller who only reads cannot deploy", func(t *testing.T) {
+		a := a.at(t)
 		problemOf(t, a.put("reader", "/files/it/generic-local/r/x", "x"), 403, "forbidden")
 		problemOf(t, a.put("nobody", "/files/it/generic-local/r/x", "x"), 403, "forbidden")
 		problemOf(t, a.put("", "/files/it/generic-local/r/x", "x"), 401, "unauthenticated")
@@ -382,6 +413,7 @@ func TestR_GENERIC_002_Paths(t *testing.T) {
 	base := "/files/it/generic-local/"
 
 	t.Run("R-GENERIC-002 invalid paths answer 400 invalid_path before authorization", func(t *testing.T) {
+		a := a.at(t)
 		for _, p := range []string{"a/%2e%2e/x", "a//b", "a%00b", "a%5Cb", "a/./b", "a/../b", "%2e%2e/x", "a%2F%2Fb"} {
 			for _, user := range []string{"ci", "nobody"} { // authorization does not run first
 				problemOf(t, a.put(user, base+p, "x"), 400, "invalid_path")
@@ -395,6 +427,7 @@ func TestR_GENERIC_002_Paths(t *testing.T) {
 		problemOf(t, a.put("ci", base+long, "x"), 400, "invalid_path")
 	})
 	t.Run("R-GENERIC-002 folders arise implicitly from the paths of files and are listed", func(t *testing.T) {
+		a := a.at(t)
 		if res := a.put("ci", base+"a/b/c/d.bin", "d"); res.status != 201 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
@@ -413,6 +446,8 @@ func TestR_GENERIC_002_Paths(t *testing.T) {
 		}
 	})
 	t.Run("R-GENERIC-002 Report.pdf and report.pdf are two items, and Unicode is not normalised", func(t *testing.T) {
+		a := a.at(t)
+		te := te.at(t)
 		for _, n := range []string{"Report.pdf", "report.pdf", "caf%C3%A9.txt", "cafe%CC%81.txt"} {
 			if res := a.put("ci", base+"names/"+n, n); res.status != 201 {
 				t.Errorf("%s: %d %s", n, res.status, res.body)
@@ -423,6 +458,8 @@ func TestR_GENERIC_002_Paths(t *testing.T) {
 		}
 	})
 	t.Run("R-GENERIC-002 R-STOR-007 a path names a file or a folder, never both: 409 path_conflict", func(t *testing.T) {
+		a := a.at(t)
+		te := te.at(t)
 		if res := a.put("ci", base+"pc/file", "x"); res.status != 201 {
 			t.Fatal(res.status)
 		}
@@ -437,6 +474,8 @@ func TestR_GENERIC_002_Paths(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-007 a PUT with a trailing slash creates an explicit folder: 201, then 200, and it stays when empty", func(t *testing.T) {
+		a := a.at(t)
+		te := te.at(t)
 		res := a.put("ci", base+"empty-folder/", "")
 		if res.status != 201 || res.json(t)["kind"] != "folder" || res.json(t)["explicit"] != true {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -474,6 +513,7 @@ func TestR_STOR_017_DirectoryIndex(t *testing.T) {
 		}
 	}
 	t.Run("R-STOR-017 an HTML index escapes every name and links each as ./ plus the encoded name", func(t *testing.T) {
+		a := a.at(t)
 		res := a.get("reader", "/files/it/generic-local/tools/", "Accept", "text/html")
 		page := res.text()
 		if res.status != 200 || !strings.HasPrefix(res.hdr("Content-Type"), "text/html") {
@@ -488,6 +528,7 @@ func TestR_STOR_017_DirectoryIndex(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-017 the JSON index has the same entries; a folder without its slash is redirected", func(t *testing.T) {
+		a := a.at(t)
 		res := a.get("reader", "/files/it/generic-local/tools/")
 		if res.status != 200 || len(res.json(t)["items"].([]any)) != 3 {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -502,6 +543,7 @@ func TestR_STOR_017_DirectoryIndex(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-017 the index is paged with a cursor", func(t *testing.T) {
+		a := a.at(t)
 		var names []string
 		url := "/files/it/generic-local/tools/?limit=1"
 		for range 10 {

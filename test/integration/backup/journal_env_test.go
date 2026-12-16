@@ -123,6 +123,14 @@ type jenv struct {
 	claims []string
 }
 
+// at is the jenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *jenv) at(t *testing.T) *jenv {
+	c := *e
+	c.t = t
+	c.stack = e.stack.For(t)
+	return &c
+}
+
 func newJEnv(t *testing.T) *jenv {
 	t.Helper()
 	stack := testenv.NewStack(t, testenv.StackOptions{Name: "journal"})

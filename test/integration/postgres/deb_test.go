@@ -25,7 +25,7 @@ var debTables = []string{
 func TestDebMigrations(t *testing.T) {
 	st := getStack(t)
 	_, _, admin := migrated(t, st)
-	f := &m2Fixture{t: t, admin: admin}
+	f := newM2Fixture(t, admin)
 	hash := func(b byte) []byte { return []byte(strings.Repeat(string([]byte{b}), 32)) }
 
 	t.Run("R-BAK-004 every Debian table exists and is a data table", func(t *testing.T) {
@@ -75,6 +75,7 @@ func TestDebMigrations(t *testing.T) {
 	})
 
 	t.Run("suites, coordinates and generations hang together (R-DEB-008)", func(t *testing.T) {
+		f := f.at(t)
 		repo := f.repo("deb-local", "deb", "local")
 		mustExec(t, admin, `INSERT INTO quader.deb_suites (repo_id, suite) VALUES ($1, 'stable')`, repo)
 		if scalar[int64](t, admin, `SELECT change_seq FROM quader.deb_suites WHERE repo_id = $1`, repo) != 1 ||
@@ -115,6 +116,7 @@ func TestDebMigrations(t *testing.T) {
 	})
 
 	t.Run("a repository has one primary and one next key, a fingerprint is known once, and only a retired key has no private part (R-DEB-015)", func(t *testing.T) {
+		f := f.at(t)
 		a := f.repo("deb-keys-a", "deb", "local")
 		b := f.repo("deb-keys-b", "deb", "virtual")
 		const key = `INSERT INTO quader.deb_signing_keys (id, repo_id, fingerprint, algorithm, bits, key_created, bound_since, state, origin, public_key, private_key)
@@ -136,6 +138,7 @@ func TestDebMigrations(t *testing.T) {
 	})
 
 	t.Run("release documents, parsed indexes and their entries (R-DEB-023)", func(t *testing.T) {
+		f := f.at(t)
 		repo := f.repo("deb-remote", "deb", "remote")
 		const rel = `INSERT INTO quader.deb_remote_releases (repo_id, dir, document, sha256, release_date) VALUES ($1, $2, $3, $4, $5)`
 		mustExec(t, admin, rel, repo, "dists/bookworm", "InRelease", hash(1), "2026-11-08T10:00:00Z")
@@ -162,6 +165,7 @@ func TestDebMigrations(t *testing.T) {
 	})
 
 	t.Run("the item lookup reads the withheld mark of a package file and the newest parsed digest of a remote path (R-DEB-022, R-DEB-032)", func(t *testing.T) {
+		f := f.at(t)
 		qs := q.New(admin)
 		local := f.repo("deb-facts-local", "deb", "local")
 		path := "pool/h/hello/hello_2.10-3_amd64.deb"

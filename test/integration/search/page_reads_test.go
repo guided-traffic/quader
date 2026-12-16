@@ -84,6 +84,7 @@ func TestR_API_029_ThePackageListInTheOrderOfTheNameReadsItsPageAlone(t *testing
 				})
 			}
 			t.Run("R-API-029 "+c.name+", "+p.name, func(t *testing.T) {
+				st := st.For(t)
 				want, got := answer(st, stmt(false)), answer(st, stmt(true))
 				if len(want) != 51 {
 					t.Fatalf("the statement without the walk answered %d rows, want 51: %v", len(want), want)
@@ -125,6 +126,7 @@ func TestR_API_064_APackageStatementChecksAServedVersionPerCandidate(t *testing.
 		{"statement B, a word no name holds", words, "0"},
 	} {
 		t.Run("R-API-064 "+c.name, func(t *testing.T) {
+			st := st.For(t)
 			if got := st.Text("SELECT count(*)::text FROM (" + c.sql + ") x"); got != c.found {
 				t.Fatalf("found %s packages, want %s", got, c.found)
 			}

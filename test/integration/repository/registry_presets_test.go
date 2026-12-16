@@ -59,6 +59,7 @@ func TestR_REPO_076_TheListIsOneRowReplacedUnderItsVersion(t *testing.T) {
 		wantCode(t, err, http.StatusPreconditionFailed, errs.CodePreconditionFailed)
 	})
 	t.Run("R-REPO-076 the same list again records nothing and keeps the version", func(t *testing.T) {
+		e := e.at(t)
 		again, err := rep.svc.SetRegistryPresets(ctx, caller, saved.Version, read.Presets)
 		if err != nil || again.Version != saved.Version {
 			t.Fatalf("again %+v, %v", again, err)

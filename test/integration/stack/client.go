@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -116,20 +116,25 @@ func NewRequest(method, url, person string, body any, hdr ...string) (*http.Requ
 type Cluster struct {
 	Replicas []*Replica
 
-	mu   sync.Mutex
-	next int
+	next *atomic.Uint64 // the turn, shared by the views (For)
 }
 
 // NewCluster groups replicas.
-func NewCluster(rs ...*Replica) *Cluster { return &Cluster{Replicas: rs} }
+func NewCluster(rs ...*Replica) *Cluster { return &Cluster{Replicas: rs, next: new(atomic.Uint64)} }
+
+// For is the same cluster seen from the subtest t: its requests report a failure against t and stop t's goroutine
+// (Q-ARCH-1327). The turn is shared, so the views go on taking the replicas in turn.
+func (c *Cluster) For(t *testing.T) *Cluster {
+	v := &Cluster{Replicas: make([]*Replica, len(c.Replicas)), next: c.next}
+	for i, r := range c.Replicas {
+		v.Replicas[i] = r.For(t)
+	}
+	return v
+}
 
 // Pick returns the next replica in turn.
 func (c *Cluster) Pick() *Replica {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	r := c.Replicas[c.next%len(c.Replicas)]
-	c.next++
-	return r
+	return c.Replicas[(c.next.Add(1)-1)%uint64(len(c.Replicas))]
 }
 
 // Do sends the request to the next replica in turn.

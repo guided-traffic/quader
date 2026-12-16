@@ -24,7 +24,7 @@ var m3Tables = []string{"nuget_version", "nuget_tombstone", "nuget_symbol_packag
 func TestM3Migrations(t *testing.T) {
 	st := getStack(t)
 	_, _, admin := migrated(t, st)
-	f := &m2Fixture{t: t, admin: admin}
+	f := newM2Fixture(t, admin)
 	mustExec(t, admin, "SET search_path = "+schemaName)
 	ctx := context.Background()
 	qs := q.New(admin)
@@ -197,6 +197,7 @@ func TestM3Migrations(t *testing.T) {
 
 	const by = "aaaaaaaa-0000-0000-0000-000000000001"
 	t.Run("R-NUGET-006 the tombstone outlives the version, its item and its removal", func(t *testing.T) {
+		f := f.at(t)
 		got, err := qs.NuGetInsertTombstone(ctx, q.NuGetInsertTombstoneParams{RepositoryID: repo, LowerID: "acme.widgets", LowerVersion: "1.2.3", At: "2026-11-01T11:00:00Z", By: by, Sha256: lead})
 		if err != nil || string(got) != string(sha512Of(7)) {
 			t.Fatalf("insert: %x, %v", got, err)
@@ -220,6 +221,7 @@ func TestM3Migrations(t *testing.T) {
 	})
 
 	t.Run("R-NUGET-006 NuGetDeleteTombstone removes a tombstone only for the same bytes", func(t *testing.T) {
+		f := f.at(t)
 		v, _ := version("1.2.3")
 		if err := insert(v, base); err != nil {
 			t.Fatal(err)
@@ -237,6 +239,7 @@ func TestM3Migrations(t *testing.T) {
 	})
 
 	t.Run("R-NUGET-006 the checks of nuget_tombstone", func(t *testing.T) {
+		f := f.at(t)
 		const ins = `INSERT INTO nuget_tombstone (repository_id, lower_id, lower_version, sha512, deleted_at, deleted_by, kind) VALUES ($1, $2, $3, $4, now(), $5, $6)`
 		mustExec(t, admin, ins, repo, "acme.widgets", "5.0.0", sha512Of(1), by, "reserved")
 		wantState(t, admin, "23505", ins, repo, "acme.widgets", "5.0.0", sha512Of(1), by, "removed")
@@ -253,6 +256,7 @@ func TestM3Migrations(t *testing.T) {
 	})
 
 	t.Run("R-NUGET-020 symbol packages and files", func(t *testing.T) {
+		f := f.at(t)
 		v, _ := version("2.0.0")
 		if err := insert(v, base); err != nil {
 			t.Fatal(err)

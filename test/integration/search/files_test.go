@@ -44,6 +44,14 @@ type fileFixture struct {
 	appMD5                     []byte
 }
 
+// at is the fileFixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (f *fileFixture) at(t *testing.T) *fileFixture {
+	c := *f
+	c.t = t
+	c.st = f.st.For(t)
+	return &c
+}
+
 func newFileFixture(t *testing.T) *fileFixture {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "searchfiles"})
@@ -170,6 +178,7 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 	}
 
 	t.Run("R-API-028 a name is ranked equal, prefix, word start, part, similar, and every row says its rung", func(t *testing.T) {
+		f := f.at(t)
 		hits, next := f.search(f.tokFrank, "name=SETUP", 200)
 		if got := wheres(hits); !slices.Equal(got, ladder) || next != "" {
 			t.Fatalf("%v, cursor %q", got, next)
@@ -183,6 +192,7 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		}
 	})
 	t.Run("R-API-028 an unlisted repository's file is not listed to a reader of its level, nor a private one's", func(t *testing.T) {
+		f := f.at(t)
 		hits, _ := f.search(f.tokFrank, "name=setup&sort=name", 200)
 		for _, h := range hits {
 			if h.Repository != "generic-local" {
@@ -195,6 +205,7 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		}
 	})
 	t.Run("R-API-028 a page continues by its cursor, and the pages hold the ladder in order", func(t *testing.T) {
+		f := f.at(t)
 		var got []string
 		query := "name=setup&limit=2"
 		for range 4 {
@@ -210,6 +221,7 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		}
 	})
 	t.Run("R-API-028 every readable copy by SHA-256, by sha256:, by an npm sha512- integrity and by MD5", func(t *testing.T) {
+		f := f.at(t)
 		for _, cs := range []string{
 			hex.EncodeToString(f.appSHA256), "sha256:" + strings.ToUpper(hex.EncodeToString(f.appSHA256)),
 			"sha512-" + base64.StdEncoding.EncodeToString(f.appSHA512), hex.EncodeToString(f.appMD5),
@@ -225,6 +237,7 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		}
 	})
 	t.Run("R-API-028 a reader of a repository in part finds the paths it may list there and no other", func(t *testing.T) {
+		f := f.at(t)
 		hits, _ := f.search(f.tokCarol, "name=setup&sort=name&repository=web/generic-other", 200)
 		if len(hits) != 0 {
 			t.Fatalf("carol finds %v", wheres(hits))
@@ -235,6 +248,7 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		}
 	})
 	t.Run("R-API-028 the glob app/**/app.tgz with the repository finds app/1.0/app.tgz", func(t *testing.T) {
+		f := f.at(t)
 		hits, _ := f.search(f.tokFrank, "pathGlob="+url.QueryEscape("app/**/app.tgz")+"&repository=web/generic-local", 200)
 		if got := wheres(hits); !slices.Equal(got, []string{"generic-local:app/1.0/app.tgz"}) {
 			t.Fatalf("%v", got)
@@ -249,12 +263,14 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		}
 	})
 	t.Run("R-API-028 a virtual repository stands for its members, each row under the member that holds it", func(t *testing.T) {
+		f := f.at(t)
 		hits, _ := f.search(f.tokCarol, "name=app.tgz&repository=web/generic-all", 200)
 		if got := wheres(hits); !slices.Equal(got, []string{"generic-local:app/1.0/app.tgz", "generic-other:app/1.0/app.tgz"}) {
 			t.Fatalf("%v", got)
 		}
 	})
 	t.Run("R-API-028 a file of a package names its package and version", func(t *testing.T) {
+		f := f.at(t)
 		hits, _ := f.search(f.tokFrank, "name=button", 200)
 		if len(hits) != 1 || hits[0].Package == nil || hits[0].Package.Name != "@web/button" || hits[0].Package.Version != "1.0.0" ||
 			hits[0].Format != "npm" {
@@ -262,6 +278,7 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-016 the description of a file of a package names its package and version as the search does", func(t *testing.T) {
+		f := f.at(t)
 		a := f.st.Do(f.r, "GET", "/api/v1/projects/web/repositories/npm-local/items?path="+url.QueryEscape("@web/button/-/button-1.0.0.tgz"), f.tokFrank, nil)
 		var item struct {
 			Package *struct{ ID, Name, Key, Version string }
@@ -279,6 +296,7 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		}
 	})
 	t.Run("R-API-028 a hit of a disabled repository says so", func(t *testing.T) {
+		f := f.at(t)
 		hits, _ := f.search(f.tokFrank, "name=retired-tool", 200)
 		if len(hits) != 1 || hits[0].where() != "generic-off:retired/retired-tool.bin" || !hits[0].Disabled {
 			t.Fatalf("%+v", hits)
@@ -289,12 +307,14 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		}
 	})
 	t.Run("R-HA-013 a name outside ASCII is found in either case", func(t *testing.T) {
+		f := f.at(t)
 		hits, _ := f.search(f.tokFrank, "name="+url.QueryEscape("ÖLMANN"), 200)
 		if got := wheres(hits); !slices.Equal(got, []string{"generic-local:Ölmann-Werkzeug.zip"}) {
 			t.Fatalf("%v", got)
 		}
 	})
 	t.Run("R-API-028 the order of the last change, newest first", func(t *testing.T) {
+		f := f.at(t)
 		f.st.Exec(`UPDATE items SET modified_at = now() + interval '1 hour' WHERE path = 'tools/settup.exe'`)
 		hits, _ := f.search(f.tokFrank, "name=setup&sort=-modifiedAt&limit=1", 200)
 		if got := wheres(hits); !slices.Equal(got, []string{"generic-local:tools/settup.exe"}) {
@@ -302,6 +322,7 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		}
 	})
 	t.Run("R-API-028 a search without a selective filter answers 400 filter_required", func(t *testing.T) {
+		f := f.at(t)
 		for _, q := range []string{"", "repository=web/generic-local", "pathGlob=" + url.QueryEscape("**/*.x"), "name=a"} {
 			_, body := f.search(f.tokFrank, q, 400)
 			if q != "name=a" && !strings.Contains(body, "filter_required") {
@@ -312,6 +333,7 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		_, _ = f.search(f.tokFrank, "name=setup&sort=-name", 400)
 	})
 	t.Run("R-API-028 a property selects by itself: every pair must hold, only live files, only what the caller may list", func(t *testing.T) {
+		f := f.at(t)
 		f.file("generic-local", "app/0.9/app.tgz", "the old app", 0)
 		f.st.Exec(`UPDATE items SET trashed_at = now() WHERE path = 'app/0.9/app.tgz'`)
 		f.st.Exec(`INSERT INTO item_properties (item_id, key, value)
@@ -343,6 +365,7 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 	})
 	t.Run("R-API-060 files among the suggestions, and packages by a part and by a similar name", func(t *testing.T) { fileSuggestions(t, f) })
 	t.Run("R-API-028 a page that read its bound of rows the caller may not list ends short, with a sealed cursor that names none", func(t *testing.T) {
+		f := f.at(t)
 		f.st.Exec(`INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size, name_fold)
 			SELECT r.id, 'secret/hid-' || n || '.bin', 'secret', 'file', i.blob_sha256, 1, 'hid-' || n || '.bin'
 			  FROM repositories r, generate_series(1, 20000) n, (SELECT blob_sha256 FROM items WHERE path = 'secret/setup.msi') i
@@ -363,6 +386,7 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		}
 	})
 	t.Run("R-API-028 a file the caller may not read changes nothing in the answer", func(t *testing.T) {
+		f := f.at(t)
 		before := f.st.Do(f.r, "GET", "/api/v1/search/items?name=setup", f.tokFrank, nil).Body
 		f.file("generic-other", "setup-zzz.bin", "more", 0)
 		f.st.FoldText()

@@ -306,6 +306,7 @@ func TestLateKeyspace(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 the job wake-up is subscribed late as well", func(t *testing.T) {
+		e := e.at(t)
 		var lat []time.Duration
 		for range 5 {
 			t0 := time.Now()

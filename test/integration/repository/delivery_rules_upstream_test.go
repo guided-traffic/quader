@@ -79,6 +79,7 @@ func TestR_CUR_005_TheRowsOfTheProjectUpstream(t *testing.T) {
 	}
 
 	t.Run("R-CUR-005 R-REPO-070 a rule's write and removal on a system repository answer 409 managed_by_product", func(t *testing.T) {
+		e := e.at(t)
 		before := e.st.Number(`SELECT count(*) FROM remote_delivery_rules d JOIN repositories r ON r.id = d.repo_id WHERE r.key = $1`, wellknown.ScannerTrivyKey)
 		if a := do("admin", http.MethodPost, rulesPath(trivy), testenv.PackageRule("aquasec/trivy-db", "block")); a.Status != http.StatusConflict || a.Code(t) != errs.CodeManagedByProduct {
 			t.Errorf("write: %d %s, want 409 managed_by_product", a.Status, a.Body)

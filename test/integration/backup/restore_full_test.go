@@ -97,6 +97,8 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 	s := dst.stack
 
 	t.Run("R-BAK-001 every exported table holds the manifest's row count and the data equals the snapshot", func(t *testing.T) {
+		s := s.For(t)
+		src := src.at(t)
 		for _, tf := range src.m.Tables {
 			if tf.Name == "storage_usage_deltas" {
 				continue // recounted: the deltas are empty (R-STOR-047)
@@ -125,12 +127,14 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 	})
 
 	t.Run("R-BAK-004 the cycle between items and package_versions is restored", func(t *testing.T) {
+		s := s.For(t)
 		if got := s.Number("SELECT count(*) FROM package_versions WHERE lead_item_id IS NOT NULL"); got != 1 {
 			t.Fatalf("%d package versions with a lead item, want 1", got)
 		}
 	})
 
 	t.Run("R-BAK-001 transient tables are empty, but for the copies of the restored blobs and their connection", func(t *testing.T) {
+		s := s.For(t)
 		// The restore's fix-up records a copy of every restored live blob and the connection it lies on; nothing else of the
 		// two tables comes back (storage.md R-STOR-047, backup-and-restore.md R-BAK-030).
 		recorded := map[string]bool{"storage_connections": true, "blob_copies": true}
@@ -165,6 +169,7 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 	})
 
 	t.Run("R-BAK-021 the blob objects are in the new blob store", func(t *testing.T) {
+		dst := dst.at(t)
 		for d, content := range src.seed.blobs {
 			if got := dst.blobObject(d); string(got) != string(content) {
 				t.Fatalf("object %s = %q, want %q", d.Hex(), got, content)
@@ -173,6 +178,7 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 	})
 
 	t.Run("R-BAK-021 the anchor and the marker are gone, restored_at is set, the audit event is written", func(t *testing.T) {
+		s := s.For(t)
 		if c := s.Text("SELECT coalesce(obj_description('quader'::regnamespace, 'pg_namespace'), '')"); c != "" {
 			t.Errorf("schema comment = %q", c)
 		}
@@ -195,6 +201,7 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 	})
 
 	t.Run("R-BAK-022 a new keyspace and incarnation, the installation ID kept, restored_from names the old lineage", func(t *testing.T) {
+		s := s.For(t)
 		get := func(k string) string { return s.Text("SELECT value #>> '{}' FROM system_state WHERE key = $1", k) }
 		if get("keyspace_id") == oldKeyspace || get("incarnation") == oldIncarnation {
 			t.Errorf("keyspace %s, incarnation %s are the old ones", get("keyspace_id"), get("incarnation"))
@@ -211,6 +218,7 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 	})
 
 	t.Run("R-BAK-022 revision columns grow by 2^32", func(t *testing.T) {
+		s := s.For(t)
 		if got := s.Number("SELECT rev_seq FROM packages WHERE name = 'pkg'"); got != 6+(1<<32) {
 			t.Errorf("packages.rev_seq = %d", got)
 		}
@@ -220,6 +228,7 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 	})
 
 	t.Run("R-BAK-022 jobs: running returns to queued, cancelling is cancelled, slots keep their rows", func(t *testing.T) {
+		s := s.For(t)
 		row := func(kind string) string {
 			return s.Text("SELECT state::text || '/' || attempt || '/' || (locked_by IS NULL) || '/' || (locked_until IS NULL) FROM job WHERE kind = $1", kind)
 		}
@@ -234,6 +243,7 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 	})
 
 	t.Run("R-BAK-022 mirror_state: the pass in progress ends and the first pass is due at once, the cursor stays", func(t *testing.T) {
+		s := s.For(t)
 		got := s.Text(`SELECT (pass_started_at IS NULL) || '/' || (pass_kind IS NULL) || '/' || pass_names || '/' || (rate_limited_until IS NULL) || '/' ||
 			(bound_reached IS NULL) || '/' || (pass_requested_at IS NULL) || '/' || (feed_cursor IS NOT NULL) || '/' || (last_full_pass_at IS NOT NULL) FROM mirror_state`)
 		if got != "true/true/0/true/true/true/true/true" {
@@ -245,6 +255,7 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 	})
 
 	t.Run("R-STOR-047 the usage counters are recounted and the deltas are empty", func(t *testing.T) {
+		s := s.For(t)
 		if n := s.Number("SELECT count(*) FROM storage_usage_deltas"); n != 0 {
 			t.Errorf("%d deltas", n)
 		}
@@ -257,6 +268,7 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 	})
 
 	t.Run("R-BAK-021 the user triggers are enabled again and the sequences continue", func(t *testing.T) {
+		s := s.For(t)
 		if n := s.Number("SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'quader' AND NOT t.tgisinternal AND t.tgenabled = 'D'"); n != 0 {
 			t.Errorf("%d triggers stay disabled", n)
 		}
@@ -268,12 +280,15 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 	})
 
 	t.Run("R-BAK-023 migrate status shows nothing pending and the schema is servable", func(t *testing.T) {
+		s := s.For(t)
 		if got := s.Number("SELECT applied FROM schema_state"); got != int64(src.m.Schema.Step) {
 			t.Errorf("schema_state.applied = %d, the backup is at %d", got, src.m.Schema.Step)
 		}
 	})
 
 	t.Run("R-BAK-021 a second restore of the same backup finds it restored and exits 0; another backup exits 6 at check 4", func(t *testing.T) {
+		dst := dst.at(t)
+		s := s.For(t)
 		rep, err := dst.restore(backup.RestoreOptions{SkipRevocationJournal: true})
 		if err != nil || !rep.AlreadyRestored {
 			t.Fatalf("report %+v, err %v", rep, err)

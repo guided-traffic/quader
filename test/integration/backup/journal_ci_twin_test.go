@@ -42,8 +42,15 @@ type twin struct {
 	base     config.Database
 	src      string
 	restored string
-	// at is t, the moment of the copy.
-	at time.Time
+	// copied is t, the moment of the copy.
+	copied time.Time
+}
+
+// at is the twin as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (tw *twin) at(t *testing.T) *twin {
+	c := *tw
+	c.t = t
+	return &c
 }
 
 // newTwin creates the source database, a clone of the migrated template with identity rows of its own
@@ -95,6 +102,13 @@ type twinSide struct {
 	rec     *audit.Writer
 }
 
+// at is the twinSide as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (s *twinSide) at(t *testing.T) *twinSide {
+	c := *s
+	c.t = t
+	return &c
+}
+
 // open opens a side; close it before snapshot, which needs the source without sessions.
 func (tw *twin) open(name string) *twinSide {
 	t := tw.t
@@ -144,7 +158,7 @@ func (s *twinSide) close() {
 // snapshot copies the source as it is now: the database a restore to this moment brings back.
 func (tw *twin) snapshot() {
 	tw.t.Helper()
-	tw.at = time.Now()
+	tw.copied = time.Now()
 	if _, err := tw.maint.Exec(context.Background(), "CREATE DATABASE "+tw.restored+" TEMPLATE "+tw.src); err != nil {
 		tw.t.Fatalf("copy the source at t: %v", err)
 	}

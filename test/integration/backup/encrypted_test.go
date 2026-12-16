@@ -48,6 +48,13 @@ type sealedInstall struct {
 	plain   config.StorageConnection
 }
 
+// at is the sealedInstall as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (in *sealedInstall) at(t *testing.T) *sealedInstall {
+	c := *in
+	c.install = in.install.at(t)
+	return &c
+}
+
 func newSealedInstall(t *testing.T) *sealedInstall {
 	t.Helper()
 	ctx := context.Background()
@@ -380,6 +387,7 @@ func TestR_BAK_031_EncryptedConnectionsBackedUpAndRestored(t *testing.T) {
 	})
 
 	t.Run("R-BAK-032 once the encrypted connection drains, the next backup copies the blobs from the plain one; keep_last 1 leaves no retained backup naming its key", func(t *testing.T) {
+		in := in.at(t)
 		rec, err := reconcile.New(reconcile.Options{Store: in.store, DB: in.web, Storage: in.storage, Log: quiet, StaleAfter: time.Minute})
 		if err != nil {
 			t.Fatal(err)

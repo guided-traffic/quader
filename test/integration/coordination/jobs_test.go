@@ -180,6 +180,7 @@ func TestJobs(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 jobs enqueued on a web replica run on workers; locked_by never names a web replica", func(t *testing.T) {
+		e := e.at(t)
 		seen := map[string]bool{}
 		var mu sync.Mutex
 		stop := make(chan struct{})
@@ -246,6 +247,7 @@ func TestJobs(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 an enqueue that is rolled back leaves no job and no wake-up", func(t *testing.T) {
+		e := e.at(t)
 		before := e.scalar(`SELECT count(*) FROM job`)
 		err := web.db.InTx(ctx, func(tx meta.Tx) error {
 			if _, err := web.queue.Enqueue(ctx, tx, jobs.EnqueueSpec{Kind: "it.quick"}); err != nil {
@@ -262,6 +264,7 @@ func TestJobs(t *testing.T) {
 	})
 
 	t.Run("R-STOR-024 an exclusive key admits one job; a conflicting enqueue returns the existing one", func(t *testing.T) {
+		e := e.at(t)
 		first, err := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.gated", DedupKey: "gc"})
 		if err != nil || !first.Created {
 			t.Fatalf("first: %+v %v", first, err)
@@ -289,6 +292,7 @@ func TestJobs(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 100 coalesced enqueues within a second produce at most two executions", func(t *testing.T) {
+		e := e.at(t)
 		coalesced.Store(0)
 		var wg sync.WaitGroup
 		var created atomic.Int64
@@ -326,6 +330,7 @@ func TestJobs(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 a failing attempt returns the job to queued after a backoff and counts the attempt", func(t *testing.T) {
+		e := e.at(t)
 		res, err := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.flaky"})
 		if err != nil {
 			t.Fatal(err)
@@ -346,6 +351,7 @@ func TestJobs(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 a permanent error, a used-up job, a panic and a timeout end failed", func(t *testing.T) {
+		e := e.at(t)
 		perm, _ := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.permanent"})
 		j := e.waitState(web, perm.Job.ID, jobs.StateFailed, 10*time.Second)
 		if j.Attempt != 1 {
@@ -371,6 +377,7 @@ func TestJobs(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 a job whose worker died is reaped and finished by another worker", func(t *testing.T) {
+		e := e.at(t)
 		dead := uuidV4()
 		e.exec(`INSERT INTO job (id, kind, state, attempt, max_attempts, locked_by, locked_until, started_at)
 		        VALUES ($1::uuid, 'it.quick', 'running', 1, 3, $2::uuid, now() - interval '1 second', now())`, "00000000-0000-7000-8000-00000000d00d", dead)
@@ -392,6 +399,7 @@ func TestJobs(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 a heartbeat that finds the job taken cancels the handler", func(t *testing.T) {
+		e := e.at(t)
 		res, _ := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.hang"})
 		e.waitState(web, res.Job.ID, jobs.StateRunning, 10*time.Second)
 		e.exec(`UPDATE job SET locked_by = $2::uuid WHERE id = $1::uuid`, res.Job.ID, uuidV4())
@@ -410,6 +418,7 @@ func TestJobs(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 cancel: a running job's handler is cancelled and the job ends cancelled; a queued job at once", func(t *testing.T) {
+		e := e.at(t)
 		res, _ := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.hang"})
 		e.waitState(web, res.Job.ID, jobs.StateRunning, 10*time.Second)
 		if _, ok, err := web.queue.Cancel(ctx, res.Job.ID); err != nil || !ok {
@@ -433,6 +442,7 @@ func TestJobs(t *testing.T) {
 	})
 
 	t.Run("R-OPS-001 a worker claims only while its replica is ready", func(t *testing.T) {
+		e := e.at(t)
 		// Only worker a is gated by ready; b keeps claiming, so stop b for this
 		// subtest by letting it drain.
 		b.worker.Drain(ctx)
@@ -448,6 +458,7 @@ func TestJobs(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 a kind no worker knows is never claimed (rolling upgrade)", func(t *testing.T) {
+		e := e.at(t)
 		e.exec(`INSERT INTO job (id, kind) VALUES ('00000000-0000-7000-8000-00000000f00d', 'it.from_the_future')`)
 		time.Sleep(2500 * time.Millisecond)
 		if j := e.job(web, "00000000-0000-7000-8000-00000000f00d"); j.State != jobs.StateQueued || j.Attempt != 0 {

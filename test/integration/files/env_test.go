@@ -107,15 +107,22 @@ type env struct {
 	db    string
 	cfg   config.Database
 	admin *pgx.Conn
-	mu    sync.Mutex // the admin connection is not safe for concurrent use
+	mu    *sync.Mutex // the admin connection is not safe for concurrent use
 	s3    *s3Env
 
-	peopleMu sync.Mutex
+	peopleMu *sync.Mutex
 	people   map[string]person // bearer name -> principal
 
 	// links is the authentication stage of the link route, set by a test of the links to one stored file (filelinks_test.go): the
 	// production stage, which reads the link from the path and nothing else (storage.md R-STOR-113).
 	links func(*http.Request) (caller.Principal, bool)
+}
+
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	return &c
 }
 
 func newEnv(t *testing.T) *env {
@@ -171,7 +178,7 @@ func newEnv(t *testing.T) *env {
 	if testenv.PgPooled(t) {
 		cfg = testenv.ThroughPgBouncer(t, cfg, user, maint)
 	}
-	e := &env{t: t, db: name, cfg: cfg, admin: connect(name), people: map[string]person{}}
+	e := &env{mu: new(sync.Mutex), peopleMu: new(sync.Mutex), t: t, db: name, cfg: cfg, admin: connect(name), people: map[string]person{}}
 	// Every repository belongs to a project (Q-AUTHZ-206): the tests of this package use "it".
 	e.exec("INSERT INTO project (id, key, display_name) VALUES (gen_random_uuid(), 'it', 'it') ON CONFLICT (key) DO NOTHING")
 	e.s3 = newS3(t)
@@ -553,8 +560,8 @@ type replica struct {
 	worker  *jobs.Worker
 	server  *httpserver.Server
 	baseURL string
-	stopped sync.Once
-	drain   atomic.Bool
+	stopped *sync.Once
+	drain   *atomic.Bool
 	// spoolDir is the replica's spool directory.
 	spoolDir string
 	// links are the links to one stored file the replica's API and /files/ serve, nil for none.
@@ -562,6 +569,14 @@ type replica struct {
 	// sessions is the session store of a replica that serves links: making a link and showing it again ask a recent sign-in
 	// (R-API-007), which the store answers for a cookie the test opened (session); nil without links.
 	sessions *session.Store
+}
+
+// at is the replica as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *replica) at(t *testing.T) *replica {
+	c := *r
+	c.t = t
+	c.e = r.e.at(t)
+	return &c
 }
 
 func apiConfig() config.API {
@@ -579,7 +594,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	r := &replica{t: t, e: e, name: name, reg: prometheus.NewRegistry(), rec: &recorder{}}
+	r := &replica{stopped: new(sync.Once), drain: new(atomic.Bool), t: t, e: e, name: name, reg: prometheus.NewRegistry(), rec: &recorder{}}
 	t.Cleanup(r.stop)
 	var err error
 	role := "web"

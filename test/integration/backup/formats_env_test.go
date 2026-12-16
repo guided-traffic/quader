@@ -66,6 +66,14 @@ type fenv struct {
 	tokDev, tokReader, tokAdmin string
 }
 
+// at is the fenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *fenv) at(t *testing.T) *fenv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 func newFormatsEnv(t *testing.T) *fenv {
 	t.Helper()
 	npmStub, err := npmstub.New(npmstub.Config{})

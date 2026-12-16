@@ -108,6 +108,14 @@ type commitFixture struct {
 	hooks *hookProbe
 }
 
+// at is the commitFixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (f *commitFixture) at(t *testing.T) *commitFixture {
+	c := *f
+	c.e = f.e.at(t)
+	c.r = f.r.at(t)
+	return &c
+}
+
 func newCommitFixture(t *testing.T) *commitFixture {
 	t.Helper()
 	e := newEnv(t)
@@ -168,6 +176,7 @@ func TestR_ARCH_009_ItemStoreRunsTheStorageHooksInItsTransaction(t *testing.T) {
 	e := f.e
 
 	t.Run("R-ARCH-009 an upload runs the item row, Extra, the hook and the audit row in this order, in one transaction", func(t *testing.T) {
+		e := e.at(t)
 		res, err := f.commit(t, "pkg/a.txt", "alpha", func(s *items.CommitSpec) { s.Extra = f.extraRow("a") })
 		if err != nil {
 			t.Fatal(err)
@@ -194,6 +203,7 @@ func TestR_ARCH_009_ItemStoreRunsTheStorageHooksInItsTransaction(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-009 a failing hook rolls the commit back: no item, no Extra row, no audit event", func(t *testing.T) {
+		e := e.at(t)
 		before := len(f.r.rec.ofType(audit.EventArtifactDeployed))
 		f.hooks.failCommit = errors.New("the format refused the item")
 		defer func() { f.hooks.failCommit = nil }()
@@ -224,6 +234,7 @@ func TestR_ARCH_009_ItemStoreRunsTheStorageHooksInItsTransaction(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-009 a failing Extra rolls the commit back and the hook never runs", func(t *testing.T) {
+		e := e.at(t)
 		f.log.take()
 		_, err := f.commit(t, "pkg/extra-fails.txt", "delta", func(s *items.CommitSpec) {
 			s.Extra = func(context.Context, meta.Tx, items.Ref) error {
@@ -243,6 +254,7 @@ func TestR_ARCH_009_ItemStoreRunsTheStorageHooksInItsTransaction(t *testing.T) {
 	})
 
 	t.Run("R-REPO-025 a fill is committed with its upstream URL, tells the hook it is a fill and writes no deployed event", func(t *testing.T) {
+		e := e.at(t)
 		f.log.take()
 		before := len(f.r.rec.ofType(audit.EventArtifactDeployed))
 		const upstream = "https://registry.example.org/widget/-/widget-1.0.0.tgz"
@@ -273,6 +285,7 @@ func TestR_ARCH_009_ItemStoreRunsTheStorageHooksInItsTransaction(t *testing.T) {
 	})
 
 	t.Run("R-STOR-007 an identical commit changes no row: Extra runs, the hook and the audit row do not", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := f.commit(t, "pkg/same.txt", "same", nil); err != nil {
 			t.Fatal(err)
 		}
@@ -297,6 +310,7 @@ func TestR_ARCH_009_ItemStoreRunsTheStorageHooksInItsTransaction(t *testing.T) {
 	})
 
 	t.Run("R-STOR-007 other content at the path is replaced only when the spec says so, and the hook is told", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := f.commit(t, "pkg/rep.txt", "first", nil); err != nil {
 			t.Fatal(err)
 		}
@@ -368,6 +382,8 @@ func TestR_ARCH_008_DeleteRunsOnItemsRemoved(t *testing.T) {
 	web.put("admin", "/files/it/bulk/one/x.bin", "x")
 
 	t.Run("R-STOR-018 a delete that fails in the hook leaves the files", func(t *testing.T) {
+		web := web.at(t)
+		e := e.at(t)
 		hooks.failRemoved = errors.New("the format refused the removal")
 		res := web.do("admin", "DELETE", "/files/it/bulk/one/x.bin", nil)
 		hooks.failRemoved = nil
@@ -380,6 +396,7 @@ func TestR_ARCH_008_DeleteRunsOnItemsRemoved(t *testing.T) {
 	})
 
 	t.Run("R-STOR-018 a synchronous delete tells the hook which files went, with the repository and the actor", func(t *testing.T) {
+		web := web.at(t)
 		hooks.mu.Lock()
 		hooks.removed = nil
 		hooks.mu.Unlock()
@@ -398,6 +415,8 @@ func TestR_ARCH_008_DeleteRunsOnItemsRemoved(t *testing.T) {
 	})
 
 	t.Run("R-STOR-018 the delete job tells the hook of every batch of files, with the repository's class and format", func(t *testing.T) {
+		web := web.at(t)
+		e := e.at(t)
 		hooks.mu.Lock()
 		hooks.removed = nil
 		hooks.mu.Unlock()

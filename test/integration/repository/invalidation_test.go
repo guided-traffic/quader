@@ -149,6 +149,7 @@ func TestInvalidationAtScale(t *testing.T) {
 	last := fmt.Sprintf("pkg-%07d", entries)
 
 	t.Run("R-REPO-045 the entries are invalidated with one row and one count, and no entry is touched", func(t *testing.T) {
+		e := e.at(t)
 		start := time.Now()
 		n, err := a.svc.Invalidate(context.Background(), caller, repo, "", "metadata")
 		took := time.Since(start)
@@ -183,6 +184,7 @@ func TestInvalidationAtScale(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-045 the change log and the audit trail record the call", func(t *testing.T) {
+		e := e.at(t)
 		if got := e.scalar(`SELECT count(*) FROM cluster_change WHERE area = 'cache_invalidation'`); got != 1 {
 			t.Errorf("%d change rows", got)
 		}
@@ -194,6 +196,7 @@ func TestInvalidationAtScale(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-045 the fold task expires every entry validated before the row, in batches, and sets folded_at", func(t *testing.T) {
+		e := e.at(t)
 		start := time.Now()
 		res, err := a.fold.Fold(context.Background())
 		t.Logf("Fold of %d entries took %s: %+v", entries, time.Since(start).Round(time.Millisecond), res)
@@ -253,6 +256,7 @@ func TestInvalidationPrefixes(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-045 the fold expires @acme/util at the invalidation time and leaves the others alone", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := a.fold.Fold(context.Background()); err != nil {
 			t.Fatal(err)
 		}
@@ -275,6 +279,7 @@ func TestInvalidationPrefixes(t *testing.T) {
 		}
 	})
 	t.Run("the scope negative counts no metadata entry and the whole-repository row covers everything", func(t *testing.T) {
+		e := e.at(t)
 		n, err := a.svc.Invalidate(context.Background(), caller, repo, "left-pad", "negative")
 		if err != nil || n != 0 {
 			t.Errorf("negative: n = %d, err = %v", n, err)
@@ -331,6 +336,7 @@ func TestInvalidationNegativeRetention(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-045 after the job ran and an hour passed, the entry still does not count", func(t *testing.T) {
+		e := e.at(t)
 		res := run(time.Now())
 		if res.FoldedRows != 1 || res.DeletedRows != 0 {
 			t.Fatalf("first run = %+v", res)
@@ -344,6 +350,7 @@ func TestInvalidationNegativeRetention(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-045 the row is kept for 86,405 s and not a second less", func(t *testing.T) {
+		e := e.at(t)
 		if res := run(created.Add(86404*time.Second + 900*time.Millisecond)); res.DeletedRows != 0 || e.invalidationRows() != 1 {
 			t.Fatalf("deleted 0.1 s early: %+v", res)
 		}
@@ -377,6 +384,7 @@ func TestInvalidationRetention(t *testing.T) {
 	}
 	now = time.Now()
 	t.Run("R-REPO-045 a folded metadata row is kept for its grace, an all row for 86,405 s", func(t *testing.T) {
+		e := e.at(t)
 		res, err := a.fold.Fold(context.Background())
 		if err != nil || res.FoldedRows != 2 || res.DeletedRows != 0 {
 			t.Fatalf("%+v, %v", res, err)
@@ -396,6 +404,7 @@ func TestInvalidationRetention(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-045 an entry validated before a row but stored after the fold is found by the last check before the deletion", func(t *testing.T) {
+		e := e.at(t)
 		repo2 := e.repoRow("npm-remote-2", repository.Remote)
 		id2 := repoID(repo2)
 		e.entry(id2, "late/fill", "-1 hour", "+1 hour")
@@ -427,6 +436,7 @@ func TestInvalidationService(t *testing.T) {
 	remote := e.repoRow("npm-remote", repository.Remote)
 
 	t.Run("R-API-024 R-OPS-021 a local repository answers 400 not_applicable and writes nothing", func(t *testing.T) {
+		e := e.at(t)
 		_, err := a.svc.Invalidate(context.Background(), caller, local, "x", "all")
 		wantCode(t, err, 400, errs.CodeNotApplicable)
 		if e.invalidationRows() != 0 || e.scalar(`SELECT count(*) FROM cluster_change WHERE area = 'cache_invalidation'`) != 0 || len(a.rec.types()) != 0 {
@@ -434,6 +444,7 @@ func TestInvalidationService(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-021 R-REPO-045 a virtual repository gets a change for its merged entries and no row", func(t *testing.T) {
+		e := e.at(t)
 		n, err := a.svc.Invalidate(context.Background(), caller, virtual, "@acme", "all")
 		if err != nil || n != 0 {
 			t.Fatalf("n = %d, err = %v", n, err)
@@ -461,6 +472,7 @@ func TestInvalidationService(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-015 a failing audit record rolls the whole call back", func(t *testing.T) {
+		e := e.at(t)
 		before := e.scalar(`SELECT epoch FROM cluster_epoch WHERE area = 'cache_invalidation'`)
 		a.rec.setFail(true)
 		_, err := a.svc.Invalidate(context.Background(), caller, remote, "x", "metadata")
@@ -473,6 +485,7 @@ func TestInvalidationService(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-016 the audit event names the repository, the prefix, the scope and the count", func(t *testing.T) {
+		e := e.at(t)
 		e.entry(repoID(remote), "left-pad", "-1 hour", "+1 hour")
 		if _, err := a.svc.Invalidate(context.Background(), caller, remote, "left-pad", "all"); err != nil {
 			t.Fatal(err)

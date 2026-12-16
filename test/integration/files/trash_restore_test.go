@@ -55,6 +55,7 @@ func TestR_STOR_023_RestoreAndPermanentRemoval(t *testing.T) {
 
 	var op string
 	t.Run("R-STOR-023 a folder's deletion is listed as one to whoever may deploy there, its files by its id", func(t *testing.T) {
+		r := r.at(t)
 		if res := r.do("keeper", http.MethodDelete, "/files/it/bin/b", nil); res.status != http.StatusNoContent {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
@@ -87,6 +88,8 @@ func TestR_STOR_023_RestoreAndPermanentRemoval(t *testing.T) {
 	})
 
 	t.Run("R-STOR-023 a restore needs deploy and delete, and brings the deletion back whole with its folder", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		if status, _ := restore("viewer", map[string]any{"operationId": op}); status != http.StatusForbidden {
 			t.Errorf("a reader's restore answered %d", status)
 		}
@@ -108,6 +111,8 @@ func TestR_STOR_023_RestoreAndPermanentRemoval(t *testing.T) {
 	})
 
 	t.Run("R-STOR-023 a restore into an occupied path is skipped, and with overwrite replaces the occupant, which goes to the trash", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		if res := r.put("keeper", "/files/it/bin/a.bin", "two"); res.status/100 != 2 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
@@ -132,6 +137,8 @@ func TestR_STOR_023_RestoreAndPermanentRemoval(t *testing.T) {
 	})
 
 	t.Run("R-STOR-023 a permanent removal needs delete or manage and removes the entries for good", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		q := "/api/v1/trash-can/items?repository=it/bin&path=" + url.QueryEscape("a.bin")
 		if res := r.do("viewer", http.MethodDelete, q, nil); res.status != http.StatusForbidden {
 			t.Errorf("a reader's removal answered %d %s", res.status, res.body)
@@ -151,6 +158,8 @@ func TestR_STOR_023_RestoreAndPermanentRemoval(t *testing.T) {
 	})
 
 	t.Run("R-STOR-023 R-API-027 a restore above storage.delete.max_sync_items runs as the job trash-restore", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		for _, p := range []string{"job/1.bin", "job/2.bin", "job/3.bin", "job/4.bin"} {
 			if res := r.put("keeper", "/files/it/bin/"+p, "x"); res.status != http.StatusCreated {
 				t.Fatalf("%s: %d %s", p, res.status, res.body)
@@ -174,6 +183,8 @@ func TestR_STOR_023_RestoreAndPermanentRemoval(t *testing.T) {
 	})
 
 	t.Run("R-STOR-023 emptying the trash can is a system administrator's job", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		if res := r.do("keeper", http.MethodDelete, "/files/it/bin/job/1.bin", nil); res.status != http.StatusNoContent {
 			t.Fatalf("%d %s", res.status, res.body)
 		}

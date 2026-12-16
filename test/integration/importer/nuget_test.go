@@ -51,6 +51,7 @@ func (e *env) nugetRow() importRow {
 		imported: e.nugetListing,
 		own: func(t *testing.T) {
 			t.Run("R-IMP-005 an unlisted state is never replayed where a delete would remove the version", func(t *testing.T) {
+				e := e.at(t)
 				const hard = "Imp.Hard"
 				seedNuGet(t, e.nuget, hard)
 				rep, err := e.run("nuget", e.nugetURL, nugetTarget(rNuGetHard), e.admin, hard)

@@ -73,6 +73,7 @@ func TestR_REPO_055_ABackgroundUpstreamFetchesAndStoresWithoutAPass(t *testing.T
 	})
 
 	t.Run("R-REPO-055 an artifact is filled through the format's gate, stored, and read back; a stored one costs no request", func(t *testing.T) {
+		r := r.at(t)
 		path := tarballPath(pkg, "1.0.0")
 		mark := r.traf.mark()
 		body, found, err := u.Artifact(ctx, path, 1<<20)
@@ -121,6 +122,7 @@ func TestR_REPO_055_ABackgroundUpstreamFetchesAndStoresWithoutAPass(t *testing.T
 	})
 
 	t.Run("R-REPO-055 no mirror pass, fence or state is involved", func(t *testing.T) {
+		r := r.at(t)
 		if n := r.number(`SELECT count(*) FROM job WHERE kind LIKE 'mirror%' AND state <> 'cancelled'`); n != 0 {
 			t.Fatalf("%d mirror jobs", n)
 		}
@@ -130,6 +132,7 @@ func TestR_REPO_055_ABackgroundUpstreamFetchesAndStoresWithoutAPass(t *testing.T
 	})
 
 	t.Run("R-REPO-055 the background share bounds the requests in flight: at most min(concurrency, budget / 4) = 2", func(t *testing.T) {
+		r := r.at(t)
 		const n = 8
 		for i := range n {
 			r.publish("share-"+string(rune('a'+i)), "1.0.0")
@@ -163,6 +166,7 @@ func TestR_REPO_055_ABackgroundUpstreamFetchesAndStoresWithoutAPass(t *testing.T
 	})
 
 	t.Run("R-REPO-054 a rate-limit answer pauses the run for the time it names, then the request is repeated and stored", func(t *testing.T) {
+		r := r.at(t)
 		r.publish("limited", "1.0.0")
 		r.setStub(npmstub.Mode{Throttle: &stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequests, Class: npmstub.KindTarball, Nth: 1, Count: 1, RetryAfterSeconds: 3}})
 		defer r.setStub(npmstub.Mode{})
@@ -187,6 +191,7 @@ func TestR_REPO_055_ABackgroundUpstreamFetchesAndStoresWithoutAPass(t *testing.T
 	})
 
 	t.Run("R-REPO-054 a wait longer than 300 s ends the run with a deferred error and later calls send nothing", func(t *testing.T) {
+		r := r.at(t)
 		r.publish("deferred", "1.0.0")
 		r.setStub(npmstub.Mode{Throttle: &stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequests, Class: npmstub.KindTarball, Nth: 1, Count: 1, RetryAfterSeconds: 3600}})
 		defer r.setStub(npmstub.Mode{})

@@ -52,6 +52,7 @@ func TestR_ARCH_009_ThePackageWriterSignalsARaisedPackageOnce(t *testing.T) {
 	f.sigs.take()
 
 	t.Run("a publish through a route signals its package once", func(t *testing.T) {
+		f := f.at(t)
 		if res := f.publish("writer", "alpha-sig", "1.0.0"); res.status != http.StatusCreated {
 			t.Fatalf("publish: %d %s", res.status, res.body)
 		}
@@ -67,6 +68,7 @@ func TestR_ARCH_009_ThePackageWriterSignalsARaisedPackageOnce(t *testing.T) {
 	})
 
 	t.Run("a commit that rolls back signals nothing", func(t *testing.T) {
+		f := f.at(t)
 		probeLog.mu.Lock()
 		probeLog.failAfterRows = "doomed-sig"
 		probeLog.mu.Unlock()
@@ -82,6 +84,7 @@ func TestR_ARCH_009_ThePackageWriterSignalsARaisedPackageOnce(t *testing.T) {
 	})
 
 	t.Run("the package writer calls the host once per package, by name or by id", func(t *testing.T) {
+		f := f.at(t)
 		ctx := context.Background()
 		var seen []packages.Ref
 		raised := func(_ context.Context, _ meta.Tx, pkg packages.Ref) error {

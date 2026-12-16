@@ -104,6 +104,7 @@ func TestR_LIM_028_ADeletedTechnicalTokensRuleGoesAndItsUsageStays(t *testing.T)
 		t.Fatalf("rule: %d %s", rule.Status, rule.Body)
 	}
 	t.Run("R-AUTH-045 the token's record names its rule", func(t *testing.T) {
+		e := e.at(t)
 		a := e.st.Do(e.r, "GET", "/api/v1/service-accounts/mirror/technical-tokens/"+name, e.admin, nil)
 		limit, _ := a.JSON(t)["limit"].(map[string]any)
 		if a.Status != 200 || limit["rule"] != rule.JSON(t)["id"] || limit["profile"] != "restricted" || limit["overrides"] != float64(1) {
@@ -163,6 +164,7 @@ func TestR_LIM_028_ADeletedTechnicalTokensRuleGoesAndItsUsageStays(t *testing.T)
 		t.Fatalf("the overview names the deleted token %v", subject)
 	}
 	t.Run("R-LIM-028 the hourly rows older than 30 days are one daily sum without a person, and they are gone", func(t *testing.T) {
+		e := e.at(t)
 		sum := e.st.Text(`SELECT count(*) || ' ' || COALESCE(sum(subjects), 0) || ' ' || COALESCE(sum(requests), 0) || ' ' || COALESCE(sum(cached_bytes), 0)
 			FROM usage_daily_summary s JOIN repositories r ON r.id = s.repository_id
 			WHERE r.key = $1 AND s.subject_kind = 'user' AND s.day = ((`+oldHour+`) AT TIME ZONE 'UTC')::date`, rFiles)

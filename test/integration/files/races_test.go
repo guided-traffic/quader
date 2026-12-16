@@ -306,6 +306,7 @@ func TestR_STOR_007_NoDecisionWaitsInsideTheCommitTransaction(t *testing.T) {
 	}
 
 	t.Run("R-STOR-007 a caller without overwrite is refused and nothing is decided inside the transaction", func(t *testing.T) {
+		e := e.at(t)
 		probe, err := deploy(pu, "race/one.bin")
 		if ee, ok := errs.As(err); !ok || ee.Kind != errs.Forbidden {
 			t.Fatalf("err = %v, want 403", err)
@@ -318,6 +319,7 @@ func TestR_STOR_007_NoDecisionWaitsInsideTheCommitTransaction(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-007 a caller with overwrite replaces and nothing is decided inside the transaction", func(t *testing.T) {
+		e := e.at(t)
 		probe, err := deploy(po, "race/two.bin")
 		if err != nil {
 			t.Fatal(err)

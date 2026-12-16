@@ -159,6 +159,7 @@ func TestR_REPO_054_RetryAfterSecondsPausesThePassAndHalvesItsWindow(t *testing.
 	hit11 := r.waitTarballs(11)
 
 	t.Run("R-REPO-054 the pass sends no request for 7 s, a client reads a stored version meanwhile, and the upstream stays up", func(t *testing.T) {
+		r := r.at(t)
 		time.Sleep(1500 * time.Millisecond)
 		stored := r.storedItems()
 		if stored == 0 {
@@ -189,6 +190,7 @@ func TestR_REPO_054_RetryAfterSecondsPausesThePassAndHalvesItsWindow(t *testing.
 	window.stop()
 
 	t.Run("R-REPO-054 the first request after the answer comes 7 s later, and the pass completes with every tarball stored", func(t *testing.T) {
+		r := r.at(t)
 		within(t, "the pause after Retry-After: 7", r.resumeAfter(hit11), 6700*time.Millisecond, 9*time.Second)
 		if n := r.storedItems(); n != 20 {
 			t.Errorf("%d tarballs stored, want 20", n)
@@ -202,6 +204,7 @@ func TestR_REPO_054_RetryAfterSecondsPausesThePassAndHalvesItsWindow(t *testing.
 	})
 
 	t.Run("R-REPO-054 quader_mirror_concurrency is at most half of its value before the answer while the pass waits", func(t *testing.T) {
+		r := r.at(t)
 		before := maxOf(window.between(t0, hit11.Add(100*time.Millisecond)))
 		during := window.between(hit11.Add(time.Second), hit11.Add(6*time.Second))
 		if before < 2 || len(during) == 0 {
@@ -324,6 +327,7 @@ func TestR_REPO_054_SlowDownWithoutAHintBacksOffExponentially(t *testing.T) {
 	})
 
 	t.Run("R-REPO-054 the pass then completes and every tarball is stored once", func(t *testing.T) {
+		r := r.at(t)
 		if n := r.storedItems(); n != 8 {
 			t.Errorf("%d tarballs stored, want 8", n)
 		}
@@ -358,6 +362,7 @@ func TestR_REPO_054_ALongWaitEndsTheJobDeferredAndTheNextJobContinuesAtThatTime(
 	mark := r.traf.mark()
 
 	t.Run("R-REPO-054 the job ends with the result deferred and the status shows rateLimit.until an hour ahead", func(t *testing.T) {
+		r := r.at(t)
 		res := r.jobResult("succeeded")
 		until, err := time.Parse(time.RFC3339, fmt.Sprint(res["until"]))
 		if res["deferred"] != "rate_limited" || err != nil {
@@ -378,6 +383,7 @@ func TestR_REPO_054_ALongWaitEndsTheJobDeferredAndTheNextJobContinuesAtThatTime(
 	})
 
 	t.Run("R-REPO-054 the stub records no request of the mirror in the next 60 s", func(t *testing.T) {
+		r := r.at(t)
 		// The wait is an hour on the engine's clock. A dispatch now, a dispatch 59 s on and a few seconds of watching show that no
 		// pass starts and nothing is sent; the 60 s themselves are not waited for.
 		r.dispatch(run)
@@ -397,6 +403,7 @@ func TestR_REPO_054_ALongWaitEndsTheJobDeferredAndTheNextJobContinuesAtThatTime(
 	})
 
 	t.Run("R-REPO-054 an hour on, the next job continues the pass from its pending names and completes it", func(t *testing.T) {
+		r := r.at(t)
 		r.setStub(npmstub.Mode{})
 		clock.advance(time.Hour)
 		r.dispatch(run)

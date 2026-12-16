@@ -34,6 +34,7 @@ func TestR_CUR_026_ARangeIsWrittenThroughTheSwitchAndThePut(t *testing.T) {
 	}
 
 	t.Run("R-CUR-026 a package turned on with a range writes its allow in mode allExceptBlocked and journals the range", func(t *testing.T) {
+		e := e.at(t)
 		before := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'repository.narrowed' AND repository = $1`, rulesRemote)
 		a := sw(switchBody("lodash", "", true, "range", map[string]any{"fromVersion": "4.0.0", "toVersion": "5.0.0", "toInclusive": false}))
 		if a.Status != http.StatusOK {
@@ -59,6 +60,7 @@ func TestR_CUR_026_ARangeIsWrittenThroughTheSwitchAndThePut(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-026 the replica decides by the range: a version above it is outside", func(t *testing.T) {
+		e := e.at(t)
 		e.st.WaitDelivered(t, r, maintainer, rulesRemote, "lodash", "5.0.0", false)
 		a := e.st.Do(r, http.MethodPost, rulesPath(rulesRemote)+"/check", maintainer, map[string]any{"name": "lodash", "version": "5.0.0"})
 		if got := a.JSON(t); got["reason"] != "outsideRange" {
@@ -78,6 +80,7 @@ func TestR_CUR_026_ARangeIsWrittenThroughTheSwitchAndThePut(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-026 the refusals: a tag that is no version, a range of none, a range on a block or a version", func(t *testing.T) {
+		e := e.at(t)
 		for _, c := range []struct {
 			name, path string
 			body       map[string]any
@@ -99,6 +102,7 @@ func TestR_CUR_026_ARangeIsWrittenThroughTheSwitchAndThePut(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-026 the put writes a range and replaces it; the list answers it", func(t *testing.T) {
+		e := e.at(t)
 		in := map[string]any{"kind": "package", "name": "lodash", "effect": "allow", "fromVersion": "3.0.0"}
 		if a := e.st.Do(r, http.MethodPost, rulesPath(rulesRemote), maintainer, in); a.Status != http.StatusCreated {
 			t.Fatalf("%d %s", a.Status, a.Body)

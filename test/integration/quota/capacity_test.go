@@ -56,6 +56,7 @@ func TestR_STOR_029_TheCapacityGuard(t *testing.T) {
 	}
 
 	t.Run("R-STOR-029 the levels, 80 and 95 until changed, and their writes", func(t *testing.T) {
+		e := e.at(t)
 		c := capacity()
 		if c["warnPercent"] != 80.0 || c["limitPercent"] != 95.0 || c["capacityBytes"] != float64(gib) || c["state"] != "ok" {
 			t.Fatalf("capacity = %v", c)
@@ -73,6 +74,7 @@ func TestR_STOR_029_TheCapacityGuard(t *testing.T) {
 	})
 
 	t.Run("R-STOR-029 at the warning level uploads pass and quota-watch records the warning once", func(t *testing.T) {
+		e := e.at(t)
 		stored(0.75)
 		if c := capacity(); c["state"] != "warning" {
 			t.Fatalf("state %v", c["state"])
@@ -82,6 +84,8 @@ func TestR_STOR_029_TheCapacityGuard(t *testing.T) {
 	})
 
 	t.Run("R-STOR-029 at the refusal level an upload is refused with the system's members and nothing stored", func(t *testing.T) {
+		e := e.at(t)
+		st := st.For(t)
 		stored(0.96)
 		e.refused(e.do("PUT", "/files/it/raw/two.txt", e.tokDeploy, "hello"), "system", "system", gib*95/100)
 		if n := st.Number(`SELECT count(*) FROM items WHERE path = 'two.txt'`); n != 0 {
@@ -92,6 +96,7 @@ func TestR_STOR_029_TheCapacityGuard(t *testing.T) {
 	})
 
 	t.Run("R-STOR-029 the summary carries the levels and the use of the capacity", func(t *testing.T) {
+		e := e.at(t)
 		e.runTask("storage-summary")
 		q := e.must(e.do("GET", "/api/v1/storage/summary", e.tokAdm, nil), 200)["quota"].(map[string]any)
 		if q["capacityBytes"] != float64(gib) || q["warnPercent"] != 70.0 || q["limitPercent"] != 95.0 || q["usedRatio"] == nil {
@@ -100,6 +105,8 @@ func TestR_STOR_029_TheCapacityGuard(t *testing.T) {
 	})
 
 	t.Run("R-STOR-029 below the warning level again quota-watch records the guard cleared", func(t *testing.T) {
+		e := e.at(t)
+		st := st.For(t)
 		stored(0.1)
 		e.must(e.do("PUT", "/files/it/raw/three.txt", e.tokDeploy, "hello"), 201)
 		e.runWatch(map[string]int64{"storage.capacity.cleared": 1})

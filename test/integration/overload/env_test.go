@@ -33,6 +33,13 @@ type install struct {
 	token string
 }
 
+// at is the install as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (in *install) at(t *testing.T) *install {
+	c := *in
+	c.stack = in.stack.For(t)
+	return &c
+}
+
 func newInstall(t *testing.T) *install {
 	t.Helper()
 	s := testenv.NewStack(t, testenv.StackOptions{Valkey: true, Name: "ovl"})

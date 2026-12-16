@@ -196,6 +196,7 @@ func TestR_REPO_061_ANarrowingUpdateWritesItsEntryInTheSameTransaction(t *testin
 		}
 	})
 	t.Run("R-REPO-061 a member out and a pin rule added are journaled by repository ID", func(t *testing.T) {
+		e := e.at(t)
 		rule := map[string]any{"packages": []string{"@acme/*"}, "members": []string{"npm-local"}}
 		evs, err := patch("npm-all", "virtual", virtualSection([]string{"npm-local", "npmjs"}, rule))
 		if err != nil {
@@ -319,6 +320,7 @@ func TestR_REPO_061_EveryClaimsChangeWritesItsEntry(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-061 the auto claim of a first publish", func(t *testing.T) {
+		a := a.at(t)
 		n := a.rec.count()
 		res, err := a.autoClaim("npm-local", "fresh-lib")
 		if err != nil || !res.Created {

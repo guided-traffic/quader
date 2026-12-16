@@ -36,6 +36,15 @@ type transferEnv struct {
 	val  *apitest.Validator
 }
 
+// at is the transferEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (te *transferEnv) at(t *testing.T) *transferEnv {
+	c := *te
+	c.env = te.env.at(t)
+	c.a = te.a.at(t)
+	c.b = te.b.at(t)
+	return &c
+}
+
 func newTransferEnv(t *testing.T, opts ...func(*replicaOpts)) *transferEnv {
 	t.Helper()
 	e := newEnv(t)
@@ -214,6 +223,7 @@ func TestR_STOR_004_LargeUploadIsStreamedThroughTheSpool(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-012 R-STOR-013 the download is streamed and verified, with the length declared", func(t *testing.T) {
+		r := r.at(t)
 		s := startSampler("")
 		resp, err := r.raw("admin", "GET", path, nil)
 		if err != nil {
@@ -309,6 +319,7 @@ func TestR_ARCH_024_ADownloadCutAtTheShutdownDeadlineResumesOnAnotherReplica(t *
 	t.Logf("cut after %d of %d bytes", len(first), size)
 
 	t.Run("R-STOR-012 R-ARCH-024 the resumed range is served with 206 by another replica and the parts add up to the file", func(t *testing.T) {
+		b := b.at(t)
 		rest := b.get("reader", path, "Range", fmt.Sprintf("bytes=%d-", len(first)), "If-Range", etag)
 		if rest.status != 206 || int64(len(rest.body)) != size-int64(len(first)) {
 			t.Fatalf("%d, %d bytes (want %d)", rest.status, len(rest.body), size-len(first))
@@ -493,6 +504,8 @@ func TestConcurrentWritersOnOnePath(t *testing.T) {
 	te := newTransferEnv(t, func(o *replicaOpts) { o.requestLog = requests })
 	a, b := te.a, te.b
 	t.Run("R-STOR-005 concurrent uploads of different bytes to one path serialize: every one succeeds, one item remains, and it is one of the uploads", func(t *testing.T) {
+		te := te.at(t)
+		a := a.at(t)
 		const n = 12
 		bodies := make([]string, n)
 		var wg sync.WaitGroup
@@ -529,6 +542,7 @@ func TestConcurrentWritersOnOnePath(t *testing.T) {
 	})
 
 	t.Run("R-STOR-003 deploys under a folder and deletes of its last child never leave an item without its parent folder", func(t *testing.T) {
+		te := te.at(t)
 		// A fixed number of rounds, not a time: the same interleavings are tried on a fast and on a loaded host, and the test
 		// ends when the writers have done them (about 4 s on the development machine, 2026-11-23).
 		const rounds = 80

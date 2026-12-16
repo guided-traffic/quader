@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -113,7 +114,7 @@ func TestR_BAK_029_RevocationsSurviveTheRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := &install{t: t, dbName: e.stack.Database(), dbCfg: cfg.Database, s3cfg: firstS3(cfg.Storage), obj: client, client: client, prefix: e.prefix}
+	in := &install{pods: new(atomic.Int32), t: t, dbName: e.stack.Database(), dbCfg: cfg.Database, s3cfg: firstS3(cfg.Storage), obj: client, client: client, prefix: e.prefix}
 	in.s3cfg.Prefix = e.prefix
 	in.dbCfg.Preflight.AllowSuperuser = true
 	tc := targetConfig(t, testenv.Get(t, "QUADER_TEST_S3_BUCKET_BACKUPS"), "none")

@@ -98,6 +98,7 @@ func TestR_REPO_056_AStatusFollowsARunningPassAndEveryReplicaAnswersTheSame(t *t
 	})
 
 	t.Run("R-REPO-056 after the pass lastCompletePass is complete, pass is null and every replica answers the same", func(t *testing.T) {
+		r := r.at(t)
 		// bound.usedBytes is the folded counter repository_usage.logical_bytes (R-STOR-003), which the runner's fold moves up to
 		// one fold interval after the pass stored its bytes. The replicas are compared at one state of the database, the one
 		// after the fold has taken every delta of the repository; two reads on either side of a fold differ by the fold, from
@@ -128,6 +129,7 @@ func TestR_REPO_056_AStatusFollowsARunningPassAndEveryReplicaAnswersTheSame(t *t
 	})
 
 	t.Run("R-REPO-057 the items counter grew by the stored tarballs, and the audit store holds the populate events and one mirror.pass_completed", func(t *testing.T) {
+		r := r.at(t)
 		if got := r.metric(run, "quader_mirror_items_total", "result", "stored"); got != packages {
 			t.Errorf("quader_mirror_items_total{result=stored} = %v, want %d", got, packages)
 		}

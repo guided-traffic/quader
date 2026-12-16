@@ -124,6 +124,7 @@ func TestR_REPO_051_NpmPublicRegistryFeed(t *testing.T) {
 	})
 
 	t.Run("R-REPO-051 only the @acme packages are stored: the feed's other names are never asked for", func(t *testing.T) {
+		r := r.at(t)
 		if n := r.storedItems(); n != 4 {
 			t.Errorf("%d artifacts stored, want 4", n)
 		}
@@ -157,6 +158,7 @@ func TestR_REPO_051_NpmPublicRegistryFeed(t *testing.T) {
 	})
 
 	t.Run("R-REPO-051 the new tarball of @acme/a is stored and the document of @acme/b is refreshed", func(t *testing.T) {
+		r := r.at(t)
 		if got, want := tarballFilesOf(inc), []string{tarballPath("@acme/a", "1.2.0")}; !slices.Equal(got, want) {
 			t.Errorf("tarballs %v, want %v", got, want)
 		}
@@ -170,6 +172,7 @@ func TestR_REPO_051_NpmPublicRegistryFeed(t *testing.T) {
 
 	// Q-REPO-494: a remote keeps serving what the upstream deleted (npm.serveRemovedVersions, default true).
 	t.Run("R-REPO-051 the package the upstream deleted stays served from what the mirror stored", func(t *testing.T) {
+		r := r.at(t)
 		a := r.get(web, "@acme%2fb")
 		if a.Status != http.StatusOK {
 			t.Fatalf("GET @acme/b: %d %s, want 200", a.Status, a.Body)
@@ -216,6 +219,7 @@ func TestR_REPO_051_NpmPrivateRegistryTakesNamesAndTheHeldPackages(t *testing.T)
 	hits := r.traf.since(mark)
 
 	t.Run("R-REPO-051 the method is names and no request goes to a replication host", func(t *testing.T) {
+		r := r.at(t)
 		if st := r.summary(); st["method"] != "names" {
 			t.Errorf("summary %v, want the method names", st)
 		}
@@ -228,6 +232,7 @@ func TestR_REPO_051_NpmPrivateRegistryTakesNamesAndTheHeldPackages(t *testing.T)
 	})
 
 	t.Run("R-REPO-051 the pass stores the exact name and the held package, and no other", func(t *testing.T) {
+		r := r.at(t)
 		if !r.storedItem(tarballPath("@acme/a", "1.0.0")) {
 			t.Error("@acme/a is not stored")
 		}
@@ -255,6 +260,7 @@ func TestR_REPO_051_NpmLatestIsPinnedWithinTheVersionBound(t *testing.T) {
 	r.waitPass(t0, "full", "complete", passWithin)
 
 	t.Run("R-REPO-051 maxVersionsPerPackage 1 stores the highest version and the version of latest", func(t *testing.T) {
+		r := r.at(t)
 		got := tarballFilesOf(r.traf.since(0))
 		want := []string{tarballPath("@acme/pin", "1.1.0"), tarballPath("@acme/pin", "1.2.0")}
 		if !slices.Equal(got, want) {
@@ -278,6 +284,7 @@ func TestR_REPO_051_NpmVersionBoundsIncrementalAndPatternChange(t *testing.T) {
 	r.waitPass(t0, "full", "complete", passWithin)
 
 	t.Run("R-REPO-051 the pass stores 1.2.0 and 1.1.0, and 1.0.0 still installs by pull-through", func(t *testing.T) {
+		r := r.at(t)
 		got := tarballFilesOf(r.traf.since(0))
 		want := []string{tarballPath("@acme/a", "1.1.0"), tarballPath("@acme/a", "1.2.0")}
 		if !slices.Equal(got, want) {
@@ -295,6 +302,7 @@ func TestR_REPO_051_NpmVersionBoundsIncrementalAndPatternChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-051 after a publish the next pass is incremental and fetches only that document and tarball", func(t *testing.T) {
+		r := r.at(t)
 		if err := r.stub.Publish("@acme/a", "1.3.0", nil); err != nil {
 			t.Fatal(err)
 		}
@@ -317,6 +325,7 @@ func TestR_REPO_051_NpmVersionBoundsIncrementalAndPatternChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-051 R-CUR-017 adding a pattern to the mirror's scope makes the next pass full", func(t *testing.T) {
+		r := r.at(t)
 		r.publish("@acme2/x", "1.0.0")
 		r.setDocument(run, remoteDocAt(r.upstream, "mirror", []string{"@acme/*", "@acme2/*"}, settings{"maxVersionsPerPackage": 2, "includePrereleases": false}, nil))
 		r.waitMirror(run, "the scope @acme2/*", func(s repository.RemoteSettings) bool { return slices.Contains(s.Mirror.Include, "@acme2/*") })
@@ -354,6 +363,7 @@ func TestR_REPO_051_NpmAHeldPackageThatTheFeedMissedIsRefreshedByTheNextFullPass
 	t0 := switched
 	r.waitPass(t0, "full", "complete", passWithin)
 	t.Run("R-REPO-051 the held package is stored although _all_docs does not list it", func(t *testing.T) {
+		r := r.at(t)
 		if !r.storedItem(tarballPath("@acme/held", "1.1.0")) || !r.storedItem(tarballPath("@acme/held", "1.0.0")) {
 			t.Errorf("the held package is not refreshed: %d artifacts stored", r.storedItems())
 		}

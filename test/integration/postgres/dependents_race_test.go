@@ -33,7 +33,7 @@ func TestR_API_086_TheDescribeTaskNeverWritesOverWhatAnExtractorWritesMeanwhile(
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	f := &m2Fixture{t: t, admin: admin}
+	f := newM2Fixture(t, admin)
 	npmRepo, debRepo := f.repo("npm-race", "npm", "remote"), f.repo("deb-race", "deb", "local")
 	ctx := context.Background()
 
@@ -187,6 +187,7 @@ func TestR_API_086_TheDescribeTaskNeverWritesOverWhatAnExtractorWritesMeanwhile(
 	}
 
 	t.Run("R-API-086 two package files of one Debian version written at once leave the dependencies of both", func(t *testing.T) {
+		f := f.at(t)
 		vid := version(debRepo, "two-arch")
 		// file writes a package file of the version and the version's rows, as a local publish's commit does.
 		file := func(arch, depends string) func(pgx.Tx) error {

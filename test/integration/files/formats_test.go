@@ -34,6 +34,14 @@ type formatsFixture struct {
 	sigs *recordedSignals
 }
 
+// at is the formatsFixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (f *formatsFixture) at(t *testing.T) *formatsFixture {
+	c := *f
+	c.e = f.e.at(t)
+	c.r = f.r.at(t)
+	return &c
+}
+
 func newFormatsFixture(t *testing.T) *formatsFixture {
 	t.Helper()
 	probeReset()
@@ -109,6 +117,7 @@ func TestR_ARCH_009_PackageWriterBumpsRevSeqOncePerTransaction(t *testing.T) {
 	}
 
 	t.Run("a new package starts at 1 and its versions in the same transaction do not raise it again", func(t *testing.T) {
+		f := f.at(t)
 		err := inTx(func(w *packages.Writer) error {
 			pkg, created, err := w.EnsureLocked(ctx, repoID, "alpha", "Alpha")
 			if err != nil || !created {
@@ -130,6 +139,7 @@ func TestR_ARCH_009_PackageWriterBumpsRevSeqOncePerTransaction(t *testing.T) {
 	})
 
 	t.Run("an existing package is raised once by three writes in one transaction", func(t *testing.T) {
+		f := f.at(t)
 		err := inTx(func(w *packages.Writer) error {
 			pkg, created, err := w.EnsureLocked(ctx, repoID, "alpha", "Alpha")
 			if err != nil || created {
@@ -160,6 +170,7 @@ func TestR_ARCH_009_PackageWriterBumpsRevSeqOncePerTransaction(t *testing.T) {
 	})
 
 	t.Run("a change that writes only the side rows raises the revision through BumpRevision alone", func(t *testing.T) {
+		f := f.at(t)
 		err := inTx(func(w *packages.Writer) error {
 			pkg, _, err := w.EnsureLocked(ctx, repoID, "alpha", "Alpha")
 			if err != nil {
@@ -177,6 +188,7 @@ func TestR_ARCH_009_PackageWriterBumpsRevSeqOncePerTransaction(t *testing.T) {
 	})
 
 	t.Run("locking a package changes nothing, and a rolled-back transaction raises nothing", func(t *testing.T) {
+		f := f.at(t)
 		if err := inTx(func(w *packages.Writer) error {
 			_, _, err := w.EnsureLocked(ctx, repoID, "alpha", "Alpha")
 			return err
@@ -205,6 +217,7 @@ func TestR_ARCH_009_PackageWriterBumpsRevSeqOncePerTransaction(t *testing.T) {
 	})
 
 	t.Run("a live version of the same name is a conflict and a trashed one is free", func(t *testing.T) {
+		f := f.at(t)
 		err := inTx(func(w *packages.Writer) error {
 			pkg, _, err := w.EnsureLocked(ctx, repoID, "alpha", "Alpha")
 			if err != nil {
@@ -237,6 +250,7 @@ func TestR_ARCH_009_PackageWriterBumpsRevSeqOncePerTransaction(t *testing.T) {
 	})
 
 	t.Run("the property namespace is the format's", func(t *testing.T) {
+		f := f.at(t)
 		err := inTx(func(w *packages.Writer) error {
 			return w.SetProperties(ctx, f.e.number("SELECT 1"), map[string]string{"other.key": "x"})
 		})
@@ -254,6 +268,7 @@ func TestR_ARCH_009_FormatHooksRunInTheItemTransaction(t *testing.T) {
 	f := newFormatsFixture(t)
 
 	t.Run("a publish creates the item, the package, the version and the property, at revision 1", func(t *testing.T) {
+		f := f.at(t)
 		if res := f.publish("writer", "left-pad", "1.0.0"); res.status != http.StatusCreated {
 			t.Fatalf("publish: %d %s", res.status, res.body)
 		}
@@ -277,6 +292,7 @@ func TestR_ARCH_009_FormatHooksRunInTheItemTransaction(t *testing.T) {
 	})
 
 	t.Run("a second version raises the revision once", func(t *testing.T) {
+		f := f.at(t)
 		if res := f.publish("writer", "left-pad", "1.1.0"); res.status != http.StatusCreated {
 			t.Fatalf("publish: %d %s", res.status, res.body)
 		}
@@ -286,6 +302,7 @@ func TestR_ARCH_009_FormatHooksRunInTheItemTransaction(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-014 an existing path is 412 and changes nothing", func(t *testing.T) {
+		f := f.at(t)
 		res := f.publish("writer", "left-pad", "1.1.0")
 		if res.status != http.StatusPreconditionFailed || res.header.Get("X-Probe-Error") == "" {
 			t.Fatalf("republish: %d %v %s", res.status, res.header, res.body)
@@ -296,6 +313,7 @@ func TestR_ARCH_009_FormatHooksRunInTheItemTransaction(t *testing.T) {
 	})
 
 	t.Run("a failing hook leaves no item and no package", func(t *testing.T) {
+		f := f.at(t)
 		probeLog.mu.Lock()
 		probeLog.failFor = "doomed"
 		probeLog.mu.Unlock()
@@ -312,6 +330,7 @@ func TestR_ARCH_009_FormatHooksRunInTheItemTransaction(t *testing.T) {
 	})
 
 	t.Run("a tag change without content raises the revision through the format's own BumpRevision", func(t *testing.T) {
+		f := f.at(t)
 		res := f.r.do("writer", http.MethodPut, "/api/probe/it/probe-local/left-pad/tag/latest", nil)
 		if res.status != http.StatusNoContent {
 			t.Fatalf("tag: %d %s", res.status, res.body)
@@ -322,6 +341,7 @@ func TestR_ARCH_009_FormatHooksRunInTheItemTransaction(t *testing.T) {
 	})
 
 	t.Run("the package document is rendered from the rows and carries its revision", func(t *testing.T) {
+		f := f.at(t)
 		res := f.r.get("reader", "/api/probe/it/probe-local/left-pad")
 		if res.status != http.StatusOK {
 			t.Fatalf("get: %d %s", res.status, res.body)
@@ -351,6 +371,7 @@ func TestR_ARCH_005_DispatcherRoutesAndRefuses(t *testing.T) {
 	}
 
 	t.Run("R-ARCH-005 the prefix of a format with routes is registered and generic has none", func(t *testing.T) {
+		f := f.at(t)
 		// Every registered format with routes has its prefix (npm and the probe
 		// format here); generic has none.
 		if got := f.disp.Prefixes(); !slices.Contains(got, "probe") || !slices.Contains(got, "npm") || slices.Contains(got, "generic") {
@@ -367,9 +388,11 @@ func TestR_ARCH_005_DispatcherRoutesAndRefuses(t *testing.T) {
 		}
 	})
 	t.Run("R-ARCH-005 an unknown route is 404 in the format's shape", func(t *testing.T) {
+		f := f.at(t)
 		shaped(t, f.r.get("writer", "/api/probe/it/probe-local/a/b/c/d"), 404, "not_found")
 	})
 	t.Run("R-ARCH-005 a wrong method is 405 with Allow", func(t *testing.T) {
+		f := f.at(t)
 		res := f.r.do("writer", http.MethodPost, "/api/probe/it/probe-local/left-pad", nil)
 		shaped(t, res, 405, "method_not_allowed")
 		if res.header.Get("Allow") != "GET, HEAD" {
@@ -377,30 +400,37 @@ func TestR_ARCH_005_DispatcherRoutesAndRefuses(t *testing.T) {
 		}
 	})
 	t.Run("R-ARCH-005 a path with an escaped dot is 400 invalid_path before authorization", func(t *testing.T) {
+		f := f.at(t)
 		shaped(t, f.r.get("", "/api/probe/it/probe-local/%2e%2e/x"), 400, "invalid_path")
 		shaped(t, f.r.get("", "/api/probe/it/probe-local/a//b"), 400, "invalid_path")
 		shaped(t, f.r.get("", "/api/probe/it/probe-local/a/../b"), 400, "invalid_path")
 	})
 	t.Run("R-ARCH-005 a repository key of the wrong shape is repository_not_found without a lookup", func(t *testing.T) {
+		f := f.at(t)
 		shaped(t, f.r.get("writer", "/api/probe/it/UPPER/left-pad"), 404, "repository_not_found")
 	})
 	t.Run("R-ARCH-011 the coarse check runs first: a caller without read gets the same 404 as a missing repository", func(t *testing.T) {
+		f := f.at(t)
 		shaped(t, f.r.get("nobody", "/api/probe/it/probe-local/left-pad"), 404, "not_found")
 		shaped(t, f.r.get("nobody", "/api/probe/it/no-such-repo/left-pad"), 404, "not_found")
 	})
 	t.Run("R-ARCH-011 a write without deploy is 403 before the body is read", func(t *testing.T) {
+		f := f.at(t)
 		shaped(t, f.r.put("reader", "/api/probe/it/probe-local/left-pad/-/left-pad-2.0.0.tgz", "x"), 403, "forbidden")
 		if n := f.e.number("SELECT count(*) FROM items WHERE path LIKE 'left-pad/-/left-pad-2.0.0%'"); n != 0 {
 			t.Fatalf("%d items", n)
 		}
 	})
 	t.Run("R-ARCH-005 a repository of another format is a missing repository", func(t *testing.T) {
+		f := f.at(t)
 		shaped(t, f.r.get("writer", "/api/probe/it/gen-local/left-pad"), 404, "repository_not_found")
 	})
 	t.Run("R-REPO-005 a package the repository's patterns exclude is not admitted: 403 for a write", func(t *testing.T) {
+		f := f.at(t)
 		shaped(t, f.publish("writer", "hidden-pkg", "1.0.0"), 403, "not_admitted")
 	})
 	t.Run("R-ARCH-023 a refusal of the authentication stage on the prefix is rendered by the format", func(t *testing.T) {
+		f := f.at(t)
 		res := f.r.get("not-a-user", "/api/probe/it/probe-local/left-pad")
 		shaped(t, res, 401, "invalid_token")
 		if res.header.Get("WWW-Authenticate") == "" {
@@ -432,6 +462,7 @@ func TestR_ARCH_007_FormatRoutesCarryTheContentHeaders(t *testing.T) {
 		}
 	}
 	t.Run("a Download route", func(t *testing.T) {
+		f := f.at(t)
 		res := f.r.get("reader", "/api/probe/it/probe-local/left-pad/-/left-pad-1.0.0.tgz")
 		if res.status != 200 || res.text() != "content of left-pad@1.0.0" {
 			t.Fatalf("get: %d %s", res.status, res.body)
@@ -442,18 +473,22 @@ func TestR_ARCH_007_FormatRoutesCarryTheContentHeaders(t *testing.T) {
 		}
 	})
 	t.Run("a Metadata route has the policy and no file name", func(t *testing.T) {
+		f := f.at(t)
 		check(t, f.r.get("reader", "/api/probe/it/probe-local/left-pad"), false)
 	})
 	t.Run("a handler that removes and weakens the headers still sends them", func(t *testing.T) {
+		f := f.at(t)
 		check(t, f.r.get("reader", "/api/probe/it/probe-local/left-pad?strip=1"), false)
 	})
 	t.Run("a failing Download route is no attachment", func(t *testing.T) {
+		f := f.at(t)
 		res := f.r.get("reader", "/api/probe/it/probe-local/left-pad/-/left-pad-9.9.9.tgz")
 		if res.status != 404 || res.header.Get("Content-Disposition") != "" {
 			t.Fatalf("answer %d disposition %q", res.status, res.header.Get("Content-Disposition"))
 		}
 	})
 	t.Run("a Volatile route that returns package-derived bytes has the metadata policy and no file name", func(t *testing.T) {
+		f := f.at(t)
 		res := f.r.get("reader", "/api/probe/it/probe-local/left-pad/leak")
 		if res.status != 200 {
 			t.Fatalf("answer %d %s", res.status, res.body)
@@ -472,6 +507,7 @@ func TestR_ARCH_008_ServeCheckRunsOnEveryRoute(t *testing.T) {
 		}
 	}
 	t.Run("the format's route", func(t *testing.T) {
+		f := f.at(t)
 		if res := f.r.get("reader", "/api/probe/it/probe-local/fine/-/fine-1.0.0.tgz"); res.status != 200 {
 			t.Fatalf("fine: %d", res.status)
 		}
@@ -480,6 +516,7 @@ func TestR_ARCH_008_ServeCheckRunsOnEveryRoute(t *testing.T) {
 		}
 	})
 	t.Run("the /files/ view", func(t *testing.T) {
+		f := f.at(t)
 		if res := f.r.get("reader", "/files/it/probe-local/fine/-/fine-1.0.0.tgz"); res.status != 200 {
 			t.Fatalf("fine: %d %s", res.status, res.body)
 		}
@@ -488,6 +525,7 @@ func TestR_ARCH_008_ServeCheckRunsOnEveryRoute(t *testing.T) {
 		}
 	})
 	t.Run("a generic repository is unaffected", func(t *testing.T) {
+		f := f.at(t)
 		if res := f.r.put("writer", "/files/it/gen-local/tombstoned/x.bin", "x"); res.status != 201 {
 			t.Fatalf("put: %d %s", res.status, res.body)
 		}

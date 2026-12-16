@@ -55,6 +55,7 @@ func TestR_EP_020_DeletingARepositoryRecordsItsExposureRules(t *testing.T) {
 	}
 
 	t.Run("R-EP-020 the deletion job records the rules of the repository, one event each", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := web.svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(genericBody, "doomed-rules"))); err != nil {
 			t.Fatal(err)
 		}
@@ -76,6 +77,7 @@ func TestR_EP_020_DeletingARepositoryRecordsItsExposureRules(t *testing.T) {
 	})
 
 	t.Run("R-EP-020 a repository without rules records no exposure event", func(t *testing.T) {
+		e := e.at(t)
 		before := len(exposureEvents())
 		if _, err := web.svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(genericBody, "doomed-plain"))); err != nil {
 			t.Fatal(err)
@@ -92,6 +94,7 @@ func TestR_EP_020_DeletingARepositoryRecordsItsExposureRules(t *testing.T) {
 	})
 
 	t.Run("R-EP-020 a failing recorder keeps the repository and its rules (one transaction)", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := web.svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(genericBody, "doomed-atomic"))); err != nil {
 			t.Fatal(err)
 		}

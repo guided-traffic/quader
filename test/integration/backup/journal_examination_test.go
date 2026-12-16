@@ -77,7 +77,7 @@ func TestR_CUR_016_ADiscardAfterARestorePointIsReplayed(t *testing.T) {
 	if due("1.0.0") || due("2.0.0") {
 		t.Fatal("a row of the copy at t is due already")
 	}
-	sum, _ := rst.replay(js, w.tw.at, rst.changes)
+	sum, _ := rst.replay(js, w.tw.copied, rst.changes)
 	if o := outcomes(sum)["remote.examination.discarded web/npm-remote a@1.0.0"]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
 		t.Fatalf("the replay: %v (%v), want applied", o, outcomes(sum))
 	}
@@ -88,7 +88,8 @@ func TestR_CUR_016_ADiscardAfterARestorePointIsReplayed(t *testing.T) {
 		t.Errorf("%d runs of remote-examination-cleanup queued, want one", n)
 	}
 	t.Run("R-HA-054 a second replay finds the entry in effect", func(t *testing.T) {
-		sum, _ := rst.replay(js, w.tw.at, rst.changes)
+		rst := rst.at(t)
+		sum, _ := rst.replay(js, w.tw.copied, rst.changes)
 		if o := outcomes(sum)["remote.examination.discarded web/npm-remote a@1.0.0"]; !slices.Equal(o, []journal.Outcome{journal.AlreadyInEffect}) {
 			t.Errorf("the second replay: %v, want already in effect", o)
 		}

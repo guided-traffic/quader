@@ -40,6 +40,14 @@ type env struct {
 	tokMaint, tokRead, tokA string
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 func newEnv(t *testing.T, extra ...string) *env {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "cleanup"})
@@ -157,12 +165,14 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 		t.Fatalf("the defaults of the plain path: %v", rule)
 	}
 	t.Run("a reader may not see or write the rules", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.do("GET", rules, e.tokRead, nil); a.Status != 403 {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}
 	})
 
 	t.Run("a preview selects every version but the latest, names why it kept the latest, and changes nothing", func(t *testing.T) {
+		e := e.at(t)
 		run := e.must(e.do("POST", rules+"/old-ones/runs", e.tokMaint, map[string]any{"dryRun": true}), 202)
 		run = e.waitRun(run["id"].(string))
 		if run["status"] != "completed" || num(run["selected"]) != 4 || num(run["bytes"]) <= 0 || num(run["marked"]) != 0 || num(run["kept"]) != 1 {
@@ -184,6 +194,7 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 	})
 
 	t.Run("an unsaved rule's preview answers what the stored rule's preview selects and stores nothing", func(t *testing.T) {
+		e := e.at(t)
 		before := e.st.Number(`SELECT (SELECT count(*) FROM cleanup_rules) + (SELECT count(*) FROM cleanup_runs) + (SELECT count(*) FROM cleanup_run_items) + (SELECT count(*) FROM audit_event WHERE action LIKE 'cleanup.%')`)
 		body := map[string]any{"key": "not-stored", "lifetime": "once", "spec": map[string]any{"conditions": map[string]any{"notDownloadedForDays": 30}}}
 		if a := e.do("POST", rules+"/preview", e.tokRead, body); a.Status != 403 {
@@ -214,6 +225,7 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 
 	var marks []any
 	t.Run("a run marks, the version's read carries the mark, Keep removes it for good", func(t *testing.T) {
+		e := e.at(t)
 		run := e.must(e.do("POST", rules+"/old-ones/runs", e.tokMaint, nil), 202)
 		if run = e.waitRun(run["id"].(string)); run["status"] != "completed" || num(run["marked"]) != 4 {
 			t.Fatalf("%v", run)
@@ -267,6 +279,7 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 	})
 
 	t.Run("the execution deletes what is still marked and selected; a version downloaded since stays", func(t *testing.T) {
+		e := e.at(t)
 		a := e.st.Do(e.r, "GET", "/api/npm/it/npm-ci/@acme%2fw/-/w-1.1.0.tgz", e.tokRead, nil)
 		if a.Status != 200 {
 			t.Fatalf("download %d", a.Status)
@@ -318,6 +331,7 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 	e.publish("right", "1.1.0", 1)
 
 	t.Run("a deleting rule keeps the newest two", func(t *testing.T) {
+		e := e.at(t)
 		e.must(e.do("POST", rules, e.tokMaint, map[string]any{
 			"key": "keep-two", "lifetime": "once", "action": "delete", "enabled": true, "runAt": time.Now().Add(time.Hour).Format(time.RFC3339),
 			"spec": map[string]any{"conditions": map[string]any{"keepNewest": 2}, "packages": map[string]any{"include": []string{"left"}}},
@@ -339,6 +353,7 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 	})
 
 	t.Run("the dispatch executes a mark whose time came", func(t *testing.T) {
+		e := e.at(t)
 		e.must(e.do("POST", rules, e.tokMaint, map[string]any{
 			"key": "old-right", "lifetime": "permanent", "schedule": "0 3 * * *", "execute": map[string]any{"mode": "afterDays", "afterDays": 7},
 			"spec": map[string]any{"conditions": map[string]any{"olderThanDays": 30}, "packages": map[string]any{"include": []string{"right"}}},
@@ -367,6 +382,7 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 	})
 
 	t.Run("one run at a time across the gate; an open run of the rule answers 409", func(t *testing.T) {
+		e := e.at(t)
 		e.st.Exec(`INSERT INTO cleanup_runs (id, rule_id, scope, repo_id, rule_key, rule_snapshot, kind, trigger, status, started_at)
 			SELECT gen_random_uuid(), id, 'repository', repo_id, key, '{}', 'preview', 'person', 'running', now() FROM cleanup_rules WHERE key = 'keep-two'`)
 		a := e.do("POST", rules+"/keep-two/runs", e.tokMaint, map[string]any{"dryRun": true})
@@ -385,6 +401,7 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 	})
 
 	t.Run("release lines: npm's selects the lower major, Debian refuses the condition with the contract's sentence", func(t *testing.T) {
+		e := e.at(t)
 		for _, v := range []string{"1.0.0", "1.0.1", "2.0.0"} {
 			e.publish("lines", v, 10)
 		}
@@ -411,6 +428,7 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 	})
 
 	t.Run("a generic repository's rule takes files; a condition of versions is refused", func(t *testing.T) {
+		e := e.at(t)
 		for _, p := range []string{"builds/1/app.txt", "releases/1/app.txt"} {
 			if a := e.st.Do(e.r, "PUT", "/files/it/files/"+p, e.tokMaint, []byte("x")); a.Status != 201 {
 				t.Fatalf("upload %s: %d %s", p, a.Status, a.Body)
@@ -467,6 +485,7 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 	t.Run("R-GENERIC-012 a generic repository in the Maven 2 layout has the versions of its modules", e.mavenTree)
 
 	t.Run("an instance-wide rule is the administrator's; disable-all is reserved and disables every rule", func(t *testing.T) {
+		e := e.at(t)
 		body := map[string]any{
 			"key": "everywhere", "lifetime": "permanent", "schedule": "30 2 * * *",
 			"spec": map[string]any{
@@ -501,6 +520,7 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 	// with a real job whose start lies an hour ahead, so it is still running when disable-all answers; its job is then let go and the
 	// worker ends it stopped before its first batch.
 	t.Run("disable-all stops every open run: a queued one at once, a running one before its next batch", func(t *testing.T) {
+		e := e.at(t)
 		running, job := uuid.NewString(), uuid.NewString()
 		e.st.Exec(`WITH j AS (
 				INSERT INTO job (id, kind, args, run_at, dedup_key, dedup_mode, target_kind, target_key)

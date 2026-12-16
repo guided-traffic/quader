@@ -19,7 +19,7 @@ func TestR_REPO_018_TheQueriesReadTheEffectiveMembers(t *testing.T) {
 	_, _, admin := migrated(t, st)
 	ctx := context.Background()
 	qs := q.New(admin)
-	f := &m2Fixture{t: t, admin: admin}
+	f := newM2Fixture(t, admin)
 	member := func(virtual int64, members ...int64) {
 		t.Helper()
 		for i, m := range members {
@@ -112,6 +112,7 @@ func TestR_REPO_018_TheQueriesReadTheEffectiveMembers(t *testing.T) {
 	})
 
 	t.Run("R-DEB-026 DebVirtualsOfMember names the Debian virtual repositories that contain the member through nesting", func(t *testing.T) {
+		f := f.at(t)
 		dl, dt, dv := f.repo("deb-local", "deb", "local"), f.repo("deb-team", "deb", "virtual"), f.repo("deb-all", "deb", "virtual")
 		member(dt, dl)
 		member(dv, dt)
@@ -122,6 +123,7 @@ func TestR_REPO_018_TheQueriesReadTheEffectiveMembers(t *testing.T) {
 	})
 
 	t.Run("R-REPO-073 listedBy counts the virtual repositories that reach a preset through nesting", func(t *testing.T) {
+		f := f.at(t)
 		tx, err := admin.Begin(ctx)
 		if err != nil {
 			t.Fatal(err)

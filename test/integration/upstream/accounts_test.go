@@ -48,6 +48,7 @@ func TestR_REPO_077_AnAccountTheConfigurationDeclares(t *testing.T) {
 	}
 
 	t.Run("the apply removes the stored account, marks the declaration and records it without a value; a second run writes nothing", func(t *testing.T) {
+		f := f.at(t)
 		before := updated()
 		if err := migrateWith(t, f.e, nil, declared); err != nil {
 			t.Fatal(err)
@@ -94,6 +95,7 @@ func TestR_REPO_077_AnAccountTheConfigurationDeclares(t *testing.T) {
 	f.start()
 
 	t.Run("R-REPO-073 a registry whose recent downloads all completed answers its last download and no failure", func(t *testing.T) {
+		f := f.at(t)
 		// A row is one download, its unit's key the one the tracker writes for an image (R-OPS-049, migration 00140).
 		f.e.Exec(`INSERT INTO upstream_download_finished (id, repo_id, name, version, path, bytes, started_at, finished_at, duration_ms, outcome,
 		          origin, replica_name, unit, parts) VALUES (gen_random_uuid(), $1, 'library/alpine', '3.19', 'library/alpine/_manifests/latest', 512,
@@ -108,6 +110,7 @@ func TestR_REPO_077_AnAccountTheConfigurationDeclares(t *testing.T) {
 	})
 
 	t.Run("the item shows the declaration read-only with the files' state on the answering replica, and the writes are refused", func(t *testing.T) {
+		f := f.at(t)
 		got := f.do(f.admin, "GET", items+"/docker-hub", nil)
 		wantStatus(t, got, 200, "")
 		acct := got.JSON(t)["account"].(map[string]any)
@@ -140,6 +143,7 @@ func TestR_REPO_077_AnAccountTheConfigurationDeclares(t *testing.T) {
 	})
 
 	t.Run("two replicas reading the same new value write one event, a re-read writes none, and the event holds no value or fingerprint", func(t *testing.T) {
+		f := f.at(t)
 		const action = "repository.upstream_account.credential_changed"
 		id := f.id("docker-hub")
 		file := repository.AccountFile{
@@ -207,6 +211,7 @@ func TestR_REPO_077_AnAccountTheConfigurationDeclares(t *testing.T) {
 	})
 
 	t.Run("a declaration that is gone is recorded and its mark cleared; the account is the administrator's again", func(t *testing.T) {
+		f := f.at(t)
 		before := updated()
 		if err := migrateWith(t, f.e, nil, nil); err != nil {
 			t.Fatal(err)

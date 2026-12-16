@@ -95,6 +95,7 @@ func TestR_BAK_025_RestoreOntoAnExistingBlobStore(t *testing.T) {
 	written := time.Now()
 
 	t.Run("R-BAK-025 without --existing-blobs reuse the old prefix is refused and the way out named", func(t *testing.T) {
+		dst := dst.at(t)
 		r, _ := dst.restorer(restorerOptions{})
 		_, err := r.Restore(ctx, backup.RestoreOptions{ID: src.id, Check: true, SkipRevocationJournal: true})
 		if backup.ExitCode(err) != backup.ExitPrecondition || !strings.Contains(err.Error(), "--existing-blobs reuse") {
@@ -120,6 +121,7 @@ func TestR_BAK_025_RestoreOntoAnExistingBlobStore(t *testing.T) {
 	}})
 	_, err := r.Restore(ctx, opts)
 	t.Run("R-BAK-025 an installation that still writes into the reused store fails the restore with exit 6", func(t *testing.T) {
+		dst := dst.at(t)
 		if backup.ExitCode(err) != backup.ExitPrecondition || backup.ErrorCode(err) != backup.CodeForeignWriter || !strings.Contains(err.Error(), "connection 'secondary': 1 objects") {
 			t.Fatalf("a live writer: %v\n%s", err, out)
 		}
@@ -157,6 +159,7 @@ func TestR_BAK_025_RestoreOntoAnExistingBlobStore(t *testing.T) {
 		}
 	})
 	t.Run("R-BAK-025 the walk adopts the second connection's objects and reports the orphan; nothing is deleted", func(t *testing.T) {
+		s := s.For(t)
 		// the first pod's walk adopted both before it failed on the writer; the resumed walk finds their rows and adopts nothing again
 		if len(rep.Connections) != 2 || rep.Connections[0].Location != backup.LocationReused || rep.Connections[0].Orphans != 1 ||
 			rep.Connections[0].OrphanBytes != int64(len(orphan)) || rep.Connections[1].Location != backup.LocationReused || rep.Connections[1].Adopted != 0 {
@@ -176,6 +179,7 @@ func TestR_BAK_025_RestoreOntoAnExistingBlobStore(t *testing.T) {
 		}
 	})
 	t.Run("R-BAK-025 the finish leaves the deletion pause set and records it in system.restored", func(t *testing.T) {
+		s := s.For(t)
 		if got := s.Text("SELECT value #>> '{}' FROM system_state WHERE key = 'deletions_paused_reason'"); !strings.Contains(got, "backup "+string(src.id)+" onto existing blob stores") {
 			t.Errorf("pause reason %q", got)
 		}
@@ -214,6 +218,7 @@ func TestR_BAK_025_RestoreOntoAnExistingBlobStore(t *testing.T) {
 		return maintenance.New(maintenance.Options{DB: db, Recorder: rec, Predecessors: predecessors})
 	}
 	t.Run("R-BAK-025 the restore claimed both locations; the old installation's start is refused, a replica of it still running is fenced, and the resume is refused while its sign is fresh", func(t *testing.T) {
+		s := s.For(t)
 		if restored == "" || restored == src.m.Incarnation {
 			t.Fatalf("restored incarnation %q, the backup's %q", restored, src.m.Incarnation)
 		}
@@ -253,6 +258,7 @@ func TestR_BAK_025_RestoreOntoAnExistingBlobStore(t *testing.T) {
 	// The predecessor stopped: its last sign ages past PredecessorFresh, here by the clock of the read.
 	signsAt = func() time.Time { return time.Now().Add(blob.PredecessorFresh + time.Minute) }
 	t.Run("R-BAK-025 R-HA-025 the pause carries what the restore left for the sweep, the gauge reports it, and an administrator's resume clears both and is audited as them", func(t *testing.T) {
+		s := s.For(t)
 		if got := s.Text("SELECT value->>'backupId' || '/' || (value->>'orphans') || '/' || (value->>'orphanBytes') FROM system_state WHERE key = 'deletions_paused_restore'"); got != string(src.id)+"/1/"+strconv.Itoa(len(orphan)) {
 			t.Errorf("deletions_paused_restore = %q", got)
 		}

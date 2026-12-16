@@ -36,6 +36,7 @@ func TestCreateReadUpdate(t *testing.T) {
 
 	var v1 repository.Stored
 	t.Run("R-REPO-009 R-REPO-001 create writes the row, the audit event and the change-log row in one transaction", func(t *testing.T) {
+		e := e.at(t)
 		before := epoch()
 		st, err := svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(genericBody, "generic-local")))
 		if err != nil {
@@ -76,6 +77,7 @@ func TestCreateReadUpdate(t *testing.T) {
 	})
 
 	t.Run("R-REPO-008 a refused create writes nothing and reports every violation", func(t *testing.T) {
+		e := e.at(t)
 		before := e.scalar(`SELECT count(*) FROM repositories`)
 		_, err := svc.Create(ctx, caller, "it", []byte(`{"key":"Bad Key","class":"remote","format":"generic","includePatterns":["a//b"]}`))
 		ee := wantCode(t, err, 422, errs.CodeValidation)
@@ -224,6 +226,7 @@ func TestCreateReadUpdate(t *testing.T) {
 	})
 
 	t.Run("R-OPS-015 a change never exists without its audit record", func(t *testing.T) {
+		e := e.at(t)
 		defer e.failAudit("")()
 		before := epoch()
 		_, err := svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(genericBody, "audit-fails")))

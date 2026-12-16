@@ -136,6 +136,8 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 	a := e.newReplica("auto-race", replicaOpts{poll: 300 * time.Millisecond, catalog: pkgCatalog()})
 
 	t.Run("R-REPO-023 two first publishes of one name into two repositories of one virtual repository create one claim", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("shared-a", "local", "pkgfmt", "")
 		a.mustCreate("shared-b", "local", "pkgfmt", "")
 		a.mustCreate("shared-v", "virtual", "pkgfmt", `"virtual":{"members":["shared-a","shared-b"]}`)
@@ -152,6 +154,8 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 a first publish of a name into a member whose step meets the step of a first publish of the name into another member that inserted its claim waits for that commit and skips the name", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("meet-a", "local", "pkgfmt", "")
 		a.mustCreate("meet-b", "local", "pkgfmt", "")
 		a.mustCreate("meet-v", "virtual", "pkgfmt", `"virtual":{"members":["meet-a","meet-b"]}`)
@@ -188,6 +192,8 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 two first publishes of one name into repositories that share no virtual repository both claim it", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("apart-a", "local", "pkgfmt", "")
 		a.mustCreate("apart-b", "local", "pkgfmt", "")
 		first, second := e.overtakeAutoClaims(a, "apart-a", "apart-name", "apart-b", "apart-name")
@@ -197,6 +203,8 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 two first publishes of different names into a repository one claim below the limit create one claim", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("nearly-full", "local", "pkgfmt", "")
 		e.exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope)
 		        SELECT r.id, 'n' || i, 'auto', 'members' FROM repositories r, generate_series(1, $1::int) AS i WHERE r.key = 'nearly-full'`, repository.MaxClaims-1)
@@ -210,6 +218,8 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 two first publishes of different names into a repository one claim below the limit that both passed their checks create one claim", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("nearly-full-2", "local", "pkgfmt", "")
 		e.exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope)
 		        SELECT r.id, 'n' || i, 'auto', 'members' FROM repositories r, generate_series(1, $1::int) AS i WHERE r.key = 'nearly-full-2'`, repository.MaxClaims-1)
@@ -234,6 +244,7 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 first publishes of different names into one repository run their pre-commit checks side by side", func(t *testing.T) {
+		a := a.at(t)
 		a.mustCreate("side-by-side", "local", "pkgfmt", "")
 		// The first holds its transaction open after its checks inserted its claim; the second's checks and insert must not wait
 		// for it (Q-REPO-624). Only the raise of the claims version, after both, orders them.
@@ -263,6 +274,8 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 a first publish whose transaction is still open holds no lock: a first publish into the same repository commits meanwhile", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("busy-local", "local", "pkgfmt", "")
 		a.mustCreate("busy-v", "virtual", "pkgfmt", `"virtual":{"members":["busy-local"]}`)
 		release := make(chan struct{})
@@ -331,6 +344,7 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 	}
 
 	t.Run("R-REPO-023 a first publish into a repository that joins a virtual repository before its commit skips a name another member claims there", func(t *testing.T) {
+		e := e.at(t)
 		h := joinWhileOpen(t, "join-new", "joined-new", `["join-owner","join-new"]`)
 		if h.err != nil || h.res.Created || h.res.Reason != repository.AutoClaimSkipped || h.attempts != 2 {
 			t.Fatalf("auto claim %+v in %d runs, %v: want skipped in a second run, as a member", h.res, h.attempts, h.err)
@@ -341,6 +355,8 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 a first publish into a member whose step runs while it joins a second virtual repository skips a name another member claims there", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		ctx := context.Background()
 		release := make(chan struct{})
 		var once sync.Once
@@ -396,6 +412,8 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 two first publishes of one name in one transaction create one claim", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("one-tx", "local", "pkgfmt", "")
 		ctx := context.Background()
 		repo, err := a.reader.ByName(ctx, qr("one-tx"))
@@ -430,6 +448,8 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 a publish that rolls back leaves no claim and no lock", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("rolled-a", "local", "pkgfmt", "")
 		a.mustCreate("rolled-b", "local", "pkgfmt", "")
 		a.mustCreate("rolled-v", "virtual", "pkgfmt", `"virtual":{"members":["rolled-a","rolled-b"]}`)
@@ -465,6 +485,8 @@ func TestAutoClaimAndManualClaimOfOneName(t *testing.T) {
 	a.mustCreate("mixed-v", "virtual", "pkgfmt", `"virtual":{"members":["mixed-a","mixed-b"]}`)
 
 	t.Run("R-REPO-023 a manual claim committed while a first publish of the name in a sibling member is open makes the publish skip its claim", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		release := make(chan struct{})
 		var once sync.Once
 		releaseOnce := func() { once.Do(func() { close(release) }) }
@@ -493,6 +515,8 @@ func TestAutoClaimAndManualClaimOfOneName(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 a manual claims write does not wait for a first publish into the repository that is still open, and the publish keeps the manual claim", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		release := make(chan struct{})
 		var once sync.Once
 		releaseOnce := func() { once.Do(func() { close(release) }) }

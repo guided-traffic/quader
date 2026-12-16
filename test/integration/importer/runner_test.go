@@ -44,6 +44,7 @@ func TestR_IMP_004_EveryFormatIsImportedThroughItsPublishRoad(t *testing.T) {
 	e := newEnv(t)
 	for _, row := range []importRow{e.npmRow(), e.nugetRow(), e.ansibleRow(e.startAnsible())} {
 		t.Run(row.format, func(t *testing.T) {
+			e := e.at(t)
 			e.runnerCases(t, row)
 			if row.own != nil {
 				row.own(t)
@@ -58,6 +59,7 @@ func TestR_IMP_004_EveryFormatIsImportedThroughItsPublishRoad(t *testing.T) {
 func (e *env) runnerCases(t *testing.T, row importRow) {
 	full := row.name("full")
 	t.Run("R-IMP-004 a full import takes the road of a publish with the source's digests", func(t *testing.T) {
+		e := e.at(t)
 		n := row.seed(t, full)
 		before, beforeBy := e.published(), e.publishedBy(e.writerID)
 		rep, err := imp.Run(context.Background(), row.opts(e.writer, full))
@@ -77,6 +79,7 @@ func (e *env) runnerCases(t *testing.T, row importRow) {
 		}
 	})
 	t.Run("R-IMP-006 a second run skips what is there and writes nothing", func(t *testing.T) {
+		e := e.at(t)
 		before := e.published()
 		rep, err := imp.Run(context.Background(), row.opts(e.writer, full))
 		if err != nil || !rep.OK() {
@@ -92,6 +95,7 @@ func (e *env) runnerCases(t *testing.T, row importRow) {
 		}
 	})
 	t.Run("R-IMP-004 a file that is not its announced digest is refused and nothing is sent", func(t *testing.T) {
+		e := e.at(t)
 		bad := row.name("digest")
 		row.seedOne(t, bad, "1.0.0")
 		row.wrongDigest(t, bad)
@@ -103,6 +107,7 @@ func (e *env) runnerCases(t *testing.T, row importRow) {
 		e.nothingStored(t, row, rep, bad, before, imp.CodeDigestMismatch)
 	})
 	t.Run("R-IMP-004 a token without the publish right is refused per package and nothing is stored", func(t *testing.T) {
+		e := e.at(t)
 		refused := row.name("forbidden")
 		row.seedOne(t, refused, "1.0.0")
 		before := e.published()
@@ -116,6 +121,7 @@ func (e *env) runnerCases(t *testing.T, row importRow) {
 		return
 	}
 	t.Run("R-IMP-006 a version with other content is a conflict and nothing is overwritten", func(t *testing.T) {
+		e := e.at(t)
 		clash := row.name("conflict")
 		// The target holds clash@1.0.0 as another registry published it ...
 		if rep, err := imp.Run(context.Background(), row.other(t, clash)); err != nil || !rep.OK() {

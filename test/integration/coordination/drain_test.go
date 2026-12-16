@@ -145,6 +145,7 @@ func TestDrainResumesFromCursor(t *testing.T) {
 
 	released := cursor()
 	t.Run("E0.14 the job finishes on the other worker from its cursor with attempt unchanged", func(t *testing.T) {
+		e := e.at(t)
 		var second startInfo
 		select {
 		case second = <-starts:

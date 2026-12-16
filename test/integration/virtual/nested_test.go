@@ -55,6 +55,7 @@ func TestR_REPO_018_NestedVirtualRepositories(t *testing.T) {
 	})
 
 	t.Run("R-REPO-018 updating npm-team to include npm-all answers 422 virtual_cycle at the member", func(t *testing.T) {
+		a := a.at(t)
 		err := a.patchDoc("npm-team", "", setMembers("npm-team-local", "npm-all"))
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeVirtualCycle || e.Status() != 422 || fieldCode(err, "/virtual/members/1") != errs.CodeVirtualCycle {
 			t.Fatalf("err = %v", err)
@@ -62,6 +63,7 @@ func TestR_REPO_018_NestedVirtualRepositories(t *testing.T) {
 	})
 
 	t.Run("R-REPO-018 two concurrent updates that together would form a cycle leave exactly one committed", func(t *testing.T) {
+		a := a.at(t)
 		a.create("npm-x", "virtual", `"virtual":{"members":["npm-team-local"]}`)
 		a.create("npm-y", "virtual", `"virtual":{"members":["npm-remote"]}`)
 		// The test holds the lock of virtual membership, so both saves are inside their transactions and wait on it before either
@@ -149,6 +151,7 @@ func TestR_REPO_018_TheInnerRepositorysRulesHoldThroughTheOuterOne(t *testing.T)
 		}
 	})
 	t.Run("R-REPO-019 a version of a member reached through npm-inner is served through npm-outer", func(t *testing.T) {
+		a := a.at(t)
 		m, err := a.metadata("npm-outer", subject("alice"), "@acme/ui")
 		if err != nil || !strings.Contains(string(m.Bytes), "1.0.0") {
 			t.Fatalf("merged = %v, %v", m, err)

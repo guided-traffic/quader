@@ -95,6 +95,7 @@ func TestR_STOR_017_AListingOfAMostlyHiddenFolder(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-016 a position that names no item of the repository is an invalid cursor", func(t *testing.T) {
+		e := e.at(t)
 		other := e.number("SELECT max(id) + 1000 FROM items")
 		_, err := svcFiles.Children(context.Background(), caller, qr("generic-wide"), files.ChildrenQuery{Folders: true, Limit: 1, After: "\x00" + strconv.FormatInt(other, 10)})
 		if err == nil || !strings.Contains(err.Error(), "cursor") {

@@ -59,6 +59,7 @@ func TestR_LIM_029_R_LIM_014_WhoSeesWhichUsageAndTheSumOfASubject(t *testing.T) 
 		return nil
 	}
 	t.Run("R-LIM-014 the row of a subject is the sum of its budget keys, the detail lists each", func(t *testing.T) {
+		e := e.at(t)
 		if row := readerRow(t, e.st.Do(e.r, "GET", "/api/v1/usage?kind=user", e.admin, nil)); row["cachedBytes"] != float64(3*fileSize) ||
 			row["requests"] != float64(3) {
 			t.Fatalf("the reader's row: %v, want 3 requests and %d bytes", row, 3*fileSize)
@@ -78,6 +79,7 @@ func TestR_LIM_029_R_LIM_014_WhoSeesWhichUsageAndTheSumOfASubject(t *testing.T) 
 		}
 	})
 	t.Run("R-LIM-029 an Owner reads its project's usage with the names, and not the instance's", func(t *testing.T) {
+		e := e.at(t)
 		row := readerRow(t, e.st.Do(e.r, "GET", "/api/v1/projects/"+testenv.DefaultProject+"/usage?kind=user", owner, nil))
 		if row["cachedBytes"] != float64(3*fileSize) {
 			t.Fatalf("the reader's row in the project: %v", row)
@@ -90,6 +92,7 @@ func TestR_LIM_029_R_LIM_014_WhoSeesWhichUsageAndTheSumOfASubject(t *testing.T) 
 		}
 	})
 	t.Run("R-LIM-029 a member that is no Owner and a reader read their own usage only", func(t *testing.T) {
+		e := e.at(t)
 		for name, tok := range map[string]string{"the developer": developer, "the reader": e.reader} {
 			if a := e.st.Do(e.r, "GET", "/api/v1/users/me/usage", tok, nil); a.Status != 200 {
 				t.Errorf("%s's own usage: %d %s", name, a.Status, a.Body)
@@ -103,6 +106,7 @@ func TestR_LIM_029_R_LIM_014_WhoSeesWhichUsageAndTheSumOfASubject(t *testing.T) 
 		}
 	})
 	t.Run("R-LIM-029 a technical token reads no usage through its own credential", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.st.Do(e.r, "GET", "/api/v1/users/me/usage", technical, nil); a.Status != 403 {
 			t.Fatalf("a technical token's own usage: %d %s", a.Status, a.Body)
 		}

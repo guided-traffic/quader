@@ -30,6 +30,11 @@ type copyEnv struct {
 	r *replica
 }
 
+// at is the copyEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (c *copyEnv) at(t *testing.T) *copyEnv {
+	return &copyEnv{e: c.e.at(t), r: c.r.at(t)}
+}
+
 func newCopyEnv(t *testing.T) *copyEnv {
 	t.Helper()
 	e := newEnv(t)
@@ -118,6 +123,8 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	r := c.r
 
 	t.Run("R-STOR-019 a copy repeated succeeds and reports every file unchanged, without nesting and without an object-store request", func(t *testing.T) {
+		c := c.at(t)
+		r := r.at(t)
 		gets, puts := r.obj.gets.Load(), r.obj.puts.Load()
 		status, out := c.copy(t, "ci", "copy", "gen-staging", "tools/widget/2.3", "gen-release", "tools/widget/2.3", nil)
 		if status != 200 || out["files"] != 2.0 || out["unchanged"] != 0.0 || out["bytes"] != 9.0 || len(codes(out)) != 0 {
@@ -142,6 +149,8 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	})
 
 	t.Run("R-STOR-022 an overwrite by a copy keeps the replaced content in the trash can", func(t *testing.T) {
+		r := r.at(t)
+		c := c.at(t)
 		if res := r.put("ci", "/files/it/gen-release/over/v.bin", "old"); res.status != 201 {
 			t.Fatalf("upload: %d %s", res.status, res.body)
 		}
@@ -159,6 +168,8 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	})
 
 	t.Run("R-STOR-019 a dry run without deploy lists forbidden per item and changes nothing", func(t *testing.T) {
+		c := c.at(t)
+		r := r.at(t)
 		status, out := c.copy(t, "viewer", "copy", "gen-staging", "tools/widget/2.3", "gen-release", "dry/2.3", map[string]any{"dryRun": true})
 		if cs := codes(out); status != 200 || len(cs) != 2 || cs[0] != "forbidden" || cs[1] != "forbidden" || out["files"] != 0.0 {
 			t.Fatalf("dry run: %d %v", status, out)
@@ -173,6 +184,8 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	})
 
 	t.Run("R-STOR-019 a dry run of a move without delete on the source lists forbidden per item and changes nothing", func(t *testing.T) {
+		c := c.at(t)
+		r := r.at(t)
 		status, out := c.copy(t, "ci", "move", "gen-staging", "tools/widget/2.3", "gen-release", "dry-move/2.3", map[string]any{"dryRun": true})
 		if cs := codes(out); status != 200 || len(cs) != 2 || cs[0] != "forbidden" || cs[1] != "forbidden" || out["files"] != 0.0 {
 			t.Fatalf("dry run of a move: %d %v", status, out)
@@ -183,6 +196,7 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	})
 
 	t.Run("R-STOR-019 a target over its storage quota is reported per item", func(t *testing.T) {
+		c := c.at(t)
 		status, out := c.copy(t, "ci", "copy", "gen-staging", "tools/widget/2.3", "gen-small", "w", nil)
 		if cs := codes(out); status != 200 || len(cs) != 2 || cs[0] != "quota_exceeded" || out["files"] != 0.0 {
 			t.Fatalf("copy into a full repository: %d %v", status, out)
@@ -190,6 +204,7 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	})
 
 	t.Run("R-GENERIC-011 a generic file into a repository of a format with package names answers 422 not_a_package", func(t *testing.T) {
+		c := c.at(t)
 		status, out := c.copy(t, "ci", "copy", "gen-staging", "tools/widget/2.3/a.bin", "probe-local", "tools/widget/2.3/a.bin", nil)
 		if status != http.StatusUnprocessableEntity || out["code"] != "not_a_package" {
 			t.Fatalf("generic into probe: %d %v", status, out)
@@ -197,6 +212,8 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	})
 
 	t.Run("R-STOR-019 a move removes the sources and records artifact.moved, no artifact.deleted", func(t *testing.T) {
+		c := c.at(t)
+		r := r.at(t)
 		deleted := len(r.rec.ofType(audit.EventArtifactDeleted))
 		status, out := c.copy(t, "mover", "move", "gen-staging", "move/1", "gen-release", "moved/1", nil)
 		if status != 200 || out["files"] != 1.0 || len(codes(out)) != 0 {
@@ -217,6 +234,8 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	})
 
 	t.Run("R-STOR-022 a move journals its source's removal, and a restore's replay withholds the source and leaves the target", func(t *testing.T) {
+		r := r.at(t)
+		c := c.at(t)
 		// A move between repositories, and a rename inside one over a file it replaces: each artifact.moved carries the source's removal,
 		// the rename's the overwrite's too (Q-STOR-801, Q-STOR-800).
 		for path, content := range map[string]string{"rename/r.bin": "ar", "renamed/r.bin": "old"} {
@@ -273,6 +292,8 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	})
 
 	t.Run("R-STOR-019 a move asks the source's format about the removal of its sources and changes nothing when it refuses", func(t *testing.T) {
+		c := c.at(t)
+		r := r.at(t)
 		status, out := c.copy(t, "mover", "move", "gen-staging", "owned/1", "gen-release", "owned/1", nil)
 		if status != http.StatusForbidden || out["code"] != errs.CodePackageOwnedByOtherOwner {
 			t.Fatalf("move of an owned package: %d %v", status, out)
@@ -286,6 +307,8 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	})
 
 	t.Run("R-STOR-019 R-API-027 a tree above storage.delete.max_sync_items is copied by the job items-copy", func(t *testing.T) {
+		c := c.at(t)
+		r := r.at(t)
 		status, out := c.copy(t, "ci", "copy", "gen-staging", "job", "gen-release", "job", nil)
 		job, _ := out["job"].(map[string]any)
 		if status != http.StatusAccepted || job["kind"] != "items-copy" {

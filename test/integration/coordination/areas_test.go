@@ -14,6 +14,7 @@ import (
 func TestChangeAreasAreSeeded(t *testing.T) {
 	e := newEnv(t)
 	t.Run("R-ARCH-018 every registered change area has its cluster_epoch row after the migrations", func(t *testing.T) {
+		e := e.at(t)
 		areas := cluster.Areas(cluster.ChangeArea)
 		if len(areas) == 0 {
 			t.Fatal("no change area is registered; the test would prove nothing")

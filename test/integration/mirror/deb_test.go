@@ -53,6 +53,13 @@ type debRig struct {
 	repo string
 }
 
+// at is the debRig as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *debRig) at(t *testing.T) *debRig {
+	c := *r
+	c.rig = r.rig.at(t)
+	return &c
+}
+
 func newDebRig(t *testing.T, o debOptions) *debRig {
 	t.Helper()
 	stub, err := debstub.New(debstub.Config{})
@@ -192,6 +199,7 @@ func TestR_DEB_024_APassStoresTheScopeAndTheMirrorServesWithTheStubStopped(t *te
 		t.Fatal("the stub lists no package of main")
 	}
 	t.Run("R-DEB-024 every package file of main/binary-amd64 and binary-all is stored", func(t *testing.T) {
+		r := r.at(t)
 		got := r.items("pool/")
 		sort.Strings(want)
 		if strings.Join(got, "|") != strings.Join(want, "|") {
@@ -204,11 +212,13 @@ func TestR_DEB_024_APassStoresTheScopeAndTheMirrorServesWithTheStubStopped(t *te
 		}
 	})
 	t.Run("R-DEB-024 the rows of the parsed indexes exist", func(t *testing.T) {
+		r := r.at(t)
 		if n := r.st.Number(`SELECT count(*) FROM deb_remote_entries WHERE repo_id = $1`, r.repoN); n < int64(len(want)) {
 			t.Errorf("%d rows for %d files", n, len(want))
 		}
 	})
 	t.Run("R-DEB-024 with the stub stopped, the release, an index by hash and a package file are served", func(t *testing.T) {
+		r := r.at(t)
 		r.srv.Close()
 		rel := r.st.Do(web, http.MethodGet, r.repo+"dists/stable/InRelease", r.reader, nil)
 		if rel.Status != http.StatusOK {

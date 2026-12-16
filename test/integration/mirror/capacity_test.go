@@ -46,6 +46,7 @@ func TestR_STOR_029_TheCapacityStopsAMirrorAndRefusesANewFill(t *testing.T) {
 	run, web := r.runner("runner", capEnv), r.web("web", capEnv)
 
 	t.Run("R-REPO-052 at the warning level the pass adds nothing and ends at the bound capacity", func(t *testing.T) {
+		r := r.at(t)
 		at := r.pass(run)
 		r.waitPass(at, "full", "bound_reached", passWithin)
 		if n := r.storedItems(); n != 0 {
@@ -59,12 +60,14 @@ func TestR_STOR_029_TheCapacityStopsAMirrorAndRefusesANewFill(t *testing.T) {
 	})
 
 	t.Run("R-STOR-029 below the refusal level a client's miss is fetched and kept", func(t *testing.T) {
+		r := r.at(t)
 		if a := r.get(web, tarballPath("@acme/c0", "1.0.0")); a.Status != http.StatusOK {
 			t.Fatalf("GET: %d %s", a.Status, a.Body)
 		}
 	})
 
 	t.Run("R-STOR-029 at the refusal level a new miss answers 507 and the cached tarball is served", func(t *testing.T) {
+		r := r.at(t)
 		stored(0.96)
 		a := r.get(web, tarballPath("@acme/c1", "1.0.0"))
 		if a.Status != http.StatusInsufficientStorage {

@@ -36,6 +36,7 @@ func TestR_REPO_052_TheByteBoundEndsThePassNearTenMiBAndTheClientsAreUnaffected(
 	r.waitPass(t0, "full", "bound_reached", passWithin)
 
 	t.Run("R-REPO-052 the pass stores at most 10 MiB plus concurrency times the largest tarball", func(t *testing.T) {
+		r := r.at(t)
 		stored := r.number(`SELECT COALESCE(sum(i.size), 0) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = $1 AND i.path LIKE '%.tgz'`, repoKey)
 		largest := r.number(`SELECT COALESCE(max(i.size), 0) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = $1 AND i.path LIKE '%.tgz'`, repoKey)
 		files := r.storedItems()
@@ -54,6 +55,7 @@ func TestR_REPO_052_TheByteBoundEndsThePassNearTenMiBAndTheClientsAreUnaffected(
 	})
 
 	t.Run("R-REPO-052 one mirror.bound_reached event is written and the status shows the bound", func(t *testing.T) {
+		r := r.at(t)
 		if n := r.waitAudit("mirror.bound_reached", 1); n != 1 {
 			t.Errorf("%d mirror.bound_reached events, want 1", n)
 		}
@@ -66,6 +68,7 @@ func TestR_REPO_052_TheByteBoundEndsThePassNearTenMiBAndTheClientsAreUnaffected(
 	})
 
 	t.Run("R-REPO-052 a client fetch of a version the pass did not store succeeds through the same remote", func(t *testing.T) {
+		r := r.at(t)
 		pending := r.st.Text(`SELECT name FROM mirror_pending WHERE repo_id = $1 ORDER BY name LIMIT 1`, r.repoN)
 		if pending == "" || r.storedItem(tarballPath(pending, "1.0.0")) {
 			t.Fatalf("no unstored package is pending: %q", pending)
@@ -76,6 +79,7 @@ func TestR_REPO_052_TheByteBoundEndsThePassNearTenMiBAndTheClientsAreUnaffected(
 	})
 
 	t.Run("R-REPO-052 after maxBytes is raised to 64 MiB the next pass stores the rest", func(t *testing.T) {
+		r := r.at(t)
 		doc := remoteDocAt(r.upstream, "mirror", []string{"@acme/*"}, settings{"maxBytes": maxBytes64MiB, "concurrency": concurrency}, nil)
 		r.setDocument(run, doc)
 		r.waitMirror(run, "maxBytes 64 MiB", func(s repository.RemoteSettings) bool {
@@ -125,6 +129,7 @@ func TestR_REPO_053_AShutdownReleasesThePassAndASecondProcessFetchesEveryTarball
 	t.Logf("%d packages after %s, runner-a stopped in %s", atStop, stopping.Sub(began).Round(time.Millisecond), time.Since(stopping).Round(time.Millisecond))
 
 	t.Run("R-REPO-053 the job is queued again with its attempt unchanged and the pass is kept", func(t *testing.T) {
+		r := r.at(t)
 		if got := r.st.Text(`SELECT state::text || '|' || attempt::text FROM job WHERE id = $1::text::uuid`, stopped); got != "queued|0" {
 			t.Errorf("the released job is %q, want queued|0", got)
 		}
@@ -142,6 +147,7 @@ func TestR_REPO_053_AShutdownReleasesThePassAndASecondProcessFetchesEveryTarball
 	t.Logf("runner-b ended the pass %s after its start", time.Since(took).Round(time.Millisecond))
 
 	t.Run("R-REPO-053 the second process ends the pass and the stub saw every tarball once, apart from the packages in progress", func(t *testing.T) {
+		r := r.at(t)
 		if n := r.storedItems(); n != packages {
 			t.Errorf("%d tarballs stored, want %d", n, packages)
 		}

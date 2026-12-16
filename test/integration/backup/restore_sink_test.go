@@ -64,6 +64,7 @@ func TestR_BAK_021_BlobSink(t *testing.T) {
 	d := format.Digest(sha256.Sum256(big))
 
 	t.Run("R-BAK-021 a stream larger than the threshold goes up in parts and is confirmed by size", func(t *testing.T) {
+		dst := dst.at(t)
 		if err := sink.Put(ctx, d, int64(len(big)), bytes.NewReader(big)); err != nil {
 			t.Fatal(err)
 		}
@@ -79,6 +80,7 @@ func TestR_BAK_021_BlobSink(t *testing.T) {
 	})
 
 	t.Run("R-BAK-021 a stream whose hash differs from the digest is never made visible, small or large", func(t *testing.T) {
+		dst := dst.at(t)
 		for _, size := range []int{100, 11 << 20} {
 			content := make([]byte, size)
 			if _, err := rand.Read(content); err != nil {
@@ -96,6 +98,7 @@ func TestR_BAK_021_BlobSink(t *testing.T) {
 	})
 
 	t.Run("R-BAK-021 a stream of the wrong length is refused", func(t *testing.T) {
+		dst := dst.at(t)
 		content := []byte("short")
 		dg := format.Digest(sha256.Sum256(content))
 		if err := sink.Put(ctx, dg, int64(len(content))+3, bytes.NewReader(content)); err == nil {
@@ -135,6 +138,7 @@ func TestR_BAK_021_BlobSink(t *testing.T) {
 	})
 
 	t.Run("R-BAK-020 check 5: the listing leaves the connection's marker to Marker, which reads it, and still finds another object at the prefix root", func(t *testing.T) {
+		dst := dst.at(t)
 		prefix, c := firstS3(dst.cfg.Storage).Prefix, dst.blobClient()
 		put := func(key string, data []byte) {
 			t.Helper()
@@ -173,6 +177,7 @@ func TestR_BAK_021_BlobSinkMemoryIsBounded(t *testing.T) {
 	}
 
 	t.Run("R-BAK-021 concurrent streams share one budget", func(t *testing.T) {
+		dst := dst.at(t)
 		const budget = 12 << 20
 		sink := sinkFor(t, dst, 100<<20, 5<<20, s3target.WithMemoryBudget(budget))
 		var wg sync.WaitGroup
@@ -198,6 +203,7 @@ func TestR_BAK_021_BlobSinkMemoryIsBounded(t *testing.T) {
 	})
 
 	t.Run("R-BAK-021 an object above the cap goes up in parts although the threshold is 100 MiB", func(t *testing.T) {
+		dst := dst.at(t)
 		sink := sinkFor(t, dst, 100<<20, 5<<20)
 		b, d := content(20 << 20)
 		if err := sink.Put(ctx, d, int64(len(b)), bytes.NewReader(b)); err != nil {

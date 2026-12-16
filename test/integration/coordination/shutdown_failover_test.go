@@ -81,6 +81,7 @@ func TestShutdownThroughASwitchover(t *testing.T) {
 	}
 
 	t.Run("R-ARCH-024 R-ARCH-016 R-STOR-046 F-137 a job that only waits when the drain begins is released at once and finishes on the other worker", func(t *testing.T) {
+		e := e.at(t)
 		res, err := ws["fo-a"].enqueueTx(context.Background(), jobs.EnqueueSpec{Kind: "it.wait"})
 		if err != nil {
 			t.Fatal(err)

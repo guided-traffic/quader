@@ -94,6 +94,7 @@ func TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits(t *testing.T) {
 	content := strings.Repeat("quader-", 4096)
 
 	t.Run("R-AUTHZ-015 a new file is refused at commit", func(t *testing.T) {
+		e := e.at(t)
 		grant()
 		res := upload("uploader", "/files/it/generic-up/rel/new.bin", content, removeGrant)
 		if res.status == 201 || res.status/100 != 4 {
@@ -104,6 +105,7 @@ func TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-015 an identical re-upload is refused at commit", func(t *testing.T) {
+		r := r.at(t)
 		grant()
 		if res := r.put("uploader", "/files/it/generic-up/rel/same.bin", content); res.status != 201 {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -115,6 +117,8 @@ func TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits(t *testing.T) {
 	})
 	// R-AUTH-023: a revocation committed before the commit-time re-check stops the upload; the grant stays.
 	t.Run("R-AUTHZ-015 a token revoked while the body arrives is refused at commit with 401 invalid_token", func(t *testing.T) {
+		e := e.at(t)
+		r := r.at(t)
 		h := token.Hash(e.token("revoked"))
 		id := e.text("SELECT id::text FROM api_token WHERE secret_sha256 = $1", h[:])
 		puts := r.obj.puts()
@@ -127,6 +131,7 @@ func TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits(t *testing.T) {
 	})
 	// R-AUTH-010: a session ended while a browser's upload of the content route runs.
 	t.Run("R-AUTHZ-015 a session ended while the body arrives is refused at commit with 401 session_expired", func(t *testing.T) {
+		r := r.at(t)
 		const base = "/api/v1/projects/it/repositories/generic-up/content/rel/"
 		// The session deploys before it ends: the refusal below is the end's, not a session the replica never accepted.
 		if res := r.do("", "PUT", base+"before.bin", strings.NewReader("before"), browser...); res.status != http.StatusCreated {
@@ -158,6 +163,7 @@ func TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits(t *testing.T) {
 	// R-AUTHZ-002: the groups are read again with the credential, so a membership ended while the body arrives ends the grant it
 	// gave (the owner's D5: a narrowing ends the old grant at once).
 	t.Run("R-AUTHZ-015 a member removed from the granting group while the body arrives is refused at commit with 403", func(t *testing.T) {
+		e := e.at(t)
 		puts := r.obj.puts()
 		res := upload("member", "/files/it/generic-up/rel/member.bin", content, leave(t, "member"))
 		if res.status != http.StatusForbidden || res.json(t)["code"] != errs.CodeForbidden ||
@@ -172,6 +178,7 @@ func TestR_AUTHZ_015_ADeployIsDecidedAgainWhenItCommits(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-015 a member whose remaining group still grants is stored", func(t *testing.T) {
+		e := e.at(t)
 		res := upload("twice", "/files/it/generic-up/rel/twice.bin", content, leave(t, "twice"))
 		if res.status != http.StatusCreated {
 			t.Fatalf("the deploy was answered %d %s, want 201: the group keepers still grants it", res.status, res.body)

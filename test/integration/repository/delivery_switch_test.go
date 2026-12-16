@@ -92,6 +92,7 @@ func TestR_CUR_024_ASwitchWritesOnlyWhatDepartsFromWhatIsInherited(t *testing.T)
 		}
 	})
 	t.Run("R-CUR-024 with the package blocked a version switched on writes its allow", func(t *testing.T) {
+		e := e.at(t)
 		ok(switchBody("left-pad", "", false))
 		ok(switchBody("left-pad", "1.3.0", true))
 		ok(switchBody("left-pad", "1.2.0", false)) // equals the package's block: no rule
@@ -102,6 +103,7 @@ func TestR_CUR_024_ASwitchWritesOnlyWhatDepartsFromWhatIsInherited(t *testing.T)
 			SELECT gen_random_uuid(), id, 'version', 'left-pad', '1.0.0', 'block' FROM repositories WHERE key = 'npm-remote'`)
 	})
 	t.Run("R-CUR-024 the package switched on with resetVersions removes its rule and every version rule in one revision", func(t *testing.T) {
+		e := e.at(t)
 		rev := e.st.Number(`SELECT delivery_rules_revision FROM repositories WHERE key = 'npm-remote'`)
 		before := narrowed()
 		got := ok(switchBody("left-pad", "", true, "resetVersions", true))
@@ -129,6 +131,7 @@ func TestR_CUR_024_ASwitchWritesOnlyWhatDepartsFromWhatIsInherited(t *testing.T)
 		}
 	})
 	t.Run("R-CUR-005 R-CUR-024 a Reader is refused; a system repository keeps the product's rules", func(t *testing.T) {
+		e := e.at(t)
 		if a := sw(e.tok["reader"], switchBody("left-pad", "", false)); a.Status != http.StatusForbidden {
 			t.Errorf("reader: %d %s, want 403", a.Status, a.Body)
 		}
@@ -159,6 +162,7 @@ func TestR_CUR_025_AChangeToOnlyAllowedKeepsTheStoredPackagesOnRequest(t *testin
 	}
 
 	t.Run("R-CUR-025 the summary names the stored packages the mode decides", func(t *testing.T) {
+		e := e.at(t)
 		a := summary(e.tok["repoadmin"])
 		if a.Status != http.StatusOK {
 			t.Fatalf("%d %s", a.Status, a.Body)
@@ -181,6 +185,7 @@ func TestR_CUR_025_AChangeToOnlyAllowedKeepsTheStoredPackagesOnRequest(t *testin
 		}
 	})
 	t.Run("R-CUR-025 a bound the offer would exceed answers 422 too_many_rules and writes nothing", func(t *testing.T) {
+		e := e.at(t)
 		e.st.Exec(`INSERT INTO remote_delivery_rules (id, repo_id, kind, name, effect)
 			SELECT gen_random_uuid(), r.id, 'package', 'filler-' || i, 'block' FROM repositories r, generate_series(1, 97) i WHERE r.key = 'npm-remote'`)
 		before := e.st.Number(`SELECT count(*) FROM remote_delivery_rules`)
@@ -194,6 +199,7 @@ func TestR_CUR_025_AChangeToOnlyAllowedKeepsTheStoredPackagesOnRequest(t *testin
 		e.st.Exec(`DELETE FROM remote_delivery_rules WHERE name LIKE 'filler-%'`)
 	})
 	t.Run("R-CUR-025 allow-stored writes three rules in one revision, and the mode then refuses none of the five", func(t *testing.T) {
+		e := e.at(t)
 		rev := e.st.Number(`SELECT delivery_rules_revision FROM repositories WHERE key = 'npm-remote'`)
 		created := events(e, "remote.rule.created")
 		a := e.st.Do(r, http.MethodPost, rulesPath(rulesRemote)+"/allow-stored", admin, nil)

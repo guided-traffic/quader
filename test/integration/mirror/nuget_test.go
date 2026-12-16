@@ -89,6 +89,7 @@ func TestR_REPO_051_NugetCatalogFeed(t *testing.T) {
 	full := r.traf.since(0)
 
 	t.Run("R-REPO-051 the full pass reads the catalog index and the three pages and stores the .nupkg files of Acme.A and Acme.B", func(t *testing.T) {
+		r := r.at(t)
 		c := stub.Counts()
 		if c.CatalogIndexes() != 1 || c.CatalogPages() != 3 || c.CatalogLeaves() != 0 {
 			t.Errorf("catalog requests: %d index, %d pages, %d leaves; want the index and the three pages, no leaf", c.CatalogIndexes(), c.CatalogPages(), c.CatalogLeaves())
@@ -125,6 +126,7 @@ func TestR_REPO_051_NugetCatalogFeed(t *testing.T) {
 	inc := r.traf.since(mark)
 
 	t.Run("R-REPO-051 the incremental pass reads only the new pages, stores acme.a.3.0.0.nupkg and refreshes the version list of Acme.B", func(t *testing.T) {
+		r := r.at(t)
 		c := stub.Counts()
 		if c.CatalogIndexes() != 1 || c.CatalogPages() != 2 || c.CatalogLeaves() != 0 {
 			t.Errorf("incremental catalog requests: %d index, %d pages, %d leaves; want the index and the two new pages", c.CatalogIndexes(), c.CatalogPages(), c.CatalogLeaves())
@@ -141,6 +143,7 @@ func TestR_REPO_051_NugetCatalogFeed(t *testing.T) {
 	})
 
 	t.Run("R-REPO-051 a mirrored version restores with the stub stopped: its nupkg and documents are served from the store", func(t *testing.T) {
+		r := r.at(t)
 		r.srv.Close()
 		for _, path := range []string{
 			"v3/flatcontainer/acme.a/index.json",
@@ -171,6 +174,7 @@ func TestR_REPO_051_NugetSearchListingIsTruncatedAndSaysSo(t *testing.T) {
 	r.waitPass(t0, "full", "complete", passWithin)
 
 	t.Run("R-REPO-051 the pass takes the listing, completes with discoveryComplete false and a note naming 1000 of 1500", func(t *testing.T) {
+		r := r.at(t)
 		st := r.summary()
 		if st["method"] != "listing" || st["discoveryComplete"] != false || st["discoveryNote"] != "listing truncated at 1000 of 1500" {
 			t.Errorf("summary %v", st)
@@ -184,6 +188,7 @@ func TestR_REPO_051_NugetSearchListingIsTruncatedAndSaysSo(t *testing.T) {
 	})
 
 	t.Run("R-REPO-056 the status shows the truncation", func(t *testing.T) {
+		r := r.at(t)
 		web := r.web("web")
 		a := r.api(web, http.MethodGet, "/api/v1/projects/it/repositories/"+repoKey+"/mirror", nil)
 		if a.Status != http.StatusOK {
@@ -205,6 +210,7 @@ func TestR_REPO_051_NugetExactIDsReadNoCatalogAndNoSearch(t *testing.T) {
 	r.waitPass(t0, "full", "complete", passWithin)
 
 	t.Run("R-REPO-051 the method names stores the exact IDs and sends no catalog and no search request", func(t *testing.T) {
+		r := r.at(t)
 		if st := r.summary(); st["method"] != "names" || st["packages"] != float64(2) {
 			t.Errorf("summary %v", st)
 		}

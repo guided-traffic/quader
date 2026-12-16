@@ -121,7 +121,7 @@ func TestR_CUR_006_TheRulesAndTheModeNarrowedAfterARestorePointAreReplayed(t *te
 	rst.exec(`INSERT INTO remote_delivery_rules (id, repo_id, kind, pattern, effect)
 		SELECT gen_random_uuid(), r.id, 'section', '@s' || i || '/*', 'allow' FROM repositories r, generate_series(1, 100) i WHERE r.key = 'npm-full'`)
 	revision := rst.number("SELECT delivery_rules_revision FROM repositories WHERE key = 'npm-remote'")
-	sum, _ := rst.replay(js, w.tw.at, rst.changes)
+	sum, _ := rst.replay(js, w.tw.copied, rst.changes)
 
 	if o := outcomes(sum)["repository.narrowed web/npm-remote"]; len(o) != 5 || slices.ContainsFunc(o, func(x journal.Outcome) bool { return x != journal.Applied }) {
 		t.Errorf("repository.narrowed web/npm-remote: %v, want five applied", o)
@@ -142,6 +142,7 @@ func TestR_CUR_006_TheRulesAndTheModeNarrowedAfterARestorePointAreReplayed(t *te
 		t.Error("the replay wrote an audit event")
 	}
 	t.Run("R-CUR-006 R-HA-054 a rule set at its bound takes no further block: the repository is disabled and the entry suspended", func(t *testing.T) {
+		rst := rst.at(t)
 		if o := outcomes(sum)["repository.narrowed web/npm-full"]; !slices.Equal(o, []journal.Outcome{journal.Suspended}) {
 			t.Errorf("repository.narrowed web/npm-full: %v, want suspended", o)
 		}
@@ -153,5 +154,5 @@ func TestR_CUR_006_TheRulesAndTheModeNarrowedAfterARestorePointAreReplayed(t *te
 		}
 	})
 	// The disabled npm-full is in effect too: a disabled repository delivers nothing.
-	secondPass(t, rst, js, w.tw.at, 6)
+	secondPass(t, rst, js, w.tw.copied, 6)
 }

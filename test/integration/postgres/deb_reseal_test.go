@@ -45,7 +45,7 @@ func ringWith(t *testing.T, active string, ids ...string) *secrets.KeyRing {
 func TestDebSigningKeysAreResealed(t *testing.T) {
 	st := getStack(t)
 	cfg, _, admin := migrated(t, st)
-	f := &m2Fixture{t: t, admin: admin}
+	f := newM2Fixture(t, admin)
 	db, err := postgres.Open(ctxT(t, 30*time.Second), cfg, "it-deb-reseal", meta.RoleWorker, quiet)
 	if err != nil {
 		t.Fatal(err)

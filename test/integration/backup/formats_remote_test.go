@@ -139,6 +139,7 @@ func TestR_BAK_008_EveryPurgerEmptiesTheRemoteCachesAndLeavesLocalRepositoriesAl
 	r := e.replica("web-1")
 	for _, row := range []purgerRow{e.npmPurger(), e.nugetPurger()} {
 		t.Run(row.format, func(t *testing.T) {
+			e := e.at(t)
 			local, serves := row.stored(t, r)
 			pkg := row.fill(t, r)
 			derived := row.derived()
@@ -168,6 +169,7 @@ func TestR_BAK_008_EveryPurgerEmptiesTheRemoteCachesAndLeavesLocalRepositoriesAl
 				t.Errorf("rev_seq of the cached package %d -> %d: it must grow (the removal went through the storage hook)", rev, got)
 			}
 			t.Run("R-BAK-008 the local repository and its tombstones are left alone", func(t *testing.T) {
+				e := e.at(t)
 				if e.revSeq(row.local, local) != localRev || e.allItems(row.local) != localItems {
 					t.Errorf("the local repository changed: rev_seq %d -> %d, items %d -> %d", localRev, e.revSeq(row.local, local), localItems, e.allItems(row.local))
 				}
@@ -177,6 +179,7 @@ func TestR_BAK_008_EveryPurgerEmptiesTheRemoteCachesAndLeavesLocalRepositoriesAl
 				serves(t)
 			})
 			t.Run("R-BAK-008 the purge is repeatable", func(t *testing.T) {
+				e := e.at(t)
 				e.purge(r, row.format)
 				if n := e.cacheEntries(row.remote); n != 0 {
 					t.Errorf("%d cache entries after the second purge", n)

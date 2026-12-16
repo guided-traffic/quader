@@ -255,6 +255,14 @@ type rig struct {
 	reader, admin string
 }
 
+// at is the rig as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *rig) at(t *testing.T) *rig {
+	c := *r
+	c.env = r.env.at(t)
+	c.t = t
+	return &c
+}
+
 func newRig(t *testing.T, o rigOptions) *rig {
 	t.Helper()
 	format := o.format

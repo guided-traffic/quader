@@ -59,7 +59,14 @@ type install struct {
 	coll  *blob.Collector
 	gc    config.StorageGC
 
-	pods atomic.Int32
+	pods *atomic.Int32
+}
+
+// at is the install as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (in *install) at(t *testing.T) *install {
+	c := *in
+	c.t = t
+	return &c
 }
 
 func runID() string {
@@ -82,7 +89,7 @@ func secretFile(t testing.TB, dir, name, v string) string {
 // destination starts empty.
 func newInstall(t *testing.T) *install {
 	t.Helper()
-	in := &install{t: t}
+	in := &install{pods: new(atomic.Int32), t: t}
 	var err error
 	in.dbName = "quader_bak_" + runID()
 	testenv.MigratedDatabase(t, in.dbName)

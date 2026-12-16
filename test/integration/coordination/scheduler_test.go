@@ -75,6 +75,7 @@ func TestScheduler(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 a slot is enqueued exactly once, also across a lease hand-over", func(t *testing.T) {
+		e := e.at(t)
 		waitFor(t, "the first slot", 10*time.Second, func() bool { return e.scalar(`SELECT count(*) FROM job WHERE task = 'it-minutely'`) >= 1 })
 		pid := holders()[0]
 		moved := time.Now()
@@ -100,6 +101,7 @@ func TestScheduler(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 retention deletes finished jobs but keeps the job of each task's latest slot", func(t *testing.T) {
+		e := e.at(t)
 		e.exec(`INSERT INTO job (id, kind, state, finished_at) VALUES ('00000000-0000-7000-8000-0000000000a1', 'it.tick', 'succeeded', now() - interval '2 hours')`)
 		e.exec(`INSERT INTO job (id, kind, state, finished_at, task, scheduled_for) VALUES ('00000000-0000-7000-8000-0000000000a2', 'it.tick', 'succeeded', now() - interval '2 hours', 'it-monthly', now() - interval '40 days')`)
 		waitFor(t, "retention", 10*time.Second, func() bool {
@@ -111,6 +113,7 @@ func TestScheduler(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 a slot refused by an exclusive key is offered again after the blocking job ended", func(t *testing.T) {
+		e := e.at(t)
 		// A running job holds the key that the task shares.
 		e.exec(`INSERT INTO job (id, kind, state, attempt, dedup_key, dedup_mode, locked_by, locked_until, started_at)
 		        VALUES ('00000000-0000-7000-8000-0000000000b1', 'it.tick', 'running', 1, 'it-shared-key', 'exclusive', gen_random_uuid(), now() + interval '1 hour', now())`)

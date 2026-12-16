@@ -71,6 +71,7 @@ func TestR_NPM_047_EveryOutcomeOfTheReplayTable(t *testing.T) {
 		{"an entry with a weak integrity is skipped", entry(func(m map[string]any) { m["integrity"] = "sha1-AAAA" }), journal.Skipped},
 	} {
 		t.Run("R-NPM-047 "+c.name, func(t *testing.T) {
+			e := e.at(t)
 			rev := e.revSeq(repoNPMLocal, name)
 			res := e.replay(audit.EventNPMUnpublish, c.e, at)
 			if res.Outcome != c.want {
@@ -84,6 +85,7 @@ func TestR_NPM_047_EveryOutcomeOfTheReplayTable(t *testing.T) {
 	}
 
 	t.Run("R-NPM-047 a hand-written entry for a live version with its correct integrity withholds it, and the actor is not trusted", func(t *testing.T) {
+		e := e.at(t)
 		res := e.replay(audit.EventNPMUnpublish, entry(func(m map[string]any) { m["integrity"] = real110; m["actorId"] = "not a uuid" }), at)
 		if res.Outcome != journal.Applied {
 			t.Fatalf("outcome %q", res.Outcome)
@@ -96,6 +98,7 @@ func TestR_NPM_047_EveryOutcomeOfTheReplayTable(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-047 a version tombstoned by a client's unpublish is already in effect, whatever the entry's integrity", func(t *testing.T) {
+		e := e.at(t)
 		res := e.replay(audit.EventNPMUnpublish, entry(func(m map[string]any) { m["integrity"] = integrity }), at)
 		if res.Outcome != journal.AlreadyInEffect {
 			t.Errorf("outcome %q", res.Outcome)
@@ -219,11 +222,13 @@ func TestR_NPM_047_ReinstateRefusesWhatItMustNotBringBack(t *testing.T) {
 	}
 
 	t.Run("R-NPM-047 R-NPM-008 a version the stored bytes of which differ from the tombstone is not brought back", func(t *testing.T) {
+		e := e.at(t)
 		e.st.Exec(`UPDATE npm_versions SET integrity = 'sha512-other' FROM package_versions pv WHERE pv.id = version_id AND pv.version = '1.1.0'`)
 		refuse(t, errs.Conflict, reinstate(repoNPMLocal, name, "1.1.0"), "journal", "1.1.0")
 		e.st.Exec(`UPDATE npm_versions SET integrity = $1 FROM package_versions pv WHERE pv.id = version_id AND pv.version = '1.1.0'`, ints["1.1.0"])
 	})
 	t.Run("R-NPM-047 a version whose withdrawal an administrator confirmed by deleting its items is gone for good", func(t *testing.T) {
+		e := e.at(t)
 		a := e.st.Do(r, "DELETE", "/files/"+project+"/"+repoNPMLocal+"/"+name+"/-/"+name+"-1.2.0.tgz", e.tokAdmin, nil)
 		if a.Status != 200 && a.Status != 204 {
 			t.Fatalf("delete the items: %d %s", a.Status, a.Body)
@@ -235,6 +240,7 @@ func TestR_NPM_047_ReinstateRefusesWhatItMustNotBringBack(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-047 a version a client unpublished is not withheld and is not reinstated", func(t *testing.T) {
+		e := e.at(t)
 		doc := e.npmGet(r, repoNPMLocal, name+"?write=true")
 		var d struct {
 			Rev string `json:"_rev"`
@@ -265,6 +271,7 @@ func TestR_NPM_047_ReinstateRefusesWhatItMustNotBringBack(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-047 the version that nothing contradicts is reinstated", func(t *testing.T) {
+		e := e.at(t)
 		if err := reinstate(repoNPMLocal, name, "1.3.0"); err != nil {
 			t.Fatal(err)
 		}

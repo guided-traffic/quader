@@ -50,6 +50,7 @@ func TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemb
 	sentence := "upstream/npmjs is a member of this virtual repository, but an administrator of Quader has not switched it on."
 
 	t.Run("R-REPO-071 a create lists upstream/npmjs with member_inactive and reads it back", func(t *testing.T) {
+		e := e.at(t)
 		a := e.do("POST", "/api/v1/projects/web/repositories", e.admin, map[string]any{
 			"key": "npm-new", "class": "virtual", "format": "npm", "virtual": map[string]any{"members": []string{"npm-local", "upstream/npmjs"}},
 		})
@@ -73,6 +74,7 @@ func TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemb
 	})
 
 	t.Run("R-REPO-071 another format, no such repository, the system repository and every other qualified name are invalid_member", func(t *testing.T) {
+		e := e.at(t)
 		a := e.do("POST", "/api/v1/projects/web/repositories", e.admin, map[string]any{
 			"key": "npm-bad", "class": "virtual", "format": "npm", "virtual": map[string]any{
 				"members": []string{"upstream/docker-hub", "upstream/nope", "upstream/" + wellknown.ScannerTrivyKey, "mobile/npm-local", "web/npm-local"},
@@ -90,6 +92,7 @@ func TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemb
 	})
 
 	t.Run("R-REPO-071 the member tables admit a repository of upstream and no other project's; a deploy target stays the own project's", func(t *testing.T) {
+		e := e.at(t)
 		e.st.RepositoryIn("web", "npm-guard", "virtual", "npm", `{}`)
 		guard, npmjs := e.id("web", "npm-guard"), e.id(wellknown.ProjectKey, "npmjs")
 		state := func(sql string, args ...any) string {
@@ -114,6 +117,7 @@ func TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemb
 	})
 
 	t.Run("R-REPO-072 a name only the placeholder would have had: 404 with the sentence, and the upstream is not asked", func(t *testing.T) {
+		e := e.at(t)
 		a := e.npm("npm-all", doc, e.ann)
 		if code, msg := virtNpmError(t, a); a.Status != 404 || code != "not_found" || msg != sentence {
 			t.Fatalf("%d %s %q", a.Status, code, msg)
@@ -135,6 +139,7 @@ func TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemb
 	})
 
 	t.Run("R-REPO-072 R-AUTHZ-041 row 7 a user flagged external is not told about an internal placeholder", func(t *testing.T) {
+		e := e.at(t)
 		a := e.npm("npm-all", doc, e.erin)
 		if _, msg := virtNpmError(t, a); a.Status != 404 || strings.Contains(msg, "upstream/npmjs") {
 			t.Fatalf("%d %q", a.Status, msg)
@@ -145,6 +150,7 @@ func TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemb
 	e.virtSwitchOn("npmjs")
 
 	t.Run("R-REPO-072 after the switch-on the same request resolves through the member, without a change to the virtual repository", func(t *testing.T) {
+		e := e.at(t)
 		took := testenv.WaitFor(t, "the virtual repository resolving through upstream/npmjs", 5*time.Second, func() bool {
 			return e.npm("npm-all", doc, e.ann).Status == 200
 		})
@@ -155,6 +161,7 @@ func TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemb
 	})
 
 	t.Run("R-AUTHZ-041 rows 1, 3, 5 and 8: CI tokens, with and without a scope that names npm-all, and a service account's token read the internal member by its level, a user flagged external does not", func(t *testing.T) {
+		e := e.at(t)
 		tarball := e.tarball()
 		inherited, scoped := e.virtCITokens()
 		for who, token := range map[string]string{
@@ -172,6 +179,7 @@ func TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemb
 	})
 
 	t.Run("R-REPO-071 R-REPO-061 a removed member of upstream is journaled by its ID and the restore replays its removal", func(t *testing.T) {
+		e := e.at(t)
 		before := time.Now().Add(-time.Second)
 		a := e.do("PATCH", "/api/v1/projects/web/repositories/npm-all", e.admin, []byte(`{"virtual":{"members":["npm-local"]}}`),
 			"Content-Type", "application/merge-patch+json", "If-Match", "*")
@@ -188,6 +196,7 @@ func TestR_REPO_071_R_REPO_072_ATeamResolvesThroughAPlaceholderAndThroughTheMemb
 	})
 
 	t.Run("R-REPO-071 a virtual repository moves with its member of upstream and reads it back there", func(t *testing.T) {
+		e := e.at(t)
 		a := e.do("PATCH", "/api/v1/projects/web/repositories/npm-new", e.admin, []byte(`{"virtual":{"members":["upstream/npmjs"]}}`),
 			"Content-Type", "application/merge-patch+json", "If-Match", "*")
 		if a.Status != 200 {

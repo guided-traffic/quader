@@ -41,6 +41,7 @@ func TestR_NUGET_033_EveryRowOfTheReplayTable(t *testing.T) {
 	}
 
 	t.Run("R-NUGET-033 published, absent without a tombstone: a reserved tombstone with the journaled SHA-512 (applied)", func(t *testing.T) {
+		e := e.at(t)
 		orig := nupkg(t, "Acme.Widgets", "3.0.0", "the original build")
 		rebuilt := nupkg(t, "Acme.Widgets", "3.0.0", "a rebuild")
 		res := e.published(widgets, "3.0.0", sha512hex(orig))
@@ -72,6 +73,7 @@ func TestR_NUGET_033_EveryRowOfTheReplayTable(t *testing.T) {
 		}
 	})
 	t.Run("R-NUGET-033 published, present: nothing (already in effect)", func(t *testing.T) {
+		e := e.at(t)
 		pkg := nupkg(t, "Acme.Widgets", "2.0.0", "two")
 		e.mustPushNuGet(r, pkg)
 		rev := e.revSeq(repoNuGet, widgets)
@@ -86,6 +88,7 @@ func TestR_NUGET_033_EveryRowOfTheReplayTable(t *testing.T) {
 		}
 	})
 	t.Run("R-NUGET-033 published, tombstoned: nothing (already in effect)", func(t *testing.T) {
+		e := e.at(t)
 		sum := sha512hex(nupkg(t, "Acme.Widgets", "1.9.0", "gone"))
 		e.st.Exec(`INSERT INTO nuget_tombstone (repository_id, lower_id, lower_version, sha512, deleted_at, deleted_by, kind)
 			VALUES ($1, $2, '1.9.0', decode($3, 'hex'), now(), $4::uuid, 'removed')`, e.repoID(repoNuGet), widgets, sum, system)
@@ -97,6 +100,7 @@ func TestR_NUGET_033_EveryRowOfTheReplayTable(t *testing.T) {
 		}
 	})
 	t.Run("R-NUGET-033 removed, present with the journaled SHA-512: nothing is deleted and the version is revived", func(t *testing.T) {
+		e := e.at(t)
 		pkg := nupkg(t, "Acme.Widgets", "2.5.0", "kept")
 		e.mustPushNuGet(r, pkg)
 		files, rev := e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = $1 AND i.path LIKE 'acme.widgets/2.5.0/%'`, repoNuGet), e.revSeq(repoNuGet, widgets)
@@ -116,6 +120,7 @@ func TestR_NUGET_033_EveryRowOfTheReplayTable(t *testing.T) {
 		}
 	})
 	t.Run("R-NUGET-033 removed, present with other bytes: nothing (subject unknown)", func(t *testing.T) {
+		e := e.at(t)
 		pkg := nupkg(t, "Acme.Widgets", "2.6.0", "stored")
 		e.mustPushNuGet(r, pkg)
 		res := e.deleted(widgets, "2.6.0", sha512hex(nupkg(t, "Acme.Widgets", "2.6.0", "another build")))
@@ -127,6 +132,7 @@ func TestR_NUGET_033_EveryRowOfTheReplayTable(t *testing.T) {
 		}
 	})
 	t.Run("R-NUGET-033 removed, absent with a reserved tombstone: the tombstone becomes removed (applied), the deleted bytes stay refused", func(t *testing.T) {
+		e := e.at(t)
 		orig := nupkg(t, "Acme.Widgets", "3.1.0", "published then deleted")
 		if res := e.published(widgets, "3.1.0", sha512hex(orig)); res.Outcome != journal.Applied {
 			t.Fatalf("published: %q", res.Outcome)
@@ -143,6 +149,7 @@ func TestR_NUGET_033_EveryRowOfTheReplayTable(t *testing.T) {
 		}
 	})
 	t.Run("R-NUGET-033 removed, absent without a tombstone: a removed tombstone with the journaled SHA-512 (applied)", func(t *testing.T) {
+		e := e.at(t)
 		orig := nupkg(t, "Acme.Widgets", "1.5.0", "deleted after the snapshot and lost with it")
 		res := e.deleted(widgets, "1.5.0", sha512hex(orig))
 		if res.Outcome != journal.Applied {
@@ -156,12 +163,14 @@ func TestR_NUGET_033_EveryRowOfTheReplayTable(t *testing.T) {
 		}
 	})
 	t.Run("R-NUGET-033 removed, absent with a removed tombstone: nothing (already in effect)", func(t *testing.T) {
+		e := e.at(t)
 		sum := sha512hex(nupkg(t, "Acme.Widgets", "1.5.0", "deleted after the snapshot and lost with it"))
 		if res := e.deleted(widgets, "1.5.0", sum); res.Outcome != journal.AlreadyInEffect {
 			t.Fatalf("outcome %q", res.Outcome)
 		}
 	})
 	t.Run("R-NUGET-033 any entry about a repository that is unknown, not NuGet, remote or virtual is subject unknown", func(t *testing.T) {
+		e := e.at(t)
 		sum := sha512hex([]byte("x"))
 		for _, id := range []int64{987654, e.repoID(repoNPMLocal), e.repoID(repoNuGetOrg), e.repoID(repoNPMAll)} {
 			for _, ev := range []string{audit.EventPackagePublished, audit.EventPackageDeleted} {
@@ -176,6 +185,7 @@ func TestR_NUGET_033_EveryRowOfTheReplayTable(t *testing.T) {
 		}
 	})
 	t.Run("R-NUGET-033 a second replay changes nothing", func(t *testing.T) {
+		e := e.at(t)
 		sum := sha512hex(nupkg(t, "Acme.Widgets", "4.0.0", "idempotent"))
 		if res := e.published(widgets, "4.0.0", sum); res.Outcome != journal.Applied {
 			t.Fatalf("first: %q", res.Outcome)
@@ -320,6 +330,7 @@ func TestR_NUGET_033_TwoAdditionsThatNameDifferentBytesLeaveTheNumberRefusedInEi
 		order(t, "5.1.0", g, f)
 	})
 	t.Run("the same bytes twice leave the number reserved for them", func(t *testing.T) {
+		e := e.at(t)
 		g, f := pair("5.2.0")
 		if res := e.published(widgets, "5.2.0", sha512hex(g)); res.Outcome != journal.Applied {
 			t.Fatalf("first: %q", res.Outcome)
@@ -335,6 +346,7 @@ func TestR_NUGET_033_TwoAdditionsThatNameDifferentBytesLeaveTheNumberRefusedInEi
 		}
 	})
 	t.Run("a reservation in the restored database", func(t *testing.T) {
+		e := e.at(t)
 		a, b := pair("5.3.0")
 		e.st.Exec(`INSERT INTO nuget_tombstone (repository_id, lower_id, lower_version, sha512, deleted_at, deleted_by, kind)
 			VALUES ($1, $2, '5.3.0', decode($3, 'hex'), now(), $4::uuid, 'reserved')`, e.repoID(repoNuGet), widgets, sha512hex(a), system)
@@ -352,6 +364,7 @@ func TestR_NUGET_033_TwoAdditionsThatNameDifferentBytesLeaveTheNumberRefusedInEi
 		refused(t, "5.3.0", a)
 	})
 	t.Run("a removal that names other bytes than the reservation warns", func(t *testing.T) {
+		e := e.at(t)
 		a, b := pair("5.5.0")
 		if res := e.published(widgets, "5.5.0", sha512hex(a)); res.Outcome != journal.Applied || res.Note != "" {
 			t.Fatalf("published: %q note %q", res.Outcome, res.Note)
@@ -370,6 +383,7 @@ func TestR_NUGET_033_TwoAdditionsThatNameDifferentBytesLeaveTheNumberRefusedInEi
 		}
 	})
 	t.Run("a removal in the restored database stays", func(t *testing.T) {
+		e := e.at(t)
 		a, b := pair("5.4.0")
 		e.st.Exec(`INSERT INTO nuget_tombstone (repository_id, lower_id, lower_version, sha512, deleted_at, deleted_by, kind)
 			VALUES ($1, $2, '5.4.0', decode($3, 'hex'), now(), $4::uuid, 'removed')`, e.repoID(repoNuGet), widgets, sha512hex(a), system)

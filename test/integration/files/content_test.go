@@ -17,6 +17,8 @@ func TestContentRoutes(t *testing.T) {
 	session := []string{sessionMarker, "1"}
 
 	t.Run("R-API-025 an upload through the content route is the file /files/ serves, on another replica too", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
 		res := a.do("ci", "PUT", content+"ui/a%20b.txt", strings.NewReader("hello"), session...)
 		if res.status != 201 {
 			t.Fatalf("upload: %d %s", res.status, res.body)
@@ -48,6 +50,7 @@ func TestContentRoutes(t *testing.T) {
 	})
 
 	t.Run("R-API-025 a token is answered like an unknown path, and so is a request without a credential", func(t *testing.T) {
+		a := a.at(t)
 		for _, method := range []string{"GET", "HEAD"} {
 			if res := a.do("ci", method, content+"ui/a%20b.txt", nil); res.status != 404 {
 				t.Errorf("%s with a token: %d %s", method, res.status, res.body)
@@ -65,6 +68,7 @@ func TestContentRoutes(t *testing.T) {
 	})
 
 	t.Run("R-API-025 R-AUTHZ-016 a caller without read gets the answer /files/ gives", func(t *testing.T) {
+		a := a.at(t)
 		viaFiles := a.get("nobody", "/files/it/generic-local/ui/a%20b.txt")
 		viaContent := a.do("nobody", "GET", content+"ui/a%20b.txt", nil, session...)
 		if viaContent.status != viaFiles.status || viaContent.status < 400 || strings.Contains(viaContent.text(), "hello") {
@@ -77,6 +81,7 @@ func TestContentRoutes(t *testing.T) {
 	})
 
 	t.Run("R-API-025 R-AUTHZ-016 a reader may not deploy through the content route either", func(t *testing.T) {
+		a := a.at(t)
 		viaFiles := a.put("reader", "/files/it/generic-local/ui/denied.txt", "x")
 		viaContent := a.do("reader", "PUT", content+"ui/denied.txt", strings.NewReader("x"), session...)
 		if viaContent.status != viaFiles.status || viaContent.status < 400 {
@@ -88,6 +93,7 @@ func TestContentRoutes(t *testing.T) {
 	})
 
 	t.Run("R-API-025 an upload above ui.deploy.max_upload_bytes answers 413 and stores nothing", func(t *testing.T) {
+		a := a.at(t)
 		big := strings.Repeat("x", contentLimit+1)
 		res := a.do("ci", "PUT", content+"ui/big.bin", strings.NewReader(big), session...)
 		if res.status != 413 {
@@ -107,6 +113,7 @@ func TestContentRoutes(t *testing.T) {
 	})
 
 	t.Run("R-API-025 the item description of a file carries contentUrl next to downloadUrl", func(t *testing.T) {
+		a := a.at(t)
 		res := a.do("reader", "GET", "/api/v1/projects/it/repositories/generic-local/items?path=ui%2Fa%20b.txt", nil)
 		if res.status != 200 {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -119,6 +126,7 @@ func TestContentRoutes(t *testing.T) {
 
 	// The last case: it disables the repository.
 	t.Run("R-REPO-004 R-API-025 on a disabled repository the content route answers what /files/ answers", func(t *testing.T) {
+		a := a.at(t)
 		g := a.get("admin", "/api/v1/projects/it/repositories/generic-local")
 		if res := a.do("admin", "PATCH", "/api/v1/projects/it/repositories/generic-local", strings.NewReader(`{"disabled":true}`),
 			"Content-Type", "application/merge-patch+json", "If-Match", g.hdr("ETag")); res.status != 200 {

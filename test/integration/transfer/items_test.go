@@ -52,6 +52,7 @@ func TestR_AUTHZ_016_HiddenExistence(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-016 the items operations hide in the same way", func(t *testing.T) {
+		a := a.at(t)
 		hidden := a.get("nobody", "/api/v1/projects/it/repositories/private/items?path=x.txt")
 		gone := a.get("nobody", "/api/v1/projects/it/repositories/private/items?path=nothing.txt")
 		missingRepo := a.get("nobody", "/api/v1/projects/it/repositories/no-such-repository/items?path=x.txt")
@@ -70,6 +71,7 @@ func TestR_AUTHZ_016_HiddenExistence(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-016 an existing file the caller can read and a missing one in the same repository are told apart only by the caller who can read", func(t *testing.T) {
+		a := a.at(t)
 		if res := a.get("reader", secret); res.status != 200 {
 			t.Fatalf("%d", res.status)
 		}
@@ -78,12 +80,14 @@ func TestR_AUTHZ_016_HiddenExistence(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-016 a refused write is 403 whether or not the target exists", func(t *testing.T) {
+		a := a.at(t)
 		for _, p := range []string{"/files/it/private/x.txt", "/files/it/private/new.txt", "/files/it/no-such-repository/new.txt"} {
 			problemOf(t, a.put("nobody", p, "y"), 403, "forbidden")
 			problemOf(t, a.do("nobody", "DELETE", p, nil), 403, "forbidden")
 		}
 	})
 	t.Run("R-AUTHZ-016 an anonymous caller is answered 401 for reads and writes alike while nothing is public", func(t *testing.T) {
+		a := a.at(t)
 		problemOf(t, a.get("", "/files/it/private/x.txt"), 401, "unauthenticated")
 		problemOf(t, a.get("", "/files/it/private/nothing.txt"), 401, "unauthenticated")
 		problemOf(t, a.put("", "/files/it/private/x.txt", "y"), 401, "unauthenticated")
@@ -93,6 +97,9 @@ func TestR_AUTHZ_016_HiddenExistence(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-016 an anonymous read is allowed only where the artifacts are public", func(t *testing.T) {
+		te := te.at(t)
+		a := a.at(t)
+		b := b.at(t)
 		defer te.makePublic("private")()
 		if res := a.get("", "/files/it/private/x.txt"); res.status != 200 || res.hdr("Cache-Control") != "no-cache" {
 			t.Fatalf("%d %v", res.status, res.header)
@@ -106,6 +113,8 @@ func TestR_AUTHZ_016_HiddenExistence(t *testing.T) {
 		}
 	})
 	t.Run("R-GENERIC-018 an anonymous caller of a public unlisted repository fetches a file by its path, and every other path answers as in a repository that holds nothing", func(t *testing.T) {
+		a := a.at(t)
+		te := te.at(t)
 		// Two unlisted repositories with keys of one length, so that the answers differ only in the path they echo.
 		a.createRepository("hidden", map[string]any{"unlisted": true})
 		a.createRepository("hollow", map[string]any{"unlisted": true})
@@ -184,6 +193,7 @@ func TestR_STOR_017_ListingsFilterWhatTheCallerMayRead(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-017 the root lists the folders the caller may enter, and a folder it may not read is a 404", func(t *testing.T) {
+		a := a.at(t)
 		if got := paths("scoped", ""); fmt.Sprint(got) != "[releases]" {
 			t.Errorf("scoped root = %v", got)
 		}
@@ -198,12 +208,14 @@ func TestR_STOR_017_ListingsFilterWhatTheCallerMayRead(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-017 the directory index of /files/ filters in the same way", func(t *testing.T) {
+		a := a.at(t)
 		res := a.get("scoped", "/files/it/generic-local/releases/")
 		if res.status != 200 || strings.Contains(res.text(), "secret") || !strings.Contains(res.text(), `"path":"1.0"`) {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
 	})
 	t.Run("R-STOR-017 maxDepth bounds a recursive listing; a cursor walk with limit=1 returns every entry once", func(t *testing.T) {
+		a := a.at(t)
 		if got := paths("maint", "recursive=true&folders=false&maxDepth=1"); fmt.Sprint(got) != "[top.txt]" {
 			t.Errorf("maxDepth=1: %v", got)
 		}
@@ -232,6 +244,7 @@ func TestR_STOR_017_ListingsFilterWhatTheCallerMayRead(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-017 files=false lists a level's folders alone, also recursively and filtered by read, and refuses folders=false beside it", func(t *testing.T) {
+		a := a.at(t)
 		if got := paths("maint", "files=false"); fmt.Sprint(got) != "[releases tmp]" {
 			t.Errorf("root folders = %v", got)
 		}
@@ -246,6 +259,7 @@ func TestR_STOR_017_ListingsFilterWhatTheCallerMayRead(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-017 a filtered listing pages through the entries the caller cannot read without ending early", func(t *testing.T) {
+		b := b.at(t)
 		var walked []string
 		url := "recursive=true&folders=false&limit=1"
 		for range 20 {
@@ -269,6 +283,7 @@ func TestR_STOR_017_ListingsFilterWhatTheCallerMayRead(t *testing.T) {
 		}
 	})
 	t.Run("R-API-010 a cursor of another listing is refused", func(t *testing.T) {
+		a := a.at(t)
 		m := a.get("maint", "/api/v1/projects/it/repositories/generic-local/children?recursive=true&limit=1").json(t)
 		cursor, _ := m["nextCursor"].(string)
 		problemOf(t, a.get("maint", "/api/v1/projects/it/repositories/generic-local/children?recursive=false&limit=1&cursor="+cursor), 400, "invalid_cursor")
@@ -283,6 +298,9 @@ func TestR_GENERIC_006_DeleteAndItems(t *testing.T) {
 	base := "/files/it/generic-local/"
 
 	t.Run("R-GENERIC-006 R-STOR-018 DELETE answers 204 and the next GET answers 404; the item information says package null", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
+		te := te.at(t)
 		if res := a.put("ci", base+"tools/widget.bin", "w"); res.status != 201 {
 			t.Fatal(res.status)
 		}
@@ -309,6 +327,8 @@ func TestR_GENERIC_006_DeleteAndItems(t *testing.T) {
 	})
 
 	t.Run("R-GENERIC-006 R-STOR-018 deleting a folder with one file the caller may not delete answers 403 and removes nothing", func(t *testing.T) {
+		a := a.at(t)
+		te := te.at(t)
 		for _, p := range []string{"mix/keep/a.bin", "mix/keep/b.bin", "mix/other/c.bin"} {
 			if res := a.put("maint", base+p, p); res.status != 201 {
 				t.Fatal(res.status)
@@ -339,6 +359,8 @@ func TestR_GENERIC_006_DeleteAndItems(t *testing.T) {
 	})
 
 	t.Run("R-STOR-018 the management API deletes too, and the root cannot be deleted", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
 		if res := a.put("maint", base+"api/x.bin", "x"); res.status != 201 {
 			t.Fatal(res.status)
 		}
@@ -405,6 +427,9 @@ func TestR_GENERIC_007_Patterns(t *testing.T) {
 	te.exec("DELETE FROM items WHERE path = 'tmp/probe.bin' OR path = 'tmp'") // stored by a probe before the patterns arrived
 
 	t.Run("R-GENERIC-007 a deploy outside the include patterns or inside an exclude pattern answers 403 not_admitted for every caller", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
+		te := te.at(t)
 		for _, user := range []string{"maint", "admin"} {
 			problemOf(t, a.put(user, base+"tmp/x.bin", "x"), 403, "not_admitted")
 			problemOf(t, b.put(user, base+"releases/1.0/x.pdb", "x"), 403, "not_admitted")
@@ -417,6 +442,9 @@ func TestR_GENERIC_007_Patterns(t *testing.T) {
 		}
 	})
 	t.Run("R-GENERIC-007 after a change of the patterns, GET answers 404 while the management API still returns the item", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
+		te := te.at(t)
 		patch(`{"includePatterns":["other/**"]}`)
 		waitFor(t, "the new patterns on both replicas", 10*time.Second, func() bool {
 			return a.get("reader", base+"releases/1.0/x.bin").status == 404 && b.get("reader", base+"releases/1.0/x.bin").status == 404
@@ -443,6 +471,8 @@ func TestR_GENERIC_007_Patterns(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-004 a disabled repository takes no part in download or deploy and the management API still works", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
 		patch(`{"includePatterns":[],"excludePatterns":[]}`)
 		if res := a.put("maint", base+"d/x.bin", "x"); res.status != 201 {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -475,6 +505,8 @@ func TestR_STOR_015_StatisticsActivityAndAudit(t *testing.T) {
 	}
 
 	t.Run("R-STOR-015 downloads are counted in memory and flushed; HEAD, 304, a range past byte 0 and ?stats=false do not count", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
 		for range 3 {
 			a.get("reader", p)
 		}
@@ -510,6 +542,8 @@ func TestR_STOR_015_StatisticsActivityAndAudit(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-012 last_activity_at is written by the flush, at most once per interval, and the list shows it", func(t *testing.T) {
+		te := te.at(t)
+		a := a.at(t)
 		waitFor(t, "last_activity_at", 5*time.Second, func() bool {
 			return te.number("SELECT count(*) FROM repositories WHERE key = 'generic-local' AND last_activity_at IS NOT NULL") == 1
 		})
@@ -522,6 +556,7 @@ func TestR_STOR_015_StatisticsActivityAndAudit(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-015 artifact.deployed is transactional, artifact.downloaded is recorded with audit.record_downloads", func(t *testing.T) {
+		a := a.at(t)
 		if ev := a.rec.ofType("artifact.deployed"); len(ev) == 0 || ev[len(ev)-1].Repository != "it/generic-local" || ev[len(ev)-1].Actor.Name != "ci" {
 			t.Errorf("artifact.deployed = %+v", ev)
 		}
@@ -533,6 +568,7 @@ func TestR_STOR_015_StatisticsActivityAndAudit(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-029 a refused write is audited as authz.denied", func(t *testing.T) {
+		a := a.at(t)
 		a.put("reader", "/files/it/generic-local/nope", "x")
 		waitFor(t, "the denial event", 5*time.Second, func() bool { return len(a.rec.ofType("authz.denied")) > 0 })
 	})

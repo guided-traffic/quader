@@ -68,6 +68,7 @@ func TestSnapshotAcrossReplicas(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-011 R-API-052 R-REPO-049 a repository created on replica A is usable on another replica at once, without Valkey", func(t *testing.T) {
+		e := e.at(t)
 		// C has never heard of the key, and its own poll comes 15 s after its start, far later than this test runs: a lookup
 		// that finds the repository found the row in PostgreSQL and polled the change log itself. That is the proof that it
 		// did not wait for a poll, without a wall-clock bound that a loaded runner decides (F-115).

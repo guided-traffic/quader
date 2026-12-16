@@ -73,6 +73,7 @@ func TestClaimLoopWatchdog(t *testing.T) {
 	e.exec(`INSERT INTO job (id, kind) VALUES ('00000000-0000-7000-8000-00000000c1a1', 'it.wd')`)
 
 	t.Run("R-ARCH-016 a claim held past the watchdog bound ends with a deadline error and the loop keeps recording progress", func(t *testing.T) {
+		e := e.at(t)
 		loop := wd.loop("jobs.claim")
 		if loop == nil {
 			t.Fatal("the claim loop is not watched as jobs.claim")
@@ -103,6 +104,7 @@ func TestClaimLoopWatchdog(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-016 once the statement is fast again the job is claimed", func(t *testing.T) {
+		e := e.at(t)
 		e.exec(`DROP TRIGGER slow_claim ON quader.job`)
 		waitFor(t, "the job to succeed", 15*time.Second, func() bool {
 			return e.scalar(`SELECT count(*) FROM job WHERE id = '00000000-0000-7000-8000-00000000c1a1' AND state = 'succeeded'`) == 1

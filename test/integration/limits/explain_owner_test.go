@@ -44,6 +44,7 @@ func TestR_LIM_035_AnOwnersExplanationTellsNoRoleOfAnotherUser(t *testing.T) {
 		}
 	})
 	t.Run("R-LIM-035 an Owner explains a user its project's usage shows", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.st.Do(e.r, "GET", e.filePath, e.reader, nil); a.Status != 200 {
 			t.Fatalf("the reader's download: %d", a.Status)
 		}

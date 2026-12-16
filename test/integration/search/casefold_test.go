@@ -44,11 +44,13 @@ func TestR_HA_013_ASearchFindsALetterOutsideASCIIInEitherCase(t *testing.T) {
 
 	for _, q := range []string{"ölmann", "ÖLMANN"} {
 		t.Run("R-API-064 the package Ölmann.Werkzeuge is the first suggestion for "+q, func(t *testing.T) {
+			f := f.at(t)
 			if got := f.suggest(f.tokAda, q, "&kind=package").pkgs(); len(got) == 0 || got[0] != "Ölmann.Werkzeuge@web/npm-public" {
 				t.Fatalf("packages %v", got)
 			}
 		})
 		t.Run("R-API-029 the package list finds Ölmann.Werkzeuge by q="+q+", first by relevance", func(t *testing.T) {
+			f := f.at(t)
 			a := f.st.Do(f.r, "GET", "/api/v1/packages?sort=relevance&q="+url.QueryEscape(q), f.tokAda, nil)
 			var list struct {
 				Items []struct{ Name string } `json:"items"`
@@ -58,6 +60,7 @@ func TestR_HA_013_ASearchFindsALetterOutsideASCIIInEitherCase(t *testing.T) {
 			}
 		})
 		t.Run("R-API-062 the person Hans Ölmann is suggested for "+q, func(t *testing.T) {
+			f := f.at(t)
 			var names []string
 			if s := f.suggest(f.tokAda, q, "&kind=user"); s.Users != nil {
 				for _, u := range s.Users.Items {
@@ -118,6 +121,7 @@ func TestR_HA_013_NoIndexOrStoredColumnFoldsCase(t *testing.T) {
 		textfold.WordText("Prüft die Werkzeuge von Hans Ölmann"))
 	for _, q := range []string{"ölmann", "ÖLMANN", "Ölm prüft"} {
 		t.Run("R-ANS-036 the documentation's full text finds Ölmann by "+q, func(t *testing.T) {
+			st := st.For(t)
 			if n := st.Number(`SELECT count(*) FROM ansible_doc_entries WHERE search @@ prefix_tsquery($1)`, textfold.PrefixQuery(q)); n != 1 {
 				t.Fatalf("%d entries for %s", n, textfold.PrefixQuery(q))
 			}

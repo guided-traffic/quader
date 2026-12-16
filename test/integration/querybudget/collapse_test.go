@@ -35,6 +35,7 @@ func TestR_ARCH_027_ConcurrentColdRequestsThroughAVirtualRepositoryAreAllServed(
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			e := e.at(t)
 			before := c.upstream()
 			var wg sync.WaitGroup
 			type res struct {

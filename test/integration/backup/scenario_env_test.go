@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -127,7 +128,7 @@ func installOnStack(t *testing.T, s *testenv.Stack) *install {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := &install{t: t, dbName: s.Database(), dbCfg: cfg.Database, s3cfg: firstS3(cfg.Storage), obj: client, client: client, prefix: firstS3(cfg.Storage).Prefix}
+	in := &install{pods: new(atomic.Int32), t: t, dbName: s.Database(), dbCfg: cfg.Database, s3cfg: firstS3(cfg.Storage), obj: client, client: client, prefix: firstS3(cfg.Storage).Prefix}
 	in.dbCfg.Preflight.AllowSuperuser = true
 	return in
 }

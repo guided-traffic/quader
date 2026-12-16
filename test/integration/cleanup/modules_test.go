@@ -29,6 +29,7 @@ func (e *env) mavenTree(t *testing.T) {
 	const latest = "/api/v1/projects/it/repositories/tree/generic/latest-version?module="
 
 	t.Run("the latest version of a module, by Maven's order, to a reader", func(t *testing.T) {
+		e := e.at(t)
 		got := e.must(e.do("GET", latest+"org.acme:app", e.tokRead, nil), 200)
 		if got["version"] != "1.10" || got["folder"] != "org/acme/app/1.10" || got["module"] != "org.acme:app" {
 			t.Fatalf("%v", got)
@@ -45,6 +46,7 @@ func (e *env) mavenTree(t *testing.T) {
 	})
 
 	t.Run("keep the newest two versions removes the older versions' files", func(t *testing.T) {
+		e := e.at(t)
 		// A one-time rule without runAt runs at its creation.
 		e.must(e.do("POST", "/api/v1/projects/it/repositories/tree/cleanup-rules", e.tokMaint, map[string]any{
 			"key": "newest-two", "lifetime": "once", "action": "delete", "spec": map[string]any{"conditions": map[string]any{"keepNewest": 2}},
@@ -64,6 +66,7 @@ func (e *env) mavenTree(t *testing.T) {
 	})
 
 	t.Run("a remote has no module layout", func(t *testing.T) {
+		e := e.at(t)
 		a := e.do("POST", "/api/v1/projects/it/repositories", e.tokA, map[string]any{
 			"key": "gh", "class": "remote", "format": "generic", "remote": map[string]any{"url": "https://github.com/"},
 			"generic": map[string]any{"moduleLayout": "maven"},

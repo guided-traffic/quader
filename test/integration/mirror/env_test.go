@@ -185,6 +185,14 @@ type env struct {
 	repoN int64
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // fastJobs makes the job framework quick: short leases, a quick reaper and polling.
 var fastJobs = []string{
 	"QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_JOBS_LEASE_DURATION=3s", "QUADER_JOBS_HEARTBEAT_INTERVAL=1s", "QUADER_JOBS_SCHEDULE_TICK=1s",

@@ -30,6 +30,7 @@ func TestR_REPO_012_ListPagesEveryKeyOnceInByteOrder(t *testing.T) {
 	slices.Sort(want) // byte order: web-a web-b web-c web.d weba webc
 
 	t.Run("R-REPO-012 the project and repository key columns are COLLATE C", func(t *testing.T) {
+		e := e.at(t)
 		if n := e.scalar(`SELECT count(*) FROM information_schema.columns WHERE table_schema = 'quader'
 		                     AND table_name IN ('project', 'repositories') AND column_name = 'key' AND collation_name = 'C'`); n != 2 {
 			t.Fatalf("key columns with collation C = %d, want 2", n)

@@ -38,6 +38,14 @@ type source struct {
 	m      *format.Manifest
 }
 
+// at is the source as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (s *source) at(t *testing.T) *source {
+	c := *s
+	c.t = t
+	c.stack = s.stack.For(t)
+	return &c
+}
+
 func newSource(t *testing.T, files int) *source {
 	t.Helper()
 	src := testenv.NewStack(t, testenv.StackOptions{Name: "bksrc"})
@@ -70,6 +78,15 @@ type destination struct {
 	src     *source
 	environ []string
 	cfg     *config.Config
+}
+
+// at is the destination as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (d *destination) at(t *testing.T) *destination {
+	c := *d
+	c.t = t
+	c.stack = d.stack.For(t)
+	c.src = d.src.at(t)
+	return &c
 }
 
 func (s *source) destination(env ...string) *destination {

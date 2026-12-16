@@ -100,6 +100,7 @@ func TestR_BAK_008_RestoreWithoutRemoteCaches(t *testing.T) {
 	}
 
 	t.Run("R-BAK-008 the caches of npm and NuGet are emptied", func(t *testing.T) {
+		s := s.For(t)
 		for _, repo := range []string{repoNPMRemote, repoNuGetOrg} {
 			if n := count(repo); n != 0 {
 				t.Errorf("%s: %d cached items left", repo, n)
@@ -116,6 +117,7 @@ func TestR_BAK_008_RestoreWithoutRemoteCaches(t *testing.T) {
 		}
 	})
 	t.Run("R-BAK-008 local repositories are untouched and rev_seq grew by the fix-up only", func(t *testing.T) {
+		s := s.For(t)
 		if got := count(repoNPMLocal) + count(repoNuGet); got != localItems {
 			t.Errorf("local items %d -> %d", localItems, got)
 		}
@@ -141,6 +143,7 @@ func TestR_BAK_008_RestoreWithoutRemoteCaches(t *testing.T) {
 		}
 	})
 	t.Run("R-BAK-008 blob rows no one references are gone, every remaining live row has its object", func(t *testing.T) {
+		s := s.For(t)
 		if n := s.Number(`SELECT count(*) FROM blobs b WHERE NOT EXISTS (SELECT 1 FROM items i WHERE i.blob_sha256 = b.sha256)`); n != 0 {
 			// Rows referenced by another table of a format are possible; the restore verified their objects in step 8.
 			t.Logf("%d blob rows are not referenced by an item", n)

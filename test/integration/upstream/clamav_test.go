@@ -27,6 +27,7 @@ func TestR_REPO_075_TheSwitchOfClamAVDefinitionUpdates(t *testing.T) {
 	}
 
 	t.Run("R-REPO-075 the clients are off and the level is private and fixed", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(f.admin, "GET", items+"/clamav", nil)
 		wantStatus(t, r, 200, "")
 		if clients(r)["enabled"] != false || r.JSON(t)["visibility"] != "private" || fmt.Sprint(r.JSON(t)["fixed"]) != "[state visibility address account]" {
@@ -35,11 +36,13 @@ func TestR_REPO_075_TheSwitchOfClamAVDefinitionUpdates(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "PUT", items+"/clamav/visibility", map[string]any{"level": "internal"}), 409, "managed_by_product")
 	})
 	t.Run("R-API-083 only clamav has the switch", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "PUT", items+"/scanner-trivy/clients", map[string]any{"enabled": true}), 409, "managed_by_product")
 		wantStatus(t, f.do(f.admin, "PUT", items+"/npmjs/clients", map[string]any{"enabled": true}), 409, "managed_by_product")
 		wantStatus(t, f.do(f.auditor, "PUT", items+"/clamav/clients", map[string]any{"enabled": true}), 403, "")
 	})
 	t.Run("R-REPO-075 switching on opens the repository at public, and the level is then the administrator's", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(f.admin, "PUT", items+"/clamav/clients", map[string]any{"enabled": true})
 		wantStatus(t, r, 200, "")
 		if clients(r)["enabled"] != true || r.JSON(t)["visibility"] != "public" || fmt.Sprint(r.JSON(t)["fixed"]) != "[state address account]" {
@@ -60,6 +63,7 @@ func TestR_REPO_075_TheSwitchOfClamAVDefinitionUpdates(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-075 switching off closes it, sets the level back to private and journals the narrowing", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(f.admin, "PUT", items+"/clamav/clients", map[string]any{"enabled": false})
 		wantStatus(t, r, 200, "")
 		if clients(r)["enabled"] != false || r.JSON(t)["visibility"] != "private" {
@@ -75,6 +79,7 @@ func TestR_REPO_075_TheSwitchOfClamAVDefinitionUpdates(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-075 without a public level the switch-on lands at internal with a warning", func(t *testing.T) {
+		f := f.at(t)
 		closed := f.e.NewReplica("web-closed", stack.Options{NoPublic: true, Validator: apitest.New(t, v1.EmbeddedYAML())})
 		r := closed.Do(f.admin.Name, "PUT", items+"/clamav/clients", map[string]any{"enabled": true})
 		wantStatus(t, r, 200, "")
@@ -84,6 +89,7 @@ func TestR_REPO_075_TheSwitchOfClamAVDefinitionUpdates(t *testing.T) {
 		}
 	})
 	t.Run("R-CLAMAV-001 no repository of the format clamav is created", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(f.admin, "POST", "/api/v1/projects/web/repositories", map[string]any{"key": "defs", "class": "local", "format": "clamav"})
 		wantStatus(t, r, 422, "format_system_only")
 		if !hasField(t, r, "/format", "format_system_only") {

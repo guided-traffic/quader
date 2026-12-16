@@ -36,6 +36,13 @@ type env struct {
 	readerPrincipl string
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.st = e.st.For(t)
+	return &c
+}
+
 // newEnv starts one replica with Valkey, a generic local repository with one file, an administrator and a reader. The flush
 // intervals are short so the counters and the usage store follow within a second.
 func newEnv(t *testing.T) *env { return newEnvWith(t, envOptions{valkey: true}) }
@@ -197,6 +204,7 @@ func TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses(t *testing.T) {
 	e.setMode(t, "enforce")
 	e.awaitIndex(t)
 	t.Run("R-API-016 in enforce package_write refuses the writes beyond its burst", func(t *testing.T) {
+		e := e.at(t)
 		cluster := e.st.ExpectClusterLimiter(t, "api_package_write")
 		var last testenv.Answer
 		for i := range 4 {
@@ -223,6 +231,7 @@ func TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses(t *testing.T) {
 	}
 	limits()
 	t.Run("R-LIM-021 the problem names the figure", func(t *testing.T) {
+		e := e.at(t)
 		time.Sleep(2500 * time.Millisecond) // two burst windows: the admitted requests of the last one weigh on the next (R-ARCH-034)
 		a := e.st.Do(e.r, "GET", e.filePath, e.reader, nil)
 		if a.Status != 429 || a.Code(t) != "download_limit_reached" || a.JSON(t)["figure"] != "cachedBytesPerHour" {
@@ -237,6 +246,7 @@ func TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses(t *testing.T) {
 		}
 	})
 	t.Run("R-LIM-012 an administrator is unlimited", func(t *testing.T) {
+		e := e.at(t)
 		for i := range 6 {
 			if a := e.st.Do(e.r, "GET", e.filePath, e.admin, nil); a.Status != 200 {
 				t.Fatalf("administrator, request %d: %d", i, a.Status)

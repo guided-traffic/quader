@@ -31,6 +31,7 @@ func TestR_ARCH_009_ItemStoreCommitsCompanionsInOneTransaction(t *testing.T) {
 	}
 
 	t.Run("R-ARCH-009 a lead and its companions commit with one hook per file, the lead first, and one audit row each", func(t *testing.T) {
+		e := e.at(t)
 		f.log.take()
 		before := len(f.r.rec.ofType(audit.EventArtifactDeployed))
 		hooks := len(f.hooks.events())
@@ -73,6 +74,7 @@ func TestR_ARCH_009_ItemStoreCommitsCompanionsInOneTransaction(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-009 a failure after the first file leaves nothing stored", func(t *testing.T) {
+		e := e.at(t)
 		f.log.take()
 		before := len(f.r.rec.ofType(audit.EventArtifactDeployed))
 		f.hooks.failPath = "fresh/2.0/pkg.meta"
@@ -96,6 +98,7 @@ func TestR_ARCH_009_ItemStoreCommitsCompanionsInOneTransaction(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-009 a companion path that holds other content is refused, and the lead is not written", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := f.commit(t, "taken/x.meta", "other", nil); err != nil {
 			t.Fatal(err)
 		}
@@ -112,6 +115,7 @@ func TestR_ARCH_009_ItemStoreCommitsCompanionsInOneTransaction(t *testing.T) {
 	})
 
 	t.Run("R-STOR-007 an identical lead writes no companion and no hook runs", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := f.commit(t, "same/y.bin", "lead four", nil); err != nil {
 			t.Fatal(err)
 		}
@@ -128,6 +132,7 @@ func TestR_ARCH_009_ItemStoreCommitsCompanionsInOneTransaction(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-009 two files of one commit cannot take one path", func(t *testing.T) {
+		e := e.at(t)
 		_, err := f.commit(t, "dup/z.bin", "lead five", func(s *items.CommitSpec) {
 			s.Companions = []items.Companion{companion(t, "dup/z.bin", "again", false)}
 		})

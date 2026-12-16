@@ -54,6 +54,9 @@ func TestR_API_024_CacheOperations(t *testing.T) {
 	const invalidate, entries = "/api/v1/projects/it/repositories/npm-remote/cache/invalidate", "/api/v1/projects/it/repositories/npm-remote/cache/entries"
 
 	t.Run("R-API-024 a caller with read only is answered 403 on both operations", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
+		e := e.at(t)
 		problemOf(t, a.postJSON("reader", invalidate, map[string]any{"path": "pkg"}), 403, "forbidden")
 		problemOf(t, b.get("reader", entries), 403, "forbidden")
 		if got := e.number(`SELECT count(*) FROM remote_cache_invalidations`); got != 0 {
@@ -61,20 +64,27 @@ func TestR_API_024_CacheOperations(t *testing.T) {
 		}
 	})
 	t.Run("R-API-024 an anonymous caller is answered 401", func(t *testing.T) {
+		a := a.at(t)
 		problemOf(t, a.postJSON("", invalidate, map[string]any{}), 401, "unauthenticated")
 		problemOf(t, a.get("", entries), 401, "unauthenticated")
 	})
 	t.Run("R-API-024 a caller without any grant is answered 403, and a missing repository is decided like a missing grant", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
 		e.user("stranger")
 		problemOf(t, a.postJSON("stranger", invalidate, map[string]any{}), 403, "forbidden")
 		problemOf(t, a.postJSON("manager", "/api/v1/projects/it/repositories/no-such-repo/cache/invalidate", map[string]any{}), 403, "forbidden")
 	})
 	t.Run("R-API-024 a local repository answers 400 not_applicable, for the invalidation and for the list", func(t *testing.T) {
+		a := a.at(t)
 		problemOf(t, a.postJSON("manager", "/api/v1/projects/it/repositories/generic-local/cache/invalidate", map[string]any{}), 400, "not_applicable")
 		problemOf(t, a.get("manager", "/api/v1/projects/it/repositories/generic-local/cache/entries"), 400, "not_applicable")
 		problemOf(t, a.get("manager", "/api/v1/projects/it/repositories/npm-virtual/cache/entries"), 400, "not_applicable")
 	})
 	t.Run("R-API-024 R-OPS-021 a holder of manage invalidates a remote repository and learns the covered entries", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
+		e := e.at(t)
 		res := a.postJSON("manager", invalidate, map[string]any{"path": "pkg-0", "scope": "metadata"})
 		if res.status != 200 {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -100,6 +110,8 @@ func TestR_API_024_CacheOperations(t *testing.T) {
 		}
 	})
 	t.Run("R-API-024 the system administrator invalidates without a grant, and a virtual repository answers 0", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
 		res := a.postJSON("admin", invalidate, map[string]any{"scope": "negative"})
 		if res.status != 200 || res.json(t)["invalidated"] != float64(0) {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -110,11 +122,13 @@ func TestR_API_024_CacheOperations(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-045 a bad prefix or scope is 422 with the field, a foreign body 400", func(t *testing.T) {
+		a := a.at(t)
 		violation(t, a.postJSON("manager", invalidate, map[string]any{"path": "a//b"}), "invalid_value")
 		violation(t, a.postJSON("manager", invalidate, map[string]any{"scope": "some"}), "invalid_value")
 		problemOf(t, a.postJSON("manager", invalidate, map[string]any{"colour": "red"}), 400, "malformed_request")
 	})
 	t.Run("R-REPO-032 the entry list pages over two replicas without a gap or a repeat, and the administrator may read it", func(t *testing.T) {
+		a := a.at(t)
 		seen := map[string]bool{}
 		next := entries + "?limit=10"
 		pages := 0

@@ -92,6 +92,7 @@ func TestClaims(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 a members claim needs no global permission and moves claims_version", func(t *testing.T) {
+		e := e.at(t)
 		set, err := put(a, "team-a", repository.MatchVersion(1), repository.ClaimInput{Claims: []repository.ClaimEntry{claim("@acme/*", "")}}, refuseGlobal)
 		if err != nil {
 			t.Fatal(err)
@@ -293,6 +294,7 @@ func TestAutoClaim(t *testing.T) {
 	}
 
 	t.Run("R-REPO-023 the first publish of a name creates an exact claim of scope members", func(t *testing.T) {
+		a := a.at(t)
 		before := claimsVersion(e, "team-b")
 		res, err := a.autoClaim("team-b", "left-pad")
 		if err != nil || !res.Created || res.Pattern != "left-pad" {
@@ -317,6 +319,7 @@ func TestAutoClaim(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 R-REPO-048 a later version of a claimed name writes nothing", func(t *testing.T) {
+		a := a.at(t)
 		before, n := claimsVersion(e, "team-b"), len(a.rec.types())
 		res, err := a.autoClaim("team-b", "left-pad")
 		if err != nil || res.Created || res.Reason != repository.AutoClaimCovered {
@@ -328,6 +331,7 @@ func TestAutoClaim(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 a prefix claim of the repository covers the name: no exact claim", func(t *testing.T) {
+		a := a.at(t)
 		res, err := a.autoClaim("team-a", "@acme/util")
 		if err != nil || res.Created || res.Reason != repository.AutoClaimCovered {
 			t.Fatalf("result = %+v, %v", res, err)
@@ -335,6 +339,8 @@ func TestAutoClaim(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 local.autoClaim: false creates no claim", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		res, err := a.autoClaim("manual", "something")
 		if err != nil || res.Created || res.Reason != repository.AutoClaimDisabled {
 			t.Fatalf("result = %+v, %v", res, err)
@@ -345,6 +351,8 @@ func TestAutoClaim(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 an auto claim does not take a name from a claim in effect in a shared virtual repository", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		// team-a claims @acme/*, team-b and team-a are members of "all".
 		before := claimsVersion(e, "team-b")
 		res, err := a.autoClaim("team-b", "@acme/util")
@@ -360,6 +368,7 @@ func TestAutoClaim(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 a global claim of another repository is in effect in every virtual repository", func(t *testing.T) {
+		a := a.at(t)
 		res, err := a.autoClaim("team-b", "@org/tool")
 		if err != nil || res.Created || res.Reason != repository.AutoClaimSkipped {
 			t.Fatalf("result = %+v, %v", res, err)
@@ -367,6 +376,8 @@ func TestAutoClaim(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 a repository in no virtual repository is never skipped: its claim is exact and members-scoped", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("lonely", "local", "pkgfmt", "")
 		res, err := a.autoClaim("lonely", "@org/tool")
 		if err != nil || !res.Created {
@@ -382,6 +393,7 @@ func TestAutoClaim(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 after an auto claim, a PUT with the tag read before answers 412 with the new tag", func(t *testing.T) {
+		a := a.at(t)
 		set, _ := a.svc.Claims(ctx, qr("team-b"))
 		if _, err := a.autoClaim("team-b", "right-pad"); err != nil {
 			t.Fatal(err)
@@ -450,6 +462,7 @@ func TestAutoClaim(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 an auto claim is in force on the other replica within 2 seconds", func(t *testing.T) {
+		a := a.at(t)
 		if _, err := a.autoClaim("team-a", "fast-name"); err != nil {
 			t.Fatal(err)
 		}
@@ -460,6 +473,8 @@ func TestAutoClaim(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 an auto claim beyond the limit is not created and the publish goes on", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("crowded", "local", "pkgfmt", "")
 		e.exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope)
 		        SELECT r.id, 'n' || i, 'auto', 'members' FROM repositories r, generate_series(1, $1::int) AS i WHERE r.key = 'crowded'`, repository.MaxClaims)
@@ -510,6 +525,8 @@ func TestAutoClaim(t *testing.T) {
 
 	// No worker runs here: the deletion job stays queued, and the row with its claim stays while the first publish runs.
 	t.Run("R-REPO-023 R-REPO-048 the global claim of a repository being deleted does not keep a first publish from its auto claim", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("leaving", "local", "pkgfmt", "")
 		if _, err := a.svc.PutClaims(ctx, caller, qr("leaving"), repository.MatchAny(),
 			repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@leaving/*", Scope: "global"}}}, allowGlobal); err != nil {
@@ -561,6 +578,7 @@ func TestClaimsGoWithTheRepository(t *testing.T) {
 		t.Fatalf("job = %s", j.State)
 	}
 	t.Run("R-REPO-013 R-REPO-023 the deletion job drops the claims and every replica stops refusing the names", func(t *testing.T) {
+		e := e.at(t)
 		if n := e.scalar(`SELECT count(*) FROM namespace_claims`); n != 0 {
 			t.Fatalf("%d claims remain", n)
 		}

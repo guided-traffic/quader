@@ -99,6 +99,13 @@ type env struct {
 	vcfg  config.Valkey
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	return &c
+}
+
 // newEnv creates a database quader_coord_<random>, migrates it and drops it when
 // the test ends.
 func newEnv(t *testing.T) *env {
@@ -256,7 +263,14 @@ type replica struct {
 	queue    *jobs.Queue
 	jobsReg  *jobs.Registry
 
-	stopOnce sync.Once
+	stopOnce *sync.Once
+}
+
+// at is the replica as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (rep *replica) at(t *testing.T) *replica {
+	c := *rep
+	c.t = t
+	return &c
 }
 
 // newReplica builds the replica the way the composition root does and starts it.
@@ -272,7 +286,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	if o.sys.HeartbeatInterval == 0 {
 		o.sys = defaultSystem()
 	}
-	r := &replica{t: t, name: name, uid: uuidV4(), role: o.role, o: o, reg: prometheus.NewRegistry()}
+	r := &replica{stopOnce: new(sync.Once), t: t, name: name, uid: uuidV4(), role: o.role, o: o, reg: prometheus.NewRegistry()}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 

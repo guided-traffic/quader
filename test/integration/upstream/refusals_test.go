@@ -18,6 +18,7 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 	repo := "/api/v1/projects/upstream/repositories/npmjs"
 
 	t.Run("R-REPO-069 R-CUR-005 a merge patch changes the narrowing settings and nothing else", func(t *testing.T) {
+		f := f.at(t)
 		cur := f.do(f.admin, "GET", repo, nil)
 		wantStatus(t, cur, 200, "")
 		// A remote has no exclude patterns (R-CUR-002); what narrows it is its delivery mode, which an administrator sets on a well-known
@@ -48,6 +49,7 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "PUT", repo, back.JSON(t), "If-Match", back.Header.Get("ETag")), 409, "managed_by_product")
 	})
 	t.Run("R-REPO-069 nothing is created, deleted or moved in the project upstream", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "DELETE", repo, nil), 409, "managed_by_product")
 		wantStatus(t, f.do(f.admin, "POST", repo+"/move", map[string]any{"project": "web"}), 409, "managed_by_product")
 		wantStatus(t, f.do(f.admin, "POST", "/api/v1/projects/upstream/repositories",
@@ -60,6 +62,7 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "POST", "/api/v1/projects/web/repositories/npm-local/move", map[string]any{"project": "upstream"}), 409, "managed_by_product")
 	})
 	t.Run("R-AUTHZ-041 the project has no members, policies or accounts, and its name, level and existence are fixed", func(t *testing.T) {
+		f := f.at(t)
 		p := "/api/v1/projects/upstream"
 		wantStatus(t, f.do(f.admin, "POST", "/api/v1/projects", map[string]any{"key": "upstream", "displayName": "Mine"}, "Idempotency-Key", "p1"), 409, "already_exists")
 		wantStatus(t, f.do(f.admin, "PUT", p+"/members/user:alice", map[string]any{"role": "reader"}), 409, "managed_by_product")
@@ -74,6 +77,7 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "DELETE", p, nil), 409, "managed_by_product")
 	})
 	t.Run("R-REPO-066 the database refuses what the API refuses (AI010)", func(t *testing.T) {
+		f := f.at(t)
 		for _, stmt := range []string{
 			"DELETE FROM project WHERE key = 'upstream'",
 			"UPDATE project SET display_name = 'Mine' WHERE key = 'upstream'",
@@ -89,6 +93,7 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-071 the member tables admit a repository of upstream; a deploy target stays the own project's (AI006)", func(t *testing.T) {
+		f := f.at(t)
 		f.e.RepoIn("web", "npm-all", "virtual", "npm")
 		f.e.RepoIn("mobile", "npm-mobile", "local", "npm")
 		if err := f.e.TryExec(`INSERT INTO virtual_members (virtual_id, position, member_id) SELECT v.id, 0, $1 FROM repositories v JOIN project p ON p.id = v.project_id
@@ -106,6 +111,7 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-071 a Debian virtual repository takes upstream/debian: the preset carries the keys the member check reads", func(t *testing.T) {
+		f := f.at(t)
 		f.e.RepoIn("web", "deb-all", "virtual", "deb")
 		r := f.do(f.admin, "PATCH", "/api/v1/projects/web/repositories/deb-all", map[string]any{
 			"deb":     map[string]any{"suites": []string{"stable"}, "components": []string{"main"}, "architectures": []string{"amd64"}},
@@ -117,6 +123,7 @@ func TestR_REPO_069_TheProductKeepsTheProjectUpstream(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-041 a caller sees the project through a repository it reads; holders of projects:read see it first (R-UI-190)", func(t *testing.T) {
+		f := f.at(t)
 		keys := func(person string) string {
 			r := f.cl.Do(person, "GET", "/api/v1/projects", nil)
 			wantStatus(t, r, 200, "")

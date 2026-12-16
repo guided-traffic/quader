@@ -22,6 +22,7 @@ func TestR_CUR_017_AMirrorStoresWhatItsScopeAndTheRulesBothAdmit(t *testing.T) {
 	r.waitPass(t0, "full", "complete", passWithin)
 
 	t.Run("R-CUR-017 the pass stores the allowed package of the scope and asks nothing of the other", func(t *testing.T) {
+		r := r.at(t)
 		if !r.storedItem(tarballPath("@acme/a", "1.0.0")) {
 			t.Error("@acme/a is not stored")
 		}
@@ -33,6 +34,7 @@ func TestR_CUR_017_AMirrorStoresWhatItsScopeAndTheRulesBothAdmit(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-017 an allow added makes the next pass full and stores the package", func(t *testing.T) {
+		r := r.at(t)
 		r.st.MustPutDeliveryRule(web, r.admin, repoKey, testenv.PackageRule("@acme/b", "allow"))
 		r.waitDelivered(run, "@acme/b")
 		at := r.pass(run)
@@ -42,6 +44,7 @@ func TestR_CUR_017_AMirrorStoresWhatItsScopeAndTheRulesBothAdmit(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-017 a version published after a complete pass is stored by the next incremental pass", func(t *testing.T) {
+		r := r.at(t)
 		r.publish("@acme/a", "1.1.0")
 		at := r.pass(run)
 		r.waitPass(at, "incremental", "complete", passWithin)

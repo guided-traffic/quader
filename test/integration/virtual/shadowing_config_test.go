@@ -137,6 +137,7 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 	a.create("all", "virtual", `"virtual":{"members":["upstream"]}`)
 
 	t.Run("R-REPO-048 a local repository added to a virtual repository with a remote member asks first and names what it shadows", func(t *testing.T) {
+		a := a.at(t)
 		probes := remote.Count("probe:")
 		err := a.patchDoc("all", "", setMembers("team-local", "upstream"))
 		shadowed, unchecked := unconfirmed(t, err)
@@ -176,6 +177,7 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a local repository whose first publishes claimed their names asks too: its claim leaves the remote member out", func(t *testing.T) {
+		a := a.at(t)
 		a.create("claimed-local", "local", `"local":{"autoClaim":true}`)
 		a.publish("claimed-local", "lodash", "2.0.0")
 		if err := a.db.InTx(context.Background(), func(tx meta.Tx) error {
@@ -214,6 +216,7 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a change that shadows nothing needs no confirmation", func(t *testing.T) {
+		a := a.at(t)
 		a.create("plain-local", "local", `"local":{"autoClaim":false}`)
 		a.publish("plain-local", "internal-y", "1.0.0")
 		if err := a.patchDoc("all", "", setMembers("team-local", "plain-local", "upstream")); err != nil {
@@ -222,6 +225,7 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a remote member added beside a local one, and switched on again, asks first", func(t *testing.T) {
+		a := a.at(t)
 		a.create("all2", "virtual", `"virtual":{"members":["team-local"]}`)
 		shadowed, _ := unconfirmed(t, a.patchDoc("all2", "", setMembers("team-local", "upstream")))
 		if !slices.Equal(shadowed, []string{"left-pad", "lodash"}) {
@@ -252,6 +256,7 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 an upstream that cannot be asked leaves the name unchecked, which the change confirms too", func(t *testing.T) {
+		a := a.at(t)
 		a.create("third-local", "local", `"local":{"autoClaim":false}`)
 		a.publish("third-local", "flaky", "1.0.0")
 		remote.SetPathProbe("upstream", "flaky", virtual.ProbeResult{Outcome: virtual.Undetermined})
@@ -262,6 +267,7 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a local repository whose exact claim joins a virtual repository where another repository's prefix claim decided asks first", func(t *testing.T) {
+		a := a.at(t)
 		a.create("team-acme", "local", `"local":{"autoClaim":false}`)
 		if _, err := a.svc.PutClaims(context.Background(), caller, qr("team-acme"), repository.MatchAny(),
 			repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "acme-*"}}}, allowGlobal); err != nil {

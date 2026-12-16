@@ -96,6 +96,8 @@ func TestChangeLog(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-018 changes written by one replica are applied by the poll of the other, in epoch order", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		for i := 1; i <= 3; i++ {
 			a.notify(map[string]any{"n": i})
 		}
@@ -113,6 +115,7 @@ func TestChangeLog(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-018 a rolled-back writer leaves neither a row nor an epoch", func(t *testing.T) {
+		e := e.at(t)
 		err := a.db.InTx(context.Background(), func(tx meta.Tx) error {
 			if err := a.changes.Notify(tx, "cache", 1, map[string]any{"n": 99}); err != nil {
 				return err
@@ -128,6 +131,7 @@ func TestChangeLog(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-018 epochs of concurrent writers are gap-free and in commit order", func(t *testing.T) {
+		e := e.at(t)
 		var wg sync.WaitGroup
 		for i := range 20 {
 			wg.Add(1)
@@ -151,6 +155,8 @@ func TestChangeLog(t *testing.T) {
 	})
 
 	t.Run("R-HA-004 an epoch that went backwards flushes the area, and the next change takes effect", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
 		held.Set("x", "v")
 		// A failover that lost committed transactions: the area is back at epoch 5.
 		// A consistent older state: changed_at is the created_at of the row at that epoch.
@@ -169,6 +175,8 @@ func TestChangeLog(t *testing.T) {
 	})
 
 	t.Run("R-HA-004 a reused epoch (same number, other changed_at) flushes the area", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
 		before := log.flushed(cluster.FlushEpochRegressed)
 		// Later writes raised the area to the same number again: same epoch, a different transaction.
 		e.exec(`UPDATE cluster_epoch SET changed_at = changed_at + interval '1 second' WHERE area = 'cache';
@@ -179,6 +187,8 @@ func TestChangeLog(t *testing.T) {
 	})
 
 	t.Run("R-HA-004 a higher epoch whose row at the applied epoch has another created_at flushes the area", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
 		before := log.flushed(cluster.FlushEpochRegressed)
 		e.exec(`UPDATE cluster_change SET created_at = created_at - interval '1 minute' WHERE area = 'cache' AND epoch = 7`)
 		a.notify(map[string]any{"after": "created_at"})
@@ -187,6 +197,8 @@ func TestChangeLog(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-018 a missing row at the applied epoch is a change_log_gap and flushes the area", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
 		e.exec(`DELETE FROM cluster_change WHERE area = 'cache' AND epoch = 8`)
 		a.notify(map[string]any{"after": "gap"})
 		waitFor(t, "the flush", within*5, func() bool { return log.flushed(cluster.FlushChangeLogGap) == 1 })
@@ -194,6 +206,7 @@ func TestChangeLog(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-018 a payload version this replica does not know flushes the area instead of being ignored", func(t *testing.T) {
+		e := e.at(t)
 		e.exec(`UPDATE cluster_epoch SET epoch = 10, changed_at = now() WHERE area = 'cache';
 		        INSERT INTO cluster_change (area, epoch, payload) VALUES ('cache', 10, '{"v": 9, "p": {"new": "format"}}')`)
 		waitFor(t, "the flush", within*5, func() bool { return log.flushed(cluster.FlushUnknownPayload) == 1 })
@@ -201,6 +214,8 @@ func TestChangeLog(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-018 cluster-change-prune keeps the newest row of the area and the row a lagging replica needs", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
 		e.exec(`UPDATE cluster_change SET created_at = now() - interval '3 hours' WHERE area = 'cache' AND epoch < 10`)
 		n, err := cluster.PruneChanges(context.Background(), a.db.Main(), time.Hour)
 		if err != nil {
@@ -227,6 +242,7 @@ func TestChangeLog(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-018 the invalidation check follows the poll and PollNow runs one at once", func(t *testing.T) {
+		a := a.at(t)
 		if err := b.changes.Check(context.Background()); err != nil {
 			t.Fatalf("Check: %v", err)
 		}
@@ -262,6 +278,7 @@ func TestCacheFillRuleAgainstTheChangeLog(t *testing.T) {
 	c := cache.Register[string, string](b.caches, "it_fill", cache.Options[string, string]{MaxEntries: 10, SafetyTTL: time.Minute, Areas: []string{"cache"}})
 
 	t.Run("R-ARCH-018 a fill whose query ran before a change and whose insert lands after the poll is not cached", func(t *testing.T) {
+		a := a.at(t)
 		v, err := c.Load(context.Background(), "k", func(ctx context.Context) (string, error) {
 			old := "old-value" // the query result, read before the change committed
 			a.notify(map[string]any{"k": "k"})

@@ -24,6 +24,7 @@ func TestR_BAK_020_Preconditions(t *testing.T) {
 	src := newSource(t, 6)
 
 	t.Run("R-BAK-020 --check passes on an empty installation and changes nothing", func(t *testing.T) {
+		src := src.at(t)
 		dst := src.destination()
 		rep, err := dst.restore(backup.RestoreOptions{Check: true, SkipRevocationJournal: true})
 		if err != nil || !rep.Checked {
@@ -38,11 +39,13 @@ func TestR_BAK_020_Preconditions(t *testing.T) {
 	})
 
 	t.Run("R-BAK-020 a database with one row in repositories exits 6 and names check 4", func(t *testing.T) {
+		src := src.at(t)
 		_, err := src.destinationOn(t, src.stack).restore(backup.RestoreOptions{Check: true, SkipRevocationJournal: true})
 		wantExit(t, err, backup.ExitPrecondition, "check 4", "not empty")
 	})
 
 	t.Run("R-BAK-020 a key ring without the backup's key ID exits 6 and the database stays empty", func(t *testing.T) {
+		src := src.at(t)
 		other := src.destination("QUADER_SECRETS_ENCRYPTION_KEY_FILES=[\""+src.stack.KeyFile("2026-09.key", bytes.Repeat([]byte{1}, 32))+"\"]", "QUADER_SECRETS_ACTIVE_KEY_ID=2026-09")
 		_, err := other.restore(backup.RestoreOptions{SkipRevocationJournal: true})
 		wantExit(t, err, backup.ExitPrecondition, "check 3", "key ring does not match backup: missing key 2026-10")
@@ -52,6 +55,7 @@ func TestR_BAK_020_Preconditions(t *testing.T) {
 	})
 
 	t.Run("R-BAK-020 a foreign object under the blob prefix exits 6 at check 5", func(t *testing.T) {
+		src := src.at(t)
 		dst := src.destination()
 		c := dst.blobClient()
 		key := firstS3(dst.cfg.Storage).Prefix + "/stray.txt"
@@ -67,6 +71,7 @@ func TestR_BAK_020_Preconditions(t *testing.T) {
 	})
 
 	t.Run("R-BAK-020 a database anchored by another backup exits 6 and names both IDs", func(t *testing.T) {
+		src := src.at(t)
 		dst := src.destination()
 		dst.stack.Exec("COMMENT ON SCHEMA quader IS 'quader-restore 20250101T000000Z-aaaa'")
 		_, err := dst.restore(backup.RestoreOptions{SkipRevocationJournal: true})
@@ -74,6 +79,7 @@ func TestR_BAK_020_Preconditions(t *testing.T) {
 	})
 
 	t.Run("R-BAK-020 a schema that does not exist exits 6 at check 4", func(t *testing.T) {
+		src := src.at(t)
 		dst := src.destination()
 		dst.stack.Exec("DROP SCHEMA quader CASCADE")
 		_, err := dst.restore(backup.RestoreOptions{SkipRevocationJournal: true})
@@ -81,6 +87,7 @@ func TestR_BAK_020_Preconditions(t *testing.T) {
 	})
 
 	t.Run("R-BAK-020 a source journal that cannot be listed exits 6 at check 8; --skip-revocation-journal proceeds with H-37's warning", func(t *testing.T) {
+		src := src.at(t)
 		src.m.Source.RevocationJournal = true
 		src.rewriteManifest()
 		dst := src.destination()
@@ -107,6 +114,7 @@ func TestR_BAK_020_Preconditions(t *testing.T) {
 	})
 
 	t.Run("R-BAK-023 a binary with one migration file edited refuses with exit 6 and names the step", func(t *testing.T) {
+		src := src.at(t)
 		dst := src.destination()
 		r, _ := dst.restorer(restorerOptions{steps: editedSteps(t, 10)})
 		_, err := r.Restore(context.Background(), backup.RestoreOptions{ID: src.id, SkipRevocationJournal: true})
@@ -117,6 +125,7 @@ func TestR_BAK_020_Preconditions(t *testing.T) {
 	})
 
 	t.Run("R-BAK-003 a manifest edited to format 2 exits 6 and names the format", func(t *testing.T) {
+		src := src.at(t)
 		src.m.Format = 2
 		b, _ := src.m.Encode()
 		src.m.Format = 1
@@ -130,6 +139,7 @@ func TestR_BAK_020_Preconditions(t *testing.T) {
 	})
 
 	t.Run("R-BAK-021 a second restore pod waits on the migration lock, writes nothing and exits 75", func(t *testing.T) {
+		src := src.at(t)
 		dst := src.destination()
 		holder, err := pgx.Connect(context.Background(), testenv.PgDSN(t, dst.stack.Database()))
 		if err != nil {

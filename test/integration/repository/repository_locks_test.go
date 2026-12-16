@@ -64,6 +64,8 @@ func TestR_REPO_048_AChangeHoldsBackOnlyTheFirstPublishesItChanges(t *testing.T)
 	a.mustCreate("lk-remote-2", "remote", "pkgfmt", "")
 
 	t.Run("R-REPO-048 a save of a virtual repository that waits for a first publish into its member holds back no first publish into a repository outside it", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("lk-in", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("lk-out", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("lk-v", "virtual", "pkgfmt", `"virtual":{"members":["lk-in"]}`)
@@ -92,6 +94,8 @@ func TestR_REPO_048_AChangeHoldsBackOnlyTheFirstPublishesItChanges(t *testing.T)
 	})
 
 	t.Run("R-REPO-023 an auto claim into a member of a virtual repository holds back no first publish into a member of another virtual repository", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("lk-one", "local", "pkgfmt", "")
 		a.mustCreate("lk-two", "local", "pkgfmt", "")
 		a.mustCreate("lk-one-v", "virtual", "pkgfmt", `"virtual":{"members":["lk-one"]}`)
@@ -115,6 +119,8 @@ func TestR_REPO_048_AChangeHoldsBackOnlyTheFirstPublishesItChanges(t *testing.T)
 	})
 
 	t.Run("R-REPO-048 a membership change of a nested virtual repository that meets a first publish into a member of the virtual repository above it waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("lk-top-local", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("lk-nest-local", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("lk-nested", "virtual", "pkgfmt", `"virtual":{"members":["lk-nest-local"]}`)
@@ -177,6 +183,7 @@ func TestR_REPO_013_ADeleteWaitsForTheFirstPublishesBelowWhatItChanges(t *testin
 	}
 
 	t.Run("R-REPO-013 the delete of a virtual repository waits for a first publish into its member", func(t *testing.T) {
+		a := a.at(t)
 		a.mustCreate("dl-in", "local", "pkgfmt", "")
 		a.mustCreate("dl-v", "virtual", "pkgfmt", `"virtual":{"members":["dl-in"]}`)
 		held, commit := a.stepHeld(t, "dl-in", "dl-pkg")
@@ -184,6 +191,7 @@ func TestR_REPO_013_ADeleteWaitsForTheFirstPublishesBelowWhatItChanges(t *testin
 	})
 
 	t.Run("R-REPO-013 the delete with detach of a member waits for a first publish into another member of the virtual repository", func(t *testing.T) {
+		a := a.at(t)
 		a.mustCreate("dd-gone", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("dd-stays", "local", "pkgfmt", "")
 		a.mustCreate("dd-v", "virtual", "pkgfmt", `"virtual":{"members":["dd-gone","dd-stays"]}`)
@@ -268,6 +276,8 @@ func TestR_REPO_061_AReplayMeetsAFirstPublish(t *testing.T) {
 	}
 
 	t.Run("R-REPO-023 the replay of an auto claim into a member that meets a first publish of the name into another member in its pre-commit step creates no second claim", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("rp-a", "local", "npm", "")
 		a.mustCreate("rp-b", "local", "npm", "")
 		a.mustCreate("rp-v", "virtual", "npm", `"virtual":{"members":["rp-a","rp-b"]}`)
@@ -285,6 +295,8 @@ func TestR_REPO_061_AReplayMeetsAFirstPublish(t *testing.T) {
 	})
 
 	t.Run("R-REPO-061 the replay of a member removed from a virtual repository that meets a first publish into that member in its pre-commit step disables the virtual repository for the member's new claim", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		a.mustCreate("rn-m", "local", "npm", "")
 		a.mustCreate("rn-k", "local", "npm", "")
 		a.mustCreate("rn-v", "virtual", "npm", `"virtual":{"members":["rn-m","rn-k"]}`)
