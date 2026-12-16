@@ -90,6 +90,11 @@ test('R-UI-041 an administrator creates a project; a member of its Owner group a
     await bob.getByRole('link', { name: 'Journey project', exact: true }).click();
     await expect(bob).toHaveURL(new RegExp(`/projects/${key}/repositories$`));
     const nav = bob.getByRole('navigation', { name: 'Main navigation' });
+    // The project's Access group starts folded where it does not hold the current page (Q-UI-2228); opened once, it stays open.
+    const access = nav.getByRole('button', { name: 'Access', exact: true });
+    await expect(access).toHaveAttribute('aria-expanded', 'false');
+    await access.click();
+    await expect(access).toHaveAttribute('aria-expanded', 'true');
     for (const entry of ['Packages', 'Repositories', 'Members', 'Permission policies', 'Service accounts', 'Settings']) {
       await expect(nav.getByRole('link', { name: entry, exact: true })).toBeVisible();
     }
