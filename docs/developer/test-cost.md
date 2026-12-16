@@ -2563,3 +2563,88 @@ window is also split at 12:00 UTC that day.
 
 The Bastion leg gained more than derived and access-long about what was derived, both already before the runners changed. The unit
 job's 25 s are a quarter of the bound, and the push leg's gain is not seen: its median moved only with the runners [I].
+
+## 50. The image scan's memory, Code Linting's minutes and the layout legs' seed, measured (LO-102, 2026-12-16)
+
+Read on 2026-12-16 with `gh api …/actions/runs/<id>/jobs` from the 126 push runs of Test and Release on main of 2026-12-10 01:51 to
+2026-12-16 05:09 UTC, and the logs of their lint jobs and layout legs (`…/actions/jobs/<id>/logs`) [V]. A median is over the green jobs.
+
+**The runners changed twice in the window** [V]: the node `k8s-runner-delta` has been `NotReady` since 2026-12-12 12:32:39 UTC (its
+`Ready` condition, read on the runner cluster), so the small runners share two nodes instead of three; and on 2026-12-14
+the small class got two CPUs requested and its Docker containers moved into the pod's budget (flux-runner 88a6df1, committed 07:43 UTC).
+
+### 50.1 Container Scan (Trivy, built image)
+
+The two reds of 2026-12-15 (job 152348345001 of run 49488284809, job 152361953014 of run 49492381159) ended in the web stage's
+`npm run build:embed` with `exit code: 1` and no other word, 123 s and 58 s after build-embed began [V]. Both ran on commits before 2cf97d136,
+which makes build-embed run `ng` as its direct child and name the signal that ended it. The 14 runs of the job that carry 2cf97d136
+(49500328376 to 49717852459) are all green [V], so no red has named a signal yet and the OOM stays unproven: job median 13.6 min
+(11.5 to 18.1), its `make image` step 386 s (289 to 651) [V].
+
+The job's last step now prints, also on a red run, the `memory.peak` of the job's Docker containers (the daemon's cgroup parent,
+BuildKit's build steps inside it) and of the runner pod, beside the pod's `memory.max`. The first number comes with the first run
+that carries the step; a red with the pod's peak at its 10 GiB limit names the OOM, one well below it rules it out.
+
+### 50.2 Code Linting: the rise came with the lost node, not with the lint's settings
+
+Each window's green jobs, the job (start to end) and the `make lint` step [V]; the golangci-lint run over the root module (the log's
+line of that command to the next command's line, [I]); GoSec (n = 47, 29, 12, 36) and Container Scan (47, 29, 12, 33) as controls [V]. The runners' change of 12-14 falls inside C.
+
+| Window (start of the job, UTC) | Code Linting job | `make lint` | its golangci-lint run | GoSec `make gosec` | Container Scan job |
+|---|---:|---:|---:|---:|---:|
+| A: 2026-12-10 to 12-12 11:00, three nodes, no cache, the node's 32 cores as `--concurrency` | 6.4 min, n=47 | 257 s | — (another log form) | 114 s | 7.4 min |
+| B: 12-12 13:00 to 12-14 00:00, delta lost | 16.2 min, n=22 | 767 s | 649 s, n=17 | 227 s | 14.4 min |
+| C: 12-14 00:00 to 11:41, the lint's cache (7b4d045ce) | 15.1 min, n=10 | 648 s | 479 s | 237 s | 14.0 min |
+| D: since 12-14 12:30, `--concurrency 8` (f41676b18), `GOMEMLIMIT=7GiB` (e6032ba64) | 13.7 min, n=35 | 574 s | 402 s | 334 s | 13.2 min |
+
+- The rise is at the node's loss: between run 48964953064 (10:46 UTC, `make lint` 461 s) and run 48979027687 (13:19 UTC, 503 s, then
+  630 to 1152 s), and Container Scan and GoSec doubled with it. The plan's 9.5 → 13.5 min cut at 2026-12-14 12:00 put runs of window
+  A and B into one "before" [I].
+- `GOMEMLIMIT` and the two-CPU request do not explain it: from C to D the lint's job, step and run all fell [V]. The one run with
+  `--concurrency 8` and no memory limit (49277950023) ran out of its 25 minutes with the heap at the pod's limit (Q15).
+- GoSec's step rose from C to D (237 → 334 s) under the same two settings, without a cache. Not by `GOMEMLIMIT` [I]: a cold `make gosec`
+  on the development machine (`GOMAXPROCS=8`, `--concurrency 8`, no limit, run once) peaked at 3.5 GiB resident, half the limit, so the
+  limit never acts on it; with a warm build cache it took 11 s with the limit, without it and with `--concurrency 32` alike. What is left, the concurrency or the nodes' load, is not separated.
+- **Where the minutes are: the Go build cache** [V on the development machine, run once each]. CI restores golangci-lint's own cache
+  (about 7 MB compressed, job 152158537547) but no Go build cache (`setup-go` with `cache: false`). On the development machine, each
+  run once with `GOMAXPROCS=8` and `--concurrency 8`, at a load of 17 to 43:
+
+  | `golangci-lint run` | Go build cache | golangci-lint's cache | Wall | Peak resident |
+  |---|---|---|---:|---:|
+  | `--enable-only=gosec`, no limit | cold | cold | 67 s | 3.5 GiB |
+  | `--enable-only=gosec`, no limit | warm | cold | 11 s | 3.7 GiB |
+  | full run, `GOMEMLIMIT=7GiB` | cold | cold | 130 s | 7.2 GiB |
+  | full run, `GOMEMLIMIT=7GiB` | cold | warm, of the same tree | 105 s | 6.9 GiB |
+  | full run, `GOMEMLIMIT=7GiB` | warm | warm | 4.5 s | 0.24 GiB |
+
+  With a cold build cache golangci-lint's own cache saves a fifth (130 → 105 s; in CI, B → C, a quarter), and the run still holds
+  7 GiB; with both warm it takes 4.5 s and 0.24 GiB.
+
+  **Proposed, not built:** the lint job, and GoSec, which reads the same packages with the same build tags, restore a Go build cache
+  of the day beside the lint's own. The build cache this run filled is 3.7 GiB, 0.8 GB as tar.zst; at the 13 MB/s of the module
+  cache's restore in job 153153877528 (604 MB in 45 s), or the 4 to 12 MB/s of Q-ARCH-523, that is 60 to 200 s against a run of
+  402 s (median, D), and a run whose packages mostly did not change since the save also leaves the heap that `GOMEMLIMIT` holds under
+  the pod's limit [I]. It is no one-line change and it reverses [Q-ARCH-523](../spec/architecture.md#q-arch-523--the-go-module-cache-the-download-cache-keyed-by-gosum-completed-by-every-job-saved-by-the-first-that-missed)'s
+  "the build cache is no longer cached" for two jobs, so it waits for that decision; only CI's runs after it show the gain.
+
+### 50.3 The layout legs: new screens did not eat UT-10 and UT-11's gain, the seed grew more with the runners' change
+
+Every green leg of `UI layout checks (screens, part i of 6)`, by the run's commit [V]: before UT-10 (57bc469bc) from 2026-12-12 13:00,
+after UT-11's seed change (c0bca0e17), and that split at the runners' change. From each leg's log [V]: the screens Playwright ran (the
+push's selection changes how many, Q-ARCH-1096), each screen's own seconds, and the step's phases: up to Playwright's start (services,
+backend, Bastion, dev server; the end of the run less its reported duration), the seed (Playwright's start to `Running N tests`, the global
+set-up) and the screens (`Running` to `N passed`, three workers) [I].
+
+| Window | Legs (runs) | Screens a leg | Seconds a screen | Start | Seed | Screens | Step | Job |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Before UT-10, from 2026-12-12 13:00 | 97 (21) | 138 | 15.0 s | 213 s | 177 s | 959 s | 1379 s | 27.3 min |
+| After UT-11, before 2026-12-14 08:00 | 61 (11) | 159 | 13.2 s | 172 s | 146 s | 916 s | 1278 s | 25.4 min |
+| After UT-11, since 2026-12-14 08:00 | 214 (39) | 151 | 12.3 s | 172 s | 265 s | 863 s | 1299 s | 25.6 min |
+
+- UT-10 and UT-11 took 72 s a leg from the start and the seed (390 → 318 s), about the 65 s derived [I].
+- New screens did not eat it: a leg ran 21 more screens and its screens phase still fell (959 → 916 s); a screen took 13.2 s
+  instead of 15.0 [I].
+- The seed grew by 119 s at the runners' change (146 → 265 s): run 49239408281 (07:57 UTC) is the last of 143 to 159 s, run 49248946080
+  (08:58 UTC) the first of 257 to 274 s, and no commit between them touches `web/e2e/renders/` [V]. The seed writes through Quader into the
+  profile's PostgreSQL, Valkey and SeaweedFS, which since then run inside the pod's two requested CPUs [I]. The step is back where UT-11
+  left it (1299 s) only because the screens phase fell further (863 s).
