@@ -1241,6 +1241,11 @@ Acceptance criteria:
   R and answers 404 (the remote asks its upstream for that name as sent; Q-OCI-202); on a local repository the code is `NAME_UNKNOWN`.
 - With `host_roots: {plain.example.com: web/files}` (a generic repository), `GET /v2/library/alpine/manifests/3` on
   `plain.example.com` answers 404 `NAME_UNKNOWN` and `GET /v2/web/docker-local/app/manifests/1` there reaches `web/docker-local`.
+- A host bound to a virtual repository whose remote member serves Docker Hub's names answers a Docker Engine mirror's
+  `GET /v2/library/app/manifests/1` through the member, after the challenge and the host's own token service; the same virtual repository
+  answers containerd's and Podman's mirror requests by its path (`TestR_OCI_029_AVirtualRepositoryIsAMirrorOfItsMembers` of
+  [mirror_test.go](../../../test/integration/ocivirtual/mirror_test.go), integration, about 2 s, one stub image of kilobytes;
+  [endpoints.md](../endpoints.md) H-3923).
 
 ### R-OCI-030 · Client setup snippets and guide
 Priority: **P1** · Covers: PKG-DOCKER-011, PKG-DOCKER-013, PKG-DOCKER-015, PKG-DOCKER-046, PKG-OCI-013, PKG-OCI-014, PKG-OCI-019

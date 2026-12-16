@@ -41965,8 +41965,8 @@ member with upstream keys, and `deb.suites` and `deb.components` its suites and 
 `Signed-By` the snippet's key file, because the virtual repository signs its merged index with its own key
 ([formats/debian.md](formats/debian.md) R-DEB-025); `Suites` and `Components` stay. OCI: the image is named with the repository's prefix
 and its name at its registry; Docker's `registry-mirrors` covers Docker Hub and pulls alone and needs a host bound to the repository,
-the administrator's step ([formats/oci.md](formats/oci.md) R-OCI-029). containerd's `hosts.toml` and Podman's mirrors in `registries.conf` are not named: no client of
-Quader's tests reaches a repository that way. Ollama: the model is named with the bound host and the library's namespace `library`.
+the administrator's step ([formats/oci.md](formats/oci.md) R-OCI-029). containerd's `hosts.toml` and Podman's mirrors in `registries.conf` are not named: their requests are
+answered ([formats/oci.md](formats/oci.md) R-OCI-029), but no client binary runs them ([endpoints.md](endpoints.md) H-3923). Ollama: the model is named with the bound host and the library's namespace `library`.
 **Applied in the spec:** R-UI-049, [formats/debian.md](formats/debian.md) R-DEB-029, [formats/oci.md](formats/oci.md) R-OCI-030,
 [formats/ollama.md](formats/ollama.md) R-OLL-019.
 

@@ -74,6 +74,8 @@ type options struct {
 	// jobs runs the jobs in the replica (the role all), polled every 200 ms: a signature's check and its trust (R-SIG-011, R-SIG-008), a
 	// remote's fetch of signatures (R-SIG-026).
 	jobs bool
+	// endpoints are the replica's further endpoints (QUADER_ENDPOINTS), such as a host bound to a repository (R-OCI-029).
+	endpoints string
 }
 
 type cachedToken struct {
@@ -159,7 +161,7 @@ func newEnv(t *testing.T, o options) *venv {
 	e.st.Policy("oci-writers", writes, []string{rLocal, rVirtual, rReverse}, writer)
 	e.st.Policy("oci-writers-read", []string{"read"}, []string{rHubA, rHubB, rTwo}, writer)
 	e.st.Policy("oci-guests", []string{"read"}, []string{rVirtual, rHubA}, guest)
-	ro := testenv.ReplicaOptions{Name: "web-1", DialOverride: dial}
+	ro := testenv.ReplicaOptions{Name: "web-1", DialOverride: dial, Endpoints: o.endpoints}
 	if o.jobs {
 		ro.Role, ro.Env = "all", []string{"QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_SIGNATURES_GATE_DOWNLOAD_WAIT=1s"}
 	}

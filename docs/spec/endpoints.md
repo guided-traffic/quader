@@ -475,7 +475,7 @@ This section is normative for every format page.
 |---|---|---|---|
 | npm, pnpm, Yarn; NuGet; PyPI; Maven and Gradle; Cargo (sparse index); Go module proxy; Helm (index and OCI path mode); Ansible Galaxy; Composer; Conan; Debian and RPM; RubyGems; pub; Swift; Conda; Bazel | yes | nothing | `/api/<format>/<projectKey>/<repoKey>/` |
 | OCI clients (docker, Podman, containerd, CRI-O, ORAS) with image names that carry the project and repository keys (`quader.example.com/web/docker-all/alpine:3`) | the API root is fixed at `/v2/` | the host-root prefix `/v2/`, reserved since the MVP ([ha-and-helm.md](ha-and-helm.md) Q-HA-4) | host-root route |
-| containerd (`hosts.toml` with a path and `override_path`) and CRI-O (a mirror location with a path) as pull-through mirrors | yes | nothing beyond `/v2/` | host-root route |
+| containerd (`hosts.toml` with a path and `override_path`), Podman and CRI-O (a mirror location with a path) as pull-through mirrors | yes: their requests and token requests are answered (`TestR_OCI_029_AVirtualRepositoryIsAMirrorOfItsMembers`, integration); no client binary runs it ([H-3923](#h-3923--a-pull-through-mirror-with-a-path-is-shown-by-its-requests-not-by-containerd-podman-or-cri-o)) | nothing beyond `/v2/` | host-root route |
 | Docker Engine `registry-mirrors` | no: the mirror URL may not carry a path, and pulls arrive as `/v2/library/<name>/…` without a repository segment | a host whose `/v2/` belongs to one repository | host-root binding (R-EP-007) |
 | Terraform and OpenTofu registry protocol | no: service discovery reads `/.well-known/terraform.json` at the host root | one host per Terraform registry, the main host included; several Terraform registries need several hosts | host-root binding (R-EP-007) |
 | Terraform and OpenTofu provider network mirror | yes: the mirror's URL is configured with a path | nothing | `/api/terraform/<projectKey>/<repoKey>/mirror/v1/` |
@@ -3339,3 +3339,14 @@ the Ollama format's blob declares it (package OL-2). The `Location` of a blob ca
 that one blob with the credential's rights until the grant ends or the credential is revoked, which ends it at its next use within the bound of
 R-AUTH-023. Ollama's server log can hold the URL with its query, as Go prints a failed request's URL [I]. What makes it real: a log or a
 proxy log shared beyond the people who may read the model.
+
+### H-3923 · A pull-through mirror with a path is shown by its requests, not by containerd, Podman or CRI-O
+
+Component: the host-root route `/v2/` and the token service (R-EP-005). Subject: a containerd `hosts.toml` whose host carries
+`/v2/<project>/<repository>` with `override_path`, and a Podman or CRI-O mirror whose location is `<host>/<project>/<repository>`. Shown:
+the requests the clients' sources send (containerd 2.4.2: the path, the password grant's POST with the reference's own scope beside the
+challenge's; go.podman.io/image 5.42.0: the mirror's reference, scope and credential) are answered through a virtual repository ([mirror_test.go](../../test/integration/ocivirtual/mirror_test.go),
+about 2 s). Not shown: no containerd, Podman or CRI-O binary pulls through such a mirror in a test, and which credential the kubelet's pull
+secret hands containerd for the mirror's host is not read. Live: wherever an operator configures such a mirror; the documentation names
+none. What makes it real: a client version that builds its requests otherwise than the sources read, or a pull secret that does not
+reach the mirror's host, which a repository anonymous readers may read does not need.
