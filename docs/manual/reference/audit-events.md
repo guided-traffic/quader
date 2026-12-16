@@ -347,7 +347,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `config`
 
 <details>
-<summary>48 events</summary>
+<summary>49 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -380,6 +380,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `property_set.repositories_changed` | with the change | `added`, `name`, `removed` |
 | `property_set.updated` | with the change | `name` |
 | `proxy.global_offline_changed` | with the change | `from`, `reason`, `to` |
+| `settings.agent.changed` | with the change | `changes` |
 | `settings.auth.changed` | with the change | `after`, `before` |
 | `settings.registry_presets.changed` | with the change | `after`, `before` |
 | `settings.visibility.changed` | with the change | `after`, `before` |

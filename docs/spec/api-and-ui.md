@@ -1177,11 +1177,13 @@ back:
 | UI sessions, CSRF tokens, recent authentication, browser sign-in | Session and login-flow rows ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-006, R-AUTH-010, R-AUTH-011, R-AUTH-012) | A CSRF token or a re-authentication obtained through one replica counts on every other |
 | Command-line login approval and polling | The `cli_login` row (R-AUTH-034, R-AUTH-036) | The UI's 2 s refresh (R-UI-004) and the client's polls may each reach another replica |
 | Event streams (`text/event-stream`) | The event `id` | Below |
+| An assistant's turn (`POST /api/v1/agent/turns`, [agent.md](agent.md) R-AGENT-002) | In the history the browser sends with each turn, and the day's counters of `agent_usage` | One answer that does not resume: a cut turn is sent again to any replica ([agent.md](agent.md) Q-AGENT-27) |
 | A resumed audit export | The client's `from` and the event IDs it already holds | Below |
 
 - **Event streams.** An endpoint that answers `text/event-stream`
-  ([Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html)), today
-  only the webhook delivery log of R-API-041 (P1), follows these rules:
+  ([Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html)) as a stream a client follows, today
+  only the webhook delivery log of R-API-041 (P1), follows these rules; the assistant's turn answers `text/event-stream` as the one
+  answer of a `POST` and is not such a stream (row above):
   - Every event carries an `id` that encodes its position in an order the owning page defines in
     PostgreSQL, and a request with `Last-Event-ID` continues after that position on any replica.
     The position must not skip a committed event. A position taken from a sequence must allow for
@@ -3752,7 +3754,7 @@ settings screens (R-UI-031 to R-UI-034) call:
 | Outbound proxies, client certificates | `/api/v1/system/outbound-proxies…`, `/api/v1/system/client-certificates…` | [repositories-and-proxy.md](repositories-and-proxy.md) |
 | Banner | `GET`, `PUT /api/v1/system/banner` | [operations-and-observability.md](operations-and-observability.md) |
 | Maintenance (read-only) mode | `GET`, `PUT /api/v1/system/maintenance` | [operations-and-observability.md](operations-and-observability.md) |
-| The assistant: its model endpoint, its docs search, its limits per user (not built) | `GET`, `PATCH /api/v1/settings/agent` | [agent.md](agent.md) R-AGENT-001, R-AGENT-009, R-AGENT-020 |
+| The assistant: its model endpoint, its docs search, its limits per user | `GET`, `PATCH /api/v1/settings/agent`; the test `POST /api/v1/settings/agent/test` | [agent.md](agent.md) R-AGENT-001, R-AGENT-009, R-AGENT-020 |
 
 Rule for all settings documents: a value set in YAML or its environment override (INV-15) is shown
 with its source and cannot be changed through the API (409 `managed_by_config`, Q-API-19), so operators who manage settings
@@ -4649,6 +4651,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/settings` (leads to `general`), `/admin/settings/general`, `/admin/settings/auth`, `/admin/settings/storage` | The group Settings: General, Authentication with the sign-in protection of R-UI-032 (Q-UI-326, [Q-UI-2105](#q-ui-2105--the-sign-in-protection-is-part-of-the-authentication-settings-no-page-sign-in)); Storage, the page of the stored content with its section **Download links** (R-UI-262, R-UI-200) | R-UI-031 to R-UI-034, R-UI-200, R-UI-262 |
 | `/admin/settings/outbound-proxies`, `/admin/settings/outbound-proxies/new`, `/admin/settings/outbound-proxies/{name}` | Outbound proxies of the group Settings: the list and a proxy's page ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037, Q-UI-2080, Q-UI-2081) | R-REPO-037 |
 | `/admin/settings/client-certificates`, `/admin/settings/client-certificates/new`, `/admin/settings/client-certificates/{name}` | Client certificates of the group Settings: the list by name and expiry date, the upload and a certificate's page ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034, Q-UI-2102, Q-UI-2103) | R-REPO-034 |
+| `/admin/settings/assistant` | Assistant of the group Settings: the model endpoint, the model and the key, behind Advanced the docs search and the limits per user ([agent.md](agent.md) R-AGENT-001) | R-AGENT-001 |
 | `/admin/settings/property-sets`, `/admin/settings/property-sets/new`, `/admin/settings/property-sets/{name}` | Property sets of the group Settings: the list and a set's page ([storage.md](storage.md) R-STOR-021, Q-UI-1842) | R-STOR-021 |
 | `/admin/cleanup`, `/admin/cleanup/new`, `/admin/cleanup/{rule}`, `/admin/cleanup/{rule}/edit` | Cleanup rules of the group Settings (the role `admin`): the instance-wide rules and every run, the editor, a rule's page | R-UI-282 |
 | `/admin/settings/malware` | The group Settings: Malware scanning, the switch **Only checked artifacts can be downloaded**, the backlog, the scanners and the signature database ([malware-scanning.md](malware-scanning.md) R-MAL-023) | R-MAL-023 |

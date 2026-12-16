@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/api/login"
+	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/auth/oidc"
@@ -244,4 +245,6 @@ type endpointsArea struct {
 type apiArea struct {
 	rateLimit func(http.Handler) http.Handler
 	preflight func(http.Handler) http.Handler
+	// agent is the assistant's setting and runner, one per replica for every endpoint (wire_agent.go).
+	agent v1.AgentServices
 }

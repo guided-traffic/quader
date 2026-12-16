@@ -441,6 +441,7 @@ flowchart LR
 | filelinks | `internal/filelinks` (domain) | The links to one stored file: the table `file_link` with the hash and the sealed link, the lookup the authentication stage asks on the link route, the downloads' count, the replay of `file.link.revoked`; the item store revokes a removed file's links through it | [storage.md](storage.md) R-STOR-112, R-STOR-113 |
 | observability | `internal/observability` | Logs, metrics, traces, health checks | [operations-and-observability.md](operations-and-observability.md) |
 | outbound | `internal/outbound` | Every outbound HTTP client | R-ARCH-022; settings in [repositories-and-proxy.md](repositories-and-proxy.md) |
+| agent | `internal/agent` (domain), `internal/agent/tools` (leaf) | The assistant's server half: the setting of the table `agent_settings` with its sealed key, the daily counters of `agent_usage`, the turn's loop on openai-go and its one dispatch point, the MCP client of the manual's search; `tools` the registry of the tools the model may call | [agent.md](agent.md) R-AGENT-001 to R-AGENT-012, R-AGENT-020 |
 | outboundproxies | `internal/outboundproxies` (domain) | The named outbound proxies: the store of the table `outbound_proxies` with its sealed password and one default per scope, and the replica's snapshot the outbound factory picks a proxy from per request | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037 |
 | secrets | `internal/secrets` | Stored-secret encryption, sealed-column registry, key-ring status | R-ARCH-021 |
 | config | `internal/config` | Configuration schema and loading | R-ARCH-020; [operations-and-observability.md](operations-and-observability.md) |
@@ -6205,7 +6206,8 @@ declared accounts' fingerprints (`upstream_account_fingerprint_key.sealed_key`, 
 Q-REPO-495), which a rotation of the ring reseals without changing a fingerprint. It seals the private halves of the keys a format
 holds for a repository: a Debian and a Terraform repository's signing key (`deb_signing_keys.private_key`, `tf_signing_keys.private_key`)
 and an Ollama remote's own key (`ollama_remote_keys.private_key`, [formats/ollama.md](formats/ollama.md) R-OLL-011). It seals the password
-of a named outbound proxy (`outbound_proxies.password`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037).
+of a named outbound proxy (`outbound_proxies.password`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037) and the key of
+the assistant's model endpoint (`agent_settings.api_key`, [agent.md](agent.md) R-AGENT-001).
 [identity-and-authentication.md](identity-and-authentication.md) and
 [repositories-and-proxy.md](repositories-and-proxy.md) hand this key to this page.
 

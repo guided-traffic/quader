@@ -7,11 +7,13 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>125 codes</summary>
+<summary>127 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
 | `action_not_allowed` | **Action not allowed for this principal.** The principal kind cannot hold the action, for example manage for a CI identity mapping. |
+| `agent_endpoint_insecure` | **Model endpoint insecure.** The address is plain http to a host that is not a loopback address. What the assistant's tools return is the user's data and never crosses a network in plain text: use https, or http to a loopback address. |
+| `agent_turn_bounded` | **Assistant turn bounded.** The turn reached its bound of 10 calls of the model or 120 seconds and was ended. Ask again, in smaller steps. |
 | `algorithms_not_offered` | **Algorithms not offered.** The issuer's id\_token\_signing\_alg\_values\_supported does not intersect allowed\_algorithms. |
 | `ansible_invalid_request` | **Invalid Ansible Galaxy request.** The publish request is malformed: a part is missing or repeated, or the body is not multipart/form-data. |
 | `ansible_sha256_mismatch` | **Collection digest mismatch.** The sha256 part of the publish is not the SHA-256 of the archive that was sent. Nothing was stored. |
@@ -195,7 +197,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `populate_not_permitted` | **Populate not permitted.** The caller may read the remote repository but not bring new content into its cache: the repository's cacheFillAction is not granted, the request came with the session cookie, or the endpoint does not fill caches. What the cache holds is still served. |
 | `project_anchors_disabled` | **Project trust anchors switched off.** An administrator has not allowed project owners to add trust anchors for their project (the switch of the admin page Signatures). Stored project anchors stay listed and do not apply. |
 | `read_only` | **Read-only.** The address serves downloads and accepts no uploads: a Bastion refuses every write, and the detail names no other address. |
-| `session_required` | **Session required.** The operation is taken only by a person signed in in the browser: a connected account's access, which is sealed with the session's cookie, the approval of a command-line login, and making or showing again a link to a stored file. A personal access token, a service-account token or a CI token never reaches it. |
+| `session_required` | **Session required.** The operation is taken only by a person signed in in the browser: a connected account's access, which is sealed with the session's cookie, the approval of a command-line login, making or showing again a link to a stored file, and a turn of the assistant. A personal access token, a service-account token or a CI token never reaches it. |
 | `shadows_remote_package` | **Shadows a remote package.** The first publish or copy of this package name into a local repository would replace, for the clients of the virtual repositories that contain it, a package that a remote repository serves. A holder of manage on the package decides that; otherwise a holder of manage claims the name on the repository first. Nothing was stored. |
 | `signature_not_verified` | **Signature not verified.** The repository serves only artifacts with a verified signature, and no signature of the artifact's publisher or build that a trust anchor of the repository accepts covers it. The member reason says why: missing, untrusted, not\_chosen, invalid, blocked or not\_checked. The response is never cached. |
 | `signature_weakening_refused` | **Signature setting cannot be weakened.** The write would switch the repository's setting signatures.onlyVerified off or accept more trust anchors. That needs the capability repositories:write-config or vulnerabilities:triage; a project Owner's manageRepositories does not carry it. |
@@ -249,10 +251,11 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>119 codes</summary>
+<summary>120 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
+| `agent_off` | **Assistant off.** No model endpoint and model are set, so the assistant is off. An instance administrator sets them under Settings, Assistant. |
 | `already_delivered` | **Already delivered.** The repository's delivery rules deliver this package or version; there is nothing to ask for. |
 | `already_exists` | **Already exists.** A resource with this key or name exists already. |
 | `already_queued` | **Already queued.** A download of this version is waiting or running in the repository's queue; the answer names its row. |
@@ -505,11 +508,12 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 429 Too Many Requests
 
 <details>
-<summary>11 codes</summary>
+<summary>12 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
 | `address_blocked` | **Address blocked.** The address was blocked for sending too many refused requests; retry after the Retry-After. |
+| `agent_limit_reached` | **Assistant limit reached.** The user's turns or tokens of the UTC day are spent. The budget returns at the next UTC midnight, which Retry-After names; an instance administrator sets the budgets. |
 | `auth_timeout` | **Authentication timeout.** Too many failed authentications came from this address; unverified credentials are refused until the Retry-After has passed. |
 | `break_glass_locked` | **Local administrator locked.** Too many failed local logins; the account is locked until the Retry-After period has passed or an administrator unlocks it. |
 | `catalogue_budget_exhausted` | **Catalogue budget used up.** The upstream catalogue's requests of this repository or of this person within the last minute reached their bound, or the upstream rate limits Quader. Try again after the Retry-After period; an answer from the catalogue's cache costs nothing. |
@@ -556,10 +560,11 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>38 codes</summary>
+<summary>39 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
+| `agent_model_failed` | **Model endpoint failed.** The model endpoint refused the call, failed or did not answer in time. The detail names its status; an instance administrator tests the endpoint under Settings, Assistant. |
 | `archive_digest_mismatch` | **Advisory archive digest mismatch.** The MD5 of the downloaded archive differs from the digest the source announced; the previous data stays in force. |
 | `archive_limit` | **Advisory archive refused.** The archive is not a valid zip archive, or it crossed a bound of the archive as a whole (entries, declared or inflated size, names); the previous data stays in force. |
 | `archive_too_large` | **Advisory archive too large.** The advisory archive is larger than its source's max\_archive\_size (vulnerabilities.sources.osv, or vulnerabilities.images.database for the image scanning's database, whose layer's declared size is checked before it is fetched); the previous data stays in force. |

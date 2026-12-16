@@ -808,8 +808,10 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		Cleanup: a.cleanupAPI(),
 		Quota:   a.quotaService(), StorageSettings: part[filesArea](a.parts).items,
 		// The administrator's property sets (wire_property_sets.go).
-		PropertySets:       a.propertySets(),
-		OutboundProxies:    a.outboundProxiesStore(),
+		PropertySets:    a.propertySets(),
+		OutboundProxies: a.outboundProxiesStore(),
+		// The assistant's setting and turns (wire_agent.go).
+		Agent:              part[apiArea](a.parts).agent,
 		ClientCertificates: a.clientCertificatesStore(),
 		ProxyOffline:       part[infra](a.parts).offline,
 		Deb:                a.debAPI(),

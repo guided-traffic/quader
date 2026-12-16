@@ -221,6 +221,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'serviceaccount.deleted',
   'serviceaccount.disabled',
   'serviceaccount.updated',
+  'settings.agent.changed',
   'settings.auth.changed',
   'settings.registry_presets.changed',
   'settings.visibility.changed',

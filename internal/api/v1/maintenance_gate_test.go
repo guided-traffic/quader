@@ -34,6 +34,8 @@ var maintenanceAllowed = []string{
 	"flushCaches",
 	// R-OPS-024: support bundles are a diagnosis too (R-OPS-027).
 	"createSupportBundle", "deleteSupportBundle",
+	// R-AGENT-001: the model endpoint's test only evaluates, as the test of an upstream does.
+	"testAgentEndpoint",
 }
 
 func TestR_OPS_024_OperationsAllowedInMaintenanceMode(t *testing.T) {

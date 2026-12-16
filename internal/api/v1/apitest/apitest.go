@@ -39,6 +39,8 @@ func init() {
 	openapi3filter.RegisterBodyDecoder("application/pem-certificate-chain", openapi3filter.PlainBodyDecoder)
 	// A status badge's picture (R-API-087) is SVG, text, validated as a string.
 	openapi3filter.RegisterBodyDecoder("image/svg+xml", openapi3filter.PlainBodyDecoder)
+	// A turn of the assistant (agent.md R-AGENT-002) answers server-sent events, text, validated as a string.
+	openapi3filter.RegisterBodyDecoder("text/event-stream", openapi3filter.PlainBodyDecoder)
 }
 
 // LoadDocument parses spec and validates it as an OpenAPI 3.1 document: the

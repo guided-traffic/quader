@@ -88,6 +88,9 @@ type Config struct {
 	// The support bundles (support.go, operations-and-observability.md R-OPS-027).
 	Support Support `yaml:"support"`
 
+	// The assistant's address of the manual's search (agent.go, agent.md R-AGENT-020).
+	Agent Agent `yaml:"agent"`
+
 	// ConfigAsCode holds secrets_dir, which the secret references of M2 use.
 	ConfigAsCode AsCode `yaml:"config_as_code"`
 }

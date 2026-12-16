@@ -261,6 +261,11 @@ tags:
       file search (R-API-028).
   # <<< T-22 search
   #
+  # >>> AG-7 agent
+  - name: agent
+    description: The assistant (agent.md) - its model endpoint, whether it is on, and a turn of a conversation.
+  # <<< AG-7 agent
+  #
 security:
   - bearerAuth: []
 paths:
@@ -19822,6 +19827,262 @@ paths:
           $ref: "#/components/responses/Unprocessable"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/settings/agent:
+    get:
+      operationId: getAgentSettings
+      tags: [agent]
+      summary: Read the assistant's model endpoint
+      description: |
+        The instance setting of the assistant (agent.md R-AGENT-001): the OpenAI-compatible endpoint, the model, the key, the address
+        of the manual's search (R-AGENT-020) and the daily budgets per user (R-AGENT-009), with its `ETag`. The key reads as
+        `{"set": true}` for a sealed value, the `secretRef` as stored, or `null`; its value is never returned. `available` is whether
+        the assistant is on: an endpoint and a model are set. `docsSearchDeclared` is set while the configuration declares
+        `agent.docs_search_url`, which is then the value shown and is read-only. Needs `settings:read`.
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: settings:read
+      responses:
+        "200":
+          description: The setting.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSettings"
+              example:
+                endpointUrl: https://models.example.com/v1
+                model: example-model
+                apiKey: {set: true}
+                docsSearchUrl: ""
+                docsSearchDeclared: false
+                limits: {turnsPerDay: 200, tokensPerDay: 2000000}
+                available: true
+                revision: 3
+                updatedAt: "2026-12-16T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    patch:
+      operationId: updateAgentSettings
+      tags: [agent]
+      summary: Change the assistant's model endpoint
+      description: |
+        A JSON merge patch of the setting (R-AGENT-001); an absent member keeps its value. `endpointUrl` is `https`, or `http` to a
+        loopback address (`400 agent_endpoint_insecure` otherwise, with a key or without, Q-AGENT-16); `docsSearchUrl` follows the same
+        rule. An empty `endpointUrl` or `model` turns the assistant off; an empty `endpointUrl` also removes the key. `apiKey: null`
+        removes the key, `{"set": true}` keeps it, `value` seals a new one at once, and `secretRef` names a file under
+        `config_as_code.secrets_dir` whose folder binds it to the endpoint's host. A change of the endpoint's host that keeps a stored
+        key answers `422 secret_value_required` at `/apiKey`: the key was given for the old host (Q-REPO-503). `docsSearchUrl` while
+        the configuration declares `agent.docs_search_url` answers `409 managed_by_config`. Writes `settings.agent.changed` with the
+        members it changed, never the key; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`.
+      x-quader-permission:
+        permission: settings:write
+      x-quader-if-match: required
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/AgentSettingsPatch"
+            example:
+              endpointUrl: https://models.example.com/v1
+              model: example-model
+              apiKey: {value: example-key-value}
+      responses:
+        "200":
+          description: The setting after the change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/settings/agent/test:
+    post:
+      operationId: testAgentEndpoint
+      tags: [agent]
+      summary: Test a model endpoint before it is saved
+      description: |
+        Sends one request that lists the endpoint's models (`GET <endpointUrl>/models`), on the outbound client of the purpose
+        `agent_model` with the address policy on, and answers what came back (R-AGENT-001, Q-AGENT-31). Nothing is saved. `apiKey`
+        `{"set": true}` sends the stored key, which goes only to the host it was given for (`422 secret_value_required` otherwise); a
+        `value` is sent and dropped. `endpointUrl` follows the rule of the setting (`400 agent_endpoint_insecure`). Counts against the
+        caller's budget of upstream tests (`429` with `Retry-After`). Needs `settings:write`.
+      x-quader-permission:
+        permission: settings:write
+      x-quader-maintenance: allowed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentEndpointTestRequest"
+            example:
+              endpointUrl: https://models.example.com/v1
+              model: example-model
+              apiKey: {set: true}
+      responses:
+        "200":
+          description: What the endpoint answered; a refusal or no answer is a verdict, not an error of this request.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentEndpointTestResult"
+              example:
+                verdict: accepted
+                httpStatus: 200
+                models: [example-model, example-model-small]
+                modelListed: true
+                durationMs: 84
+                error: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/agent:
+    get:
+      operationId: getAgentStatus
+      tags: [agent]
+      summary: Whether the assistant is on
+      description: |
+        `available` is whether an administrator set a model endpoint and a model (R-AGENT-001); the UI shows the assistant's button only
+        then. Any signed-in caller may ask; the answer names neither the endpoint nor the model.
+      x-quader-permission:
+        authenticated: true
+      responses:
+        "200":
+          description: Whether the assistant is on.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentStatus"
+              example: {available: true}
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/agent/turns:
+    post:
+      operationId: createAgentTurn
+      tags: [agent]
+      summary: Take a turn of the assistant
+      description: |
+        One turn of the conversation the browser keeps (R-AGENT-002, R-AGENT-003): the server calls the model endpoint with the
+        history, runs the read tools with the caller's rights and answers `text/event-stream` with the events `text` (`{"text"}`, a
+        piece of the answer), `tool` (`{"name", "outcome"}`, never the arguments), `action` (`{"id", "tool", "arguments"}`, a UI
+        action for the browser), `usage` (`{"promptTokens", "completionTokens", "estimated"}`), `error` (a problem document; nothing
+        follows it) and `done` (`{"messages"}`, or `{"awaiting": "actions", "messages"}`). `messages` of `done` are what the browser
+        appends to its history (Q-AGENT-27); after actions it adds one `tool` message per action, whose `tool_call_id` is the
+        action's `id`, and sends the next turn. The answer is one stream, not a resumable event stream: no event has an id, and a cut
+        turn is sent again.
+
+        Only a UI session takes a turn: another credential answers `403 session_required`, and CSRF is checked as on every unsafe
+        method. A `system` message, a history without a message or whose last message is the assistant's answers `400
+        malformed_request` at the message's pointer. An assistant that is off answers `409 agent_off`; a user whose turns or tokens
+        of the UTC day are spent `429 agent_limit_reached` with `Retry-After` at the next midnight; both before the stream starts. A
+        turn makes at most 10 calls of the model in 120 s (`error` `agent_turn_bounded`); the server keeps nothing of it but the
+        counters of the day (R-AGENT-007).
+      x-quader-permission:
+        authenticated: true
+      x-quader-duration: stream
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentTurnRequest"
+            example:
+              messages:
+                - {role: user, content: "Which repositories hold npm packages?"}
+              view: {route: "/projects/{projectKey}", params: {projectKey: web}}
+      responses:
+        "200":
+          description: The turn's events.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: |
+                event: text
+                data: {"text":"The project web holds "}
+
+                event: usage
+                data: {"promptTokens":812,"completionTokens":41,"estimated":false}
+
+                event: done
+                data: {"messages":[{"role":"assistant","content":"The project web holds one npm repository, npm-local."}]}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -46109,6 +46370,201 @@ components:
           type: boolean
           default: false
           description: Send the upstream credentials to hosts that match (R-REPO-033).
+    AgentLimits:
+      type: object
+      additionalProperties: false
+      required: [turnsPerDay, tokensPerDay]
+      description: The budgets of each user per UTC day (R-AGENT-009).
+      properties:
+        turnsPerDay:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: Turns a user may take a day; 200 until an administrator changes it.
+        tokensPerDay:
+          type: integer
+          format: int64
+          minimum: 1000
+          maximum: 1000000000
+          description: Prompt and completion tokens a user may spend a day; 2,000,000 until an administrator changes it.
+    AgentLimitsPatch:
+      type: object
+      additionalProperties: false
+      description: A merge patch of the budgets; an absent member keeps its value.
+      properties:
+        turnsPerDay:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        tokensPerDay:
+          type: integer
+          format: int64
+          minimum: 1000
+          maximum: 1000000000
+    AgentSettings:
+      type: object
+      description: The assistant's model endpoint (R-AGENT-001).
+      required: [endpointUrl, model, apiKey, docsSearchUrl, docsSearchDeclared, limits, available, revision, updatedAt]
+      properties:
+        endpointUrl:
+          type: string
+          description: The OpenAI-compatible base URL, such as `https://models.example.com/v1`; empty for none.
+        model:
+          type: string
+          description: The model's name as the endpoint takes it; empty for none.
+        apiKey:
+          oneOf:
+            - $ref: "#/components/schemas/SecretField"
+            - type: "null"
+          description: '`{"set": true}` for a sealed key, the `secretRef` as stored, or `null` without one. The value is never returned.'
+        docsSearchUrl:
+          type: string
+          description: The MCP endpoint of the manual's search (R-AGENT-020); empty for none, and the assistant then has no docs tools.
+        docsSearchDeclared:
+          type: boolean
+          description: The configuration declares `agent.docs_search_url`, which is the value shown and cannot be changed here.
+        limits:
+          $ref: "#/components/schemas/AgentLimits"
+        available:
+          type: boolean
+          description: The assistant is on - an endpoint and a model are set.
+        revision:
+          type: integer
+          format: int64
+          description: The revision, the ETag's value.
+        updatedAt:
+          type: string
+          format: date-time
+    AgentSettingsPatch:
+      type: object
+      additionalProperties: false
+      description: A JSON merge patch of the assistant's setting; `apiKey` null removes the key.
+      properties:
+        endpointUrl:
+          type: string
+          maxLength: 2048
+        model:
+          type: string
+          maxLength: 256
+        apiKey:
+          oneOf:
+            - $ref: "#/components/schemas/SecretField"
+            - type: "null"
+        docsSearchUrl:
+          type: string
+          maxLength: 2048
+        limits:
+          $ref: "#/components/schemas/AgentLimitsPatch"
+    AgentEndpointTestRequest:
+      type: object
+      additionalProperties: false
+      required: [endpointUrl]
+      description: The endpoint to test, as the form holds it before it is saved.
+      properties:
+        endpointUrl:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        model:
+          type: string
+          maxLength: 256
+          description: The model whose presence in the list `modelListed` reports.
+        apiKey:
+          $ref: "#/components/schemas/SecretField"
+    AgentEndpointTestResult:
+      type: object
+      required: [verdict, httpStatus, models, modelListed, durationMs, error]
+      properties:
+        verdict:
+          type: string
+          enum: [accepted, refused, upstream_error, unreachable, not_sent]
+          description: |
+            `accepted`: the endpoint listed its models. `refused`: it answered `401` or `403`, the key is wrong or missing.
+            `upstream_error`: another status. `unreachable`: no answer came (`error` says why). `not_sent`: the egress address policy
+            refuses the endpoint's address.
+        httpStatus:
+          type: [integer, "null"]
+        models:
+          type: array
+          description: The model names the endpoint listed, at most 200, in its order.
+          items:
+            type: string
+        modelListed:
+          type: boolean
+          description: The `model` of the request is among them.
+        durationMs:
+          type: integer
+          format: int64
+        error:
+          type: [string, "null"]
+          description: Why no answer came; never the key.
+    AgentStatus:
+      type: object
+      required: [available]
+      properties:
+        available:
+          type: boolean
+    AgentTurnRequest:
+      type: object
+      additionalProperties: false
+      required: [messages]
+      description: A turn of the conversation the browser keeps (R-AGENT-002); the body is at most 1 MiB.
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/AgentMessage"
+        view:
+          type: object
+          description: |
+            What the browser shows (Q-AGENT-20): the registry's route with its parameters, the open dialog, and the open form's id with
+            its values without secret fields (R-AGENT-005). `ui_state` answers from it.
+    AgentMessage:
+      type: object
+      additionalProperties: false
+      required: [role]
+      description: A message in the chat completion form; the roles are `user`, `assistant` and `tool` (a `system` message is refused).
+      properties:
+        role:
+          type: string
+          enum: [user, assistant, tool]
+        content:
+          type: string
+          description: The text; a tool's result the server ran is cut at 32 KiB before it is returned (R-AGENT-002).
+          maxLength: 65536
+        tool_calls:
+          type: array
+          maxItems: 32
+          items:
+            $ref: "#/components/schemas/AgentToolCall"
+        tool_call_id:
+          type: string
+          maxLength: 256
+    AgentToolCall:
+      type: object
+      additionalProperties: false
+      required: [id, function]
+      properties:
+        id:
+          type: string
+          maxLength: 256
+        type:
+          type: string
+          enum: [function]
+        function:
+          type: object
+          additionalProperties: false
+          required: [name]
+          properties:
+            name:
+              type: string
+              maxLength: 64
+            arguments:
+              type: string
+              description: The arguments, a JSON object as text.
+              maxLength: 16384
     SecretField:
       type: object
       additionalProperties: false

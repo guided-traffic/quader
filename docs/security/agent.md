@@ -1,8 +1,9 @@
 # The agent
 
-Status: specified on 2026-12-16 ([spec/agent.md](../spec/agent.md)), not built; no code implements it yet. This page says whom the
-assistant and the manual's search trust with what, what each party sees, and what a text the agent reads can make it do. Every gap
-below is dormant until the requirement it names is built.
+Status: specified on 2026-12-16 ([spec/agent.md](../spec/agent.md)); the server half of the chat is built (package AG-7: the
+setting, the turn endpoint, the loop, the limits, the docs client), the tool registry, the panel and the manual's search are not. This
+page says whom the assistant and the manual's search trust with what, what each party sees, and what a text the agent reads can make it
+do. Each gap below says whether it is live or dormant until the requirement it names is built.
 
 ## Trust boundaries
 
@@ -29,9 +30,11 @@ below is dormant until the requirement it names is built.
 | An anonymous caller of the public endpoint | nothing | the manual | two tools, within the limits of R-AGENT-022 |
 
 The model endpoint is reached over `https`, or `http` to a loopback address, with a key or without (Q-AGENT-16): a check of
-Quader's own at the setting, beside openai-go's credential transport, which sends a key over plain `http` to loopback only. The
-connection is a client of the outbound factory with the address policy on ([egress.md](egress.md)), as is the docs search of an
-administrator's URL.
+Quader's own at the setting. The key never passes through openai-go: Quader's client adds it to requests for the endpoint's origin
+only, follows no redirect, and keeps a stored key only while the endpoint stays on the host it was given for (Q-AGENT-28,
+[wire_agent.go](../../internal/app/wire_agent.go), `endpointDoer` of [model.go](../../internal/agent/model.go)). The
+connection is a client of the outbound factory with the purpose `agent_model` and the address policy on ([egress.md](egress.md)); the
+docs search is one with the purpose `docs_search`, at an address under the same rule (Q-AGENT-29).
 
 ## What a text the agent reads can make it do
 
@@ -69,8 +72,8 @@ pod logs method, path, status, duration and bytes, never an address, a forwarded
 
 ### H-3900 · The model endpoint's operator reads what the tools return for each user
 
-Component: the loop of R-AGENT-003. Subject: every user who chats. Dormant until R-AGENT-001 is built; live on every installation whose
-administrator enters an endpoint. The operator of that endpoint (a hosted provider, or whoever runs the server) receives each user's
+Component: the loop of R-AGENT-003. Subject: every user who chats. Live since AG-7 built R-AGENT-001 and R-AGENT-003, on every
+installation whose administrator enters an endpoint. The operator of that endpoint (a hosted provider, or whoever runs the server) receives each user's
 messages and every result of a read tool: names of projects, repositories and packages, settings, the form values the user sees. No
 token value goes there, but the picture of what the user may read does, and what the operator keeps or trains on is the operator's
 policy. The panel does not name the endpoint, so a user does not see where the data goes; an administrator who repoints it receives
@@ -115,13 +118,22 @@ storage, where the next person at that browser profile and any script on the ins
 
 ### H-3907 · A signed-in user can spend the model endpoint on anything within the daily limit
 
-Component: the turn endpoint of R-AGENT-002. Subject: the administrator's budget at the model endpoint. Dormant until R-AGENT-002 is
-built. The history is the browser's, so a user can send any conversation and use the endpoint for questions that have nothing to do
+Component: the turn endpoint of R-AGENT-002. Subject: the administrator's budget at the model endpoint. Live since AG-7 built
+R-AGENT-002, on every installation with an endpoint; a turn needs a UI session, so a token cannot spend it. The history is the browser's, so a user can send any conversation and use the endpoint for questions that have nothing to do
 with Quader; R-AGENT-009's budget per user and day is the bound, and the endpoint's own spending limit the next.
 
 ### H-3908 · An installation that searches the central endpoint sends its users' questions there
 
-Component: the docs search of R-AGENT-020. Subject: the questions the agent turns into `search_docs` queries. Dormant until R-AGENT-020
-is built; live only where an administrator enters the central endpoint's URL (nothing leaves an installation by default). The operator
+Component: the docs search of R-AGENT-020. Subject: the questions the agent turns into `search_docs` queries. Built by AG-7; live only
+where an administrator enters the central endpoint's URL (nothing leaves an installation by default). The operator
 of `quader-docs.guided-traffic.com` and its edge see the installation's address and each query, which may name its projects or
 packages; the pod logs no query, but the edge and its operator are outside Quader.
+
+### H-3929 · Turns a user runs at once each spend one call beyond the day's token budget
+
+Component: the admission and the charge of R-AGENT-009 (`AgentAdmitTurn`, `AgentChargeCall` of
+[agent.sql](../../internal/meta/postgres/queries/agent.sql)). Subject: the administrator's budget at the model endpoint. Live since AG-7,
+on every installation with an endpoint. A turn is admitted while the day's tokens are under the budget and charged after each call of
+the model; once the day's total crosses the budget, every running turn of that user ends after its current call. Turns started in
+parallel are all admitted before the first charge, so each spends one call (up to its history's size in prompt tokens) beyond the
+budget. The day's count of turns bounds how many run at once; no smaller bound of turns at once per user exists.

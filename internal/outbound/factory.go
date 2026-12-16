@@ -38,6 +38,10 @@ const (
 	// PurposeCIProvider is a call to a provider connection of ci.providers: the token exchange and revocation of a connected
 	// account and its user endpoint (identity-and-authentication.md R-AUTH-047), later the browsing of R-CI-038.
 	PurposeCIProvider = "ci_provider"
+	// PurposeAgentModel is the assistant's model endpoint (agent.md R-AGENT-001): a turn's calls and the endpoint test.
+	PurposeAgentModel = "agent_model"
+	// PurposeDocsSearch is the assistant's MCP client of the manual's search (agent.md R-AGENT-020).
+	PurposeDocsSearch = "docs_search"
 )
 
 // Errors of the redirect policy; the proxy engine maps them to 502
@@ -314,8 +318,12 @@ func (f *Factory) defaults(purpose string) clientSettings {
 		idleConn: 90 * time.Second, maxIdlePerHost: 16, maxRedirects: 5, egress: true,
 	}
 	switch purpose {
-	case PurposeOIDCDiscovery, PurposeJWKS, PurposeWebhook, PurposeCIProvider:
+	case PurposeOIDCDiscovery, PurposeJWKS, PurposeWebhook, PurposeCIProvider, PurposeDocsSearch:
 		s.overall = 30 * time.Second
+	case PurposeAgentModel:
+		// A turn streams for up to its own bound (R-AGENT-003), which its context carries; the first byte of a long prompt may come
+		// late.
+		s.responseHeader = 120 * time.Second
 	case PurposeObjectStore:
 		// The object store endpoint is operator configuration, not input that a
 		// repository administrator or an upstream document can choose, and in

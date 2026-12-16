@@ -1182,6 +1182,23 @@ const (
 	CodeSnapshotNotTimestamped = "snapshot_not_timestamped"
 )
 
+// Codes of the assistant (agent.md R-AGENT-001 to R-AGENT-009).
+const (
+	// CodeAgentEndpointInsecure: agent_endpoint_insecure (Invalid, 400), a model endpoint or an address of the manual's search that is
+	// plain http to a host that is not a loopback address (Q-AGENT-16).
+	CodeAgentEndpointInsecure = "agent_endpoint_insecure"
+	// CodeAgentOff: agent_off (Conflict), a turn while no model endpoint and model are set (R-AGENT-001).
+	CodeAgentOff = "agent_off"
+	// CodeAgentLimitReached: agent_limit_reached (RateLimited), a turn over the user's budget of turns or tokens of the UTC day
+	// (R-AGENT-009); Retry-After names the next UTC midnight.
+	CodeAgentLimitReached = "agent_limit_reached"
+	// CodeAgentTurnBounded: agent_turn_bounded, the error event of a turn that reached its bound of model calls or time (R-AGENT-003).
+	CodeAgentTurnBounded = "agent_turn_bounded"
+	// CodeAgentModelFailed: agent_model_failed (UpstreamFailed), the model endpoint refused a call, failed or did not answer; the error
+	// event of a turn, and nothing of the endpoint's answer but its status reaches the browser.
+	CodeAgentModelFailed = "agent_model_failed"
+)
+
 // CodeInfo documents one code for the problem catalog.
 type CodeInfo struct {
 	Code   string
@@ -1286,7 +1303,7 @@ var registry = []CodeInfo{
 	{CodeBreakGlassLocked, RateLimited, "Local administrator locked", "Too many failed local logins; the account is locked until the Retry-After period has passed or an administrator unlocks it."},
 	{CodeSecurityKeyRequired, Unauthenticated, "Security key required", "A security key is declared for the local administrator: the sign-in needs the password and the assertion of a declared key, from POST /auth/local/challenge and the browser's security-key step."},
 	{CodeSecurityKeyNotDeclared, Conflict, "No security key declared", "No security key is declared for the local administrator, so there is no challenge to answer; sign in with the password alone."},
-	{CodeSessionRequired, Forbidden, "Session required", "The operation is taken only by a person signed in in the browser: a connected account's access, which is sealed with the session's cookie, the approval of a command-line login, and making or showing again a link to a stored file. A personal access token, a service-account token or a CI token never reaches it."},
+	{CodeSessionRequired, Forbidden, "Session required", "The operation is taken only by a person signed in in the browser: a connected account's access, which is sealed with the session's cookie, the approval of a command-line login, making or showing again a link to a stored file, and a turn of the assistant. A personal access token, a service-account token or a CI token never reaches it."},
 	{CodeCIProviderTokenOnly, Conflict, "Connect with a token", "The provider connection has no app registration: paste a token with read access instead."},
 	{CodeCIProviderAppOnly, Conflict, "Connect through the app", "The provider connection has an app registration: connect through it instead of pasting a token."},
 	{CodeCIProviderTokenRejected, Unprocessable, "Token rejected by the provider", "The provider did not accept the token: it is unknown, expired or lacks read access to the user's account."},
@@ -1717,6 +1734,11 @@ var registry = []CodeInfo{
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},
 	{CodeVersionPolicy, Invalid, "Version kind not taken", "The repository takes releases only or snapshots only, and the file is of the other kind. Deploy it to a repository that takes it."},
 	{CodeSnapshotNotTimestamped, Invalid, "Snapshot not timestamped", "A snapshot's file is deployed under its build's stamp, as Maven and Gradle deploy it; the name with -SNAPSHOT is only read, never deployed."},
+	{CodeAgentEndpointInsecure, Invalid, "Model endpoint insecure", "The address is plain http to a host that is not a loopback address. What the assistant's tools return is the user's data and never crosses a network in plain text: use https, or http to a loopback address."},
+	{CodeAgentOff, Conflict, "Assistant off", "No model endpoint and model are set, so the assistant is off. An instance administrator sets them under Settings, Assistant."},
+	{CodeAgentLimitReached, RateLimited, "Assistant limit reached", "The user's turns or tokens of the UTC day are spent. The budget returns at the next UTC midnight, which Retry-After names; an instance administrator sets the budgets."},
+	{CodeAgentTurnBounded, Invalid, "Assistant turn bounded", "The turn reached its bound of 10 calls of the model or 120 seconds and was ended. Ask again, in smaller steps."},
+	{CodeAgentModelFailed, UpstreamFailed, "Model endpoint failed", "The model endpoint refused the call, failed or did not answer in time. The detail names its status; an instance administrator tests the endpoint under Settings, Assistant."},
 }
 
 // Codes returns a copy of the registry in declaration order.

@@ -12,6 +12,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AgentSetting struct {
+	Singleton     bool
+	EndpointUrl   string
+	Model         string
+	ApiKey        pgtype.Text
+	ApiKeyRef     string
+	DocsSearchUrl string
+	TurnsPerDay   int32
+	TokensPerDay  int64
+	Revision      int64
+	UpdatedAt     pgtype.Timestamptz
+	UpdatedBy     pgtype.UUID
+}
+
+type AgentUsage struct {
+	PrincipalID pgtype.UUID
+	Day         pgtype.Date
+	Turns       int32
+	Tokens      int64
+	ToolCalls   int32
+}
+
 type AnsibleChangelog struct {
 	RepoID    int64
 	Name      string

@@ -223,6 +223,8 @@ type Options struct {
 	// PropertySets is the service of the administrator's property sets (properties_api.go, storage.md R-STOR-021); nil answers
 	// their operations with 503.
 	PropertySets *sets.Service
+	// Agent holds the assistant's setting and its runner (agent_api.go, agent.md); a nil store answers their operations with 503.
+	Agent AgentServices
 	// OutboundProxies is the store of the named outbound proxies (outbound_proxies_api.go, repositories-and-proxy.md R-REPO-037);
 	// nil answers their operations with 503.
 	OutboundProxies *outboundproxies.Store
@@ -409,6 +411,8 @@ type Server struct {
 	badgeNotFound badgestore.Pictures
 	// badgeLive is a status badge's live read (liveBadge); the package's tests count it.
 	badgeLive func(r *http.Request, repo qname.Repo, a badgeAddr) ([]statusbadge.State, error)
+	// router is the router Register mounted the operations on: the assistant's read tools are served through it (agent_api.go).
+	router http.Handler
 }
 
 var _ gen.ServerInterface = (*Server)(nil)
@@ -428,6 +432,7 @@ func New(o Options) *Server {
 // runs Document.CheckRoutes over Router.Patterns() once every route is
 // registered.
 func (s *Server) Register(r *httpserver.Router) {
+	s.router = r
 	gen.HandlerWithOptions(s, gen.StdHTTPServerOptions{
 		BaseRouter:       authorizingMux{r: r, s: s},
 		ErrorHandlerFunc: bindError,

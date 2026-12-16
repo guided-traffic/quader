@@ -5,7 +5,7 @@ import { unsavedChangesGuard } from '../../shared/unsaved-guard';
  * The group Settings of the admin area (Q-UI-326): General (R-UI-033) first, where `/admin/settings` leads, then Authentication
  * (R-UI-031), then Malware scanning (R-MAL-023, Q-UI-870), whose entry the side bar shows while the scanning is on, Vulnerability
  * scanning (R-VULN-053), Signatures
- * (R-SIG-036), Storage (R-UI-262, with its section Download links of R-UI-200), Outbound proxies (Q-UI-2080), Client certificates (Q-UI-2102) and Property sets
+ * (R-SIG-036), Storage (R-UI-262, with its section Download links of R-UI-200), Outbound proxies (Q-UI-2080), Client certificates (Q-UI-2102), Assistant (R-AGENT-001) and Property sets
  * (Q-UI-1842). The other P1 pages join the
  * group when they are built.
  */
@@ -92,6 +92,13 @@ export const SETTINGS_ROUTES: Routes = [
         loadComponent: () => import('./client-certificates-editor').then((m) => m.ClientCertificatesEditor),
       },
     ],
+  },
+  {
+    // After Client certificates (agent.md R-AGENT-001): the assistant's model endpoint, its key, and behind Advanced its limits.
+    path: 'assistant',
+    title: $localize`:@@route.settings.assistant.title:Assistant`,
+    loadComponent: () => import('./agent-settings').then((m) => m.AgentSettingsPage),
+    canDeactivate: [unsavedChangesGuard],
   },
   {
     // After Storage (storage.md R-STOR-021, Q-UI-1842): the property sets the editor of a file's properties offers, and a set's editor.

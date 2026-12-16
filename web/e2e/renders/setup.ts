@@ -43,6 +43,7 @@ import { seedCleanup } from './cleanup';
 import { seedOllamaCacheTags, seedOllamaCleanup } from './ollama-cleanup';
 import { seedProperties } from './properties';
 import { seedOutboundProxies } from './outbound-proxies';
+import { seedAssistant } from './assistant';
 import { seedTrash } from './trash';
 import { clearStorageQuotas, seedStorageQuotas } from './quotas';
 import { seedNames } from './names';
@@ -137,6 +138,8 @@ export default async function setup(): Promise<void> {
     await seedProperties(admin);
     // Two named outbound proxies, the default of nothing and named by no remote, so nothing the profile fetches uses them (R-REPO-037).
     await seedOutboundProxies(admin);
+    // The assistant's model endpoint with a sealed key, which nothing of the profile asks (R-AGENT-001).
+    await seedAssistant(admin);
     // The remotes of public registries were offline through the seed, which so reached no public registry.
     await publicRemotesOnline(admin);
     // The profile's Bastion mirrors the public catalogue of the seed (R-UI-230): after everything the catalogue shows.

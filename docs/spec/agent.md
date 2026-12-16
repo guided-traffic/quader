@@ -1,8 +1,10 @@
 # The agent: a chat that prepares, and the manual's search
 
-Status: specified on 2026-12-16, nothing of it built. The packages AG-3 to AG-9 of the plan
-([agent-plan.md](../projektplan/plans/agent-plan.md)) build it; each requirement names its package. Q-AGENT-1 to Q-AGENT-13 are the
-owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-21 are the development agent's.
+Status: specified on 2026-12-16. The server half of the chat is built (package AG-7: R-AGENT-001, R-AGENT-002, R-AGENT-003,
+R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020, and R-AGENT-005 in part); the packages AG-3 to AG-9 of the plan
+([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
+are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-21 and Q-AGENT-27 to
+Q-AGENT-31 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
 
 The owner, 2026-12-14: "Ich möchte für quader und quader-docs eine Agent Harness aufbauen, darüber soll der Nutzer Informationen über
@@ -88,19 +90,30 @@ sequenceDiagram
 ### R-AGENT-001 · The model endpoint is an instance setting, and without one the assistant is off
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-7).
+Built (package AG-7): the setting in [settings.go](../../internal/agent/settings.go) over the table `agent_settings` (migration
+`00291_agent`), the operations in [agent_api.go](../../internal/api/v1/agent_api.go), the endpoint test in
+[model.go](../../internal/agent/model.go), the page **Admin area › Settings › Assistant** in
+[agent-settings.ts](../../web/src/app/features/settings/agent-settings.ts). Tests: `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting`
+(integration area `agent`), the unit tests `TestR_AGENT_001_*` of `internal/agent` and the web test `agent-settings.spec.ts`.
 
-- `GET`, `PATCH /api/v1/settings/agent` (instance administrator) hold the model endpoint: `endpointUrl` (an OpenAI-compatible base
-  URL), `model` (the name the endpoint takes), `apiKey` (a `SecretField`: sealed with the key ring, answered as `{"set": true}`,
-  never returned), the docs search of R-AGENT-020 and the limits of R-AGENT-009. A change is audited as `settings.agent.changed`
-  without the key.
+- `GET` (`settings:read`) and `PATCH` (`settings:write`, `If-Match`, a JSON merge patch) `/api/v1/settings/agent` hold the model
+  endpoint: `endpointUrl` (an OpenAI-compatible base URL), `model` (the name the endpoint takes), `apiKey` (a `SecretField`: sealed
+  with the key ring or a `secretRef` bound to the endpoint's host, answered as `{"set": true}` or the reference, never returned), the
+  docs search of R-AGENT-020 and the limits of R-AGENT-009. A change is audited as `settings.agent.changed` with the names of the
+  changed fields, without the key. Neither write is taken from a CI token.
+- The key goes to the endpoint's origin only, added by Quader's own client after the library's, and no redirect is followed; a stored
+  key is kept across a change of the endpoint only on the same host (else `422 secret_value_required`), and an endpoint removed takes
+  its key with it ([Q-AGENT-28](#q-agent-28--the-key-goes-to-the-endpoints-origin-only-and-follows-no-redirect)).
 - `endpointUrl` is `https`, or `http` to a loopback address; any other is refused `400 agent_endpoint_insecure`, with a key or without
   ([Q-AGENT-16](#q-agent-16--the-model-endpoint-speaks-https-or-http-to-loopback-with-a-key-or-without)).
 - Without `endpointUrl` and `model` the assistant is off: `GET /api/v1/agent` answers `{"available": false}`, the UI shows no button,
   and `POST /api/v1/agent/turns` answers `409 agent_off`.
 - The connection to the endpoint is a client of the outbound factory with the purpose `agent_model`, the address policy on.
-- The admin area's settings page holds the four fields; a button tests the endpoint with one request that lists the models before
-  the setting is saved.
+- The admin area's settings page holds the endpoint, the model and the key; the docs address and the limits, values in their fields,
+  are behind **Advanced**. **Test connection** calls `POST /api/v1/settings/agent/test` (`settings:write`, allowed in maintenance mode,
+  on the budget of the upstream tests), which lists the endpoint's models with the typed or the stored key before the setting is saved
+  and answers a verdict `accepted`, `refused`, `upstream_error`, `unreachable` or `not_sent`
+  ([Q-AGENT-31](#q-agent-31--the-endpoint-test-is-an-operation-of-its-own-on-the-upstream-tests-budget)).
 
 Acceptance criteria:
 
@@ -111,13 +124,19 @@ Acceptance criteria:
 ### R-AGENT-002 · A turn is one streamed request of a UI session
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-7).
+Built (package AG-7): `CreateAgentTurn` of [agent_api.go](../../internal/api/v1/agent_api.go), the history's checks in
+[history.go](../../internal/agent/history.go), the events in [events.go](../../internal/agent/events.go). Tests:
+`TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession` (integration area `agent`), `TestR_AGENT_002_*` of `internal/agent`.
 
-- `POST /api/v1/agent/turns` takes `{"messages": [...], "view": {...}}` and answers `text/event-stream` with the events `text` (a
-  piece of the answer), `tool` (a tool's name and its outcome, no arguments), `action` (a UI action for the browser, R-AGENT-011),
-  `usage` (the turn's tokens), `error` (a problem body) and `done` (`{"awaiting": "actions"}` or `{}`).
-- `messages` is the conversation in the chat completion form: roles `user`, `assistant` and `tool` only. A `system` message is refused
-  `400 invalid_request`: the instructions are the server's.
+- `POST /api/v1/agent/turns` takes `{"messages": [...], "view": {...}}` and answers `text/event-stream` with the events `text`
+  (`{"text"}`, a piece of the answer), `tool` (`{"name", "outcome"}`, no arguments), `action` (`{"id", "tool", "arguments"}`, a UI
+  action for the browser, R-AGENT-011), `usage` (`{"promptTokens", "completionTokens", "estimated"}`), `error` (a problem body) and
+  `done`. `done` is `{"messages": [...]}`, or `{"awaiting": "actions", "messages": [...]}`: the messages the browser appends to its
+  history ([Q-AGENT-27](#q-agent-27--a-turn-is-one-answer-and-done-carries-what-the-history-appends)).
+- `messages` is the conversation in the chat completion form: roles `user`, `assistant` and `tool` only, at most 500 messages and 32
+  tool calls in one. A `system` or `developer` message, and a history whose last message is the assistant's, are refused
+  `400 malformed_request` at the message's pointer: the instructions are the server's
+  ([Q-AGENT-30](#q-agent-30--a-refused-history-is-400-malformed_request)).
 - `view` is what the browser shows: the registry's route with its parameters, the open dialog, and the open form's id with its values
   without secret fields (R-AGENT-005).
 - Only a UI session takes a turn; a request with a token is refused `403 session_required`. CSRF is checked as on every unsafe
@@ -128,12 +147,15 @@ Not built (package AG-7).
 Acceptance criteria:
 
 - A turn with a session answers `200 text/event-stream` and ends with `done`.
-- The same body with a personal access token answers `403 session_required`; with a `system` message, `400`.
+- The same body with a personal access token answers `403 session_required`; with a `system` message, `400 malformed_request`.
 
 ### R-AGENT-003 · The loop: one dispatch point, read tools on the server, UI tools end the turn
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-7).
+Built (package AG-7): `Runner` and its one `dispatch` in [loop.go](../../internal/agent/loop.go), on the registry seam of
+[tools.go](../../internal/agent/tools/tools.go) that AG-8 fills. Tests: the unit tests of `internal/agent` against the stub of
+[test/agentstub](../../test/agentstub/stub.go), `TestR_AGENT_003_*` of `internal/agent` (a read tool then text, `form_fill`, an unknown
+tool, eleven tool calls, `reasoning_content`, the cut at 32 KiB, a failing endpoint).
 
 - The loop runs on `github.com/openai/openai-go/v4` with the endpoint's base URL
   ([Q-AGENT-10](#q-agent-10--the-chat-client-is-openai-go-v4-and-the-loop-is-written-in-quader)): it streams the completion, assembles
@@ -175,7 +197,11 @@ Acceptance criteria:
 ### R-AGENT-005 · No token value reaches the model
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-8).
+Built in part (package AG-7): a read tool is an API `GET` of the turn's session, whose answers hold no token's or secret's value
+(R-REPO-033), and the session's cookie, its CSRF token and the endpoint's key never enter a message; the subtest
+`R-AGENT-005 no token value reaches the model` of the integration area `agent` reads the token list and finds no credential in any body
+the stub received. Not built (package AG-8): the removal of secret members by schema, from read answers and from `form_fill`'s input,
+and the upstream password of the acceptance criteria.
 
 - A secret field is a member whose schema in `api/openapi.yaml` is a `SecretField`, `writeOnly: true` or `x-quader-secret: true`.
 - `form_fill` never fills one: such a member is absent from the tool's input schema, and a value for it is refused as a tool error.
@@ -191,7 +217,9 @@ Acceptance criteria:
 ### R-AGENT-006 · Every tool runs with the caller's rights; a forged history gains nothing
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-7).
+Built (package AG-7): `agentReader` of [agent_api.go](../../internal/api/v1/agent_api.go) serves a read tool's `GET` through the
+server's own router with the turn's request context, so the operation's `x-quader-permission` decides as for the session; a path
+argument is escaped as one segment. Tests: the subtests `R-AGENT-006` of `TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession`.
 
 - A read tool calls its operation in process, through the same authorization as an API request of the turn's session, at the time
   of the turn: what the user may not read, the tool does not return, and hidden existence stays hidden.
@@ -207,7 +235,10 @@ Acceptance criteria:
 ### R-AGENT-007 · The server keeps nothing of a conversation and logs no content
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-7).
+Built (package AG-7): the table `agent_usage` (turns, tokens, tool calls per user and day) is all a turn writes; the metrics in
+[metrics.go](../../internal/agent/metrics.go), with the outcomes `answered`, `actions`, `refused`, `bounded`, `limited`, `failed` of a
+turn and `ok`, `error`, `action` of a tool call. Test: the subtest `R-AGENT-007` of
+`TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession`, which looks for the marker in every table of the schema.
 
 - The server stores no message, tool argument or tool result
   ([Q-AGENT-12](#q-agent-12--conversations-live-in-the-browser-only)). It keeps per user and day what R-AGENT-009 counts: turns,
@@ -240,7 +271,9 @@ Acceptance criteria:
 ### R-AGENT-009 · Per-user limits of turns and tokens
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-7).
+Built (package AG-7): `Usage` of [usage.go](../../internal/agent/usage.go), one conditional upsert per turn that admits only under both
+budgets; a user's earlier days are deleted at the next admission. Tests: `TestR_AGENT_009_TheDailyLimitIsPerUser` (integration area
+`agent`), `TestR_AGENT_009_*` of `internal/agent`.
 
 - Each user has a budget per UTC day: `limits.turnsPerDay` (200 `# default (proposed)`) and `limits.tokensPerDay` (2,000,000
   `# default (proposed)`) of the setting of R-AGENT-001. Every turn counts, a turn that carries the browser's action results too.
@@ -435,13 +468,17 @@ Acceptance criteria:
 ### R-AGENT-020 · An installation's agent searches its own pod or the URL its administrator enters
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-7).
+Built (package AG-7): `MCPDocs` of [docs.go](../../internal/agent/docs.go), behind the interface `Docs`, on the go-sdk's streamable
+client; the configuration key `agent.docs_search_url` in [agent.go](../../internal/config/agent.go). Tests: `TestR_AGENT_020_*` of
+`internal/agent` and the subtest `R-AGENT-020` of the integration area `agent`, against an MCP server of the test that stands in for
+`docs-search` (AG-3 builds the real one; a test against it waits for AG-4's pod).
 
 - The agent is an MCP client of `docs-search` and offers the model its two tools, `search_docs` and `read_page`
   ([Q-AGENT-18](#q-agent-18--the-installations-agent-is-an-mcp-client-of-docs-search)).
 - The address is the chart's own pod when `docsSearch.enabled` sets it (configuration `agent.docs_search_url`, which then leads:
   `409 managed_by_config`), else `docsSearchUrl` of the setting (the central endpoint, for example), else none: the agent then has no
-  docs tools. Nothing leaves an installation by default.
+  docs tools. Nothing leaves an installation by default. Either address is `https`, or `http` to a loopback address
+  ([Q-AGENT-29](#q-agent-29--the-docs-searchs-address-follows-the-endpoints-rule)).
 - The connection is a client of the outbound factory with the purpose `docs_search`, the address policy on.
 
 Acceptance criteria:
@@ -514,17 +551,18 @@ runs against the stub.
 | Tier | What | Run time, data |
 |---|---|---|
 | Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes |
-| Integration `agent` | rights, secrets, history, limit, the round trip, the docs tool | a few seconds, bytes |
+| Integration `agent` | the setting, rights, secrets, history, limit, the round trip, the docs tool | about 5 s, kilobytes (built: four tests, one replica, a stub endpoint and an MCP stub) |
 | Integration `docssearch` | a ten-page manual indexed, searched, through MCP, a refused burst, a refused write | a few seconds, kilobytes |
 | Chart | `quader-docs-search`, `docsSearch.enabled`, the path rule of `quader-docs` | under a second |
-| Render | the panel's four states, both schemes, wide and narrow | about 30 s of a render leg |
+| Render | the panel's four states, both schemes, wide and narrow; the settings page `admin-assistant` (built) | about 30 s of a render leg |
 
 The release gains the index build; AG-1 measures it.
 
 ## Decisions
 
 The owner decided Q-AGENT-1 to Q-AGENT-13 in the interview of 2026-12-14; each question from Q-AGENT-15 on was decided by the
-development agent from the listed options, and the choices stand until the owner objects.
+development agent from the listed options, and the choices stand until the owner objects. Q-AGENT-27 to Q-AGENT-31 were decided while
+AG-7 was built.
 
 ### Q-AGENT-1 · A chat in Quader's UI on the administrator's model endpoint; quader-docs gets no chat
 
@@ -800,6 +838,94 @@ Status: **Decided by the development agent on 2026-12-16** — it stands until t
 development agent would revisit this if answers need pictures from the installation itself.
 
 **Applied in the spec:** R-AGENT-015.
+
+### Q-AGENT-27 · A turn is one answer, and done carries what the history appends
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+R-AGENT-002 named the events but not how the browser's history learns what the model said and what the server's tools returned, nor
+whether a cut turn resumes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One `POST` answer, not resumable; `done` carries the messages to append: the model's last message and, when it awaits actions, the results of the tools the server ran for it (chosen) | The browser's history is complete without parsing `text` pieces; the next turn holds every `tool_call_id` the model expects; nothing is kept on the server | The rounds before the last of a turn (a read, then text) are not in the history, only their outcome |
+| (b) `done` carries every message of the turn | The model sees its earlier reads in the next turn | The history grows by every tool result, the token budget with it |
+| (c) A resumable stream of R-API-051 with `id` and `Last-Event-ID` | A cut connection resumes | The server would keep the turn's events, which R-AGENT-007 rules out |
+
+**Choice:** (a). A cut turn is sent again; its tokens are charged once per call that happened.
+
+**Rationale:** the history is the browser's (Q-AGENT-12) and each turn sends it whole; carrying only the last round keeps it short.
+The development agent would revisit this if answers suffer from the missing earlier rounds.
+
+**Applied in the spec:** R-AGENT-002; [api-and-ui.md](api-and-ui.md) R-API-051 names the turn as a stream that does not resume.
+
+### Q-AGENT-28 · The key goes to the endpoint's origin only, and follows no redirect
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Quader's client adds `Authorization: Bearer` on the endpoint's origin only, after openai-go's checks; no redirect is followed; a stored key stays only on the same host, as Q-REPO-503 (chosen) | The key never reaches another host, a redirect's target included; the library never sees it, so its credential rules and its environment (`OPENAI_*`) play no part | A model server behind a redirect has to be entered at its final address |
+| (b) `option.WithAPIKey` of openai-go | Less code | The library decides where the key goes and reads environment variables |
+
+**Choice:** (a). Removing the endpoint removes the key.
+
+**Rationale:** the key is the administrator's spend at a third party; the rule is Quader's own. The development agent would revisit
+this if an endpoint needs another header than Bearer.
+
+**Applied in the spec:** R-AGENT-001.
+
+### Q-AGENT-29 · The docs search's address follows the endpoint's rule
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `docsSearchUrl` and `agent.docs_search_url` are `https`, or `http` to loopback (chosen) | The questions the model searches for are the users' words; the same rule as the endpoint's | AG-4's pod in the cluster needs TLS, as Quader's other in-cluster services have |
+| (b) Plain `http` allowed for the docs search | A pod without a certificate works | Questions in plain text on the network |
+
+**Choice:** (a).
+
+**Rationale:** a search query says what a user works on. The development agent would revisit this if AG-4 finds TLS for the pod
+costlier than its worth.
+
+**Applied in the spec:** R-AGENT-020.
+
+### Q-AGENT-30 · A refused history is 400 malformed_request
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+R-AGENT-002 said `400 invalid_request`, which is no code of the catalogue.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `400 malformed_request` with the message's pointer (chosen) | The catalogue's code for a body that breaks the operation's rules; the pointer names the message | |
+| (b) A new code `agent_history_refused` | Specific | A code for what the pointer already says |
+
+**Choice:** (a). A `developer` message is refused as a `system` message is, and so is a history whose last message is the assistant's.
+
+**Rationale:** the browser builds the history; a refusal is its bug, not the user's. The development agent would revisit this if the
+panel needs to tell refusals apart.
+
+**Applied in the spec:** R-AGENT-002.
+
+### Q-AGENT-31 · The endpoint test is an operation of its own, on the upstream tests' budget
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+R-AGENT-001 asked for a test before the setting is saved and named no operation.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `POST /api/v1/settings/agent/test` with the form's endpoint, model and key (`{"set": true}` for the stored one), `settings:write`, allowed in maintenance mode, on the per-user budget of the upstream tests; a verdict and the listed models (chosen) | Tests what is typed before a save; the key stays on the server; the same shape and limits as a remote's connection test | One operation more |
+| (b) Save, then test the stored setting | No operation | A wrong endpoint is live until the test says so |
+
+**Choice:** (a). At most 200 model names are listed; `not_sent` is the egress policy's refusal.
+
+**Rationale:** the owner's rule of 2026-11-12 tests a remote's connection where it is entered, and an endpoint is entered the same
+way. The development agent would revisit this if the test should also send one chat completion.
+
+**Applied in the spec:** R-AGENT-001.
 
 ## What this does not cover
 

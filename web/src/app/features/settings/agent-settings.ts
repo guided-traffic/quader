@@ -1,0 +1,484 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, resource, signal, untracked } from '@angular/core';
+import { AgentEndpointTestResult, AgentSettingsApi } from '../../api/agent-settings-api';
+import { ApiError } from '../../api/problem';
+import { Notifier } from '../../core/notifier';
+import { SessionStore } from '../../core/session-store';
+import { TextField } from '../../shared/access/fields';
+import { ErrorNotice } from '../../shared/error-notice';
+import { formatCount } from '../../shared/format-count';
+import { ErrorSummary, SummaryItem, fieldMessage } from '../../shared/field-errors';
+import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
+import { HasUnsavedChanges } from '../../shared/unsaved-guard';
+import { Busy } from '../../shared/ui/busy';
+import { Disclosure } from '../../shared/ui/disclosure';
+import { Loading } from '../../shared/ui/loading';
+import { PageHeader } from '../../shared/ui/page-header';
+import {
+  AgentDraft,
+  DraftProblem,
+  Field,
+  TOKENS_MAX,
+  TOKENS_MIN,
+  TURNS_MAX,
+  TURNS_MIN,
+  draftOf,
+  draftProblems,
+  keyAskedAgain,
+  patchOf,
+  sameDraft,
+  testOf,
+} from './agent-settings-model';
+
+/**
+ * Settings › Assistant (agent.md R-AGENT-001): the model endpoint the assistant of the UI talks to. The plain form is the endpoint's
+ * address, the model and the key (write-only: a stored one is kept unless a new one is typed or its removal is ticked), with a test that
+ * lists the endpoint's models before anything is saved. **Advanced** holds the docs search's address and the daily limits of each user,
+ * values in their fields. Without an endpoint and a model the assistant is off, and the page says so. A reader without `settings:write`
+ * sees it read only.
+ */
+@Component({
+  selector: 'quader-agent-settings',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Busy, Disclosure, ErrorNotice, ErrorSummary, Loading, PageHeader, TextField],
+  template: `
+    <quader-page-header [heading]="heading" />
+    @if (loadFailure(); as f) {
+      <quader-error-notice [error]="f" (retry)="loadFailure.retry()" />
+    } @else if (!loaded()) {
+      <quader-loading size="page" i18n="@@agent.settings.loading">Loading the assistant's setting.</quader-loading>
+    } @else {
+      @let d = draft();
+      <p class="state" data-testid="agent-state" [class.on]="available()">
+        <span class="material-icons inline" aria-hidden="true">{{ available() ? 'check_circle' : 'do_not_disturb_on' }}</span>
+        @if (available()) {
+          <span i18n="@@agent.settings.on">The assistant is on for every signed-in user.</span>
+        } @else {
+          <span i18n="@@agent.settings.off">The assistant is off: it needs an endpoint and a model.</span>
+        }
+      </p>
+      <p class="hint lead" i18n="@@agent.settings.lead">
+        The assistant answers in the user interface with a model you run or rent. Quader sends it the conversation and what the user
+        may read, and keeps neither.
+      </p>
+      <form class="agent-settings" (submit)="save($event)" novalidate>
+        <quader-error-summary [items]="summary()" [error]="saveFailure()" />
+        @if (saveFailure(); as f) {
+          @if (f.fieldErrors.size === 0) {
+            <quader-error-notice [error]="f" />
+          }
+        }
+        <fieldset class="plain" [disabled]="!canWrite()">
+          <div id="agent-endpoint">
+            <quader-text-field
+              [label]="endpointLabel"
+              [hint]="endpointHint"
+              [help]="endpointHelp"
+              width="full"
+              name="endpointUrl"
+              [value]="d.endpoint"
+              (valueChange)="set({ endpoint: $event })"
+              [error]="problemText('endpoint')"
+            />
+          </div>
+          <div id="agent-model">
+            <quader-text-field
+              [label]="modelLabel"
+              [hint]="modelHint"
+              width="name"
+              name="model"
+              [value]="d.model"
+              (valueChange)="set({ model: $event })"
+              [error]="problemText('model')"
+            />
+          </div>
+          <div id="agent-key">
+            <quader-text-field
+              [label]="keyLabel"
+              [help]="keyHelp"
+              type="password"
+              width="name"
+              name="apiKey"
+              autocomplete="new-password"
+              [secret]="true"
+              [hint]="keyHint()"
+              [value]="d.key"
+              (valueChange)="set({ key: $event })"
+              [error]="problemText('key')"
+            />
+            @if (askedAgain()) {
+              <p class="hint warn-line" data-testid="agent-key-again">
+                <span class="material-icons inline warn" aria-hidden="true">warning</span
+                ><span i18n="@@agent.settings.key.again">The stored key was given for another host: type it again, or remove it.</span>
+              </p>
+            }
+            @if (canWrite() && d.keyStored !== 'none' && d.key === '') {
+              <label class="check-row">
+                <input type="checkbox" [checked]="d.clearKey" (change)="set({ clearKey: $any($event.target).checked })" />
+                <span i18n="@@agent.settings.key.clear">Remove the stored key</span>
+              </label>
+            }
+          </div>
+
+          @if (canWrite()) {
+            <div class="test-line">
+              <button
+                class="btn btn-default"
+                type="button"
+                data-testid="agent-test"
+                [disabled]="testing() || d.endpoint.trim() === ''"
+                [quaderBusy]="testing()"
+                (click)="test()"
+                i18n="@@agent.settings.test"
+              >
+                Test connection
+              </button>
+            </div>
+            @if (testFailure(); as f) {
+              <quader-error-notice [error]="f" />
+            }
+            @if (tested(); as t) {
+              <p class="test-result" role="status" data-testid="agent-test-result" [class]="'tone-' + tone(t)">
+                <span class="material-icons inline" aria-hidden="true">{{ tone(t) === 'ok' ? 'check_circle' : tone(t) === 'warn' ? 'warning' : 'error' }}</span>
+                <span>{{ verdictText(t) }}</span>
+              </p>
+            }
+          }
+
+          <quader-disclosure class="agent-advanced" i18n-heading="@@agent.settings.advanced" heading="Advanced" [level]="2" [(expanded)]="advancedOpen">
+            <div id="agent-docs">
+              <quader-text-field
+                [label]="docsLabel"
+                [hint]="docsHint"
+                [help]="docsHelp"
+                width="full"
+                name="docsSearchUrl"
+                [unavailable]="docsDeclared() ? docsDeclaredReason : ''"
+                [value]="d.docs"
+                (valueChange)="set({ docs: $event })"
+                [error]="problemText('docs')"
+              />
+            </div>
+            <div id="agent-turns">
+              <quader-text-field
+                [label]="turnsLabel"
+                [hint]="turnsHint"
+                type="number"
+                width="number"
+                name="turnsPerDay"
+                [value]="d.turns"
+                (valueChange)="set({ turns: $event })"
+                [error]="problemText('turns')"
+              />
+            </div>
+            <div id="agent-tokens">
+              <quader-text-field
+                [label]="tokensLabel"
+                [hint]="tokensHint"
+                [help]="tokensHelp"
+                type="number"
+                width="bytes"
+                name="tokensPerDay"
+                [value]="d.tokens"
+                (valueChange)="set({ tokens: $event })"
+                [error]="problemText('tokens')"
+              />
+            </div>
+          </quader-disclosure>
+        </fieldset>
+
+        @if (canWrite()) {
+          <div class="form-actions">
+            <button class="btn btn-confirm" type="submit" data-testid="agent-save" [disabled]="busy()" [quaderBusy]="busy()" i18n="@@agent.settings.save">
+              Save changes
+            </button>
+          </div>
+        }
+      </form>
+    }
+  `,
+  styles: `
+    .agent-settings,
+    .lead {
+      max-inline-size: var(--quader-settings-measure);
+    }
+    /* The icon stands on the middle of the first line when the sentence wraps (R-UI-175). */
+    .state {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--quader-space-1);
+      margin: 0 0 var(--quader-space-2);
+      font-weight: 600;
+    }
+    .state .material-icons {
+      color: var(--quader-text-muted);
+    }
+    .state.on .material-icons {
+      color: var(--quader-status-ok);
+    }
+    .lead {
+      margin: 0 0 var(--quader-space-4);
+    }
+    fieldset.plain {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      min-inline-size: 0;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: var(--quader-space-2);
+      margin-block-end: var(--quader-space-3);
+    }
+    .warn-line,
+    .test-result {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--quader-space-1);
+      margin: 0 0 var(--quader-space-2);
+    }
+    .test-line {
+      margin-block: var(--quader-space-2) var(--quader-space-3);
+    }
+    .tone-ok .material-icons {
+      color: var(--quader-status-ok);
+    }
+    .tone-warn .material-icons {
+      color: var(--quader-status-warn);
+    }
+    .tone-error .material-icons {
+      color: var(--quader-status-bad);
+    }
+    .agent-advanced {
+      margin-block-start: var(--quader-space-4);
+    }
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--quader-space-2);
+      margin-block-start: var(--quader-space-5);
+    }
+  `,
+})
+export class AgentSettingsPage implements HasUnsavedChanges {
+  private readonly api = inject(AgentSettingsApi);
+  private readonly session = inject(SessionStore);
+  private readonly notifier = inject(Notifier);
+
+  protected readonly heading = $localize`:@@agent.settings.title:Assistant`;
+  protected readonly canWrite = computed(() => this.session.has('settings:write'));
+
+  protected readonly load = resource({ loader: () => this.api.get() });
+  protected readonly loadFailure = failureOf(this.load);
+  protected readonly loaded = computed(() => valueOf(this.load) !== undefined);
+
+  private readonly base = signal<AgentDraft | null>(null);
+  private etag = '';
+  protected readonly draft = signal<AgentDraft>({
+    endpoint: '',
+    model: '',
+    key: '',
+    keyStored: 'none',
+    clearKey: false,
+    docs: '',
+    turns: '',
+    tokens: '',
+  });
+  protected readonly available = signal(false);
+  protected readonly docsDeclared = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly tried = signal(false);
+  protected readonly testing = signal(false);
+  protected readonly tested = signal<AgentEndpointTestResult | null>(null);
+  protected readonly testFailure = signal<ApiError | null>(null);
+  protected readonly advancedOpen = signal(false);
+  protected readonly saveFailure = signal<ApiError | null>(null);
+
+  constructor() {
+    effect(() => {
+      const l = valueOf(this.load);
+      if (!l) return;
+      untracked(() => {
+        const d = draftOf(l.settings);
+        this.base.set(d);
+        this.etag = l.etag;
+        this.draft.set(d);
+        this.available.set(l.settings.available);
+        this.docsDeclared.set(l.settings.docsSearchDeclared);
+      });
+    });
+    // A problem of a field behind Advanced opens it.
+    effect(() => {
+      const fields = [...this.serverProblems().keys(), ...this.problems().map((p) => p.field)];
+      if (fields.some((f) => f === 'docs' || f === 'turns' || f === 'tokens')) untracked(() => this.advancedOpen.set(true));
+    });
+  }
+
+  protected readonly askedAgain = computed(() => {
+    const b = this.base();
+    return b !== null && keyAskedAgain(b, this.draft());
+  });
+  protected readonly problems = computed<readonly DraftProblem[]>(() => (this.tried() ? draftProblems(this.draft(), this.docsDeclared()) : []));
+  /** The server's field problems by the form's field, the first of each. */
+  private readonly serverProblems = computed(() => {
+    const out = new Map<Field, string>();
+    for (const [pointer, problem] of this.saveFailure()?.fieldErrors ?? []) {
+      const field = FIELD_OF[pointer.split('/').at(-1) ?? ''] ?? 'endpoint';
+      if (!out.has(field)) out.set(field, fieldMessage(problem));
+    }
+    return out;
+  });
+  protected readonly summary = computed<readonly SummaryItem[]>(() => [
+    ...this.problems().map((p) => ({ label: this.fieldLabel(p.field), message: problemWords(p), targetId: `agent-${p.field}` })),
+    ...[...this.serverProblems()].map(([field, message]) => ({ label: this.fieldLabel(field), message, targetId: `agent-${field}` })),
+  ]);
+
+  protected readonly endpointLabel = $localize`:@@agent.settings.endpoint:Endpoint`;
+  protected readonly endpointHint = $localize`:@@agent.settings.endpoint-hint:The base address of an OpenAI-compatible API, such as https://models.example.com/v1.`;
+  protected readonly endpointHelp = $localize`:@@agent.settings.endpoint-help:Plain http only to the machine itself. Empty switches the assistant off and removes the key.`;
+  protected readonly modelLabel = $localize`:@@agent.settings.model:Model`;
+  protected readonly modelHint = $localize`:@@agent.settings.model-hint:The model's name as the endpoint lists it.`;
+  protected readonly keyLabel = $localize`:@@agent.settings.key:API key`;
+  protected readonly keyHelp = $localize`:@@agent.settings.key-help:Sent to the endpoint alone, as a bearer token. Quader seals it and never shows it again. Empty for an endpoint that asks for none.`;
+  protected readonly docsLabel = $localize`:@@agent.settings.docs:Documentation search`;
+  protected readonly docsHint = $localize`:@@agent.settings.docs-hint:The address of the manual's search service. Empty: the assistant does not search the manual.`;
+  protected readonly docsHelp = $localize`:@@agent.settings.docs-help:With it the assistant looks up how Quader works before it answers.`;
+  protected readonly docsDeclaredReason = $localize`:@@agent.settings.docs-declared:Set in config.agent.docs_search_url of the Helm configuration.`;
+  protected readonly turnsLabel = $localize`:@@agent.settings.turns:Questions per user and day`;
+  protected readonly turnsHint = $localize`:@@agent.settings.turns-hint:${formatCount(TURNS_MIN)}:min: to ${formatCount(TURNS_MAX)}:max:.`;
+  protected readonly tokensLabel = $localize`:@@agent.settings.tokens:Tokens per user and day`;
+  protected readonly tokensHint = $localize`:@@agent.settings.tokens-hint:${formatCount(TOKENS_MIN)}:min: to ${formatCount(TOKENS_MAX)}:max:.`;
+  protected readonly tokensHelp = $localize`:@@agent.settings.tokens-help:What the model reads and writes for one user in a day, counted as the endpoint reports it. The day ends at midnight UTC.`;
+
+  protected readonly keyHint = computed(() => {
+    switch (this.draft().keyStored) {
+      case 'sealed':
+        return this.canWrite()
+          ? $localize`:@@agent.settings.key.stored:A key is stored. Type a new one to replace it.`
+          : $localize`:@@agent.settings.key.stored-read:A key is stored.`;
+      case 'reference':
+        return $localize`:@@agent.settings.key.reference:The key is read from a file of the installation. Type one to store it instead.`;
+      default:
+        return '';
+    }
+  });
+
+  protected problemText(field: Field): string | null {
+    const p = this.problems().find((x) => x.field === field);
+    return p ? problemWords(p) : (this.serverProblems().get(field) ?? null);
+  }
+
+  private fieldLabel(field: Field): string {
+    switch (field) {
+      case 'endpoint':
+        return this.endpointLabel;
+      case 'model':
+        return this.modelLabel;
+      case 'key':
+        return this.keyLabel;
+      case 'docs':
+        return this.docsLabel;
+      case 'turns':
+        return this.turnsLabel;
+      case 'tokens':
+        return this.tokensLabel;
+    }
+  }
+
+  protected set(change: Partial<AgentDraft>): void {
+    this.draft.update((d) => ({ ...d, ...change }));
+  }
+
+  protected tone(t: AgentEndpointTestResult): 'ok' | 'warn' | 'error' {
+    if (t.verdict !== 'accepted') return 'error';
+    return this.draft().model.trim() === '' || t.modelListed ? 'ok' : 'warn';
+  }
+
+  protected verdictText(t: AgentEndpointTestResult): string {
+    const n = t.models.length;
+    switch (t.verdict) {
+      case 'accepted': {
+        const listed =
+          n === 1
+            ? $localize`:@@agent.test.accepted-one:The endpoint answered and lists one model.`
+            : $localize`:@@agent.test.accepted:The endpoint answered and lists ${formatCount(n)}:count:\u00a0models.`;
+        const missing = this.draft().model.trim() !== '' && !t.modelListed;
+        return missing ? `${listed} ${$localize`:@@agent.test.model-missing:The model is not among them.`}` : listed;
+      }
+      case 'refused':
+        return $localize`:@@agent.test.refused:The endpoint refused the key.`;
+      case 'upstream_error':
+        return $localize`:@@agent.test.error:The endpoint answered with an error (HTTP ${t.httpStatus ?? ''}:status:).`;
+      case 'unreachable':
+        return $localize`:@@agent.test.unreachable:The endpoint could not be reached.`;
+      case 'not_sent':
+        return $localize`:@@agent.test.not-sent:No request was sent: the endpoint's address is not one Quader may reach.`;
+    }
+  }
+
+  hasUnsavedChanges(): boolean {
+    const b = this.base();
+    return this.canWrite() && !this.busy() && b !== null && !sameDraft(b, this.draft());
+  }
+
+  protected async test(): Promise<void> {
+    const b = this.base();
+    if (b === null || this.testing()) return;
+    this.testing.set(true);
+    this.tested.set(null);
+    this.testFailure.set(null);
+    try {
+      this.tested.set(await this.api.test(testOf(b, this.draft())));
+    } catch (e) {
+      this.testFailure.set(asApiError(e));
+    } finally {
+      this.testing.set(false);
+    }
+  }
+
+  protected async save(event: Event): Promise<void> {
+    event.preventDefault();
+    const b = this.base();
+    this.tried.set(true);
+    if (b === null || this.problems().length > 0 || this.busy()) return;
+    this.busy.set(true);
+    this.saveFailure.set(null);
+    try {
+      const saved = await this.api.update(patchOf(b, this.draft(), this.docsDeclared()), this.etag);
+      const d = draftOf(saved.settings);
+      this.base.set(d);
+      this.etag = saved.etag;
+      this.draft.set(d);
+      this.available.set(saved.settings.available);
+      this.tried.set(false);
+      this.notifier.status($localize`:@@agent.settings.saved:The assistant's setting is saved.`);
+    } catch (e) {
+      this.saveFailure.set(asApiError(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}
+
+/** The form's field of a member the server names in a pointer. */
+const FIELD_OF: Readonly<Record<string, Field>> = {
+  endpointUrl: 'endpoint',
+  model: 'model',
+  apiKey: 'key',
+  docsSearchUrl: 'docs',
+  turnsPerDay: 'turns',
+  tokensPerDay: 'tokens',
+};
+
+function problemWords(p: DraftProblem): string {
+  switch (p.kind) {
+    case 'endpoint':
+      return $localize`:@@agent.problem.endpoint:Enter an https:// address, or http:// to the machine itself, without a query.`;
+    case 'docs':
+      return $localize`:@@agent.problem.docs:Enter an https:// address, or http:// to the machine itself, without a query.`;
+    case 'turns':
+      return $localize`:@@agent.problem.turns:Enter a whole number from ${formatCount(TURNS_MIN)}:min: to ${formatCount(TURNS_MAX)}:max:.`;
+    case 'tokens':
+      return $localize`:@@agent.problem.tokens:Enter a whole number from ${formatCount(TOKENS_MIN)}:min: to ${formatCount(TOKENS_MAX)}:max:.`;
+  }
+}

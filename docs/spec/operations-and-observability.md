@@ -1468,6 +1468,7 @@ Rules for every metric family, including families that format pages and other sp
   | `ecosystem`, `severity` | From M4b ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-024): the OSV ecosystem names of the formats with the vulnerability adapter (`npm`, `NuGet`), `""` for a source without ecosystems; the severity levels `critical`, `high`, `medium`, `low`, `none`, `unknown` |
   | `origin` | What caused a row of a remote repository's download queue ([remote-curation.md](remote-curation.md) R-CUR-011, R-CUR-019): `person`, `request`, `allow`, `bulk`, `probe`, `client`; fixed in code |
   | `bastion` | Bastion registration names ([bastion.md](bastion.md) R-BAS-004), bounded by `bastions.max_registrations`; the one principal name a label may carry ([storage.md](storage.md) Q-STOR-430) |
+  | `tool` | The tools of the assistant's registry ([agent.md](agent.md) R-AGENT-010), and `unknown` for a name the registry does not hold; fixed in code |
   | `version`, `revision`, `goversion`, `role` | Only on `quader_build_info` |
 
   Target labels that the scraper attaches (`role`, `pool`, `namespace`, `pod`, Q-OPS-13) are
@@ -2046,7 +2047,7 @@ completes or fails. The same conventions as R-OPS-010 apply.
 | Field | Content |
 |---|---|
 | `time`, `trace_id` | Completion time; trace of the request or job that caused the call |
-| `purpose` | `remote` (pull-through fetch, or the probe of a shadowing check), `webhook`, `oidc_discovery`, `jwks`, `mail`, `vuln_source` (the advisory sources of the vulnerability scanning, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-004; a purpose the sync declares, Q-VULN-32), `objectstore` (the S3 requests of the object store, its readiness check's included) |
+| `purpose` | `remote` (pull-through fetch, or the probe of a shadowing check), `webhook`, `oidc_discovery`, `jwks`, `mail`, `vuln_source` (the advisory sources of the vulnerability scanning, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-004; a purpose the sync declares, Q-VULN-32), `objectstore` (the S3 requests of the object store, its readiness check's included), `agent_model` and `docs_search` (the assistant's model endpoint and the manual's search, [agent.md](agent.md) R-AGENT-001, R-AGENT-020) |
 | `repo` | Remote repository as its qualified name `<projectKey>/<repoKey>` (`remote`), else `null` |
 | `subscription` | Webhook subscription key (`webhook`), else `null` |
 | `method` | HTTP method |

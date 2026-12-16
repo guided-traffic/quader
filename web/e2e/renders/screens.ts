@@ -110,6 +110,7 @@ import {
 } from './properties';
 import { certificateList, certificatePage, partnerCertificate, remoteCertificate } from './client-certificates';
 import { gatewayProxy, proxyEditor, proxyList } from './outbound-proxies';
+import { assistantSettings } from './assistant';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
@@ -6686,6 +6687,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-client-certificate', path: `/ui/admin/settings/client-certificates/${partnerCertificate}`, kinds: admins, walk: certificatePage, de: true },
   { id: 'admin-client-certificate-new', path: '/ui/admin/settings/client-certificates/new', kinds: admins, de: true },
   { id: 'admin-client-certificates-read', path: '/ui/admin/settings/client-certificates', kinds: ['auditor'], walk: certificateList },
+  { id: 'admin-assistant', path: '/ui/admin/settings/assistant', kinds: admins, walk: assistantSettings, de: true },
+  { id: 'admin-assistant-read', path: '/ui/admin/settings/assistant', kinds: ['auditor'] },
   { id: 'admin-settings-storage', path: '/ui/admin/settings/storage', kinds: admins, walk: storagePage, de: true },
   { id: 'admin-settings-storage-links', path: '/ui/admin/settings/storage', kinds: admins, de: true, walk: storageSettings },
   { id: 'admin-settings-storage-read', path: '/ui/admin/settings/storage', kinds: ['auditor'], de: true },

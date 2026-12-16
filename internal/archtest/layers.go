@@ -372,6 +372,12 @@ func layerTable() []layerRule {
 		// The delivery by signed links of the object store (storage.md R-STOR-014, R-STOR-070 to R-STOR-074): the switch's store and
 		// snapshot, each connection's state and link check, the signing. The format host asks it at the serve point.
 		{"internal/downloadlinks", layerDomain},
+		// The assistant's server half (agent.md R-AGENT-001 to R-AGENT-009, R-AGENT-020): the setting of the model endpoint, the turn's
+		// loop on openai-go with its one dispatch point, the daily counters and the MCP client of the manual's search.
+		{"internal/agent", layerDomain},
+		// The assistant's tool registry (agent.md R-AGENT-010 to R-AGENT-012): the tools with their JSON schemas, standard library and
+		// the schema validator only, so the loop and the generated registry share it.
+		{"internal/agent/tools", layerLeaf},
 		// The named outbound proxies (repositories-and-proxy.md R-REPO-037): the store, the API's operations and the replica's
 		// snapshot the outbound factory asks per request.
 		{"internal/outboundproxies", layerDomain},

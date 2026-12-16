@@ -20,6 +20,8 @@ func allowedLabels() []string {
 		"origin",
 		// A Bastion registration's name, bounded by bastions.max_registrations (bastion.md R-BAS-004, storage.md Q-STOR-430).
 		"bastion",
+		// A tool of the assistant's registry, or unknown for a name the registry does not hold (agent.md R-AGENT-007).
+		"tool",
 	}
 }
 

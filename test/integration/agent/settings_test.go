@@ -1,0 +1,102 @@
+//go:build integration
+
+package agent
+
+import (
+	"strings"
+	"testing"
+)
+
+// TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting: the assistant is off until an endpoint and a model are set; the endpoint is
+// https or http to loopback; the key is written, sealed, never returned and never logged; the test lists the stub's models before
+// the setting is saved. One replica, JSON of a few hundred bytes.
+func TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting(t *testing.T) {
+	e := newEnv(t)
+	key := "stub-" + strings.Repeat("k", 28) // the endpoint's key, assembled at run time
+
+	t.Run("R-AGENT-001 without an endpoint the assistant is off and a turn answers 409 agent_off", func(t *testing.T) {
+		a := e.do("GET", "/api/v1/agent", "", nil, e.st.BrowserSession(e.bob).Headers()...)
+		e.want(a, 200, "")
+		if a.JSON(t)["available"] != false {
+			t.Fatalf("%s", a.Body)
+		}
+		e.want(e.turn(e.bob, ask("hello")).Answer, 409, "agent_off")
+		if e.stub.Calls() != 0 {
+			t.Fatal("the stub was called")
+		}
+	})
+
+	t.Run("R-AGENT-001 plain http to another host is refused 400 agent_endpoint_insecure, with a key or without", func(t *testing.T) {
+		e.want(e.patch(map[string]any{"endpointUrl": "http://10.0.0.5:8000/v1", "model": "m"}), 400, "agent_endpoint_insecure")
+		e.want(e.patch(map[string]any{"endpointUrl": "http://10.0.0.5:8000/v1", "model": "m", "apiKey": map[string]any{"value": key}}),
+			400, "agent_endpoint_insecure")
+	})
+
+	t.Run("R-AGENT-001 the test lists the models of an unsaved endpoint with the key", func(t *testing.T) {
+		a := e.do("POST", "/api/v1/settings/agent/test", e.admin, map[string]any{
+			"endpointUrl": e.stub.URL(), "model": "stub-model", "apiKey": map[string]any{"value": key},
+		})
+		e.want(a, 200, "")
+		res := a.JSON(t)
+		if res["verdict"] != "accepted" || res["modelListed"] != true || e.stub.Listings() != 1 {
+			t.Fatalf("%s", a.Body)
+		}
+		if auth := e.stub.Authorizations(); auth[len(auth)-1] != "Bearer "+key {
+			t.Fatalf("the test sent Authorization %q", auth[len(auth)-1])
+		}
+		if strings.Contains(string(a.Body), key) {
+			t.Fatal("the answer holds the key")
+		}
+	})
+
+	t.Run("R-AGENT-001 http to loopback is saved; the key reads as set and is in no answer", func(t *testing.T) {
+		a := e.patch(map[string]any{"endpointUrl": e.stub.URL(), "model": "stub-model", "apiKey": map[string]any{"value": key}})
+		e.want(a, 200, "")
+		got := a.JSON(t)
+		if got["available"] != true || strings.Contains(string(a.Body), key) {
+			t.Fatalf("%s", a.Body)
+		}
+		if k, _ := got["apiKey"].(map[string]any); k["set"] != true {
+			t.Fatalf("apiKey = %v", got["apiKey"])
+		}
+		for _, path := range []string{"/api/v1/settings/agent", "/api/v1/agent"} {
+			if a := e.do("GET", path, e.admin, nil); strings.Contains(string(a.Body), key) {
+				t.Fatalf("%s holds the key", path)
+			}
+		}
+		if n := e.st.Number("SELECT count(*) FROM agent_settings WHERE api_key LIKE '%' || $1 || '%'", key); n != 0 {
+			t.Fatal("the key is stored in clear")
+		}
+		if n := e.st.Number("SELECT count(*) FROM audit_event WHERE action = 'settings.agent.changed' AND details::text NOT LIKE '%' || $1 || '%'", key); n != 1 {
+			t.Fatalf("%d audit events without the key, want 1", n)
+		}
+		if strings.Contains(e.r.Logs.String(), key) {
+			t.Fatal("a log line holds the key")
+		}
+	})
+
+	t.Run("R-AGENT-001 the stored key goes to the endpoint and is not kept across a change of host", func(t *testing.T) {
+		e.stub.Script()
+		turn := e.turn(e.bob, ask("hello"))
+		e.want(turn.Answer, 200, "")
+		if auth := e.stub.Authorizations(); auth[len(auth)-1] != "Bearer "+key {
+			t.Fatalf("the turn sent Authorization %q", auth[len(auth)-1])
+		}
+		e.want(e.patch(map[string]any{"endpointUrl": strings.Replace(e.stub.URL(), "127.0.0.1", "localhost", 1)}), 422, "validation_failed")
+		a := e.do("POST", "/api/v1/settings/agent/test", e.admin, map[string]any{
+			"endpointUrl": strings.Replace(e.stub.URL(), "127.0.0.1", "localhost", 1), "apiKey": map[string]any{"set": true},
+		})
+		e.want(a, 422, "validation_failed")
+		if !strings.Contains(string(a.Body), "secret_value_required") {
+			t.Fatalf("%s", a.Body)
+		}
+	})
+
+	t.Run("R-AGENT-001 a token without settings:read reads no setting; any signed-in user reads whether the assistant is on", func(t *testing.T) {
+		e.want(e.do("GET", "/api/v1/settings/agent", "", nil, e.st.BrowserSession(e.bob).Headers()...), 403, "")
+		a := e.do("GET", "/api/v1/agent", "", nil, e.st.BrowserSession(e.bob).Headers()...)
+		if a.Status != 200 || a.JSON(t)["available"] != true || len(a.JSON(t)) != 1 {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+	})
+}

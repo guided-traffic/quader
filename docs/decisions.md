@@ -14277,10 +14277,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-21 questions on [spec/agent.md](spec/agent.md).
+26 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 21 questions</summary>
+<summary>Q-AGENT: 26 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14305,6 +14305,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-19](spec/agent.md#q-agent-19--the-public-endpoints-limits) | The public endpoint's limits | Decided by the development agent on 2026-12-16 | (a) 0.5 per second and a burst of 20 per address, an IPv6 `/64` as one; 100,000 buckets; 16 at once; 16 KiB in | — |
 | [Q-AGENT-20](spec/agent.md#q-agent-20--the-view-state-travels-with-each-turn-so-ui_state-ends-no-turn) | The view state travels with each turn, so ui_state ends no turn | Decided by the development agent on 2026-12-16 | (a) `view` in each turn's body; `ui_state` answers from it | — |
 | [Q-AGENT-21](spec/agent.md#q-agent-21--the-answer-is-markdown-without-html-and-images-and-a-foreign-link-shows-its-address) | The answer is Markdown without HTML and images, and a foreign link shows its address | Decided by the development agent on 2026-12-16 | (a) Markdown without raw HTML and images; a foreign link shows its address and opens on a click | — |
+| [Q-AGENT-27](spec/agent.md#q-agent-27--a-turn-is-one-answer-and-done-carries-what-the-history-appends) | A turn is one answer, and done carries what the history appends | Decided by the development agent on 2026-12-16 | (a) One `POST` answer, not resumable; `done` carries the messages to append: the model's last message and, when it awaits actions, the results of the tools the server ran for it | — |
+| [Q-AGENT-28](spec/agent.md#q-agent-28--the-key-goes-to-the-endpoints-origin-only-and-follows-no-redirect) | The key goes to the endpoint's origin only, and follows no redirect | Decided by the development agent on 2026-12-16 | (a) Quader's client adds `Authorization: Bearer` on the endpoint's origin only, after openai-go's checks; no redirect is followed; a stored key stays only on the same host, as Q-REPO-503 | — |
+| [Q-AGENT-29](spec/agent.md#q-agent-29--the-docs-searchs-address-follows-the-endpoints-rule) | The docs search's address follows the endpoint's rule | Decided by the development agent on 2026-12-16 | (a) `docsSearchUrl` and `agent.docs_search_url` are `https`, or `http` to loopback | — |
+| [Q-AGENT-30](spec/agent.md#q-agent-30--a-refused-history-is-400-malformed_request) | A refused history is 400 malformed_request | Decided by the development agent on 2026-12-16 | (a) `400 malformed_request` with the message's pointer | — |
+| [Q-AGENT-31](spec/agent.md#q-agent-31--the-endpoint-test-is-an-operation-of-its-own-on-the-upstream-tests-budget) | The endpoint test is an operation of its own, on the upstream tests' budget | Decided by the development agent on 2026-12-16 | (a) `POST /api/v1/settings/agent/test` with the form's endpoint, model and key (`{"set": true}` for the stored one), `settings:write`, allowed in maintenance mode, on the per-user budget of the upstream tests; a verdict and the listed models | — |
 
 </details>
 

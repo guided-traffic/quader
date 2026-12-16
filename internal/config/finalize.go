@@ -43,6 +43,7 @@ func (c *Config) Validate(r *Report) {
 	c.validateNPMCoupling(r)
 	c.validateNuGetCoupling(r)
 	c.validateOCICoupling(r)
+	c.validateAgent(r)
 	c.validateCapacityLevels(r)
 	c.validateUICoupling(r)
 	c.validateCI(r)

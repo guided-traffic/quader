@@ -1171,4 +1171,21 @@ The suggestions of the UI's search field: the best matches of a text per kind, a
 
 </details>
 
+## `agent`
+
+The assistant - its model endpoint, whether it is on, and a turn of a conversation.
+
+<details>
+<summary>5 operations</summary>
+
+| Summary | Operation | Permission |
+|---|---|---|
+| Read the assistant's model endpoint | `GET` `/api/v1/settings/agent` | `settings:read` |
+| Change the assistant's model endpoint | `PATCH` `/api/v1/settings/agent` | `settings:write` |
+| Test a model endpoint before it is saved | `POST` `/api/v1/settings/agent/test` | `settings:write` |
+| Whether the assistant is on | `GET` `/api/v1/agent` | Signed in |
+| Take a turn of the assistant | `POST` `/api/v1/agent/turns` | Signed in |
+
+</details>
+
 This page is generated from `api/openapi.yaml` by `go generate ./internal/manual`; change the source, not the page.

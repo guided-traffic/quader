@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/guided-traffic/quader/internal/agent"
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/oidc"
@@ -124,9 +125,14 @@ func (a *App) wireAPI(_ context.Context, lim limitsArea, az authzArea, dl downlo
 	edge := v1.EdgeStage(v1.CORS(cfg.CORS.AllowedOrigins), limit, a.uiBuild())
 	// Inside the limits, next to the router: the bound of a synchronous handler and the compression of its answer (R-API-017).
 	answer := v1.AnswerStage(doc, cfg.HandlerTimeout)
+	assistant, err := a.agentServices()
+	if err != nil {
+		return apiArea{}, err
+	}
 	return apiArea{
 		rateLimit: func(next http.Handler) http.Handler { return edge(answer(next)) },
 		preflight: v1.Preflight(cfg.CORS.AllowedOrigins),
+		agent:     assistant,
 	}, nil
 }
 
@@ -292,7 +298,7 @@ func (a *App) registerSecretsReencrypt(r *jobs.Registry) {
 					c != terraformdata.SigningKeys.String() && c != ollamadata.RemoteKeys.String() && c != signingkey.Column().String() &&
 					c != filelinks.SealedColumn().String() && c != oidc.FingerprintKeyColumn().String() &&
 					c != repository.FingerprintKeyColumn().String() && c != outboundproxies.PasswordColumn.String() &&
-					c != clientcerts.KeyColumn.String() &&
+					c != clientcerts.KeyColumn.String() && c != agent.KeyColumn.String() &&
 					!slices.Contains(storageKeyColumns(), c) {
 					return jobs.Permanent(fmt.Errorf("re-encryption of %s is not implemented yet", col))
 				}
@@ -372,6 +378,14 @@ func (a *App) registerSecretsReencrypt(r *jobs.Registry) {
 			res.Resealed += certs.Resealed
 			res.Current += certs.Current
 			res.Failed += certs.Failed
+			// The key of the assistant's model endpoint (agent.md R-AGENT-001).
+			agentKey, err := agent.Reseal(ctx, d.db, d.ring)
+			if err != nil {
+				return err
+			}
+			res.Resealed += agentKey.Resealed
+			res.Current += agentKey.Current
+			res.Failed += agentKey.Failed
 			// The storage keys and the open sessions' data keys (storage.md R-STOR-084 step 3).
 			skeys, err := resealStorageKeys(ctx, d)
 			if err != nil {

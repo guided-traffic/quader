@@ -870,6 +870,16 @@ The operations of the delivery by signed links of the object store ([docs/develo
 | `GET /api/v1/search/suggestions` | `getSearchSuggestions` | public; the best matches of `q` per `kind` among what the caller may read, decided as the lists decide; `kind` `user`, `group` and `service_account` need `identities:read` ([security](../security/search.md)) |
 | `GET /api/v1/search/documentation` | `searchDocumentation` | public; find modules, plugins and roles across collections |
 | `GET /api/v1/search/items` | `searchItems` | public; files of every format by name, checksum or path glob, each row decided as the Files listing decides it ([security](../security/search.md)) |
+
+**agent** (the assistant of the UI, [agent.md](../spec/agent.md) R-AGENT-001, R-AGENT-002, R-AGENT-009)
+
+| Method and path | Operation | Permission |
+|---|---|---|
+| `GET /api/v1/settings/agent` | `getAgentSettings` | `settings:read`; the model endpoint, the model, the key as `{"set": true}` or its reference (never the value), the docs address and the daily limits; `ETag` |
+| `PATCH /api/v1/settings/agent` | `updateAgentSettings` | `settings:write` · `If-Match`; a JSON merge patch; `400 agent_endpoint_insecure` for an endpoint that is neither https nor http on loopback; `409 managed_by_config` for the docs address the configuration declares; audited as `settings.agent.changed` with the changed fields; never on a CI token |
+| `POST /api/v1/settings/agent/test` | `testAgentEndpoint` | `settings:write`; lists the endpoint's models with the typed or the stored key, nothing stored; allowed in maintenance mode; never on a CI token |
+| `GET /api/v1/agent` | `getAgentStatus` | authenticated; whether the assistant is on |
+| `POST /api/v1/agent/turns` | `createAgentTurn` | authenticated; a UI session only (`403 session_required`); one turn as `text/event-stream`; `409 agent_off`, `429 agent_limit_reached` with `Retry-After`; read tools run with the session's rights |
 </details>
 
 ## The system API and errors

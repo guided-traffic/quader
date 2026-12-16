@@ -457,6 +457,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.settings.registry_presets.changed:Registries of this installation changed`;
     case 'settings.auth.changed':
       return $localize`:@@audit.action.settings.auth.changed:Authentication settings changed`;
+    case 'settings.agent.changed':
+      return $localize`:@@audit.action.settings.agent.changed:Assistant settings changed`;
     case 'signature.anchor.created':
       return $localize`:@@audit.action.signature.anchor.created:Trust anchor added`;
     case 'signature.anchor.removed':

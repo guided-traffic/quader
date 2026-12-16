@@ -4,6 +4,17 @@ Every key of the configuration file of this version, with its type, default and 
 
 Where Quader reads its configuration, which source wins and how a key becomes a variable: [Configuration](../operate/configuration.md). With the chart, the keys go under the value `config` ([Helm values](helm-values.md)). A duration is written `500ms`, `30s` or `1h30m`; a size `512KiB`, `16MiB`, `1GiB` or a number of bytes. A list or a map takes a JSON value in its variable.
 
+## `agent`
+
+<details>
+<summary>1 key</summary>
+
+| Key and variable | Type and default | Description |
+|---|---|---|
+| `agent.docs_search_url` `QUADER_AGENT_DOCS_SEARCH_URL` | string; default `""` | The MCP endpoint of the manual's search the assistant calls, https or http to a loopback address. Empty (the default) declares nothing: the administrator's setting applies, and without one the assistant has no docs tools. Set, it wins over the setting, which is then read-only (409 managed\_by\_config). Every question the assistant turns into a search goes to this address. |
+
+</details>
+
 ## `ansible`
 
 <details>

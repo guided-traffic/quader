@@ -16,6 +16,69 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AgentEndpointTestResultVerdict.
+const (
+	AgentEndpointTestResultVerdictAccepted      AgentEndpointTestResultVerdict = "accepted"
+	AgentEndpointTestResultVerdictNotSent       AgentEndpointTestResultVerdict = "not_sent"
+	AgentEndpointTestResultVerdictRefused       AgentEndpointTestResultVerdict = "refused"
+	AgentEndpointTestResultVerdictUnreachable   AgentEndpointTestResultVerdict = "unreachable"
+	AgentEndpointTestResultVerdictUpstreamError AgentEndpointTestResultVerdict = "upstream_error"
+)
+
+// Valid indicates whether the value is a known member of the AgentEndpointTestResultVerdict enum.
+func (e AgentEndpointTestResultVerdict) Valid() bool {
+	switch e {
+	case AgentEndpointTestResultVerdictAccepted:
+		return true
+	case AgentEndpointTestResultVerdictNotSent:
+		return true
+	case AgentEndpointTestResultVerdictRefused:
+		return true
+	case AgentEndpointTestResultVerdictUnreachable:
+		return true
+	case AgentEndpointTestResultVerdictUpstreamError:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentMessageRole.
+const (
+	AgentMessageRoleAssistant AgentMessageRole = "assistant"
+	AgentMessageRoleTool      AgentMessageRole = "tool"
+	AgentMessageRoleUser      AgentMessageRole = "user"
+)
+
+// Valid indicates whether the value is a known member of the AgentMessageRole enum.
+func (e AgentMessageRole) Valid() bool {
+	switch e {
+	case AgentMessageRoleAssistant:
+		return true
+	case AgentMessageRoleTool:
+		return true
+	case AgentMessageRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentToolCallType.
+const (
+	Function AgentToolCallType = "function"
+)
+
+// Valid indicates whether the value is a known member of the AgentToolCallType enum.
+func (e AgentToolCallType) Valid() bool {
+	switch e {
+	case Function:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AnsibleImportTaskState.
 const (
 	AnsibleImportTaskStateCompleted AnsibleImportTaskState = "completed"
@@ -13757,6 +13820,142 @@ func (e ExportVulnerabilityFindingsParamsSort) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AgentEndpointTestRequest The endpoint to test, as the form holds it before it is saved.
+type AgentEndpointTestRequest struct {
+	// ApiKey A secret member of a document (R-REPO-033). A request sends `value`, which is sealed at once, or
+	// `secretRef`, or `set: true`, which keeps the stored value; a document that was read can therefore
+	// be sent back without blanking or leaking the secret. A read shows `{"set": true}` for a sealed
+	// value and the reference itself for a reference. The value is never returned. `value` and
+	// `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file
+	// `<domain>/<name>` under `config_as_code.secrets_dir`), a reference whose domain does not hold the
+	// upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), and `set: false` are
+	// `422 invalid_secret`.
+	ApiKey      *SecretField `json:"apiKey,omitempty"`
+	EndpointUrl string       `json:"endpointUrl"`
+
+	// Model The model whose presence in the list `modelListed` reports.
+	Model *string `json:"model,omitempty"`
+}
+
+// AgentEndpointTestResult defines model for AgentEndpointTestResult.
+type AgentEndpointTestResult struct {
+	DurationMs int64 `json:"durationMs"`
+
+	// Error Why no answer came; never the key.
+	Error      *string `json:"error"`
+	HttpStatus *int    `json:"httpStatus"`
+
+	// ModelListed The `model` of the request is among them.
+	ModelListed bool `json:"modelListed"`
+
+	// Models The model names the endpoint listed, at most 200, in its order.
+	Models []string `json:"models"`
+
+	// Verdict `accepted`: the endpoint listed its models. `refused`: it answered `401` or `403`, the key is wrong or missing.
+	// `upstream_error`: another status. `unreachable`: no answer came (`error` says why). `not_sent`: the egress address policy
+	// refuses the endpoint's address.
+	Verdict AgentEndpointTestResultVerdict `json:"verdict"`
+}
+
+// AgentEndpointTestResultVerdict `accepted`: the endpoint listed its models. `refused`: it answered `401` or `403`, the key is wrong or missing.
+// `upstream_error`: another status. `unreachable`: no answer came (`error` says why). `not_sent`: the egress address policy
+// refuses the endpoint's address.
+type AgentEndpointTestResultVerdict string
+
+// AgentLimits The budgets of each user per UTC day (R-AGENT-009).
+type AgentLimits struct {
+	// TokensPerDay Prompt and completion tokens a user may spend a day; 2,000,000 until an administrator changes it.
+	TokensPerDay int64 `json:"tokensPerDay"`
+
+	// TurnsPerDay Turns a user may take a day; 200 until an administrator changes it.
+	TurnsPerDay int `json:"turnsPerDay"`
+}
+
+// AgentLimitsPatch A merge patch of the budgets; an absent member keeps its value.
+type AgentLimitsPatch struct {
+	TokensPerDay *int64 `json:"tokensPerDay,omitempty"`
+	TurnsPerDay  *int   `json:"turnsPerDay,omitempty"`
+}
+
+// AgentMessage A message in the chat completion form; the roles are `user`, `assistant` and `tool` (a `system` message is refused).
+type AgentMessage struct {
+	// Content The text; a tool's result the server ran is cut at 32 KiB before it is returned (R-AGENT-002).
+	Content    *string          `json:"content,omitempty"`
+	Role       AgentMessageRole `json:"role"`
+	ToolCallId *string          `json:"tool_call_id,omitempty"`
+	ToolCalls  *[]AgentToolCall `json:"tool_calls,omitempty"`
+}
+
+// AgentMessageRole defines model for AgentMessage.Role.
+type AgentMessageRole string
+
+// AgentSettings The assistant's model endpoint (R-AGENT-001).
+type AgentSettings struct {
+	// ApiKey `{"set": true}` for a sealed key, the `secretRef` as stored, or `null` without one. The value is never returned.
+	ApiKey *SecretField `json:"apiKey"`
+
+	// Available The assistant is on - an endpoint and a model are set.
+	Available bool `json:"available"`
+
+	// DocsSearchDeclared The configuration declares `agent.docs_search_url`, which is the value shown and cannot be changed here.
+	DocsSearchDeclared bool `json:"docsSearchDeclared"`
+
+	// DocsSearchUrl The MCP endpoint of the manual's search (R-AGENT-020); empty for none, and the assistant then has no docs tools.
+	DocsSearchUrl string `json:"docsSearchUrl"`
+
+	// EndpointUrl The OpenAI-compatible base URL, such as `https://models.example.com/v1`; empty for none.
+	EndpointUrl string `json:"endpointUrl"`
+
+	// Limits The budgets of each user per UTC day (R-AGENT-009).
+	Limits AgentLimits `json:"limits"`
+
+	// Model The model's name as the endpoint takes it; empty for none.
+	Model string `json:"model"`
+
+	// Revision The revision, the ETag's value.
+	Revision  int64     `json:"revision"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// AgentSettingsPatch A JSON merge patch of the assistant's setting; `apiKey` null removes the key.
+type AgentSettingsPatch struct {
+	ApiKey        *SecretField `json:"apiKey,omitempty"`
+	DocsSearchUrl *string      `json:"docsSearchUrl,omitempty"`
+	EndpointUrl   *string      `json:"endpointUrl,omitempty"`
+
+	// Limits A merge patch of the budgets; an absent member keeps its value.
+	Limits *AgentLimitsPatch `json:"limits,omitempty"`
+	Model  *string           `json:"model,omitempty"`
+}
+
+// AgentStatus defines model for AgentStatus.
+type AgentStatus struct {
+	Available bool `json:"available"`
+}
+
+// AgentToolCall defines model for AgentToolCall.
+type AgentToolCall struct {
+	Function struct {
+		// Arguments The arguments, a JSON object as text.
+		Arguments *string `json:"arguments,omitempty"`
+		Name      string  `json:"name"`
+	} `json:"function"`
+	Id   string             `json:"id"`
+	Type *AgentToolCallType `json:"type,omitempty"`
+}
+
+// AgentToolCallType defines model for AgentToolCall.Type.
+type AgentToolCallType string
+
+// AgentTurnRequest A turn of the conversation the browser keeps (R-AGENT-002); the body is at most 1 MiB.
+type AgentTurnRequest struct {
+	Messages []AgentMessage `json:"messages"`
+
+	// View What the browser shows (Q-AGENT-20): the registry's route with its parameters, the open dialog, and the open form's id with
+	// its values without secret fields (R-AGENT-005). `ui_state` answers from it.
+	View *map[string]interface{} `json:"view,omitempty"`
 }
 
 // AnsibleImportTask The import task of a publish (R-ANS-009), final when it is created.
@@ -34497,6 +34696,12 @@ type CreateServiceAccountTechnicalTokenSecretParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// UpdateAgentSettingsParams defines parameters for UpdateAgentSettings.
+type UpdateAgentSettingsParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // GetAuthSettingsParams defines parameters for GetAuthSettings.
 type GetAuthSettingsParams struct {
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
@@ -35381,6 +35586,9 @@ type GetVulnerabilityTrendParams struct {
 	Kind *VulnerabilityKind `form:"kind,omitempty" json:"kind,omitempty"`
 }
 
+// CreateAgentTurnJSONRequestBody defines body for CreateAgentTurn for application/json ContentType.
+type CreateAgentTurnJSONRequestBody = AgentTurnRequest
+
 // ApproveCliLoginJSONRequestBody defines body for ApproveCliLogin for application/json ContentType.
 type ApproveCliLoginJSONRequestBody = CliLoginApproval
 
@@ -35833,6 +36041,12 @@ type UpdateServiceAccountTechnicalTokenApplicationMergePatchPlusJSONRequestBody 
 
 // CreateServiceAccountTechnicalTokenSecretJSONRequestBody defines body for CreateServiceAccountTechnicalTokenSecret for application/json ContentType.
 type CreateServiceAccountTechnicalTokenSecretJSONRequestBody = NewTechnicalTokenSecret
+
+// UpdateAgentSettingsApplicationMergePatchPlusJSONRequestBody defines body for UpdateAgentSettings for application/merge-patch+json ContentType.
+type UpdateAgentSettingsApplicationMergePatchPlusJSONRequestBody = AgentSettingsPatch
+
+// TestAgentEndpointJSONRequestBody defines body for TestAgentEndpoint for application/json ContentType.
+type TestAgentEndpointJSONRequestBody = AgentEndpointTestRequest
 
 // UpdateAuthSettingsApplicationMergePatchPlusJSONRequestBody defines body for UpdateAuthSettings for application/merge-patch+json ContentType.
 type UpdateAuthSettingsApplicationMergePatchPlusJSONRequestBody = AuthSettingsPatch
@@ -37117,6 +37331,12 @@ func (t *UsageSubject) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetAgentStatus Whether the assistant is on
+	// (GET /api/v1/agent)
+	GetAgentStatus(w http.ResponseWriter, r *http.Request)
+	// CreateAgentTurn Take a turn of the assistant
+	// (POST /api/v1/agent/turns)
+	CreateAgentTurn(w http.ResponseWriter, r *http.Request)
 	// ListAuditEvents Query the audit trail
 	// (GET /api/v1/audit/events)
 	ListAuditEvents(w http.ResponseWriter, r *http.Request, params ListAuditEventsParams)
@@ -38440,6 +38660,15 @@ type ServerInterface interface {
 	// RevokeServiceAccountTokens Revoke all tokens of a service account
 	// (DELETE /api/v1/service-accounts/{name}/tokens)
 	RevokeServiceAccountTokens(w http.ResponseWriter, r *http.Request, name string)
+	// GetAgentSettings Read the assistant's model endpoint
+	// (GET /api/v1/settings/agent)
+	GetAgentSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateAgentSettings Change the assistant's model endpoint
+	// (PATCH /api/v1/settings/agent)
+	UpdateAgentSettings(w http.ResponseWriter, r *http.Request, params UpdateAgentSettingsParams)
+	// TestAgentEndpoint Test a model endpoint before it is saved
+	// (POST /api/v1/settings/agent/test)
+	TestAgentEndpoint(w http.ResponseWriter, r *http.Request)
 	// GetAuthSettings Read the runtime authentication settings
 	// (GET /api/v1/settings/auth)
 	GetAuthSettings(w http.ResponseWriter, r *http.Request, params GetAuthSettingsParams)
@@ -38954,6 +39183,34 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetAgentStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetAgentStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgentStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAgentTurn operation middleware
+func (siw *ServerInterfaceWrapper) CreateAgentTurn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAgentTurn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListAuditEvents operation middleware
 func (siw *ServerInterfaceWrapper) ListAuditEvents(w http.ResponseWriter, r *http.Request) {
@@ -61925,6 +62182,79 @@ func (siw *ServerInterfaceWrapper) RevokeServiceAccountTokens(w http.ResponseWri
 	handler.ServeHTTP(w, r)
 }
 
+// GetAgentSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetAgentSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgentSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAgentSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAgentSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateAgentSettingsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAgentSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestAgentEndpoint operation middleware
+func (siw *ServerInterfaceWrapper) TestAgentEndpoint(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestAgentEndpoint(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAuthSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetAuthSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -68735,6 +69065,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/oci", wrapper.PutOciSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/storage", wrapper.GetStorageSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/storage", wrapper.PutStorageSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/agent", wrapper.GetAgentSettings)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/settings/agent", wrapper.UpdateAgentSettings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/settings/agent/test", wrapper.TestAgentEndpoint)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/agent", wrapper.GetAgentStatus)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/agent/turns", wrapper.CreateAgentTurn)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/registry-presets", wrapper.GetRegistryPresets)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/registry-presets", wrapper.SetRegistryPresets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/upstream-repositories", wrapper.ListUpstreamRepositories)

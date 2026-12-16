@@ -53,6 +53,8 @@ var provisioningGuard = map[string]string{
 	"deleteOutboundProxy":                          "routes the installation's outbound traffic",
 	"createClientCertificate":                      "stores a private key every remote that names it presents to its upstream",
 	"deleteClientCertificate":                      "removes a credential remotes present to their upstreams",
+	"updateAgentSettings":                          "sends every assistant conversation to an endpoint and holds that endpoint's key (R-AGENT-001)",
+	"testAgentEndpoint":                            "a fetch with the model endpoint's key (R-AGENT-001)",
 	// The operator's levers (Q-AUTHZ-448): they run or start work on the installation instead of changing its configuration.
 	"runTask":                   "starts a maintenance task: garbage collection, gc-full, secrets-reencrypt, every other one",
 	"putSystemMaintenance":      "puts the installation into maintenance or takes it out",

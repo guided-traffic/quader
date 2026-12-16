@@ -78,6 +78,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 | [valkey.md](valkey.md) | The Valkey client, Sentinel discovery, key families, degraded mode, the flight lock and the negative store |
 | [observability.md](observability.md) | Logs, metrics, traces, health and the ops listener |
 | [secrets.md](secrets.md) | The stored-secret key ring and the envelope of sealed columns |
+| [agent.md](agent.md) | The assistant's server half: the model endpoint's setting, a turn and its one dispatch point, the daily limits, the client of the manual's search, the stub endpoint of the tests |
 | [tls.md](tls.md) | TLS material on every listener and client: loading, reloading, rotating, testing |
 | [endpoints.md](endpoints.md) | Endpoints: listeners, identity, hosts, surfaces, TLS per endpoint, the chart rendering, accepted credentials, exposure rules and their ceiling, package formats on an endpoint (the exposure view, filtered documents, member names, the cache-fill policy), the endpoint rate-limit class, the endpoint API |
 | [http-api.md](http-api.md) | Listeners, the middleware chain, the system API and the problem format |
@@ -254,6 +255,7 @@ quader/
 │   ├── formatdata/           # the data ports of the formats (npm/, nuget/, oci/, deb/, ansible/, clamav/, terraform/, huggingface/, ollama/, pypi/, helm/, go/): sqlc-backed side tables, jobs such as oci-sweep
 │   ├── uploads/              # the upload-session service of multi-request blob uploads (R-STOR-011): sessions, parts, tails, finalize
 │   ├── secrets/              # key ring and sealed-column registry
+│   ├── agent/                # the assistant's server half (agent.md): the setting, the turn's loop on openai-go, the limits, the docs client; tools/ the registry (a leaf)
 │   ├── scanreport/           # a scanner replica's report of itself: route, body, bounds, the sending loop (a leaf, R-OPS-048)
 │   ├── statusbadge/          # the status badges' pictures (a leaf) and their store/ (status-badges.md)
 │   ├── support/              # the support bundles (R-OPS-027): store, redaction by value, the parts, the replica's collector, job, download (observability.md)

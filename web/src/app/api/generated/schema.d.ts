@@ -7453,6 +7453,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the assistant's model endpoint
+         * @description The instance setting of the assistant (agent.md R-AGENT-001): the OpenAI-compatible endpoint, the model, the key, the address
+         *     of the manual's search (R-AGENT-020) and the daily budgets per user (R-AGENT-009), with its `ETag`. The key reads as
+         *     `{"set": true}` for a sealed value, the `secretRef` as stored, or `null`; its value is never returned. `available` is whether
+         *     the assistant is on: an endpoint and a model are set. `docsSearchDeclared` is set while the configuration declares
+         *     `agent.docs_search_url`, which is then the value shown and is read-only. Needs `settings:read`.
+         */
+        get: operations["getAgentSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the assistant's model endpoint
+         * @description A JSON merge patch of the setting (R-AGENT-001); an absent member keeps its value. `endpointUrl` is `https`, or `http` to a
+         *     loopback address (`400 agent_endpoint_insecure` otherwise, with a key or without, Q-AGENT-16); `docsSearchUrl` follows the same
+         *     rule. An empty `endpointUrl` or `model` turns the assistant off; an empty `endpointUrl` also removes the key. `apiKey: null`
+         *     removes the key, `{"set": true}` keeps it, `value` seals a new one at once, and `secretRef` names a file under
+         *     `config_as_code.secrets_dir` whose folder binds it to the endpoint's host. A change of the endpoint's host that keeps a stored
+         *     key answers `422 secret_value_required` at `/apiKey`: the key was given for the old host (Q-REPO-503). `docsSearchUrl` while
+         *     the configuration declares `agent.docs_search_url` answers `409 managed_by_config`. Writes `settings.agent.changed` with the
+         *     members it changed, never the key; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`.
+         */
+        patch: operations["updateAgentSettings"];
+        trace?: never;
+    };
+    "/api/v1/settings/agent/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a model endpoint before it is saved
+         * @description Sends one request that lists the endpoint's models (`GET <endpointUrl>/models`), on the outbound client of the purpose
+         *     `agent_model` with the address policy on, and answers what came back (R-AGENT-001, Q-AGENT-31). Nothing is saved. `apiKey`
+         *     `{"set": true}` sends the stored key, which goes only to the host it was given for (`422 secret_value_required` otherwise); a
+         *     `value` is sent and dropped. `endpointUrl` follows the rule of the setting (`400 agent_endpoint_insecure`). Counts against the
+         *     caller's budget of upstream tests (`429` with `Retry-After`). Needs `settings:write`.
+         */
+        post: operations["testAgentEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the assistant is on
+         * @description `available` is whether an administrator set a model endpoint and a model (R-AGENT-001); the UI shows the assistant's button only
+         *     then. Any signed-in caller may ask; the answer names neither the endpoint nor the model.
+         */
+        get: operations["getAgentStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/turns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a turn of the assistant
+         * @description One turn of the conversation the browser keeps (R-AGENT-002, R-AGENT-003): the server calls the model endpoint with the
+         *     history, runs the read tools with the caller's rights and answers `text/event-stream` with the events `text` (`{"text"}`, a
+         *     piece of the answer), `tool` (`{"name", "outcome"}`, never the arguments), `action` (`{"id", "tool", "arguments"}`, a UI
+         *     action for the browser), `usage` (`{"promptTokens", "completionTokens", "estimated"}`), `error` (a problem document; nothing
+         *     follows it) and `done` (`{"messages"}`, or `{"awaiting": "actions", "messages"}`). `messages` of `done` are what the browser
+         *     appends to its history (Q-AGENT-27); after actions it adds one `tool` message per action, whose `tool_call_id` is the
+         *     action's `id`, and sends the next turn. The answer is one stream, not a resumable event stream: no event has an id, and a cut
+         *     turn is sent again.
+         *
+         *     Only a UI session takes a turn: another credential answers `403 session_required`, and CSRF is checked as on every unsafe
+         *     method. A `system` message, a history without a message or whose last message is the assistant's answers `400
+         *     malformed_request` at the message's pointer. An assistant that is off answers `409 agent_off`; a user whose turns or tokens
+         *     of the UTC day are spent `429 agent_limit_reached` with `Retry-After` at the next midnight; both before the stream starts. A
+         *     turn makes at most 10 calls of the model in 120 s (`error` `agent_turn_bounded`); the server keeps nothing of it but the
+         *     counters of the day (R-AGENT-007).
+         */
+        post: operations["createAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/registry-presets": {
         parameters: {
             query?: never;
@@ -21949,6 +22063,109 @@ export interface components {
              * @default false
              */
             sendCredentials: boolean;
+        };
+        /** @description The budgets of each user per UTC day (R-AGENT-009). */
+        AgentLimits: {
+            /** @description Turns a user may take a day; 200 until an administrator changes it. */
+            turnsPerDay: number;
+            /**
+             * Format: int64
+             * @description Prompt and completion tokens a user may spend a day; 2,000,000 until an administrator changes it.
+             */
+            tokensPerDay: number;
+        };
+        /** @description A merge patch of the budgets; an absent member keeps its value. */
+        AgentLimitsPatch: {
+            turnsPerDay?: number;
+            /** Format: int64 */
+            tokensPerDay?: number;
+        };
+        /** @description The assistant's model endpoint (R-AGENT-001). */
+        AgentSettings: {
+            /** @description The OpenAI-compatible base URL, such as `https://models.example.com/v1`; empty for none. */
+            endpointUrl: string;
+            /** @description The model's name as the endpoint takes it; empty for none. */
+            model: string;
+            /** @description `{"set": true}` for a sealed key, the `secretRef` as stored, or `null` without one. The value is never returned. */
+            apiKey: components["schemas"]["SecretField"] | null;
+            /** @description The MCP endpoint of the manual's search (R-AGENT-020); empty for none, and the assistant then has no docs tools. */
+            docsSearchUrl: string;
+            /** @description The configuration declares `agent.docs_search_url`, which is the value shown and cannot be changed here. */
+            docsSearchDeclared: boolean;
+            limits: components["schemas"]["AgentLimits"];
+            /** @description The assistant is on - an endpoint and a model are set. */
+            available: boolean;
+            /**
+             * Format: int64
+             * @description The revision, the ETag's value.
+             */
+            revision: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description A JSON merge patch of the assistant's setting; `apiKey` null removes the key. */
+        AgentSettingsPatch: {
+            endpointUrl?: string;
+            model?: string;
+            apiKey?: components["schemas"]["SecretField"] | null;
+            docsSearchUrl?: string;
+            limits?: components["schemas"]["AgentLimitsPatch"];
+        };
+        /** @description The endpoint to test, as the form holds it before it is saved. */
+        AgentEndpointTestRequest: {
+            endpointUrl: string;
+            /** @description The model whose presence in the list `modelListed` reports. */
+            model?: string;
+            apiKey?: components["schemas"]["SecretField"];
+        };
+        AgentEndpointTestResult: {
+            /**
+             * @description `accepted`: the endpoint listed its models. `refused`: it answered `401` or `403`, the key is wrong or missing.
+             *     `upstream_error`: another status. `unreachable`: no answer came (`error` says why). `not_sent`: the egress address policy
+             *     refuses the endpoint's address.
+             * @enum {string}
+             */
+            verdict: "accepted" | "refused" | "upstream_error" | "unreachable" | "not_sent";
+            httpStatus: number | null;
+            /** @description The model names the endpoint listed, at most 200, in its order. */
+            models: string[];
+            /** @description The `model` of the request is among them. */
+            modelListed: boolean;
+            /** Format: int64 */
+            durationMs: number;
+            /** @description Why no answer came; never the key. */
+            error: string | null;
+        };
+        AgentStatus: {
+            available: boolean;
+        };
+        /** @description A turn of the conversation the browser keeps (R-AGENT-002); the body is at most 1 MiB. */
+        AgentTurnRequest: {
+            messages: components["schemas"]["AgentMessage"][];
+            /**
+             * @description What the browser shows (Q-AGENT-20): the registry's route with its parameters, the open dialog, and the open form's id with
+             *     its values without secret fields (R-AGENT-005). `ui_state` answers from it.
+             */
+            view?: Record<string, never>;
+        };
+        /** @description A message in the chat completion form; the roles are `user`, `assistant` and `tool` (a `system` message is refused). */
+        AgentMessage: {
+            /** @enum {string} */
+            role: "user" | "assistant" | "tool";
+            /** @description The text; a tool's result the server ran is cut at 32 KiB before it is returned (R-AGENT-002). */
+            content?: string;
+            tool_calls?: components["schemas"]["AgentToolCall"][];
+            tool_call_id?: string;
+        };
+        AgentToolCall: {
+            id: string;
+            /** @enum {string} */
+            type?: "function";
+            function: {
+                name: string;
+                /** @description The arguments, a JSON object as text. */
+                arguments?: string;
+            };
         };
         /**
          * @description A secret member of a document (R-REPO-033). A request sends `value`, which is sealed at once, or
@@ -45394,6 +45611,242 @@ export interface operations {
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getAgentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "endpointUrl": "https://models.example.com/v1",
+                     *       "model": "example-model",
+                     *       "apiKey": {
+                     *         "set": true
+                     *       },
+                     *       "docsSearchUrl": "",
+                     *       "docsSearchDeclared": false,
+                     *       "limits": {
+                     *         "turnsPerDay": 200,
+                     *         "tokensPerDay": 2000000
+                     *       },
+                     *       "available": true,
+                     *       "revision": 3,
+                     *       "updatedAt": "2026-12-16T09:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    updateAgentSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "endpointUrl": "https://models.example.com/v1",
+                 *       "model": "example-model",
+                 *       "apiKey": {
+                 *         "value": "example-key-value"
+                 *       }
+                 *     }
+                 */
+                "application/merge-patch+json": components["schemas"]["AgentSettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description The setting after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    testAgentEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "endpointUrl": "https://models.example.com/v1",
+                 *       "model": "example-model",
+                 *       "apiKey": {
+                 *         "set": true
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["AgentEndpointTestRequest"];
+            };
+        };
+        responses: {
+            /** @description What the endpoint answered; a refusal or no answer is a verdict, not an error of this request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "verdict": "accepted",
+                     *       "httpStatus": 200,
+                     *       "models": [
+                     *         "example-model",
+                     *         "example-model-small"
+                     *       ],
+                     *       "modelListed": true,
+                     *       "durationMs": 84,
+                     *       "error": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentEndpointTestResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getAgentStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the assistant is on. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "available": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentStatus"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "messages": [
+                 *         {
+                 *           "role": "user",
+                 *           "content": "Which repositories hold npm packages?"
+                 *         }
+                 *       ],
+                 *       "view": {
+                 *         "route": "/projects/{projectKey}",
+                 *         "params": {
+                 *           "projectKey": "web"
+                 *         }
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["AgentTurnRequest"];
+            };
+        };
+        responses: {
+            /** @description The turn's events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example event: text
+                     *     data: {"text":"The project web holds "}
+                     *
+                     *     event: usage
+                     *     data: {"promptTokens":812,"completionTokens":41,"estimated":false}
+                     *
+                     *     event: done
+                     *     data: {"messages":[{"role":"assistant","content":"The project web holds one npm repository, npm-local."}]}
+                     */
+                    "text/event-stream": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

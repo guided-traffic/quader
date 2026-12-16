@@ -367,6 +367,7 @@ export interface DocPages {
     | 'a-remote-repositorys-certificate-and-headers'
     | 'the-settings-page'
     | 'watch-the-expiry';
+  'administer/assistant': 'the-settings-page' | 'what-the-endpoint-receives';
   'administer/import':
     | 'before-you-start'
     | 'run-it'
@@ -581,6 +582,7 @@ export interface DocPages {
     | 'storage'
     | 'upgrades-and-high-availability';
   'reference/configuration':
+    | 'agent'
     | 'ansible'
     | 'api'
     | 'audit'
@@ -626,6 +628,7 @@ export interface DocPages {
     | 'vulnerabilities';
   'reference/helm-values': 'chart-quader' | 'chart-quader-bastion' | 'chart-quader-docs';
   'reference/api':
+    | 'agent'
     | 'ansible'
     | 'audit'
     | 'auth'
