@@ -233,11 +233,12 @@ func (r *runner) InTx(_ context.Context, fn func(meta.Tx) error) error { r.n++; 
 
 type nopTx struct{}
 
-func (nopTx) Before(func(context.Context, meta.Tx) error) {}
-func (nopTx) After(func())                                {}
-func (nopTx) OnRollback(func())                           {}
-func (nopTx) Value(any) any                               { return nil }
-func (nopTx) SetValue(any, any)                           {}
+func (nopTx) Before(func(context.Context, meta.Tx) error)               {}
+func (nopTx) BeforeAt(meta.Stage, func(context.Context, meta.Tx) error) {}
+func (nopTx) After(func())                                              {}
+func (nopTx) OnRollback(func())                                         {}
+func (nopTx) Value(any) any                                             { return nil }
+func (nopTx) SetValue(any, any)                                         {}
 
 // noStatements is the blob store's database: CopyDataKey reads no row (Q-STOR-470), so a transaction fails the test.
 type noStatements struct{ t *testing.T }

@@ -116,7 +116,7 @@ func TestR_DEB_010_DelayBound(t *testing.T) {
 			}
 
 			var mu sync.Mutex
-			var delays []time.Duration
+			var delays, answers []time.Duration
 			var wg sync.WaitGroup
 			total := int(duration.Seconds()) * perSecond
 			tick := time.NewTicker(time.Second / time.Duration(perSecond))
@@ -128,9 +128,12 @@ func TestR_DEB_010_DelayBound(t *testing.T) {
 					defer wg.Done()
 					name := fmt.Sprintf("load%04d", i)
 					suite := suites[i%len(suites)]
-					up := e.rs[i%3]
+					up, sent := e.rs[i%3], time.Now()
 					a := e.st.Do(up, "PUT", uploadPath(name+"_1.0-1_amd64.deb", []string{suite}), e.tokA, build(t, name, "1.0-1", nil), "Content-Type", debMedia)
 					answered := time.Now()
+					mu.Lock()
+					answers = append(answers, answered.Sub(sent))
+					mu.Unlock()
 					if a.Status != 201 {
 						// The replica's lines of this request say which wait ran out (a pooled connection, a retry of the database), so a
 						// recurrence of the 503 database_unavailable of nightly 42677190569 tells pool exhaustion from a database fault.
@@ -147,6 +150,8 @@ func TestR_DEB_010_DelayBound(t *testing.T) {
 				}()
 			}
 			wg.Wait()
+			// The upload's own answer is not the bound's; it says whether the uploads waited for each other (Q-REPO-624).
+			t.Logf("answers of %d uploads: p50 %s p99 %s max %s", len(answers), percentile(answers, 0.5), percentile(answers, 0.99), percentile(answers, 1))
 			if len(delays) != total {
 				t.Fatalf("%d of %d uploads were published", len(delays), total)
 			}

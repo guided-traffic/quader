@@ -22,7 +22,7 @@ var ErrPayloadTooLarge = errors.New("cluster: change payload exceeds the 1 KiB l
 const maxPayload = kv.MaxValueSize - 96
 
 // The two statements of R-ARCH-018 step 1. They run on the writer's
-// transaction, last, so the area's row is held for the commit only. They are
+// transaction, last (meta.StageChangeLog), so the area's row is held for the commit only. They are
 // the only writes to cluster_epoch and cluster_change in the module (R-ARCH-018).
 const (
 	sqlBumpEpoch    = `UPDATE cluster_epoch SET epoch = epoch + 1, changed_at = now() WHERE area = $1 RETURNING epoch`
@@ -72,7 +72,7 @@ type notesKey struct{}
 // txNotes are the notes of one transaction attempt. They live in the attempt's
 // value slot and in the closures of its two hooks, so they end with the attempt
 // whether it commits or rolls back: nothing is kept anywhere else, and nothing
-// has to be swept. written is set once the Before hook wrote them.
+// has to be swept. written is set once the change log hook wrote them.
 type txNotes struct {
 	notes   []note
 	written bool
@@ -89,15 +89,18 @@ func (t *txNotes) Checkpoint() func() {
 
 // Notify attaches a change of a change area to the writing transaction
 // (R-ARCH-018 step 1). Just before COMMIT, whatever point of the transaction
-// called Notify, the area's epoch is raised and the change row inserted; a
-// transaction that notifies several areas updates their epoch rows in area-name
-// order, so two such transactions cannot deadlock. After COMMIT the writer
-// applies its own invalidation at once and publishes the change on Valkey. A
-// rollback leaves neither the row nor the epoch, and nothing is published.
+// called Notify, the area's epoch is raised and the change row inserted, in the
+// last stage of the pre-commit step (meta.StageChangeLog), after every hook of
+// an earlier stage; a transaction that notifies several areas updates their
+// epoch rows in area-name order, so two such transactions cannot deadlock.
+// After COMMIT the writer applies its own invalidation at once and publishes the
+// change on Valkey. A rollback leaves neither the row nor the epoch, and nothing
+// is published.
 //
-// A Before hook of the transaction may notify too (the pre-commit step of an auto
-// claim, Q-ARCH-1118): its note is written by a hook of its own, registered after
-// it, also when the notes of the transaction were written already.
+// A pre-commit hook of the transaction may notify too (the claims version an
+// auto claim raises, Q-REPO-624): a hook of an earlier stage adds its note to the
+// notes the change log writes; one that notifies after they were written gets a
+// hook of its own, which runs after it.
 //
 // version is the payload version (at most the area's PayloadVersion), payload
 // any JSON-encodable value under 1 KiB. A payload never carries a secret or a
@@ -121,14 +124,14 @@ func (c *Changes) Notify(tx meta.Tx, area string, version int, payload any) erro
 	if t == nil || t.written {
 		t = &txNotes{}
 		tx.SetValue(notesKey{}, t)
-		tx.Before(func(ctx context.Context, tx meta.Tx) error { return c.writeNotes(ctx, tx, t) })
+		tx.BeforeAt(meta.StageChangeLog, func(ctx context.Context, tx meta.Tx) error { return c.writeNotes(ctx, tx, t) })
 		tx.After(func() { c.afterCommit(t) })
 	}
 	t.notes = append(t.notes, note{area: area, version: version, payload: raw})
 	return nil
 }
 
-// writeNotes is the Before hook: the two statements per note, areas in name
+// writeNotes is the change log hook: the two statements per note, areas in name
 // order.
 func (c *Changes) writeNotes(ctx context.Context, tx meta.Tx, t *txNotes) error {
 	sort.SliceStable(t.notes, func(i, j int) bool { return t.notes[i].area < t.notes[j].area })

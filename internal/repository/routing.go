@@ -551,8 +551,8 @@ type Exposure struct {
 // included); and the claims of other repositories that decided the name in such a virtual repository and so kept it from the remote
 // members. The check runs before the publish's transaction, so a change of any of these can commit in between, unseen by the check,
 // while the change's own check (Q-REPO-502) does not see the uncommitted package. The pre-commit step of the publish therefore reads
-// them again after it holds the repository's row (Routing.AutoClaim) and refuses the publish when one moved (Q-ARCH-1118,
-// Q-REPO-589). A version moves with every write of a repository's configuration, also one that changes nothing of the routing, which
+// them again under the configuration locks and the repository's row (Routing.AutoClaim) and refuses the publish when one moved
+// (Q-ARCH-1118, Q-REPO-589, Q-REPO-624). A version moves with every write of a repository's configuration, also one that changes nothing of the routing, which
 // then refuses a publish that need not be. The zero value is a check that read no virtual repository, as one that never ran.
 type ShadowBasis struct {
 	virtuals map[int64]membership
@@ -654,9 +654,9 @@ func membershipsOf(rels map[int64]*virtualRel, rows []q.Repository) map[int64]ma
 	return out
 }
 
-// committedExposure is what the pre-commit step of a first publish reads after it holds the local repository's row: the row's
-// configuration version and the memberships; the versions of the remote members and the lifecycles of the repositories whose
-// claims the bases record (owners) are read once, under their row locks, when a basis needs them.
+// committedExposure is what the pre-commit step of a first publish reads under the configuration locks and the local repository's
+// row: the row's configuration version and the memberships; the versions of the remote members and the lifecycles of the
+// repositories whose claims the bases record (owners) are read once, under their row locks, when a basis needs them.
 type committedExposure struct {
 	qs          *q.Queries
 	local       int64
@@ -738,8 +738,8 @@ func (c *committedExposure) readRemotes(ctx context.Context, ids []int64) error 
 
 // claimsHeld reports whether every claim that decided the name when the check read it is still stored with the same scope, by a
 // repository that is not being deleted: the delete of that repository takes its row FOR UPDATE, which the step holds FOR KEY SHARE
-// (readRemotes), and its own check counts the claims as gone (Q-REPO-530). The caller holds the configuration lock (4, 5), which
-// every write of manual claims takes first.
+// (readRemotes), and its own check counts the claims as gone (Q-REPO-530). The caller holds the configuration lock (4, 5), shared or
+// exclusive, which every write of manual claims takes exclusively first.
 func (c *committedExposure) claimsHeld(ctx context.Context, claims []basisClaim) (bool, error) {
 	if len(claims) == 0 {
 		return true, nil
@@ -850,35 +850,32 @@ const (
 // already changes nothing. The deploy's audit event records the result.
 //
 // The decision is made here on the committed claims, with no lock; the claim is
-// written in the publish's pre-commit step under the locks of Q-REPO-285, which
-// first checks that the decision still holds (Q-ARCH-1118). The locks are
-// therefore held for the commit only: first publishes into one repository wait
-// for each other's commit, not for each other's whole transaction. A claim that
-// committed in between and changes the decision (a sibling member claimed the
-// name, the repository reached MaxClaims, a manual claim covers the name) runs
-// the transaction again, and the next attempt decides on it: two first
-// publishes of one name into two members of a virtual repository insert one
-// claim, and a repository does not pass MaxClaims. A rolled-back publish leaves
-// no claim.
+// written in the publish's pre-commit step under the configuration locks of
+// Q-REPO-285, which first checks that the decision still holds (Q-ARCH-1118), and
+// the claims version is raised in the stage of the repository's rows, the last
+// writes before the change log (Q-REPO-624). First publishes into one repository
+// therefore wait for each other for that raise and the commit only, and not at
+// all for each other's checks. A claim that committed in between and changes the
+// decision (a sibling member claimed the name, the repository reached MaxClaims,
+// a manual claim covers the name) runs the transaction again, and the next
+// attempt decides on it: two first publishes of one name into two members of a
+// virtual repository insert one claim, and a repository does not pass MaxClaims.
+// A rolled-back publish leaves no claim.
 //
-// checked is what the publish's shadowing check read (ExposureSet). Every first publish confirms it in its pre-commit step, after
-// it holds the repository's row (writeAutoClaim, confirmExposure), also with local.autoClaim off; one that does not hold any more
-// still commits when a claim of the repository covers the name then.
+// checked is what the publish's shadowing check read (ExposureSet). Every first publish confirms it in its pre-commit step, under the
+// configuration locks and the repository's row (writeAutoClaim, confirmExposure), also with local.autoClaim off; one that does not hold
+// any more still commits when a claim of the repository covers the name then.
 func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, name string, by Caller, checked ShadowBasis) (AutoClaimResult, error) {
 	info, ok := rt.cat.Lookup(local.Format)
 	if !ok || local.Class != Local || !info.PinsAndClaims || !info.PackageNames {
 		return AutoClaimResult{Reason: AutoClaimDisabled}, nil
-	}
-	if len(checked.claims) > 0 {
-		// The step confirms claims of other repositories, so it takes the configuration lock of the claims first (Q-REPO-285).
-		tx.SetValue(claimsLockKey{local.rid}, true)
 	}
 	if !local.autoClaim {
 		norm, ok := rt.cat.NormalizeName(local.Format, name)
 		if !ok {
 			norm = name
 		}
-		confirmExposure(tx, local, norm, checked, false)
+		confirmExposure(tx, local, norm, checked)
 		return AutoClaimResult{Reason: AutoClaimDisabled}, nil
 	}
 	norm, ok := rt.cat.NormalizeName(local.Format, name)
@@ -901,15 +898,19 @@ func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, 
 		return res, err
 	}
 	if !res.Created {
-		// Also a claim of the repository that covers the name now: it may be removed before the commit, which the step's row
-		// lock orders.
-		confirmExposure(tx, local, norm, checked, st.IsMember)
+		// Also a claim of the repository that covers the name now: it may be removed before the commit, which the step's
+		// configuration lock of the claims orders.
+		confirmExposure(tx, local, norm, checked)
 		return res, nil
 	}
 	tx.SetValue(pendingAutoClaimsKey{local.rid}, append(slices.Clip(pending), res.Pattern))
-	want := st.ClaimsVersion + int64(len(pending)) + 1
+	if st.IsMember {
+		// The step decides against the claims of the other members, so it takes the configuration lock of the auto claims
+		// exclusively (Q-REPO-285); every step of the transaction takes the mode the strongest of them needs (firstPublishLocks).
+		tx.SetValue(firstPublishLocksKey{}, firstPublishLocks{exclusive: true})
+	}
 	tx.Before(func(ctx context.Context, tx meta.Tx) error {
-		return rt.writeAutoClaim(ctx, tx, local, norm, autoClaimCheck{member: st.IsMember, want: want, checked: checked}, by)
+		return rt.writeAutoClaim(ctx, tx, local, norm, autoClaimCheck{member: st.IsMember, version: st.ClaimsVersion, checked: checked}, by)
 	})
 	return res, nil
 }
@@ -918,14 +919,43 @@ func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, 
 // its pre-commit step.
 type pendingAutoClaimsKey struct{ rid int64 }
 
-// claimsLockKey marks a transaction whose pre-commit steps for a repository confirm claims of other repositories: each of them
-// takes the configuration lock of the claims before the repository's row.
-type claimsLockKey struct{ rid int64 }
+// firstPublishLocksKey keys the configuration locks the pre-commit steps of a transaction's first publishes take
+// (lockFirstPublish).
+type firstPublishLocksKey struct{}
 
-// claimsLocked reports whether the steps of tx for the repository take the configuration lock of the claims.
-func claimsLocked(tx meta.Tx, rid int64) bool {
-	on, _ := tx.Value(claimsLockKey{rid}).(bool)
-	return on
+// firstPublishLocks are the configuration locks of a transaction's first publishes: exclusive when the transaction writes an
+// auto claim into a member of a virtual repository, which must see the other members' claims with none in flight (Q-REPO-285),
+// and taken once the first step took them. A value of the slot, replaced and never changed in place, so a savepoint's discard
+// puts it back.
+type firstPublishLocks struct {
+	exclusive bool
+	taken     bool
+}
+
+// lockFirstPublish takes, once per transaction and before any row the step reads, the configuration lock of virtual membership
+// shared and that of the auto claims shared, or exclusively when the transaction writes an auto claim into a member of a virtual
+// repository (Q-REPO-624). Every change of a virtual repository takes (4, 1) exclusively first (lockMembership) and every write of
+// manual claims takes (4, 5) exclusively first (PutClaims): such a change either committed before the step, whose statements then
+// read it, or waits for the publish's commit, whose package and claim its own check then reads (R-REPO-048, R-REPO-023 "Configuration
+// changes"). Two first publishes share both and do not wait for each other here. The decisions of the body set the mode before any
+// step runs, so the first step takes the strongest one and no step raises a lock the transaction shares.
+func lockFirstPublish(ctx context.Context, tx meta.Tx) error {
+	l, _ := tx.Value(firstPublishLocksKey{}).(firstPublishLocks)
+	if l.taken {
+		return nil
+	}
+	if err := cluster.LockConfigObjectShared(ctx, tx, cluster.ConfigVirtualMembership); err != nil {
+		return err
+	}
+	lock := cluster.LockConfigObjectShared
+	if l.exclusive {
+		lock = cluster.LockConfigObject
+	}
+	if err := lock(ctx, tx, cluster.ConfigAutoClaims); err != nil {
+		return err
+	}
+	tx.SetValue(firstPublishLocksKey{}, firstPublishLocks{exclusive: l.exclusive, taken: true})
+	return nil
 }
 
 // PendingAutoClaims is the patterns of the auto claims tx decided to create in the repository and writes only in its
@@ -964,52 +994,44 @@ func decideAutoClaim(ctx context.Context, qs *q.Queries, local Repository, norm 
 func exactClaim(norm string) string { return ClaimPattern{literal: norm, kind: claimExact}.String() }
 
 // autoClaimCheck is what the pre-commit step of an auto claim checks the decision against: whether the decision read the
-// repository as a member of a virtual repository, the claims version it expects to raise to, and what the publish's shadowing
-// check read.
+// repository as a member of a virtual repository, the claims version it read, and what the publish's shadowing check read.
 type autoClaimCheck struct {
 	member  bool
-	want    int64
+	version int64
 	checked ShadowBasis
 }
 
-// writeAutoClaim is the pre-commit step of an auto claim that AutoClaim decided to create (Q-ARCH-1118, Q-REPO-285). For a
-// member of a virtual repository it takes the configuration lock of the auto claims. Then it raises the claims version,
-// which takes the row of the repository: every write of a repository's claims raises the version under that row, so the
-// version want (one above the decision's, and one more for each claim this transaction wrote before) says that no other
-// transaction changed them; another says one did, and they are read again and decided on again.
+// writeAutoClaim is the pre-commit step of an auto claim that AutoClaim decided to create (Q-ARCH-1118, Q-REPO-285, Q-REPO-624). It
+// takes the configuration locks (lockFirstPublish), the repository's row FOR KEY SHARE, which only the repository's own update and
+// delete wait for, and then reads what the decision and the publish's shadowing check read: the membership and the versions, which
+// refuse the publish when they moved (committedExposure.confirms, errExposureChanged), the other repositories' claims when the
+// repository is a member of a virtual repository, and, when the claims version is no longer the one the decision read, the
+// repository's own claims. A decision that no longer holds is meta.ErrConcurrentChange, and the runner runs the publish again. A
+// repository that became a member of a virtual repository without a remote member after a decision made as a non-member runs the
+// publish again, which takes the exclusive lock as a member. The claim is inserted here.
 //
-// The membership and the other repositories' claims are read after the row, each by a statement of its own: a change of a
-// member list locks every member's row FOR SHARE before it writes it (lockMembers), so it either committed before the raise,
-// which waited for it and which a later statement sees past, or it waits for this commit and its shadowing check sees the
-// package and the claim (R-REPO-048). What moved since the publish's shadowing check read it refuses the publish
-// (committedExposure.confirms, errExposureChanged). A repository that became a member of a virtual repository without a remote
-// member after a decision made without the configuration lock runs the publish again, which takes the lock as a member. Both
-// locks end with the commit that follows. A decision that no longer holds is meta.ErrConcurrentChange, and the runner runs the
-// publish again.
-//
-// The configuration lock comes before the repository row, as in a write of the manual claims (PutClaims). The note of the
-// claim is registered here, so the change log's own pre-commit step runs after this one.
+// The claims version is raised by a hook of the stage of the repository's rows (raiseAutoClaims), which writes the audit event with
+// the raised version and registers the note of the claim. The row that raise takes FOR NO KEY UPDATE, the one row every first
+// publish into the repository writes, is so held from there to the commit only; the first publishes into the repository share
+// everything this step takes.
 func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Repository, norm string, chk autoClaimCheck, by Caller) error {
 	qs, err := queries(tx)
 	if err != nil {
 		return err
 	}
-	if chk.member || claimsLocked(tx, local.rid) {
-		if err := cluster.LockConfigObject(ctx, tx, cluster.ConfigAutoClaims); err != nil {
-			return err
-		}
+	if err := lockFirstPublish(ctx, tx); err != nil {
+		return err
 	}
-	bumped, err := qs.BumpClaimsVersion(ctx, local.rid)
+	held, err := qs.HoldRepositoryForPublish(ctx, local.rid)
 	if err != nil {
 		return err
 	}
-	version := bumped.ClaimsVersion
 	memberships, err := qs.MembershipsOfMember(ctx, local.rid)
 	if err != nil {
 		return err
 	}
 	committed := &committedExposure{
-		qs: qs, local: local.rid, own: bumped.ConfigVersion, memberships: memberships, owners: claimOwners(chk.checked),
+		qs: qs, local: local.rid, own: held.ConfigVersion, memberships: memberships, owners: claimOwners(chk.checked),
 	}
 	if ok, err := committed.confirms(ctx, chk.checked); err != nil || !ok {
 		if err == nil {
@@ -1017,10 +1039,10 @@ func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Reposit
 		}
 		return err
 	}
-	if err := checkOthersAfterRow(ctx, qs, local, norm, chk.member, len(memberships) > 0); err != nil {
+	if err := checkOthersUnderLocks(ctx, qs, local, norm, chk.member, len(memberships) > 0); err != nil {
 		return err
 	}
-	if version != chk.want {
+	if held.ClaimsVersion != chk.version {
 		own, err := qs.ListRepositoryClaims(ctx, local.rid)
 		if err != nil {
 			return err
@@ -1034,17 +1056,92 @@ func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Reposit
 	if err != nil {
 		return err
 	}
-	if n == 0 { // a claim of the pattern that no read above saw; no writer of claims leaves one
+	if n == 0 { // a claim of the pattern that no read above saw, or one an open first publish of the name inserted and committed
 		return errClaimsChanged()
 	}
-	auto := []claimChange{{Pattern: pattern, Scope: ScopeMembers}}
-	return recordClaims(ctx, tx, rt.rec, rt.notif, by, local, claimsRecord{source: SourceAuto, added: auto, journaled: auto, version: version})
+	rt.raiseAutoClaims(tx, local, by).add(pattern, held.ClaimsVersion, held.Claims+1)
+	return nil
 }
 
-// checkOthersAfterRow is the part of writeAutoClaim's check that reads past the repository's row: whether a claim of another
+// autoClaimRaisesKey keys the auto claims a transaction inserted into a repository, whose claims version its stage of the
+// repository's rows raises.
+type autoClaimRaisesKey struct{ rid int64 }
+
+// autoClaimRaises are the auto claims a transaction inserted into one repository, in the order of its steps: the version the first
+// step read, the most claims a step counted after its insert, and the patterns. They live in the attempt's value slot and in the
+// closure of the raise, so a retried attempt starts empty; only the pre-commit steps write them, after the body and its savepoints.
+type autoClaimRaises struct {
+	version  int64
+	claims   int64
+	patterns []string
+}
+
+// add records an inserted auto claim with the claims version and the number of claims its step read.
+func (r *autoClaimRaises) add(pattern string, version, claims int64) {
+	if len(r.patterns) == 0 {
+		r.version = version
+	}
+	r.claims = max(r.claims, claims)
+	r.patterns = append(r.patterns, pattern)
+}
+
+// raiseAutoClaims returns the raises of the transaction's auto claims into the repository, registering their hook at the stage of
+// the repository's rows with the first.
+func (rt *Routing) raiseAutoClaims(tx meta.Tx, local Repository, by Caller) *autoClaimRaises {
+	if r, ok := tx.Value(autoClaimRaisesKey{local.rid}).(*autoClaimRaises); ok {
+		return r
+	}
+	r := &autoClaimRaises{}
+	tx.SetValue(autoClaimRaisesKey{local.rid}, r)
+	tx.BeforeAt(meta.StageRepositoryRows, func(ctx context.Context, tx meta.Tx) error {
+		return rt.raiseAtCommit(ctx, tx, local, by, r)
+	})
+	return r
+}
+
+// raiseAtCommit raises the claims version of the repository once per auto claim the transaction inserted, in one statement, and
+// writes each claim's audit event with its version and its note (R-REPO-023, Q-REPO-624). The steps that inserted the claims shared
+// the configuration lock of the claims until the commit, so no write of manual claims committed since; a raise between the first
+// step's read and this one is another first publish's, which added one claim each. When the claims they and this transaction added
+// may pass MaxClaims, the claims are counted: a count above it runs the publish again (meta.ErrConcurrentChange), and the next
+// attempt decides on the limit, as two first publishes of different names into a repository one claim below the limit decide one
+// after the other.
+func (rt *Routing) raiseAtCommit(ctx context.Context, tx meta.Tx, local Repository, by Caller, r *autoClaimRaises) error {
+	if len(r.patterns) == 0 {
+		return nil
+	}
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	k := int64(len(r.patterns))
+	version, err := qs.RaiseClaimsVersion(ctx, q.RaiseClaimsVersionParams{ID: local.rid, Claims: k})
+	if err != nil {
+		return err
+	}
+	if others := version - r.version - k; others > 0 && r.claims+others > MaxClaims {
+		n, err := qs.CountRepositoryClaims(ctx, local.rid)
+		if err != nil {
+			return err
+		}
+		if n > MaxClaims {
+			return errClaimsChanged()
+		}
+	}
+	for i, pattern := range r.patterns {
+		auto := []claimChange{{Pattern: pattern, Scope: ScopeMembers}}
+		ch := claimsRecord{source: SourceAuto, added: auto, journaled: auto, version: version - k + 1 + int64(i)}
+		if err := recordClaims(ctx, tx, rt.rec, rt.notif, by, local, ch); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkOthersUnderLocks is the part of writeAutoClaim's check that reads under the configuration locks: whether a claim of another
 // repository in effect together with it covers the name, when the repository is a member of a virtual repository now. member is
 // what the decision read; a repository that became a member since runs the publish again.
-func checkOthersAfterRow(ctx context.Context, qs *q.Queries, local Repository, norm string, member, now bool) error {
+func checkOthersUnderLocks(ctx context.Context, qs *q.Queries, local Repository, norm string, member, now bool) error {
 	if !now {
 		return nil
 	}
@@ -1065,9 +1162,8 @@ func checkOthersAfterRow(ctx context.Context, qs *q.Queries, local Repository, n
 // transaction confirms in one pre-commit step (confirmExposure).
 type exposureChecksKey struct{ rid int64 }
 
-// exposureChecks are the checks to confirm, and whether a decision of the transaction read the repository as a member.
+// exposureChecks are the checks to confirm.
 type exposureChecks struct {
-	member bool
 	checks []exposureCheck
 }
 
@@ -1076,8 +1172,8 @@ var _ meta.Rewindable = (*exposureChecks)(nil)
 // Checkpoint implements meta.Rewindable: a check of work rolled back to a savepoint (a copy's refused unit, storage.md Q-STOR-763) is
 // not confirmed at the commit, so a name the transaction no longer publishes cannot refuse it (Q-STOR-776).
 func (ec *exposureChecks) Checkpoint() func() {
-	n, member := len(ec.checks), ec.member
-	return func() { ec.checks, ec.member = ec.checks[:n], member }
+	n := len(ec.checks)
+	return func() { ec.checks = ec.checks[:n] }
 }
 
 // exposureCheck is what the shadowing check of one name read, with the name as the format normalizes it.
@@ -1087,23 +1183,21 @@ type exposureCheck struct {
 }
 
 // confirmExposure confirms, in the publish's pre-commit step, what the shadowing check of a first publish read whose auto claim
-// writes nothing (R-REPO-048, Q-ARCH-1118). The step takes the repository's row FOR NO KEY UPDATE (HoldRepositoryForPublish): a
-// change of a member list that lists the repository or of a virtual repository that lists it (both lock it FOR SHARE), its own
-// update (FOR UPDATE) and a write of its claims (FOR NO KEY UPDATE) wait for it or have committed before. After it the step reads the
-// memberships and the versions, takes the rows of the remote members and of the claims' repositories FOR KEY SHARE in id order,
-// which their updates and deletes wait for, and, where the check read claims of other repositories, reads them after the
-// configuration lock (4, 5), which every write of manual claims takes first. What moved refuses the publish (errExposureChanged), unless a claim of the repository covers the name now: that claim
-// keeps every remote member from the name, and a write that removes it waits for the row. Nothing is written, so no ETag moves. The
-// step runs once per transaction and repository, for all its names. member is what the decision read; with an auto claim of this
-// transaction still to be written, the step takes (4, 5) first, in the order of Q-REPO-285.
-func confirmExposure(tx meta.Tx, local Repository, norm string, checked ShadowBasis, member bool) {
+// writes nothing (R-REPO-048, Q-ARCH-1118, Q-REPO-624). The step takes the configuration locks (lockFirstPublish): a change of a
+// virtual repository (it takes (4, 1) exclusively first) and a write of claims (it takes (4, 5) exclusively first) wait for the commit
+// or have committed before. It then takes the repository's row FOR KEY SHARE (HoldRepositoryForPublish), which its own update and
+// delete (FOR UPDATE) wait for, reads the memberships and the versions, and takes the rows of the remote members and of the claims'
+// repositories FOR KEY SHARE in id order, which their updates and deletes wait for. What moved refuses the publish
+// (errExposureChanged), unless a claim of the repository covers the name now: that claim keeps every remote member from the name,
+// and a write that removes it waits for the commit. Nothing is written, so no ETag moves, and no first publish into the repository
+// waits for another here. The step runs once per transaction and repository, for all its names.
+func confirmExposure(tx meta.Tx, local Repository, norm string, checked ShadowBasis) {
 	check := exposureCheck{norm: norm, basis: checked}
 	if ec, ok := tx.Value(exposureChecksKey{local.rid}).(*exposureChecks); ok {
 		ec.checks = append(ec.checks, check)
-		ec.member = ec.member || member
 		return
 	}
-	ec := &exposureChecks{member: member, checks: []exposureCheck{check}}
+	ec := &exposureChecks{checks: []exposureCheck{check}}
 	tx.SetValue(exposureChecksKey{local.rid}, ec)
 	tx.Before(func(ctx context.Context, tx meta.Tx) error {
 		return confirmChecks(ctx, tx, local, ec)
@@ -1117,10 +1211,8 @@ func confirmChecks(ctx context.Context, tx meta.Tx, local Repository, ec *exposu
 		return err
 	}
 	pending, _ := tx.Value(pendingAutoClaimsKey{local.rid}).([]string)
-	if (ec.member && len(pending) > 0) || claimsLocked(tx, local.rid) {
-		if err := cluster.LockConfigObject(ctx, tx, cluster.ConfigAutoClaims); err != nil {
-			return err
-		}
+	if err := lockFirstPublish(ctx, tx); err != nil {
+		return err
 	}
 	held, err := qs.HoldRepositoryForPublish(ctx, local.rid)
 	if err != nil {

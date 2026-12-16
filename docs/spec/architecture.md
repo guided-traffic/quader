@@ -5044,7 +5044,7 @@ connections (Q-ARCH-14).
 | 1 | `lease` | registered lease number (`scheduler` = 1) | a lease-pool connection of a `worker` replica; session lock with fencing ([ha-and-helm.md](ha-and-helm.md) R-HA-006) |
 | 2 | `fetch` (retired) | — | Not used since 2026-10-28: the fetch lock lives in Valkey (R-ARCH-033, Q-ARCH-6). The number stays reserved and is never reused. |
 | 3 | `migration` | 0 | Session locks on the session host: `quader migrate`, exclusive (R-ARCH-026, [ha-and-helm.md](ha-and-helm.md) R-HA-019); the database phase of `quader backup create`, shared `pg_advisory_lock_shared(3, 0)` on the snapshot connection ([backup-and-restore.md](backup-and-restore.md) R-BAK-005); `quader backup restore`, exclusive, until it finishes (R-BAK-021) |
-| 4 | `config` | registered object type (virtual membership = 1, configuration documents = 2, project creation = 3, Bastion registration creation = 4, automatic name claims of virtual members = 5) | `pg_advisory_xact_lock` inside configuration transactions; works through a transaction-mode pooler |
+| 4 | `config` | registered object type (virtual membership = 1, configuration documents = 2, project creation = 3, Bastion registration creation = 4, automatic name claims of virtual members = 5) | `pg_advisory_xact_lock` inside configuration transactions; the pre-commit step of a first publish shares 1 and 5 (`pg_advisory_xact_lock_shared`, 5 exclusively for an auto claim into a virtual member, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-624); works through a transaction-mode pooler |
 
 - No category hashes its `objid`. New categories are added in `internal/cluster/locks.go`, never as
   ad-hoc keys.
@@ -5153,7 +5153,9 @@ leaves:
      row nor the epoch.
 
      `meta.InTx` runs the two statements last, just before `COMMIT`, whatever point of the
-     transaction called `cluster.Notify`. The row is therefore held for the commit only, and writers
+     transaction called `cluster.Notify`: in the last stage of the pre-commit step
+     (`meta.StageChangeLog`), after every other step, the rows of a repository and of the instance that
+     other steps take included ([Q-ARCH-1118](#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)). The row is therefore held for the commit only, and writers
      of one area serialize on their commits, not on their whole transactions. A change area is
      written by administrative actions and revocations, never once per package download, upload
      or cache fill; a change that client traffic produces at that rate uses a signal area and a
@@ -5484,6 +5486,9 @@ Priority: **MVP** · Covers: HA-062
     repository's row, a Debian suite's `change_seq`, the waiting row of a coalesced job (`index:<repository id>`, `malware-scan`),
     the change log's epoch. A decision the step must keep is made in the body without the lock and checked again under it
     ([Q-ARCH-1118](#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)).
+    Such a row is taken in a stage after the work of every step (`tx.BeforeAt`): the repository's rows, then the instance's, then
+    the change log, so no check runs while the transaction holds a row another publish waits for
+    ([Q-REPO-624](repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).
   - **Every read of the main pool on a request path retries like a transaction.** A handler that reads
     without a transaction uses `DB.Read`, never the raw pool. It repeats the read on a failover error
     (SQLSTATE `57P01`, `57P02`, `57P03`, `25006`, `53300`, class `08`, a refused or timed-out connection)
@@ -15814,14 +15819,14 @@ sequenceDiagram
   participant DB as PostgreSQL
   P->>DB: body: package, version, item, audit, format rows
   P->>DB: body: auto claim decided on the committed claims (no lock)
-  Note over P,DB: pre-commit step, in this order
-  P->>DB: lock (4,5) if a virtual member, raise claims_version (row of the repository)
-  P->>DB: read membership and the other claims after the row, check, insert claim
-  P->>DB: no claim to write: (4,5) if it confirms another repository's claim, hold the row FOR NO KEY UPDATE
-  P->>DB: read memberships and versions, take the remote members FOR KEY SHARE, read the claims that decided the name
-  P->>DB: what the shadowing check read moved and no claim of the repository covers the name: refuse (503)
-  P->>DB: raise change_seq of the suites, enqueue index:<repository> (Debian)
-  P->>DB: wake malware-scan, write the change log's notes
+  Note over P,DB: pre-commit step, stage by stage (revised 2026-12-16, Q-REPO-624)
+  P->>DB: work: (4,1) shared, (4,5) shared (exclusive for an auto claim into a virtual member), the repository FOR KEY SHARE
+  P->>DB: work: read memberships and versions, take the remote members FOR KEY SHARE, read the claims that decided the name
+  P->>DB: work: what the shadowing check read moved and no claim of the repository covers the name: refuse (503)
+  P->>DB: work: an auto claim reads the other claims (a member) and its own (version moved), checks, inserts the claim
+  P->>DB: repository rows: raise change_seq of the suites, enqueue index:<repository> (Debian); raise claims_version, audit the claim
+  P->>DB: instance rows: wake malware-scan
+  P->>DB: change log: write the notes
   P->>DB: COMMIT, every lock above released
 ```
 
@@ -15849,11 +15854,30 @@ step is written by a step of its own.
 | The delete of the repository whose claim decided the name (R-REPO-013) | The delete changes no version the step compares when the repository is no member of the virtual repository (a `global` claim), and its claims stay stored until the deletion job removes the row (Q-REPO-106): `ClaimsStillHeld` found them, and the publish committed beside a delete whose own check had not seen the package. During the job the check read the claim as deciding, so nothing was exposed, and the name fell to the remote member when the row went | The step holds the repositories of the claims it confirms `FOR KEY SHARE` together with the remote members, in the same statement in id order (`committedExposure.owners`; the query returns `lifecycle`), and a claim of a repository being deleted is not held. The delete takes its project `FOR SHARE` and then its row `FOR UPDATE` (`DeleteTx`), so it committed before the step and the step refuses the publish (503), or it waits for the commit and its check asks for the name ([Q-REPO-530](repositories-and-proxy.md#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)). The checks count such claims as gone (`claimIndex.without`), and so does the auto claim's skip rule (`ListOtherClaims`). The delete takes no row the step holds, so the two never wait in a cycle. Cost: no statement more; one row more in the lock statement per claim's repository |
 | The lowering of a project's level (R-AUTHZ-033 rule 3) | The cascade took the project's repositories above the level `FOR UPDATE` in the order of the scan. That lock waits for the step's `FOR KEY SHARE` on a remote member or a claim's repository, while the step waits for the row of the repository it publishes into, which the cascade may hold already: a cycle PostgreSQL ends after `deadlock_timeout` by aborting one side. A delete took its row and then the virtual repositories that list it in key order, without the project, and the cascade could hold one of those while it waited for the deleted one. Seen in the code, not measured | The cascade (`ProjectLowerRepositories`) takes its rows in id order and `FOR NO KEY UPDATE`, the lock its update takes, as it writes no key: the step's key share and the cascade never wait for each other, and on the row of the repository published into one waits for the other's commit. A delete takes the project `FOR SHARE` before its row, as a create and an update do, so it waits for a cascade that holds the project before it takes any row ([authorization.md](authorization.md) Q-AUTHZ-282). Cost: none for the cascade; one row lock (the project's) for a delete |
 
+**Revised on 2026-12-16, the steps run in stages ([Q-REPO-624](repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).**
+The steps ran in the order they were registered, and the first of them that took a row every writer of the repository takes held it
+across all that came after: the auto claim's step raised the claims version first, then read, checked, inserted and audited, and the
+Debian raise, the index job, the malware scan and the change log followed, sixteen statements under the repository's row. Fifty first
+publishes into one repository queued on it (measured, Q-REPO-624). The step of a first publish now takes no row another first
+publish of the repository waits for: it shares the configuration locks of virtual membership and of the claims, which every change
+of a member list and every write of claims takes exclusively first, and takes the repository's row `FOR KEY SHARE`; a change that
+committed before it is read, one after it waits for the commit. Where the table above orders a change of a member list or a write of
+the repository's own claims by the repository's row, these locks order it now; the remote members and the claims' repositories keep
+their `FOR KEY SHARE`, the repository's own update and delete their `FOR UPDATE`. The cascade of a lowered project no longer waits
+on the row of the repository published into, as it never did on the remote members' rows: a level is nothing the check reads. A pre-commit step names its stage (`meta.Tx.BeforeAt`): the work
+(`Before`), the rows every write of a kind into one repository takes (the Debian suites and index job, the raise of the claims
+version with its audit event), the rows every write of a kind on the instance takes (the waiting `malware-scan` job), and the change
+log, last, followed in its stage by the steps that read the epoch it wrote (the audit events of authorization and of projects, the
+answer of an idempotent request that carries the epoch, R-AUTHZ-032). Within a stage the steps run in the order they were registered; a step a step registers runs once the stages before its
+own are done. A row of a later stage is so never held while the transaction waits for one of an earlier stage, and none is held
+across another step's work.
+
 **Applied in the spec:** R-ARCH-019 (the transactions), R-REPO-023 (the serialisation bullet) and Q-REPO-285, R-DEB-010 ("The job"),
-R-MAL-004 ("At commit"). Code: `meta.ErrConcurrentChange` in [meta.go](../../internal/meta/meta.go), its retry in
+R-MAL-004 ("At commit"). Code: `meta.ErrConcurrentChange` and `meta.Stage` in [meta.go](../../internal/meta/meta.go), the stages in
+[txstate.go](../../internal/meta/txstate.go), its retry in
 [retry.go](../../internal/meta/postgres/retry.go); `AutoClaim` and `writeAutoClaim` in
-[routing.go](../../internal/repository/routing.go) (`checkOthersAfterRow`, `confirmExposure`, `ShadowBasis`, `committedExposure`), queries `AutoClaimState`,
-`LockRepositoryForClaims`, `MembershipsOfMember`, `HoldRepositoryForPublish`, `HoldExposureRowsForPublish` and `ClaimsStillHeld` in
+[routing.go](../../internal/repository/routing.go) (`lockFirstPublish`, `raiseAtCommit`, `checkOthersUnderLocks`, `confirmExposure`, `ShadowBasis`, `committedExposure`), queries `AutoClaimState`,
+`LockRepositoryForClaims`, `MembershipsOfMember`, `HoldRepositoryForPublish`, `RaiseClaimsVersion`, `HoldExposureRowsForPublish` and `ClaimsStillHeld` in
 [claims.sql](../../internal/meta/postgres/queries/claims.sql); `group.raise` in
 [changes.go](../../internal/formatdata/deb/changes.go); `wakeAtCommit` in [hooks.go](../../internal/malware/job/hooks.go); `Notify`
 in [changelog_notify.go](../../internal/cluster/changelog_notify.go). Tests: `TestAutoClaimConcurrentPublishes` and

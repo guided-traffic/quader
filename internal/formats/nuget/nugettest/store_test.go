@@ -13,11 +13,12 @@ import (
 // fakeTx is a transaction whose end the test decides.
 type fakeTx struct{ rollbacks []func() }
 
-func (*fakeTx) Before(func(context.Context, meta.Tx) error) {}
-func (*fakeTx) After(func())                                {}
-func (t *fakeTx) OnRollback(fn func())                      { t.rollbacks = append(t.rollbacks, fn) }
-func (*fakeTx) Value(any) any                               { return nil }
-func (*fakeTx) SetValue(any, any)                           {}
+func (*fakeTx) Before(func(context.Context, meta.Tx) error)               {}
+func (*fakeTx) BeforeAt(meta.Stage, func(context.Context, meta.Tx) error) {}
+func (*fakeTx) After(func())                                              {}
+func (t *fakeTx) OnRollback(fn func())                                    { t.rollbacks = append(t.rollbacks, fn) }
+func (*fakeTx) Value(any) any                                             { return nil }
+func (*fakeTx) SetValue(any, any)                                         {}
 
 func (t *fakeTx) rollBack() {
 	for _, fn := range t.rollbacks {

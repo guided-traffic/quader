@@ -40,7 +40,8 @@ func (g *group) enqueueDefault(ctx context.Context, tx meta.Tx, repoID int64) er
 
 // raise raises change_seq of the suites and enqueues the build that publishes the change after deb.index_delay (R-DEB-010), both in
 // the transaction's pre-commit step (Q-DEB-157): the row of a suite and the waiting build of the repository are what every change of
-// the repository writes, so they are taken last and held for the commit only. changed says that a change happened that a build must
+// the repository writes, so they are taken in the stage of the repository's rows, after the work of every other step, and held for
+// the commit only (meta.StageRepositoryRows, Q-REPO-624). changed says that a change happened that a build must
 // publish: a suite created by it starts with change_seq 1 and is not raised, but it needs its build as much as a raised one. after,
 // when not nil, runs in the same step once the suites are raised: the reading of the numbers a client waits on.
 func (g *group) raise(tx meta.Tx, repoID int64, suites []string, changed bool, after func(ctx context.Context, qs *q.Queries) error) {
@@ -48,7 +49,7 @@ func (g *group) raise(tx meta.Tx, repoID int64, suites []string, changed bool, a
 	if p == nil {
 		p = &pendingRaises{repos: map[int64]*pendingRaise{}}
 		tx.SetValue(raisesKey{}, p)
-		tx.Before(func(ctx context.Context, tx meta.Tx) error { return g.raiseAtCommit(ctx, tx, p) })
+		tx.BeforeAt(meta.StageRepositoryRows, func(ctx context.Context, tx meta.Tx) error { return g.raiseAtCommit(ctx, tx, p) })
 	}
 	r := p.repos[repoID]
 	if r == nil {

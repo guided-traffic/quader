@@ -4675,6 +4675,12 @@ same transaction raise each suite once. A key change and a journal replay still 
 `SetCoordinates` and `leaveRow` in [local_store.go](../../../internal/formatdata/deb/local_store.go) (the result is complete once the
 transaction committed). Test: `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` (`deblocal`).
 
+**Revised on 2026-12-16 ([Q-REPO-624](../repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)):** the step runs in the stage of the repository's
+rows, after the work of every step of the transaction, so the suites are no longer held while an auto claim is checked. The body's
+`DebEnsureSuite` reads a suite that exists and inserts nothing: its insert's conflict check waited for the transaction that held the
+suite's row from the raise to its commit, and under the delay load of R-DEB-010 the uploads queued there in their bodies (lock waits
+up to 2.6 s, measured).
+
 ### Q-DEB-158 · A copied package file keeps its coordinates, and the target creates the suites and components it lacks
 
 Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects.

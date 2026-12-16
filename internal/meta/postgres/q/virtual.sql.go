@@ -580,9 +580,10 @@ type LockRepositoriesByKeysRow struct {
 // derived from (Q-REPO-375), empty and false for a repository of the own project.
 // The same statement takes the effective members of the saved virtual repository
 // self (0 on a create), of every virtual repository that contains it and of every
-// virtual repository it names, as the stored rows hold them (R-REPO-018): a first
-// publish into one of them holds its row FOR NO KEY UPDATE while it confirms its
-// exposure, so it waits for the save or the save for it (Q-ARCH-1118, Q-REPO-589).
+// virtual repository it names, as the stored rows hold them (R-REPO-018, Q-REPO-589).
+// A first publish into one of them confirms its exposure under the lock of virtual
+// membership, which its pre-commit step shares and the caller holds, so it waits for
+// the save or the save for it (Q-ARCH-1118, Q-REPO-624).
 // named is false for such a row (an empty key list is NULL, so it is coalesced). The caller holds the lock of virtual membership,
 // so the member rows the recursion reads do not change before the commit.
 func (q *Queries) LockRepositoriesByKeys(ctx context.Context, arg LockRepositoriesByKeysParams) ([]LockRepositoriesByKeysRow, error) {

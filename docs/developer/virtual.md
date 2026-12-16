@@ -212,33 +212,36 @@ claims); a claim the transaction decided earlier counts as the repository's own.
 (`writeAutoClaim`), which takes the locks of
 [Q-REPO-285](../spec/repositories-and-proxy.md#q-repo-285--the-decision-of-an-auto-claim-takes-the-auto-claim-configuration-lock-for-a-virtual-member-and-the-row-of-the-repository)
 and checks the decision again
-([Q-ARCH-1118](../spec/architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)):
+([Q-ARCH-1118](../spec/architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there));
+the first publishes into one repository share every lock of the step and wait for each other only from the raise of
+`claims_version`, in the stage of the repository's rows, to the commit
+([Q-REPO-624](../spec/repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)):
 
 | Step | Where | Lock | Reads |
 |---|---|---|---|
 | decide | the publish's body (`AutoClaim`) | none | `AutoClaimState`: `claims_version`, membership, own patterns; `ListOtherClaims` for a member |
-| check | pre-commit (`writeAutoClaim`) | `(4, 5)` for a member or when `checked` holds another repository's claim, then the repository row by `BumpClaimsVersion` | after the row: `checked` confirmed (see below), then (`checkOthersAfterRow`) a new member runs again and, for a member, the other claims; the own claims when the raised version is not the one expected |
-| write | pre-commit | the same, to the commit | `InsertAutoClaim`, `recordClaims` (audit, journal, `claims` note) |
-| confirm | pre-commit (`confirmExposure`), when nothing is written (`disabled`, `covered`, `skipped`, `limit`), once per transaction and repository | `(4, 5)` before a claim of the same transaction or when a `checked` holds another repository's claim, then the row `FOR NO KEY UPDATE` (`HoldRepositoryForPublish`) | every `checked` of the transaction confirmed; where one does not hold, the own claims (`ListRepositoryClaims`), which approve a name they cover |
+| check | pre-commit, stage of the work (`writeAutoClaim`) | `lockFirstPublish`: `(4, 1)` shared, then `(4, 5)` shared, exclusive when the transaction writes an auto claim into a member; then the repository row `FOR KEY SHARE` (`HoldRepositoryForPublish`, with `claims_version` and the count of the claims) | `checked` confirmed (see below), then (`checkOthersUnderLocks`) a new member runs again and, for a member, the other claims; the own claims when `claims_version` is not the one the decision read; `InsertAutoClaim` |
+| raise | pre-commit, stage of the repository's rows (`raiseAtCommit`, once per transaction and repository) | the repository row `FOR NO KEY UPDATE` by `RaiseClaimsVersion` (by the number of claims), to the commit | the count of the claims when other first publishes raised the version since and the limit could be passed; `recordClaims` per claim (audit with its version, journal, `claims` note) |
+| confirm | pre-commit, stage of the work (`confirmExposure`), when nothing is written (`disabled`, `covered`, `skipped`, `limit`), once per transaction and repository | `lockFirstPublish`, then the row `FOR KEY SHARE` (`HoldRepositoryForPublish`) | every `checked` of the transaction confirmed; where one does not hold, the own claims (`ListRepositoryClaims`), which approve a name they cover |
 
 A check that fails returns `meta.ErrConcurrentChange` and `meta.InTx` runs the publish again, which then decides `covered`,
-`skipped` or `limit`; two replicas publishing the same new name insert one claim and move the revision once. The reads after
-the row see every membership change: one locks its members `FOR SHARE` (`lockMembers`), so it committed before the raise or
-waits for the publish. Until the
+`skipped` or `limit`; two replicas publishing the same new name insert one claim and move the revision once. The reads under
+the locks see every membership change: every save of a virtual repository takes `(4, 1)` exclusively first, so it committed before
+the step or waits for the publish. Until the
 transaction commits, `res.Created` is the decision, not a row: the formats' hooks only record `res.String()` in the audit event.
 `CoveredByOwnClaim` and `ExposureSet` are the two inputs of the shadowing check (R-REPO-048) and
 read the replica's index and snapshot; they run before the transaction. `checked` is the `ShadowBasis` the check's `ExposureSet`
 read, which the formats' host keeps per request and name (`noteShadowCheck` in [formathost/state.go](../../internal/formathost/state.go))
 and hands to `AutoClaim`; the zero basis when no check of the name ran or a claim of the repository covered it. The step confirms it
-after the row (`committedExposure.confirms`):
+under the locks (`committedExposure.confirms`):
 
-| `checked` holds | Read again after the row | Ordered with the step by |
+| `checked` holds | Read again under the locks | Ordered with the step by |
 |---|---|---|
-| each virtual repository that lists the repository, with its member ids | `MembershipsOfMember` (only those with a remote member count) | `lockMembers`: `FOR SHARE` on every member |
-| its `config_version` | the same statement | the same: every update of a virtual repository locks its members |
-| the repository's `config_version` | `HoldRepositoryForPublish` or `BumpClaimsVersion` | its update takes the row `FOR UPDATE` |
+| each virtual repository that lists the repository, with its member ids | `MembershipsOfMember` (only those with a remote member count) | `(4, 1)`, which every create and update of a virtual repository takes exclusively first (`lockMembership`) |
+| its `config_version` | the same statement | the same |
+| the repository's `config_version` | `HoldRepositoryForPublish` | its update takes the row `FOR UPDATE` |
 | each remote member's `config_version` | `HoldExposureRowsForPublish`, `FOR KEY SHARE` in id order | its update (patterns, switch) takes the row `FOR UPDATE`; a write of several (**Switch all on**) takes them in id order first (`lockUpstreamRows`) |
-| the claims of other repositories that decided the name (`Route.claims`) | `ClaimsStillHeld`: pattern and scope | `(4, 5)`, which `PutClaims` takes first |
+| the claims of other repositories that decided the name (`Route.claims`) | `ClaimsStillHeld`: pattern and scope | `(4, 5)`, which `PutClaims` takes exclusively first |
 | the repositories of those claims, active | the same statement as the remote members (`committedExposure.owners`): `lifecycle` | the delete takes the row `FOR UPDATE` (Q-REPO-530) |
 
 With no virtual repository with a remote member listing the repository nothing past the memberships is read. What does not hold

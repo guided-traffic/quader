@@ -2,6 +2,7 @@ package meta
 
 import (
 	"context"
+	"slices"
 	"testing"
 )
 
@@ -73,4 +74,48 @@ func TestR_STOR_019_DiscardRewindsAValueAKeptHookHolds(t *testing.T) {
 	if seen != 1 || s.Value(key{}) != c {
 		t.Fatalf("the hook saw %d, the slot holds %v; want 1 and the same value", seen, s.Value(key{}))
 	}
+}
+
+// TestR_REPO_023_ThePreCommitHooksRunStageByStage: the pre-commit hooks run stage by stage and in registration order within one; a
+// hook that a hook registers runs before every hook of a later stage, so the claims version an auto claim's check registers is
+// raised after the rows of the repository its body registered and before the instance's rows and the change log (Q-REPO-624).
+func TestR_REPO_023_ThePreCommitHooksRunStageByStage(t *testing.T) {
+	var s TxState
+	var ran []string
+	hook := func(name string) func(context.Context, Tx) error {
+		return func(context.Context, Tx) error { ran = append(ran, name); return nil }
+	}
+	s.BeforeAt(StageChangeLog, hook("change log"))
+	s.BeforeAt(StageInstanceRows, hook("malware scan"))
+	s.BeforeAt(StageRepositoryRows, hook("suite"))
+	s.Before(func(_ context.Context, tx Tx) error {
+		ran = append(ran, "check")
+		tx.BeforeAt(StageRepositoryRows, hook("claims version"))
+		tx.Before(hook("second check"))
+		return nil
+	})
+	if err := s.RunBefore(t.Context(), &s); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"check", "second check", "suite", "claims version", "malware scan", "change log"}
+	if !slices.Equal(ran, want) {
+		t.Fatalf("ran %v, want %v", ran, want)
+	}
+}
+
+// TestR_REPO_023_AHookRegistersNoHookOfAnEarlierStage: a hook of a later stage that registered one of an earlier stage would run it
+// while the transaction holds the later stage's rows, so the registration panics (Q-REPO-624).
+func TestR_REPO_023_AHookRegistersNoHookOfAnEarlierStage(t *testing.T) {
+	var s TxState
+	s.BeforeAt(StageRepositoryRows, func(_ context.Context, tx Tx) error {
+		tx.BeforeAt(StageChangeLog, func(context.Context, Tx) error { return nil })
+		tx.Before(func(context.Context, Tx) error { return nil })
+		return nil
+	})
+	defer func() {
+		if recover() == nil {
+			t.Fatal("a hook of the stage of the repository's rows registered a hook of the work without a panic")
+		}
+	}()
+	_ = s.RunBefore(t.Context(), &s)
 }

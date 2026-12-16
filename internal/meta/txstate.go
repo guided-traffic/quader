@@ -13,18 +13,31 @@ import (
 //
 // The zero value is ready to use. A TxState belongs to one attempt.
 type TxState struct {
-	mu       sync.Mutex
-	before   []func(context.Context, Tx) error
+	mu sync.Mutex
+	// before holds the pre-commit hooks per stage, ran how many of each stage have run, and at the stage of the hook that runs.
+	before   [stages][]func(context.Context, Tx) error
+	ran      [stages]int
+	at       Stage
 	after    []func()
 	rollback []func()
 	values   map[any]any
 }
 
 // Before implements Tx.
-func (s *TxState) Before(fn func(context.Context, Tx) error) {
+func (s *TxState) Before(fn func(context.Context, Tx) error) { s.BeforeAt(StageWork, fn) }
+
+// BeforeAt implements Tx.
+func (s *TxState) BeforeAt(stage Stage, fn func(context.Context, Tx) error) {
+	if stage < 0 || stage >= stages {
+		panic("meta: a pre-commit hook of an unknown stage")
+	}
 	s.mu.Lock()
-	s.before = append(s.before, fn)
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	if stage < s.at {
+		// It would run while the transaction holds the rows of the stage that runs, which is what the stages are for.
+		panic("meta: a pre-commit hook registered a hook of an earlier stage")
+	}
+	s.before[stage] = append(s.before[stage], fn)
 }
 
 // After implements Tx.
@@ -44,9 +57,10 @@ func (s *TxState) OnRollback(fn func()) {
 // HookMark is a position in the hooks of a transaction attempt, with the values
 // the slot held there and the restores of those that change in place.
 type HookMark struct {
-	before, after, rollback int
-	values                  map[any]any
-	rewinds                 []func()
+	before          [stages]int
+	after, rollback int
+	values          map[any]any
+	rewinds         []func()
 }
 
 // Rewindable is a value of the slot that its step changes in place and that a
@@ -64,7 +78,10 @@ type Rewindable interface {
 func (s *TxState) Mark() HookMark {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	m := HookMark{before: len(s.before), after: len(s.after), rollback: len(s.rollback), values: maps.Clone(s.values)}
+	m := HookMark{after: len(s.after), rollback: len(s.rollback), values: maps.Clone(s.values)}
+	for i := range s.before {
+		m.before[i] = len(s.before[i])
+	}
 	for _, v := range s.values {
 		if r, ok := v.(Rewindable); ok {
 			m.rewinds = append(m.rewinds, r.Checkpoint())
@@ -87,8 +104,11 @@ func (s *TxState) Discard(m HookMark) {
 	s.mu.Lock()
 	s.values = m.values
 	var undo []func()
-	if len(s.before) > m.before {
-		s.before = s.before[:m.before]
+	for i := range s.before {
+		if len(s.before[i]) > m.before[i] {
+			s.before[i] = s.before[i][:m.before[i]]
+			s.ran[i] = min(s.ran[i], m.before[i])
+		}
 	}
 	if len(s.after) > m.after {
 		s.after = s.after[:m.after]
@@ -120,22 +140,36 @@ func (s *TxState) SetValue(key, v any) {
 	s.values[key] = v
 }
 
-// RunBefore runs the Before hooks in registration order on tx, the transaction
-// that embeds s; a hook may register another, which runs after it. The first
-// error stops the run and is returned.
+// RunBefore runs the pre-commit hooks on tx, the transaction that embeds s:
+// stage by stage, and within a stage in registration order. A hook may register
+// another, which runs once every hook of an earlier stage, and every one
+// registered before it in its own, has run. The first error stops the run and is
+// returned.
 func (s *TxState) RunBefore(ctx context.Context, tx Tx) error {
-	for i := 0; ; i++ {
-		s.mu.Lock()
-		if i >= len(s.before) {
-			s.mu.Unlock()
+	for {
+		fn := s.nextBefore()
+		if fn == nil {
 			return nil
 		}
-		fn := s.before[i]
-		s.mu.Unlock()
 		if err := fn(ctx, tx); err != nil {
 			return err
 		}
 	}
+}
+
+// nextBefore takes the next pre-commit hook to run, nil when every one ran.
+func (s *TxState) nextBefore() func(context.Context, Tx) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.before {
+		if s.ran[i] < len(s.before[i]) {
+			fn := s.before[i][s.ran[i]]
+			s.ran[i]++
+			s.at = Stage(i)
+			return fn
+		}
+	}
+	return nil
 }
 
 // RunAfter runs the After hooks and drops every hook and value: the attempt is
@@ -143,7 +177,7 @@ func (s *TxState) RunBefore(ctx context.Context, tx Tx) error {
 func (s *TxState) RunAfter() {
 	s.mu.Lock()
 	after := s.after
-	s.before, s.after, s.rollback, s.values = nil, nil, nil, nil
+	s.before, s.ran, s.at, s.after, s.rollback, s.values = [stages][]func(context.Context, Tx) error{}, [stages]int{}, StageWork, nil, nil, nil
 	s.mu.Unlock()
 	for _, f := range after {
 		f()
@@ -155,7 +189,7 @@ func (s *TxState) RunAfter() {
 func (s *TxState) RunRollback() {
 	s.mu.Lock()
 	rb := s.rollback
-	s.before, s.after, s.rollback, s.values = nil, nil, nil, nil
+	s.before, s.ran, s.at, s.after, s.rollback, s.values = [stages][]func(context.Context, Tx) error{}, [stages]int{}, StageWork, nil, nil, nil
 	s.mu.Unlock()
 	for _, f := range rb {
 		f()

@@ -35,7 +35,9 @@ const (
 // Object types of LockConfig. A new one gets its name in configObjectNames (lock_list.go), which the lock diagnostics show and
 // LockConfigObject accepts.
 const (
-	// ConfigVirtualMembership serialises virtual-membership changes.
+	// ConfigVirtualMembership serialises virtual-membership changes. The pre-commit step of a first publish shares it, so that a
+	// change of a virtual repository is ordered with the step's confirmation of what the shadowing check read (R-REPO-048,
+	// Q-REPO-624).
 	ConfigVirtualMembership int32 = 1
 	// ConfigDocuments serialises the apply of configuration documents.
 	ConfigDocuments int32 = 2
@@ -46,7 +48,8 @@ const (
 	ConfigBastionRegistrations int32 = 4
 	// ConfigAutoClaims serialises the automatic name claims of first publishes into repositories that are members of a
 	// virtual repository, so that two publishes of one name into two members cannot both pass the check that no other
-	// member's claim covers it (R-REPO-023).
+	// member's claim covers it (R-REPO-023). Every write of manual claims takes it first; the pre-commit step of any other first
+	// publish shares it, so that such a write is ordered with what the step reads of the claims (Q-REPO-624).
 	ConfigAutoClaims int32 = 5
 )
 
@@ -54,6 +57,18 @@ const (
 // object type as the first statement of a configuration transaction. It ends
 // with the transaction and works through a transaction-mode pooler.
 func LockConfigObject(ctx context.Context, tx meta.Tx, object int32) error {
+	return lockConfig(ctx, tx, object, "SELECT pg_advisory_xact_lock($1::int, $2::int)")
+}
+
+// LockConfigObjectShared takes the configuration lock of an object type in the shared mode: the transactions that share it do not
+// wait for each other, and one that takes it with LockConfigObject waits for all of them and they for it. The pre-commit step of a
+// first publish shares the locks of virtual membership and of the auto claims, so that a change of either is ordered with it while
+// the first publishes into a repository run side by side (Q-REPO-624). It ends with the transaction.
+func LockConfigObjectShared(ctx context.Context, tx meta.Tx, object int32) error {
+	return lockConfig(ctx, tx, object, "SELECT pg_advisory_xact_lock_shared($1::int, $2::int)")
+}
+
+func lockConfig(ctx context.Context, tx meta.Tx, object int32, stmt string) error {
 	if _, ok := configObjectNames[object]; !ok {
 		return fmt.Errorf("cluster: %d is not a registered configuration lock object", object)
 	}
@@ -61,7 +76,7 @@ func LockConfigObject(ctx context.Context, tx meta.Tx, object int32) error {
 	if !ok {
 		return errors.New("cluster: the transaction does not come from the PostgreSQL store")
 	}
-	_, err := ptx.Exec(ctx, "SELECT pg_advisory_xact_lock($1::int, $2::int)", LockConfig, object)
+	_, err := ptx.Exec(ctx, stmt, LockConfig, object)
 	return err
 }
 

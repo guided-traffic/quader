@@ -568,17 +568,22 @@ Rules that hold for them:
 - **Revision columns.** `repositories.claims_version` is the ETag of the claims resource (R-REPO-023). The claims service takes
   `(4, 5)`, then the row `FOR NO KEY UPDATE` (`LockRepositoryForClaims`; `FOR UPDATE` would wait for a publish's key share while
   the publish's step waits for `(4, 5)`), compares the version and bumps it with `BumpClaimsVersion` in the same transaction;
-  the auto claim of a first publish bumps it with the same statement, in the publish's pre-commit step, so the row is held for the
-  commit only ([virtual.md](virtual.md)).
+  the auto claims of a first publish raise it by their number (`RaiseClaimsVersion`) in the stage of the repository's rows of the
+  publish's pre-commit step, so the row is held from there to the commit only
+  ([virtual.md](virtual.md), [Q-REPO-624](../spec/repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).
 - **Rows every publish writes.** The claims version, a Debian suite's `change_seq`, the waiting row of a coalesced job
-  (`index:<repository id>`, `malware-scan`) and the change log's epoch are taken in a `meta.Tx.Before` step, never in the body
-  ([Q-ARCH-1118](../spec/architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)).
+  (`index:<repository id>`, `malware-scan`) and the change log's epoch are taken in a pre-commit step, never in the body
+  ([Q-ARCH-1118](../spec/architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)),
+  and in a stage after the work of every step (`meta.Tx.BeforeAt`): `meta.StageRepositoryRows` for the claims version, the suites
+  and the index job, `meta.StageInstanceRows` for the `malware-scan` job, `meta.StageChangeLog` for the epoch; `Before` is
+  `meta.StageWork`. A check never runs while the transaction holds a row another publish waits for
+  ([Q-REPO-624](../spec/repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).
   A step that finds a decision of the body overtaken returns `meta.ErrConcurrentChange`; `meta.InTx` runs the transaction again.
-  A first publish whose auto claim writes nothing takes its repository's row there too, `FOR NO KEY UPDATE` without a write
-  (`HoldRepositoryForPublish`), and confirms after it what its shadowing check read (`confirmExposure`): the rows of the remote
+  The step of every first publish takes the configuration locks `(4, 1)` and `(4, 5)` shared (`(4, 5)` exclusively for an auto
+  claim into a virtual member, `lockFirstPublish`) and its repository's row `FOR KEY SHARE` (`HoldRepositoryForPublish`), and
+  confirms under them what its shadowing check read (`confirmExposure`): the rows of the remote
   members and of the repositories whose claims it read `FOR KEY SHARE`, in one statement in id order (`HoldExposureRowsForPublish`),
-  which an update or a delete of one of them waits for, and the configuration lock `(4, 5)` first when it confirms another
-  repository's claim.
+  which an update or a delete of one of them waits for.
 - **Several repository rows, id order.** A transaction that writes several repositories of the project `upstream` (**Switch all on**,
   the level of all, the reconcile and the accounts of `quader migrate`) takes their rows `FOR UPDATE` in id order before its first write
   (`LockRepositoriesForWrite`, `lockUpstreamRows`), the order of the step's key share: in key order it could hold a member the step

@@ -55,8 +55,7 @@ type BumpClaimsVersionRow struct {
 // Every write of a repository's claims raises the version, under the row lock this update
 // takes (FOR NO KEY UPDATE: it conflicts with every other claims write and not with the FOR KEY
 // SHARE of the foreign keys that every publish of the repository holds, so two publishers that
-// both hold them do not deadlock). The pre-commit step of an auto claim takes the row with it, so
-// it holds the row for the commit only (Q-ARCH-1118).
+// both hold them do not deadlock).
 func (q *Queries) BumpClaimsVersion(ctx context.Context, id int64) (BumpClaimsVersionRow, error) {
 	row := q.db.QueryRow(ctx, bumpClaimsVersion, id)
 	var i BumpClaimsVersionRow
@@ -255,7 +254,7 @@ type HoldExposureRowsForPublishRow struct {
 
 // The rows of the remote members of the virtual repositories that list a repository a first publish goes to, and of the repositories
 // whose claims kept the name from them when the publish's shadowing check read it, FOR KEY SHARE and in id order, with their
-// configuration versions and lifecycles, in the publish's pre-commit step after the repository's row: an update of a remote member
+// configuration versions and lifecycles, in the publish's pre-commit step after the repository's own: an update of a remote member
 // (its patterns, its switch, R-REPO-068) and the delete of a claim's repository (R-REPO-013) take the row FOR UPDATE, so they committed
 // before and the versions or the lifecycle show it, or they wait for the publish's commit and their own shadowing check sees the
 // package (R-REPO-048, Q-ARCH-1118, Q-REPO-530). Cache fills, publishes and other publishes' steps take the rows FOR KEY SHARE as well
@@ -281,22 +280,34 @@ func (q *Queries) HoldExposureRowsForPublish(ctx context.Context, ids []int64) (
 }
 
 const holdRepositoryForPublish = `-- name: HoldRepositoryForPublish :one
-SELECT id, config_version FROM repositories WHERE id = $1::bigint FOR NO KEY UPDATE
+SELECT r.id, r.config_version, r.claims_version,
+       (SELECT count(*) FROM namespace_claims c WHERE c.repo_id = r.id)::bigint AS claims
+  FROM repositories r
+ WHERE r.id = $1::bigint
+   FOR KEY SHARE OF r
 `
 
 type HoldRepositoryForPublishRow struct {
 	ID            int64
 	ConfigVersion int64
+	ClaimsVersion int64
+	Claims        int64
 }
 
-// The row of a repository a first publish goes to, FOR NO KEY UPDATE, in the publish's pre-commit step, with its configuration
-// version: it conflicts with the FOR SHARE a change of a virtual repository's member list or of a virtual repository listing it takes
-// on every member (lockMembers, virtual_same_project_guard), with the FOR UPDATE of its own update and with the FOR NO KEY UPDATE of
-// a write of its claims, and not with the FOR KEY SHARE of other publishes' bodies (Q-ARCH-1118). Nothing is written.
+// The row of a repository a first publish goes to, FOR KEY SHARE, in the publish's pre-commit step after the configuration locks
+// (4, 1) and (4, 5), with its configuration version, its claims version and the number of its claims: the FOR UPDATE of its own
+// update and of its delete waits for it, and nothing else does, so the first publishes into one repository do not wait for each other
+// here (Q-REPO-624). A change of a virtual repository's member list and a write of claims are ordered by the configuration locks,
+// which they take exclusively. The count includes the claims this transaction inserted before. Nothing is written.
 func (q *Queries) HoldRepositoryForPublish(ctx context.Context, id int64) (HoldRepositoryForPublishRow, error) {
 	row := q.db.QueryRow(ctx, holdRepositoryForPublish, id)
 	var i HoldRepositoryForPublishRow
-	err := row.Scan(&i.ID, &i.ConfigVersion)
+	err := row.Scan(
+		&i.ID,
+		&i.ConfigVersion,
+		&i.ClaimsVersion,
+		&i.Claims,
+	)
 	return i, err
 }
 
@@ -785,6 +796,28 @@ func (q *Queries) QueueAdvisoriesOfClaimedNames(ctx context.Context, arg QueueAd
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const raiseClaimsVersion = `-- name: RaiseClaimsVersion :one
+UPDATE repositories
+   SET claims_version = claims_version + $1::bigint
+ WHERE id = $2::bigint
+RETURNING claims_version
+`
+
+type RaiseClaimsVersionParams struct {
+	Claims int64
+	ID     int64
+}
+
+// The raise of the auto claims a transaction inserted into a repository, one per claim, in the stage of the repository's rows of the
+// pre-commit step (Q-REPO-624): the row this update takes FOR NO KEY UPDATE is held from here to the commit only, and the checks and
+// inserts of the claims ran before it under the configuration locks.
+func (q *Queries) RaiseClaimsVersion(ctx context.Context, arg RaiseClaimsVersionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, raiseClaimsVersion, arg.Claims, arg.ID)
+	var claims_version int64
+	err := row.Scan(&claims_version)
+	return claims_version, err
 }
 
 const replayDeleteClaimOwner = `-- name: ReplayDeleteClaimOwner :execrows

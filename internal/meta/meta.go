@@ -38,11 +38,18 @@ func RunsWorkers(role string) bool { return role == RoleWorker || role == RoleAl
 // transaction behind it with postgres.Unwrap and run sqlc queries on it.
 type Tx interface {
 	// Before registers fn to run after the transaction function returned nil
-	// and before COMMIT, in registration order, on the same transaction. This
-	// is where cluster.Notify writes the change log last, so that the row of a
-	// change area is held for the commit only (R-ARCH-018 step 1). An error
-	// rolls the transaction back.
+	// and before COMMIT, on the same transaction, at StageWork: in registration
+	// order, before every hook of a later stage. An error rolls the transaction
+	// back.
 	Before(fn func(ctx context.Context, tx Tx) error)
+	// BeforeAt registers fn like Before, at a stage of the pre-commit step: the
+	// hooks run stage by stage and, within a stage, in registration order. A
+	// hook that a hook registers runs once the stages before its own are done;
+	// a hook registers none of a stage earlier than its own (it panics).
+	// The later stages take the rows that many writers take, so that each is
+	// held for the commit only and none is held while the transaction waits for
+	// another writer's row of an earlier kind (Q-REPO-624).
+	BeforeAt(stage Stage, fn func(ctx context.Context, tx Tx) error)
 	// After registers fn to run once the transaction has committed, in
 	// registration order. It does not run after a rollback, and a retried
 	// transaction registers its hooks again. This is where signal areas are
@@ -61,6 +68,28 @@ type Tx interface {
 	// SetValue stores v for key in this attempt.
 	SetValue(key, v any)
 }
+
+// Stage is a stage of a transaction's pre-commit step (Tx.BeforeAt). A row that every writer of one repository, or of the instance,
+// writes is taken in a stage after the work that waits for nothing of that kind: the row is held from there to the commit, and the
+// writers of that row wait for each other for that time only (Q-ARCH-1118, Q-REPO-624).
+type Stage int
+
+// The stages, in the order they run.
+const (
+	// StageWork is the stage of Before: checks, reads and writes whose rows no other writer of the repository takes.
+	StageWork Stage = iota
+	// StageRepositoryRows takes a row that every write of a kind into one repository takes: a Debian suite's change_seq and the
+	// repository's waiting index build (Q-DEB-157), the claims version of an auto claim (Q-REPO-624).
+	StageRepositoryRows
+	// StageInstanceRows takes a row that every write of a kind on the whole instance takes: the waiting malware scan (R-MAL-004).
+	StageInstanceRows
+	// StageChangeLog writes the change log, last, so that the row of a change area is held for the commit only (R-ARCH-018 step 1),
+	// and runs the hooks that read the epoch it wrote, registered after the Notify (the audit events of authorization and of
+	// projects, an idempotent answer that carries the epoch).
+	StageChangeLog
+	// stages is the number of stages.
+	stages
+)
 
 // Runner runs a function in a transaction and retries serialization failures,
 // deadlocks and ErrConcurrentChange (R-ARCH-019). Host.InTx of the formats

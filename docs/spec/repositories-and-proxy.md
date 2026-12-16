@@ -1614,23 +1614,25 @@ patterns.
   needs `manage` and is reported as `claim_overlaps`. A manual claim of a pattern that an automatic claim of the same
   repository holds turns that claim into a manual one.
 - The decision of an auto claim is made on the committed claims, with no lock, and checked again when the publish commits.
-  In the publish's pre-commit step the claim takes the configuration lock of the auto claims (`pg_advisory_xact_lock(4, 5)`,
-  R-ARCH-017) when the repository is a member of a virtual repository, then the row of the repository, by raising its
-  `claims_version`; after the row it reads again what a commit changed since the decision, the repository's membership
-  included, and inserts the claim. A decision that such a commit overtook runs the publish's transaction again, and the new
-  run decides on the new claims (R-ARCH-019). Two first publishes of one name into two members of one virtual repository
-  therefore create one claim (the second records `autoClaim: skipped`), a repository that joins a virtual repository before
-  the publish commits records `skipped` for a name another member claims there (a virtual repository with a remote member
-  refuses the publish instead, R-REPO-048), and two first publishes into one repository
-  cannot pass the limit of 1000
+  In the publish's pre-commit step the claim takes the configuration lock of the auto claims (`(4, 5)`, R-ARCH-017),
+  exclusively when the repository is a member of a virtual repository and shared otherwise, and the repository's row
+  `FOR KEY SHARE`; under them it reads again what a commit changed since the decision, the repository's membership included,
+  and inserts the claim. The repository's `claims_version` is raised after that, in the stage of the pre-commit step that takes
+  the rows every write into the repository takes, last before the change log; there the claims are counted again when other
+  first publishes raised the version since the step read it and the limit could be passed. A decision that such a commit
+  overtook runs the publish's transaction again, and the new run decides on the new claims (R-ARCH-019). Two first publishes of
+  one name into two members of one virtual repository therefore create one claim (the second records `autoClaim: skipped`), a
+  repository that joins a virtual repository before the publish commits records `skipped` for a name another member claims
+  there (a virtual repository with a remote member refuses the publish instead, R-REPO-048), and two first publishes into one
+  repository cannot pass the limit of 1000
   ([Q-REPO-285](#q-repo-285--the-decision-of-an-auto-claim-takes-the-auto-claim-configuration-lock-for-a-virtual-member-and-the-row-of-the-repository)).
-  Both locks are held from the pre-commit step to the commit, never across the rest of the publish, so first publishes into
-  one repository wait for each other's commit and not for each other's transaction
-  ([Q-ARCH-1118](architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)). A publish that rolls back leaves no claim and no lock. A write of the
-  manual claims (`PUT …/claims`) takes the same configuration lock as its first statement, before the repository row, which
-  it takes `FOR NO KEY UPDATE` and so without waiting for a publish's open transaction; it and the pre-commit step of a first
-  publish run one after the other: a manual claim committed before that step makes the
-  publish skip its claim, and the manual write's `claim_overlaps` sees a claim the publish committed before it.
+  The locks are held from the pre-commit step to the commit, never across the rest of the publish; first publishes of
+  different names into one repository share all of them and wait for each other only for the raise of the claims version
+  and the commit ([Q-REPO-624](#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)). A publish that rolls back leaves no claim and no lock. A write of the
+  manual claims (`PUT …/claims`) takes the same configuration lock, exclusively, as its first statement, before the repository
+  row, which it takes `FOR NO KEY UPDATE` and so without waiting for a publish's open transaction; it and the pre-commit step of
+  a first publish run one after the other: a manual claim committed before that step makes the publish skip its claim, and the
+  manual write's `claim_overlaps` sees a claim the publish committed before it.
 - Claims for names that do not exist yet are created explicitly; this keeps a scope or prefix from
   the remote members before its first publish (resolution). Who may start a name under it is the
   reservation's part, below.
@@ -1933,7 +1935,8 @@ before the operation's transaction. No database transaction is held open during 
 - The check reads L's committed versions and claims before the commit transaction and needs no
   lock. A concurrent first publish of the same name can at worst make the check run once more than
   needed; an uncommitted publish never causes it to be skipped.
-- What the check read is confirmed when the publish commits, also with `autoClaim: false`, after L's row is held: the virtual
+- What the check read is confirmed when the publish commits, also with `autoClaim: false`, under the configuration locks of virtual
+  membership and of the claims, which the step shares, and L's row ([Q-REPO-624](#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)): the virtual
   repositories with a remote member that reach L, directly or through nested virtual repositories, each with its effective members,
   the nested repositories on the way and the configuration versions of all of them
   ([Q-REPO-589](#q-repo-589--the-exposure-check-of-a-first-publish-and-its-confirmation-follow-the-effective-members)), L's version,
@@ -10159,6 +10162,13 @@ the row `FOR NO KEY UPDATE` as this decision chose (it had taken it `FOR UPDATE`
 holding the lock the publish's step waits for), and the step reads the membership and the other claims after the row
 ([Q-ARCH-1118](architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there), revised the same day).
 
+**Changed on 2026-12-16 ([Q-REPO-624](#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)), the same configuration lock, the row no longer first:** the
+row of the repository, taken first and held to the commit, made the first publishes into one repository run their steps one after
+the other, and under load the last in line met the statement timeout. The step of every first publish now takes `(4, 5)`, shared, and
+exclusively only for an auto claim into a virtual member as this decision chose, after the shared lock of virtual membership `(4, 1)`;
+it holds the repository `FOR KEY SHARE`, and `claims_version` is raised in a later stage of the pre-commit step. The order of the
+manual write (`(4, 5)` exclusively, then the row `FOR NO KEY UPDATE`) is unchanged.
+
 **Applied in the spec:** R-REPO-023 (the serialisation bullet), R-ARCH-017 (the `config` category lists object type 5). Code:
 `AutoClaim` and `writeAutoClaim` in [routing.go](../../internal/repository/routing.go), `ConfigAutoClaims` in
 [locks.go](../../internal/cluster/locks.go), queries `AutoClaimState` and `BumpClaimsVersion`
@@ -13502,6 +13512,94 @@ virtual and several remote repositories at once.
 **Choice:** (a). **Rationale:** the mark says the version can no longer be had from upstream; that is true only when no remote's
 upstream offers it, and the entry keeps the per-remote fact visible on Details. A local or virtual repository's rows never carry it.
 **Applied in the spec:** R-REPO-079, [api-and-ui.md](api-and-ui.md) Q-UI-2196.
+### Q-REPO-624 · The first publishes into one repository share their checks and raise the claims version last
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-145) — selected from the options below; it stands until the
+owner objects. Built: `meta.Stage` and `Tx.BeforeAt` of [meta.go](../../internal/meta/meta.go), the stages of
+[txstate.go](../../internal/meta/txstate.go); `lockFirstPublish`, `writeAutoClaim`, `raiseAutoClaims`, `raiseAtCommit` and
+`confirmExposure` of [routing.go](../../internal/repository/routing.go); `LockConfigObjectShared` of
+[locks.go](../../internal/cluster/locks.go); queries `HoldRepositoryForPublish` and `RaiseClaimsVersion`
+([claims.sql](../../internal/meta/postgres/queries/claims.sql)) and `DebEnsureSuite`
+([deb_local.sql](../../internal/meta/postgres/queries/deb_local.sql)); the stages of `group.raise`
+([changes.go](../../internal/formatdata/deb/changes.go)), `wakeAtCommit` ([hooks.go](../../internal/malware/job/hooks.go)) and `Notify`
+([changelog_notify.go](../../internal/cluster/changelog_notify.go)), and of the steps that read the change log's epoch (`afterEpoch` of
+[authz/store.go](../../internal/authz/store.go) and [project/store.go](../../internal/project/store.go), the answer of
+[idempotency.go](../../internal/api/v1/idempotency.go)). Tests: `TestR_REPO_023_ThePreCommitHooksRunStageByStage` and
+`TestR_REPO_023_AHookRegistersNoHookOfAnEarlierStage` (unit `meta`); in `TestAutoClaimConcurrentPublishes` (integration `repository`) "two first publishes of different names into a repository one
+claim below the limit that both passed their checks create one claim" and "first publishes of different names into one repository
+run their pre-commit checks side by side"; in `TestR_REPO_048_FirstPublishMeetsAConfigurationChange` "a write of the repository's own
+claims that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name".
+
+Context: the pre-commit step of every first publish (Q-ARCH-1118, Q-REPO-285) raised the repository's `claims_version` first, which
+takes the repository's row `FOR NO KEY UPDATE`, and held it across everything after: the reads of the memberships and the claims,
+the insert of the claim, its audit event and outbox row, the Debian raise and index job, the waiting `malware-scan` job and the change
+log, sixteen statements to the commit. Every first publish into the repository writes that row, so first publishes of different names
+into one repository ran their steps one after the other. Measured on the integration stack, with every statement logged: fifty parallel
+uploads into one Debian repository (`TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas`) held the row 35 ms (median, 85 ms at
+most) from the raise to the commit, and only the raise waited (256 ms median, 1.6 s at most). Under R-DEB-010's delay load (ten
+uploads a second through three replicas) on a loaded host the hold grew to 0.5 to 1 s, up to fifteen uploads waited on the raise (lock
+samples every 0.3 s, longest wait 4.7 s), and the last in line met the 5 s statement timeout: the upload failed with 503
+`database_timeout`. A product defect: uploads fail under load.
+
+What the order carried, read in the code: a change of a member list or of a virtual repository's rules either committed before the
+step, which reads it, or waits for the commit and its own check (Q-REPO-502) reads the package (R-REPO-048); the same for a write of
+claims, of this repository's (a claim that covers the name, the limit of 1000) and of another's (the claims that decided the name); the
+repository's own update and delete; two auto claims of one name into members of one virtual repository see each other (Q-REPO-285);
+and two first publishes into one repository do not pass the limit together. The row ordered the first three by `lockMembers` (`FOR
+SHARE`), by the manual write's `FOR NO KEY UPDATE` and by `FOR UPDATE`, `(4, 5)` the fourth, and the version the step compared
+under the row the last.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The step shares the configuration locks of virtual membership `(4, 1)` and of the claims `(4, 5)` (exclusive for an auto claim into a virtual member), holds the repository `FOR KEY SHARE`, and the claims version is raised in a later stage of the pre-commit step, after the work of every step (chosen) | Every change the row ordered takes one of these locks exclusively first: a save of a virtual repository `(4, 1)` (Q-REPO-583), a write of claims `(4, 5)` (Q-REPO-285), the repository's update and delete its row `FOR UPDATE` | No lock of the step conflicts with another first publish's into a repository outside every virtual repository; the row is held from the raise to the commit only; registered object types, no hashed key (R-ARCH-017) | A save of a virtual repository and a write of claims wait for every first publish's step in flight on the instance, and the steps that come after them wait for them; the exclusive `(4, 5)` of an auto claim into a virtual member now also holds back the steps of non-members |
+| (b) An advisory lock keyed by a hash of the name | Only publishes of one name wait | Narrowest | R-ARCH-017 forbids a hashed second key; covers neither the limit nor a change of a member list |
+| (c) An advisory lock keyed by the repository's id | One lock per repository, held from the step to the commit | No global lock | The second key is a 32-bit integer and a repository id a 64-bit one; it serializes the steps of one repository as the row did |
+| (d) The step takes the row `FOR SHARE`, `claims_version` moves to a table of its own, and `lockMembers` takes the members `FOR NO KEY UPDATE` | The manual write's `FOR NO KEY UPDATE` waits for the steps; the raise writes another row | No `(4, 5)` for a non-member | A schema change for one counter that the claims' ETag, the Debian virtual repository's fingerprint and every reader of claims read; a second row every first publish writes |
+| (e) Move the raise to the end of the step, without stages | One statement moved | Smallest change | The Debian rows, the `malware-scan` job and the change log, registered before or by the step, ran after it and were still held under the row; `FOR KEY SHARE` does not conflict with `lockMembers`, so the change of a member list needs `(4, 1)` anyway |
+
+**Choice:** (a).
+
+**Rationale:** the queue was the row, and each guarantee it carried now has the lock made for it. A change of a virtual repository
+takes `(4, 1)` exclusively before any row, so it committed before a step that shares it or waits for the commit. A write of claims
+takes `(4, 5)` exclusively first, so no claim of any repository changes between a step's read and its commit; an auto claim into a
+virtual member takes it exclusively as before, so two of one name see each other. The repository's update and delete take its row
+`FOR UPDATE`, which the step's key share orders. The limit is checked on the count the step reads with its version; between that
+read and the raise only other first publishes add claims, one per raise of the version, so the raise counts the claims again only when
+those could pass the limit, and a count above it runs the publish again. A pre-commit step now names its stage (R-ARCH-019,
+[Q-ARCH-1118](architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)):
+the work, the rows every write of a kind into one repository takes, the rows every write of a kind on the instance takes, and the
+change log; the raise runs in the second, after the Debian suites and the index job, so nothing a step reads or checks runs under a
+row another first publish waits for. The body's ensure of a Debian suite that exists now reads it instead of inserting: the insert's
+conflict check waited for the holder of the suite's row in its later stage, which moved the queue into the body (measured, below).
+The cost of (a) is on the rare writers: a save of a virtual repository and a write of claims wait for the first publishes in their
+pre-commit steps, at most the length of a step and its queue for the repository's rows, and hold back the steps that come after them
+for their own transaction, whose probes run before it (Q-REPO-502). The exclusive `(4, 5)` of a first publish into a virtual member
+held back only the other members' steps and now holds back every step for its own; the development agent would revisit it when first
+publishes into virtual members are frequent enough for that wait to show in the publish latency, with the narrower key of Q-REPO-285
+(derived, not measured). The replay of the revocation journal writes claims without the lock, as before, and ignores the limit by
+design.
+
+**Measured** (2026-12-16, integration stack instance 1, base `53183154f` against the change; the host's load from other work, 15 to
+60 on 20 cores, is given per run). The fifty parallel uploads with every statement logged: the repository's row is held 8 ms from the
+raise to the commit (median, 18 ms at most; 35 and 85 ms before), the uploads wait on no statement of the step, and the queue is now on
+the Debian suites' rows (`DebRaiseSuites`, 138 ms median, 684 ms at most, 7.6 s in all; the raise of the claims version waited 18.9 s
+in all before); the test took 7.5 s (16.1 s before, at another load). The delay load of R-DEB-010 (with Valkey, under the gate),
+base and change in turns, twelve runs, lock samples every 0.3 s: every run of the base queued on `BumpClaimsVersion` (15 to 27
+uploads, the longest wait 1.3 to 4.9 s); no run of the change waited on the repository's row. The change's first three runs, before
+the ensure of a suite read it, queued in the uploads' bodies on `DebEnsureSuite` (up to 2.6 s); the last three did not, and their
+longest waits were on the suite rows and the waiting index job (0.04 to 1.7 s). Uploads lost: base 0, 0 and 0 at a load of 15 to 40,
+then 197, 23 and 346 at 40 to 60 (503 `database_unavailable` and `database_timeout`); change 0, 0 and 2 at 22 to 47, then 1, 0 and 0
+at 38 to 60. The upload's answer (the last three pairs): base p50 11.5, 2.1 and 8.1 s, change 5.0, 4.1 and 0.22 s. The bound itself
+held in one run each (base p99 4.1 s at a load of 23 to 36, change 2.8 s at 38 to 60); three runs missed only the p99 (base 6.5 and
+6.0 s, change 8.4 s), the others lost uploads or index waits, which end at the 5 s handler timeout (index waits lost: base 568, 106
+and 238, change 35, 29, 140 and 136). An index read takes no lock, and what those
+reads waited for is not recorded: in the 6 s before one run of the change lost 47 of them, the samples show one lock wait. What the change adds on the
+index's path: the build's `DebApplyGeneration` waited for the uploads holding a suite's row in five of its six runs (up to 1.0 s),
+in none of the base's, where the uploads queued before their answer instead.
+
+**Applied in the spec:** R-REPO-023 (the serialisation bullet), R-REPO-048 (the confirmation), Q-REPO-285, [architecture.md](architecture.md)
+R-ARCH-017 (the `config` category), R-ARCH-018 (the change log's stage), R-ARCH-019 and Q-ARCH-1118 (the stages), [debian.md](formats/debian.md)
+Q-DEB-157.
 
 ### Q-REPO-625 · A screen's read renews a remote's stale page of the package in the background
 

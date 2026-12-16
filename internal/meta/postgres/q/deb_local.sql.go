@@ -443,7 +443,8 @@ func (q *Queries) DebDeleteTombstone(ctx context.Context, arg DebDeleteTombstone
 const debEnsureSuite = `-- name: DebEnsureSuite :execrows
 
 INSERT INTO deb_suites (repo_id, suite, dirty_since)
-VALUES ($1::bigint, $2::text, now())
+SELECT $1::bigint, $2::text, now()
+ WHERE NOT EXISTS (SELECT 1 FROM deb_suites WHERE repo_id = $1::bigint AND suite = $2::text)
 ON CONFLICT (repo_id, suite) DO NOTHING
 `
 
@@ -455,7 +456,9 @@ type DebEnsureSuiteParams struct {
 // The statements of the Debian format's local class (R-DEB-006, R-DEB-008, R-DEB-009, R-DEB-013, R-DEB-030, R-DEB-032). The signing keys
 // are queries/deb_keys.sql, the index builds queries/deb_build.sql.
 // A suite exists from the first coordinate that names it; an existing one is left as it is. A new suite starts with change_seq 1, so it
-// needs no raise; the count says whether this call created it.
+// needs no raise; the count says whether this call created it. A suite that exists is read and not inserted: the insert's conflict
+// check would wait for the publish that holds the suite's row from its raise to its commit (DebRaiseSuites), and every upload into
+// the suite would queue behind each such holder in its body (Q-REPO-624).
 func (q *Queries) DebEnsureSuite(ctx context.Context, arg DebEnsureSuiteParams) (int64, error) {
 	result, err := q.db.Exec(ctx, debEnsureSuite, arg.RepoID, arg.Suite)
 	if err != nil {

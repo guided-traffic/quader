@@ -82,6 +82,55 @@ func (e *env) overtakeAutoClaims(r *replica, repoA, nameA, repoB, nameB string) 
 	return h1, h2
 }
 
+// heldPastChecks is a first publish whose transaction waits after the checks of its pre-commit step, which inserted its claim, and
+// before the stage of the repository's rows raises the claims version (Q-REPO-624). checked is closed when the first run got there,
+// commit lets every run go on.
+type heldPastChecks struct {
+	checked  chan struct{}
+	commit   chan struct{}
+	done     chan struct{}
+	res      repository.AutoClaimResult
+	attempts int
+	err      error
+}
+
+func (r *replica) holdPastChecks(repoKey, name string) *heldPastChecks {
+	r.t.Helper()
+	h := &heldPastChecks{checked: make(chan struct{}), commit: make(chan struct{}), done: make(chan struct{})}
+	ctx := context.Background()
+	repo, err := r.reader.ByName(ctx, qr(repoKey))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	checked := r.checked(repo, name)
+	go func() {
+		defer close(h.done)
+		var once sync.Once
+		h.err = r.db.InTx(ctx, func(tx meta.Tx) error {
+			h.attempts++
+			ptx, ok := postgres.Unwrap(tx)
+			if !ok {
+				return errs.E(errs.Internal, errs.CodeInternal, "the transaction is not PostgreSQL's")
+			}
+			if _, err := ptx.Exec(ctx, `INSERT INTO packages (repo_id, name, display_name) SELECT id, $2, $2 FROM repositories WHERE key = $1`, repoKey, name); err != nil {
+				return err
+			}
+			var err error
+			if h.res, err = r.routing.AutoClaim(ctx, tx, repo, name, caller, checked); err != nil {
+				return err
+			}
+			tx.Before(func(context.Context, meta.Tx) error { // after the step AutoClaim registered, before the raise
+				once.Do(func() { close(h.checked) })
+				<-h.commit
+				return nil
+			})
+			return nil
+		})
+		once.Do(func() { close(h.checked) })
+	}()
+	return h
+}
+
 func TestAutoClaimConcurrentPublishes(t *testing.T) {
 	e := newEnv(t)
 	a := e.newReplica("auto-race", replicaOpts{poll: 300 * time.Millisecond, catalog: pkgCatalog()})
@@ -121,6 +170,59 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 		}
 		if n := e.scalar(`SELECT count(*) FROM namespace_claims c JOIN repositories r ON r.id = c.repo_id WHERE r.key = 'nearly-full'`); n != repository.MaxClaims {
 			t.Fatalf("%d claims, want %d", n, repository.MaxClaims)
+		}
+	})
+
+	t.Run("R-REPO-023 two first publishes of different names into a repository one claim below the limit that both passed their checks create one claim", func(t *testing.T) {
+		a.mustCreate("nearly-full-2", "local", "pkgfmt", "")
+		e.exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope)
+		        SELECT r.id, 'n' || i, 'auto', 'members' FROM repositories r, generate_series(1, $1::int) AS i WHERE r.key = 'nearly-full-2'`, repository.MaxClaims-1)
+		// Both steps check and insert their claim before either raises the claims version (Q-REPO-624): the raise of the
+		// second finds the first's, and the count, past the limit, runs it again.
+		first, second := a.holdPastChecks("nearly-full-2", "both-checked-a"), a.holdPastChecks("nearly-full-2", "both-checked-b")
+		<-first.checked
+		<-second.checked
+		close(first.commit)
+		<-first.done
+		close(second.commit)
+		<-second.done
+		if first.err != nil || second.err != nil {
+			t.Fatalf("the publishes failed: %v, %v", first.err, second.err)
+		}
+		if !first.res.Created || second.res.Created || second.res.Reason != repository.AutoClaimLimit || second.attempts != 2 {
+			t.Fatalf("results %+v, %+v (the second in %d runs): want the first created and the second at the limit", first.res, second.res, second.attempts)
+		}
+		if n := e.scalar(`SELECT count(*) FROM namespace_claims c JOIN repositories r ON r.id = c.repo_id WHERE r.key = 'nearly-full-2'`); n != repository.MaxClaims {
+			t.Fatalf("%d claims, want %d", n, repository.MaxClaims)
+		}
+	})
+
+	t.Run("R-REPO-023 first publishes of different names into one repository run their pre-commit checks side by side", func(t *testing.T) {
+		a.mustCreate("side-by-side", "local", "pkgfmt", "")
+		// The first holds its transaction open after its checks inserted its claim; the second's checks and insert must not wait
+		// for it (Q-REPO-624). Only the raise of the claims version, after both, orders them.
+		first, second := a.holdPastChecks("side-by-side", "side-a"), a.holdPastChecks("side-by-side", "side-b")
+		t.Cleanup(func() {
+			for _, h := range []*heldPastChecks{first, second} {
+				select {
+				case <-h.commit:
+				default:
+					close(h.commit)
+				}
+			}
+		})
+		select {
+		case <-second.checked:
+		case <-time.After(10 * time.Second):
+			t.Fatal("the second publish's checks waited for the first publish's open pre-commit step")
+		}
+		<-first.checked
+		close(second.commit)
+		<-second.done
+		close(first.commit)
+		<-first.done
+		if first.err != nil || second.err != nil || !first.res.Created || !second.res.Created || first.attempts != 1 || second.attempts != 1 {
+			t.Fatalf("results %+v in %d runs, %+v in %d runs: %v, %v; want both created at once", first.res, first.attempts, second.res, second.attempts, first.err, second.err)
 		}
 	})
 
@@ -213,9 +315,9 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 		if h.err != nil || !h.res.Created {
 			t.Fatalf("auto claim %+v, %v: want created, no claim in effect covers the name yet", h.res, h.err)
 		}
-		// The membership change as the service writes it (lockMembers, then the row of virtual_members), left open while the
-		// publish runs its pre-commit step: the step takes the configuration lock and reaches the repository's row before the
-		// change commits.
+		// The membership change as the service writes it (the lock of virtual membership, lockMembers, then the row of
+		// virtual_members), left open while the publish runs its pre-commit step: the step shares that lock (Q-REPO-624) and waits
+		// for the change's commit before it reads the membership.
 		conn := admin(t, e.db)
 		if _, err := conn.Exec(ctx, "SET search_path TO "+schemaName); err != nil {
 			t.Fatal(err)
@@ -225,6 +327,9 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer func() { _ = change.Rollback(ctx) }()
+		if _, err := change.Exec(ctx, `SELECT pg_advisory_xact_lock(4, 1)`); err != nil { // cluster.ConfigVirtualMembership
+			t.Fatal(err)
+		}
 		if _, err := change.Exec(ctx, `SELECT id FROM repositories WHERE key IN ('join-owner', 'join-new', 'join-old') ORDER BY id FOR SHARE`); err != nil {
 			t.Fatal(err)
 		}

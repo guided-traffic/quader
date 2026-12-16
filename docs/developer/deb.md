@@ -192,7 +192,7 @@ The target's `dists/` are generated items and never travel: the target's build l
 
 **Enqueueing.** Every writer of a change calls `group.raise` ([changes.go](../../internal/formatdata/deb/changes.go)): upload, change of coordinates,
 deletion, restore from the trash, withholding and reinstating a file. It gathers the suites of the transaction and registers one pre-commit step
-(`raiseAtCommit`) that raises them, per repository in id order, and enqueues `deb-index` under the key `index:<repository id>` after
+(`raiseAtCommit`, stage `meta.StageRepositoryRows`, after the work of every step) that raises them, per repository in id order, and enqueues `deb-index` under the key `index:<repository id>` after
 `deb.index_delay` (a waiting job is moved to the earlier time, Q-ARCH-384); the suite rows and the waiting job are so held for the commit only, and
 the numbers of an upload's answer are read in the same step
 ([Q-DEB-157](../spec/formats/debian.md#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step)); a key change and a settings change enqueue at once

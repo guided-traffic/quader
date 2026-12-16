@@ -97,11 +97,12 @@ func (traceRunner) InTx(_ context.Context, fn func(meta.Tx) error) error { retur
 
 type traceTx struct{}
 
-func (traceTx) Before(func(context.Context, meta.Tx) error) {}
-func (traceTx) After(func())                                {}
-func (traceTx) OnRollback(func())                           {}
-func (traceTx) Value(any) any                               { return nil }
-func (traceTx) SetValue(any, any)                           {}
+func (traceTx) Before(func(context.Context, meta.Tx) error)               {}
+func (traceTx) BeforeAt(meta.Stage, func(context.Context, meta.Tx) error) {}
+func (traceTx) After(func())                                              {}
+func (traceTx) OnRollback(func())                                         {}
+func (traceTx) Value(any) any                                             { return nil }
+func (traceTx) SetValue(any, any)                                         {}
 
 // oneStorageKey is the replica's storage key of the connection default.
 type oneStorageKey struct{ sk *blobcrypt.StorageKey }

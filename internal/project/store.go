@@ -63,10 +63,10 @@ func (s *service) inTx(ctx context.Context, fn func(tx meta.Tx, qs *q.Queries) e
 
 // afterEpoch registers a hook that runs after the change log wrote its note in
 // this transaction: it reads the epoch the transaction produced (the row is locked
-// until commit, so the value is ours) and lets fn use it. Hooks run in
-// registration order, so call it after the Notify.
+// until commit, so the value is ours) and lets fn use it. It runs in the change
+// log's stage, whose hooks run in registration order, so call it after the Notify.
 func afterEpoch(tx meta.Tx, epoch *int64, fn func(ctx context.Context, tx meta.Tx, epoch int64) error) {
-	tx.Before(func(ctx context.Context, tx meta.Tx) error {
+	tx.BeforeAt(meta.StageChangeLog, func(ctx context.Context, tx meta.Tx) error {
 		qs, err := queriesOf(tx)
 		if err != nil {
 			return err

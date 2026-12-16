@@ -107,7 +107,8 @@ func (s *Service) resolveVirtual(ctx context.Context, qs *q.Queries, v *validati
 // upstream/<key> for a repository of the built-in project (MemberRef). A name the document rules refuse is not looked up. The
 // statement locks as well, and returns under no key, the effective members of the virtual repository self (0 on a create), of
 // every virtual repository that contains it and of every virtual repository the document names (R-REPO-018, Q-REPO-589): a save
-// can change what each of those resolves, and a first publish into one of them confirms its exposure under its row.
+// can change what each of those resolves. A first publish into one of them confirms its exposure under the lock of virtual
+// membership, which the save holds exclusively and the publish's pre-commit step shares (Q-REPO-624).
 func lockMembers(ctx context.Context, qs *q.Queries, project string, self int64, d *Document) (map[string]q.LockRepositoriesByKeysRow, error) {
 	vs := d.Virtual
 	var keys, upstreamKeys []string

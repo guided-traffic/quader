@@ -154,8 +154,9 @@ func (i *Idempotency) Do(w http.ResponseWriter, r *http.Request, body []byte, op
 		if err := i.db.InTx(r.Context(), func(tx meta.Tx) (err error) {
 			out, err = op.Run(r.Context(), tx)
 			if err == nil && out.Finish != nil {
-				// A hook of the operation's own transaction: it runs after the ones Run registered.
-				tx.Before(func(ctx context.Context, tx meta.Tx) error { return finish(ctx, tx, &out) })
+				// A hook of the operation's own transaction, in the last stage: it runs after the ones Run registered, the
+				// change log's and those that read its epoch included.
+				tx.BeforeAt(meta.StageChangeLog, func(ctx context.Context, tx meta.Tx) error { return finish(ctx, tx, &out) })
 			}
 			return err
 		}); err != nil {
@@ -284,7 +285,8 @@ func (i *Idempotency) run(w http.ResponseWriter, r *http.Request, req idemReques
 		if out.Finish == nil {
 			return complete(ctx, tx)
 		}
-		tx.Before(complete)
+		// After every hook the operation registered, the change log's included (finish).
+		tx.BeforeAt(meta.StageChangeLog, complete)
 		return nil
 	})
 	switch {

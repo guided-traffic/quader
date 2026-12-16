@@ -412,6 +412,18 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 		}
 	})
 
+	// The step shares the configuration lock of the claims, which every write of claims takes exclusively first (Q-REPO-624): the
+	// removal of the claim that approved the publish waits for the commit and then sees the name.
+	t.Run("R-REPO-048 a write of the repository's own claims that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		a.mustCreate("cfg-ownw-claim", "local", "pkgfmt", "")
+		a.mustCreate("cfg-ownw-remote", "remote", "pkgfmt", "")
+		a.mustCreate("cfg-ownw-v", "virtual", "pkgfmt", `"virtual":{"members":["cfg-ownw-claim","cfg-ownw-remote"]}`)
+		must(t, claims("cfg-ownw-claim", "cfg-ownw-pkg")())
+		a.settled(e, "cfg-ownw-claim", "cfg-ownw-remote", "cfg-ownw-v")
+		a.claimed("cfg-ownw-pkg")
+		asked(t, meets(t, "cfg-ownw-claim", "cfg-ownw-pkg", claims("cfg-ownw-claim")), "cfg-ownw-pkg")
+	})
+
 	t.Run("R-REPO-048 a first publish of a name another member's claim keeps from the remote member is refused when the claim is removed before the commit", func(t *testing.T) {
 		a.mustCreate("cfg-m-local", "local", "pkgfmt", "")
 		a.mustCreate("cfg-m-owner", "local", "pkgfmt", "")

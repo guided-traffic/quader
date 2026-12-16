@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/meta"
 )
 
 type itemRec struct {
@@ -56,7 +57,7 @@ type verRec struct {
 // formats.Tx), with the hooks of meta.Tx and an undo log that a rollback plays
 // backwards.
 type memTx struct {
-	before     []func(context.Context, formats.Tx) error
+	before     []stagedHook
 	after      []func()
 	onRollback []func()
 	values     map[any]any
@@ -72,6 +73,33 @@ func newTx() *memTx {
 	return &memTx{values: map[any]any{}, bumped: map[formats.PackageID]bool{}, noted: map[Notification]bool{}}
 }
 
+// stagedHook is a pre-commit hook with its stage; ran says it ran.
+type stagedHook struct {
+	stage meta.Stage
+	fn    func(context.Context, formats.Tx) error
+	ran   bool
+}
+
+// runBefore runs the pre-commit hooks as meta.TxState does: stage by stage, within a stage in registration order, a hook a hook
+// registers included.
+func (t *memTx) runBefore(ctx context.Context) error {
+	for {
+		next := -1
+		for i, h := range t.before {
+			if !h.ran && (next < 0 || h.stage < t.before[next].stage) {
+				next = i
+			}
+		}
+		if next < 0 {
+			return nil
+		}
+		t.before[next].ran = true
+		if err := t.before[next].fn(ctx, t); err != nil {
+			return err
+		}
+	}
+}
+
 // note attaches a notification once per transaction, as the production writer does
 // for one (area, payload).
 func (t *memTx) note(n Notification) {
@@ -82,11 +110,16 @@ func (t *memTx) note(n Notification) {
 	t.notes = append(t.notes, n)
 }
 
-func (t *memTx) Before(fn func(context.Context, formats.Tx) error) { t.before = append(t.before, fn) }
-func (t *memTx) After(fn func())                                   { t.after = append(t.after, fn) }
-func (t *memTx) OnRollback(fn func())                              { t.onRollback = append(t.onRollback, fn) }
-func (t *memTx) Value(key any) any                                 { return t.values[key] }
-func (t *memTx) SetValue(key, v any)                               { t.values[key] = v }
+func (t *memTx) Before(fn func(context.Context, formats.Tx) error) { t.BeforeAt(meta.StageWork, fn) }
+
+func (t *memTx) BeforeAt(stage meta.Stage, fn func(context.Context, formats.Tx) error) {
+	t.before = append(t.before, stagedHook{stage: stage, fn: fn})
+}
+
+func (t *memTx) After(fn func())      { t.after = append(t.after, fn) }
+func (t *memTx) OnRollback(fn func()) { t.onRollback = append(t.onRollback, fn) }
+func (t *memTx) Value(key any) any    { return t.values[key] }
+func (t *memTx) SetValue(key, v any)  { t.values[key] = v }
 
 // Write implements formats.Host: fn runs against the Host's rows under an undo
 // log. A failure of fn or of a Before hook plays the log backwards, so the rows,
@@ -136,8 +169,8 @@ func (h *Host) write(ctx context.Context, rq *formats.Request, fn func(tx format
 	tx := newTx()
 	w := &writer{h: h, tx: tx, rq: rq, prefix: h.f.Descriptor().PropertyPrefix}
 	err := fn(tx, w)
-	for i := 0; err == nil && i < len(tx.before); i++ {
-		err = tx.before[i](ctx, tx)
+	if err == nil {
+		err = tx.runBefore(ctx)
 	}
 	if err != nil {
 		h.mu.Lock()

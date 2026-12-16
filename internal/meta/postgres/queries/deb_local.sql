@@ -3,9 +3,12 @@
 
 -- name: DebEnsureSuite :execrows
 -- A suite exists from the first coordinate that names it; an existing one is left as it is. A new suite starts with change_seq 1, so it
--- needs no raise; the count says whether this call created it.
+-- needs no raise; the count says whether this call created it. A suite that exists is read and not inserted: the insert's conflict
+-- check would wait for the publish that holds the suite's row from its raise to its commit (DebRaiseSuites), and every upload into
+-- the suite would queue behind each such holder in its body (Q-REPO-624).
 INSERT INTO deb_suites (repo_id, suite, dirty_since)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(suite)::text, now())
+SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(suite)::text, now()
+ WHERE NOT EXISTS (SELECT 1 FROM deb_suites WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = sqlc.arg(suite)::text)
 ON CONFLICT (repo_id, suite) DO NOTHING;
 
 -- name: DebRaiseSuites :many

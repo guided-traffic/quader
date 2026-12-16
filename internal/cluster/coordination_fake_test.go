@@ -95,20 +95,34 @@ type fakeTx struct {
 	mu           sync.Mutex
 	stmts        []string
 	epochs       map[string]int64
-	before       []func(context.Context, meta.Tx) error
+	before       []fakeHook
 	after        []func()
+}
+
+// fakeHook is a pre-commit hook with its stage.
+type fakeHook struct {
+	stage meta.Stage
+	fn    func(context.Context, meta.Tx) error
 }
 
 func newFakeTx(epochs map[string]int64) *fakeTx { return &fakeTx{epochs: epochs} }
 
-func (t *fakeTx) Before(fn func(context.Context, meta.Tx) error) { t.before = append(t.before, fn) }
-func (t *fakeTx) After(fn func())                                { t.after = append(t.after, fn) }
+func (t *fakeTx) Before(fn func(context.Context, meta.Tx) error) { t.BeforeAt(meta.StageWork, fn) }
+func (t *fakeTx) BeforeAt(stage meta.Stage, fn func(context.Context, meta.Tx) error) {
+	t.before = append(t.before, fakeHook{stage: stage, fn: fn})
+}
+func (t *fakeTx) After(fn func()) { t.after = append(t.after, fn) }
 
-// commit runs the hooks as the postgres runner does.
+// commit runs the hooks as the postgres runner does: stage by stage, in registration order within a stage.
 func (t *fakeTx) commit(ctx context.Context) error {
-	for i := 0; i < len(t.before); i++ {
-		if err := t.before[i](ctx, t); err != nil {
-			return err
+	for stage := meta.StageWork; stage <= meta.StageChangeLog; stage++ {
+		for i := 0; i < len(t.before); i++ {
+			if t.before[i].stage != stage {
+				continue
+			}
+			if err := t.before[i].fn(ctx, t); err != nil {
+				return err
+			}
 		}
 	}
 	for _, f := range t.after {

@@ -104,11 +104,12 @@ func TestR_OPS_047_AFlushEntryEmptiesEveryCacheOnce(t *testing.T) {
 // flushTx is a transaction of the fakes: it holds nothing.
 type flushTx struct{}
 
-func (flushTx) Before(func(context.Context, meta.Tx) error) {}
-func (flushTx) After(func())                                {}
-func (flushTx) OnRollback(func())                           {}
-func (flushTx) Value(any) any                               { return nil }
-func (flushTx) SetValue(any, any)                           {}
+func (flushTx) Before(func(context.Context, meta.Tx) error)               {}
+func (flushTx) BeforeAt(meta.Stage, func(context.Context, meta.Tx) error) {}
+func (flushTx) After(func())                                              {}
+func (flushTx) OnRollback(func())                                         {}
+func (flushTx) Value(any) any                                             { return nil }
+func (flushTx) SetValue(any, any)                                         {}
 
 // flushFakes records what the flush writes, each in the one transaction it ran.
 type flushFakes struct {
