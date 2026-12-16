@@ -1144,105 +1144,6 @@ fails in `docs-search` on something the nightly did not show.
 
 **Applied in the spec:** R-AGENT-016, R-AGENT-018.
 
-### Q-AGENT-39 · Quader's chart carries the docs search as its one subchart
-
-Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
-
-`docsSearch.enabled` must render the docs search as a Deployment of its own beside Quader's (Q-AGENT-5, R-AGENT-019), while the chart
-`quader-docs-search` is also released and installed alone (an installation beside several Quaders, a central search).
-
-| Option | For | Against |
-|---|---|---|
-| (a) A subchart: the chart's directory is `charts/quader-docs-search` of Quader's chart, a dependency with the alias `docsSearch` and the condition `docsSearch.enabled` (chosen) | one set of templates for both ways to install it; `helm package` of Quader's chart carries it with no build step and no stale copy, and the release packages the same directory alone; Quader's values reach it under `docsSearch` | R-HA-028's "no subcharts" gains an exception; the standalone chart's path lies inside another chart |
-| (a′) The same subchart from its own directory `deploy/helm/quader-docs-search`, by a link in `charts/` or a `file://` dependency | the chart beside the other three | a link makes Helm log a line on every render; a `file://` dependency needs `helm dependency build` before every render (tests, the dev profile, e2e, the release after its `sed`), and a forgotten build renders a stale copy |
-| (b) Templates of its own in Quader's chart | no dependency | the same Deployment, policy and certificate twice, kept in step by hand |
-| (c) Two releases the operator installs, the address entered by hand | Quader's chart unchanged | not "started on request": the operator copies an address and a CA, and an upgrade of one forgets the other |
-
-**Choice:** (a). The subchart's objects are named `<release>-docs-search`; its values carry no `enabled`, so Quader's `false` decides.
-
-**Rationale:** the one way that keeps a single source for the pod. The development agent would revisit this if a second chart has to be
-carried the same way.
-
-**Applied in the spec:** R-AGENT-019; [ha-and-helm.md](ha-and-helm.md) R-HA-028.
-
-### Q-AGENT-40 · Quader verifies the docs search with the CA of its own Secret, never with trustedCA
-
-Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
-
-The pod serves TLS with a certificate from the issuer `docsSearch.tls.certManager.issuerRef` names, usually a CA of the cluster that
-Quader's outbound client does not trust by itself.
-
-| Option | For | Against |
-|---|---|---|
-| (a) The key `ca.crt` of the pod's own TLS Secret (`docsSearch.tls.caKey`), mounted into Quader's pods and named by `agent.docs_search_ca_file`, which only the docs search's client reads (chosen) | trust limited to this one address; cert-manager writes `ca.crt` beside the pair for a CA or Vault issuer, so nothing is copied and a renewed CA arrives by itself; the pod mounts the one key, never `tls.key` | the key is read by the agent's client (AG-7); an issuer that writes no `ca.crt` needs `caKey` empty and a certificate the system roots verify |
-| (b) `docsSearch.enabled` requires `trustedCA`, which the operator fills with the issuer's CA | no code | `trustedCA` is trusted by every outbound TLS connection (upstreams, OIDC issuers, GitLab, webhooks; R-HA-043), so a cluster CA meant for the docs search would vouch for an upstream as well |
-| (c) The issuer's own CA Secret | the CA at its source | for a `ClusterIssuer` it lies in cert-manager's namespace, out of reach of the release, and it holds the CA's private key |
-| (d) Plain HTTP inside the cluster | nothing to trust | the search's queries carry what a user asks, readable on the node's network; the agent's rule for the address (AG-7) allows HTTP only to loopback |
-
-**Choice:** (a). The render refuses `docsSearch.tls.enabled: false` and a `config.agent.docs_search_url` or
-`config.agent.docs_search_ca_file` of the operator's own while `docsSearch.enabled`.
-
-**Rationale:** the CA the pod's certificate chains to is beside the certificate already, and trusting it for one address costs one
-mount. (b) was the first choice of this package; the agent's client taking a CA of its own removed its reason. The development agent
-would revisit this if an issuer in use writes no `ca.crt` and its certificate is not publicly trusted.
-
-**Applied in the spec:** R-AGENT-019.
-
-### Q-AGENT-41 · PostgreSQL runs as a native sidecar on a copy of the image's data directory
-
-Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
-
-The image's data directory holds the index; PostgreSQL writes its lock file, its WAL position and its statistics there even when every
-transaction is read-only, so it cannot run on a read-only root.
-
-| Option | For | Against |
-|---|---|---|
-| (a) An init container copies the directory into an `emptyDir` (`cp -a`, mode 0700 kept), `postgres` runs on it as a native sidecar (`restartPolicy: Always`) (chosen) | read-only roots in both containers; the sidecar is up before `serve` starts and stops after it; nothing outlives the pod | Kubernetes 1.29 or later (the chart asks for 1.31); the copy costs the index's size in the node's disk and a second at start |
-| (b) Two ordinary containers, `serve` retrying until the socket appears | no init container | a start that logs failures, and a shutdown that may stop PostgreSQL before `serve` |
-| (c) The root writable for `postgres` | no copy | a container that can rewrite its own binaries and the index |
-
-**Choice:** (a), the `emptyDir` bounded by `postgres.dataSizeLimit` (256 Mi `# default`), the socket in a memory `emptyDir` of 1 Mi.
-
-**Rationale:** the order of start and stop is Kubernetes', not a retry loop's, and both roots stay read-only. The development agent would
-revisit this if the index outgrows a copy at start.
-
-**Applied in the spec:** R-AGENT-019.
-
-### Q-AGENT-42 · The public endpoint answers JSON, not an event stream
-
-Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
-
-Streamable HTTP lets a server answer a `POST` with one JSON document or with an event stream; go-sdk's default is the stream.
-
-| Option | For | Against |
-|---|---|---|
-| (a) One JSON document per `POST` (`JSONResponse`, chosen) | nothing for an edge to buffer or keep open; the answer's bytes are known when it is logged; `curl` reads it | no progress notifications during a call |
-| (b) An event stream per `POST` | progress notifications | a stateless server of two tools that answer in milliseconds has nothing to stream; an edge that buffers holds each answer until it ends |
-
-**Choice:** (a). Both are the transport the specification names, and every client reads both.
-
-**Rationale:** the tools answer at once and the stateless server sends no request of its own. The development agent would revisit this
-if a tool ever runs long enough to report progress.
-
-**Applied in the spec:** R-AGENT-021.
-
-### Q-AGENT-43 · /mcp gets an Ingress of its own
-
-Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
-
-| Option | For | Against |
-|---|---|---|
-| (a) An Ingress of its own for `/mcp`, with the search's backend keys and none of the site's annotations (chosen) | HAProxy Ingress takes `secure-sni` and `secure-verify-ca-secret` per Ingress, so each backend is verified by its own Service's name; a certificate annotation of the site (cert-manager's) does not claim the host's Secret from a second Ingress | a second object; an annotation the edge needs on `/mcp` goes into `mcp.annotations` |
-| (b) A second path in the site's Ingress | one object | the search's certificate would be checked against the site's Service name and fail |
-| (c) The operator writes the rule beside the chart | no chart change | untested, and every operator writes it again |
-
-**Choice:** (a), `pathType: Exact`.
-
-**Rationale:** both backends speak TLS with certificates of their own Service names; the edge must verify each by its own. The
-development agent would revisit this if the chart takes an ingress controller whose backend keys are per path.
-
-**Applied in the spec:** R-AGENT-021.
-
 ### Q-AGENT-27 · A turn is one answer, and done carries what the history appends
 
 Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
@@ -1448,6 +1349,105 @@ not at the start.
 models fill the wrong branch of a `oneOf` often.
 
 **Applied in the spec:** R-AGENT-005, R-AGENT-011.
+
+### Q-AGENT-39 · Quader's chart carries the docs search as its one subchart
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+`docsSearch.enabled` must render the docs search as a Deployment of its own beside Quader's (Q-AGENT-5, R-AGENT-019), while the chart
+`quader-docs-search` is also released and installed alone (an installation beside several Quaders, a central search).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A subchart: the chart's directory is `charts/quader-docs-search` of Quader's chart, a dependency with the alias `docsSearch` and the condition `docsSearch.enabled` (chosen) | one set of templates for both ways to install it; `helm package` of Quader's chart carries it with no build step and no stale copy, and the release packages the same directory alone; Quader's values reach it under `docsSearch` | R-HA-028's "no subcharts" gains an exception; the standalone chart's path lies inside another chart |
+| (a′) The same subchart from its own directory `deploy/helm/quader-docs-search`, by a link in `charts/` or a `file://` dependency | the chart beside the other three | a link makes Helm log a line on every render; a `file://` dependency needs `helm dependency build` before every render (tests, the dev profile, e2e, the release after its `sed`), and a forgotten build renders a stale copy |
+| (b) Templates of its own in Quader's chart | no dependency | the same Deployment, policy and certificate twice, kept in step by hand |
+| (c) Two releases the operator installs, the address entered by hand | Quader's chart unchanged | not "started on request": the operator copies an address and a CA, and an upgrade of one forgets the other |
+
+**Choice:** (a). The subchart's objects are named `<release>-docs-search`; its values carry no `enabled`, so Quader's `false` decides.
+
+**Rationale:** the one way that keeps a single source for the pod. The development agent would revisit this if a second chart has to be
+carried the same way.
+
+**Applied in the spec:** R-AGENT-019; [ha-and-helm.md](ha-and-helm.md) R-HA-028.
+
+### Q-AGENT-40 · Quader verifies the docs search with the CA of its own Secret, never with trustedCA
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+The pod serves TLS with a certificate from the issuer `docsSearch.tls.certManager.issuerRef` names, usually a CA of the cluster that
+Quader's outbound client does not trust by itself.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The key `ca.crt` of the pod's own TLS Secret (`docsSearch.tls.caKey`), mounted into Quader's pods and named by `agent.docs_search_ca_file`, which only the docs search's client reads (chosen) | trust limited to this one address; cert-manager writes `ca.crt` beside the pair for a CA or Vault issuer, so nothing is copied and a renewed CA arrives by itself; the pod mounts the one key, never `tls.key` | the key is read by the agent's client (AG-7); an issuer that writes no `ca.crt` needs `caKey` empty and a certificate the system roots verify |
+| (b) `docsSearch.enabled` requires `trustedCA`, which the operator fills with the issuer's CA | no code | `trustedCA` is trusted by every outbound TLS connection (upstreams, OIDC issuers, GitLab, webhooks; R-HA-043), so a cluster CA meant for the docs search would vouch for an upstream as well |
+| (c) The issuer's own CA Secret | the CA at its source | for a `ClusterIssuer` it lies in cert-manager's namespace, out of reach of the release, and it holds the CA's private key |
+| (d) Plain HTTP inside the cluster | nothing to trust | the search's queries carry what a user asks, readable on the node's network; the agent's rule for the address (AG-7) allows HTTP only to loopback |
+
+**Choice:** (a). The render refuses `docsSearch.tls.enabled: false` and a `config.agent.docs_search_url` or
+`config.agent.docs_search_ca_file` of the operator's own while `docsSearch.enabled`.
+
+**Rationale:** the CA the pod's certificate chains to is beside the certificate already, and trusting it for one address costs one
+mount. (b) was the first choice of this package; the agent's client taking a CA of its own removed its reason. The development agent
+would revisit this if an issuer in use writes no `ca.crt` and its certificate is not publicly trusted.
+
+**Applied in the spec:** R-AGENT-019.
+
+### Q-AGENT-41 · PostgreSQL runs as a native sidecar on a copy of the image's data directory
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+The image's data directory holds the index; PostgreSQL writes its lock file, its WAL position and its statistics there even when every
+transaction is read-only, so it cannot run on a read-only root.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An init container copies the directory into an `emptyDir` (`cp -a`, mode 0700 kept), `postgres` runs on it as a native sidecar (`restartPolicy: Always`) (chosen) | read-only roots in both containers; the sidecar is up before `serve` starts and stops after it; nothing outlives the pod | Kubernetes 1.29 or later (the chart asks for 1.31); the copy costs the index's size in the node's disk and a second at start |
+| (b) Two ordinary containers, `serve` retrying until the socket appears | no init container | a start that logs failures, and a shutdown that may stop PostgreSQL before `serve` |
+| (c) The root writable for `postgres` | no copy | a container that can rewrite its own binaries and the index |
+
+**Choice:** (a), the `emptyDir` bounded by `postgres.dataSizeLimit` (256 Mi `# default`), the socket in a memory `emptyDir` of 1 Mi.
+
+**Rationale:** the order of start and stop is Kubernetes', not a retry loop's, and both roots stay read-only. The development agent would
+revisit this if the index outgrows a copy at start.
+
+**Applied in the spec:** R-AGENT-019.
+
+### Q-AGENT-42 · The public endpoint answers JSON, not an event stream
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+Streamable HTTP lets a server answer a `POST` with one JSON document or with an event stream; go-sdk's default is the stream.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One JSON document per `POST` (`JSONResponse`, chosen) | nothing for an edge to buffer or keep open; the answer's bytes are known when it is logged; `curl` reads it | no progress notifications during a call |
+| (b) An event stream per `POST` | progress notifications | a stateless server of two tools that answer in milliseconds has nothing to stream; an edge that buffers holds each answer until it ends |
+
+**Choice:** (a). Both are the transport the specification names, and every client reads both.
+
+**Rationale:** the tools answer at once and the stateless server sends no request of its own. The development agent would revisit this
+if a tool ever runs long enough to report progress.
+
+**Applied in the spec:** R-AGENT-021.
+
+### Q-AGENT-43 · /mcp gets an Ingress of its own
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An Ingress of its own for `/mcp`, with the search's backend keys and none of the site's annotations (chosen) | HAProxy Ingress takes `secure-sni` and `secure-verify-ca-secret` per Ingress, so each backend is verified by its own Service's name; a certificate annotation of the site (cert-manager's) does not claim the host's Secret from a second Ingress | a second object; an annotation the edge needs on `/mcp` goes into `mcp.annotations` |
+| (b) A second path in the site's Ingress | one object | the search's certificate would be checked against the site's Service name and fail |
+| (c) The operator writes the rule beside the chart | no chart change | untested, and every operator writes it again |
+
+**Choice:** (a), `pathType: Exact`.
+
+**Rationale:** both backends speak TLS with certificates of their own Service names; the edge must verify each by its own. The
+development agent would revisit this if the chart takes an ingress controller whose backend keys are per path.
+
+**Applied in the spec:** R-AGENT-021.
 
 ### Q-AGENT-45 · The docs-search pod's CA is trusted for its address alone
 
