@@ -92,6 +92,14 @@ export function isConsumerView(
 }
 
 /**
+ * A remote in mode mirror, as a reader of its settings sees it (repositories-and-proxy.md R-REPO-050): its passes fetch again what a
+ * delete or a cleanup rule removed while the mirror covers it. The reduced view of a consumer carries no mode.
+ */
+export function isMirror(value: Repository | RepositoryConsumerView | null | undefined): boolean {
+  return !!value && !isConsumerView(value) && value.class === 'remote' && value.remote?.mode === 'mirror';
+}
+
+/**
  * A repository is named `<project>/<key>` outside its project (R-REPO-002, Q-REPO-212); every API client of the UI takes
  * that qualified name as the identity of a repository. A project key and a repository key hold no slash.
  */

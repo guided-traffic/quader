@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { CleanupApi, CleanupDraftPreview, CleanupRuleInput, CleanupScope } from '../../api/cleanup-api';
 import { newIdempotencyKey } from '../../api/client';
 import { ApiError, isApiError } from '../../api/problem';
-import { RepositoriesApi } from '../../api/repositories-api';
+import { RepositoriesApi, isMirror } from '../../api/repositories-api';
 import { FormatCatalog, formatDisplayName } from '../../core/format-names';
 import { Notifier } from '../../core/notifier';
 import { TextField } from '../../shared/access/fields';
@@ -21,6 +21,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { formatSize } from '../packages/format-size';
 import { CleanupActs } from './cleanup-acts';
 import { CleanupKept } from './cleanup-tables';
+import { CleanupRemoteNote } from './cleanup-remote-note';
 import {
   CleanupDraft,
   ConditionCaps,
@@ -64,7 +65,7 @@ function comparable(input: CleanupRuleInput): string {
  */
 @Component({
   selector: 'quader-cleanup-rule-editor',
-  imports: [PageHeader, RouterLink, TextField, ErrorNotice, ErrorSummary, Disclosure, Help, Busy, Loading, DataTable, TimePipe, CleanupKept],
+  imports: [PageHeader, RouterLink, TextField, ErrorNotice, ErrorSummary, Disclosure, Help, Busy, Loading, DataTable, TimePipe, CleanupKept, CleanupRemoteNote],
   templateUrl: './cleanup-rule-editor.html',
   styleUrl: './cleanup-rule-editor.scss',
 })
@@ -103,6 +104,12 @@ export class CleanupRuleEditor implements HasUnsavedChanges {
     return r && 'generic' in r ? (r.generic?.moduleLayout ?? null) : null;
   });
   protected readonly remote = computed(() => valueOf(this.repository)?.class === 'remote');
+  /** A remote in mode mirror, whose next pass fetches again what a rule removed (R-REPO-050). */
+  protected readonly mirror = computed(() => isMirror(valueOf(this.repository)));
+  protected readonly repositoryRef = computed(() => {
+    const s = this.scope();
+    return s.kind === 'repository' ? s.repository : '';
+  });
   /** The formats an instance-wide rule can reach: every format but the ClamAV definitions, a system repository's (Q-UI-1203). */
   protected readonly formats = resource({
     params: () => (this.scope().kind === 'instance' ? true : null),

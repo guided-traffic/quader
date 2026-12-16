@@ -13,7 +13,7 @@ import {
   cleanupReportUrl,
 } from '../../api/cleanup-api';
 import { ApiError, isApiError } from '../../api/problem';
-import { RepositoriesApi } from '../../api/repositories-api';
+import { RepositoriesApi, isMirror } from '../../api/repositories-api';
 import { LIVE_FAST_MS, LIVE_SLOW_MS, live, refreshResource } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
@@ -51,6 +51,7 @@ import {
   versionColumn,
 } from './cleanup-model';
 import { CleanupExceptions, CleanupKept, CleanupMarks, CleanupRuns } from './cleanup-tables';
+import { CleanupRemoteNote } from './cleanup-remote-note';
 
 /** The items of a run the page shows of each kind (what it did, what it kept); the report holds all. */
 export const PREVIEW_SAMPLE = 20;
@@ -124,6 +125,7 @@ async function readRule(api: CleanupApi, scope: CleanupScope, key: string): Prom
     CleanupMarks,
     CleanupExceptions,
     CleanupKept,
+    CleanupRemoteNote,
     Disclosure,
   ],
   templateUrl: './cleanup-rule-page.html',
@@ -217,6 +219,12 @@ export class CleanupRulePage {
     return facts;
   });
   protected readonly remoteWarning = computed(() => (this.r()?.warnings ?? []).some((w) => w.code === 'remote_cache'));
+  /** A remote in mode mirror, whose next pass fetches again what the rule removed (R-REPO-050). */
+  protected readonly mirror = computed(() => isMirror(valueOf(this.repository)));
+  protected readonly repositoryRef = computed(() => {
+    const s = this.scope();
+    return s.kind === 'repository' ? s.repository : '';
+  });
   protected readonly openRun = computed(() => (this.data()?.runs ?? []).find(runOpen) ?? null);
 
   /**

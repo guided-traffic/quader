@@ -47,13 +47,7 @@
   </quader-page-header>
 
   @if (remoteWarning()) {
-    <p class="banner-warning" role="note">
-      <span class="material-icons inline warn" aria-hidden="true">warning</span>
-      <span i18n="@@cleanup.remote-warning"
-        >A cleanup rule removes content from this remote repository's cache. A client's next request fetches a removed version again from
-        the upstream, but a version the upstream no longer has is gone for good.</span
-      >
-    </p>
+    <quader-cleanup-remote-note [repository]="repositoryRef()" [mirror]="mirror()" />
   }
   @if (actFailure(); as f) {
     <quader-error-notice [error]="f" />

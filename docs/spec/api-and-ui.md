@@ -14639,7 +14639,10 @@ description are **Advanced settings**, every help is behind its info sign.
   ([Q-UI-1704](#q-ui-1704--the-cleanup-rules-are-a-tab-of-the-repository-and-pages-below-it-not-a-section-of-its-settings)): its rules and the
   instance-wide rules that reach it (read only), each with what it does in one sentence, when it runs, its last run and how many versions it
   holds scheduled; **New cleanup rule**; the versions its rules scheduled for deletion with **Keep**; the newest runs with their CSV report.
-  A remote repository says once that a version the upstream no longer has cannot come back (the warning `remote_cache`).
+  A remote repository says once that a version the upstream no longer has cannot come back (the warning `remote_cache`); a remote in mode
+  mirror adds that the mirror's next pass fetches again what it covers, also what a rule removed, with **Change what the mirror covers** to
+  its settings at `#mirror` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-050). The tab, the editor and a rule's page say
+  it alike (`quader-cleanup-remote-note`).
 - **The editor** ("New cleanup rule for web-frontend/npm-internal", "New instance-wide cleanup rule"): the defaults are values in the fields
   (permanent, every day at 02:30 UTC, schedules for deletion what was not downloaded for 180 days, all but the newest 5, deleted by the
   button); a condition the format cannot answer is not offered (generic has files; Debian and the ClamAV definitions have no release line).
@@ -14692,9 +14695,11 @@ Acceptance criteria:
 
 - Rendered: the tab of npm, OCI and Debian with rules, marks and runs; a rule with its preview; a run's details with its kept versions
   open, whose first columns share their lines with the scheduled versions' (one group `cleanup-units`, R-UI-277); the editor of npm,
-  Debian and a remote, and the admin area's; the badge on npm, OCI and Debian; both languages.
+  Debian, a remote and a mirror (`cleanup-editor-mirror`), and the admin area's; the badge on npm, OCI and Debian; both languages.
 - A run's details name each kept version by its version and why; a model's commit by its refs, no hash (`cleanup.spec.ts`, the state
   `cleanup-run-kept`).
+- On a mirror the editor, the rule's page and the tab say that its next pass fetches a removed version again and link to
+  `…/settings#mirror`; a pull-through remote's note has neither (`cleanup.spec.ts`).
 
 ### R-UI-283 · A hash is a detail
 Priority: **P1** · Covers: quader-only

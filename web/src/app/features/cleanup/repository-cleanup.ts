@@ -13,6 +13,7 @@ import { Help } from '../../shared/ui/help';
 import { Loading } from '../../shared/ui/loading';
 import { runOpen, unitOf } from './cleanup-model';
 import { CleanupMarks, CleanupRules, CleanupRuns } from './cleanup-tables';
+import { CleanupRemoteNote } from './cleanup-remote-note';
 
 /** At most so many runs and scheduled versions the tab lists; the rule's page lists all of its own. */
 const TAB_ROWS = 20;
@@ -58,16 +59,10 @@ export async function readCleanupTab(api: CleanupApi, scope: CleanupScope): Prom
  */
 @Component({
   selector: 'quader-repository-cleanup',
-  imports: [RouterLink, ErrorNotice, Loading, EmptyState, CleanupRules, CleanupRuns, CleanupMarks, Help],
+  imports: [RouterLink, ErrorNotice, Loading, EmptyState, CleanupRules, CleanupRuns, CleanupMarks, Help, CleanupRemoteNote],
   template: `
     @if (remote()) {
-      <p class="banner-warning" role="note" data-testid="cleanup-remote">
-        <span class="material-icons inline warn" aria-hidden="true">warning</span>
-        <span i18n="@@cleanup.remote-warning"
-          >A cleanup rule removes content from this remote repository's cache. A client's next request fetches a removed version again from
-          the upstream, but a version the upstream no longer has is gone for good.</span
-        >
-      </p>
+      <quader-cleanup-remote-note [repository]="ref()" [mirror]="mirror()" />
     }
     @if (failure(); as f) {
       <quader-error-notice [error]="f" (retry)="failure.retry()" />
@@ -147,6 +142,8 @@ export class RepositoryCleanup {
   readonly key = input.required<string>();
   readonly format = input.required<string>();
   readonly remote = input(false);
+  /** A remote in mode mirror (R-REPO-050): the note says its next pass fetches again what a rule removed. */
+  readonly mirror = input(false);
 
   protected readonly ref = computed(() => `${this.project()}/${this.key()}`);
   private readonly scope = computed<CleanupScope>(() => ({ kind: 'repository', repository: this.ref() }));

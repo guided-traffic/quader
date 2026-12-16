@@ -17275,7 +17275,7 @@
     <unit id="cleanup.new">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-admin.ts:56,57</note>
-        <note category="location">src/app/features/cleanup/repository-cleanup.ts:81,83</note>
+        <note category="location">src/app/features/cleanup/repository-cleanup.ts:76,78</note>
       </notes>
       <segment>
         <source>New cleanup rule</source>
@@ -17310,7 +17310,7 @@
     <unit id="cleanup.loading">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-admin.ts:86,89</note>
-        <note category="location">src/app/features/cleanup/repository-cleanup.ts:116,119</note>
+        <note category="location">src/app/features/cleanup/repository-cleanup.ts:111,114</note>
       </notes>
       <segment>
         <source>Loading the cleanup rules.</source>
@@ -18095,28 +18095,42 @@
         <source>Name at least one repository selector, such as @any-local.</source>
       </segment>
     </unit>
-    <unit id="cleanup.rule.loading">
-      <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:6,8</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:221,223</note>
-      </notes>
-      <segment>
-        <source>Loading the cleanup rule.</source>
-      </segment>
-    </unit>
     <unit id="cleanup.remote-warning">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:13,18</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:53,58</note>
-        <note category="location">src/app/features/cleanup/repository-cleanup.ts:67,70</note>
+        <note category="location">src/app/features/cleanup/cleanup-remote-note.ts:18,21</note>
       </notes>
       <segment>
         <source>A cleanup rule removes content from this remote repository&apos;s cache. A client&apos;s next request fetches a removed version again from the upstream, but a version the upstream no longer has is gone for good.</source>
       </segment>
     </unit>
+    <unit id="cleanup.remote-mirror">
+      <notes>
+        <note category="location">src/app/features/cleanup/cleanup-remote-note.ts:23,24</note>
+      </notes>
+      <segment>
+        <source>This repository mirrors its upstream: the mirror&apos;s next pass fetches again what it covers, also what a rule removed.</source>
+      </segment>
+    </unit>
+    <unit id="cleanup.remote-mirror-link">
+      <notes>
+        <note category="location">src/app/features/cleanup/cleanup-remote-note.ts:25,29</note>
+      </notes>
+      <segment>
+        <source>Change what the mirror covers</source>
+      </segment>
+    </unit>
+    <unit id="cleanup.rule.loading">
+      <notes>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:6,8</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:215,217</note>
+      </notes>
+      <segment>
+        <source>Loading the cleanup rule.</source>
+      </segment>
+    </unit>
     <unit id="cleanup.editor.reaches">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:42,43</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:36,37</note>
       </notes>
       <segment>
         <source>Reaches</source>
@@ -18124,8 +18138,8 @@
     </unit>
     <unit id="cleanup.editor.formats">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:43,44</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:219</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:37,38</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:226</note>
       </notes>
       <segment>
         <source>Formats</source>
@@ -18133,7 +18147,7 @@
     </unit>
     <unit id="cleanup.editor.which-files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:77,79</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:71,73</note>
       </notes>
       <segment>
         <source>Which files</source>
@@ -18141,8 +18155,8 @@
     </unit>
     <unit id="cleanup.editor.which-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:80,82</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:83,85</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:74,76</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:77,79</note>
       </notes>
       <segment>
         <source>Which tags</source>
@@ -18150,9 +18164,9 @@
     </unit>
     <unit id="cleanup.editor.which">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:86,88</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:231</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:316</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:80,82</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:238</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:323</note>
       </notes>
       <segment>
         <source>Which versions</source>
@@ -18160,7 +18174,7 @@
     </unit>
     <unit id="cleanup.editor.not-downloaded-before">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:94,97</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:88,91</note>
       </notes>
       <segment>
         <source>Not downloaded for</source>
@@ -18168,7 +18182,7 @@
     </unit>
     <unit id="cleanup.editor.not-downloaded-after">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:108</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:102</note>
       </notes>
       <segment>
         <source>days</source>
@@ -18176,7 +18190,7 @@
     </unit>
     <unit id="cleanup.editor.older-than-before">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:117,120</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:111,114</note>
       </notes>
       <segment>
         <source>Older than</source>
@@ -18184,7 +18198,7 @@
     </unit>
     <unit id="cleanup.editor.older-than-after">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:131</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:125</note>
       </notes>
       <segment>
         <source>days</source>
@@ -18192,7 +18206,7 @@
     </unit>
     <unit id="cleanup.editor.keep-newest-before">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:141,144</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:135,138</note>
       </notes>
       <segment>
         <source>All but the newest</source>
@@ -18200,7 +18214,7 @@
     </unit>
     <unit id="cleanup.editor.keep-newest-after-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:156,157</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:150,151</note>
       </notes>
       <segment>
         <source>tags of each image</source>
@@ -18208,7 +18222,7 @@
     </unit>
     <unit id="cleanup.editor.keep-newest-after-model-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:158,160</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:152,154</note>
       </notes>
       <segment>
         <source>tags of each model</source>
@@ -18216,7 +18230,7 @@
     </unit>
     <unit id="cleanup.editor.keep-newest-after">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:160,161</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:154,155</note>
       </notes>
       <segment>
         <source>versions of each package</source>
@@ -18224,8 +18238,8 @@
     </unit>
     <unit id="cleanup.editor.not-current-major">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:172</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:235</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:166</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:242</note>
       </notes>
       <segment>
         <source>Not in the current major version</source>
@@ -18233,8 +18247,8 @@
     </unit>
     <unit id="cleanup.editor.older-patch">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:176</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:236</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:170</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:243</note>
       </notes>
       <segment>
         <source>Older patch levels of older minor versions</source>
@@ -18242,8 +18256,8 @@
     </unit>
     <unit id="cleanup.editor.prereleases">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:183</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:237</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:177</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:244</note>
       </notes>
       <segment>
         <source>Pre-releases only</source>
@@ -18251,8 +18265,8 @@
     </unit>
     <unit id="cleanup.editor.when">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:192,193</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:311</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:186,187</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:318</note>
       </notes>
       <segment>
         <source>When</source>
@@ -18260,7 +18274,7 @@
     </unit>
     <unit id="cleanup.editor.permanent">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:195,197</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:189,191</note>
       </notes>
       <segment>
         <source>Permanently, on a schedule</source>
@@ -18268,7 +18282,7 @@
     </unit>
     <unit id="cleanup.editor.daily">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:201,202</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:195,196</note>
       </notes>
       <segment>
         <source>Every day</source>
@@ -18276,7 +18290,7 @@
     </unit>
     <unit id="cleanup.editor.weekly">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:202,203</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:196,197</note>
       </notes>
       <segment>
         <source>Every Sunday</source>
@@ -18284,7 +18298,7 @@
     </unit>
     <unit id="cleanup.editor.custom">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:203,205</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:197,199</note>
       </notes>
       <segment>
         <source>On a schedule of its own</source>
@@ -18292,7 +18306,7 @@
     </unit>
     <unit id="cleanup.editor.at">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:217,219</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:211,213</note>
       </notes>
       <segment>
         <source>at</source>
@@ -18300,7 +18314,7 @@
     </unit>
     <unit id="cleanup.editor.once">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:236,238</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:230,232</note>
       </notes>
       <segment>
         <source>Once</source>
@@ -18308,7 +18322,7 @@
     </unit>
     <unit id="cleanup.editor.once-now">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:242,244</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:236,238</note>
       </notes>
       <segment>
         <source>When it is saved</source>
@@ -18316,7 +18330,7 @@
     </unit>
     <unit id="cleanup.editor.once-at">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:247,249</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:241,243</note>
       </notes>
       <segment>
         <source>At</source>
@@ -18324,8 +18338,8 @@
     </unit>
     <unit id="cleanup.editor.then">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:267,268</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:314</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:261,262</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:321</note>
       </notes>
       <segment>
         <source>Then</source>
@@ -18333,8 +18347,8 @@
     </unit>
     <unit id="cleanup.editor.schedule">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:270</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:238</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:264</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:245</note>
       </notes>
       <segment>
         <source>Schedule them for deletion</source>
@@ -18342,7 +18356,7 @@
     </unit>
     <unit id="cleanup.editor.execute-button">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:276,277</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:270,271</note>
       </notes>
       <segment>
         <source>Delete them when someone presses <ph id="0" equiv="INTERPOLATION" disp="{{ executeNow() }}"/></source>
@@ -18350,7 +18364,7 @@
     </unit>
     <unit id="cleanup.editor.execute-at">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:282,284</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:276,278</note>
       </notes>
       <segment>
         <source>Delete them at</source>
@@ -18358,7 +18372,7 @@
     </unit>
     <unit id="cleanup.editor.execute-after-before">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:284,287</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:278,281</note>
       </notes>
       <segment>
         <source>Delete them</source>
@@ -18366,7 +18380,7 @@
     </unit>
     <unit id="cleanup.editor.execute-after-after">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:309,312</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:303,306</note>
       </notes>
       <segment>
         <source>days after they were scheduled</source>
@@ -18374,8 +18388,8 @@
     </unit>
     <unit id="cleanup.editor.delete">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:319</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:239</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:313</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:246</note>
       </notes>
       <segment>
         <source>Delete them at once</source>
@@ -18383,7 +18397,7 @@
     </unit>
     <unit id="cleanup.preview.heading">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:356,357</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:350,351</note>
       </notes>
       <segment>
         <source>Preview</source>
@@ -18391,8 +18405,8 @@
     </unit>
     <unit id="pkg.ver.never">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:380,382</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:145,146</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:374,376</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:139,140</note>
         <note category="location">src/app/views/packages/package-detail-view.html:197,199</note>
       </notes>
       <segment>
@@ -18401,7 +18415,7 @@
     </unit>
     <unit id="cleanup.preview.first-editor">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:387,389</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:381,383</note>
       </notes>
       <segment>
         <source>The first <ph id="0" equiv="INTERPOLATION" disp="{{ p.items.length }}"/> of the selection; the rule&apos;s page offers the whole report of a preview once it is saved.</source>
@@ -18409,7 +18423,7 @@
     </unit>
     <unit id="cleanup.kept.first-editor">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:394,395</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:388,389</note>
       </notes>
       <segment>
         <source>The first <ph id="0" equiv="INTERPOLATION" disp="{{ p.keptItems.length }}"/> of them; the rule&apos;s page offers the whole report of a preview once it is saved.</source>
@@ -18417,7 +18431,7 @@
     </unit>
     <unit id="cleanup.preview">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:404,405</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:398,399</note>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.html:24,25</note>
       </notes>
       <segment>
@@ -18426,7 +18440,7 @@
     </unit>
     <unit id="cleanup.editor.cancel">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:406,410</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:400,404</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -18434,7 +18448,7 @@
     </unit>
     <unit id="cleanup.editor.edit-title">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:137</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:144</note>
       </notes>
       <segment>
         <source>Edit cleanup rule <ph id="0" equiv="rule" disp="key"/></source>
@@ -18442,7 +18456,7 @@
     </unit>
     <unit id="cleanup.editor.new-instance-title">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:139</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:146</note>
       </notes>
       <segment>
         <source>New instance-wide cleanup rule</source>
@@ -18450,7 +18464,7 @@
     </unit>
     <unit id="cleanup.editor.new-title">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:141</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:148</note>
       </notes>
       <segment>
         <source>New cleanup rule for <ph id="0" equiv="repository" disp="repo"/></source>
@@ -18458,7 +18472,7 @@
     </unit>
     <unit id="cleanup.editor.save-run">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:187</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:194</note>
       </notes>
       <segment>
         <source>Save and run</source>
@@ -18466,7 +18480,7 @@
     </unit>
     <unit id="cleanup.editor.create">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:188</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:195</note>
       </notes>
       <segment>
         <source>Create rule</source>
@@ -18474,7 +18488,7 @@
     </unit>
     <unit id="cleanup.editor.save">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:188</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:195</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -18482,8 +18496,8 @@
     </unit>
     <unit id="cleanup.preview.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:196</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:274</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:203</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:282</note>
       </notes>
       <segment>
         <source>What the preview selected</source>
@@ -18491,8 +18505,8 @@
     </unit>
     <unit id="cleanup.col.repository">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:198</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:259</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:205</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:267</note>
         <note category="location">src/app/features/cleanup/cleanup-tables.ts:417</note>
       </notes>
       <segment>
@@ -18501,8 +18515,8 @@
     </unit>
     <unit id="cleanup.col.size">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:201</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:262</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:208</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:270</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -18510,8 +18524,8 @@
     </unit>
     <unit id="cleanup.col.downloaded">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:202</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:264</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:209</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:272</note>
       </notes>
       <segment>
         <source>Last download</source>
@@ -18519,7 +18533,7 @@
     </unit>
     <unit id="cleanup.editor.name">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:206</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:213</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -18527,7 +18541,7 @@
     </unit>
     <unit id="cleanup.editor.name-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:207</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:214</note>
       </notes>
       <segment>
         <source>The rule&apos;s name in its lists, its runs and the audit log. It does not change later.</source>
@@ -18535,7 +18549,7 @@
     </unit>
     <unit id="cleanup.editor.name-hint">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:208</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:215</note>
       </notes>
       <segment>
         <source>3 to 64 letters, digits, hyphens or underscores</source>
@@ -18543,7 +18557,7 @@
     </unit>
     <unit id="cleanup.editor.conditions-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:209</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:216</note>
       </notes>
       <segment>
         <source>A version is selected when every ticked condition holds. The newest version of every package, and a version a client still needs (an npm tag, Debian&apos;s newest per suite), are always kept.</source>
@@ -18551,7 +18565,7 @@
     </unit>
     <unit id="cleanup.editor.not-downloaded-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:210</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:217</note>
       </notes>
       <segment>
         <source>Counted from its last download, or from when it was stored if no client ever downloaded it.</source>
@@ -18559,7 +18573,7 @@
     </unit>
     <unit id="cleanup.editor.older-than-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:211</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:218</note>
       </notes>
       <segment>
         <source>Counted from when the version was stored here.</source>
@@ -18567,7 +18581,7 @@
     </unit>
     <unit id="cleanup.editor.keep-newest-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:212</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:219</note>
       </notes>
       <segment>
         <source>The newest versions of each package, in the format&apos;s version order, are never selected.</source>
@@ -18575,7 +18589,7 @@
     </unit>
     <unit id="cleanup.editor.major-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:213</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:220</note>
       </notes>
       <segment>
         <source>Selects 1.x and 2.x when 3.0.0 is the newest release; a line of its own, such as an image&apos;s -alpine tags, is measured against itself.</source>
@@ -18583,7 +18597,7 @@
     </unit>
     <unit id="cleanup.editor.patch-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:214</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:221</note>
       </notes>
       <segment>
         <source>In every minor version below the newest, every version but its highest patch: 2.3.4 stays, 2.3.0 to 2.3.3 go.</source>
@@ -18591,7 +18605,7 @@
     </unit>
     <unit id="cleanup.editor.prerelease-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:215</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:222</note>
       </notes>
       <segment>
         <source>Only versions the format calls pre-releases, such as 2.0.0-rc.1.</source>
@@ -18599,7 +18613,7 @@
     </unit>
     <unit id="cleanup.editor.schedule-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:216</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:223</note>
       </notes>
       <segment>
         <source>Marks are reversible: each scheduled version shows the badge Deletion scheduled with Keep, and is checked again when it is deleted.</source>
@@ -18607,7 +18621,7 @@
     </unit>
     <unit id="cleanup.editor.delete-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:217</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:224</note>
       </notes>
       <segment>
         <source>Deletes what the rule selects in each run, without a stage in between. Save asks first with the numbers of a preview.</source>
@@ -18615,7 +18629,7 @@
     </unit>
     <unit id="cleanup.editor.cron-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:218</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:225</note>
       </notes>
       <segment>
         <source>Five fields in UTC: minute, hour, day of month, month, day of week. At most every 6 hours.</source>
@@ -18623,7 +18637,7 @@
     </unit>
     <unit id="cleanup.editor.repositories">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:220</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:227</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -18631,7 +18645,7 @@
     </unit>
     <unit id="cleanup.editor.repositories-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:221</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:228</note>
       </notes>
       <segment>
         <source>Selectors of repositories, one per line: @any-local, @any-remote, a project&apos;s repositories as web/*, one as web/npm-internal.</source>
@@ -18639,7 +18653,7 @@
     </unit>
     <unit id="cleanup.editor.repositories-exclude">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:222</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:229</note>
       </notes>
       <segment>
         <source>Repositories left out</source>
@@ -18647,7 +18661,7 @@
     </unit>
     <unit id="cleanup.editor.description">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:223</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:230</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -18655,7 +18669,7 @@
     </unit>
     <unit id="cleanup.editor.pattern-hint">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:224</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:231</note>
       </notes>
       <segment>
         <source>One pattern per line; * stands for any characters</source>
@@ -18663,7 +18677,7 @@
     </unit>
     <unit id="cleanup.editor.packages-include">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:225</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:232</note>
       </notes>
       <segment>
         <source>Only these packages</source>
@@ -18671,7 +18685,7 @@
     </unit>
     <unit id="cleanup.editor.packages-exclude">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:226</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:233</note>
       </notes>
       <segment>
         <source>Never these packages</source>
@@ -18679,7 +18693,7 @@
     </unit>
     <unit id="cleanup.editor.versions-include">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:227</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:234</note>
       </notes>
       <segment>
         <source>Only these versions</source>
@@ -18687,7 +18701,7 @@
     </unit>
     <unit id="cleanup.editor.versions-exclude">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:228</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:235</note>
       </notes>
       <segment>
         <source>Never these versions</source>
@@ -18695,7 +18709,7 @@
     </unit>
     <unit id="cleanup.editor.paths-include">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:229</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:236</note>
       </notes>
       <segment>
         <source>Only these paths</source>
@@ -18703,7 +18717,7 @@
     </unit>
     <unit id="cleanup.editor.paths-exclude">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:230</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:237</note>
       </notes>
       <segment>
         <source>Never these paths</source>
@@ -18711,7 +18725,7 @@
     </unit>
     <unit id="cleanup.editor.not-downloaded-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:232</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:239</note>
       </notes>
       <segment>
         <source>Days not downloaded</source>
@@ -18719,7 +18733,7 @@
     </unit>
     <unit id="cleanup.editor.older-than-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:233</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:240</note>
       </notes>
       <segment>
         <source>Days since it was stored</source>
@@ -18727,7 +18741,7 @@
     </unit>
     <unit id="cleanup.editor.keep-newest-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:234</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:241</note>
       </notes>
       <segment>
         <source>Newest versions kept of each package</source>
@@ -18735,7 +18749,7 @@
     </unit>
     <unit id="cleanup.editor.cadence-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:240</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:247</note>
       </notes>
       <segment>
         <source>How often the rule runs</source>
@@ -18743,7 +18757,7 @@
     </unit>
     <unit id="cleanup.editor.cron-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:241</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:248</note>
       </notes>
       <segment>
         <source>Schedule</source>
@@ -18751,7 +18765,7 @@
     </unit>
     <unit id="cleanup.editor.time-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:242</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:249</note>
       </notes>
       <segment>
         <source>Time of day (UTC)</source>
@@ -18759,7 +18773,7 @@
     </unit>
     <unit id="cleanup.editor.run-at-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:243</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:250</note>
       </notes>
       <segment>
         <source>Date and time of the run</source>
@@ -18767,7 +18781,7 @@
     </unit>
     <unit id="cleanup.editor.execute-at-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:244</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:251</note>
       </notes>
       <segment>
         <source>Date and time of the deletion</source>
@@ -18775,7 +18789,7 @@
     </unit>
     <unit id="cleanup.editor.after-days-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:245</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:252</note>
       </notes>
       <segment>
         <source>Days after being scheduled</source>
@@ -18783,7 +18797,7 @@
     </unit>
     <unit id="cleanup.editor.advanced">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:246</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:253</note>
       </notes>
       <segment>
         <source>Advanced settings</source>
@@ -18791,7 +18805,7 @@
     </unit>
     <unit id="cleanup.editor.advanced-hint">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:247</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:254</note>
       </notes>
       <segment>
         <source>Patterns and a description.</source>
@@ -18799,8 +18813,8 @@
     </unit>
     <unit id="cleanup.where.instance">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:374</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:154</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:381</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:156</note>
       </notes>
       <segment>
         <source>the repositories it reaches</source>
@@ -18808,7 +18822,7 @@
     </unit>
     <unit id="cleanup.editor.created">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:384</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:391</note>
       </notes>
       <segment>
         <source>The cleanup rule <ph id="0" equiv="rule" disp="key"/> is created.</source>
@@ -18816,7 +18830,7 @@
     </unit>
     <unit id="cleanup.editor.saved">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:384</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:391</note>
       </notes>
       <segment>
         <source>The cleanup rule <ph id="0" equiv="rule" disp="key"/> is saved.</source>
@@ -18824,8 +18838,8 @@
     </unit>
     <unit id="cleanup.kept.hint">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:415</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:311</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:422</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:319</note>
       </notes>
       <segment>
         <source>The rule matched them, but a protection keeps them: the latest version, a person&apos;s exception or what the format protects.</source>
@@ -18900,7 +18914,7 @@
     <unit id="cleanup.delete.action">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.html:42,44</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:399</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:407</note>
       </notes>
       <segment>
         <source>Delete rule</source>
@@ -18908,7 +18922,7 @@
     </unit>
     <unit id="cleanup.fact.when">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:71,73</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:65,67</note>
       </notes>
       <segment>
         <source>When</source>
@@ -18916,7 +18930,7 @@
     </unit>
     <unit id="cleanup.next">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:76</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:70</note>
         <note category="location">src/app/features/cleanup/cleanup-tables.ts:61</note>
       </notes>
       <segment>
@@ -18925,7 +18939,7 @@
     </unit>
     <unit id="cleanup.fact.then">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:81,83</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:75,77</note>
       </notes>
       <segment>
         <source>Then</source>
@@ -18933,7 +18947,7 @@
     </unit>
     <unit id="cleanup.fact.formats">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:85,86</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:79,80</note>
       </notes>
       <segment>
         <source>Formats</source>
@@ -18941,7 +18955,7 @@
     </unit>
     <unit id="cleanup.fact.repositories">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:89,91</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:83,85</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -18949,8 +18963,8 @@
     </unit>
     <unit id="cleanup.fact.except">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:93</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:102</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:87</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:96</note>
       </notes>
       <segment>
         <source>except</source>
@@ -18958,7 +18972,7 @@
     </unit>
     <unit id="cleanup.preview.running">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:112,114</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:106,108</note>
       </notes>
       <segment>
         <source>Running the preview: nothing is changed.</source>
@@ -18966,7 +18980,7 @@
     </unit>
     <unit id="cleanup.preview.first">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:152,153</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:146,147</note>
       </notes>
       <segment>
         <source>The first <ph id="0" equiv="INTERPOLATION" disp="{{ s.items.length }}"/> of the selection; the report lists every one.</source>
@@ -18974,7 +18988,7 @@
     </unit>
     <unit id="cleanup.kept.first">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:162,163</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:156,157</note>
       </notes>
       <segment>
         <source>The first <ph id="0" equiv="INTERPOLATION" disp="{{ s.kept.length }}"/> of them; the report lists every one with why.</source>
@@ -18982,7 +18996,7 @@
     </unit>
     <unit id="cleanup.run.report">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:167,169</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:161,163</note>
         <note category="location">src/app/features/cleanup/cleanup-tables.ts:173,175</note>
       </notes>
       <segment>
@@ -18991,7 +19005,7 @@
     </unit>
     <unit id="cleanup.run.loading">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:170,172</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:164,166</note>
       </notes>
       <segment>
         <source>Loading what the run did and what it kept.</source>
@@ -18999,8 +19013,8 @@
     </unit>
     <unit id="cleanup.marks.heading">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:179,180</note>
-        <note category="location">src/app/features/cleanup/repository-cleanup.ts:92,93</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:173,174</note>
+        <note category="location">src/app/features/cleanup/repository-cleanup.ts:87,88</note>
       </notes>
       <segment>
         <source>Scheduled for deletion</source>
@@ -19008,7 +19022,7 @@
     </unit>
     <unit id="cleanup.marks.none-delete">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:191,193</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:185,187</note>
       </notes>
       <segment>
         <source>This rule deletes what it selects at once; it schedules nothing.</source>
@@ -19016,8 +19030,8 @@
     </unit>
     <unit id="cleanup.runs.heading">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:201,203</note>
-        <note category="location">src/app/features/cleanup/repository-cleanup.ts:111,112</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:195,197</note>
+        <note category="location">src/app/features/cleanup/repository-cleanup.ts:106,107</note>
       </notes>
       <segment>
         <source>Runs</source>
@@ -19025,7 +19039,7 @@
     </unit>
     <unit id="cleanup.exceptions.heading">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:216,217</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.html:210,211</note>
       </notes>
       <segment>
         <source>Kept versions</source>
@@ -19033,7 +19047,7 @@
     </unit>
     <unit id="cleanup.fact.packages">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:214</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:216</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -19041,7 +19055,7 @@
     </unit>
     <unit id="cleanup.fact.versions">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:215</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:217</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -19049,7 +19063,7 @@
     </unit>
     <unit id="cleanup.fact.paths">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:216</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:218</note>
       </notes>
       <segment>
         <source>Paths</source>
@@ -19057,7 +19071,7 @@
     </unit>
     <unit id="cleanup.more-actions">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:256</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:264</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -19065,7 +19079,7 @@
     </unit>
     <unit id="cleanup.col.created">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:263</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:271</note>
       </notes>
       <segment>
         <source>Stored</source>
@@ -19073,7 +19087,7 @@
     </unit>
     <unit id="cleanup.run.caption-marked">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:270</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:278</note>
       </notes>
       <segment>
         <source>What the run scheduled for deletion</source>
@@ -19081,7 +19095,7 @@
     </unit>
     <unit id="cleanup.run.caption-removed">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:272</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:280</note>
       </notes>
       <segment>
         <source>What the run deleted</source>
@@ -19089,7 +19103,7 @@
     </unit>
     <unit id="cleanup.preview-long">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:354</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:362</note>
       </notes>
       <segment>
         <source>The preview is still running. Its result shows here once it ends; run the rule then.</source>
@@ -19097,7 +19111,7 @@
     </unit>
     <unit id="cleanup.nothing">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:359</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:367</note>
       </notes>
       <segment>
         <source>The rule selects nothing now.</source>
@@ -19105,7 +19119,7 @@
     </unit>
     <unit id="cleanup.enable-once.title">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:383</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:391</note>
       </notes>
       <segment>
         <source>Enable and run <ph id="0" equiv="rule" disp="key"/>?</source>
@@ -19113,7 +19127,7 @@
     </unit>
     <unit id="cleanup.enable-once.text">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:384</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:392</note>
       </notes>
       <segment>
         <source>A one-time rule runs when it is enabled. Use Preview first to see what it selects.</source>
@@ -19121,7 +19135,7 @@
     </unit>
     <unit id="cleanup.enable-once.action">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:385</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:393</note>
       </notes>
       <segment>
         <source>Enable and run</source>
@@ -19129,7 +19143,7 @@
     </unit>
     <unit id="cleanup.delete.title">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:397</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:405</note>
       </notes>
       <segment>
         <source>Delete the rule <ph id="0" equiv="rule" disp="key"/>?</source>
@@ -19137,7 +19151,7 @@
     </unit>
     <unit id="cleanup.delete.text">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:398</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:406</note>
       </notes>
       <segment>
         <source>Its scheduled deletions and its kept versions go with it; no version is deleted. Its runs stay in the history.</source>
@@ -19145,7 +19159,7 @@
     </unit>
     <unit id="cleanup.deleted">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:404</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:412</note>
       </notes>
       <segment>
         <source>The cleanup rule <ph id="0" equiv="rule" disp="key"/> is deleted.</source>
@@ -19153,8 +19167,8 @@
     </unit>
     <unit id="cleanup.kept">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:429</note>
-        <note category="location">src/app/features/cleanup/repository-cleanup.ts:202</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:437</note>
+        <note category="location">src/app/features/cleanup/repository-cleanup.ts:199</note>
         <note category="location">src/app/features/packages/cleanup-mark-acts.ts:96</note>
       </notes>
       <segment>
@@ -19488,8 +19502,8 @@
     </unit>
     <unit id="cleanup.rules.heading">
       <notes>
-        <note category="location">src/app/features/cleanup/repository-cleanup.ts:78</note>
-        <note category="location">src/app/features/cleanup/repository-cleanup.ts:154</note>
+        <note category="location">src/app/features/cleanup/repository-cleanup.ts:73</note>
+        <note category="location">src/app/features/cleanup/repository-cleanup.ts:151</note>
       </notes>
       <segment>
         <source>Rules</source>
@@ -19497,7 +19511,7 @@
     </unit>
     <unit id="cleanup.marks.more">
       <notes>
-        <note category="location">src/app/features/cleanup/repository-cleanup.ts:105,107</note>
+        <note category="location">src/app/features/cleanup/repository-cleanup.ts:100,102</note>
       </notes>
       <segment>
         <source>The rule&apos;s page lists every version it scheduled for deletion.</source>
@@ -19505,7 +19519,7 @@
     </unit>
     <unit id="cleanup.rules.help">
       <notes>
-        <note category="location">src/app/features/cleanup/repository-cleanup.ts:155</note>
+        <note category="location">src/app/features/cleanup/repository-cleanup.ts:152</note>
       </notes>
       <segment>
         <source>A rule deletes versions by conditions, or schedules them for deletion first. The newest version of every package is always kept.</source>
@@ -19513,7 +19527,7 @@
     </unit>
     <unit id="cleanup.rules.empty-repo">
       <notes>
-        <note category="location">src/app/features/cleanup/repository-cleanup.ts:156</note>
+        <note category="location">src/app/features/cleanup/repository-cleanup.ts:153</note>
       </notes>
       <segment>
         <source>No cleanup rule yet. A rule deletes old versions, or schedules their deletion, by conditions such as not downloaded for 180 days.</source>
@@ -37318,7 +37332,7 @@
     </unit>
     <unit id="repo.content.sentence.remote">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:236</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:237</note>
       </notes>
       <segment>
         <source>A cache of another registry. It lists what clients have fetched through it.</source>
@@ -37326,7 +37340,7 @@
     </unit>
     <unit id="repo.content.sentence.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:238</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:239</note>
       </notes>
       <segment>
         <source>Combines other repositories behind one address. It lists what they resolve to.</source>
@@ -37334,7 +37348,7 @@
     </unit>
     <unit id="repo.content.sentence.local2">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:240</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:241</note>
       </notes>
       <segment>
         <source>Holds what is published to it.</source>
@@ -37342,7 +37356,7 @@
     </unit>
     <unit id="repo.badge.bound-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:319</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:320</note>
       </notes>
       <segment>
         <source>Bound host: clients read this repository at the root of this host, without its project and key in the address.</source>
@@ -37350,7 +37364,7 @@
     </unit>
     <unit id="repo.badge.no-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:320</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:321</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu read a registry only at the root of a host. An operator binds a host to this repository in the installation&apos;s endpoints; publishing works without one.</source>
@@ -37358,7 +37372,7 @@
     </unit>
     <unit id="repo.content.files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:423</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:424</note>
       </notes>
       <segment>
         <source>Address for downloads by path (curl, wget)</source>
@@ -37366,7 +37380,7 @@
     </unit>
     <unit id="repo.content.copy-files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:424</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:425</note>
       </notes>
       <segment>
         <source>Copy address for downloads by path</source>
@@ -37374,7 +37388,7 @@
     </unit>
     <unit id="repo.content.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:437</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:438</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -37382,7 +37396,7 @@
     </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:548</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:549</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -37390,7 +37404,7 @@
     </unit>
     <unit id="repo.content.upload-chart">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:550</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:551</note>
       </notes>
       <segment>
         <source>Upload chart</source>
@@ -37398,7 +37412,7 @@
     </unit>
     <unit id="repo.content.upload-module">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:552</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:553</note>
       </notes>
       <segment>
         <source>Upload module</source>
@@ -37406,7 +37420,7 @@
     </unit>
     <unit id="repo.content.upload-model-files">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:554</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:555</note>
       </notes>
       <segment>
         <source>Upload files</source>
@@ -37414,7 +37428,7 @@
     </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:555</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:556</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -37422,7 +37436,7 @@
     </unit>
     <unit id="files.file-actions">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:600</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:601</note>
       </notes>
       <segment>
         <source>More actions for this file</source>
@@ -37430,7 +37444,7 @@
     </unit>
     <unit id="files.copy.pending">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:616</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:617</note>
       </notes>
       <segment>
         <source>The operation goes on in the background.</source>
@@ -37438,7 +37452,7 @@
     </unit>
     <unit id="files.moved">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:618</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:619</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> moved to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -37446,7 +37460,7 @@
     </unit>
     <unit id="files.copied">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:621</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:622</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> copied to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -37454,7 +37468,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:631</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:632</note>
       </notes>
       <segment>
         <source>Deleting items</source>

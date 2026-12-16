@@ -2769,6 +2769,7 @@ The cleanup rules of [cleanup.md](cleanup.md) (api-and-ui.md R-UI-282) in [featu
 | `cleanup-rule-editor.ts` / `.html` | The editor; **Preview** asks the engine's preview of an unsaved rule, nothing stored (Q-UI-1703, Q-STOR-554) |
 | `cleanup-admin.ts` | **Admin area › Settings › Cleanup rules** (`/admin/cleanup`, the role `admin`, the nav entry's `role`) |
 | `cleanup-tables.ts` | The tables of rules, runs (with **Details**), scheduled versions and exceptions every page shares, and a run's kept versions with why (`CleanupKept`) |
+| `cleanup-remote-note.ts` | The note of a remote's cache the tab, a rule's page and the editor share, with a mirror's next pass and its link to `#mirror` (`CleanupRemoteNote`) |
 | `cleanup-acts.ts` | The questions with numbers before a deletion, and a preview an act waits for |
 | `cleanup.states.spec.ts` | The state `cleanup-run-kept`: a preview's kept versions, one of every reason kind |
 

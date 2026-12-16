@@ -136,7 +136,7 @@
   } @else if (view() === 'cleanup') {
     <!-- The tab Cleanup (storage.md R-STOR-037): the repository's cleanup rules, their scheduled deletions and runs. -->
     @if (cleanupTab()) {
-      <quader-repository-cleanup [project]="project()" [key]="key()" [format]="r.format" [remote]="r.class === 'remote'" />
+      <quader-repository-cleanup [project]="project()" [key]="key()" [format]="r.format" [remote]="r.class === 'remote'" [mirror]="mirrored()" />
     }
   } @else if (view() === 'downloads') {
     @if (remoteTabs()) {

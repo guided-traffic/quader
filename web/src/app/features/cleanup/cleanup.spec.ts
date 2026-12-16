@@ -49,6 +49,35 @@ describe('The cleanup rule editor (R-STOR-037, R-STOR-038)', () => {
     expect(text(root.querySelector('[data-testid="cleanup-remote"]')!)).toContain('a version the upstream no longer has is gone for good');
   });
 
+  it('R-STOR-037 R-REPO-050 says on a mirror, in the editor, on the rule\'s page and on the tab, that its next pass fetches a removed version again', async () => {
+    const mirror = 'This repository mirrors its upstream: the mirror\'s next pass fetches again what it covers, also what a rule removed.';
+    const remote = (g: Get, key: string, mode: 'mirror' | 'pullThrough') =>
+      (g(RepositoriesApi) as FakeRepositoriesApi).repositories.push({
+        key, project: 'web', class: 'remote', format: 'npm', disabled: false, remote: { mode, url: 'https://registry.npmjs.org' },
+      } as never);
+    const editor = await renderScreen(CleanupRuleEditor, { inputs: { project: 'web', key: 'npm-mirror' }, setup: (g) => remote(g, 'npm-mirror', 'mirror') });
+    const note = editor.root.querySelector('[data-testid="cleanup-remote"]')!;
+    expect(text(note)).toContain('a version the upstream no longer has is gone for good');
+    expect(text(note)).toContain(`gone for good. ${mirror} Change what the mirror covers`);
+    expect(note.querySelector('[data-testid="cleanup-mirror-link"]')!.getAttribute('href')).toBe('/projects/web/repositories/npm-mirror/settings#mirror');
+
+    const page = await renderScreen(CleanupRulePage, {
+      inputs: { project: 'web', key: 'npm-mirror', rule: 'stale-versions' },
+      setup: (g) => {
+        remote(g, 'npm-mirror', 'mirror');
+        cleanup(g).stored = [cleanupRule({ repository: 'web/npm-mirror', warnings: [{ code: 'remote_cache', message: '' }] as never })];
+      },
+    });
+    expect(text(page.root.querySelector('[data-testid="cleanup-remote"]')!)).toContain(mirror);
+
+    const tab = await renderScreen(RepositoryCleanup, { inputs: { project: 'web', key: 'npm-mirror', format: 'npm', remote: true, mirror: true } });
+    expect(text(tab.root.querySelector('[data-testid="cleanup-remote"]')!)).toContain(mirror);
+
+    const pull = await renderScreen(CleanupRuleEditor, { inputs: { project: 'web', key: 'npmjs' }, setup: (g) => remote(g, 'npmjs', 'pullThrough') });
+    expect(text(pull.root.querySelector('[data-testid="cleanup-remote"]')!)).not.toContain('mirrors its upstream');
+    expect(pull.root.querySelector('[data-testid="cleanup-mirror-link"]')).toBeNull();
+  });
+
   it('R-STOR-037 creates a rule with the values of its fields and refuses one without a name first', async () => {
     const { root, fixture, get } = await renderScreen(CleanupRuleEditor, {
       inputs: { project: 'web', key: 'npm-internal' },

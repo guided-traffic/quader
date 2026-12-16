@@ -2000,6 +2000,18 @@ async function* mirrorStorageBound(page: Page): AsyncGenerator<string> {
   }
 }
 
+/**
+ * A cleanup rule's editor on a remote in mode mirror (R-UI-282, R-REPO-050): beside the warning of a remote's cache, that the mirror's next
+ * pass fetches again what a rule removed, with the link to the section Mirror. The seed stores no mirror: the repository's answer is
+ * changed in the browser to the mode mirror; nothing is saved.
+ */
+async function* cleanupMirror(page: Page): AsyncGenerator<string> {
+  await answerWith<'Repository'>(page, `**/api/v1/projects/${mainProject}/repositories/npmjs`, (body) => mirrored(body));
+  await expect(page.locator('main [data-testid="cleanup-mirror-link"]')).toBeVisible();
+  yield '';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
 /** A mirror status of the state unbounded, as the server answers it for a stored mirror of a well-known registry without a bound. */
 const unboundedStatus: Schema<'MirrorStatus'> = {
   mode: 'mirror',
@@ -5523,6 +5535,8 @@ export const screens: readonly Screen[] = [
   { id: 'cleanup-editor-npm', path: `${cleanupTab(mainProject, npmRule.repository)}/new`, kinds: ['power'], walk: editorWalk, states: refusedStates, de: true },
   { id: 'cleanup-editor-deb', path: `${cleanupTab(otherProject, debRule.repository)}/new`, kinds: admins },
   { id: 'cleanup-editor-remote', path: `${cleanupTab(mainProject, 'npmjs')}/new`, kinds: ['power'] },
+  // A new rule on a remote in mode mirror (R-UI-282, R-REPO-050): the note says the mirror's next pass fetches a removed version again.
+  { id: 'cleanup-editor-mirror', path: `${cleanupTab(mainProject, 'npmjs')}/new`, kinds: ['power'], walk: cleanupMirror, de: true },
   { id: 'cleanup-editor-edit', path: `${cleanupTab(mainProject, npmRule.repository)}/${npmRule.key}/edit`, kinds: ['power'] },
   { id: 'cleanup-admin', path: '/ui/admin/cleanup', kinds: admins, walk: disableAllAsked, states: overlays('disable-all-confirm', 'disable-all-done'), de: true },
   { id: 'cleanup-admin-rule', path: `/ui/admin/cleanup/${instanceRule.key}`, kinds: admins },

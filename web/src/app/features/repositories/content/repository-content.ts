@@ -15,6 +15,7 @@ import {
   Repository,
   RepositoryConsumerView,
   isConsumerView,
+  isMirror,
   repoRef,
 } from '../../../api/repositories-api';
 import { Notifier } from '../../../core/notifier';
@@ -683,9 +684,8 @@ export class RepositoryContent {
   }
 
   /** A remote in mode mirror, as a reader of its settings sees it; the reduced view of a consumer carries no mode. */
-  private mirrored(): boolean {
-    const r = this.repository();
-    return !!r && !isConsumerView(r) && r.class === 'remote' && r.remote?.mode === 'mirror';
+  protected mirrored(): boolean {
+    return isMirror(this.repository());
   }
 
   protected settingsLink(): string[] {
