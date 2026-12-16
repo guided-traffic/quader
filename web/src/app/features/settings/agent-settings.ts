@@ -343,7 +343,7 @@ export class AgentSettingsPage implements HasUnsavedChanges {
   protected readonly docsLabel = $localize`:@@agent.settings.docs:Documentation search`;
   protected readonly docsHint = $localize`:@@agent.settings.docs-hint:The address of the manual's search service. Empty: the assistant does not search the manual.`;
   protected readonly docsHelp = $localize`:@@agent.settings.docs-help:With it the assistant looks up how Quader works before it answers.`;
-  protected readonly docsDeclaredReason = $localize`:@@agent.settings.docs-declared:Set by the installation's configuration (agent.docs_search_url).`;
+  protected readonly docsDeclaredReason = $localize`:@@agent.settings.docs-declared:From the Helm configuration: docsSearch.enabled sets config.agent.docs_search_url.`;
   protected readonly turnsLabel = $localize`:@@agent.settings.turns:Questions per user and day`;
   protected readonly turnsHint = $localize`:@@agent.settings.turns-hint:${formatCount(TURNS_MIN)}:min: to ${formatCount(TURNS_MAX)}:max:.`;
   protected readonly tokensLabel = $localize`:@@agent.settings.tokens:Tokens per user and day`;

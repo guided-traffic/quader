@@ -159,7 +159,7 @@ func keyOf(sealed, ref string) (Key, error) {
 func (s *Store) Update(ctx context.Context, actor audit.Actor, revision int64, p Patch) (Settings, error) {
 	if p.DocsSearchURL != nil && s.o.DeclaredDocsSearchURL != "" {
 		return Settings{}, errs.E(errs.Conflict, errs.CodeManagedByConfig,
-			"The address of the manual's search is set by the configuration (agent.docs_search_url) and cannot be changed through the API.")
+			"From the Helm configuration: docsSearch.enabled sets config.agent.docs_search_url. The address of the manual's search cannot be changed through the API.")
 	}
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)

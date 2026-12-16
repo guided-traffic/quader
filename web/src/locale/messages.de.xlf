@@ -62370,8 +62370,8 @@
         <note category="location">src/app/features/settings/agent-settings.ts:346</note>
       </notes>
       <segment>
-        <source>Set by the installation&apos;s configuration (agent.docs_search_url).</source>
-        <target>Von der Konfiguration der Installation gesetzt (agent.docs_search_url).</target>
+        <source>From the Helm configuration: docsSearch.enabled sets config.agent.docs_search_url.</source>
+        <target>Aus der Helm-Konfiguration: docsSearch.enabled setzt config.agent.docs_search_url.</target>
       </segment>
     </unit>
     <unit id="agent.settings.turns">
