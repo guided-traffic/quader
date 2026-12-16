@@ -291,7 +291,7 @@ built on 2026-11-23 with the builder's decisions
 [Q-BAK-80](../spec/backup-and-restore.md#q-bak-80--a-re-pooled-pin-starts-with-the-pool-object-it-inherits) to
 [Q-BAK-83](../spec/backup-and-restore.md#q-bak-83--a-deep-verification-without-the-key-ring-reads-an-encrypted-pool-objects-record-from-its-head).
 Q-STOR-384 ended with it: the scrub's filtered view (`scrubbed`), `Connections.Without` and the refusals of `quader backup create` and
-`restore` are gone, and with them the gaps H-1410 and H-1411. The rule every path keeps: plaintext of an encrypted connection's blob is
+`restore` are gone. The rule every path keeps: plaintext of an encrypted connection's blob is
 written only into a plain connection the reconciliation fills, or into a plain first connection of a restore; the pool keeps an encrypted
 copy as stored.
 

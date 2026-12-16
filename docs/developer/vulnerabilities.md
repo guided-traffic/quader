@@ -372,7 +372,7 @@ run with them and with no worker on the default queue, so that the jobs of the e
 
 The decisions are [Q-VULN-30 to Q-VULN-34](../spec/vulnerability-scanning.md#q-vuln-30--a-full-sync-validates-before-it-writes-in-two-passes) and
 [Q-VULN-61 to Q-VULN-63](../spec/vulnerability-scanning.md#q-vuln-61--a-withdrawn-record-never-leads-an-alias-group-and-a-change-of-a-groups-kind-is-an-audit-event), the gaps
-[H-478, H-479, H-495 and H-496](../security/vulnerability-scanning.md#what-this-does-not-cover) (H-477 is closed by Q-VULN-62), the operator's page is [the manual](../manual/security/vulnerability-sources.md).
+[H-478, H-479, H-495 and H-496](../security/vulnerability-scanning.md#what-this-does-not-cover), the operator's page is [the manual](../manual/security/vulnerability-sources.md).
 
 How a run is built, in the order the code runs it:
 

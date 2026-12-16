@@ -492,8 +492,8 @@ issuance API with the project's view (R-CI-020, Q-CI-26), the two retention task
 [Q-CI-38](../spec/ci-federation.md#q-ci-38--the-revocation-reason-of-a-ci-tokens-row-and-the-events-of-a-revocation) (the row reason
 and the events of a revocation), [Q-CI-39](../spec/ci-federation.md#q-ci-39--a-refused-install-of-a-ci-token-answers-as-every-refused-read)
 (a refused install is a `404` under `hide_existence`), [Q-CI-40](../spec/ci-federation.md#q-ci-40--what-a-ci-publish-claims-when-several-grants-allow-it-and-what-an-added-ci-project-owner-shows)
-(a `bind_project` grant decides the claim; an added project owner's display). H-415 and H-417 of that time are closed
-([below](#issued-tokens-follow-a-narrowing)), H-416 stays on [ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
+(a `bind_project` grant decides the claim; an added project owner's display). What it left open is built
+([below](#issued-tokens-follow-a-narrowing)), but for H-416 of [ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
 
 ### Files
 
@@ -569,7 +569,7 @@ identity), [Q-CI-49](../spec/ci-federation.md#q-ci-49--what-bounds-the-cost-of-a
 [Q-CI-50](../spec/ci-federation.md#q-ci-50--an-issuer-change-that-moves-trust-resets-the-keys-or-is-refused) (key location and pin
 changes), [Q-CI-51](../spec/ci-federation.md#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer) (the scope
 answer, the prefix order, the replay margin, the issuer re-read). The gaps are H-426 and H-427 of
-[ci-federation.md](../security/ci-federation.md#what-this-does-not-cover); H-413 is corrected there.
+[ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
 
 ### What the other packages rely on
 
@@ -622,9 +622,9 @@ The owner's choice D5 (c) of 2026-11-30 closes three gaps where each arises ([R-
 
 | Gap | What holds now | Where |
 |---|---|---|
-| a group created again under a listed name (was H-417) | a mapping stores its groups by principal ID (`storedGrants`), a read shows the names of those that exist (`fillGroupNames`), an issuance record's read names its bundle's IDs (`nameGroups`), the bundle and the evaluator use the IDs | [mappings_store.go](../../internal/ci/mappings_store.go), [mappings_read.go](../../internal/ci/mappings_read.go), [authz/ci.go](../../internal/authz/ci.go) |
-| a narrowed mapping's issued tokens (was H-415) | every replacement that `widens` does not accept (the restore's `mappingNarrower`, read in reverse) runs `endGrants`: `RevokeMappingTx`, `CiMappingEndGrants` (`grant_version + 1`), the area `authz`; `ciContributes` compares the contribution's `GrantVersion` with `CiMappingsActive`'s | [mappings_write.go](../../internal/ci/mappings_write.go), [journal_replay.go](../../internal/ci/journal_replay.go) `writeMapping`, [authz/ci.go](../../internal/authz/ci.go) |
-| a policy widened after the save (was H-412) | `authz.Service` calls `ServiceOptions.CIGuard` after a create's or update's entries are written; `ci.PolicyGuard` reads the mappings the entries reach (`CiMappingsOfPolicy`), their actions (`mappingActions`) and applies `claims.WriteRuleViolation`; 409 `mappings_widened`, names only for `authz.ShowsCIMappings` (the handlers pass it to a holder of `ci:read`) or the policy's own project | [policy_guard.go](../../internal/ci/policy_guard.go), [authz/store.go](../../internal/authz/store.go), [authz_api.go](../../internal/api/v1/authz_api.go) `policyWriteOpts` |
+| a group created again under a listed name | a mapping stores its groups by principal ID (`storedGrants`), a read shows the names of those that exist (`fillGroupNames`), an issuance record's read names its bundle's IDs (`nameGroups`), the bundle and the evaluator use the IDs | [mappings_store.go](../../internal/ci/mappings_store.go), [mappings_read.go](../../internal/ci/mappings_read.go), [authz/ci.go](../../internal/authz/ci.go) |
+| a narrowed mapping's issued tokens | every replacement that `widens` does not accept (the restore's `mappingNarrower`, read in reverse) runs `endGrants`: `RevokeMappingTx`, `CiMappingEndGrants` (`grant_version + 1`), the area `authz`; `ciContributes` compares the contribution's `GrantVersion` with `CiMappingsActive`'s | [mappings_write.go](../../internal/ci/mappings_write.go), [journal_replay.go](../../internal/ci/journal_replay.go) `writeMapping`, [authz/ci.go](../../internal/authz/ci.go) |
+| a policy widened after the save | `authz.Service` calls `ServiceOptions.CIGuard` after a create's or update's entries are written; `ci.PolicyGuard` reads the mappings the entries reach (`CiMappingsOfPolicy`), their actions (`mappingActions`) and applies `claims.WriteRuleViolation`; 409 `mappings_widened`, names only for `authz.ShowsCIMappings` (the handlers pass it to a holder of `ci:read`) or the policy's own project | [policy_guard.go](../../internal/ci/policy_guard.go), [authz/store.go](../../internal/authz/store.go), [authz_api.go](../../internal/api/v1/authz_api.go) `policyWriteOpts` |
 
 The mapping save and the issuer's pin check lock the principal rows of the mapping and its groups (`CiPrincipalsLock`) before they read
 the actions; a policy write's entries take the same rows' key-share lock through their foreign key, so the two serialise. Migration

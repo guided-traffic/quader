@@ -100,7 +100,7 @@ The order:
 
 What the build changed in the design: a package answer ends together with the shape answer it was obtained with, so its renewal is the check
 of step 4 more often than the conditional request R-BAS-084 named, and the check consulted no limit
-([Q-BAS-270](../spec/bastion.md#q-bas-270--a-package-answer-that-ended-with-its-shape-answer-is-renewed-by-the-check), H-1381 widened;
+([Q-BAS-270](../spec/bastion.md#q-bas-270--a-package-answer-that-ended-with-its-shape-answer-is-renewed-by-the-check);
 since [Q-BAS-554](../spec/bastion.md#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject) it consults the block and the
 request figures).
 

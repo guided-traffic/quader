@@ -119,7 +119,7 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
 - **Files**: `internal/bastionmain/registrations.go`, `feed.go`, `downloads.go`; `internal/api/v1/bastion_registrations_api.go`,
   `bastion_handshake_api.go`, `bastion_check_api.go`, `limits_api.go`, `usage_api.go`; `internal/limits`.
 - **Tests**: unit about 1.5 s; integration area `bastionreg` about 3 s; area `limits` about 4 s.
-- **Identifiers**: Q-BAS-323 to Q-BAS-325, Q-LIM-300 to Q-LIM-304, H-2282 to H-2284.
+- **Identifiers**: Q-BAS-323 to Q-BAS-325, Q-LIM-300 to Q-LIM-304, H-2282 and H-2283.
 - *Built on 2026-11-26.* Migration 00147 ([database.md](database.md)): the registration's `gui`, `docs`, `limits_*` members with a new
   registration's values, the revision triggers on the registration, on a rule of its place and on a profile such a rule names, the place
   kind `bastion` with `bastion_id`, the profiles `bastion-anonymous` and `bastion-signed-in` (the measurement's proposal with the anonymous
@@ -158,8 +158,8 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
     the handshake read a registration's stored `switches` (`App.bastionSwitches`; `app.Options.BastionSwitches` overrides `gui` and
     `docs` in tests only). [shapes.sh](../../hack/bastion-measure/shapes.sh) sets the anonymous flood figure through the registration's
     `PATCH`, since the chart no longer has it.
-  - Decisions Q-BAS-440 to Q-BAS-444, Q-LIM-310 to Q-LIM-314; gap H-2355 of [security/bastion.md](../security/bastion.md) (H-2354
-    closed by Q-BAS-552); H-2283 narrowed (Q-BAS-443). Tests: unit 0.4 s in `internal/bastionmain`, milliseconds in `internal/limits`, 0.1 s in
+  - Decisions Q-BAS-440 to Q-BAS-444, Q-LIM-310 to Q-LIM-314; gap H-2355 of [security/bastion.md](../security/bastion.md); Q-BAS-552
+    (the usage in batches); H-2283 narrowed (Q-BAS-443). Tests: unit 0.4 s in `internal/bastionmain`, milliseconds in `internal/limits`, 0.1 s in
     `internal/api/v1` and `internal/api/bastionmark`; integration `bastionreg` (two cases, about 3 s and under a second) and `limits` (one
     case, about 4 s with the stack), rows only.
 
@@ -187,10 +187,10 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   lost `config.bastion.limits`, `failed_auth`, `blocking` and `main.max_concurrent`, `anonymous_share`, `queue_timeout` (no alias),
   `_validate.tpl`'s edge check, and gained `edgeLimit.exemptCIDRs` and the chart-managed `bastion.edge_limit`, which every handshake reports
   (Q-BAS-447). The defaults (Q-BAS-448): ceiling 100 a second, burst 2,000, 36,000 an hour; slots 64, 0.25 and a wait of 5 s; the reasoning
-  with what each client's cold command gets is in R-BAS-094 and R-BAS-096. Decisions Q-BAS-445 to Q-BAS-449, gaps H-2356 and H-2357.
+  with what each client's cold command gets is in R-BAS-094 and R-BAS-096. Decisions Q-BAS-445 to Q-BAS-449, gap H-2356.
 - *What E9a left:* the status of the reporting batch (`ReplicaStatus`, which the wire's text gave to "E8 and E9a"): no package sends it yet;
   E12's live state needs it, and E9b's flush is where it is cheapest to add (E8's intake takes it). Since E8 a registration's configuration
-  holds the ceiling and the 5 s wait (H-2357 closed), and a change reaches a Bastion through the feed's `settings` entry; the integration
+  holds the ceiling and the 5 s wait, and a change reaches a Bastion through the feed's `settings` entry; the integration
   case still takes the 5 s handshake of the harness. `mode`, `preset` and `place` are read by nothing yet (E9b); `throughput` since E10.
 
 ### E9b · Budgets on what the Bastion serves
@@ -204,7 +204,7 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
 - **Files**: `internal/bastion/engine/serve.go`, `request.go`, `readflow.go`; `internal/bastion/shared/` (byte windows and leases); a new
   `internal/bastion/usage/`.
 - **Tests**: unit about 2 s; integration area `bastionshared` about 2 s; area `bastion` about 5 s.
-- **Identifiers**: Q-BAS-328 to Q-BAS-330, Q-LIM-305 to Q-LIM-309, H-2286 to H-2288.
+- **Identifiers**: Q-BAS-328 to Q-BAS-330, Q-LIM-305 to Q-LIM-309, H-2286 and H-2287.
 - *Built on 2026-11-26.* The package [internal/bastion/budget](../../internal/bastion/budget/budget.go): `SubjectOf` (the answer's key and
   rule, else the users' kind rule under the principal, Q-BAS-470; an anonymous caller by its address prefix and the place's address or kind
   rule, `settings.Place.Anonymous`), `Charge` with `Request` (a block, the request rate per rule, the hour), `Upstream`, `Transfer` (the hour
@@ -224,8 +224,8 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   reason of the closed list (`refusals`, `failed_auth`, `refused_requests`), and per figure whose it is (Q-BAS-474). No interface change:
   the codes of R-LIM-020 are the budget package's, the wire's members were E7's. Metrics `quader_bastion_limits_mode`,
   `quader_bastion_budget_events_total{figure,mode}`, `quader_bastion_refused_total{reason="budget"}`, `quader_bastion_blocks_total` with
-  `failed_auth` and `refused_requests`. Decisions Q-BAS-470 to Q-BAS-474; gaps H-2368 (closed on 2026-12-03 by
-  [Q-BAS-550](../spec/bastion.md#q-bas-550--a-bastions-lease-counts-against-the-counters-of-the-current-and-the-previous-hour)) and H-2369 of
+  `failed_auth` and `refused_requests`. Decisions Q-BAS-470 to Q-BAS-474 and
+  [Q-BAS-550](../spec/bastion.md#q-bas-550--a-bastions-lease-counts-against-the-counters-of-the-current-and-the-previous-hour); gap H-2369 of
   [security/usage-and-limits.md](../security/usage-and-limits.md#h-2369--a-bastion-charges-a-caller-it-does-not-know-yet-only-after-the-main-installations-answer).
   Tests: `internal/bastion/budget` (eight cases, 0.3 s), `internal/bastion/usage` (two, milliseconds), `internal/bastion/engine` (three,
   0.05 s), `internal/bastion/downloads` (two, 2 s with the race detector, most of it the flush loop), `internal/bastion/server` (one,
@@ -351,8 +351,8 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   `Recognition.FromEgress` and `RecognizeOptions.Egress`; `bastionForwarded` over the request's own registration
   (`Resolver.AlsoTrusting`); the check's `clientAddress` only from the networks; the member `egress` of the API; the card's section
   `<quader-bastion-egress>` (R-UI-243, which E12 moves into **Details**); `bastions.trusted_proxies` removed, the e2e registrations set
-  the pod range. Decisions Q-BAS-430 to Q-BAS-433, Q-UI-1483 and Q-UI-1484 (taken from E12's range); gaps H-2291 (narrowed), H-2348 (closed since: a removal is journaled, `egress_journal.go`) and
-  H-2349.
+  the pod range. Decisions Q-BAS-430 to Q-BAS-433, Q-UI-1483 and Q-UI-1484 (taken from E12's range); gaps H-2291 (narrowed) and H-2349;
+  a removal is journaled (`egress_journal.go`).
 
 ### E14a · Anonymous requests answered without the main installation
 
@@ -426,7 +426,7 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   (Q-BAS-388); a scan or blob token keeps `s` readable and the verifier reads version 1 until its tokens expire (Q-BAS-389); the
   replays' scan of `test/integration/bastion` decodes every registry token a Bastion relays. Tests:
   `TestR_BAS_115_ARegistryTokenReadsOnlyItsAnonymityExpiryAndGrant` (unit, milliseconds) and the scan (about 0 s more). The identifiers
-  of the joint package are W-35's (R-BAS-114, R-BAS-115, Q-BAS-385 to Q-BAS-389, H-2322, H-2323, ADR-304); H-2297 is updated.
+  of the joint package are W-35's (R-BAS-114, R-BAS-115, Q-BAS-385 to Q-BAS-389, H-2323, ADR-304); H-2297 is updated.
 
 ### E18 · A HEAD of a document answered from what the Bastion keeps
 
@@ -439,8 +439,8 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   sequence from two addresses in `TestR_BAS_021_R_BAS_094_AnAnonymousPullAndAnAnonymousDocumentSpareTheMainInstallation` (area `bastion`,
   about 0.15 s more, one more tag of the same manifest). What it costs and what was measured:
   [developer/bastion.md](bastion.md#a-head-of-a-document-answered-from-the-cache). Decisions Q-BAS-475 to Q-BAS-478 of
-  [spec/bastion.md](../spec/bastion.md#q-bas-475--a-head-of-a-document-is-answered-from-what-the-bastion-keeps); gap H-2374, closed on
-  2026-12-03 by [Q-BAS-549](../spec/bastion.md#q-bas-549--the-get-of-a-head-is-paid-from-the-callers-uncached-bytes).
+  [spec/bastion.md](../spec/bastion.md#q-bas-475--a-head-of-a-document-is-answered-from-what-the-bastion-keeps) and
+  [Q-BAS-549](../spec/bastion.md#q-bas-549--the-get-of-a-head-is-paid-from-the-callers-uncached-bytes).
 
 ### E19 · Interface version 9: a fill for a HEAD is no download, and a replica says whether its cache is shared
 

@@ -115,7 +115,7 @@ Built since (the Bastion, Ansible Galaxy, malware scanning, signatures, download
 
 Not built yet (see the [roadmap](../coverage/roadmap.md)): of vulnerability scanning's P1 parts the exploit-probability enrichment
 (R-VULN-030); what the statuses of [ha-and-helm.md](../spec/ha-and-helm.md)
-and [remote-curation.md](../spec/remote-curation.md) name; remote and virtual repositories for the generic format; the UI screens of
+and [remote-curation.md](../spec/remote-curation.md) name; the UI screens of
 trash, builds and webhooks; the exposure adapter of OCI, Debian and Ansible Galaxy (an endpoint with exposure rules serves none of their
 repositories); for OCI mirroring of referrers other than an image's signatures and attestations; for Debian uploads of source
-packages, snapshots of a suite, and a trigger of a virtual repository's build on a change of claims (H-725).
+packages and snapshots of a suite.
