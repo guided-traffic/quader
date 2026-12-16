@@ -302,6 +302,7 @@ quader/
 │   ├── actions/install-buildx/ # the pinned Docker Buildx, verified and cached under .bin (Q-ARCH-355)
 │   └── actions/select-leg/     # decides whether a leg of the nightly runs: the sets of a dispatch, a recent full run on the schedule
 ├── hack/                     # verify-release-tooling.mjs: the release notes of .releaserc.json rendered
+│                             # pins/: fill-checksums.mjs, Renovate's post-upgrade task for a moved client pin's checksum
 │                             # w99-movedecl/: moves Go declarations between packages and rewrites every use (bastion.md)
 ├── test/coverage/            # report.sh: merges the unit and integration profiles into the badge
 └── docs/                     # README.md, decisions.md, developer/, spec/, security/, coverage/, features/, manual/, images/ (the README's banner, make readme-banner)

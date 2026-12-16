@@ -370,7 +370,7 @@
       "automerge": false
     },
     {
-      "description": "Maven and the two Maven plugins of the Maven e2e set's client image (MAVEN_VERSION, E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION and _DEPENDENCY_PLUGIN_VERSION in tools/versions.env, R-MVN-026), read in Maven's version order, move with Gradle (the rule below) in one pull request that waits for review: a new Maven or Gradle needs the publisher's checksum (MAVEN_SHA512, GRADLE_SHA256) in the same pull request, which the image build checks the archive against; the commands that read it are in versions.env above the pins",
+      "description": "Maven and the two Maven plugins of the Maven e2e set's client image (MAVEN_VERSION, E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION and _DEPENDENCY_PLUGIN_VERSION in tools/versions.env, R-MVN-026), read in Maven's version order, move with Gradle (the rule below) in one pull request that waits for review: the post-upgrade task hack/pins/fill-checksums.mjs writes the publisher's checksum of a new Maven or Gradle (MAVEN_SHA512, GRADLE_SHA256) into the same pull request, which the image build checks the archive against (the command is allowed by RENOVATE_ALLOWED_COMMANDS of .github/workflows/renovate.yml)",
       "matchFileNames": [
         "tools/versions.env"
       ],
@@ -382,13 +382,22 @@
         "org.apache.maven.plugins:maven-deploy-plugin",
         "org.apache.maven.plugins:maven-dependency-plugin"
       ],
+      "postUpgradeTasks": {
+        "commands": [
+          "node hack/pins/fill-checksums.mjs"
+        ],
+        "fileFilters": [
+          "tools/versions.env"
+        ],
+        "executionMode": "branch"
+      },
       "versioning": "maven",
       "groupName": "Maven clients",
       "groupSlug": "maven-clients",
       "automerge": false
     },
     {
-      "description": "Gradle of the Maven e2e set's client image (GRADLE_VERSION in tools/versions.env, R-MVN-019), read in Gradle's version order, in the pull request of the Maven clients (the rule above)",
+      "description": "Gradle of the Maven e2e set's client image (GRADLE_VERSION in tools/versions.env, R-MVN-019), read in Gradle's version order, in the pull request of the Maven clients (the rule above), whose post-upgrade task fills GRADLE_SHA256",
       "matchFileNames": [
         "tools/versions.env"
       ],
@@ -398,6 +407,15 @@
       "matchDepNames": [
         "gradle"
       ],
+      "postUpgradeTasks": {
+        "commands": [
+          "node hack/pins/fill-checksums.mjs"
+        ],
+        "fileFilters": [
+          "tools/versions.env"
+        ],
+        "executionMode": "branch"
+      },
       "versioning": "gradle",
       "groupName": "Maven clients",
       "groupSlug": "maven-clients",

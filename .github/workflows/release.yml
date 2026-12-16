@@ -162,6 +162,9 @@ jobs:
       - name: make versions-check
         run: make versions-check
 
+      - name: Unit tests of the pin scripts
+        run: make pins-test
+
   lint:
     name: Code Linting
     runs-on: self-hosted

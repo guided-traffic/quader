@@ -534,6 +534,12 @@ $(OASDIFF_BIN):
 compat-check: $(OASDIFF_BIN) ## R-ARCH-025 (OpenAPI breaking changes), R-ARCH-026 (migrations only added since the latest v0.* release; no migration of main changed) (CI: compat; needs the tags and the history)
 	QUADER_OASDIFF=$(abspath $(OASDIFF_BIN)) go test -tags compat -count=1 -v ./test/compat/...
 
+# The unit tests of hack/pins/fill-checksums.mjs, the post-upgrade task of Renovate that fills a moved client pin's checksum: no
+# network, under a second; the job versions runs them beside versions-check.
+.PHONY: pins-test
+pins-test: ## Unit tests of the pin scripts under hack/pins (node --test, no network)
+	node --test hack/pins/fill-checksums.test.mjs
+
 # One version per tool (E0.2): every pin of a tool that is installed on PATH is compared with the
 # pin, so a copy of another version can never be the one a check ran with.
 .PHONY: versions-check

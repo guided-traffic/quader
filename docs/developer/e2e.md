@@ -5171,9 +5171,10 @@ the token from the environment. The token lives in a file of the home; no comman
 | `E2E_MAVENCLIENTS_DEPLOY_PLUGIN_VERSION`, `E2E_MAVENCLIENTS_DEPENDENCY_PLUGIN_VERSION` | maven-deploy-plugin 3.2.0 and maven-dependency-plugin 3.11.0, the two goals the cases run by their full coordinates |
 
 The newest releases on 2026-12-13, each checksum compared with its publisher's. Renovate moves the versions as Maven and Gradle versions in
-one pull request that waits for review (group "Maven clients" of `renovate.json`) and the base by its digest; it cannot compute a checksum,
-so the reviewer writes the two with the commands in the header of [versions.env](../../tools/versions.env)'s block, and the build fails on a
-stale one. `make versions-check` runs [check-pins.mjs](../../test/e2e/mavenclients/check-pins.mjs) (the forms of the pins, the Renovate
+one pull request that waits for review (group "Maven clients" of `renovate.json`) and the base by its digest. Its post-upgrade task
+[fill-checksums.mjs](../../hack/pins/fill-checksums.mjs) writes the publisher's checksum of each moved version into the same pull request
+(allowed by `RENOVATE_ALLOWED_COMMANDS` of [renovate.yml](../../.github/workflows/renovate.yml); `make pins-test` runs its unit tests); a hand
+edit of a version runs the same command, and the image build fails on a stale checksum. `make versions-check` runs [check-pins.mjs](../../test/e2e/mavenclients/check-pins.mjs) (the forms of the pins, the Renovate
 comment above each version, each checksum below its version, the build arguments without a default), and `TestR_MVN_026_MavenClients`
 compares each client's version with its pin.
 
