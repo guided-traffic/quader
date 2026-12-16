@@ -1175,9 +1175,10 @@ Acceptance criteria:
 - **Built** (FC-24, the archive): the rewritten archive URL names the member that answered the download (`qdr_member`), and the archive
   is that member's own handler's answer, never another member's cache
   ([Q-TF-87](#q-tf-87--a-virtual-repositorys-archive-address-names-the-member-whose-download-answer-named-it)); an address without an
-  admitted member answers 404. Tested by `TestR_TF_020_TheArchiveAddressNamesTheMemberThatAnswered` (unit) and the subtest
+  admitted member answers 404. Tested by `TestR_TF_020_TheArchiveAddressNamesTheMemberThatAnswered` (unit), the subtest
   `answeringMember` of [modules_test.go](../../../test/integration/terraformvirtual/modules_test.go) (integration: two remote members of
-  the stub, the later one holding the archive; the first one fetches and serves it).
+  the stub, the later one holding the archive; the first one fetches and serves it) and `TestTerraformVirtualModules` of the e2e set
+  `terraform` (Terraform and OpenTofu install through a virtual repository, so they keep the query).
 - **Built** (TF-8, the mirror): [virtual_mirror.go](../../../internal/formats/terraform/virtual_mirror.go) over
   `formats.EndpointFacts.HostRoot` (ADR-355); a remote member answers by its own handlers, which answer only for its upstream's host.
 - **Built** (TF-8, the publish): [shadow.go](../../../internal/formats/terraform/shadow.go) asks `Resolver.ShadowCheck` before a first

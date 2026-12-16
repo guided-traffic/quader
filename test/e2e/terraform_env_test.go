@@ -64,8 +64,14 @@ func tfFx(t *testing.T) *tfFixture {
 // left is deleted first; its deletion is a job, and a create while it runs answers 409, which is waited out.
 func (fx *tfFixture) repo(t *testing.T, key string) {
 	t.Helper()
+	fx.create(t, map[string]any{"key": key, "class": "local", "format": "terraform"})
+}
+
+// create makes a repository of the set from its creation body, as repo makes a local one.
+func (fx *tfFixture) create(t *testing.T, body map[string]any) {
+	t.Helper()
+	key, _ := body["key"].(string)
 	deleteRepository(t, fx.adm, key)
-	body := map[string]any{"key": key, "class": "local", "format": "terraform"}
 	var r reply
 	waitFor(t, "the repository "+key+" to be created", time.Minute, time.Second, func() bool {
 		r = fx.adm.do(http.MethodPost, reposRoute, body)

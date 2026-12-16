@@ -123,10 +123,101 @@ func TestR_DEB_020_ARemoteThatIsAMirrorNeedsKeys(t *testing.T) {
 		"key": "mirror-nokeys", "class": "remote", "format": "deb",
 		"remote": map[string]any{"url": e.srv.URL + "/debian/", "mode": "mirror"},
 	})
-	// The mirror mode of the Debian format is the mirror work package's: until it lands the mode is refused as not applicable, and
-	// never accepted without keys.
-	if st == http.StatusCreated {
-		t.Fatalf("a mirror without keys was created: %s", raw)
+	// A mirror hands its upstream's content on and needs keys to verify it; it names its suites as well.
+	if st != http.StatusUnprocessableEntity || !strings.Contains(string(raw), "deb_upstream_keys_required") {
+		t.Fatalf("a mirror without keys: %d %s, want 422 deb_upstream_keys_required", st, raw)
+	}
+}
+
+// TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember: `deb.upstreamKeys: null`, sent on the role api
+// as the settings' Remove the keys sends it (Q-UI-2097), takes the keys out of a pull-through remote: the document lists none and carries
+// the warning deb_upstream_unverified, the release the key verified is no longer recorded as verified by it, the removal of its
+// fingerprint is journaled, and the stored release is served for the client's own keyring to verify. A mirror and a remote a Debian
+// virtual repository merges answer 422 at /deb/upstreamKeys and keep their keys. In process, one release document of the stub, about
+// 1 s past the stack.
+func TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember(t *testing.T) {
+	e := newEnv(t)
+	api := e.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
+	patchNull := func(key string) (int, map[string]any, []byte) {
+		t.Helper()
+		a := e.st.Do(api, http.MethodPatch, reposPath+"/"+key, e.admin, map[string]any{"deb": map[string]any{"upstreamKeys": nil}},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+		var doc map[string]any
+		_ = json.Unmarshal(a.Body, &doc) //nolint:errcheck // an answer that is no object leaves the map empty
+		return a.Status, doc, a.Body
+	}
+	keyList := func(key string) []any {
+		t.Helper()
+		st, doc, raw := e.api(http.MethodGet, reposPath+"/"+key, nil)
+		if st != http.StatusOK {
+			t.Fatalf("GET %s: %d %s", key, st, raw)
+		}
+		deb, _ := doc["deb"].(map[string]any)
+		list, _ := deb["upstreamKeyList"].([]any)
+		return list
+	}
+
+	e.createRemote("kn-pull", e.keyA, 300)
+	if a := e.get("kn-pull", suitePath+"InRelease"); a.Status != http.StatusOK {
+		t.Fatalf("the release through the remote: %d %s", a.Status, a.Body)
+	}
+	fp := e.fingerprint("a")
+	if v := e.verifiedBy("kn-pull"); v != fp {
+		t.Fatalf("the release is verified by %q, want the key a", v)
+	}
+	st, doc, raw := patchNull("kn-pull")
+	if st != http.StatusOK {
+		t.Fatalf("the removal of the keys: %d %s", st, raw)
+	}
+	if deb, _ := doc["deb"].(map[string]any); deb["upstreamKeys"] != nil || deb["upstreamKeyList"] != nil {
+		t.Errorf("the answer still holds keys: %v", deb)
+	}
+	if !strings.Contains(string(raw), "deb_upstream_unverified") {
+		t.Errorf("the answer carries no warning deb_upstream_unverified: %s", raw)
+	}
+	if list := keyList("kn-pull"); len(list) != 0 {
+		t.Errorf("the stored document lists keys after the removal: %v", list)
+	}
+	if v := e.verifiedBy("kn-pull"); v != "" {
+		t.Errorf("the release is still recorded as verified by %s", v)
+	}
+	n := 0
+	for _, j := range e.st.Journal(t, "repository.narrowed") {
+		if s := string(j.Raw); strings.Contains(s, "debUpstreamKeysRemoved") && strings.Contains(s, fp) {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("journal entries of the removal = %d, want 1", n)
+	}
+	if a := e.get("kn-pull", suitePath+"InRelease"); a.Status != http.StatusOK {
+		t.Errorf("the release of a remote without keys: %d %s, want it served for the client to verify", a.Status, a.Body)
+	}
+
+	// A mirror, and a remote a Debian virtual repository merges, keep their keys.
+	if st, _, raw := e.api(http.MethodPost, reposPath, map[string]any{
+		"key": "kn-mirror", "class": "remote", "format": "deb",
+		"remote": map[string]any{"url": e.srv.URL + "/debian/", "mode": "mirror"},
+		"deb":    map[string]any{"upstreamKeys": e.keyA, "mirror": map[string]any{"suites": []string{"stable"}}},
+	}); st != http.StatusCreated {
+		t.Fatalf("create the mirror: %d %s", st, raw)
+	}
+	e.createRemote("kn-member", e.keyA, 300)
+	if st, _, raw := e.api(http.MethodPost, reposPath, map[string]any{
+		"key": "kn-virtual", "class": "virtual", "format": "deb",
+		"deb":     map[string]any{"suites": []string{"stable"}, "components": []string{"main"}, "architectures": []string{"amd64"}},
+		"virtual": map[string]any{"members": []string{"kn-member"}},
+	}); st != http.StatusCreated {
+		t.Fatalf("create the virtual repository: %d %s", st, raw)
+	}
+	for key, code := range map[string]string{"kn-mirror": "deb_upstream_keys_required", "kn-member": "deb_member_unverified"} {
+		st, _, raw := patchNull(key)
+		if st != http.StatusUnprocessableEntity || !strings.Contains(string(raw), code) || !strings.Contains(string(raw), "/deb/upstreamKeys") {
+			t.Errorf("the removal of %s's keys: %d %s, want 422 %s at /deb/upstreamKeys", key, st, raw, code)
+		}
+		if list := keyList(key); len(list) != 1 {
+			t.Errorf("%s lists %d keys after the refused removal, want the key a", key, len(list))
+		}
 	}
 }
 

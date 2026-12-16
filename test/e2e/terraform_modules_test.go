@@ -11,6 +11,7 @@ package e2e
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -37,6 +38,14 @@ func tfSource(m tfModule) string {
 	return "mkdir network && printf %s " + shellQuoteWord(fmt.Sprintf("output \"marker\" {\n  value = %q\n}\n", m.marker)) + " >network/main.tf\n"
 }
 
+// tfPublishExample is the upload path the publish snippet names as its example, which a script replaces by the module it publishes.
+const tfPublishExample = "upload/modules/acme/network/aws/1.2.0"
+
+// tfPublishScript is the publish snippet of a repository with its example replaced by the module m, after the source directory it packs.
+func tfPublishScript(publish string, m tfModule) string {
+	return "set -e\n" + tfSource(m) + strings.Replace(publish, tfPublishExample, "upload/modules/"+m.published+"/"+tfModuleVersion, 1)
+}
+
 // tfMainTF is the configuration a client installs: the module call of the install snippet and the call of the escaping module, written
 // the way the snippet writes one.
 func tfMainTF(moduleSnippet string) string {
@@ -56,13 +65,11 @@ func TestTerraformModules(t *testing.T) {
 	t.Run("R-TF-012 the publish snippet uploads a module with curl", func(t *testing.T) {
 		snippets := fx.setupSnippets(t, tfRepo, tfTerraform.cli, tfModules[0].published, tfModuleVersion)
 		publish := snippets["terraform.publish.module"]
-		const example = "upload/modules/acme/network/aws/1.2.0"
-		if !strings.Contains(publish, example) {
-			t.Fatalf("the publish snippet does not name the example %s:\n%s", example, publish)
+		if !strings.Contains(publish, tfPublishExample) {
+			t.Fatalf("the publish snippet does not name the example %s:\n%s", tfPublishExample, publish)
 		}
 		for _, m := range tfModules {
-			script := "set -e\n" + tfSource(m) + strings.Replace(publish, example, "upload/modules/"+m.published+"/"+tfModuleVersion, 1)
-			fx.must(t, tfTerraform, script)
+			fx.must(t, tfTerraform, tfPublishScript(publish, m))
 		}
 	})
 	if t.Failed() {
@@ -104,4 +111,46 @@ func TestTerraformModules(t *testing.T) {
 		})
 	}
 	t.Logf("terraform: the module cases took %s beyond the fixture of the set", time.Since(start).Round(100*time.Millisecond))
+}
+
+// tfMemberRepo is the local member of the virtual repository of TestTerraformVirtualModules; the publisher's glob "terraform*" names it.
+const tfMemberRepo = "terraform-member"
+
+// TestTerraformVirtualModules: acme/network/aws is published into a local repository that is the one member of a virtual repository made as
+// e2e/terraform, the repository the bound host names. The virtual repository's download answer names its archive address with the member
+// that answered, in the query parameter qdr_member before the grant's (Q-TF-87); an address without it answers 404 (the integration area
+// terraformvirtual), so an install that succeeds shows the client kept the query. The newest Terraform and the newest OpenTofu each install
+// the module through the virtual repository in one `init`.
+//
+// e2e, set terraform: one upload of about 200 bytes and two `init` of one module; a few seconds per client beyond the fixture.
+func TestTerraformVirtualModules(t *testing.T) {
+	fx := tfFx(t)
+	fx.repo(t, tfMemberRepo)
+	m := tfModules[0]
+	publish := fx.setupSnippets(t, tfMemberRepo, tfTerraform.cli, m.published, tfModuleVersion)["terraform.publish.module"]
+	if !strings.Contains(publish, tfPublishExample) {
+		t.Fatalf("the publish snippet of %s does not name the example %s:\n%s", tfMemberRepo, tfPublishExample, publish)
+	}
+	fx.must(t, tfTerraform, tfPublishScript(publish, m))
+	fx.create(t, map[string]any{"key": tfRepo, "class": "virtual", "format": "terraform", "virtual": map[string]any{"members": []string{tfMemberRepo}}})
+	start := time.Now()
+
+	d := fx.adm.get(tfRepoPath(tfRepo)+"/v1/modules/"+m.asked+"/"+tfModuleVersion+"/download").want(t, "the virtual repository's download answer", 204)
+	loc, err := url.Parse(d.Header.Get("X-Terraform-Get"))
+	if err != nil || loc.Query().Get("qdr_member") != repoRef(tfMemberRepo) {
+		t.Fatalf("the virtual repository's archive address %q names no member %s (Q-TF-87)", tfPlain(d.Header.Get("X-Terraform-Get")), repoRef(tfMemberRepo))
+	}
+
+	mainTF := fmt.Sprintf("module %q {\n  source  = %q\n  version = %q\n}\n", m.call, tfBoundHost+"/"+m.asked, tfModuleVersion)
+	for _, img := range []tfImage{tfTerraform, tfTofu} {
+		t.Run("R-TF-020 "+img.name+" installs a module through the virtual repository, its archive's query kept", func(t *testing.T) {
+			script := "set -e\nexport TF_TOKEN_tf__registry_quader_localhost=\"$QUADER_TOKEN\"\n" +
+				"printf %s " + shellQuoteWord(mainTF) + " >main.tf\n" +
+				img.cli + " init -input=false -no-color\ncat .terraform/modules/" + m.call + "/main.tf\n"
+			if out := tfPlain(fx.must(t, img, script)); !strings.Contains(out, m.marker) {
+				t.Errorf("%s did not install %s through the virtual repository:\n%s", img.name, m.asked, tailLines(out, 30))
+			}
+		})
+	}
+	t.Logf("terraform: the virtual module cases took %s beyond the fixture of the set", time.Since(start).Round(100*time.Millisecond))
 }

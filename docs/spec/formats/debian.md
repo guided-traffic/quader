@@ -1069,7 +1069,10 @@ Acceptance criteria:
   502 and nothing is stored; with the stub signing with A and an unknown key C and `upstreamKeys` [A] it succeeds; with the stub
   signing with SHA-1 only it answers 502.
 - Creating a mirror without `upstreamKeys` answers 422 `deb_upstream_keys_required`; adding a remote without keys as a member of
-  `apt` answers 422 `deb_member_unverified`.
+  `apt` answers 422 `deb_member_unverified`. `deb.upstreamKeys: null` on the role `api` leaves a pull-through remote without keys, with
+  the warning `deb_upstream_unverified`, its release no longer verified by the removed key and the removal journaled; on a mirror and on a
+  virtual repository's member it answers the same two 422s at `/deb/upstreamKeys` and the keys stay
+  (`TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember`, integration `debremote`).
 - The stub signs with an expired key D left in `upstreamKeys` [A, D], with a backdated signature time: the release answers 502.
   Removing A from [A, B] while the stored release was verified by A and is also signed by B: the job re-verifies it from the stored
   bytes with B and the stub records no request; when it is signed by A alone, it stays unverified, the next request revalidates
