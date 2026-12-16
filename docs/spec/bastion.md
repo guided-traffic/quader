@@ -6754,9 +6754,10 @@ installation recognize by its form until then, without a change of the wire.
 `Quader-Bastion-Catalogue-Kept: true|false` (`iface.EdgeLimit`, `ParseEdgeLimit`, `ParseCatalogueKept`). Both are optional: a replica that
 does not know the value sends none ([Q-BAS-354](#q-bas-354--the-contact-headers-are-optional-and-recorded-in-the-contacts-event-until-e8)).
 
-**The registry token's readers** (Q-BAS-339): `iface.RegistryTokenAnonymous`, `RegistryTokenExpiry` and `RegistryTokenGrant` read payload
-versions 1 and 2; E17 then issues version 2. Version 2 is `2:<opaque key id>:<readable claims>:<sealed claims>`: the readable claims are one
-JSON object, followed by `:` and at least one byte of the sealed part, which a Bastion never reads.
+**The registry token's readers** (Q-BAS-339): `iface.RegistryTokenAnonymous`, `RegistryTokenExpiry`, `RegistryTokenGrant` and, *since
+version 27*, `RegistryTokenXet` read payload version 3 alone (*since version 25*, [formats/oci.md](formats/oci.md) Q-OCI-283):
+`3:<opaque key id>:<readable claims>:<sealed claims>`, the readable claims one JSON object, followed by `:` and at least one byte of the
+sealed part, which a Bastion never reads. Another version reads as outside the form.
 
 **W-35's catalogue** (that plan's package P5, built in the same change; its requirements are R-BAS-101 to R-BAS-103): the routes
 `PathCatalogue`, `PathCatalogueDocument`, `PathCatalogueDocuments` and `PathCataloguePublic`, the types `CatalogueChanges`,
