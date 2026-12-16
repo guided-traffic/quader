@@ -10,7 +10,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 set -a
-# shellcheck source=tools/versions.env
+# shellcheck source=SCRIPTDIR/../versions.env
 . "$here/../versions.env"
 set +a
 

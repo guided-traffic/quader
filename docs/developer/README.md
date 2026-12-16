@@ -197,6 +197,7 @@ quader/
 ├── Containerfile             # the release images: web build, cross-compiled Go builds, distroless final stage (quader), targets docs and bastion
 ├── package.json              # release tooling only (semantic-release); its lockfile is package-lock.json, web/ has its own
 ├── .releaserc.json           # semantic-release: conventional commits, releases from main
+├── .shellcheckrc             # shellcheck follows the files a script sources, where its `# shellcheck source=` directive names them
 ├── renovate.json             # Renovate: the Go, npm, GitHub Actions, Docker and tools/versions.env managers
 ├── cmd/quader/                # main.go (dispatch), serve.go, migrate.go, admin.go (dispatch), admin_login.go and admin_identity.go
 │                             # (the recovery and bootstrap commands of R-AUTH-015)

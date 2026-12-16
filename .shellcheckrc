@@ -1,0 +1,2 @@
+# shellcheck follows the files a script sources (`. "$here/../versions.env"`), where its `# shellcheck source=` directive names them.
+external-sources=true
