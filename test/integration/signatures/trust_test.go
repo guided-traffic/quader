@@ -49,6 +49,9 @@ type trustEnv struct {
 
 // at is the trustEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *trustEnv) at(t *testing.T) *trustEnv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.t = t
 	c.st = e.st.For(t)

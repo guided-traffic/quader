@@ -54,6 +54,9 @@ type tenv struct {
 
 // at is the tenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *tenv) at(t *testing.T) *tenv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.t = t
 	c.st = e.st.For(t)

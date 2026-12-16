@@ -48,6 +48,9 @@ type twin struct {
 
 // at is the twin as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (tw *twin) at(t *testing.T) *twin {
+	if tw == nil {
+		return nil
+	}
 	c := *tw
 	c.t = t
 	return &c
@@ -104,6 +107,9 @@ type twinSide struct {
 
 // at is the twinSide as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (s *twinSide) at(t *testing.T) *twinSide {
+	if s == nil {
+		return nil
+	}
 	c := *s
 	c.t = t
 	return &c

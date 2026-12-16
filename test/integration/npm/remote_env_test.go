@@ -43,6 +43,9 @@ type renv struct {
 
 // at is the renv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (r *renv) at(t *testing.T) *renv {
+	if r == nil {
+		return nil
+	}
 	c := *r
 	c.env = r.env.at(t)
 	return &c

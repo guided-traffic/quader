@@ -49,6 +49,9 @@ type ciEnv struct {
 
 // at is the ciEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *ciEnv) at(t *testing.T) *ciEnv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.env = e.env.at(t)
 	return &c

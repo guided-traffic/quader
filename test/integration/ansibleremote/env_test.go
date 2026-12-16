@@ -70,6 +70,9 @@ type aenv struct {
 
 // at is the aenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *aenv) at(t *testing.T) *aenv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.t = t
 	c.st = e.st.For(t)

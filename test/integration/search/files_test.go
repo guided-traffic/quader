@@ -46,6 +46,9 @@ type fileFixture struct {
 
 // at is the fileFixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (f *fileFixture) at(t *testing.T) *fileFixture {
+	if f == nil {
+		return nil
+	}
 	c := *f
 	c.t = t
 	c.st = f.st.For(t)

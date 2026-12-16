@@ -58,6 +58,9 @@ type webShared struct {
 
 // at is the webEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *webEnv) at(t *testing.T) *webEnv {
+	if e == nil {
+		return nil
+	}
 	return &webEnv{t: t, stack: e.stack.For(t), webShared: e.webShared}
 }
 
@@ -168,6 +171,9 @@ type webReplica struct {
 
 // at is the webReplica as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (r *webReplica) at(t *testing.T) *webReplica {
+	if r == nil {
+		return nil
+	}
 	c := *r
 	c.t = t
 	c.e = r.e.at(t)

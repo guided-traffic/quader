@@ -47,6 +47,9 @@ type exposureEnv struct {
 
 // at is the exposureEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (x *exposureEnv) at(t *testing.T) *exposureEnv {
+	if x == nil {
+		return nil
+	}
 	c := *x
 	c.t = t
 	c.st = x.st.For(t)

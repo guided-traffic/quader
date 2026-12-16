@@ -67,6 +67,9 @@ type claimsServer struct {
 
 // at is the claimsServer as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (s *claimsServer) at(t *testing.T) *claimsServer {
+	if s == nil {
+		return nil
+	}
 	c := *s
 	c.t = t
 	c.rep = s.rep.at(t)

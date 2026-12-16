@@ -55,6 +55,9 @@ type xlog struct {
 
 // at is the xenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (x *xenv) at(t *testing.T) *xenv {
+	if x == nil {
+		return nil
+	}
 	c := *x
 	c.env = x.env.at(t)
 	return &c

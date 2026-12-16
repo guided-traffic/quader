@@ -26,6 +26,9 @@ type everyJobEnv struct {
 
 // at is the everyJobEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *everyJobEnv) at(t *testing.T) *everyJobEnv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.xenv = e.xenv.at(t)
 	return &c

@@ -113,7 +113,12 @@ type rowsOf struct {
 }
 
 // at is the report as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
-func (r *report) at(t *testing.T) *report { return &report{t: t, rowsOf: r.rowsOf} }
+func (r *report) at(t *testing.T) *report {
+	if r == nil {
+		return nil
+	}
+	return &report{t: t, rowsOf: r.rowsOf}
+}
 
 // rowOf returns the row of an ID; an ID that is not in rows is a mistake of the run, found by its first run.
 func (r *report) rowOf(id string) row {

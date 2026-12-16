@@ -110,6 +110,9 @@ type commitFixture struct {
 
 // at is the commitFixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (f *commitFixture) at(t *testing.T) *commitFixture {
+	if f == nil {
+		return nil
+	}
 	c := *f
 	c.e = f.e.at(t)
 	c.r = f.r.at(t)

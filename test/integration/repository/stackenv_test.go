@@ -39,6 +39,9 @@ type stackEnv struct {
 
 // at is the stackEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *stackEnv) at(t *testing.T) *stackEnv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.t = t
 	c.stack = e.stack.For(t)

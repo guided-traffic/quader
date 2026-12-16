@@ -48,6 +48,9 @@ type apiFx struct {
 
 // at is the apiFx as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (f *apiFx) at(t *testing.T) *apiFx {
+	if f == nil {
+		return nil
+	}
 	c := *f
 	c.e = f.e.For(t)
 	c.a = f.a.For(t)

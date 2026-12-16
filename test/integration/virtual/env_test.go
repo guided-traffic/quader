@@ -223,6 +223,9 @@ type replica struct {
 
 // at is the replica as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (r *replica) at(t *testing.T) *replica {
+	if r == nil {
+		return nil
+	}
 	c := *r
 	c.t = t
 	return &c

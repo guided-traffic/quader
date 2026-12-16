@@ -36,6 +36,9 @@ type formatsFixture struct {
 
 // at is the formatsFixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (f *formatsFixture) at(t *testing.T) *formatsFixture {
+	if f == nil {
+		return nil
+	}
 	c := *f
 	c.e = f.e.at(t)
 	c.r = f.r.at(t)

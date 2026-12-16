@@ -68,6 +68,9 @@ type fenv struct {
 
 // at is the fenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *fenv) at(t *testing.T) *fenv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.t = t
 	c.st = e.st.For(t)

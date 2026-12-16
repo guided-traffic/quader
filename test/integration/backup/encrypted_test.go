@@ -50,6 +50,9 @@ type sealedInstall struct {
 
 // at is the sealedInstall as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (in *sealedInstall) at(t *testing.T) *sealedInstall {
+	if in == nil {
+		return nil
+	}
 	c := *in
 	c.install = in.install.at(t)
 	return &c

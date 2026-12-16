@@ -44,6 +44,9 @@ type provisioningEnv struct {
 
 // at is the provisioningEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *provisioningEnv) at(t *testing.T) *provisioningEnv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.xenv = e.xenv.at(t)
 	return &c

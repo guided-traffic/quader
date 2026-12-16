@@ -31,6 +31,9 @@ type wenv struct {
 
 // at is the wenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *wenv) at(t *testing.T) *wenv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.t = t
 	c.st = e.st.For(t)

@@ -64,7 +64,12 @@ type server struct {
 
 // For is the same server seen from the subtest t: a failure is reported against t and stops t's goroutine (Q-ARCH-1327). The token
 // and the count of token requests are shared.
-func (o *Client) For(t *testing.T) *Client { return &Client{t: t, server: o.server} }
+func (o *Client) For(t *testing.T) *Client {
+	if o == nil {
+		return nil
+	}
+	return &Client{t: t, server: o.server}
+}
 
 // New is an Ollama server with the key that sends every request to addr, in plain HTTP whatever the scheme of its URL: a URL on
 // https names the host a TLS terminator in front of addr would answer for (a Bastion's base URL), and Ollama signs it as it is.

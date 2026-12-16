@@ -64,6 +64,9 @@ type install struct {
 
 // at is the install as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (in *install) at(t *testing.T) *install {
+	if in == nil {
+		return nil
+	}
 	c := *in
 	c.t = t
 	return &c

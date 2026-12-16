@@ -55,6 +55,9 @@ type debRig struct {
 
 // at is the debRig as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (r *debRig) at(t *testing.T) *debRig {
+	if r == nil {
+		return nil
+	}
 	c := *r
 	c.rig = r.rig.at(t)
 	return &c

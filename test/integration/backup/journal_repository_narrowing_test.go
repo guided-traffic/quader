@@ -48,6 +48,9 @@ type narrowWorld struct {
 
 // at is the narrowWorld as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (w *narrowWorld) at(t *testing.T) *narrowWorld {
+	if w == nil {
+		return nil
+	}
 	c := *w
 	c.t = t
 	c.tw = w.tw.at(t)

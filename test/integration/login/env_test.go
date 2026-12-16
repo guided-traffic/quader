@@ -114,7 +114,12 @@ type envState struct {
 }
 
 // at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
-func (e *env) at(t *testing.T) *env { return &env{t: t, envState: e.envState} }
+func (e *env) at(t *testing.T) *env {
+	if e == nil {
+		return nil
+	}
+	return &env{t: t, envState: e.envState}
+}
 
 // newEnv creates a database quader_login_<random>, a clone of the test process's migrated template (testenv.MigratedDatabase,
 // audit retention 365 days: the audit partitions the real audit writer of e1_5_test.go inserts into), starts the fake provider and
@@ -406,6 +411,9 @@ type browser struct {
 
 // at is the browser as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (b *browser) at(t *testing.T) *browser {
+	if b == nil {
+		return nil
+	}
 	c := *b
 	c.t = t
 	c.e = b.e.at(t)

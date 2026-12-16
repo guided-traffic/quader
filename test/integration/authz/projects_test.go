@@ -45,6 +45,9 @@ type projectFixture struct {
 
 // at is the projectFixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (p *projectFixture) at(t *testing.T) *projectFixture {
+	if p == nil {
+		return nil
+	}
 	c := *p
 	c.apiFixture = p.apiFixture.at(t)
 	return &c
@@ -223,6 +226,9 @@ type projectEnv struct {
 
 // at is the projectEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (p *projectEnv) at(t *testing.T) *projectEnv {
+	if p == nil {
+		return nil
+	}
 	c := *p
 	c.env = p.env.at(t)
 	return &c

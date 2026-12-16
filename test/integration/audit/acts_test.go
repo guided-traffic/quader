@@ -43,6 +43,9 @@ type actsWorld struct {
 
 // at is the actsWorld as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (w *actsWorld) at(t *testing.T) *actsWorld {
+	if w == nil {
+		return nil
+	}
 	c := *w
 	c.t = t
 	c.st = w.st.For(t)

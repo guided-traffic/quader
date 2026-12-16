@@ -25,6 +25,9 @@ type managedEnv struct {
 
 // at is the managedEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *managedEnv) at(t *testing.T) *managedEnv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.t = t
 	c.s = e.s.For(t)

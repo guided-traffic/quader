@@ -28,6 +28,9 @@ type gateEnv struct {
 
 // at is the gateEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *gateEnv) at(t *testing.T) *gateEnv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.trustEnv = e.trustEnv.at(t)
 	return &c

@@ -92,7 +92,12 @@ type envState struct {
 }
 
 // For is the same database seen from the subtest t: its helpers report a failure against t and stop t's goroutine.
-func (e *Env) For(t *testing.T) *Env { return &Env{T: t, envState: e.envState} }
+func (e *Env) For(t *testing.T) *Env {
+	if e == nil {
+		return nil
+	}
+	return &Env{T: t, envState: e.envState}
+}
 
 // New creates a database quader_stack_<random>, a clone of the migrated template
 // (testenv.MigratedDatabase, audit retention 365 days), and drops it when the test
@@ -491,6 +496,9 @@ type Replica struct {
 
 // For is the same replica seen from the subtest t: its requests report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (r *Replica) For(t *testing.T) *Replica {
+	if r == nil {
+		return nil
+	}
 	c := *r
 	c.E = r.E.For(t)
 	return &c

@@ -56,6 +56,9 @@ type ociRig struct {
 
 // at is the ociRig as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (r *ociRig) at(t *testing.T) *ociRig {
+	if r == nil {
+		return nil
+	}
 	c := *r
 	c.rig = r.rig.at(t)
 	return &c

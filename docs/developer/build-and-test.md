@@ -243,6 +243,9 @@ t.Run("R-API-055 a replacement gets a new URL", func(t *testing.T) {
 | of another package | `For(t)`, exported | the state behind a pointer (`testenv.Stack`'s `stackState`) |
 | an area's env, fixture or replica | `at(t *testing.T)`: a copy, `t` rebound, the helpers it holds rebound | what a helper changes after the env is made (a counter, a turn, a lock, the lists a cleanup reads), behind a pointer |
 
+A view of nil is nil (`if e == nil { return nil }` opens every `For` and `at`): a helper whose field holds no stack or no source yet
+still takes the view of it.
+
 `TestSubtestHelpersReportAgainstTheSubtest` of `internal/archtest` names a call of a parent-bound helper inside a subtest. A
 goroutine that is no test's sends its request itself and hands the result back.
 

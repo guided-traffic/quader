@@ -62,6 +62,9 @@ func newEnvOn(t *testing.T, valkey bool, extra ...string) *env {
 // at is the env as the subtest t sees it: its helpers and its stack report a failure against t and stop t's goroutine, which a
 // FailNow on the parent's t from a subtest would not (it ends the subtest's goroutine and fails the parent instead).
 func (e *env) at(t *testing.T) *env {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.t, c.st = t, e.st.For(t)
 	return &c

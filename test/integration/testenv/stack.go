@@ -80,8 +80,14 @@ type Stack struct {
 }
 
 // For is the same installation seen from tb, a subtest of the stack's test: its helpers report a failure against tb and stop tb's
-// goroutine, not the parent's. Everything but the reporting test is shared; nothing is registered on tb.
-func (s *Stack) For(tb testing.TB) *Stack { return &Stack{tb: tb, stackState: s.stackState} }
+// goroutine, not the parent's. Everything but the reporting test is shared; nothing is registered on tb. A nil Stack's view is nil,
+// as every view of the suite is, so that the view of a helper whose field holds no stack is taken without a check.
+func (s *Stack) For(tb testing.TB) *Stack {
+	if s == nil {
+		return nil
+	}
+	return &Stack{tb: tb, stackState: s.stackState}
+}
 
 // stackState is what every view of a Stack shares.
 type stackState struct {

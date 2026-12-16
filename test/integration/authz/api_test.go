@@ -37,6 +37,9 @@ type apiFixture struct {
 
 // at is the apiFixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (f *apiFixture) at(t *testing.T) *apiFixture {
+	if f == nil {
+		return nil
+	}
 	c := *f
 	c.e = f.e.For(t)
 	c.a = f.a.For(t)

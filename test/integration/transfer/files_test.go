@@ -50,6 +50,9 @@ type webTransferEnv struct {
 
 // at is the webTransferEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (te *webTransferEnv) at(t *testing.T) *webTransferEnv {
+	if te == nil {
+		return nil
+	}
 	c := *te
 	c.webEnv = te.webEnv.at(t)
 	c.a = te.a.at(t)

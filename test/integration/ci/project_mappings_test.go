@@ -24,6 +24,9 @@ type projectEnv struct {
 
 // at is the projectEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (p *projectEnv) at(t *testing.T) *projectEnv {
+	if p == nil {
+		return nil
+	}
 	c := *p
 	c.env = p.env.at(t)
 	return &c

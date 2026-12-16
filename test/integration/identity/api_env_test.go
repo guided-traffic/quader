@@ -53,6 +53,9 @@ type served struct {
 
 // at is the served as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (s *served) at(t *testing.T) *served {
+	if s == nil {
+		return nil
+	}
 	c := *s
 	c.replica = s.replica.at(t)
 	return &c

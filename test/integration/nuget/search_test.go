@@ -96,6 +96,9 @@ type searchEnv struct {
 
 // at is the searchEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *searchEnv) at(t *testing.T) *searchEnv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.t = t
 	c.st = e.st.For(t)

@@ -25,6 +25,9 @@ type tierEnv struct {
 
 // at is the tierEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *tierEnv) at(t *testing.T) *tierEnv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.xenv = e.xenv.at(t)
 	return &c

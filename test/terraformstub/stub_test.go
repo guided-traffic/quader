@@ -27,6 +27,9 @@ type harness struct {
 
 // at is the harness as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (h *harness) at(t *testing.T) *harness {
+	if h == nil {
+		return nil
+	}
 	c := *h
 	c.t = t
 	return &c

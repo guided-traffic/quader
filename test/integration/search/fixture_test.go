@@ -43,6 +43,9 @@ type fixture struct {
 
 // at is the fixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (f *fixture) at(t *testing.T) *fixture {
+	if f == nil {
+		return nil
+	}
 	c := *f
 	c.t = t
 	c.st = f.st.For(t)

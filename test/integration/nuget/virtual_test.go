@@ -30,6 +30,9 @@ type venv struct {
 
 // at is the venv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (e *venv) at(t *testing.T) *venv {
+	if e == nil {
+		return nil
+	}
 	c := *e
 	c.wenv = e.wenv.at(t)
 	return &c

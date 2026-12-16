@@ -38,6 +38,9 @@ type transferEnv struct {
 
 // at is the transferEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (te *transferEnv) at(t *testing.T) *transferEnv {
+	if te == nil {
+		return nil
+	}
 	c := *te
 	c.env = te.env.at(t)
 	c.a = te.a.at(t)

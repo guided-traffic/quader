@@ -40,6 +40,9 @@ type source struct {
 
 // at is the source as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (s *source) at(t *testing.T) *source {
+	if s == nil {
+		return nil
+	}
 	c := *s
 	c.t = t
 	c.stack = s.stack.For(t)
@@ -82,6 +85,9 @@ type destination struct {
 
 // at is the destination as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (d *destination) at(t *testing.T) *destination {
+	if d == nil {
+		return nil
+	}
 	c := *d
 	c.t = t
 	c.stack = d.stack.For(t)

@@ -44,6 +44,9 @@ type ownWorld struct {
 
 // at is the ownWorld as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (w *ownWorld) at(t *testing.T) *ownWorld {
+	if w == nil {
+		return nil
+	}
 	c := *w
 	c.e = w.e.at(t)
 	return &c

@@ -67,6 +67,9 @@ type proto struct {
 
 // at is the proto as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
 func (p *proto) at(t *testing.T) *proto {
+	if p == nil {
+		return nil
+	}
 	c := *p
 	c.t = t
 	c.st = p.st.For(t)

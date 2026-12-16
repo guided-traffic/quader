@@ -125,6 +125,9 @@ func NewCluster(rs ...*Replica) *Cluster { return &Cluster{Replicas: rs, next: n
 // For is the same cluster seen from the subtest t: its requests report a failure against t and stop t's goroutine
 // (Q-ARCH-1327). The turn is shared, so the views go on taking the replicas in turn.
 func (c *Cluster) For(t *testing.T) *Cluster {
+	if c == nil {
+		return nil
+	}
 	v := &Cluster{Replicas: make([]*Replica, len(c.Replicas)), next: c.next}
 	for i, r := range c.Replicas {
 		v.Replicas[i] = r.For(t)
