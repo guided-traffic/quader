@@ -5,7 +5,7 @@ Store versions in a remote repository's cache before a client asks, keep package
 ## Download ahead from the tab Upstream
 
 **Who:** Maintainers, Owners and administrators; a reader who may fetch a version downloads that one alone
-**Formats:** npm, NuGet, OCI, Debian, Ansible Galaxy
+**Formats:** all but generic, which knows no packages ([Generic remote and virtual repositories](../formats/files-remote-and-virtual.md))
 
 On the tab **Upstream** ([Curating a remote repository](../security/remote-curation.md)):
 

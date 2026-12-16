@@ -7,7 +7,7 @@ Choose what a remote repository delivers of its upstream, ask for a package that
 ## What a remote repository delivers
 
 **Who:** Maintainers and Owners of the project and administrators set rules; whoever may read the repository asks
-**Formats:** npm, NuGet, OCI, Debian, Ansible Galaxy
+**Formats:** all; [generic](../formats/files-remote-and-virtual.md) by paths, without requests
 
 Every remote repository has a delivery mode, set in the section **Delivery** of its settings by whoever may change its configuration
 ([Managing repositories](../administer/remote-repositories.md#delivery-of-a-remote-repository)).

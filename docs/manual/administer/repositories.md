@@ -130,5 +130,6 @@ content goes in a background job; the key is free again when it ends.
 ## File operations
 
 The repository's page uploads generic files ([Generic files](../formats/files.md)) and the packages of npm, NuGet, Debian,
-Ansible, PyPI, Helm, Go, Maven and Hugging Face; the other formats publish with their clients. Only an administrator removes items outside the
+Ansible, PyPI, Helm, Go, Maven and Hugging Face. OCI and Ollama clients push; Terraform's modules and providers are uploaded by
+`PUT` ([Terraform](../formats/terraform.md#install-and-publish)). Only an administrator removes items outside the
 include patterns or in a disabled repository (`DELETE …/items`, [Management API](../reference/api.md#items)).
