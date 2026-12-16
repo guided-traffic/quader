@@ -3,6 +3,7 @@ import { RepositoriesApi } from '../../api/repositories-api';
 import { FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
 import { GENERIC_REPOSITORY, NPM_REPOSITORIES } from '../../api/testing/fakes-packages';
 import { expectAccessible, renderScreen, text } from '../../testing/screen';
+import { germanTranslations } from '../../testing/german';
 import { GuideFormat } from './guide-format';
 import { GuideView } from './guide-view';
 import { GuidesHome } from './guides-home';
@@ -133,7 +134,7 @@ describe('Guides', () => {
   });
 
   it('R-UI-049 a section\'s heading is in the reader\'s language by its ID, a section the table does not know keeps the server\'s English', async () => {
-    loadTranslations({ 'guide.title.oci.install': 'Ein Image ziehen' });
+    loadTranslations(germanTranslations());
     try {
       const r = await renderScreen(GuideView, {
         inputs: {

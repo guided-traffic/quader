@@ -1,4 +1,3 @@
-import german from '../locale/messages.de.xlf' with { loader: 'text' };
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -7,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { ClientSnippet } from '../app/api/packages-api';
 import { VulnerabilityReads } from '../app/api/vulnerability-reads';
 import { FACTORY_TIME_FORMAT, timeFormat } from '../app/shared/time-format';
+import { germanTranslations } from '../app/testing/german';
 import { bastionDataInterceptor } from './data/http';
 import { provideBastionReads } from './data/reads';
 import { BastionStateStore } from './data/state';
@@ -49,12 +49,6 @@ const PROJECTS = {
     { key: 'tools', displayName: 'Tools', description: '' },
   ],
 };
-
-/** The German targets of the translation file by unit id, for the units without a placeholder. */
-function germanUnits(): Record<string, string> {
-  const unit = /<unit id="([^"]+)">[\s\S]*?<target>([^<]*)<\/target>/g;
-  return Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, m[2]!.replace(/&apos;/g, "'").replace(/&amp;/g, '&')]));
-}
 
 /** A snippet as the catalogue's set-up document carries it (R-API-030). */
 function snippet(id: string, tab: ClientSnippet['tab'], content: string): ClientSnippet {
@@ -109,7 +103,7 @@ describe("What a Bastion's visitor reads (R-BAS-128, R-BAS-129)", () => {
   });
 
   it("R-UI-272 in German, the start says the project Upstream's description in German and a team's own as written", async () => {
-    loadTranslations(germanUnits());
+    loadTranslations(germanTranslations());
     try {
       const http = setup();
       const fixture = TestBed.createComponent(StartPage);

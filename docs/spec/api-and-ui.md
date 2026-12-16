@@ -7884,9 +7884,11 @@ Priority: **MVP** · Covers: quader-only
   puts on the test's clock ([Q-ARCH-1115](architecture.md#q-arch-1115--the-unit-tests-window-draws-its-animation-frames-on-the-hosts-clock-whatever-a-spec-fakes)).
 - A unit test or a state fails when Angular's development mode warns of a fault in it: a class DI builds without its own
   `@Injectable()`, a `@for` that gives two items one key (NG0955), a use of an application after its teardown (NG0406), a change by
-  the sanitizer the test does not expect, or a `cdkFocusInitial` on an element that cannot take the focus; and when a rule of the
-  accessibility check fails with an error ([Q-UI-2242](#q-ui-2242--a-unit-test-fails-on-angulars-warnings-of-a-fault-kept-in-one-guard)).
-  On jsdom the setup gives a rendered element a box and a canvas a 2D context, which the CDK's focus trap and axe-core need.
+  the sanitizer the test does not expect, or a `cdkFocusInitial` on an element that cannot take the focus; when `$localize` finds no
+  German for a text among the translations a test loaded, or other placeholders in it than in its source; when jsdom meets what it does
+  not implement, such as a page load; and when a rule of the accessibility check fails with an error ([Q-UI-2242](#q-ui-2242--a-unit-test-fails-on-angulars-warnings-of-a-fault-kept-in-one-guard)).
+  On jsdom the setup gives a rendered element a box and a canvas a 2D context, which the CDK's focus trap and axe-core need. A test in
+  German loads the whole of `messages.de.xlf` as the German build reads it (`germanTranslations()` of `testing/german.ts`).
 
 Acceptance criteria:
 
@@ -42197,8 +42199,8 @@ without settings:read …` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetti
 ### Q-UI-2242 · A unit test fails on Angular's warnings of a fault, kept in one guard
 
 Status: **Decided by the development agent on 2026-12-16** (package LO-153) — it stands until the owner objects. Built:
-[angular-warnings.ts](../../web/src/app/testing/angular-warnings.ts), called by [test-setup.ts](../../web/src/test-setup.ts), and
-`seriousViolations` of [axe.ts](../../web/src/app/testing/axe.ts). Tests: the `R-UI-047` tests of
+[angular-warnings.ts](../../web/src/app/testing/angular-warnings.ts), called by [test-setup.ts](../../web/src/test-setup.ts),
+`seriousViolations` of [axe.ts](../../web/src/app/testing/axe.ts), and [german.ts](../../web/src/app/testing/german.ts). Tests: the `R-UI-047` tests of
 [angular-warnings.spec.ts](../../web/src/app/testing/angular-warnings.spec.ts) and [axe.spec.ts](../../web/src/app/testing/axe.spec.ts).
 
 Context: on 2026-12-16 `make web-test` printed Angular's "DI is instantiating a token … that inherits its @Injectable decorator"
@@ -42210,11 +42212,16 @@ Two more kinds came from jsdom. 504 lines of "Not implemented: HTMLCanvasElement
 reports such a rule as incomplete, so it had judged nothing in any unit test. 120 lines of the CDK's "Element matching
 '[cdkFocusInitial]' is not focusable": every target was a shown button or field, but jsdom gives no element a box
 (`getClientRects()` is empty), and the focus trap's `InteractivityChecker.isVisible` takes such an element for hidden, so no dialog's
-initial focus was ever set.
+initial focus was ever set. One "Not implemented: navigation to another Document": a test of the legal links (R-UI-226) clicked the
+imprint's link with Ctrl on purpose, to show that the page lets the browser open it in a new tab, and jsdom tried to load the address.
+582 lines of `$localize`, 370 texts in five specs: four tests in German loaded only the units they asserted (a guide's titles, the
+vulnerability report's trend, a format's setting, the bastion's start) and each other text of the screen had no German; one test
+read `messages.de.xlf` with a regular expression of its own and gave six plurals and texts with markup placeholders the build does not
+have. `messages.de.xlf` itself has every unit (`make web-i18n-check`), and no line was a fault of the product.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The setup wraps `console.warn` and `console.error` of every spec file; a warning of the five kinds fails the test it came in, one after a file's last test the file; a test that expects the sanitizer to change what it binds says so with `allowSanitizerWarnings()`; on jsdom the setup gives a canvas a 2D context that measures text and tells the font `Material Icons` as a ligature, and a rendered element one empty box, and the accessibility check fails on a rule that errored (chosen) | One place for the unit tests and the states; the fault fails where it is; a test's allowance is in the test; the focus trap and axe judge as in a browser | A spec that checks a warning itself calls `checkAngularWarnings`; the stand-ins measure nothing |
+| (a) The setup wraps `console.warn` and `console.error` of every spec file, and listens to jsdom's own reports; a warning of the eight kinds fails the test it came in, one after a file's last test the file; a test that expects the sanitizer to change what it binds says so with `allowSanitizerWarnings()`; on jsdom the setup gives a canvas a 2D context that measures text and tells the font `Material Icons` as a ligature, and a rendered element one empty box, and the accessibility check fails on a rule that errored; a test in German loads all of `messages.de.xlf` with Angular's reader (chosen) | One place for the unit tests and the states; the fault fails where it is; a test's allowance is in the test; the focus trap and axe judge as in a browser | A spec that checks a warning itself calls `checkAngularWarnings`; the stand-ins measure nothing |
 | (b) An option of Angular that turns the warnings into errors | Angular's own | Angular 22 has none for these kinds |
 | (c) Vitest's `onConsoleLog` in the runner's configuration | No wrapper | It can hide a line, not fail a test; the unit tests have no configuration file of their own |
 | (d) A check of the log after the run | Nothing in the tests | Names no test; the log is read after the run has passed |
@@ -42224,8 +42231,10 @@ README or a provider's page with a heading anchor `user-content-…`, which the 
 (R-UI-008). With axe's rule judging, five places named a control otherwise than its words (R-UI-044): the tasks' Run now, a connection's
 Scrub now and its keys' toggle, a sync's Show the run, and the search's options of the admin area, whose mark's word met the entry's
 without a space; each name now begins with or holds the words shown. With the dialogs' initial focus set, three specs of the CI picker
-wait for the list the focused first field reads. **Cost:** a regular expression per console line, and 6 tests of about 0.2 s; nothing per
-format. The log of `make web-test` fell from 265,160 lines to about 1,350 and that of `make ui-states` from 97,001 to 514.
+wait for the list the focused first field reads. The five German specs load the whole file; the legal links' test stops the page load
+the browser would make after it has seen that the page let the click pass. **Cost:** a regular expression per console line, 8 tests of about 0.2 s, and one reading of
+`messages.de.xlf` per worker that runs a German test; nothing per format. The log of `make web-test` fell from 265,160 lines to 830 and
+that of `make ui-states` from 97,001 to 510.
 
 **Applied in the spec:** R-UI-047.
 

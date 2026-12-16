@@ -1,5 +1,6 @@
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { DEB_SETTINGS_SCHEMA, NPM_SETTINGS_SCHEMA, RICH_SETTINGS_SCHEMA } from '../../api/testing/fakes-catalog';
+import { germanTranslations } from '../../testing/german';
 import {
   SettingSchema,
   errorTarget,
@@ -69,18 +70,14 @@ describe('Settings schema model', () => {
   });
 
   it("R-UI-088 a member's title, description and value labels are its units in the reader's language; a member no format's schema has shows the schema's texts, else its name and its values as written", () => {
-    loadTranslations({
-      'format-setting.npm.latestStrategy.title': 'Strategie für das Tag latest',
-      'format-setting.npm.latestStrategy.description': 'Welches Tag latest dieses virtuelle Repository anbietet.',
-      'format-setting.npm.latestStrategy.value.newest-published': 'Zuletzt veröffentlicht',
-    });
+    loadTranslations(germanTranslations());
     try {
       const [strategy] = settingNodes(NPM_SETTINGS_SCHEMA as SettingSchema, 'virtual', 'npm');
       expect(strategy).toMatchObject({
         name: 'latestStrategy',
         label: 'Strategie für das Tag latest',
-        description: 'Welches Tag latest dieses virtuelle Repository anbietet.',
-        labels: ['Highest version', 'Zuletzt veröffentlicht'],
+        description: 'Welches Tag latest dieses virtuelle Repository anbietet, wenn die Tags latest seiner Mitglieder voneinander abweichen.',
+        labels: ['Höchste Version', 'Zuletzt veröffentlicht'],
       });
     } finally {
       clearTranslations();

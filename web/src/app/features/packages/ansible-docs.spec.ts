@@ -1,4 +1,3 @@
-import german from '../../../locale/messages.de.xlf' with { loader: 'text' };
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -9,6 +8,7 @@ import { CHECK_HOST_REACHABLE, bareEntry, commonFixture, DocsFixture } from '../
 import { FakeAnsibleApi, importTask } from '../../api/testing/fakes-ansible';
 import { FakePackagesApi, ansibleDocsFixture, ansibleFixture } from '../../api/testing/fakes-packages';
 import { expectAccessible, inProject, renderScreen, settle, text, type } from '../../testing/screen';
+import { germanTranslations } from '../../testing/german';
 import { PackageVersionPage } from './package-version';
 import { CONTENTS_PAGE } from '../../views/packages/ansible-contents';
 import { SEARCH_DEBOUNCE_MS } from '../../views/packages/ansible-docs';
@@ -214,11 +214,7 @@ describe('The Documentation tab of an Ansible collection', () => {
 
     it('R-ANS-053 a changelog is shown as its author’s tooling wrote it, its headings included, while the page around it is German', async () => {
       // The owner's rule of Q-ANS-98: a document in one language is not translated in part; Quader stays in the reader's language.
-      const unit = /<unit id="([^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
-      const ph = (s: string): string => s.replace(/<ph [^>]*equiv="([^"]+)"[^>]*\/>/g, '{$$$1}');
-      const xml = (s: string): string =>
-        s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#xAD;/g, '­').replace(/&amp;/g, '&');
-      loadTranslations(Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))])));
+      loadTranslations(germanTranslations());
       try {
         const html = '<h2>v1.2.0</h2><h3>Release Summary</h3><p>Feature release.</p><h3>Bugfixes</h3><ul><li>ping - fixed</li></ul>';
         const r = await open({ doc: 'file/changelog' }, (fake) =>

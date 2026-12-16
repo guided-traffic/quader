@@ -109,11 +109,14 @@ describe('Imprint and privacy notice', () => {
     expect(root.querySelector('quader-legal-footer .legal-bar nav')).toBeTruthy();
     expect(link('Imprint').getAttribute('aria-haspopup')).toBe('dialog');
 
-    // A click that asks for a new tab keeps the browser's way to the page's address.
+    // A click that asks for a new tab keeps the browser's way to the page's address. The page lets it pass; then the test stops it,
+    // since jsdom would load the address in this document (it opens no tab).
     const newTab = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    let preventedByPage: boolean | undefined;
+    window.addEventListener('click', (e) => ((preventedByPage = e.defaultPrevented), e.preventDefault()), { once: true });
     link('Imprint').dispatchEvent(newTab);
     await settle();
-    expect(newTab.defaultPrevented).toBe(false);
+    expect(preventedByPage).toBe(false);
     expect(drawer()).toBeNull();
 
     link('Imprint').focus();
