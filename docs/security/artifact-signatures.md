@@ -621,6 +621,6 @@ Subject: consumers of a local npm repository that run `npm audit signatures`. Li
 alarms and is refused by a gate, but the endpoint keeps offering the bundle, and the document names it (since PY-20), while the public root
 verifies it (the job's `publicRoot` record), because npm's client checks the bundle and its subject and not the repository [I], and so counts it as a verified attestation.
 A block of its signer ends both: the endpoint at its next answer, the document with the revision the trust step the block wakes raises
-(H-3345 closed on 2026-12-13).
+(Q-SIG-103, revised on 2026-12-13).
 registry.npmjs.org refuses such a publish [V-doc]. What makes it real: a CI job that publishes a package of another repository's
 name with a provenance of its own workflow, to a repository without a gate, consumed by a pipeline that trusts `npm audit signatures` alone.

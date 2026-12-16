@@ -1052,7 +1052,7 @@ func (s *Server) docsAnnouncement(r *http.Request, id gen.PackageId, version gen
 
 // announcement is the member metadata.docs of the documentation that was resolved: its state, the source and the count of an available
 // one, and whether the repository keeps a changelog of the version, which comes with the archive in every state (R-ANS-053): the page
-// shows it also where the state is none (H-2143). A failed read of the changelog announces none rather than failing the version's page.
+// shows it also where the state is none (Q-API-263). A failed read of the changelog announces none rather than failing the version's page.
 func (d *docsRead) announcement() *gen.PackageVersionDocs {
 	changelog, err := d.st.HasChangelog(d.ctx, d.repo.NumericID(), d.name, d.ver)
 	out := gen.PackageVersionDocs{State: gen.PackageVersionDocsState(d.state.State), Changelog: err == nil && changelog}

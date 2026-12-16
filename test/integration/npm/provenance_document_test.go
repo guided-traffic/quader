@@ -21,7 +21,7 @@ import (
 // dist.attestations at their own attestations endpoint, as npmjs.org does, and the endpoint serves the bundle; once a block of its signer
 // turns its trust verdict, both stop naming it (Q-SIG-103 revised: the job raises the package's revision with the verdict). The same
 // bundle held to another repository in npm-claims (R-SIG-084) is named and served alike, and its document stops naming it with the same
-// block, which writes no verdict of it (H-3345 closed). Integration, about 1 s after the stack and its one replica (2 to 3 s in all), a
+// block, which writes no verdict of it (Q-SIG-103). Integration, about 1 s after the stack and its one replica (2 to 3 s in all), a
 // tarball of 208 bytes and a bundle of 6.4 KB published twice.
 func TestR_SIG_028_ALocalDocumentNamesTheProvenanceTheEndpointServes(t *testing.T) {
 	read := func(name string) []byte {
@@ -124,7 +124,7 @@ func TestR_SIG_028_ALocalDocumentNamesTheProvenanceTheEndpointServes(t *testing.
 		t.Fatalf("the block: %d %s", a.Status, a.Body)
 	}
 	// The held provenance's block is read by the endpoint when it answers, and has no trust row to write: the trust step the block woke
-	// raises its package's revision too (H-3345 closed), so no document names what the endpoint no longer serves.
+	// raises its package's revision too (Q-SIG-103), so no document names what the endpoint no longer serves.
 	wait("the signer blocked", map[string]string{"npm-local": "", "npm-all": "", "npm-claims": ""})
 	for _, repo := range []string{"npm-local", "npm-claims"} {
 		if a := e.get(web, repo, "-/npm/v1/attestations/acme-tools@1.0.0", e.tokA); a.Status != http.StatusNotFound {

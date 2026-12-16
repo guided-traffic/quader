@@ -208,7 +208,7 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   restore removes it again (R-CUR-016): the replay makes the version due and queues the retention task, whose run on a worker removes it
   while the rules still do not deliver it (Q-CUR-144); until that run the restored copy is stored and not served. What a removal takes is
   what the version's runs recorded and the package rows link to it, and of an image's manifests and layers those only the examination
-  fetched and no client downloaded: a layer another stored image shares stays (H-1842 closed on 2026-12-05).
+  fetched and no client downloaded: a layer another stored image shares stays (Q-CUR-140).
 - Who removes it: the holders of `manage` and the administrator (a discard, a decline), and the task as `system:examination-cleanup`.
   A reader who asks for an allow starts an examination charged to the reader's own budget, at most one per entry it opens and 20 open
   entries per repository; none for a name the search guard withholds.

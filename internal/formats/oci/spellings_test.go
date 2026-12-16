@@ -53,7 +53,7 @@ func TestR_OCI_025_AnOfficialImageIsOnePackageWhicheverSpellingIsTyped(t *testin
 }
 
 // TestR_OCI_038_ARuleOfEitherSpellingDecidesAnOfficialImage: a delivery rule written for `busybox` or for `library/busybox`, a package
-// rule or a section, admits or refuses the official image in both spellings (Q-OCI-279, H-752), its manifest, tags list and layer alike:
+// rule or a section, admits or refuses the official image in both spellings (Q-OCI-279), its manifest, tags list and layer alike:
 // a block of the short name refuses a pull of the canonical one, and an allow-list that names the short name delivers a pull of either.
 func TestR_OCI_038_ARuleOfEitherSpellingDecidesAnOfficialImage(t *testing.T) {
 	for _, c := range []struct {

@@ -25,7 +25,7 @@ const clientEvery = time.Minute
 const clientThrottleMax = 10000
 
 // clientRepoWrites bounds the rows one repository's client failures write per replica and minute, whatever the number of its downloads
-// that fail (H-1840): a client that fails on many files no longer writes, and the retention trims, a row per file and minute.
+// that fail (Q-CUR-19): a client that fails on many files no longer writes, and the retention trims, a row per file and minute.
 const clientRepoWrites = 60
 
 type clientThrottle struct {

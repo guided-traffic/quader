@@ -8,7 +8,7 @@
 // What is removed of a version is format-independent (Q-CUR-140): the files the queue's runs recorded in its examination row and the
 // items the generic package rows link to the version, each kept only when the format classifies its path as a file of that package and
 // version. A file the version shares with others by its digest (an image's manifest and layers) classifies to no version; the format
-// names those of them only the examination fetched (Options.Leftovers, H-1842), and they go with it.
+// names those of them only the examination fetched (Options.Leftovers, Q-CUR-140), and they go with it.
 package retention
 
 import (
@@ -53,7 +53,7 @@ type NameSpeller func(repo repository.Repository, path, version string) string
 
 // LeftoverFiles names, of the files the removed versions' examinations recorded that belong to the package but to no version (an
 // image's manifests and layers, named by digest), those only the examination fetched and no client used, which go with the removal
-// (H-1842). It runs in the removal's transaction, before the removal; versions are the versions removed. A format without such files
+// (Q-CUR-140). It runs in the removal's transaction, before the removal; versions are the versions removed. A format without such files
 // answers nil.
 type LeftoverFiles func(ctx context.Context, tx meta.Tx, repo repository.Repository, name string, versions, paths []string) ([]string, error)
 
@@ -70,7 +70,7 @@ type Options struct {
 	Classify Classifier
 	// NameVersion spells a version as a file's name does; nil spells it as it is.
 	NameVersion NameSpeller
-	// Leftovers names the files of no version an examination alone fetched (H-1842); nil removes none of them.
+	// Leftovers names the files of no version an examination alone fetched (Q-CUR-140); nil removes none of them.
 	Leftovers LeftoverFiles
 	Repos     Repositories
 	// Now replaces the clock, for tests.
@@ -182,7 +182,7 @@ type versionFiles map[string][]string
 
 // plan finds the versions of the subject that the rules do not deliver and their files: the examination rows' recorded files and the
 // items the package rows link to each version, each kept when the format classifies it as a file of that package and version. loose are
-// the files the examination rows recorded that the format classifies as files of the package and of no version (H-1842).
+// the files the examination rows recorded that the format classifies as files of the package and of no version (Q-CUR-140).
 func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repository, name, version, requestID string) (versionFiles, []string, error) {
 	set := repo.Delivery()
 	plan := versionFiles{}
@@ -242,7 +242,7 @@ func (s *Service) plan(ctx context.Context, qs *q.Queries, repo repository.Repos
 }
 
 // versionless reports whether the format classifies the path as a file of the package name and of no version: an image's manifest or
-// layer, named by its digest (H-1842).
+// layer, named by its digest (Q-CUR-140).
 func (s *Service) versionless(repo repository.Repository, set *rules.Set, path, name string) bool {
 	pkg, pv := s.o.Classify(repo, path)
 	if pkg == "" || pv != "" {

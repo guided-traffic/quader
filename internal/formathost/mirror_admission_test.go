@@ -73,7 +73,7 @@ type asWritten struct{}
 
 func (asWritten) Normalize(name string) (string, bool) { return name, name != "" }
 
-// R-CUR-017, Q-OCI-279 (H-752): a mirror's scope that names one spelling of an official image of Docker Hub covers the image in both, so
+// R-CUR-017, Q-OCI-279: a mirror's scope that names one spelling of an official image of Docker Hub covers the image in both, so
 // a pass never stores an image whose pulls the scope would refuse, nor leaves out one it names. Milliseconds, no data.
 func TestR_CUR_017_TheMirrorsScopeCoversBothSpellingsOfAnOfficialImage(t *testing.T) {
 	cat := catalog.NewRegistry()

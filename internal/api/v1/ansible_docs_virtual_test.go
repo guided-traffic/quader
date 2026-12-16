@@ -15,7 +15,7 @@ import (
 
 // TestR_ANS_036_AVirtualRepositorysDocumentationComesFromTheMembersItsRouteTakes: the documentation read through a virtual repository
 // takes the members of the engine's plan for the version's archive, so a member a claim keeps away from the name is not read although it
-// holds the version (H-902 closed); without the engine on the replica the read is unavailable, never answered from every member. Unit,
+// holds the version (R-ANS-036); without the engine on the replica the read is unavailable, never answered from every member. Unit,
 // microseconds.
 func TestR_ANS_036_AVirtualRepositorysDocumentationComesFromTheMembersItsRouteTakes(t *testing.T) {
 	ansible := func(id string, key string, class repository.Class) repository.Repository {

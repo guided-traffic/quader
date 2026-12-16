@@ -55,7 +55,7 @@ func (d *documents) Document(_ context.Context, path, _ string) ([]byte, bool, e
 type counted struct{ repo, reason string }
 
 // A job that meets a release no key of deb.upstreamKeys verifies counts it in quader_deb_upstream_signature_failures_total, as a
-// client's request does (H-738 closed, Q-DEB-146): the fill's refusal of an InRelease that the parse's or the shadowing check's fetch
+// client's request does (Q-DEB-146): the fill's refusal of an InRelease that the parse's or the shadowing check's fetch
 // receives, and the pair Release and Release.gpg the job verifies itself. Another error of a fill counts nothing.
 func TestR_DEB_020_AFailedVerificationAJobMeetsIsCounted(t *testing.T) {
 	st, err := New(Options{DB: noDatabase{}, Recorder: audit.Nop{}})

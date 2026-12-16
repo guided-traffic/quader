@@ -452,7 +452,7 @@ func (r *renderer) reference(macro, text string) (href, shown string) {
 	return "", opt
 }
 
-// roleOption resolves O(ns.coll.role#role:entry:option) (R-ANS-052, H-2102): a link to the option's anchor on the role's page when the tree
+// roleOption resolves O(ns.coll.role#role:entry:option) (R-ANS-052): a link to the option's anchor on the role's page when the tree
 // holds the role, or another collection the reader may read here holds it (R-ANS-048), and the entry point is a plain name; the shown text is
 // entry:option, as the documentation site shows it.
 func (r *renderer) roleOption(macro, full, opt string) (href, shown string) {

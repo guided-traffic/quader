@@ -226,7 +226,7 @@ func TestR_HF_035_AWriteThroughTheVirtualRunsOnTheDeploymentTarget(t *testing.T)
 // check for the deployment target; a refusal is the answer and stores nothing, a check that cannot decide is 503 with Retry-After for
 // deploy alone; a check that proceeds on the strength of manage records the create with its pairs, and one that proceeds undetermined
 // records the create marked undetermined, both in the create's transaction (RecordPublished: package.published with the guards,
-// repository.remote_package_shadowed with the pairs); a create of a model that exists asks nothing (R-HF-022, R-REPO-048, H-3641 closed).
+// repository.remote_package_shadowed with the pairs); a create of a model that exists asks nothing (R-HF-022, R-REPO-048).
 // Unit tier, milliseconds, no file.
 func TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing(t *testing.T) {
 	refusal := errs.E(errs.Forbidden, errs.CodeShadowsRemotePackage, "acme/fresh would shadow a model of it/hf.")

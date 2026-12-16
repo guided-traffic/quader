@@ -154,7 +154,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 	})
 
 	// A public version copied from the remote member into the local one carries the remote's verified record, so the database's log
-	// holds its path already and the relay still sends its lookup (H-3545, Q-GO-42); Hello, of which the local member holds a published
+	// holds its path already and the relay still sends its lookup (Q-GO-42); Hello, of which the local member holds a published
 	// version, stays private above.
 	t.Run("R_GO_014 a public version copied into the local member is still looked up", func(t *testing.T) {
 		for _, f := range []string{".mod", ".zip"} {

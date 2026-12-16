@@ -186,7 +186,7 @@ func TestOCIClosingPublic(t *testing.T) {
 			"remote": map[string]any{
 				"url": "https://registry-1.docker.io/", "mode": "mirror",
 				"extraHosts": []map[string]any{{"pattern": "auth.docker.io", "sendCredentials": false}},
-				// the mirror's scope (R-CUR-017), in both spellings of a Docker Hub name (Q-OCI-129, H-752)
+				// the mirror's scope (R-CUR-017), in both spellings of a Docker Hub name (Q-OCI-129, Q-OCI-279)
 				"mirror": map[string]any{"concurrency": 1, "maxVersionsPerPackage": 1, "include": []string{"busybox", "library/busybox"}},
 			},
 			// one platform: the index of busybox lists some twenty, and every platform manifest is a manifest GET that Docker Hub counts (Q-OCI-203)

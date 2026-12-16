@@ -23,7 +23,7 @@ func (r *recorder) Record(context.Context, audit.Event) {}
 
 // TestR_HF_022_R_REPO_048_EachCommitIsRecordedAsAPublishTheCreateWithItsGuards: a model's create writes package.published of its first commit with the guards
 // of a first version, the auto claim's outcome and shadowCheck undetermined when the check could not decide, so that a manage holder's
-// create on an undetermined check is recorded (H-3641); a create that shadows a remote member's model adds
+// create on an undetermined check is recorded (R-HF-022); a create that shadows a remote member's model adds
 // repository.remote_package_shadowed with the pairs; a later commit writes package.published with its files and no guards (Q-HF-117).
 // package.published is an audit.Published, which TestR_OPS_014_PackagePublishedDataIsItsSchema holds to the schema. Unit tier,
 // milliseconds, no data.

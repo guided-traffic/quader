@@ -430,7 +430,7 @@ permissions alone, whatever the upstream allowed.
 the subdirectory the stored download answer names, which the fill reads from the remote's cache and records on the archive, never the
 archive's root of a monorepo
 ([Q-TF-89](../spec/formats/terraform.md#q-tf-89--a-remotes-module-of-a-subdirectory-is-documented-from-its-own-directory)). A fill
-whose stored answer cannot be read stores the version without them rather than guess (H-3632 closed on 2026-12-14). Every such text is
+whose stored answer cannot be read stores the version without them rather than guess (Q-TF-89). Every such text is
 wiki content (R-AUTHZ-034) and rendered as every README (R-UI-008).
 
 ## A virtual repository

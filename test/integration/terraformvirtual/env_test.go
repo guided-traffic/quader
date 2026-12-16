@@ -55,7 +55,7 @@ const (
 	rMods    = "tf-mods"
 
 	// rFirst is a second remote of the stub's modules, as registry.opentofu.org; rTwin the virtual repository over it and tf-modules, in
-	// that order (H-3049).
+	// that order (Q-TF-87).
 	rFirst = "tf-first"
 	rTwin  = "tf-twin"
 

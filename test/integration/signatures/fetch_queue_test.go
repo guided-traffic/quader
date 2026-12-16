@@ -14,7 +14,7 @@ import (
 
 // TestR_SIG_026_ATargetQueuedAgainForgetsItsFetch: the queue statement of the background fetch queues a target once and not again while
 // it reads fetched; queued again (an npm tarball stored anew after an eviction) it is claimed whatever it reads and its fetch is forgotten,
-// so that the gate waits for the new run; a target queued less than a day ago is not claimed twice (R-SIG-026, R-SIG-067, H-1201).
+// so that the gate waits for the new run; a target queued less than a day ago is not claimed twice (R-SIG-026, R-SIG-067).
 // Integration, about a second, no payload.
 func TestR_SIG_026_ATargetQueuedAgainForgetsItsFetch(t *testing.T) {
 	e := newEnv(t)

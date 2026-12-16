@@ -232,8 +232,8 @@ publishes through the generic exchange as a pipeline step.
   and a local version's provenance only when it verified against the public Sigstore ([signatures.md](../spec/signatures.md) R-SIG-028,
   R-SIG-050); a local document names `dist.attestations` for exactly those versions, and the signature job raises the package's revision
   with every verdict it writes of one, and once per change of anchors or blocks with every provenance held to another repository, whose
-  block the endpoint reads when it answers, so no cached rendition names what the endpoint no longer serves (H-3345 closed on
-  2026-12-13). A key in a virtual repository's union vouches for nothing but the packages it signed: npm checks each signature against the
+  block the endpoint reads when it answers, so no cached rendition names what the endpoint no longer serves (Q-SIG-103,
+  revised on 2026-12-13). A key in a virtual repository's union vouches for nothing but the packages it signed: npm checks each signature against the
   key its keyid names, so a remote's upstream key cannot make a local package verify, nor Quader's key an upstream's (H-32).
 
 ## What an upstream registry can make an npm remote store and serve

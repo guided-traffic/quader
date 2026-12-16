@@ -57,7 +57,7 @@ holds them.
 - Every commit writes `package.published` with its files in the commit's transaction
   ([Q-HF-117](../spec/formats/huggingface.md#q-hf-117--every-commit-is-recorded-as-the-publish-of-a-version)); the first create of a model
   ID adds its claim and, where a `manage` holder created it on a check no remote could answer, `shadowCheck: undetermined`
-  (R-REPO-048's outcome table). H-3641 closed on 2026-12-14 with this event (FC-19).
+  (R-REPO-048's outcome table, R-HF-022).
 
 ```mermaid
 flowchart LR

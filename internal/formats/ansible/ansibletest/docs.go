@@ -267,7 +267,7 @@ func (s *Store) PutChangelog(_ context.Context, _ formats.Tx, repoID int64, name
 	return nil
 }
 
-// HasChangelog reports whether a changelog of the version is kept (R-ANS-036, H-2143).
+// HasChangelog reports whether a changelog of the version is kept (R-ANS-036, Q-API-263).
 func (s *Store) HasChangelog(_ context.Context, repoID int64, name, version string) (bool, error) {
 	defer s.lock()()
 	return s.Changelogs[changelogKey(repoID, name, version)] != nil, nil

@@ -8,7 +8,7 @@ import (
 )
 
 // TestR_ANS_016_TheUpstreamTestHintsAtTheAPIRoot: an address that answers with the Galaxy's site, or with a document that is no API
-// root (an API's v3 root), gets the hint that the API root usually ends in /api/, naming the address (H-860, ADR-329); an API root,
+// root (an API's v3 root), gets the hint that the API root usually ends in /api/, naming the address (ADR-329); an API root,
 // a refusal and a server's failure get none.
 func TestR_ANS_016_TheUpstreamTestHintsAtTheAPIRoot(t *testing.T) {
 	const site = "https://galaxy.example.com/"

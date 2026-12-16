@@ -17,7 +17,7 @@ import (
 )
 
 // TestMeasureTheSearchOfCollections is a measurement, not a test (CLAUDE.md, "Tests stay runnable"; formats/ansible.md R-ANS-057,
-// R-ANS-058, H-2154): the find of the package list's text over Ansible Galaxy collections (AnsibleViewFind), the list and the
+// R-ANS-058, R-ANS-057): the find of the package list's text over Ansible Galaxy collections (AnsibleViewFind), the list and the
 // suggestions that ask it, with 1,000, 10,000 and 50,000 collections, and the documentation searched across collections with 200,000
 // entries (2,000 collections of 100 entries). It runs only with QUADER_TEST_MEASURE_FIND set and writes the statements' times and plans
 // to the log, which formats/ansible.md and docs/developer/packages.md keep:

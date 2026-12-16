@@ -222,7 +222,7 @@ func TestR_CUR_011_AClientsFailureIsWrittenOncePerDownloadAndMinute(t *testing.T
 }
 
 // R-CUR-011: one repository's client failures write at most 60 rows per replica and minute, whatever the number of its downloads that
-// fail (H-1840); another repository writes beside it, and the next minute writes again.
+// fail (Q-CUR-19); another repository writes beside it, and the next minute writes again.
 func TestR_CUR_011_ARepositorysClientFailuresWriteAtMostSixtyRowsAMinute(t *testing.T) {
 	f := newFixture(t, DefaultSettings())
 	fail := remotecuration.Failure{Class: remotecuration.ClassUpstreamError, Step: remotecuration.StepStatus, Status: 502}

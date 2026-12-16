@@ -157,7 +157,7 @@ var blobClientDigest = formats.ClientDigest{
 //
 // The writes serve the classes local and virtual, so that a remote repository answers 405 and a write addressed to a virtual
 // repository reaches the handler with the virtual repository as the addressed one: the dispatcher's redirect to the deployment target
-// would drop it, and the session and the Location of an upload would name the target (R-OCI-028, H-663). The handlers resolve the target
+// would drop it, and the session and the Location of an upload would name the target (R-OCI-028, ADR-180). The handlers resolve the target
 // ([writeRequest]); the deletes answer 405 for the virtual class themselves. The reads stay open to every class the format supports.
 func (f *Format) buildRoutes() []formats.Route {
 	const (

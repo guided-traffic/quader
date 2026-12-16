@@ -76,7 +76,7 @@ func TestR_ANS_051_R_ANS_052_R_ANS_053_TheFragmentsTheEntryPointsAndTheChangelog
 		t.Errorf("changelog: %d %s", file.Status, file.Body)
 	}
 
-	// H-2143: the details announce the changelog in every state of the documentation, the state none included (its rows gone, as a
+	// R-UI-060: the details announce the changelog in every state of the documentation, the state none included (its rows gone, as a
 	// remote's with the fetch off), and the file operation still answers it.
 	id := e.repoID()
 	announced := func() map[string]any {

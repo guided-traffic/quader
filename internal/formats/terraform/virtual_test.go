@@ -112,7 +112,7 @@ func TestR_TF_020_TheDownloadLocationOfAMember(t *testing.T) {
 
 // TestR_TF_020_TheArchiveAddressNamesTheMemberThatAnswered: the virtual repository's archive address carries the member whose download
 // answer named it, and the archive route takes that member of the plan alone: no member, an unknown one or one the plan left out names
-// none, so no other member's cache stands in for it (Q-TF-87, H-3049). Microseconds.
+// none, so no other member's cache stands in for it (Q-TF-87). Microseconds.
 func TestR_TF_020_TheArchiveAddressNamesTheMemberThatAnswered(t *testing.T) {
 	const archive = "https://q.example/api/terraform/infra/tf-all/v1/modules/acme/network/aws/1.0.0/archive.tar.gz"
 	first, later := fixtureMember(1, "tf-first", formats.Remote), fixtureMember(2, "tf-later", formats.Remote)

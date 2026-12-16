@@ -84,7 +84,7 @@ SELECT count(*)::bigint AS n FROM oci_manifests WHERE repo_id = sqlc.arg(repo_id
 
 -- name: OCIRemoteTagEntries :many
 -- The tag entries a remote repository holds of an image name (R-OCI-007): the stored tag documents with the digest of the manifest each
--- holds, also those the upstream deleted, which stay served (R-REPO-029). What the discard of an examination keeps reachable (H-1842).
+-- holds, also those the upstream deleted, which stay served (R-REPO-029). What the discard of an examination keeps reachable (Q-CUR-140).
 SELECT e.tag::text AS tag, e.blob_sha256 AS digest
   FROM remote_cache_entries e
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text

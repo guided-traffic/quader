@@ -180,7 +180,7 @@ func TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocum
 }
 
 // TestR_ANS_052_AnEntryPointsProseLinksItsOwnOptions: in the prose of a role's entry point, O() of the entry point's option links to the
-// anchor parameter-<entry point>--<path>, the anchor of the documentation site (H-2102 closed). Unit, microseconds.
+// anchor parameter-<entry point>--<path>, the anchor of the documentation site (R-ANS-052). Unit, microseconds.
 func TestR_ANS_052_AnEntryPointsProseLinksItsOwnOptions(t *testing.T) {
 	l := testLinks()
 	l.EntryPoint = "main"

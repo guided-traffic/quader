@@ -13,7 +13,7 @@ import (
 
 // What a client does to a virtual repository when it writes (R-OCI-028). The write routes serve the classes local and virtual: the
 // dispatcher keeps the repository the client addressed (a redirect to the deployment target would replace it, and the session and the
-// Location of an upload would then name the target, H-663), and the handler resolves the target itself. Everything that is decided or
+// Location of an upload would then name the target, ADR-180), and the handler resolves the target itself. Everything that is decided or
 // committed acts on a request made for the target ([formats.Request.WriteTarget]); the upload sessions are called with the request for
 // the addressed repository, whose session records both (R-OCI-011), and every Location is built for the addressed repository.
 

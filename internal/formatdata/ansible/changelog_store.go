@@ -24,7 +24,7 @@ func (s docsStore) PutChangelog(ctx context.Context, tx meta.Tx, repoID int64, n
 }
 
 // HasChangelog reports whether a version has a changelog, without its body: the announcement of the documentation says so in every state
-// (R-ANS-036, H-2143).
+// (R-ANS-036, Q-API-263).
 func (s docsStore) HasChangelog(ctx context.Context, repoID int64, name, version string) (bool, error) {
 	has := false
 	err := s.read(ctx, nil, func(qs *q.Queries) error {

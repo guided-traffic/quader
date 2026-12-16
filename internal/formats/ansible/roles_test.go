@@ -250,7 +250,7 @@ func (u *roleUpstream) Document(_ context.Context, path, variant string) ([]byte
 
 // TestR_ANS_056_TheTabUpstreamListsARolesVersionsByTheNameTheRulesSee: the catalogue looks up "role/<id>" as the refusal of a rule
 // names it, with the versions of every page of the role's list, newest first by their date; a download from the tab names the archive of
-// the version. A version whose archive is on a host the repository's extraHosts do not allow is neither listed nor probed (H-2123 closed).
+// the version. A version whose archive is on a host the repository's extraHosts do not allow is neither listed nor probed (ADR-319).
 // Two pages of two versions.
 func TestR_ANS_056_TheTabUpstreamListsARolesVersionsByTheNameTheRulesSee(t *testing.T) {
 	u := &roleUpstream{hosts: []string{"github.com"}, docs: map[string]string{

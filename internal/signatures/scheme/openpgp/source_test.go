@@ -34,7 +34,7 @@ type errReader struct{ err error }
 func (e errReader) Read([]byte) (int, error) { return 0, e.err }
 
 // A stream of the object store that breaks off inside a collection archive is a check that could not run and is tried again, never a
-// malformed signature; an archive that is itself cut short stays malformed (artifact-signatures.md H-1203).
+// malformed signature; an archive that is itself cut short stays malformed (R-SIG-006).
 func TestR_SIG_031_AStoreThatBreaksOffInsideACollectionIsTriedAgain(t *testing.T) {
 	plugin := []byte("def run(): pass\n")
 	archive := buildCollection(t, plugin, sha256Hex(plugin)).archive

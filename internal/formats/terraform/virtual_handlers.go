@@ -243,7 +243,7 @@ func ownArchive(loc string, archiveURL func(typ string) string) (typ, dir string
 
 // virtualArchive serves a module archive from the member its address names (Q-TF-87): the member whose download answer named it, through
 // that member's own handler, so a remote member serves its cache or fetches from its upstream and never another member's cache stands in
-// (H-3049 closed). An address without the member, or naming one the plan does not admit for the caller, is 404: the client asks the
+// (Q-TF-87). An address without the member, or naming one the plan does not admit for the caller, is 404: the client asks the
 // download answer again.
 func (f Format) virtualArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter, m Module, ver, p string) error {
 	ms, plan, err := planMembers(ctx, rq, p)

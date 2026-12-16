@@ -12,7 +12,7 @@ import (
 // patterns, as a local member does (Q-NUGET-77), so the merged count holds no ID the virtual
 // repository's exclude keeps out, also beyond the page the merge sees (take=1 here). Without it the
 // member reported every cached match and the merge could subtract only the ones in its window
-// (H-346).
+// (Q-NUGET-77).
 func TestR_REPO_005_TheCacheSearchOfARemoteMemberAppliesTheVirtualRepositorysPatterns(t *testing.T) {
 	const pv = "nuget-fpv" // virtual over nuget-noforward, excludes Acme.Hidden*
 	e := newForwardEnv(t)

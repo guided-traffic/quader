@@ -11,7 +11,7 @@ import (
 )
 
 // ExaminationLeftovers answers, of the manifests and layers of an image name in a remote repository that the examinations of the
-// discarded tags recorded (paths), those only the examination fetched (H-1842, remote-curation.md R-CUR-016): a manifest that no tag
+// discarded tags recorded (paths), those only the examination fetched (Q-CUR-140, remote-curation.md R-CUR-016): a manifest that no tag
 // entry of the name other than the discarded ones reaches (through an index, a subject, an attachment tag) and that no other manifest
 // of the name that stays lists, and a layer that only manifests going with it reference; neither of them downloaded by a client. It
 // runs in the discard's transaction, which removes them through the item store; the storage hook drops the manifests' rows.

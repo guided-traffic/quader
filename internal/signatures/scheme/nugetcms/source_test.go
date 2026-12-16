@@ -44,7 +44,7 @@ func (b *breakingBlobs) ReadAt(p []byte, off int64) (int, error) {
 }
 
 // A read of the object store that breaks off inside the package, in the signature entry's read or in the hash of the unsigned bytes, is
-// a check that could not run and is tried again, never a malformed or an invalid signature (artifact-signatures.md H-1203).
+// a check that could not run and is tried again, never a malformed or an invalid signature (R-SIG-006).
 func TestR_SIG_006_AStoreThatBreaksOffInsideAPackageIsTriedAgain(t *testing.T) {
 	pkg := insertEntry(t, unsignedPackage(t), 1, signatureEntry, []byte("a signature of some bytes"))
 	in := func(b *breakingBlobs) scheme.Input {

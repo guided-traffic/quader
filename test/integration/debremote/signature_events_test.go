@@ -35,7 +35,7 @@ func (e *events) count() int {
 }
 
 // Two replicas that meet the same failed verification write its security event once an hour for the cluster, per repository and
-// directory (H-738 closed, Q-DEB-146), and each counts every failure it meets. The data ports of two replicas run in process on one
+// directory (Q-DEB-146), and each counts every failure it meets. The data ports of two replicas run in process on one
 // database; no replica process is started.
 func TestR_DEB_020_TwoReplicasWriteTheEventOfAFailedVerificationOnce(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "debsigev"})

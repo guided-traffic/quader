@@ -20,7 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// The untagged-manifest retention of oci-sweep (R-OCI-018), the discard of what an examination alone fetched (H-1842) and the task
+// The untagged-manifest retention of oci-sweep (R-OCI-018), the discard of what an examination alone fetched (Q-CUR-140) and the task
 // remote-cache-cleanup (R-STOR-045), against PostgreSQL and the item store of a running replica. Bytes of data; the clock is the
 // sweeper's, and ages are set by SQL. About 3 s in all.
 
@@ -220,7 +220,7 @@ func TestR_OCI_018_WhatTheTrashHoldsIsReachable(t *testing.T) {
 }
 
 // TestH_1842_ADiscardTakesWhatOnlyTheExaminationFetched: the discard of an examined OCI tag removes the manifest and the layer only its
-// examination fetched, and keeps a layer another stored tag's image shares and a layer a client downloaded (H-1842, R-CUR-016).
+// examination fetched, and keeps a layer another stored tag's image shares and a layer a client downloaded (Q-CUR-140, R-CUR-016).
 func TestH_1842_ADiscardTakesWhatOnlyTheExaminationFetched(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()

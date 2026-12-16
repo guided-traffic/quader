@@ -121,7 +121,7 @@ func TestR_TF_022_APublishAndAFillStoreTheModulesReadme(t *testing.T) {
 // README of module-nested, which bsdtar made; the details name them under metadata.moduleDocs, wiki content, without their text, and
 // ModuleView reads one with its text; the root's inputs and outputs stand in metadata.moduleDocs.interface and a view's are read with it
 // (Q-TF-90). A remote's module of a subdirectory takes its README and its views from the subdirectory its stored
-// download answer names, not the repository's root (H-3632 closed, Q-TF-89); one whose stored answer is gone when the archive is checked
+// download answer names, not the repository's root (Q-TF-89); one whose stored answer is gone when the archive is checked
 // is stored without them rather than with the repository's. Unit, milliseconds, archives under 1 KiB.
 func TestR_TF_022_TheViewsOfAPublishAndOfASubdirectorysModule(t *testing.T) {
 	ctx := context.Background()

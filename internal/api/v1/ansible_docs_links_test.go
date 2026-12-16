@@ -111,7 +111,7 @@ func TestR_ANS_049_AnOptionCarriesItsConfigurationAndTheCollectionOfItsVersion(t
 
 // TestR_ANS_052_ARolesEntryPointsAreTablesWithAnchorsOfTheirOwn: a role's entry points come in the order of the file with their prose as
 // sanitized HTML; O() of an entry point's own option links to parameter-<entry point>--<path>, and O() of another role's option to its
-// page; an option of another entry point is code (R-ANS-052, H-2102). Unit, about a millisecond.
+// page; an option of another entry point is code (R-ANS-052). Unit, about a millisecond.
 func TestR_ANS_052_ARolesEntryPointsAreTablesWithAnchorsOfTheirOwn(t *testing.T) {
 	st := &treeStore{entries: []rows.DocEntryHead{{Type: "role", Name: "web"}, {Type: "role", Name: "db"}}}
 	d := &docsRead{
@@ -224,7 +224,7 @@ func TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocum
 }
 
 // TestR_ANS_036_TheAnnouncementSaysWhetherAChangelogIsKeptInEveryState: metadata.docs carries changelog in every state, none included, and
-// the source and the count only with available; a failed read of the changelog announces none (H-2143). Unit, microseconds.
+// the source and the count only with available; a failed read of the changelog announces none (Q-API-263). Unit, microseconds.
 func TestR_ANS_036_TheAnnouncementSaysWhetherAChangelogIsKeptInEveryState(t *testing.T) {
 	for _, c := range []struct {
 		state string

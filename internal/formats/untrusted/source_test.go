@@ -67,7 +67,7 @@ func openAndRead(ra io.ReaderAt, size int64) error {
 }
 
 // A read of the store that fails anywhere inside the zip reader is answered as that failure, never as a damaged archive (artifact-
-// signatures.md H-1203, R-ARCH-028); a damaged archive stays refused.
+// R-SIG-006, R-ARCH-028); a damaged archive stays refused.
 func TestR_ARCH_028_AZipReadThatBreaksOffIsTheStoresFailure(t *testing.T) {
 	data := smallZip(t)
 	counter := &failingAt{data: data}
@@ -148,7 +148,7 @@ func readTar(r io.Reader, opts ...TarOption) error {
 }
 
 // A stream of the store that fails inside the tar reader is answered as that failure; an end before the size the store recorded is one
-// too. A stream that is simply short, with no size named, stays a refused archive (artifact-signatures.md H-1203, R-ARCH-028).
+// too. A stream that is simply short, with no size named, stays a refused archive (R-SIG-006, R-ARCH-028).
 func TestR_ARCH_028_ATarStreamThatBreaksOffIsTheStoresFailure(t *testing.T) {
 	data := smallTarGz(t)
 	size := int64(len(data))

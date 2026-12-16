@@ -157,7 +157,7 @@ func (e *venv) noLocationPassed(t *testing.T) {
 	}
 }
 
-// answeringMember (H-3049, Q-TF-87): tf-twin lists tf-first before tf-modules, which holds 1.1.0's archive since remoteArchive and
+// answeringMember (Q-TF-87): tf-twin lists tf-first before tf-modules, which holds 1.1.0's archive since remoteArchive and
 // tf-first nothing. tf-first answers the download, so the archive address names tf-first; through the grant, tf-first fetches the archive
 // from the codeload route and stores the version, where the engine's cache tier would have served tf-modules' copy. The address without
 // its member answers 404.

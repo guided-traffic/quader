@@ -97,7 +97,7 @@ type OCIRemoteTagEntriesRow struct {
 }
 
 // The tag entries a remote repository holds of an image name (R-OCI-007): the stored tag documents with the digest of the manifest each
-// holds, also those the upstream deleted, which stay served (R-REPO-029). What the discard of an examination keeps reachable (H-1842).
+// holds, also those the upstream deleted, which stay served (R-REPO-029). What the discard of an examination keeps reachable (Q-CUR-140).
 func (q *Queries) OCIRemoteTagEntries(ctx context.Context, arg OCIRemoteTagEntriesParams) ([]OCIRemoteTagEntriesRow, error) {
 	rows, err := q.db.Query(ctx, oCIRemoteTagEntries, arg.RepoID, arg.Name)
 	if err != nil {

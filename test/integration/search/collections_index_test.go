@@ -31,7 +31,7 @@ func generatedStatement(t *testing.T, file, name string) string {
 // ansible_collection_versions_search (migration 00172: the stored vector of folded words, which the fill writes for rows stored by SQL)
 // and the first step of the documentation searched across collections reads ansible_doc_entries_search, in a custom and in a generic
 // plan, as the server's prepared statements run them, with enable_seqscan off as the search's plan tests state it, on 3,000 collections of which few match. The
-// measurement of H-2154 gives the times with 50,000 (formats/ansible.md R-ANS-057).
+// measurement TestMeasureTheSearchOfCollections gives the times with 50,000 (formats/ansible.md R-ANS-057).
 func TestR_ANS_057_R_ANS_058_TheSearchOfCollectionsAndOfTheirDocumentationUsesItsIndexes(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "searchindex"})
 	st.Repository("ansible-local", "local", "ansible", `{}`)

@@ -58,8 +58,7 @@ holds. Nothing re-signs a remote's index, so no remote needs a signing key.
 client's request and by a job (the parse, the re-verification after a key change, the shadowing check's fetch, a mirror pass, a virtual
 repository's build). The security event `deb.upstream_signature_invalid` is written at most once an hour per repository and release
 directory for the cluster: a row of `deb_remote_signature_events` is the claim, so n replicas write it once
-([Q-DEB-146](../spec/formats/debian.md#q-deb-146--a-failed-verification-is-counted-wherever-it-is-met-and-its-event-is-claimed-once-an-hour-for-the-cluster),
-H-738 closed on 2026-12-03). Integration tests: `TestR_DEB_020_ARepositoryWithKeysStoresAReleaseOnlyWhenAKeyOfTheSetVerifiesIt`,
+([Q-DEB-146](../spec/formats/debian.md#q-deb-146--a-failed-verification-is-counted-wherever-it-is-met-and-its-event-is-claimed-once-an-hour-for-the-cluster)). Integration tests: `TestR_DEB_020_ARepositoryWithKeysStoresAReleaseOnlyWhenAKeyOfTheSetVerifiesIt`,
 `TestR_DEB_020_TwoReplicasWriteTheEventOfAFailedVerificationOnce`.
 
 **After a package file is stored**, the job `deb-remote-describe` reads its control archive for the package screens

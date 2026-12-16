@@ -90,7 +90,7 @@ func (f *Format) handleUploadStart(ctx context.Context, rq *formats.Request, w h
 
 // startSession opens a session of the image name on the repository of the request and answers 202 (R-OCI-011). The upload routes serve
 // the classes local and virtual; through a virtual repository (R-OCI-028) the decisions act on its deployment target (rq), while the
-// session records the repository the client addressed (addr) as well as the target, and its Location names the addressed one (H-663).
+// session records the repository the client addressed (addr) as well as the target, and its Location names the addressed one (ADR-180).
 func (f *Format) startSession(ctx context.Context, addr *formats.Request, w http.ResponseWriter, name string) error {
 	rq, err := writeRequest(ctx, addr)
 	if err != nil {

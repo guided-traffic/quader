@@ -957,7 +957,7 @@ func TestR_SIG_028_WhatFollowsAVerdictRunsAroundEveryWriteOfOne(t *testing.T) {
 // TestR_SIG_028_TheTrustStepFollowsTheHeldProvenancesOncePerEpoch: a held provenance (invalid by publisher_mismatch alone, R-SIG-084) has
 // no trust row, and npm's attestations endpoint matches the blocks and reads the switch of sigstore-public when it answers; the trust
 // step that a block, its removal or the switch woke calls Options.Follow with every held provenance once per anchor epoch, so their
-// packages' revisions move with what the endpoint serves (H-3345 closed). A run at the epoch recorded follows nothing; a move of the epoch
+// packages' revisions move with what the endpoint serves (Q-SIG-103). A run at the epoch recorded follows nothing; a move of the epoch
 // during the step records nothing and continues. Milliseconds, no database.
 func TestR_SIG_028_TheTrustStepFollowsTheHeldProvenancesOncePerEpoch(t *testing.T) {
 	f := newFake()
