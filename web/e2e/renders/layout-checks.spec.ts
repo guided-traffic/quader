@@ -2271,7 +2271,7 @@ test.describe('an overlay inside the window, and its content inside the overlay 
   const wideTable =
     '<table style="inline-size: 900px"><tbody><tr><th scope="row">release-candidates</th><td>Allow</td><td>web-frontend/npm-internal</td></tr></tbody></table>';
 
-  test("R-UI-173 a table of 900 px in a dialog's body scrolls sideways at 1,024 px and is found; at 390 px a region may scroll", async ({
+  test("R-UI-173 R-UI-174 a table of 900 px in a dialog's body scrolls sideways at 1,024 px and is found; at 390 px it is found as a data table that does not stack", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
@@ -2284,10 +2284,13 @@ test.describe('an overlay inside the window, and its content inside the overlay 
     ]);
     await page.setViewportSize({ width: 390, height: 844 });
     const phone = await check(page, dialog(wideTable));
+    expect(only(phone, 'overlay-out'), describe(phone)).toEqual([]);
     expect(
-      phone.filter((f) => /^(sideways|overlay-out)$/.test(f.check)),
+      only(phone, 'sideways').map((f) => `${f.what}: ${f.detail}`),
       describe(phone),
-    ).toEqual([]);
+    ).toEqual([
+      expect.stringMatching(/^div\.dialog-body: the data table scrolls \d+ px sideways at 390 px: it stacks where its columns do not fit$/),
+    ]);
   });
 
   test('R-UI-173 a code block that scrolls a long command in a dialog is allowed as in a page', async ({
@@ -2298,6 +2301,34 @@ test.describe('an overlay inside the window, and its content inside the overlay 
     const found = only(await check(page, dialog(command)), 'sideways');
     expect(found, describe(found)).toHaveLength(1);
     expect(judge('repository-settings-oci-local', found).defects).toEqual([]);
+  });
+});
+
+test.describe('a data table at a phone\'s width (R-UI-174)', () => {
+  /** A region that scrolls sideways and holds `inner`. */
+  const region = (inner: string, cls = 'scroll'): string => `<div class="${cls}" style="overflow-x: auto">${inner}</div>`;
+  const table = (cls = 'data'): string =>
+    `<table class="${cls}" style="inline-size: 600px"><caption>Members</caption><tbody><tr><th scope="row">priya</th><td>Manual</td></tr></tbody></table>`;
+
+  test("R-UI-174 a data table that scrolls in its region at 390 px is found; a README's table, a code block and a table that fits are not", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const found = only(await check(page, region(table())), 'sideways');
+    expect(
+      found.map((f) => `${f.what} "${f.text}": ${f.detail}`),
+      describe(found),
+    ).toEqual([
+      expect.stringMatching(/^div\.scroll "Members": the data table scrolls \d+ px sideways at 390 px: it stacks where its columns do not fit$/),
+    ]);
+    const readme = await check(page, `<div class="readme">${region(table(''), 'readme-table')}</div>`);
+    expect(only(readme, 'sideways'), describe(readme)).toEqual([]);
+    const docs = await check(page, region(table(''), 'table-wrap'));
+    expect(only(docs, 'sideways'), describe(docs)).toEqual([]);
+    const code = await check(page, `<pre class="code-block" style="overflow-x: auto">docker pull localhost:4200/${'portal-'.repeat(30)}api</pre>`);
+    expect(only(code, 'sideways'), describe(code)).toEqual([]);
+    const fits = await check(page, region(table().replace('600px', '300px')));
+    expect(only(fits, 'sideways'), describe(fits)).toEqual([]);
   });
 });
 

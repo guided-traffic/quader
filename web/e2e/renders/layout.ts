@@ -1599,6 +1599,9 @@ export function layoutFindings(): LayoutFinding[] {
     topLayer = false;
   }
   const OVERLAY = `.cdk-overlay-pane, [role="dialog"]${topLayer ? ', :popover-open' : ''}`;
+  // A document's table, which keeps its columns and may scroll: the documentation site's (`div.table-wrap`), a README's or a guide's
+  // (`.readme`, its wrapper `div.readme-table`).
+  const DOCUMENT_TABLE = '.table-wrap, .readme-table, .readme';
   const fixedBoxes: Element[] = [];
   const clippers: Element[] = [];
   const winWidth = document.documentElement.clientWidth;
@@ -1628,6 +1631,25 @@ export function layoutFindings(): LayoutFinding[] {
         detail: `the region scrolls ${el.scrollWidth - el.clientWidth} px sideways in an overlay`,
         count: 1,
       });
+    }
+    // ---- sideways below 1,024 px: a data table that scrolls in its region (R-UI-174, Q-UI-2191) --------------------------------
+    // There a tab strip, a code block and a document's table may scroll, but a data table stacks where its columns do not fit. A table
+    // wider than the region's content box that no document holds (DOCUMENT_TABLE) is named, in the page and in an overlay alike.
+    if (winWidth < 1024 && (ox === 'auto' || ox === 'scroll') && el.clientWidth > 0 && el.scrollWidth - el.clientWidth > 1) {
+      const room = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+      const tables = [...(el instanceof HTMLTableElement ? [el] : []), ...Array.from(el.querySelectorAll('table'))];
+      const wide = tables.find((t) => !t.closest(DOCUMENT_TABLE) && t.getBoundingClientRect().width > room + 1);
+      if (wide) {
+        const label = el.getAttribute('aria-label') ?? el.getAttribute('aria-labelledby') ?? '';
+        const what = `${el.tagName.toLowerCase()}.${Array.from(el.classList).join('.')}${label ? ` [${label}]` : ''}`;
+        found.set(`sideways ${what}`, {
+          check: 'sideways',
+          what,
+          text: wide.querySelector('caption')?.textContent?.trim() ?? '',
+          detail: `the data table scrolls ${el.scrollWidth - el.clientWidth} px sideways at ${winWidth} px: it stacks where its columns do not fit`,
+          count: 1,
+        });
+      }
     }
   }
   /** Whether an element holds something to see: a text or a unit. */

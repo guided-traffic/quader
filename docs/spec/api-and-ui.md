@@ -10321,7 +10321,9 @@ Priority: **MVP** · Covers: quader-only
 
 - A text cut with an ellipsis, and a field's value cut, is cut only where the box that holds it has no room for the rest.
 - The page scrolls sideways at no width; from 1,024 px no region inside it scrolls sideways either (Q-UI-427, R-UI-085). A table is
-  never wider than its place: where its columns do not fit, its rows stack (R-UI-174).
+  never wider than its place: where its columns do not fit, its rows stack (R-UI-174). Below 1,024 px a tab strip, a code block and a
+  document's table may scroll in their own region, a data table never
+  ([Q-UI-2191](#q-ui-2191--below-1024-px-the-render-check-sideways-finds-a-data-table-that-scrolls-in-its-region)).
 - A tab strip whose tabs are wider than its place keeps them on one line and scrolls sideways without a scrollbar; at an edge
   beyond which tabs lie a fade with a chevron says so and scrolls it by a click, and the current tab and a focused tab stand clear
   of the fades ([Q-UI-1074](#q-ui-1074--a-tab-strip-wider-than-its-place-scrolls-without-a-scrollbar-with-a-fade-and-a-chevron-at-the-edge)).
@@ -10358,9 +10360,9 @@ Acceptance criteria:
   `make ui-states` measures the dialogs' states by the same `overlay-out` and `sideways`.
 - Fixtures (`layout-checks.spec.ts`, Chromium, Firefox and WebKit): the list 24 rem wide in a drawer of 21 rem is found, the list as
   wide as its field passes; a menu of 160 px at x 300 in a window of 390 px is found, flipped to x 214 it passes; a table of 900 px in a
-  dialog's body is found at 1,024 px and not at 390 px, a code block that scrolls a long command there is allowed as in a page; the
-  line of facts as it was before 2026-11-19 is found with its second line cut, the app's stylesheet passes; a text cut with an ellipsis
-  or in a region that scrolls is not `cut`'s, the same text cut bare is.
+  dialog's body is found at 1,024 px and, as a data table that does not stack, at 390 px (Q-UI-2191), a code block that scrolls a long
+  command there is allowed as in a page; the line of facts as it was before 2026-11-19 is found with its second line cut, the app's
+  stylesheet passes; a text cut with an ellipsis or in a region that scrolls is not `cut`'s, the same text cut bare is.
 - Unit (`tab-strip.spec.ts`): a strip whose tabs fit keeps their padding and shows no fade; one whose tabs fit only closer together
   takes them closer and shows none; a wider one shows a fade at each edge beyond which tabs lie and
   a click on it scrolls by the strip's width less the fades; the current tab and a focused tab are scrolled clear of the fades;
@@ -10433,6 +10435,9 @@ Acceptance criteria:
   over its figure is found`, `make ui-layout-test`). A link of two lines in a stacked cell starts on its column's name's line; on its last
   line's baseline the fixture names `label-apart` (`R-UI-174 a stacked row's link of two lines starts on its column's name's line; on its
   last line's baseline it is found`, `make ui-layout-test`).
+- The render run's report names no `sideways` finding of a data table at 390 px: below 1,024 px the check names a region that scrolls
+  a table no document holds, in the page and in an overlay (`R-UI-174 a data table that scrolls in its region at 390 px is found; a
+  README's table, a code block and a table that fits are not`, `make ui-layout-test`, Q-UI-2191).
 
 ### R-UI-175 · A control or an icon beside a text stands on the middle of that text's first line
 Priority: **MVP** · Covers: quader-only
@@ -41833,6 +41838,39 @@ client's defaults out of the way either, so the sentence would promise what no g
 replace the defaults and Helm has none; their local guides stay as they are.
 **Applied in the spec:** R-UI-049, R-API-053, [formats/maven.md](formats/maven.md) R-MVN-020,
 [formats/terraform.md](formats/terraform.md) R-TF-012, [formats/npm.md](formats/npm.md) R-NPM-041.
+
+### Q-UI-2191 · Below 1,024 px the render check sideways finds a data table that scrolls in its region
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-15) — selected from the options below; it stands until the owner
+objects. Built: the branch of `sideways` below 1,024 px in `layoutFindings` of [layout.ts](../../web/e2e/renders/layout.ts); the fixtures
+"a data table at a phone's width" and the dialog's table of 900 px of [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts)
+(Chromium, Firefox and WebKit, under a second each).
+
+Context: FU-7 counted 126 regions that scroll sideways and did not sort them. `sideways` names a region from 1,024 px only, so a data
+table that scrolled at a phone's width, which R-UI-174 forbids, passed with the tab strips and code blocks that R-UI-173 allows there.
+The measurement of 2026-12-16 rendered every screen of the pass at 390 px as every kind of user it names (1,227 pairs) and listed every
+element of the page and its overlays with `overflow-x` `auto` or `scroll` that scrolled:
+
+| Group | Light pictures | Elements |
+|---|---|---|
+| Tab strip | 1,098 | a version's tabs, a repository's tabs, the usage views; each with its fade and chevron (Q-UI-1074) |
+| Documentation table | 55 | `div.table-wrap` of the documentation site, `div.readme-table` of a README |
+| Code block | 5 | an Ansible entry's YAML, a CI mapping's snippet |
+| Data table | 0 | |
+| Other | 1 | the card of an earlier image: its facts were 2 px wider than the card, whose border their least width forgot; fixed |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Below 1,024 px, name a region that scrolls a table wider than its content box that no document holds (`.table-wrap`, `.readme-table`, `.readme`) (chosen) | Holds R-UI-174 where it is broken first, a phone; no allowed entry for the 1,103 regions R-UI-173 allows there | A table drawn without `table` (a grid of `div`s) is not seen |
+| (b) Name every region below 1,024 px and allow tab strips and code blocks by entries | One rule for every width | 1,098 tab strips allowed by an entry, which hides a strip that loses its fades |
+| (c) Leave it to the eye | Nothing to build | None was found because none was looked for |
+
+**Choice:** (a). The branch reads only the elements the walk of `layoutFindings` already styles and that scroll sideways, at most a few
+per picture; on a page of 200 rows at 390 px the walk took the same time with it and without it, within the 1 ms of the clock (median of
+15, three rounds), so it adds less than a second to a leg. A table in a dialog's body at 390 px, which the fixture of Q-UI-1170 let
+scroll, is now found.
+
+**Applied in the spec:** R-UI-173, R-UI-174.
 
 ## What this does not cover
 

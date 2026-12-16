@@ -19287,10 +19287,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1086 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1087 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1086 questions</summary>
+<summary>Q-UI: 1087 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20379,6 +20379,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2182](spec/api-and-ui.md#q-ui-2182--a-class-guides-xml-file-shows-the-placeholders-of-its-address-as-written) | A class guide's XML file shows the placeholders of its address as written | Decided by the development agent on 2026-12-16 (LO-104) | (a) The placeholders stand as written; the API marks `<project>/<repository>` as one part | — |
 | [Q-UI-2184](spec/api-and-ui.md#q-ui-2184--a-module-fetched-without-encryption-is-marked-under-its-facts-with-a-warning-pill-and-its-sentence) | A module fetched without encryption is marked under its facts with a warning pill and its sentence | Decided by the development agent on 2026-12-16 (LO-128) | (a) Under the facts, as the note of an install script stands (Q-UI-1363): the warning badge "Fetched unencrypted" and the sentence of what it means with the repositories whose copy it is; the server marks each repository's entry of the version's details (`repositories[].marks`) | — |
 | [Q-UI-2188](spec/api-and-ui.md#q-ui-2188--the-approval-page-names-a-login-started-over-the-other-address-family) | The approval page names a login started over the other address family | Decided by the owner on 2026-12-15 | (c) The page names the case | — |
+| [Q-UI-2191](spec/api-and-ui.md#q-ui-2191--below-1024-px-the-render-check-sideways-finds-a-data-table-that-scrolls-in-its-region) | Below 1,024 px the render check sideways finds a data table that scrolls in its region | Decided by the development agent on 2026-12-16 (package LO-15) | (a) Below 1,024 px, name a region that scrolls a table wider than its content box that no document holds (`.table-wrap`, `.readme-table`, `.readme`) | — |
 | [Q-UI-2194](spec/api-and-ui.md#q-ui-2194--a-local-guide-names-the-projects-virtual-repository-for-everything-else) | A local guide names the project's virtual repository for everything else | Decided by the owner on 2026-12-15 ("(a') Lassen + Hinweis") as to keeping the defaults and saying so | (a) The guide data names one virtual repository of the project and format the reader may read, one whose members hold the local repository first, then by key; without one, the sentence names the virtual class and its guide | [ADR-682](#adr-682--the-guide-data-names-the-virtual-repository-a-local-repositorys-guide-points-to-for-everything-else) |
 
 </details>
