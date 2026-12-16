@@ -130,7 +130,7 @@ export class IntegritySection {
   }
 
   protected scrubLabel(c: StorageConnection): string {
-    return $localize`:@@storage.scrub.now-label:Scrub ${c.id}:id: now`;
+    return $localize`:@@storage.scrub.now-label:Scrub now: ${c.id}:id:`;
   }
 
   /** Reads the findings shown again in place, with the page's live read (R-UI-213). */

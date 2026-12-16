@@ -82,8 +82,10 @@ export class EncryptionSection {
     return state;
   }
 
+  /** The toggle's name begins with the words it shows, "2 keys" (axe label-content-name-mismatch, WCAG 2.5.3). */
   protected keysLabel(c: StorageConnection): string {
-    return $localize`:@@storage.keys.toggle:Storage keys of ${c.id}:id:`;
+    const n = c.storageKeys.length;
+    return n === 1 ? $localize`:@@storage.keys.toggle-one:1\u00a0key of ${c.id}:id:` : $localize`:@@storage.keys.toggle:${n}:count:\u00a0keys of ${c.id}:id:`;
   }
 
   protected formatLabel(c: StorageConnection): string {

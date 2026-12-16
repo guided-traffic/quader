@@ -250,7 +250,7 @@ export class DownloadSyncs {
   }
 
   protected runLinkLabel(s: RemoteDownloadSync): string {
-    return $localize`:@@syncs.run.open:The downloads of the last run that keeps ${s.subject}:subject: in sync`;
+    return $localize`:@@syncs.run.open:Show the run that keeps ${s.subject}:subject: in sync`;
   }
 
   protected menuLabel(s: RemoteDownloadSync): string {

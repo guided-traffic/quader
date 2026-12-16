@@ -147,7 +147,7 @@ export class TasksCard {
   protected stateText = jobStateText;
 
   protected runLabel(name: string): string {
-    return $localize`:@@tasks.run.label:Run task ${name}:name: now`;
+    return $localize`:@@tasks.run.label:Run now: task ${name}:name:`;
   }
 
   protected async run(task: Task): Promise<void> {
