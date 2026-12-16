@@ -626,6 +626,10 @@ Acceptance criteria:
 - `TestR_DEB_010_DelayBound` holds the bound under the reference load in the nightly performance run (`make test-performance` with
   `QUADER_PERF_GATE=1`, [architecture.md](../architecture.md) Q-ARCH-293, Q-DEB-59), with Valkey and with Valkey stopped; per change it asserts, with
   Valkey, that every upload of a smaller load is published and the p50 (every other integration case of the local class publishes with Valkey stopped).
+  Its replicas run with the product's `database.pool.max_conns` and `database.retry.max_elapsed` (the integration stack's are smaller),
+  so an upload it loses is the product's and not the stack's; a read of the index state that the handler's bound cuts before the
+  suite published (Q-DEB-167) is read again, and an upload not seen published within 2 minutes counts as a delay of that length and
+  fails the test, so no delay leaves the percentiles.
 
 ### R-DEB-011 · Index content: Packages, Release and their variants
 Priority: **P2** · Covers: PKG-DEB-006, PKG-DEB-011, PKG-DEB-014, PKG-DEB-015

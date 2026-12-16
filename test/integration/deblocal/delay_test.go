@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -82,6 +84,29 @@ func (e *env) metric(name, labels string) float64 {
 	return sum
 }
 
+// productDatabase is the environment that gives the replicas the product's pool and retry budget of the database
+// (database.pool.max_conns, database.retry.max_elapsed), read from the configuration's defaults. The stack gives every replica 6
+// pooled connections and 3 s of retry (testenv.Stack.environ), so that many replicas of the suites that run side by side fit the stack's
+// PostgreSQL and an outage fails fast; under this test's load an upload would then wait for a pooled connection the product has, and
+// its 503 database_unavailable would be the stack's and not the product's. Three replicas of 20 fit max_connections (200) of an instance,
+// and this test runs alone in its package.
+func productDatabase(t *testing.T) []string {
+	t.Helper()
+	schema, errs := config.Describe(reflect.TypeOf(config.Config{}))
+	if len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	var env []string
+	for _, path := range []string{"database.pool.max_conns", "database.retry.max_elapsed"} {
+		k, ok := schema.ByPath(path)
+		if !ok || !k.HasDefault {
+			t.Fatalf("the configuration has no default for %s", path)
+		}
+		env = append(env, k.Env+"="+k.Default)
+	}
+	return env
+}
+
 // R-DEB-010: from the answer of an upload to the commit of a generation that lists it, p99 at most deb.index_delay + 5 s while Valkey is
 // available and deb.index_delay + jobs.poll_interval + 5 s while it is not, for a local repository of 10,000 package files in three
 // suites under ten uploads per second spread over three replicas. The per-change tier runs a smaller load with Valkey and asserts that
@@ -106,7 +131,7 @@ func TestR_DEB_010_DelayBound(t *testing.T) {
 			if perfGate() {
 				files, perSecond, duration = 10_000, 10, 90*time.Second
 			}
-			e := newEnvOpts(t, envOpts{valkey: mode.valkey, replicas: 3, env: []string{"QUADER_JOBS_POLL_INTERVAL=" + poll.String()}})
+			e := newEnvOpts(t, envOpts{valkey: mode.valkey, replicas: 3, env: append(productDatabase(t), "QUADER_JOBS_POLL_INTERVAL="+poll.String())})
 			suites := []string{"stable", "testing", "unstable"}
 			e.seed(files, suites...)
 			// The first build lists the whole repository; the load starts after it.
@@ -117,6 +142,8 @@ func TestR_DEB_010_DelayBound(t *testing.T) {
 
 			var mu sync.Mutex
 			var delays, answers []time.Duration
+			var unpublished []string
+			cut := 0
 			var wg sync.WaitGroup
 			total := int(duration.Seconds()) * perSecond
 			tick := time.NewTicker(time.Second / time.Duration(perSecond))
@@ -142,16 +169,28 @@ func TestR_DEB_010_DelayBound(t *testing.T) {
 						return
 					}
 					seq := seqOf(e, a.JSON(t), suite)
-					// Another replica answers the wait: the publication is for all of them.
-					e.waitIndexOn(e.rs[(i+1)%3], suite, seq)
+					// Another replica answers the wait: the publication is for all of them. A delay the wait did not see end is counted
+					// as what it lasted until the wait gave up, so it stays in the percentiles as a violation and is never dropped.
+					w := e.publishedOn(e.rs[(i+1)%3], suite, seq, answered.Add(publishWait))
 					mu.Lock()
-					delays = append(delays, time.Since(answered))
+					delays = append(delays, w.at.Sub(answered))
+					cut += w.cut
+					if !w.published {
+						unpublished = append(unpublished, fmt.Sprintf("%s (%s)", name, w.why))
+					}
 					mu.Unlock()
 				}()
 			}
 			wg.Wait()
 			// The upload's own answer is not the bound's; it says whether the uploads waited for each other (Q-REPO-624).
 			t.Logf("answers of %d uploads: p50 %s p99 %s max %s", len(answers), percentile(answers, 0.5), percentile(answers, 0.99), percentile(answers, 1))
+			if cut > 0 {
+				t.Logf("%d reads of the index state ended at the handler's bound before the suite published and were read again (Q-DEB-167)", cut)
+			}
+			if len(unpublished) > 0 {
+				t.Errorf("%d of %d uploads were not seen published within %s of their answer, counted as delays of that length: %s",
+					len(unpublished), len(delays), publishWait, strings.Join(unpublished, ", "))
+			}
 			if len(delays) != total {
 				t.Fatalf("%d of %d uploads were published", len(delays), total)
 			}
@@ -186,30 +225,62 @@ func TestR_DEB_010_DelayBound(t *testing.T) {
 	}
 }
 
+// publishWait is how long after an upload's answer a wait for its publication gives up.
+const publishWait = 2 * time.Minute
+
 // waitIndexOn is waitIndex through one replica.
 func (e *env) waitIndexOn(r *testenv.Replica, suite string, seq int64) suiteState {
 	e.t.Helper()
+	w := e.publishedOn(r, suite, seq, time.Now().Add(publishWait))
+	if !w.published {
+		e.t.Fatalf("suite %s did not publish change %d: %s", suite, seq, w.why)
+	}
+	return w.state
+}
+
+// publication is what a wait for a suite's change saw: the state, when it saw the change published (or gave up), how many reads the
+// handler's bound cut, and why it gave up.
+type publication struct {
+	state     suiteState
+	at        time.Time
+	published bool
+	cut       int
+	why       string
+}
+
+// publishedOn reads the index state through one replica until the suite has published seq or until is reached. The read waits for the
+// change itself (waitFor) and ends before the handler's bound with the state it has reached (Q-DEB-167); one that the bound cuts
+// all the same (503 handler_timeout, a slow database read after the wait) is the read's failure and not the publication's, so the wait
+// reads again instead of losing the delay. It may run on any goroutine: it fails nothing itself.
+func (e *env) publishedOn(r *testenv.Replica, suite string, seq int64, until time.Time) publication {
 	path := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/index?waitFor=" + suite + ":" + strconv.FormatInt(seq, 10)
-	deadline := time.Now().Add(2 * time.Minute)
-	for time.Now().Before(deadline) {
+	var w publication
+	for time.Now().Before(until) {
 		a := e.st.Do(r, "GET", path, e.tokA, nil)
+		if a.Status == 503 && strings.Contains(string(a.Body), `"handler_timeout"`) {
+			w.cut++
+			continue
+		}
 		if a.Status != 200 {
-			e.t.Fatalf("index state = %d %s", a.Status, a.Body)
+			w.at, w.why = time.Now(), fmt.Sprintf("index state = %d %s", a.Status, a.Body)
+			return w
 		}
 		var body struct {
 			Suites []suiteState `json:"suites"`
 		}
 		if err := json.Unmarshal(a.Body, &body); err != nil {
-			e.t.Fatal(err)
+			w.at, w.why = time.Now(), err.Error()
+			return w
 		}
 		for _, s := range body.Suites {
 			if s.Distribution == suite && s.PublishedSeq >= seq {
-				return s
+				w.state, w.at, w.published = s, time.Now(), true
+				return w
 			}
 		}
 	}
-	e.t.Fatalf("suite %s did not publish change %d", suite, seq)
-	return suiteState{}
+	w.at, w.why = time.Now(), fmt.Sprintf("not published within %s", publishWait)
+	return w
 }
 
 // linesOf returns the lines of a replica's log that name a request ID, or a note when it has none.

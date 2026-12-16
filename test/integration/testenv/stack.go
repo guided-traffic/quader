@@ -319,6 +319,10 @@ func (s *Stack) environ(host, port, name, userFile, passFile string) []string {
 		"QUADER_DATABASE_HOST=" + host, "QUADER_DATABASE_PORT=" + port, "QUADER_DATABASE_NAME=" + name,
 		"QUADER_DATABASE_USERNAME_FILE=" + userFile, "QUADER_DATABASE_PASSWORD_FILE=" + passFile,
 		"QUADER_DATABASE_SSL_MODE=verify-full", "QUADER_DATABASE_SSL_ROOT_CERT_FILE=" + CAFile(tb), "QUADER_DATABASE_PREFLIGHT_ALLOW_SUPERUSER=true",
+		// Smaller than the product's defaults (20 connections, 30 s): every replica of an area's tests opens its pool against the one
+		// PostgreSQL of the instance (max_connections 200, compose.yaml), and a test of an outage waits out the retry budget before it
+		// can see the 503. A test whose numbers depend on the pool or the retry, as the delay bound of R-DEB-010, sets the product's
+		// defaults itself (productDatabase of test/integration/deblocal).
 		"QUADER_DATABASE_POOL_MAX_CONNS=6", "QUADER_DATABASE_POOL_MIN_CONNS=1", "QUADER_DATABASE_LEASE_POOL_SIZE=1",
 		"QUADER_DATABASE_RETRY_MAX_ELAPSED=3s", "QUADER_HEALTH_DATABASE_OUTAGE_GRACE=2s",
 		"QUADER_VALKEY_SENTINEL_ADDRESSES=[" + strings.Join(sentinels, ",") + "]", "QUADER_VALKEY_SENTINEL_PRIMARY_NAME=" + vk.PrimaryName,
