@@ -1037,7 +1037,7 @@ this table before it lands:
 | NuGet | `DownloadUnitVersion` | a version's `.nupkg`, with its symbols package where one caller fetches both at once | the row's run | the version's package |
 | Ansible Galaxy | `DownloadUnitVersion` | a collection version's archive; a role's archive | the row's run | the version's archive |
 | Debian | `DownloadUnitVersion` | one binary package's file (an `apt install` of ten packages is ten downloads); a source package's `.dsc` with its tarballs, which classify as the source's name and version | the row's run | the version's file |
-| Terraform | `DownloadUnitFile` | one platform's zip of a provider version, the one a client installs (formats/terraform.md R-TF-016); the documents the remote verifies it by are metadata | the row's run | the version's zips |
+| Terraform | `DownloadUnitFile` | one platform's zip of a provider version, the one a client installs (formats/terraform.md R-TF-016); the documents the remote verifies it by are metadata | the row's run | — (no mirror mode, formats/terraform.md Q-TF-46) |
 | Hugging Face | `DownloadUnitVersion` | the files of one commit that one caller fetches at once (formats/huggingface.md R-HF-002); the model info, refs and listing it reads are metadata | the row's run | — (no mirror mode) |
 | Ollama | `DownloadUnitImage` | the model one caller pulls by its name and tag: the manifest, a list's children, the configs and layers; named by the tag whose manifest names its first blob (formats/ollama.md R-OLL-016) | the row's run: the tag's manifest, children, configs and layers | — (no mirror mode) |
 | generic | `DownloadUnitFile` | one file a client fetches (formats/generic.md R-GENERIC-023, Q-GENERIC-26) | the row's run (the file a probe named) | — |

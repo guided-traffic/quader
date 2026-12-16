@@ -23639,7 +23639,8 @@ type PackageVersionSummary struct {
 	UpstreamGone *UpstreamGone `json:"upstreamGone,omitempty"`
 	Version      string        `json:"version"`
 
-	// Yanked The version's yank (PEP 592, R-API-085); absent when it is not yanked. It is neither a deprecation nor an unlist.
+	// Yanked The version's yank, PEP 592's or Go's retraction (R-API-085, R-GO-009); absent when it is not yanked. It is neither a
+	// deprecation nor an unlist.
 	Yanked *PackageYank `json:"yanked,omitempty"`
 }
 
@@ -23647,7 +23648,9 @@ type PackageVersionSummary struct {
 // formats/oci.md R-OCI-047): a list offers the clients that read it (R-OCI-050); absent for anything that is no model.
 type PackageVersionSummaryModelPackaging string
 
-// PackageYank A version's yank (PEP 592, R-API-085): the version is found and served, and a client installs it only for an exact pin.
+// PackageYank A version's yank (R-API-085): PEP 592's yank of a Python version, or Go's retraction of a module version by the `go.mod` of
+// the module's newest version, its rationale as the reason (R-GO-009). The version is found and served, and a client installs it
+// only for an exact pin.
 type PackageYank struct {
 	// Reason The reason, plain text; empty for none. The screens never render it as markup.
 	Reason string `json:"reason"`

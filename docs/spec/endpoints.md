@@ -1518,9 +1518,16 @@ type ExposureView interface {
     merged-metadata cache (R-REPO-020) include the endpoint name, because the endpoint's cache-fill
     policy changes what members contribute (R-EP-019). A cached filtered document is keyed
     additionally by the exposure fingerprint.
-  - The ETag of every rendered, merged or filtered document includes the endpoint name and the
-    exposure fingerprint (R-NPM-013, R-NUGET-002), so a rule change changes the validator, and a
-    `304` never confirms a copy that lists a version hidden since.
+  - The ETag of every rendered, merged or filtered document takes one of two forms, so a `304` never
+    confirms a copy that lists a version hidden since:
+
+    | Form | A rule change changes it | Used by |
+    |---|---|---|
+    | Derived from the endpoint name and the exposure fingerprint | always | npm (R-NPM-013), NuGet (R-NUGET-002), Helm's index |
+    | A strong ETag of the served bytes, which are the filtered ones | when it changes what the document lists | Go, Maven (R-MVN-002), OCI's tags list |
+
+    A strong ETag of the served bytes is always valid; the first form lets a cached rendition be
+    revalidated without rendering it again.
   - The exposure fingerprint is computed from the compiled index without a query.
   - Caches of unfiltered bytes keyed by content or by upstream request (the metadata bytes by digest
     of R-REPO-025, the forwarded NuGet search responses of R-NUGET-016) stay shared, because

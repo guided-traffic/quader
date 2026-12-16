@@ -82,8 +82,8 @@ In the order of reach per unit of work:
   huggingface_hub, transformers, vLLM, llama.cpp and mlx_lm at Quader; a gated model is read with the remote's one account and, once
   stored, Quader's permissions alone decide (Q-HF-15); Quader's own model check beside ClamAV (R-MAL-044); the model's pages with its
   commits, files and model card. Evidence: the integration area `huggingfaceremote`, the e2e set `huggingface` (`hf` and llama.cpp),
-  the renders of the format. Ollama's view of the Hub is an Ollama remote's preset (L2, Q-HF-59); local and virtual repositories,
-  datasets and Xet are L3.
+  the renders of the format. Ollama's view of the Hub is an Ollama remote's preset (L2, Q-HF-59); local and virtual repositories
+  and Xet are L3; datasets are deferred.
 - 🟢 **L2 · Ollama, a format of its own on the platform's registry services** ([formats/ollama.md](../spec/formats/ollama.md),
   specified 2026-12-11, built 2026-12-12): local, remote and virtual repositories; the remote's presets
   `registry.ollama.ai` and Hugging Face's GGUF view (hf.co builds an Ollama `/v2/` from GGUF repositories on the fly, and Quader passes it
@@ -96,9 +96,12 @@ In the order of reach per unit of work:
   Ollama has no mirror setting: a host bound to the repository is the only way in, and where that host resolves to an address that is
   not public the Ollama server needs `HTTPS_PROXY` (the setup screen says so). Models of 40 to 400 GB: a push is bounded by the session
   bound L4 builds (150 GiB, R-STOR-117); a remote's fill above one part is staged in the object store, as L4 builds it (R-STOR-118).
-- ⚪ **L3 · Hugging Face, local and virtual** (planned on 2026-12-13 as FC-10 to FC-20 of [formats-completion-plan.md](plans/formats-completion-plan.md), its spec in work), to keep own fine-tunes: the upload API (preupload, the NDJSON commit, LFS batch) and,
-  with current clients, the Xet write path (without it every uploader sets `HF_HUB_DISABLE_XET=1`); the Xet read path comes with it
-  and lifts the 50 GB limit.
+- 🟢 **L3 · Hugging Face, local and virtual** ([formats/huggingface.md](../spec/formats/huggingface.md) R-HF-020 to R-HF-039,
+  specified 2026-12-13, built 2026-12-14 by FC-11 to FC-20 and FC-44 to FC-46 of [formats-completion-plan.md](plans/formats-completion-plan.md)),
+  to keep own fine-tunes: the upload API (preupload, the NDJSON commit, the LFS batch), the Xet write path, branches and tags,
+  removal; the Xet read path of both classes lifts the 50 GB limit. Evidence: the integration areas `huggingfacelocal` and
+  `huggingfacevirtual`, the e2e case `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual` (`hf upload` by
+  LFS and by Xet, a branch, a tag, a Xet download, a virtual), the renders of R-HF-037. Datasets stay deferred.
 - 🟢 **L4 · OCI model artifacts in the existing OCI format, no new format** ([formats/oci.md, "Model
   artifacts"](../spec/formats/oci.md#model-artifacts), specified 2026-12-11, built 2026-12-12):
   Docker Model Runner's own packaging (`application/vnd.docker.ai.*`), CNCF ModelPack (`vnd.cncf.model.*`; `modctl`'s releases still

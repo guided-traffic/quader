@@ -20756,7 +20756,11 @@ export interface components {
             /** @description A NuGet version range; `*` when absent. */
             range?: string;
         };
-        /** @description A version's yank (PEP 592, R-API-085): the version is found and served, and a client installs it only for an exact pin. */
+        /**
+         * @description A version's yank (R-API-085): PEP 592's yank of a Python version, or Go's retraction of a module version by the `go.mod` of
+         *     the module's newest version, its rationale as the reason (R-GO-009). The version is found and served, and a client installs it
+         *     only for an exact pin.
+         */
         PackageYank: {
             /** @description The reason, plain text; empty for none. The screens never render it as markup. */
             reason: string;
@@ -20823,7 +20827,10 @@ export interface components {
              *     R-NUGET-006); absent otherwise. It is not a deprecation.
              */
             unlisted?: boolean;
-            /** @description The version's yank (PEP 592, R-API-085); absent when it is not yanked. It is neither a deprecation nor an unlist. */
+            /**
+             * @description The version's yank, PEP 592's or Go's retraction (R-API-085, R-GO-009); absent when it is not yanked. It is neither a
+             *     deprecation nor an unlist.
+             */
             yanked?: components["schemas"]["PackageYank"];
             /**
              * @description With `include=state` only, the version's state from the format's metadata (the member `state` of its details): for the

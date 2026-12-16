@@ -1303,7 +1303,7 @@ been fetched.
 
 ### Q-OLL-63 · A tag the remote stores serves the name in the shadowing check
 
-Status: **Decided by the development agent** on 2026-12-15 (package SW-10, H-3226 closed) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-15 (package SW-10, H-3226 narrowed) — selected from the options below; it stands
 until the owner objects. **Built.**
 
 Context: the shadowing check reads a remote member's stored package document first (R-REPO-048 steps 1 and 2) and probes its upstream
@@ -1394,12 +1394,11 @@ token request before each request to an upstream whose challenge it remembers, a
 key's row and opens it once, although the token is asked for once and reused. What makes it real: an upstream that challenges every
 request, such as another Quader with private models; it costs a database read per upstream request, not a token request.
 
-### H-3226 · A model without `latest` is seen only by the tag a push names
+### H-3226 · A model without `latest` that the remote never fetched is seen only by the tag a push names
 
-**Closed on 2026-12-15** by SW-10 ([Q-OLL-63](#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check)): a tag the remote member stores serves the name, read from the cache's rows
-without an upstream request, so a writer's first push of another tag no longer claims a name the remote holds tags of. What remains, by
-the protocol: a model without `latest` that the remote never fetched is seen only by the tag the push names, because no upstream lists a
-name's tags (H-3114); a configuration change's check asks the upstream for `latest` alone.
+A tag the remote member stores serves the name ([Q-OLL-63](#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check)).
+For a name the remote holds no tag of, the check can only probe the upstream, and no upstream lists a name's tags (H-3114): a push's check
+asks for the pushed tag and `latest`, a configuration change's for `latest` alone. Live, by the protocol.
 
 Component: the shadowing check's probe of a remote member (R-OLL-015, Q-OLL-51). Subject: a writer without `manage` who pushes the first
 version of a name through a local repository that a virtual repository holds beside a remote; an administrator whose configuration

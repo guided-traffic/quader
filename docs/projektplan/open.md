@@ -24,7 +24,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      LF-3 (the shadowing check probes the tag a push names; a remote's Ollama tags on the package screens) and LF-4 (the optional
      interfaces in two tables a test holds to the code; Helm's own sections of the image guide).
    - HF-TOK landed on 2026-12-11: llama.cpp reads a private repository with a Quader token in the Hub's spelling (H-3068 closed).
-2. **Block B**, built on 2026-12-13 but for F4's promotion, which waits for M8 (item 4), in its order: F1 generic remote and virtual, then F2 PyPI (then Helm, OCI/Docker, Go, Maven). Each format was a phase:
+2. **Block B**, built on 2026-12-13, F4's promotion with M8-4 on 2026-12-14 (item 4), in its order: F1 generic remote and virtual, then F2 PyPI (then Helm, OCI/Docker, Go, Maven). Each format was a phase:
    its spec page from its catalog page, a plan, FULL.md 🟡 then 🟢, one row in
    `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
    - **F1 · Generic remote and virtual:** specified on 2026-12-12 ([generic-plan.md](plans/generic-plan.md), nine packages,

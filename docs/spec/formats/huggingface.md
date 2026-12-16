@@ -1,15 +1,13 @@
 # Hugging Face model repositories
 
-Status: L1 built (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row L1) on
-2026-12-11. Package HF-12 built the format with its class
+Status: L1 built on 2026-12-11, L3 on 2026-12-14 (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features),
+rows L1 and L3). Package HF-12 built the format with its class
 `remote` on 2026-12-11, tested at the unit and kit tier; HF-4 built the screens, HF-3 the test upstream and the integration area,
 HF-5 the e2e leg with `hf` and llama.cpp and HF-7 the model card the same day. Each requirement names what is built. This page
 specifies phase L1: a remote repository of the Hub's read API for models, without Xet; what L1 needs of the platform is on the
 owning pages (R-REPO-078, R-STOR-114). L3 (R-HF-020 to R-HF-039, Q-HF-62 to Q-HF-81, specified on 2026-12-13 by package FC-10 of the
-formats completion plan; built of it: R-HF-032's codecs, FC-14, 2026-12-14; the class local with its read routes, R-HF-021's route table
-and R-HF-036's removal of a commit, FC-11, 2026-12-14; the Xet signals and Xet downloads of both classes, R-HF-033, R-HF-034 and
-R-HF-029's read token, FC-16 and FC-17, 2026-12-14) adds the classes local and virtual: uploads by `hf upload` through the LFS batch or Xet, branches and
-tags, removal, and Xet downloads of files above 50 GB. Datasets stay in [Deferred](#deferred).
+formats completion plan, built on 2026-12-14 by FC-11 to FC-20) adds the classes local and virtual: uploads by `hf upload` through the
+LFS batch or Xet, branches and tags, removal, and Xet downloads of files above 50 GB. Datasets stay in [Deferred](#deferred).
 
 This page specifies how Quader serves the Hugging Face Hub's read API: the format `huggingface` for remote repositories of
 `huggingface.co` or a Hub-compatible upstream; how a branch or tag resolves to a commit and why everything addressed by a commit is
@@ -1620,7 +1618,7 @@ class, a local model with two branches and a tag, the upload dialog, the setup.
 ### R-HF-038 · Limits for untrusted uploads
 Priority: **P2** · Covers: quader-only
 
-Status: **Built in part** (FC-12): the rows of the bodies of `create_repo`, `delete_repo`, a branch and a tag, `validate-yaml`, preupload
+Status: **Built** (FC-12, FC-13, FC-15): the rows of the bodies of `create_repo`, `delete_repo`, a branch and a tag, `validate-yaml`, preupload
 and the commit, in [commit.go](../../../internal/formats/huggingface/commit.go), [preupload.go](../../../internal/formats/huggingface/preupload.go)
 and [refs_write.go](../../../internal/formats/huggingface/refs_write.go); unit `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`,
 `TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs`, `FuzzR_HF_038_CommitReader`; the LFS rows (FC-13) in
