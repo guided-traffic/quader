@@ -8,59 +8,59 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// ParseForFile enqueues deb-remote-parse for every index that could list a package file of the scope and has no rows of the hash the
-// current release of its directory names, in every release directory of the remote (R-DEB-022, Q-DEB-160), and reports whether it
-// enqueued any. The run reads the release again when its document is gone (usableRelease) and fetches the index through the background
-// path, as for a client's fetch of the index. A port without a queue (the restore's commands) parses nothing.
-func (s remoteStore) ParseForFile(ctx context.Context, sc rows.FileScope) (bool, error) {
+// FileParses lists the indexes that could list a package file of the scope and have no rows of the hash the current release of their
+// directory names, in every release directory of the remote (R-DEB-022, Q-DEB-160), each with where its deb-remote-parse stands
+// (Q-DEB-163). A port without a queue (the restore's commands) lists none.
+func (s remoteStore) FileParses(ctx context.Context, sc rows.FileScope) ([]rows.IndexParse, error) {
 	if s.o.Jobs == nil {
-		return false, nil
+		return nil, nil
 	}
 	list, err := s.fileParses(ctx, sc)
 	if err != nil || len(list) == 0 {
-		return false, err
-	}
-	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		for _, a := range list {
-			if _, err := s.o.Jobs.Enqueue(ctx, tx, parseSpec(a)); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	return err == nil, err
-}
-
-// FileParseState reports where the parses ParseForFile would enqueue for the scope stand (rows.ParseState): one that runs, waits for its
-// first attempt or is due outweighs one that waits for its retry; none of either, as for an index without its rows whose job ended (no key
-// verifies its release) or one with no attempt left, is ended.
-func (s remoteStore) FileParseState(ctx context.Context, sc rows.FileScope) (rows.ParseState, error) {
-	if s.o.Jobs == nil {
-		return rows.ParseEnded, nil
-	}
-	list, err := s.fileParses(ctx, sc)
-	if err != nil || len(list) == 0 {
-		return rows.ParseEnded, err
+		return nil, err
 	}
 	keys := make([]string, len(list))
 	for i, a := range list {
 		keys[i] = parseDedupKey(a.RepoID, a.Dir, a.Path)
 	}
-	var st q.DebRemoteParseStateRow
-	err = s.g().read(ctx, nil, func(qs *q.Queries) error {
+	var states []q.DebRemoteParseStatesRow
+	if err := s.g().read(ctx, nil, func(qs *q.Queries) error {
 		var err error
-		st, err = qs.DebRemoteParseState(ctx, keys)
+		states, err = qs.DebRemoteParseStates(ctx, keys)
 		return err
-	})
-	switch {
-	case err != nil:
-		return rows.ParseEnded, err
-	case st.Runs:
-		return rows.ParseRuns, nil
-	case st.Retries:
-		return rows.ParseRetries, nil
+	}); err != nil {
+		return nil, err
 	}
-	return rows.ParseEnded, nil
+	by := make(map[string]rows.ParseState, len(states))
+	for _, st := range states {
+		switch {
+		case st.Runs:
+			by[st.Key] = rows.ParseRuns
+		case st.Retries:
+			by[st.Key] = rows.ParseRetries
+		}
+	}
+	out := make([]rows.IndexParse, len(list))
+	for i, a := range list {
+		out[i] = rows.IndexParse{Dir: a.Dir, Path: a.Path, State: by[keys[i]]}
+	}
+	return out, nil
+}
+
+// QueueParses enqueues deb-remote-parse for the indexes of the repository in one transaction. The run reads the release again when its
+// document is gone (usableRelease) and fetches the index through the background path, as for a client's fetch of the index.
+func (s remoteStore) QueueParses(ctx context.Context, repoID int64, list []rows.IndexParse) error {
+	if s.o.Jobs == nil || len(list) == 0 {
+		return nil
+	}
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		for _, p := range list {
+			if _, err := s.o.Jobs.Enqueue(ctx, tx, parseSpec(ParseArgs{RepoID: repoID, Dir: p.Dir, Path: p.Path})); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // fileParses lists the parses of the indexes that could list a package file of the scope (rows.IndexesForFile) and have no rows of the

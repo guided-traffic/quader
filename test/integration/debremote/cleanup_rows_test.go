@@ -127,9 +127,9 @@ func TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified(t *testing
 	parseStateStatement(t, e)
 }
 
-// parseStateStatement holds the statement the gate asks where a scope's parses stand (formats/debian.md R-DEB-022, Q-DEB-163): a job that
-// runs, waits for its first attempt or is due for a retry runs; one that failed and waits for its retry's later run time retries; one
-// that succeeded or failed with no attempt left neither. Jobs of keys no repository uses, in one transaction that is rolled back, so no
+// parseStateStatement holds the statement the gate asks where the parse of each of a scope's indexes stands (formats/debian.md R-DEB-022,
+// Q-DEB-163): a job that runs, waits for its first attempt or is due for a retry runs; one that failed and waits for its retry's later
+// run time retries; a key whose job succeeded or failed with no attempt left, or that has none, has no row. Jobs of keys no repository uses, in one transaction that is rolled back, so no
 // worker sees them. Milliseconds, no request.
 func parseStateStatement(t *testing.T, e *denv) {
 	t.Helper()
@@ -152,25 +152,27 @@ func parseStateStatement(t *testing.T, e *denv) {
 				return err
 			}
 		}
-		for keys, want := range map[string]q.DebRemoteParseStateRow{
-			"":                 {},
-			"first":            {Runs: true},
-			"running":          {Runs: true},
-			"due":              {Runs: true},
-			"retry":            {Retries: true},
-			"failed succeeded": {},
-			"retry running":    {Runs: true, Retries: true},
-		} {
-			var list []string
-			for _, k := range strings.Fields(keys) {
-				list = append(list, "it-parse-state:"+k)
-			}
-			got, err := q.New(tx).DebRemoteParseState(ctx, list)
-			if err != nil {
-				return err
-			}
-			if got != want {
-				t.Errorf("parses %q: %+v, want %+v", keys, got, want)
+		want := map[string]q.DebRemoteParseStatesRow{
+			"first":   {Runs: true},
+			"running": {Runs: true},
+			"due":     {Runs: true},
+			"retry":   {Retries: true},
+		}
+		var list []string
+		for _, k := range []string{"first", "running", "due", "retry", "failed", "succeeded", "none"} {
+			list = append(list, "it-parse-state:"+k)
+		}
+		got, err := q.New(tx).DebRemoteParseStates(ctx, list)
+		if err != nil {
+			return err
+		}
+		if len(got) != len(want) {
+			t.Errorf("states of %d keys %+v, want %d: a key whose job ended or that has none has no row", len(got), got, len(want))
+		}
+		for _, g := range got {
+			k := strings.TrimPrefix(g.Key, "it-parse-state:")
+			if w, ok := want[k]; !ok || w.Runs != g.Runs || w.Retries != g.Retries {
+				t.Errorf("parse %q: %+v, want %+v", k, g, want[k])
 			}
 		}
 		return nil

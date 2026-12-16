@@ -1037,29 +1037,42 @@ func (q *Queries) DebRemoteOrphanByHash(ctx context.Context, arg DebRemoteOrphan
 	return items, nil
 }
 
-const debRemoteParseState = `-- name: DebRemoteParseState :one
-SELECT EXISTS (
-         SELECT 1 FROM job
-          WHERE dedup_key = ANY ($1::text[])
-            AND (state IN ('running', 'cancelling') OR (state = 'queued' AND (attempt = 0 OR run_at <= now()))))::boolean AS runs,
-       EXISTS (
-         SELECT 1 FROM job
-          WHERE dedup_key = ANY ($1::text[]) AND state = 'queued' AND attempt > 0 AND run_at > now())::boolean AS retries
+const debRemoteParseStates = `-- name: DebRemoteParseStates :many
+SELECT dedup_key::text AS key,
+       bool_or(state IN ('running', 'cancelling') OR (state = 'queued' AND (attempt = 0 OR run_at <= now())))::boolean AS runs,
+       bool_or(state = 'queued' AND attempt > 0 AND run_at > now())::boolean AS retries
+  FROM job
+ WHERE dedup_key = ANY ($1::text[]) AND state IN ('queued', 'running', 'cancelling')
+ GROUP BY dedup_key
 `
 
-type DebRemoteParseStateRow struct {
+type DebRemoteParseStatesRow struct {
+	Key     string
 	Runs    bool
 	Retries bool
 }
 
-// Where the parses of the keys stand (R-DEB-022, Q-DEB-160, Q-DEB-163). runs: a job runs, waits for its first attempt, or is due for a
-// retry (an enqueue moved it to now). retries: a job failed and waits for its retry's later run time; the gate of a package file neither
-// waits for it nor remembers the scope as parsed.
-func (q *Queries) DebRemoteParseState(ctx context.Context, keys []string) (DebRemoteParseStateRow, error) {
-	row := q.db.QueryRow(ctx, debRemoteParseState, keys)
-	var i DebRemoteParseStateRow
-	err := row.Scan(&i.Runs, &i.Retries)
-	return i, err
+// Where the parse of each key that has a job queued or running stands (R-DEB-022, Q-DEB-160, Q-DEB-163). runs: a job runs, waits for its
+// first attempt, or is due for a retry. retries: a job failed and waits for its retry's later run time; the gate of a package file
+// neither queues it, which would move the retry to now, nor waits for it. A key with neither has no row.
+func (q *Queries) DebRemoteParseStates(ctx context.Context, keys []string) ([]DebRemoteParseStatesRow, error) {
+	rows, err := q.db.Query(ctx, debRemoteParseStates, keys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebRemoteParseStatesRow{}
+	for rows.Next() {
+		var i DebRemoteParseStatesRow
+		if err := rows.Scan(&i.Key, &i.Runs, &i.Retries); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const debRemotePruneFiles = `-- name: DebRemotePruneFiles :execrows

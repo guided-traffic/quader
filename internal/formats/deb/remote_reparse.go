@@ -83,8 +83,8 @@ func awaitsParse(ctx context.Context, h formats.Host, rq *formats.Request, p for
 //
 // A scope whose parse ran to its end within the period (the remote's not-found period, Q-DEB-163) is not parsed again: an index that got
 // no rows (no key verifies its release, the upstream lacks it) would get none from a parse a moment later either, and each would cost a
-// job and a request to the upstream per request of a package file. A parse that waits for its retry has not ended: the next fill queues
-// it at once. Zero turns the memory off.
+// job and a request to the upstream per request of a package file. A parse that waits for its retry has not ended, and is left to its
+// backoff. Zero turns the memory off.
 func (f *Format) parseIndexesOf(ctx context.Context, r *replica, st RemoteStore, sc rows.FileScope, period time.Duration) {
 	bound := f.reparseWait
 	if bound <= 0 {
@@ -107,11 +107,27 @@ func (f *Format) parseIndexesOf(ctx context.Context, r *replica, st RemoteStore,
 	}
 }
 
-// awaitParse queues the parse of the scope's indexes and asks where it stands until it no longer runs, and reports whether it ran to its
-// end. It reports false when nothing was queued, the bound passed, a question failed, or a parse waits for its retry.
+// awaitParse queues the parse of each of the scope's indexes that none runs or waits for, asks where the parses stand until none runs,
+// and reports whether they ran to their end. A parse that waits for its retry is left alone: queuing it would move the retry to now
+// (the coalescing enqueue, Q-ARCH-384), so an upstream that keeps failing would cost a job per fill instead of one per backoff
+// (Q-DEB-163). It reports false when no index lacks its rows, the bound passed, a question failed, or a parse waits for its retry.
 func awaitParse(ctx context.Context, st RemoteStore, sc rows.FileScope) bool {
-	queued, err := st.ParseForFile(ctx, sc)
-	if err != nil || !queued {
+	list, err := st.FileParses(ctx, sc)
+	if err != nil || len(list) == 0 {
+		return false
+	}
+	var idle []rows.IndexParse
+	for _, p := range list {
+		if p.State == rows.ParseEnded {
+			idle = append(idle, p)
+		}
+	}
+	switch {
+	case len(idle) > 0:
+		if st.QueueParses(ctx, sc.RepoID, idle) != nil {
+			return false
+		}
+	case rows.ScopeState(list) == rows.ParseRetries:
 		return false
 	}
 	pause := reparsePoll
@@ -123,7 +139,8 @@ func awaitParse(ctx context.Context, st RemoteStore, sc rows.FileScope) bool {
 			return false
 		case <-t.C:
 		}
-		state, err := st.FileParseState(ctx, sc)
+		list, err := st.FileParses(ctx, sc)
+		state := rows.ScopeState(list)
 		if err != nil || state != rows.ParseRuns {
 			return err == nil && state == rows.ParseEnded
 		}
@@ -132,7 +149,7 @@ func awaitParse(ctx context.Context, st RemoteStore, sc rows.FileScope) bool {
 }
 
 // parsedScopes remembers when the parse of a scope's indexes ran to its end, per scope of one replica (Q-DEB-163). A scope is marked
-// only after ParseForFile queued a parse for it, which it does only for a component and an architecture a stored release lists, so the
+// only after FileParses listed an index of it, which it does only for a component and an architecture a stored release lists, so the
 // keys are bounded by the releases' scopes and not by the paths clients ask for; an entry older than the period is deleted when it is
 // read.
 type parsedScopes struct{ at sync.Map }

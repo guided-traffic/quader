@@ -54,13 +54,12 @@ type RemoteStore interface {
 	DropIndexes(ctx context.Context, tx formats.Tx, repoID int64, gone []rows.RemovedIndex) error
 	// ForgetCached deletes, in tx, the rows of deb_binaries of package files the remote removed from its cache (R-DEB-037).
 	ForgetCached(ctx context.Context, tx formats.Tx, repoID int64, itemIDs []int64) error
-	// ParseForFile enqueues deb-remote-parse for every index that could list a package file of the scope and has no rows of the hash its
-	// directory's current release names, in every release directory of the remote (R-DEB-022, Q-DEB-160), and reports whether it
-	// enqueued any. The run fetches a release whose document is gone and the index through the background path (R-DEB-023).
-	ParseForFile(ctx context.Context, sc rows.FileScope) (queued bool, err error)
-	// FileParseState reports where the parses ParseForFile would enqueue for the scope stand: running or due, waiting for a retry, or
-	// ended (Q-DEB-163).
-	FileParseState(ctx context.Context, sc rows.FileScope) (rows.ParseState, error)
+	// FileParses lists the indexes that could list a package file of the scope and have no rows of the hash their directory's current
+	// release names, in every release directory of the remote (R-DEB-022, Q-DEB-160), each with where its parse stands (Q-DEB-163).
+	FileParses(ctx context.Context, sc rows.FileScope) ([]rows.IndexParse, error)
+	// QueueParses enqueues deb-remote-parse for the indexes of the repository. The run fetches a release whose document is gone and the
+	// index through the background path (R-DEB-023).
+	QueueParses(ctx context.Context, repoID int64, list []rows.IndexParse) error
 	// EnsureParsed enqueues the release fetch and the parse of every index of a scope that is not settled, through the background
 	// path (R-DEB-023, Q-DEB-41), and reports whether any was enqueued.
 	EnsureParsed(ctx context.Context, q rows.NameScope) (enqueued bool, err error)

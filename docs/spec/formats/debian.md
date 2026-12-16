@@ -1157,13 +1157,13 @@ Priority: **P2** · Covers: PKG-DEB-021
   `quader_deb_unverified_fills_total`, and `require` refuses it with 502 `upstream_digest_missing`
   ([H-625](#h-625--pool-files-no-parsed-index-names-are-stored-unverified)).
 - **No row, an index without its rows.** Before that answer, the gate of a binary package file to be filled (`.deb`, `.udeb`, `.ddeb`)
-  under either policy enqueues `deb-remote-parse` for each index that could list it and has no rows of the hash its current release
-  names (the component of the pool path, the architecture of the file name, in every release directory of the remote), and asks the rows
-  again once no such parse runs, waits for its first run or is due for a retry, at most 10 seconds; the gates of one component and
-  architecture in a replica wait on one loop ([Q-DEB-160](#q-deb-160--the-gate-of-a-package-file-whose-index-rows-are-gone-parses-its-indexes-and-waits-10-seconds)). A release
+  under either policy enqueues `deb-remote-parse` for each index that could list it, has no rows of the hash its current release names
+  (the component of the pool path, the architecture of the file name, in every release directory of the remote) and has no parse queued
+  or running, and asks the rows again once no such parse runs, waits for its first run or is due for a retry, at most 10 seconds; the
+  gates of one component and architecture in a replica wait on one loop ([Q-DEB-160](#q-deb-160--the-gate-of-a-package-file-whose-index-rows-are-gone-parses-its-indexes-and-waits-10-seconds)). A release
   whose document went is fetched again by that parse; a parse that fails ends the wait
   ([Q-DEB-161](#q-deb-161--a-release-or-an-index-that-is-gone-is-fetched-again-by-the-parse)). A scope whose parse ran to its end is
-  not parsed again by the gate within the remote's not-found period; one whose parse waits for its retry is, by the next fill
+  not parsed again by the gate within the remote's not-found period; a parse that waits for its retry is left to its backoff
   ([Q-DEB-163](#q-deb-163--the-gate-parses-a-scope-again-only-after-the-not-found-period)).
 - **The file's own identity.** A binary package file (`.deb`, `.udeb`, `.ddeb`) is read for its control data after the digest check
   and before the commit, while it streams to the client that leads the fetch; its package and version name the file's version row, and
@@ -4735,7 +4735,7 @@ sequenceDiagram
 doubling to 1 s; a parse that has not ended answers as before. The wait is shared per replica, repository, component and architecture, and
 runs to its end for the others when the caller that began it goes. A `.dsc` or another source file waits for nothing: a remote parses no
 `Sources` index. **Applied:** `parseIndexesOf` and `fileScopeOf` of [remote_reparse.go](../../../internal/formats/deb/remote_reparse.go),
-`BeforeArtifactWith` of [remote_gate.go](../../../internal/formats/deb/remote_gate.go), `ParseForFile` and `FileParseState` of
+`BeforeArtifactWith` of [remote_gate.go](../../../internal/formats/deb/remote_gate.go), `FileParses` and `QueueParses` of
 [remote_file_parse.go](../../../internal/formatdata/deb/remote_file_parse.go), `IndexesForFile` of
 [file_scope.go](../../../internal/formats/deb/rows/file_scope.go). Tests: R-DEB-022's acceptance criteria.
 
@@ -4748,7 +4748,7 @@ objects. **Built.** R-DEB-022, Q-DEB-160.
 |---|---|---|
 | The release record stays, its document went (Q-STOR-788) | fetches the release again before the index (`usableRelease`), then the index by hash, else at its plain path | the new rows' digest, or none when the new release no longer lists the file |
 | No key verifies the release | the job ends without rows | the wait ends at once; as before the wait |
-| The upstream no longer has the index, or the parse fails otherwise | the job fails and waits for its retry | at the failure, as before the wait; the next fill queues the retry (Q-DEB-163) |
+| The upstream no longer has the index, or the parse fails otherwise | the job fails and waits for its retry | at the failure, as before the wait; the retry runs on its backoff, not by a fill (Q-DEB-163) |
 | The remote has stored no release of the component | nothing is enqueued | at once, as before |
 
 | Option | For | Against |
@@ -4789,8 +4789,8 @@ statements on the flat root's copies).
 ### Q-DEB-163 · The gate parses a scope again only after the not-found period
 
 Status: **Decided by the development agent on 2026-12-14** (package FC-49), revised the same day (package FC-53: a parse that waits for
-its retry had been remembered as ended) — selected from the options below; it stands until the owner objects. **Built.** R-DEB-022,
-Q-DEB-160.
+its retry had been remembered as ended) and on 2026-12-16 (package LO-52: a fill moved a waiting retry to now) — selected from the
+options below; it stands until the owner objects. **Built.** R-DEB-022, Q-DEB-160.
 
 Context: an index that never gets rows (no key verifies its release, the upstream lacks it) left the gate of Q-DEB-160 enqueueing one
 `deb-remote-parse` per request of a package file of its component and architecture, each reading the release from the upstream again.
@@ -4801,24 +4801,37 @@ Context: an index that never gets rows (no key verifies its release, the upstrea
 | (b) Accept one parse per request and record the gap | No state | A client's `apt-get install` of many files costs as many jobs and upstream requests |
 | (c) A fixed period | No setting read | A second number beside the one the remote has |
 
-**Choice:** (a). Only a parse that ran to its end is remembered; the gate reads where the scope's parse jobs stand:
+**Choice:** (a). Only a parse that ran to its end is remembered. The gate reads where the parse job of each index of the scope stands,
+queues only an index that has none queued or running, and waits while one runs:
 
-| The jobs of the scope's indexes | The gate | Remembered |
-|---|---|---|
-| One runs, waits for its first attempt, or is due for a retry | waits, up to the bound | when it ends within the bound |
-| None runs; one failed and waits for its retry's later run time | answers at once (Q-DEB-160) | no: the next fill's enqueue moves the retry to now and waits for it |
-| Each ended: with rows, without (no key verifies the release), or failed with no attempt left | asks the rows again | yes |
+| The job of an index | The gate queues it | The scope's jobs together: the gate | Remembered |
+|---|---|---|---|
+| Runs, waits for its first attempt, or is due for a retry | no | waits, up to the bound | when they end within the bound |
+| Failed and waits for its retry's later run time | no: the enqueue would move the retry to now (Q-ARCH-384) | none runs: answers at once (Q-DEB-160) | no |
+| None queued or running: none yet, or it ended with rows, without (no key verifies the release), or failed with no attempt left | yes | waits for it | when it ends within the bound |
 
-A transient upstream failure therefore costs the one fill that met it, not the whole period. An upstream that keeps failing costs a job
-per fill until the job's attempts (5) are used up, then one per period. A scope is remembered only after a parse was queued for it, which
-needs a component and an architecture a stored release lists, so the memory grows with the releases' scopes, not with the paths clients
-send; an entry past its period is deleted when read. The memory and the shared waits belong to the replica the request's Host was bound
+```mermaid
+stateDiagram-v2
+    [*] --> Queued: a fill finds no job
+    Queued --> Ended: rows, or none (no key, not listed)
+    Queued --> Retry: the upstream fails
+    Retry --> Queued: its backoff passes (2, 4, 8, 16 s); a fill leaves it alone
+    Retry --> Ended: the 5th attempt fails
+    Ended --> [*]: remembered for the not-found period
+```
+
+A transient upstream failure costs the one fill that met it, not the whole period. An upstream that keeps failing costs the job's five
+attempts on their backoff, whatever the number of fills, then one job per period. A scope is remembered only after an index of it was
+listed, which needs a component and an architecture a stored release lists, so the memory grows with the releases' scopes, not with the
+paths clients send; an entry past its period is deleted when read. The memory and the shared waits belong to the replica the request's Host was bound
 for: a process that builds several installations, as the integration tests do, would otherwise skip a parse for a repository of another
 database with the same id. **Applied:** `parseIndexesOf`, `awaitParse`, `parsedScopes` and `notFoundPeriod` of
 [remote_reparse.go](../../../internal/formats/deb/remote_reparse.go), the `replica` of [bind.go](../../../internal/formats/deb/bind.go),
-`FileParseState` of [remote_file_parse.go](../../../internal/formatdata/deb/remote_file_parse.go) and the statement
-`DebRemoteParseState`. Tests: R-DEB-022's unit test, its cases of two replicas with one repository id and of a parse that waits for its
-retry included; the statement in `TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified` (integration).
+`ScopeState` of [file_scope.go](../../../internal/formats/deb/rows/file_scope.go), `FileParses` and `QueueParses` of
+[remote_file_parse.go](../../../internal/formatdata/deb/remote_file_parse.go) and the statement `DebRemoteParseStates`. Tests: R-DEB-022's
+unit tests, its cases of two replicas with one repository id and of a parse that waits for its retry included, and
+`TestR_DEB_022_AFillLeavesAParseThatWaitsForItsRetryToItsBackoff` (five fills against a failing upstream queue the parse once and move
+its retry never); the statement in `TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified` (integration).
 
 ### Q-DEB-164 · The housekeeping matches a by-hash copy of either algorithm by the SHA-256 of its bytes
 

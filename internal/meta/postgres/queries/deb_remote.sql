@@ -233,17 +233,16 @@ SELECT dir, path, sha256, size FROM deb_remote_files
             ELSE starts_with(path, sqlc.arg(component)::text || '/') END
  ORDER BY dir, path;
 
--- name: DebRemoteParseState :one
--- Where the parses of the keys stand (R-DEB-022, Q-DEB-160, Q-DEB-163). runs: a job runs, waits for its first attempt, or is due for a
--- retry (an enqueue moved it to now). retries: a job failed and waits for its retry's later run time; the gate of a package file neither
--- waits for it nor remembers the scope as parsed.
-SELECT EXISTS (
-         SELECT 1 FROM job
-          WHERE dedup_key = ANY (sqlc.arg(keys)::text[])
-            AND (state IN ('running', 'cancelling') OR (state = 'queued' AND (attempt = 0 OR run_at <= now()))))::boolean AS runs,
-       EXISTS (
-         SELECT 1 FROM job
-          WHERE dedup_key = ANY (sqlc.arg(keys)::text[]) AND state = 'queued' AND attempt > 0 AND run_at > now())::boolean AS retries;
+-- name: DebRemoteParseStates :many
+-- Where the parse of each key that has a job queued or running stands (R-DEB-022, Q-DEB-160, Q-DEB-163). runs: a job runs, waits for its
+-- first attempt, or is due for a retry. retries: a job failed and waits for its retry's later run time; the gate of a package file
+-- neither queues it, which would move the retry to now, nor waits for it. A key with neither has no row.
+SELECT dedup_key::text AS key,
+       bool_or(state IN ('running', 'cancelling') OR (state = 'queued' AND (attempt = 0 OR run_at <= now())))::boolean AS runs,
+       bool_or(state = 'queued' AND attempt > 0 AND run_at > now())::boolean AS retries
+  FROM job
+ WHERE dedup_key = ANY (sqlc.arg(keys)::text[]) AND state IN ('queued', 'running', 'cancelling')
+ GROUP BY dedup_key;
 
 -- name: DebRemotePruneFiles :execrows
 -- The files of releases that were replaced longer ago than deb.by_hash_keep go.

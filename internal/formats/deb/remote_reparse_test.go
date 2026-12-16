@@ -3,6 +3,7 @@ package deb
 import (
 	"context"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -13,10 +14,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
-// reparsePort is the twin with a parse the test drives: ParseForFile counts its calls and, with parse set, lists the files' rows after
-// the delay, as the job deb-remote-parse would; FileParseState reports the parse as running until then, or forever with stuck. The first
-// fails parses fail after the delay and wait for their retry, listing nothing; a later ParseForFile moves the retry to now, as the
-// coalescing enqueue does.
+// reparsePort is the twin with a parse the test drives, of one index: QueueParses counts its calls and, with listed set, lists the files'
+// rows after the delay, as the job deb-remote-parse would; FileParses reports the index's parse as running until then, or forever with
+// stuck. The first fails parses fail after the delay and wait for their retry, listing nothing, until retryDue runs the retry.
 type reparsePort struct {
 	twinPort
 	delay  time.Duration
@@ -24,38 +24,48 @@ type reparsePort struct {
 	fails  int
 	listed []rows.Entry
 	calls  atomic.Int32
+	runs   atomic.Int32
 	mu     sync.Mutex
 	state  rows.ParseState
 	scopes []rows.FileScope
 }
 
-func (p *reparsePort) ParseForFile(_ context.Context, sc rows.FileScope) (bool, error) {
-	n := int(p.calls.Add(1))
-	p.mu.Lock()
-	p.state = rows.ParseRuns
-	p.scopes = append(p.scopes, sc)
-	p.mu.Unlock()
-	if !p.stuck {
-		time.AfterFunc(p.delay, func() {
-			end := rows.ParseRetries
-			if n > p.fails {
-				for _, e := range p.listed {
-					p.twinStore.listed(e)
-				}
-				end = rows.ParseEnded
-			}
-			p.mu.Lock()
-			p.state = end
-			p.mu.Unlock()
-		})
-	}
-	return true, nil
-}
-
-func (p *reparsePort) FileParseState(context.Context, rows.FileScope) (rows.ParseState, error) {
+func (p *reparsePort) FileParses(_ context.Context, sc rows.FileScope) ([]rows.IndexParse, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.state, nil
+	p.scopes = append(p.scopes, sc)
+	return []rows.IndexParse{{Dir: "dists/stable", Path: "main/binary-amd64/Packages", State: p.state}}, nil
+}
+
+func (p *reparsePort) QueueParses(context.Context, int64, []rows.IndexParse) error {
+	p.calls.Add(1)
+	p.run()
+	return nil
+}
+
+// retryDue is the backoff of a parse that waits for its retry passing: the worker runs the retry.
+func (p *reparsePort) retryDue() { p.run() }
+
+func (p *reparsePort) run() {
+	n := int(p.runs.Add(1))
+	p.mu.Lock()
+	p.state = rows.ParseRuns
+	p.mu.Unlock()
+	if p.stuck {
+		return
+	}
+	time.AfterFunc(p.delay, func() {
+		end := rows.ParseRetries
+		if n > p.fails {
+			for _, e := range p.listed {
+				p.twinStore.listed(e)
+			}
+			end = rows.ParseEnded
+		}
+		p.mu.Lock()
+		p.state = end
+		p.mu.Unlock()
+	})
 }
 
 // TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes: a package file no parsed row lists, as after the cache cleanup took
@@ -63,7 +73,7 @@ func (p *reparsePort) FileParseState(context.Context, rows.FileScope) (rows.Pars
 // rows the parse writes are the digest the fill is verified against; several fills of one scope wait on one parse; a parse that does not
 // end within the bound answers as before, no digest; a scope whose parse ended without the file's row is not parsed again within the
 // remote's not-found period (Q-DEB-163), nor one whose parse ended with it, but one whose parse failed and waits for its retry is neither
-// waited for nor remembered; a file whose policy compares nothing and a view of the cache queue nothing. Unit tier against the twin, no
+// waited for, queued again, nor remembered; a file whose policy compares nothing and a view of the cache queue nothing. Unit tier against the twin, no
 // data, about 0.6 s (the bound is lowered to 100 ms).
 func TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes(t *testing.T) {
 	ctx := context.Background()
@@ -132,7 +142,7 @@ func TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes(t *tes
 			}
 		}
 		if n := port.calls.Load(); n != 1 {
-			t.Errorf("ParseForFile ran %d times, want once", n)
+			t.Errorf("QueueParses ran %d times, want once", n)
 		}
 	})
 	t.Run("R-DEB-022 a parse that does not end within the bound answers as before", func(t *testing.T) {
@@ -160,7 +170,7 @@ func TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes(t *tes
 				}
 			}
 			if n := port.calls.Load(); n != c.want {
-				t.Errorf("not-found period %d s: ParseForFile ran %d times for three fills of one scope, want %d", c.notFoundTTL, n, c.want)
+				t.Errorf("not-found period %d s: QueueParses ran %d times for three fills of one scope, want %d", c.notFoundTTL, n, c.want)
 			}
 		}
 		// Another scope is parsed whatever the first one's memory says.
@@ -169,29 +179,36 @@ func TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes(t *tes
 		ask(t, f, h, file, false)
 		ask(t, f, h, "pool/main/h/hello/hello_1.0_arm64.deb", false)
 		if n := port.calls.Load(); n != 2 {
-			t.Errorf("ParseForFile ran %d times for two scopes, want 2", n)
+			t.Errorf("QueueParses ran %d times for two scopes, want 2", n)
 		}
 	})
-	t.Run("R-DEB-022 a parse that waits for its retry is neither waited for nor remembered", func(t *testing.T) {
+	t.Run("R-DEB-022 a parse that waits for its retry is neither waited for, queued again, nor remembered", func(t *testing.T) {
 		// The first parse fails, as for an upstream that answered 503 once, and waits for its retry (Q-DEB-161, Q-DEB-163).
 		port := &reparsePort{twinPort: twinPort{twinStore: newTwin()}, delay: 10 * time.Millisecond, fails: 1, listed: []rows.Entry{entry(file, 7)}}
 		f, h := gate(t, port, checksumRequire)
 		f.reparseWait = 5 * time.Second
 		start := time.Now()
-		if d := ask(t, f, h, file, false); d.SHA256 != nil {
-			t.Fatalf("digests %+v after the failed parse; want none", d)
+		for range 2 {
+			if d := ask(t, f, h, file, false); d.SHA256 != nil {
+				t.Fatalf("digests %+v while the parse waits for its retry; want none", d)
+			}
 		}
 		if took := time.Since(start); took > 2*time.Second {
 			t.Errorf("the gate answered after %v; a parse that waits for its retry is not waited for", took)
 		}
-		// The next fill of the scope queues the retry and waits for it: the scope was not remembered.
+		if n := port.calls.Load(); n != 1 {
+			t.Fatalf("QueueParses ran %d times, want once: the second fill leaves the retry to its backoff", n)
+		}
+		// The backoff passes and the retry runs: the next fill of the scope waits for it, as the scope was not remembered.
+		port.retryDue()
 		if d := ask(t, f, h, file, false); len(d.SHA256) != 32 || d.SHA256[0] != 7 {
 			t.Fatalf("digests %+v after the retry; want the parsed row's", d)
 		}
-		// The retry ran to its end, so the scope is remembered: another file of it queues nothing.
+		// The retry ran to its end, so the scope is remembered: another file of it asks nothing.
+		asked := len(port.scopes)
 		ask(t, f, h, "pool/main/w/world/world_2.0_amd64.deb", false)
-		if n := port.calls.Load(); n != 2 {
-			t.Errorf("ParseForFile ran %d times, want twice: the failed parse and its retry", n)
+		if n := port.calls.Load(); n != 1 || len(port.scopes) != asked {
+			t.Errorf("QueueParses ran %d times, the parses were asked for %d times more; want once and none", n, len(port.scopes)-asked)
 		}
 	})
 	t.Run("R-DEB-022 the memory of the parses is the replica's", func(t *testing.T) {
@@ -213,7 +230,7 @@ func TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes(t *tes
 		ask(t, f, first, file, false)
 		ask(t, f, second, file, false)
 		if n := port.calls.Load(); n != 2 {
-			t.Errorf("ParseForFile ran %d times for one scope of two replicas, want once each", n)
+			t.Errorf("QueueParses ran %d times for one scope of two replicas, want once each", n)
 		}
 	})
 	t.Run("R-DEB-022 nothing to compare and a view of the cache queue nothing", func(t *testing.T) {
@@ -224,9 +241,137 @@ func TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes(t *tes
 		ask(t, f, h, file, true)
 		ask(t, f, h, "pool/main/h/hello/hello_1.0.dsc", false)
 		if n := port.calls.Load(); n != 0 {
-			t.Errorf("ParseForFile ran %d times, want never", n)
+			t.Errorf("QueueParses ran %d times, want never", n)
 		}
 	})
+}
+
+// queuePort is the twin with the queue of deb-remote-parse on a clock the test sets, against an upstream that keeps failing. An index has
+// at most one job. QueueParses creates the job of an index that has none, which the worker takes at once and whose attempt fails, so it
+// waits for its retry 2^attempt s later; for a job that waits for its retry it moves the retry to now, as the coalescing enqueue does
+// (Q-ARCH-384), and counts the move. FileParses first runs, as the worker would, every job whose retry is due on the clock.
+type queuePort struct {
+	twinPort
+	mu     sync.Mutex
+	now    time.Time
+	dirs   []string
+	jobs   map[string]*queuedParse
+	queued []string
+	moves  int
+}
+
+type queuedParse struct {
+	attempt int
+	runAt   time.Time
+}
+
+func (p *queuePort) fail(j *queuedParse) {
+	j.attempt++
+	j.runAt = p.now.Add(time.Duration(1<<j.attempt) * time.Second)
+}
+
+func (p *queuePort) FileParses(context.Context, rows.FileScope) ([]rows.IndexParse, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var out []rows.IndexParse
+	for _, dir := range p.dirs {
+		st := rows.ParseEnded
+		if j := p.jobs[dir]; j != nil && j.attempt < 5 {
+			if !j.runAt.After(p.now) {
+				p.fail(j)
+			}
+			if j.attempt < 5 {
+				st = rows.ParseRetries
+			}
+		}
+		out = append(out, rows.IndexParse{Dir: dir, Path: "main/binary-amd64/Packages", State: st})
+	}
+	return out, nil
+}
+
+func (p *queuePort) QueueParses(_ context.Context, _ int64, list []rows.IndexParse) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, ip := range list {
+		p.queued = append(p.queued, ip.Dir)
+		switch j := p.jobs[ip.Dir]; {
+		case j == nil || j.attempt >= 5:
+			j = &queuedParse{}
+			p.jobs[ip.Dir] = j
+			p.fail(j)
+		case j.runAt.After(p.now):
+			j.runAt = p.now
+			p.moves++
+		}
+	}
+	return nil
+}
+
+// TestR_DEB_022_AFillLeavesAParseThatWaitsForItsRetryToItsBackoff: while the upstream keeps failing, five fills of a package file of one
+// scope queue its index's parse once and move its retry never; the retry runs on its backoff, not per fill; an index of the scope that
+// has no parse yet is queued beside a retry that waits, and the retry keeps its run time (Q-DEB-163). Unit tier against the twin, a
+// clock the test sets, no data, about 0.1 s (two polls of the gate's first 50 ms).
+func TestR_DEB_022_AFillLeavesAParseThatWaitsForItsRetryToItsBackoff(t *testing.T) {
+	ctx := context.Background()
+	const file = "pool/main/h/hello/hello_1.0_amd64.deb"
+	port := &queuePort{
+		twinPort: twinPort{twinStore: newTwin()}, now: time.Unix(1_800_000_000, 0), dirs: []string{"dists/stable"},
+		jobs: map[string]*queuedParse{},
+	}
+	f := New()
+	h := formattest.NewHost(f, formattest.HostOptions{
+		Class: formats.Remote, RemoteURL: "https://deb.example/debian/", Remote: &formattest.MemRemote{}, Resolver: noShadow{},
+		Document: map[string]any{
+			"integrity": map[string]any{"checksumPolicy": checksumRequire}, "cache": map[string]any{"notFoundTtlSeconds": 3600},
+		},
+		Data: port,
+	})
+	fill := func() {
+		t.Helper()
+		rq, err := h.NewRequest(ctx, http.MethodGet, file, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, _, err := f.Remote().(formats.FactsGate).BeforeArtifactWith(ctx, h, rq, formats.Path{Path: file}, formats.ServeFacts{})
+		if err != nil || d.SHA256 != nil {
+			t.Fatalf("digests %+v, %v; want none from an upstream that fails", d, err)
+		}
+	}
+	stable := func() queuedParse {
+		port.mu.Lock()
+		defer port.mu.Unlock()
+		return *port.jobs["dists/stable"]
+	}
+
+	for range 5 {
+		fill()
+	}
+	first := stable()
+	if len(port.queued) != 1 || port.moves != 0 || first.attempt != 1 {
+		t.Fatalf("five fills: queued %v, %d moves, %d attempts; want the parse queued once, its retry never moved, one attempt",
+			port.queued, port.moves, first.attempt)
+	}
+
+	// The backoff passes: the worker runs the retry, which fails again; the fill queues nothing.
+	port.mu.Lock()
+	port.now = first.runAt
+	port.mu.Unlock()
+	fill()
+	second := stable()
+	if len(port.queued) != 1 || port.moves != 0 || second.attempt != 2 {
+		t.Fatalf("after the backoff: queued %v, %d moves, %d attempts; want the retry run by its backoff and nothing queued",
+			port.queued, port.moves, second.attempt)
+	}
+
+	// A second release directory of the scope has an index without a parse: the fill queues that one and leaves the retry alone.
+	port.mu.Lock()
+	port.dirs = append(port.dirs, "dists/stable-updates")
+	port.mu.Unlock()
+	fill()
+	if want := []string{"dists/stable", "dists/stable-updates"}; !slices.Equal(port.queued, want) || port.moves != 0 || stable() != second {
+		t.Fatalf("a new index beside a retry: queued %v, %d moves, retry %+v; want %v queued, no move, the retry %+v",
+			port.queued, port.moves, stable(), want, second)
+	}
 }
 
 // TestR_DEB_022_APackageFilesPathNamesTheIndexesThatListIt: the component and the architecture a pool path names, the debian-installer

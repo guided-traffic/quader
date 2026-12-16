@@ -113,14 +113,14 @@ func (t *twinStore) RecordPublished(_ context.Context, _ formats.Tx, in rows.Pub
 	return nil
 }
 
-// ParseForFile queues nothing: a twin's index rows are what listed wrote (R-DEB-022, Q-DEB-160). The gate's wait is tested with a port
-// of its own (remote_reparse_test.go).
-func (t *twinStore) ParseForFile(context.Context, rows.FileScope) (bool, error) { return false, nil }
-
-// FileParseState reports no parse.
-func (t *twinStore) FileParseState(context.Context, rows.FileScope) (rows.ParseState, error) {
-	return rows.ParseEnded, nil
+// FileParses lists nothing: a twin's index rows are what listed wrote (R-DEB-022, Q-DEB-160). The gate's wait is tested with a port of
+// its own (remote_reparse_test.go).
+func (t *twinStore) FileParses(context.Context, rows.FileScope) ([]rows.IndexParse, error) {
+	return nil, nil
 }
+
+// QueueParses queues nothing.
+func (t *twinStore) QueueParses(context.Context, int64, []rows.IndexParse) error { return nil }
 
 func newTwin() *twinStore {
 	return &twinStore{binaries: map[int64]*rows.Binary{}, seqs: map[string]int64{}, tombs: map[string]rows.Tombstone{}, entries: map[string]rows.Entry{}}

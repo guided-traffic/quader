@@ -14,19 +14,42 @@ type FileScope struct {
 	Architecture string
 }
 
-// ParseState is where the parses of the indexes of a FileScope stand (R-DEB-022, Q-DEB-160, Q-DEB-163).
+// ParseState is where the parse of an index of a FileScope stands, and, for the scope, where its indexes' parses stand together (R-DEB-022,
+// Q-DEB-160, Q-DEB-163).
 type ParseState uint8
 
 const (
-	// ParseEnded: none waits or runs; each ran to its end, with rows or without, or failed with no attempt left. The gate asks the rows
-	// again and remembers the scope for the not-found period.
+	// ParseEnded: none waits or runs; each ran to its end, with rows or without, or failed with no attempt left, or none was queued. The
+	// gate queues the parse of such an index; for the scope it asks the rows again and remembers the scope for the not-found period.
 	ParseEnded ParseState = iota
-	// ParseRuns: one runs, waits for its first attempt, or is due for a retry. The gate waits for it.
+	// ParseRuns: one runs, waits for its first attempt, or is due for a retry. The gate waits for it and queues nothing for it.
 	ParseRuns
-	// ParseRetries: none runs, and one failed and waits for its retry's later run time. The gate neither waits for it nor remembers the
-	// scope, so the next fill of the scope queues the retry at once.
+	// ParseRetries: none runs, and one failed and waits for its retry's later run time. The gate leaves it to its backoff: it neither
+	// queues it, which would move the retry to now, nor waits for it, nor remembers the scope.
 	ParseRetries
 )
+
+// IndexParse is an index that could list a package file of a FileScope and has no rows of the hash its directory's current release
+// names, with where its parse stands.
+type IndexParse struct {
+	Dir, Path string
+	State     ParseState
+}
+
+// ScopeState is where the parses of a scope's indexes stand together: one that runs outweighs one that waits for its retry, and a scope
+// with neither has ended.
+func ScopeState(list []IndexParse) ParseState {
+	st := ParseEnded
+	for _, p := range list {
+		switch p.State {
+		case ParseRuns:
+			return ParseRuns
+		case ParseRetries:
+			st = ParseRetries
+		}
+	}
+	return st
+}
 
 // IndexesForFile lists the Packages indexes of a release that list a binary package file of the component and the architecture, each as
 // the variant the parse prefers: the component's index of the architecture; for an architecture-independent file the component's
