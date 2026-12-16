@@ -39,6 +39,7 @@ func NewViewAdapters(fs []formats.Format, ports formats.DataPorts) *ViewAdapters
 				a: a, ports: ports, fetch: f.Descriptor().VersionFetch, dep: formats.CapabilitiesOf(f).Deprecations, rank: formats.CapabilitiesOf(f).ViewRanker,
 				emb: formats.CapabilitiesOf(f).ViewEmbedder, ranges: formats.CapabilitiesOf(f).DependencyRanges,
 				latest: formats.CapabilitiesOf(f).ViewLatest, wiki: formats.CapabilitiesOf(f).ViewWikiFinder,
+				marks: formats.CapabilitiesOf(f).ViewHolderMarks,
 			}
 			v.bridges[id] = b
 			v.by[id] = b
@@ -98,13 +99,16 @@ type viewBridge struct {
 	latest formats.ViewLatestNamer
 	// wiki finds versions by their wiki text (formats.ViewWikiFinder), nil for a format whose search reads no wiki.
 	wiki formats.ViewWikiFinder
+	// marks marks the copy of a version one repository holds (formats.ViewHolderMarker), nil for a format whose copies carry no mark.
+	marks formats.ViewHolderMarker
 }
 
 var (
-	_ view.Embedder    = viewBridge{}
-	_ view.RangeReader = viewBridge{}
-	_ view.LatestNamer = viewBridge{}
-	_ view.WikiFinder  = viewBridge{}
+	_ view.Embedder     = viewBridge{}
+	_ view.RangeReader  = viewBridge{}
+	_ view.LatestNamer  = viewBridge{}
+	_ view.WikiFinder   = viewBridge{}
+	_ view.HolderMarker = viewBridge{}
 )
 
 // FindWiki asks the format for the versions whose wiki text matches (formats.ViewWikiFinder, R-API-029); a format without the hook
@@ -124,6 +128,23 @@ func (b viewBridge) LatestOf(ctx context.Context, vs []view.Version) (map[int64]
 		return nil, nil
 	}
 	got, err := b.latest.ViewLatest(ctx, b.ports, viewVersions(vs))
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64][]string, len(got))
+	for id, names := range got {
+		out[int64(id)] = names
+	}
+	return out, nil
+}
+
+// HolderMarks asks the format for the marks of the copies the rows are (formats.ViewHolderMarker, formats/terraform.md Q-TF-109); a
+// format without the hook marks none and reads nothing.
+func (b viewBridge) HolderMarks(ctx context.Context, vs []view.Version) (map[int64][]string, error) {
+	if b.marks == nil || len(vs) == 0 {
+		return nil, nil
+	}
+	got, err := b.marks.ViewHolderMarks(ctx, b.ports, viewVersions(vs))
 	if err != nil {
 		return nil, err
 	}

@@ -1,11 +1,14 @@
 package terraform
 
 import (
+	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 )
 
@@ -66,20 +69,45 @@ func TestR_TF_013_TheDetailsOfAVersion(t *testing.T) {
 	})
 }
 
-// TestR_TF_017_AModuleFetchedUnencryptedSaysSoInItsDetails: the details of a module whose archive a remote fetched over HTTP without TLS
-// carry unencryptedSource, which the version's page shows as its mark (Q-TF-109); a module fetched over TLS has no such member.
+// TestR_TF_017_EachHolderOfAModuleIsMarkedByItsOwnCopy: two remotes hold the same module version, one fetched over HTTP without TLS and
+// one over TLS. The copy of the first is marked unencryptedSource and the copy of the second is not, whichever of them the version's
+// details describe, and the details' metadata of either names no such member: the mark is a copy's, never the version's (Q-TF-109).
 // Microseconds, no payload.
-func TestR_TF_017_AModuleFetchedUnencryptedSaysSoInItsDetails(t *testing.T) {
-	module := func(unencrypted bool) map[string]any {
-		return Metadata(rows.Version{
-			Name: "acme/network/aws", Version: "1.0.0", Kind: rows.KindModule,
-			Files: []rows.File{{Name: archiveFile(ArchiveTarGz), Size: 300, Unencrypted: unencrypted}},
-		})
+func TestR_TF_017_EachHolderOfAModuleIsMarkedByItsOwnCopy(t *testing.T) {
+	m := newMem()
+	const name, ver = "acme/net/hg", "4.0.0"
+	for repo, item := range map[int64]int64{1: 11, 2: 12} {
+		if err := m.PutVersion(context.Background(), nil, rows.Version{
+			RepoID: repo, Name: name, Version: ver, Kind: rows.KindModule,
+			Files: []rows.File{{Name: archiveFile(ArchiveTarGz), Size: 300, ItemID: item}},
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if md := module(true); md["unencryptedSource"] != true {
-		t.Errorf("a module fetched over HTTP: %v, want unencryptedSource true", md)
+	m.itemProps = func(id int64) map[string]string {
+		if id == 11 {
+			return map[string]string{rows.PropertyUnencryptedSource: "true"}
+		}
+		return nil
 	}
-	if md := module(false); md["unencryptedSource"] != nil {
-		t.Errorf("a module fetched over TLS names unencryptedSource: %v", md)
+	vs := []formats.ViewVersion{
+		{ID: 200, Repo: formats.RepoRef{ID: 2, Class: formats.Remote}, Package: name, Version: ver},
+		{ID: 100, Repo: formats.RepoRef{ID: 1, Class: formats.Remote}, Package: name, Version: ver},
+	}
+	got, err := Format{}.ViewHolderMarks(context.Background(), memPorts{m}, vs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || !slices.Equal(got[100], []string{MarkUnencryptedSource}) {
+		t.Fatalf("marks %v, want only the copy fetched over HTTP (100) marked %s", got, MarkUnencryptedSource)
+	}
+	d, err := viewAdapter{}.Describe(context.Background(), memPorts{m}, vs, formats.ViewDetails, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, data := range d {
+		if _, ok := data.Metadata[MarkUnencryptedSource]; ok {
+			t.Errorf("the details of %d name %s in the version's metadata", id, MarkUnencryptedSource)
+		}
 	}
 }

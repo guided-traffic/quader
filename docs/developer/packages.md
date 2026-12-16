@@ -149,7 +149,10 @@ R-API-065, [Q-API-295](../spec/api-and-ui.md#q-api-295--a-versions-last-download
 The details (`Service.Version`) read the visible rows of the one version (`oneVersion`: the holders, then `PackageViewVersions` for that version), take the
 oldest copy as the primary one, ask the adapter for summary and details, and read the files of the primary version; the visible set of versions the adapter
 may ask about (npm's dist-tags) is read only when it asks. `ReadmeOf` asks for details and README. The repositories of a version are the physical
-repositories that hold it plus the virtual repositories that contain one of them and that the caller may read, local first.
+repositories that hold it plus the virtual repositories that contain one of them and that the caller may read, local first. Each entry
+carries the marks of its own copy (`holderEntries`): a format with the hook `ViewHolderMarks` (`formats.ViewHolderMarker`) is asked once
+with every visible row, not only the primary one, and a virtual repository's entry carries its members' marks (Terraform's
+`unencryptedSource`, Q-UI-2184).
 
 ## Who depends on a package
 

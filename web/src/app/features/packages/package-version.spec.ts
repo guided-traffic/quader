@@ -1602,19 +1602,28 @@ describe('The page of a version (R-UI-111)', () => {
       await expectAccessible(r.root);
     });
 
-    it('R-TF-017 a module a remote fetched over HTTP without TLS says so under its facts with a warning pill; another has no mark', async () => {
+    it("R-TF-017 a module one remote fetched over HTTP without TLS says so under its facts and names that remote, whichever row the page describes", async () => {
       const mark = (r: Opened) => r.root.querySelector('[data-testid="unencrypted-source"]');
-      const plain = await open({ format: 'terraform', version: '1.2.0' }, (fake) => terraformModuleFixture(fake), 'acme/network/aws');
-      expect(mark(plain)).toBeNull();
-      const r = await open({ format: 'terraform', version: '1.2.0' }, (fake) => {
+      // Two remotes hold the version: the first, whose row the details describe, fetched it over TLS, the second over HTTP.
+      const holders = (marked: boolean) => (fake: FakePackagesApi) => {
         terraformModuleFixture(fake);
         const v = fake.versionList.find((x) => x.name === 'acme/network/aws')!;
-        v.metadata = { ...v.metadata, unencryptedSource: true };
-      }, 'acme/network/aws');
+        v.repositories = [
+          { key: 'infra/tf-tls', class: 'remote', publishedAt: '2026-11-01T00:00:00.000Z', arrivedBy: 'fetch', available: true, badge: false },
+          {
+            key: 'infra/tf-plain', class: 'remote', publishedAt: '2026-11-02T00:00:00.000Z', arrivedBy: 'fetch', available: true, badge: false,
+            ...(marked ? { marks: ['unencryptedSource' as const] } : {}),
+          },
+        ];
+      };
+      const plain = await open({ format: 'terraform', version: '1.2.0' }, holders(false), 'acme/network/aws');
+      expect(mark(plain)).toBeNull();
+      const r = await open({ format: 'terraform', version: '1.2.0' }, holders(true), 'acme/network/aws');
       const note = mark(r)!;
       expect(note.closest('.version-facts')).not.toBeNull();
       expect(text(note.querySelector('.badge.warn')!)).toBe('lock_openFetched unencrypted');
-      expect(text(note)).toContain('Quader fetched this version over HTTP without TLS. Without a checksum in the address of its source');
+      expect(text(note)).toContain('In infra/tf-plain this version was fetched over HTTP without TLS. Without a checksum in the address of its source');
+      expect([...note.querySelectorAll('code')].map((c) => text(c))).toEqual(['infra/tf-plain']);
       await expectAccessible(r.root);
     });
 

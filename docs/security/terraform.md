@@ -345,7 +345,7 @@ every answer names Quader's archive, or refuses the version.
       ├─ Git over SSH ────────────▶ the pinned host key, then git-upload-pack '<path>' with the same ls-refs and fetch
       ├─ s3:: / gcs:: ────────────▶ GET the object, signed (SigV4, a minted Google token) or anonymous
       ├─ hg:: ────────────────────▶ GET hgweb's /archive/<rev>.tar.gz, without its top directory and .hg_archival.txt
-      ├─ http:// ─────────────────▶ as the HTTPS form, the version marked terraform.unencryptedSource
+      ├─ http:// ─────────────────▶ as the HTTPS form, the archive marked terraform.unencryptedSource
       └─ anything else ───────────▶ 502 terraform_module_source_refused, the form named, the query and user information left out
       │
       ▼  every fetch through the remote's egress: a host that is neither the upstream's nor an extra host is 502 foreign_host_denied
@@ -612,8 +612,9 @@ narrow a key to a bucket or a path.
 
 Live with R-TF-017 (LO-112, Q-TF-109), real for a location of `http://` (`hg::http://`, an S3 endpoint over HTTP) without
 `checksum=sha256:`. Anyone on the network path between Quader and that host can change the archive at the first fetch; Quader keeps
-what it got (H-2965) and serves it to every reader. The version carries `terraform.unencryptedSource` `true`, and its page says
-**Fetched unencrypted** with what that means under its facts (Q-UI-2184); a remote with `checksumPolicy: require` refuses such an
+what it got (H-2965) and serves it to every reader. The archive carries `terraform.unencryptedSource` `true`, and the version's page says
+**Fetched unencrypted** with what that means under its facts and names the repositories whose copy it is, whichever repository's row the
+page describes (Q-UI-2184); a remote with `checksumPolicy: require` refuses such an
 archive. A client fetching the same location directly has the same exposure on
 every install.
 

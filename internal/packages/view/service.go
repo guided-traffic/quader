@@ -1128,8 +1128,9 @@ func arrivalOf(r q.PackageViewVersionsRow) Arrival { return Arrival(r.ArrivedBy)
 
 // holderEntries are the repositories that show a version, from its rows: each physical repository with its oldest row's date and how
 // the version arrived there, and each virtual repository that contains one with the oldest of its members' (a virtual repository holds
-// nothing of its own).
-func holderEntries(sc Scope, rows []q.PackageViewVersionsRow) []RepositoryEntry {
+// nothing of its own). marks are the marks of the rows' copies by row id (HolderMarker): a physical repository carries those of its own
+// rows, a virtual one those of its members' rows, whose copies it serves (formats/terraform.md Q-TF-109).
+func holderEntries(sc Scope, rows []q.PackageViewVersionsRow, marks map[int64][]string) []RepositoryEntry {
 	oldest := map[int64]q.PackageViewVersionsRow{}
 	ids := map[int64][]int64{}
 	var held []int64
@@ -1151,10 +1152,32 @@ func holderEntries(sc Scope, rows []q.PackageViewVersionsRow) []RepositoryEntry 
 				}
 			}
 		}
+		copies := ids[id]
+		if class == repository.Virtual {
+			copies = nil
+			for _, m := range sc.topo.Members(id) {
+				copies = append(copies, ids[m]...)
+			}
+		}
 		out = append(out, RepositoryEntry{
 			Repo: sc.topo.Name(id), Class: string(class), PublishedAt: r.CreatedAt.Time, ArrivedBy: arrivalOf(r), VersionIDs: ids[id],
+			Marks: marksOf(copies, marks),
 		})
 	}
+	return out
+}
+
+// marksOf is the sorted union of the marks of the rows, nil for none.
+func marksOf(rows []int64, marks map[int64][]string) []string {
+	var out []string
+	for _, id := range rows {
+		for _, m := range marks[id] {
+			if !slices.Contains(out, m) {
+				out = append(out, m)
+			}
+		}
+	}
+	slices.Sort(out)
 	return out
 }
 
@@ -1825,7 +1848,20 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 		SizeBytes: &files, DownloadCount: g.downloads(), LastDownloadedAt: g.lastDownload(), Repo: sc.topo.Name(pri.RepoID),
 		VersionID: pri.VersionID, Licenses: []string{}, Keywords: []string{}, Metadata: map[string]any{},
 	}
-	d.Repositories = holderEntries(sc, g.rows)
+	// The marks of the copies are read for every row the caller may read, not only for the row the details describe: each repository's
+	// entry says how its own copy came to be (formats/terraform.md Q-TF-109).
+	var marks map[int64][]string
+	if m, ok := a.(HolderMarker); ok {
+		vs := make([]Version, len(g.rows))
+		for i, r := range g.rows {
+			class, _ := sc.topo.Class(r.RepoID)
+			vs[i] = Version{ID: r.VersionID, Format: format, Repo: sc.topo.Name(r.RepoID).String(), RepoID: r.RepoID, Class: class, Package: r.Name, Version: version}
+		}
+		if marks, err = m.HolderMarks(ctx, vs); err != nil {
+			return VersionDetail{}, false, err
+		}
+	}
+	d.Repositories = holderEntries(sc, g.rows, marks)
 	// The visible versions are read when the format asks about one (npm's dist-tags): a format that does not ask reads none of them, so
 	// the detail of one tag of an image with many costs no read of every tag (Q-OCI-267).
 	var visible map[string]bool

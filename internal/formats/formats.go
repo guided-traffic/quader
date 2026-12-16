@@ -444,6 +444,9 @@ type Capabilities struct {
 	// ViewLatest names which stored version of a package is its latest (formats/huggingface.md R-HF-014, ADR-370); nil for a format whose
 	// latest version is the last by the order of its versions.
 	ViewLatest ViewLatestNamer
+	// ViewHolderMarks marks the copy of a version one repository holds (formats/terraform.md Q-TF-109); nil for a format whose copies
+	// carry no mark.
+	ViewHolderMarks ViewHolderMarker
 	// SignatureCoverage answers which signed documents name a stored file (signatures.md R-SIG-030); nil for a format whose signatures
 	// cover the artifact itself.
 	SignatureCoverage SignatureCoverage
@@ -544,6 +547,7 @@ func CapabilitiesOf(f Format) Capabilities {
 	if ln, ok := f.(ViewLatestNamer); ok {
 		c.ViewLatest = ln
 	}
+	c.ViewHolderMarks, _ = f.(ViewHolderMarker)
 	if sc, ok := f.(SignatureCoverage); ok {
 		c.SignatureCoverage = sc
 	}

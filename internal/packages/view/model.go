@@ -68,6 +68,14 @@ type LatestNamer interface {
 	LatestOf(ctx context.Context, vs []Version) (map[int64][]string, error)
 }
 
+// HolderMarker is the optional part of an Adapter whose format marks the copy of a version one repository holds
+// (formats.ViewHolderMarker, formats/terraform.md Q-TF-109): HolderMarks is given every row of the version the caller may read and
+// answers by a row's id the names of the marks its copy carries; a row absent, or a format that answers nil, carries none. The core asks
+// it once per version page.
+type HolderMarker interface {
+	HolderMarks(ctx context.Context, vs []Version) (map[int64][]string, error)
+}
+
 // RangeReader is the optional part of an Adapter whose format's versions name dependencies (formats.DependencyRanges, R-API-086,
 // Q-API-490): RangeHolds reads a dependency's range as the format's client does and says whether it holds the version v (v "" a name
 // provided without a version).
@@ -323,6 +331,9 @@ type RepositoryEntry struct {
 	// VersionIDs are the ids of the version's rows the repository holds, whose cleanup marks are its own (storage.md Q-STOR-798); nil
 	// for a virtual repository, which holds no row.
 	VersionIDs []int64
+	// Marks are the names of the marks the format sets on the copy the repository holds (HolderMarker, formats/terraform.md Q-TF-109),
+	// sorted; a virtual repository carries those of its members' copies, which it serves. Nil for none.
+	Marks []string
 }
 
 // Arrival is how a version came to be in a repository, stored on its row (storage.md Q-STOR-797, Q-STOR-810): an upload to a local

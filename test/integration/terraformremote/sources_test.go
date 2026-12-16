@@ -156,19 +156,29 @@ func (e *srcEnv) fetchModule(repo, module, ver, loc, archive string) testenv.Ans
 	return e.st.Do(e.r, http.MethodGet, base+archive, e.admin, nil)
 }
 
-// unencrypted is the member unencryptedSource of a module version's details (Q-TF-109), false when absent.
-func (e *srcEnv) unencrypted(module, ver string) bool {
+// marks are the marks of each repository's copy of a module version in its details (Q-TF-109), by the repository's key; the version's
+// metadata names no unencryptedSource of its own, since the mark is a copy's.
+func (e *srcEnv) marks(module, ver string) map[string][]string {
 	e.t.Helper()
 	a := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("terraform", module))+"/versions/"+ver, e.admin, nil)
 	var d struct {
-		Metadata struct {
-			UnencryptedSource bool `json:"unencryptedSource"`
-		} `json:"metadata"`
+		Metadata     map[string]any `json:"metadata"`
+		Repositories []struct {
+			Key   string   `json:"key"`
+			Marks []string `json:"marks"`
+		} `json:"repositories"`
 	}
 	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &d) != nil {
 		e.t.Fatalf("details of %s %s: %d %.300s", module, ver, a.Status, a.Body)
 	}
-	return d.Metadata.UnencryptedSource
+	if _, ok := d.Metadata["unencryptedSource"]; ok {
+		e.t.Errorf("the metadata of %s %s names unencryptedSource: the mark is a copy's", module, ver)
+	}
+	out := map[string][]string{}
+	for _, r := range d.Repositories {
+		out[strings.TrimPrefix(r.Key, modProject+"/")] = r.Marks
+	}
+	return out
 }
 
 func (e *srcEnv) knownHosts(key ssh.PublicKey) string {
@@ -179,7 +189,8 @@ func (e *srcEnv) knownHosts(key ssh.PublicKey) string {
 // SSH with the remote's key and the pinned host key (Q-TF-105), and a host whose key is not the pinned one refused before anything is
 // sent; an object of a private S3 bucket signed with the remote's key, as tar.xz, stored as tar.gz (Q-TF-106, Q-TF-110); an object of a
 // private GCS bucket with a token of the remote's service account (Q-TF-107); a Mercurial server's archive over HTTP without TLS, whose
-// version's details say so (Q-TF-109, Q-TF-110); and an archive whose address carries Basic credentials, sent to that host alone and over
+// repository's entry in the version's details says so while another remote's copy fetched over TLS does not, though the details describe
+// that remote's row (Q-TF-109, Q-TF-110); and an archive whose address carries Basic credentials, sent to that host alone and over
 // TLS, whose details do not (Q-TF-108). Each archive is a few hundred bytes; the cases run on one installation.
 func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 	e := newSrcEnv(t)
@@ -238,14 +249,22 @@ func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 
 	t.Run("a Mercurial archive over HTTP without TLS", func(t *testing.T) {
 		e.t = t
-		e.create("tf-hg", []any{map[string]any{"pattern": sourcestub.Host, "sendCredentials": false}}, nil)
-		// A module of its own, so that its details are this repository's row.
-		a := e.fetchModule("tf-hg", terraformstub.GitModule, "4.0.0", "hg::http://"+sourcestub.Host+":"+e.plain.Port+"/hg/net?rev=v3", "archive.tar.gz")
+		hosts := []any{map[string]any{"pattern": sourcestub.Host, "sendCredentials": false}}
+		e.create("tf-hg-tls", hosts, nil)
+		e.create("tf-hg", hosts, nil)
+		// A module of its own, held by two remotes: first fetched over TLS, so that the details describe that remote's row, then over
+		// HTTP. The mark follows each copy, not the row the details describe (Q-TF-109).
+		a := e.fetchModule("tf-hg-tls", terraformstub.GitModule, "4.0.0", "hg::https://"+tlsHost+"/hg/net?rev=v3", "archive.tar.gz")
+		if names := gzipTarNames(a.Body); a.Status != http.StatusOK || !slices.Equal(names, []string{"main.tf"}) {
+			t.Fatalf("archive over TLS %d %v %.300s, want main.tf alone at its root", a.Status, names, a.Body)
+		}
+		a = e.fetchModule("tf-hg", terraformstub.GitModule, "4.0.0", "hg::http://"+sourcestub.Host+":"+e.plain.Port+"/hg/net?rev=v3", "archive.tar.gz")
 		if names := gzipTarNames(a.Body); a.Status != http.StatusOK || !slices.Equal(names, []string{"main.tf"}) {
 			t.Fatalf("archive %d %v %.300s, want main.tf alone at its root", a.Status, names, a.Body)
 		}
-		if !e.unencrypted(terraformstub.GitModule, "4.0.0") {
-			t.Error("the details of the module fetched over HTTP lack unencryptedSource")
+		got := e.marks(terraformstub.GitModule, "4.0.0")
+		if !slices.Equal(got["tf-hg"], []string{"unencryptedSource"}) || got["tf-hg-tls"] != nil {
+			t.Errorf("marks %v, want unencryptedSource on tf-hg alone", got)
 		}
 	})
 
@@ -259,8 +278,10 @@ func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 		if n := e.src.Counts().WithAuth(sourcestub.Host, "Basic"); n != 1 {
 			t.Errorf("%d requests with Basic credentials, want 1", n)
 		}
-		if e.unencrypted(terraformstub.ArchiveModule, "3.0.0") {
-			t.Error("the details of a module fetched over TLS name unencryptedSource")
+		for repo, m := range e.marks(terraformstub.ArchiveModule, "3.0.0") {
+			if m != nil {
+				t.Errorf("%s's copy of a module fetched over TLS is marked %v", repo, m)
+			}
 		}
 		stored := e.st.Number(`SELECT count(*) FROM remote_url_map WHERE upstream_url LIKE '%' || $1 || '%'`, e.basicPwd)
 		if stored != 0 {

@@ -3,7 +3,7 @@ import { DownloadLink } from '../../shared/download-link';
 import { NamespaceOf } from './namespace-of';
 import { DOCUMENT, DecimalPipe, NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { TimePipe } from '../../shared/time-pipe';
-import { ValueTextView } from '../../shared/value-list';
+import { ValueList, ValueTextView, aroundValue } from '../../shared/value-list';
 import { Component, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { PackageDeprecation, PackageDocTree, PackageReadme, PackageSummary, PackageVersion, PackageVersionDocs, PackageYank } from '../../api/packages-api';
@@ -265,6 +265,7 @@ interface TabEntry {
     Loading,
     StatusBadgeMenu,
     ValueTextView,
+    ValueList,
     NamespaceOf,
     TimeAgo,
     DecimalPipe,
@@ -780,10 +781,21 @@ export class PackageVersionView {
   /** The version runs a script of its own when it is installed (npm, R-NPM-007): said under the facts, where a person decides. */
   protected readonly installScript = computed(() => (this.metadata()['hasInstallScript'] === true ? installScriptText() : null));
   /**
-   * A Terraform module a remote fetched from its source over HTTP without TLS (formats/terraform.md R-TF-017, Q-TF-109, Q-UI-2184): said
-   * under the facts with a warning pill, where a person decides whether to trust the version.
+   * A copy of the version a remote fetched from its source over HTTP without TLS (formats/terraform.md R-TF-017, Q-TF-109, Q-UI-2184):
+   * said under the facts with a warning pill and the repositories whose copy it is, where a person decides whether to trust the version.
+   * The mark is each repository's own, so the page shows it whichever repository's row its details describe.
    */
-  protected readonly unencryptedSource = computed(() => this.format() === 'terraform' && this.metadata()['unencryptedSource'] === true);
+  protected readonly unencryptedSource = computed(() => {
+    const repos = (this.detail()?.repositories ?? []).filter((r) => r.marks?.includes('unencryptedSource')).map((r) => r.key);
+    if (repos.length === 0) return null;
+    return {
+      repos,
+      ...aroundValue(
+        (list) =>
+          $localize`:@@pkg.unencrypted-source.detail:In ${list}:repositories: this version was fetched over HTTP without TLS. Without a checksum in the address of its source, it could have been changed on the way.`,
+      ),
+    };
+  });
   /** The address of the licence, beside the licence on the facts line (R-UI-221). */
   protected readonly licenseHref = computed(() => (this.format() === 'maven' ? mavenLicenseUrl(this.metadata()) : licenseLink(this.metadata())));
   /**

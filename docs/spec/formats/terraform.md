@@ -1052,9 +1052,10 @@ LO-127; the mark of an unencrypted source LO-128).
   module archive ([Q-TF-63](#q-tf-63--checksumpolicy-require-refuses-a-module-archive)).
 - **The version list** keeps the versions whose location Quader refuses: the refusal comes with the version's download
   ([Q-TF-101](#q-tf-101--the-version-list-stays-the-upstreams-a-refused-version-is-refused-at-its-download)).
-- **A version fetched over HTTP without TLS** carries the property `terraform.unencryptedSource` `true` on its archive and
-  `unencryptedSource: true` in its details' `metadata`; its page says so under the facts with the warning badge **Fetched unencrypted** and
-  the sentence of what it means ([Q-TF-109](#q-tf-109--an-http-source-is-fetched-and-the-version-says-it-came-unencrypted),
+- **A version fetched over HTTP without TLS** carries the property `terraform.unencryptedSource` `true` on its archive, and the version's
+  details mark the entry of each repository whose copy it is (`repositories[].marks` `unencryptedSource`; a virtual repository's entry
+  carries its members' marks). Its page says so under the facts with the warning badge **Fetched unencrypted** and the sentence of what it
+  means, naming those repositories, whichever repository's row the details describe ([Q-TF-109](#q-tf-109--an-http-source-is-fetched-and-the-version-says-it-came-unencrypted),
   [Q-UI-2184](../api-and-ui.md#q-ui-2184--a-module-fetched-without-encryption-is-marked-under-its-facts-with-a-warning-pill-and-its-sentence)).
 
 Acceptance criteria:
@@ -1073,10 +1074,13 @@ Acceptance criteria:
   (`TestR_TF_017_AForgesTarGzArchiveOfAnHTTPSLocationIsStored`); the translation of the GitHub forms, the stored download answer of both
   upstream forms, the version list with a held version, the download answer with its subdirectory also of a held version, the archive's
   gate and the rewrite without the top directory with its refusals (unit, `TestR_TF_017_*`, and the kit's content cases).
-- A module fetched over HTTP says so in its details and the one over TLS does not (integration,
-  `TestR_TF_017_ARemoteFetchesModulesFromEverySource`, its Mercurial and Basic cases; unit,
-  `TestR_TF_017_AModuleFetchedUnencryptedSaysSoInItsDetails`); its page shows the pill and its sentence under the facts and another
-  module none (web unit, [package-version.spec.ts](../../../web/src/app/features/packages/package-version.spec.ts), milliseconds).
+- Two remotes hold one module version, the first fetched it over TLS and the second over HTTP: the second's entry in the details is
+  marked and the first's is not, though the details describe the first's row, and a module fetched over TLS alone has no marked entry
+  (integration, `TestR_TF_017_ARemoteFetchesModulesFromEverySource`, its Mercurial and Basic cases; unit,
+  `TestR_TF_017_EachHolderOfAModuleIsMarkedByItsOwnCopy` and, for the entries and a virtual repository's,
+  `TestR_TF_017_EachHolderCarriesTheMarksOfItsOwnCopy` of [view_test.go](../../../internal/packages/view/view_test.go)); its page shows
+  the pill and its sentence under the facts with the marked remote named, and none when no entry is marked (web unit,
+  [package-version.spec.ts](../../../web/src/app/features/packages/package-version.spec.ts), milliseconds).
 - The well-known source hosts: a click adds a source's hosts after the listed ones, a second adds nothing, a host typed in another case
   counts as listed, and a format without source access has no buttons (web unit,
   [upstream-settings.spec.ts](../../../web/src/app/features/repositories/upstream-settings.spec.ts), milliseconds).
@@ -3048,11 +3052,14 @@ unencrypted); the details **decided by the development agent** building LO-112 â
 
 **Choice:** (a), the owner's. No credential goes over HTTP: the remote's is never sent there, a location's own is refused. With
 `checksum=sha256:` the fetched bytes are checked before anything is stored. The version's page shows the mark as a warning pill with its
-sentence under the facts, not only the property (LO-128, Q-UI-2184).
+sentence under the facts, not only the property, and names the repositories whose copy came that way: the mark is a copy's, read for
+every repository that holds the version, never only for the row the details describe (LO-128, Q-UI-2184). The mark shows also when
+`checksum=sha256:` verified the bytes, decided by the development agent: the sentence stays true, since it says how the bytes came and what
+a checksum in the address would have bound, not that they were changed.
 
 **Applied in the spec:** R-TF-017. Code: `AllowedSource` of [source.go](../../../internal/proxy/upstream/source.go),
-`inspectRemoteModule` of [remote_modules.go](../../../internal/formats/terraform/remote_modules.go), `Metadata` of
-[view.go](../../../internal/formats/terraform/view.go).
+`inspectRemoteModule` of [remote_modules.go](../../../internal/formats/terraform/remote_modules.go), `ViewHolderMarks` of
+[view.go](../../../internal/formats/terraform/view.go), `holderEntries` of [service.go](../../../internal/packages/view/service.go).
 
 ### Q-TF-110 Â· Mercurial through hgweb's archive; tar.xz and tar.bz2 transcoded
 

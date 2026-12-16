@@ -20804,6 +20804,13 @@ export interface components {
              *     Q-STOR-798); absent for a virtual repository, which holds no row: its member's entry carries the mark.
              */
             cleanup?: components["schemas"]["ScheduledDeletion"];
+            /**
+             * @description What the format says of the copy of the version this repository holds, sorted; a virtual repository carries the marks of its
+             *     members' copies, which it serves. `unencryptedSource`: a Terraform remote fetched the module's archive from its source over
+             *     HTTP without TLS (formats/terraform.md R-TF-017, Q-TF-109). The marks are a copy's, never the version's: two repositories may
+             *     hold copies fetched in different ways. Absent for none.
+             */
+            marks?: "unencryptedSource"[];
         };
         /**
          * @description How a version came to be in a repository, stored on the version's row when it is written (storage.md Q-STOR-797, Q-STOR-810):
@@ -20916,7 +20923,7 @@ export interface components {
              *     - Terraform (formats/terraform.md R-TF-013, R-TF-022, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`,
              *       `files`, `publishedAt`, `archive`, a provider version's `providerDocs` (the announcement of its documentation) and a module
              *       version's `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the
-             *       wiki of the repository; `unencryptedSource` `true` for a module a remote fetched over HTTP without TLS (R-TF-017, Q-TF-109).
+             *       wiki of the repository.
              *     - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042, R-OCI-047 to R-OCI-049): `digest`, `mediaType`, `size`,
              *       `artifactType`, `kind`, a model's `modelPackaging` (`docker`, `modelpack`, `kitops`), `platforms`, `attestations`, the
              *       facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`, `repositoryUrl`, `revision`, `created`,

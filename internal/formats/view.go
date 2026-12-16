@@ -299,6 +299,17 @@ type ViewLatestNamer interface {
 	ViewLatest(ctx context.Context, ports DataPorts, vs []ViewVersion) (map[VersionID][]string, error)
 }
 
+// ViewHolderMarker is the optional hook of a format that marks the copy of a version one repository holds (formats/terraform.md
+// Q-TF-109: a module a remote fetched from its source over HTTP without TLS). ViewHolderMarks is given every row of the version the
+// caller may read, one per repository that holds it, and answers by a row's id the names of the marks its copy carries, which the
+// version's details give that repository's entry; a row absent carries none. The marks are a copy's own, never the version's: two
+// repositories that hold the version may hold copies fetched in different ways, and the row the details describe is only one of them.
+// One call per version page, reading the rows' own facts and nothing per file. [CapabilitiesOf] finds it; a format without it marks
+// no copy.
+type ViewHolderMarker interface {
+	ViewHolderMarks(ctx context.Context, ports DataPorts, vs []ViewVersion) (map[VersionID][]string, error)
+}
+
 // RankedVersion is a version a [ViewRanker] found, with its rank.
 type RankedVersion struct {
 	ID   VersionID

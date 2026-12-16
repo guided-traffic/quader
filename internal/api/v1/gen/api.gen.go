@@ -6085,6 +6085,21 @@ func (e PackageVersionRepositoryClass) Valid() bool {
 	}
 }
 
+// Defines values for PackageVersionRepositoryMarks.
+const (
+	UnencryptedSource PackageVersionRepositoryMarks = "unencryptedSource"
+)
+
+// Valid indicates whether the value is a known member of the PackageVersionRepositoryMarks enum.
+func (e PackageVersionRepositoryMarks) Valid() bool {
+	switch e {
+	case UnencryptedSource:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PackageVersionRepositoryUnavailableReason.
 const (
 	PackageVersionRepositoryUnavailableReasonBlocked      PackageVersionRepositoryUnavailableReason = "blocked"
@@ -23043,7 +23058,7 @@ type PackageVersion struct {
 	// - Terraform (formats/terraform.md R-TF-013, R-TF-022, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`,
 	//   `files`, `publishedAt`, `archive`, a provider version's `providerDocs` (the announcement of its documentation) and a module
 	//   version's `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the
-	//   wiki of the repository; `unencryptedSource` `true` for a module a remote fetched over HTTP without TLS (R-TF-017, Q-TF-109).
+	//   wiki of the repository.
 	// - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042, R-OCI-047 to R-OCI-049): `digest`, `mediaType`, `size`,
 	//   `artifactType`, `kind`, a model's `modelPackaging` (`docker`, `modelpack`, `kitops`), `platforms`, `attestations`, the
 	//   facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`, `repositoryUrl`, `revision`, `created`,
@@ -23114,7 +23129,7 @@ type PackageVersion struct {
 //   - Terraform (formats/terraform.md R-TF-013, R-TF-022, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`,
 //     `files`, `publishedAt`, `archive`, a provider version's `providerDocs` (the announcement of its documentation) and a module
 //     version's `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the
-//     wiki of the repository; `unencryptedSource` `true` for a module a remote fetched over HTTP without TLS (R-TF-017, Q-TF-109).
+//     wiki of the repository.
 //   - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042, R-OCI-047 to R-OCI-049): `digest`, `mediaType`, `size`,
 //     `artifactType`, `kind`, a model's `modelPackaging` (`docker`, `modelpack`, `kitops`), `platforms`, `attestations`, the
 //     facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`, `repositoryUrl`, `revision`, `created`,
@@ -23235,9 +23250,15 @@ type PackageVersionRepository struct {
 
 	// Cleanup Present while a cleanup rule has the version's row in this repository scheduled for deletion (storage.md R-STOR-041,
 	// Q-STOR-798); absent for a virtual repository, which holds no row: its member's entry carries the mark.
-	Cleanup     *ScheduledDeletion `json:"cleanup,omitempty"`
-	Key         string             `json:"key"`
-	PublishedAt time.Time          `json:"publishedAt"`
+	Cleanup *ScheduledDeletion `json:"cleanup,omitempty"`
+	Key     string             `json:"key"`
+
+	// Marks What the format says of the copy of the version this repository holds, sorted; a virtual repository carries the marks of its
+	// members' copies, which it serves. `unencryptedSource`: a Terraform remote fetched the module's archive from its source over
+	// HTTP without TLS (formats/terraform.md R-TF-017, Q-TF-109). The marks are a copy's, never the version's: two repositories may
+	// hold copies fetched in different ways. Absent for none.
+	Marks       *[]PackageVersionRepositoryMarks `json:"marks,omitempty"`
+	PublishedAt time.Time                        `json:"publishedAt"`
 
 	// UnavailableReason Why a remote repository's delivery rules do not deliver the stored version: a rule blocks it, the repository delivers
 	// only what is allowed and no rule allows it (R-CUR-014), or the version lies outside the range of versions of the package's
@@ -23248,6 +23269,9 @@ type PackageVersionRepository struct {
 
 // PackageVersionRepositoryClass defines model for PackageVersionRepository.Class.
 type PackageVersionRepositoryClass string
+
+// PackageVersionRepositoryMarks defines model for PackageVersionRepository.Marks.
+type PackageVersionRepositoryMarks string
 
 // PackageVersionRepositoryUnavailableReason Why a remote repository's delivery rules do not deliver the stored version: a rule blocks it, the repository delivers
 // only what is allowed and no rule allows it (R-CUR-014), or the version lies outside the range of versions of the package's

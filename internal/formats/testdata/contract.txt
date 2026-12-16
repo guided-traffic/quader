@@ -76,6 +76,7 @@ formats.Capabilities: field SourceSpeller SourceSpeller
 formats.Capabilities: field VersionCopier VersionCopier
 formats.Capabilities: field VersionLine VersionLiner
 formats.Capabilities: field ViewEmbedder ViewEmbedder
+formats.Capabilities: field ViewHolderMarks ViewHolderMarker
 formats.Capabilities: field ViewLatest ViewLatestNamer
 formats.Capabilities: field ViewRanker ViewRanker
 formats.Capabilities: field ViewSizer ViewSizer
@@ -887,6 +888,7 @@ formats.ViewFields: type uint8
 formats.ViewFind: field Keyword string
 formats.ViewFind: field Repos []string
 formats.ViewFind: field Text string
+formats.ViewHolderMarker: method ViewHolderMarks(context.Context, DataPorts, []ViewVersion) (map[VersionID][]string, error)
 formats.ViewLatestNamer: method ViewLatest(context.Context, DataPorts, []ViewVersion) (map[VersionID][]string, error)
 formats.ViewRanker: method FindRanked(context.Context, DataPorts, ViewFind, int) ([]RankedVersion, error)
 formats.ViewSize: field Bytes int64

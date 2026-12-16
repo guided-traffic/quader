@@ -54,7 +54,7 @@ func TestR_API_029_ParseIDRefusesWhatIsNoID(t *testing.T) {
 // testIDs are the database IDs the unit tests give their repositories.
 var testIDs = map[string]string{
 	"npm-a": "1", "npm-b": "2", "npm-remote": "3", "npm-inner": "4", "npm-outer": "5", "npm-empty": "6", "npm-all": "7", "npm-secret": "8",
-	"files": "9",
+	"files": "9", "tf-tls": "10", "tf-plain": "11", "tf-all": "12", "tf-safe": "13",
 }
 
 func repoOf(key string, class repository.Class) repository.Repository {
@@ -160,7 +160,7 @@ func TestR_API_029_EachHolderSaysHowTheVersionArrivedThere(t *testing.T) {
 	}
 	got := map[string]Arrival{}
 	dates := map[string]time.Time{}
-	for _, e := range holderEntries(sc, rows) {
+	for _, e := range holderEntries(sc, rows, nil) {
 		got[e.Repo.Key], dates[e.Repo.Key] = e.ArrivedBy, e.PublishedAt
 	}
 	want := map[string]Arrival{"npm-remote": ArrivalFetch, "npm-a": ArrivalCopy, "npm-b": ArrivalUpload, "npm-all": ArrivalFetch}
@@ -191,7 +191,7 @@ func TestR_STOR_041_EachHolderNamesTheRowsWhoseMarksAreItsOwn(t *testing.T) {
 		{VersionID: 9, RepoID: idOf(topo, "npm-a"), ArrivedBy: "upload", CreatedAt: day(3)},
 	}
 	got := map[string][]int64{}
-	for _, e := range holderEntries(sc, rows) {
+	for _, e := range holderEntries(sc, rows, nil) {
 		got[e.Repo.Key] = e.VersionIDs
 	}
 	want := map[string][]int64{"npm-remote": {7}, "npm-a": {8, 9}, "npm-all": nil}
@@ -201,6 +201,38 @@ func TestR_STOR_041_EachHolderNamesTheRowsWhoseMarksAreItsOwn(t *testing.T) {
 	for k, w := range want {
 		if !slices.Equal(got[k], w) {
 			t.Errorf("%s names the rows %v, want %v", k, got[k], w)
+		}
+	}
+}
+
+// TestR_TF_017_EachHolderCarriesTheMarksOfItsOwnCopy: two remotes hold one version, the older (the row the details describe) fetched
+// over TLS and the newer over HTTP without TLS. Only the newer remote's entry carries the mark, and a virtual repository that contains
+// it carries it too, since it serves that copy; one that contains only the unmarked remote carries none (formats/terraform.md Q-TF-109).
+// No database; microseconds.
+func TestR_TF_017_EachHolderCarriesTheMarksOfItsOwnCopy(t *testing.T) {
+	tls, plain := repoOf("tf-tls", repository.Remote), repoOf("tf-plain", repository.Remote)
+	both := repository.Assemble(repoOf("tf-all", repository.Virtual), []repository.Repository{tls, plain}, nil, 0)
+	only := repository.Assemble(repoOf("tf-safe", repository.Virtual), []repository.Repository{tls}, nil, 0)
+	topo := NewTopology([]repository.Repository{tls, plain, both, only})
+	sc := Scope{topo: topo, virtualReadable: map[int64]bool{idOf(topo, "tf-all"): true, idOf(topo, "tf-safe"): true}}
+	day := func(d int) pgtype.Timestamptz {
+		return pgtype.Timestamptz{Time: time.Date(2026, 12, d, 9, 0, 0, 0, time.UTC), Valid: true}
+	}
+	rows := []q.PackageViewVersionsRow{
+		{VersionID: 7, RepoID: idOf(topo, "tf-tls"), ArrivedBy: "fetch", CreatedAt: day(1)},
+		{VersionID: 8, RepoID: idOf(topo, "tf-plain"), ArrivedBy: "fetch", CreatedAt: day(2)},
+	}
+	got := map[string][]string{}
+	for _, e := range holderEntries(sc, rows, map[int64][]string{8: {"unencryptedSource"}}) {
+		got[e.Repo.Key] = e.Marks
+	}
+	want := map[string][]string{"tf-tls": nil, "tf-plain": {"unencryptedSource"}, "tf-all": {"unencryptedSource"}, "tf-safe": nil}
+	if len(got) != len(want) {
+		t.Fatalf("holders %v, want %v", got, want)
+	}
+	for k, w := range want {
+		if !slices.Equal(got[k], w) {
+			t.Errorf("%s carries the marks %v, want %v", k, got[k], w)
 		}
 	}
 }

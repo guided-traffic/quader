@@ -2347,6 +2347,7 @@ type Capabilities struct {
 	ViewRanker    ViewRanker           // nil for a format whose package search ranks every match 0 (formats/ansible.md R-ANS-057, ADR-287)
 	ViewWikiFinder ViewWikiFinder      // nil for a format whose package search reads no wiki (api-and-ui.md R-API-029, ADR-555)
 	ViewLatest    ViewLatestNamer      // nil for a format whose latest version is the last by its order (formats/huggingface.md R-HF-014, ADR-370)
+	ViewHolderMarks ViewHolderMarker   // nil for a format whose copies of a version carry no mark (formats/terraform.md Q-TF-109, api-and-ui.md Q-UI-2184)
 	SourceSpeller SourceSpeller        // nil for a format whose items have one spelling (Q-OCI-129)
 	NameSpeller   NameSpeller          // nil for a format whose package names have one spelling (formats/oci.md Q-OCI-279, ADR-327)
 	NameSpellingRewriter NameSpellingRewriter // nil for a format that states no rules for the other spelling (api-and-ui.md Q-API-489, ADR-328)
@@ -2569,6 +2570,14 @@ type ViewWikiFinder interface {
 // the order's choice otherwise. One call per page, reading what the format's summary reads.
 type ViewLatestNamer interface {
 	ViewLatest(ctx context.Context, ports DataPorts, vs []ViewVersion) (map[VersionID][]string, error)
+}
+
+// ViewHolderMarker is the optional interface of a Format that marks the copy of a version one repository holds (formats/terraform.md
+// Q-TF-109: a module a remote fetched over HTTP without TLS): given every row of the version the caller may read, it names by a row's id
+// the marks of its copy, which the details give that repository's entry (`repositories[].marks`, api-and-ui.md Q-UI-2184). The marks
+// are a copy's, never the version's: the row the details describe is only one of them. One call per version page.
+type ViewHolderMarker interface {
+	ViewHolderMarks(ctx context.Context, ports DataPorts, vs []ViewVersion) (map[VersionID][]string, error)
 }
 
 // VersionLiner is the optional interface of a Format whose versions have a reliable major and minor order (storage.md R-STOR-038,
@@ -3331,7 +3340,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 58: 33 on the format and 25 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 59: 34 on the format and 25 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3359,6 +3368,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ViewRanker` | `ViewRanker` | the ranks of what the package search finds | R-ANS-057, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package) |
 | `ViewWikiFinder` | `ViewWikiFinder` | the versions the package search finds by their wiki text, kept by the core for a reader of the wiki | R-API-029, [ADR-555](../decisions.md#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |
 | `ViewLatestNamer` | `ViewLatest` | a package's latest version where the order of the versions does not name it (a model's default branch) | R-HF-014, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version) |
+| `ViewHolderMarker` | `ViewHolderMarks` | the marks of each repository's copy of a version on its entry of the details (a module fetched over HTTP without TLS) | Q-TF-109, [Q-UI-2184](api-and-ui.md#q-ui-2184--a-module-fetched-without-encryption-is-marked-under-its-facts-with-a-warning-pill-and-its-sentence) |
 | `SignatureCoverage` | `SignatureCoverage` | the signed documents (an index) that name a stored file | R-SIG-030 |
 | `SignaturePublishers` | `SignaturePublishers` | the publisher statement of a detector's candidates, read from the format's rows in the record's transaction | R-SIG-084, [ADR-445](../decisions.md#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows) |
 | `SignatureCarriers` | `SignatureCarriers` | the signature objects a committed blob is read with (an OCI signature manifest whose layer it is), made due again | R-SIG-011, [Q-SIG-474](signatures.md#q-sig-474--a-signature-layers-commit-finds-its-signature-through-the-manifests-that-name-it) |

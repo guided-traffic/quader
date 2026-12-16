@@ -837,7 +837,7 @@ func versionOf(base string, d view.VersionDetail) gen.PackageVersion {
 	for _, r := range d.Repositories {
 		out.Repositories = append(out.Repositories, gen.PackageVersionRepository{
 			Key: r.Repo.String(), Class: gen.PackageVersionRepositoryClass(r.Class), PublishedAt: r.PublishedAt,
-			ArrivedBy: gen.VersionArrival(r.ArrivedBy),
+			ArrivedBy: gen.VersionArrival(r.ArrivedBy), Marks: holderMarks(r.Marks),
 		})
 	}
 	for _, f := range d.Files {
@@ -848,6 +848,18 @@ func versionOf(base string, d view.VersionDetail) gen.PackageVersion {
 		})
 	}
 	return out
+}
+
+// holderMarks are the marks of a repository's copy of a version (formats/terraform.md Q-TF-109), nil for none: the member is absent.
+func holderMarks(marks []string) *[]gen.PackageVersionRepositoryMarks {
+	if len(marks) == 0 {
+		return nil
+	}
+	out := make([]gen.PackageVersionRepositoryMarks, len(marks))
+	for i, m := range marks {
+		out[i] = gen.PackageVersionRepositoryMarks(m)
+	}
+	return &out
 }
 
 // metadataOf maps the format-specific metadata of a version to the typed member: the announcement of the documentation (`docs`,
