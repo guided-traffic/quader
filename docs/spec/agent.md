@@ -4,7 +4,7 @@ Status: specified on 2026-12-16. Built: the manual's index and search (AG-3: R-A
 (AG-7: R-AGENT-001 to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020) and the tool registry (AG-8: R-AGENT-004,
 R-AGENT-005, R-AGENT-010 to R-AGENT-012); the packages AG-3 to AG-9 of the plan ([agent-plan.md](../projektplan/plans/agent-plan.md))
 build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13 are the owner's decisions of 2026-12-14, Q-AGENT-14 is
-decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-25, Q-AGENT-27 to Q-AGENT-36 and Q-AGENT-45 are the development agent's.
+decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-36 and Q-AGENT-45 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
 
 The owner, 2026-12-14: "Ich möchte für quader und quader-docs eine Agent Harness aufbauen, darüber soll der Nutzer Informationen über
@@ -421,8 +421,9 @@ Priority: **P1** · Covers: quader-only
 
 **Built** (AG-3): `Split` of [chunk.go](../../internal/docssearch/chunk.go), `Build` of [store.go](../../internal/docssearch/store.go),
 the mode `index` of [cmd/quader-docs-search](../../cmd/quader-docs-search/index.go), the Containerfile's stages `docs-search-index` and
-`docs-search-postgres`, `make docs-search-index`, the job `docs-search` of [build.yml](../../.github/workflows/build.yml); the
-developer page [docs-search.md](../developer/docs-search.md).
+`docs-search-postgres`, `make docs-search-index`, the job `docs-search` of [build.yml](../../.github/workflows/build.yml); the nightly's
+check of the index build on amd64, the job `docs-search-index` of [performance.yml](../../.github/workflows/performance.yml)
+(`make docs-search-check`, the Containerfile's stage `docs-search-eval`); the developer page [docs-search.md](../developer/docs-search.md).
 
 - The release splits its manual, the pages `internal/manual` loads from `docs/manual` (85 pages at 0.320.0), with goldmark: a page's
   summary is one chunk, then one chunk per section at the headings of levels 1 to 3, carrying the page, its title, the heading's path
@@ -440,10 +441,17 @@ developer page [docs-search.md](../developer/docs-search.md).
   once per release, never per push, on the build platform; both platforms' database images take that one data directory
   ([Q-AGENT-24](#q-agent-24--the-index-is-built-once-on-the-build-platform-for-both-platforms)). The data directory listens on no TCP
   port, runs every transaction read-only, and its `pg_hba.conf` admits the reader role over the Unix socket and nothing else.
-- `make docs-search-index` builds the database image locally as the release does. On the development machine (darwin/arm64 host,
+- The index build runs every night on amd64 with the real model, in the stages the release runs, so the release is never the first
+  amd64 run of the model ([Q-AGENT-26](#q-agent-26--the-releases-index-build-runs-every-night-on-amd64-with-the-real-model)): the
+  nightly's job `docs-search-index` builds the index of the commit's manual, checks the model's card, ranks the measurement's 54
+  questions with the product's ranking and fails when a set's hit@5 falls below its floor (AG-1's 30 questions 0.93, each set of 12
+  exact names 0.91). The indexer writes nothing to standard output; the stage `docs-search-index` fails when it does.
+- `make docs-search-index` builds the database image locally as the release does. Its build date is the commit's (`git log -1`), so the
+  same commit builds the same layers and a second run is served from the cache. On the development machine (darwin/arm64 host,
   Docker's Linux VM of 20 CPUs, under a load of about 20) three index builds took 3 min 37 s, 4 min 12 s and 5 min 30 s of wall time,
   42.7, 43.4 and 46.1 CPU-minutes, for 85 pages and 1,176 chunks; the database is 14.1 MB, the index's tables with their indexes 5.7 MB. The same build
-  natively on macOS took 59 s and 7.1 CPU-minutes.
+  natively on macOS took 40 to 59 s and 7.0 to 7.1 CPU-minutes. The VM's six times the CPU is GoMLX's NEON assembly in Docker's VM, not a
+  flag of the build ([docs-search.md](../developer/docs-search.md#the-cost-of-the-index-build)).
 
 Acceptance criteria:
 
@@ -460,8 +468,11 @@ Priority: **P1** · Covers: quader-only
 [model.sums](../../internal/docssearch/granite/model.sums), `Open` of [search.go](../../internal/docssearch/search.go), the
 Containerfile's stages `docs-search-model`, `docs-search-build` and `docs-search`, the checks `CheckDocsSearchImports` and
 `CheckDocsSearchStatic` of [internal/archtest](../../internal/archtest/docssearch.go), `make versions-check`
-([check-docs-search-pins.sh](../../tools/check-docs-search-pins.sh)). Not built: the model's name in the manual (the docs search's
-administration page comes with AG-4).
+([check-docs-search-pins.sh](../../tools/check-docs-search-pins.sh)); the model's SPDX document (`SPDX` of
+[spdx.go](../../internal/docssearch/granite/spdx.go), [tools/model-spdx](../../tools/model-spdx/main.go)) in the image, read into its SBOM
+by the generator of [tools/sbom-generator](../../tools/sbom-generator/scan.sh) and checked by
+[package.sh](../../tools/sbom-generator/package.sh). Not built: the model's name in the manual (the docs search's administration page
+comes with AG-4).
 
 - One model embeds the manual at release time and each query at search time, in the binary `quader-docs-search` (the container
   `docs-search` of R-AGENT-019); the model's files and the vectors are pinned together per release
@@ -482,6 +493,15 @@ administration page comes with AG-4).
   require the same versions, and the measurement downloads the revision of `model.sums` (`make versions-check`).
 - The model, its version and its licence are named in the release's notices and the manual, as any dependency (rule 1 as narrowed by
   [Q-AGENT-8](#q-agent-8--rule-1-is-narrowed-to-attribution)); the image carries the licence beside the model's files.
+- The image's SBOM names the model: `model.sums` holds the licence's SPDX identifier beside the repository and the revision, and the
+  image carries `/usr/share/quader-docs-search/model.spdx.json`, an SPDX 2.3 document of the model (the repository at its revision, its
+  supplier, its licence, the package URL `pkg:huggingface/<repository>@<revision>` and each pinned file's SHA-256), dated with the
+  build's commit time. The SBOM generator's syft and the release's SPDX files read SBOMs an image carries (`--select-catalogers
+  +sbom-cataloger`), so the attestation of both platforms and the SPDX file name the model with its revision, licence and package URL;
+  the release tags no docs search image whose attestation lacks it. The files' SHA-256 stay in the carried document: syft takes the
+  package, not the files.
+- GoMLX runs the graph with concrete, padded shapes from the start: with dynamic axes the graph does not build, and hugot would print
+  that to standard output before it retried.
 
 Acceptance criteria:
 
@@ -490,8 +510,12 @@ Acceptance criteria:
 - A unit test reads the pins: the repository, a revision of 40 hex digits, a SHA-256 for the graph, the tokenizer and the licence; a
   file that differs is named. With `QUADER_DOCS_SEARCH_MODEL` set to a directory of the model's files, a unit test loads the real model
   and checks the card's example ([granite_test.go](../../internal/docssearch/granite/granite_test.go)); CI has no model and skips it.
-- The architecture test: no package but the binary, `hack/` and `test/` imports `internal/docssearch`, and the binary's closure holds
-  neither the package `hugot` nor a native library loader.
+- The architecture test: no package but the binary, `hack/`, `test/` and `tools/model-spdx` imports `internal/docssearch`, and the
+  binary's closure holds neither the package `hugot` nor a native library loader.
+- A unit test writes the model's SPDX document and finds the repository, the revision, the licence, the package URL and every pinned
+  file's SHA-256 ([granite_test.go](../../internal/docssearch/granite/granite_test.go)). The generator's check of every push
+  (`make sbom-generator-check`) builds a test image that carries an SPDX document and fails when the attestation of either platform does
+  not name its package.
 
 ### R-AGENT-018 · The search: vector and exact-name ranks fused, `search_docs` and `read_page`
 Priority: **P1** · Covers: quader-only
@@ -508,7 +532,9 @@ endpoint that offers the two tools is R-AGENT-021 (AG-5); `serve` leaves the rou
 - The two lists are fused by weighted reciprocal rank, `w / (60 + rank)` summed per chunk, with the **vector ranking at weight 1 and
   the name ranking at weight 2**; a tie goes to the lower chunk. On the 30 questions of AG-1 and 12 that ask for an exact name this
   gave MRR 0.835 (hit@1 0.74, hit@5 1.00), against 0.740 for the vectors alone and 0.744 for AG-1's even fusion with
-  `websearch_to_tsquery`; the 30 keep the vectors' 0.786, the 12 rise from 0.626 to 0.958.
+  `websearch_to_tsquery`; the 30 keep the vectors' 0.786, the 12 rise from 0.626 to 0.958. On 12 more exact names written after the
+  rule and committed before their first run (the held-out set), the fusion ranked every expected page first (MRR 1.000, the vectors alone
+  0.564); the rule took 11 of the 12 names, not `Proxy-Authorization`, which the vectors found first.
 - `search_docs` `{query (1 to 512 characters), limit (1 to 10, 5 by default)}` answers hits with `page`, `title`, `heading`, `anchor`,
   `snippet` (at most 600 characters, cut at a word with `…`), `version` and `url` (from the binary's configured site address, when set);
   hits are distinct by page and anchor.
@@ -647,15 +673,19 @@ runs against the stub.
 |---|---|---|
 | Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes; the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built); the splitter's test of the release's manual about 0.3 s |
 | Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool | about 8 s, kilobytes (built: three tests, one replica, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
+| Unit | the model's SPDX document from `model.sums` | milliseconds, bytes |
 | Integration `docssearch` | a ten-page manual indexed with a stub embedder of 8 dimensions and searched, a refused write, a refused model; later through MCP and a refused burst | 1.8 to 2.9 s of a throwaway pgvector container (its image 174 MB compressed, pulled once per runner), kilobytes |
+| SBOM generator (`sbom-generator` of Test and Release) | the test image carries a 1 KB SPDX document; both attestations must name its package | one more file in the two-platform build the check runs anyway; not measured apart |
+| Nightly `docs-search-index` (large, lane 3) | the release's index build on amd64 with the real model, the card, the product's ranking of 54 questions against the floors | about 12 minutes estimated (not yet run): the model's 390 MB, the pgvector image, the builds of the indexer and the check, the index (3.6 to 5.5 min in Docker on the development machine) |
 | Chart | `quader-docs-search`, `docsSearch.enabled`, the path rule of `quader-docs` | under a second |
 | Render | the panel's four states, both schemes, wide and narrow; the settings page `admin-assistant` (built) | about 30 s of a render leg |
 
 No model runs in CI. The real model is checked where it runs: the release's index build and every start of `serve` embed the model
 card's example and stop when it differs (R-AGENT-017), and `QUADER_DOCS_SEARCH_MODEL` runs the same check as a unit test on a machine that
 has the model's files (1.2 to 6 s). Each push compiles the binary for both platforms and checks that it is static (seconds of the job
-`build-no-node`). The release gains the job `docs-search`, beside the image job and holding none of it back; its index build took 3.6 to
-5.5 minutes of wall time on the development machine's Docker (R-AGENT-016), and the runner's time is not measured.
+`build-no-node`). The nightly runs the release's index build on amd64 with the real model every night (Q-AGENT-26). The release gains
+the job `docs-search`, beside the image job and holding none of it back; its index build took 3.6 to 5.5 minutes of wall time on the
+development machine's Docker (R-AGENT-016); the runner's time is first measured by the nightly.
 
 ## Decisions
 
@@ -954,6 +984,12 @@ Measured by [hack/docs-search-eval](../../hack/docs-search-eval/README.md) on th
 
 **Choice:** (d). Weight 4 gave the same order as 2; weight 1 left two names at rank 2.
 
+**Held out:** because the rule was written after the 12 questions' first run, 12 more exact names
+([held-out-names.json](../../hack/docs-search-eval/held-out-names.json)) were written afterwards from pages and keys the tuning had not
+looked at, and committed before their first run. On them the fusion ranked every expected page first (MRR 1.000, hit@1 1.00), the
+vectors alone reached MRR 0.564 and hit@5 0.67, and the rule took 11 of 12 names: `Proxy-Authorization`, a header without `X-`, is no
+name to it, and the vectors found its page first. The rule is not revised: it did not drop on names it had not seen.
+
 **Rationale:** an exact name is what the vectors miss and what the full text of a question finds only among the noise of its other
 words; a phrase per name finds the page that names it. The development agent would revisit this when users' questions show names of
 another shape, or when a full-text list gains more than noise on a larger set of questions.
@@ -1016,6 +1052,32 @@ The integration stack's PostgreSQL (`INTEGRATION_POSTGRES_IMAGE`, `library/postg
 this if another area needs pgvector.
 
 **Applied in the spec:** R-AGENT-016.
+
+### Q-AGENT-26 · The release's index build runs every night on amd64 with the real model
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+The release builds the index on the build platform of its job `docs-search`, the large class on amd64; the index was built and measured
+on arm64 only (natively and in Docker's VM). GoMLX's amd64 kernels (AVX2, AVX-512) are other code than the NEON kernels measured.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every push in Test and Release | every change checked before it lands | about 12 minutes of a large runner per push for a check whose risk is the model's runtime, not the change (CLAUDE.md: tests stay runnable) |
+| (b) A push leg only when the docs search's code, `model.sums`, `go.mod` or the Containerfile changes | before the release that carries such a change | a path list to keep in step with the stages; a GoMLX or hugot bump comes through `go.mod`, which most dependency pushes touch |
+| (c) In the release before the images are pushed | the release's own run | the release would still be the first amd64 run, and a failure is found while publishing |
+| (d) The nightly, one job on the large class at the end of lane 3 (chosen) | the release's stages on the release's runner class every night, within a day of any change; lane 3 ends at about 178 of lane 1's 260 minutes, so the night is no longer | a change released on the day it lands is checked the night after |
+
+**Choice:** (d), with the floors of hit@5 for the product's ranking: AG-1's 30 questions 0.93 (28 of 30), each of the two sets of 12
+exact names 0.91 (11 of 12). Measured on arm64: 1.00 for each. Two of the 30 rank their page fifth (de01, de13), so a vector that moves
+within the card's tolerance of 0.002 can push them out of the top 5; a third miss is no longer such an edge. The exact names rank on their
+phrases, which do not depend on the platform; one miss of 12 is allowed for a vector that changes a tie.
+
+**Rationale:** the risk is the model's runtime on amd64 and the index's quality there, which changes with a dependency, not with a
+push's own lines. No cheaper place runs before every release without running on pushes; the nightly costs one runner job a night and
+finds a broken runtime before the next release a day later at the latest. The development agent would revisit this when a release
+fails in `docs-search` on something the nightly did not show.
+
+**Applied in the spec:** R-AGENT-016, R-AGENT-018.
 
 ### Q-AGENT-27 · A turn is one answer, and done carries what the history appends
 

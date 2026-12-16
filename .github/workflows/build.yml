@@ -352,13 +352,13 @@ jobs:
         run: |
           set -euo pipefail
           out="${GITHUB_WORKSPACE}/guidedtraffic-quader_${VERSION}.spdx.json"
-          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader:${VERSION}" -o spdx-json > "$out"
+          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader:${VERSION}" --select-catalogers +sbom-cataloger -o spdx-json > "$out"
           test -s "$out"
           docs="${GITHUB_WORKSPACE}/guidedtraffic-quader-docs_${VERSION}.spdx.json"
-          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-docs:${VERSION}" -o spdx-json > "$docs"
+          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-docs:${VERSION}" --select-catalogers +sbom-cataloger -o spdx-json > "$docs"
           test -s "$docs"
           bastion="${GITHUB_WORKSPACE}/guidedtraffic-quader-bastion_${VERSION}.spdx.json"
-          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-bastion:${VERSION}" -o spdx-json > "$bastion"
+          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-bastion:${VERSION}" --select-catalogers +sbom-cataloger -o spdx-json > "$bastion"
           test -s "$bastion"
 
       - name: Upload the SPDX SBOM as a workflow artifact
@@ -598,8 +598,10 @@ jobs:
         if: always()
         run: tools/sbom-generator/registry.sh down
 
-      # As in build: both images were pushed by digest without a tag; each is asserted, then tagged.
-      - name: The SBOM attestations of both images name the pinned syft
+      # As in build: both images were pushed by digest without a tag; each is asserted, then tagged. The docs search image's
+      # attestation must also name the embedding model of model.sums by its package URL (R-AGENT-017): the image carries the model's
+      # SPDX document, which the generator's syft reads.
+      - name: The SBOM attestations of both images name the pinned syft, the docs search image's the embedding model
         env:
           SEARCH_DIGEST: ${{ steps.build_search.outputs.digest }}
           POSTGRES_DIGEST: ${{ steps.build_postgres.outputs.digest }}
@@ -610,6 +612,9 @@ jobs:
           done
           tools/sbom-generator/creators.sh image "guidedtraffic/quader-docs-search@${SEARCH_DIGEST}"
           tools/sbom-generator/creators.sh image "guidedtraffic/quader-docs-search-postgres@${POSTGRES_DIGEST}"
+          sums=internal/docssearch/granite/model.sums
+          purl="pkg:huggingface/$(sed -n 's/^repository //p' "$sums")@$(sed -n 's/^revision //p' "$sums")"
+          tools/sbom-generator/package.sh image "guidedtraffic/quader-docs-search@${SEARCH_DIGEST}" "$purl"
 
       - name: Tag both asserted images
         env:
@@ -641,10 +646,12 @@ jobs:
         run: |
           set -euo pipefail
           search="${GITHUB_WORKSPACE}/guidedtraffic-quader-docs-search_${VERSION}.spdx.json"
-          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-docs-search:${VERSION}" -o spdx-json > "$search"
+          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-docs-search:${VERSION}" --select-catalogers +sbom-cataloger -o spdx-json > "$search"
           test -s "$search"
+          sums=internal/docssearch/granite/model.sums
+          tools/sbom-generator/package.sh spdx "$search" "pkg:huggingface/$(sed -n 's/^repository //p' "$sums")@$(sed -n 's/^revision //p' "$sums")"
           postgres="${GITHUB_WORKSPACE}/guidedtraffic-quader-docs-search-postgres_${VERSION}.spdx.json"
-          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-docs-search-postgres:${VERSION}" -o spdx-json > "$postgres"
+          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-docs-search-postgres:${VERSION}" --select-catalogers +sbom-cataloger -o spdx-json > "$postgres"
           test -s "$postgres"
 
       - name: Upload the SPDX SBOMs as workflow artifacts

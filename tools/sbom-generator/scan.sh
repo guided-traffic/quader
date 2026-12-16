@@ -17,7 +17,9 @@ $bb mkdir -p /tmp
 scan() {
   name="${1##*/}"
   doc="/tmp/$name.spdx.json"
-  /syft scan "dir:$1" --source-name "$name" -o "spdx-json=$doc"
+  # +sbom-cataloger: an SBOM the image carries (the docs search's model.spdx.json, R-AGENT-017) joins the attestation; the release's
+  # SPDX files of build.yml select the same cataloger (tools/sbom-generator/check-pins.sh).
+  /syft scan "dir:$1" --source-name "$name" --select-catalogers +sbom-cataloger -o "spdx-json=$doc"
   {
     printf '%s' '{"_type":"https://in-toto.io/Statement/v0.1","predicateType":"https://spdx.dev/Document","predicate":'
     $bb cat "$doc"

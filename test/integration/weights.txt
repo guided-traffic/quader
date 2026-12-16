@@ -27,6 +27,7 @@ debkeys 23
 deblocal 150
 debremote 77
 debvirtual 137
+docssearch 9
 endpoints 27
 files 109
 genericremote 27

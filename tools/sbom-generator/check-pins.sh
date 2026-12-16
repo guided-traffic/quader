@@ -47,12 +47,15 @@ images="$(sed -nE 's/^[[:space:]]+outputs: type=image,name=guidedtraffic\/([a-z0
 [ "$(printf '%s\n' "$images" | grep -c .)" -eq "$steps" ] \
   || bad "$wf: each of the $steps build steps must push one image named guidedtraffic/<name> by its outputs"
 
-# The SPDX file of each of those images runs the syft image of the pin (SYFT_IMAGE, Q-HA-204) on the registry tag of the release.
+# The SPDX file of each of those images runs the syft image of the pin (SYFT_IMAGE, Q-HA-204) on the registry tag of the release,
+# with the cataloger set of the attestation (scan.sh: the defaults and the sbom-cataloger, which reads an SBOM the image carries).
 # No step downloads syft from GitHub (F-120).
 for image in $images; do
-  grep -qE '^\s+docker run --rm( -e SYFT_REGISTRY_AUTH_[A-Z]+)* "\$\{SYFT_IMAGE\}" "registry:guidedtraffic/'"$image"':\$\{VERSION\}" -o spdx-json > ' "$wf" \
-    || bad "$wf: the SPDX step must run the image SYFT_IMAGE on the release tag of guidedtraffic/$image"
+  grep -qE '^\s+docker run --rm( -e SYFT_REGISTRY_AUTH_[A-Z]+)* "\$\{SYFT_IMAGE\}" "registry:guidedtraffic/'"$image"':\$\{VERSION\}" --select-catalogers \+sbom-cataloger -o spdx-json > ' "$wf" \
+    || bad "$wf: the SPDX step must run the image SYFT_IMAGE with --select-catalogers +sbom-cataloger on the release tag of guidedtraffic/$image"
 done
+grep -qE '/syft scan "dir:\$1" --source-name "\$name" --select-catalogers \+sbom-cataloger -o ' "$root/tools/sbom-generator/scan.sh" \
+  || bad "tools/sbom-generator/scan.sh must scan with --select-catalogers +sbom-cataloger, as the SPDX steps do"
 if grep -nE '^\s+sbom:' "$wf" | grep -vE 'sbom: generator=\$\{\{ steps\.[a-z_]+\.outputs\.[a-z_]+ \}\}$'; then
   bad "$wf: a build step sets sbom to something other than the generator"
 fi

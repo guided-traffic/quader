@@ -113,6 +113,7 @@ flowchart LR
 | The files are data: an ONNX graph run by GoMLX's Go backend and the tokenizer's JSON; nothing of them is executed, unpickled or loaded as a library, and the binary links no native loader (`CheckDocsSearchStatic`) | code in a model download |
 | The card's example is embedded before `index` and `serve` and must match the card to 0.002 | a graph, tokenizer or pooling that gives other vectors than the model's |
 | The index records its model; `serve` refuses an index of another model | vectors of one model searched with another's queries |
+| The image's SBOM names the model: the image carries the model's SPDX document (repository, revision, licence, package URL, each file's SHA-256, written from `model.sums` by [tools/model-spdx](../../tools/model-spdx/main.go)); the generator's syft and the release's SPDX files read it (`+sbom-cataloger`), and the release tags no docs search image whose attestation of either platform lacks the model's package URL ([package.sh](../../tools/sbom-generator/package.sh)); the generator's check of every push fails when a carried SBOM no longer reaches the attestation | a reader of the SBOM who cannot tell which model and revision the image carries, or a scanner that cannot match the model's advisories |
 | The data directory's `pg_hba.conf` admits `quader_docs_search` over the Unix socket and nothing else; no TCP listener; `default_transaction_read_only`; the role may `SELECT` the four tables and nothing more, `CREATE` on `public` is revoked from everyone | a write through the search's connection, a login as the cluster's owner (R-AGENT-019) |
 
 ## The public endpoint
@@ -194,15 +195,6 @@ Component: the docs search of R-AGENT-020. Subject: the questions the agent turn
 where an administrator enters the central endpoint's URL (nothing leaves an installation by default). The operator
 of `quader-docs.guided-traffic.com` and its edge see the installation's address and each query, which may name its projects or
 packages; the pod logs no query, but the edge and its operator are outside Quader.
-
-### H-3925 · The images' SBOM does not name the embedding model
-
-Component: the images `guidedtraffic/quader-docs-search` and `guidedtraffic/quader-docs-search-postgres` of the job `docs-search` in
-build.yml. Subject: the model's files, `ibm-granite/granite-embedding-97m-multilingual-r2` at its pinned revision. Live with the first
-release that builds them. The SBOM attestation and the SPDX file list the Go modules and the base image's packages: the pinned syft
-(`SYFT_IMAGE`) found 40 Go modules and 6 Debian packages in a local build of `quader-docs-search` and nothing of the model. Who reads the SBOM
-does not learn which model and revision the image carries; `model.sums` in the source and the licence file beside the model are where
-it stands.
 ### H-3936 · A secret under a name that says nothing, in the free content of an answer
 
 Component: the filter of R-AGENT-005 in [secret.go](../../internal/agent/tools/secret.go). Subject: every user who chats. Live as a

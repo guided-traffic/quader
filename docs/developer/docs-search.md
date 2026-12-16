@@ -14,8 +14,11 @@ What to have in your head first:
   it indexes or serves, the binary embeds the model card's example and stops when a similarity differs.
 - **The binary is static.** It uses hugot's `backends` and `pipelines`, never the package `hugot`, which links CUDA and the C library
   ([Q-AGENT-23](../spec/agent.md#q-agent-23--the-docs-search-is-a-static-binary-without-hugots-session)). The archtest holds that.
-- **No model runs in CI.** The integration area uses a stub embedder of 8 dimensions. The real model is checked at the release's index
-  build, at every start of `serve`, and on demand with `QUADER_DOCS_SEARCH_MODEL`.
+- **No model runs per push.** The integration area uses a stub embedder of 8 dimensions. The real model is checked every night on amd64
+  (the job `docs-search-index` of the nightly, `make docs-search-check`), at the release's index build, at every start of `serve`, and on
+  demand with `QUADER_DOCS_SEARCH_MODEL`.
+- **The SBOM names the model.** The image carries `model.spdx.json`, written from `model.sums`; the SBOM generator reads it into the
+  attestation, and the release tags no image whose attestation lacks the model's package URL.
 
 ## Layout
 
@@ -27,9 +30,11 @@ What to have in your head first:
 | [internal/docssearch/fuse.go](../../internal/docssearch/fuse.go) | `Fuse`: weighted reciprocal rank, k = 60 |
 | [internal/docssearch/search.go](../../internal/docssearch/search.go) | `Open`, `OpenAt` (the read-only pool), `ReadMeta`, `VectorRank`, `Names`, `NameRank`, `Rank` with the weights of Q-AGENT-22 |
 | [internal/docssearch/tools.go](../../internal/docssearch/tools.go) | `SearchDocs` and `ReadPage`: their arguments, bounds, fields and errors; `Snippet` and `Cut` |
-| [internal/docssearch/granite/](../../internal/docssearch/granite/granite.go) | the pinned model: `Pinned`, `Verify`, `Load`, `Embed` (CLS state, L2), `CheckCard` |
+| [internal/docssearch/granite/](../../internal/docssearch/granite/granite.go) | the pinned model: `Pinned`, `Verify`, `Load`, `Embed` (CLS state, L2), `CheckCard`; [spdx.go](../../internal/docssearch/granite/spdx.go): `SPDX` and `PURL`, the model as an SPDX 2.3 document |
+| [tools/model-spdx/](../../tools/model-spdx/main.go) | writes the model's SPDX document in the image build (stage `docs-search-indexer`), dated with the commit's time |
+| [tools/sbom-generator/package.sh](../../tools/sbom-generator/package.sh) | fails when an image's SBOM attestation or SPDX file does not name a package URL; build.yml asserts the model with it |
 | [cmd/quader-docs-search/](../../cmd/quader-docs-search/main.go) | the modes `index` (the release's index build) and `serve` (the ops listener and the search listener, whose mux is empty until AG-5) |
-| [hack/docs-search-eval/](../../hack/docs-search-eval/README.md) | the fusion's measurement, run once |
+| [hack/docs-search-eval/](../../hack/docs-search-eval/README.md) | the fusion's measurement; with `--check` the nightly's check of the card and the hit@5 floors |
 | [test/integration/docssearch/](../../test/integration/docssearch/docssearch_test.go) | the integration area: a ten-page manual against a throwaway pgvector container |
 | [internal/archtest/docssearch.go](../../internal/archtest/docssearch.go) | who may import the search, what the binary may hold, and no native library loader in it |
 | [tools/check-docs-search-pins.sh](../../tools/check-docs-search-pins.sh) | one hugot, GoMLX and model revision in the product and the measurement (`make versions-check`) |
@@ -42,8 +47,12 @@ flowchart LR
     M["docs-search-model<br/>download at the revision,<br/>sha256sum -c"] --> I["docs-search-index<br/>initdb --locale=C,<br/>quader-docs-search index"]
     X["docs-search-indexer<br/>the binary for the build platform"] --> I
     I --> P["docs-search-postgres<br/>pgvector image + data directory"]
-    M --> S["docs-search<br/>distroless + binary + model"]
+    M --> S["docs-search<br/>distroless + binary + model<br/>+ model.spdx.json"]
+    X -- "model.spdx.json" --> S
     B["docs-search-build<br/>the binary per target platform"] --> S
+  end
+  subgraph nightly["the nightly's job docs-search-index (large, amd64)"]
+    I -. "the same stages" .-> E["docs-search-eval<br/>card, product's ranking,<br/>hit@5 floors"]
   end
   subgraph pod["the pod (AG-4)"]
     D["quader-docs-search serve"] -- "Unix socket, reader role,<br/>read-only transactions" --> PG[("postgres")]
@@ -75,7 +84,8 @@ sequenceDiagram
 | Command | What it does |
 |---|---|
 | `make docs-search-index` | builds `guidedtraffic/quader-docs-search-postgres:<DEV_TAG>` for `IMAGE_ARCH` as the release does: the model downloaded and checked, the whole manual embedded on this machine, PostgreSQL loaded |
-| `make image-docs-search` | builds `guidedtraffic/quader-docs-search:<DEV_TAG>`: the binary and the model's files |
+| `make image-docs-search` | builds `guidedtraffic/quader-docs-search:<DEV_TAG>`: the binary, the model's files and their SPDX document |
+| `make docs-search-check` | the nightly's check for `IMAGE_ARCH`: the index built as above, then the card and the product's ranking of the 54 questions of [hack/docs-search-eval](../../hack/docs-search-eval/README.md) against the hit@5 floors; keeps nothing but the build cache |
 | `test/integration/run.sh ./test/integration/docssearch/` | the integration area (a stub embedder, a throwaway container of `DOCS_SEARCH_POSTGRES_IMAGE`) |
 | `QUADER_DOCS_SEARCH_MODEL=<dir> GOEXPERIMENT=simd go test -tags NODOWNLOAD -run TheModelRunsAsItsCardSays ./internal/docssearch/granite/` | the real model against its card, where its files are at hand |
 
@@ -88,21 +98,37 @@ docker run -d --name dss -v dss-sock:/var/run/postgresql -p 127.0.0.1:8081:8081 
 curl -s http://127.0.0.1:8081/readyz
 ```
 
-## The cost
+## The cost of the index build
 
-Measured on the development machine (Apple M1 Ultra, 20 cores, Docker's Linux VM with 20 CPUs, under a load of about 20):
+Measured on the development machine (Apple M1 Ultra, 16 performance and 4 efficiency cores, Docker Desktop's Linux VM with 20 CPUs,
+under a host load of 20 to 70 from other work):
 
 | Step | Wall | CPU | Data |
 |---|---|---|---|
 | The index build in `make docs-search-index` (on arm64, for arm64 twice and amd64 once) | 3 min 37 s, 4 min 12 s, 5 min 30 s | 42.7, 43.4, 46.1 CPU-minutes | 85 pages, 1,176 chunks; database 14.1 MB, the index's tables 5.7 MB; the image 588 MB |
-| The same build natively (darwin/arm64) | 59 s | 7.1 CPU-minutes, 2.4 GB peak memory | the same |
+| The same build natively (darwin/arm64) | 40 to 59 s | 7.0 to 7.1 CPU-minutes, 2.4 GB peak memory | the same |
 | The image `guidedtraffic/quader-docs-search` | | | 456 MB, the model 390 MB of it |
 | The integration area `docssearch` | 1.8 to 2.9 s for the test | | kilobytes; a stub of 8 dimensions; the pgvector image (174 MB compressed) pulled once per runner |
-| The real model's card check (`QUADER_DOCS_SEARCH_MODEL`) | 1.2 s idle, 6 s under the lint's load | | the model's 390 MB read |
+| The real model's card check (`QUADER_DOCS_SEARCH_MODEL`) | 1.1 s idle, 6 s under the lint's load | | the model's 390 MB read |
+| The nightly's `docs-search-index` on the large class (amd64) | about 12 minutes, estimated until its first run | | the model's 390 MB, the pgvector image, Go modules |
 
-Not explained: the build in Docker's VM took six times the CPU of the native one. The release's runner is not measured. The `amd64`
-database image, run under emulation, opened the data directory the `arm64` build wrote and answered vector, phrase and join queries
+**Why Docker's VM takes six times the CPU.** Not a flag of the build: both binaries are `go1.27.5-X:simd` with the tag `NODOWNLOAD`,
+GoMLX detects the same features in both (NEON, FP16, dot product; no SVE, no SME), the VM runs arm64 (no emulation), and the gap is
+not the number of threads: embedding 16 to 160 chunks took 7.9 to 9.1 times the native CPU at `GOMAXPROCS` 1, 4 and 20 alike. A CPU profile at `GOMAXPROCS=1` puts 85 % of the VM's time in one kernel,
+`neonLargeKernelFloat32Asm_4x16`: 39.7 s in the VM against 3.5 s natively for the same 16 chunks. GoMLX's own microkernel benchmark
+shows it: its hand-written NEON assembly runs at 88 to 92 GFlop/s natively and 9 to 14 in the VM, its Go SIMD kernels at 43 to 53 in
+both. Down to the instruction: loads of two or four vector registers at once (`LD1 {v.4s-v.4s}`, `LDP q`) stream 7 to 35 times slower in
+the VM; a load of one register is 1.5 times slower, `FMLA` and a sequential memory stream run at native speed, scalar SHA-256 at 1.2 to
+1.4 times. With
+`GOMLX_GO_NEON_ASM=false` the VM's 16 chunks took 10.6 CPU-seconds against 9.3 natively. The cause of the slow loads lies in the
+hypervisor: Docker Desktop runs the VM on Apple's Virtualization framework with Rosetta enabled; whether its x86 memory ordering
+mode is what slows these loads was not tested. The release builds on amd64, where these kernels do not run, so the VM's numbers say
+nothing about the release's runner; the nightly measures that. The `amd64` database image, run under emulation, opened the data directory
+the `arm64` build wrote and answered vector, phrase and join queries
 ([Q-AGENT-24](../spec/agent.md#q-agent-24--the-index-is-built-once-on-the-build-platform-for-both-platforms)).
+
+**The cache.** The build's date is the commit's (`DATE` of the Makefile, as build.yml sets it), so `make docs-search-index` and `make
+docs-search-check` rebuild the index only when the commit or a stage's input changes.
 
 ## What is left for AG-4 and AG-5
 

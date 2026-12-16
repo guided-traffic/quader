@@ -192,7 +192,8 @@ quader/
 ├── tools/versions.env        # pins of every tool and image that is not a Go module or an npm package
 ├── tools/github-download.sh  # downloads a GitHub release asset, with the job's token when there is one (Q-ARCH-356)
 ├── tools/neighbours/         # a nightly leg's record of the jobs of Test and Release that ran beside it on the shared runners (Q-ARCH-1062)
-├── tools/sbom-generator/     # the BuildKit SBOM generator that runs the pinned syft (registry.sh serves it during the release build), and check-pins.sh for make versions-check
+├── tools/model-spdx/         # the docs search's embedding model as an SPDX document, written in the image build for the image's SBOM (R-AGENT-017)
+├── tools/sbom-generator/     # the BuildKit SBOM generator that runs the pinned syft (registry.sh serves it during the release build), check-pins.sh for make versions-check, package.sh: an image's SBOM names a package URL
 ├── Containerfile             # the release images: web build, cross-compiled Go builds, distroless final stage (quader), targets docs and bastion
 ├── package.json              # release tooling only (semantic-release); its lockfile is package-lock.json, web/ has its own
 ├── .releaserc.json           # semantic-release: conventional commits, releases from main

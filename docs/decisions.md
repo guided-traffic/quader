@@ -14277,10 +14277,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-36 questions on [spec/agent.md](spec/agent.md).
+37 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 36 questions</summary>
+<summary>Q-AGENT: 37 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14309,6 +14309,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-23](spec/agent.md#q-agent-23--the-docs-search-is-a-static-binary-without-hugots-session) | The docs search is a static binary without hugot's Session | Decided by the development agent on 2026-12-16 | (a), held by `CheckDocsSearchStatic` and by the static check of the job `build-no-node`. | — |
 | [Q-AGENT-24](spec/agent.md#q-agent-24--the-index-is-built-once-on-the-build-platform-for-both-platforms) | The index is built once on the build platform for both platforms | Decided by the development agent on 2026-12-16 | (a), with `initdb --locale=C`, so no text ordering depends on the C library of either architecture. | — |
 | [Q-AGENT-25](spec/agent.md#q-agent-25--the-integration-area-runs-its-own-pgvector-container) | The integration area runs its own pgvector container | Decided by the development agent on 2026-12-16 | (a), the pattern of the Valkey area's throwaway server. | — |
+| [Q-AGENT-26](spec/agent.md#q-agent-26--the-releases-index-build-runs-every-night-on-amd64-with-the-real-model) | The release's index build runs every night on amd64 with the real model | Decided by the development agent on 2026-12-16 | (d), with the floors of hit@5 for the product's ranking: AG-1's 30 questions 0.93 (28 of 30), each of the two sets of 12 exact names 0.91 (11 of 12). | — |
 | [Q-AGENT-27](spec/agent.md#q-agent-27--a-turn-is-one-answer-and-done-carries-what-the-history-appends) | A turn is one answer, and done carries what the history appends | Decided by the development agent on 2026-12-16 | (a) One `POST` answer, not resumable; `done` carries the messages to append: the model's last message and, when it awaits actions, the results of the tools the server ran for it | — |
 | [Q-AGENT-28](spec/agent.md#q-agent-28--the-key-goes-to-the-endpoints-origin-only-and-follows-no-redirect) | The key goes to the endpoint's origin only, and follows no redirect | Decided by the development agent on 2026-12-16 | (a) Quader's client adds `Authorization: Bearer` on the endpoint's origin only, after openai-go's checks; no redirect is followed; a stored key stays only on the same host, as Q-REPO-503 | — |
 | [Q-AGENT-29](spec/agent.md#q-agent-29--the-docs-searchs-address-follows-the-endpoints-rule) | The docs search's address follows the endpoint's rule | Decided by the development agent on 2026-12-16 | (a) `docsSearchUrl` and `agent.docs_search_url` are `https`, or `http` to loopback | — |

@@ -20,7 +20,9 @@ NODE_VERSION := $(shell tr -d '[:space:]' < web/.nvmrc)
 # never become ready. A v0.* tag on HEAD gives its number; every other checkout is "dev".
 VERSION     ?= $(or $(shell git describe --tags --exact-match 2>/dev/null | sed -n 's/^v\(0\..*\)$$/\1/p'),dev)
 COMMIT      ?= $(shell git rev-parse --verify -q HEAD 2>/dev/null || echo unknown)
-DATE        ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+# The build date is the commit's date, as build.yml sets it: the same commit builds the same binary, and an image
+# build's cache holds (make docs-search-index embeds the manual again only when the commit changes).
+DATE        ?= $(or $(shell TZ=UTC0 git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ 2>/dev/null),$(shell date -u +%Y-%m-%dT%H:%M:%SZ))
 LDFLAGS     := -s -w \
 	-X $(MODULE)/internal/buildinfo.version=$(VERSION) \
 	-X $(MODULE)/internal/buildinfo.commit=$(COMMIT) \
@@ -324,6 +326,18 @@ image-docs-search: ## Build the docs search's image (IMAGE_DOCS_SEARCH, VERSION,
 		--label $(IMAGE_BUILD_LABEL) \
 		-f Containerfile -t $(IMAGE_DOCS_SEARCH) .
 	-docker image prune --force --filter dangling=true --filter label=$(IMAGE_BUILD_LABEL)
+
+.PHONY: docs-search-check
+docs-search-check: ## The nightly's check of the index build on this machine's platform (the job docs-search-index of the nightly, R-AGENT-016): the Containerfile's target docs-search-eval builds the index as docs-search-index does, checks the model's card and fails when the product's ranking of the measurement's questions falls below the hit@5 floors (Q-AGENT-26); nothing is kept but the build cache
+	docker buildx build --platform linux/$(IMAGE_ARCH) --target docs-search-eval --progress=plain --output type=cacheonly \
+		--build-arg NODE_VERSION=$(NODE_VERSION) \
+		--build-arg GO_VERSION=$(GO_MOD_GO) \
+		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
+		--build-arg DOCS_SEARCH_POSTGRES_IMAGE=$(DOCS_SEARCH_POSTGRES_IMAGE) \
+		--build-arg VERSION=$(VERSION) \
+		--build-arg COMMIT=$(COMMIT) \
+		--build-arg DATE=$(DATE) \
+		-f Containerfile .
 
 .PHONY: docs-search-index
 docs-search-index: ## Build the index of the manual as the release does: the Containerfile's target docs-search-postgres (IMAGE_DOCS_SEARCH_POSTGRES, VERSION, IMAGE_ARCH) embeds the whole manual with the real model on this machine (about 45 CPU-minutes in Docker on an M1 Ultra) after the model card's check, and loads PostgreSQL with the index (R-AGENT-016)

@@ -2,10 +2,12 @@ package granite
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestR_AGENT_017_TheModelIsPinnedByRevisionAndChecksums: model.sums names granite's repository, a revision of 40 hex digits and a
@@ -37,13 +39,71 @@ func TestR_AGENT_017_TheModelIsPinnedByRevisionAndChecksums(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "LICENSE has the SHA-256") || !strings.Contains(err.Error(), onnxFile) {
 		t.Errorf("Verify: %v", err)
 	}
+	if p.License != "Apache-2.0" {
+		t.Errorf("license %q", p.License)
+	}
+	rev := "revision " + strings.Repeat("0", 40) + "\n"
+	file := strings.Repeat("a", 64) + "  f\n"
 	for _, bad := range []string{
-		"repository a\nrevision 0123\n" + strings.Repeat("a", 64) + "  f\n",
-		"repository a\nrevision " + strings.Repeat("0", 40) + "\n" + strings.Repeat("a", 64) + "  ../f\n",
-		"repository a\nrevision " + strings.Repeat("0", 40) + "\nsomething else\n",
+		"repository a/b\nrevision 0123\nlicense MIT\n" + file,
+		"repository a/b\n" + rev + "license MIT\n" + strings.Repeat("a", 64) + "  ../f\n",
+		"repository a/b\n" + rev + "license MIT\nsomething else\n",
+		"repository a/b\n" + rev + file,
+		"repository a\n" + rev + "license MIT\n" + file,
+		"repository a/b\n" + rev + "license MIT OR GPL\n" + file,
 	} {
 		if _, err := parseSums(bad); err == nil {
 			t.Errorf("parseSums took %q", bad)
+		}
+	}
+}
+
+// TestR_AGENT_017_TheImagesSBOMNamesTheModel: the model's SPDX document, which the image carries for its SBOM, names the repository at
+// the pinned revision with its licence and package URL, dated as given, and every pinned file with its SHA-256.
+func TestR_AGENT_017_TheImagesSBOMNamesTheModel(t *testing.T) {
+	p := Pinned()
+	created := time.Date(2026, 12, 16, 12, 1, 31, 0, time.FixedZone("CET", 3600))
+	b, err := p.SPDX(created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		SPDXVersion  string `json:"spdxVersion"`
+		CreationInfo struct {
+			Created string `json:"created"`
+		} `json:"creationInfo"`
+		Packages []struct {
+			Name, VersionInfo, LicenseDeclared string
+			ExternalRefs                       []struct {
+				ReferenceType, ReferenceLocator string
+			}
+		} `json:"packages"`
+		Files []struct {
+			FileName  string
+			Checksums []struct{ Algorithm, ChecksumValue string }
+		} `json:"files"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.SPDXVersion != "SPDX-2.3" || doc.CreationInfo.Created != "2026-12-16T11:01:31Z" || len(doc.Packages) != 1 {
+		t.Fatalf("document %s", b)
+	}
+	pkg := doc.Packages[0]
+	purl := "pkg:huggingface/ibm-granite/granite-embedding-97m-multilingual-r2@" + p.Revision
+	if pkg.Name != p.Repository || pkg.VersionInfo != p.Revision || pkg.LicenseDeclared != "Apache-2.0" ||
+		len(pkg.ExternalRefs) != 1 || pkg.ExternalRefs[0].ReferenceType != "purl" || pkg.ExternalRefs[0].ReferenceLocator != purl {
+		t.Errorf("package %+v", pkg)
+	}
+	sums := map[string]string{}
+	for _, f := range doc.Files {
+		if len(f.Checksums) == 1 && f.Checksums[0].Algorithm == "SHA256" {
+			sums[f.FileName] = f.Checksums[0].ChecksumValue
+		}
+	}
+	for _, f := range p.Files {
+		if sums["./model/"+f.Path] != f.SHA256 {
+			t.Errorf("the document gives %s the SHA-256 %q, model.sums %s", f.Path, sums["./model/"+f.Path], f.SHA256)
 		}
 	}
 }

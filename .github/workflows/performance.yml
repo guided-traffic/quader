@@ -56,7 +56,7 @@
 # then e2e-nuget (nuget-ha, drain-load-b, -c, -e, cold-crash). Lane 2: e2e (drain-roles, then failover), then npm-ha-soak, then e2e-edge, then e2e-drain-pooler,
 # then the formats' sets format-terraform, format-huggingface, format-ollama, format-helm and format-maven. Lane 3: e2e-vuln (its large leg vuln-pooler, the
 # GitHub-hosted legs are not in the lanes), then e2e-backup, e2e-oci, then the formats' sets format-oci, format-deb, format-ansible,
-# format-npm, format-pypi and format-go (Q-ARCH-545: a format's set is appended to the lane that ends first and makes no lane longer than lane 1; the minutes of
+# format-npm, format-pypi and format-go, then docs-search-index (the release's index build on amd64, Q-AGENT-26) (Q-ARCH-545: a format's set is appended to the lane that ends first and makes no lane longer than lane 1; the minutes of
 # every lane job are in nightlyMinutes of internal/tools/ciworkflows/lanes_test.go; format-nuget is GitHub-hosted and outside the
 # lanes). Each lane job
 # needs its predecessor with `!cancelled()`, so a leg the dispatch does not select, or a failed one, does not stop the lane.
@@ -662,7 +662,7 @@ jobs:
   # needs the last job of each lane, which needs the rest of its lane (Q-ARCH-545); the GitHub-hosted legs share no node with it.
   latency:
     name: Latency
-    needs: [e2e-nuget, format-maven, format-go]
+    needs: [e2e-nuget, format-maven, docs-search-index]
     if: ${{ !cancelled() && (!inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',latency,')) }}
     runs-on: large
     timeout-minutes: 45
@@ -2086,6 +2086,98 @@ jobs:
     secrets:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
   # <<< GO-10 format-go
+
+  # The index build of the release's docs search on amd64 with the real model (R-AGENT-016, R-AGENT-018, Q-AGENT-26): the release builds
+  # the index once on the build platform of its job docs-search in build.yml, the large class on amd64, and this leg runs the same
+  # Containerfile stages there every night, so the release is never the first amd64 run of the model. make docs-search-check builds the
+  # target docs-search-eval: the model's files at their pin, the index of the commit's manual after the model's card check, then the
+  # product's ranking of the measurement's questions against the hit@5 floors (AG-1's questions 28 of 30, the exact names 11 of 12 in
+  # each of their two sets). Nothing is pushed or kept but the build's cache. Lane 3 (Q-ARCH-431): after format-go, whatever its result.
+  docs-search-index:
+    name: docs search index on amd64 with the real model
+    needs: [format-go]
+    if: ${{ !cancelled() && (!inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',docs-search-index,')) }}
+    runs-on: large
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select the leg (the sets of a dispatch; on the schedule, a recent full run)
+        id: leg
+        uses: ./.github/actions/select-leg
+        with:
+          leg: docs-search-index
+          job: docs-search-index
+          sets: ${{ inputs.sets }}
+          token: ${{ github.token }}
+
+      - name: Load the tool pins
+        if: steps.leg.outputs.run == 'true'
+        uses: ./.github/actions/load-pins
+
+      - name: Set up Go
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # tools/neighbours below runs with Go; the index build itself builds in the Containerfile's stages.
+      - name: Download the Go modules of go.sum
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 10
+        uses: ./.github/actions/go-modules
+
+      - name: Install the pinned Docker Buildx
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 16
+        uses: ./.github/actions/install-buildx
+        with:
+          version: ${{ env.BUILDX_VERSION }}
+
+      - name: Set up Docker Buildx
+        if: steps.leg.outputs.run == 'true'
+        uses: docker/setup-buildx-action@v4
+        with:
+          cache-binary: false
+
+      - name: Log in to Docker Hub (base image pulls)
+        if: steps.leg.outputs.run == 'true'
+        uses: docker/login-action@v4
+        with:
+          username: guidedtraffic
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
+      - name: make docs-search-check
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 35
+        run: |
+          set -euo pipefail
+          mkdir -p .out
+          make docs-search-check IMAGE_ARCH=amd64 2>&1 | tee .out/docs-search-check.log
+
+      # Who ran on the shared runners beside this leg (Q-ARCH-1062): its times are read with this record.
+      - name: The jobs of Test and Release that ran beside this leg
+        if: always() && steps.leg.outputs.run == 'true'
+        timeout-minutes: 3
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: go run ./tools/neighbours -step 'make docs-search-check' -out .out/neighbours.md
+
+      - name: Upload the build log
+        if: always() && steps.leg.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-search-index
+          path: |
+            .out/docs-search-check.log
+            .out/neighbours.md
+          if-no-files-found: warn
+          retention-days: 30
 
   # >>> MVN-11 format-maven
   # The Maven set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (168 minutes,

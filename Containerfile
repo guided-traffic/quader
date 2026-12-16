@@ -22,10 +22,14 @@
 #   docs-search-model     the embedding model's files as internal/docssearch/granite/model.sums pins them, downloaded at its revision and
 #                         checked against their SHA-256
 #   docs-search-build     quader-docs-search for TARGETOS/TARGETARCH, GOEXPERIMENT=simd and the tag NODOWNLOAD (no hugot downloader)
+#   docs-search-indexer   quader-docs-search for the build platform, and the model's SPDX document (tools/model-spdx)
 #   docs-search           the image guidedtraffic/quader-docs-search (--target docs-search): the distroless base, the binary, the model
-#   docs-search-indexer   quader-docs-search for the build platform
+#                         and its SPDX document, which the SBOM generator reads into the image's SBOM
 #   docs-search-index     the index build, once per build on the build platform: PostgreSQL with pgvector (DOCS_SEARCH_POSTGRES_IMAGE),
 #                         `quader-docs-search index` over the manual the binary embeds, the data directory frozen and read-only
+#   docs-search-evaluator hack/docs-search-eval for the build platform
+#   docs-search-eval      the nightly's check (--target docs-search-eval, make docs-search-check): the card and the product's ranking of
+#                         the measurement's questions against hit@5 floors, on the index above; no release builds it
 #   docs-search-postgres  the image guidedtraffic/quader-docs-search-postgres (--target docs-search-postgres): that PostgreSQL and the
 #                         index's data directory; both platforms take the one directory the build platform wrote
 #
@@ -174,15 +178,8 @@ RUN GOEXPERIMENT=simd CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -
         -X github.com/guided-traffic/quader/internal/buildinfo.date=${DATE}" \
       -o /out/quader-docs-search ./cmd/quader-docs-search
 
-# The docs search (R-AGENT-017): the binary and the model's files, 8443 with TLS, 8081 the probes; `serve` by default.
-FROM ${RUNTIME_BASE_IMAGE} AS docs-search
-COPY --from=docs-search-build /out/quader-docs-search /usr/local/bin/quader-docs-search
-COPY --from=docs-search-model /model /usr/share/quader-docs-search/model
-USER 65532:65532
-EXPOSE 8443 8081
-ENTRYPOINT ["/usr/local/bin/quader-docs-search"]
-CMD ["serve"]
-
+# quader-docs-search for the build platform, and the model's SPDX document dated with the build's commit time (tools/model-spdx; DATE
+# must be RFC 3339, as make and build.yml pass it), from the same build cache.
 FROM docs-search-source AS docs-search-indexer
 ARG BUILDOS
 ARG BUILDARCH
@@ -194,7 +191,19 @@ RUN GOEXPERIMENT=simd CGO_ENABLED=0 GOOS=$BUILDOS GOARCH=$BUILDARCH go build -tr
         -X github.com/guided-traffic/quader/internal/buildinfo.version=${VERSION} \
         -X github.com/guided-traffic/quader/internal/buildinfo.commit=${COMMIT} \
         -X github.com/guided-traffic/quader/internal/buildinfo.date=${DATE}" \
-      -o /out/quader-docs-search ./cmd/quader-docs-search
+      -o /out/quader-docs-search ./cmd/quader-docs-search && \
+    GOEXPERIMENT=simd CGO_ENABLED=0 go run -trimpath -buildvcs=false -tags NODOWNLOAD ./tools/model-spdx -created "$DATE" > /out/model.spdx.json
+
+# The docs search (R-AGENT-017): the binary and the model's files, 8443 with TLS, 8081 the probes; `serve` by default. model.spdx.json
+# names the model (repository, revision, licence, the files' SHA-256); the SBOM generator's syft reads it into the image's SBOM.
+FROM ${RUNTIME_BASE_IMAGE} AS docs-search
+COPY --from=docs-search-build /out/quader-docs-search /usr/local/bin/quader-docs-search
+COPY --from=docs-search-model /model /usr/share/quader-docs-search/model
+COPY --from=docs-search-indexer /out/model.spdx.json /usr/share/quader-docs-search/model.spdx.json
+USER 65532:65532
+EXPOSE 8443 8081
+ENTRYPOINT ["/usr/local/bin/quader-docs-search"]
+CMD ["serve"]
 
 # The index build (R-AGENT-016), on the build platform once for every platform: a cluster of the C locale (its text ordering is the
 # same on every architecture), the index written by `quader-docs-search index` after the model's card check, every row frozen, and the
@@ -209,12 +218,36 @@ RUN set -eu; \
     initdb -D /index/pgdata --encoding=UTF8 --locale=C --auth-local=trust --auth-host=reject >/dev/null; \
     pg_ctl -D /index/pgdata -o "-c listen_addresses='' -c unix_socket_directories=/tmp" -w start >/dev/null; \
     createdb -h /tmp quader_docs; \
-    quader-docs-search index --database "host=/tmp dbname=quader_docs" --version "$VERSION"; \
+    out="$(quader-docs-search index --database "host=/tmp dbname=quader_docs" --version "$VERSION")"; \
+    [ -z "$out" ] || { printf '%s\n' "$out" >&2; echo "quader-docs-search index wrote to standard output" >&2; exit 1; }; \
     psql -h /tmp -d quader_docs -q -c "VACUUM (FREEZE, ANALYZE)" -c "ALTER SYSTEM SET listen_addresses = ''" \
       -c "ALTER SYSTEM SET default_transaction_read_only = on"; \
     pg_ctl -D /index/pgdata -m fast -w stop >/dev/null; \
     printf '%s\n' '# The docs search: its reader role over the Unix socket, nothing else (R-AGENT-019).' \
       'local quader_docs quader_docs_search trust' 'local all all reject' > /index/pgdata/pg_hba.conf
+
+# The nightly's check of the index build (make docs-search-check; R-AGENT-016, R-AGENT-018): the index built above, read by the reader
+# role over the socket as the product reads it, the model's card check, and the product's ranking of the questions of
+# hack/docs-search-measure and hack/docs-search-eval against the hit@5 floors of DOCS_SEARCH_MIN_HIT5. Never part of a release.
+FROM docs-search-source AS docs-search-evaluator
+ARG BUILDOS
+ARG BUILDARCH
+RUN GOEXPERIMENT=simd CGO_ENABLED=0 GOOS=$BUILDOS GOARCH=$BUILDARCH go build -trimpath -buildvcs=false -tags NODOWNLOAD \
+      -o /out/docs-search-eval ./hack/docs-search-eval
+
+FROM docs-search-index AS docs-search-eval
+ARG DOCS_SEARCH_MIN_HIT5="--min-hit5 semantic=0.93 --min-hit5 exact=0.91 --min-hit5 held-out=0.91"
+COPY --from=docs-search-evaluator /out/docs-search-eval /usr/local/bin/docs-search-eval
+COPY hack/docs-search-measure/questions.json /eval/hack/docs-search-measure/questions.json
+COPY hack/docs-search-eval/*.json /eval/hack/docs-search-eval/
+WORKDIR /eval
+# $DOCS_SEARCH_MIN_HIT5 stays unquoted: it is a list of flags.
+RUN set -eu; \
+    pg_ctl -D /index/pgdata -o "-c unix_socket_directories=/tmp" -w start >/dev/null; \
+    status=0; docs-search-eval --check --database "host=/tmp dbname=quader_docs user=quader_docs_search" \
+      --model /usr/share/quader-docs-search/model $DOCS_SEARCH_MIN_HIT5 || status=$?; \
+    pg_ctl -D /index/pgdata -m fast -w stop >/dev/null; \
+    exit "$status"
 
 # The docs search's database (R-AGENT-016): PostgreSQL with pgvector and the index's data directory, run as it stands by `postgres`;
 # a pod with a read-only root copies the directory into a volume of its own first (R-AGENT-019).

@@ -16,12 +16,12 @@ func docsSearchAllowed() []string {
 	}
 }
 
-// docsSearchImporters may import internal/docssearch besides the binary and the tree itself: the measurement under hack/ and the
-// integration area under test/.
-func docsSearchImporters() []string { return []string{"hack", "test"} }
+// docsSearchImporters may import internal/docssearch besides the binary and the tree itself: the measurement under hack/, the
+// integration area under test/, and the image build's writer of the model's SPDX document.
+func docsSearchImporters() []string { return []string{"hack", "test", "tools/model-spdx"} }
 
 // CheckDocsSearchImports implements the rule of R-AGENT-017 that the model runs in the docs search's binary alone: no package of this
-// module but the binary, the tree itself, hack/ and test/ imports internal/docssearch, and the closure of cmd/quader-docs-search
+// module but the binary, the tree itself, hack/, test/ and tools/model-spdx imports internal/docssearch, and the closure of cmd/quader-docs-search
 // within this module is internal/docssearch and docsSearchAllowed, transitively. A violation names the edge or the chain.
 func CheckDocsSearchImports(module string, pkgs []Package) []Violation {
 	byRel := make(map[string]Package, len(pkgs))

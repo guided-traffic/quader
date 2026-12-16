@@ -22,6 +22,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	_ "github.com/gomlx/compute/gobackend" // the pure Go backend, registered by its import
@@ -46,17 +47,26 @@ const onnxFile = "onnx/model.onnx"
 //go:embed model.sums
 var sums string
 
+// The shapes of model.sums' repository, revision and licence (an SPDX identifier).
+var (
+	pinRepository = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$`)
+	pinRevision   = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	pinLicense    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+-]*$`)
+)
+
 // File is a file of the model with its SHA-256.
 type File struct {
 	Path   string
 	SHA256 string
 }
 
-// Pin is the model's repository, revision and files, as model.sums names them.
+// Pin is the model's repository, revision, licence and files, as model.sums names them.
 type Pin struct {
 	Repository string
 	Revision   string
-	Files      []File
+	// License is the licence's SPDX identifier.
+	License string
+	Files   []File
 }
 
 // Pinned is the release's model.
@@ -90,6 +100,8 @@ func parseSums(text string) (Pin, error) {
 			p.Repository = value
 		case key == "revision":
 			p.Revision = value
+		case key == "license":
+			p.License = value
 		case len(key) == 64:
 			if filepath.IsAbs(value) || strings.Contains(value, "..") {
 				return Pin{}, fmt.Errorf("granite: model.sums: %q is no path below the model's directory", value)
@@ -99,8 +111,9 @@ func parseSums(text string) (Pin, error) {
 			return Pin{}, fmt.Errorf("granite: model.sums: the line %q is no pin", line)
 		}
 	}
-	if p.Repository == "" || len(p.Revision) != 40 || len(p.Files) == 0 {
-		return Pin{}, errors.New("granite: model.sums names no repository, revision of 40 hex digits and files")
+	if !pinRepository.MatchString(p.Repository) || !pinRevision.MatchString(p.Revision) || !pinLicense.MatchString(p.License) ||
+		len(p.Files) == 0 {
+		return Pin{}, errors.New("granite: model.sums names no repository <owner>/<name>, revision of 40 hex digits, licence and files")
 	}
 	return p, nil
 }
@@ -170,6 +183,16 @@ func Load(ctx context.Context, dir string) (*Embedder, error) {
 	if err != nil {
 		cancel()
 		return nil, fmt.Errorf("granite: the model: %w", err)
+	}
+	// The graph does not build with dynamic axes (an attention mask's broadcast), and hugot would find that out at the first call and
+	// print it to stdout before it retries with concrete shapes. The executor runs with concrete, padded shapes from the start.
+	if g := model.GoMLXModel; g != nil && g.DynamicAxesEnabled {
+		g.DynamicAxesEnabled = false
+		g.PaddingEnabled = true
+		if err := g.ResetExec(); err != nil {
+			cancel()
+			return nil, errors.Join(fmt.Errorf("granite: the executor: %w", err), model.Close())
+		}
 	}
 	pl, err := pipelines.NewFeatureExtractionPipeline(ctx, backends.PipelineConfig[*pipelines.FeatureExtractionPipeline]{
 		ModelPath:    dir,

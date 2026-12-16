@@ -11,9 +11,12 @@ import (
 // nightlyMinutes are the minutes of each lane job of performance.yml, from its first leg's start to its last leg's end, rounded up.
 // The seven formats' jobs (format-terraform, -huggingface, -ollama, -helm, -maven, -pypi, -go) are measured in the nightly 49350391071
 // (2026-12-14); the rest are the longer of the nightlies 47638922542 (2026-12-06) and 48069772257 (2026-12-08). A new lane job writes
-// its own here from a nightly or a dispatch of its sets (Q-ARCH-545).
+// its own here from a nightly or a dispatch of its sets (Q-ARCH-545). docs-search-index is an estimate until its first nightly: the
+// index build took 3.6 to 5.5 minutes in Docker on an M1 Ultra (docs/developer/docs-search.md), plus the model's download and the
+// builds of the indexer and the check.
 var nightlyMinutes = map[string]int{
-	"e2e-npm": 150, "e2e-nuget": 110,
+	"docs-search-index": 12,
+	"e2e-npm":           150, "e2e-nuget": 110,
 	"e2e": 38, "npm-ha-soak": 40, "e2e-edge": 28, "e2e-drain-pooler": 24,
 	"e2e-vuln": 34, "e2e-backup": 28, "e2e-oci": 19, "format-oci": 20, "format-deb": 11, "format-ansible": 15, "format-npm": 24,
 	"format-terraform": 10, "format-huggingface": 8, "format-ollama": 8, "format-pypi": 9,
