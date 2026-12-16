@@ -18,3 +18,6 @@ func (s *Stack) Name() string { return "it" }
 
 // Start reports against the test it is handed.
 func (s *Stack) Start(tb testing.TB) { tb.Helper() }
+
+// Use fails the test of the stack it is handed: a function of another package that a parent's stack must not reach from a subtest.
+func Use(s *Stack) { s.Do() }

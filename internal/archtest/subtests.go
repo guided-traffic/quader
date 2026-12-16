@@ -67,13 +67,17 @@ func LoadTests(dir, tags string, keep []string, patterns ...string) ([]*packages
 }
 
 // CheckSubtestHelpers implements Q-ARCH-1327 over packages loaded with their test files (LoadTests): inside the function of a
-// t.Run(name, func(t *testing.T) {...}), a method of a parent-bound helper on a value from outside that function is named. A
-// method is parent-bound when it reaches a test its receiver keeps: it reads a field of type testing.TB, *testing.T or *testing.B
-// through its receiver, or calls such a method through it, the harness's testenv.Stack and every area's env that keeps a t
-// included. The subtest takes its own view first (st := st.For(t), e := e.at(t)) and calls on that. A method that only passes
-// the receiver on, a helper reached through a plain function, and a value made inside the subtest from the parent's are not seen.
+// t.Run(name, func(t *testing.T) {...}), a method of a parent-bound helper on a value from outside that function is named, and so
+// is such a value handed to a function that calls a parent-bound method on it (doThing(e, ...)). A method is parent-bound when it
+// reaches a test its receiver keeps: it reads a field of type testing.TB, *testing.T or *testing.B through its receiver, or calls
+// such a method through it, the harness's testenv.Stack and every area's env that keeps a t included. A parameter is parent-bound
+// when its function calls a parent-bound method on it or hands it to a parent-bound parameter, unless the function rebinds it to
+// a view first. The subtest takes its own view first (st := st.For(t), e := e.at(t)) and calls on that. Not seen: a value made
+// inside the subtest from the parent's, a value reached through a function value or a closure, and what a view starts that a
+// later subtest reads only through the database (a replica's row): that a view's cleanup ends with its subtest is no call.
 func CheckSubtestHelpers(pkgs []*packages.Package) []Violation {
 	bound := parentBoundMethods(pkgs)
+	params := parentBoundParams(pkgs, bound)
 	var out []Violation
 	seen := map[string]bool{}
 	for _, p := range pkgs {
@@ -90,7 +94,7 @@ func CheckSubtestHelpers(pkgs []*packages.Package) []Violation {
 				if lit == nil {
 					return true
 				}
-				for _, v := range parentCalls(p, lit, bound) {
+				for _, v := range append(parentCalls(p, lit, bound), parentArgs(p, lit, params)...) {
 					k := v.From + " " + v.To
 					if !seen[k] {
 						seen[k] = true
@@ -165,6 +169,172 @@ func parentCalls(p *packages.Package, lit *ast.FuncLit, bound map[string]bool) [
 			Detail: "a helper bound to the parent test inside a subtest reports against the parent and stops the wrong goroutine; take " +
 				"the subtest's view first (st := st.For(t), e := e.at(t)) and call on it",
 		})
+		return true
+	})
+	return out
+}
+
+// parentArgs are the arguments of the calls inside lit that are rooted at a variable declared outside lit and stand in a
+// parent-bound parameter of the function called (parentBoundParams).
+func parentArgs(p *packages.Package, lit *ast.FuncLit, params map[string]bool) []Violation {
+	var out []Violation
+	ast.Inspect(lit.Body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		fn := calledFunc(p, call)
+		if fn == nil {
+			return true
+		}
+		for i, a := range call.Args {
+			if !params[paramKey(fn, i)] {
+				continue
+			}
+			id := rootIdent(a)
+			if id == nil {
+				continue
+			}
+			obj, ok := p.TypesInfo.Uses[id].(*types.Var)
+			if !ok || (obj.Pos() >= lit.Pos() && obj.Pos() < lit.End()) {
+				continue
+			}
+			at := p.Fset.Position(a.Pos())
+			out = append(out, Violation{
+				Rule: subtestRule, From: at.Filename + ":" + strconv.Itoa(at.Line), To: fn.Name() + "(" + id.Name + ")",
+				Detail: "a helper bound to the parent test handed to a function inside a subtest reports against the parent and stops " +
+					"the wrong goroutine; hand it the subtest's view (st.For(t), e.at(t))",
+			})
+		}
+		return true
+	})
+	return out
+}
+
+// paramKey names the parameter of fn that the argument at index i fills: the last one for every argument of a variadic tail.
+func paramKey(fn *types.Func, i int) string {
+	sig, ok := fn.Type().(*types.Signature)
+	if !ok || sig.Params().Len() == 0 {
+		return ""
+	}
+	if n := sig.Params().Len(); i >= n {
+		if !sig.Variadic() {
+			return ""
+		}
+		i = n - 1
+	}
+	return fn.FullName() + "#" + strconv.Itoa(i)
+}
+
+// parentBoundParams are the parameters, by paramKey, of the functions and methods that call a parent-bound method on a value
+// rooted at the parameter, or hand such a value to a parent-bound parameter, to the fixpoint. A parameter the function assigns
+// a view to (e = e.at(t)) is its own from there and does not count.
+func parentBoundParams(pkgs []*packages.Package, bound map[string]bool) map[string]bool {
+	params := map[string]bool{}
+	type handOn struct{ from, to string }
+	var edges []handOn
+	packages.Visit(pkgs, nil, func(p *packages.Package) {
+		if p.TypesInfo == nil {
+			return
+		}
+		for _, f := range p.Syntax {
+			for _, d := range f.Decls {
+				fd, ok := d.(*ast.FuncDecl)
+				if !ok || fd.Body == nil {
+					continue
+				}
+				fn, ok := p.TypesInfo.Defs[fd.Name].(*types.Func)
+				if !ok {
+					continue
+				}
+				keyOf := paramObjects(p.TypesInfo, fd, fn)
+				if len(keyOf) == 0 {
+					continue
+				}
+				for _, o := range rebound(p.TypesInfo, fd.Body) {
+					delete(keyOf, o)
+				}
+				param := func(e ast.Expr) string {
+					if id := rootIdent(e); id != nil {
+						return keyOf[p.TypesInfo.Uses[id]]
+					}
+					return ""
+				}
+				ast.Inspect(fd.Body, func(n ast.Node) bool {
+					switch x := n.(type) {
+					case *ast.SelectorExpr:
+						if s := p.TypesInfo.Selections[x]; s != nil && s.Kind() == types.MethodVal {
+							if m, ok := s.Obj().(*types.Func); ok && bound[m.FullName()] {
+								if k := param(x.X); k != "" {
+									params[k] = true
+								}
+							}
+						}
+					case *ast.CallExpr:
+						if callee := calledFunc(p, x); callee != nil {
+							for i, a := range x.Args {
+								if k := param(a); k != "" {
+									edges = append(edges, handOn{k, paramKey(callee, i)})
+								}
+							}
+						}
+					}
+					return true
+				})
+			}
+		}
+	})
+	for changed := true; changed; {
+		changed = false
+		for _, e := range edges {
+			if !params[e.from] && params[e.to] {
+				params[e.from], changed = true, true
+			}
+		}
+	}
+	return params
+}
+
+// paramObjects maps the named parameters of a declared function to their paramKey.
+func paramObjects(info *types.Info, fd *ast.FuncDecl, fn *types.Func) map[types.Object]string {
+	out := map[types.Object]string{}
+	i := 0
+	for _, field := range fd.Type.Params.List {
+		if len(field.Names) == 0 {
+			i++
+			continue
+		}
+		for _, n := range field.Names {
+			if o := info.Defs[n]; o != nil {
+				out[o] = fn.FullName() + "#" + strconv.Itoa(i)
+			}
+			i++
+		}
+	}
+	return out
+}
+
+// rebound are the variables a body assigns a view to with = (e = e.at(t), st = st.For(t)).
+func rebound(info *types.Info, body *ast.BlockStmt) []types.Object {
+	var out []types.Object
+	ast.Inspect(body, func(n ast.Node) bool {
+		as, ok := n.(*ast.AssignStmt)
+		if !ok || as.Tok != token.ASSIGN || len(as.Lhs) != len(as.Rhs) {
+			return true
+		}
+		for i, r := range as.Rhs {
+			call, ok := r.(*ast.CallExpr)
+			if !ok {
+				continue
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || (sel.Sel.Name != "at" && sel.Sel.Name != "For") {
+				continue
+			}
+			if id, ok := as.Lhs[i].(*ast.Ident); ok {
+				out = append(out, info.Uses[id])
+			}
+		}
 		return true
 	})
 	return out

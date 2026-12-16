@@ -16955,10 +16955,13 @@ one.
 **Applied:** [subtests.go](../../internal/archtest/subtests.go) (`CheckSubtestHelpers`, `LoadTests`),
 [stack.go](../../test/integration/testenv/stack.go) (`For`, `clientTLS`), the harness of [stack](../../test/integration/stack/stack.go)
 and every area's env; [build-and-test.md](../developer/build-and-test.md#the-in-process-harness). Tests:
-`TestSubtestHelpersReportAgainstTheSubtest` (unit; the fixture's four forms of the call and what passes; the current tree: every
-integration area and measurement loaded with its test files, the bodies outside `test/` and `perf/` dropped, about 2 s of loading).
-The check does not see a helper reached through a plain function that is handed the parent's env, nor a helper a view holds and does
-not rebind (a list of replicas of the parent's env).
+`TestSubtestHelpersReportAgainstTheSubtest` (unit; the fixture's four forms of the call, the three of a parent's helper handed to a
+function, and what passes; the current tree: every integration area and measurement loaded with its test files, the bodies outside
+`test/` and `perf/` dropped, about 2 s of loading). A parent's helper handed to a function is named when the function, or one it hands
+the value on to, calls a parent-bound method on it without rebinding it to a view first. The check does not see a helper a view holds
+and does not rebind (a list of replicas of the parent's env), one reached through a function value or a closure, nor a later subtest
+that reads only through the database what an earlier subtest's view started (a replica's row): that a view's cleanup ends with its
+subtest is no call.
 
 ## What this does not cover
 

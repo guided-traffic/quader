@@ -248,8 +248,10 @@ still takes the view of it. What a view's helper starts (a replica, a server, a 
 whose later subtests use what an earlier one started keeps `owner`, the test that made it, and registers that stop on it
 (`e.owner.Cleanup`, which is allowed from a subtest's goroutine; the areas `login` and `coordination`).
 
-`TestSubtestHelpersReportAgainstTheSubtest` of `internal/archtest` names a call of a parent-bound helper inside a subtest. A
-goroutine that is no test's sends its request itself and hands the result back.
+`TestSubtestHelpersReportAgainstTheSubtest` of `internal/archtest` names a call of a parent-bound helper inside a subtest, and a
+parent's helper handed to a function that calls one of its parent-bound methods (`wantFile(t, st, …)` takes `st.For(t)`). It cannot
+see a later subtest that reads only through the database what an earlier subtest's view started (a replica's row), because ending
+with the subtest is no call. A goroutine that is no test's sends its request itself and hands the result back.
 
 A latency target in microseconds is not a per-change assertion on a shared machine: the per-change run asserts the
 allocations, and the median where the race detector is off (`make test` runs with it, so there only the allocations), and the p99 is enforced with `QUADER_PERF_GATE=1` by `make test-performance` (for example
@@ -1162,7 +1164,7 @@ synthetic violation and asserts that the offending edge is named.
 | `cmd/quader` links of `internal/bastion/**` only `iface` and `cataloguebounds`, with no exception (the Bastion runs only from its own image); nothing else imports `internal/bastion/server` | R-BAS-001 | `CheckProductHoldsNoBastion` |
 | The Bastion's web interface reaches neither the main installation's client, nor the handover, nor the engine | R-BAS-116 | `CheckBastionGUIImports` |
 | The documentation site's binary `cmd/quader-docs` links only `docsSiteAllowed`, and no product package imports it | R-ARCH-039 | `CheckDocsSiteImports` ([docsite.go](../../internal/archtest/docsite.go)) |
-| Inside `t.Run`'s function, no method that reaches a test its receiver keeps is called on a value from outside that function; the subtest takes its view first. It reads the test files of `test/` and `perf/` with the tag `integration` (`LoadTests`, the bodies of every other file dropped: about 2 s) | Q-ARCH-1327 | `CheckSubtestHelpers` ([subtests.go](../../internal/archtest/subtests.go)) |
+| Inside `t.Run`'s function, no method that reaches a test its receiver keeps is called on a value from outside that function, and no such value is handed to a function that calls one (followed through the functions it is handed on to); the subtest takes its view first. It reads the test files of `test/` and `perf/` with the tag `integration` (`LoadTests`, the bodies of every other file dropped: about 2 s) | Q-ARCH-1327 | `CheckSubtestHelpers` ([subtests.go](../../internal/archtest/subtests.go)) |
 | A statement of `internal/meta/postgres/queries` that holds a cursor (`after…`, `cursor…`) compares it, strictly, with exactly the terms of the ORDER BY of its page, in their order and directions; `keysetExempt` names a statement whose keyset the check cannot read (an expanded OR, a CASE order) with its reason, and an exemption that names nothing fails. That the last term is unique is read in review | R-API-010 | `CheckKeysetOrders` ([keyset.go](../../internal/archtest/keyset.go)) |
 
 The checks that need types share one typed load of the tree per test process (`realTyped`). `LoadTyped` type-checks the
