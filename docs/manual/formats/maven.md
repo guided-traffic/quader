@@ -101,13 +101,14 @@ give its stamp and the version that pins it in a POM, such as `4.3-20261212.0930
 ## A file still being scanned
 
 Where only scanned files are served, a download whose malware scan is still running waits up to 25 seconds (the default), then
-answers `503` `malware_check_pending`. Maven and Gradle try again on their own, so the build usually gets the file:
+answers `503` `malware_check_pending`. Maven and Gradle try again on their own, and each new try waits for the scan again, so a scan
+that ends in time delivers the file in the same build:
 
-| Client | Tries again | Gives up after | Makes it wait longer |
+| Client | Tries again | Gives up after, with the 25-second wait | Makes it wait longer |
 |---|---|---|---|
-| Maven 3.10 | 3 times, 30 s apart, with a `[WARNING] … Retrying in 30000 ms` | about 3 minutes | `-Daether.transport.http.retryHandler.count=10` |
-| Maven 3.9 | 3 times, 30 s apart, silently | about 3 minutes | `-Daether.connector.http.retryHandler.count=10` |
-| Gradle | twice, after 1 s and 2 s, silently | about 80 seconds | `systemProp.org.gradle.internal.repository.max.tentatives=6` in `gradle.properties` |
+| Maven 3.10 | 3 times, 30 s apart, with a `[WARNING] … Retrying in 30000 ms` | 190 s | `-Daether.transport.http.retryHandler.count=10` |
+| Maven 3.9 | 3 times, 30 s apart, silently | 190 s | `-Daether.connector.http.retryHandler.count=10` |
+| Gradle | twice, after 1 s and 2 s, silently | 78 s | `systemProp.org.gradle.internal.repository.max.tentatives=6` in `gradle.properties` |
 
 A build that gives up prints `503` and fails; run it again once the scan is done. Gradle's property is internal to Gradle and may change
 in a later release.

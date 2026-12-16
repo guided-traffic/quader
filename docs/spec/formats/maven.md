@@ -52,7 +52,8 @@ Gradle's [Maven Publish plugin](https://docs.gradle.org/current/userguide/publis
 
 Tags: [V] read in this repository's code; [V-live] one request to the upstream named, on 2026-12-13; [V-doc] read in the references above
 on 2026-12-13; [V-e2e] seen by the set `maven` (R-MVN-026) with Maven 3.10.3 and Gradle 9.9.4 on 2026-12-13; [V-run] the client named,
-run once in the set's client image against a stand-in on loopback that answers as Quader does, on 2026-12-16; [I] inferred from the
+run once in the set's client image against a stand-in on loopback that answers as Quader does, or against a replica of the integration
+stack, on 2026-12-16; [I] inferred from the
 clients' documented behaviour and not run here, proven by the test the requirement names.
 
 ## Client behaviour this page relies on
@@ -67,8 +68,8 @@ clients' documented behaviour and not run here, proven by the test the requireme
 | A download is checked against `<file>.sha1`, then `.md5`, by default with a warning; `--strict-checksums` fails the build | [V-doc] checksums, [I] the default, [V-e2e] a strict resolve over Quader's checksum files | R-MVN-012 |
 | Credentials are sent on a `GET` only after a `401` with `WWW-Authenticate: Basic`, on a `PUT` at once; a `404` is never retried with credentials | [V-e2e] Maven's and Gradle's first `GET` of a resolve met one `401`, no `PUT` met one; [I] the `404` | R-MVN-018, H-3416 |
 | A refusal prints its status alone, neither the reason phrase nor the body: Maven 3.10.3 ends with `Could not transfer artifact <g>:<a>:<ext>:<v> from/to <server id> (<repo>): HTTP Status: 409` | [V-e2e] | Q-MVN-22 |
-| A `503` is retried by default, Maven 3.10.3 and 3.9.16 3 times, each after the response's `Retry-After`, Gradle 9.9.4 twice, after 1 s and 2 s, whatever `Retry-After` says; Maven 3.10.3 prints one `[WARNING] GET request to <url> failed (attempt 1 of 4) due to status 503. Retrying in 30000 ms (due to Retry-After header with seconds value 30)...` per retry, Maven 3.9.16 and Gradle nothing; a `503` that persists ends the build with exit code 1 and the status line (Maven 3.10.3 `HTTP Status: 503`, 3.9.16 `status code: 503, reason phrase: Service Unavailable (503)`, Gradle `Received status code 503 from server: Service Unavailable`); the next run asks again, no client keeps the failure | [V-run] | R-MVN-023 |
-| The retries are set by `-Daether.transport.http.retryHandler.count=<n>` (Maven 3.10, resolver 2.0.27), `-Daether.connector.http.retryHandler.count=<n>` (Maven 3.9, resolver 1.9.27), each with `.interval` (default 5000 ms, times the attempt, used without `Retry-After`) and `.intervalMax` (default 300000 ms, the cap of either wait, read in resolver 2.0.27), and Gradle's internal system properties `org.gradle.internal.repository.max.tentatives` (requests in all, default 3) and `org.gradle.internal.repository.initial.backoff` (ms, default 1000, doubled per retry), on the command line or as `systemProp.` in `gradle.properties` | the clients' classes `ConfigurationProperties` and `ErrorHandlingModuleComponentRepository` read with `javap`; [V-run] each changed the count | R-MVN-023 |
+| A `503` is retried by default, Maven 3.10.3 and 3.9.16 3 times, each after the response's `Retry-After`, Gradle 9.9.4 twice, after 1 s and 2 s, whatever `Retry-After` says; Maven 3.10.3 prints one `[WARNING] GET request to <url> failed (attempt 1 of 4) due to status 503. Retrying in 30000 ms (due to Retry-After header with seconds value 30)...` per retry, Maven 3.9.16 and Gradle nothing; a `503` that persists ends the build with exit code 1 and the status line (Maven 3.10.3 `HTTP Status: 503`, 3.9.16 `status code: 503, reason phrase: Service Unavailable (503)`, Gradle `Received status code 503 from server: Service Unavailable`); the next run asks again, no client keeps the failure; Maven 4 has no release yet (4.0.0-rc-7 is the newest) and was not run | [V-run] | R-MVN-023 |
+| The retries are set by `-Daether.transport.http.retryHandler.count=<n>` (Maven 3.10, resolver 2.0.27), `-Daether.connector.http.retryHandler.count=<n>` (Maven 3.9, resolver 1.9.27), each with `.interval` (default 5000 ms, times the attempt, used without `Retry-After`) and `.intervalMax` (default 300000 ms): a longer wait is cut to it by resolver 2.0.27 and ends the retries at once in resolver 1.9.27 (with `intervalMax=1000` and `Retry-After: 2`, Maven 3.10.3 retried after 1 s, 3.9.16 sent one request and failed), and Gradle's internal system properties `org.gradle.internal.repository.max.tentatives` (requests in all, default 3) and `org.gradle.internal.repository.initial.backoff` (ms, default 1000, doubled per retry), on the command line or as `systemProp.` in `gradle.properties` | the clients' classes `ConfigurationProperties` and `ErrorHandlingModuleComponentRepository` read with `javap`; [V-run] each changed the count | R-MVN-023 |
 | Gradle's `maven-publish` writes timestamped snapshots, a `.module` file beside the POM and the metadata documents; Gradle resolves `1.+` and `latest.release` from the artifact's document | [V-doc] Gradle, [V-e2e] a release's `.module` and `1.+`, [I] the rest | R-MVN-019 |
 | Maven's and Gradle's HTTP transports (Java's TLS socket) send no SNI for a host without a dot such as `localhost`; `java.net.http` sends it | [V-e2e] | R-MVN-026, Q-MVN-43 |
 | Maven Central: `maven-metadata.xml` is `text/xml` with an `ETag` and no `Cache-Control`; artifacts are `application/java-archive`, an `.asc` of 228 bytes `text/plain`; `maven-core` 4.0.0-rc-5 has no `.sha256`, no `.sigstore.json` and no `.module` (`404`, `text/html` bodies); `org/apache/maven/apache-maven` names `<release>4.0.0-rc-7</release>` | [V-live] | R-MVN-014, Q-MVN-15, Q-MVN-19 |
@@ -822,10 +823,14 @@ data port.
   `text/plain`, a pending check `503` with `Retry-After` (30 s) and `malware_check_pending: <text>` (R-MAL-016's row); a client prints
   the status line only (Q-MVN-22). Maven and Gradle retry the `503` themselves (the client table above), and each request waits up to
   `malware.download_wait` for the scan the first one asked (R-MAL-014), so a file whose scan ends within the window below is served in the
-  same build; a longer scan fails the build, and the next run gets the file. The window per file with the defaults, derived from the
-  measured retries and not run against Quader:
+  same build; a longer scan fails the build, and the next run gets the file. The window per file is requests × the wait + the pauses
+  between them. Measured against a replica [V-run]: with a wait of 3 s and no verdict, Maven 3.10.3 and 3.9.16 sent their 4 requests
+  33.0 s apart and gave up after 102.0 s, Gradle 9.9.4 its 3 after 12.0 s, both as the sum says. With the default wait each request was
+  held 25.0 s, and a verdict written 40 s after the build started was served in the same build: Maven's second request, 55 s after its first,
+  got the file at once (build 57 s); Gradle's second, 26 s after its first, was held until the verdict arrived (build 40 s). A client's first
+  request carries no credential and is answered `401` at once (R-MVN-018); it is not counted.
 
-  | Client | Requests | Window |
+  | Client | Requests | Window with the default wait of 25 s |
   |---|---|---|
   | Maven 3.9, 3.10 | 4, 30 s apart (`Retry-After`) | 4 × 25 s + 3 × 30 s = 190 s |
   | Gradle 9.9 | 3, 1 s and 2 s apart | 3 × 25 s + 3 s = 78 s |
