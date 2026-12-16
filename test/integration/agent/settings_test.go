@@ -15,6 +15,7 @@ func TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting(t *testing.T) {
 	key := "stub-" + strings.Repeat("k", 28) // the endpoint's key, assembled at run time
 
 	t.Run("R-AGENT-001 without an endpoint the assistant is off and a turn answers 409 agent_off", func(t *testing.T) {
+		e := e.at(t)
 		a := e.do("GET", "/api/v1/agent", "", nil, e.st.BrowserSession(e.bob).Headers()...)
 		e.want(a, 200, "")
 		if a.JSON(t)["available"] != false {
@@ -27,12 +28,14 @@ func TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting(t *testing.T) {
 	})
 
 	t.Run("R-AGENT-001 plain http to another host is refused 400 agent_endpoint_insecure, with a key or without", func(t *testing.T) {
+		e := e.at(t)
 		e.want(e.patch(map[string]any{"endpointUrl": "http://10.0.0.5:8000/v1", "model": "m"}), 400, "agent_endpoint_insecure")
 		e.want(e.patch(map[string]any{"endpointUrl": "http://10.0.0.5:8000/v1", "model": "m", "apiKey": map[string]any{"value": key}}),
 			400, "agent_endpoint_insecure")
 	})
 
 	t.Run("R-AGENT-001 the test lists the models of an unsaved endpoint with the key", func(t *testing.T) {
+		e := e.at(t)
 		a := e.do("POST", "/api/v1/settings/agent/test", e.admin, map[string]any{
 			"endpointUrl": e.stub.URL(), "model": "stub-model", "apiKey": map[string]any{"value": key},
 		})
@@ -50,6 +53,7 @@ func TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting(t *testing.T) {
 	})
 
 	t.Run("R-AGENT-001 http to loopback is saved; the key reads as set and is in no answer", func(t *testing.T) {
+		e := e.at(t)
 		a := e.patch(map[string]any{"endpointUrl": e.stub.URL(), "model": "stub-model", "apiKey": map[string]any{"value": key}})
 		e.want(a, 200, "")
 		got := a.JSON(t)
@@ -76,6 +80,7 @@ func TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting(t *testing.T) {
 	})
 
 	t.Run("R-AGENT-001 the stored key goes to the endpoint and is not kept across a change of host", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.Script()
 		turn := e.turn(e.bob, ask("hello"))
 		e.want(turn.Answer, 200, "")
@@ -93,6 +98,7 @@ func TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting(t *testing.T) {
 	})
 
 	t.Run("R-AGENT-001 a token without settings:read reads no setting; any signed-in user reads whether the assistant is on", func(t *testing.T) {
+		e := e.at(t)
 		e.want(e.do("GET", "/api/v1/settings/agent", "", nil, e.st.BrowserSession(e.bob).Headers()...), 403, "")
 		a := e.do("GET", "/api/v1/agent", "", nil, e.st.BrowserSession(e.bob).Headers()...)
 		if a.Status != 200 || a.JSON(t)["available"] != true || len(a.JSON(t)) != 1 {

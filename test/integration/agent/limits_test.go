@@ -4,6 +4,8 @@ package agent
 
 import (
 	"context"
+	"io"
+	"net/http"
 	"strconv"
 	"strings"
 	"sync"
@@ -28,6 +30,7 @@ func TestR_AGENT_009_AUsersLimits(t *testing.T) {
 	// agent_turn_running before the model is called and count nothing; ada's turn passes. Once the held turn's done has arrived, the
 	// second replica admits bob at once; a claim its replica never ends lapses.
 	t.Run("R-AGENT-009 a user's turns run one at a time on every replica", func(t *testing.T) {
+		e := e.at(t)
 		ctx := context.Background()
 		db, err := postgres.Open(ctx, e.st.DatabaseConfig(), "it-agent-2", "web", testenv.Quiet())
 		if err != nil {
@@ -46,9 +49,20 @@ func TestR_AGENT_009_AUsersLimits(t *testing.T) {
 		t.Cleanup(release) // before the stub's: its Close waits for the held call
 		e.stub.Script(agentstub.Reply{Text: "held", Hold: hold})
 		calls := e.stub.Calls()
-		first := make(chan testenv.Answer, 1)
-		headers := e.st.BrowserSession(e.bob).Headers()
-		go func() { first <- e.st.Do(e.r, "POST", "/api/v1/agent/turns", "", ask("first"), headers...) }()
+		// The held turn runs on a goroutine of its own, which must not stop a test: it sends the request itself and hands back the
+		// status, or the error, to the subtest.
+		first := make(chan heldTurn, 1)
+		req := e.request(e.bob, ask("first"))
+		go func() {
+			res, err := http.DefaultClient.Do(req)
+			if err != nil {
+				first <- heldTurn{err: err}
+				return
+			}
+			defer res.Body.Close()
+			body, err := io.ReadAll(res.Body)
+			first <- heldTurn{status: res.StatusCode, body: body, err: err}
+		}()
 		for deadline := time.Now().Add(10 * time.Second); e.stub.Calls() == calls; time.Sleep(10 * time.Millisecond) {
 			if time.Now().After(deadline) {
 				t.Fatal("the first turn never reached the model")
@@ -68,8 +82,8 @@ func TestR_AGENT_009_AUsersLimits(t *testing.T) {
 		}
 
 		release()
-		if a := <-first; a.Status != 200 {
-			t.Fatalf("the held turn: %d %s", a.Status, a.Body)
+		if a := <-first; a.err != nil || a.status != 200 || !strings.Contains(string(a.body), "event: done") {
+			t.Fatalf("the held turn: %d %v %s", a.status, a.err, a.body)
 		}
 		claim, err := other.Admit(ctx, e.bob.ID, time.Now(), conn)
 		if err != nil {
@@ -90,6 +104,7 @@ func TestR_AGENT_009_AUsersLimits(t *testing.T) {
 	// With turnsPerDay 2 the third turn of a user answers 429 agent_limit_reached with Retry-After at the next UTC midnight, before
 	// the model is called, and another user's turn passes; the counters are a row per user and day.
 	t.Run("R-AGENT-009 the daily limit is per user", func(t *testing.T) {
+		e := e.at(t)
 		e.st.Exec("DELETE FROM agent_usage")
 		e.on(map[string]any{"limits": map[string]any{"turnsPerDay": 2}})
 
@@ -119,4 +134,11 @@ func TestR_AGENT_009_AUsersLimits(t *testing.T) {
 			t.Fatal("the refused turn is not counted as limited")
 		}
 	})
+}
+
+// heldTurn is the answer of a turn sent on a goroutine of its own.
+type heldTurn struct {
+	status int
+	body   []byte
+	err    error
 }

@@ -65,9 +65,20 @@ type StackOptions struct {
 	Pooled bool
 }
 
-// Stack is one installation under test.
+// Stack is one installation under test, as one test sees it: tb is the test a helper's failure is reported against and stopped in.
+// NewStack's Stack reports to the test that created it; a subtest takes its own view with For, since FailNow stops only the goroutine
+// of the test it is called on.
 type Stack struct {
-	tb     testing.TB
+	tb testing.TB
+	*stackState
+}
+
+// For is the same installation seen from tb, a subtest of the stack's test: its helpers report a failure against tb and stop tb's
+// goroutine, not the parent's. Everything but the reporting test is shared; nothing is registered on tb.
+func (s *Stack) For(tb testing.TB) *Stack { return &Stack{tb: tb, stackState: s.stackState} }
+
+// stackState is what every view of a Stack shares.
+type stackState struct {
 	name   string
 	dir    string
 	base   []string
@@ -217,7 +228,7 @@ func NewStack(tb testing.TB, o StackOptions) *Stack {
 		}
 	}
 
-	s := &Stack{tb: tb, name: name, dir: dir, pg: cfg, valkey: o.Valkey, tls: o.TLS, admin: conn, val: apitest.New(tb, v1.EmbeddedYAML())}
+	s := &Stack{tb: tb, stackState: &stackState{name: name, dir: dir, pg: cfg, valkey: o.Valkey, tls: o.TLS, admin: conn, val: apitest.New(tb, v1.EmbeddedYAML())}}
 	// Registered before any replica starts, so it runs after every replica has stopped (F-113).
 	RemoveObjectsAtCleanup(tb, S3Config(tb).BlobsBucket, s.ObjectPrefix())
 	var pooler []string

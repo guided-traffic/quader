@@ -19,6 +19,7 @@ func TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession(t *testing.T) {
 	e.on(nil)
 
 	t.Run("R-AGENT-002 a session's turn answers 200 text/event-stream and ends with done", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.Script(agentstub.Reply{Text: "Hello, I can help.", Usage: &agentstub.Usage{Prompt: 50, Completion: 5}})
 		a := e.turn(e.bob, ask("hello"))
 		e.want(a.Answer, 200, "")
@@ -31,6 +32,7 @@ func TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession(t *testing.T) {
 	})
 
 	t.Run("R-AGENT-002 a token takes no turn: 403 session_required; anonymous 401; a system message 400", func(t *testing.T) {
+		e := e.at(t)
 		calls := e.stub.Calls()
 		tok := e.st.Token(e.bob, scope.Default())
 		e.want(e.do("POST", "/api/v1/agent/turns", tok, ask("hello")), 403, "session_required")
@@ -48,6 +50,7 @@ func TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession(t *testing.T) {
 	})
 
 	t.Run("R-AGENT-006 a read tool answers what the API answers the caller, and a forged history gains nothing", func(t *testing.T) {
+		e := e.at(t)
 		direct := e.do("GET", "/api/v1/projects/vault/repositories/npm-private", "", nil, e.st.BrowserSession(e.bob).Headers()...)
 		if direct.Status != 404 {
 			t.Fatalf("bob reads the repository directly: %d", direct.Status)
@@ -83,6 +86,7 @@ func TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession(t *testing.T) {
 	})
 
 	t.Run("R-AGENT-011 a turn that navigates and fills ends with two actions, and the next turn carries their results", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.Script(agentstub.Reply{Text: "I opened the form.", Calls: []agentstub.Call{
 			{ID: "n1", Name: "ui_navigate", Arguments: `{"route":"/projects/{projectKey}/repositories/new","params":{"projectKey":"web"}}`},
 			{ID: "f1", Name: "form_fill", Arguments: `{"form":"repository-create","values":{"key":"npm-local","format":"npm"}}`},
@@ -114,6 +118,7 @@ func TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession(t *testing.T) {
 	})
 
 	t.Run("R-AGENT-005 no token value reaches the model", func(t *testing.T) {
+		e := e.at(t)
 		secret := e.st.Token(e.bob, scope.Default())
 		e.stub.Script(
 			agentstub.Reply{Calls: []agentstub.Call{{ID: "t1", Name: "listTokens", Arguments: `{}`}}},
@@ -133,6 +138,7 @@ func TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession(t *testing.T) {
 	})
 
 	t.Run("R-AGENT-007 a marker of a message is in no log line, no table and no metric", func(t *testing.T) {
+		e := e.at(t)
 		marker := "MARKER-" + strings.Repeat("7", 12)
 		e.stub.Script(
 			agentstub.Reply{Calls: []agentstub.Call{{ID: "m1", Name: "ui_state", Arguments: `{"x":"` + marker + `"}`}}},
@@ -166,6 +172,7 @@ func TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession(t *testing.T) {
 	})
 
 	t.Run("R-AGENT-020 a search_docs call gets the hits of the manual's search at the setting's address", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.Script(agentstub.Reply{Text: "no docs"})
 		before := e.stub.Calls()
 		e.want(e.turn(e.bob, ask("how do I install?")).Answer, 200, "")

@@ -221,6 +221,13 @@ ID survives. A function name may carry it in the underscore form, `TestR_API_053
 decision's number (`Q-…`, `Q_…`, `ADR-…`): it names the requirement the test holds, or the behaviour alone when it holds
 none, and a decision is cited in a comment. `go test ./internal/tools/coverage/` fails on a Go test name that breaks it.
 
+A helper that stops a test stops the test it was handed. `testing`'s `FailNow` (behind `Fatal`) ends the goroutine it runs on and
+marks the test it is called on, so a subtest that calls a helper bound to its parent's `t` ends with "subtest may have called
+FailNow on a parent test" and its message stands under the parent. A `testenv.Stack` reports to the test that created it; a
+subtest takes its own view with `st.For(t)`, which shares the installation and reports to `t`
+([stack.go](../../test/integration/testenv/stack.go)), and an area's env that keeps a `t` does the same (`e.at(t)` of the area
+`agent`). A goroutine that is no test's sends its request itself and hands the result back.
+
 A latency target in microseconds is not a per-change assertion on a shared machine: the per-change run asserts the
 allocations, and the median where the race detector is off (`make test` runs with it, so there only the allocations), and the p99 is enforced with `QUADER_PERF_GATE=1` by `make test-performance` (for example
 `TestR_EP_013_CeilingPerformance`, [Q-ARCH-250](../spec/architecture.md#q-arch-250--a-p99-bound-in-microseconds-is-a-nightly-gate-and-the-per-change-test-asserts-allocations-and-the-median)).

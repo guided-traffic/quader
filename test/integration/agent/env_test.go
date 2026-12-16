@@ -4,6 +4,7 @@ package agent
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -49,6 +50,14 @@ func newEnv(t *testing.T, extra ...string) *env {
 	st.Repository(secretRepo, "local", "npm", `{}`)
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "web"})
 	return e
+}
+
+// at is the env as the subtest t sees it: its helpers and its stack report a failure against t and stop t's goroutine, which a
+// FailNow on the parent's t from a subtest would not (it ends the subtest's goroutine and fails the parent instead).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t, c.st = t, e.st.For(t)
+	return &c
 }
 
 func (e *env) do(method, path, token string, body any, hdr ...string) testenv.Answer {
@@ -109,6 +118,28 @@ func (a turnAnswer) all(name string) []string {
 		}
 	}
 	return out
+}
+
+// request is a turn of p's browser session as a request, for a goroutine that must not stop the test: the replica's default
+// endpoint, the session's cookie and CSRF header.
+func (e *env) request(p testenv.Person, body any) *http.Request {
+	e.t.Helper()
+	raw, err := json.Marshal(body)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, e.st.Origin(e.r.Addr("default"))+"/api/v1/agent/turns",
+		bytes.NewReader(raw))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	req.Host = testenv.DefaultHost
+	req.Header.Set("Content-Type", "application/json")
+	hdr := e.st.BrowserSession(p).Headers()
+	for i := 0; i+1 < len(hdr); i += 2 {
+		req.Header.Set(hdr[i], hdr[i+1])
+	}
+	return req
 }
 
 // turn takes a turn in a browser session of p.
