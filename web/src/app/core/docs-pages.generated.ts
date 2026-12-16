@@ -173,6 +173,7 @@ export interface DocPages {
   'formats/helm-charts': 'a-versions-page' | 'configure-the-client' | 'upload-from-the-page';
   'formats/go-modules': 'a-versions-page' | 'configure-the-client' | 'upload-from-the-page';
   'formats/maven':
+    | 'a-file-still-being-scanned'
     | 'a-versions-page'
     | 'configure-the-client'
     | 'create-a-repository'

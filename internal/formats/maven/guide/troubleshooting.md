@@ -21,7 +21,7 @@ Quader answers a refusal on Maven's addresses with one line of text, `<code>: <d
 | 429 | `rate_limited` | Too many requests, or too many rejected credentials from your address | Wait for the period of `Retry-After` |
 | 502 | `upstream_integrity_mismatch` | The upstream sent a file whose SHA-1 is not its `.sha1`'s; nothing was kept | Tell an administrator; do not work around it |
 | 502 | `upstream_error` | The upstream answered with an error or with no Maven document, and nothing is stored | Retry later; tell an administrator when it persists |
-| 503 | `malware_check_pending` | The file waits for its malware scan | Retry in a few seconds |
+| 503 | `malware_check_pending` | The file waits for its malware scan | {{if eq .Client "gradle"}}Gradle{{else}}Maven{{end}} retries it; when the build still fails, run it again |
 | 504 | `upstream_timeout` | The upstream did not answer in time, and nothing is stored | Retry later |
 
 {{if eq .Client "gradle"}}`Could not GET … Received status code 401` with the two properties set names a repository whose `name` is not the properties' prefix.{{else}}`status code: 401` with a `<server>` in place names a server whose `<id>` no repository, mirror or `distributionManagement` entry carries.{{end}} A failed checksum validation means a download's bytes differ from their checksum file: never turn the check off to get past it.
