@@ -5,6 +5,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	dschema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -12,8 +13,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -45,16 +48,22 @@ func (f field) attrType() attr.Type {
 	panic("tfprovider: a secret member has no type of its own")
 }
 
-// objectType is the type of an object of the members; a secret adds its reference and whether a value is stored.
+// objectType is the type of an object of the members; a secret adds its reference and whether a value is stored, a list of named
+// values its plain elements, its references by name and the names of its stored values.
 func objectType(fs []field) types.ObjectType {
 	m := make(map[string]attr.Type, len(fs))
 	for _, f := range fs {
-		if f.kind == kindSecret {
+		switch f.kind {
+		case kindSecret:
 			m[f.name+suffixSecretRef] = types.StringType
 			m[f.name+suffixSet] = types.BoolType
-			continue
+		case kindNamedValues:
+			m[f.name] = types.ListType{ElemType: objectType(f.fields)}
+			m[f.name+suffixSecretRef] = types.MapType{ElemType: types.StringType}
+			m[f.name+suffixSet] = types.SetType{ElemType: types.StringType}
+		default:
+			m[f.name] = f.attrType()
 		}
-		m[f.name] = f.attrType()
 	}
 	return types.ObjectType{AttrTypes: m}
 }
@@ -88,9 +97,46 @@ func resourceAttributes(fs []field, at level) map[string]schema.Attribute {
 			}
 			continue
 		}
+		if f.kind == kindNamedValues {
+			f.namedAttributes(m)
+			continue
+		}
 		m[f.name] = f.resourceAttribute(at)
 	}
 	return m
+}
+
+// plainFields are the members of a list of named values' plain element: the name and the value as a string.
+func (f field) plainFields() []field {
+	plain := append([]field(nil), f.fields...)
+	plain[1].description = "The value, stored and read as it is."
+	return plain
+}
+
+// namedAttributes are the attributes of a list of named values in its object (Q-TFP-44): the plain elements, the references by
+// name and the names of the stored values. The values themselves are the write-only map at the top level.
+func (f field) namedAttributes(m map[string]schema.Attribute) {
+	m[f.name] = field{
+		kind: kindObjects, fields: f.plainFields(), maxItems: f.maxItems,
+		description: "The elements that are not sensitive, in the order a write sends them; a sensitive value is given by name in the " +
+			"write-only map at the top level. " + f.description,
+	}.resourceAttribute(levelNested)
+	m[f.name+suffixSecretRef] = schema.MapAttribute{
+		Optional: true, Computed: true, ElementType: types.StringType,
+		PlanModifiers: []planmodifier.Map{mapplanmodifier.UseNonNullStateForUnknown()},
+		Description: "The sensitive values given as a file under the server's config_as_code.secrets_dir, <domain>/<name>, by name " +
+			"(a reference is no secret).",
+		Validators: []validator.Map{
+			mapvalidator.KeysAre(f.fields[0].stringValidators()...),
+			mapvalidator.ValueStringsAre(stringvalidator.RegexMatches(regexp.MustCompile(f.item.pattern), "a reference <domain>/<name>")),
+		},
+	}
+	// The names whose sealed value is stored, as the read says it: a value removed in the screen plans its write-only value again
+	// (R-TFP-008). The plan of the resource sets it; nothing else does.
+	m[f.name+suffixSet] = schema.SetAttribute{
+		Computed: true, ElementType: types.StringType, PlanModifiers: []planmodifier.Set{setplanmodifier.UseStateForUnknown()},
+		Description: "The names whose sealed value the server holds; a value is never read.",
+	}
 }
 
 func (f field) resourceAttribute(at level) schema.Attribute {
@@ -185,6 +231,19 @@ func dataAttributes(fs []field) map[string]dschema.Attribute {
 		case kindSecret:
 			m[f.name+suffixSecretRef] = dschema.StringAttribute{Computed: true, Description: "The reference of " + f.json + ", if it is one."}
 			m[f.name+suffixSet] = dschema.BoolAttribute{Computed: true, Description: "Whether the server holds a sealed value of " + f.json + "."}
+		case kindNamedValues:
+			m[f.name] = dschema.ListNestedAttribute{
+				Computed: true, Description: "The elements of " + f.json + " whose value is no secret. " + f.description,
+				NestedObject: dschema.NestedAttributeObject{Attributes: dataAttributes(f.plainFields())},
+			}
+			m[f.name+suffixSecretRef] = dschema.MapAttribute{
+				Computed: true, ElementType: types.StringType,
+				Description: "The references of the sensitive elements of " + f.json + ", by name.",
+			}
+			m[f.name+suffixSet] = dschema.SetAttribute{
+				Computed: true, ElementType: types.StringType,
+				Description: "The names of the elements of " + f.json + " whose sealed value the server holds.",
+			}
 		case kindString:
 			m[f.name] = dschema.StringAttribute{Computed: true, Description: f.description}
 		case kindBool:

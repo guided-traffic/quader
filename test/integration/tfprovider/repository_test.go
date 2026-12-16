@@ -27,12 +27,13 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// upstream is a stub npm registry over TLS: it answers the probe -/ping and records the Authorization of every request. No
-// package is served and nothing is stored.
+// upstream is a stub npm registry over TLS: it answers the probe -/ping and records the Authorization and the headers of every
+// request. No package is served and nothing is stored.
 type upstream struct {
 	srv  *httptest.Server
 	mu   sync.Mutex
 	auth []string
+	last http.Header
 }
 
 func newUpstream(t *testing.T) *upstream {
@@ -41,6 +42,7 @@ func newUpstream(t *testing.T) *upstream {
 	u.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u.mu.Lock()
 		u.auth = append(u.auth, r.Header.Get("Authorization"))
+		u.last = r.Header.Clone()
 		u.mu.Unlock()
 		if r.URL.Path != "/-/ping" {
 			http.NotFound(w, r)
@@ -60,6 +62,13 @@ func (u *upstream) lastAuth() string {
 		return ""
 	}
 	return u.auth[len(u.auth)-1]
+}
+
+// lastHeader is the header of the last request, "" for none.
+func (u *upstream) lastHeader(name string) string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.last.Get(name)
 }
 
 // newRemoteEnv is newEnv with an upstream the replica may reach: the stub's certificate trusted, loopback allowed by the egress
@@ -294,7 +303,7 @@ func (c noValue) CheckPlan(_ context.Context, req plancheck.CheckPlanRequest, re
 		return
 	}
 	if strings.Contains(string(b), c.value) {
-		resp.Error = fmt.Errorf("the plan holds the write-only password")
+		resp.Error = fmt.Errorf("the plan holds the write-only value")
 	}
 }
 
@@ -305,25 +314,36 @@ func (c noValue) CheckState(_ context.Context, req statecheck.CheckStateRequest,
 		return
 	}
 	if strings.Contains(string(b), c.value) {
-		resp.Error = fmt.Errorf("the state holds the write-only password")
+		resp.Error = fmt.Errorf("the state holds the write-only value")
 	}
 }
 
-func TestR_TFP_008_ThePasswordIsInNoStateAndNoPlan(t *testing.T) {
+// TestR_TFP_008_TheSecretsAreInNoStateAndNoPlan: a remote with the write-only password and one with a plain and a sensitive header
+// (Q-TFP-44), in one stack. The upstream receives each value, the plan after an apply is empty although the read never shows a value,
+// a password removed in the screen is planned again, a raised version sends the new values, and an import of the headers' remote reads
+// the same state; no plan and no state holds a value.
+func TestR_TFP_008_TheSecretsAreInNoStateAndNoPlan(t *testing.T) {
 	up := newUpstream(t)
 	e := newRemoteEnv(t, up)
-	const project, key = "tfp-secret", "npm-remote"
+	const project, key, headersKey = "tfp-secret", "npm-remote", "npm-headers"
 	const first, rotated = "tfp-first-password-4711", "tfp-rotated-password-0815"
+	const firstHeader, rotatedHeader = "tfp-first-header-4711", "tfp-rotated-header-0815"
 	repo := func(version int) string {
 		return config(e.endpoint(), e.token, fmt.Sprintf(`resource "quader_project" "p" {
   key          = %q
   display_name = "Secrets"
 }
 
-# The password comes as a pipeline gives it: an ephemeral variable, which Terraform keeps out of the plan as the provider keeps
-# the write-only argument out of the plan and the state.
+# The secrets come as a pipeline gives them: ephemeral variables, which Terraform keeps out of the plan as the provider keeps the
+# write-only arguments out of the plan and the state.
 variable "upstream_password" {
   type      = string
+  sensitive = true
+  ephemeral = true
+}
+
+variable "header_secrets" {
+  type      = map(string)
   sensitive = true
   ephemeral = true
 }
@@ -341,16 +361,38 @@ resource "quader_repository" "remote" {
     username  = "ci"
   }
 }
-`, project, key, version, up.srv.URL+"/"))
+
+resource "quader_repository" "headers" {
+  project                   = quader_project.p.key
+  key                       = %q
+  format                    = "npm"
+  class                     = "remote"
+  remote_headers_wo         = var.header_secrets
+  remote_headers_wo_version = %d
+  remote = {
+    url     = %q
+    headers = [{ name = "X-Tenant", value = "acme" }]
+  }
+}
+`, project, key, version, up.srv.URL+"/", headersKey, version, up.srv.URL+"/"))
 	}
-	password := func(v string) tfconfig.Variables {
-		return tfconfig.Variables{"upstream_password": tfconfig.StringVariable(v)}
+	secrets := func(password, header string) tfconfig.Variables {
+		return tfconfig.Variables{
+			"upstream_password": tfconfig.StringVariable(password),
+			"header_secrets":    tfconfig.MapVariable(map[string]tfconfig.Variable{"X-Api-Key": tfconfig.StringVariable(header)}),
+		}
 	}
-	// probe asks the server to test the saved upstream, which sends the stored credentials to the stub.
+	// upstreamTest asks the server to test a saved upstream, which sends its stored credentials and headers to the stub.
+	upstreamTest := func(repo string) error {
+		if a := e.do("POST", "/api/v1/projects/"+project+"/repositories/"+repo+"/upstream-test", nil); a.Status != http.StatusOK {
+			return fmt.Errorf("the upstream test of %s answered %d %s", repo, a.Status, a.Body)
+		}
+		return nil
+	}
 	probe := func(password string) resource.TestCheckFunc {
 		return func(*terraform.State) error {
-			if a := e.do("POST", "/api/v1/projects/"+project+"/repositories/"+key+"/upstream-test", nil); a.Status != http.StatusOK {
-				return fmt.Errorf("the upstream test answered %d %s", a.Status, a.Body)
+			if err := upstreamTest(key); err != nil {
+				return err
 			}
 			if got, want := up.lastAuth(), "Basic "+base64.StdEncoding.EncodeToString([]byte("ci:"+password)); got != want {
 				return fmt.Errorf("the upstream received %q, want the configured password", got)
@@ -358,22 +400,50 @@ resource "quader_repository" "remote" {
 			return nil
 		}
 	}
-	checks := func(password string) resource.ConfigPlanChecks {
-		return resource.ConfigPlanChecks{
-			PreApply:             []plancheck.PlanCheck{noValue{password}},
-			PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan(), noValue{password}},
+	probeHeaders := func(secret string) resource.TestCheckFunc {
+		return func(*terraform.State) error {
+			if err := upstreamTest(headersKey); err != nil {
+				return err
+			}
+			if got, tenant := up.lastHeader("X-Api-Key"), up.lastHeader("X-Tenant"); got != secret || tenant != "acme" {
+				return fmt.Errorf("the upstream received X-Api-Key %q and X-Tenant %q, want the configured values", got, tenant)
+			}
+			return nil
 		}
+	}
+	checks := func(values ...string) resource.ConfigPlanChecks {
+		c := resource.ConfigPlanChecks{PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}
+		for _, v := range values {
+			c.PreApply = append(c.PreApply, noValue{v})
+			c.PostApplyPostRefresh = append(c.PostApplyPostRefresh, noValue{v})
+		}
+		return c
+	}
+	stateChecks := func(values ...string) []statecheck.StateCheck {
+		var out []statecheck.StateCheck
+		for _, v := range values {
+			out = append(out, noValue{v})
+		}
+		return out
 	}
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: providers(),
-		CheckDestroy:             e.reposGone(project, key),
+		CheckDestroy:             e.reposGone(project, key, headersKey),
 		Steps: []resource.TestStep{
 			{
-				Config:            repo(1),
-				ConfigVariables:   password(first),
-				Check:             resource.ComposeAggregateTestCheckFunc(probe(first), resource.TestCheckResourceAttr("quader_repository.remote", "remote.password_set", "true")),
-				ConfigPlanChecks:  checks(first),
-				ConfigStateChecks: []statecheck.StateCheck{noValue{first}},
+				Config:          repo(1),
+				ConfigVariables: secrets(first, firstHeader),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					probe(first), probeHeaders(firstHeader),
+					resource.TestCheckResourceAttr("quader_repository.remote", "remote.password_set", "true"),
+					e.wantRepository(project, headersKey, map[string]string{
+						"/remote/headers/0/name": "X-Tenant", "/remote/headers/1/name": "X-Api-Key", "/remote/headers/1/value": "map[set:true]",
+					}),
+					resource.TestCheckResourceAttr("quader_repository.headers", "remote.headers.0.value", "acme"),
+					resource.TestCheckTypeSetElemAttr("quader_repository.headers", "remote.headers_set.*", "X-Api-Key"),
+				),
+				ConfigPlanChecks:  checks(first, firstHeader),
+				ConfigStateChecks: stateChecks(first, firstHeader),
 			},
 			{
 				// The password removed in the screen: the refresh reads no stored value, the plan sends it again.
@@ -386,21 +456,35 @@ resource "quader_repository" "remote" {
 					}
 				},
 				Config:          repo(1),
-				ConfigVariables: password(first),
+				ConfigVariables: secrets(first, firstHeader),
 				Check:           probe(first),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction("quader_repository.remote", plancheck.ResourceActionUpdate), noValue{first}},
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("quader_repository.remote", plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction("quader_repository.headers", plancheck.ResourceActionNoop),
+						noValue{first},
+					},
 					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
-				ConfigStateChecks: []statecheck.StateCheck{noValue{first}},
+				ConfigStateChecks: stateChecks(first, firstHeader),
 			},
 			{
 				// A rotation is a raised version.
 				Config:            repo(2),
-				ConfigVariables:   password(rotated),
-				Check:             probe(rotated),
-				ConfigPlanChecks:  checks(rotated),
-				ConfigStateChecks: []statecheck.StateCheck{noValue{rotated}},
+				ConfigVariables:   secrets(rotated, rotatedHeader),
+				Check:             resource.ComposeAggregateTestCheckFunc(probe(rotated), probeHeaders(rotatedHeader)),
+				ConfigPlanChecks:  checks(rotated, rotatedHeader),
+				ConfigStateChecks: stateChecks(rotated, rotatedHeader),
+			},
+			{
+				// Import by <project>/<key> reads the plain list and the stored name; the version is the configuration's alone.
+				Config:                  repo(2),
+				ConfigVariables:         secrets(rotated, rotatedHeader),
+				ResourceName:            "quader_repository.headers",
+				ImportState:             true,
+				ImportStateId:           project + "/" + headersKey,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"remote_headers_wo_version"},
 			},
 		},
 	})

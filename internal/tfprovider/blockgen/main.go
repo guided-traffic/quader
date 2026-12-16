@@ -10,7 +10,10 @@
 //   - a string, a boolean, an integer, an array of strings, an object with properties and an array of such objects map to their
 //     attribute; a oneOf with SecretField is a secret (R-TFP-008); an array whose items are a string or an object with a required
 //     name is a list of names;
-//   - an object without properties is free-form and has no attribute: it is listed in the file's header.
+//   - an array of objects of exactly a required name, a value that is a oneOf of a string and SecretField, and a boolean that makes
+//     the value a secret is a list of named values (remote.headers, Q-TFP-44);
+//   - an object without properties is free-form and has no attribute, and so is a list of other objects with a secret: both are
+//     listed in the file's header.
 package main
 
 import (
@@ -131,6 +134,7 @@ type gfield struct {
 	unique                               bool
 	item                                 *gfield
 	itemKey                              string
+	flag                                 string
 	fields                               []gfield
 }
 
@@ -196,8 +200,8 @@ func (g *generator) member(name string, s schema, at string, inList bool) (gfiel
 			}
 			c.required = inList && slices.Contains(required, n)
 			if c.kind == "kindSecret" && inList {
-				// Terraform has no write-only argument inside a list of objects: the list is left to the API and the screens, like a
-				// free-form member (the custom headers of a remote, R-REPO-036).
+				// Terraform has no write-only argument inside a list of objects: a list that is no list of named values is left to
+				// the API and the screens, like a free-form member.
 				g.skipped = append(g.skipped, at)
 				return f, false, nil
 			}
@@ -250,6 +254,9 @@ func (g *generator) array(f gfield, s schema, at string) (gfield, bool, error) {
 		f.item = &gfield{kind: "kindString"}
 		return f, true, f.item.stringRules(items, at+"/0")
 	case "object":
+		if nv, ok, err := g.namedValues(f, items, at); ok || err != nil {
+			return nv, ok, err
+		}
 		el, ok, err := g.member(f.json, items, at, true)
 		if err != nil || !ok {
 			return f, ok, err
@@ -258,6 +265,55 @@ func (g *generator) array(f gfield, s schema, at string) (gfield, bool, error) {
 		return f, true, nil
 	}
 	return f, false, fmt.Errorf("%s: an array of %v has no attribute", at, items["type"])
+}
+
+// namedValues maps an array of objects of exactly a required string name, a value that is a oneOf of a string and SecretField, and
+// a boolean flag: a list of named values (Q-TFP-44). false for any other object.
+func (g *generator) namedValues(f gfield, items schema, at string) (gfield, bool, error) {
+	props := mapOf(items["properties"])
+	required := stringsOf(items["required"])
+	if len(props) != 3 || typeOf(mapOf(props["name"])) != "string" || !slices.Contains(required, "name") {
+		return f, false, nil
+	}
+	var value, flag string
+	for _, n := range sortedKeys(props) {
+		p := mapOf(props[n])
+		switch {
+		case n == "name":
+		case typeOf(p) == "boolean":
+			flag = n
+		case len(listOf(p["oneOf"])) == 2:
+			value = n
+		}
+	}
+	if value == "" || flag == "" {
+		return f, false, nil
+	}
+	alts := listOf(mapOf(props[value])["oneOf"])
+	plain, sealed := mapOf(alts[0]), mapOf(alts[1])
+	if typeOf(plain) != "string" {
+		plain, sealed = sealed, plain
+	}
+	if typeOf(plain) != "string" || refName(sealed) != "SecretField" {
+		return f, false, nil
+	}
+	secret, _, err := g.secret(gfield{}, alts, at+"/*/"+value)
+	if err != nil {
+		return f, false, err
+	}
+	name := gfield{name: "name", json: "name", kind: "kindString", required: true}
+	if err := name.stringRules(mapOf(props["name"]), at+"/*/name"); err != nil {
+		return f, false, err
+	}
+	val := gfield{
+		name: snake(value), json: value, kind: "kindString", required: slices.Contains(required, value),
+		description: oneLine(str(mapOf(props[value])["description"])),
+	}
+	if err := val.stringRules(plain, at+"/*/"+value); err != nil {
+		return f, false, err
+	}
+	f.kind, f.flag, f.item, f.fields = "kindNamedValues", flag, &secret, []gfield{name, val}
+	return f, true, nil
 }
 
 // stringRules copies the constraints of a string schema.
@@ -327,6 +383,9 @@ func (f gfield) literal(depth int) string {
 	}
 	if f.itemKey != "" {
 		line("itemKey", fmt.Sprintf("%q", f.itemKey))
+	}
+	if f.flag != "" {
+		line("flag", fmt.Sprintf("%q", f.flag))
 	}
 	if f.item != nil {
 		line("item", "&field"+f.item.literal(depth+1))

@@ -314,8 +314,12 @@ Priority: **P1** · Covers: quader-only
 
 Built (TFP-4, 2026-12-10): [repository_secret.go](../../internal/tfprovider/repository_secret.go) and `ModifyPlan` of
 [repository.go](../../internal/tfprovider/repository.go); unit `TestR_TFP_008_TheWriteOnlyPasswordIsSentOnlyWhenItMust`, area
-`tfprovider` `TestR_TFP_008_ThePasswordIsInNoStateAndNoPlan` (the upstream receives it, a removal in the screen plans it again, a
-raised version rotates it).
+`tfprovider` `TestR_TFP_008_TheSecretsAreInNoStateAndNoPlan` (the upstream receives it, a removal in the screen plans it again, a
+raised version rotates it). Built (LO-93, 2026-12-16): the headers of a remote, [fields_named.go](../../internal/tfprovider/fields_named.go)
+and `namedToSend` of repository_secret.go; unit `TestR_TFP_008_TheSensitiveHeadersAreAWriteOnlyMap`,
+`TestR_TFP_008_AReadSplitsTheHeaders`, `TestR_TFP_008_TheSensitiveHeadersAreSentOnlyWhenTheyMust`,
+`TestR_TFP_008_TheStoredHeaderNamesArePlanned`; the same area test (the upstream receives both headers, no drift, a rotation, an
+import).
 
 A secret the configuration gives is a write-only argument
 ([Q-TFP-7](#q-tfp-7--a-secret-is-a-write-only-argument-with-a-version-trigger)), never in the plan and never in the state
@@ -325,6 +329,20 @@ A secret the configuration gives is a write-only argument
 - `remote_password_wo` with `remote_password_wo_version`, at the resource's top level
   ([Q-TFP-21](#q-tfp-21--a-write-only-argument-sits-at-the-resources-top-level)); `remote.password_secret_ref` is a normal attribute
   (a reference is no secret, R-REPO-033). Both set is refused at plan.
+- A remote's custom headers (R-REPO-036,
+  [Q-TFP-44](#q-tfp-44--a-remotes-headers-are-a-plain-list-and-a-write-only-map-of-the-sensitive-values)):
+
+  | Attribute | Holds |
+  |---|---|
+  | `remote.headers` | the plain headers, a list of `name` and `value`, in the order sent |
+  | `remote_headers_wo`, `remote_headers_wo_version` | the sensitive values by name, write-only, at the top level |
+  | `remote.headers_secret_ref` | sensitive values given as a reference, by name |
+  | `remote.headers_set` | the names whose sealed value is stored, as the read shows them; planned as the names of `remote_headers_wo` |
+
+  A name in the map and in the list or the references is refused at plan. Any write of the list sends it whole, plain first, and a
+  stored value it keeps as `{"set": true}` (Q-REPO-584). A sensitive value is sent on create, when the version changes, when what
+  receives it changes and for a name the server holds no value of. A name the map drops is removed; without the map, the stored
+  values stay.
 - The value is sent on create, when `remote_password_wo_version` changes, when what receives it changes (`remote.url`,
   `remote.extra_hosts`, `remote.forward_auth_on_redirect`, `ansible.auth_url`: the server refuses to keep a stored value then,
   `422 secret_value_required`, Q-REPO-503) and when the read shows no stored value; otherwise nothing of it is sent, and the merge
@@ -556,7 +574,7 @@ Acceptance criteria:
 |---|---|---|---|
 | Unit (`internal/tfprovider/...`) | the mapping of every attribute both ways with one row per format block; import IDs; the write-only rules; the ETag in private state; the version warning; the token's sources and scheme; the retry and epoch rules against `httptest`; the validators against the OpenAPI document; a condition and a preset in the server's form, against its own code | in-memory structs | 1 to 2; 0.5 measured for the package |
 | Unit (`internal/api/v1`, `internal/authz`) | the gate admits a provisioning token only on declared operations; the declaration test refuses `x-quader-ci: provisioning` on an operation of Q-AUTHZ-446's list; the bundle's capabilities | tables | under 1 |
-| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members; a project policy; a project CI mapping from a pick with the issuer's data source; a provisioning token through the issuer double `test/oidcstub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 30 measured for the eight tests of TFP-3 to TFP-5 (7 the two of TFP-5), plus about 2 for the pinned Terraform's download (38 MB) |
+| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password and headers; members; a project policy; a project CI mapping from a pick with the issuer's data source; a provisioning token through the issuer double `test/oidcstub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 30 measured for the eight tests of TFP-3 to TFP-5 (7 the two of TFP-5), plus about 2 for the pinned Terraform's download (38 MB) |
 | Integration, area `tfprovider`, the module | `TestR_TFP_011_TheModuleCreatesAProjectWithItsRepositories`: the module from its path with `formats = ["npm"]` and a publisher, through the pinned CLI with the provider in process (reattached), then a second plan with `-detailed-exitcode` and the destroy | bytes: one project, two members, three repositories, one mapping; the remote fetches nothing | 4.4 measured; the area 36 measured with it |
 | Unit (`internal/ci`) | `TestR_TFP_012_TheProvisioningSnippetOfEachKind`: the three kinds parse as YAML, name the first audience, the environment, the scope and ttl, the exports, the backend, init, plan, apply and the revocation in that order; the three refusals | strings | under 0.1 |
 | Component (`web`) | the job beside a choice on the provisioning page, read on opening, its failure and Retry | the fakes | under 0.1 |
@@ -564,7 +582,7 @@ Acceptance criteria:
 | Unit (`internal/formats/terraform`) | R-TFP-002: the release script with a stand-in executable for two platforms; the publish script against a TLS stand-in of GitHub's ID-token endpoint and of the installation, whose upload the format's own handler answers: `201`, Quader's sums equal the release's, the same files again `200`, the token revoked; without the variables no request | bytes: a stand-in of 28 bytes, zips of a few hundred | under 1; 0.6 and 0.2 measured |
 | Unit (`internal/tools/tfdocs`) | R-TFP-002: the documentation's schema in Terraform's JSON form; `make generate-check` compares the generated pages | in-memory schema | 0.01 measured; the generate about 1 |
 | Nightly (`make test-tfprovider-tofu` in the latency job) | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60; 29 measured for the eight tests |
-| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through the issuer double `test/oidcstub` (`testenv.Pipeline`); drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 29 measured for the six tests of TFP-3 and TFP-4 (13 the two repository tests), 2.7 for the provisioning token's, plus about 2 for the pinned Terraform's download (38 MB) |
+| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password and headers; members and policies; a CI mapping; a provisioning token through the issuer double `test/oidcstub` (`testenv.Pipeline`); drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 29 measured for the six tests of TFP-3 and TFP-4 (13 the two repository tests), 2.7 for the provisioning token's, plus about 2 for the pinned Terraform's download (38 MB) |
 | Integration, area `projects` | R-TFP-013: the marking write and the screen's write that keeps it; who marks, the five kinds, the end with the choice ([managed_test.go](../../test/integration/projects/managed_test.go)) | ID tokens of `test/oidcstub`; no artifact | 6.8 measured for the two tests, about 5 of them the stack's start |
 | Web unit (`web/src/app`) | the restricting acts, the confirmation's sentence and the notice ([managed-by.spec.ts](../../web/src/app/shared/managed-by.spec.ts)); a marked member's notice, its role lowered and its removal ([project-members.spec.ts](../../web/src/app/features/projects/project-members.spec.ts)) | fixtures | under 0.2 measured |
 | Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor ([provisioning_test.go](../../test/integration/ci/provisioning_test.go)) | ID tokens of the issuer double `test/oidcstub` (`test/cistub` serves the providers' REST APIs and mints no ID token) | about 7, measured |
@@ -1152,6 +1170,25 @@ left open whether it should default to `true`.
 
 **Applied in the spec:** R-TFP-009, R-TFP-011.
 
+### Q-TFP-44 · A remote's headers are a plain list and a write-only map of the sensitive values
+
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner objects.
+
+Context: `remote.headers` is a list whose elements are plain or sensitive (R-REPO-036). A sensitive value is a `SecretField`, and the
+framework has no write-only attribute inside a list or a computed object (Q-TFP-21), so the generator left the list out.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The plain list `remote.headers` of `name` and `value`; the sensitive values a write-only map `remote_headers_wo` by name with `remote_headers_wo_version`; `remote.headers_secret_ref` and `remote.headers_set` by name (chosen) | the password's pattern with a name as key | no value in plan or state; a plain header is drift like any member; the server keeps a value by its header's name (Q-REPO-584), the map's key | the sensitive headers are written apart from the plain ones |
+| (b) One list with `sensitive` and the value in it, marked `sensitive` | | one list as the API has it | the value stands in the state (Q-TFP-7) |
+| (c) One write-only list of every header | | | a plain header removed in the screen is no drift; nothing is read back |
+| (d) Headers stay with the API and the screen | | | a remote that needs one cannot be provisioned in code |
+
+**Choice:** (a). **Rationale:** the map's key is what the server stores a value by, so a reordered or extended list never moves a
+value, and every rule of the password (sent when it must, a removal in the screen planned again) holds per name.
+
+**Applied in the spec:** R-TFP-008.
+
 
 ## What this does not cover
 
@@ -1212,12 +1249,12 @@ the change is the provider's own and was applied. Nothing is lost: the next plan
 every update over an unreliable connection; a create is safe through its `Idempotency-Key`, a member's `PUT` by being idempotent, a
 delete through its `404`.
 
-### H-3021 · A stored password replaced outside Terraform is no drift
+### H-3021 · A stored password or sensitive header replaced outside Terraform is no drift
 
-Component: the write-only password of R-TFP-008. Subject: a remote repository's password replaced in the screen or through the API by
-another value. The read says only that a value is stored, so the plan shows nothing and the remote fetches with the replacement until
-the code's version is raised. A removed password, a changed URL and a changed host are drift and are corrected. Live wherever the
-provider manages a remote with `remote_password_wo`; what makes it real is a holder of `repositories:write-config` or the project's
+Component: the write-only password and sensitive headers of R-TFP-008. Subject: a remote repository's password or a sensitive header's
+value replaced in the screen or through the API by another value. The read says only that a value is stored, so the plan shows nothing
+and the remote fetches with the replacement until the code's version is raised. A removed value, a changed URL and a changed host are
+drift and are corrected. Live wherever the provider manages a remote with `remote_password_wo` or `remote_headers_wo`; what makes it real is a holder of `repositories:write-config` or the project's
 Owner who points the remote at an account of their choosing. What shows it: the audit event `repository.updated` of the change.
 
 ### H-3022 · A nullable member cannot be cleared from the code

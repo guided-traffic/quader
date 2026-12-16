@@ -55,12 +55,15 @@ func valuesOf(fs []field, doc map[string]any, prior map[string]attr.Value, at st
 	out := make(map[string]attr.Value, len(fs))
 	for _, f := range fs {
 		raw, present := doc[f.json]
-		if f.kind == kindSecret {
+		switch f.kind {
+		case kindSecret:
 			ref, set := secretValues(raw)
 			out[f.name+suffixSecretRef], out[f.name+suffixSet] = ref, set
-			continue
+		case kindNamedValues:
+			out[f.name], out[f.name+suffixSecretRef], out[f.name+suffixSet] = namedValues(f, raw)
+		default:
+			out[f.name] = valueOf(f, raw, present, prior[f.name], at+"/"+f.json)
 		}
-		out[f.name] = valueOf(f, raw, present, prior[f.name], at+"/"+f.json)
 	}
 	return out
 }
@@ -257,6 +260,12 @@ func documentOf(fs []field, vals map[string]attr.Value) map[string]any {
 			}
 			continue
 		}
+		if f.kind == kindNamedValues {
+			if j, ok := namedDocument(f, vals, nil); ok {
+				out[f.json] = j
+			}
+			continue
+		}
 		if j, ok := jsonOf(f, vals[f.name]); ok {
 			out[f.json] = j
 		}
@@ -309,6 +318,13 @@ func patchOf(fs []field, state, plan map[string]attr.Value) map[string]any {
 			}
 			continue
 		}
+		if f.kind == kindNamedValues {
+			pj, ok := namedDocument(f, plan, nil)
+			if sj, _ := namedDocument(f, state, nil); ok && !reflect.DeepEqual(pj, sj) {
+				out[f.json] = pj
+			}
+			continue
+		}
 		p, s := plan[f.name], state[f.name]
 		pj, ok := jsonOf(f, p)
 		if !ok {
@@ -342,6 +358,13 @@ func pathOf(fs []field, pointer string) (path.Path, bool) {
 		}
 		if f.kind == kindSecret {
 			return path.Root(secretMember{parents: names, f: f}.woName()), true
+		}
+		if f.kind == kindNamedValues {
+			// The element's index is its place in the list the write sent, plain and sensitive together: the list names it.
+			if i == 0 {
+				return path.Root(f.name), true
+			}
+			return p.AtName(f.name), true
 		}
 		if i == 0 {
 			p = path.Root(f.name)

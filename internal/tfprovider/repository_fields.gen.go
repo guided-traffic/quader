@@ -2,8 +2,6 @@
 
 package tfprovider
 
-// Members without an attribute (free-form, or a list of objects with a secret): /remote/headers.
-
 // The constraints of Repository.key and Repository.class.
 const (
 	repositoryKeyPattern = "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
@@ -788,6 +786,38 @@ func repositoryFields() []field {
 					kind:        kindBool,
 					description: "Also send the credentials to the other origins of a redirect chain (R-REPO-039). The first request to a host that is neither the upstream nor an `extraHosts` entry with `sendCredentials` never carries them.",
 					def:         "false",
+				},
+				{
+					name:        "headers",
+					json:        "headers",
+					kind:        kindNamedValues,
+					description: "Custom request headers (R-REPO-036), sent where the credentials go: the upstream's origin and the `sendCredentials` hosts, other origins of a redirect only with `forwardAuthOnRedirect`. A name is an RFC 9110 token, at most once per list; `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade`, `TE`, `Trailer`, `Keep-Alive`, `Proxy-Authorization`, `Proxy-Connection` and `Cookie` are refused, `Authorization` is accepted with `authMode: none` only and then sensitive; each a `422 invalid_header`. A value holds no CR, LF or NUL and is at most 8 KiB. A sensitive value is a secret field: sent as `{\"value\": …}` or `{\"secretRef\": …}`, read as `{\"set\": true}` or the reference; `{\"set\": true}` keeps the stored value of the header of the same name (Q-REPO-584).",
+					maxItems:    32,
+					flag:        "sensitive",
+					item: &field{
+						kind:      kindSecret,
+						pattern:   "^[^/]{1,253}/[A-Za-z0-9][A-Za-z0-9._-]{0,254}$",
+						maxLength: 8192,
+					},
+					fields: []field{
+						{
+							name:      "name",
+							json:      "name",
+							kind:      kindString,
+							required:  true,
+							pattern:   "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$",
+							minLength: 1,
+							maxLength: 256,
+						},
+						{
+							name:        "value",
+							json:        "value",
+							kind:        kindString,
+							description: "The value, a string; a secret field when `sensitive`.",
+							required:    true,
+							maxLength:   8192,
+						},
+					},
 				},
 				{
 					name: "integrity",

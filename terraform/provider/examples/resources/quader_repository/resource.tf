@@ -47,3 +47,23 @@ resource "quader_repository" "npm_partner" {
     username  = "quader"
   }
 }
+
+# A remote that sends custom headers: the plain ones in the block, the sensitive values write-only by name.
+variable "partner_header_secrets" {
+  type      = map(string)
+  sensitive = true
+  ephemeral = true
+}
+
+resource "quader_repository" "npm_partner_headers" {
+  project                   = quader_project.web.key
+  key                       = "npm-partner-headers"
+  format                    = "npm"
+  class                     = "remote"
+  remote_headers_wo         = var.partner_header_secrets # for example { "X-Api-Key" = "..." }
+  remote_headers_wo_version = 1                          # raise it to send new values
+  remote = {
+    url     = "https://npm.partner.example.com/" # example
+    headers = [{ name = "X-Tenant", value = "web" }]
+  }
+}

@@ -251,6 +251,9 @@ Read-Only:
 - `download_on_probe` (Boolean) A request that names exactly one version or file without fetching its content (the manifest of an OCI tag, an npm version document, a HEAD of a file) starts the download of that version's content in the background, charged to the caller's upstream budget (R-REPO-065, usage-and-limits.md R-LIM-037). `false` for an upstream that counts every request it answers. No effect while `cache.storeArtifacts` is `false`, which stores nothing to download (Q-REPO-596).
 - `extra_hosts` (Attributes List) Further hosts that upstream metadata or redirects may point to (R-REPO-043). The format proposes entries for its well-known upstream only. (see [below for nested schema](#nestedatt--repository--remote--extra_hosts))
 - `forward_auth_on_redirect` (Boolean) Also send the credentials to the other origins of a redirect chain (R-REPO-039). The first request to a host that is neither the upstream nor an `extraHosts` entry with `sendCredentials` never carries them.
+- `headers` (Attributes List) The elements of headers whose value is no secret. Custom request headers (R-REPO-036), sent where the credentials go: the upstream's origin and the `sendCredentials` hosts, other origins of a redirect only with `forwardAuthOnRedirect`. A name is an RFC 9110 token, at most once per list; `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Upgrade`, `TE`, `Trailer`, `Keep-Alive`, `Proxy-Authorization`, `Proxy-Connection` and `Cookie` are refused, `Authorization` is accepted with `authMode: none` only and then sensitive; each a `422 invalid_header`. A value holds no CR, LF or NUL and is at most 8 KiB. A sensitive value is a secret field: sent as `{"value": …}` or `{"secretRef": …}`, read as `{"set": true}` or the reference; `{"set": true}` keeps the stored value of the header of the same name (Q-REPO-584). (see [below for nested schema](#nestedatt--repository--remote--headers))
+- `headers_secret_ref` (Map of String) The references of the sensitive elements of headers, by name.
+- `headers_set` (Set of String) The names of the elements of headers whose sealed value the server holds.
 - `integrity` (Attributes) (see [below for nested schema](#nestedatt--repository--remote--integrity))
 - `limits` (Attributes) (see [below for nested schema](#nestedatt--repository--remote--limits))
 - `mirror` (Attributes) The settings of the mirror mode (`remote.mirror`, R-REPO-050). Every member is returned, with its default where a request omitted it; they take effect in `mode: mirror` only. An Owner without `repositories:write-config` keeps them as stored and may change `paused` only (Q-REPO-142, `422 mirror_restricted`). (see [below for nested schema](#nestedatt--repository--remote--mirror))
@@ -306,6 +309,15 @@ Read-Only:
 
 - `pattern` (String) A host name pattern in lower case with the wildcards `*` and `?`, for example `*.nuget.org`. No port, no path.
 - `send_credentials` (Boolean) Send the upstream credentials to hosts that match (R-REPO-033).
+
+
+<a id="nestedatt--repository--remote--headers"></a>
+### Nested Schema for `repository.remote.headers`
+
+Read-Only:
+
+- `name` (String)
+- `value` (String) The value, stored and read as it is.
 
 
 <a id="nestedatt--repository--remote--integrity"></a>

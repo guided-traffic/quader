@@ -17,6 +17,10 @@ const (
 	kindObject                       // an object with properties: a nested attribute
 	kindObjects                      // an array of objects: a list of nested attributes
 	kindSecret                       // a SecretField (R-REPO-033): a write-only value, a reference, and whether a value is stored
+	// kindNamedValues is an array of objects of a name, a value and a flag that makes the value a SecretField (remote.headers,
+	// R-REPO-036): the plain elements as a list of name and value, the secret ones as a write-only map by name, their references
+	// as a map and the names of the stored values as a set (Q-TFP-44).
+	kindNamedValues
 )
 
 // blockKind marks a top-level member that applies to one class or one format only, refused at plan on another (R-TFP-004).
@@ -52,9 +56,12 @@ type field struct {
 	minItems, maxItems   int // 0 is no bound
 	unique               bool
 
-	item    *field  // kindStrings: the constraints of one item
+	// item is, of kindStrings, the constraints of one item; of kindNamedValues, the kindSecret that bounds a secret value and its
+	// reference.
+	item    *field
 	itemKey string  // kindStrings: an item a read gives as an object is that object's member itemKey (a Bastion's name)
-	fields  []field // kindObject and kindObjects: the members
+	flag    string  // kindNamedValues: the boolean member of an element that makes its value a secret
+	fields  []field // kindObject and kindObjects: the members; kindNamedValues: the name and the plain value
 }
 
 // bound is a pointer to an integer bound of the generated table.
@@ -62,7 +69,8 @@ func bound(v int64) *int64 { return &v }
 
 // The attribute names a secret member adds to its object, and the write-only arguments it adds at the resource's top level
 // (R-TFP-008, Q-TFP-21): remote.password becomes remote.password_secret_ref, remote.password_set, remote_password_wo and
-// remote_password_wo_version.
+// remote_password_wo_version; the list of named values remote.headers becomes remote.headers (the plain ones),
+// remote.headers_secret_ref, remote.headers_set, remote_headers_wo and remote_headers_wo_version (Q-TFP-44).
 const (
 	suffixSecretRef = "_secret_ref"
 	suffixSet       = "_set"
@@ -105,15 +113,15 @@ func (s secretMember) pointer(fs []field) string {
 	return p + "/" + s.f.json
 }
 
-// secretsOf lists the secret members of the table, in the table's order. A secret inside a list of objects has no top-level
-// argument; the generator refuses one.
+// secretsOf lists the secret members of the table, a list of named values among them, in the table's order. A secret inside a list
+// of objects has no top-level argument; the generator writes none.
 func secretsOf(fs []field) []secretMember {
 	var out []secretMember
 	var walk func(fs []field, parents []string)
 	walk = func(fs []field, parents []string) {
 		for _, f := range fs {
 			switch f.kind {
-			case kindSecret:
+			case kindSecret, kindNamedValues:
 				out = append(out, secretMember{parents: append([]string(nil), parents...), f: f})
 			case kindObject:
 				walk(f.fields, append(parents, f.name))

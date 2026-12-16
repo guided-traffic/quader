@@ -73,6 +73,8 @@ func blockRows() map[string]string {
 		"remote": `{"url": "https://registry.npmjs.org/", "extraHosts": [{"pattern": "*.npmjs.org", "sendCredentials": true}],
 			"authMode": "basic", "username": "ci", "password": {"secretRef": {"file": "registry.npmjs.org/token"}}, "clientCertificate": "partner",
 			"forwardAuthOnRedirect": true, "outboundProxy": {"mode": "named", "name": "corp"}, "connectTimeoutMs": 5000, "readTimeoutMs": 20000,
+			"headers": [{"name": "X-Tenant", "value": "acme"}, {"name": "X-Api-Key", "sensitive": true, "value": {"set": true}},
+				{"name": "X-Partner", "sensitive": true, "value": {"secretRef": {"file": "registry.npmjs.org/partner"}}}],
 			"sourceNetwork": "10.0.0.0/24", "privateAddresses": true, "cacheFillAction": "deploy",
 			"cache": {"storeArtifacts": true, "metadataTtlSeconds": 600, "metadataRefreshTimeoutSeconds": 30, "notFoundTtlSeconds": 60,
 				"maxStaleSeconds": 3600, "unusedRetentionHours": 720},
@@ -321,6 +323,26 @@ func TestR_TFP_007_ABlockOfAnotherClassOrFormatIsRefusedAtPlan(t *testing.T) {
 			[]string{"remote_password_wo"},
 		},
 		{
+			"a header on a local repository", types.StringValue("local"), types.StringValue("npm"),
+			map[string]attr.Value{"remote_headers_wo": types.MapValueMust(types.StringType, map[string]attr.Value{"X-Api-Key": types.StringValue("s3cret")})},
+			[]string{"remote_headers_wo"},
+		},
+		{
+			"a header as a value and a reference, and as a value and a plain header", types.StringValue("remote"), types.StringValue("npm"),
+			map[string]attr.Value{
+				"remote_headers_wo": types.MapValueMust(types.StringType, map[string]attr.Value{
+					"X-Api-Key": types.StringValue("s3cret"), "X-Tenant": types.StringValue("s3cret"), "X-Other": types.StringValue("s3cret"),
+				}),
+				"remote": withAttr(withAttr(set("remote"), "headers_secret_ref", types.MapValueMust(types.StringType, map[string]attr.Value{
+					"x-api-key": types.StringValue("partner.example/key"),
+				})), "headers", types.ListValueMust(ot("remote").AttrTypes["headers"].(types.ListType).ElemType, []attr.Value{
+					types.ObjectValueMust(ot("remote").AttrTypes["headers"].(types.ListType).ElemType.(types.ObjectType).AttrTypes,
+						map[string]attr.Value{"name": types.StringValue("x-tenant"), "value": types.StringValue("acme")}),
+				})),
+			},
+			[]string{`remote_headers_wo["X-Api-Key"]`, `remote_headers_wo["X-Tenant"]`},
+		},
+		{
 			"a class not known at plan", types.StringUnknown(), types.StringValue("npm"),
 			map[string]attr.Value{"remote": set("remote")},
 			nil,
@@ -362,6 +384,10 @@ func nullValue(t attr.Type) attr.Value {
 		return types.ObjectNull(x.AttrTypes)
 	case types.ListType:
 		return types.ListNull(x.ElemType)
+	case types.MapType:
+		return types.MapNull(x.ElemType)
+	case types.SetType:
+		return types.SetNull(x.ElemType)
 	}
 	return priorOr(nil, t)
 }
@@ -516,9 +542,11 @@ func TestR_TFP_007_ADestroyWaitsForItsJob(t *testing.T) {
 func TestR_TFP_007_AProblemsPointerNamesTheAttribute(t *testing.T) {
 	fs := repositoryFields()
 	body := []byte(`{"code": "validation_failed", "errors": [{"pointer": "/remote/extraHosts/1/pattern"}, {"pointer": "/remote/password"},
+		{"pointer": "/remote/headers/1/value"},
 		{"pointer": "/key"}, {"pointer": "/npm/audit/providerURL"}, {"pointer": "/nothing"}]}`)
 	got := problemFields(body, fs, ownFields())
 	for ptr, want := range map[string]path.Path{
+		"/remote/headers/1/value":      path.Root("remote").AtName("headers"),
 		"/remote/extraHosts/1/pattern": path.Root("remote").AtName("extra_hosts").AtListIndex(1).AtName("pattern"),
 		"/remote/password":             path.Root("remote_password_wo"),
 		"/key":                         path.Root("key"),
@@ -530,5 +558,233 @@ func TestR_TFP_007_AProblemsPointerNamesTheAttribute(t *testing.T) {
 	}
 	if _, ok := got["/nothing"]; ok {
 		t.Error("an unknown pointer names an attribute")
+	}
+}
+
+// TestR_TFP_008_TheSensitiveHeadersAreAWriteOnlyMap: a remote's headers are the plain list of name and value in the block, the
+// references by name and the names of the stored values beside it, and the sensitive values a write-only map at the top level that
+// is never computed (Q-TFP-44).
+func TestR_TFP_008_TheSensitiveHeadersAreAWriteOnlyMap(t *testing.T) {
+	ctx := context.Background()
+	s := repositorySchema(repositoryFields())
+	for at, want := range map[string]string{
+		"remote_headers_wo":          "map write-only sensitive optional",
+		"remote_headers_wo_version":  "int optional",
+		"remote.headers":             "list optional computed",
+		"remote.headers_secret_ref":  "map optional computed",
+		"remote.headers_set":         "set computed",
+		"remote.headers.name":        "string required",
+		"remote.headers.value":       "string required",
+		"remote.password_secret_ref": "string optional computed",
+	} {
+		p := path.Empty()
+		for i, n := range strings.Split(at, ".") {
+			if i == 0 {
+				p = path.Root(n)
+				continue
+			}
+			if strings.HasPrefix(at, "remote.headers.") && i == 2 {
+				p = p.AtListIndex(0)
+			}
+			p = p.AtName(n)
+		}
+		a, d := s.AttributeAtPath(ctx, p)
+		if d.HasError() {
+			t.Errorf("%s: %v", at, d)
+			continue
+		}
+		var got []string
+		switch ty := a.GetType().(type) {
+		case types.MapType:
+			got = append(got, "map")
+		case types.SetType:
+			got = append(got, "set")
+		case types.ListType:
+			got = append(got, "list")
+		default:
+			if ty.Equal(types.Int64Type) {
+				got = append(got, "int")
+			} else {
+				got = append(got, "string")
+			}
+		}
+		for _, f := range []struct {
+			on   bool
+			name string
+		}{{a.IsWriteOnly(), "write-only"}, {a.IsSensitive(), "sensitive"}, {a.IsRequired(), "required"}, {a.IsOptional(), "optional"}, {a.IsComputed(), "computed"}} {
+			if f.on {
+				got = append(got, f.name)
+			}
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s is %q, want %q", at, strings.Join(got, " "), want)
+		}
+	}
+}
+
+// TestR_TFP_008_AReadSplitsTheHeaders: a read's headers map to the plain list in the server's order, the references by name and the
+// names of the sealed values; a read without headers is three empty collections, and a write sends them back in that form.
+func TestR_TFP_008_AReadSplitsTheHeaders(t *testing.T) {
+	fs := repositoryFields()
+	read := objectAttrs(valuesOf(fs, decodeDoc(t, `{"remote": {"headers": [{"name": "X-Api-Key", "sensitive": true, "value": {"set": true}},
+		{"name": "X-Tenant", "value": "acme", "sensitive": false}, {"name": "X-Partner", "sensitive": true,
+		"value": {"secretRef": {"file": "partner.example/token"}}}, {"name": "X-Zone", "value": "eu"}]}}`), nil, "")["remote"])
+	for _, c := range []struct{ what, got, want string }{
+		{"the plain list", read["headers"].String(), `[{"name":"X-Tenant","value":"acme"},{"name":"X-Zone","value":"eu"}]`},
+		{"the references", read["headers_secret_ref"].String(), `{"X-Partner":"partner.example/token"}`},
+		{"the sealed values", read["headers_set"].String(), `["X-Api-Key"]`},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: %s, want %s", c.what, c.got, c.want)
+		}
+	}
+	empty := objectAttrs(valuesOf(fs, decodeDoc(t, `{"remote": {"url": "https://registry.example.com/"}}`), nil, "")["remote"])
+	if got := fmt.Sprint(empty["headers"], empty["headers_secret_ref"], empty["headers_set"]); got != "[] {} []" {
+		t.Errorf("a read without headers is %s, want three empty collections", got)
+	}
+	if got := canonical(t, at(documentOf(fs, map[string]attr.Value{"remote": types.ObjectValueMust(objectType(remoteFields(fs)).AttrTypes, read)}), "/remote/headers")); got != `[{"name":"X-Tenant","value":"acme"},{"name":"X-Zone","value":"eu"},`+
+		`{"name":"X-Api-Key","sensitive":true,"value":{"set":true}},{"name":"X-Partner","sensitive":true,"value":{"secretRef":{"file":"partner.example/token"}}}]` {
+		t.Errorf("the write's list is %s", got)
+	}
+}
+
+// remoteFields are the members of the remote block.
+func remoteFields(fs []field) []field {
+	return fs[slices.IndexFunc(fs, func(f field) bool { return f.name == "remote" })].fields
+}
+
+// TestR_TFP_008_TheSensitiveHeadersAreSentOnlyWhenTheyMust: a sensitive header's value goes on create, when the version changes, when
+// what receives it changes and when the server holds none of that name; a header the map drops is removed; any other write of the list
+// keeps the stored values with {"set": true}, also when the configuration gives no map (Q-TFP-44, Q-REPO-584).
+func TestR_TFP_008_TheSensitiveHeadersAreSentOnlyWhenTheyMust(t *testing.T) {
+	fs := repositoryFields()
+	r := &repositoryResource{fields: fs}
+	headers := secretsOf(fs)[slices.IndexFunc(secretsOf(fs), func(s secretMember) bool { return s.f.kind == kindNamedValues })]
+	stored := `{"remote": {"url": "https://registry.example.com/", "authMode": "none", "headers": [{"name": "X-Tenant", "value": "acme"},
+		{"name": "X-Api-Key", "sensitive": true, "value": {"set": true}}]}}`
+	state := valuesOf(fs, decodeDoc(t, stored), nil, "")
+	state["remote_headers_wo_version"] = types.Int64Value(1)
+	key := "key-of-the-test-" + "0815"
+	wo := func(kv ...string) map[string]attr.Value {
+		m := map[string]attr.Value{}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = types.StringValue(kv[i+1])
+		}
+		return map[string]attr.Value{"remote_headers_wo": types.MapValueMust(types.StringType, m)}
+	}
+	given := wo("X-Api-Key", key)
+	// plan is the stored document edited, with the version and the plan's names of the stored values as ModifyPlan sets them.
+	plan := func(cfg map[string]attr.Value, version int64, state map[string]attr.Value, edit func(remote map[string]any)) map[string]attr.Value {
+		doc := decodeDoc(t, stored)
+		edit(doc["remote"].(map[string]any))
+		vals := valuesOf(fs, doc, state, "")
+		vals["remote_headers_wo_version"] = types.Int64Value(version)
+		vals["remote"] = withAttr(vals["remote"], "headers_set", plannedSealed(headers, cfg, vals, state))
+		return vals
+	}
+	same := func(map[string]any) {}
+	removedInScreen := valuesWith(state, valuesOf(fs, decodeDoc(t, strings.Replace(stored, `,
+		{"name": "X-Api-Key", "sensitive": true, "value": {"set": true}}`, "", 1)), nil, ""))
+	plainTenant := `{"name":"X-Tenant","value":"acme"}`
+	for _, c := range []struct {
+		what  string
+		cfg   map[string]attr.Value
+		plan  map[string]attr.Value
+		state map[string]attr.Value
+		want  string // the body; "" for no request
+	}{
+		{"nothing changed", given, plan(given, 1, state, same), state, ""},
+		{"nothing changed and no map", map[string]attr.Value{}, plan(map[string]attr.Value{}, 1, state, same), state, ""},
+		{
+			"the version raised", given, plan(given, 2, state, same), state,
+			`{"remote":{"headers":[` + plainTenant + `,{"name":"X-Api-Key","sensitive":true,"value":{"value":"` + key + `"}}]}}`,
+		},
+		{
+			"the upstream URL changed", given, plan(given, 1, state, func(r map[string]any) { r["url"] = "https://mirror.example.com/" }), state,
+			`{"remote":{"headers":[` + plainTenant + `,{"name":"X-Api-Key","sensitive":true,"value":{"value":"` + key + `"}}],"url":"https://mirror.example.com/"}}`,
+		},
+		{
+			"removed in the screen", given, plan(given, 1, removedInScreen, same), removedInScreen,
+			`{"remote":{"headers":[` + plainTenant + `,{"name":"X-Api-Key","sensitive":true,"value":{"value":"` + key + `"}}]}}`,
+		},
+		{
+			"a sensitive header added", wo("X-Api-Key", key, "X-Region-Key", "eu-"+key), plan(wo("X-Api-Key", key, "X-Region-Key", "eu-"+key), 1, state, same), state,
+			`{"remote":{"headers":[` + plainTenant + `,{"name":"X-Api-Key","sensitive":true,"value":{"set":true}},` +
+				`{"name":"X-Region-Key","sensitive":true,"value":{"value":"eu-` + key + `"}}]}}`,
+		},
+		{"the sensitive header dropped from the map", wo(), plan(wo(), 1, state, same), state, `{"remote":{"headers":[` + plainTenant + `]}}`},
+		{
+			"a plain header changed", given, plan(given, 1, state, func(r map[string]any) {
+				r["headers"].([]any)[0].(map[string]any)["value"] = "acme-eu"
+			}), state,
+			`{"remote":{"headers":[{"name":"X-Tenant","value":"acme-eu"},{"name":"X-Api-Key","sensitive":true,"value":{"set":true}}]}}`,
+		},
+		{
+			"a plain header changed and no map",
+			map[string]attr.Value{},
+			plan(map[string]attr.Value{}, 1, state, func(r map[string]any) {
+				r["headers"].([]any)[0].(map[string]any)["value"] = "acme-eu"
+			}), state,
+			`{"remote":{"headers":[{"name":"X-Tenant","value":"acme-eu"},{"name":"X-Api-Key","sensitive":true,"value":{"set":true}}]}}`,
+		},
+		{
+			"no map and the URL changed",
+			map[string]attr.Value{},
+			plan(map[string]attr.Value{}, 1, state, func(r map[string]any) { r["url"] = "https://mirror.example.com/" }), state,
+			`{"remote":{"url":"https://mirror.example.com/"}}`,
+		},
+	} {
+		t.Run(c.what, func(t *testing.T) {
+			body := r.updateBody(c.cfg, c.plan, c.state)
+			got := ""
+			if len(body) > 0 {
+				got = canonical(t, body)
+			}
+			if got != c.want {
+				t.Errorf("the update sends\n %s\nwant\n %s", got, c.want)
+			}
+		})
+	}
+	t.Run("a create sends every value it is given", func(t *testing.T) {
+		cfg := wo("X-Api-Key", key)
+		vals := valuesOf(fs, decodeDoc(t, `{"remote": {"url": "https://registry.example.com/", "headers": [{"name": "X-Tenant", "value": "acme"}]}}`), nil, "")
+		vals["remote"] = withAttr(vals["remote"], "headers_set", plannedSealed(headers, cfg, vals, map[string]attr.Value{}))
+		body := r.createBody(cfg, vals, "web", "npm-remote", "remote", "npm")
+		if got := canonical(t, at(body, "/remote/headers")); got != `[`+plainTenant+`,{"name":"X-Api-Key","sensitive":true,"value":{"value":"`+key+`"}}]` {
+			t.Errorf("the create sends the headers %s", got)
+		}
+		// The remote block left out: the plan does not know it, and the map alone is the list.
+		body = r.createBody(cfg, map[string]attr.Value{}, "web", "npm-remote", "remote", "npm")
+		if got := canonical(t, at(body, "/remote/headers")); got != `[{"name":"X-Api-Key","sensitive":true,"value":{"value":"`+key+`"}}]` {
+			t.Errorf("the create without a remote block sends the headers %s", got)
+		}
+	})
+}
+
+// TestR_TFP_008_TheStoredHeaderNamesArePlanned: with the map the plan's stored names are its names; without it, the stored names
+// the plan names neither plain nor by reference; a map not yet known leaves them unknown.
+func TestR_TFP_008_TheStoredHeaderNamesArePlanned(t *testing.T) {
+	fs := repositoryFields()
+	headers := secretsOf(fs)[slices.IndexFunc(secretsOf(fs), func(s secretMember) bool { return s.f.kind == kindNamedValues })]
+	state := valuesOf(fs, decodeDoc(t, `{"remote": {"headers": [{"name": "X-Api-Key", "sensitive": true, "value": {"set": true}},
+		{"name": "X-Region-Key", "sensitive": true, "value": {"set": true}}]}}`), nil, "")
+	plan := func(doc string) map[string]attr.Value { return valuesOf(fs, decodeDoc(t, doc), state, "") }
+	for _, c := range []struct {
+		what string
+		cfg  map[string]attr.Value
+		plan map[string]attr.Value
+		want string
+	}{
+		{"the map's names", map[string]attr.Value{"remote_headers_wo": types.MapValueMust(types.StringType, map[string]attr.Value{
+			"X-New": types.StringValue("v"),
+		})}, plan(`{"remote": {}}`), `["X-New"]`},
+		{"no map: the stored names", map[string]attr.Value{}, plan(`{"remote": {}}`), `["X-Api-Key","X-Region-Key"]`},
+		{"no map: a name now plain or a reference", map[string]attr.Value{}, plan(`{"remote": {"headers": [{"name": "x-api-key", "value": "plain"},
+			{"name": "X-Region-Key", "sensitive": true, "value": {"secretRef": {"file": "partner.example/region"}}}]}}`), `[]`},
+		{"a map not yet known", map[string]attr.Value{"remote_headers_wo": types.MapUnknown(types.StringType)}, plan(`{"remote": {}}`), `<unknown>`},
+	} {
+		if got := plannedSealed(headers, c.cfg, c.plan, state).String(); got != c.want {
+			t.Errorf("%s: %s, want %s", c.what, got, c.want)
+		}
 	}
 }

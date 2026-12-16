@@ -14035,6 +14035,35 @@ same schema).
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-020; [endpoints.md](spec/endpoints.md) R-EP-001.
 
+### ADR-678 · The provider writes a list of named values as a plain list and a write-only map by name
+
+**Status:** Decided by the development agent on 2026-12-16 while building LO-93
+([Q-TFP-44](spec/terraform-provider.md#q-tfp-44--a-remotes-headers-are-a-plain-list-and-a-write-only-map-of-the-sensitive-values)) —
+it stands until the owner objects. Built: [fields_named.go](../internal/tfprovider/fields_named.go),
+[repository_secret.go](../internal/tfprovider/repository_secret.go), [blockgen](../internal/tfprovider/blockgen/main.go).
+
+**Context.** ADR-345 left `remote.headers` without an attribute: its elements are plain or sensitive, a sensitive value is a
+`SecretField`, and the framework has no write-only attribute inside a list or a computed object. The server keeps a sensitive value by
+its header's name and keeps it for `{"set": true}` (Q-REPO-584).
+
+**Decision.**
+- `blockgen` maps an array of objects of a required `name`, a value that is a string or a `SecretField`, and a boolean that makes it
+  secret to `kindNamedValues`: the plain elements as `<member>`, the references as the map `<member>_secret_ref`, the stored names as
+  the computed set `<member>_set`, and at the top level the write-only map `<path>_wo` with `<path>_wo_version`.
+- A write sends the list whole: plain elements first in their order, sensitive ones sorted by name, each a reference, a value or
+  `{"set": true}`. A value goes on create, on a new version, when its destination changes and for a name the server holds none of.
+- Given, the map is the whole set of sensitive values; left out, the stored ones stay. `<member>_set` is planned from it, so a value
+  removed in the screen is sent again.
+
+**Consequences.** The generated file names no member without an attribute. A value replaced outside Terraform is no drift (H-3021). An
+error pointer into the list names the list, not the element: the server's index counts plain and sensitive elements together.
+
+**Alternatives considered.** One list with the value marked sensitive (the value in the state); one write-only list of every header (a
+plain header removed in the screen is no drift).
+
+**Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-008, Q-TFP-44, H-3021;
+[repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-036.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18238,7 +18267,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-581](spec/repositories-and-proxy.md#q-repo-581--the-depth-counts-the-virtual-repositories-on-the-longest-chain-through-the-saved-one) | The depth counts the virtual repositories on the longest chain through the saved one | Decided by the development agent on 2026-12-14 (RS-10) | (a), default 5, at most 16, the depth authorization follows virtual members to (`maxReachDepth` of [reach.go](../internal/authz/reach.go)). | — |
 | [Q-REPO-582](spec/repositories-and-proxy.md#q-repo-582--the-effective-members-are-computed-on-read-and-list-local-and-remote-repositories-only) | The effective members are computed on read and list local and remote repositories only | Decided by the development agent on 2026-12-14 (RS-10) | (a) Computed on every read from `virtual_members`, never stored | — |
 | [Q-REPO-583](spec/repositories-and-proxy.md#q-repo-583--membership-saves-take-the-lock-first-and-a-request-skips-a-virtual-member-until-the-resolution-is-built) | Membership saves take the lock first, and a request skips a virtual member until the resolution is built | Decided by the development agent on 2026-12-14 (RS-10) | (a) Every create and update of a virtual repository takes the lock before it locks a repository row; routing skips a virtual member | — |
-| [Q-REPO-584](spec/repositories-and-proxy.md#q-repo-584--a-sensitive-headers-value-is-kept-under-the-headers-name) | A sensitive header's value is kept under the header's name | Decided by the development agent on 2026-12-14 (RS-3) | (a) The pointer `/remote/headers/<name in lower case>/value`; names are unique case-insensitively | — |
+| [Q-REPO-584](spec/repositories-and-proxy.md#q-repo-584--a-sensitive-headers-value-is-kept-under-the-headers-name) | A sensitive header's value is kept under the header's name | Decided by the development agent on 2026-12-14 (RS-3) | (a) The pointer `/remote/headers/<name in lower case>/value`; names are unique case-insensitively | [ADR-678](#adr-678--the-provider-writes-a-list-of-named-values-as-a-plain-list-and-a-write-only-map-by-name) |
 | [Q-REPO-585](spec/repositories-and-proxy.md#q-repo-585--a-handshake-the-upstream-ends-is-upstream_tls_failed-and-does-not-count-toward-the-circuit) | A handshake the upstream ends is `upstream_tls_failed` and does not count toward the circuit | Decided by the development agent on 2026-12-14 (RS-3) | (a) Any TLS alert from the upstream is `502 upstream_tls_failed`, also in the upstream test, and does not count toward the circuit | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
 | [Q-REPO-586](spec/repositories-and-proxy.md#q-repo-586--an-owner-keeps-the-client-certificate-an-administrator-chose-and-names-none) | An Owner keeps the client certificate an administrator chose and names none | Decided by the development agent on 2026-12-14 (RS-3) | (a) Such an Owner names none (`null`); one an administrator chose stays while `url`, the `sendCredentials` hosts and `forwardAuthOnRedirect` stay, otherwise `422 outbound_path_restricted` | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
 | [Q-REPO-587](spec/repositories-and-proxy.md#q-repo-587--a-deploy-target-stays-a-direct-local-member) | A deploy target stays a direct local member | Decided by the development agent on 2026-12-14 (RS-11) | (a) A local repository among the direct members | — |
@@ -19031,10 +19060,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TFP
 
-35 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
+36 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
 
 <details>
-<summary>Q-TFP: 35 questions</summary>
+<summary>Q-TFP: 36 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19073,6 +19102,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TFP-41](spec/terraform-provider.md#q-tfp-41--the-module-takes-the-condition-and-the-addresses-from-the-server) | The module takes the condition and the addresses from the server | Decided by the development agent on 2026-12-11 | (a) Two data sources: `quader_ci_pick` asks `conditions:from-pick`, `quader_format` reads `GET /api/v1/formats` | — |
 | [Q-TFP-42](spec/terraform-provider.md#q-tfp-42--the-module-names-principals-by-name) | The module names principals by name | Decided by the development agent on 2026-12-11 | (a) By name, as the resources | — |
 | [Q-TFP-43](spec/terraform-provider.md#q-tfp-43--the-modules-mapping-leaves-enabled-to-the-server) | The module's mapping leaves `enabled` to the server | Decided by the development agent on 2026-12-11 | (a) `enabled` stays optional and computed; the module does not set it | [ADR-350](#adr-350--the-module-quader-project-asks-the-server-for-its-condition-and-addresses-and-a-choices-job-is-a-tier-of-the-snippet) |
+| [Q-TFP-44](spec/terraform-provider.md#q-tfp-44--a-remotes-headers-are-a-plain-list-and-a-write-only-map-of-the-sensitive-values) | A remote's headers are a plain list and a write-only map of the sensitive values | Decided by the development agent on 2026-12-16 | (a) The plain list `remote.headers` of `name` and `value`; the sensitive values a write-only map `remote_headers_wo` by name with `remote_headers_wo_version`; `remote.headers_secret_ref` and `remote.headers_set` by name | [ADR-678](#adr-678--the-provider-writes-a-list-of-named-values-as-a-plain-list-and-a-write-only-map-by-name) |
 
 </details>
 

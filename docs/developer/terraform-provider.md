@@ -42,7 +42,7 @@ flowchart LR
 | [project_data.go](../../internal/tfprovider/project_data.go) | data source `quader_project` |
 | [member.go](../../internal/tfprovider/member.go), [members.go](../../internal/tfprovider/members.go) | `quader_project_member`; the member list read once per project and run, forgotten by a write |
 | [repository.go](../../internal/tfprovider/repository.go) | `quader_repository`: the schema from the table, `validateBlocks` (another class's or format's block refused at plan), `ModifyPlan` (a secret's `_set`), create, merge-patch update, delete with its job in `timeouts.delete`, import `<project>/<key>` |
-| [repository_secret.go](../../internal/tfprovider/repository_secret.go) | when an update sends a write-only value (R-TFP-008): `secretWrite.send`, `credentialDestinations` |
+| [repository_secret.go](../../internal/tfprovider/repository_secret.go) | when an update sends a write-only value (R-TFP-008): `secretWrite.send`, `credentialDestinations`; of the headers `namedToSend` and `plannedSealed` |
 | [repository_data.go](../../internal/tfprovider/repository_data.go) | data sources `quader_repository` and `quader_repository_defaults` |
 | [policy.go](../../internal/tfprovider/policy.go) | `quader_project_policy`: create, merge patch of the description, the resource set and the entries, import `<project>/<name>`; `expandActions`, the server's presets |
 | [ci_mapping.go](../../internal/tfprovider/ci_mapping.go) | `quader_project_ci_mapping` and `quader_ci_mapping`, one type with `project` set or not: `mappingSchema`, the five operations of either tier, replace with `If-Match`, import `<project>/<issuer>/<name>` or `<issuer>/<name>`; `matchForm`, `conditionValidator` |
@@ -53,6 +53,7 @@ flowchart LR
 | [hack/release/terraform-module.sh](../../hack/release/terraform-module.sh) | the module's release archive: the published address and the release's lower bound written into `versions.tf`, a `.tar.gz` of the same bytes for the same commit (`make terraform-module-archive`) |
 | [values.go](../../internal/tfprovider/values.go) | the lists and sets of a policy or a mapping (none reads as null where the code left it out) and the plan modifiers that keep the state's value when the code's is the same in the server's form |
 | [fields.go](../../internal/tfprovider/fields.go), [fields_schema.go](../../internal/tfprovider/fields_schema.go), [fields_map.go](../../internal/tfprovider/fields_map.go) | the descriptor `field`; the schema and validators of a table; document to values (`valuesOf`), values to document (`documentOf`), the merge patch (`patchOf`), a problem's pointer to the attribute (`pathOf`), the server's normal forms (`normalForms`) |
+| [fields_named.go](../../internal/tfprovider/fields_named.go) | a list of named values (`remote.headers`): a read split into the plain list, the references and the stored names (`namedValues`), and the list a write sends (`namedDocument`) |
 | [blockgen/main.go](../../internal/tfprovider/blockgen/main.go), [repository_fields.gen.go](../../internal/tfprovider/repository_fields.gen.go) | the generator of the repository's members and its output (below) |
 | [gen/cfg.yaml](../../internal/tfprovider/gen/cfg.yaml) | oapi-codegen with `include-operation-ids`: only the operations the provider calls (Q-TFP-15); `make generate-check` holds `client.gen.go` |
 | [internal/tools/tfdocs](../../internal/tools/tfdocs/main.go) | the documentation's generator (below): the schema in process, `convert.go` into Terraform's JSON form, then the pinned `tfplugindocs` |
@@ -87,8 +88,9 @@ flowchart LR
 | object with properties | a nested attribute; every member optional and computed (Q-TFP-23) |
 | array of objects | a list of nested attributes whose members are neither computed nor kept from the state (Q-TFP-24) |
 | a `oneOf` with `SecretField` | `<member>_secret_ref`, `<member>_set` in the block; `<path>_wo`, `<path>_wo_version` at the top level (Q-TFP-21) |
+| an array of objects of a required `name`, a value that is a string or a `SecretField`, and a boolean that makes it secret | `<member>` (the plain elements), `<member>_secret_ref` and `<member>_set` by name in the block; the map `<path>_wo` and `<path>_wo_version` at the top level (`remote.headers`, Q-TFP-44) |
 | an array of a string or an object with a required `name` | a list of names (`bastions`) |
-| an object without properties | nothing: free-form, named in the generated file's header (`remote.headers`) |
+| an object without properties, or another array of objects with a secret | nothing: named in the generated file's header (none today) |
 
 A new format's block costs nothing by hand: the format adds its member `<format>` with `<Format>Settings` to `Repository` (which
 `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` asks of it anyway), `go generate ./internal/tfprovider/` writes the

@@ -7,12 +7,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -115,13 +118,7 @@ func repositorySchema(fs []field) schema.Schema {
 		attrs[name] = a
 	}
 	for _, s := range secretsOf(fs) {
-		attrs[s.woName()] = schema.StringAttribute{
-			Optional: true, WriteOnly: true, Sensitive: true,
-			Validators: []validator.String{stringvalidator.UTF8LengthBetween(1, max(s.f.maxLength, 1))},
-			Description: fmt.Sprintf("The value of %s, write-only (Terraform and OpenTofu 1.11 and later): never in the plan or the "+
-				"state. Sent on create, when %s changes and when the upstream that receives it changes; otherwise the stored value "+
-				"stays (R-TFP-008).", s.pointer(fs), s.woVersionName()),
-		}
+		attrs[s.woName()] = woAttribute(fs, s)
 		attrs[s.woVersionName()] = schema.Int64Attribute{
 			Optional:    true,
 			Description: fmt.Sprintf("Raise it to send %s again, for a rotation.", s.woName()),
@@ -142,6 +139,34 @@ func repositorySchema(fs []field) schema.Schema {
 				},
 			},
 		},
+	}
+}
+
+// woAttribute is the write-only argument of a secret: a string, or of a list of named values a map of the sensitive values by name.
+func woAttribute(fs []field, s secretMember) schema.Attribute {
+	if s.f.kind == kindNamedValues {
+		name := s.f.fields[0]
+		return schema.MapAttribute{
+			Optional: true, WriteOnly: true, Sensitive: true, ElementType: types.StringType,
+			Validators: []validator.Map{
+				mapvalidator.SizeAtMost(max(s.f.maxItems, 1)),
+				mapvalidator.KeysAre(name.stringValidators()...),
+				mapvalidator.ValueStringsAre(stringvalidator.UTF8LengthBetween(1, max(s.f.item.maxLength, 1))),
+			},
+			Description: fmt.Sprintf("The sensitive elements of %s, value by name, write-only (Terraform and OpenTofu 1.11 and later): "+
+				"never in the plan or the state. Given, it is the whole set of sensitive values: a name it lacks is removed, unless "+
+				"%s names it. A value is sent on create, when %s changes, when the upstream that receives it changes and for a name "+
+				"the server holds no value of; otherwise the stored value stays. Left out, the stored values stay (R-TFP-008, "+
+				"Q-TFP-44).", s.pointer(fs), strings.Join(append(append([]string(nil), s.parents...), s.f.name+suffixSecretRef), "."),
+				s.woVersionName()),
+		}
+	}
+	return schema.StringAttribute{
+		Optional: true, WriteOnly: true, Sensitive: true,
+		Validators: []validator.String{stringvalidator.UTF8LengthBetween(1, max(s.f.maxLength, 1))},
+		Description: fmt.Sprintf("The value of %s, write-only (Terraform and OpenTofu 1.11 and later): never in the plan or the "+
+			"state. Sent on create, when %s changes and when the upstream that receives it changes; otherwise the stored value "+
+			"stays (R-TFP-008).", s.pointer(fs), s.woVersionName()),
 	}
 }
 
@@ -222,9 +247,36 @@ func validateBlocks(fs []field, cfg map[string]attr.Value, diags *diag.Diagnosti
 				}
 			}
 		}
+		refName := strings.Join(append(append([]string(nil), s.parents...), s.f.name+suffixSecretRef), ".")
+		if s.f.kind == kindNamedValues {
+			validateNamed(s, cfg, refName, diags)
+			continue
+		}
 		if ref, ok := attrAt(cfg, s.parents, s.f.name+suffixSecretRef).(types.String); ok && !ref.IsNull() {
 			diags.AddAttributeError(path.Root(s.woName()), "A value and a reference",
-				fmt.Sprintf("%s and %s name the same secret; set one.", s.woName(), strings.Join(append(append([]string(nil), s.parents...), s.f.name+suffixSecretRef), ".")))
+				fmt.Sprintf("%s and %s name the same secret; set one.", s.woName(), refName))
+		}
+	}
+}
+
+// validateNamed refuses a name of a list of named values' write-only map that the configuration also gives by reference or as a
+// plain element (names compare in any case, as the server's do). A name not yet known is not checked.
+func validateNamed(s secretMember, cfg map[string]attr.Value, refName string, diags *diag.Diagnostics) {
+	plain, _ := namedPlainNames(s.f, attrAt(cfg, s.parents, s.f.name))
+	refs := map[string]bool{}
+	for n := range stringMap(attrAt(cfg, s.parents, s.f.name+suffixSecretRef)) {
+		refs[strings.ToLower(n)] = true
+	}
+	listName := strings.Join(append(append([]string(nil), s.parents...), s.f.name), ".")
+	values := stringMap(cfg[s.woName()])
+	for _, n := range slices.Sorted(maps.Keys(values)) {
+		switch lower := strings.ToLower(n); {
+		case refs[lower]:
+			diags.AddAttributeError(path.Root(s.woName()).AtMapKey(n), "A value and a reference",
+				fmt.Sprintf("%s and %s both name %s; set one.", s.woName(), refName, n))
+		case plain[lower]:
+			diags.AddAttributeError(path.Root(s.woName()).AtMapKey(n), "A sensitive and a plain element of the same name",
+				fmt.Sprintf("%s and %s both name %s; a name stands once.", s.woName(), listName, n))
 		}
 	}
 }
@@ -238,13 +290,15 @@ func attrAt(vals map[string]attr.Value, parents []string, name string) attr.Valu
 }
 
 // ModifyPlan plans whether a secret's value is stored (R-TFP-008): true where the configuration gives the write-only value, so a
-// value removed in the screen plans the value again; false where it gives a reference.
+// value removed in the screen plans the value again; false where it gives a reference. Of a list of named values it plans the names
+// of the stored values (plannedSealed).
 func (r *repositoryResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return
 	}
 	cfg := r.whole(ctx, req.Config.Raw, &resp.Diagnostics)
 	plan := r.whole(ctx, req.Plan.Raw, &resp.Diagnostics)
+	state := r.whole(ctx, req.State.Raw, &resp.Diagnostics)
 	for _, s := range secretsOf(r.fields) {
 		if !holderKnown(plan, s.parents) {
 			continue
@@ -254,6 +308,10 @@ func (r *repositoryResource) ModifyPlan(ctx context.Context, req resource.Modify
 			at = at.AtName(p)
 		}
 		at = at.AtName(s.f.name + suffixSet)
+		if s.f.kind == kindNamedValues {
+			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, at, plannedSealed(s, cfg, plan, state))...)
+			continue
+		}
 		ref, _ := attrAt(cfg, s.parents, s.f.name+suffixSecretRef).(types.String)
 		switch wo := cfg[s.woName()]; {
 		case wo != nil && !wo.IsNull():
@@ -300,6 +358,9 @@ func (r *repositoryResource) stateOf(doc map[string]any, prior map[string]attr.V
 	}
 	for _, s := range secretsOf(r.fields) {
 		m[s.woName()] = types.StringNull()
+		if s.f.kind == kindNamedValues {
+			m[s.woName()] = types.MapNull(types.StringType)
+		}
 		m[s.woVersionName()] = priorOr(prior[s.woVersionName()], types.Int64Type)
 	}
 	return m
@@ -421,8 +482,14 @@ func (r *repositoryResource) createBody(cfg, plan map[string]attr.Value, _, key,
 	body := documentOf(r.fields, plan)
 	body["key"], body["class"], body["format"] = key, class, format
 	for _, s := range secretsOf(r.fields) {
+		if s.f.kind == kindNamedValues {
+			if list, send := namedToSend(r.fields, s, cfg, plan, map[string]attr.Value{}, true); send {
+				putAt(body, s.pointer(r.fields), list)
+			}
+			continue
+		}
 		if wo, ok := cfg[s.woName()].(types.String); ok && known(wo) {
-			putSecret(body, s.pointer(r.fields), wo.ValueString())
+			putAt(body, s.pointer(r.fields), map[string]any{"value": wo.ValueString()})
 		}
 	}
 	return body
@@ -433,15 +500,21 @@ func (r *repositoryResource) createBody(cfg, plan map[string]attr.Value, _, key,
 func (r *repositoryResource) updateBody(cfg, plan, state map[string]attr.Value) map[string]any {
 	patch := patchOf(r.fields, state, plan)
 	for _, s := range secretsOf(r.fields) {
+		if s.f.kind == kindNamedValues {
+			if list, send := namedToSend(r.fields, s, cfg, plan, state, false); send {
+				putAt(patch, s.pointer(r.fields), list)
+			}
+			continue
+		}
 		if value, send := secretToSend(r.fields, s, cfg, plan, state); send {
-			putSecret(patch, s.pointer(r.fields), value)
+			putAt(patch, s.pointer(r.fields), map[string]any{"value": value})
 		}
 	}
 	return patch
 }
 
-// putSecret sets the value of the secret member at the pointer in the document, creating the objects on the way.
-func putSecret(doc map[string]any, pointer, value string) {
+// putAt sets the member at the pointer in the document, creating the objects on the way.
+func putAt(doc map[string]any, pointer string, value any) {
 	segs := strings.Split(strings.TrimPrefix(pointer, "/"), "/")
 	m := doc
 	for _, s := range segs[:len(segs)-1] {
@@ -452,7 +525,7 @@ func putSecret(doc map[string]any, pointer, value string) {
 		}
 		m = next
 	}
-	m[segs[len(segs)-1]] = map[string]any{"value": value}
+	m[segs[len(segs)-1]] = value
 }
 
 // readRepository reads the repository: its document, its ETag and the answer's status; the document is nil on any status but 200,
@@ -516,11 +589,12 @@ func (r *repositoryResource) Update(ctx context.Context, req resource.UpdateRequ
 		// Nothing the document holds changed: the members stay as the state has them, the arguments as planned.
 		next := r.stateOf(map[string]any{}, plan)
 		for _, f := range r.fields {
-			if f.kind == kindSecret {
+			if f.kind == kindSecret || f.kind == kindNamedValues {
 				next[f.name+suffixSecretRef], next[f.name+suffixSet] = state[f.name+suffixSecretRef], state[f.name+suffixSet]
-				continue
 			}
-			next[f.name] = state[f.name]
+			if f.kind != kindSecret {
+				next[f.name] = state[f.name]
+			}
 		}
 		for _, n := range []string{attrID, attrProject, attrKey, attrClass, attrFormat} {
 			next[n] = state[n]
