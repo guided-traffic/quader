@@ -1578,8 +1578,8 @@ Found while building the matrix and running it through `npm-all`, in the order t
   ([H-302](../security/data-and-secret-flow.md#h-302--pnpm-and-yarn-do-not-show-that-an-audit-was-partial)).
 - **`yarn audit` ignores `.npmrc` and goes to registry.yarnpkg.com**; **`yarn login` sends no request**; **Yarn 4 has no unpublish, deprecate or search**. All are `not applicable` with those reasons.
 - **`npm owner ls` succeeds** (it reads the maintainers); the criterion of R-NPM-043 names `npm owner add`.
-- **pnpm 11 and 12 cannot unpublish or deprecate through a virtual repository.** They read the package with a plain `GET`, whose `_rev` on `npm-all` is the merge's synthetic one, and send
-  it back; the write answers 400 `npm_virtual_rev` at once with the deployment target's address (the owner's (d) of Q-NPM-68). npm and pnpm 10 use `?write=true`. The scenarios run these two
+- **The pinned pnpm 11 and 12 cannot unpublish or deprecate through a virtual repository.** pnpm before 11.28.12 and 12.20.0 reads the package with a plain `GET`, whose `_rev` on `npm-all` is the merge's synthetic one, and sends
+  it back; the write answers 400 `npm_virtual_rev` at once with the deployment target's address (the owner's (d) of Q-NPM-68). npm, pnpm 10 and the later pnpm 11 and 12 use `?write=true` (measured, Q-NPM-68). The scenarios run these two
   rows' unpublish and deprecation at `npm-local`, the deployment target (Q-NPM-49).
 - **A virtual repository needs `read` on its members.** A token that reads `npm-all` and not its members gets 404 for everything (R-AUTHZ-009 rule 2); the customer endpoint's token and every fixture grant the members.
 - **The shadowing check couples unrelated repositories** (above): one remote with an open circuit anywhere in a virtual repository that contains `npm-local` blocks first publishes for holders of `deploy`.

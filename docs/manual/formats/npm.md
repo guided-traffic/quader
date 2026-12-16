@@ -60,7 +60,7 @@ A GitLab job publishes without a stored token by [trusted publishing](../use/npm
 |---|---|
 | Local | A name and version is published once (`409 npm_version_exists`); an unpublished number stays blocked (`409 npm_version_unpublished`). `latest` can be moved, never removed |
 | Remote | No writes (`405 npm_class_not_writable`); a package document is asked again after its metadata period |
-| Virtual | Publish, dist-tags and unpublish go to the deployment target; without one `405 no_deploy_target`. pnpm 11 and 12 cannot unpublish or deprecate through it (`400 npm_virtual_rev`, naming the target): run them at the target |
+| Virtual | Publish, dist-tags and unpublish go to the deployment target; without one `405 no_deploy_target`. pnpm below 11.28.12 and 12.20.0 cannot unpublish or deprecate through it (`400 npm_virtual_rev`, naming the target): run them at the target |
 
 `npm search` finds a package by the start of each word of its name, keywords and description, as soon as it is published, and lists only what you may read:
 

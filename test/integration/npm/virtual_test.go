@@ -265,7 +265,7 @@ func TestR_NPM_029_WritesThroughAVirtualRepositoryActOnItsDeploymentTarget(t *te
 	}
 }
 
-// TestR_NPM_009_TheMergedRevisionIsRefusedAtOnceThroughAVirtualRepository: pnpm 11 and 12 read a package with a plain GET and send
+// TestR_NPM_009_TheMergedRevisionIsRefusedAtOnceThroughAVirtualRepository: pnpm 11 before 11.28.12 and 12 before 12.20.0 read a package with a plain GET and send
 // its _rev back; through a virtual repository that is the merge's synthetic one, which no write can match. The unpublish (PUT and
 // DELETE) and the deprecation answer 400 npm_virtual_rev at once, a status neither client retries, with the deployment target's
 // registry address, and change nothing (Q-NPM-68 (d)). The target's own _rev through the virtual repository is TestR_NPM_029's.

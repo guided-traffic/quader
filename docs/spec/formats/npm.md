@@ -1135,9 +1135,10 @@ maps to three operations. Each needs `delete` and ownership (R-AUTHZ-007) and th
 - Remote repositories answer 405; their cached items are removed through the cache API of
   [repositories-and-proxy.md](../repositories-and-proxy.md). Virtual repositories route to the
   deployment target (R-NPM-029). No time window applies.
-- pnpm 11 and 12 unpublish at the deployment target, not through a virtual repository: they send
-  back the merged document's `_rev`, which the write refuses at once with 400 `npm_virtual_rev` and the target's registry
-  address (R-NPM-009). npm and pnpm 10 unpublish through the virtual repository (Q-NPM-49 point 5, Q-NPM-68).
+- pnpm 11 before 11.28.12 and pnpm 12 before 12.20.0 unpublish at the deployment target, not through a virtual repository: they
+  send back the merged document's `_rev`, which the write refuses at once with 400 `npm_virtual_rev` and the target's registry
+  address (R-NPM-009). npm, pnpm 10 and the later pnpm 11 and 12 read with `?write=true` and unpublish through the virtual
+  repository (Q-NPM-49 point 5, Q-NPM-68).
 
 Acceptance criteria:
 
@@ -1160,7 +1161,7 @@ as `PUT {name}` without a `.tgz` attachment, with `versions[v].deprecated` set
   fields are left unchanged.
 - If the body carries `_rev`, it MUST equal the current revision (409 otherwise), unless the
   request changes nothing (R-NPM-009); a merged document's `_rev` sent through a virtual repository answers 400
-  `npm_virtual_rev` at once, as pnpm 11 and 12 send it (R-NPM-009, Q-NPM-68 (d)).
+  `npm_virtual_rev` at once, as pnpm 11 before 11.28.12 and 12 before 12.20.0 send it (R-NPM-009, Q-NPM-68 (d)).
 - Messages are at most 1,024 characters (400 beyond).
 - Permission per R-AUTHZ-007: `deploy` and ownership (Q-NPM-9). Virtual repositories route
   to the deployment target; remote repositories answer 405.
@@ -5108,6 +5109,18 @@ command again with --registry https://quader.example.com/api/npm/web/npm-local/,
 `_rev`, which pnpm 11 and 12 fill the same way. A write addressed to a local repository with such a revision keeps the 409 of the exact
 check, and a virtual repository without a deployment target its 405 `no_deploy_target`. On an endpoint with exposure rules the message
 names no repository (R-EP-018); on a host bound to the virtual repository it names the target's key.
+
+*Measured on 2026-12-16* through a virtual repository with a local deployment target on the local profile (`pnpm unpublish <name>@<version>`
+and `pnpm deprecate <name>@<version> <message>`, each `--registry` the virtual repository's address):
+
+| pnpm | Read before the write | Unpublish | Deprecate |
+|---|---|---|---|
+| 11.28.9, 12.16.1 (the e2e matrix's pins) | plain `GET` | refused at once (0.47 s, 0.13 s): `400 npm_virtual_rev`, pnpm prints `Failed to unpublish package: 400 Bad Request.` and the whole JSON body, whose sentence names the virtual repository and ends "Run the command again with --registry https://…/api/npm/<project>/npm-local/, its deployment target." | the same, `Failed to deprecate package: 400 Bad Request.` and the body (0.47 s, 0.10 s) |
+| 11.29.1, 12.29.0 (the newest) | `GET …?write=true` | done through the virtual repository, "Successfully unpublished 1 version(s)" (0.51 s, 0.17 s) | done, "Successfully deprecated 1 version(s)" (0.48 s, 0.09 s) |
+
+So the owner's "Sofort klare Ablehnung" reaches the person in full with the pnpm versions that send the merge's `_rev`, and pnpm from
+11.28.12 and 12.20.0 on ("Fixed `pnpm deprecate`, `pnpm undeprecate`, and `pnpm unpublish` failing with revision conflicts when a registry
+cache serves stale package metadata", their changelogs) reads the deployment target's `_rev` as npm does and needs no detour.
 
 **Applied in the spec:** R-NPM-009 (the form of the synthetic `_rev` and the refusal), R-NPM-017 (the table and the pnpm bullet),
 R-NPM-018 (the body's `_rev`), R-NPM-041 (the `npm.maintain` row), Q-NPM-49 (the open sentence);

@@ -43,7 +43,7 @@ func isMergedRev(rev string) bool {
 }
 
 // refuseMergedRev answers a write that a client sends through a virtual repository with the revision of the virtual repository's
-// merged document (Q-NPM-68 (d)). pnpm 11 and 12 read the package with a plain GET and send its `_rev` back, so through a virtual
+// merged document (Q-NPM-68 (d)). pnpm 11 before 11.28.12 and 12 before 12.20.0 read the package with a plain GET and send its `_rev` back, so through a virtual
 // repository they send the merge's, which no write can match: the write answers 400 npm_virtual_rev at once, a status neither
 // retries, naming the deployment target, where the command works, instead of the 409 npm_stale_rev that pnpm 11 retries for
 // about 70 seconds. rq is the request for the deployment target, the dispatcher's redirect of the write (R-REPO-021); a write
