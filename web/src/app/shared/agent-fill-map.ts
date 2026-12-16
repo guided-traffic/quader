@@ -71,7 +71,9 @@ export interface FieldsFill {
  * Fills `given` into the fields (R-AGENT-011, R-AGENT-014), for `agentFill` and for a hook by hand (one that registers itself with
  * `AgentForms.register`): the members in the fields' order, an object opened where the fields name its members dotted, each value
  * type-checked, set and marked; a misfit, a member without a field and a secret refused with the reason the model reads. A field's
- * reason that starts with a capital is said as it is, any other after the member's name ("`<member>` takes `<reason>`.").
+ * reason that starts with a capital is said as it is, any other after the member's name ("`<member>` takes `<reason>`."). A member
+ * that is or holds a secret of the API document is never written; it is refused with the form's own reason for it where the form
+ * gives one (a `refusedField`, `missing`), otherwise with the secret sentence.
  */
 export function fillFields(given: Readonly<Record<string, unknown>>, f: FieldsFill): FillOutcome {
   const closed = f.closed?.() ?? null;
@@ -84,15 +86,19 @@ export function fillFields(given: Readonly<Record<string, unknown>>, f: FieldsFi
     if (!members.has(member) || isSecretMember(f.form, member)) continue;
     const reason = field.write(members.get(member));
     if (reason !== null) {
-      refused.push({ member, reason: /^[A-Z]/.test(reason) ? reason : `${member} takes ${reason}.` });
+      refused.push({ member, reason: said(member, reason) });
       continue;
     }
     f.marks.mark(member, () => field.read());
     set.push(member);
   }
   for (const member of members.keys()) {
-    if (isSecretMember(f.form, member)) refused.push({ member, reason: SECRET_REASON });
-    else if (!fields.has(member)) refused.push({ member, reason: f.missing?.(member) ?? `The form has no field for ${member}.` });
+    const field = fields.get(member);
+    if (isSecretMember(f.form, member)) {
+      // Never written; the form's own reason for the member, where it gives one, says more than the secret sentence.
+      const own = field ? (field.refusal ?? null) : (f.missing?.(member) ?? null);
+      refused.push({ member, reason: own === null ? SECRET_REASON : said(member, own) });
+    } else if (!field) refused.push({ member, reason: f.missing?.(member) ?? `The form has no field for ${member}.` });
   }
   return { set, refused };
 }
@@ -119,7 +125,7 @@ export interface DocumentFill {
  * patch: each given leaf, by its dotted path, is merged into `doc()`, the result goes to `apply`, and `doc()` is read again. A leaf
  * the form now holds as given is set and marked; a leaf the model did not take (a value its fields cannot hold, a condition the format
  * lacks) is refused with what the form holds instead. A secret of the API document, and a member `refuse` names, is refused before
- * anything is set.
+ * anything is set, a secret with `refuse`'s reason where it gives one.
  */
 export function fillDocument(given: Readonly<Record<string, unknown>>, f: DocumentFill): FillOutcome {
   const closed = f.closed?.() ?? null;
@@ -129,7 +135,8 @@ export function fillDocument(given: Readonly<Record<string, unknown>>, f: Docume
   let next = untracked(f.doc);
   const tried: (readonly [string, unknown])[] = [];
   for (const [member, value] of leaves(given, '')) {
-    const reason = isSecretMember(f.form, member) ? SECRET_REASON : (f.refuse?.(member) ?? null);
+    // A secret is never set; the form's own reason for it, where it gives one, says more than the secret sentence.
+    const reason = isSecretMember(f.form, member) ? (f.refuse?.(member) ?? SECRET_REASON) : (f.refuse?.(member) ?? null);
     if (reason !== null) {
       refused.push({ member, reason });
       continue;
@@ -207,6 +214,13 @@ export interface FillField {
    * member's name, or a whole sentence, starting with a capital, which the refusal says as it is.
    */
   write(value: unknown): string | null;
+  /** The reason of a field that takes no value (`refusedField`), said also where the member is a secret and is not written. */
+  readonly refusal?: string;
+}
+
+/** A field's reason as the refusal says it: a sentence as it is, anything else after the member's name. */
+function said(member: string, reason: string): string {
+  return /^[A-Z]/.test(reason) ? reason : `${member} takes ${reason}.`;
 }
 
 /** What a builder may be told beyond its signal. */
@@ -349,17 +363,23 @@ export function lineList(read: () => string, write: (text: string) => void, spli
 export interface FieldUnit {
   /** The unit the field shows, as the refusal names it ("days", "MiB"). */
   readonly name: string;
+  /** The decimals of the unit the field accepts, 0 where it takes whole units only; a value it cannot hold in them is refused. */
+  readonly digits: number;
   /** The field's text for a number as the API counts it. */
   toField(value: number): string;
   /** The number as the API counts it for the field's text; NaN for an entry it cannot read. */
   fromField(text: string): number;
 }
 
-/** A unit `factor` times the API's, the field showing up to `digits` decimals (a day of seconds, a MiB of bytes). */
+/**
+ * A unit `factor` times the API's (a day of seconds, a MiB of bytes), the field accepting up to `digits` decimals of it: give the
+ * decimals the field's own check accepts, so a fill never sets what the field then rejects.
+ */
 export function factorUnit(name: string, factor: number, digits = 3): FieldUnit {
   const scale = 10 ** digits;
   return {
     name,
+    digits,
     toField: (v) => String(Math.round((v / factor) * scale) / scale),
     fromField: (text) => {
       const t = text.trim();
@@ -369,30 +389,48 @@ export function factorUnit(name: string, factor: number, digits = 3): FieldUnit 
   };
 }
 
-/** The units the forms show beside the API's seconds, bytes and bytes per second. */
+/**
+ * The units the forms show beside the API's seconds, bytes and bytes per second, each with the decimals its fields accept: days, hours
+ * and MiB with three, MB/s whole (a Bastion's maximum throughput takes whole MB/s).
+ */
 export const UNITS = {
   days: factorUnit('days', 86_400),
   hours: factorUnit('hours', 3_600),
   mebibytes: factorUnit('MiB', 1_048_576),
-  megabytesPerSecond: factorUnit('MB/s', 1_000_000),
+  megabytesPerSecond: factorUnit('MB/s', 1_000_000, 0),
 } as const;
 
+/** What `converted` may be told beyond `FieldOptions`. */
+export interface ConvertedOptions extends FieldOptions {
+  /** The field's text for null, where the API's null means none or unlimited (an empty field): null is then taken and read back. */
+  readonly none?: string;
+}
+
 /**
- * A whole number from `min` to `max` as the API counts it (seconds, bytes) that the form's text field holds in `unit` (days, MiB). A
- * value the field cannot hold exactly is refused, not rounded.
+ * A whole number from `min` to `max` as the API counts it (seconds, bytes) that the form's text field holds in `unit` (days, MiB), and
+ * null where `none` names the field's text for it. A value the field cannot hold exactly, in the decimals the unit allows, is refused,
+ * not rounded.
  */
-export function converted(signal: WritableSignal<string>, unit: FieldUnit, min: number, max: number | (() => number), options: FieldOptions = {}): FillField {
+export function converted(signal: WritableSignal<string>, unit: FieldUnit, min: number, max: number | (() => number), options: ConvertedOptions = {}): FillField {
+  const none = options.none;
   return {
     read:
       options.read ??
       (() => {
+        if (none !== undefined && signal().trim() === none.trim()) return null;
         const n = unit.fromField(signal());
         return Number.isNaN(n) ? null : n;
       }),
     write: (v) => {
+      if (v === null && none !== undefined) {
+        options.open?.();
+        signal.set(none);
+        return null;
+      }
       const top = typeof max === 'function' ? untracked(max) : max;
       if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > top || unit.fromField(unit.toField(v)) !== v) {
-        return `a whole number from ${min} to ${top} as the API counts it that the field's ${unit.name} hold exactly`;
+        const exactly = unit.digits === 0 ? `whole ${unit.name}` : `${unit.name} with at most ${unit.digits} decimals`;
+        return `a whole number from ${min} to ${top} as the API counts it that the field holds exactly in ${exactly}${none === undefined ? '' : ', or null for none'}`;
       }
       options.open?.();
       signal.set(unit.toField(v));
@@ -403,7 +441,7 @@ export function converted(signal: WritableSignal<string>, unit: FieldUnit, min: 
 
 /** A member the form takes no value for from the assistant: a file the person chooses, a choice made by a search. */
 export function refusedField(reason: string, read: () => unknown = () => null): FillField {
-  return { read, write: () => reason };
+  return { read, write: () => reason, refusal: reason };
 }
 
 function field(signal: WritableSignal<unknown>, fits: (v: unknown) => boolean, options: FieldOptions, kind: string): FillField {

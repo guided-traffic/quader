@@ -34,8 +34,11 @@ var (
 	// confirmationForm is the member agentForm of a confirmation's ConfirmData, as uigen reads it.
 	confirmationForm = regexp.MustCompile(`\bagentForm:`)
 	quotedWord       = regexp.MustCompile(`'([A-Za-z][A-Za-z0-9]*)'`)
-	formMember       = regexp.MustCompile(`(?:^|[,{]\s*)form:\s*`)
-	objectKey        = regexp.MustCompile(`^\s*(?:'([^']+)'|([A-Za-z_$][\w$]*))\s*(?::|$)`)
+	formMember       = regexp.MustCompile(`(?:^|[,{]\s*)form(?::\s*|\s*(?:,|$))`)
+	identifier       = regexp.MustCompile(`[A-Za-z_$][\w$]*`)
+	// notDeclared are the words of an expression that name no declaration of the file.
+	notDeclared = map[string]bool{"this": true, "null": true, "undefined": true, "true": true, "false": true, "as": true, "const": true, "new": true, "typeof": true}
+	objectKey   = regexp.MustCompile(`^\s*(?:'([^']+)'|([A-Za-z_$][\w$]*))\s*(?::|$)`)
 )
 
 // fillHooks are the hooks the sources hold: the forms with a hook of their own, the forms a view opens, the confirmations, and the
@@ -54,15 +57,6 @@ type fillMap struct {
 func readHooks(t *testing.T, forms map[string]bool) fillHooks {
 	t.Helper()
 	h := fillHooks{targets: map[string][]string{}, openers: map[string][]string{}, confirmations: map[string][]string{}}
-	ids := func(expr string) []string {
-		var out []string
-		for _, m := range quotedWord.FindAllStringSubmatch(expr, -1) {
-			if forms[m[1]] {
-				out = append(out, m[1])
-			}
-		}
-		return out
-	}
 	err := filepath.WalkDir(webSources, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".ts") || strings.HasSuffix(path, ".spec.ts") || d.Name() == "agent-fill-map.ts" {
 			return err
@@ -78,7 +72,7 @@ func readHooks(t *testing.T, forms map[string]bool) fillHooks {
 				t.Errorf("%s: agentFill without its form and its map", file)
 				continue
 			}
-			m := fillMap{file: file, forms: ids(args[0]), members: keys(args[1])}
+			m := fillMap{file: file, forms: formIDs(forms, src, args[0], 2), members: keys(args[1])}
 			for _, f := range m.forms {
 				h.targets[f] = append(h.targets[f], file)
 			}
@@ -89,15 +83,15 @@ func readHooks(t *testing.T, forms map[string]bool) fillHooks {
 			if len(args) == 0 {
 				continue
 			}
-			if loc := formMember.FindStringIndex(args[0]); loc != nil {
-				for _, f := range ids(member(args[0][loc[1]:])) {
+			if expr, ok := formOf(args[0]); ok {
+				for _, f := range formIDs(forms, src, expr, 2) {
 					h.targets[f] = append(h.targets[f], file)
 				}
 			}
 		}
 		for _, at := range openerCall.FindAllStringIndex(src, -1) {
 			if args := arguments(src[at[1]:]); len(args) > 0 {
-				for _, f := range ids(args[0]) {
+				for _, f := range formIDs(forms, src, args[0], 2) {
 					h.openers[f] = append(h.openers[f], file)
 				}
 			}
@@ -106,7 +100,8 @@ func readHooks(t *testing.T, forms map[string]bool) fillHooks {
 		sc.Buffer(make([]byte, 1<<20), 1<<20)
 		for sc.Scan() {
 			if loc := confirmationForm.FindStringIndex(sc.Text()); loc != nil {
-				for _, f := range ids(sc.Text()[loc[1]:]) {
+				// uigen reads a confirmation's form as a quoted id, so the check does too.
+				for _, f := range formIDs(forms, src, sc.Text()[loc[1]:], 0) {
 					h.confirmations[f] = append(h.confirmations[f], file)
 				}
 			}
@@ -175,7 +170,7 @@ func TestR_AGENT_005_EveryFillMapNamesInputMembersAndNoSecret(t *testing.T) {
 	}
 	for _, m := range h.maps {
 		if len(m.forms) == 0 {
-			t.Errorf("%s: an agentFill names no form of the registry in a quoted literal", m.file)
+			t.Errorf("%s: an agentFill names no form of the registry (a quoted id, or a name of the file that holds one)", m.file)
 		}
 		if len(m.members) == 0 {
 			t.Errorf("%s: the map of agentFill(%v) names no member", m.file, m.forms)
@@ -334,4 +329,125 @@ func closing(src string, i int) int {
 		}
 	}
 	return len(src)
+}
+
+// formOf is the expression of a register call's member form: `form: <expr>`, or the shorthand `form` that names a variable form.
+func formOf(obj string) (string, bool) {
+	loc := formMember.FindStringIndex(obj)
+	if loc == nil {
+		return "", false
+	}
+	if !strings.Contains(obj[loc[0]:loc[1]], ":") {
+		return "form", true
+	}
+	return member(obj[loc[1]:]), true
+}
+
+// declarations are the texts that declare name in src: a constant's, a variable's or a field's initializer up to its end, and the
+// body of a method or a function of that name.
+func declarations(src, name string) []string {
+	q := regexp.QuoteMeta(name)
+	value := regexp.MustCompile(`(?m)(?:\b(?:const|let|var)\s+|^\s*(?:(?:private|protected|public|readonly|static|override)\s+)*)` + q + `\s*(?::[^=;\n]+)?=[^=>]`)
+	body := regexp.MustCompile(`(?m)(?:\bfunction\s+|^\s*(?:(?:private|protected|public|static|async|override)\s+)*)` + q + `\s*(?:<[^>]*>)?\([^)]*\)\s*(?::\s*[^{;]+)?\{`)
+	var out []string
+	for _, at := range value.FindAllStringIndex(src, -1) {
+		out = append(out, statement(src[at[1]-1:], true))
+	}
+	for _, at := range body.FindAllStringIndex(src, -1) {
+		out = append(out, statement(src[at[1]:], false))
+	}
+	return out
+}
+
+// statement is src up to the end of the block it stands in, or, with semicolon, up to the first semicolon at its own depth before.
+func statement(src string, semicolon bool) string {
+	depth := 0
+	for i := 0; i < len(src); i++ {
+		switch c := src[i]; c {
+		case '\'', '"', '`':
+			i = closing(src, i)
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			if depth == 0 {
+				return src[:i]
+			}
+			depth--
+		case ';':
+			if semicolon && depth == 0 {
+				return src[:i]
+			}
+		}
+	}
+	return src
+}
+
+// formIDs are the forms of the registry an expression names, however the hook is called: a quoted id, a list of them, or a name
+// the same file declares (a constant, a field, a method or a function that returns the id), followed through declarations depth
+// steps deep.
+func formIDs(forms map[string]bool, src, expr string, depth int) []string {
+	var out []string
+	for _, m := range quotedWord.FindAllStringSubmatch(expr, -1) {
+		if forms[m[1]] {
+			out = append(out, m[1])
+		}
+	}
+	if len(out) > 0 || depth == 0 {
+		return out
+	}
+	seen := map[string]bool{}
+	for _, name := range identifier.FindAllString(quotedWord.ReplaceAllString(expr, "''"), -1) {
+		if seen[name] || notDeclared[name] {
+			continue
+		}
+		seen[name] = true
+		for _, decl := range declarations(src, name) {
+			out = append(out, formIDs(forms, src, decl, depth-1)...)
+		}
+	}
+	return out
+}
+
+// TestR_AGENT_011_TheCheckReadsAFormHoweverTheHookNamesIt: the scan finds the form of a hook written as a quoted id, a list, a
+// constant, a field, a method that chooses between ids, and the shorthand member form of a register call.
+func TestR_AGENT_011_TheCheckReadsAFormHoweverTheHookNamesIt(t *testing.T) {
+	forms := map[string]bool{"createRule": true, "replaceRule": true, "createRepositoryRule": true}
+	src := `
+const FORMS = ['createRule', 'replaceRule'] as const;
+export class Editor {
+  private readonly kind = computed(() => (this.isNew() ? 'createRule' : 'replaceRule'));
+  ngOnInit(): void {
+    const form = this.formId();
+    this.forms.register({ form, values: () => ({}), fill: (v) => this.fill(v) }, this.destroyed);
+  }
+  private formId(): AgentFormId {
+    if (this.repository()) return 'createRepositoryRule';
+    return this.isNew() ? 'createRule' : 'replaceRule';
+  }
+}`
+	for _, c := range []struct {
+		expr string
+		want []string
+	}{
+		{`'createRule'`, []string{"createRule"}},
+		{`['createRule', 'replaceRule']`, []string{"createRule", "replaceRule"}},
+		{`FORMS`, []string{"createRule", "replaceRule"}},
+		{`() => this.kind()`, []string{"createRule", "replaceRule"}},
+		{`this.formId()`, []string{"createRepositoryRule", "createRule", "replaceRule"}},
+		{`form`, []string{"createRepositoryRule", "createRule", "replaceRule"}},
+		{`this.unknown()`, nil},
+	} {
+		got := formIDs(forms, src, c.expr, 2)
+		sort.Strings(got)
+		if strings.Join(got, ",") != strings.Join(c.want, ",") {
+			t.Errorf("formIDs(%s) = %v, want %v", c.expr, got, c.want)
+		}
+	}
+	obj := `{ form, values: () => ({}) }`
+	if expr, ok := formOf(obj); !ok || expr != "form" {
+		t.Errorf("formOf(%s) = %q, %v; want the shorthand form", obj, expr, ok)
+	}
+	if expr, ok := formOf(`{ form: this.formId(), values }`); !ok || strings.TrimSpace(expr) != "this.formId()" {
+		t.Errorf("formOf of form: this.formId() = %q, %v", expr, ok)
+	}
 }

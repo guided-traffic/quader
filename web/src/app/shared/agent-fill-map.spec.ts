@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DIALOG_DATA, DialogRef } from './ui/dialog';
 import { AgentForms, AgentMarks, isSecretMember, lacks, openWhen, rowConfirmation } from './agent-fill';
 import { ConfirmData, ConfirmDialog } from './confirm-dialog';
-import { UNITS, agentFill, converted, fillDocument, fillFields, flag, guarded, joinOutcomes, lineList, oneOf, principals, text, texts, unless, whole } from './agent-fill-map';
+import { UNITS, agentFill, converted, fillDocument, fillFields, flag, guarded, joinOutcomes, lineList, oneOf, principals, refusedField, text, texts, unless, whole } from './agent-fill-map';
 
 /** A form of the API's createProject, held as the forms of the registry hold theirs: a signal per field. */
 @Component({ selector: 'quader-test-form', template: '' })
@@ -210,6 +210,51 @@ describe('A form takes the assistant\'s fill from a map of its signals (R-AGENT-
     expect(hosts.write('a.example')).toBe('a list of texts');
   });
 
+  it('R-AGENT-005 a secret is never written, and the form\'s own reason for it reaches the model before the secret sentence', () => {
+    const marks = TestBed.runInInjectionContext(() => new AgentMarks());
+    const description = signal('');
+    const specific = 'The account goes with the address only where it moves its hosts: the save asks the user for it.';
+    expect(
+      fillFields(
+        { description: 'd', remote: { password: 'p' } },
+        { form: 'updateRepository', fields: { description: text(description) }, marks, missing: (m) => (m === 'remote' ? specific : null) },
+      ),
+    ).toEqual({ set: ['description'], refused: [{ member: 'remote', reason: specific }] });
+    // Without a reason of the form's own, the secret sentence; a refusedField says its own; a field that would take it is never written.
+    expect(fillFields({ remote: { password: 'p' } }, { form: 'updateRepository', fields: {}, marks }).refused[0]?.reason).toBe(
+      'A secret is never set by the assistant: the user types it.',
+    );
+    expect(
+      fillFields({ remote: 'x' }, { form: 'updateRepository', fields: { remote: refusedField('The remote is set in a dialog of its own.') }, marks }).refused,
+    ).toEqual([{ member: 'remote', reason: 'The remote is set in a dialog of its own.' }]);
+    const remote = signal('');
+    const outcome = fillFields({ remote: 'x' }, { form: 'updateRepository', fields: { remote: text(remote) }, marks });
+    expect(outcome).toEqual({ set: [], refused: [{ member: 'remote', reason: 'A secret is never set by the assistant: the user types it.' }] });
+    expect(remote()).toBe('');
+    let doc: Record<string, unknown> = { remote: { password: '' } };
+    const byDocument = fillDocument(
+      { remote: { password: 'p' } },
+      { form: 'updateRepository', doc: () => doc, apply: (next) => (doc = { ...next }), marks, refuse: (m) => (m === 'remote.password' ? 'The password is typed in the remote\'s dialog.' : null) },
+    );
+    expect(byDocument.refused).toEqual([{ member: 'remote.password', reason: 'The password is typed in the remote\'s dialog.' }]);
+    expect((doc['remote'] as { password: string }).password).toBe('');
+  });
+
+  it('R-AGENT-011 a converted field takes null where empty means unlimited, and only the decimals its unit allows', () => {
+    const mbs = signal('200');
+    const throughput = converted(mbs, UNITS.megabytesPerSecond, 1_000_000, 100_000_000_000, { none: '' });
+    expect(throughput.read()).toBe(200_000_000);
+    expect(throughput.write(null)).toBeNull();
+    expect(mbs()).toBe('');
+    expect(throughput.read()).toBeNull();
+    expect(throughput.write(1_500_000)).toBe(
+      'a whole number from 1000000 to 100000000000 as the API counts it that the field holds exactly in whole MB/s, or null for none',
+    );
+    expect(throughput.write(3_000_000)).toBeNull();
+    expect(mbs()).toBe('3');
+    expect(converted(signal(''), UNITS.days, 60, 86_400).write(null)).toContain('days with at most 3 decimals');
+  });
+
   it('R-AGENT-011 a merge patch through the form\'s document: a leaf taken is marked, one the model changed is refused, a secret never set', () => {
     const marks = TestBed.runInInjectionContext(() => new AgentMarks());
     // A draft that holds an hour of minutes only: 90 becomes 60, as the form's fields would hold it.
@@ -245,11 +290,11 @@ describe('A form takes the assistant\'s fill from a map of its signals (R-AGENT-
     expect(life.write(43_200)).toBeNull();
     expect(days()).toBe('0.5');
     expect(life.read()).toBe(43_200);
-    expect(life.write(31 * 86_400)).toBe('a whole number from 3600 to 2592000 as the API counts it that the field\'s days hold exactly');
+    expect(life.write(31 * 86_400)).toBe('a whole number from 3600 to 2592000 as the API counts it that the field holds exactly in days with at most 3 decimals');
     const mib = signal('');
     expect(converted(mib, UNITS.mebibytes, 0, 1_048_576_000).write(104_857_600)).toBeNull();
     expect(mib()).toBe('100');
-    expect(converted(signal(''), UNITS.mebibytes, 0, 1_048_576_000).write(1)).toContain('MiB hold exactly');
+    expect(converted(signal(''), UNITS.mebibytes, 0, 1_048_576_000).write(1)).toContain('MiB with at most 3 decimals');
 
     const profiles = signal<readonly string[]>([]);
     const profile = signal('');

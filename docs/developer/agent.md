@@ -158,7 +158,7 @@ protected readonly marks = agentFill('createProject', {
 The map's keys are typed by the operation's input (a key the API does not have fails the build); a nested member is dotted
 (`alternatePackage.name`). The helper registers the form, sets the given members in the map's order (a member that decides which
 fields show stands first), type-checks each, marks what it set, and refuses the rest with a reason the model reads: a misfit
-(`key takes a text of at most 32 characters.`), a member without a field, and a member the API document marks secret (`AGENT_FORM_SECRETS` of `agent-registry.generated.ts`, which `uigen` writes from the document's marks), never set. `open`
+(`key takes a text of at most 32 characters.`), a member without a field, and a member the API document marks secret or one that holds such a member (`AGENT_FORM_SECRETS` of `agent-registry.generated.ts`, which `uigen` writes from the document's marks), never set; its refusal is the form's own reason for it where the form gives one (a `refusedField`, `missing`, `refuse`), otherwise the general sentence that a secret is the user's. `open`
 opens the disclosure a field stands in, `read` names what the form shows where it is not the signal. The template puts
 `<quader-agent-mark [on]="marks.has('key')" />` as the field's last child or right after the field component, never in a wrapper of its own: the rules of [_controls.scss](../../web/src/styles/_controls.scss) find the field from where the mark stands and draw one accent bar over the field and the line, also through a grid's gap; an off mark takes no room. The save calls `marks.clear()`. A dialog a page opens
 gets `registerOpener(form, open, destroyRef)` on that page; an opener that cannot open returns the reason.
@@ -166,7 +166,7 @@ gets `registerOpener(form, open, destroyRef)` on that page; an opener that canno
 | Field or option | For |
 |---|---|
 | `oneOf(signal, choices, { none })` | A choice; `choices` a function where the form reads them first (the profiles stored); `none` where the operation names the empty value `null` (a preference left to the browser) |
-| `converted(signal, unit, min, max)` | A number the API counts in seconds, bytes or bytes per second that the field shows in `UNITS.days`, `hours`, `mebibytes`, `megabytesPerSecond` (or a `factorUnit` of its own); a value the field cannot hold exactly is refused |
+| `converted(signal, unit, min, max, { none })` | A number the API counts in seconds, bytes or bytes per second that the field shows in `UNITS.days`, `hours`, `mebibytes` (three decimals each), `megabytesPerSecond` (whole), or a `factorUnit(name, factor, digits)` of its own with the decimals the field's own check accepts; a value the field cannot hold exactly in them is refused; `none` the field's text for null where null means none or unlimited (an empty field) |
 | `principals(signal, kinds, { single })` | People, groups or service accounts by their references (`user:alice`); the server refuses one that does not exist |
 | `unless(off, field)`, `guarded(field, reason)` | A field the form's format or state turns off: the function gives the reason ("no value while …", or a sentence) |
 | `lineList(read, write, split)` | A list of texts the form holds as the lines of a text area |
@@ -204,7 +204,8 @@ Who holds which kind, by the first source directory of a form in `ui.json`
 | Every other directory | Open | Open | Open |
 
 **The checks.** `hooks_test.go` of `internal/agent/tools` reads the `.ts` files of `web/src/app`: a form has a hook when an
-`agentFill` or a `register` names it in a quoted literal, or, for a confirmation, an opener does. The forms without one must equal
+`agentFill` or a `register` names it, or, for a confirmation, an opener does: as a quoted id, a list of them, or a name the same file
+declares (a constant, a field, a method or a function that returns the id; `form` shorthand included), followed two declarations deep. The forms without one must equal
 `forms-without-fill.txt`, and every map's member must be a member of its operation's input and neither a secret field nor an object
 that holds one. A hook gets a unit test like [repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts);
 a form on the helper needs none beyond a field the helper does not know.
@@ -221,8 +222,8 @@ a form on the helper needs none beyond a field the helper does not know.
 | Integration `agent` | `test/integration/run.sh ./test/integration/agent/`; among its turns the view that reaches the stub, and a repository the user may not read against one that does not exist (the two last messages the same but for the name) | about 8 s (one stack, one replica, and a pool of the test's own that stands in for a second replica) | kilobytes |
 | Web | `agent-settings.spec.ts` (the service's name follows the endpoint until typed); `agent-registry.spec.ts` (the router walked once); `agent-trail.spec.ts` (order, a query stays on its view, last 10, once per turn) | about a second each | none |
 | Web, panel | `agent-panel.spec.ts` (with the button by allowed, the deny list, `403 agent_not_allowed`, the visitor's panel that stores nothing, the trail once per turn), `repository-create.agent.spec.ts`, the fill test of `project-dialog.spec.ts` | about 0.5 s | bytes |
-| Unit, hooks | `TestR_AGENT_011_EveryFormTakesAFillOrIsListed`, `TestR_AGENT_005_EveryFillMapNamesInputMembersAndNoSecret` of `tools/hooks_test.go` over the `.ts` files of `web/src/app` and the document | about a second together | the document, the sources read once each |
-| Web, helper | `agent-fill-map.spec.ts` (order, marks, the refusals, a query's form, a nested member, a field turned off, a choice of none, a principal, a closed form, the operation a fill chooses, a form known later and registered again under its new id, a read before the fill, a guarded field, a secret by the API document's marks and a name that only sounds like one, a list held as lines, a confirmation's note, a row's reason) | about 0.04 s | bytes |
+| Unit, hooks | `TestR_AGENT_011_EveryFormTakesAFillOrIsListed`, `TestR_AGENT_005_EveryFillMapNamesInputMembersAndNoSecret`, `TestR_AGENT_011_TheCheckReadsAFormHoweverTheHookNamesIt` of `tools/hooks_test.go` over the `.ts` files of `web/src/app` and the document | about a second together | the document, the sources read once each |
+| Web, helper | `agent-fill-map.spec.ts` (order, marks, the refusals, a query's form, a nested member, a field turned off, a choice of none, a principal, a closed form, the operation a fill chooses, a form known later and registered again under its new id, a read before the fill, a guarded field, a secret by the API document's marks and a name that only sounds like one, a secret's own reason before the secret sentence, a list held as lines, a unit's decimals and null for unlimited, a confirmation's note, a row's reason) | about 0.05 s | bytes |
 | Web, hooks | `repository-detail.agent.spec.ts` (sections opened, another section's member refused, a save clears its own marks), `properties-dialog.agent.spec.ts` (the block opens the editor, a key set, added, removed, a reserved key refused) | about 0.3 s together | bytes |
 | Render | `admin-assistant`, `admin-assistant-read`, `admin-assistant-usage`; `new-npm-assistant` (the panel's six states, each turn answered in the browser); `assistant-fill-deprecation` and `assistant-fill-settings` (a dialog filled by its map, a settings page by its hook) | seconds of a render leg | the seed's one setting, a dozen usage rows |
 
