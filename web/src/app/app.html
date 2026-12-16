@@ -333,10 +333,11 @@
     </main>
   </div>
   @if (shell() && agent.open()) {
-    <!-- The assistant's panel (R-AGENT-013), beside the content or over its end; its code loads when it first opens. -->
+    <!-- The assistant's panel (R-AGENT-013), beside the content or over its end; its code loads when it first opens. The place while
+         it loads appears after the delay of every load (Q-UI-1230) by the stylesheet, without a timer of the defer block's own. -->
     @defer (on immediate) {
       <quader-agent-panel />
-    } @loading (after 300ms) {
+    } @loading {
       <aside class="agent-panel-loading">
         <quader-loading i18n="@@shell.assistant.loading">Loading the assistant.</quader-loading>
       </aside>

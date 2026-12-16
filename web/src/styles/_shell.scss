@@ -229,6 +229,8 @@ quader-root {
   // The place of the assistant's panel while its code loads (R-AGENT-013, R-UI-217): where the panel will stand.
   .agent-panel-loading {
     flex: none;
+    // Visible after the delay of every load, as quader-loading's sentence inside it (_spinner.scss): a fast load shows nothing.
+    animation: quader-appear 0s linear 300ms both;
     box-sizing: border-box;
     inline-size: 24rem;
     margin: 0 var(--quader-panel-gap) var(--quader-panel-gap) 0;

@@ -1,5 +1,7 @@
+import { HttpClient, HttpContext, HttpDownloadProgressEvent, HttpEventType } from '@angular/common/http';
 import { Injectable, forwardRef, inject } from '@angular/core';
-import { ApiClient } from './client';
+import { fromEvent, lastValueFrom, takeUntil, tap } from 'rxjs';
+import { NO_AUTO_RETRY } from './client';
 import { ApiError, Problem, isProblem } from './problem';
 import { Schema } from './types';
 
@@ -142,7 +144,7 @@ const TURNS = '/api/v1/agent/turns';
 
 @Injectable()
 export class HttpAgentApi extends AgentApi {
-  private readonly client = inject(ApiClient);
+  private readonly http = inject(HttpClient);
 
   /** One `POST`, read as it arrives; a cut turn is the person's to send again (Q-AGENT-27). */
   async turn(
@@ -157,7 +159,39 @@ export class HttpAgentApi extends AgentApi {
         if (event) onEvent(event);
       }
     };
-    await this.client.postStream(TURNS, body, (received) => emit(reader.push(received)), signal);
+    await this.postStream(body, (received) => emit(reader.push(received)), signal);
     emit(reader.end());
   }
+
+  /**
+   * The turn's `POST`, its answer read as it arrives (a `text/event-stream`, R-API-051): `onText` takes the whole text received so far,
+   * each time more has come. The fetch backend reports it in each progress event, so the interceptors apply as to every call; the
+   * request is never sent again by the client. Settles when the answer has ended, rejects with an `ApiError` for a refusal and with an
+   * `AbortError` when `signal` aborts, which cancels the request. It loads with the panel, not with the first page.
+   */
+  private async postStream(body: unknown, onText: (received: string) => void, signal: AbortSignal): Promise<void> {
+    if (signal.aborted) throw aborted();
+    const events$ = this.http
+      .post(TURNS, body, {
+        observe: 'events',
+        reportProgress: true,
+        responseType: 'text',
+        headers: { Accept: 'text/event-stream, application/problem+json' },
+        context: new HttpContext().set(NO_AUTO_RETRY, true),
+      })
+      .pipe(
+        tap((event) => {
+          if (event.type === HttpEventType.DownloadProgress) onText((event as HttpDownloadProgressEvent).partialText ?? '');
+          else if (event.type === HttpEventType.Response) onText(event.body ?? '');
+        }),
+        takeUntil(fromEvent(signal, 'abort')),
+      );
+    await lastValueFrom(events$, { defaultValue: null });
+    if (signal.aborted) throw aborted();
+  }
+}
+
+/** The rejection of a turn its signal cancelled. */
+function aborted(): DOMException {
+  return new DOMException('The request was cancelled.', 'AbortError');
 }

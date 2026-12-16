@@ -1,13 +1,6 @@
-import {
-  HttpClient,
-  HttpContext,
-  HttpContextToken,
-  HttpDownloadProgressEvent,
-  HttpEventType,
-  HttpParams,
-} from '@angular/common/http';
+import { HttpClient, HttpContext, HttpContextToken, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, firstValueFrom, fromEvent, lastValueFrom, takeUntil, tap } from 'rxjs';
+import { Observable, firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { Page, PageFetcher } from './pagination';
 import { ApiResponse, GetBody, GetPath } from './types';
 
@@ -202,33 +195,6 @@ export class ApiClient {
       headers,
       idempotencyKey: options.idempotencyKey,
     });
-  }
-
-  /**
-   * A `POST` whose answer is read as it arrives (a `text/event-stream`, R-API-051): `onText` takes the whole text received so far,
-   * each time more has come. The fetch backend reports it in each progress event, so the interceptors apply as to every call; the
-   * request is never sent again by the client. Settles when the answer has ended, rejects with an `ApiError` for a refusal and with an
-   * `AbortError` when `signal` aborts, which cancels the request.
-   */
-  async postStream(url: string, body: unknown, onText: (received: string) => void, signal: AbortSignal): Promise<void> {
-    if (signal.aborted) throw aborted();
-    const events$ = this.http
-      .post(url, body, {
-        observe: 'events',
-        reportProgress: true,
-        responseType: 'text',
-        headers: { Accept: 'text/event-stream, application/problem+json' },
-        context: new HttpContext().set(NO_AUTO_RETRY, true),
-      })
-      .pipe(
-        tap((event) => {
-          if (event.type === HttpEventType.DownloadProgress) onText((event as HttpDownloadProgressEvent).partialText ?? '');
-          else if (event.type === HttpEventType.Response) onText(event.body ?? '');
-        }),
-        takeUntil(fromEvent(signal, 'abort')),
-      );
-    await lastValueFrom(events$, { defaultValue: null });
-    if (signal.aborted) throw aborted();
   }
 
   private async send<T>(

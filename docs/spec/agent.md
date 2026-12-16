@@ -527,7 +527,7 @@ Priority: **P1** · Covers: quader-only
 
 Built (package AG-9): [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts), loaded when it first opens; the button and
 the availability in [app.html](../../web/src/app/app.html) and [agent-status.ts](../../web/src/app/core/agent-status.ts); the turn's
-stream of `postStream` in [client.ts](../../web/src/app/api/client.ts) and [agent-api.ts](../../web/src/app/api/agent-api.ts). Tests:
+stream in [agent-api.ts](../../web/src/app/api/agent-api.ts), which loads with the panel. Tests:
 the `R-AGENT-013` tests of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts); the render screen
 `new-npm-assistant` of [assistant-panel.ts](../../web/e2e/renders/assistant-panel.ts).
 Built (package AG-11): the button by `allowed`, for a visitor too, the service named, the visitor's empty panel, in
