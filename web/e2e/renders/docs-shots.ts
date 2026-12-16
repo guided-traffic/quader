@@ -90,6 +90,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'malware-settings', screen: 'admin-settings-malware', kind: 'admin', state: '', region: 'main quader-malware-settings', maskNumbers: true },
   // The assistant's settings (docs/manual/administer/assistant.md): the render seed's endpoint, model and limits.
   { id: 'assistant-settings', screen: 'admin-assistant', kind: 'admin', state: '', region: 'main quader-agent-settings' },
+  // What each user used: the render seed's usage rows, written relative to the day; a seed of an earlier day stays, so the sums grow.
+  { id: 'assistant-usage', screen: 'admin-assistant-usage', kind: 'admin', state: '', region: 'main quader-agent-usage-page', maskNumbers: true },
   { id: 'advisory-sources', screen: 'admin-advisory-sources', kind: 'admin', state: '', region: 'main quader-vulnerability-sources', masks: [SOURCE_RECORDS] },
   // Get started and Use (docs/manual/get-started/, docs/manual/use/).
   { id: 'sign-in', screen: 'login', kind: 'anonymous', state: '', region: 'main', height: 548 },

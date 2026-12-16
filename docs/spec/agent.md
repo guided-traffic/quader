@@ -88,7 +88,7 @@ sequenceDiagram
 
 ## Requirements
 
-### R-AGENT-001 · The model endpoint is an instance setting, and without one the assistant is off
+### R-AGENT-001 · The model endpoint and who may use the assistant are an instance setting, and without an endpoint the assistant is off
 Priority: **P1** · Covers: quader-only
 
 Built (package AG-7): the setting in [settings.go](../../internal/agent/settings.go) over the table `agent_settings` (migration
@@ -96,6 +96,11 @@ Built (package AG-7): the setting in [settings.go](../../internal/agent/settings
 [model.go](../../internal/agent/model.go), the page **Admin area › Settings › Assistant** in
 [agent-settings.ts](../../web/src/app/features/settings/agent-settings.ts). Tests: `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting`
 (integration area `agent`), the unit tests `TestR_AGENT_001_*` of `internal/agent` and the web test `agent-settings.spec.ts`.
+Built (package AG-10): who may use it, the switch and the lists in the table `agent_access` and the rule `Decide` of
+[access.go](../../internal/agent/access.go), checked by `Runner.Admit` of [loop.go](../../internal/agent/loop.go). Tests: the subtests
+`R-AGENT-001` of `TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed` (integration area `agent`),
+`TestR_AGENT_001_TheSwitchAndTheListsDecideWhoUsesTheAssistant` and the admissions of `internal/agent`, the web tests of
+`agent-settings.spec.ts`.
 
 - `GET` (`settings:read`) and `PATCH` (`settings:write`, `If-Match`, a JSON merge patch) `/api/v1/settings/agent` hold the model
   endpoint: `endpointUrl` (an OpenAI-compatible base URL), `model` (the name the endpoint takes), `apiKey` (a `SecretField`: sealed
@@ -109,11 +114,37 @@ Built (package AG-7): the setting in [settings.go](../../internal/agent/settings
   its key with it ([Q-AGENT-28](#q-agent-28--the-key-goes-to-the-endpoints-origin-only-and-follows-no-redirect)).
 - `endpointUrl` is `https`, or `http` to a loopback address; any other is refused `400 agent_endpoint_insecure`, with a key or without
   ([Q-AGENT-16](#q-agent-16--the-model-endpoint-speaks-https-or-http-to-loopback-with-a-key-or-without)).
-- Without `endpointUrl` and `model` the assistant is off: `GET /api/v1/agent` answers `{"available": false}`, the UI shows no button,
-  and `POST /api/v1/agent/turns` answers `409 agent_off`.
+- Without `endpointUrl` and `model` the assistant is off: `GET /api/v1/agent` answers `{"available": false, "allowed": false}`, the UI
+  shows no button, and `POST /api/v1/agent/turns` answers `409 agent_off`.
+- Who may use it is part of the setting, `access`: `signedIn` (every signed-in user, `true` `# default`), `allow` and `deny` (users
+  and groups, written as references `user:<name>` and `group:<name>`, stored by principal ID and answered with their names, at most
+  1,000 each; a deleted principal leaves its list), and `anonymous` of R-AGENT-002. With `signedIn` on, every signed-in user except those
+  the deny list names; with it off, only those the allow list names; on both lists, out. A user is named by the list where the user, or
+  a group the authentication stage resolved for the request, is on it. The rule is checked at the admission of every turn, before the
+  model is called, from PostgreSQL on whichever replica takes it: a caller it keeps out is refused `403 agent_not_allowed` and counts
+  nothing ([Q-AGENT-54](#q-agent-54--who-may-use-the-assistant-a-switch-and-two-lists-of-users-and-groups)).
+
+  ```mermaid
+  flowchart LR
+    C[caller] --> A{signed in?}
+    A -- no --> V{access.anonymous and an endpoint that admits anonymous?}
+    V -- yes --> Y[turn, as anonymous]
+    V -- no --> N[403 agent_not_allowed]
+    A -- yes --> D{on deny, or a group of it?}
+    D -- yes --> N
+    D -- no --> S{signedIn, or on allow, or a group of it?}
+    S -- yes --> T[turn]
+    S -- no --> N
+  ```
+
+- `GET /api/v1/agent` answers every caller, signed in or not, `{"available", "allowed"}`: whether the assistant is on, and whether the
+  caller may take a turn by that rule, `false` for a token
+  ([Q-API-593](api-and-ui.md#q-api-593--the-assistants-status-says-whether-the-caller-may-use-it-and-answers-every-caller)).
 - The connection to the endpoint is a client of the outbound factory with the purpose `agent_model`, the address policy on.
-- The admin area's settings page holds the endpoint, the model and the key; the docs address and the limits, values in their fields,
-  are behind **Advanced**. **Test connection** calls `POST /api/v1/settings/agent/test` (`settings:write`, allowed in maintenance mode,
+- The admin area's settings page holds the endpoint, the model and the key, then **Who may use it**: the box **Every signed-in user**,
+  the allow list under it while the box is off, the deny list folded under it while it is empty, and the box of the visitors of
+  R-AGENT-002; the docs address, the limits, the usage's retention and the visitors' limits, values in their fields, are behind
+  **Advanced** ([Q-UI-2223](api-and-ui.md#q-ui-2223--the-assistants-access-the-two-boxes-in-the-plain-form-the-lists-where-they-are-needed)). **Test connection** calls `POST /api/v1/settings/agent/test` (`settings:write`, allowed in maintenance mode,
   on the budget of the upstream tests), which lists the endpoint's models with the typed or the stored key before the setting is saved
   and answers a verdict `accepted`, `refused`, `upstream_error`, `unreachable` or `not_sent`
   ([Q-AGENT-31](#q-agent-31--the-endpoint-test-is-an-operation-of-its-own-on-the-upstream-tests-budget)).
@@ -123,13 +154,19 @@ Acceptance criteria:
 - `PATCH` with `endpointUrl: http://10.0.0.5:8000/v1` answers `400 agent_endpoint_insecure`; with `http://127.0.0.1:8000/v1` it is saved.
 - A `GET` after setting `apiKey` answers `{"set": true}`, and no answer of the API holds the key's value.
 - With no endpoint set, a turn answers `409 agent_off`.
+- A user the deny list names, directly or through a group, is refused `403 agent_not_allowed` and the day's counters stay unchanged;
+  with `signedIn` off a member of a group on the allow list takes a turn and a user on no list is refused.
 
-### R-AGENT-002 · A turn is one streamed request of a UI session
+### R-AGENT-002 · A turn is one streamed request of a UI session or of a visitor
 Priority: **P1** · Covers: quader-only
 
 Built (package AG-7): `CreateAgentTurn` of [agent_api.go](../../internal/api/v1/agent_api.go), the history's checks in
 [history.go](../../internal/agent/history.go), the events in [events.go](../../internal/agent/events.go). Tests:
 `TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession` (integration area `agent`), `TestR_AGENT_002_*` of `internal/agent`.
+Built (package AG-10): the visitors' turn, `agentCaller` and `agentAnonymousOK` of [agent_api.go](../../internal/api/v1/agent_api.go),
+the bucket of [bucket.go](../../internal/agent/bucket.go), the visitors' prompt of [loop.go](../../internal/agent/loop.go). Tests: the
+subtest `R-AGENT-002` of `TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed` (integration area `agent`),
+`TestR_AGENT_002_*` of `internal/agent`.
 
 - `POST /api/v1/agent/turns` takes `{"messages": [...], "view": {...}}` and answers `text/event-stream` with the events `text`
   (`{"text"}`, a piece of the answer), `tool` (`{"name", "outcome"}`, no arguments), `action` (`{"id", "tool", "arguments"}`, a UI
@@ -142,15 +179,30 @@ Built (package AG-7): `CreateAgentTurn` of [agent_api.go](../../internal/api/v1/
   ([Q-AGENT-30](#q-agent-30--a-refused-history-is-400-malformed_request)).
 - `view` is what the browser shows: the registry's route with its parameters, the open dialog, and the open form's id with its values
   without secret fields (R-AGENT-005).
-- Only a UI session takes a turn; a request with a token is refused `403 session_required`. CSRF is checked as on every unsafe
-  method of `/api/v1` (R-API-006)
+- A UI session takes a turn, and a caller without a credential where the setting lets visitors in; a request with a token is refused
+  `403 session_required`. CSRF is checked as on every unsafe method of `/api/v1` (R-API-006)
   ([Q-AGENT-15](#q-agent-15--a-turn-is-taken-only-in-a-ui-session-and-streams-server-sent-events)).
-- An anonymous caller gets `401`; the chat is for signed-in users only.
+- A visitor who is not signed in takes a turn while the setting's `access.anonymous` is on (`false` `# default`) and both the default
+  endpoint and the request's endpoint admit requests without a credential (`endpoints.default.auth.anonymous`, R-EP-010); else the turn
+  is refused `403 agent_not_allowed`. Switching `anonymous` on while the default endpoint admits none is refused
+  `409 agent_anonymous_unavailable` ([Q-AGENT-55](#q-agent-55--visitors-who-are-not-signed-in-a-switch-off-by-default-and-limits-of-their-own)).
+- A visitor's turn has its own system prompt, which says that the visitor is not signed in, that a read answers only what is public and
+  that a `401` means a sign-in; its tools are those of every turn, with the anonymous caller's rights (R-AGENT-006)
+  ([Q-AGENT-56](#q-agent-56--a-visitors-turn-uses-the-same-tools-with-the-anonymous-callers-rights)).
+- A visitor's turn is admitted under limits of its own, in `limits.anonymous`: a token bucket per client address (the address the edge
+  resolved, `X-Forwarded-For` only from a trusted proxy, R-ARCH-006; an IPv6 `/64` is one address) of `turnsPerHour` (20
+  `# default (proposed)`) on the cluster limiter `agent.anonymous_turns`; one budget of `tokensPerDay` (200,000 `# default (proposed)`)
+  every visitor shares in a UTC day; at most `turnsAtOnce` (4 `# default (proposed)`) visitors' turns at once on every replica together.
+  A bucket that is empty answers `429 agent_limit_reached` with the bucket's `Retry-After`, a spent day `429 agent_limit_reached` at the
+  next UTC midnight, every slot taken `409 agent_turn_running`; a turn the day or the slots refuse gives its address's turn back.
 
 Acceptance criteria:
 
 - A turn with a session answers `200 text/event-stream` and ends with `done`.
 - The same body with a personal access token answers `403 session_required`; with a `system` message, `400 malformed_request`.
+- Without a credential, the turn answers `403 agent_not_allowed` while `access.anonymous` is off; with it on, a read tool of the turn
+  answers the public repository and the `401` of a repository the visitor may not read, and the turn counts in the one row of the
+  visitors.
 
 ### R-AGENT-003 · The loop: one dispatch point, read tools on the server, UI tools end the turn
 Priority: **P1** · Covers: quader-only
@@ -233,9 +285,12 @@ Priority: **P1** · Covers: quader-only
 Built (package AG-7): `agentReader` of [agent_api.go](../../internal/api/v1/agent_api.go) serves a read tool's `GET` through the
 server's own router with the turn's request context, so the operation's `x-quader-permission` decides as for the session; a path
 argument is escaped as one segment. Tests: the subtests `R-AGENT-006` of `TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession`.
+A visitor's turn (AG-10) reads with the anonymous caller's request context: the subtest `R-AGENT-002` of
+`TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed`.
 
 - A read tool calls its operation in process, through the same authorization as an API request of the turn's session, at the time
-  of the turn: what the user may not read, the tool does not return, and hidden existence stays hidden.
+  of the turn: what the user may not read, the tool does not return, and hidden existence stays hidden. A visitor's turn reads as
+  an anonymous request of the same endpoint: what is public there, nothing more.
 - The history is the browser's and is untrusted: a forged `assistant` or `tool` message changes what the model reads, never what a
   tool may do.
 
@@ -248,14 +303,15 @@ Acceptance criteria:
 ### R-AGENT-007 · The server keeps nothing of a conversation and logs no content
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-7): the table `agent_usage` (turns, tokens, tool calls per user and day) is all a turn writes; the metrics in
+Built (package AG-7, AG-10): the table `agent_usage` (turns, prompt and completion tokens, tool calls and the last use per caller and
+day) is all a turn writes; the metrics in
 [metrics.go](../../internal/agent/metrics.go), with the outcomes `answered`, `actions`, `refused`, `bounded`, `limited`, `failed` of a
 turn and `ok`, `error`, `action` of a tool call. Test: the subtest `R-AGENT-007` of
 `TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession`, which looks for the marker in every table of the schema.
 
 - The server stores no message, tool argument or tool result
   ([Q-AGENT-12](#q-agent-12--conversations-live-in-the-browser-only)). It keeps per user and day what R-AGENT-009 counts: turns,
-  tokens, tool calls.
+  prompt and completion tokens, tool calls, the time of the last turn; the visitors' turns count in one row.
 - The request log line of a turn is that of every API request; no log line, audit event, span attribute or metric label holds a
   message, a tool's arguments or a tool's result. A turn writes no audit event.
 - Metrics: `quader_agent_turns_total{outcome}`, `quader_agent_tokens_total{kind}` (`prompt`, `completion`),
@@ -281,19 +337,38 @@ Acceptance criteria:
 
 - A web unit test: after sign-out the key is gone; a second user's panel starts empty.
 
-### R-AGENT-009 · Per-user limits of turns and tokens
+### R-AGENT-009 · Per-user limits of turns and tokens, and what each user used
 Priority: **P1** · Covers: quader-only
 
 Built (package AG-7): `Usage` of [usage.go](../../internal/agent/usage.go), one conditional upsert per turn that admits only under both
-budgets and the claim of the user's one running turn in the table `agent_turn`, in one transaction; a user's earlier days are deleted
-at the next admission. Tests: `TestR_AGENT_009_AUsersLimits` (integration area `agent`: the daily limit, and a turn refused on a
-second replica while the first runs), `TestR_AGENT_009_*` of `internal/agent`.
+budgets and the claim of the user's one running turn in the table `agent_turn`, in one transaction. Tests: `TestR_AGENT_009_AUsersLimits`
+(integration area `agent`: the daily limit, and a turn refused on a second replica while the first runs), `TestR_AGENT_009_*` of
+`internal/agent`.
+Built (package AG-10): the prompt and completion tokens apart, the retention and its task `agent-usage-cleanup` (`Usage.Sweep`), the
+read `ListAgentUsage` of [agent_usage_api.go](../../internal/api/v1/agent_usage_api.go) and the page
+[agent-usage-page.ts](../../web/src/app/features/settings/agent-usage-page.ts). Tests: the subtest `R-AGENT-009` of
+`TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed` (integration area `agent`, on the roles `web` and `api`),
+`TestR_AGENT_009_*` of `internal/agent` and `internal/api/v1`, the web test `agent-usage-page.spec.ts`.
 
 - Each user has a budget per UTC day: `limits.turnsPerDay` (200 `# default (proposed)`) and `limits.tokensPerDay` (2,000,000
   `# default (proposed)`) of the setting of R-AGENT-001. Every turn counts, a turn that carries the browser's action results too.
   Tokens are the prompt and completion tokens the endpoint reports for each call; an endpoint that reports none is charged a quarter of
   the bytes sent and received.
-- The counters are rows in PostgreSQL per user and day, so every replica of the role `api` sees the same figure.
+- The counters are rows in PostgreSQL per user and day, so every replica of the role `api` sees the same figure. A row counts the
+  turns, the prompt and the completion tokens apart, the tool calls and the time of the last turn; the daily budget is on their sum.
+  The visitors of R-AGENT-002 count in one row, on the built-in principal `anonymous`.
+- The days are kept for `limits.usageRetentionDays` (90 `# default (proposed)`, 1 to 730); the daily task `agent-usage-cleanup`
+  (`35 3 * * *`, R-OPS-019) deletes the days before it. The admission deletes nothing
+  ([Q-AGENT-53](#q-agent-53--the-usage-per-caller-and-day-prompt-and-completion-apart-kept-for-a-retention)).
+- `GET /api/v1/agent/usage` (`usage:read`) answers each caller's sums of a period: `period` `today`, `7d`, `30d` or `90d` (`today`
+  `# default`), or `from` and `to` (UTC days, both included); a row per user (`kind` `user`, `ref`, `name`, `displayName`) and one of
+  the visitors (`kind` `anonymous`), with `turns`, `promptTokens`, `completionTokens`, `toolCalls`, `lastUsedAt`; sortable by each
+  figure and by the name (`-promptTokens` `# default`), paged by a cursor, with the period's `sums`
+  ([Q-API-592](api-and-ui.md#q-api-592--the-assistants-usage-is-one-list-per-period-sorted-and-paged-with-its-sums),
+  [Q-AUTHZ-454](authorization.md#q-authz-454--the-assistants-usage-per-user-is-read-with-usageread)).
+- **Admin area › Settings › Assistant › Assistant usage** (`/admin/settings/assistant/usage`, `usage:read`) shows that list: the
+  periods, a range of days, the sums, a table that grows the page and loads more on request
+  ([Q-UI-2224](api-and-ui.md#q-ui-2224--the-assistants-usage-is-a-page-under-its-setting)).
 - A turn over either budget is refused before the model is called: `429 agent_limit_reached` with `Retry-After` at the next UTC
   midnight. A turn that crosses the token budget ends after its current call.
 - A user's turns run one at a time, whichever replica takes them: a turn while the same user's previous turn runs is refused
@@ -309,6 +384,8 @@ Acceptance criteria:
   user's turn passes.
 - While a turn of a user runs on one replica, the same user's turn is refused `409 agent_turn_running` there and on another replica,
   another user's turn passes, and once the first turn's `done` has arrived the next turn passes.
+- After a turn whose endpoint reports 300 prompt and 20 completion tokens, the usage read of the role `web` and of the role `api`
+  answers that user's row with `promptTokens` 300 and `completionTokens` 20, and the visitors as one row.
 
 ### R-AGENT-010 · Every view and every form has an entry of the registry
 Priority: **P1** · Covers: quader-only
@@ -740,7 +817,7 @@ runs against the stub.
 | Tier | What | Run time, data |
 |---|---|---|
 | Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes; the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built); the splitter's test of the release's manual about 0.3 s |
-| Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool | about 8 s, kilobytes (built: three tests, one replica, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
+| Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool, who may use it, a visitor's turn, the usage read | about 8 s, kilobytes (built: four tests, one replica of `web`, one of `api` for the usage read, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
 | Unit | the model's SPDX document from `model.sums`, and the release job's `model-refs.sh` against it | tens of milliseconds, bytes |
 | Unit (`ciworkflows`) | the stage `docs-search-source` copies every package of the three programs' closure for linux/amd64 and linux/arm64; the indexer is built without the commit and the date | 0.8 s (two `go list -deps`), no data |
 | Unit (`docssearch`) | the limiter, the client address, the endpoint's `503`, `413`, batch refusal and log | about 10 ms, bytes |
@@ -748,7 +825,7 @@ runs against the stub.
 | SBOM generator (`sbom-generator` of Test and Release) | the test image carries a 1 KB SPDX document; both attestations must name its package with the document's CPE alone | one more file in the two-platform build the check runs anyway; not measured apart |
 | Nightly `docs-search-index` (large, lane 3) | the release's index build on amd64 with the real model, the card, the product's ranking of 54 questions against the floors | about 12 minutes estimated (not yet run): the model's 390 MB, the pgvector image, the builds of the indexer and the check, the index (3.6 to 5.5 min in Docker on the development machine) |
 | Chart | `quader-docs-search`, `docsSearch.enabled`, the release's digests of the chart, the path rule of `quader-docs` | about 0.4 s for the docs search's five tests, no data |
-| Render | the panel's four states, both schemes, wide and narrow; the settings page `admin-assistant` (built) | about 30 s of a render leg |
+| Render | the panel's four states, both schemes, wide and narrow; the settings page `admin-assistant` and the usage page `admin-assistant-usage` (built) | about 45 s of a render leg |
 
 No model runs in CI. The real model is checked where it runs: the release's index build and every start of `serve` embed the model
 card's example and stop when it differs (R-AGENT-017), and `QUADER_DOCS_SEARCH_MODEL` runs the same check as a unit test on a machine that
@@ -761,7 +838,10 @@ development machine's Docker (R-AGENT-016); the runner's time is first measured 
 
 The owner decided Q-AGENT-1 to Q-AGENT-13 in the interview of 2026-12-14; each question from Q-AGENT-15 on was decided by the
 development agent from the listed options, and the choices stand until the owner objects. Q-AGENT-27 to Q-AGENT-33 and Q-AGENT-45 were
-decided while AG-7 was built, Q-AGENT-34 to Q-AGENT-36 while AG-8 was built.
+decided while AG-7 was built, Q-AGENT-34 to Q-AGENT-36 while AG-8 was built, Q-AGENT-53 to Q-AGENT-56 while AG-10 was built, on the
+owner's words of 2026-12-16: "ein Admin muss die Usage pro User (token in / out) nachvollziehen können", "es muss möglich sein den
+Agent Chat für alle User freizugeben oder zu sperren und mit white/black-lists für spezifische User zu konkretisieren", "es müssen auch
+anonyme user freigegeben oder gesperrt werden können, damit sie sich beim einrichten von public repos unterstützen lassen können".
 
 ### Q-AGENT-1 · A chat in Quader's UI on the administrator's model endpoint; quader-docs gets no chat
 
@@ -1504,6 +1584,90 @@ without that. The development agent would revisit this if a privacy notice neede
 interval below the refill.
 
 **Applied in the spec:** R-AGENT-022.
+
+### Q-AGENT-53 · The usage per caller and day, prompt and completion apart, kept for a retention
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+The owner: "ein Admin muss die Usage pro User (token in / out) nachvollziehen können". `agent_usage` held one sum of tokens per user
+and day, and the admission deleted a user's earlier days, so nothing was left to read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One row per caller and UTC day with turns, prompt and completion tokens apart, tool calls and the last use; kept for `limits.usageRetentionDays` (90 `# default (proposed)`, 1 to 730), deleted by the daily task `agent-usage-cleanup`; the visitors in one row on the built-in principal `anonymous`; a backup keeps the table (chosen) | The admission's upsert stays one statement and the daily budget its sum; a period is a sum over at most 730 rows per caller; a deleted user's rows go with it (foreign key) | A day is the finest grain |
+| (b) A row per turn | Any grain | A row per question for 90 days, and the time of each question, which the administrator does not need, is personal data kept |
+| (c) Feed the download limits' usage store (R-LIM-028) | One usage screen | Its subjects, places and hourly buckets are about downloads; the assistant has neither place nor bytes |
+| (d) Keep the deletion at the admission, read only today | No retention to set | The owner's period of 7, 30 or 90 days cannot be read |
+
+**Choice:** (a). The admission deletes nothing; the sweep runs once a day on a worker (`35 3 * * *`, R-OPS-019) and reads the retention
+from the setting, so a shorter one takes effect at the next run. `agent_turn`, the claims of running turns, stays transient.
+
+**Rationale:** the day is the unit of the budget the administrator sets and of the periods the owner named. The development agent would
+revisit this if an administrator needed the hour of a spend: then (b) for a shorter retention.
+
+**Applied in the spec:** R-AGENT-007, R-AGENT-009.
+
+### Q-AGENT-54 · Who may use the assistant: a switch and two lists of users and groups
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+The owner: "es muss möglich sein den Agent Chat für alle User freizugeben oder zu sperren und mit white/black-lists für spezifische User
+zu konkretisieren".
+
+| Option | For | Against |
+|---|---|---|
+| (a) `access.signedIn` (on `# default`), `allow` and `deny` of users and groups, written as references, stored by principal ID in `agent_access` with a foreign key; on: everyone but the deny list; off: only the allow list; on both: out; a member of a listed group counts as listed; checked at each admission from PostgreSQL, `403 agent_not_allowed` (chosen) | One rule for both lists; a renamed user stays listed; a deleted one leaves the list; every replica decides alike at once; a refused turn counts nothing | A read of the lists per turn |
+| (b) A capability `agent:use` given through roles | The authorization's own mechanism | No project role grants a capability (Q-AUTHZ-175), so the plain user of R-UI-067 could only be let in through a system role; a deny needs a rule of its own anyway |
+| (c) The lists by name in the setting's JSON | No table | A renamed user falls off, a deleted one stays, and a new user of the same name inherits the entry |
+| (d) The lists cached on each replica | No read per turn | A change reaches a replica late; a user taken out keeps turning there |
+
+**Choice:** (a). The groups are those the authentication stage resolved for the request, the same the authorization decides with. A
+list holds at most 1,000 entries; an unknown reference is a `422` at its index. A token is never allowed (R-AGENT-002).
+
+**Rationale:** the owner's switch with exceptions both ways, where the decision is the authorization's own data. The development agent
+would revisit this if lists of service accounts were wanted: none takes a turn today.
+
+**Applied in the spec:** R-AGENT-001.
+
+### Q-AGENT-55 · Visitors who are not signed in: a switch off by default, and limits of their own
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+The owner: "es müssen auch anonyme user freigegeben oder gesperrt werden können, damit sie sich beim einrichten von public repos
+unterstützen lassen können". A visitor's turn spends the administrator's endpoint for someone Quader does not know.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `access.anonymous` (off `# default`); switching it on is refused `409 agent_anonymous_unavailable` while the default endpoint admits no anonymous request, and a turn needs the request's endpoint to admit one; a token bucket per client address (`turnsPerHour`, 20 `# default (proposed)`) on the cluster limiter `agent.anonymous_turns`, one shared `tokensPerDay` (200,000 `# default (proposed)`), at most `turnsAtOnce` (4 `# default (proposed)`) at once in `agent_turn`'s slots (chosen) | An installation that admits no visitor never runs a visitor's turn; one address cannot spend the day; the day's spend has a ceiling; the slots bound the model's load from strangers on every replica | Visitors behind one address (a company's NAT) share its bucket (H-3953) |
+| (b) The signed-in users' limits per address | One set of limits | 200 turns and 2,000,000 tokens per address and day; a script on many addresses multiplies them |
+| (c) One shared budget only | Simplest | One visitor spends every visitor's day |
+| (d) A captcha before a visitor's turn | Keeps scripts out | A third-party service in the browser; Quader has none |
+
+**Choice:** (a). The address is the client address the edge resolved (`X-Forwarded-For` only from a trusted proxy, R-ARCH-006), an IPv6
+`/64` as one, as the download limits key an anonymous caller (R-LIM-002). A turn the day or the slots refuse gives its address's turn
+back.
+
+**Rationale:** the switch is the administrator's, and each of the three bounds closes one way to spend the endpoint. The development
+agent would revisit this if visitors were refused for a shared address in practice: then a larger bucket, or (d).
+
+**Applied in the spec:** R-AGENT-002.
+
+### Q-AGENT-56 · A visitor's turn uses the same tools with the anonymous caller's rights
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+A visitor reads what is public and can save nothing; the turn's tools must not show more and should not lead into what needs a sign-in.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The same registry and tools; the read tools run with the anonymous request's context; a system prompt of its own says that the visitor is not signed in and that a `401` asks for a sign-in (chosen) | The authorization decides what a visitor reads, as for every request; no second registry to keep in step; `ui_navigate` and `form_fill` only move the visitor's own browser | The model may still offer a form the visitor cannot save, which the API refuses at the click |
+| (b) A registry filtered to the public operations | The model sees fewer tools | A second list that drifts from `x-quader-permission`; it grants nothing (a) does not refuse |
+| (c) No tools, answers from the manual only | Nothing read | A visitor cannot be helped to find a public repository, the owner's case |
+
+**Choice:** (a). **Rationale:** R-AGENT-006 already makes every read the caller's; the prompt tells the model what the caller is. The
+development agent would revisit this if visitors' turns spent their budget on refused reads: then (b).
+
+**Applied in the spec:** R-AGENT-002, R-AGENT-006.
 
 ## What this does not cover
 

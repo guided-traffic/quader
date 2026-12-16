@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, resource, signal, untracked } from '@angular/core';
-import { AgentEndpointTestResult, AgentSettingsApi } from '../../api/agent-settings-api';
+import { RouterLink } from '@angular/router';
+import { AgentAccessEntry, AgentEndpointTestResult, AgentSettings as AgentSettingsOf, AgentSettingsApi } from '../../api/agent-settings-api';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
@@ -10,13 +11,22 @@ import { ErrorSummary, SummaryItem, fieldMessage } from '../../shared/field-erro
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
 import { Busy } from '../../shared/ui/busy';
+import { Checkbox } from '../../shared/ui/checkbox';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
+import { PrincipalChoice, PrincipalField, PrincipalKind } from '../../shared/ui/principal-field';
 import {
+  ADVANCED_FIELDS,
+  ANON_TURNS_MAX,
+  ANON_TURNS_MIN,
+  AT_ONCE_MAX,
+  AT_ONCE_MIN,
   AgentDraft,
   DraftProblem,
   Field,
+  RETENTION_MAX,
+  RETENTION_MIN,
   TOKENS_MAX,
   TOKENS_MIN,
   TURNS_MAX,
@@ -30,16 +40,20 @@ import {
 } from './agent-settings-model';
 
 /**
- * Settings › Assistant (agent.md R-AGENT-001): the model endpoint the assistant of the UI talks to. The plain form is the endpoint's
- * address, the model and the key (write-only: a stored one is kept unless a new one is typed or its removal is ticked), with a test that
- * lists the endpoint's models before anything is saved. **Advanced** holds the docs search's address and the daily limits of each user,
- * values in their fields. Without an endpoint and a model the assistant is off, and the page says so. A reader without `settings:write`
- * sees it read only.
+ * Settings › Assistant (agent.md R-AGENT-001, R-AGENT-002): the model endpoint the assistant of the UI talks to and who may use it. The
+ * plain form is the endpoint's address, the model and the key (write-only: a stored one is kept unless a new one is typed or its removal
+ * is ticked), with a test that lists the endpoint's models before anything is saved, then **Who may use it** (Q-UI-2223): the box of
+ * every signed-in user, on by default; with it off the users and groups of the allow list, shown at once because nobody else gets in;
+ * the deny list folded under it while it is empty, a list few installations need; the box of the visitors who are not signed in, which
+ * the Helm configuration holds off while the default endpoint admits no anonymous request. **Advanced** holds the docs search's address,
+ * the daily limits of each user, the usage's retention and the visitors' limits, values in their fields. A holder of `usage:read` finds
+ * the link to what each user used. Without an endpoint and a model the assistant is off, and the page says so. A reader without
+ * `settings:write` sees it read only.
  */
 @Component({
   selector: 'quader-agent-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, Disclosure, ErrorNotice, ErrorSummary, Loading, PageHeader, TextField],
+  imports: [Busy, Checkbox, Disclosure, ErrorNotice, ErrorSummary, Loading, PageHeader, PrincipalField, RouterLink, TextField],
   template: `
     <quader-page-header [heading]="heading" />
     @if (loadFailure(); as f) {
@@ -50,10 +64,12 @@ import {
       @let d = draft();
       <p class="state" data-testid="agent-state" [class.on]="available()">
         <span class="material-icons inline" aria-hidden="true">{{ available() ? 'check_circle' : 'do_not_disturb_on' }}</span>
-        @if (available()) {
+        @if (!available()) {
+          <span i18n="@@agent.settings.off">The assistant is off: it needs an endpoint and a model.</span>
+        } @else if (base()?.signedIn) {
           <span i18n="@@agent.settings.on">The assistant is on for every signed-in user.</span>
         } @else {
-          <span i18n="@@agent.settings.off">The assistant is off: it needs an endpoint and a model.</span>
+          <span i18n="@@agent.settings.on-listed">The assistant is on for the users and groups on its list.</span>
         }
       </p>
       <p class="hint lead" i18n="@@agent.settings.lead">
@@ -144,11 +160,65 @@ import {
             }
           }
 
+          <fieldset class="access" id="agent-access">
+            <legend class="section-legend" i18n="@@agent.settings.access">Who may use it</legend>
+            <quader-checkbox [checked]="d.signedIn" [help]="signedInHelp" [about]="signedInLabel" (checkedChange)="set({ signedIn: $event })"
+              ><span data-testid="agent-signed-in">{{ signedInLabel }}</span></quader-checkbox
+            >
+            @if (!d.signedIn) {
+              <div class="list" id="agent-allow">
+                <quader-principal-field
+                  [label]="allowLabel"
+                  [hint]="allowHint"
+                  name="allow"
+                  [kinds]="listKinds"
+                  [multiple]="true"
+                  width="full"
+                  [readonly]="!canWrite()"
+                  [described]="described()"
+                  [exclude]="d.deny"
+                  [value]="d.allow"
+                  (valueChange)="set({ allow: $event })"
+                />
+              </div>
+            }
+            <quader-disclosure class="deny" [heading]="denyHeading()" [level]="3" [(expanded)]="denyOpen">
+              <div class="list" id="agent-deny">
+                <quader-principal-field
+                  [label]="denyLabel"
+                  [hint]="denyHint"
+                  name="deny"
+                  [kinds]="listKinds"
+                  [multiple]="true"
+                  width="full"
+                  [readonly]="!canWrite()"
+                  [described]="described()"
+                  [exclude]="d.allow"
+                  [value]="d.deny"
+                  (valueChange)="set({ deny: $event })"
+                />
+              </div>
+            </quader-disclosure>
+            <quader-checkbox
+              [checked]="d.anonymous"
+              [help]="anonymousHelp"
+              [about]="anonymousLabel"
+              [unavailable]="anonymousUnavailable()"
+              (checkedChange)="set({ anonymous: $event })"
+              ><span data-testid="agent-anonymous">{{ anonymousLabel }}</span></quader-checkbox
+            >
+          </fieldset>
+          @if (canReadUsage()) {
+            <p class="usage-link">
+              <a routerLink="usage" data-testid="agent-usage-link" i18n="@@agent.settings.usage-link">What each user used</a>
+            </p>
+          }
+
           <quader-disclosure class="agent-advanced" i18n-heading="@@agent.settings.advanced" heading="Advanced" [level]="2" [(expanded)]="advancedOpen">
-            <div id="agent-docs">
+            <div id="agent-docs" (focusin)="fromStart($event)">
               <quader-text-field
                 [label]="docsLabel"
-                [hint]="docsHint"
+                [hint]="docsDeclared() ? '' : docsHint"
                 [help]="docsHelp"
                 width="full"
                 name="docsSearchUrl"
@@ -181,6 +251,59 @@ import {
                 [value]="d.tokens"
                 (valueChange)="set({ tokens: $event })"
                 [error]="problemText('tokens')"
+              />
+            </div>
+            <div id="agent-retention">
+              <quader-text-field
+                [label]="retentionLabel"
+                [hint]="retentionHint"
+                [help]="retentionHelp"
+                type="number"
+                width="number"
+                name="usageRetentionDays"
+                [value]="d.retention"
+                (valueChange)="set({ retention: $event })"
+                [error]="problemText('retention')"
+              />
+            </div>
+            <h3 class="section-legend sub" i18n="@@agent.settings.anonymous-limits">Visitors who are not signed in</h3>
+            <div id="agent-anonTurns">
+              <quader-text-field
+                [label]="anonTurnsLabel"
+                [hint]="anonTurnsHint"
+                [help]="anonTurnsHelp"
+                type="number"
+                width="number"
+                name="turnsPerHour"
+                [value]="d.anonTurns"
+                (valueChange)="set({ anonTurns: $event })"
+                [error]="problemText('anonTurns')"
+              />
+            </div>
+            <div id="agent-anonTokens">
+              <quader-text-field
+                [label]="anonTokensLabel"
+                [hint]="tokensHint"
+                [help]="anonTokensHelp"
+                type="number"
+                width="bytes"
+                name="anonymousTokensPerDay"
+                [value]="d.anonTokens"
+                (valueChange)="set({ anonTokens: $event })"
+                [error]="problemText('anonTokens')"
+              />
+            </div>
+            <div id="agent-anonAtOnce">
+              <quader-text-field
+                [label]="anonAtOnceLabel"
+                [hint]="anonAtOnceHint"
+                [help]="anonAtOnceHelp"
+                type="number"
+                width="number"
+                name="turnsAtOnce"
+                [value]="d.anonAtOnce"
+                (valueChange)="set({ anonAtOnce: $event })"
+                [error]="problemText('anonAtOnce')"
               />
             </div>
           </quader-disclosure>
@@ -252,6 +375,30 @@ import {
     .agent-advanced {
       margin-block-start: var(--quader-space-4);
     }
+    .access {
+      margin: var(--quader-space-5) 0 0;
+      padding: 0;
+      border: 0;
+      min-inline-size: 0;
+    }
+    .section-legend {
+      margin: 0 0 var(--quader-space-2);
+      padding: 0;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .section-legend.sub {
+      margin-block-start: var(--quader-space-4);
+    }
+    .access quader-checkbox {
+      margin-block: var(--quader-space-2);
+    }
+    .access .list {
+      margin-block: var(--quader-space-2) var(--quader-space-3);
+    }
+    .usage-link {
+      margin: var(--quader-space-3) 0 0;
+    }
     .form-actions {
       display: flex;
       flex-wrap: wrap;
@@ -272,7 +419,7 @@ export class AgentSettingsPage implements HasUnsavedChanges {
   protected readonly loadFailure = failureOf(this.load);
   protected readonly loaded = computed(() => valueOf(this.load) !== undefined);
 
-  private readonly base = signal<AgentDraft | null>(null);
+  protected readonly base = signal<AgentDraft | null>(null);
   private etag = '';
   protected readonly draft = signal<AgentDraft>({
     endpoint: '',
@@ -283,9 +430,22 @@ export class AgentSettingsPage implements HasUnsavedChanges {
     docs: '',
     turns: '',
     tokens: '',
+    retention: '',
+    signedIn: true,
+    anonymous: false,
+    allow: [],
+    deny: [],
+    anonTurns: '',
+    anonTokens: '',
+    anonAtOnce: '',
   });
   protected readonly available = signal(false);
   protected readonly docsDeclared = signal(false);
+  /** The default endpoint admits requests without a credential: the visitors' box can be switched on. */
+  protected readonly anonymousAvailable = signal(false);
+  /** The names of the listed users and groups as the setting answers them, for their chips. */
+  private readonly listed = signal<readonly AgentAccessEntry[]>([]);
+  protected readonly denyOpen = signal(false);
   protected readonly busy = signal(false);
   protected readonly tried = signal(false);
   protected readonly testing = signal(false);
@@ -303,14 +463,13 @@ export class AgentSettingsPage implements HasUnsavedChanges {
         this.base.set(d);
         this.etag = l.etag;
         this.draft.set(d);
-        this.available.set(l.settings.available);
-        this.docsDeclared.set(l.settings.docsSearchDeclared);
+        this.loaded$(l.settings);
       });
     });
     // A problem of a field behind Advanced opens it.
     effect(() => {
       const fields = [...this.serverProblems().keys(), ...this.problems().map((p) => p.field)];
-      if (fields.some((f) => f === 'docs' || f === 'turns' || f === 'tokens')) untracked(() => this.advancedOpen.set(true));
+      if (fields.some((f) => ADVANCED_FIELDS.includes(f))) untracked(() => this.advancedOpen.set(true));
     });
   }
 
@@ -349,6 +508,42 @@ export class AgentSettingsPage implements HasUnsavedChanges {
   protected readonly tokensLabel = $localize`:@@agent.settings.tokens:Tokens per user and day`;
   protected readonly tokensHint = $localize`:@@agent.settings.tokens-hint:${formatCount(TOKENS_MIN)}:min: to ${formatCount(TOKENS_MAX)}:max:.`;
   protected readonly tokensHelp = $localize`:@@agent.settings.tokens-help:What the model reads and writes for one user in a day, counted as the endpoint reports it. The day ends at midnight UTC.`;
+  protected readonly retentionLabel = $localize`:@@agent.settings.retention:Keep the usage for (days)`;
+  protected readonly retentionHint = $localize`:@@agent.settings.retention-hint:${formatCount(RETENTION_MIN)}:min: to ${formatCount(RETENTION_MAX)}:max:.`;
+  protected readonly retentionHelp = $localize`:@@agent.settings.retention-help:How long each user's questions and tokens of a day are kept for the usage page. Older days are deleted at night.`;
+  protected readonly signedInLabel = $localize`:@@agent.settings.signed-in:Every signed-in user`;
+  protected readonly signedInHelp = $localize`:@@agent.settings.signed-in-help:Off, only the users and groups you list may use the assistant.`;
+  protected readonly allowLabel = $localize`:@@agent.settings.allow:Only these users and groups`;
+  protected readonly allowHint = $localize`:@@agent.settings.allow-hint:A member of a listed group counts as listed.`;
+  protected readonly denyLabel = $localize`:@@agent.settings.deny:Users and groups kept out`;
+  protected readonly denyHint = $localize`:@@agent.settings.deny-hint:Kept out even when they are on the other list.`;
+  protected readonly anonymousLabel = $localize`:@@agent.settings.anonymous:Visitors who are not signed in`;
+  protected readonly anonymousHelp = $localize`:@@agent.settings.anonymous-help:They get help with what is public, such as finding a public repository and setting up a client. They read nothing else, and share the limits under Advanced.`;
+  private readonly anonymousOffReason = $localize`:@@agent.settings.anonymous-unavailable:From the Helm configuration: endpoints.default.auth.anonymous is off, so no visitor reaches Quader without signing in.`;
+  protected readonly anonTurnsLabel = $localize`:@@agent.settings.anon-turns:Questions per address and hour`;
+  protected readonly anonTurnsHint = $localize`:@@agent.settings.anon-turns-hint:${formatCount(ANON_TURNS_MIN)}:min: to ${formatCount(ANON_TURNS_MAX)}:max:.`;
+  protected readonly anonTurnsHelp = $localize`:@@agent.settings.anon-turns-help:Counted for each client address; a whole network behind one address shares them.`;
+  protected readonly anonTokensLabel = $localize`:@@agent.settings.anon-tokens:Tokens per day, all visitors together`;
+  protected readonly anonTokensHelp = $localize`:@@agent.settings.anon-tokens-help:One budget every visitor who is not signed in shares. Once it is spent, visitors wait for midnight UTC; signed-in users keep their own.`;
+  protected readonly anonAtOnceLabel = $localize`:@@agent.settings.anon-at-once:Visitors answered at once`;
+  protected readonly anonAtOnceHint = $localize`:@@agent.settings.anon-at-once-hint:${formatCount(AT_ONCE_MIN)}:min: to ${formatCount(AT_ONCE_MAX)}:max:.`;
+  protected readonly anonAtOnceHelp = $localize`:@@agent.settings.anon-at-once-help:How many answers to visitors run at the same time on every server together.`;
+  protected readonly listKinds: readonly PrincipalKind[] = ['user', 'group'];
+
+  protected readonly canReadUsage = computed(() => this.session.has('usage:read'));
+  /** The visitors' box cannot be switched on while the default endpoint admits no anonymous request; once on, it can be switched off. */
+  protected readonly anonymousUnavailable = computed(() =>
+    !this.anonymousAvailable() && !this.draft().anonymous && this.canWrite() ? this.anonymousOffReason : '',
+  );
+  protected readonly described = computed<readonly PrincipalChoice[]>(() =>
+    this.listed().map((e) => ({ ref: e.ref, kind: e.kind, name: e.name, displayName: e.displayName })),
+  );
+  protected readonly denyHeading = computed(() => {
+    const n = this.draft().deny.length;
+    return n === 0
+      ? $localize`:@@agent.settings.deny-heading:Keep users or groups out`
+      : $localize`:@@agent.settings.deny-heading-count:Kept out (${formatCount(n)}:count:)`;
+  });
 
   protected readonly keyHint = computed(() => {
     switch (this.draft().keyStored) {
@@ -382,7 +577,41 @@ export class AgentSettingsPage implements HasUnsavedChanges {
         return this.turnsLabel;
       case 'tokens':
         return this.tokensLabel;
+      case 'retention':
+        return this.retentionLabel;
+      case 'anonTurns':
+        return this.anonTurnsLabel;
+      case 'anonTokens':
+        return this.anonTokensLabel;
+      case 'anonAtOnce':
+        return this.anonAtOnceLabel;
+      case 'access':
+        return this.signedInLabel;
     }
+  }
+
+  /** What the page shows of a setting the server answered, beside the draft. */
+  private loaded$(settings: AgentSettingsOf): void {
+    this.available.set(settings.available);
+    this.docsDeclared.set(settings.docsSearchDeclared);
+    this.anonymousAvailable.set(settings.access.anonymousAvailable);
+    this.listed.set([...settings.access.allow, ...settings.access.deny]);
+    if (settings.access.deny.length > 0) this.denyOpen.set(true);
+  }
+
+  /**
+   * A read-only address shows from its start when it takes the focus: the browser selects the whole value of a focused field and
+   * scrolls it to its end, which at 390 px cut the scheme off the address the Helm configuration set.
+   */
+  protected fromStart(event: FocusEvent): void {
+    const el = event.target;
+    if (!(el instanceof HTMLInputElement) || !el.readOnly) return;
+    const toStart = (): void => {
+      el.setSelectionRange(0, 0);
+      el.scrollLeft = 0;
+    };
+    toStart();
+    requestAnimationFrame(toStart);
   }
 
   protected set(change: Partial<AgentDraft>): void {
@@ -449,7 +678,7 @@ export class AgentSettingsPage implements HasUnsavedChanges {
       this.base.set(d);
       this.etag = saved.etag;
       this.draft.set(d);
-      this.available.set(saved.settings.available);
+      this.loaded$(saved.settings);
       this.tried.set(false);
       this.notifier.status($localize`:@@agent.settings.saved:The assistant's setting is saved.`);
     } catch (e) {
@@ -468,6 +697,13 @@ const FIELD_OF: Readonly<Record<string, Field>> = {
   docsSearchUrl: 'docs',
   turnsPerDay: 'turns',
   tokensPerDay: 'tokens',
+  usageRetentionDays: 'retention',
+  turnsPerHour: 'anonTurns',
+  turnsAtOnce: 'anonAtOnce',
+  signedIn: 'access',
+  anonymous: 'access',
+  allow: 'access',
+  deny: 'access',
 };
 
 function problemWords(p: DraftProblem): string {
@@ -480,5 +716,11 @@ function problemWords(p: DraftProblem): string {
       return $localize`:@@agent.problem.turns:Enter a whole number from ${formatCount(TURNS_MIN)}:min: to ${formatCount(TURNS_MAX)}:max:.`;
     case 'tokens':
       return $localize`:@@agent.problem.tokens:Enter a whole number from ${formatCount(TOKENS_MIN)}:min: to ${formatCount(TOKENS_MAX)}:max:.`;
+    case 'retention':
+      return $localize`:@@agent.problem.retention:Enter a whole number of days from ${formatCount(RETENTION_MIN)}:min: to ${formatCount(RETENTION_MAX)}:max:.`;
+    case 'anonTurns':
+      return $localize`:@@agent.problem.anon-turns:Enter a whole number from ${formatCount(ANON_TURNS_MIN)}:min: to ${formatCount(ANON_TURNS_MAX)}:max:.`;
+    case 'atOnce':
+      return $localize`:@@agent.problem.at-once:Enter a whole number from ${formatCount(AT_ONCE_MIN)}:min: to ${formatCount(AT_ONCE_MAX)}:max:.`;
   }
 }

@@ -53,6 +53,7 @@ export const AGENT_VIEWS: readonly AgentView[] = [
   { route: '/admin/service-accounts/{name}', params: ['name'] },
   { route: '/admin/settings', params: [] },
   { route: '/admin/settings/assistant', params: [] },
+  { route: '/admin/settings/assistant/usage', params: [] },
   { route: '/admin/settings/auth', params: [] },
   { route: '/admin/settings/client-certificates', params: [] },
   { route: '/admin/settings/client-certificates/new', params: [] },

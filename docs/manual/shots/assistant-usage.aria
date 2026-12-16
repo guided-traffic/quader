@@ -1,0 +1,61 @@
+- heading "Assistant usage" [level=<n>]
+- paragraph: What each user asked the assistant and how many tokens the model read and wrote for them, counted in UTC days.
+- group "Period":
+  - button "<time>"
+  - button "<time>" [pressed]
+  - button "<time>"
+  - button "<time>"
+  - button "From – to"
+- term: Questions
+- definition: "<n>"
+- term: Tokens in
+- definition: <n>
+- term: Tokens out
+- definition: <n>
+- term: Tool calls
+- definition: "<n>"
+- table "Assistant usage per user":
+  - caption: Assistant usage per user
+  - rowgroup:
+    - row "User Questions Tokens in About the column Tokens in Tokens out About the column Tokens out Last used":
+      - columnheader "User":
+        - button "User"
+      - columnheader "Questions":
+        - button "Questions"
+      - columnheader "Tokens in About the column Tokens in":
+        - button "Tokens in"
+        - button "About the column Tokens in"
+      - columnheader "Tokens out About the column Tokens out":
+        - button "Tokens out"
+        - button "About the column Tokens out"
+      - columnheader "Last used":
+        - button "Last used"
+  - rowgroup:
+    - row "Ada Brooks ada <n> <n> <n> <time>":
+      - rowheader "Ada Brooks ada"
+      - cell "<n>"
+      - cell "<n>"
+      - cell "<n>"
+      - cell "<time>":
+        - time: <time>
+    - row "Priya Raman priya <n> <n> <n> <time>":
+      - rowheader "Priya Raman priya"
+      - cell "<n>"
+      - cell "<n>"
+      - cell "<n>"
+      - cell "<time>":
+        - time: <time>
+    - row "Visitors who are not signed in <n> <n> <n> <time>":
+      - rowheader "Visitors who are not signed in"
+      - cell "<n>"
+      - cell "<n>"
+      - cell "<n>"
+      - cell "<time>":
+        - time: <time>
+    - row "Sam Taylor sam <n> <n> <n> <time>":
+      - rowheader "Sam Taylor sam"
+      - cell "<n>"
+      - cell "<n>"
+      - cell "<n>"
+      - cell "<time>":
+        - time: <time>

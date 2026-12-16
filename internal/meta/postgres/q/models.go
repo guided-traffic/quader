@@ -12,32 +12,46 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AgentAccess struct {
+	List        string
+	PrincipalID pgtype.UUID
+}
+
 type AgentSetting struct {
-	Singleton     bool
-	EndpointUrl   string
-	Model         string
-	ApiKey        pgtype.Text
-	ApiKeyRef     string
-	DocsSearchUrl string
-	TurnsPerDay   int32
-	TokensPerDay  int64
-	Revision      int64
-	UpdatedAt     pgtype.Timestamptz
-	UpdatedBy     pgtype.UUID
+	Singleton             bool
+	EndpointUrl           string
+	Model                 string
+	ApiKey                pgtype.Text
+	ApiKeyRef             string
+	DocsSearchUrl         string
+	TurnsPerDay           int32
+	TokensPerDay          int64
+	UsageRetentionDays    int32
+	SignedIn              bool
+	Anonymous             bool
+	AnonymousTurnsPerHour int32
+	AnonymousTokensPerDay int64
+	AnonymousTurnsAtOnce  int32
+	Revision              int64
+	UpdatedAt             pgtype.Timestamptz
+	UpdatedBy             pgtype.UUID
 }
 
 type AgentTurn struct {
 	PrincipalID pgtype.UUID
+	Slot        int16
 	TurnID      pgtype.UUID
 	Until       pgtype.Timestamptz
 }
 
 type AgentUsage struct {
-	PrincipalID pgtype.UUID
-	Day         pgtype.Date
-	Turns       int32
-	Tokens      int64
-	ToolCalls   int32
+	PrincipalID      pgtype.UUID
+	Day              pgtype.Date
+	Turns            int32
+	PromptTokens     int64
+	CompletionTokens int64
+	ToolCalls        int32
+	LastUsedAt       pgtype.Timestamptz
 }
 
 type AnsibleChangelog struct {

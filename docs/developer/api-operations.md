@@ -875,11 +875,12 @@ The operations of the delivery by signed links of the object store ([docs/develo
 
 | Method and path | Operation | Permission |
 |---|---|---|
-| `GET /api/v1/settings/agent` | `getAgentSettings` | `settings:read`; the model endpoint, the model, the key as `{"set": true}` or its reference (never the value), the docs address and the daily limits; `ETag` |
-| `PATCH /api/v1/settings/agent` | `updateAgentSettings` | `settings:write` · `If-Match`; a JSON merge patch; `400 agent_endpoint_insecure` for an endpoint that is neither https nor http on loopback; `409 managed_by_config` for the docs address the configuration declares; audited as `settings.agent.changed` with the changed fields; never on a CI token |
+| `GET /api/v1/settings/agent` | `getAgentSettings` | `settings:read`; the model endpoint, the model, the key as `{"set": true}` or its reference (never the value), the docs address, the daily limits, the retention of the usage, who may use the assistant (the switch of the signed-in users, the allow and deny lists of users and groups, the switch of the anonymous visitors) and the anonymous visitors' limits; `ETag` |
+| `PATCH /api/v1/settings/agent` | `updateAgentSettings` | `settings:write` · `If-Match`; a JSON merge patch; `400 agent_endpoint_insecure` for an endpoint that is neither https nor http on loopback; `409 managed_by_config` for the docs address the configuration declares; `409 agent_anonymous_unavailable` for the anonymous switch while the default endpoint admits no anonymous request; a list's entry is a ref `user:<name>` or `group:<name>`; audited as `settings.agent.changed` with the changed fields; never on a CI token |
 | `POST /api/v1/settings/agent/test` | `testAgentEndpoint` | `settings:write`; lists the endpoint's models with the typed or the stored key, nothing stored; allowed in maintenance mode; never on a CI token |
-| `GET /api/v1/agent` | `getAgentStatus` | authenticated; whether the assistant is on |
-| `POST /api/v1/agent/turns` | `createAgentTurn` | authenticated; a UI session only (`403 session_required`); one turn as `text/event-stream`; `409 agent_off`, `429 agent_limit_reached` with `Retry-After`, `409 agent_turn_running` while the user's previous turn runs on any replica; read tools run with the session's rights |
+| `GET /api/v1/agent` | `getAgentStatus` | public; whether the assistant is on (`available`) and whether the caller may use it (`allowed`) |
+| `POST /api/v1/agent/turns` | `createAgentTurn` | public; a UI session or a caller without a credential, never a token (`403 session_required`); `403 agent_not_allowed` for a caller the setting keeps out; one turn as `text/event-stream`; `409 agent_off`, `429 agent_limit_reached` with `Retry-After`, `409 agent_turn_running` while the user's previous turn, or as many anonymous turns as the setting allows, run on any replica; read tools run with the caller's rights |
+| `GET /api/v1/agent/usage` | `listAgentUsage` | `usage:read`; each user's turns, prompt and completion tokens, tool calls and last use of a period (`period` `today`, `7d`, `30d`, `90d`, or `from` and `to`), the anonymous visitors as one row; sortable, paged, with the period's sums |
 </details>
 
 ## The system API and errors

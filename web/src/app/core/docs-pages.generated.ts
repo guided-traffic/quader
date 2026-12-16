@@ -367,7 +367,11 @@ export interface DocPages {
     | 'a-remote-repositorys-certificate-and-headers'
     | 'the-settings-page'
     | 'watch-the-expiry';
-  'administer/assistant': 'the-settings-page' | 'what-the-endpoint-receives';
+  'administer/assistant':
+    | 'the-settings-page'
+    | 'what-each-user-used'
+    | 'what-the-endpoint-receives'
+    | 'who-may-use-it';
   'administer/import':
     | 'before-you-start'
     | 'run-it'

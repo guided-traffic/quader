@@ -114,4 +114,77 @@ describe("The assistant's setting of the admin area (R-AGENT-001)", () => {
     expect(text(root)).not.toContain('Type a new one');
     expect(text(root)).not.toContain('Remove the stored key');
   });
+
+  it('R-AGENT-001 the hint of an empty docs address stands only under a field that can be emptied', async () => {
+    const declared = await renderScreen(AgentSettingsPage, {
+      capabilities: ['settings:read', 'settings:write'],
+      setup: (get) => (fake(get).settings = { ...stored, docsSearchUrl: 'https://docs.example', docsSearchDeclared: true }),
+    });
+    expect(text(declared.root)).not.toContain('Empty: the assistant does not search the manual.');
+    const free = await renderScreen(AgentSettingsPage, { capabilities: ['settings:read', 'settings:write'] });
+    expect(text(free.root)).toContain('Empty: the assistant does not search the manual.');
+  });
+});
+
+describe('Who may use the assistant (R-AGENT-001, R-AGENT-002)', () => {
+  it('R-AGENT-001 the draft patches the switches and the lists apart, as references, and the limits of the visitors and the retention', () => {
+    const base = draftOf(stored);
+    expect(base.signedIn).toBe(true);
+    expect(base.anonymous).toBe(false);
+    expect(base.retention).toBe('90');
+    expect(patchOf(base, { ...base, signedIn: false, allow: ['group:helpers'] }, false)).toEqual({
+      access: { signedIn: false, allow: ['group:helpers'] },
+    });
+    expect(patchOf(base, { ...base, deny: ['user:bob'] }, false)).toEqual({ access: { deny: ['user:bob'] } });
+    expect(patchOf(base, { ...base, anonymous: true, anonTurns: '5', retention: '30' }, false)).toEqual({
+      access: { anonymous: true },
+      limits: { usageRetentionDays: 30, anonymous: { turnsPerHour: 5 } },
+    });
+    const listed = draftOf({ ...stored, access: { ...stored.access, deny: [{ ref: 'user:bob', kind: 'user', name: 'bob', displayName: 'Bob' }] } });
+    expect(patchOf(listed, { ...listed, deny: ['user:bob'] }, false)).toEqual({});
+    expect(draftProblems({ ...base, retention: '731', anonTurns: '0', anonTokens: '999', anonAtOnce: '101' }, false).map((p) => p.field)).toEqual([
+      'retention',
+      'anonTurns',
+      'anonTokens',
+      'anonAtOnce',
+    ]);
+  });
+
+  it('R-AGENT-001 the allow list shows only with the switch off; the deny list stays folded while empty and opens with its entries', async () => {
+    const { root, fixture, get } = await renderScreen(AgentSettingsPage, {
+      capabilities: ['settings:read', 'settings:write'],
+      setup: (get) =>
+        (fake(get).settings = { ...stored, access: { ...stored.access, deny: [{ ref: 'user:bob', kind: 'user', name: 'bob', displayName: 'Bob' }] } }),
+    });
+    expect(root.querySelector('#agent-allow')).toBeNull();
+    expect(text(root.querySelector('.deny')!)).toContain('Kept out (1)');
+    expect(text(root.querySelector('#agent-deny')!)).toContain('Bob');
+    const box = root.querySelector<HTMLInputElement>('#agent-access quader-checkbox input')!;
+    box.click();
+    await settle(fixture);
+    expect(root.querySelector('#agent-allow')).not.toBeNull();
+    button(root, 'Save changes').click();
+    await settle(fixture);
+    expect(fake(get).calls.at(-1)!.body).toEqual({ access: { signedIn: false } });
+    expect(text(root.querySelector('[data-testid="agent-state"]')!)).toContain('The assistant is on for the users and groups on its list.');
+  });
+
+  it("R-AGENT-002 the visitors' box says why it cannot be switched on while the default endpoint admits no anonymous request", async () => {
+    const { root } = await renderScreen(AgentSettingsPage, {
+      capabilities: ['settings:read', 'settings:write'],
+      setup: (get) => (fake(get).settings = { ...stored, access: { ...stored.access, anonymousAvailable: false } }),
+    });
+    const boxes = root.querySelectorAll<HTMLInputElement>('#agent-access quader-checkbox input');
+    const visitors = boxes[boxes.length - 1]!;
+    expect(visitors.getAttribute('aria-disabled')).toBe('true');
+    const reason = document.getElementById(visitors.getAttribute('aria-describedby') ?? '');
+    expect(reason?.textContent).toContain('From the Helm configuration: endpoints.default.auth.anonymous is off');
+  });
+
+  it('R-AGENT-009 the link to what each user used shows for usage:read alone', async () => {
+    const reader = await renderScreen(AgentSettingsPage, { capabilities: ['settings:read', 'usage:read'] });
+    expect(reader.root.querySelector('[data-testid="agent-usage-link"]')).not.toBeNull();
+    const other = await renderScreen(AgentSettingsPage, { capabilities: ['settings:read'] });
+    expect(other.root.querySelector('[data-testid="agent-usage-link"]')).toBeNull();
+  });
 });

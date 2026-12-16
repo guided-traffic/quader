@@ -12,6 +12,24 @@ export type AgentSettingsPatch = Schema<'AgentSettingsPatch'>;
 export type AgentEndpointTestRequest = Schema<'AgentEndpointTestRequest'>;
 /** What the endpoint answered to the list of its models. */
 export type AgentEndpointTestResult = Schema<'AgentEndpointTestResult'>;
+/** A user or a group on the allow or the deny list, with its name. */
+export type AgentAccessEntry = Schema<'AgentAccessEntry'>;
+/** Each caller's sums of a period (R-AGENT-009), a page of them and the period's sums. */
+export type AgentUsageList = Schema<'AgentUsageList'>;
+/** One caller's sums: a user, or the visitors who are not signed in together. */
+export type AgentUsageRow = Schema<'AgentUsageRow'>;
+
+/** The named periods of the usage read; `from` and `to` name any other. */
+export type AgentUsagePeriod = 'today' | '7d' | '30d' | '90d';
+
+/** The question of the usage read: a named period or from and to (UTC days, both included), the sort, the page's cursor. */
+export interface AgentUsageQuery {
+  readonly period?: AgentUsagePeriod;
+  readonly from?: string;
+  readonly to?: string;
+  readonly sort?: string;
+  readonly cursor?: string;
+}
 
 /** The setting read with its `ETag`, which a patch sends back (R-API-012). */
 export interface LoadedAgentSettings {
@@ -22,13 +40,16 @@ export interface LoadedAgentSettings {
 /**
  * The assistant's setting (`settings:read` to read, `settings:write` to change and to test). A refusal is an `ApiError`:
  * `400 agent_endpoint_insecure` for an endpoint that is neither https nor http on the machine itself, `409 managed_by_config` for the
- * docs address the configuration declares.
+ * docs address the Helm configuration declares, `409 agent_anonymous_unavailable` for the visitors' switch while the default endpoint
+ * admits no request without a credential.
  */
 @Injectable({ providedIn: 'root', useClass: forwardRef(() => HttpAgentSettingsApi) })
 export abstract class AgentSettingsApi {
   abstract get(): Promise<LoadedAgentSettings>;
   abstract update(patch: AgentSettingsPatch, etag: string): Promise<LoadedAgentSettings>;
   abstract test(request: AgentEndpointTestRequest): Promise<AgentEndpointTestResult>;
+  /** Each caller's use of the assistant in a period (`usage:read`). */
+  abstract usage(query: AgentUsageQuery): Promise<AgentUsageList>;
 }
 
 const SETTINGS = '/api/v1/settings/agent';
@@ -51,5 +72,11 @@ export class HttpAgentSettingsApi extends AgentSettingsApi {
 
   async test(request: AgentEndpointTestRequest): Promise<AgentEndpointTestResult> {
     return (await this.client.post<AgentEndpointTestResult>(`${SETTINGS}/test`, request)).body;
+  }
+
+  async usage(query: AgentUsageQuery): Promise<AgentUsageList> {
+    const params: Record<string, string> = {};
+    for (const [k, v] of Object.entries(query)) if (typeof v === 'string' && v !== '') params[k] = v;
+    return (await this.client.getJson<AgentUsageList>('/api/v1/agent/usage', { params })).body;
   }
 }

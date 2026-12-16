@@ -3771,7 +3771,7 @@ The owner's decisions 8 and 14 of 2026-11-19 (W-26) name the instance administra
 |---|---|---|
 | `limits:read` | Read profiles, every rule, ceilings, the mode, the mode preview, project maxima, blocks, the explanation of any subject, a Bastion registration's limits and its replicas' state with the presets (`GET /api/v1/bastions/{name}` without its other members, `GET /api/v1/bastions/presets`; [bastion.md](bastion.md) R-BAS-093) | `admin`, `security-admin`, `auditor` |
 | `limits:write` | Write profiles, the instance's rules, uncapped rules anywhere, every ceiling, the mode, the block time, project maxima; lift any block; set a project's storage quota ([storage.md](storage.md) R-STOR-029, the owner's #68: the administrator gives a project its room, its Owner divides it with repository quotas) | `admin` |
-| `usage:read` | The usage of every subject in every scope, the detail, the export | `admin`, `security-admin`, `auditor` |
+| `usage:read` | The usage of every subject in every scope, the detail, the export; the assistant's usage per user ([agent.md](agent.md) R-AGENT-009, [Q-AUTHZ-454](#q-authz-454--the-assistants-usage-per-user-is-read-with-usageread)) | `admin`, `security-admin`, `auditor` |
 
 - An Owner of a project holds none of them; its rights over its project's limits and usage come from its role through the
   declarations of [api-and-ui.md](api-and-ui.md) R-API-082 (`projectRole: owner`), as for its policies and service accounts.
@@ -8806,6 +8806,22 @@ for any stored policy that no longer validates, and its next update has to drop 
 changes the entries only, cannot save it until a writer of the policy has. Pre-alpha, so no migration.
 Code: `virtualPatternFields` and `resolvedPolicy.virtualOnly` of [validate.go](../../internal/authz/validate.go), `offersPatterns` of
 [policy-editor.ts](../../web/src/app/features/permissions/policy-editor.ts); the renders `policy-new-virtual-only` and `admin-permission-new-virtual-only`.
+
+### Q-AUTHZ-454 · The assistant's usage per user is read with usage:read
+
+Status: **Decided by the development agent on 2026-12-16** (package AG-10) — selected from the options below; it stands until the owner
+objects. `GET /api/v1/agent/usage` ([agent.md](agent.md) R-AGENT-009) answers what each named user asked the assistant how often, how
+many tokens and when last: personal data about a person's work, as the download usage is.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `usage:read` (chosen) | The holders of the download usage read it | `admin`, `security-admin` and `auditor` read every caller's usage already, the addresses included; a monitoring token can be scoped to it; the CI provisioning bundle does not hold it (Q-AUTHZ-445) | The same right reads both usages |
+| (b) `settings:read` | Who reads the assistant's setting | One right for the page | The CI provisioning bundle holds `settings:read`, so a pipeline's token would read every user's use |
+| (c) `{role: admin}` | The administrator only | Narrowest | The auditor, whose work it is, could not read it |
+| (d) A capability `agent:usage-read` | Its own right | Narrowest for a token | A capability more for the same audience as (a) |
+
+**Choice:** (a). **Applied in the spec:** R-AGENT-009, the table of R-AUTHZ-040's capabilities above.
+Code: `x-quader-permission` of `listAgentUsage` in [api/openapi.yaml](../../api/openapi.yaml).
 
 ## What this does not cover
 

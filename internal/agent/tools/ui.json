@@ -318,8 +318,14 @@
   {
    "route": "/admin/settings/assistant",
    "params": [],
-   "shows": "Assistant of the group Settings: the model endpoint, the model and the key, behind Advanced the docs search and the limits per user (agent.md R-AGENT-001)",
+   "shows": "Assistant of the group Settings: the model endpoint, the model and the key, who may use it, behind Advanced the docs search, the limits per user, the usage's retention and the visitors' limits (agent.md R-AGENT-001, R-AGENT-002)",
    "requirements": "R-AGENT-001"
+  },
+  {
+   "route": "/admin/settings/assistant/usage",
+   "params": [],
+   "shows": "Assistant usage: each user's questions, tokens in and out, tool calls and last use of a period, the visitors who are not signed in as one row; for usage:read (agent.md R-AGENT-009, Q-UI-2224)",
+   "requirements": "R-AGENT-009"
   },
   {
    "route": "/admin/settings/auth",

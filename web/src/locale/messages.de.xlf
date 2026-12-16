@@ -62223,34 +62223,43 @@
     </unit>
     <unit id="agent.settings.loading">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:48,50</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:62,64</note>
       </notes>
       <segment>
         <source>Loading the assistant&apos;s setting.</source>
         <target>Die Einstellung des Assistenten wird geladen.</target>
       </segment>
     </unit>
-    <unit id="agent.settings.on">
-      <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:54,56</note>
-      </notes>
-      <segment>
-        <source>The assistant is on for every signed-in user.</source>
-        <target>Der Assistent ist für alle angemeldeten Benutzer eingeschaltet.</target>
-      </segment>
-    </unit>
     <unit id="agent.settings.off">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:56,59</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:68,69</note>
       </notes>
       <segment>
         <source>The assistant is off: it needs an endpoint and a model.</source>
         <target>Der Assistent ist ausgeschaltet: Er braucht einen Endpunkt und ein Modell.</target>
       </segment>
     </unit>
+    <unit id="agent.settings.on">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:70,72</note>
+      </notes>
+      <segment>
+        <source>The assistant is on for every signed-in user.</source>
+        <target>Der Assistent ist für alle angemeldeten Benutzer eingeschaltet.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.on-listed">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:72,75</note>
+      </notes>
+      <segment>
+        <source>The assistant is on for the users and groups on its list.</source>
+        <target>Der Assistent ist für die Benutzer und Gruppen auf seiner Liste eingeschaltet.</target>
+      </segment>
+    </unit>
     <unit id="agent.settings.lead">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:60,63</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:76,79</note>
       </notes>
       <segment>
         <source> The assistant answers in the user interface with a model you run or rent. Quader sends it the conversation and what the user may read, and keeps neither. </source>
@@ -62259,7 +62268,7 @@
     </unit>
     <unit id="agent.settings.key.again">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:111,113</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:127,129</note>
       </notes>
       <segment>
         <source>The stored key was given for another host: type it again, or remove it.</source>
@@ -62268,7 +62277,7 @@
     </unit>
     <unit id="agent.settings.key.clear">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:117,119</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:133,135</note>
       </notes>
       <segment>
         <source>Remove the stored key</source>
@@ -62277,25 +62286,52 @@
     </unit>
     <unit id="agent.settings.test">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:133,134</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:149,150</note>
       </notes>
       <segment>
         <source> Test connection </source>
         <target> Verbindung testen </target>
       </segment>
     </unit>
+    <unit id="agent.settings.access">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:164,165</note>
+      </notes>
+      <segment>
+        <source>Who may use it</source>
+        <target>Wer ihn nutzen darf</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.usage-link">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:213,217</note>
+      </notes>
+      <segment>
+        <source>What each user used</source>
+        <target>Was jeder Benutzer verbraucht hat</target>
+      </segment>
+    </unit>
     <unit id="agent.settings.advanced">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:147</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:217</note>
       </notes>
       <segment>
         <source>Advanced</source>
         <target>Erweitert</target>
       </segment>
     </unit>
+    <unit id="agent.settings.anonymous-limits">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:269,271</note>
+      </notes>
+      <segment>
+        <source>Visitors who are not signed in</source>
+        <target>Nicht angemeldete Besucher</target>
+      </segment>
+    </unit>
     <unit id="agent.settings.save">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:192,193</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:315,316</note>
       </notes>
       <segment>
         <source> Save changes </source>
@@ -62304,7 +62340,7 @@
     </unit>
     <unit id="agent.settings.title">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:268</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:415</note>
       </notes>
       <segment>
         <source>Assistant</source>
@@ -62313,7 +62349,7 @@
     </unit>
     <unit id="agent.settings.endpoint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:336</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:495</note>
       </notes>
       <segment>
         <source>Endpoint</source>
@@ -62322,7 +62358,7 @@
     </unit>
     <unit id="agent.settings.endpoint-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:337</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:496</note>
       </notes>
       <segment>
         <source>The base address of an OpenAI-compatible API, such as https://models.example.com/v1.</source>
@@ -62331,7 +62367,7 @@
     </unit>
     <unit id="agent.settings.endpoint-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:338</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:497</note>
       </notes>
       <segment>
         <source>Plain http only to the machine itself. Empty switches the assistant off and removes the key.</source>
@@ -62340,7 +62376,7 @@
     </unit>
     <unit id="agent.settings.model">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:339</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:498</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -62349,7 +62385,7 @@
     </unit>
     <unit id="agent.settings.model-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:340</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:499</note>
       </notes>
       <segment>
         <source>The model&apos;s name as the endpoint lists it.</source>
@@ -62358,7 +62394,7 @@
     </unit>
     <unit id="agent.settings.key">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:341</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:500</note>
       </notes>
       <segment>
         <source>API key</source>
@@ -62367,7 +62403,7 @@
     </unit>
     <unit id="agent.settings.key-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:342</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:501</note>
       </notes>
       <segment>
         <source>Sent to the endpoint alone, as a bearer token. Quader seals it and never shows it again. Empty for an endpoint that asks for none.</source>
@@ -62376,7 +62412,7 @@
     </unit>
     <unit id="agent.settings.docs">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:343</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:502</note>
       </notes>
       <segment>
         <source>Documentation search</source>
@@ -62385,7 +62421,7 @@
     </unit>
     <unit id="agent.settings.docs-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:344</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:503</note>
       </notes>
       <segment>
         <source>The address of the manual&apos;s search service. Empty: the assistant does not search the manual.</source>
@@ -62394,7 +62430,7 @@
     </unit>
     <unit id="agent.settings.docs-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:345</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:504</note>
       </notes>
       <segment>
         <source>With it the assistant looks up how Quader works before it answers.</source>
@@ -62403,7 +62439,7 @@
     </unit>
     <unit id="agent.settings.docs-declared">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:346</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:505</note>
       </notes>
       <segment>
         <source>From the Helm configuration: docsSearch.enabled sets config.agent.docs_search_url.</source>
@@ -62412,7 +62448,7 @@
     </unit>
     <unit id="agent.settings.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:347</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:506</note>
       </notes>
       <segment>
         <source>Questions per user and day</source>
@@ -62421,7 +62457,7 @@
     </unit>
     <unit id="agent.settings.turns-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:348</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:507</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TURNS_MAX)"/>.</source>
@@ -62430,7 +62466,7 @@
     </unit>
     <unit id="agent.settings.tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:349</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:508</note>
       </notes>
       <segment>
         <source>Tokens per user and day</source>
@@ -62439,7 +62475,7 @@
     </unit>
     <unit id="agent.settings.tokens-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:350</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:509</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(TOKENS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TOKENS_MAX)"/>.</source>
@@ -62448,16 +62484,214 @@
     </unit>
     <unit id="agent.settings.tokens-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:351</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:510</note>
       </notes>
       <segment>
         <source>What the model reads and writes for one user in a day, counted as the endpoint reports it. The day ends at midnight UTC.</source>
         <target>Was das Modell für einen Benutzer an einem Tag liest und schreibt, gezählt, wie der Endpunkt es meldet. Der Tag endet um Mitternacht UTC.</target>
       </segment>
     </unit>
+    <unit id="agent.settings.retention">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:511</note>
+      </notes>
+      <segment>
+        <source>Keep the usage for (days)</source>
+        <target>Nutzung aufbewahren (Tage)</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.retention-hint">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:512</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/>.</source>
+        <target><ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> bis <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/>.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.retention-help">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:513</note>
+      </notes>
+      <segment>
+        <source>How long each user&apos;s questions and tokens of a day are kept for the usage page. Older days are deleted at night.</source>
+        <target>Wie lange die Fragen und Token jedes Benutzers eines Tages für die Seite der Nutzung aufbewahrt werden. Ältere Tage werden nachts gelöscht.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.signed-in">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:514</note>
+      </notes>
+      <segment>
+        <source>Every signed-in user</source>
+        <target>Alle angemeldeten Benutzer</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.signed-in-help">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:515</note>
+      </notes>
+      <segment>
+        <source>Off, only the users and groups you list may use the assistant.</source>
+        <target>Ausgeschaltet dürfen nur die Benutzer und Gruppen den Assistenten nutzen, die Sie auflisten.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.allow">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:516</note>
+      </notes>
+      <segment>
+        <source>Only these users and groups</source>
+        <target>Nur diese Benutzer und Gruppen</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.allow-hint">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:517</note>
+      </notes>
+      <segment>
+        <source>A member of a listed group counts as listed.</source>
+        <target>Ein Mitglied einer aufgelisteten Gruppe zählt als aufgelistet.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.deny">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:518</note>
+      </notes>
+      <segment>
+        <source>Users and groups kept out</source>
+        <target>Ausgeschlossene Benutzer und Gruppen</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.deny-hint">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:519</note>
+      </notes>
+      <segment>
+        <source>Kept out even when they are on the other list.</source>
+        <target>Ausgeschlossen, auch wenn sie auf der anderen Liste stehen.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.anonymous">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:520</note>
+      </notes>
+      <segment>
+        <source>Visitors who are not signed in</source>
+        <target>Nicht angemeldete Besucher</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.anonymous-help">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:521</note>
+      </notes>
+      <segment>
+        <source>They get help with what is public, such as finding a public repository and setting up a client. They read nothing else, and share the limits under Advanced.</source>
+        <target>Sie bekommen Hilfe zu allem, was öffentlich ist, etwa ein öffentliches Repository zu finden und einen Client einzurichten. Sie lesen nichts anderes und teilen sich die Grenzen unter Erweitert.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.anonymous-unavailable">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:522</note>
+      </notes>
+      <segment>
+        <source>From the Helm configuration: endpoints.default.auth.anonymous is off, so no visitor reaches Quader without signing in.</source>
+        <target>Aus der Helm-Konfiguration: endpoints.default.auth.anonymous ist ausgeschaltet, daher erreicht kein Besucher Quader, ohne sich anzumelden.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.anon-turns">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:523</note>
+      </notes>
+      <segment>
+        <source>Questions per address and hour</source>
+        <target>Fragen pro Adresse und Stunde</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.anon-turns-hint">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:524</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/>.</source>
+        <target><ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> bis <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/>.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.anon-turns-help">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:525</note>
+      </notes>
+      <segment>
+        <source>Counted for each client address; a whole network behind one address shares them.</source>
+        <target>Für jede Client-Adresse gezählt; ein ganzes Netz hinter einer Adresse teilt sie sich.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.anon-tokens">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:526</note>
+      </notes>
+      <segment>
+        <source>Tokens per day, all visitors together</source>
+        <target>Token pro Tag, alle Besucher zusammen</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.anon-tokens-help">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:527</note>
+      </notes>
+      <segment>
+        <source>One budget every visitor who is not signed in shares. Once it is spent, visitors wait for midnight UTC; signed-in users keep their own.</source>
+        <target>Ein Budget, das sich alle nicht angemeldeten Besucher teilen. Ist es verbraucht, warten Besucher bis Mitternacht UTC; angemeldete Benutzer behalten ihr eigenes.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.anon-at-once">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:528</note>
+      </notes>
+      <segment>
+        <source>Visitors answered at once</source>
+        <target>Gleichzeitig beantwortete Besucher</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.anon-at-once-hint">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:529</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/>.</source>
+        <target><ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> bis <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/>.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.anon-at-once-help">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:530</note>
+      </notes>
+      <segment>
+        <source>How many answers to visitors run at the same time on every server together.</source>
+        <target>Wie viele Antworten an Besucher auf allen Servern zusammen gleichzeitig laufen.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.deny-heading">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:544</note>
+      </notes>
+      <segment>
+        <source>Keep users or groups out</source>
+        <target>Benutzer oder Gruppen ausschließen</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.deny-heading-count">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:545</note>
+      </notes>
+      <segment>
+        <source>Kept out (<ph id="0" equiv="count" disp="formatCount(n)"/>)</source>
+        <target>Ausgeschlossen (<ph id="0" equiv="count" disp="formatCount(n)"/>)</target>
+      </segment>
+    </unit>
     <unit id="agent.settings.key.stored">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:357</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:552</note>
       </notes>
       <segment>
         <source>A key is stored. Type a new one to replace it.</source>
@@ -62466,7 +62700,7 @@
     </unit>
     <unit id="agent.settings.key.stored-read">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:358</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:553</note>
       </notes>
       <segment>
         <source>A key is stored.</source>
@@ -62475,7 +62709,7 @@
     </unit>
     <unit id="agent.settings.key.reference">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:360</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:555</note>
       </notes>
       <segment>
         <source>The key is read from a file of the installation. Type one to store it instead.</source>
@@ -62484,7 +62718,7 @@
     </unit>
     <unit id="agent.test.accepted-one">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:403</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:632</note>
       </notes>
       <segment>
         <source>The endpoint answered and lists one model.</source>
@@ -62493,7 +62727,7 @@
     </unit>
     <unit id="agent.test.accepted">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:404</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:633</note>
       </notes>
       <segment>
         <source>The endpoint answered and lists <ph id="0" equiv="count" disp="formatCount(n)"/> models.</source>
@@ -62502,7 +62736,7 @@
     </unit>
     <unit id="agent.test.model-missing">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:406</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:635</note>
       </notes>
       <segment>
         <source>The model is not among them.</source>
@@ -62511,7 +62745,7 @@
     </unit>
     <unit id="agent.test.refused">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:409</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:638</note>
       </notes>
       <segment>
         <source>The endpoint refused the key.</source>
@@ -62520,7 +62754,7 @@
     </unit>
     <unit id="agent.test.error">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:411</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:640</note>
       </notes>
       <segment>
         <source>The endpoint answered with an error (HTTP <ph id="0" equiv="status" disp="t.httpStatus ?? &apos;&apos;"/>).</source>
@@ -62529,7 +62763,7 @@
     </unit>
     <unit id="agent.test.unreachable">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:413</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:642</note>
       </notes>
       <segment>
         <source>The endpoint could not be reached.</source>
@@ -62538,7 +62772,7 @@
     </unit>
     <unit id="agent.test.not-sent">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:415</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:644</note>
       </notes>
       <segment>
         <source>No request was sent: the endpoint&apos;s address is not one Quader may reach.</source>
@@ -62547,7 +62781,7 @@
     </unit>
     <unit id="agent.settings.saved">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:454</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:683</note>
       </notes>
       <segment>
         <source>The assistant&apos;s setting is saved.</source>
@@ -62556,7 +62790,7 @@
     </unit>
     <unit id="agent.problem.endpoint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:476</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:712</note>
       </notes>
       <segment>
         <source>Enter an https:// address, or http:// to the machine itself, without a query.</source>
@@ -62565,7 +62799,7 @@
     </unit>
     <unit id="agent.problem.docs">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:478</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:714</note>
       </notes>
       <segment>
         <source>Enter an https:// address, or http:// to the machine itself, without a query.</source>
@@ -62574,7 +62808,7 @@
     </unit>
     <unit id="agent.problem.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:480</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:716</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TURNS_MAX)"/>.</source>
@@ -62583,11 +62817,290 @@
     </unit>
     <unit id="agent.problem.tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:482</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:718</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(TOKENS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TOKENS_MAX)"/>.</source>
         <target>Geben Sie eine ganze Zahl von <ph id="0" equiv="min" disp="formatCount(TOKENS_MIN)"/> bis <ph id="1" equiv="max" disp="formatCount(TOKENS_MAX)"/> ein.</target>
+      </segment>
+    </unit>
+    <unit id="agent.problem.retention">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:720</note>
+      </notes>
+      <segment>
+        <source>Enter a whole number of days from <ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/>.</source>
+        <target>Geben Sie eine ganze Zahl von Tagen von <ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> bis <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/> ein.</target>
+      </segment>
+    </unit>
+    <unit id="agent.problem.anon-turns">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:722</note>
+      </notes>
+      <segment>
+        <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/>.</source>
+        <target>Geben Sie eine ganze Zahl von <ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> bis <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/> ein.</target>
+      </segment>
+    </unit>
+    <unit id="agent.problem.at-once">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:724</note>
+      </notes>
+      <segment>
+        <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/>.</source>
+        <target>Geben Sie eine ganze Zahl von <ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> bis <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/> ein.</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.period">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:36</note>
+      </notes>
+      <segment>
+        <source>Period</source>
+        <target>Zeitraum</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.range.show">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:47,50</note>
+      </notes>
+      <segment>
+        <source>Show</source>
+        <target>Anzeigen</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.sum.turns">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:53,54</note>
+      </notes>
+      <segment>
+        <source>Questions</source>
+        <target>Fragen</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.sum.in">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:57,58</note>
+      </notes>
+      <segment>
+        <source>Tokens in</source>
+        <target>Token ein</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.sum.out">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:61,62</note>
+      </notes>
+      <segment>
+        <source>Tokens out</source>
+        <target>Token aus</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.sum.tools">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:65,66</note>
+      </notes>
+      <segment>
+        <source>Tool calls</source>
+        <target>Werkzeugaufrufe</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.anonymous">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:90,92</note>
+      </notes>
+      <segment>
+        <source>Visitors who are not signed in</source>
+        <target>Nicht angemeldete Besucher</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.heading">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:147</note>
+      </notes>
+      <segment>
+        <source>Assistant usage</source>
+        <target>Nutzung des Assistenten</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.description">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:148</note>
+      </notes>
+      <segment>
+        <source>What each user asked the assistant and how many tokens the model read and wrote for them, counted in UTC days.</source>
+        <target>Was jeder Benutzer den Assistenten gefragt hat und wie viele Token das Modell dafür gelesen und geschrieben hat, gezählt in UTC-Tagen.</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.caption">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:149</note>
+      </notes>
+      <segment>
+        <source>Assistant usage per user</source>
+        <target>Nutzung des Assistenten pro Benutzer</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.loading">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:150</note>
+      </notes>
+      <segment>
+        <source>Loading the assistant&apos;s usage.</source>
+        <target>Die Nutzung des Assistenten wird geladen.</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.empty">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:151</note>
+      </notes>
+      <segment>
+        <source>Nobody used the assistant in this period.</source>
+        <target>In diesem Zeitraum hat niemand den Assistenten genutzt.</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.from">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:152</note>
+      </notes>
+      <segment>
+        <source>From</source>
+        <target>Von</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.to">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:153</note>
+      </notes>
+      <segment>
+        <source>To</source>
+        <target>Bis</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.col.user">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:156</note>
+      </notes>
+      <segment>
+        <source>User</source>
+        <target>Benutzer</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.col.turns">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:157</note>
+      </notes>
+      <segment>
+        <source>Questions</source>
+        <target>Fragen</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.col.in">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:160</note>
+      </notes>
+      <segment>
+        <source>Tokens in</source>
+        <target>Token ein</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.col.in-help">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:163</note>
+      </notes>
+      <segment>
+        <source>What the model read: the question, the conversation before it and what the tools returned.</source>
+        <target>Was das Modell gelesen hat: die Frage, das Gespräch davor und was die Werkzeuge zurückgegeben haben.</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.col.out">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:167</note>
+      </notes>
+      <segment>
+        <source>Tokens out</source>
+        <target>Token aus</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.col.out-help">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:170</note>
+      </notes>
+      <segment>
+        <source>What the model wrote: the answers and its calls of the tools.</source>
+        <target>Was das Modell geschrieben hat: die Antworten und seine Aufrufe der Werkzeuge.</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.col.tools">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:172</note>
+      </notes>
+      <segment>
+        <source>Tool calls</source>
+        <target>Werkzeugaufrufe</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.col.last">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:173</note>
+      </notes>
+      <segment>
+        <source>Last used</source>
+        <target>Zuletzt genutzt</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.period.today">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:213</note>
+      </notes>
+      <segment>
+        <source>Today</source>
+        <target>Heute</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.period.7d">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:215</note>
+      </notes>
+      <segment>
+        <source>7 days</source>
+        <target>7 Tage</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.period.30d">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:217</note>
+      </notes>
+      <segment>
+        <source>30 days</source>
+        <target>30 Tage</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.period.90d">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:219</note>
+      </notes>
+      <segment>
+        <source>90 days</source>
+        <target>90 Tage</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.period.range">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:221</note>
+      </notes>
+      <segment>
+        <source>From – to</source>
+        <target>Von – bis</target>
+      </segment>
+    </unit>
+    <unit id="agent.usage.range.problem">
+      <notes>
+        <note category="location">src/app/features/settings/agent-usage-page.ts:236</note>
+      </notes>
+      <segment>
+        <source>Choose two days, the second not before the first.</source>
+        <target>Wählen Sie zwei Tage, den zweiten nicht vor dem ersten.</target>
       </segment>
     </unit>
     <unit id="auth-settings.heading">
@@ -66076,7 +66589,7 @@
     </unit>
     <unit id="route.settings.general.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:16</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:17</note>
       </notes>
       <segment>
         <source>General settings</source>
@@ -66085,7 +66598,7 @@
     </unit>
     <unit id="route.settings.auth.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:21</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:22</note>
       </notes>
       <segment>
         <source>Authentication settings</source>
@@ -66094,7 +66607,7 @@
     </unit>
     <unit id="route.settings.malware.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:26</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:27</note>
       </notes>
       <segment>
         <source>Malware scanning</source>
@@ -66103,7 +66616,7 @@
     </unit>
     <unit id="route.settings.vulnerabilities.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:32</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:33</note>
       </notes>
       <segment>
         <source>Vulnerability scanning</source>
@@ -66112,7 +66625,7 @@
     </unit>
     <unit id="route.settings.signatures.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:38</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:39</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -66121,7 +66634,7 @@
     </unit>
     <unit id="route.settings.storage.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:44</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:45</note>
       </notes>
       <segment>
         <source>Storage settings</source>
@@ -66130,7 +66643,7 @@
     </unit>
     <unit id="route.settings.outbound-proxies.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:51</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:52</note>
       </notes>
       <segment>
         <source>Outbound proxies</source>
@@ -66139,7 +66652,7 @@
     </unit>
     <unit id="route.settings.outbound-proxies.new.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:60</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:61</note>
       </notes>
       <segment>
         <source>New outbound proxy</source>
@@ -66148,7 +66661,7 @@
     </unit>
     <unit id="route.settings.client-certificates.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:76</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:77</note>
       </notes>
       <segment>
         <source>Client certificates</source>
@@ -66157,7 +66670,7 @@
     </unit>
     <unit id="route.settings.client-certificates.new.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:85</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:86</note>
       </notes>
       <segment>
         <source>New client certificate</source>
@@ -66166,16 +66679,25 @@
     </unit>
     <unit id="route.settings.assistant.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:99</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:102</note>
       </notes>
       <segment>
         <source>Assistant</source>
         <target>Assistent</target>
       </segment>
     </unit>
+    <unit id="route.settings.assistant.usage.title">
+      <notes>
+        <note category="location">src/app/features/settings/settings.routes.ts:112</note>
+      </notes>
+      <segment>
+        <source>Assistant usage</source>
+        <target>Nutzung des Assistenten</target>
+      </segment>
+    </unit>
     <unit id="route.settings.property-sets.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:107</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:122</note>
       </notes>
       <segment>
         <source>Property sets</source>
@@ -66184,7 +66706,7 @@
     </unit>
     <unit id="route.settings.property-sets.new.title">
       <notes>
-        <note category="location">src/app/features/settings/settings.routes.ts:116</note>
+        <note category="location">src/app/features/settings/settings.routes.ts:131</note>
       </notes>
       <segment>
         <source>New property set</source>

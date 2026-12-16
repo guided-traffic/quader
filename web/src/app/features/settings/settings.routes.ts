@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { capabilityGuard } from '../../core/auth-guard';
 import { unsavedChangesGuard } from '../../shared/unsaved-guard';
 
 /**
@@ -94,11 +95,25 @@ export const SETTINGS_ROUTES: Routes = [
     ],
   },
   {
-    // After Client certificates (agent.md R-AGENT-001): the assistant's model endpoint, its key, and behind Advanced its limits.
+    // After Client certificates (agent.md R-AGENT-001): the assistant's model endpoint, its key, who may use it, and behind Advanced
+    // its limits; under it what each user used (R-AGENT-009, Q-UI-2224), for usage:read. A route without a component of its own, so
+    // that the trail of the usage reads Settings / Assistant / Assistant usage.
     path: 'assistant',
     title: $localize`:@@route.settings.assistant.title:Assistant`,
-    loadComponent: () => import('./agent-settings').then((m) => m.AgentSettingsPage),
-    canDeactivate: [unsavedChangesGuard],
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./agent-settings').then((m) => m.AgentSettingsPage),
+        canDeactivate: [unsavedChangesGuard],
+      },
+      {
+        path: 'usage',
+        title: $localize`:@@route.settings.assistant.usage.title:Assistant usage`,
+        canActivate: [capabilityGuard('usage:read')],
+        loadComponent: () => import('./agent-usage-page').then((m) => m.AgentUsagePage),
+      },
+    ],
   },
   {
     // After Storage (storage.md R-STOR-021, Q-UI-1842): the property sets the editor of a file's properties offers, and a set's editor.

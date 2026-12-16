@@ -125,7 +125,7 @@ func (a *App) wireAPI(_ context.Context, lim limitsArea, az authzArea, dl downlo
 	edge := v1.EdgeStage(v1.CORS(cfg.CORS.AllowedOrigins), limit, a.uiBuild())
 	// Inside the limits, next to the router: the bound of a synchronous handler and the compression of its answer (R-API-017).
 	answer := v1.AnswerStage(doc, cfg.HandlerTimeout)
-	assistant, err := a.agentServices()
+	assistant, err := a.agentServices(lim.set)
 	if err != nil {
 		return apiArea{}, err
 	}

@@ -110,7 +110,7 @@ import {
 } from './properties';
 import { certificateList, certificatePage, partnerCertificate, remoteCertificate } from './client-certificates';
 import { gatewayProxy, proxyEditor, proxyList } from './outbound-proxies';
-import { assistantSettings } from './assistant';
+import { assistantSettings, assistantUsage } from './assistant';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
@@ -6697,6 +6697,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-client-certificates-read', path: '/ui/admin/settings/client-certificates', kinds: ['auditor'], walk: certificateList },
   { id: 'admin-assistant', path: '/ui/admin/settings/assistant', kinds: admins, walk: assistantSettings, de: true },
   { id: 'admin-assistant-read', path: '/ui/admin/settings/assistant', kinds: ['auditor'] },
+  // What each user used of the assistant (R-AGENT-009, Q-UI-2224): the seed's usage, sorted, and a period without any.
+  { id: 'admin-assistant-usage', path: '/ui/admin/settings/assistant/usage', kinds: admins, walk: assistantUsage, de: true, tables: 'quader-data-table.agent-usage' },
   { id: 'admin-settings-storage', path: '/ui/admin/settings/storage', kinds: admins, walk: storagePage, de: true },
   { id: 'admin-settings-storage-links', path: '/ui/admin/settings/storage', kinds: admins, de: true, walk: storageSettings },
   { id: 'admin-settings-storage-read', path: '/ui/admin/settings/storage', kinds: ['auditor'], de: true },

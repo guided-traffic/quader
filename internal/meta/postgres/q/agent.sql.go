@@ -11,44 +11,64 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const agentAdmitTurn = `-- name: AgentAdmitTurn :many
-INSERT INTO agent_usage AS u (principal_id, day, turns)
-VALUES ($1::text::uuid, $2::text::date, 1)
-ON CONFLICT (principal_id, day) DO UPDATE
-   SET turns = u.turns + 1
- WHERE u.turns < $3::integer AND u.tokens < $4::bigint
-RETURNING u.turns, u.tokens
+const agentAccessAdd = `-- name: AgentAccessAdd :exec
+INSERT INTO agent_access (list, principal_id)
+SELECT $1::text, unnest($2::text[]::uuid[])
+ON CONFLICT DO NOTHING
 `
 
-type AgentAdmitTurnParams struct {
-	PrincipalID  string
-	Day          string
-	TurnsPerDay  int32
-	TokensPerDay int64
+type AgentAccessAddParams struct {
+	List string
+	Ids  []string
 }
 
-type AgentAdmitTurnRow struct {
-	Turns  int32
-	Tokens int64
+func (q *Queries) AgentAccessAdd(ctx context.Context, arg AgentAccessAddParams) error {
+	_, err := q.db.Exec(ctx, agentAccessAdd, arg.List, arg.Ids)
+	return err
 }
 
-// Counts a turn when the day's turns and tokens are below their budgets; no row is a refusal (R-AGENT-009). The row of a day starts
-// with this turn.
-func (q *Queries) AgentAdmitTurn(ctx context.Context, arg AgentAdmitTurnParams) ([]AgentAdmitTurnRow, error) {
-	rows, err := q.db.Query(ctx, agentAdmitTurn,
-		arg.PrincipalID,
-		arg.Day,
-		arg.TurnsPerDay,
-		arg.TokensPerDay,
-	)
+const agentAccessClear = `-- name: AgentAccessClear :exec
+DELETE FROM agent_access WHERE list = $1::text
+`
+
+func (q *Queries) AgentAccessClear(ctx context.Context, list string) error {
+	_, err := q.db.Exec(ctx, agentAccessClear, list)
+	return err
+}
+
+const agentAccessEntries = `-- name: AgentAccessEntries :many
+SELECT a.list, a.principal_id::text AS principal_id, p.kind, p.name, COALESCE(u.display_name, '')::text AS display_name
+  FROM agent_access a
+  JOIN principal p ON p.id = a.principal_id
+  LEFT JOIN app_user u ON u.principal_id = p.id
+ ORDER BY a.list, p.kind DESC, p.name
+`
+
+type AgentAccessEntriesRow struct {
+	List        string
+	PrincipalID string
+	Kind        string
+	Name        string
+	DisplayName string
+}
+
+// The users and groups of both lists (R-AGENT-001), with what the API shows of each, in the lists' order of kind and name.
+func (q *Queries) AgentAccessEntries(ctx context.Context) ([]AgentAccessEntriesRow, error) {
+	rows, err := q.db.Query(ctx, agentAccessEntries)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []AgentAdmitTurnRow{}
+	items := []AgentAccessEntriesRow{}
 	for rows.Next() {
-		var i AgentAdmitTurnRow
-		if err := rows.Scan(&i.Turns, &i.Tokens); err != nil {
+		var i AgentAccessEntriesRow
+		if err := rows.Scan(
+			&i.List,
+			&i.PrincipalID,
+			&i.Kind,
+			&i.Name,
+			&i.DisplayName,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -59,24 +79,137 @@ func (q *Queries) AgentAdmitTurn(ctx context.Context, arg AgentAdmitTurnParams) 
 	return items, nil
 }
 
+const agentAccessListed = `-- name: AgentAccessListed :many
+SELECT DISTINCT list FROM agent_access WHERE principal_id = ANY($1::text[]::uuid[])
+`
+
+// The lists that name the caller or one of its groups (R-AGENT-001): what the admission decides by.
+func (q *Queries) AgentAccessListed(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, agentAccessListed, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var list string
+		if err := rows.Scan(&list); err != nil {
+			return nil, err
+		}
+		items = append(items, list)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const agentAccessResolve = `-- name: AgentAccessResolve :many
+SELECT p.id::text AS id, p.kind, p.name
+  FROM principal p
+ WHERE (p.kind = 'user' AND p.name = ANY($1::text[]))
+    OR (p.kind = 'group' AND p.name = ANY($2::text[]))
+`
+
+type AgentAccessResolveParams struct {
+	Users  []string
+	Groups []string
+}
+
+type AgentAccessResolveRow struct {
+	ID   string
+	Kind string
+	Name string
+}
+
+// The rows of the users and groups a write names by their references; a reference without a row comes back as none.
+func (q *Queries) AgentAccessResolve(ctx context.Context, arg AgentAccessResolveParams) ([]AgentAccessResolveRow, error) {
+	rows, err := q.db.Query(ctx, agentAccessResolve, arg.Users, arg.Groups)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AgentAccessResolveRow{}
+	for rows.Next() {
+		var i AgentAccessResolveRow
+		if err := rows.Scan(&i.ID, &i.Kind, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const agentAdmitTurn = `-- name: AgentAdmitTurn :many
+INSERT INTO agent_usage AS u (principal_id, day, turns, last_used_at)
+VALUES ($1::text::uuid, $2::text::date, 1, now())
+ON CONFLICT (principal_id, day) DO UPDATE
+   SET turns = u.turns + 1, last_used_at = now()
+ WHERE u.turns < $3::integer AND u.prompt_tokens + u.completion_tokens < $4::bigint
+RETURNING u.turns
+`
+
+type AgentAdmitTurnParams struct {
+	PrincipalID  string
+	Day          string
+	TurnsPerDay  int32
+	TokensPerDay int64
+}
+
+// Counts a turn when the day's turns and tokens are below their budgets; no row is a refusal (R-AGENT-009). The row of a day starts
+// with this turn. The row's lock holds until the admission's transaction ends, so the claim after it is decided one admission of the
+// caller at a time.
+func (q *Queries) AgentAdmitTurn(ctx context.Context, arg AgentAdmitTurnParams) ([]int32, error) {
+	rows, err := q.db.Query(ctx, agentAdmitTurn,
+		arg.PrincipalID,
+		arg.Day,
+		arg.TurnsPerDay,
+		arg.TokensPerDay,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var turns int32
+		if err := rows.Scan(&turns); err != nil {
+			return nil, err
+		}
+		items = append(items, turns)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const agentChargeCall = `-- name: AgentChargeCall :one
 UPDATE agent_usage
-   SET tokens = tokens + $1::bigint, tool_calls = tool_calls + $2::integer
- WHERE principal_id = $3::text::uuid AND day = $4::text::date
-RETURNING tokens
+   SET prompt_tokens = prompt_tokens + $1::bigint,
+       completion_tokens = completion_tokens + $2::bigint,
+       tool_calls = tool_calls + $3::integer
+ WHERE principal_id = $4::text::uuid AND day = $5::text::date
+RETURNING (prompt_tokens + completion_tokens)::bigint AS tokens
 `
 
 type AgentChargeCallParams struct {
-	Tokens      int64
-	ToolCalls   int32
-	PrincipalID string
-	Day         string
+	PromptTokens     int64
+	CompletionTokens int64
+	ToolCalls        int32
+	PrincipalID      string
+	Day              string
 }
 
-// Charges one call of the model: its tokens and the tool calls it asked for. Returns the day's tokens after the charge.
+// Charges one call of the model: its prompt and completion tokens and the tool calls it asked for. Returns the day's tokens after the
+// charge.
 func (q *Queries) AgentChargeCall(ctx context.Context, arg AgentChargeCallParams) (int64, error) {
 	row := q.db.QueryRow(ctx, agentChargeCall,
-		arg.Tokens,
+		arg.PromptTokens,
+		arg.CompletionTokens,
 		arg.ToolCalls,
 		arg.PrincipalID,
 		arg.Day,
@@ -87,55 +220,53 @@ func (q *Queries) AgentChargeCall(ctx context.Context, arg AgentChargeCallParams
 }
 
 const agentClaimTurn = `-- name: AgentClaimTurn :many
-INSERT INTO agent_turn AS t (principal_id, turn_id, until)
-VALUES ($1::text::uuid, $2::text::uuid, now() + make_interval(secs => $3::integer))
-ON CONFLICT (principal_id) DO UPDATE
+INSERT INTO agent_turn AS t (principal_id, slot, turn_id, until)
+SELECT $1::text::uuid, s.slot, $2::text::uuid, now() + make_interval(secs => $3::integer)
+  FROM generate_series(0, $4::integer - 1) AS s(slot)
+ WHERE NOT EXISTS (SELECT 1 FROM agent_turn r
+                    WHERE r.principal_id = $1::text::uuid AND r.slot = s.slot AND r.until >= now())
+   AND (SELECT count(*) FROM agent_turn r
+         WHERE r.principal_id = $1::text::uuid AND r.until >= now()) < $4::integer
+ ORDER BY s.slot
+ LIMIT 1
+ON CONFLICT (principal_id, slot) DO UPDATE
    SET turn_id = EXCLUDED.turn_id, until = EXCLUDED.until
  WHERE t.until < now()
-RETURNING t.turn_id
+RETURNING t.slot
 `
 
 type AgentClaimTurnParams struct {
 	PrincipalID string
 	TurnID      string
 	Seconds     int32
+	Slots       int32
 }
 
-// Claims the user's one running turn (R-AGENT-009, Q-AGENT-33): a row whose time ran out is taken over; while another turn's row
-// runs, no row comes back and the turn is refused.
-func (q *Queries) AgentClaimTurn(ctx context.Context, arg AgentClaimTurnParams) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, agentClaimTurn, arg.PrincipalID, arg.TurnID, arg.Seconds)
+// Claims one of the caller's `slots` running turns (R-AGENT-009, Q-AGENT-33, R-AGENT-002): the first slot that is free or whose time ran
+// out, while fewer than `slots` turns of the caller run. No row back is a refusal. A user has one slot.
+func (q *Queries) AgentClaimTurn(ctx context.Context, arg AgentClaimTurnParams) ([]int16, error) {
+	rows, err := q.db.Query(ctx, agentClaimTurn,
+		arg.PrincipalID,
+		arg.TurnID,
+		arg.Seconds,
+		arg.Slots,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []pgtype.UUID{}
+	items := []int16{}
 	for rows.Next() {
-		var turn_id pgtype.UUID
-		if err := rows.Scan(&turn_id); err != nil {
+		var slot int16
+		if err := rows.Scan(&slot); err != nil {
 			return nil, err
 		}
-		items = append(items, turn_id)
+		items = append(items, slot)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	return items, nil
-}
-
-const agentForgetEarlierDays = `-- name: AgentForgetEarlierDays :exec
-DELETE FROM agent_usage WHERE principal_id = $1::text::uuid AND day < $2::text::date
-`
-
-type AgentForgetEarlierDaysParams struct {
-	PrincipalID string
-	Day         string
-}
-
-// A user keeps the row of the day only (R-AGENT-009): what the day before counted decides nothing any more.
-func (q *Queries) AgentForgetEarlierDays(ctx context.Context, arg AgentForgetEarlierDaysParams) error {
-	_, err := q.db.Exec(ctx, agentForgetEarlierDays, arg.PrincipalID, arg.Day)
-	return err
 }
 
 const agentReleaseTurn = `-- name: AgentReleaseTurn :exec
@@ -155,27 +286,35 @@ func (q *Queries) AgentReleaseTurn(ctx context.Context, arg AgentReleaseTurnPara
 
 const agentSettings = `-- name: AgentSettings :one
 
-SELECT st.endpoint_url, st.model, COALESCE(st.api_key, '')::text AS api_key, st.api_key_ref, st.docs_search_url, st.turns_per_day, st.tokens_per_day, st.revision,
-       st.updated_at
+SELECT st.endpoint_url, st.model, COALESCE(st.api_key, '')::text AS api_key, st.api_key_ref, st.docs_search_url, st.turns_per_day, st.tokens_per_day,
+       st.usage_retention_days, st.signed_in, st.anonymous, st.anonymous_turns_per_hour, st.anonymous_tokens_per_day,
+       st.anonymous_turns_at_once, st.revision, st.updated_at
   FROM agent_settings st
  WHERE st.singleton
 `
 
 type AgentSettingsRow struct {
-	EndpointUrl   string
-	Model         string
-	ApiKey        string
-	ApiKeyRef     string
-	DocsSearchUrl string
-	TurnsPerDay   int32
-	TokensPerDay  int64
-	Revision      int64
-	UpdatedAt     pgtype.Timestamptz
+	EndpointUrl           string
+	Model                 string
+	ApiKey                string
+	ApiKeyRef             string
+	DocsSearchUrl         string
+	TurnsPerDay           int32
+	TokensPerDay          int64
+	UsageRetentionDays    int32
+	SignedIn              bool
+	Anonymous             bool
+	AnonymousTurnsPerHour int32
+	AnonymousTokensPerDay int64
+	AnonymousTurnsAtOnce  int32
+	Revision              int64
+	UpdatedAt             pgtype.Timestamptz
 }
 
-// The assistant (agent.md R-AGENT-001, R-AGENT-009, 00292): the one row of the model endpoint, read by every turn and by the management
-// API and written by PATCH /api/v1/settings/agent under If-Match; the counters of a user's day, taken before a turn calls the model and
-// charged after each call. The package internal/agent is the one door.
+// The assistant (agent.md R-AGENT-001, R-AGENT-002, R-AGENT-009, 00292): the one row of the model endpoint and who may use it, read by
+// every turn and by the management API and written by PATCH /api/v1/settings/agent under If-Match; the users and groups it lists; the
+// counters of a caller's day, taken before a turn calls the model, charged after each call, read per period and kept for the setting's
+// retention. The package internal/agent is the one door.
 func (q *Queries) AgentSettings(ctx context.Context) (AgentSettingsRow, error) {
 	row := q.db.QueryRow(ctx, agentSettings)
 	var i AgentSettingsRow
@@ -187,6 +326,12 @@ func (q *Queries) AgentSettings(ctx context.Context) (AgentSettingsRow, error) {
 		&i.DocsSearchUrl,
 		&i.TurnsPerDay,
 		&i.TokensPerDay,
+		&i.UsageRetentionDays,
+		&i.SignedIn,
+		&i.Anonymous,
+		&i.AnonymousTurnsPerHour,
+		&i.AnonymousTokensPerDay,
+		&i.AnonymousTurnsAtOnce,
 		&i.Revision,
 		&i.UpdatedAt,
 	)
@@ -194,21 +339,28 @@ func (q *Queries) AgentSettings(ctx context.Context) (AgentSettingsRow, error) {
 }
 
 const agentSettingsForUpdate = `-- name: AgentSettingsForUpdate :one
-SELECT endpoint_url, model, COALESCE(api_key, '')::text AS api_key, api_key_ref, docs_search_url, turns_per_day, tokens_per_day, revision
+SELECT endpoint_url, model, COALESCE(api_key, '')::text AS api_key, api_key_ref, docs_search_url, turns_per_day, tokens_per_day,
+       usage_retention_days, signed_in, anonymous, anonymous_turns_per_hour, anonymous_tokens_per_day, anonymous_turns_at_once, revision
   FROM agent_settings
  WHERE singleton
    FOR UPDATE
 `
 
 type AgentSettingsForUpdateRow struct {
-	EndpointUrl   string
-	Model         string
-	ApiKey        string
-	ApiKeyRef     string
-	DocsSearchUrl string
-	TurnsPerDay   int32
-	TokensPerDay  int64
-	Revision      int64
+	EndpointUrl           string
+	Model                 string
+	ApiKey                string
+	ApiKeyRef             string
+	DocsSearchUrl         string
+	TurnsPerDay           int32
+	TokensPerDay          int64
+	UsageRetentionDays    int32
+	SignedIn              bool
+	Anonymous             bool
+	AnonymousTurnsPerHour int32
+	AnonymousTokensPerDay int64
+	AnonymousTurnsAtOnce  int32
+	Revision              int64
 }
 
 func (q *Queries) AgentSettingsForUpdate(ctx context.Context) (AgentSettingsForUpdateRow, error) {
@@ -222,6 +374,12 @@ func (q *Queries) AgentSettingsForUpdate(ctx context.Context) (AgentSettingsForU
 		&i.DocsSearchUrl,
 		&i.TurnsPerDay,
 		&i.TokensPerDay,
+		&i.UsageRetentionDays,
+		&i.SignedIn,
+		&i.Anonymous,
+		&i.AnonymousTurnsPerHour,
+		&i.AnonymousTokensPerDay,
+		&i.AnonymousTurnsAtOnce,
 		&i.Revision,
 	)
 	return i, err
@@ -248,25 +406,109 @@ func (q *Queries) AgentSettingsUpdateSealed(ctx context.Context, sealed string) 
 	return err
 }
 
+const agentUsageSums = `-- name: AgentUsageSums :many
+SELECT u.principal_id::text AS principal_id, p.kind, p.name, COALESCE(us.display_name, '')::text AS display_name,
+       sum(u.turns)::bigint AS turns, sum(u.prompt_tokens)::bigint AS prompt_tokens,
+       sum(u.completion_tokens)::bigint AS completion_tokens, sum(u.tool_calls)::bigint AS tool_calls,
+       max(u.last_used_at)::timestamptz AS last_used_at
+  FROM agent_usage u
+  JOIN principal p ON p.id = u.principal_id
+  LEFT JOIN app_user us ON us.principal_id = p.id
+ WHERE u.day BETWEEN $1::text::date AND $2::text::date
+ GROUP BY u.principal_id, p.kind, p.name, us.display_name
+`
+
+type AgentUsageSumsParams struct {
+	FromDay string
+	ToDay   string
+}
+
+type AgentUsageSumsRow struct {
+	PrincipalID      string
+	Kind             string
+	Name             string
+	DisplayName      string
+	Turns            int64
+	PromptTokens     int64
+	CompletionTokens int64
+	ToolCalls        int64
+	LastUsedAt       pgtype.Timestamptz
+}
+
+// Each caller's sums of the days from `from` to `to`, both included (R-AGENT-009): one row per user who took a turn in them, and one
+// for the anonymous callers together.
+func (q *Queries) AgentUsageSums(ctx context.Context, arg AgentUsageSumsParams) ([]AgentUsageSumsRow, error) {
+	rows, err := q.db.Query(ctx, agentUsageSums, arg.FromDay, arg.ToDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AgentUsageSumsRow{}
+	for rows.Next() {
+		var i AgentUsageSumsRow
+		if err := rows.Scan(
+			&i.PrincipalID,
+			&i.Kind,
+			&i.Name,
+			&i.DisplayName,
+			&i.Turns,
+			&i.PromptTokens,
+			&i.CompletionTokens,
+			&i.ToolCalls,
+			&i.LastUsedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const agentUsageSweep = `-- name: AgentUsageSweep :execrows
+DELETE FROM agent_usage WHERE day < $1::text::date
+`
+
+// Deletes the days before `before` (R-AGENT-009): the retention of the setting. The admission never deletes a day.
+func (q *Queries) AgentUsageSweep(ctx context.Context, before string) (int64, error) {
+	result, err := q.db.Exec(ctx, agentUsageSweep, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateAgentSettings = `-- name: UpdateAgentSettings :execrows
 UPDATE agent_settings
    SET endpoint_url = $1::text, model = $2::text, api_key = NULLIF($3::text, ''),
        api_key_ref = $4::text, docs_search_url = $5::text,
-       turns_per_day = $6::integer, tokens_per_day = $7::bigint, revision = revision + 1,
-       updated_at = now(), updated_by = (SELECT pr.id FROM principal pr WHERE pr.id::text = $8::text)
- WHERE singleton AND revision = $9::bigint
+       turns_per_day = $6::integer, tokens_per_day = $7::bigint,
+       usage_retention_days = $8::integer, signed_in = $9::boolean,
+       anonymous = $10::boolean, anonymous_turns_per_hour = $11::integer,
+       anonymous_tokens_per_day = $12::bigint,
+       anonymous_turns_at_once = $13::integer, revision = revision + 1,
+       updated_at = now(), updated_by = (SELECT pr.id FROM principal pr WHERE pr.id::text = $14::text)
+ WHERE singleton AND revision = $15::bigint
 `
 
 type UpdateAgentSettingsParams struct {
-	EndpointUrl   string
-	Model         string
-	ApiKey        string
-	ApiKeyRef     string
-	DocsSearchUrl string
-	TurnsPerDay   int32
-	TokensPerDay  int64
-	Actor         string
-	Revision      int64
+	EndpointUrl           string
+	Model                 string
+	ApiKey                string
+	ApiKeyRef             string
+	DocsSearchUrl         string
+	TurnsPerDay           int32
+	TokensPerDay          int64
+	UsageRetentionDays    int32
+	SignedIn              bool
+	Anonymous             bool
+	AnonymousTurnsPerHour int32
+	AnonymousTokensPerDay int64
+	AnonymousTurnsAtOnce  int32
+	Actor                 string
+	Revision              int64
 }
 
 // Replaces the settings when the revision matches, and raises it.
@@ -279,6 +521,12 @@ func (q *Queries) UpdateAgentSettings(ctx context.Context, arg UpdateAgentSettin
 		arg.DocsSearchUrl,
 		arg.TurnsPerDay,
 		arg.TokensPerDay,
+		arg.UsageRetentionDays,
+		arg.SignedIn,
+		arg.Anonymous,
+		arg.AnonymousTurnsPerHour,
+		arg.AnonymousTokensPerDay,
+		arg.AnonymousTurnsAtOnce,
 		arg.Actor,
 		arg.Revision,
 	)

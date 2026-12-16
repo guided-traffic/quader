@@ -1176,15 +1176,16 @@ The suggestions of the UI's search field: the best matches of a text per kind, a
 The assistant - its model endpoint, whether it is on, and a turn of a conversation.
 
 <details>
-<summary>5 operations</summary>
+<summary>6 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
 | Read the assistant's model endpoint | `GET` `/api/v1/settings/agent` | `settings:read` |
 | Change the assistant's model endpoint | `PATCH` `/api/v1/settings/agent` | `settings:write` |
 | Test a model endpoint before it is saved | `POST` `/api/v1/settings/agent/test` | `settings:write` |
-| Whether the assistant is on | `GET` `/api/v1/agent` | Signed in |
-| Take a turn of the assistant | `POST` `/api/v1/agent/turns` | Signed in |
+| Whether the assistant is on for the caller | `GET` `/api/v1/agent` | Anyone |
+| Take a turn of the assistant | `POST` `/api/v1/agent/turns` | Anyone |
+| Read what each caller used of the assistant | `GET` `/api/v1/agent/usage` | `usage:read` |
 
 </details>
 

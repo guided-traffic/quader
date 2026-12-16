@@ -2,7 +2,8 @@
 
 Status: specified on 2026-12-16 ([spec/agent.md](../spec/agent.md)); built are the manual's index, its model, its search and the pod
 that runs them (R-AGENT-016 to R-AGENT-019), the public endpoint with its limits (R-AGENT-021 to R-AGENT-023), the server half of the
-chat (AG-7: the setting, the turn endpoint, the loop, the limits, the docs client) and the tool registry (AG-8); the panel is not.
+chat (AG-7: the setting, the turn endpoint, the loop, the limits, the docs client), the tool registry (AG-8), and who may use it with
+the usage per user (AG-10); the panel is not.
 This page says whom the assistant and the manual's search trust with what, what each party sees, and what a text the agent reads can
 make it do. Every gap below says whether it is live or dormant until the requirement it names is built.
 
@@ -28,6 +29,7 @@ make it do. Every gap below says whether it is live or dormant until the require
 | The installation (role `api`) | the endpoint's key, sealed with the key ring and never returned (R-AGENT-001) | the turn while it runs; it stores no message and logs no content (R-AGENT-007) | call the model, run read tools in process with the user's rights, send actions |
 | The model endpoint | the user's messages and the tools' results for this user | package and repository names, settings, the view's form values; no secret field: a member the API document marks secret (`SecretField`, `writeOnly`, `x-quader-secret`, `format: password`) is neither filled nor returned (R-AGENT-005, H-3936) | answer, and ask for tools; a tool runs with the user's rights, and no tool writes (R-AGENT-004) |
 | The docs-search pod | the release's manual, which is public anyway | a query and a client address | answer from the index; its PostgreSQL listens on no TCP port and its role may only `SELECT` (R-AGENT-019) |
+| A visitor who is not signed in, where the setting lets visitors in (R-AGENT-002) | nothing | what is public at the request's endpoint, through the read tools | ask, within the visitors' limits below; never save |
 | An anonymous caller of the public endpoint | nothing | the manual | two tools, within the limits of R-AGENT-022 |
 
 The model endpoint is reached over `https`, or `http` to a loopback address, with a key or without (Q-AGENT-16): a check of
@@ -68,11 +70,53 @@ decides where every later conversation goes (H-3900).
 | `security-admin`, `auditor` | yes, as above | no: neither role holds `settings:write` |
 | `repository-admin`, `webhook-admin`, an Owner or any other role of a project | no | no: no project role grants a capability |
 | A CI token, a provisioning token included | no | no: the bundle holds `settings:write`, but the operations declare no `x-quader-ci: provisioning` and stand in the guard of [ci_provisioning_test.go](../../internal/api/v1/ci_provisioning_test.go) (Q-AUTHZ-446) |
-| Any signed-in user | only whether the assistant is on (`GET /api/v1/agent`) | no |
+| Every caller, signed in or not | only whether the assistant is on and whether the caller may use it (`GET /api/v1/agent`) | no |
 
 A change is audited as `settings.agent.changed` with the names of the changed fields, never the key. A stored key is kept across a
 change of the endpoint only on the same host, so a writer who repoints the endpoint to a host of their own does not receive the key
 they cannot read (Q-AGENT-28); they receive the conversations from then on, which is the trust this right carries.
+
+## Who may use it, and visitors who are not signed in
+
+Every turn is admitted in this order, before the model is called, on whichever replica takes it; a refusal counts nothing
+([Runner.Admit](../../internal/agent/loop.go), [access.go](../../internal/agent/access.go)):
+
+```mermaid
+flowchart LR
+  T[turn] --> C{credential?}
+  C -- token --> R1[403 session_required]
+  C -- session --> L{deny list names the user or a group?}
+  L -- yes --> R2[403 agent_not_allowed]
+  L -- no --> S{every signed-in user, or allow list names them?}
+  S -- no --> R2
+  S -- yes --> D[day's budget and one turn at a time]
+  C -- none --> A{visitors' switch on and the endpoint admits anonymous?}
+  A -- no --> R2
+  A -- yes --> B[address bucket, shared day, slots]
+  D --> M[model]
+  B --> M
+```
+
+The lists are read from PostgreSQL at each admission, so a user taken out is refused at the next turn on every replica (H-3955). A
+visitor's turn reads as an anonymous request of the same endpoint: the authorization of every operation decides, so it reads what is
+public and nothing else; `ui_navigate` and `form_fill` move only the visitor's own browser, and a form that needs a sign-in is refused
+at its click. The visitors' switch cannot be switched on while `endpoints.default.auth.anonymous` is off
+([Q-AGENT-55](../spec/agent.md#q-agent-55--visitors-who-are-not-signed-in-a-switch-off-by-default-and-limits-of-their-own)).
+
+| Bound of the visitors | Default (proposed) | Against |
+|---|---|---|
+| Turns per client address and hour, a token bucket on the cluster limiter `agent.anonymous_turns` (an IPv6 `/64` as one; `X-Forwarded-For` only from a trusted proxy, R-ARCH-006) | 20 | one visitor's loop |
+| Tokens per UTC day, all visitors together | 200,000 | the spend of strangers at the administrator's endpoint |
+| Visitors' turns at once, on every replica together | 4 | the model's load from strangers |
+
+## Who reads what each user used
+
+`agent_usage` keeps per user and UTC day the questions, the tokens in and out, the tool calls and the time of the last turn, for
+`limits.usageRetentionDays` (90 days `# default (proposed)`), then the task `agent-usage-cleanup` deletes the day. It is personal data
+about each person's work; it holds no message. It is read with `usage:read`
+([Q-AUTHZ-454](../spec/authorization.md#q-authz-454--the-assistants-usage-per-user-is-read-with-usageread)): the system roles `admin`,
+`security-admin` and `auditor`, and a token scoped to it; not a CI provisioning token, whose bundle does not hold it. A deleted user's
+rows go with the user. A backup keeps the table.
 
 ## What a text the agent reads can make it do
 
@@ -247,3 +291,23 @@ statement; a CI issuance's claims and grants, a CI profile's sample claims and a
 settings schema and the settings of presets and defaults; Sigstore trusted roots and an attestation; the API document). One of them could carry a secret under a name like `value`,
 which neither a schema nor a name marks. A URL's user information is refused where a remote, an outbound proxy or a link is stored
 (`validate_remote.go`, `proxies.go`, `downloadlinks/settings.go`), and a stored secret reads back as `{"set": true}` (R-REPO-033).
+
+### H-3953 · Visitors behind one address share its bucket
+
+Component: the bucket of R-AGENT-002. Subject: visitors who are not signed in, behind one NAT, proxy or IPv6 `/64`. Live on an
+installation whose administrator switched the visitors on, since AG-10. One visitor's 20 turns of an hour refuse the others at that
+address until the bucket refills. What makes it real: a company's network behind one egress address, or an edge not in the trusted
+proxies, which makes every visitor the edge.
+
+### H-3954 · A script without a credential can spend the visitors' day
+
+Component: the shared budget of R-AGENT-002. Subject: every visitor of the installation. Live on an installation whose administrator
+switched the visitors on, since AG-10. A caller with many addresses stays under each bucket and spends the 200,000 tokens of the day,
+so later visitors are refused until midnight UTC; the cost at the endpoint stays within that budget, which is its purpose. Signed-in
+users keep their own budgets. There is no captcha.
+
+### H-3955 · A turn admitted before its user was taken out runs to its end
+
+Component: the admission of R-AGENT-001. Subject: a user an administrator puts on the deny list, or takes off the allow list, while
+that user's turn runs. Live since AG-10. The lists are checked when a turn is admitted, not between its calls, so a running turn ends
+normally, at most 120 s later; the next turn is refused.

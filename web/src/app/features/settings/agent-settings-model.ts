@@ -2,14 +2,22 @@ import type { AgentEndpointTestRequest, AgentSettings, AgentSettingsPatch } from
 
 /*
  * The assistant's setting (agent.md R-AGENT-001) as a draft: the endpoint, the model, the key (write-only: what was typed here, and
- * whether one is stored), and, behind Advanced, the docs address and the daily limits of each user. The limits are values in their
- * fields, 200 turns and 2,000,000 tokens until an administrator changes them. The server checks again and its refusal is shown whole.
+ * whether one is stored), who may use it (the switch of the signed-in users, the allow and the deny list by references, the switch of
+ * the visitors who are not signed in), and, behind Advanced, the docs address, the daily limits of each user, the visitors' limits and
+ * the usage's retention. The limits are values in their fields, 200 turns and 2,000,000 tokens until an administrator changes them.
+ * The server checks again and its refusal is shown whole.
  */
 
 export const TURNS_MIN = 1;
 export const TURNS_MAX = 100_000;
 export const TOKENS_MIN = 1_000;
 export const TOKENS_MAX = 1_000_000_000;
+export const RETENTION_MIN = 1;
+export const RETENTION_MAX = 730;
+export const ANON_TURNS_MIN = 1;
+export const ANON_TURNS_MAX = 3_600;
+export const AT_ONCE_MIN = 1;
+export const AT_ONCE_MAX = 100;
 
 export interface AgentDraft {
   readonly endpoint: string;
@@ -24,6 +32,17 @@ export interface AgentDraft {
   /** The limits as the fields hold them, text until they are saved. */
   readonly turns: string;
   readonly tokens: string;
+  readonly retention: string;
+  /** Every signed-in user may use the assistant; off, only the allow list. */
+  readonly signedIn: boolean;
+  /** Visitors who are not signed in may use it. */
+  readonly anonymous: boolean;
+  /** The lists as references, `user:<name>` and `group:<name>`. */
+  readonly allow: readonly string[];
+  readonly deny: readonly string[];
+  readonly anonTurns: string;
+  readonly anonTokens: string;
+  readonly anonAtOnce: string;
 }
 
 export function draftOf(s: AgentSettings): AgentDraft {
@@ -37,7 +56,19 @@ export function draftOf(s: AgentSettings): AgentDraft {
     docs: s.docsSearchUrl,
     turns: String(s.limits.turnsPerDay),
     tokens: String(s.limits.tokensPerDay),
+    retention: String(s.limits.usageRetentionDays),
+    signedIn: s.access.signedIn,
+    anonymous: s.access.anonymous,
+    allow: s.access.allow.map((e) => e.ref),
+    deny: s.access.deny.map((e) => e.ref),
+    anonTurns: String(s.limits.anonymous.turnsPerHour),
+    anonTokens: String(s.limits.anonymous.tokensPerDay),
+    anonAtOnce: String(s.limits.anonymous.turnsAtOnce),
   };
+}
+
+function sameRefs(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((r) => b.includes(r));
 }
 
 /** The merge patch from base to d: only what changed; a stored key stays unless one is typed or its removal is asked. */
@@ -48,10 +79,22 @@ export function patchOf(base: AgentDraft, d: AgentDraft, docsDeclared: boolean):
   if (d.key !== '') out.apiKey = { value: d.key };
   else if (d.clearKey && base.keyStored !== 'none') out.apiKey = null;
   if (!docsDeclared && d.docs.trim() !== base.docs) out.docsSearchUrl = d.docs.trim();
-  const limits: { turnsPerDay?: number; tokensPerDay?: number } = {};
+  const anonymous: { turnsPerHour?: number; tokensPerDay?: number; turnsAtOnce?: number } = {};
+  if (d.anonTurns.trim() !== base.anonTurns) anonymous.turnsPerHour = Number(d.anonTurns.trim());
+  if (d.anonTokens.trim() !== base.anonTokens) anonymous.tokensPerDay = Number(d.anonTokens.trim());
+  if (d.anonAtOnce.trim() !== base.anonAtOnce) anonymous.turnsAtOnce = Number(d.anonAtOnce.trim());
+  const limits: { turnsPerDay?: number; tokensPerDay?: number; usageRetentionDays?: number; anonymous?: typeof anonymous } = {};
   if (d.turns.trim() !== base.turns) limits.turnsPerDay = Number(d.turns.trim());
   if (d.tokens.trim() !== base.tokens) limits.tokensPerDay = Number(d.tokens.trim());
+  if (d.retention.trim() !== base.retention) limits.usageRetentionDays = Number(d.retention.trim());
+  if (Object.keys(anonymous).length > 0) limits.anonymous = anonymous;
   if (Object.keys(limits).length > 0) out.limits = limits;
+  const access: { signedIn?: boolean; anonymous?: boolean; allow?: string[]; deny?: string[] } = {};
+  if (d.signedIn !== base.signedIn) access.signedIn = d.signedIn;
+  if (d.anonymous !== base.anonymous) access.anonymous = d.anonymous;
+  if (!sameRefs(d.allow, base.allow)) access.allow = [...d.allow];
+  if (!sameRefs(d.deny, base.deny)) access.deny = [...d.deny];
+  if (Object.keys(access).length > 0) out.access = access;
   return out;
 }
 
@@ -107,11 +150,14 @@ export function keyAskedAgain(base: AgentDraft, d: AgentDraft): boolean {
   return base.keyStored === 'sealed' && d.key === '' && !d.clearKey && d.endpoint.trim() !== '' && hostOf(d.endpoint) !== hostOf(base.endpoint);
 }
 
-export type Field = 'endpoint' | 'model' | 'key' | 'docs' | 'turns' | 'tokens';
+export type Field = 'endpoint' | 'model' | 'key' | 'docs' | 'turns' | 'tokens' | 'retention' | 'anonTurns' | 'anonTokens' | 'anonAtOnce' | 'access';
+
+/** The fields behind Advanced: a problem of one opens it. */
+export const ADVANCED_FIELDS: readonly Field[] = ['docs', 'turns', 'tokens', 'retention', 'anonTurns', 'anonTokens', 'anonAtOnce'];
 
 export interface DraftProblem {
   readonly field: Field;
-  readonly kind: 'endpoint' | 'docs' | 'turns' | 'tokens';
+  readonly kind: 'endpoint' | 'docs' | 'turns' | 'tokens' | 'retention' | 'anonTurns' | 'atOnce';
 }
 
 function whole(text: string, min: number, max: number): boolean {
@@ -126,5 +172,9 @@ export function draftProblems(d: AgentDraft, docsDeclared: boolean): DraftProble
   if (!docsDeclared && d.docs.trim() !== '' && !endpointAllowed(d.docs)) out.push({ field: 'docs', kind: 'docs' });
   if (!whole(d.turns, TURNS_MIN, TURNS_MAX)) out.push({ field: 'turns', kind: 'turns' });
   if (!whole(d.tokens, TOKENS_MIN, TOKENS_MAX)) out.push({ field: 'tokens', kind: 'tokens' });
+  if (!whole(d.retention, RETENTION_MIN, RETENTION_MAX)) out.push({ field: 'retention', kind: 'retention' });
+  if (!whole(d.anonTurns, ANON_TURNS_MIN, ANON_TURNS_MAX)) out.push({ field: 'anonTurns', kind: 'anonTurns' });
+  if (!whole(d.anonTokens, TOKENS_MIN, TOKENS_MAX)) out.push({ field: 'anonTokens', kind: 'tokens' });
+  if (!whole(d.anonAtOnce, AT_ONCE_MIN, AT_ONCE_MAX)) out.push({ field: 'anonAtOnce', kind: 'atOnce' });
   return out;
 }

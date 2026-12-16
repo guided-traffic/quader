@@ -49,6 +49,24 @@ func field(t *testing.T, err error) (int, string, string) {
 
 func ptr[T any](v T) *T { return &v }
 
+// applied is the decision of a write without its transaction: the row a patch makes, and the field errors it collected.
+func applied(s *Store, cur stored, p Patch) (stored, []string, error) {
+	var f fields
+	next, changes, err := s.apply(&f, cur, p)
+	if err == nil {
+		err = f.err()
+	}
+	return next, changes, err
+}
+
+// defaults is the row of a new installation, as the migration writes it.
+func defaults() stored {
+	return stored{
+		turns: DefaultTurnsPerDay, tokens: DefaultTokensPerDay, retention: DefaultUsageRetentionDays, signedIn: true,
+		anon: AnonymousLimits{TurnsPerHour: DefaultAnonymousTurnsPerHour, TokensPerDay: DefaultAnonymousTokensPerDay, TurnsAtOnce: DefaultAnonymousTurnsAtOnce},
+	}
+}
+
 func TestR_AGENT_001_TheEndpointIsHTTPSOrHTTPToLoopback(t *testing.T) {
 	for _, ok := range []string{"https://models.example.com/v1", "http://127.0.0.1:8000/v1", "http://localhost:8000/v1", "http://[::1]:8000/v1"} {
 		if _, err := CheckEndpoint("/endpointUrl", ok); err != nil {
@@ -68,9 +86,9 @@ func TestR_AGENT_001_TheEndpointIsHTTPSOrHTTPToLoopback(t *testing.T) {
 
 func TestR_AGENT_001_TheKeyIsSealedAndKeptOnlyForItsHost(t *testing.T) {
 	s := NewStore(Options{Ring: testRing(t)})
-	cur := stored{turns: DefaultTurnsPerDay, tokens: DefaultTokensPerDay}
+	cur := defaults()
 	key := observability.Secret("stub-" + strings.Repeat("v", 24))
-	next, changes, err := s.apply(cur, Patch{EndpointURL: ptr("https://models.example.com/v1"), Model: ptr("m"), Key: &SecretInput{Value: &key}})
+	next, changes, err := applied(s, cur, Patch{EndpointURL: ptr("https://models.example.com/v1"), Model: ptr("m"), Key: &SecretInput{Value: &key}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,42 +96,42 @@ func TestR_AGENT_001_TheKeyIsSealedAndKeptOnlyForItsHost(t *testing.T) {
 		t.Fatalf("sealed %q, changes %v", next.sealed, changes)
 	}
 	// Another path on the same host keeps the key.
-	if _, _, err := s.apply(next, Patch{EndpointURL: ptr("https://models.example.com/v2")}); err != nil {
+	if _, _, err := applied(s, next, Patch{EndpointURL: ptr("https://models.example.com/v2")}); err != nil {
 		t.Fatalf("same host: %v", err)
 	}
 	// Another host does not (Q-REPO-503).
-	_, _, err = s.apply(next, Patch{EndpointURL: ptr("https://other.example.com/v1")})
+	_, _, err = applied(s, next, Patch{EndpointURL: ptr("https://other.example.com/v1")})
 	if st, p, code := field(t, err); st != http.StatusUnprocessableEntity || p != "/apiKey" || code != errs.CodeSecretValueRequired {
 		t.Errorf("another host: %d %s %s", st, p, code)
 	}
 	// An endpoint removed takes the key with it.
-	gone, _, err := s.apply(next, Patch{EndpointURL: ptr("")})
+	gone, _, err := applied(s, next, Patch{EndpointURL: ptr("")})
 	if err != nil || gone.sealed != "" {
 		t.Errorf("endpoint removed: %+v, %v", gone, err)
 	}
 	// A key without an endpoint is refused.
-	if _, _, err := s.apply(cur, Patch{Key: &SecretInput{Value: &key}}); err == nil {
+	if _, _, err := applied(s, cur, Patch{Key: &SecretInput{Value: &key}}); err == nil {
 		t.Error("a key without an endpoint was accepted")
 	}
 	// A reference binds the endpoint's host by its folder.
-	_, _, err = s.apply(cur, Patch{EndpointURL: ptr("https://models.example.com/v1"), Key: &SecretInput{Ref: &repository.SecretRef{File: "other.example/key"}}})
+	_, _, err = applied(s, cur, Patch{EndpointURL: ptr("https://models.example.com/v1"), Key: &SecretInput{Ref: &repository.SecretRef{File: "other.example/key"}}})
 	if _, p, code := field(t, err); p != "/apiKey/secretRef" || code != "invalid_secret" {
 		t.Errorf("a reference of another domain: %s %s", p, code)
 	}
-	if _, _, err := s.apply(cur, Patch{EndpointURL: ptr("https://models.example.com/v1"), Key: &SecretInput{Ref: &repository.SecretRef{File: "example.com/key"}}}); err != nil {
+	if _, _, err := applied(s, cur, Patch{EndpointURL: ptr("https://models.example.com/v1"), Key: &SecretInput{Ref: &repository.SecretRef{File: "example.com/key"}}}); err != nil {
 		t.Errorf("a reference of the parent domain: %v", err)
 	}
 }
 
 func TestR_AGENT_009_TheLimitsHaveBounds(t *testing.T) {
 	s := NewStore(Options{})
-	cur := stored{turns: DefaultTurnsPerDay, tokens: DefaultTokensPerDay}
-	_, _, err := s.apply(cur, Patch{TurnsPerDay: ptr(0), TokensPerDay: ptr(int64(10))})
+	cur := defaults()
+	_, _, err := applied(s, cur, Patch{TurnsPerDay: ptr(0), TokensPerDay: ptr(int64(10))})
 	e, _ := errs.As(err)
 	if e == nil || len(e.Fields) != 2 || e.Fields[0].Pointer != "/limits/turnsPerDay" || e.Fields[1].Pointer != "/limits/tokensPerDay" {
 		t.Fatalf("%v", err)
 	}
-	next, changes, err := s.apply(cur, Patch{TurnsPerDay: ptr(2)})
+	next, changes, err := applied(s, cur, Patch{TurnsPerDay: ptr(2)})
 	if err != nil || next.turns != 2 || strings.Join(changes, ",") != "limits" {
 		t.Fatalf("%+v %v %v", next, changes, err)
 	}
@@ -138,7 +156,7 @@ func TestR_AGENT_001_ATestSendsTheStoredKeyOnlyToItsHost(t *testing.T) {
 
 func TestR_AGENT_009_TheDayEndsAtMidnightUTC(t *testing.T) {
 	now := mustTime(t, "2026-12-16T22:30:00Z")
-	err := limitReached(now)
+	err := limitReached(now, false)
 	e, _ := errs.As(err)
 	if e == nil || e.Status() != http.StatusTooManyRequests || e.Code != errs.CodeAgentLimitReached || e.RetryAfter.Hours() != 1.5 {
 		t.Fatalf("%+v", e)

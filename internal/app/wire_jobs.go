@@ -60,6 +60,7 @@ func (a *App) jobRegistry() (*jobs.Registry, error) {
 	a.registerJournalJobs(r)
 	a.registerBackupCheckJob(r)
 	a.registerLimitsJobs(r)
+	a.registerAgentJobs(r)
 	a.registerMalwareDatabaseJobs(r)
 	a.registerExaminationJobs(r)
 	a.registerRemoteCacheCleanup(r)

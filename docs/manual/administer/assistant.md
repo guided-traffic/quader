@@ -1,8 +1,8 @@
 # Assistant
 
-Connect the web interface's assistant to a model you run or rent, and limit what each user may ask of it per day.
+Connect the web interface's assistant to a model you run or rent, choose who may use it, and see what each user used.
 
-![Assistant settings: whether the assistant is on, the endpoint, the model, whether a key is stored, Test connection and the advanced settings](../shots/assistant-settings.light.png)
+![Assistant settings: whether the assistant is on, the endpoint, the model, whether a key is stored, Test connection, who may use it and the advanced settings](../shots/assistant-settings.light.png)
 
 ## The settings page
 
@@ -19,6 +19,7 @@ The assistant is on once an endpoint and a model are set. Without them it is off
 | **Advanced › Documentation search** | empty | The address of the manual's search service; without it the assistant does not search the manual |
 | **Advanced › Questions per user and day** | 200 | 1 to 100,000 |
 | **Advanced › Tokens per user and day** | 2,000,000 | 1,000 to 1,000,000,000, what the model reads and writes for one user, as the endpoint reports it |
+| **Advanced › Keep the usage for (days)** | 90 | 1 to 730. A nightly job removes older days |
 
 **Test connection** asks the endpoint for its models with the key in the field, or the stored one, before anything is saved, and says
 whether the model is among them. A changed endpoint on another host asks for the key again: Quader does not send a key given for one
@@ -34,11 +35,47 @@ The configuration key `agent.docs_search_ca_file` names the CA bundle that addre
 address trusts it. An address entered here is checked like every other outbound connection, against the system's certificate
 authorities and the trusted CA bundle of the installation.
 
+## Who may use it
+
+| Setting | Value of a new installation | What it does |
+|---|---|---|
+| **Every signed-in user** | on | Off: only the users and groups of the list **Only these users and groups** below it |
+| **Keep users or groups out** | empty | Refused even when the switch is on or they are allowed; a group counts for each of its members |
+| **Visitors who are not signed in** | off | Lets visitors ask while they set up or read public repositories. Possible only while the endpoint admits requests without a credential (`endpoints.default.auth.anonymous`) |
+
+A question of a refused user gets `403 agent_not_allowed`. A change holds from the next question on; an answer already running ends
+normally.
+
+Visitors read what any visitor may read, public content only, and share their own limits:
+
+| Field | Value of a new installation | What it does |
+|---|---|---|
+| **Advanced › Questions per address and hour** | 20 | 1 to 3,600, per network address |
+| **Advanced › Tokens per day, all visitors together** | 200,000 | 1,000 to 1,000,000,000 |
+| **Advanced › Visitors answered at once** | 4 | 1 to 100 |
+
+## What each user used
+
+**Who:** holders of `usage:read` (administrators, security administrators, auditors)
+**Where:** **Admin area › Settings › Assistant**, the link **What each user used** (the page **Assistant usage**)
+
+![The assistant's usage: the period, the sums, and one row per user with questions, tokens in, tokens out and tool calls](../shots/assistant-usage.light.png)
+
+| Column | Meaning |
+|---|---|
+| **Questions** | Questions the user asked |
+| **Tokens in** | What the model read: the conversation, the page and what the assistant looked up |
+| **Tokens out** | What the model wrote |
+| **Tool calls** | How often the assistant looked something up or acted in the page |
+
+The period is today, the last 7, 30 or 90 days, or a range of days; all count in UTC days. Visitors who are not signed in share one row.
+The same list is `GET /api/v1/agent/usage`.
+
 ## What the endpoint receives
 
 The conversation of the user's session, the page the user is on, and what the assistant reads with the user's own rights: a
 repository the user cannot read stays unread. No token or key value is sent. Quader keeps no conversation
-and logs no content, only how many questions and tokens each user used today. Every change of the setting is recorded in the audit log
+and logs no content, only how many questions, tokens and tool calls each user used per day. Every change of the setting is recorded in the audit log
 as `settings.agent.changed` with the changed fields.
 
 See also [the assistant's model API in the reference](../reference/api.md#agent) and

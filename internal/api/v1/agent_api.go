@@ -8,9 +8,11 @@ import (
 
 	"github.com/guided-traffic/quader/internal/agent"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -22,6 +24,8 @@ import (
 type AgentServices struct {
 	Store  *agent.Store
 	Runner *agent.Runner
+	// Usage reads each caller's sums of a period (R-AGENT-009).
+	Usage *agent.Usage
 	// Client is the outbound client of the purpose agent_model, for the endpoint test.
 	Client *http.Client
 }
@@ -36,7 +40,16 @@ func (s *Server) agentStore() (*agent.Store, error) {
 func agentSettingsRep(in agent.Settings) gen.AgentSettings {
 	out := gen.AgentSettings{
 		EndpointUrl: in.EndpointURL, Model: in.Model, DocsSearchUrl: in.DocsSearchURL, DocsSearchDeclared: in.DocsSearchDeclared,
-		Limits:    gen.AgentLimits{TurnsPerDay: in.TurnsPerDay, TokensPerDay: in.TokensPerDay},
+		Access: gen.AgentAccess{
+			SignedIn: in.Access.SignedIn, Anonymous: in.Access.Anonymous, AnonymousAvailable: in.AnonymousAvailable,
+			Allow: agentListRep(in.Access.Allow), Deny: agentListRep(in.Access.Deny),
+		},
+		Limits: gen.AgentLimits{
+			TurnsPerDay: in.TurnsPerDay, TokensPerDay: in.TokensPerDay, UsageRetentionDays: in.UsageRetentionDays,
+			Anonymous: gen.AgentAnonymousLimits{
+				TurnsPerHour: in.Anonymous.TurnsPerHour, TokensPerDay: in.Anonymous.TokensPerDay, TurnsAtOnce: in.Anonymous.TurnsAtOnce,
+			},
+		},
 		Available: in.Available(), Revision: in.Revision, UpdatedAt: in.UpdatedAt,
 	}
 	switch {
@@ -45,6 +58,18 @@ func agentSettingsRep(in agent.Settings) gen.AgentSettings {
 	case in.Key.Set:
 		set := gen.SecretFieldSet(true)
 		out.ApiKey = &gen.SecretField{Set: &set}
+	}
+	return out
+}
+
+func agentListRep(in []agent.Listed) []gen.AgentAccessEntry {
+	out := make([]gen.AgentAccessEntry, 0, len(in))
+	for _, l := range in {
+		e := gen.AgentAccessEntry{Ref: l.Ref(), Kind: gen.AgentAccessEntryKind(l.Kind), Name: l.Name}
+		if l.DisplayName != "" {
+			e.DisplayName = &l.DisplayName
+		}
+		out = append(out, e)
 	}
 	return out
 }
@@ -98,11 +123,12 @@ type agentPatchBody struct {
 	Model         json.RawMessage `json:"model"`
 	APIKey        json.RawMessage `json:"apiKey"`
 	DocsSearchURL json.RawMessage `json:"docsSearchUrl"`
+	Access        json.RawMessage `json:"access"`
 	Limits        json.RawMessage `json:"limits"`
 }
 
 // agentPatch reads a merge patch: a null string member is empty, a null apiKey removes the key, {"set": true} keeps it, and limits
-// is a patch of its own whose members cannot be removed.
+// and access are patches of their own whose members cannot be removed; a list of access is replaced whole.
 func agentPatch(in agentPatchBody) (agent.Patch, error) {
 	var p agent.Patch
 	err := errorsFirst(
@@ -115,12 +141,29 @@ func agentPatch(in agentPatchBody) (agent.Patch, error) {
 			}
 			var l gen.AgentLimitsPatch
 			if string(in.Limits) == "null" {
-				return malformed("/limits", "type", "the value must be an object of turnsPerDay and tokensPerDay", nil)
+				return malformed("/limits", "type", "the value must be an object of the limits", nil)
 			}
 			if err := StrictUnmarshal(in.Limits, &l); err != nil {
 				return err
 			}
-			p.TurnsPerDay, p.TokensPerDay = l.TurnsPerDay, l.TokensPerDay
+			p.TurnsPerDay, p.TokensPerDay, p.UsageRetentionDays = l.TurnsPerDay, l.TokensPerDay, l.UsageRetentionDays
+			if a := l.Anonymous; a != nil {
+				p.AnonymousTurnsPerHour, p.AnonymousTokensPerDay, p.AnonymousTurnsAtOnce = a.TurnsPerHour, a.TokensPerDay, a.TurnsAtOnce
+			}
+			return nil
+		},
+		func() error {
+			if in.Access == nil {
+				return nil
+			}
+			var a gen.AgentAccessPatch
+			if string(in.Access) == "null" {
+				return malformed("/access", "type", "the value must be an object of signedIn, anonymous, allow and deny", nil)
+			}
+			if err := StrictUnmarshal(in.Access, &a); err != nil {
+				return err
+			}
+			p.SignedIn, p.Anonymous, p.Allow, p.Deny = a.SignedIn, a.Anonymous, a.Allow, a.Deny
 			return nil
 		},
 		func() error {
@@ -249,18 +292,62 @@ func (s *Server) agentTestKey(ctx context.Context, st *agent.Store, in gen.Agent
 	return st.TestKey(ctx, endpoint, k, keep)
 }
 
-// GetAgentStatus implements GET /api/v1/agent.
+// GetAgentStatus implements GET /api/v1/agent: whether the assistant is on, and whether this caller may take a turn now.
 func (s *Server) GetAgentStatus(w http.ResponseWriter, r *http.Request) {
 	st, err := s.agentStore()
 	var cur agent.Settings
 	if err == nil {
 		cur, err = st.Get(r.Context())
 	}
+	allowed := false
+	if err == nil && cur.Available() {
+		allowed, err = s.agentAllowed(r, st, cur)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, gen.AgentStatus{Available: cur.Available()})
+	writeJSON(w, r, http.StatusOK, gen.AgentStatus{Available: cur.Available(), Allowed: allowed})
+}
+
+// agentAllowed is the rule of the admission for the caller of r (R-AGENT-001, R-AGENT-002), without its counters: a token is never
+// allowed, as no token takes a turn.
+func (s *Server) agentAllowed(r *http.Request, st *agent.Store, cur agent.Settings) (bool, error) {
+	p := httpcaller.PrincipalFrom(r.Context())
+	if !p.Anonymous && p.Credential.Method != httpcaller.MethodSession {
+		return false, nil
+	}
+	who := agentCaller(r)
+	c := agent.Connection{SignedIn: cur.Access.SignedIn, Anonymous: cur.Access.Anonymous}
+	var allowed, denied bool
+	if !who.Anonymous {
+		var err error
+		if allowed, denied, err = st.Listed(r.Context(), append([]string{who.ID}, who.Groups...)); err != nil {
+			return false, err
+		}
+	}
+	return agent.Decide(c, who, agentAnonymousOK(r, st), allowed, denied), nil
+}
+
+// agentCaller is the caller of a turn: a signed-in user with its groups, or an anonymous caller, counted on the built-in principal
+// anonymous, with its client address as R-LIM-002 keys it (an IPv6 /64 as one).
+func agentCaller(r *http.Request) agent.Caller {
+	p := httpcaller.PrincipalFrom(r.Context())
+	if p.Anonymous {
+		return agent.Caller{ID: principal.AnonymousID, Anonymous: true, Address: limits.AddressPrefix(httpserver.InfoFrom(r.Context()).Client)}
+	}
+	groups := make([]string, 0, len(p.Groups))
+	for _, g := range p.Groups {
+		groups = append(groups, g.ID)
+	}
+	return agent.Caller{ID: p.ID, Groups: groups}
+}
+
+// agentAnonymousOK reports whether an anonymous caller may be let in at all: the endpoint of the request and the default endpoint
+// admit requests without a credential.
+func agentAnonymousOK(r *http.Request, st *agent.Store) bool {
+	ep := httpserver.EndpointFrom(r.Context())
+	return ep != nil && ep.AnonymousAllowed() && st.AnonymousAvailable()
 }
 
 // agentTurnBody is a turn's body as the loop reads it: the history in the chat completion form and the view.
@@ -269,12 +356,13 @@ type agentTurnBody struct {
 	View     json.RawMessage `json:"view"`
 }
 
-// CreateAgentTurn implements POST /api/v1/agent/turns: a UI session only (Q-AGENT-15); the refusals of the history, of an assistant
-// that is off and of a spent day answer before the stream starts, then the turn's events.
+// CreateAgentTurn implements POST /api/v1/agent/turns: a UI session, or a caller without a credential while the setting lets them in
+// (Q-AGENT-15, R-AGENT-002); the refusals of the history, of an assistant that is off, of a caller the setting keeps out and of a spent
+// day answer before the stream starts, then the turn's events.
 func (s *Server) CreateAgentTurn(w http.ResponseWriter, r *http.Request) {
 	p := httpcaller.PrincipalFrom(r.Context())
 	var err error
-	if p.Credential.Method != httpcaller.MethodSession {
+	if !p.Anonymous && p.Credential.Method != httpcaller.MethodSession {
 		err = errs.E(errs.Forbidden, errs.CodeSessionRequired,
 			"The assistant is used in a signed-in browser session; a token takes no turn.")
 	}
@@ -292,15 +380,18 @@ func (s *Server) CreateAgentTurn(w http.ResponseWriter, r *http.Request) {
 		err = agent.CheckHistory(body.Messages)
 	}
 	var c agent.Connection
+	who := agentCaller(r)
 	if err == nil {
-		c, err = s.o.Agent.Runner.Admit(r.Context(), p.ID)
+		c, err = s.o.Agent.Runner.Admit(r.Context(), who, s.o.Agent.Store != nil && agentAnonymousOK(r, s.o.Agent.Store))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
 	sink := &agentSink{SSE: agent.NewSSE(w), r: r}
-	turn := agent.Turn{Principal: p.ID, Messages: body.Messages, View: body.View, Reader: agentReader{h: s.router, turn: r}}
+	turn := agent.Turn{
+		Principal: who.ID, Anonymous: who.Anonymous, Messages: body.Messages, View: body.View, Reader: agentReader{h: s.router, turn: r},
+	}
 	s.o.Agent.Runner.Run(r.Context(), c, turn, sink)
 }
 

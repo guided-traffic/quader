@@ -41,6 +41,21 @@ const (
 	MaxTurnsPerDay      = 100_000
 	MinTokensPerDay     = 1_000
 	MaxTokensPerDay     = 1_000_000_000
+	// The days of agent_usage the setting keeps (R-AGENT-009, Q-AGENT-53).
+	DefaultUsageRetentionDays = 90
+	MinUsageRetentionDays     = 1
+	MaxUsageRetentionDays     = 730
+	// The limits of anonymous callers (R-AGENT-002, Q-AGENT-55): turns per client address and hour, one daily budget of tokens they
+	// share, and the turns of all of them that run at once.
+	DefaultAnonymousTurnsPerHour = 20
+	MinAnonymousTurnsPerHour     = 1
+	MaxAnonymousTurnsPerHour     = 3600
+	DefaultAnonymousTokensPerDay = 200_000
+	DefaultAnonymousTurnsAtOnce  = 4
+	MinAnonymousTurnsAtOnce      = 1
+	MaxAnonymousTurnsAtOnce      = 100
+	// MaxListed bounds each of the lists of users and groups (R-AGENT-001).
+	MaxListed = 1000
 )
 
 // Key is the stored form of the endpoint's key: none, a sealed value, or a reference to a file under config_as_code.secrets_dir whose
@@ -61,6 +76,12 @@ type Settings struct {
 	DocsSearchDeclared bool
 	TurnsPerDay        int
 	TokensPerDay       int64
+	UsageRetentionDays int
+	Access             Access
+	Anonymous          AnonymousLimits
+	// AnonymousAvailable says the default endpoint admits requests without a credential (endpoints.default.auth.anonymous): only
+	// then may Access.Anonymous be turned on (R-AGENT-002, Q-AGENT-55).
+	AnonymousAvailable bool
 	Revision           int64
 	UpdatedAt          time.Time
 }
@@ -83,6 +104,17 @@ type Patch struct {
 	DocsSearchURL *string
 	TurnsPerDay   *int
 	TokensPerDay  *int64
+	// UsageRetentionDays and the anonymous limits are members of the patch's limits.
+	UsageRetentionDays    *int
+	AnonymousTurnsPerHour *int
+	AnonymousTokensPerDay *int64
+	AnonymousTurnsAtOnce  *int
+	// SignedIn, Anonymous, Allow and Deny are the patch's access; a list is replaced whole by its references (user:<name>,
+	// group:<name>).
+	SignedIn  *bool
+	Anonymous *bool
+	Allow     *[]string
+	Deny      *[]string
 }
 
 // Database is what the store reads and writes; *postgres.DB implements it.
@@ -101,6 +133,8 @@ type Options struct {
 	// SecretsDir is config_as_code.secrets_dir, where a key's reference is read; ReadFile reads it (os.ReadFile by default).
 	SecretsDir string
 	ReadFile   func(string) ([]byte, error)
+	// PublicAvailable reports whether the default endpoint admits requests without a credential; nil is false.
+	PublicAvailable func() bool
 }
 
 // Store reads and writes the setting. Every write records settings.agent.changed in its transaction, never with the key.
@@ -122,11 +156,18 @@ func queries(tx meta.Tx) (*q.Queries, error) {
 	return q.New(ptx), nil
 }
 
-// Get reads the setting.
+func (s *Store) publicAvailable() bool { return s.o.PublicAvailable != nil && s.o.PublicAvailable() }
+
+// Get reads the setting with its lists.
 func (s *Store) Get(ctx context.Context) (Settings, error) {
 	var row q.AgentSettingsRow
+	var listed []q.AgentAccessEntriesRow
 	err := s.o.DB.Read(ctx, func(db q.DBTX) (err error) {
-		row, err = q.New(db).AgentSettings(ctx)
+		qs := q.New(db)
+		if row, err = qs.AgentSettings(ctx); err != nil {
+			return err
+		}
+		listed, err = qs.AgentAccessEntries(ctx)
 		return err
 	})
 	if err != nil {
@@ -134,7 +175,20 @@ func (s *Store) Get(ctx context.Context) (Settings, error) {
 	}
 	out := Settings{
 		EndpointURL: row.EndpointUrl, Model: row.Model, DocsSearchURL: row.DocsSearchUrl, TurnsPerDay: int(row.TurnsPerDay),
-		TokensPerDay: row.TokensPerDay, Revision: row.Revision, UpdatedAt: row.UpdatedAt.Time.UTC(),
+		TokensPerDay: row.TokensPerDay, UsageRetentionDays: int(row.UsageRetentionDays),
+		Access: Access{SignedIn: row.SignedIn, Anonymous: row.Anonymous},
+		Anonymous: AnonymousLimits{
+			TurnsPerHour: int(row.AnonymousTurnsPerHour), TokensPerDay: row.AnonymousTokensPerDay, TurnsAtOnce: int(row.AnonymousTurnsAtOnce),
+		},
+		AnonymousAvailable: s.publicAvailable(), Revision: row.Revision, UpdatedAt: row.UpdatedAt.Time.UTC(),
+	}
+	for _, l := range listed {
+		p := Listed{ID: l.PrincipalID, Kind: l.Kind, Name: l.Name, DisplayName: l.DisplayName}
+		if l.List == listAllow {
+			out.Access.Allow = append(out.Access.Allow, p)
+		} else {
+			out.Access.Deny = append(out.Access.Deny, p)
+		}
 	}
 	out.Key, err = keyOf(row.ApiKey, row.ApiKeyRef)
 	if s.o.DeclaredDocsSearchURL != "" {
@@ -173,18 +227,28 @@ func (s *Store) Update(ctx context.Context, actor audit.Actor, revision int64, p
 		if row.Revision != revision {
 			return errs.Stale("The assistant's setting", row.Revision)
 		}
-		cur := stored{
-			endpoint: row.EndpointUrl, model: row.Model, sealed: row.ApiKey, ref: row.ApiKeyRef, docs: row.DocsSearchUrl,
-			turns: int(row.TurnsPerDay), tokens: row.TokensPerDay,
-		}
-		next, changes, err := s.apply(cur, p)
-		if err != nil || len(changes) == 0 {
+		cur := storedOf(row)
+		var f fields
+		lists, err := resolveLists(ctx, qs, &f, p)
+		if err != nil {
 			return err
 		}
-		n, err := qs.UpdateAgentSettings(ctx, q.UpdateAgentSettingsParams{
-			EndpointUrl: next.endpoint, Model: next.model, ApiKey: next.sealed, ApiKeyRef: next.ref, DocsSearchUrl: next.docs,
-			TurnsPerDay: int32(next.turns), TokensPerDay: next.tokens, Actor: actor.ID, Revision: revision, //nolint:gosec // G115: bounded by validate
-		})
+		next, changes, err := s.apply(&f, cur, p)
+		if err != nil {
+			return err
+		}
+		if err := f.err(); err != nil {
+			return err
+		}
+		listChanges, err := writeLists(ctx, qs, lists)
+		if err != nil {
+			return err
+		}
+		changes = append(changes, listChanges...)
+		if len(changes) == 0 {
+			return nil
+		}
+		n, err := qs.UpdateAgentSettings(ctx, updateOf(next, actor.ID, revision))
 		if err != nil {
 			return err
 		}
@@ -206,48 +270,82 @@ func (s *Store) Update(ctx context.Context, actor audit.Actor, revision int64, p
 	return s.Get(ctx)
 }
 
+func storedOf(row q.AgentSettingsForUpdateRow) stored {
+	return stored{
+		endpoint: row.EndpointUrl, model: row.Model, sealed: row.ApiKey, ref: row.ApiKeyRef, docs: row.DocsSearchUrl,
+		turns: int(row.TurnsPerDay), tokens: row.TokensPerDay, retention: int(row.UsageRetentionDays), signedIn: row.SignedIn,
+		anonymous: row.Anonymous, anon: AnonymousLimits{
+			TurnsPerHour: int(row.AnonymousTurnsPerHour), TokensPerDay: row.AnonymousTokensPerDay, TurnsAtOnce: int(row.AnonymousTurnsAtOnce),
+		},
+	}
+}
+
+//nolint:gosec // G115: every figure is bounded by checkLimits
+func updateOf(next stored, actor string, revision int64) q.UpdateAgentSettingsParams {
+	return q.UpdateAgentSettingsParams{
+		EndpointUrl: next.endpoint, Model: next.model, ApiKey: next.sealed, ApiKeyRef: next.ref, DocsSearchUrl: next.docs,
+		TurnsPerDay: int32(next.turns), TokensPerDay: next.tokens, UsageRetentionDays: int32(next.retention), SignedIn: next.signedIn,
+		Anonymous: next.anonymous, AnonymousTurnsPerHour: int32(next.anon.TurnsPerHour), AnonymousTokensPerDay: next.anon.TokensPerDay,
+		AnonymousTurnsAtOnce: int32(next.anon.TurnsAtOnce), Actor: actor, Revision: revision,
+	}
+}
+
 // stored is the row as a write reads and writes it.
 type stored struct {
 	endpoint, model, sealed, ref, docs string
 	turns                              int
 	tokens                             int64
+	retention                          int
+	signedIn, anonymous                bool
+	anon                               AnonymousLimits
 }
 
-// apply is the row a patch makes of cur, and the members it changes (never a value of the key).
-func (s *Store) apply(cur stored, p Patch) (stored, []string, error) {
+// apply is the row a patch makes of cur, and the members it changes (never a value of the key). A rule a member breaks is added to f;
+// the error is one the write answers at once (an insecure address, the anonymous switch without anonymous access).
+func (s *Store) apply(f *fields, cur stored, p Patch) (stored, []string, error) {
 	next := cur
-	var f fields
-	if p.EndpointURL != nil {
-		next.endpoint = strings.TrimSpace(*p.EndpointURL)
+	set(&next.endpoint, p.EndpointURL, strings.TrimSpace)
+	set(&next.model, p.Model, strings.TrimSpace)
+	set(&next.docs, p.DocsSearchURL, strings.TrimSpace)
+	set(&next.turns, p.TurnsPerDay, nil)
+	set(&next.tokens, p.TokensPerDay, nil)
+	set(&next.retention, p.UsageRetentionDays, nil)
+	set(&next.anon.TurnsPerHour, p.AnonymousTurnsPerHour, nil)
+	set(&next.anon.TokensPerDay, p.AnonymousTokensPerDay, nil)
+	set(&next.anon.TurnsAtOnce, p.AnonymousTurnsAtOnce, nil)
+	set(&next.signedIn, p.SignedIn, nil)
+	set(&next.anonymous, p.Anonymous, nil)
+	if next.anonymous && !cur.anonymous && !s.publicAvailable() {
+		return stored{}, nil, errs.E(errs.Conflict, errs.CodeAgentAnonymousUnavailable,
+			"Visitors who are not signed in can use the assistant only while the default endpoint admits requests without a credential: "+
+				"endpoints.default.auth.anonymous in the Helm configuration.", errs.WithFields(errs.FieldError{
+				Pointer: "/access/anonymous", Code: errs.CodeAgentAnonymousUnavailable, Detail: "the default endpoint admits no anonymous request",
+			}))
 	}
-	if p.Model != nil {
-		next.model = strings.TrimSpace(*p.Model)
-	}
-	if p.DocsSearchURL != nil {
-		next.docs = strings.TrimSpace(*p.DocsSearchURL)
-	}
-	if p.TurnsPerDay != nil {
-		next.turns = *p.TurnsPerDay
-	}
-	if p.TokensPerDay != nil {
-		next.tokens = *p.TokensPerDay
-	}
-	endpoint, err := checkEndpoint(&f, "/endpointUrl", next.endpoint)
+	endpoint, err := checkEndpoint(f, "/endpointUrl", next.endpoint)
 	if err != nil {
 		return stored{}, nil, err
 	}
-	if _, err := checkEndpoint(&f, "/docsSearchUrl", next.docs); err != nil {
+	if _, err := checkEndpoint(f, "/docsSearchUrl", next.docs); err != nil {
 		return stored{}, nil, err
 	}
-	checkModel(&f, next.model)
-	checkLimits(&f, next.turns, next.tokens)
-	if err := s.applyKey(&f, cur, &next, endpoint, p); err != nil {
-		return stored{}, nil, err
-	}
-	if err := f.err(); err != nil {
+	checkModel(f, next.model)
+	checkLimits(f, next)
+	if err := s.applyKey(f, cur, &next, endpoint, p); err != nil {
 		return stored{}, nil, err
 	}
 	return next, changesOf(cur, next, p), nil
+}
+
+// set replaces *dst with *v when the patch holds the member, cleaned by clean where one is given.
+func set[T any](dst *T, v *T, clean func(T) T) {
+	switch {
+	case v == nil:
+	case clean != nil:
+		*dst = clean(*v)
+	default:
+		*dst = *v
+	}
 }
 
 // applyKey decides the key of a write: a new value sealed at once, a reference bound to the endpoint's host, removed, or kept. A
@@ -351,8 +449,14 @@ func changesOf(cur, next stored, p Patch) []string {
 	if next.docs != cur.docs {
 		out = append(out, "docsSearchUrl")
 	}
-	if next.turns != cur.turns || next.tokens != cur.tokens {
+	if next.turns != cur.turns || next.tokens != cur.tokens || next.retention != cur.retention || next.anon != cur.anon {
 		out = append(out, "limits")
+	}
+	if next.signedIn != cur.signedIn {
+		out = append(out, "access.signedIn")
+	}
+	if next.anonymous != cur.anonymous {
+		out = append(out, "access.anonymous")
 	}
 	return out
 }
@@ -436,16 +540,22 @@ func checkModel(f *fields, model string) {
 	}
 }
 
-func checkLimits(f *fields, turns int, tokens int64) {
-	if turns < MinTurnsPerDay || turns > MaxTurnsPerDay {
-		f.add("/limits/turnsPerDay", "out_of_range", fmt.Sprintf("is %d to %d", MinTurnsPerDay, MaxTurnsPerDay))
+func checkLimits(f *fields, next stored) {
+	between := func(ptr string, v, lo, hi int64) {
+		if v < lo || v > hi {
+			f.add(ptr, "out_of_range", fmt.Sprintf("is %d to %d", lo, hi))
+		}
 	}
-	if tokens < MinTokensPerDay || tokens > MaxTokensPerDay {
-		f.add("/limits/tokensPerDay", "out_of_range", fmt.Sprintf("is %d to %d", MinTokensPerDay, MaxTokensPerDay))
-	}
+	between("/limits/turnsPerDay", int64(next.turns), MinTurnsPerDay, MaxTurnsPerDay)
+	between("/limits/tokensPerDay", next.tokens, MinTokensPerDay, MaxTokensPerDay)
+	between("/limits/usageRetentionDays", int64(next.retention), MinUsageRetentionDays, MaxUsageRetentionDays)
+	between("/limits/anonymous/turnsPerHour", int64(next.anon.TurnsPerHour), MinAnonymousTurnsPerHour, MaxAnonymousTurnsPerHour)
+	between("/limits/anonymous/tokensPerDay", next.anon.TokensPerDay, MinTokensPerDay, MaxTokensPerDay)
+	between("/limits/anonymous/turnsAtOnce", int64(next.anon.TurnsAtOnce), MinAnonymousTurnsAtOnce, MaxAnonymousTurnsAtOnce)
 }
 
-// Connection is what a turn needs of the setting: the endpoint, the model, the key's value, the manual's search and the budgets.
+// Connection is what a turn needs of the setting: the endpoint, the model, the key's value, the manual's search, who may use it and the
+// budgets.
 type Connection struct {
 	EndpointURL   string
 	Model         string
@@ -453,6 +563,10 @@ type Connection struct {
 	DocsSearchURL string
 	TurnsPerDay   int
 	TokensPerDay  int64
+	// SignedIn and Anonymous are the setting's switches; Anonymous is the stored one, which the admission holds to the endpoint.
+	SignedIn  bool
+	Anonymous bool
+	AnonLimit AnonymousLimits
 	// claim is the claim of the user's one running turn that Runner.Admit took; Run ends it (Q-AGENT-33).
 	claim string
 }
@@ -473,7 +587,10 @@ func (s *Store) Connection(ctx context.Context) (Connection, error) {
 	}
 	c := Connection{
 		EndpointURL: row.EndpointUrl, Model: row.Model, DocsSearchURL: row.DocsSearchUrl, TurnsPerDay: int(row.TurnsPerDay),
-		TokensPerDay: row.TokensPerDay,
+		TokensPerDay: row.TokensPerDay, SignedIn: row.SignedIn, Anonymous: row.Anonymous,
+		AnonLimit: AnonymousLimits{
+			TurnsPerHour: int(row.AnonymousTurnsPerHour), TokensPerDay: row.AnonymousTokensPerDay, TurnsAtOnce: int(row.AnonymousTurnsAtOnce),
+		},
 	}
 	if s.o.DeclaredDocsSearchURL != "" {
 		c.DocsSearchURL = s.o.DeclaredDocsSearchURL

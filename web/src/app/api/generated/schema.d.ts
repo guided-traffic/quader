@@ -7464,10 +7464,11 @@ export interface paths {
         /**
          * Read the assistant's model endpoint
          * @description The instance setting of the assistant (agent.md R-AGENT-001): the OpenAI-compatible endpoint, the model, the key, the address
-         *     of the manual's search (R-AGENT-020) and the daily budgets per user (R-AGENT-009), with its `ETag`. The key reads as
-         *     `{"set": true}` for a sealed value, the `secretRef` as stored, or `null`; its value is never returned. `available` is whether
-         *     the assistant is on: an endpoint and a model are set. `docsSearchDeclared` is set while the configuration declares
-         *     `agent.docs_search_url`, which is then the value shown and is read-only. Needs `settings:read`.
+         *     of the manual's search (R-AGENT-020), who may use the chat (`access`, R-AGENT-001, R-AGENT-002) and the budgets and the
+         *     retention of the usage (R-AGENT-009), with its `ETag`. The key reads as `{"set": true}` for a sealed value, the `secretRef` as
+         *     stored, or `null`; its value is never returned. `available` is whether the assistant is on: an endpoint and a model are set.
+         *     `docsSearchDeclared` is set while the configuration declares `agent.docs_search_url`, which is then the value shown and is
+         *     read-only. Needs `settings:read`.
          */
         get: operations["getAgentSettings"];
         put?: never;
@@ -7483,8 +7484,11 @@ export interface paths {
          *     removes the key, `{"set": true}` keeps it, `value` seals a new one at once, and `secretRef` names a file under
          *     `config_as_code.secrets_dir` whose folder binds it to the endpoint's host. A change of the endpoint's host that keeps a stored
          *     key answers `422 secret_value_required` at `/apiKey`: the key was given for the old host (Q-REPO-503). `docsSearchUrl` while
-         *     the configuration declares `agent.docs_search_url` answers `409 managed_by_config`. Writes `settings.agent.changed` with the
-         *     members it changed, never the key; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`.
+         *     the configuration declares `agent.docs_search_url` answers `409 managed_by_config`. `access.allow` and `access.deny` replace a
+         *     list whole with references `user:<name>` and `group:<name>` (at most 1,000 each; an unknown one answers `400` at its index with
+         *     `unknown_principal`, another kind `principal_not_allowed`). `access.anonymous: true` while the default endpoint admits no request
+         *     without a credential answers `409 agent_anonymous_unavailable`. Writes `settings.agent.changed` with the members it changed,
+         *     never the key; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`.
          */
         patch: operations["updateAgentSettings"];
         trace?: never;
@@ -7521,9 +7525,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Whether the assistant is on
-         * @description `available` is whether an administrator set a model endpoint and a model (R-AGENT-001); the UI shows the assistant's button only
-         *     then. Any signed-in caller may ask; the answer names neither the endpoint nor the model.
+         * Whether the assistant is on for the caller
+         * @description `available` is whether an administrator set a model endpoint and a model (R-AGENT-001); `allowed` is whether the caller may
+         *     take a turn now: the assistant is available and its setting lets this caller in, a signed-in user by the switch and the lists,
+         *     a caller without a credential by the anonymous switch while the endpoint admits anonymous requests (R-AGENT-002). The UI shows
+         *     the assistant's button only while `allowed`. Any caller may ask, a caller without a credential where the endpoint admits it;
+         *     the answer names neither the endpoint, the model nor the lists.
          */
         get: operations["getAgentStatus"];
         put?: never;
@@ -7554,15 +7561,47 @@ export interface paths {
          *     action's `id`, and sends the next turn. The answer is one stream, not a resumable event stream: no event has an id, and a cut
          *     turn is sent again.
          *
-         *     Only a UI session takes a turn: another credential answers `403 session_required`, and CSRF is checked as on every unsafe
-         *     method. A `system` message, a history without a message or whose last message is the assistant's answers `400
-         *     malformed_request` at the message's pointer. An assistant that is off answers `409 agent_off`; a user whose turns or tokens
-         *     of the UTC day are spent `429 agent_limit_reached` with `Retry-After` at the next midnight; a user whose previous turn still
-         *     runs, on any replica, `409 agent_turn_running` (Q-AGENT-33): a user's turns run one at a time, and a turn ends its claim
-         *     before its first `action`, its `done` or its `error`. All three come before the stream starts and count nothing. A turn makes at most 10 calls of the model in 120 s (`error` `agent_turn_bounded`); the server keeps nothing of it but the
-         *     counters of the day (R-AGENT-007).
+         *     A UI session takes a turn, and so does a caller without a credential while the setting's anonymous switch is on and the
+         *     endpoint admits anonymous requests (R-AGENT-002): its read tools read what an anonymous visitor may read. Another credential
+         *     answers `403 session_required`, and CSRF is checked as on every unsafe method. A `system` message, a history without a message
+         *     or whose last message is the assistant's answers `400 malformed_request` at the message's pointer. An assistant that is off
+         *     answers `409 agent_off`; a caller the setting does not let in `403 agent_not_allowed` (the switch, the lists of users and
+         *     groups, the anonymous switch); a user whose turns or tokens of the UTC day are spent, or the anonymous callers whose shared
+         *     tokens of the day are spent, `429 agent_limit_reached` with `Retry-After` at the next midnight, and an anonymous caller whose
+         *     client address spent its turns of the hour the same with the time its bucket names; a user whose previous turn still runs, on
+         *     any replica, or an anonymous caller while the anonymous turns the setting allows at once run, `409 agent_turn_running`
+         *     (Q-AGENT-33): a turn ends its claim before its first `action`, its `done` or its `error`. Each comes before the stream starts
+         *     and counts nothing. A turn makes at most 10 calls of the model in 120 s (`error` `agent_turn_bounded`); the server keeps nothing
+         *     of it but the counters of the day (R-AGENT-007).
          */
         post: operations["createAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what each caller used of the assistant
+         * @description Each caller's sums of a period (R-AGENT-009): per signed-in user, and the anonymous callers together as one row (`kind:
+         *     anonymous`), the turns, the prompt tokens (`promptTokens`, what the model read) and the completion tokens
+         *     (`completionTokens`, what it wrote) apart, the tool calls and the start of the last turn. Only callers who took a turn in the
+         *     period have a row; a deleted user's rows went with the user. `period` is `today` (the default), `7d`, `30d` or `90d`, each
+         *     ending today, UTC days; `from` and `to` (dates, both included) name a period instead and need each other. The days before the
+         *     setting's `limits.usageRetentionDays` are deleted, so a period reaches back no further. `sums` are the whole period's, over
+         *     every row. Sorted by `sort` (default `-promptTokens`), the caller's reference the tie-breaker. Needs `usage:read`: the rows
+         *     are personal data (Q-AUTHZ-454).
+         */
+        get: operations["listAgentUsage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -22075,7 +22114,7 @@ export interface components {
              */
             sendCredentials: boolean;
         };
-        /** @description The budgets of each user per UTC day (R-AGENT-009). */
+        /** @description The budgets of each user per UTC day, the retention of the usage (R-AGENT-009) and the limits of anonymous callers (R-AGENT-002). */
         AgentLimits: {
             /** @description Turns a user may take a day; 200 until an administrator changes it. */
             turnsPerDay: number;
@@ -22084,12 +22123,126 @@ export interface components {
              * @description Prompt and completion tokens a user may spend a day; 2,000,000 until an administrator changes it.
              */
             tokensPerDay: number;
+            /** @description The UTC days of each caller's usage that are kept, today included; 90 until an administrator changes it. */
+            usageRetentionDays: number;
+            anonymous: components["schemas"]["AgentAnonymousLimits"];
+        };
+        /** @description The limits of the callers without a credential (R-AGENT-002, Q-AGENT-55). */
+        AgentAnonymousLimits: {
+            /** @description The turns of one client address (an IPv6 `/64` as one), a token bucket refilled over an hour; 20 until changed. */
+            turnsPerHour: number;
+            /**
+             * Format: int64
+             * @description The prompt and completion tokens all anonymous callers share in a UTC day; 200,000 until changed.
+             */
+            tokensPerDay: number;
+            /** @description The anonymous turns that run at once, on every replica together; 4 until changed. */
+            turnsAtOnce: number;
         };
         /** @description A merge patch of the budgets; an absent member keeps its value. */
         AgentLimitsPatch: {
             turnsPerDay?: number;
             /** Format: int64 */
             tokensPerDay?: number;
+            usageRetentionDays?: number;
+            anonymous?: components["schemas"]["AgentAnonymousLimitsPatch"];
+        };
+        /** @description A merge patch of the anonymous callers' limits; an absent member keeps its value. */
+        AgentAnonymousLimitsPatch: {
+            turnsPerHour?: number;
+            /** Format: int64 */
+            tokensPerDay?: number;
+            turnsAtOnce?: number;
+        };
+        /**
+         * @description Who may use the chat (R-AGENT-001, R-AGENT-002): with `signedIn` every signed-in user but those `deny` names; without it only
+         *     those `allow` names and not `deny`; a user counts as named when the user or one of its groups is listed, and a user on both
+         *     lists is denied. `anonymous` lets callers without a credential in, within the anonymous limits, while `anonymousAvailable`.
+         */
+        AgentAccess: {
+            /** @description Every signed-in user may use the chat, except those `deny` names; true until an administrator changes it. */
+            signedIn: boolean;
+            /** @description Callers without a credential may use the chat; false until an administrator changes it. */
+            anonymous: boolean;
+            /** @description The default endpoint admits requests without a credential (`endpoints.default.auth.anonymous`); without it `anonymous` cannot be turned on and has no effect. Read-only. */
+            anonymousAvailable: boolean;
+            /** @description The users and groups let in while `signedIn` is off. */
+            allow: components["schemas"]["AgentAccessEntry"][];
+            /** @description The users and groups kept out. */
+            deny: components["schemas"]["AgentAccessEntry"][];
+        };
+        AgentAccessEntry: {
+            /** @description `user:<name>` or `group:<name>`. */
+            ref: string;
+            /** @enum {string} */
+            kind: "user" | "group";
+            name: string;
+            /** @description A user's display name; null for a group and a user without one. */
+            displayName: string | null;
+        };
+        /** @description A merge patch of who may use the chat; a list given replaces the stored one whole. */
+        AgentAccessPatch: {
+            signedIn?: boolean;
+            anonymous?: boolean;
+            allow?: string[];
+            deny?: string[];
+        };
+        AgentUsageList: {
+            /**
+             * Format: date
+             * @description The first UTC day of the period.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last UTC day of the period.
+             */
+            to: string;
+            sums: components["schemas"]["AgentUsageSums"];
+            items: components["schemas"]["AgentUsageRow"][];
+            nextCursor: string | null;
+        };
+        /** @description The period's sums over every row. */
+        AgentUsageSums: {
+            /** Format: int64 */
+            turns: number;
+            /** Format: int64 */
+            promptTokens: number;
+            /** Format: int64 */
+            completionTokens: number;
+            /** Format: int64 */
+            toolCalls: number;
+        };
+        /** @description One caller's sums of the period. */
+        AgentUsageRow: {
+            /**
+             * @description `anonymous` is every caller without a credential together.
+             * @enum {string}
+             */
+            kind: "user" | "anonymous";
+            /** @description `user:<name>`; null for the anonymous callers. */
+            ref: string | null;
+            name: string | null;
+            displayName: string | null;
+            /** Format: int64 */
+            turns: number;
+            /**
+             * Format: int64
+             * @description What the model read, as the endpoint reported it or estimated (R-AGENT-009).
+             */
+            promptTokens: number;
+            /**
+             * Format: int64
+             * @description What the model wrote.
+             */
+            completionTokens: number;
+            /** Format: int64 */
+            toolCalls: number;
+            /**
+             * Format: date-time
+             * @description The start of the caller's last turn in the period.
+             */
+            lastUsedAt: string;
         };
         /** @description The assistant's model endpoint (R-AGENT-001). */
         AgentSettings: {
@@ -22103,6 +22256,7 @@ export interface components {
             docsSearchUrl: string;
             /** @description The configuration declares `agent.docs_search_url`, which is the value shown and cannot be changed here. */
             docsSearchDeclared: boolean;
+            access: components["schemas"]["AgentAccess"];
             limits: components["schemas"]["AgentLimits"];
             /** @description The assistant is on - an endpoint and a model are set. */
             available: boolean;
@@ -22120,6 +22274,7 @@ export interface components {
             model?: string;
             apiKey?: components["schemas"]["SecretField"] | null;
             docsSearchUrl?: string;
+            access?: components["schemas"]["AgentAccessPatch"];
             limits?: components["schemas"]["AgentLimitsPatch"];
         };
         /** @description The endpoint to test, as the form holds it before it is saved. */
@@ -22148,7 +22303,10 @@ export interface components {
             error: string | null;
         };
         AgentStatus: {
+            /** @description An endpoint and a model are set (R-AGENT-001). */
             available: boolean;
+            /** @description The caller may take a turn now; false while the assistant is not available (R-AGENT-001, R-AGENT-002). */
+            allowed: boolean;
         };
         /** @description A turn of the conversation the browser keeps (R-AGENT-002); the body is at most 1 MiB. */
         AgentTurnRequest: {
@@ -45653,9 +45811,29 @@ export interface operations {
                      *       },
                      *       "docsSearchUrl": "",
                      *       "docsSearchDeclared": false,
+                     *       "access": {
+                     *         "signedIn": true,
+                     *         "anonymous": false,
+                     *         "anonymousAvailable": true,
+                     *         "allow": [],
+                     *         "deny": [
+                     *           {
+                     *             "ref": "user:mallory",
+                     *             "kind": "user",
+                     *             "name": "mallory",
+                     *             "displayName": "Mallory Example"
+                     *           }
+                     *         ]
+                     *       },
                      *       "limits": {
                      *         "turnsPerDay": 200,
-                     *         "tokensPerDay": 2000000
+                     *         "tokensPerDay": 2000000,
+                     *         "usageRetentionDays": 90,
+                     *         "anonymous": {
+                     *           "turnsPerHour": 20,
+                     *           "tokensPerDay": 200000,
+                     *           "turnsAtOnce": 4
+                     *         }
                      *       },
                      *       "available": true,
                      *       "revision": 3,
@@ -45785,7 +45963,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Whether the assistant is on. */
+            /** @description Whether the assistant is on, and for the caller. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45793,7 +45971,8 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "available": true
+                     *       "available": true,
+                     *       "allowed": true
                      *     }
                      */
                     "application/json": components["schemas"]["AgentStatus"];
@@ -45859,6 +46038,82 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listAgentUsage: {
+        parameters: {
+            query?: {
+                /** @description `today` (the default), `7d`, `30d` or `90d`; not with `from` and `to`. */
+                period?: "today" | "7d" | "30d" | "90d";
+                /** @description The first UTC day of the period, with `to`. */
+                from?: string;
+                /** @description The last UTC day of the period, with `from`; not before `from`. */
+                to?: string;
+                /** @description The sort field, `-` before it for descending. */
+                sort?: "name" | "-name" | "turns" | "-turns" | "promptTokens" | "-promptTokens" | "completionTokens" | "-completionTokens" | "toolCalls" | "-toolCalls" | "lastUsedAt" | "-lastUsedAt";
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows of the period. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-11-17",
+                     *       "to": "2026-12-16",
+                     *       "sums": {
+                     *         "turns": 61,
+                     *         "promptTokens": 412000,
+                     *         "completionTokens": 18300,
+                     *         "toolCalls": 95
+                     *       },
+                     *       "items": [
+                     *         {
+                     *           "kind": "user",
+                     *           "ref": "user:ada",
+                     *           "name": "ada",
+                     *           "displayName": "Ada Example",
+                     *           "turns": 42,
+                     *           "promptTokens": 301000,
+                     *           "completionTokens": 12100,
+                     *           "toolCalls": 71,
+                     *           "lastUsedAt": "2026-12-16T08:41:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "anonymous",
+                     *           "ref": null,
+                     *           "name": null,
+                     *           "displayName": null,
+                     *           "turns": 19,
+                     *           "promptTokens": 111000,
+                     *           "completionTokens": 6200,
+                     *           "toolCalls": 24,
+                     *           "lastUsedAt": "2026-12-15T17:02:00Z"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentUsageList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

@@ -97,12 +97,22 @@ func TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting(t *testing.T) {
 		}
 	})
 
-	t.Run("R-AGENT-001 a token without settings:read reads no setting; any signed-in user reads whether the assistant is on", func(t *testing.T) {
+	t.Run("R-AGENT-001 a session without settings:read reads no setting; every caller reads whether the assistant is on and for it", func(t *testing.T) {
 		e := e.at(t)
 		e.want(e.do("GET", "/api/v1/settings/agent", "", nil, e.st.BrowserSession(e.bob).Headers()...), 403, "")
-		a := e.do("GET", "/api/v1/agent", "", nil, e.st.BrowserSession(e.bob).Headers()...)
-		if a.Status != 200 || a.JSON(t)["available"] != true || len(a.JSON(t)) != 1 {
-			t.Fatalf("%d %s", a.Status, a.Body)
+		for who, c := range map[string]struct {
+			token   string
+			hdr     []string
+			allowed bool
+		}{
+			"bob's session":             {hdr: e.st.BrowserSession(e.bob).Headers(), allowed: true},
+			"a visitor":                 {},
+			"the administrator's token": {token: e.admin},
+		} {
+			a := e.do("GET", "/api/v1/agent", c.token, nil, c.hdr...)
+			if got := a.JSON(t); a.Status != 200 || got["available"] != true || got["allowed"] != c.allowed || len(got) != 2 {
+				t.Fatalf("%s: %d %s", who, a.Status, a.Body)
+			}
 		}
 	})
 }

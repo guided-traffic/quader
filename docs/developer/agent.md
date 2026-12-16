@@ -1,21 +1,21 @@
 # The assistant's server half
 
 The setting of the model endpoint, the turn endpoint, the loop on openai-go and its one dispatch point, the daily limits and the client
-of the manual's search, and the tool registry ([spec/agent.md](../spec/agent.md) R-AGENT-001 to R-AGENT-012, R-AGENT-020; the trust
+of the manual's search, who may use it, what each caller used, and the tool registry ([spec/agent.md](../spec/agent.md) R-AGENT-001 to R-AGENT-012, R-AGENT-020; the trust
 boundaries in [security/agent.md](../security/agent.md)). The panel in the browser is AG-9's.
 
 ## A turn
 
 ```mermaid
 sequenceDiagram
-  participant B as Browser (session)
+  participant B as Browser (session or visitor)
   participant H as CreateAgentTurn (api/v1)
   participant R as agent.Runner
   participant M as Model endpoint
   participant A as API router (in process)
   B->>H: POST /api/v1/agent/turns {messages, view}
-  H->>H: session only, CheckHistory
-  H->>R: Admit: setting on? day's budget? no turn of the user running? (agent_usage upsert, agent_turn claim, one transaction)
+  H->>H: no token, CheckHistory
+  H->>R: Admit: allowed (Decide)? visitor: the address's bucket; day's budget? no turn of the caller running, or a free visitors' slot? (agent_usage upsert, agent_turn claim, one transaction)
   H-->>B: 200 text/event-stream
   loop at most 10 calls, 120 s
     R->>M: chat completion, streamed, tools of the registry
@@ -41,7 +41,9 @@ sequenceDiagram
 | File | Responsibility |
 |---|---|
 | [internal/agent/settings.go](../../internal/agent/settings.go) | The singleton `agent_settings`: `Get`, `Update` (merge patch, revision, audit), the endpoint rule, the key sealed under `agent_settings.api_key` or a reference bound to the endpoint's host, `Connection` for a turn, `TestKey` for the endpoint test |
-| [internal/agent/usage.go](../../internal/agent/usage.go) | `Usage.Admit` (one upsert that admits only under both budgets, `429 agent_limit_reached` with `Retry-After` at UTC midnight; then the claim of the user's one running turn in `agent_turn`, `409 agent_turn_running` while another holds it, the admission rolled back), `Usage.Charge` (tokens and tool calls of one call) and `Usage.Release` (the claim's end) |
+| [internal/agent/usage.go](../../internal/agent/usage.go) | `Usage.Admit` (one upsert per caller and UTC day that admits only under both budgets, `429 agent_limit_reached` with `Retry-After` at UTC midnight; then the claim in `agent_turn`: a user's one running turn, `409 agent_turn_running` while another holds it, or one of the visitors' slots; the admission rolled back), `Usage.Charge` (prompt tokens, completion tokens and tool calls of one call, apart), `Usage.Release` (the claim's end), `Usage.Sums` (the usage read), `Usage.Sweep` (the job `agent-usage-cleanup`: days before the retention go) |
+| [internal/agent/access.go](../../internal/agent/access.go) | Who may use it: `Decide` (the one rule), the allow and deny lists in `agent_access` with their names resolved, `AnonymousAvailable` (the visitors' switch and an endpoint that admits anonymous requests), `NotAllowed` (`403 agent_not_allowed`) |
+| [internal/agent/bucket.go](../../internal/agent/bucket.go) | The visitors' bucket per address prefix, the limiter `agent.anonymous_turns` of the shared limiter set |
 | [internal/agent/history.go](../../internal/agent/history.go) | The history in the chat completion form, its checks (`400 malformed_request` at the message's pointer) and its translation to openai-go's parameters |
 | [internal/agent/loop.go](../../internal/agent/loop.go) | `Runner`: `Admit`, `Run`, the stream's accumulation, `dispatch` (the one place a tool runs), the charge after each call |
 | [internal/agent/model.go](../../internal/agent/model.go) | `endpointDoer`: the key as Bearer on the endpoint's origin only, the byte counter; `TestEndpoint`: the list of models and its verdict |
@@ -55,10 +57,35 @@ sequenceDiagram
 | [internal/agent/tools/catalog.go](../../internal/agent/tools/catalog.go) | `ui_catalog`'s answer |
 | [internal/agent/tools/uigen/main.go](../../internal/agent/tools/uigen/main.go) | The generator of the UI half (`go generate ./internal/agent/tools`, part of `make generate`): the views from the route table of R-UI-003, the forms from the markers; writes [ui.json](../../internal/agent/tools/ui.json) and `web/src/app/core/agent-registry.generated.ts` |
 | [web/src/app/core/agent-registry.ts](../../web/src/app/core/agent-registry.ts) | The browser's half: `viewOf` and `pathOf` between a router path and a registry route, `formsOn` of a page, the type `AgentFormMarker` of a confirmation's `agentForm` |
-| [internal/api/v1/agent_api.go](../../internal/api/v1/agent_api.go) | The five operations; `agentReader`, which serves a read tool's `GET` through the router; `agentSink`, which renders an error event as the request's problem |
-| [internal/app/wire_agent.go](../../internal/app/wire_agent.go) | The store, the usage, the registry over the embedded API document, the runner; `agentClients`: the `agent_model` and `docs_search` clients of the outbound factory, and with `agent.docs_search_ca_file` a `docs_search` client of its own on a trust store of that bundle alone (`TrustStore`, `WithRootCAs`) |
+| [internal/api/v1/agent_api.go](../../internal/api/v1/agent_api.go) | The operations of the setting, the status (`{available, allowed}` for the caller) and the turns; `agentReader`, which serves a read tool's `GET` through the router; `agentSink`, which renders an error event as the request's problem |
+| [internal/api/v1/agent_usage_api.go](../../internal/api/v1/agent_usage_api.go) | `GET /api/v1/agent/usage`: the period, the sort, the keyset pages over the sums per caller |
+| [internal/app/wire_agent.go](../../internal/app/wire_agent.go) | The store, the usage, the visitors' bucket, the job `agent-usage-cleanup`, the registry over the embedded API document, the runner; `agentClients`: the `agent_model` and `docs_search` clients of the outbound factory, and with `agent.docs_search_ca_file` a `docs_search` client of its own on a trust store of that bundle alone (`TrustStore`, `WithRootCAs`) |
 | [web/src/app/features/settings/agent-settings.ts](../../web/src/app/features/settings/agent-settings.ts) | **Admin area › Settings › Assistant**, its draft in `agent-settings-model.ts` |
+| [web/src/app/features/settings/agent-usage-page.ts](../../web/src/app/features/settings/agent-usage-page.ts) | **Admin area › Settings › Assistant › What each user used** |
 | [test/agentstub/stub.go](../../test/agentstub/stub.go) | An OpenAI-compatible server for tests: scripted replies, streamed in pieces, tool calls split across chunks, `reasoning_content`, usage or none, an error status |
+
+## Who is admitted
+
+```mermaid
+flowchart LR
+  T[turn] --> K{token?}
+  K -- yes --> X[403 session_required]
+  K -- no --> V{visitor?}
+  V -- yes --> VA{visitors' switch and anonymous endpoint?}
+  VA -- no --> N[403 agent_not_allowed]
+  VA -- yes --> BK{address bucket}
+  BK -- empty --> L[429]
+  BK -- ok --> U
+  V -- no --> D{on the deny list, itself or a group?}
+  D -- yes --> N
+  D -- no --> S{every signed-in user, or on the allow list?}
+  S -- no --> N
+  S -- yes --> U[Usage.Admit: day's budget, then the claim]
+```
+
+The order is the point: nothing counts before `Decide` said yes, and a visitor's bucket turn is given back when the day's budget refuses.
+Visitors count as one caller, `principal.AnonymousID`, with the shared budget `anonymous.tokensPerDay` and `anonymous.turnsAtOnce` slots
+in place of the one running turn.
 
 ## Rules the code keeps
 
@@ -99,9 +126,10 @@ route table of R-UI-003, which `app.route-table.spec.ts` already demands, is its
 | Unit | `go test ./internal/agent/...` against the stub and the small document of `tools/testdata` | about 0.6 s | bytes to 40 KiB (the cut test) |
 | Unit | `TestR_AGENT_020_TheDocsSearchCA*` of `internal/app` (two CAs, two TLS servers of the test, every purpose's client) and `internal/config` | about 0.05 s | bytes |
 | Unit, registry | `TestR_AGENT_005_NoFormInputHoldsASecretField`, `TestR_AGENT_005_EverySecretOfTheAPIDocumentIsMarked` (a new secret member of `api/openapi.yaml` gets `writeOnly` on an input, `x-quader-secret` on an answer, or an exception in `secretmarks_test.go` with its reason), `TestR_AGENT_010_*`, `TestR_AGENT_012_EveryJSONGetOfTheAPIIsARead` over `api/openapi.yaml` and the templates of `web/src/app` | about 2 s | the document (2.4 MB) read twice, 839 files of `web/src/app` read |
+| Unit, access | `access_test.go` of `internal/agent` (the rule's table, refusal before counting, the bucket's give-back, the retention's bounds), `agent_usage_api_test.go` of `internal/api/v1` (the period, the pages in every sort) | well under a second | bytes |
 | Integration `agent` | `test/integration/run.sh ./test/integration/agent/` | about 8 s (one stack, one replica, and a pool of the test's own that stands in for a second replica) | kilobytes |
 | Web | `agent-settings.spec.ts`; `agent-registry.spec.ts` (the router walked once) | about a second each | none |
-| Render | `admin-assistant`, `admin-assistant-read` | seconds of a render leg | the seed's one setting |
+| Render | `admin-assistant`, `admin-assistant-read`, `admin-assistant-usage` | seconds of a render leg | the seed's one setting, a dozen usage rows |
 
 No model runs in a test: the stub answers what each test scripts, and the docs tool's integration test stands an MCP server of its own
 in for `docs-search`.

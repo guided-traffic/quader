@@ -4651,7 +4651,8 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/settings` (leads to `general`), `/admin/settings/general`, `/admin/settings/auth`, `/admin/settings/storage` | The group Settings: General, Authentication with the sign-in protection of R-UI-032 (Q-UI-326, [Q-UI-2105](#q-ui-2105--the-sign-in-protection-is-part-of-the-authentication-settings-no-page-sign-in)); Storage, the page of the stored content with its section **Download links** (R-UI-262, R-UI-200) | R-UI-031 to R-UI-034, R-UI-200, R-UI-262 |
 | `/admin/settings/outbound-proxies`, `/admin/settings/outbound-proxies/new`, `/admin/settings/outbound-proxies/{name}` | Outbound proxies of the group Settings: the list and a proxy's page ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037, Q-UI-2080, Q-UI-2081) | R-REPO-037 |
 | `/admin/settings/client-certificates`, `/admin/settings/client-certificates/new`, `/admin/settings/client-certificates/{name}` | Client certificates of the group Settings: the list by name and expiry date, the upload and a certificate's page ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034, Q-UI-2102, Q-UI-2103) | R-REPO-034 |
-| `/admin/settings/assistant` | Assistant of the group Settings: the model endpoint, the model and the key, behind Advanced the docs search and the limits per user ([agent.md](agent.md) R-AGENT-001) | R-AGENT-001 |
+| `/admin/settings/assistant` | Assistant of the group Settings: the model endpoint, the model and the key, who may use it, behind Advanced the docs search, the limits per user, the usage's retention and the visitors' limits ([agent.md](agent.md) R-AGENT-001, R-AGENT-002) | R-AGENT-001 |
+| `/admin/settings/assistant/usage` | Assistant usage: each user's questions, tokens in and out, tool calls and last use of a period, the visitors who are not signed in as one row; for `usage:read` ([agent.md](agent.md) R-AGENT-009, Q-UI-2224) | R-AGENT-009 |
 | `/admin/settings/property-sets`, `/admin/settings/property-sets/new`, `/admin/settings/property-sets/{name}` | Property sets of the group Settings: the list and a set's page ([storage.md](storage.md) R-STOR-021, Q-UI-1842) | R-STOR-021 |
 | `/admin/cleanup`, `/admin/cleanup/new`, `/admin/cleanup/{rule}`, `/admin/cleanup/{rule}/edit` | Cleanup rules of the group Settings (the role `admin`): the instance-wide rules and every run, the editor, a rule's page | R-UI-282 |
 | `/admin/settings/malware` | The group Settings: Malware scanning, the switch **Only checked artifacts can be downloaded**, the backlog, the scanners and the signature database ([malware-scanning.md](malware-scanning.md) R-MAL-023) | R-MAL-023 |
@@ -42028,6 +42029,68 @@ is written by the fill seconds later, npm's deprecation by the describe job afte
 **Choice:** (a). The page shows nothing of the renewal: the state appears in place when it is written, and a renewal that fails leaves
 the stored state, as before. The package's page reads its versions with its summary while it renews, since a yank does not change the
 summary's stamp. **Applied in the spec:** R-UI-213.
+
+### Q-API-592 · The assistant's usage is one list per period, sorted and paged, with its sums
+
+Status: **Decided by the development agent on 2026-12-16** (package AG-10) — selected from the options below; it stands until the owner
+objects. Built: [agent_usage_api.go](../../internal/api/v1/agent_usage_api.go). Tests: `TestR_AGENT_009_TheUsagePeriodIsNamedOrFromTo`,
+`TestR_AGENT_009_TheUsagePagesWalkEveryCallerOnceInEverySort` (`internal/api/v1`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `GET /api/v1/agent/usage?period=today\|7d\|30d\|90d` or `from` and `to` (UTC days), `sort` by each figure or the name, `limit` and `cursor`, the period's `sums` beside the page; summed in PostgreSQL, sorted and cut on the replica (chosen) | The owner's periods by name, any other by dates; the sums are the whole period's, not the page's; a period holds a row per caller who used it, at most the installation's users, so a sort in memory costs nothing a query would save | A cursor holds the last row's figures, longer than a key |
+| (b) A row per caller and day, the client sums | One query | The browser sums thousands of rows; no sort across pages |
+| (c) The period as a number of days | One parameter | A range of past days cannot be read |
+
+**Choice:** (a). `period` with `from` or `to` is a `400`, as are `from` without `to` and `to` before `from`; no `period` is `today`.
+**Applied in the spec:** [agent.md](agent.md) R-AGENT-009.
+
+### Q-API-593 · The assistant's status says whether the caller may use it, and answers every caller
+
+Status: **Decided by the development agent on 2026-12-16** (package AG-10) — selected from the options below; it stands until the owner
+objects. Built: `GetAgentStatus` of [agent_api.go](../../internal/api/v1/agent_api.go).
+
+The panel of [agent.md](agent.md) R-AGENT-013 reads `GET /api/v1/agent` to decide whether to show its button. With the lists and the
+visitors' switch of R-AGENT-001 and R-AGENT-002, "on" no longer means "on for you".
+
+| Option | For | Against |
+|---|---|---|
+| (a) The status answers `{"available", "allowed"}` and is `public` (chosen) | The panel shows its button exactly where a turn would pass; a visitor's page asks the same question; a member is added, none renamed | A visitor learns whether the installation runs an assistant |
+| (b) The panel tries a turn and hides on `403` | No new member | A turn costs a request with a body, and the button shows until then |
+| (c) A second operation for visitors | The signed-in status unchanged | Two questions for one fact |
+
+**Choice:** (a). `allowed` applies the rule of R-AGENT-001 to the caller; a token is never allowed. **Applied in the spec:**
+[agent.md](agent.md) R-AGENT-001.
+
+### Q-UI-2223 · The assistant's access: the two boxes in the plain form, the lists where they are needed
+
+Status: **Decided by the development agent on 2026-12-16** (package AG-10) — selected from the options below; it stands until the owner
+objects. Built: [agent-settings.ts](../../web/src/app/features/settings/agent-settings.ts). Test: `agent-settings.spec.ts`.
+
+"Simple by default, details on demand" (R-UI-067): the plain path of the setting is whether the assistant is on and for whom.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Who may use it** in the plain form: the box **Every signed-in user**; under it the allow list while the box is off, because then nobody else gets in; the deny list folded while it is empty and open with its count once it holds someone; the box **Visitors who are not signed in**, held with its reason from the Helm configuration while the default endpoint admits no visitor. The visitors' limits and the retention behind **Advanced** (chosen) | The common case, everyone in, is one checked box and a closed fold; a list is shown where it decides something; the reason of a box that cannot change is said where it stands (R-UI-270) | Two folds on one page |
+| (b) Both lists always open | Everything at a glance | Two empty fields in every installation that keeps everyone in |
+| (c) Everything about access behind **Advanced** | The plainest form | The box that keeps everyone out, or lets visitors in, is a decision the administrator must see |
+
+**Choice:** (a). The lists take users and groups by name (`<quader-principal-field>`), the chips show the names the setting answers.
+
+### Q-UI-2224 · The assistant's usage is a page under its setting
+
+Status: **Decided by the development agent on 2026-12-16** (package AG-10) — selected from the options below; it stands until the owner
+objects. Built: [agent-usage-page.ts](../../web/src/app/features/settings/agent-usage-page.ts), the route
+`/admin/settings/assistant/usage`. Test: `agent-usage-page.spec.ts`; renders `admin-assistant-usage`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Settings › Assistant › Assistant usage**, linked from the setting for a holder of `usage:read`: the periods as the download usage's segmented buttons (**Today**, **7 days**, **30 days**, **90 days**, **From – to** with two days), the period's sums, a table of every user with **Questions**, **Tokens in**, **Tokens out**, **Tool calls**, **Last used**, sortable by each, the visitors as one row; the page grows and loads more on request; every load shows the spinner (chosen) | The administrator who sets the limits reads the spend beside them; one table, no second scrollbar (R-UI-215) | A holder of `usage:read` without `settings:read` reaches it by its address only; every system role with `usage:read` also reads the settings |
+| (b) A view of **Admin area › Usage** (R-UI-183) | One usage screen | That screen's callers, places and limits are about downloads; its filters do not apply |
+| (c) A column of the user list | Beside the person | Many users, no period, no visitors' row |
+
+**Choice:** (a). The period starts at **7 days**; it reads again every 30 s while it is seen (R-UI-213), not while further pages are
+loaded.
 
 ## What this does not cover
 

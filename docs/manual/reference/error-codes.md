@@ -166,10 +166,11 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 403 Forbidden
 
 <details>
-<summary>36 codes</summary>
+<summary>37 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
+| `agent_not_allowed` | **Assistant not allowed.** The assistant's setting does not let this caller use it: a user the switch for every signed-in user and the lists of users and groups keep out, or a visitor who is not signed in while the assistant is closed to them. An instance administrator decides under Settings, Assistant. |
 | `break_glass_restricted` | **Not allowed for the local administrator.** The local administrator can neither own nor create tokens nor approve command-line logins. |
 | `ci_provider_sso_required` | **Single sign-on required.** GitHub shows the organization's data only after the app is authorized for its SAML single sign-on: authorize it at GitHub (authorizeUrl), then search again. |
 | `ci_token_restricted` | **CI token restricted.** A CI token cannot create or rotate tokens. |
@@ -252,10 +253,11 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>121 codes</summary>
+<summary>122 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
+| `agent_anonymous_unavailable` | **Assistant for visitors unavailable.** Visitors who are not signed in can use the assistant only while the default endpoint admits requests without a credential (endpoints.default.auth.anonymous). |
 | `agent_off` | **Assistant off.** No model endpoint and model are set, so the assistant is off. An instance administrator sets them under Settings, Assistant. |
 | `agent_turn_running` | **Assistant turn running.** The user's previous turn still runs, in this window or another; a user's turns run one at a time. Ask again once it has ended: a turn ends within 120 seconds. |
 | `already_delivered` | **Already delivered.** The repository's delivery rules deliver this package or version; there is nothing to ask for. |

@@ -14277,10 +14277,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-43 questions on [spec/agent.md](spec/agent.md).
+47 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 43 questions</summary>
+<summary>Q-AGENT: 47 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14326,6 +14326,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-42](spec/agent.md#q-agent-42--the-public-endpoint-answers-json-not-an-event-stream) | The public endpoint answers JSON, not an event stream | Decided by the development agent on 2026-12-16 | (a) One JSON document per `POST` (`JSONResponse`, chosen) | — |
 | [Q-AGENT-43](spec/agent.md#q-agent-43--mcp-gets-an-ingress-of-its-own) | /mcp gets an Ingress of its own | Decided by the development agent on 2026-12-16 | (a), `pathType: Exact`. | — |
 | [Q-AGENT-45](spec/agent.md#q-agent-45--the-docs-search-pods-ca-is-trusted-for-its-address-alone) | The docs-search pod's CA is trusted for its address alone | Decided by the development agent on 2026-12-16 | (a) `agent.docs_search_ca_file`, a PEM bundle that verifies `agent.docs_search_url` instead of the system roots and `proxy.outbound.tls.ca_files` | — |
+| [Q-AGENT-53](spec/agent.md#q-agent-53--the-usage-per-caller-and-day-prompt-and-completion-apart-kept-for-a-retention) | The usage per caller and day, prompt and completion apart, kept for a retention | Decided by the development agent on 2026-12-16 | (a) One row per caller and UTC day with turns, prompt and completion tokens apart, tool calls and the last use; kept for `limits.usageRetentionDays` (90 `# default (proposed)`, 1 to 730), deleted by the daily task `agent-usage-cleanup`; the visitors in one row on the built-in principal `anonymous`; a backup keeps the table | — |
+| [Q-AGENT-54](spec/agent.md#q-agent-54--who-may-use-the-assistant-a-switch-and-two-lists-of-users-and-groups) | Who may use the assistant: a switch and two lists of users and groups | Decided by the development agent on 2026-12-16 | (a) `access.signedIn` (on `# default`), `allow` and `deny` of users and groups, written as references, stored by principal ID in `agent_access` with a foreign key; on: everyone but the deny list; off: only the allow list; on both: out; a member of a listed group counts as listed; checked at each admission from PostgreSQL, `403 agent_not_allowed` | — |
+| [Q-AGENT-55](spec/agent.md#q-agent-55--visitors-who-are-not-signed-in-a-switch-off-by-default-and-limits-of-their-own) | Visitors who are not signed in: a switch off by default, and limits of their own | Decided by the development agent on 2026-12-16 | (a) `access.anonymous` (off `# default`); switching it on is refused `409 agent_anonymous_unavailable` while the default endpoint admits no anonymous request, and a turn needs the request's endpoint to admit one; a token bucket per client address (`turnsPerHour`, 20 `# default (proposed)`) on the cluster limiter `agent.anonymous_turns`, one shared `tokensPerDay` (200,000 `# default (proposed)`), at most `turnsAtOnce` (4 `# default (proposed)`) at once in `agent_turn`'s slots | — |
+| [Q-AGENT-56](spec/agent.md#q-agent-56--a-visitors-turn-uses-the-same-tools-with-the-anonymous-callers-rights) | A visitor's turn uses the same tools with the anonymous caller's rights | Decided by the development agent on 2026-12-16 | (a) The same registry and tools; the read tools run with the anonymous request's context; a system prompt of its own says that the visitor is not signed in and that a `401` asks for a sign-in | — |
 | [Q-AGENT-63](spec/agent.md#q-agent-63--a-bucket-is-dropped-at-the-first-sweep-after-it-refilled) | A bucket is dropped at the first sweep after it refilled | Decided by the development agent on 2026-12-16 | (a) The buckets that have refilled | — |
 
 </details>
@@ -14472,10 +14476,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-237 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+239 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 237 questions</summary>
+<summary>Q-API: 239 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14716,6 +14720,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-577](spec/api-and-ui.md#q-api-577--the-reveal-of-a-link-that-ended-answers-404) | The reveal of a link that ended answers 404 | Decided by the development agent on 2026-12-15 (sweep package LO-6) | (a) `404 not_found`, as the revoke of such a link answers | — |
 | [Q-API-580](spec/api-and-ui.md#q-api-580--a-reindex-refuses-a-body-that-asks-for-anything) | A reindex refuses a body that asks for anything | Decided by the development agent on 2026-12-15 (package LO-46) | (a). | — |
 | [Q-API-581](spec/api-and-ui.md#q-api-581--the-handler-timeout-defaults-to-25-s-and-is-held-on-every-start) | The handler timeout defaults to 25 s and is held on every start | Decided by the development agent on 2026-12-16 (package LO-7) | (a) The bound's default is 25 s, the default shutdown timeout, and the 25 s is held like a set or derived one | — |
+| [Q-API-592](spec/api-and-ui.md#q-api-592--the-assistants-usage-is-one-list-per-period-sorted-and-paged-with-its-sums) | The assistant's usage is one list per period, sorted and paged, with its sums | Decided by the development agent on 2026-12-16 | (a) `GET /api/v1/agent/usage?period=today\|7d\|30d\|90d` or `from` and `to` (UTC days), `sort` by each figure or the name, `limit` and `cursor`, the period's `sums` beside the page; summed in PostgreSQL, sorted and cut on the replica | — |
+| [Q-API-593](spec/api-and-ui.md#q-api-593--the-assistants-status-says-whether-the-caller-may-use-it-and-answers-every-caller) | The assistant's status says whether the caller may use it, and answers every caller | Decided by the development agent on 2026-12-16 | (a) The status answers `{"available", "allowed"}` and is `public` | — |
 
 </details>
 
@@ -15250,10 +15256,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-184 questions on [spec/authorization.md](spec/authorization.md).
+185 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 184 questions</summary>
+<summary>Q-AUTHZ: 185 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15441,6 +15447,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-450](spec/authorization.md#q-authz-450--a-narrowed-choice-is-bound-at-the-gate-by-the-project-an-operation-names) | A narrowed choice is bound at the gate by the project an operation names | Decided by the development agent on 2026-12-10 in building Q-AUTHZ-445 | (a) The gate reads the path's `projectKey`; an operation without one answers 403 but `getVersion`, `getJob` and `createProject`; `createProject` and `moveRepository` check the project their body names | [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
 | [Q-AUTHZ-451](spec/authorization.md#q-authz-451--a-group-is-explained-for-an-external-member-where-it-marks-its-members-external) | A group is explained for an external member where it marks its members external | Decided by the development agent on 2026-12-14 | (a) The resolver reads the group's switch and the subject is external where it is on | — |
 | [Q-AUTHZ-452](spec/authorization.md#q-authz-452--a-policy-of-virtual-repositories-alone-takes-no-package-or-path-pattern) | A policy of virtual repositories alone takes no package or path pattern | Decided by the development agent on 2026-12-16 | (a) Refuse: 422 `virtual_patterns_not_applicable` at each pattern list | — |
+| [Q-AUTHZ-454](spec/authorization.md#q-authz-454--the-assistants-usage-per-user-is-read-with-usageread) | The assistant's usage per user is read with usage:read | Decided by the development agent on 2026-12-16 | (a) `usage:read` | — |
 
 </details>
 
@@ -19400,10 +19407,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1092 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1094 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1092 questions</summary>
+<summary>Q-UI: 1094 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20499,6 +20506,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2196](spec/api-and-ui.md#q-ui-2196--a-version-its-upstream-no-longer-offers-carries-the-plain-mark-no-longer-upstream-with-the-date-in-its-sentence) | A version its upstream no longer offers carries the plain mark "No longer upstream" with the date in its sentence | Decided by the development agent on 2026-12-16 (item 9 of the plan) | (a) A plain badge "No longer upstream" (German "Nicht mehr im Upstream", the word the German UI uses) with `cloud_off`, in the one mark of the lists; its title the date Quader learned it and that the stored copy stays served; on the version page the same badge with that sentence as the note under the facts (Q-UI-1363), and the badge on a remote's entry on Details | — |
 | [Q-UI-2199](spec/api-and-ui.md#q-ui-2199--a-virtual-guide-says-how-the-clients-own-defaults-come-through-it) | A virtual guide says how the client's own defaults come through it | Decided by the owner on 2026-12-16 ("(b) Hinweis im Guide der virtuellen Klasse") | (b) A hint in the virtual class's guide | — |
 | [Q-UI-2206](spec/api-and-ui.md#q-ui-2206--a-screen-reads-again-every-3-s-while-a-remote-renews-the-upstreams-page-it-shows) | A screen reads again every 3 s while a remote renews the upstream's page it shows | Decided by the development agent on 2026-12-16 (package LO-63), building the owner's "(b) Ansicht lädt nach" of 2026-12-15 ([formats/pypi.md](spec/formats/pypi.md) Q-PYPI-70) | (a) The answer says `refreshing: true` while a renewal runs; the page reads every 3 s while the last or the one before said so, then by its usual rate | — |
+| [Q-UI-2223](spec/api-and-ui.md#q-ui-2223--the-assistants-access-the-two-boxes-in-the-plain-form-the-lists-where-they-are-needed) | The assistant's access: the two boxes in the plain form, the lists where they are needed | Decided by the development agent on 2026-12-16 | (a) **Who may use it** in the plain form: the box **Every signed-in user**; under it the allow list while the box is off, because then nobody else gets in; the deny list folded while it is empty and open with its count once it holds someone; the box **Visitors who are not signed in**, held with its reason from the Helm configuration while the default endpoint admits no visitor. The visitors' limits and the retention behind **Advanced** | — |
+| [Q-UI-2224](spec/api-and-ui.md#q-ui-2224--the-assistants-usage-is-a-page-under-its-setting) | The assistant's usage is a page under its setting | Decided by the development agent on 2026-12-16 | (a) **Settings › Assistant › Assistant usage**, linked from the setting for a holder of `usage:read`: the periods as the download usage's segmented buttons (**Today**, **7 days**, **30 days**, **90 days**, **From – to** with two days), the period's sums, a table of every user with **Questions**, **Tokens in**, **Tokens out**, **Tool calls**, **Last used**, sortable by each, the visitors as one row; the page grows and loads more on request; every load shows the spinner | — |
 
 </details>
 

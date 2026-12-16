@@ -19842,10 +19842,11 @@ paths:
       summary: Read the assistant's model endpoint
       description: |
         The instance setting of the assistant (agent.md R-AGENT-001): the OpenAI-compatible endpoint, the model, the key, the address
-        of the manual's search (R-AGENT-020) and the daily budgets per user (R-AGENT-009), with its `ETag`. The key reads as
-        `{"set": true}` for a sealed value, the `secretRef` as stored, or `null`; its value is never returned. `available` is whether
-        the assistant is on: an endpoint and a model are set. `docsSearchDeclared` is set while the configuration declares
-        `agent.docs_search_url`, which is then the value shown and is read-only. Needs `settings:read`.
+        of the manual's search (R-AGENT-020), who may use the chat (`access`, R-AGENT-001, R-AGENT-002) and the budgets and the
+        retention of the usage (R-AGENT-009), with its `ETag`. The key reads as `{"set": true}` for a sealed value, the `secretRef` as
+        stored, or `null`; its value is never returned. `available` is whether the assistant is on: an endpoint and a model are set.
+        `docsSearchDeclared` is set while the configuration declares `agent.docs_search_url`, which is then the value shown and is
+        read-only. Needs `settings:read`.
       x-quader-ci: provisioning
       x-quader-permission:
         permission: settings:read
@@ -19865,7 +19866,18 @@ paths:
                 apiKey: {set: true}
                 docsSearchUrl: ""
                 docsSearchDeclared: false
-                limits: {turnsPerDay: 200, tokensPerDay: 2000000}
+                access:
+                  signedIn: true
+                  anonymous: false
+                  anonymousAvailable: true
+                  allow: []
+                  deny:
+                    - {ref: "user:mallory", kind: user, name: mallory, displayName: Mallory Example}
+                limits:
+                  turnsPerDay: 200
+                  tokensPerDay: 2000000
+                  usageRetentionDays: 90
+                  anonymous: {turnsPerHour: 20, tokensPerDay: 200000, turnsAtOnce: 4}
                 available: true
                 revision: 3
                 updatedAt: "2026-12-16T09:00:00Z"
@@ -19890,8 +19902,11 @@ paths:
         removes the key, `{"set": true}` keeps it, `value` seals a new one at once, and `secretRef` names a file under
         `config_as_code.secrets_dir` whose folder binds it to the endpoint's host. A change of the endpoint's host that keeps a stored
         key answers `422 secret_value_required` at `/apiKey`: the key was given for the old host (Q-REPO-503). `docsSearchUrl` while
-        the configuration declares `agent.docs_search_url` answers `409 managed_by_config`. Writes `settings.agent.changed` with the
-        members it changed, never the key; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`.
+        the configuration declares `agent.docs_search_url` answers `409 managed_by_config`. `access.allow` and `access.deny` replace a
+        list whole with references `user:<name>` and `group:<name>` (at most 1,000 each; an unknown one answers `400` at its index with
+        `unknown_principal`, another kind `principal_not_allowed`). `access.anonymous: true` while the default endpoint admits no request
+        without a credential answers `409 agent_anonymous_unavailable`. Writes `settings.agent.changed` with the members it changed,
+        never the key; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`.
       x-quader-permission:
         permission: settings:write
       x-quader-if-match: required
@@ -20001,20 +20016,23 @@ paths:
     get:
       operationId: getAgentStatus
       tags: [agent]
-      summary: Whether the assistant is on
+      summary: Whether the assistant is on for the caller
       description: |
-        `available` is whether an administrator set a model endpoint and a model (R-AGENT-001); the UI shows the assistant's button only
-        then. Any signed-in caller may ask; the answer names neither the endpoint nor the model.
+        `available` is whether an administrator set a model endpoint and a model (R-AGENT-001); `allowed` is whether the caller may
+        take a turn now: the assistant is available and its setting lets this caller in, a signed-in user by the switch and the lists,
+        a caller without a credential by the anonymous switch while the endpoint admits anonymous requests (R-AGENT-002). The UI shows
+        the assistant's button only while `allowed`. Any caller may ask, a caller without a credential where the endpoint admits it;
+        the answer names neither the endpoint, the model nor the lists.
       x-quader-permission:
-        authenticated: true
+        public: true
       responses:
         "200":
-          description: Whether the assistant is on.
+          description: Whether the assistant is on, and for the caller.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentStatus"
-              example: {available: true}
+              example: {available: true, allowed: true}
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "429":
@@ -20038,15 +20056,20 @@ paths:
         action's `id`, and sends the next turn. The answer is one stream, not a resumable event stream: no event has an id, and a cut
         turn is sent again.
 
-        Only a UI session takes a turn: another credential answers `403 session_required`, and CSRF is checked as on every unsafe
-        method. A `system` message, a history without a message or whose last message is the assistant's answers `400
-        malformed_request` at the message's pointer. An assistant that is off answers `409 agent_off`; a user whose turns or tokens
-        of the UTC day are spent `429 agent_limit_reached` with `Retry-After` at the next midnight; a user whose previous turn still
-        runs, on any replica, `409 agent_turn_running` (Q-AGENT-33): a user's turns run one at a time, and a turn ends its claim
-        before its first `action`, its `done` or its `error`. All three come before the stream starts and count nothing. A turn makes at most 10 calls of the model in 120 s (`error` `agent_turn_bounded`); the server keeps nothing of it but the
-        counters of the day (R-AGENT-007).
+        A UI session takes a turn, and so does a caller without a credential while the setting's anonymous switch is on and the
+        endpoint admits anonymous requests (R-AGENT-002): its read tools read what an anonymous visitor may read. Another credential
+        answers `403 session_required`, and CSRF is checked as on every unsafe method. A `system` message, a history without a message
+        or whose last message is the assistant's answers `400 malformed_request` at the message's pointer. An assistant that is off
+        answers `409 agent_off`; a caller the setting does not let in `403 agent_not_allowed` (the switch, the lists of users and
+        groups, the anonymous switch); a user whose turns or tokens of the UTC day are spent, or the anonymous callers whose shared
+        tokens of the day are spent, `429 agent_limit_reached` with `Retry-After` at the next midnight, and an anonymous caller whose
+        client address spent its turns of the hour the same with the time its bucket names; a user whose previous turn still runs, on
+        any replica, or an anonymous caller while the anonymous turns the setting allows at once run, `409 agent_turn_running`
+        (Q-AGENT-33): a turn ends its claim before its first `action`, its `done` or its `error`. Each comes before the stream starts
+        and counts nothing. A turn makes at most 10 calls of the model in 120 s (`error` `agent_turn_bounded`); the server keeps nothing
+        of it but the counters of the day (R-AGENT-007).
       x-quader-permission:
-        authenticated: true
+        public: true
       x-quader-duration: stream
       requestBody:
         required: true
@@ -20086,6 +20109,77 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/agent/usage:
+    get:
+      operationId: listAgentUsage
+      tags: [agent]
+      summary: Read what each caller used of the assistant
+      description: |
+        Each caller's sums of a period (R-AGENT-009): per signed-in user, and the anonymous callers together as one row (`kind:
+        anonymous`), the turns, the prompt tokens (`promptTokens`, what the model read) and the completion tokens
+        (`completionTokens`, what it wrote) apart, the tool calls and the start of the last turn. Only callers who took a turn in the
+        period have a row; a deleted user's rows went with the user. `period` is `today` (the default), `7d`, `30d` or `90d`, each
+        ending today, UTC days; `from` and `to` (dates, both included) name a period instead and need each other. The days before the
+        setting's `limits.usageRetentionDays` are deleted, so a period reaches back no further. `sums` are the whole period's, over
+        every row. Sorted by `sort` (default `-promptTokens`), the caller's reference the tie-breaker. Needs `usage:read`: the rows
+        are personal data (Q-AUTHZ-454).
+      x-quader-permission:
+        permission: usage:read
+      parameters:
+        - name: period
+          in: query
+          description: "`today` (the default), `7d`, `30d` or `90d`; not with `from` and `to`."
+          schema:
+            type: string
+            enum: [today, 7d, 30d, 90d]
+        - name: from
+          in: query
+          description: The first UTC day of the period, with `to`.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: The last UTC day of the period, with `from`; not before `from`.
+          schema:
+            type: string
+            format: date
+        - name: sort
+          in: query
+          description: The sort field, `-` before it for descending.
+          schema:
+            type: string
+            enum: [name, -name, turns, -turns, promptTokens, -promptTokens, completionTokens, -completionTokens, toolCalls, -toolCalls,
+              lastUsedAt, -lastUsedAt]
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: The rows of the period.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentUsageList"
+              example:
+                from: "2026-11-17"
+                to: "2026-12-16"
+                sums: {turns: 61, promptTokens: 412000, completionTokens: 18300, toolCalls: 95}
+                items:
+                  - {kind: user, ref: "user:ada", name: ada, displayName: Ada Example, turns: 42, promptTokens: 301000, completionTokens: 12100, toolCalls: 71, lastUsedAt: "2026-12-16T08:41:00Z"}
+                  - {kind: anonymous, ref: null, name: null, displayName: null, turns: 19, promptTokens: 111000, completionTokens: 6200, toolCalls: 24, lastUsedAt: "2026-12-15T17:02:00Z"}
+                nextCursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -46387,8 +46481,8 @@ components:
     AgentLimits:
       type: object
       additionalProperties: false
-      required: [turnsPerDay, tokensPerDay]
-      description: The budgets of each user per UTC day (R-AGENT-009).
+      required: [turnsPerDay, tokensPerDay, usageRetentionDays, anonymous]
+      description: The budgets of each user per UTC day, the retention of the usage (R-AGENT-009) and the limits of anonymous callers (R-AGENT-002).
       properties:
         turnsPerDay:
           type: integer
@@ -46401,6 +46495,35 @@ components:
           minimum: 1000
           maximum: 1000000000
           description: Prompt and completion tokens a user may spend a day; 2,000,000 until an administrator changes it.
+        usageRetentionDays:
+          type: integer
+          minimum: 1
+          maximum: 730
+          description: The UTC days of each caller's usage that are kept, today included; 90 until an administrator changes it.
+        anonymous:
+          $ref: "#/components/schemas/AgentAnonymousLimits"
+    AgentAnonymousLimits:
+      type: object
+      additionalProperties: false
+      required: [turnsPerHour, tokensPerDay, turnsAtOnce]
+      description: The limits of the callers without a credential (R-AGENT-002, Q-AGENT-55).
+      properties:
+        turnsPerHour:
+          type: integer
+          minimum: 1
+          maximum: 3600
+          description: The turns of one client address (an IPv6 `/64` as one), a token bucket refilled over an hour; 20 until changed.
+        tokensPerDay:
+          type: integer
+          format: int64
+          minimum: 1000
+          maximum: 1000000000
+          description: The prompt and completion tokens all anonymous callers share in a UTC day; 200,000 until changed.
+        turnsAtOnce:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: The anonymous turns that run at once, on every replica together; 4 until changed.
     AgentLimitsPatch:
       type: object
       additionalProperties: false
@@ -46415,10 +46538,171 @@ components:
           format: int64
           minimum: 1000
           maximum: 1000000000
+        usageRetentionDays:
+          type: integer
+          minimum: 1
+          maximum: 730
+        anonymous:
+          $ref: "#/components/schemas/AgentAnonymousLimitsPatch"
+    AgentAnonymousLimitsPatch:
+      type: object
+      additionalProperties: false
+      description: A merge patch of the anonymous callers' limits; an absent member keeps its value.
+      properties:
+        turnsPerHour:
+          type: integer
+          minimum: 1
+          maximum: 3600
+        tokensPerDay:
+          type: integer
+          format: int64
+          minimum: 1000
+          maximum: 1000000000
+        turnsAtOnce:
+          type: integer
+          minimum: 1
+          maximum: 100
+    AgentAccess:
+      type: object
+      additionalProperties: false
+      required: [signedIn, anonymous, anonymousAvailable, allow, deny]
+      description: |
+        Who may use the chat (R-AGENT-001, R-AGENT-002): with `signedIn` every signed-in user but those `deny` names; without it only
+        those `allow` names and not `deny`; a user counts as named when the user or one of its groups is listed, and a user on both
+        lists is denied. `anonymous` lets callers without a credential in, within the anonymous limits, while `anonymousAvailable`.
+      properties:
+        signedIn:
+          type: boolean
+          description: Every signed-in user may use the chat, except those `deny` names; true until an administrator changes it.
+        anonymous:
+          type: boolean
+          description: Callers without a credential may use the chat; false until an administrator changes it.
+        anonymousAvailable:
+          type: boolean
+          description: The default endpoint admits requests without a credential (`endpoints.default.auth.anonymous`); without it `anonymous` cannot be turned on and has no effect. Read-only.
+        allow:
+          type: array
+          description: The users and groups let in while `signedIn` is off.
+          items:
+            $ref: "#/components/schemas/AgentAccessEntry"
+        deny:
+          type: array
+          description: The users and groups kept out.
+          items:
+            $ref: "#/components/schemas/AgentAccessEntry"
+    AgentAccessEntry:
+      type: object
+      required: [ref, kind, name, displayName]
+      properties:
+        ref:
+          type: string
+          description: "`user:<name>` or `group:<name>`."
+        kind:
+          type: string
+          enum: [user, group]
+        name:
+          type: string
+        displayName:
+          type: [string, "null"]
+          description: A user's display name; null for a group and a user without one.
+    AgentAccessPatch:
+      type: object
+      additionalProperties: false
+      description: A merge patch of who may use the chat; a list given replaces the stored one whole.
+      properties:
+        signedIn:
+          type: boolean
+        anonymous:
+          type: boolean
+        allow:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            maxLength: 300
+            description: "`user:<name>` or `group:<name>`."
+        deny:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            maxLength: 300
+            description: "`user:<name>` or `group:<name>`."
+    AgentUsageList:
+      type: object
+      required: [from, to, sums, items, nextCursor]
+      properties:
+        from:
+          type: string
+          format: date
+          description: The first UTC day of the period.
+        to:
+          type: string
+          format: date
+          description: The last UTC day of the period.
+        sums:
+          $ref: "#/components/schemas/AgentUsageSums"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentUsageRow"
+        nextCursor:
+          type: [string, "null"]
+    AgentUsageSums:
+      type: object
+      required: [turns, promptTokens, completionTokens, toolCalls]
+      description: The period's sums over every row.
+      properties:
+        turns:
+          type: integer
+          format: int64
+        promptTokens:
+          type: integer
+          format: int64
+        completionTokens:
+          type: integer
+          format: int64
+        toolCalls:
+          type: integer
+          format: int64
+    AgentUsageRow:
+      type: object
+      required: [kind, ref, name, displayName, turns, promptTokens, completionTokens, toolCalls, lastUsedAt]
+      description: One caller's sums of the period.
+      properties:
+        kind:
+          type: string
+          enum: [user, anonymous]
+          description: "`anonymous` is every caller without a credential together."
+        ref:
+          type: [string, "null"]
+          description: "`user:<name>`; null for the anonymous callers."
+        name:
+          type: [string, "null"]
+        displayName:
+          type: [string, "null"]
+        turns:
+          type: integer
+          format: int64
+        promptTokens:
+          type: integer
+          format: int64
+          description: What the model read, as the endpoint reported it or estimated (R-AGENT-009).
+        completionTokens:
+          type: integer
+          format: int64
+          description: What the model wrote.
+        toolCalls:
+          type: integer
+          format: int64
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: The start of the caller's last turn in the period.
     AgentSettings:
       type: object
       description: The assistant's model endpoint (R-AGENT-001).
-      required: [endpointUrl, model, apiKey, docsSearchUrl, docsSearchDeclared, limits, available, revision, updatedAt]
+      required: [endpointUrl, model, apiKey, docsSearchUrl, docsSearchDeclared, access, limits, available, revision, updatedAt]
       properties:
         endpointUrl:
           type: string
@@ -46437,6 +46721,8 @@ components:
         docsSearchDeclared:
           type: boolean
           description: The configuration declares `agent.docs_search_url`, which is the value shown and cannot be changed here.
+        access:
+          $ref: "#/components/schemas/AgentAccess"
         limits:
           $ref: "#/components/schemas/AgentLimits"
         available:
@@ -46467,6 +46753,8 @@ components:
         docsSearchUrl:
           type: string
           maxLength: 2048
+        access:
+          $ref: "#/components/schemas/AgentAccessPatch"
         limits:
           $ref: "#/components/schemas/AgentLimitsPatch"
     AgentEndpointTestRequest:
@@ -46514,10 +46802,14 @@ components:
           description: Why no answer came; never the key.
     AgentStatus:
       type: object
-      required: [available]
+      required: [available, allowed]
       properties:
         available:
           type: boolean
+          description: An endpoint and a model are set (R-AGENT-001).
+        allowed:
+          type: boolean
+          description: The caller may take a turn now; false while the assistant is not available (R-AGENT-001, R-AGENT-002).
     AgentTurnRequest:
       type: object
       additionalProperties: false

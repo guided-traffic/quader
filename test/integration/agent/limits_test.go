@@ -69,7 +69,7 @@ func TestR_AGENT_009_AUsersLimits(t *testing.T) {
 			}
 		}
 
-		if _, err := other.Admit(ctx, e.bob.ID, time.Now(), conn); !refused(err) {
+		if _, err := other.Admit(ctx, agent.Caller{ID: e.bob.ID}, time.Now(), conn); !refused(err) {
 			t.Fatalf("the second replica admitted bob while his turn runs on web-1: %v", err)
 		}
 		e.want(e.turn(e.bob, ask("second")).Answer, 409, "agent_turn_running")
@@ -85,7 +85,7 @@ func TestR_AGENT_009_AUsersLimits(t *testing.T) {
 		if a := <-first; a.err != nil || a.status != 200 || !strings.Contains(string(a.body), "event: done") {
 			t.Fatalf("the held turn: %d %v %s", a.status, a.err, a.body)
 		}
-		claim, err := other.Admit(ctx, e.bob.ID, time.Now(), conn)
+		claim, err := other.Admit(ctx, agent.Caller{ID: e.bob.ID}, time.Now(), conn)
 		if err != nil {
 			t.Fatalf("after done the second replica refuses bob: %v", err)
 		}
@@ -127,7 +127,7 @@ func TestR_AGENT_009_AUsersLimits(t *testing.T) {
 		if n := e.st.Number("SELECT turns FROM agent_usage WHERE principal_id = $1::uuid AND day = (now() AT TIME ZONE 'UTC')::date", e.bob.ID); n != 2 {
 			t.Fatalf("bob's turns: %d", n)
 		}
-		if n := e.st.Number("SELECT tokens FROM agent_usage WHERE principal_id = $1::uuid", e.bob.ID); n <= 0 {
+		if n := e.st.Number("SELECT prompt_tokens + completion_tokens FROM agent_usage WHERE principal_id = $1::uuid", e.bob.ID); n <= 0 {
 			t.Fatalf("bob's tokens: %d", n)
 		}
 		if strings.Contains(e.r.Metrics(t), `quader_agent_turns_total{outcome="limited"} 1`) == false {

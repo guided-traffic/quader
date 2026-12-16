@@ -37,10 +37,8 @@ var ownerRightsExempt = map[string]string{
 	"patchScimGroup":   scimRule,
 	"deleteScimGroup":  scimRule,
 	// The command-line login (R-AUTH-034, R-AUTH-036): the token an approval mints belongs to the person in the browser.
-	"approveCliLogin": "the handler takes a UI session only (403 session_required) before anything is read, so no token decides a login",
-	"denyCliLogin":    "the handler takes a UI session only (403 session_required) before anything is read, so no token decides a login",
-	// R-AGENT-002: a turn of the assistant.
-	"createAgentTurn":  "the handler takes a UI session only (403 session_required) before anything is read, and its read tools run with that session's rights",
+	"approveCliLogin":  "the handler takes a UI session only (403 session_required) before anything is read, so no token decides a login",
+	"denyCliLogin":     "the handler takes a UI session only (403 session_required) before anything is read, so no token decides a login",
 	"verifyDeviceCode": "the handler takes a UI session only (403 session_required) before a user code is read or counted",
 	"putDebCoordinates": "decides deploy for every added coordinate and delete for every removed one on the file's package, with the request's " +
 		"subject and scope, through the decision point (R-DEB-004, R-DEB-009)",
@@ -159,7 +157,6 @@ var ownerRightsReads = map[string]string{
 	"listCiProfiles":               "the profiles of the CI systems, product data that is the same for every caller and holds nothing of the owner's account (R-CI-031)",
 	"getMyUsage":                   "the own subject's consumption and limits, which the download limits charge to the principal whatever the credential (R-LIM-029, Q-LIM-18)",
 	"getMyLimits":                  "the rule that applies to the own subject on a repository the caller can read (R-LIM-035)",
-	"getAgentStatus":               "whether the assistant is on, the same for every caller and nothing of the owner's account (R-AGENT-001)",
 	"getCurrentUser":               "the own user record, which the credential may know about its principal and the UI of a restricted token needs (Q-API-214)",
 	"getPreferences":               "the own UI preferences, read only; the UI of a restricted token needs them (Q-API-214)",
 	"getWhoami":                    "the principal and the presenting credential itself (R-AUTH-028)",

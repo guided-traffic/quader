@@ -1204,6 +1204,12 @@ const (
 	// CodeAgentModelFailed: agent_model_failed (UpstreamFailed), the model endpoint refused a call, failed or did not answer; the error
 	// event of a turn, and nothing of the endpoint's answer but its status reaches the browser.
 	CodeAgentModelFailed = "agent_model_failed"
+	// CodeAgentNotAllowed: agent_not_allowed (Forbidden), a turn of a caller the setting does not let use the assistant: a user the
+	// switch and the lists keep out, or an anonymous caller while the anonymous switch is off (R-AGENT-001, R-AGENT-002).
+	CodeAgentNotAllowed = "agent_not_allowed"
+	// CodeAgentAnonymousUnavailable: agent_anonymous_unavailable (Conflict), the anonymous switch turned on while the default endpoint
+	// admits no request without a credential (R-AGENT-002, Q-AGENT-55).
+	CodeAgentAnonymousUnavailable = "agent_anonymous_unavailable"
 )
 
 // CodeInfo documents one code for the problem catalog.
@@ -1747,6 +1753,8 @@ var registry = []CodeInfo{
 	{CodeAgentLimitReached, RateLimited, "Assistant limit reached", "The user's turns or tokens of the UTC day are spent. The budget returns at the next UTC midnight, which Retry-After names; an instance administrator sets the budgets."},
 	{CodeAgentTurnRunning, Conflict, "Assistant turn running", "The user's previous turn still runs, in this window or another; a user's turns run one at a time. Ask again once it has ended: a turn ends within 120 seconds."},
 	{CodeAgentTurnBounded, Invalid, "Assistant turn bounded", "The turn reached its bound of 10 calls of the model or 120 seconds and was ended. Ask again, in smaller steps."},
+	{CodeAgentNotAllowed, Forbidden, "Assistant not allowed", "The assistant's setting does not let this caller use it: a user the switch for every signed-in user and the lists of users and groups keep out, or a visitor who is not signed in while the assistant is closed to them. An instance administrator decides under Settings, Assistant."},
+	{CodeAgentAnonymousUnavailable, Conflict, "Assistant for visitors unavailable", "Visitors who are not signed in can use the assistant only while the default endpoint admits requests without a credential (endpoints.default.auth.anonymous)."},
 	{CodeAgentModelFailed, UpstreamFailed, "Model endpoint failed", "The model endpoint refused the call, failed or did not answer in time. The detail names its status; an instance administrator tests the endpoint under Settings, Assistant."},
 }
 

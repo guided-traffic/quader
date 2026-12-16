@@ -16,6 +16,19 @@
   - checkbox "Remove the stored key"
   - text: Remove the stored key
   - button "Test connection"
+  - group "Who may use it":
+    - text: Who may use it
+    - checkbox "Every signed-in user" [checked]
+    - text: Every signed-in user
+    - button "About Every signed-in user"
+    - heading "Keep users or groups out" [level=3]:
+      - button "Keep users or groups out"
+    - checkbox "Visitors who are not signed in"
+    - text: Visitors who are not signed in
+    - button "About Visitors who are not signed in"
+  - paragraph:
+    - link "What each user used":
+      - /url: /ui/admin/settings/assistant/usage
   - heading "Advanced" [level=2]:
     - button "Advanced"
 - button "Save changes"

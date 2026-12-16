@@ -2973,15 +2973,15 @@ catalog feature measures. They count toward the requirement total, not toward an
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
-| R-AGENT-001 | The model endpoint is an instance setting, and without one the assistant is off | P1 | [agent.md](../spec/agent.md) |
-| R-AGENT-002 | A turn is one streamed request of a UI session | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-001 | The model endpoint and who may use the assistant are an instance setting, and without an endpoint the assistant is off | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-002 | A turn is one streamed request of a UI session or of a visitor | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-003 | The loop: one dispatch point, read tools on the server, UI tools end the turn | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-004 | The agent reads and prepares; the user's click saves | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-005 | No token value reaches the model | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-006 | Every tool runs with the caller's rights; a forged history gains nothing | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-007 | The server keeps nothing of a conversation and logs no content | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-008 | The history lives in the browser, per user and instance, until sign-out | P1 | [agent.md](../spec/agent.md) |
-| R-AGENT-009 | Per-user limits of turns and tokens | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-009 | Per-user limits of turns and tokens, and what each user used | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-010 | Every view and every form has an entry of the registry | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-011 | The UI tools: `ui_state`, `ui_navigate`, `form_fill` | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-012 | The read operations are the `GET` operations of the API that answer JSON | P1 | [agent.md](../spec/agent.md) |

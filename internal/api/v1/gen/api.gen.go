@@ -16,6 +16,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AgentAccessEntryKind.
+const (
+	AgentAccessEntryKindGroup AgentAccessEntryKind = "group"
+	AgentAccessEntryKindUser  AgentAccessEntryKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the AgentAccessEntryKind enum.
+func (e AgentAccessEntryKind) Valid() bool {
+	switch e {
+	case AgentAccessEntryKindGroup:
+		return true
+	case AgentAccessEntryKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentEndpointTestResultVerdict.
 const (
 	AgentEndpointTestResultVerdictAccepted      AgentEndpointTestResultVerdict = "accepted"
@@ -73,6 +91,24 @@ const (
 func (e AgentToolCallType) Valid() bool {
 	switch e {
 	case Function:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentUsageRowKind.
+const (
+	AgentUsageRowKindAnonymous AgentUsageRowKind = "anonymous"
+	AgentUsageRowKindUser      AgentUsageRowKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the AgentUsageRowKind enum.
+func (e AgentUsageRowKind) Valid() bool {
+	switch e {
+	case AgentUsageRowKindAnonymous:
+		return true
+	case AgentUsageRowKindUser:
 		return true
 	default:
 		return false
@@ -11770,6 +11806,78 @@ func (e StoragePeriod) Valid() bool {
 	}
 }
 
+// Defines values for ListAgentUsageParamsPeriod.
+const (
+	ListAgentUsageParamsPeriodN30d  ListAgentUsageParamsPeriod = "30d"
+	ListAgentUsageParamsPeriodN7d   ListAgentUsageParamsPeriod = "7d"
+	ListAgentUsageParamsPeriodN90d  ListAgentUsageParamsPeriod = "90d"
+	ListAgentUsageParamsPeriodToday ListAgentUsageParamsPeriod = "today"
+)
+
+// Valid indicates whether the value is a known member of the ListAgentUsageParamsPeriod enum.
+func (e ListAgentUsageParamsPeriod) Valid() bool {
+	switch e {
+	case ListAgentUsageParamsPeriodN30d:
+		return true
+	case ListAgentUsageParamsPeriodN7d:
+		return true
+	case ListAgentUsageParamsPeriodN90d:
+		return true
+	case ListAgentUsageParamsPeriodToday:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAgentUsageParamsSort.
+const (
+	ListAgentUsageParamsSortCompletionTokens      ListAgentUsageParamsSort = "completionTokens"
+	ListAgentUsageParamsSortLastUsedAt            ListAgentUsageParamsSort = "lastUsedAt"
+	ListAgentUsageParamsSortMinusCompletionTokens ListAgentUsageParamsSort = "-completionTokens"
+	ListAgentUsageParamsSortMinusLastUsedAt       ListAgentUsageParamsSort = "-lastUsedAt"
+	ListAgentUsageParamsSortMinusName             ListAgentUsageParamsSort = "-name"
+	ListAgentUsageParamsSortMinusPromptTokens     ListAgentUsageParamsSort = "-promptTokens"
+	ListAgentUsageParamsSortMinusToolCalls        ListAgentUsageParamsSort = "-toolCalls"
+	ListAgentUsageParamsSortMinusTurns            ListAgentUsageParamsSort = "-turns"
+	ListAgentUsageParamsSortName                  ListAgentUsageParamsSort = "name"
+	ListAgentUsageParamsSortPromptTokens          ListAgentUsageParamsSort = "promptTokens"
+	ListAgentUsageParamsSortToolCalls             ListAgentUsageParamsSort = "toolCalls"
+	ListAgentUsageParamsSortTurns                 ListAgentUsageParamsSort = "turns"
+)
+
+// Valid indicates whether the value is a known member of the ListAgentUsageParamsSort enum.
+func (e ListAgentUsageParamsSort) Valid() bool {
+	switch e {
+	case ListAgentUsageParamsSortCompletionTokens:
+		return true
+	case ListAgentUsageParamsSortLastUsedAt:
+		return true
+	case ListAgentUsageParamsSortMinusCompletionTokens:
+		return true
+	case ListAgentUsageParamsSortMinusLastUsedAt:
+		return true
+	case ListAgentUsageParamsSortMinusName:
+		return true
+	case ListAgentUsageParamsSortMinusPromptTokens:
+		return true
+	case ListAgentUsageParamsSortMinusToolCalls:
+		return true
+	case ListAgentUsageParamsSortMinusTurns:
+		return true
+	case ListAgentUsageParamsSortName:
+		return true
+	case ListAgentUsageParamsSortPromptTokens:
+		return true
+	case ListAgentUsageParamsSortToolCalls:
+		return true
+	case ListAgentUsageParamsSortTurns:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExportAuditEventsParamsFormat.
 const (
 	Csv   ExportAuditEventsParamsFormat = "csv"
@@ -13822,6 +13930,67 @@ func (e ExportVulnerabilityFindingsParamsSort) Valid() bool {
 	}
 }
 
+// AgentAccess Who may use the chat (R-AGENT-001, R-AGENT-002): with `signedIn` every signed-in user but those `deny` names; without it only
+// those `allow` names and not `deny`; a user counts as named when the user or one of its groups is listed, and a user on both
+// lists is denied. `anonymous` lets callers without a credential in, within the anonymous limits, while `anonymousAvailable`.
+type AgentAccess struct {
+	// Allow The users and groups let in while `signedIn` is off.
+	Allow []AgentAccessEntry `json:"allow"`
+
+	// Anonymous Callers without a credential may use the chat; false until an administrator changes it.
+	Anonymous bool `json:"anonymous"`
+
+	// AnonymousAvailable The default endpoint admits requests without a credential (`endpoints.default.auth.anonymous`); without it `anonymous` cannot be turned on and has no effect. Read-only.
+	AnonymousAvailable bool `json:"anonymousAvailable"`
+
+	// Deny The users and groups kept out.
+	Deny []AgentAccessEntry `json:"deny"`
+
+	// SignedIn Every signed-in user may use the chat, except those `deny` names; true until an administrator changes it.
+	SignedIn bool `json:"signedIn"`
+}
+
+// AgentAccessEntry defines model for AgentAccessEntry.
+type AgentAccessEntry struct {
+	// DisplayName A user's display name; null for a group and a user without one.
+	DisplayName *string              `json:"displayName"`
+	Kind        AgentAccessEntryKind `json:"kind"`
+	Name        string               `json:"name"`
+
+	// Ref `user:<name>` or `group:<name>`.
+	Ref string `json:"ref"`
+}
+
+// AgentAccessEntryKind defines model for AgentAccessEntry.Kind.
+type AgentAccessEntryKind string
+
+// AgentAccessPatch A merge patch of who may use the chat; a list given replaces the stored one whole.
+type AgentAccessPatch struct {
+	Allow     *[]string `json:"allow,omitempty"`
+	Anonymous *bool     `json:"anonymous,omitempty"`
+	Deny      *[]string `json:"deny,omitempty"`
+	SignedIn  *bool     `json:"signedIn,omitempty"`
+}
+
+// AgentAnonymousLimits The limits of the callers without a credential (R-AGENT-002, Q-AGENT-55).
+type AgentAnonymousLimits struct {
+	// TokensPerDay The prompt and completion tokens all anonymous callers share in a UTC day; 200,000 until changed.
+	TokensPerDay int64 `json:"tokensPerDay"`
+
+	// TurnsAtOnce The anonymous turns that run at once, on every replica together; 4 until changed.
+	TurnsAtOnce int `json:"turnsAtOnce"`
+
+	// TurnsPerHour The turns of one client address (an IPv6 `/64` as one), a token bucket refilled over an hour; 20 until changed.
+	TurnsPerHour int `json:"turnsPerHour"`
+}
+
+// AgentAnonymousLimitsPatch A merge patch of the anonymous callers' limits; an absent member keeps its value.
+type AgentAnonymousLimitsPatch struct {
+	TokensPerDay *int64 `json:"tokensPerDay,omitempty"`
+	TurnsAtOnce  *int   `json:"turnsAtOnce,omitempty"`
+	TurnsPerHour *int   `json:"turnsPerHour,omitempty"`
+}
+
 // AgentEndpointTestRequest The endpoint to test, as the form holds it before it is saved.
 type AgentEndpointTestRequest struct {
 	// ApiKey A secret member of a document (R-REPO-033). A request sends `value`, which is sealed at once, or
@@ -13864,19 +14033,28 @@ type AgentEndpointTestResult struct {
 // refuses the endpoint's address.
 type AgentEndpointTestResultVerdict string
 
-// AgentLimits The budgets of each user per UTC day (R-AGENT-009).
+// AgentLimits The budgets of each user per UTC day, the retention of the usage (R-AGENT-009) and the limits of anonymous callers (R-AGENT-002).
 type AgentLimits struct {
+	// Anonymous The limits of the callers without a credential (R-AGENT-002, Q-AGENT-55).
+	Anonymous AgentAnonymousLimits `json:"anonymous"`
+
 	// TokensPerDay Prompt and completion tokens a user may spend a day; 2,000,000 until an administrator changes it.
 	TokensPerDay int64 `json:"tokensPerDay"`
 
 	// TurnsPerDay Turns a user may take a day; 200 until an administrator changes it.
 	TurnsPerDay int `json:"turnsPerDay"`
+
+	// UsageRetentionDays The UTC days of each caller's usage that are kept, today included; 90 until an administrator changes it.
+	UsageRetentionDays int `json:"usageRetentionDays"`
 }
 
 // AgentLimitsPatch A merge patch of the budgets; an absent member keeps its value.
 type AgentLimitsPatch struct {
-	TokensPerDay *int64 `json:"tokensPerDay,omitempty"`
-	TurnsPerDay  *int   `json:"turnsPerDay,omitempty"`
+	// Anonymous A merge patch of the anonymous callers' limits; an absent member keeps its value.
+	Anonymous          *AgentAnonymousLimitsPatch `json:"anonymous,omitempty"`
+	TokensPerDay       *int64                     `json:"tokensPerDay,omitempty"`
+	TurnsPerDay        *int                       `json:"turnsPerDay,omitempty"`
+	UsageRetentionDays *int                       `json:"usageRetentionDays,omitempty"`
 }
 
 // AgentMessage A message in the chat completion form; the roles are `user`, `assistant` and `tool` (a `system` message is refused).
@@ -13893,6 +14071,11 @@ type AgentMessageRole string
 
 // AgentSettings The assistant's model endpoint (R-AGENT-001).
 type AgentSettings struct {
+	// Access Who may use the chat (R-AGENT-001, R-AGENT-002): with `signedIn` every signed-in user but those `deny` names; without it only
+	// those `allow` names and not `deny`; a user counts as named when the user or one of its groups is listed, and a user on both
+	// lists is denied. `anonymous` lets callers without a credential in, within the anonymous limits, while `anonymousAvailable`.
+	Access AgentAccess `json:"access"`
+
 	// ApiKey `{"set": true}` for a sealed key, the `secretRef` as stored, or `null` without one. The value is never returned.
 	ApiKey *SecretField `json:"apiKey"`
 
@@ -13908,7 +14091,7 @@ type AgentSettings struct {
 	// EndpointUrl The OpenAI-compatible base URL, such as `https://models.example.com/v1`; empty for none.
 	EndpointUrl string `json:"endpointUrl"`
 
-	// Limits The budgets of each user per UTC day (R-AGENT-009).
+	// Limits The budgets of each user per UTC day, the retention of the usage (R-AGENT-009) and the limits of anonymous callers (R-AGENT-002).
 	Limits AgentLimits `json:"limits"`
 
 	// Model The model's name as the endpoint takes it; empty for none.
@@ -13921,9 +14104,11 @@ type AgentSettings struct {
 
 // AgentSettingsPatch A JSON merge patch of the assistant's setting; `apiKey` null removes the key.
 type AgentSettingsPatch struct {
-	ApiKey        *SecretField `json:"apiKey,omitempty"`
-	DocsSearchUrl *string      `json:"docsSearchUrl,omitempty"`
-	EndpointUrl   *string      `json:"endpointUrl,omitempty"`
+	// Access A merge patch of who may use the chat; a list given replaces the stored one whole.
+	Access        *AgentAccessPatch `json:"access,omitempty"`
+	ApiKey        *SecretField      `json:"apiKey,omitempty"`
+	DocsSearchUrl *string           `json:"docsSearchUrl,omitempty"`
+	EndpointUrl   *string           `json:"endpointUrl,omitempty"`
 
 	// Limits A merge patch of the budgets; an absent member keeps its value.
 	Limits *AgentLimitsPatch `json:"limits,omitempty"`
@@ -13932,6 +14117,10 @@ type AgentSettingsPatch struct {
 
 // AgentStatus defines model for AgentStatus.
 type AgentStatus struct {
+	// Allowed The caller may take a turn now; false while the assistant is not available (R-AGENT-001, R-AGENT-002).
+	Allowed bool `json:"allowed"`
+
+	// Available An endpoint and a model are set (R-AGENT-001).
 	Available bool `json:"available"`
 }
 
@@ -13956,6 +14145,53 @@ type AgentTurnRequest struct {
 	// View What the browser shows (Q-AGENT-20): the registry's route with its parameters, the open dialog, and the open form's id with
 	// its values without secret fields (R-AGENT-005). `ui_state` answers from it.
 	View *map[string]interface{} `json:"view,omitempty"`
+}
+
+// AgentUsageList defines model for AgentUsageList.
+type AgentUsageList struct {
+	// From The first UTC day of the period.
+	From       openapi_types.Date `json:"from"`
+	Items      []AgentUsageRow    `json:"items"`
+	NextCursor *string            `json:"nextCursor"`
+
+	// Sums The period's sums over every row.
+	Sums AgentUsageSums `json:"sums"`
+
+	// To The last UTC day of the period.
+	To openapi_types.Date `json:"to"`
+}
+
+// AgentUsageRow One caller's sums of the period.
+type AgentUsageRow struct {
+	// CompletionTokens What the model wrote.
+	CompletionTokens int64   `json:"completionTokens"`
+	DisplayName      *string `json:"displayName"`
+
+	// Kind `anonymous` is every caller without a credential together.
+	Kind AgentUsageRowKind `json:"kind"`
+
+	// LastUsedAt The start of the caller's last turn in the period.
+	LastUsedAt time.Time `json:"lastUsedAt"`
+	Name       *string   `json:"name"`
+
+	// PromptTokens What the model read, as the endpoint reported it or estimated (R-AGENT-009).
+	PromptTokens int64 `json:"promptTokens"`
+
+	// Ref `user:<name>`; null for the anonymous callers.
+	Ref       *string `json:"ref"`
+	ToolCalls int64   `json:"toolCalls"`
+	Turns     int64   `json:"turns"`
+}
+
+// AgentUsageRowKind `anonymous` is every caller without a credential together.
+type AgentUsageRowKind string
+
+// AgentUsageSums The period's sums over every row.
+type AgentUsageSums struct {
+	CompletionTokens int64 `json:"completionTokens"`
+	PromptTokens     int64 `json:"promptTokens"`
+	ToolCalls        int64 `json:"toolCalls"`
+	Turns            int64 `json:"turns"`
 }
 
 // AnsibleImportTask The import task of a publish (R-ANS-009), final when it is created.
@@ -31933,6 +32169,33 @@ type Unprocessable = Problem
 // UnsupportedMediaType RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
 type UnsupportedMediaType = Problem
 
+// ListAgentUsageParams defines parameters for ListAgentUsage.
+type ListAgentUsageParams struct {
+	// Period `today` (the default), `7d`, `30d` or `90d`; not with `from` and `to`.
+	Period *ListAgentUsageParamsPeriod `form:"period,omitempty" json:"period,omitempty"`
+
+	// From The first UTC day of the period, with `to`.
+	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The last UTC day of the period, with `from`; not before `from`.
+	To *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
+
+	// Sort The sort field, `-` before it for descending.
+	Sort *ListAgentUsageParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListAgentUsageParamsPeriod defines parameters for ListAgentUsage.
+type ListAgentUsageParamsPeriod string
+
+// ListAgentUsageParamsSort defines parameters for ListAgentUsage.
+type ListAgentUsageParamsSort string
+
 // ListAuditEventsParams defines parameters for ListAuditEvents.
 type ListAuditEventsParams struct {
 	// From Start of the range, inclusive (RFC 3339); default the last 24 hours.
@@ -37337,12 +37600,15 @@ func (t *UsageSubject) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// GetAgentStatus Whether the assistant is on
+	// GetAgentStatus Whether the assistant is on for the caller
 	// (GET /api/v1/agent)
 	GetAgentStatus(w http.ResponseWriter, r *http.Request)
 	// CreateAgentTurn Take a turn of the assistant
 	// (POST /api/v1/agent/turns)
 	CreateAgentTurn(w http.ResponseWriter, r *http.Request)
+	// ListAgentUsage Read what each caller used of the assistant
+	// (GET /api/v1/agent/usage)
+	ListAgentUsage(w http.ResponseWriter, r *http.Request, params ListAgentUsageParams)
 	// ListAuditEvents Query the audit trail
 	// (GET /api/v1/audit/events)
 	ListAuditEvents(w http.ResponseWriter, r *http.Request, params ListAuditEventsParams)
@@ -39209,6 +39475,104 @@ func (siw *ServerInterfaceWrapper) CreateAgentTurn(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateAgentTurn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAgentUsage operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAgentUsageParams
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentUsage(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -69076,6 +69440,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/settings/agent/test", wrapper.TestAgentEndpoint)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/agent", wrapper.GetAgentStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/agent/turns", wrapper.CreateAgentTurn)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/agent/usage", wrapper.ListAgentUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/registry-presets", wrapper.GetRegistryPresets)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/registry-presets", wrapper.SetRegistryPresets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/upstream-repositories", wrapper.ListUpstreamRepositories)

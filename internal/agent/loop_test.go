@@ -83,14 +83,23 @@ func (s *sink) all() string {
 
 // budget is a Budget in memory.
 type budget struct {
-	mu        sync.Mutex
-	tokens    int64
-	toolCalls int
-	over      bool
-	released  []string
+	mu                 sync.Mutex
+	tokens             int64
+	prompt, completion int64
+	toolCalls          int
+	over               bool
+	released           []string
+	admitted           []Caller
+	refuse             error
 }
 
-func (b *budget) Admit(context.Context, string, time.Time, Connection) (string, error) {
+func (b *budget) Admit(_ context.Context, who Caller, _ time.Time, _ Connection) (string, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.refuse != nil {
+		return "", b.refuse
+	}
+	b.admitted = append(b.admitted, who)
 	return "claim-1", nil
 }
 
@@ -101,10 +110,12 @@ func (b *budget) Release(_ context.Context, _, claim string) error {
 	return nil
 }
 
-func (b *budget) Charge(_ context.Context, _, _ string, tokens int64, calls int, _ int64) (bool, error) {
+func (b *budget) Charge(_ context.Context, _, _ string, prompt, completion int64, calls int, _ int64) (bool, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.tokens += tokens
+	b.tokens += prompt + completion
+	b.prompt += prompt
+	b.completion += completion
 	b.toolCalls += calls
 	return b.over, nil
 }
@@ -307,6 +318,9 @@ func TestR_AGENT_009_ACallIsChargedWithTheReportedTokensOrAnEstimate(t *testing.
 	s := h.turn(&reader{})
 	if h.budget.tokens != 320 || !strings.Contains(s.last("usage"), `"estimated":false`) {
 		t.Fatalf("charged %d, usage %s", h.budget.tokens, s.last("usage"))
+	}
+	if h.budget.prompt != 300 || h.budget.completion != 20 {
+		t.Errorf("charged %d prompt and %d completion tokens, want 300 and 20 apart", h.budget.prompt, h.budget.completion)
 	}
 	h.stub.Script(agentstub.Reply{Text: "Not reported."})
 	s = h.turn(&reader{})
