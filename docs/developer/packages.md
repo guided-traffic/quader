@@ -218,6 +218,10 @@ of the 36; "Used by" is `GET …/versions/1.0.0/dependents` with the version's o
 | reads both repositories (10,000 dependents) | 64.8 ms, 77.9 ms | 171.4 ms, 189.2 ms | 33.8 ms, 65.0 ms |
 | reads the first only (5,000 dependents, 5,000 hidden) | 60.9 ms, 100.5 ms | 155.2 ms, 175.2 ms | 34.0 ms, 39.0 ms |
 
+The list without the filter took 269 to 288 ms on 2026-11-26: since `b0fba5f1d` (2026-11-28) a list in the order of the name without a
+filter on versions walks the page's names in `packages_name_bytes` (migration 00162) and reads the versions of those alone, instead of
+aggregating every visible version first (the `walk` above).
+
 The statements alone (`EXPLAIN ANALYZE`, median of the three runs):
 
 | Caller | `PackageViewList` with the ids | `PackageViewDependentVersions` | `PackageViewDependents` | `PackageViewDependentRanges` (the marks) |

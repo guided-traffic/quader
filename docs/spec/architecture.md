@@ -14890,6 +14890,7 @@ downloads are live in every cycle, so the lowest holds them whole. **Measured** 
 | Live heap and stacks, lowest of five cycles, the same 10 runs | 624 to 630 | 625 to 630 |
 | The test since, 5 runs (3 on macOS) | 623 to 629 (625 to 628; 476 once, its resident set as low) | 628 to 642 (628 to 629) |
 | The test on a quiet host, 3 runs on macOS (2026-12-17, load 12 to 16 on 20 cores; live heap 551 to 554, stacks 76 to 78, resident 496 to 522) | 628, 629, 632 | 628, 629, 629 |
+| The test in CI, `integration (shard a)` of the five green Test and Release runs of 2026-12-16 from 49801922354 to 49917371857 [Linux, the small runner class; live heap 549 to 564, stacks 76 to 85, resident 640 to 670] | 627 to 643 (643 in 49917371857) | 634 to 640 |
 
 The charge stays: the live cost is the charge within the readings' own spread. **Revisit** when the test reads more than 640 KiB in
 most runs.
