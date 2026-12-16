@@ -91,36 +91,37 @@ SELECT EXISTS (SELECT 1 FROM virtual_members WHERE member_id = sqlc.arg(repo_id)
 -- whether one of them is remote, the ids of the remote ones, and the virtual repositories nested below it in id order with their
 -- configuration versions: what the auto claim's membership and the shadowing check's exposure set are read from (R-REPO-023,
 -- R-REPO-048). A virtual repository of another format (the files protocol's, Q-REPO-543) routes by no claim and shadows nothing, so
--- it is left out. The recursion keeps each pair once (UNION), so it ends also on a cycle, which a save refuses. The pre-commit step
--- of a first publish reads it after it holds the repository's row, which every save of a virtual repository that contains it waits
--- for (lockEffective, Q-ARCH-1118, Q-REPO-589).
+-- it is left out. The recursion keeps each pair once (UNION), so it ends also on a cycle, which a save refuses; it walks down from
+-- the roots of the format only, and every repository below a root is one row of it, so one grouping over it gives every array. The
+-- planner costs it by that walk, far below jit_above_cost: a walk down from every container and a subquery per array was costed
+-- past it and compiled on every first publish, under the repository's row (Q-HA-574). The pre-commit step of a first publish reads
+-- it after it holds the repository's row, which every save of a virtual repository that contains it waits for (lockEffective,
+-- Q-ARCH-1118, Q-REPO-589).
 WITH RECURSIVE up(virtual_id) AS (
     SELECT m.virtual_id FROM virtual_members m WHERE m.member_id = sqlc.arg(repo_id)::bigint
   UNION
     SELECT m.virtual_id FROM virtual_members m JOIN up ON up.virtual_id = m.member_id
+), roots AS (
+    SELECT v.id, v.config_version
+      FROM up u
+      JOIN repositories v ON v.id = u.virtual_id
+      JOIN repositories l ON l.id = sqlc.arg(repo_id)::bigint AND l.format = v.format
 ), down(root, id) AS (
-    SELECT u.virtual_id, u.virtual_id FROM up u
+    SELECT r.id, r.id FROM roots r
   UNION
-    SELECT d.root, m.member_id
-      FROM down d
-      JOIN virtual_members m ON m.virtual_id = d.id
-      JOIN repositories r ON r.id = m.member_id AND r.class = 'virtual'
-), below AS (
-    SELECT DISTINCT d.root, m.member_id, (r.class = 'remote') AS remote
-      FROM down d
-      JOIN virtual_members m ON m.virtual_id = d.id
-      JOIN repositories r ON r.id = m.member_id AND r.class <> 'virtual'
+    SELECT d.root, m.member_id FROM down d JOIN virtual_members m ON m.virtual_id = d.id
 )
 SELECT v.id AS virtual_id, v.config_version AS virtual_version,
-       ARRAY(SELECT b.member_id FROM below b WHERE b.root = v.id ORDER BY b.member_id)::bigint[] AS members,
-       EXISTS (SELECT 1 FROM below b WHERE b.root = v.id AND b.remote)::boolean AS has_remote,
-       ARRAY(SELECT b.member_id FROM below b WHERE b.root = v.id AND b.remote ORDER BY b.member_id)::bigint[] AS remotes,
-       ARRAY(SELECT d.id FROM down d WHERE d.root = v.id AND d.id <> v.id ORDER BY d.id)::bigint[] AS nested,
-       ARRAY(SELECT n.config_version FROM down d JOIN repositories n ON n.id = d.id
-              WHERE d.root = v.id AND d.id <> v.id ORDER BY d.id)::bigint[] AS nested_versions
-  FROM up u
-  JOIN repositories v ON v.id = u.virtual_id
-  JOIN repositories l ON l.id = sqlc.arg(repo_id)::bigint AND l.format = v.format
+       COALESCE(array_agg(d.id ORDER BY d.id) FILTER (WHERE r.class <> 'virtual'), '{}')::bigint[] AS members,
+       COALESCE(bool_or(r.class = 'remote'), false)::boolean AS has_remote,
+       COALESCE(array_agg(d.id ORDER BY d.id) FILTER (WHERE r.class = 'remote'), '{}')::bigint[] AS remotes,
+       COALESCE(array_agg(d.id ORDER BY d.id) FILTER (WHERE r.class = 'virtual' AND d.id <> d.root), '{}')::bigint[] AS nested,
+       COALESCE(array_agg(r.config_version ORDER BY d.id) FILTER (WHERE r.class = 'virtual' AND d.id <> d.root), '{}')::bigint[]
+           AS nested_versions
+  FROM roots v
+  JOIN down d ON d.root = v.id
+  JOIN repositories r ON r.id = d.id
+ GROUP BY v.id, v.config_version
  ORDER BY v.id;
 
 -- name: HoldRepositoryForPublish :one

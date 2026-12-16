@@ -42,14 +42,16 @@ func (q *Queries) ClearUpstreamRetired(ctx context.Context, repositoryID int64) 
 }
 
 const countUpstreamListedBy = `-- name: CountUpstreamListedBy :many
-WITH RECURSIVE l(virtual_id, member_id) AS (
+WITH RECURSIVE anc(virtual_id, ancestor) AS (
+    SELECT r.id, r.id FROM repositories r WHERE r.class = 'virtual'
+  UNION
+    SELECT a.virtual_id, m.virtual_id FROM anc a JOIN virtual_members m ON m.member_id = a.ancestor
+), direct AS (
     SELECT v.virtual_id, v.member_id FROM virtual_members v JOIN upstream_repository u ON u.repository_id = v.member_id
   UNION
     SELECT p.virtual_id, p.member_id FROM virtual_pin_members p JOIN upstream_repository u ON u.repository_id = p.member_id
-  UNION
-    SELECT m.virtual_id, l.member_id FROM virtual_members m JOIN l ON l.virtual_id = m.member_id
 ), m AS (
-    SELECT DISTINCT virtual_id, member_id FROM l
+    SELECT DISTINCT a.ancestor AS virtual_id, d.member_id FROM direct d JOIN anc a ON a.virtual_id = d.virtual_id
 ), named AS (
     SELECT m.member_id, v.project_id, (p.key || '/' || v.key) AS name,
            row_number() OVER (PARTITION BY m.member_id ORDER BY p.key COLLATE "C", v.key COLLATE "C") AS n
@@ -74,7 +76,9 @@ type CountUpstreamListedByRow struct {
 // virtual repositories (R-REPO-018), or name it in a pin rule, the number of their projects, and the qualified names of the first
 // shown_names of them in byte order (R-REPO-073 listedBy, listedByProjects and the list's listedByNames, Q-API-363, Q-REPO-590):
 // what the admin list's status hint names (R-UI-187). A repository nothing names has no row. The recursion keeps each pair once
-// (UNION), so it ends also on a cycle, which a save refuses.
+// (UNION), so it ends also on a cycle, which a save refuses. It walks up from each virtual repository, not from each pair of a listing,
+// so the planner costs it by the virtual repositories, far below jit_above_cost: the walk of every pair was costed past it and
+// compiled on every read of the list (Q-HA-574).
 func (q *Queries) CountUpstreamListedBy(ctx context.Context, shownNames int32) ([]CountUpstreamListedByRow, error) {
 	rows, err := q.db.Query(ctx, countUpstreamListedBy, shownNames)
 	if err != nil {

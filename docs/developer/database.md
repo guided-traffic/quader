@@ -152,6 +152,19 @@ The connection string carries neither.
 runner compares it with `max_connections` when `database.preflight.expected_*_replicas` are set (`enforce` fails,
 `warn` logs). The backup share is a constant of 4 until `backup.database.parallel` exists.
 
+## Statement plans and JIT
+
+PostgreSQL compiles a plan whose cost passes `jit_above_cost` (100,000, the default) before it runs it: 20 to 30 ms on an idle
+server, hundreds of milliseconds on a loaded one, whatever the statement then reads. The planner takes a table that was never
+analyzed and is empty for ten pages and a recursive query's work table for ten times its start, so a statement that joins many
+such estimates is costed past the threshold on a new installation and in every integration stack, while it reads a few rows.
+`TestNoStatementIsCompiledOnAnEmptyInstallation` ([jit_test.go](../../test/integration/postgres/jit_test.go), integration area
+`postgres`) plans every statement of the generated code in [q](../../internal/meta/postgres/q) as a generic plan on a freshly
+migrated database, a hundred to a round trip, and fails on each that would be compiled; hand-written SQL is not read. A statement it names is rewritten so its
+estimate follows what it reads: a recursion that starts from the rows the statement is about, one grouping instead of a subquery
+per column, a one-row view that says so ([Q-HA-574](../spec/ha-and-helm.md#q-ha-574--no-statement-is-costed-past-jit_above_cost-on-an-empty-installation),
+[Q-HA-566](../spec/ha-and-helm.md#q-ha-566--the-rank-terms-of-the-malware-scanning-are-one-row-so-no-statement-that-joins-them-is-compiled)).
+
 ## Migrations
 
 Files: `internal/meta/postgres/migrations/NNNNN_<name>.sql`, embedded. Numbers run 1..N without a gap. Until the first

@@ -14364,6 +14364,57 @@ for the evicted `packages` replica.
 and lines of the evicted replica of the nightly 49678236850 as test data; `variantDrain.streams`
 ([drain_variants_test.go](../../test/e2e/drain_variants_test.go)). Not run on a cluster before it landed.
 
+### Q-HA-574 · No statement is costed past jit_above_cost on an empty installation
+
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner objects.
+Extends [Q-HA-566](#q-ha-566--the-rank-terms-of-the-malware-scanning-are-one-row-so-no-statement-that-joins-them-is-compiled) from one
+view to every statement of the generated query code.
+
+Context: `Latency` of the nightlies of 2026-12-14, 12-15 and 12-16 failed
+[`TestR_DEB_010_DelayBound`](formats/debian.md#r-deb-010--index-builds-a-job-a-consistent-snapshot-a-delay-bound) in both modes (527,
+594, 595, 641, 601 and 640 of 900 uploads published); it had passed every night up to `c8595d4de` (2026-12-13, p99 2.0 to 2.3 s
+against bounds of 6 and 8 s). From about the 590th upload on, uploads answered `503 database_timeout` (`BumpClaimsVersion` cancelled by the 5 s
+statement timeout) and `database_unavailable` (no pooled connection in time). Every upload of the test is the first publish of a
+name, so each takes the repository's row in its pre-commit step and holds it to the commit
+([Q-ARCH-1118](architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)).
+Measured on the integration stack (area `deblocal`, the reference load of the nightly, host load 40 to 56 on 20 cores, four runs: 23,
+596, 184 and 548 of 900 published): in 877 of 1,046 samples of an upload waiting in `BumpClaimsVersion` for that row, the session
+holding it was running `MembershipsOfMember` (no wait event; 0.16 s median, 0.42 s at most). The statement reads nothing for a repository in no virtual
+repository, but its rewrite for nested virtual repositories (`7fa000e3d`, 2026-12-14, [Q-REPO-589](repositories-and-proxy.md#q-repo-589--the-exposure-check-of-a-first-publish-and-its-confirmation-follow-the-effective-members))
+was costed at 210,122 on an empty installation, past `jit_above_cost` (100,000): PostgreSQL 18.7 compiled 102 functions before every
+run, 25 to 29 ms of JIT in a run of 26 to 50 ms, and run from a second session during the test's load it took 54 ms median, 313 ms at
+the 90th percentile and 611 ms at most (147 runs). The
+planner takes the empty, never analyzed `virtual_members` for 1,700 rows and a recursive query's work table for ten times its start, and
+five subqueries per row read the whole walk. Planned on an empty installation, 2,621 statements of the generated code have a plan;
+two were compiled: `MembershipsOfMember` and `CountUpstreamListedBy` (187,973, the upstream list's counts, Q-REPO-590, on every read of
+the list). The same statement slowed every first publish of the nightly's vulnerability measurement: V-4's 900 publishes, 810 of them
+the first of a name, took 384 and 354 s on 2026-12-15 and 12-16 against 27 to 36 s up to 2026-12-09. On that run's database, its
+tables analyzed, the statement was costed at 6.4 million, past the thresholds of inlining and optimisation (500,000): 95 functions and
+944 ms of JIT in one run; in 433 of the 724 samples of the publishing replica's sessions during V-4 it was the statement running
+(0.16 s median of the samples' age, 0.61 s at most).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The two statements are rewritten so the planner costs them by what they read, and a test plans every statement of the generated code on an empty installation and fails on one that would be compiled (chosen) | `MembershipsOfMember` walks down from the containers of its format only and groups the walk once; `CountUpstreamListedBy` walks up from each virtual repository instead of from each pair of a listing | No compilation where a statement reads a few rows, with no setting; the next statement costed so fails in the integration tier before it lands | A query is shaped by the planner's estimates as well as by what it reads |
+| (b) `set_config('jit', 'off', true)` in the publish's pre-commit step, as the package view does ([Q-API-428](api-and-ui.md#q-api-428--the-package-views-statements-run-without-the-servers-jit-compilation)) | The step's statements only | One statement | A round trip more on every first publish; every other statement costed past the threshold stays as it is |
+| (c) `jit = off` for every session | A startup parameter, a role default behind a pooler | Every statement | Q-HA-566's (c): a requirement on every installation's roles, checked by preflight (R-HA-058); a large scan loses what JIT gains it |
+| (d) Read the memberships before the row is taken | The read leaves the hold | The hold is shorter | Q-ARCH-1118 reads them under the row so a save of a containing virtual repository waits for the publish; the race returns |
+
+**Choice:** (a). `MembershipsOfMember` is costed at 3,619 and `CountUpstreamListedBy` at 3,858; no statement of the generated code is
+compiled on an empty installation. The results are the same (`TestR_REPO_018_TheQueriesReadTheEffectiveMembers`, integration area
+`postgres`, and the areas `repository`, `virtual`, `upstream`, `files`, `npm` and `deblocal`). Measured after it on the integration stack, the same reference
+load: at a host load of 11 to 22 both modes held their bounds (p99 1.77 s against 6 s with Valkey, 5.56 s against 8 s without); at 22
+to 28, 899 and 866 of 900 were published (one upload at the start, a burst of 34 within one second); at 25 to 60, the host shared
+with a performance run, 465, and in 338 of the 346 samples of a waiting upload the session holding the row was idle in its transaction,
+waiting for its replica, while `MembershipsOfMember` ran for 0.01 s at most. Before it, on the same instance at a load of 20 to 30: 582,
+the holder running `MembershipsOfMember` in 781 of 1,146 samples (0.14 s median). The vulnerability measurement's 900 publishes took
+419 s before it and 92 s after it, minutes apart on the same host at a load of 30 to 35. What is left is the host's CPU: R-DEB-010's bound is a
+tail latency the nightly measures (P-13), and a run beside a full host misses it. **Applied in the spec:** none. Code: `MembershipsOfMember` of [claims.sql](../../internal/meta/postgres/queries/claims.sql),
+`CountUpstreamListedBy` of [upstream.sql](../../internal/meta/postgres/queries/upstream.sql);
+`TestNoStatementIsCompiledOnAnEmptyInstallation` ([jit_test.go](../../test/integration/postgres/jit_test.go)), 6.5 s of the area
+`postgres` at a host load of 35: the migration of its empty database, and 0.5 s for the 2,621 plans, a hundred to a round trip;
+[database.md](../developer/database.md#statement-plans-and-jit).
+
 ## What this does not cover
 
 

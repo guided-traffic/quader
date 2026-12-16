@@ -1146,6 +1146,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   0.9 cores more for the npm load of each full-load leg (derived: 3.8 cores at one command every 4 s), no leg runs longer; the dotnet
   pacing of `338fd24df` frees about 4 to 5 cores of the same legs. The alternative, a load 90 s longer at 32 s, costs 90 s of each of
   the five full-load legs a night.
+- **`TestR_DEB_010_DelayBound` red in the nightlies of 2026-12-14 to 12-16 (LO-145, [Q-HA-574](../spec/ha-and-helm.md#q-ha-574--no-statement-is-costed-past-jit_above_cost-on-an-empty-installation)):**
+  the pre-commit step of every first publish ran `MembershipsOfMember`, which `7fa000e3d` had made cost 210,122 on an empty
+  installation, so PostgreSQL compiled it before every run while the step held the repository's row; the uploads queued on the row
+  until `BumpClaimsVersion` hit the 5 s statement timeout. It and `CountUpstreamListedBy` are rewritten, and
+  `TestNoStatementIsCompiledOnAnEmptyInstallation` (area `postgres`) fails on the next statement costed past `jit_above_cost`. On the
+  integration stack after it, both modes held at a host load of 11 to 22; above 22 the host still misses, with the row's holder idle
+  in its transaction waiting for its replica. The next nightly's `Latency` row says whether the runner holds the bound.
 - **Chain 46's gate (2026-12-16):** the new `TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember`
   failed every run (its builder had reported the area green): the first read after the removal answered 502 for about 20 ms, while
   the serving replica still held the keys and the stored release was no longer marked verified (Q-REPO-606's window). The test now
