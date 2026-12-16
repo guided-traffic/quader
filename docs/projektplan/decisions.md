@@ -5,6 +5,14 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-16 night · The tokens are reset; four builders again
+
+The owner, about 02:20: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit beginnen."
+
+- From then four builders at a time: the leftover packages of [leftover-plan.md](plans/leftover-plan.md) first (data and security
+  first), the agent harness of [agent-plan.md](plans/agent-plan.md) after them, AG-1 and AG-2 first.
+- What a builder reports as seen and not changed is reworked at once (2026-11-21); a reworking builder holds its slot.
+
 ## 2026-12-15 late evening · Fewer tokens until 03:00, the nightly first; then four builders, the leftovers before the agent harness
 
 The owner, about 22:30: "Wir müssen bis 3Uhr etwas sparsamer mit tokens sein. Ich denke, wir lassen jetzt die builder zuende laufen und

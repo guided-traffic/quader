@@ -817,11 +817,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    chart's page reads its README and values from the stored row; ADR-670, Q-OCI-348, Q-OCI-349, Q-HELM-42, H-3677 and H-2115 closed)
    and LO-50 (a Bastion answers a kept Hugging Face file's HEAD with the Xet signals and the linked identity and size, and counts an
    abandoned handover; Q-HF-132, Q-BAS-583) with LO-51 (a Bastion shows a Terraform provider's documentation and a module's examples,
-   each version's documentation a catalogue unit of its own, interface version 29; Q-BAS-584 to Q-BAS-586).
+   each version's documentation a catalogue unit of its own, interface version 29; Q-BAS-584 to Q-BAS-586). Chain 44: LO-141 (an endpoint's keys in the
+   configuration's schema, its `uiBaseUrl` in the management API and on its page, the manual; ADR-674, Q-EP-114) with LO-7 (the
+   management API's handler timeout defaults to 25 s and is held to the shutdown timeout on every start; Q-API-581), LO-9 (a search
+   for a word the database splits in two finds that word, not its parts as separate prefixes; migration 00287, Q-NPM-124) and LO-54
+   (a provider documentation's search suggestion offers the newest versions; Q-API-569).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
-   none until 03:00 on 2026-12-16, then four builders (the owner: "Geh auf 4 builder", and later "Ab 3Uhr sind dann alle arbeiten mit
-   4 buildern freigegeben"). Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
+   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): LO-142, LO-10, LO-4 and
+   LO-93; LO-143 and LO-55 with LO-17 are built and land next. Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -849,9 +854,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     sign-out sent at that instant would be (stated on the login security page, no H entry).
   - Copying an Ansible version whose archive yields no documentation reads that archive once in the target.
 
-- **What chain 43 left** (its builders, 2026-12-15), to be built from 03:00:
-  - LO-140: `internal/config/schema.json` describes `endpoints` as a free-form map, so `ui_base_url` is not in it; the management API's
-    list of endpoints does not show it; the manual's `operate/endpoints.md` stands at its 1,200 words and names it only in its example.
+- **What chain 43 left** (its builders, 2026-12-15); LO-141 closed what LO-140 left, LO-142 builds the screens:
   - Seen beside LO-51: `repository-terraform-details` shows the signing key's fingerprint as a column (against R-UI-283, a hash is a
     detail); the German header says "Schwachstellen ungeprüft" where the English says "Vulnerabilities not scanned".
   - LO-49: an OCI push reads a chart's content layer even when another manifest holds its text already (at most about 76 ms of the
@@ -1016,6 +1019,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **The nightly of 2026-12-16 (49678236850, dispatched by hand on d64c096df, v0.313.0):** `UI layout checks (every screen, part 1
+  of 6)` passed its 204 screens with no layout finding but failed its render walk: the backend asked `registry.npmjs.org` for
+  `gitlab-ai-provider` through a remote's upstream search (Q-UI-2149); LO-142 seeds it. `e2e (backup)` failed its point-in-time
+  drill: the test expected a file deleted after the restore point to come back, which Q-STOR-792 withholds, and left the restore's
+  marker behind (Q-BAK-133); LO-143 fixed the test. The other legs were still running when chain 44 landed.
 - **The scheduled HA and Performance run of 2026-12-15 (49655900158, on v0.312.0)** ended green in 31 minutes because every leg's
   step "Select the leg" skipped it: on the schedule a leg runs only without a recent full run. It tested nothing; the nightly is
   dispatched by hand once chains 42 and 43 are released.
