@@ -12,8 +12,8 @@ import (
 )
 
 // CheckExposedDocuments is check 35 (endpoints.md R-EP-018, H-295): a format whose exposure adapter narrows versions filters every
-// document a client reads to learn a package's versions by the endpoint's view, on the local and on the remote class. The core calls no
-// filter (Q-ARCH-257): a document handler that forgets the format's own filter names a version the endpoint hides. The check serves each
+// document a client reads to learn a package's versions by the endpoint's view, on the local, the remote and the virtual class. The
+// core calls no filter (Q-ARCH-257): a document handler that forgets the format's own filter names a version the endpoint hides. The check serves each
 // document on an endpoint whose one rule hides one version of the package (HostOptions.Endpoint), whose view the Host also applies as the
 // decision point's ceiling (Host.ceiling), and once on an endpoint without rules: with the rule, the answer is 200 and names no hidden
 // version, and every other version it named without the rule it still names. The local documents are the Exposure fixture's
