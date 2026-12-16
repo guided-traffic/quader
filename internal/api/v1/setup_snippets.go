@@ -238,7 +238,7 @@ func parseSetupTemplate(t formats.SetupTemplate, wildcardName bool) (*template.T
 		"shell":        shellQuote,
 		"powershell":   powershellQuote,
 		"cmd":          cmdQuote,
-		"xml":          html.EscapeString,
+		"xml":          xmlText,
 		"schemeless":   schemeless,
 		"hostname":     hostname,
 		"trimslash":    trimSlash,
@@ -504,13 +504,14 @@ func snippetMarks(content string, t formats.SetupTemplate, in setupInput) []snip
 	case credPlaceholder:
 		cands = append(cands, snippetMark{Text: tokenPlaceholder, Kind: markToken})
 	}
-	project, repository := formats.GuideProjectPlaceholder, formats.GuideRepositoryPlaceholder
+	values := []string{formats.SetupPackageRef, formats.SetupPackageLeafRef, formats.SetupVersionRef}
 	if t.Lang == "xml" {
-		// The address of an XML file stands escaped, as the template's xml function writes it; `<repository>` as written is an
-		// element of the file (Maven's settings.xml and POM), not the reader's part.
-		project, repository = html.EscapeString(project), html.EscapeString(repository)
+		// An XML file's `<repository>` and `<project>` are also elements (Maven's settings.xml and POM), which are no reader's part:
+		// the address of a class guide is marked where its two placeholders stand together, as one part (Q-UI-2182).
+		values = append(values, guideAddressPlaceholders)
+	} else {
+		values = append(values, formats.GuideProjectPlaceholder, formats.GuideRepositoryPlaceholder)
 	}
-	values := []string{formats.SetupPackageRef, formats.SetupPackageLeafRef, formats.SetupVersionRef, project, repository}
 	if t.Section == "install" && in.Package == "" && t.PackageExample != "" {
 		values = append(values, t.PackageExample)
 	}
@@ -525,6 +526,20 @@ func snippetMarks(content string, t formats.SetupTemplate, in setupInput) []snip
 	}
 	sort.SliceStable(out, func(i, j int) bool { return strings.Index(content, out[i].Text) < strings.Index(content, out[j].Text) })
 	return out
+}
+
+// guideAddressPlaceholders is the project and the repository of a class guide's address as they stand in it, the mark of an XML snippet.
+const guideAddressPlaceholders = formats.GuideProjectPlaceholder + "/" + formats.GuideRepositoryPlaceholder
+
+// xmlText is the template's xml function: a value XML-escaped, except the placeholders of a class guide's address, which stand as the
+// page names them, `<project>` and `<repository>`, as the format's own placeholders (`<package>`) do (Q-UI-2182). The reader replaces
+// them before the file is read; no project or repository key holds a `<`, so a repository's own address is escaped whole.
+func xmlText(s string) string {
+	kept := strings.NewReplacer(
+		html.EscapeString(formats.GuideProjectPlaceholder), formats.GuideProjectPlaceholder,
+		html.EscapeString(formats.GuideRepositoryPlaceholder), formats.GuideRepositoryPlaceholder,
+	)
+	return kept.Replace(html.EscapeString(s))
 }
 
 // quoterFor returns the quoting of a language for a value placed in a command or an

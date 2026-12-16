@@ -54,6 +54,24 @@ describe('code syntax (R-UI-121)', () => {
     ]).map((s) => s.text)).toEqual(['a ', '<package>.tgz', ' b']);
   });
 
+  it('R-UI-121 R-UI-124 a placeholder in an XML value stays part of the value, and a class guide\'s address is one mark', () => {
+    const mark = [{ text: '<project>/<repository>', kind: 'value' as const }];
+    const nonBlank = (l: { segments: readonly { kind: string; text: string }[] }) =>
+      l.segments.filter((s) => s.text.trim() !== '').map((s) => `${s.kind}:${s.text}`);
+    const [config] = highlight('<add key="quader" value="https://q/api/nuget/<project>/<repository>/v3/index.json" protocolVersion="3" />\n', 'xml', mark);
+    expect(nonBlank(config!)).toEqual([
+      'punct:<', 'command:add', 'key:key', 'punct:=', 'string:"quader"', 'key:value', 'punct:=',
+      'string:"https://q/api/nuget/', 'value:<project>/<repository>', 'string:/v3/index.json"', 'key:protocolVersion', 'punct:=', 'string:"3"', 'punct:/>',
+    ]);
+    // Maven's element <repository> is no mark; the address in its <url> is.
+    const [element, url] = highlight('<repository>\n<url>https://q/api/maven/<project>/<repository>/</url>\n', 'xml', mark);
+    expect(element!.segments.some((s) => s.kind === 'value')).toBe(false);
+    expect(url!.segments.filter((s) => s.kind === 'value').map((s) => s.text)).toEqual(['<project>/<repository>']);
+    expect(kinds('<PackageReference Include="<package>" />\n', 'xml')).toEqual([
+      ['punct:<', 'command:PackageReference', 'key:Include', 'punct:=', 'string:"<package>"', 'punct:/>'],
+    ]);
+  });
+
   it('R-UI-121 a terminal prompts a command once: not on a continued line, a here-document, a block or a comment', () => {
     const prompts = (content: string, language: 'shell' | 'powershell' | 'cmd') => commandLines(content.split('\n'), language).map((l) => l.prompt);
     expect(prompts('a \\\n  --b\nc', 'shell')).toEqual(['$', '', '$']);

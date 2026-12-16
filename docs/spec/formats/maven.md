@@ -709,8 +709,9 @@ Priority: **P1** · Covers: PKG-MAVEN-029
 
 Status: **Built** (MVN-10): [setup.go](../../../internal/formats/maven/setup.go), the guide ([guide.go](../../../internal/formats/maven/guide.go),
 [guide/](../../../internal/formats/maven/guide/)); unit `TestR_MVN_020_TheSnippetsOfEveryClass`, kit `TestR_MVN_001_R_MVN_022_Conformance` (check 8);
-in an XML snippet the API marks the escaped placeholders of a class guide's address, so Maven's `<repository>` element is no reader's
-part (`snippetMarks` of [setup_snippets.go](../../../internal/api/v1/setup_snippets.go), unit `TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart`);
+a class guide's XML snippet names the address with `<project>/<repository>` as written and marks it as one part, so Maven's
+`<repository>` element is no reader's part ([Q-UI-2182](../api-and-ui.md#q-ui-2182--a-class-guides-xml-file-shows-the-placeholders-of-its-address-as-written),
+`xmlText` and `snippetMarks` of [setup_snippets.go](../../../internal/api/v1/setup_snippets.go), unit `TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart`);
 the clients in `FORMAT_CLIENTS` and their captions ([clients.ts](../../../web/src/app/features/setup/clients.ts)); renders `setup-maven`,
 `setup-maven-virtual`, `setup-maven-gradle`. The client cases on the kind cluster are MVN-11's.
 

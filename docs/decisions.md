@@ -19216,10 +19216,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1082 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1083 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1082 questions</summary>
+<summary>Q-UI: 1083 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20305,6 +20305,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2177](spec/api-and-ui.md#q-ui-2177--the-help-of-keep-a-copy-names-what-the-formats-clients-meet-without-a-copy) | The help of Keep a copy names what the format's clients meet without a copy | Decided by the development agent on 2026-12-16 (package LO-10) | (a) The help goes on with one sentence of the format's own cost while nothing holds the box; the sentences are the web's, by format | — |
 | [Q-UI-2178](spec/api-and-ui.md#q-ui-2178--a-repository-of-images-offers-every-image-or-no-image-against-public-advisories) | A repository of images offers every image or no image against public advisories | Decided by the development agent on 2026-12-16 (package LO-10) | (a) Two choices on a repository of images: **Every image** ("Every image is checked by what it holds. This is the default."), which carries `auto`, or `always` where that is stored, and **No image** ("No image is checked against public advisories: the images are counted as not covered.") | — |
 | [Q-UI-2179](spec/api-and-ui.md#q-ui-2179--a-repository-of-images-shows-no-block-malicious-packages) | A repository of images shows no Block malicious packages | Decided by the development agent on 2026-12-16 (package LO-10) | (a) No box on a repository of images; the stored value stays and the save sends it unchanged | — |
+| [Q-UI-2182](spec/api-and-ui.md#q-ui-2182--a-class-guides-xml-file-shows-the-placeholders-of-its-address-as-written) | A class guide's XML file shows the placeholders of its address as written | Decided by the development agent on 2026-12-16 (LO-104) | (a) The placeholders stand as written; the API marks `<project>/<repository>` as one part | — |
 
 </details>
 

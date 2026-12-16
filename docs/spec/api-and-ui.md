@@ -2106,7 +2106,8 @@ on:
   `^[A-Za-z0-9@/._+:=][A-Za-z0-9@/._+:=-]*$` (a value that starts with `-` is quoted); values
   substituted into PowerShell commands are single-quoted by the same rule, with an embedded single quote doubled, and
   into cmd commands double-quoted with `"` and `%` doubled; values
-  substituted into XML snippets MUST be XML-escaped. Legacy npm
+  substituted into XML snippets MUST be XML-escaped, except the placeholders `<project>` and `<repository>` of a class guide's address,
+  which stand as written and are marked together as one part (Q-UI-2182). Legacy npm
   names served through remote repositories may contain `'`, `(`, `)`, `!` and `*`, which a shell
   interprets when a user pastes the command.
 
@@ -9476,8 +9477,8 @@ Priority: **MVP** · Covers: quader-only
   every list of repositories. An empty list says that the reader can use no repository of the format. Below the list, **Without
   a repository**: one link per class the format has, to the guide of that class.
 - **`/guides/{format}/{class}`**: the page of R-UI-120 without a repository. The header names the format and the class; the
-  address shows `<project>` and `<repository>`, and the credential line says that they stand for the project and the key of the
-  reader's repository; the snippets and the explanation are the guide of the class (R-API-053, R-API-070). No token is created
+  address shows `<project>` and `<repository>`, in an XML file too, and the credential line says that they stand for the project and
+  the key of the reader's repository ([Q-UI-2182](#q-ui-2182--a-class-guides-xml-file-shows-the-placeholders-of-its-address-as-written)); the snippets and the explanation are the guide of the class (R-API-053, R-API-070). No token is created
   and there is no **More options**: there is no repository to scope a token to.
 - A format without clients, or a class the format does not have, says that there is no guide and links to `/guides`.
 
@@ -41686,6 +41687,29 @@ asked the upstream. The walk's last `unrouteAll` left the same moment before the
 **Choice:** (a). A walk that starts on a fresh load keeps its `unrouteAll`: the page holds no answers of a walk then.
 
 **Applied in the spec:** none (development tooling); amends Q-UI-2149's list of what asked the internet.
+
+### Q-UI-2182 · A class guide's XML file shows the placeholders of its address as written
+
+Status: **Decided by the development agent** on 2026-12-16 (LO-104) — selected from the options below; it stands until the owner objects.
+Built: `xmlText` and `snippetMarks` of [setup_snippets.go](../../internal/api/v1/setup_snippets.go), `xmlLine` of
+[code-syntax.ts](../../web/src/app/shared/code/code-syntax.ts); unit `TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart`,
+`TestR_NUGET_026_AClassGuidesNuGetConfigNamesTheAddressAsItReads`, Vitest `code-syntax.spec.ts` and `code-window.spec.ts`.
+
+Context: the guide of a class (R-UI-124) writes the address with `<project>` and `<repository>`, and the page says so. In an XML file
+(Maven's `settings.xml` and POM, NuGet's `nuget.config`) the template's `xml` function escaped them: the window showed
+`https://…/api/maven/&lt;project&gt;/&lt;repository&gt;/`, correct XML but hard to read, while the same files' own placeholders
+(`Include="<package>"`) stood as written. Marking `<repository>` alone would mark Maven's `<repository>` element too.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The placeholders stand as written; the API marks `<project>/<repository>` as one part (chosen) | Reads as the page's sentence and the other snippets say; matches `<package>`; a file copied without replacing them fails to parse at that line instead of asking a wrong address; Maven's elements stay unmarked | The file is no XML until the reader replaces the part, as with `<package>` |
+| (b) Escaped in the file, shown decoded in the window | The copy stays valid XML | What Copy copies differs from what the window shows (R-UI-121) |
+| (c) Another spelling in XML (`{project}`) | Valid XML, no clash with elements | Two spellings on one page; a file copied unchanged asks a wrong address and fails late |
+| (d) A CDATA section around the address | Valid XML with `<` readable | Unusual in these files; the clash of `<repository>` with the element stays |
+
+**Choice:** (a). The escape of every other character stays, and a repository's own address holds no `<`, so it is escaped whole. The
+window's XML colouring ends a tag at the first `>` outside its quoted values, so a placeholder in a value stays part of the value.
+**Applied in the spec:** R-API-030, R-UI-124, [formats/maven.md](formats/maven.md) R-MVN-020.
 
 ## What this does not cover
 

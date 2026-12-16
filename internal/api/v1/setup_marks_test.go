@@ -2,10 +2,13 @@ package v1
 
 import (
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/maven"
+	"github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/formats/oci"
 )
 
@@ -72,7 +75,8 @@ func TestR_API_030_AMarkIsNamedOnceInTheOrderItStands(t *testing.T) {
 }
 
 // TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart: Maven's `<repository>` element is part of the file, not the guide's
-// placeholder of the repository; in the guide of a class the escaped placeholder of the address is the reader's part.
+// placeholder of the repository; in the guide of a class the address stands with its placeholders as they read, `<project>` and
+// `<repository>`, marked as one part (Q-UI-2182).
 func TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart(t *testing.T) {
 	tpls := (&maven.Format{}).SetupTemplates()
 	render := func(url string) snippet {
@@ -89,8 +93,33 @@ func TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart(t *testing.T) {
 	if got := render("https://quader.example.com/api/maven/web/maven-local/").Marks; !reflect.DeepEqual(got, []snippetMark{token}) {
 		t.Errorf("a repository's settings.xml: marks %+v, want the token alone", got)
 	}
-	want := []snippetMark{token, {Text: "&lt;project&gt;", Kind: markValue}, {Text: "&lt;repository&gt;", Kind: markValue}}
-	if got := render("https://quader.example.com/api/maven/<project>/<repository>/").Marks; !reflect.DeepEqual(got, want) {
-		t.Errorf("the guide of a class: marks %+v, want %+v", got, want)
+	guide := render("https://quader.example.com/api/maven/<project>/<repository>/")
+	want := []snippetMark{token, {Text: "<project>/<repository>", Kind: markValue}}
+	if !reflect.DeepEqual(guide.Marks, want) {
+		t.Errorf("the guide of a class: marks %+v, want %+v", guide.Marks, want)
+	}
+	if !strings.Contains(guide.Content, "<url>https://quader.example.com/api/maven/<project>/<repository>/</url>") || strings.Contains(guide.Content, "&lt;") {
+		t.Errorf("the guide of a class: the address does not read <project>/<repository>:\n%s", guide.Content)
+	}
+}
+
+// TestR_NUGET_026_AClassGuidesNuGetConfigNamesTheAddressAsItReads: NuGet's nuget.config of a class guide names the service index with
+// `<project>` and `<repository>` as the page names them, not escaped, marked as one part (Q-UI-2182).
+func TestR_NUGET_026_AClassGuidesNuGetConfigNamesTheAddressAsItReads(t *testing.T) {
+	data := formats.SetupData{RegistryURL: "https://quader.example.com/api/nuget/<project>/<repository>/", RequiresAuth: true}
+	ss, err := renderSnippets(setupInput{Templates: (&nuget.Format{}).SetupTemplates(), Client: nuget.ClientDotnet, Credentials: credEnv, TokenEnvVar: "QUADER_TOKEN", Data: data})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := byID(ss)["dotnet.configure.nugetconfig"]
+	if !strings.Contains(cfg.Content, `value="https://quader.example.com/api/nuget/<project>/<repository>/v3/index.json"`) || strings.Contains(cfg.Content, "&lt;") {
+		t.Errorf("nuget.config: the address does not read <project>/<repository>:\n%s", cfg.Content)
+	}
+	if !slices.Contains(cfg.Marks, snippetMark{Text: "<project>/<repository>", Kind: markValue}) {
+		t.Errorf("nuget.config: marks %+v, want <project>/<repository>", cfg.Marks)
+	}
+	// Every other character of a value is escaped as before.
+	if got := xmlText(`https://h/a?b&c="<project>/<repository>/<x>`); got != `https://h/a?b&amp;c=&#34;<project>/<repository>/&lt;x&gt;` {
+		t.Errorf("xmlText: %s", got)
 	}
 }

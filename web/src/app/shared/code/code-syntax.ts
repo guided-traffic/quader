@@ -331,9 +331,13 @@ function yamlValue(value: string): Segment[] {
   return [seg(value, valueKind(value))];
 }
 
+/**
+ * An XML line: comments, tags and the text between them. A tag ends at the first `>` outside its quoted values, so a placeholder in a
+ * value (`Include="<package>"`, a class guide's `value=".../<project>/<repository>/..."`, Q-UI-2182) stays part of the value.
+ */
 function xmlLine(line: string): Segment[] {
   const out: Segment[] = [];
-  for (const m of line.matchAll(/<!--.*?(?:-->|$)|<[^>]*>?|[^<]+/g)) {
+  for (const m of line.matchAll(/<!--.*?(?:-->|$)|<(?:"[^"]*"?|[^>"])*>?|[^<]+/g)) {
     const part = m[0];
     if (part.startsWith('<!--')) out.push(seg(part, 'comment'));
     else if (part.startsWith('<')) out.push(...xmlTag(part));

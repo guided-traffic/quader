@@ -53,6 +53,21 @@ describe('code window (R-UI-121)', () => {
     expect(mark.classList).toContain('keep');
     expect(mark.getAttribute('title')).toBe('Replace with your own value');
   });
+
+  it('R-UI-121 R-UI-124 a class guide\'s XML file reads its address with <project> and <repository> as text, marked as one part', async () => {
+    const settings = '<repository>\n  <url>https://q/api/maven/<project>/<repository>/</url>\n</repository>\n';
+    const r = await renderScreen(CodeWindow, {
+      inputs: { content: settings, language: 'xml', fileName: 'settings.xml', marks: [{ text: '<project>/<repository>', kind: 'value' }] },
+    });
+    const pre = r.root.querySelector('pre')!;
+    expect(pre.textContent).toBe(settings);
+    expect(pre.textContent).not.toContain('&lt;');
+    expect(pre.innerHTML).toContain('&lt;project&gt;/&lt;repository&gt;');
+    expect(pre.innerHTML).not.toContain('&amp;');
+    const marks = [...r.root.querySelectorAll('.k-value')];
+    expect(marks.map((m) => m.textContent)).toEqual(['<project>/<repository>']);
+    expect(marks[0]!.getAttribute('title')).toBe('Replace with your own value');
+  });
 });
 
 describe('format accent (R-UI-121)', () => {
