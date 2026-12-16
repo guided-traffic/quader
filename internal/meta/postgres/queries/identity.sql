@@ -678,7 +678,11 @@ SELECT t.id::text AS id, t.type, t.hint, t.principal_id::text AS owner_id, p.kin
 -- newer, so a token costs one write per granularity however many replicas saw it.
 -- The time is the replica's clock, clamped to the database's now(), so a replica whose
 -- clock runs ahead cannot leave a time in the future that later uses would never beat.
--- The rows are locked in id order, so two replicas flushing together cannot deadlock.
+-- A row another transaction holds is skipped, never waited for (Q-ARCH-1329): the expiry notice, a revocation or another
+-- replica's flush holds it for a moment, and a best-effort write that waited would wait out the lock timeout behind it
+-- whenever that moment stretches. The use is dropped as a failed flush drops it; the next use records it again. Skipping
+-- also leaves two replicas that flush together nothing to deadlock on. The lock is FOR NO KEY UPDATE, the one the UPDATE
+-- takes: the flush changes no key column, so it does not conflict with a key share.
 WITH u AS (
     SELECT (e ->> 'id')::uuid AS id, least((e ->> 'at')::timestamptz, now()) AS at, NULLIF(e ->> 'addr', '')::inet AS addr
       FROM jsonb_array_elements(sqlc.arg(uses)::text::jsonb) AS e
@@ -687,8 +691,7 @@ WITH u AS (
       FROM api_token t JOIN u ON u.id = t.id
      WHERE t.last_used_at IS NULL
         OR t.last_used_at < u.at - make_interval(secs => sqlc.arg(granularity_secs)::float8)
-     ORDER BY t.id
-       FOR UPDATE OF t
+       FOR NO KEY UPDATE OF t SKIP LOCKED
 )
 UPDATE api_token t
    SET last_used_at = u.at, last_used_addr = coalesce(u.addr, t.last_used_addr)

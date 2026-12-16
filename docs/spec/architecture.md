@@ -16963,6 +16963,47 @@ and does not rebind (a list of replicas of the parent's env), one reached throug
 that reads only through the database what an earlier subtest's view started (a replica's row): that a view's cleanup ends with its
 subtest is no call.
 
+### Q-ARCH-1329 · The flush of the tokens' last uses skips a row another transaction holds
+
+Status: **Decided by the development agent on 2026-12-16**, building package LO-154 — selected from the options below; it stands until
+the owner objects.
+
+Context: the final flush of R-AUTH-031 (step 6 of R-ARCH-024) locked the tokens it wrote `FOR UPDATE` and waited for a row someone else
+held. On 2026-12-16 (CI shard a, `TestR_HF_007_AFileWithOneWrongByteIsNeverStored`) it waited out the lock timeout of 5 s and failed the
+replica's stop. The holder was the job `token-expiry-notice`: the scheduler enqueues the latest slot of a task on a new database, the
+test's token expires in a day, inside the notice period of 168 h, so the job's transaction (`IdentityMarkExpiryNotified`, then the
+audit event) holds that token's row; the replica's log names the job among the "running jobs released for shutdown" 2 ms after the stop
+began, and the flush started 26 ms later.
+
+```mermaid
+sequenceDiagram
+    participant J as token-expiry-notice job
+    participant DB as api_token row
+    participant S as shutdown
+    J->>DB: UPDATE expiry_notified_at (row held until the transaction ends)
+    S->>J: quiesce: released
+    S->>DB: step 6, flush of the last uses
+    Note over S,DB: before: waits for the row, lock timeout after 5 s, the stop fails<br/>now: skips the row, writes the rest
+```
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `FOR NO KEY UPDATE SKIP LOCKED` in the flush's statement (chosen) | A held row is left as it is; its use is dropped like a failed flush's | The write is best effort (R-AUTH-031) and never waits; no lock order needed between two replicas' flushes; the weaker lock, the one the `UPDATE` takes anyway, no longer conflicts with a key share | The use of a token whose row is held at that instant is lost until its next use |
+| (b) Keep waiting, but drop a flush error at shutdown instead of failing the stop | The stop ends without an error | No statement changes | Every stop and every 60 s loop still waits up to the lock timeout behind a short transaction |
+| (c) Put a skipped use back into the buffer | The next flush writes it | No use lost on a running replica | One statement cannot tell a skipped row from one that is not due; at shutdown there is no next flush |
+| (d) Keep the job away from the stop | The worker releases its jobs earlier | The job's transaction ends first | The holder can be any transaction on the row: a revocation, a rotation, the notice on a live system |
+
+**Choice:** (a). A flush that still fails is a database that failed, and the stop keeps reporting it: the harness keeps failing a test
+whose replica's stop returned an error. **Rationale:** a last use is a coarse fact (one write per granularity); waiting for it is the
+fault, not the transaction that holds the row for a moment.
+
+Not found: why the job's transaction still held the row 5 s after its release. Locally a job released while its transaction waited
+on the audit table, with the token's row held, let the row go at once, and 52 runs of the test caught no wait at all.
+
+**Applied:** `IdentityTouchTokensLastUsed` in [identity.sql](../../internal/meta/postgres/queries/identity.sql),
+[identity-and-authentication.md](identity-and-authentication.md) R-AUTH-031. Test: `TestR_AUTH_031_AFlushNeverWaitsForARowAnotherTransactionHolds`
+(integration, area `identity`, 0.2 s, two tokens; 5.3 s and the error of CI without the change).
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

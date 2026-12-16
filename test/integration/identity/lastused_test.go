@@ -103,3 +103,50 @@ func TestR_AUTH_031_AReplicaWithAFastClockDoesNotFreezeTheColumn(t *testing.T) {
 		t.Fatal("last_used_at is in the future: the clamp to the database clock is missing")
 	}
 }
+
+// TestR_AUTH_031_AFlushNeverWaitsForARowAnotherTransactionHolds: a transaction that holds a token's row while the replica flushes (the
+// expiry notice's update, here left open) costs the flush that token's use, not a wait: the flush returns at once without an error,
+// writes the other token's use and leaves the held row as it is (Q-ARCH-1329). Before, the flush waited out the database's lock timeout
+// of 5 s and failed the replica's stop.
+func TestR_AUTH_031_AFlushNeverWaitsForARowAnotherTransactionHolds(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("a", replicaOpts{})
+	alice := a.user("alice")
+	held, free := a.pat(alice), a.pat(alice)
+	ctx := context.Background()
+	for _, p := range []string{held.Secret, free.Secret} {
+		if _, err := a.bearer(p, "/api/v1/auth/whoami"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	other := e.st.admin(t, e.db)
+	tx, err := other.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `UPDATE quader.api_token SET expiry_notified_at = now() WHERE id = $1::uuid`, held.Record.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	start := time.Now()
+	if err := a.tokens.FlushLastUsed(ctx); err != nil {
+		t.Fatalf("the flush failed after %s: %v", time.Since(start), err)
+	}
+	if took := time.Since(start); took > time.Second {
+		t.Fatalf("the flush took %s: it waited for the held row", took)
+	}
+	used := func(id string) bool {
+		var ok bool
+		if err := e.admin.QueryRow(ctx, `SELECT last_used_at IS NOT NULL FROM api_token WHERE id = $1::uuid`, id).Scan(&ok); err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	if !used(free.Record.ID) {
+		t.Error("the free token's use was not written")
+	}
+	if used(held.Record.ID) {
+		t.Error("the held token's row was written past the other transaction's lock")
+	}
+}

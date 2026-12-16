@@ -3210,7 +3210,10 @@ NuGet API-key presentations count alike.
   never beat (Q-AUTH-180);
 - updates are best effort. A failed flush is dropped and counted in a metric, and never fails a
   request. A replica killed without a drain loses at most one interval of uses. At shutdown the
-  loop is ended and its batch in flight finished before the final flush (Q-AUTH-180).
+  loop is ended and its batch in flight finished before the final flush (Q-AUTH-180);
+- a flush never waits for a token's row that another transaction holds (the expiry notice, a
+  revocation, another replica's flush): it skips that row and drops its use, which the token's next
+  use records again ([Q-ARCH-1329](architecture.md#q-arch-1329--the-flush-of-the-tokens-last-uses-skips-a-row-another-transaction-holds)).
 
 **Use.** `lastUsedBefore` in R-AUTH-028 finds stale tokens: a token that was never used, and one
 last used before the instant. A token that was never used has `lastUsedAt: null`. The token screens
@@ -3220,8 +3223,8 @@ filter with it ("Not used for (days)").
 `internal/auth/token/lastused.go` holds the buffer, `internal/app/wire_identity.go` runs its flush
 loop and flushes it at shutdown, and the `UPDATE` is `IdentityTouchTokensLastUsed`. The priority
 label stays P1, because the requirement keeps its place in the roadmap tables. Two points of the
-build: the flush is one statement for the whole batch whose rows are locked in ID order, so two
-replicas that flush together cannot deadlock; and the address is stored without an IPv6 zone, which
+build: the flush is one statement for the whole batch, which locks its rows `FOR NO KEY UPDATE SKIP
+LOCKED`, so two replicas that flush together never wait for each other; and the address is stored without an IPv6 zone, which
 PostgreSQL does not take in `inet`. A replica that has no client address for a presentation (a
 command, a test) records the time and leaves the address as it was.
 

@@ -14737,10 +14737,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-359 questions on [spec/architecture.md](spec/architecture.md).
+360 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 359 questions</summary>
+<summary>Q-ARCH: 360 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15103,6 +15103,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1314](spec/architecture.md#q-arch-1314--a-lock-whose-subject-is-a-name-is-keyed-by-the-id-of-the-names-row) | A lock whose subject is a name is keyed by the id of the name's row | Decided by the development agent on 2026-12-16 | (a) A category per subject; a subject that is a repository (the coordinates) is keyed by the repository's id, one that is a name within a repository by the id of the name's row of an identity table `lock_names`, which the first lock of the name inserts in its transaction | — |
 | [Q-ARCH-1321](spec/architecture.md#q-arch-1321--a-test-of-a-cluster-limiter-runs-on-valkey-and-the-harness-fails-one-that-proved-the-fallback) | A test of a cluster limiter runs on Valkey, and the harness fails one that proved the fallback | Decided by the development agent on 2026-12-16 | (a) The harness checks: a replica of a stack without Valkey reads its metrics when it stops and fails its test if it refused a request on its share, unless `StackOptions.LimiterFallback` says the test is about the fallback; a test on Valkey whose refusal a share makes too asserts the mode with `Stack.ExpectClusterLimiter` (`ExpectClusterLimits` for the download limits) | — |
 | [Q-ARCH-1327](spec/architecture.md#q-arch-1327--a-subtest-takes-its-own-view-of-every-helper-that-keeps-a-test-and-a-check-names-a-call-on-the-parents) | A subtest takes its own view of every helper that keeps a test, and a check names a call on the parent's | Decided by the development agent on 2026-12-16 | (a) Every helper type that keeps a test has a view per test, and a subtest takes it first (`st := st.For(t)`, `e := e.at(t)`); a source check names a call of a parent-bound helper inside a subtest | — |
+| [Q-ARCH-1329](spec/architecture.md#q-arch-1329--the-flush-of-the-tokens-last-uses-skips-a-row-another-transaction-holds) | The flush of the tokens' last uses skips a row another transaction holds | Decided by the development agent on 2026-12-16 | (a) `FOR NO KEY UPDATE SKIP LOCKED` in the flush's statement | — |
 
 </details>
 
