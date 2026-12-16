@@ -63,7 +63,9 @@ func (s *Stack) Bind(role string, p Person) {
 
 // Token mints a token of the principal's kind (a PAT for a user, a SAT for a
 // service account) with a scope and returns its value, the way token.Service
-// stores one. A PAT expires in a day; a SAT does not expire.
+// stores one. A PAT expires in 30 days, beyond the expiry notice's period (auth.tokens.expiry_notice, 168 h): the task
+// token-expiry-notice, which a new stack's first scheduler tick enqueues, finds no token to announce and holds no token's row
+// while a test runs or its replica stops. A SAT does not expire.
 func (s *Stack) Token(p Person, sc scope.Scope) string {
 	s.tb.Helper()
 	typ := token.TypePAT
@@ -75,7 +77,7 @@ func (s *Stack) Token(p Person, sc scope.Scope) string {
 		s.tb.Fatal(err)
 	}
 	h := token.Hash(raw)
-	expires := "now() + interval '1 day'"
+	expires := "now() + interval '30 days'"
 	technical := "NULL"
 	if typ == token.TypeSAT {
 		expires = "NULL"

@@ -16997,8 +16997,9 @@ sequenceDiagram
 whose replica's stop returned an error. **Rationale:** a last use is a coarse fact (one write per granularity); waiting for it is the
 fault, not the transaction that holds the row for a moment.
 
-Not found: why the job's transaction still held the row 5 s after its release. Locally a job released while its transaction waited
-on the audit table, with the token's row held, let the row go at once, and 52 runs of the test caught no wait at all.
+Why the released job's transaction still held the row 5 s later: its statement was cut, and the socket stayed open through the
+driver's cancel request ([Q-HA-582](ha-and-helm.md#q-ha-582--a-cut-transactions-socket-closes-before-its-caller-returns-so-the-server-ends-it-without-the-cancel-request),
+fixed there). The harness's PATs expire after 30 days since, beyond the notice period, so the task finds none of them.
 
 **Applied:** `IdentityTouchTokensLastUsed` in [identity.sql](../../internal/meta/postgres/queries/identity.sql),
 [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-031. Test: `TestR_AUTH_031_AFlushNeverWaitsForARowAnotherTransactionHolds`
