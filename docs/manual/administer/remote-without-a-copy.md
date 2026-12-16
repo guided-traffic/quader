@@ -29,7 +29,7 @@ its period. Every format with remote repositories can do this.
 | A download in the audit log | Yes | Yes |
 | While the upstream is down | The stored copy is served | Only what was stored before the box was cleared |
 | A range request | The part asked for | The whole body, `200` |
-| Mirror passes, downloads ahead, examination, syncs | Run | Download nothing; their settings stay and act again once the box is checked |
+| Downloads ahead, examination, syncs | Run | Download nothing; their settings stay and act again once the box is checked |
 
 ## What holds the box
 
@@ -50,7 +50,7 @@ The box's help names it:
 
 | Format | Without a copy |
 |---|---|
-| Container images | Images are not scanned for vulnerabilities, and their signatures are not fetched from the upstream |
+| Container images | Images are not scanned for vulnerabilities either, and their signatures are not fetched from the upstream |
 | Hugging Face | Files are served over HTTP, not through Xet; `huggingface_hub` cannot download a file above 50 GB that way |
 | NuGet | A package's embedded icon, license and README answer `404` |
 | Generic | A `<file>.sha256` the server lacks answers `404` ([Files](../formats/files-remote-and-virtual.md#without-a-copy)) |
