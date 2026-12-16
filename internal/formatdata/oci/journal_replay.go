@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages"
 )
 
 // The replay of oci.manifest.deleted entries after a restore (R-OCI-033, Q-OCI-30). The restore returned the repository to the
@@ -118,7 +119,7 @@ func replayManifestDeleted(ctx context.Context, tx meta.Tx, env journal.Env, o j
 		return res, nil
 	}
 	// The package row is locked first, as every writer of the name does, and its revision rises with the mark.
-	if _, err := qs.InsertPackage(ctx, q.InsertPackageParams{RepoID: e.Repository, Name: e.Name, DisplayName: e.Name}); err != nil {
+	if _, err := packages.Insert(ctx, qs, e.Repository, e.Name, e.Name); err != nil {
 		return res, err
 	}
 	pkgs, err := qs.LockPackage(ctx, q.LockPackageParams{RepoID: e.Repository, Name: e.Name})

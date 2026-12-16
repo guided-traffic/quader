@@ -12,7 +12,8 @@
 -- name: InsertPackage :execrows
 -- A package that exists is left as it is; the caller locks it next. The count says
 -- whether this statement created it. name_fold, display_fold and search_words are the
--- folds and the words of the names (textfold, Q-HA-511), which the search reads.
+-- folds and the words of the names (textfold, Q-HA-511), which the search reads: only
+-- packages.Insert calls it, which folds them (Q-HA-571).
 INSERT INTO packages (repo_id, name, display_name, name_fold, display_fold, search_words)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(display_name)::text,
         sqlc.arg(name_fold)::text, sqlc.arg(display_fold)::text, sqlc.arg(search_words)::text)
@@ -88,7 +89,9 @@ RETURNING id;
 -- name: PackageFoldsPending :many
 -- The packages whose folds are not written yet (rows a step added the columns to or cleared, or a fixture inserted by SQL), at most max_rows
 -- in id order: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go and writes them with SetPackageFolds.
-SELECT id, name, display_name FROM packages WHERE name_fold IS NULL ORDER BY id LIMIT sqlc.arg(max_rows)::int;
+-- An empty fold of a name that is not empty is a fold that was not written (the fold of a name is never empty): a writer before
+-- Q-HA-571 stored it so, and the fill folds it as well.
+SELECT id, name, display_name FROM packages WHERE name_fold IS NULL OR (name_fold = '' AND name <> '') ORDER BY id LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SetPackageFolds :exec
 -- The folds and the words of the packages by id, the arrays side by side.

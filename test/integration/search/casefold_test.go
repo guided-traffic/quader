@@ -18,8 +18,9 @@ import (
 
 // TestR_HA_013_ASearchFindsALetterOutsideASCIIInEitherCase: the database orders and classifies text like C (Q-HA-510), so it folds
 // ASCII letters only; Quader folds (Q-HA-511). On the worked rows (fixture): a package whose name holds an Ö, stored by SQL without
-// its folds as before migration 00172 and folded by the fill of `quader migrate`, and a person whose display name holds one, are
-// suggested for "ölmann" and for "ÖLMANN"; the package ranks first because statement A finds its name's prefix.
+// its folds as before migration 00172 and folded by the fill of `quader migrate` (as is a row stored with empty folds, Q-HA-571), and
+// a person whose display name holds one, are suggested for "ölmann" and for "ÖLMANN"; the package ranks first because statement A
+// finds its name's prefix.
 func TestR_HA_013_ASearchFindsALetterOutsideASCIIInEitherCase(t *testing.T) {
 	f := newFixture(t)
 	id := f.st.Number(`INSERT INTO packages (repo_id, name, display_name)
@@ -27,9 +28,16 @@ func TestR_HA_013_ASearchFindsALetterOutsideASCIIInEitherCase(t *testing.T) {
 		 WHERE p.key = 'web' AND r.key = 'npm-public' RETURNING id`)
 	vkey, pre := f.st.VersionKey("npm", "1.0.0")
 	f.st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease) VALUES ($1, '1.0.0', '1.0.0', $2, $3)`, id, vkey, pre)
+	// A row a writer before Q-HA-571 stored with empty folds (a journal replay's) is a row without its folds: the fill folds it too.
+	empty := f.st.Number(`INSERT INTO packages (repo_id, name, display_name, name_fold, display_fold, search_words)
+		SELECT r.id, 'Replayed.Image', 'Replayed.Image', '', '', '' FROM repositories r JOIN project p ON p.id = r.project_id
+		 WHERE p.key = 'web' AND r.key = 'npm-public' RETURNING id`)
 	f.st.FoldText()
 	if got := f.st.Text(`SELECT name_fold || '|' || display_fold || '|' || search_words FROM packages WHERE id = $1`, id); got != "ölmann.werkzeuge|ölmann.werkzeuge|ölmann werkzeuge" {
 		t.Fatalf("the fill wrote %q", got)
+	}
+	if got := f.st.Text(`SELECT name_fold || '|' || display_fold || '|' || search_words FROM packages WHERE id = $1`, empty); got != "replayed.image|replayed.image|replayed image" {
+		t.Fatalf("the fill wrote %q over the empty folds", got)
 	}
 	hans := f.st.User("hans")
 	f.st.Exec(`UPDATE app_user SET display_name = 'Hans Ölmann' WHERE principal_id = $1::uuid`, hans.ID)

@@ -1258,7 +1258,7 @@ the expression, whose dictionary lowered ASCII letters only, with the stored col
 
 | Table | Added | Written by | Read by |
 |---|---|---|---|
-| `packages` | `name_fold`, `display_fold`, `search_words`; `name_words` rebuilt of `search_words`; `packages_name_fold` | `packages.Folds` in the writer | the suggestions' statements A and B, the package list's `q` and `name_prefix` |
+| `packages` | `name_fold`, `display_fold`, `search_words`; `name_words` rebuilt of `search_words`; `packages_name_fold` | `packages.Insert`, the one caller of `InsertPackage` (`CheckPackageInserts`, Q-HA-571) | the suggestions' statements A and B, the package list's `q` and `name_prefix` |
 | `ansible_collection_versions` | `search` (weighted vector), `ansible_collection_versions_search` on it | `CollectionSearch` in the upsert and the reindex | `AnsibleViewFind` |
 | `ansible_roles` | `search` | `RoleSearch` in `AnsibleRolesPut` | `AnsibleRoleViewFind` |
 | `nuget_version` | `search_fields` (the folded words of title, tags, authors, description and summary) | `foldSearch` in `InsertVersion`, which also folds the parts of `search_doc` (the ID's words of the ID as published, `id.Tokens`) | the field terms of the NuGet search |

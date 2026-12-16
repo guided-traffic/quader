@@ -152,13 +152,7 @@ func (w *Writer) touch(ctx context.Context, pkg int64) error {
 // revision 1, which counts as this transaction's raise; one that exists is not
 // raised by being locked.
 func (w *Writer) EnsureLocked(ctx context.Context, repoID int64, name, displayName string) (Ref, bool, error) {
-	if displayName == "" {
-		displayName = name
-	}
-	nameFold, displayFold, words := Folds(name, displayName)
-	n, err := w.qs.InsertPackage(ctx, q.InsertPackageParams{
-		RepoID: repoID, Name: name, DisplayName: displayName, NameFold: nameFold, DisplayFold: displayFold, SearchWords: words,
-	})
+	created, err := Insert(ctx, w.qs, repoID, name, displayName)
 	if err != nil {
 		return Ref{}, false, err
 	}
@@ -170,7 +164,6 @@ func (w *Writer) EnsureLocked(ctx context.Context, repoID int64, name, displayNa
 		return Ref{}, false, errs.E(errs.Internal, errs.CodeInternal, "packages: the package row vanished under its lock")
 	}
 	r := rows[0]
-	created := n == 1
 	ref := Ref{ID: r.ID, RepoID: r.RepoID, Name: r.Name, RevSeq: r.RevSeq}
 	w.known(ref)
 	if created {

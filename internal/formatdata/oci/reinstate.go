@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages"
 )
 
 // ReinstateInput names the manifest `quader admin oci reinstate` puts back (R-OCI-033).
@@ -54,7 +55,7 @@ func (s *Store) Reinstate(ctx context.Context, in ReinstateInput) (Reinstated, e
 		if repo.Format != "oci" || repo.Class != "local" {
 			return errs.E(errs.Invalid, errs.CodeInvalid, in.Project+"/"+in.Repository+" is not a local OCI repository.")
 		}
-		if _, err := qs.InsertPackage(ctx, q.InsertPackageParams{RepoID: repo.ID, Name: in.Name, DisplayName: in.Name}); err != nil {
+		if _, err := packages.Insert(ctx, qs, repo.ID, in.Name, in.Name); err != nil {
 			return err
 		}
 		pkgs, err := qs.LockPackage(ctx, q.LockPackageParams{RepoID: repo.ID, Name: in.Name})

@@ -145,6 +145,24 @@ func TestR_OCI_033_ReplayWithholdsADeletedManifestAndDeletesNothing(t *testing.T
 	})
 }
 
+// TestR_HA_013_APackageRowAReplayMakesCarriesItsFolds: a replay that finds no package row for the image name makes it, as a writer
+// does, with the folds the search reads (Q-HA-511, Q-HA-571); the replays and reinstates of OCI, Ollama and Debian stored them empty
+// before, and the search never found such a package.
+func TestR_HA_013_APackageRowAReplayMakesCarriesItsFolds(t *testing.T) {
+	e := newEnv(t)
+	im := e.manifestOf(repoLocal, "team/app", `{"image":"restored"}`, manifest, nil, "")
+	repo := e.repoID(repoLocal)
+	e.st.Exec(`DELETE FROM packages WHERE repo_id = $1 AND name = 'team/app'`, repo)
+	if res := e.replay(e.deletedEntry(repoLocal, im)); res.Outcome != journal.Applied {
+		t.Fatalf("outcome %q: %s", res.Outcome, res.Detail)
+	}
+	got := e.st.Text(`SELECT COALESCE(name_fold, 'NULL') || '|' || COALESCE(display_fold, 'NULL') || '|' || COALESCE(search_words, 'NULL')
+		FROM packages WHERE repo_id = $1 AND name = 'team/app'`, repo)
+	if got != "team/app|team/app|team app" {
+		t.Fatalf("folds %q, want team/app|team/app|team app", got)
+	}
+}
+
 // TestR_OCI_033_ReinstateLiftsTheMarkOnlyForTheSameBytes: the administrator's command removes the mark while the manifest row and its
 // item are stored with the digest, raises the revision and writes oci.reinstate; it refuses a manifest without a mark and one whose
 // bytes an administrator deleted to confirm the withdrawal (the mark stays) (R-OCI-033).

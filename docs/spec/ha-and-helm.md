@@ -14240,6 +14240,31 @@ R-OPS-008. Code: `areaState.set` ([changelog.go](../../internal/cluster/changelo
 (unit). `awaitChangesApplied` ([vuln_env_test.go](../../test/e2e/vuln_env_test.go)) reads the epochs of `repo_config` and `claims` from
 `cluster_epoch` and waits until every replica's gauge reaches them; it was not run on a cluster before it landed.
 
+### Q-HA-571 · A package row is written by one call that folds its names, and an empty fold is a fold not written
+
+Status: **Decided by the development agent** on 2026-12-16, building package LO-56 — selected from the options below; it stands until the
+owner objects.
+
+Context: every writer is to store the folds with its row (Q-HA-511), but four writers called the statement that inserts a package row
+with empty folds: the journal replays of OCI, Ollama and Debian and the OCI reinstate command. A row they made held `''`, which the
+search never matches and the fill of `quader migrate`, which looked for `NULL`, never folded.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `packages.Insert` folds and inserts; an architecture rule lets only `internal/packages` name the statement `InsertPackage` (chosen) | One call for every writer | A writer cannot forget the folds: the rule fails the unit run | The rule reads syntax, so the name `InsertPackage` is reserved for the one statement |
+| (b) The four callers pass the folds | Four edits | Smallest | The next writer can forget them again |
+| (c) The statement turns an empty fold into `NULL` | One line of SQL | Nothing is stored empty | The search misses the row until the next `quader migrate` |
+
+**Choice:** (a). **Rows stored before:** the fill also folds a row whose `name_fold` is empty while its name is not. The fold of a name
+is never empty (each code point folds to one), so only a row a writer left unfolded matches, the fill cannot repeat a row forever, and
+the plain index on `name_fold` serves both conditions; an upgrade's `quader migrate` heals what the four writers stored. **Applied in
+the spec:** Q-HA-511 (rows without their fold). Code: `Insert` and `FillFolds` of [folds.go](../../internal/packages/folds.go),
+`PackageFoldsPending` of [packages.sql](../../internal/meta/postgres/queries/packages.sql), `CheckPackageInserts` of
+[packageinsert.go](../../internal/archtest/packageinsert.go). Tests: `TestR_HA_013_APackageRowIsWrittenWithItsFolds` (unit, about
+0.1 s), `TestR_HA_013_APackageRowAReplayMakesCarriesItsFolds` ([replay_test.go](../../test/integration/ocilocal/replay_test.go),
+integration, `ocilocal`, about 2 s) and the row with empty folds of `TestR_HA_013_ASearchFindsALetterOutsideASCIIInEitherCase`
+([casefold_test.go](../../test/integration/search/casefold_test.go), integration, `search`).
+
 ## What this does not cover
 
 
@@ -14636,7 +14661,8 @@ umlaut the composed one. Cost: `strasse` does not find `Straße`, and `istanbul`
 | A search the browser answers itself (a Bastion's documentation search inside a version, R-BAS-125) | `textFold` of [text-fold.ts](../../web/src/app/shared/text-fold.ts): NFC, then per code point the lower case of its upper case where each is one code point, with the two code points that rule misses (`ı`, `ﬆ`) named; the cases of [fold.cases.json](../../internal/textfold/fold.cases.json) hold it and `Fold` to the same answers. A character newer than the Unicode version of the browser or of Go folds on one side only (measured over every code point on 2026-12-01: Node 26.13 with Unicode 18 against Go 1.27.4 with Unicode 17, 20 code points of Unicode 18) |
 | A protocol's own rule | Stands: NuGet IDs are folded in ASCII only (`id.Lower`, R-NUGET-003), the `package` filter of the vulnerability lists too; npm, OCI and Debian names are lower case by rule |
 
-- **Rows without their fold.** Every writer stores the fold with its row. `quader migrate` folds every row without it after its steps
+- **Rows without their fold.** Every writer stores the fold with its row; a package row only through `packages.Insert`
+  ([Q-HA-571](#q-ha-571--a-package-row-is-written-by-one-call-that-folds-its-names-and-an-empty-fold-is-a-fold-not-written)). `quader migrate` folds every row without it after its steps
   (`MigrateOptions.Folds`, [text_folds.go](../../internal/app/text_folds.go)), in batches of 500, on every run. **Kept on 2026-12-10**
   ([Q-ARCH-341](architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
   no entry of the fill exists for rows an earlier release stored alone. The database cannot fold (R-HA-013), so the fill of a column is

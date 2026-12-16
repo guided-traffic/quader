@@ -44,27 +44,32 @@ func CheckDataKeyCallers(root string) ([]Violation, error) {
 	return out, nil
 }
 
-// dataKeyNames lists where a file names the method: "selector at line n" or "string at line n". A file that does not parse is named
-// as such, since what it holds cannot be shown to be clean.
+// dataKeyNames lists where a file names the method: "selector at line n" or "string at line n".
 func dataKeyNames(rel string, content []byte) []string {
-	if !strings.Contains(string(content), dataKeyMethod) {
+	return selectorNames(rel, content, dataKeyMethod)
+}
+
+// selectorNames lists where a file names a reserved method: "selector at line n" or "string at line n". A file that does not parse is
+// named as such, since what it holds cannot be shown to be clean.
+func selectorNames(rel string, content []byte, method string) []string {
+	if !strings.Contains(string(content), method) {
 		return nil
 	}
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, rel, content, parser.SkipObjectResolution)
 	if err != nil {
-		return []string{dataKeyMethod + " in a file that does not parse"}
+		return []string{method + " in a file that does not parse"}
 	}
 	var out []string
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.SelectorExpr:
-			if x.Sel.Name == dataKeyMethod {
-				out = append(out, dataKeyMethod+" selector at line "+strconv.Itoa(fset.Position(x.Sel.Pos()).Line))
+			if x.Sel.Name == method {
+				out = append(out, method+" selector at line "+strconv.Itoa(fset.Position(x.Sel.Pos()).Line))
 			}
 		case *ast.BasicLit:
-			if x.Kind == token.STRING && strings.Contains(x.Value, dataKeyMethod) {
-				out = append(out, dataKeyMethod+" string at line "+strconv.Itoa(fset.Position(x.Pos()).Line))
+			if x.Kind == token.STRING && strings.Contains(x.Value, method) {
+				out = append(out, method+" string at line "+strconv.Itoa(fset.Position(x.Pos()).Line))
 			}
 		}
 		return true

@@ -23,8 +23,23 @@ func Folds(name, displayName string) (nameFold, displayFold, words string) {
 	return nameFold, displayFold, words
 }
 
-// FillFolds writes the folds of at most limit packages that hold none (rows a step added the columns to or cleared, or a fixture
-// inserted by SQL) and returns how many it wrote: the migration Job calls it until it returns 0 (Q-HA-511).
+// Insert inserts the package row of (repository, name) when it is missing, with the folds of its names, and reports whether it
+// created it; a row that exists is left as it is, and the caller locks it next. A display name that is empty is the name. It is the
+// one call of the statement that writes a package row, so no writer can leave a row the search does not find (Q-HA-571; the archtest
+// rule R-HA-013 holds every other caller out).
+func Insert(ctx context.Context, qs *q.Queries, repoID int64, name, displayName string) (bool, error) {
+	if displayName == "" {
+		displayName = name
+	}
+	nameFold, displayFold, words := Folds(name, displayName)
+	n, err := qs.InsertPackage(ctx, q.InsertPackageParams{
+		RepoID: repoID, Name: name, DisplayName: displayName, NameFold: nameFold, DisplayFold: displayFold, SearchWords: words,
+	})
+	return n == 1, err
+}
+
+// FillFolds writes the folds of at most limit packages that hold none (rows a step added the columns to or cleared, a fixture
+// inserted by SQL, or a row a writer before Q-HA-571 stored with an empty fold) and returns how many it wrote: the migration Job calls it until it returns 0 (Q-HA-511).
 func FillFolds(ctx context.Context, tx meta.Tx, limit int) (int, error) {
 	ptx, ok := postgres.Unwrap(tx)
 	if !ok {

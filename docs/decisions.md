@@ -16542,10 +16542,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-297 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+298 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 297 questions</summary>
+<summary>Q-HA: 298 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16846,6 +16846,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-567](spec/ha-and-helm.md#q-ha-567--the-nightlys-edge-leg-sends-a-ping-and-a-small-file-through-the-charts-gateway) | The nightly's edge leg sends a ping and a small file through the chart's Gateway | Decided by the development agent on 2026-12-16 | (a) The profile `edge` also creates the chart's Gateway; a ping and a file of 1 KiB go through it, both ways | — |
 | [Q-HA-569](spec/ha-and-helm.md#q-ha-569--every-valkey-call-ends-at-command_timeout-whatever-the-client-library-does) | Every Valkey call ends at command_timeout, whatever the client library does | Decided by the development agent on 2026-12-16, building package LO-144 | (a) `exec` runs the command in a goroutine and returns the context's error at `command_timeout` | [ADR-679](#adr-679--every-valkey-call-ends-at-its-timeout-in-quaders-code-not-in-the-client-librarys) |
 | [Q-HA-570](spec/ha-and-helm.md#q-ha-570--a-replica-reports-the-applied-epoch-of-every-change-area) | A replica reports the applied epoch of every change area | Decided by the development agent on 2026-12-16, building package LO-96 | (a) A gauge `quader_cluster_applied_epoch{area}`, set where the poll records the epoch it applied | — |
+| [Q-HA-571](spec/ha-and-helm.md#q-ha-571--a-package-row-is-written-by-one-call-that-folds-its-names-and-an-empty-fold-is-a-fold-not-written) | A package row is written by one call that folds its names, and an empty fold is a fold not written | Decided by the development agent on 2026-12-16, building package LO-56 | (a) `packages.Insert` folds and inserts; an architecture rule lets only `internal/packages` name the statement `InsertPackage` | — |
 
 </details>
 

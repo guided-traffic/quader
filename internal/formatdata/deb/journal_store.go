@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages"
 )
 
 // journalStore is the group of the data port that writes the journaled events of files and applies their replay (R-DEB-032, Q-DEB-22,
@@ -189,7 +190,7 @@ func bumpFile(ctx context.Context, qs *q.Queries, repoID int64, b q.DebBinaryByP
 	if err := raise(ctx, qs, repoID, suitesOf(toCoords(cs))); err != nil {
 		return err
 	}
-	if _, err := qs.InsertPackage(ctx, q.InsertPackageParams{RepoID: repoID, Name: b.Package, DisplayName: b.Package}); err != nil {
+	if _, err := packages.Insert(ctx, qs, repoID, b.Package, b.Package); err != nil {
 		return err
 	}
 	pkgs, err := qs.LockPackage(ctx, q.LockPackageParams{RepoID: repoID, Name: b.Package})

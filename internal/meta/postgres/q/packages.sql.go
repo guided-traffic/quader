@@ -233,7 +233,8 @@ type InsertPackageParams struct {
 // of writes (R-ARCH-009).
 // A package that exists is left as it is; the caller locks it next. The count says
 // whether this statement created it. name_fold, display_fold and search_words are the
-// folds and the words of the names (textfold, Q-HA-511), which the search reads.
+// folds and the words of the names (textfold, Q-HA-511), which the search reads: only
+// packages.Insert calls it, which folds them (Q-HA-571).
 func (q *Queries) InsertPackage(ctx context.Context, arg InsertPackageParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertPackage,
 		arg.RepoID,
@@ -542,7 +543,7 @@ func (q *Queries) LockPackage(ctx context.Context, arg LockPackageParams) ([]Loc
 }
 
 const packageFoldsPending = `-- name: PackageFoldsPending :many
-SELECT id, name, display_name FROM packages WHERE name_fold IS NULL ORDER BY id LIMIT $1::int
+SELECT id, name, display_name FROM packages WHERE name_fold IS NULL OR (name_fold = '' AND name <> '') ORDER BY id LIMIT $1::int
 `
 
 type PackageFoldsPendingRow struct {
@@ -553,6 +554,8 @@ type PackageFoldsPendingRow struct {
 
 // The packages whose folds are not written yet (rows a step added the columns to or cleared, or a fixture inserted by SQL), at most max_rows
 // in id order: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go and writes them with SetPackageFolds.
+// An empty fold of a name that is not empty is a fold that was not written (the fold of a name is never empty): a writer before
+// Q-HA-571 stored it so, and the fill folds it as well.
 func (q *Queries) PackageFoldsPending(ctx context.Context, maxRows int32) ([]PackageFoldsPendingRow, error) {
 	rows, err := q.db.Query(ctx, packageFoldsPending, maxRows)
 	if err != nil {

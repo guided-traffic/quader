@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages"
 )
 
 // The replay of ollama.manifest.deleted entries after a restore (R-OLL-020, R-OCI-033 with the format's names). The restore returned the
@@ -140,7 +141,7 @@ func replayManifestDeleted(ctx context.Context, tx meta.Tx, env journal.Env, o j
 
 // lockPackage takes the package row of the name, made when the name has none, and returns its id; 0 when it could not be locked.
 func lockPackage(ctx context.Context, qs *q.Queries, repoID int64, name string) (int64, error) {
-	if _, err := qs.InsertPackage(ctx, q.InsertPackageParams{RepoID: repoID, Name: name, DisplayName: name}); err != nil {
+	if _, err := packages.Insert(ctx, qs, repoID, name, name); err != nil {
 		return 0, err
 	}
 	pkgs, err := qs.LockPackage(ctx, q.LockPackageParams{RepoID: repoID, Name: name})
