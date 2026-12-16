@@ -49,9 +49,8 @@ import { Busy } from '../../shared/ui/busy';
 import { ValueText, ValueTextView, valueText } from '../../shared/value-list';
 import { Help } from '../../shared/ui/help';
 import { Unavailable } from '../../shared/ui/unavailable';
-import { AgentForms, AgentMark, AgentMarks } from '../../shared/agent-fill';
-import { FillField, text } from '../../shared/agent-fill-map';
-import { fillFields, guarded } from '../../shared/agent-fill-fields';
+import { AgentForms, AgentMark } from '../../shared/agent-fill';
+import { agentFill, text, unless } from '../../shared/agent-fill-map';
 
 /** Debounce of the live validation (R-UI-027). */
 export const PREVIEW_DEBOUNCE_MS = 500;
@@ -291,6 +290,7 @@ export class PolicyEditor {
   }
 
   private async init(name: string | undefined): Promise<void> {
+    this.formKnown.set(false);
     this.loaded.set(null);
     this.idempotencyKey = newIdempotencyKey();
     if (name === undefined) {
@@ -307,6 +307,7 @@ export class PolicyEditor {
     }
     // The failure stays until the answer, so the notice stays in place while it reads again (R-UI-216).
     this.loadError.set(null);
+    this.formKnown.set(true);
     this.hook();
     // A draft kept across re-authentication (R-UI-042).
     const draft = this.drafts.take<PolicyForm>();
@@ -316,60 +317,52 @@ export class PolicyEditor {
     }
   }
 
-  /** The fields the assistant set (R-AGENT-014). */
-  protected readonly marks = new AgentMarks();
+  /** Whether the page knows whether it creates and whose policy it is: the policy is read, or the form is new. */
+  private readonly formKnown = signal(false);
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014), once the page knows whether it creates and whose policy it is: the policy as the
+   * API's input names it (a full writer's; a delegated manager changes entries one by one, within what it holds). Nothing is saved:
+   * the person reviews and saves.
+   */
+  protected readonly marks = agentFill(
+    () => {
+      if (!this.formKnown()) return null;
+      const project = this.policyProject() !== null;
+      if (this.isNew()) return project ? 'createProjectPermissionPolicy' : 'createPermissionPolicy';
+      return project ? 'replaceProjectPermissionPolicy' : 'replacePermissionPolicy';
+    },
+    {
+      name: unless(() => (this.isNew() ? null : 'The name of a stored policy is fixed.'), text(this.policyName)),
+      description: text(this.description, { max: 1024 }),
+      resources: { read: () => this.body().resources, write: (v) => this.fillResources(v) },
+      entries: { read: () => this.body().entries, write: (v) => this.fillEntries(v) },
+    },
+    {
+      values: () => this.inputOf(this.form(), this.isNew()),
+      closed: () =>
+        this.canWrite()
+          ? null
+          : 'The user may not change this policy as a whole: that needs policies:write or the Owner role of its project; the assistant fills none of it.',
+      missing: (member) => {
+        if (member === 'project') return 'The policy belongs to the project of its page.';
+        if (member === 'resourceType') return 'A policy is on repositories; there is no other resource type.';
+        return `The policy has no field for ${member}: the server sets it.`;
+      },
+    },
+  );
   private readonly forms = inject(AgentForms);
   private readonly destroyed = inject(DestroyRef);
   private hooked = false;
 
-  /**
-   * The assistant's hooks (R-AGENT-011), once the page knows whether it creates and whose policy it is: the fill of the policy as the
-   * API's input names it (a full writer's; a delegated manager changes entries one by one, within what it holds), and the opener of
-   * the delete's confirmation. Nothing is saved: the person reviews and saves.
-   */
+  /** The opener of the delete's confirmation (R-AGENT-011), once the page knows whose stored policy it shows. */
   private hook(): void {
-    if (this.hooked) return;
+    if (this.hooked || this.isNew()) return;
     this.hooked = true;
-    const project = this.policyProject();
-    const readOnly = (): string | null =>
-      this.canWrite() ? null : 'no value from the assistant while the user may not change this policy as a whole: they need policies:write or the Owner role of its project';
-    const fields: Record<string, FillField> = {
-      ...(this.isNew() ? { name: guarded(text(this.policyName), readOnly) } : {}),
-      description: guarded(text(this.description, { max: 1024 }), readOnly),
-      resources: guarded({ read: () => this.body().resources, write: (v) => this.fillResources(v) }, readOnly),
-      entries: guarded({ read: () => this.body().entries, write: (v) => this.fillEntries(v) }, readOnly),
-    };
-    this.forms.register(
-      {
-        form: this.isNew()
-          ? project
-            ? 'createProjectPermissionPolicy'
-            : 'createPermissionPolicy'
-          : project
-            ? 'replaceProjectPermissionPolicy'
-            : 'replacePermissionPolicy',
-        values: () => this.inputOf(this.form(), this.isNew()),
-        fill: (given) =>
-          fillFields(given, {
-            fields,
-            marks: this.marks,
-            missing: (member) => {
-              if (member === 'name') return 'The name of a stored policy is fixed.';
-              if (member === 'project') return 'The policy belongs to the project of its page.';
-              if (member === 'resourceType') return 'A policy is on repositories; there is no other resource type.';
-              return `The policy has no field for ${member}: the server sets it.`;
-            },
-          }),
-      },
+    this.forms.registerOpener(
+      this.policyProject() ? 'deleteProjectPermissionPolicy' : 'deletePermissionPolicy',
+      () => (this.canWrite() ? void this.remove() : 'Deleting the policy needs policies:write or the Owner role of its project.'),
       this.destroyed,
     );
-    if (!this.isNew()) {
-      this.forms.registerOpener(
-        project ? 'deleteProjectPermissionPolicy' : 'deletePermissionPolicy',
-        () => (this.canWrite() ? void this.remove() : 'Deleting the policy needs policies:write or the Owner role of its project.'),
-        this.destroyed,
-      );
-    }
   }
 
   /** The resources of a fill: repository selectors, and package and path patterns, each a list; a pattern opens the limits. */

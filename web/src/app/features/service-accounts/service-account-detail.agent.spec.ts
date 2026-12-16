@@ -36,7 +36,7 @@ describe("The page of a service account takes the assistant's fill (R-AGENT-011,
     expect(outcome.set).toEqual([]);
     expect(outcome.refused.map((x) => x.reason)).toEqual([
       expect.stringContaining('changing it needs identities:write'),
-      'Only an account of a repository has rights of its own.',
+      expect.stringContaining('changing it needs identities:write'),
     ]);
   });
 });

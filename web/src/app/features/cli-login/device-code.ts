@@ -9,8 +9,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { PageHeader } from '../../shared/ui/page-header';
 import { AgentMark } from '../../shared/agent-fill';
-import { agentFill, text } from '../../shared/agent-fill-map';
-import { guarded } from '../../shared/agent-fill-fields';
+import { agentFill, guarded, text } from '../../shared/agent-fill-map';
 
 /** Why the local administrator's page takes no code (Q-UI-1794), as the refusal of a fill reads it. */
 const BREAK_GLASS_FILL = 'no value from the local administrator, who holds no tokens and so approves no command-line login: the user signs in with their own account';

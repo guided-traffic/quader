@@ -21,9 +21,8 @@ import { profileOf } from './ci-profiles';
 import { ciHostLabel, ciKindLabel, ciParamLabel, ciRecipeLabel } from './ci-system-names';
 import { Busy } from '../../shared/ui/busy';
 import { Help } from '../../shared/ui/help';
-import { AgentForms, AgentMark, AgentMarks } from '../../shared/agent-fill';
-import { FillField, flag, text, whole } from '../../shared/agent-fill-map';
-import { fillFields, lineList } from '../../shared/agent-fill-fields';
+import { AgentMark } from '../../shared/agent-fill';
+import { FillField, agentFill, flag, lineList, text, unless, whole } from '../../shared/agent-fill-map';
 
 const ALGORITHMS = ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'EdDSA'] as const;
 
@@ -566,8 +565,8 @@ export class IssuerForm {
 
   /** **More settings**, opened where the assistant set one of its fields (R-AGENT-014). */
   protected readonly moreOpen = signal(false);
-  /** The fields the assistant set (R-AGENT-014). */
-  protected readonly marks = new AgentMarks();
+  /** Opens **More settings** before a field behind it is set. */
+  private readonly advanced = { open: () => this.moreOpen.set(true) };
   /** The members behind **More settings**, whose marks stand as one line at its top. */
   protected readonly advancedMembers = [
     'discoveryUrl',
@@ -594,13 +593,97 @@ export class IssuerForm {
       .map((m) => labels[`/${m}`] ?? m)
       .join(', ');
   });
-  private readonly forms = inject(AgentForms);
-  private readonly destroyed = inject(DestroyRef);
-  private hooked = false;
-
   protected readonly isNew = computed(() => this.issuer() === null);
   protected readonly configured = computed(() => this.issuer()?.source === 'configuration');
   protected readonly readonly = computed(() => !this.isNew() && (this.configured() || !this.session.has('ci:write')));
+
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014), registered once the input tells a new issuer from a stored one: the CI system first,
+   * whose defaults fill the fields as its buttons do, then each member as the API names it; a field behind **More settings** opens it.
+   * The name, kind, URL and recipe of a stored issuer are fixed. A read-only issuer takes none, and the person saves.
+   */
+  protected readonly marks = agentFill(
+    () => (this.isNew() ? 'createCiIssuer' : 'replaceCiIssuer'),
+    {
+      kind: this.newOnly('kind', {
+        read: () => this.kind(),
+        write: (v) => {
+          if (!KINDS.includes(v as CiIssuerKind)) return `one of ${KINDS.join(', ')}`;
+          if (v !== this.kind()) this.chooseKind(v as CiIssuerKind);
+          return null;
+        },
+      }),
+      recipe: this.newOnly(
+        'recipe',
+        this.generic({
+          read: () => this.recipe(),
+          write: (v) => {
+            const ids = this.recipeOptions().map((o) => o.value);
+            if (typeof v !== 'string' || !ids.includes(v)) return `one of the recipes ${ids.filter((id) => id !== '').join(', ')}, or "" for another system`;
+            this.chooseRecipe(v);
+            return null;
+          },
+        }),
+      ),
+      name: this.newOnly('name', text(this.name, { max: 64 })),
+      issuer: this.newOnly('issuer', text(this.url, { max: 2048 })),
+      description: text(this.description, { max: 1024 }),
+      enabled: flag(this.enabled),
+      availableToProjects: flag(this.availableToProjects),
+      allowedAudiences: this.lines(this.audiences),
+      publicIssuer: flag(this.publicIssuer),
+      pinClaims: this.lines(this.pinClaims),
+      discoveryUrl: nullableText(this.discoveryUrl, this.advanced),
+      jwksUri: nullableText(this.jwksUri, this.advanced),
+      allowedAlgorithms: {
+        read: () => this.algorithmSet(),
+        write: (v) => {
+          if (!Array.isArray(v) || v.length === 0 || !v.every((a) => (ALGORITHMS as readonly unknown[]).includes(a))) return `a list of ${ALGORITHMS.join(', ')}`;
+          this.moreOpen.set(true);
+          this.algorithmSet.set(ALGORITHMS.filter((a) => (v as unknown[]).includes(a)));
+          return null;
+        },
+      },
+      exclusiveAudience: flag(this.exclusiveAudience, this.advanced),
+      toleratedAudiences: this.lines(this.tolerated, this.advanced.open),
+      requiredClaims: this.lines(this.requiredClaims, this.advanced.open),
+      protectionClaim: this.generic(this.path(this.protectionClaim)),
+      repositoryClaim: this.generic(this.path(this.repositoryClaim)),
+      refClaim: this.generic(this.path(this.refClaim)),
+      environmentClaim: this.generic(this.path(this.environmentClaim)),
+      clockSkewSeconds: whole(this.clockSkew, 0, 300, this.advanced),
+      maxTtlSeconds: {
+        read: () => (/^\d+$/.test(this.maxTtl().trim()) ? Number(this.maxTtl().trim()) : null),
+        write: (v) => {
+          if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < 1)) return 'a whole number of seconds from 1, or null for the global maximum alone';
+          this.moreOpen.set(true);
+          this.maxTtl.set(v === null ? '' : String(v));
+          return null;
+        },
+      },
+      singleUseSubjectTokens: flag(this.singleUse, this.advanced),
+      useOutboundProxy: flag(this.useOutboundProxy, this.advanced),
+      caBundleRef: nullableText(this.caBundleRef, this.advanced),
+      browseProvider: {
+        read: () => this.browseProvider(),
+        write: (v) => {
+          const names = this.browseOptions().map((o) => o.value);
+          if (!this.browseKind()) return 'no value: this CI system has no pipeline picker';
+          if (typeof v !== 'string' || !names.includes(v)) return `one of the connections ${names.filter((n) => n !== '').join(', ')}, or "" for none`;
+          this.moreOpen.set(true);
+          this.chooseBrowse(v);
+          return null;
+        },
+      },
+      validate: unless(() => (this.isNew() ? null : 'The issuer has no field for validate.'), flag(this.validate)),
+    },
+    {
+      values: () => (this.isNew() ? { ...this.body(), validate: this.validate() } : this.body()),
+      closed: () => (this.readonly() ? 'The issuer is read-only here: it is declared in the Helm configuration, or the user lacks ci:write.' : null),
+      missing: (member) =>
+        member === 'allowedTyp' || member === 'allowMissingTyp' ? 'The form keeps the typ the issuer has; the API sets it.' : `The issuer has no field for ${member}.`,
+    },
+  );
 
   protected readonly nameProblem = computed(() =>
     this.attempted() && !CI_NAME_PATTERN.test(this.name().trim())
@@ -695,7 +778,6 @@ export class IssuerForm {
       untracked(() => {
         if (i) this.load(i);
         this.restoreDraft();
-        this.hook(i === null);
       });
     });
     void this.api.profiles().then(
@@ -708,117 +790,24 @@ export class IssuerForm {
     );
   }
 
-  /**
-   * The assistant's fill (R-AGENT-011, R-AGENT-014), registered once the input tells a new issuer from a stored one: the CI system first,
-   * whose defaults fill the fields as its buttons do, then each member as the API names it; a field behind **More settings** opens it.
-   * A read-only issuer takes none, and the person saves.
-   */
-  private hook(isNew: boolean): void {
-    if (this.hooked) return;
-    this.hooked = true;
-    const advanced = { open: () => this.moreOpen.set(true) };
-    const lines = (signal: { (): string; set(v: string): void }, open?: () => void): FillField =>
-      lineList(() => signal(), (t) => (open?.(), signal.set(t)), toLines);
-    const path = (signal: { (): string; set(v: string): void }): FillField => lineList(() => signal(), (t) => (this.moreOpen.set(true), signal.set(t)), toPath);
-    const generic = (field: FillField): FillField => ({
-      read: field.read,
-      write: (v) => (this.kind() === 'generic' ? field.write(v) : 'no value unless the kind is generic'),
-    });
-    const fields: Record<string, FillField> = {
-      ...(isNew
-        ? {
-            kind: {
-              read: () => this.kind(),
-              write: (v) => {
-                if (!KINDS.includes(v as CiIssuerKind)) return `one of ${KINDS.join(', ')}`;
-                if (v !== this.kind()) this.chooseKind(v as CiIssuerKind);
-                return null;
-              },
-            },
-            recipe: generic({
-              read: () => this.recipe(),
-              write: (v) => {
-                const ids = this.recipeOptions().map((o) => o.value);
-                if (typeof v !== 'string' || !ids.includes(v)) return `one of the recipes ${ids.filter((id) => id !== '').join(', ')}, or "" for another system`;
-                this.chooseRecipe(v);
-                return null;
-              },
-            }),
-            name: text(this.name, { max: 64 }),
-            issuer: text(this.url, { max: 2048 }),
-          }
-        : {}),
-      description: text(this.description, { max: 1024 }),
-      enabled: flag(this.enabled),
-      availableToProjects: flag(this.availableToProjects),
-      allowedAudiences: lines(this.audiences),
-      publicIssuer: flag(this.publicIssuer),
-      pinClaims: lines(this.pinClaims),
-      discoveryUrl: nullableText(this.discoveryUrl, advanced),
-      jwksUri: nullableText(this.jwksUri, advanced),
-      allowedAlgorithms: {
-        read: () => this.algorithmSet(),
-        write: (v) => {
-          if (!Array.isArray(v) || v.length === 0 || !v.every((a) => (ALGORITHMS as readonly unknown[]).includes(a))) return `a list of ${ALGORITHMS.join(', ')}`;
-          this.moreOpen.set(true);
-          this.algorithmSet.set(ALGORITHMS.filter((a) => (v as unknown[]).includes(a)));
-          return null;
-        },
-      },
-      exclusiveAudience: flag(this.exclusiveAudience, advanced),
-      toleratedAudiences: lines(this.tolerated, advanced.open),
-      requiredClaims: lines(this.requiredClaims, advanced.open),
-      protectionClaim: generic(path(this.protectionClaim)),
-      repositoryClaim: generic(path(this.repositoryClaim)),
-      refClaim: generic(path(this.refClaim)),
-      environmentClaim: generic(path(this.environmentClaim)),
-      clockSkewSeconds: whole(this.clockSkew, 0, 300, advanced),
-      maxTtlSeconds: {
-        read: () => (/^\d+$/.test(this.maxTtl().trim()) ? Number(this.maxTtl().trim()) : null),
-        write: (v) => {
-          if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < 1)) return 'a whole number of seconds from 1, or null for the global maximum alone';
-          this.moreOpen.set(true);
-          this.maxTtl.set(v === null ? '' : String(v));
-          return null;
-        },
-      },
-      singleUseSubjectTokens: flag(this.singleUse, advanced),
-      useOutboundProxy: flag(this.useOutboundProxy, advanced),
-      caBundleRef: nullableText(this.caBundleRef, advanced),
-      browseProvider: {
-        read: () => this.browseProvider(),
-        write: (v) => {
-          const names = this.browseOptions().map((o) => o.value);
-          if (!this.browseKind()) return 'no value: this CI system has no pipeline picker';
-          if (typeof v !== 'string' || !names.includes(v)) return `one of the connections ${names.filter((n) => n !== '').join(', ')}, or "" for none`;
-          this.moreOpen.set(true);
-          this.chooseBrowse(v);
-          return null;
-        },
-      },
-      ...(isNew ? { validate: flag(this.validate) } : {}),
-    };
-    this.forms.register(
-      {
-        form: isNew ? 'createCiIssuer' : 'replaceCiIssuer',
-        values: () => (isNew ? { ...this.body(), validate: this.validate() } : this.body()),
-        fill: (given) =>
-          fillFields(given, {
-            fields,
-            marks: this.marks,
-            closed: () =>
-              this.readonly()
-                ? 'The issuer is read-only here: it is declared in the Helm configuration, or the user lacks ci:write.'
-                : null,
-            missing: (member) => {
-              if (member === 'name' || member === 'kind' || member === 'issuer' || member === 'recipe') return `The ${member} of a stored issuer is fixed.`;
-              if (member === 'allowedTyp' || member === 'allowMissingTyp') return 'The form keeps the typ the issuer has; the API sets it.';
-              return `The issuer has no field for ${member}.`;
-            },
-          }),
-      },
-      this.destroyed,
-    );
+  /** A field of a new issuer only: what a stored issuer has there is fixed. */
+  private newOnly(member: string, field: FillField): FillField {
+    return unless(() => (this.isNew() ? null : `The ${member} of a stored issuer is fixed.`), field);
+  }
+
+  /** A field of the generic kind only. */
+  private generic(field: FillField): FillField {
+    return { read: field.read, write: (v) => (this.kind() === 'generic' ? field.write(v) : 'no value unless the kind is generic') };
+  }
+
+  /** A list held as the lines of a text area. */
+  private lines(signal: { (): string; set(v: string): void }, open?: () => void): FillField {
+    return lineList(() => signal(), (t) => (open?.(), signal.set(t)), toLines);
+  }
+
+  /** A claim's path held as the lines of a text area behind **More settings**. */
+  private path(signal: { (): string; set(v: string): void }): FillField {
+    return lineList(() => signal(), (t) => (this.moreOpen.set(true), signal.set(t)), toPath);
   }
 
   protected kindName(k: string): string {

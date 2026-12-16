@@ -16,8 +16,7 @@ import { DialogClose, DialogRef, DialogTitle } from '../ui/dialog';
 import { blockKindWords } from '../../views/signatures/signature-words';
 import { Busy } from '../ui/busy';
 import { AgentMark } from '../agent-fill';
-import { agentFill, oneOf, text } from '../agent-fill-map';
-import { guarded } from '../agent-fill-fields';
+import { agentFill, guarded, oneOf, text } from '../agent-fill-map';
 
 /** The releases the dialog lists; more are behind the link to the list of every release of the signer (one scrollbar per page). */
 export const BLOCK_RELEASES_SHOWN = 5;

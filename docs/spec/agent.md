@@ -469,13 +469,14 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Built (package AG-8): the server half, in [tools.go](../../internal/agent/tools/tools.go) and
-[catalog.go](../../internal/agent/tools/catalog.go). Built in part (package AG-9): the browser half, `AgentViewer` of
+[catalog.go](../../internal/agent/tools/catalog.go). Built (package AG-9): the browser half, `AgentViewer` of
 [agent-view.ts](../../web/src/app/features/agent/agent-view.ts) over the forms' fill hooks of
 [agent-fill.ts](../../web/src/app/shared/agent-fill.ts); `ui_navigate` on every view, `form_fill` on two forms, the form of a new
 repository and the dialog of a new project. Built (package AG-12a): the hooks of the 63 other forms of the repositories, projects,
 packages, tokens, profile, file links, properties and property sets ([agent-fill-map.ts](../../web/src/app/shared/agent-fill-map.ts));
 built (package AG-12b): the hooks of the 95 forms of the admin area's settings, limits, users, groups, roles, Bastions, upstream
-registries, usage, cleanup rules and endpoints; the forms of every other directory take their hook in package AG-12c
+registries, usage, cleanup rules and endpoints; built (package AG-12c): the hooks of the 60 forms of CI, service accounts, permissions,
+vulnerabilities, the command-line sign-in and the signature dialogs
 ([Q-AGENT-47](#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)). Tests: `TestR_AGENT_011_*` of
 `internal/agent/tools` and of `internal/agent`; the subtest `R-AGENT-011` of the integration area `agent`; the `R-AGENT-011` tests of
 [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts) and
@@ -485,7 +486,11 @@ registries, usage, cleanup rules and endpoints; the forms of every other directo
 [repository-detail.agent.spec.ts](../../web/src/app/features/repositories/repository-detail.agent.spec.ts) and
 [properties-dialog.agent.spec.ts](../../web/src/app/features/properties/properties-dialog.agent.spec.ts); for AG-12b the
 `*.agent.spec.ts` of `features/settings`, `limits`, `bastions`, `upstream`, `users`, `cleanup` and `endpoints`, such as
-[settings.agent.spec.ts](../../web/src/app/features/settings/settings.agent.spec.ts).
+[settings.agent.spec.ts](../../web/src/app/features/settings/settings.agent.spec.ts); for AG-12c
+[ci-forms.agent.spec.ts](../../web/src/app/features/ci/ci-forms.agent.spec.ts),
+[policy-editor.agent.spec.ts](../../web/src/app/features/permissions/policy-editor.agent.spec.ts),
+[explain-page.agent.spec.ts](../../web/src/app/features/permissions/explain-page.agent.spec.ts) and
+[service-account-detail.agent.spec.ts](../../web/src/app/features/service-accounts/service-account-detail.agent.spec.ts).
 
 | Tool | Input | What happens |
 |---|---|---|
@@ -569,18 +574,20 @@ Acceptance criteria:
 ### R-AGENT-014 · A form marks what the agent filled until the user changes or saves it
 Priority: **P1** · Covers: quader-only
 
-Built in part (package AG-9): `AgentMarks` and `<quader-agent-mark>` of [agent-fill.ts](../../web/src/app/shared/agent-fill.ts), on
+Built (package AG-9): `AgentMarks` and `<quader-agent-mark>` of [agent-fill.ts](../../web/src/app/shared/agent-fill.ts), on
 the form of a new repository and the dialog of a new project; built (package AG-12a) on the forms of the repositories, projects,
-packages, tokens, profile, file links, properties and property sets, and (package AG-12b) on the 95 forms of the admin area's
-settings, limits, identities, Bastions, upstream registries, usage, cleanup rules and endpoints; every other form with its fill hook
-in package AG-12c
+packages, tokens, profile, file links, properties and property sets, (package AG-12b) on the 95 forms of the admin area's settings,
+limits, identities, Bastions, upstream registries, usage, cleanup rules and endpoints, and (package AG-12c) on the forms of CI, service
+accounts, permissions, vulnerabilities, the command-line sign-in and the signature dialogs
 ([Q-AGENT-47](#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)). Tests: the `R-AGENT-014` tests of
 [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts),
 [repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts) and
 [project-dialog.spec.ts](../../web/src/app/features/projects/project-dialog.spec.ts), and of
 [agent-fill-map.spec.ts](../../web/src/app/shared/agent-fill-map.spec.ts),
 [repository-detail.agent.spec.ts](../../web/src/app/features/repositories/repository-detail.agent.spec.ts) and
-[properties-dialog.agent.spec.ts](../../web/src/app/features/properties/properties-dialog.agent.spec.ts).
+[properties-dialog.agent.spec.ts](../../web/src/app/features/properties/properties-dialog.agent.spec.ts); for AG-12c [ci-forms.agent.spec.ts](../../web/src/app/features/ci/ci-forms.agent.spec.ts),
+[policy-editor.agent.spec.ts](../../web/src/app/features/permissions/policy-editor.agent.spec.ts) and
+[service-account-detail.agent.spec.ts](../../web/src/app/features/service-accounts/service-account-detail.agent.spec.ts).
 
 - A field `form_fill` set carries a mark and a line that the assistant filled it; the mark goes when the user changes the field or
   the form is saved or closed.
@@ -1716,7 +1723,7 @@ in two stages:
 | AG-9 | the form of a new repository (`createProjectRepository`) and the dialog of a new project (`createProject`) | built |
 | AG-12a | the 63 other forms whose first source lies under `features/repositories/`, `projects/`, `packages/`, `tokens/`, `profile/`, `file-links/`, `properties/`, `property-sets/` or `shared/access/`: 30 by the map of their fields, 2 by hand, 31 confirmations and forms with a note alone; the steps in [developer/agent.md](../developer/agent.md#letting-a-form-take-a-fill) | built |
 | AG-12b | the 95 forms whose first source lies under `features/settings/`, `limits/`, `users/`, `groups/`, `roles/`, `bastions/`, `upstream/`, `usage/`, `cleanup/` or `endpoints/`: 41 by the map of their fields, 11 by hand, 43 confirmations, dialogs a row's button opens and forms with a note alone | built |
-| AG-12c | the 60 forms whose first source lies under `features/ci/`, `service-accounts/`, `permissions/`, `vulnerabilities/`, `cli-login/` or `shared/signatures/` | built |
+| AG-12c | the 60 forms whose first source lies under `features/ci/`, `service-accounts/`, `permissions/`, `vulnerabilities/`, `cli-login/` or `shared/signatures/`: 36 by the map of their fields, 15 of them with a form known only once the view's inputs or first read tell it, and 24 confirmations | built |
 
 Until a form has its hook, `form_fill` on it answers the reason, and the model tells the user the values to enter:
 

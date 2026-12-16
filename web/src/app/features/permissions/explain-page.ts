@@ -89,6 +89,7 @@ const MAPPING_KINDS: readonly PrincipalKind[] = ['ci_mapping'];
               [(value)]="token"
               [error]="missing() === 'who' ? whoMissing : null"
             />
+            <quader-agent-mark [on]="marks.has('token')" />
           }
         }
       </div>
@@ -293,7 +294,7 @@ export class ExplainPage {
 
   /**
    * The assistant's fill of the question (R-AGENT-011): the subject by its reference (the field shows it, as a link of the admin area
-   * fills it in), the one action, the repository, a package or a path and an endpoint; the person asks it with Explain.
+   * fills it in) or a token by its ID, the one action, the repository, a package or a path and an endpoint; the person asks it with Explain.
    */
   protected readonly marks = agentFill(
     'explainPermissions',
@@ -310,6 +311,15 @@ export class ExplainPage {
           }
           this.setWho(v.startsWith('ci:') ? 'mapping' : 'principal');
           this.principal.set(v);
+          return null;
+        },
+      },
+      token: {
+        read: () => (this.who() === 'token' ? this.token() : ''),
+        write: (v) => {
+          if (typeof v !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) return "a token's ID, a UUID as a list of tokens shows it";
+          this.setWho('token');
+          this.token.set(v);
           return null;
         },
       },

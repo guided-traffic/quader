@@ -16,8 +16,7 @@ import { Checkbox } from '../../shared/ui/checkbox';
 import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
 import { AgentMark } from '../../shared/agent-fill';
-import { agentFill, flag } from '../../shared/agent-fill-map';
-import { guarded } from '../../shared/agent-fill-fields';
+import { agentFill, flag, guarded } from '../../shared/agent-fill-map';
 
 /**
  * How often the page reads its login again while it is open and undecided or waiting for its client (R-UI-004: every 2 seconds, so a

@@ -78,8 +78,8 @@ describe("The forms of CI take the assistant's fill (R-AGENT-011, R-AGENT-014)",
     await settle(r.fixture);
     expect(outcome.set).toEqual(['match', 'grants']);
     expect(outcome.refused.map((x) => [x.member, x.reason])).toEqual([
-      ['options', 'options takes an object of allowUnprotectedRefs (true or false).'],
       ['name', 'The name of a stored mapping is fixed.'],
+      ['options', 'options takes an object of allowUnprotectedRefs (true or false).'],
     ]);
     const claims = [...r.root.querySelectorAll<HTMLInputElement>('quader-ci-condition-node input[list="ci-claims"]')].map((i) => i.value);
     expect(claims).toEqual(['project_id', 'ref_protected']);

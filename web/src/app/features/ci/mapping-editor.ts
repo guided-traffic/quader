@@ -36,9 +36,8 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { ManagedByNote } from '../../shared/ui/managed-by-note';
 import { managedConfirmLine, mappingRestricted } from '../../shared/managed-by';
 import { Confirm } from '../../shared/confirm-dialog';
-import { AgentForms, AgentMark, AgentMarks } from '../../shared/agent-fill';
-import { fillFields } from '../../shared/agent-fill-fields';
-import { FillField } from '../../shared/agent-fill-map';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, unless } from '../../shared/agent-fill-map';
 import {
   ClaimGroupsForm,
   INLINE_ACTIONS,
@@ -402,62 +401,55 @@ export class MappingEditor implements HasUnsavedChanges {
     });
   }
 
-  /** The fields the assistant set (R-AGENT-014). */
-  protected readonly marks = new AgentMarks();
-  private readonly forms = inject(AgentForms);
-  private readonly destroyed = inject(DestroyRef);
-  private hooked = false;
-
+  /** Whether the first load told a new mapping from a stored one and the instance's tier from a project's. */
+  private readonly formKnown = signal(false);
+  /** The mapping as the API's input names it, from the editor's form. */
+  private readonly mappingInput = (): CiMappingInput => inputFromForm(this.form(), this.project());
   /**
    * The assistant's fill (R-AGENT-011, R-AGENT-014), registered once the first load tells a new mapping from a stored one and the
    * instance's tier from a project's: the members of the API's mapping, each set where the editor holds it (the condition in the
    * builder, the grants in their rows). A member the editor does not hold, and every member while the mapping is read-only, is refused.
    */
-  private hook(): void {
-    if (this.hooked) return;
-    this.hooked = true;
-    const project = this.project();
-    const isNew = this.isNew();
-    const body = (): CiMappingInput => inputFromForm(this.form(), project);
-    const fields: Record<string, FillField> = {
-      ...(project && isNew && !this.issuer()
-        ? {
-            issuer: {
-              read: () => this.issuerName(),
-              write: (v: unknown) => {
-                const names = this.issuerNames().map((o) => o.value).filter((n) => n !== '');
-                if (typeof v !== 'string' || !names.includes(v)) return names.length > 0 ? `one of the issuers ${names.join(', ')}` : 'no value: no CI issuer is available to this project';
-                this.chooseIssuer(v);
-                return null;
-              },
-            },
-          }
-        : {}),
-      ...(isNew
-        ? {
-            name: {
-              read: () => this.form().name,
-              write: (v: unknown) => (typeof v === 'string' ? (this.patch({ name: v }), null) : 'a text'),
-            },
-          }
-        : {}),
-      description: { read: () => body().description, write: (v) => (typeof v === 'string' ? (this.patch({ description: v }), null) : 'a text') },
+  protected readonly marks = agentFill(
+    () => {
+      if (!this.formKnown()) return null;
+      if (this.project()) return this.isNew() ? 'createProjectCiMapping' : 'replaceProjectCiMapping';
+      return this.isNew() ? 'createCiMapping' : 'replaceCiMapping';
+    },
+    {
+      issuer: unless(
+        () => (this.project() && this.isNew() && !this.issuer() ? null : 'The issuer is the page\'s: open the editor from the issuer the mapping belongs to.'),
+        {
+          read: () => this.issuerName(),
+          write: (v: unknown) => {
+            const names = this.issuerNames().map((o) => o.value).filter((n) => n !== '');
+            if (typeof v !== 'string' || !names.includes(v)) return names.length > 0 ? `one of the issuers ${names.join(', ')}` : 'no value: no CI issuer is available to this project';
+            this.chooseIssuer(v);
+            return null;
+          },
+        },
+      ),
+      name: unless(() => (this.isNew() ? null : 'The name of a stored mapping is fixed.'), {
+        read: () => this.form().name,
+        write: (v: unknown) => (typeof v === 'string' ? (this.patch({ name: v }), null) : 'a text'),
+      }),
+      description: { read: () => this.mappingInput().description, write: (v) => (typeof v === 'string' ? (this.patch({ description: v }), null) : 'a text') },
       priority: {
-        read: () => body().priority,
+        read: () => this.mappingInput().priority,
         write: (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? (this.patch({ priority: String(v) }), null) : 'a whole number from 0'),
       },
       enabled: { read: () => this.form().enabled, write: (v) => (typeof v === 'boolean' ? (this.patch({ enabled: v }), null) : 'true or false') },
       match: {
-        read: () => body().match,
+        read: () => this.mappingInput().match,
         write: (v) => {
           if (!isCondition(v)) return 'a condition: all, any or not of conditions, or a claim (or path) with equals, in, glob, regex or present';
           this.setMatch(nodeFromCondition(v));
           return null;
         },
       },
-      grants: { read: () => body().grants, write: (v) => this.fillGrants(v) },
+      grants: { read: () => this.mappingInput().grants, write: (v) => this.fillGrants(v) },
       maxTtlSeconds: {
-        read: () => body().maxTtlSeconds,
+        read: () => this.mappingInput().maxTtlSeconds,
         write: (v) => {
           if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < 1)) return 'a whole number of seconds from 1, or null for the limits of the issuer and of the installation';
           this.patch({ maxTtlSeconds: v === null ? '' : String(v) });
@@ -465,7 +457,7 @@ export class MappingEditor implements HasUnsavedChanges {
         },
       },
       options: {
-        read: () => body().options,
+        read: () => this.mappingInput().options,
         write: (v) => {
           const o = v as { allowUnprotectedRefs?: unknown } | null;
           if (typeof o !== 'object' || o === null || Object.keys(o).some((k) => k !== 'allowUnprotectedRefs') || (o.allowUnprotectedRefs !== undefined && typeof o.allowUnprotectedRefs !== 'boolean')) {
@@ -475,27 +467,16 @@ export class MappingEditor implements HasUnsavedChanges {
           return null;
         },
       },
-    };
-    this.forms.register(
-      {
-        form: project ? (isNew ? 'createProjectCiMapping' : 'replaceProjectCiMapping') : isNew ? 'createCiMapping' : 'replaceCiMapping',
-        values: () => ({ ...(project && this.issuerName() ? { issuer: this.issuerName() } : {}), ...body() }),
-        fill: (given) =>
-          fillFields(given, {
-            fields,
-            marks: this.marks,
-            closed: () => (this.writable() ? null : 'The mapping is read-only for this user: it needs ci:write, or the project role Owner for a project mapping.'),
-            missing: (m) => {
-              if (m === 'name') return 'The name of a stored mapping is fixed.';
-              if (m === 'issuer') return 'The issuer is the page\'s: open the editor from the issuer the mapping belongs to.';
-              if (m === 'labels') return 'The labels are the display texts the pipeline picker sets for what it pinned: tell the user to pick the pipeline.';
-              return `The editor has no field for ${m}.`;
-            },
-          }),
-      },
-      this.destroyed,
-    );
-  }
+    },
+    {
+      values: () => ({ ...(this.project() && this.issuerName() ? { issuer: this.issuerName() } : {}), ...this.mappingInput() }),
+      closed: () => (this.writable() ? null : 'The mapping is read-only for this user: it needs ci:write, or the project role Owner for a project mapping.'),
+      missing: (m) =>
+        m === 'labels'
+          ? 'The labels are the display texts the pipeline picker sets for what it pinned: tell the user to pick the pipeline.'
+          : `The editor has no field for ${m}.`,
+    },
+  );
 
   /** The grants a fill sets: they replace the editor's whole grants, as the save replaces the stored ones. */
   private fillGrants(v: unknown): string | null {
@@ -641,6 +622,7 @@ export class MappingEditor implements HasUnsavedChanges {
   /* ---- loading ---- */
 
   protected async load(): Promise<void> {
+    this.formKnown.set(false);
     this.saveError.set(null);
     const project = this.project();
     try {
@@ -666,7 +648,7 @@ export class MappingEditor implements HasUnsavedChanges {
       this.loadError.set(null);
       this.restoreDraft();
       this.returnFromConnect();
-      this.hook();
+      this.formKnown.set(true);
     } catch (e) {
       this.loaded.set(null);
       this.loadError.set(asApiError(e));

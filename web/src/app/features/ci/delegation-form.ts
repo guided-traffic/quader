@@ -25,9 +25,8 @@ import { Help } from '../../shared/ui/help';
 import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
 import { PrincipalField, PrincipalKind } from '../../shared/ui/principal-field';
-import { AgentForms, AgentMark, AgentMarks } from '../../shared/agent-fill';
-import { fillFields, guarded, lineList } from '../../shared/agent-fill-fields';
-import { FillField } from '../../shared/agent-fill-map';
+import { AgentMark } from '../../shared/agent-fill';
+import { FillField, agentFill, lineList } from '../../shared/agent-fill-map';
 import { ConnectTokenDialog } from '../profile/connected-accounts-dialogs';
 import { changedMembers, overwriteBody } from './ci-common';
 import { profileOf } from './ci-profiles';
@@ -399,97 +398,73 @@ export class DelegationForm implements HasUnsavedChanges {
       .map(([id, label]) => ({ id, label }));
   });
   private pickAfterLoad = false;
-  /** The fields the assistant set (R-AGENT-014). */
-  protected readonly marks = new AgentMarks();
-  private readonly forms = inject(AgentForms);
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014), registered once the route tells a new delegation from a stored one: each member of
+   * the API sets the field that holds it, the lists one entry per line. Without ci:write the form takes none; the person saves.
+   */
+  protected readonly marks = agentFill(
+    () => (this.delegation() === undefined ? 'createCiDelegation' : 'replaceCiDelegation'),
+    {
+      delegate: {
+        read: () => this.form().delegate,
+        write: (v) => {
+          if (typeof v !== 'string' || !delegateParts(v) || v.length > 256) return 'user:<name> or group:<name>';
+          this.patch({ delegate: v });
+          return null;
+        },
+      },
+      description: {
+        read: () => this.form().description,
+        write: (v) => {
+          if (typeof v !== 'string') return 'a text';
+          this.patch({ description: v });
+          return null;
+        },
+      },
+      allowedRepositoryIds: this.lineField('repositoryIds'),
+      allowedTenantIds: this.lineField('tenantIds'),
+      allowedRepositories: this.lineField('repositories'),
+      allowedActions: {
+        read: () => delegationInput(this.form()).allowedActions,
+        write: (v) => {
+          if (!Array.isArray(v) || !v.every((a) => (DELEGATION_ACTIONS as readonly unknown[]).includes(a))) return `a list of ${DELEGATION_ACTIONS.join(', ')}`;
+          this.patch({ actions: DELEGATION_ACTIONS.filter((a) => (v as unknown[]).includes(a)) });
+          return null;
+        },
+      },
+      maxTtlSeconds: {
+        read: () => delegationInput(this.form()).maxTtlSeconds,
+        write: (v) => {
+          if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < 1)) return 'a whole number of seconds from 1, or null for the issuer\'s bound alone';
+          this.patch({ maxTtlSeconds: v === null ? '' : String(v) });
+          return null;
+        },
+      },
+    },
+    {
+      values: () => delegationInput(this.form()),
+      closed: () => (this.writable() ? null : 'Changing a delegation needs ci:write.'),
+    },
+  );
+
   private readonly destroyed = inject(DestroyRef);
-  private hooked = false;
 
   constructor() {
     this.drafts.track(() => (this.dirty() ? delegationInput(this.form()) : null), this.destroyed);
     effect(() => {
       this.issuer();
-      const id = this.delegation();
-      untracked(() => {
-        this.hook(id === undefined);
-        void this.load();
-      });
+      this.delegation();
+      untracked(() => void this.load());
     });
   }
 
-  /**
-   * The assistant's fill (R-AGENT-011, R-AGENT-014), registered once the route tells a new delegation from a stored one: each member of
-   * the API sets the field that holds it, the lists one entry per line. Without ci:write the form takes none; the person saves.
-   */
-  private hook(isNew: boolean): void {
-    if (this.hooked) return;
-    this.hooked = true;
-    const open = (): string | null => (this.writable() ? null : 'no value: changing a delegation needs ci:write');
-    const list = (key: 'repositoryIds' | 'tenantIds' | 'repositories'): FillField =>
-      guarded(
-        lineList(
-          () => this.form()[key],
-          (text) => this.patch({ [key]: text }),
-          (text) => delegationInput({ ...emptyDelegationForm(), [key]: text })[key === 'repositoryIds' ? 'allowedRepositoryIds' : key === 'tenantIds' ? 'allowedTenantIds' : 'allowedRepositories'] ?? [],
-        ),
-        open,
-      );
-    const fields: Record<string, FillField> = {
-      delegate: guarded(
-        {
-          read: () => this.form().delegate,
-          write: (v) => {
-            if (typeof v !== 'string' || !delegateParts(v) || v.length > 256) return 'user:<name> or group:<name>';
-            this.patch({ delegate: v });
-            return null;
-          },
-        },
-        open,
-      ),
-      description: guarded(
-        {
-          read: () => this.form().description,
-          write: (v) => {
-            if (typeof v !== 'string') return 'a text';
-            this.patch({ description: v });
-            return null;
-          },
-        },
-        open,
-      ),
-      allowedRepositoryIds: list('repositoryIds'),
-      allowedTenantIds: list('tenantIds'),
-      allowedRepositories: list('repositories'),
-      allowedActions: guarded(
-        {
-          read: () => delegationInput(this.form()).allowedActions,
-          write: (v) => {
-            if (!Array.isArray(v) || !v.every((a) => (DELEGATION_ACTIONS as readonly unknown[]).includes(a))) return `a list of ${DELEGATION_ACTIONS.join(', ')}`;
-            this.patch({ actions: DELEGATION_ACTIONS.filter((a) => (v as unknown[]).includes(a)) });
-            return null;
-          },
-        },
-        open,
-      ),
-      maxTtlSeconds: guarded(
-        {
-          read: () => delegationInput(this.form()).maxTtlSeconds,
-          write: (v) => {
-            if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < 1)) return 'a whole number of seconds from 1, or null for the issuer\'s bound alone';
-            this.patch({ maxTtlSeconds: v === null ? '' : String(v) });
-            return null;
-          },
-        },
-        open,
-      ),
-    };
-    this.forms.register(
-      {
-        form: isNew ? 'createCiDelegation' : 'replaceCiDelegation',
-        values: () => delegationInput(this.form()),
-        fill: (given) => fillFields(given, { fields, marks: this.marks }),
-      },
-      this.destroyed,
+  /** A list of the form held as the lines of its text area, as the API reads it. */
+  private lineField(key: 'repositoryIds' | 'tenantIds' | 'repositories'): FillField {
+    const member = key === 'repositoryIds' ? 'allowedRepositoryIds' : key === 'tenantIds' ? 'allowedTenantIds' : 'allowedRepositories';
+    return lineList(
+      () => this.form()[key],
+      (text) => this.patch({ [key]: text }),
+      (text) => delegationInput({ ...emptyDelegationForm(), [key]: text })[member] ?? [],
     );
   }
 

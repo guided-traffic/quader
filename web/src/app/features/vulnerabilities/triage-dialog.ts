@@ -20,8 +20,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { dismissalLabel, statusLabel } from './vuln-labels';
 import { Busy } from '../../shared/ui/busy';
 import { AgentMark } from '../../shared/agent-fill';
-import { agentFill, oneOf, text } from '../../shared/agent-fill-map';
-import { guarded } from '../../shared/agent-fill-fields';
+import { agentFill, guarded, oneOf, text } from '../../shared/agent-fill-map';
 
 /** What a triage dialog acts on: a finding with the label the user knows it by. */
 export interface TriageTarget {

@@ -19,9 +19,8 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TokensApi } from '../../api/tokens-api';
 import { AccountRights, actionLabel, rightsField } from './account-rights';
-import { AgentForms, AgentMark, AgentMarks } from '../../shared/agent-fill';
-import { text } from '../../shared/agent-fill-map';
-import { fillFields, guarded } from '../../shared/agent-fill-fields';
+import { AgentForms, AgentMark } from '../../shared/agent-fill';
+import { agentFill, text, unless } from '../../shared/agent-fill-map';
 import { TechnicalTokens } from './technical-tokens';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
@@ -267,8 +266,27 @@ export class ServiceAccountDetail {
     () => this.session.has('identities:read') || this.session.isOwnerOf(this.projectKey()),
   );
 
-  /** The fields the assistant set (R-AGENT-014); the hook registers with the account's first read, which tells its place. */
-  protected readonly marks = new AgentMarks();
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014), registered with the account's first read, which tells its place: the description,
+   * and a repository's account's rights; the person saves. A reader of the account gets every member refused.
+   */
+  protected readonly marks = agentFill(
+    () => {
+      const a = this.account();
+      if (!a) return null;
+      return a.repository ? 'updateRepositoryServiceAccount' : a.project ? 'updateProjectServiceAccount' : 'updateServiceAccount';
+    },
+    {
+      description: text(this.description, { max: 1024 }),
+      actions: unless(() => (this.account()?.repository ? null : 'Only an account of a repository has rights of its own.'), rightsField(this.actions)),
+    },
+    {
+      values: () => this.patch(),
+      closed: () =>
+        this.canWrite() ? null : 'The user may only read this account: changing it needs identities:write or the Owner role of its project.',
+      missing: (member) => `The account has no field for ${member}.`,
+    },
+  );
   private readonly forms = inject(AgentForms);
   private readonly destroyed = inject(DestroyRef);
   private hooked = false;
@@ -280,33 +298,11 @@ export class ServiceAccountDetail {
     });
   }
 
-  /**
-   * The assistant's hooks (R-AGENT-011), by the account's place: the fill of the description and of a repository's account's rights,
-   * which the person saves, and the openers of the confirmations of the section Advanced.
-   */
+  /** The openers of the confirmations of the section Advanced (R-AGENT-011), by the account's place. */
   private hook(a: ServiceAccount): void {
     if (this.hooked) return;
     this.hooked = true;
     const repository = a.repository !== null && a.repository !== undefined;
-    const readOnly = (): string | null =>
-      this.canWrite() ? null : 'no value while the user may only read this account: changing it needs identities:write or the Owner role of its project';
-    const fields = {
-      description: guarded(text(this.description, { max: 1024 }), readOnly),
-      ...(repository ? { actions: guarded(rightsField(this.actions), readOnly) } : {}),
-    };
-    this.forms.register(
-      {
-        form: repository ? 'updateRepositoryServiceAccount' : a.project ? 'updateProjectServiceAccount' : 'updateServiceAccount',
-        values: () => this.patch(),
-        fill: (given) =>
-          fillFields(given, {
-            fields,
-            marks: this.marks,
-            missing: (member) => (member === 'actions' ? 'Only an account of a repository has rights of its own.' : `The account has no field for ${member}.`),
-          }),
-      },
-      this.destroyed,
-    );
     const mayNot = 'Only an Owner of the account\'s project or a holder of identities:write changes this account.';
     this.forms.registerOpener(
       repository ? 'disableRepositoryServiceAccount' : a.project ? 'disableProjectServiceAccount' : 'disableServiceAccount',
