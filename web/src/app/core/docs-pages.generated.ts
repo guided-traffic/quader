@@ -343,6 +343,10 @@ export interface DocPages {
     | 'downloads-a-client-only-asked-about'
     | 'keep-in-sync'
     | 'the-tab-downloads';
+  'administer/remote-without-a-copy':
+    | 'what-changes'
+    | 'what-each-formats-clients-meet'
+    | 'what-holds-the-box';
   'administer/upstream-registries':
     | 'address-and-account'
     | 'an-account-from-the-helm-values'

@@ -80,6 +80,7 @@ sections:
       - { id: repositories, kind: task }
       - { id: remote-repositories, kind: task }
       - { id: remote-downloads, kind: task }
+      - { id: remote-without-a-copy, kind: concept }
       - { id: upstream-registries, kind: task }
       - { id: outbound-proxies, kind: task }
       - { id: client-certificates, kind: task }
