@@ -82,6 +82,7 @@ up() {
     } > "$env_file"
   )
   set -a
+  # shellcheck disable=SC1090 # the env file written above
   . "$env_file"
   set +a
   go run ./test/integration/cmd/seed
