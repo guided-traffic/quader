@@ -191,6 +191,8 @@ type Engine struct {
 
 	fmu     sync.Mutex
 	flights map[string]*flight
+	// releaseHold, when set, takes the place of release for the holds lead gives back: a test sees them without a Valkey behind.
+	releaseHold func(*kv.FlightHold, kv.Outcome)
 
 	qmu    sync.Mutex
 	qcalls map[queryKey]*queryCall

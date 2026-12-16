@@ -505,7 +505,8 @@ credential.
 `collapse` joins the in-process flight of the key or leads one. The leader's flight runs in its own goroutine on a context detached from
 the client (it ends only at `Quiesce`), so a client that leaves does not stop a fetch others wait for. `lead` is R-REPO-026 steps 3 to 6:
 re-check (steps 4 to 8), `Acquire`, `Wait` and re-check in a loop bounded by `proxy.fetch_wait_timeout_seconds`, a bypass with its reason
-(`valkey_unavailable`, `wait_timeout`, `draining`) when no lock can be had, the fetch, and `Release` with `stored` or `failed`. A draining
+(`valkey_unavailable`, `wait_timeout`, `draining`) when no lock can be had, the fetch, and `Release` with `stored` or `failed`, deferred
+once the lock is held, so a panic gives the hold back too (`releaseHold` stands in for it in a test). A draining
 replica never calls `Acquire`; it waits for another replica's flight and fetches under its own single-flight otherwise. The re-check counts an
 entry whose `validated_at` differs from the one the request read first as fresh, so a period of 0 does not make every waiter fetch again.
 A client's request takes an artifact from a background fetch whose exchange runs (R-REPO-078 rule 1, [background.go](../../internal/proxy/background.go)).

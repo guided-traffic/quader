@@ -455,6 +455,28 @@ func TestFlightLockRelease(t *testing.T) {
 			t.Fatal("the outcome was not published")
 		}
 	})
+	t.Run("R-ARCH-033 Release stops the extension: no ticker is left and no extension follows, however far the clock moves", func(t *testing.T) {
+		// What a holder that gives its hold back on every way out (lead of internal/proxy, a panic included) relies on: once
+		// Release returns, the key is gone and nothing renews it.
+		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
+		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)
+		eventually(t, "the extension's ticker", waitGuard, func() bool { return fx.clk.armed() == 1 })
+		if err := h.Release(t.Context(), OutcomeFailed, ""); err != nil {
+			t.Fatal(err)
+		}
+		if n := fx.clk.armed(); n != 0 {
+			t.Fatalf("%d tickers armed after Release, want none", n)
+		}
+		fx.clk.Advance(3 * fixtureTTL)
+		for _, c := range fx.srv.commands("SET") {
+			if len(c) > 3 && strings.EqualFold(c[3], "IFEQ") {
+				t.Fatalf("an extension after Release: %v", c)
+			}
+		}
+		if _, found := fx.srv.value(lockKeyName(testFlight)); found {
+			t.Fatal("the lock is still there after Release")
+		}
+	})
 	t.Run("R-ARCH-033 a second Release does nothing", func(t *testing.T) {
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
 		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)

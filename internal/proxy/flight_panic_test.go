@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -110,6 +112,58 @@ func TestR_ARCH_028_APanicUnderARemotesFetchEndsTheFlightNotTheReplica(t *testin
 			wantInternal(t, r.err)
 		}
 	})
+}
+
+// R-ARCH-033: a hold the flight took is given back on every way out of lead, a panic of the re-check under it included. Left
+// behind, its extension would renew the lock until the Valkey client closes, and every later fetch of the item would wait for a
+// holder that never finishes. Unit tier, milliseconds, no data: a lock that grants every Acquire and a store that panics once the
+// flight holds it. That Release deletes the key and stops the extension is the lock's own test (internal/cluster/kv).
+func TestR_ARCH_033_APanicUnderTheFlightLockGivesTheHoldBack(t *testing.T) {
+	e, logs := panicEngine(t)
+	lock := &grantingFlights{hold: new(kv.FlightHold)}
+	e.o.Flights = lock
+	e.o.Runner = panicsUnderLock{locked: &lock.acquired}
+	var released []kv.Outcome
+	e.releaseHold = func(h *kv.FlightHold, o kv.Outcome) {
+		if h != lock.hold {
+			t.Errorf("released a hold the lock did not grant")
+		}
+		released = append(released, o)
+	}
+	rq := Request{Remote: Remote{id: 1}, Path: "pkg/c", Kind: Metadata, Adapter: panickingAdapter{}}
+	f := kv.NewFlightKey(1, rq.Path, rq.Variant)
+	key := f.String()
+	fl, _ := e.joinOrLead(key, nil)
+	e.runFlight(t.Context(), f, key, fl, rq, &reqState{}) // a panic escaping here fails the test
+	wantInternal(t, fl.res.err)
+	if !strings.Contains(logs.String(), "the re-check under the flight lock panicked") {
+		t.Fatalf("the flight did not end on the re-check's panic:\n%s", logs.String())
+	}
+	if !slices.Equal(released, []kv.Outcome{kv.OutcomeFailed}) {
+		t.Fatalf("releases = %v, want the hold given back once, failed", released)
+	}
+}
+
+// grantingFlights grants every Acquire with its one hold, which no Valkey stands behind: the engine's releaseHold takes it back.
+type grantingFlights struct {
+	kv.FlightLock
+	hold     *kv.FlightHold
+	acquired atomic.Bool
+}
+
+func (g *grantingFlights) Acquire(context.Context, kv.FlightKey) (*kv.FlightHold, bool, error) {
+	g.acquired.Store(true)
+	return g.hold, true, nil
+}
+
+// panicsUnderLock is a store that finds nothing until the flight holds its lock, and then panics, as a fault of the re-check would.
+type panicsUnderLock struct{ locked *atomic.Bool }
+
+func (p panicsUnderLock) InTx(context.Context, func(meta.Tx) error) error {
+	if p.locked.Load() {
+		panic("the re-check under the flight lock panicked")
+	}
+	return nil
 }
 
 // heldPanic panics in the fetch once release is closed, so that a second request can join the flight first.

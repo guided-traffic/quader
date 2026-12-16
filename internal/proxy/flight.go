@@ -452,24 +452,23 @@ loop:
 		}
 		// The holder failed or its lock expired: acquire it ourselves.
 	}
+	outcome := kv.OutcomeFailed
 	if hold != nil {
+		// The hold is given back on every way out from here, a panic included (R-ARCH-028 contains it further up): a hold left
+		// behind would be extended until the Valkey client closes, and every later fetch of the item would wait for it (R-ARCH-033).
+		defer func() { e.releaseFlight(hold, outcome) }()
 		if res, ok, err := e.recheck(ctx, rq, st); err != nil {
-			e.release(hold, kv.OutcomeFailed)
 			return flightResult{err: err}
 		} else if ok {
-			e.release(hold, kv.OutcomeStored)
+			outcome = kv.OutcomeStored
 			return res
 		}
 	} else {
 		e.m.bypass.WithLabelValues(bypass).Inc()
 	}
 	res := e.contained(func() flightResult { return e.fetch(ctx, rq, st, fl) }) // a panic releases the lock as failed
-	if hold != nil {
-		o := kv.OutcomeFailed
-		if res.stored || res.doc != nil || res.negative || res.unrepaired {
-			o = kv.OutcomeStored
-		}
-		e.release(hold, o)
+	if res.stored || res.doc != nil || res.negative || res.unrepaired {
+		outcome = kv.OutcomeStored
 	}
 	return res
 }
@@ -509,6 +508,15 @@ func (e *Engine) waitOnce(ctx context.Context, f kv.FlightKey, rq Request, st *r
 		return flightResult{err: unrepairedError(unrepairedBackoff)}, true, ""
 	}
 	return res, ok, ""
+}
+
+// releaseFlight gives a hold lead took back: release, or the stand-in a test put in its place.
+func (e *Engine) releaseFlight(h *kv.FlightHold, o kv.Outcome) {
+	if e.releaseHold != nil {
+		e.releaseHold(h, o)
+		return
+	}
+	e.release(h, o)
 }
 
 // release gives the flight back on a context of its own: a cancelled fetch must

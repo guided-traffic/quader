@@ -5727,7 +5727,9 @@ func (h *FlightHold) Lost() bool
   `traceparent` after a space (`stored 00-…`), still under 1 KiB, so waiters on other replicas can add a span link
   ([operations-and-observability.md](operations-and-observability.md) R-OPS-018). On shutdown, a
   fetch still running 5 s before the deadline is cancelled and released with `failed`
-  (R-ARCH-024 step 4; [storage.md](storage.md) R-STOR-004 step 8).
+  (R-ARCH-024 step 4; [storage.md](storage.md) R-STOR-004 step 8). The holder releases on every way out after `Acquire`, a
+  panic included (`failed`; R-ARCH-028 contains the panic): `Release` stops the extension, so a hold left behind would renew the
+  lock until the Valkey client closes and keep every later fetch of the entry waiting.
 - **Wait.** The waiter first subscribes to `quader:<ks>:fill:v1:<f>`, then checks that the lock key still
   exists, so a release between its failed `Acquire` and the subscription is not missed. It then
   waits for the outcome, for `proxy.lock_poll_interval_ms` (after which it checks the key again), for
@@ -5790,6 +5792,9 @@ Acceptance criteria (two replicas, a counting stub upstream that delays every re
 - Unit (`internal/cluster/kv`, `TestR_ARCH_033_ACallerThatLeavesWhileItTakesTheLockLeavesNoLock`): a caller whose context ends while
   the server holds the answer of its `SET` gets the context's error, the key is gone with `DELIFEQ` and `PUBLISH failed`, and a client
   acquires the flight at once on a clock that never reaches the TTL; a caller whose context had ended sends no `SET`.
+- Unit (`internal/proxy`, `TestR_ARCH_033_APanicUnderTheFlightLockGivesTheHoldBack`): a re-check that panics after `Acquire` ends the
+  flight with the internal error and gives the hold back once, `failed`; once `Release` returns no ticker is armed, no extension
+  follows however far the manual clock moves, and the key is gone (`internal/cluster/kv`).
 
 ### R-ARCH-034 · Cluster-wide rate-limit counters
 Priority: **MVP** · Covers: quader-only
