@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, resource, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AgentAccessEntry, AgentEndpointTestResult, AgentSettings as AgentSettingsOf, AgentSettingsApi } from '../../api/agent-settings-api';
 import { ApiError } from '../../api/problem';
@@ -41,10 +41,25 @@ import {
   sameDraft,
   testOf,
 } from './agent-settings-model';
-import { AgentForms, AgentMark, AgentMarks, lacks } from '../../shared/agent-fill';
-import { FillField, fillFields, guarded } from '../../shared/agent-fill-map';
+import { AgentMark, lacks } from '../../shared/agent-fill';
+import { FillField, agentFill, guarded } from '../../shared/agent-fill-map';
 
 /** A limit as its field holds it: the whole number typed, or null. */
+/** What the assistant's fill of a text takes: a text, of at most `max` characters; null where it fits. */
+function isText(max?: number): (v: unknown) => string | null {
+  return (v) => (typeof v === 'string' && (max === undefined || v.length <= max) ? null : `a text${max ? ` of at most ${max} characters` : ''}`);
+}
+
+/** What the fill of a switch takes. */
+function isFlag(v: unknown): string | null {
+  return typeof v === 'boolean' ? null : 'true or false';
+}
+
+/** What the fill of the allow and deny lists takes: references of users and groups. */
+function isRefs(v: unknown): string | null {
+  return Array.isArray(v) && v.every((r) => typeof r === 'string' && /^(user|group):.+/.test(r)) ? null : 'a list of user:<name> and group:<name>';
+}
+
 function whole(text: string): number | null {
   const t = text.trim();
   return t === '' || !Number.isInteger(Number(t)) ? null : Number(t);
@@ -511,52 +526,62 @@ export class AgentSettingsPage implements HasUnsavedChanges {
       const fields = [...this.serverProblems().keys(), ...this.problems().map((p) => p.field)];
       if (fields.some((f) => ADVANCED_FIELDS.includes(f))) untracked(() => this.advancedOpen.set(true));
     });
-    // The assistant fills the draft by the members of the merge patch (R-AGENT-011); the key is the user's to type, and the save sends
-    // what changed with the ETag, as for the user's own entries.
-    inject(AgentForms).register(
-      {
-        form: 'updateAgentSettings',
-        values: () => {
-          const d = this.draft();
-          return {
-            endpointUrl: d.endpoint.trim(),
-            model: d.model.trim(),
-            serviceName: d.service.trim(),
-            docsSearchUrl: d.docs.trim(),
-            access: { signedIn: d.signedIn, anonymous: d.anonymous, allow: d.allow, deny: d.deny },
-            limits: {
-              turnsPerDay: whole(d.turns),
-              tokensPerDay: whole(d.tokens),
-              usageRetentionDays: whole(d.retention),
-              anonymous: { turnsPerHour: whole(d.anonTurns), tokensPerDay: whole(d.anonTokens), turnsAtOnce: whole(d.anonAtOnce) },
-            },
-          };
-        },
-        fill: (values) =>
-          fillFields(values, {
-            form: 'updateAgentSettings',
-            fields: this.agentFields(),
-            marks: this.marks,
-            closed: () => {
-              if (!this.canWrite()) return lacks('settings:write');
-              return this.base() ? null : 'The page has not read the settings yet.';
-            },
-          }),
-      },
-      inject(DestroyRef),
-    );
   }
 
-  /** The fields the assistant filled (R-AGENT-014); they go with the save. */
-  protected readonly marks = new AgentMarks();
-
   /**
-   * The draft's fields by the patch's members, in the order a fill sets them: the endpoint first, since the service's name follows it
-   * while nobody named it, and the switch for every signed-in user before the list it hides.
+   * The assistant fills the draft by the members of the merge patch (R-AGENT-011, R-AGENT-014), in the order of the map: the endpoint
+   * first, since the service's name follows it while nobody named it, and the switch for every signed-in user before the list it hides.
+   * The key is the user's to type; the save sends what changed with the ETag, as for the user's own entries, and clears the marks.
    */
-  private agentFields(): ReadonlyMap<string, FillField> {
-    // Each field sets the draft through `set`, as its input does; `advanced` opens the disclosure it stands in.
-    const field = (key: keyof AgentDraft, fits: (v: unknown) => string | null, advanced = false): FillField => ({
+  protected readonly marks = agentFill(
+    'updateAgentSettings',
+    {
+      endpointUrl: this.draftField('endpoint', isText()),
+      model: this.draftField('model', isText()),
+      serviceName: this.draftField('service', isText(SERVICE_MAX), true),
+      docsSearchUrl: guarded(this.draftField('docs', isText(), true), () =>
+        this.docsDeclared() ? 'no value here: the Helm configuration sets it (docsSearch.enabled)' : null,
+      ),
+      'access.signedIn': this.draftField('signedIn', isFlag),
+      'access.anonymous': guarded(this.draftField('anonymous', isFlag), () => this.anonymousUnavailable() || null),
+      'access.allow': guarded(this.draftField('allow', isRefs), () =>
+        this.draft().signedIn ? 'no value while every signed-in user may use the assistant: set access.signedIn to false with it' : null,
+      ),
+      'access.deny': this.draftField('deny', isRefs),
+      'limits.turnsPerDay': this.draftCount('turns', TURNS_MIN, TURNS_MAX),
+      'limits.tokensPerDay': this.draftCount('tokens', TOKENS_MIN, TOKENS_MAX),
+      'limits.usageRetentionDays': this.draftCount('retention', RETENTION_MIN, RETENTION_MAX),
+      'limits.anonymous.turnsPerHour': this.draftCount('anonTurns', ANON_TURNS_MIN, ANON_TURNS_MAX),
+      'limits.anonymous.tokensPerDay': this.draftCount('anonTokens', TOKENS_MIN, TOKENS_MAX),
+      'limits.anonymous.turnsAtOnce': this.draftCount('anonAtOnce', AT_ONCE_MIN, AT_ONCE_MAX),
+    },
+    {
+      values: () => {
+        const d = this.draft();
+        return {
+          endpointUrl: d.endpoint.trim(),
+          model: d.model.trim(),
+          serviceName: d.service.trim(),
+          docsSearchUrl: d.docs.trim(),
+          access: { signedIn: d.signedIn, anonymous: d.anonymous, allow: d.allow, deny: d.deny },
+          limits: {
+            turnsPerDay: whole(d.turns),
+            tokensPerDay: whole(d.tokens),
+            usageRetentionDays: whole(d.retention),
+            anonymous: { turnsPerHour: whole(d.anonTurns), tokensPerDay: whole(d.anonTokens), turnsAtOnce: whole(d.anonAtOnce) },
+          },
+        };
+      },
+      closed: () => {
+        if (!this.canWrite()) return lacks('settings:write');
+        return this.base() ? null : 'The page has not read the settings yet.';
+      },
+    },
+  );
+
+  /** A field of the draft, set through `set` as its input does; `advanced` opens the disclosure it stands in. */
+  private draftField(key: keyof AgentDraft, fits: (v: unknown) => string | null, advanced = false): FillField {
+    return {
       read: () => this.draft()[key],
       write: (v) => {
         const kind = fits(v);
@@ -566,13 +591,12 @@ export class AgentSettingsPage implements HasUnsavedChanges {
         this.set({ [key]: v });
         return null;
       },
-    });
-    const text = (max?: number) => (v: unknown) =>
-      typeof v === 'string' && (max === undefined || v.length <= max) ? null : `a text${max ? ` of at most ${max} characters` : ''}`;
-    const yes = (v: unknown): string | null => (typeof v === 'boolean' ? null : 'true or false');
-    const refs = (v: unknown): string | null =>
-      Array.isArray(v) && v.every((r) => typeof r === 'string' && /^(user|group):.+/.test(r)) ? null : 'a list of user:<name> and group:<name>';
-    const count = (key: 'turns' | 'tokens' | 'retention' | 'anonTurns' | 'anonTokens' | 'anonAtOnce', min: number, max: number): FillField => ({
+    };
+  }
+
+  /** A limit of the draft behind Advanced: a whole number the field holds as its digits. */
+  private draftCount(key: 'turns' | 'tokens' | 'retention' | 'anonTurns' | 'anonTokens' | 'anonAtOnce', min: number, max: number): FillField {
+    return {
       read: () => whole(this.draft()[key]),
       write: (v) => {
         if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) return `a whole number from ${min} to ${max}`;
@@ -580,31 +604,7 @@ export class AgentSettingsPage implements HasUnsavedChanges {
         this.set({ [key]: String(v) });
         return null;
       },
-    });
-    return new Map<string, FillField>([
-      ['endpointUrl', field('endpoint', text())],
-      ['model', field('model', text())],
-      ['serviceName', field('service', text(SERVICE_MAX), true)],
-      [
-        'docsSearchUrl',
-        guarded(field('docs', text(), true), () => (this.docsDeclared() ? 'no value here: the Helm configuration sets it (docsSearch.enabled)' : null)),
-      ],
-      ['access.signedIn', field('signedIn', yes)],
-      ['access.anonymous', guarded(field('anonymous', yes), () => this.anonymousUnavailable() || null)],
-      [
-        'access.allow',
-        guarded(field('allow', refs), () =>
-          this.draft().signedIn ? 'no value while every signed-in user may use the assistant: set access.signedIn to false with it' : null,
-        ),
-      ],
-      ['access.deny', field('deny', refs)],
-      ['limits.turnsPerDay', count('turns', TURNS_MIN, TURNS_MAX)],
-      ['limits.tokensPerDay', count('tokens', TOKENS_MIN, TOKENS_MAX)],
-      ['limits.usageRetentionDays', count('retention', RETENTION_MIN, RETENTION_MAX)],
-      ['limits.anonymous.turnsPerHour', count('anonTurns', ANON_TURNS_MIN, ANON_TURNS_MAX)],
-      ['limits.anonymous.tokensPerDay', count('anonTokens', TOKENS_MIN, TOKENS_MAX)],
-      ['limits.anonymous.turnsAtOnce', count('anonAtOnce', AT_ONCE_MIN, AT_ONCE_MAX)],
-    ]);
+    };
   }
 
   protected readonly askedAgain = computed(() => {

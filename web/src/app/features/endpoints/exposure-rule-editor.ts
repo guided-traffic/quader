@@ -289,10 +289,8 @@ export class ExposureRuleEditor implements HasUnsavedChanges, OnInit {
   ngOnInit(): void {
     // The assistant's fill (R-AGENT-011) through the rule's document, read back by the form's own reading of a rule; the route, bound by
     // now, says whether the page creates or replaces. **Delete rule** of a stored rule opens for it as its button does.
-    this.forms.register(
-      { form: this.creating() ? 'createExposureRule' : 'replaceExposureRule', values: () => ruleOf(this.form()), fill: (v) => this.agentFill(v) },
-      this.destroyed,
-    );
+    const form = this.creating() ? 'createExposureRule' : 'replaceExposureRule';
+    this.forms.register({ form, values: () => ruleOf(this.form()), fill: (v) => this.agentFill(v, form) }, this.destroyed);
     if (!this.creating()) {
       this.forms.registerOpener(
         'deleteExposureRule',
@@ -302,10 +300,10 @@ export class ExposureRuleEditor implements HasUnsavedChanges, OnInit {
     }
   }
 
-  private agentFill(values: Readonly<Record<string, unknown>>): FillOutcome {
+  private agentFill(values: Readonly<Record<string, unknown>>, form: 'createExposureRule' | 'replaceExposureRule'): FillOutcome {
     const offered = (): readonly string[] => this.repoOptions().map((r) => refOf(r));
     return fillDocument(values, {
-      form: this.creating() ? 'createExposureRule' : 'replaceExposureRule',
+      form,
       closed: () => (!this.canWrite() ? lacks('endpoints:write') : this.inert() ? 'This endpoint takes no rule: it is inert.' : null),
       doc: () => ruleOf(this.form()) as unknown as Readonly<Record<string, unknown>>,
       apply: (next) => {

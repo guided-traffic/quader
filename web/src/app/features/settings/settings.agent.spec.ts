@@ -42,7 +42,7 @@ describe("The settings take the assistant's fill (R-AGENT-011, R-AGENT-014)", ()
     const outcome = forms().target('updateAuthSettings')!.fill({ tokens: { pat: { defaultTTLSeconds: 43_200 }, sat: { maxTTLSeconds: 100 } } });
     await settle(fixture);
     expect(outcome.set).toEqual(['tokens.pat.defaultTTLSeconds']);
-    expect(outcome.refused[0]).toEqual({ member: 'tokens.sat.maxTTLSeconds', reason: expect.stringContaining("the field's days hold exactly") });
+    expect(outcome.refused[0]).toEqual({ member: 'tokens.sat.maxTTLSeconds', reason: expect.stringContaining("holds exactly in days with at most 3 decimals") });
     expect(field(root, 'input[name="patDefault"]').value).toBe('0.5');
     expect(marked(root)).toBe(1);
     expect((get(AuthSettingsApi) as FakeAuthSettingsApi).patches).toEqual([]);
@@ -130,7 +130,7 @@ describe("The settings take the assistant's fill (R-AGENT-011, R-AGENT-014)", ()
     const outcome = forms().target('createClientCertificate')!.fill({ name: 'partner', hosts: ['registry.partner.example'], pem: { value: '---' } });
     await settle(fixture);
     expect(outcome.set).toEqual(['name', 'hosts']);
-    expect(outcome.refused).toEqual([{ member: 'pem', reason: expect.stringContaining('never set by the assistant') }]);
+    expect(outcome.refused).toEqual([{ member: 'pem', reason: expect.stringContaining('the user pastes it or reads it from a file') }]);
     expect(field(root, 'textarea[name="hosts"]').value).toBe('registry.partner.example');
     expect(field(root, 'textarea[name="pem"]').value).toBe('');
     expect((get(ClientCertificatesApi) as FakeClientCertificatesApi).calls.filter((c) => c.op === 'create')).toEqual([]);

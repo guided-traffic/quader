@@ -44,7 +44,7 @@ describe("The upstream registries take the assistant's fill (R-AGENT-011, R-AGEN
     });
     await settle(fixture);
     expect(outcome.set).toEqual(['url', 'extraHosts']);
-    expect(outcome.refused.map((r) => r.member)).toEqual(['account']);
+    expect(outcome.refused).toEqual([{ member: 'account', reason: expect.stringContaining('the save asks the user for it in a dialog of its own') }]);
     expect(TestBed.inject(AgentForms).target('setUpstreamRepositoryAddress')!.values()).toMatchObject({
       url: 'https://mirror.example.com/',
       extraHosts: [{ pattern: 'blobs.example.com', sendCredentials: false }],

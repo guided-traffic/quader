@@ -27,7 +27,10 @@ describe("The Bastion page takes the assistant's fill (R-AGENT-011, R-AGENT-014)
     expect(forms.target('updateBastion')!.values()).toMatchObject({ 'limits.throughput.bytesPerSecond': 5_000_000 });
     expect(root.querySelectorAll('quader-agent-mark.on').length).toBe(1);
     const odd = forms.target('updateBastion')!.fill({ limits: { throughput: { bytesPerSecond: 1500 } } });
-    expect(odd.refused[0]!.reason).toContain('a whole number of MB in bytes a second');
+    expect(odd.refused[0]!.reason).toContain('holds exactly in whole MB/s, or null for none');
+    // Null is unlimited: the field is emptied, and reads back as null.
+    expect(forms.target('updateBastion')!.fill({ limits: { throughput: { bytesPerSecond: null } } }).set).toEqual(['limits.throughput.bytesPerSecond']);
+    expect(forms.target('updateBastion')!.values()).toMatchObject({ 'limits.throughput.bytesPerSecond': null });
     expect(fake.calls.slice(calls).filter((c) => !c.startsWith('list') && !c.startsWith('get') && !c.startsWith('connections'))).toEqual([]);
   });
 

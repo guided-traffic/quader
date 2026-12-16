@@ -44,6 +44,7 @@ import {
   packageColumn,
   versionColumn,
 } from './cleanup-model';
+import type { AgentFormId } from '../../core/agent-registry';
 import { AgentForms, AgentMark, AgentMarks, FillOutcome } from '../../shared/agent-fill';
 import { fillDocument } from '../../shared/agent-fill-map';
 
@@ -290,26 +291,17 @@ export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
     // The assistant's fill (R-AGENT-011) through the rule's input: merged into the draft's, read back by the draft's own reading of a
     // stored rule; what the draft cannot hold (a condition the format lacks) is refused. The route, bound by now, names the form.
     const repository = this.scope().kind === 'repository';
-    this.forms.register(
-      {
-        form: this.isNew()
-          ? repository
-            ? 'createRepositoryCleanupRule'
-            : 'createCleanupRule'
-          : repository
-            ? 'replaceRepositoryCleanupRule'
-            : 'replaceCleanupRule',
-        values: () => this.input(),
-        fill: (values) => this.agentFill(values),
-      },
-      this.destroyed,
-    );
+    const form = this.isNew()
+      ? repository
+        ? 'createRepositoryCleanupRule'
+        : 'createCleanupRule'
+      : repository
+        ? 'replaceRepositoryCleanupRule'
+        : 'replaceCleanupRule';
+    this.forms.register({ form, values: () => this.input(), fill: (values) => this.agentFill(values, form) }, this.destroyed);
   }
 
-  private agentFill(values: Readonly<Record<string, unknown>>): FillOutcome {
-    // The form ngOnInit registered, whose secret members fillDocument refuses (a cleanup rule has none).
-    const repository = this.scope().kind === 'repository';
-    const form = this.isNew() ? (repository ? 'createRepositoryCleanupRule' : 'createCleanupRule') : repository ? 'replaceRepositoryCleanupRule' : 'replaceCleanupRule';
+  private agentFill(values: Readonly<Record<string, unknown>>, form: AgentFormId): FillOutcome {
     const outcome = fillDocument(values, {
       form,
       closed: () => (this.ready() ? null : 'The rule is not read yet: fill again in a moment.'),

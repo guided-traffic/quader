@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CeilingFigures, LimitCeilings, LimitPlace, LimitsApi } from '../../api/limits-api';
 import { ApiError } from '../../api/problem';
@@ -13,8 +13,8 @@ import { fromField, limitConflictFields, toField } from './figures';
 import { LimitRules } from './limit-rules';
 import { rulesNote } from './project-limits-section';
 import { Busy } from '../../shared/ui/busy';
-import { AgentForms, AgentMark, AgentMarks, lacks } from '../../shared/agent-fill';
-import { FillField, fillFields } from '../../shared/agent-fill-map';
+import { AgentMark, lacks } from '../../shared/agent-fill';
+import { FillField, agentFill } from '../../shared/agent-fill-map';
 
 type CeilingClass = 'anonymous' | 'signedIn';
 
@@ -198,26 +198,25 @@ export class RepositoryLimitsSection {
   protected readonly busy = signal(false);
   protected readonly ceilingsFailure = signal<ApiError | null>(null);
 
-  /** The ceilings the assistant set (R-AGENT-014). */
-  protected readonly marks = new AgentMarks();
+  /**
+   * The assistant's fill of the ceilings (R-AGENT-011, R-AGENT-014), a figure as the API counts it (bytes, requests), null for
+   * unlimited; each class keeps its own save.
+   */
+  protected readonly marks = agentFill(
+    'replaceLimitCeilings',
+    {
+      'anonymous.uncachedBytesPerHour': this.ceiling('anonymous', 'uncachedBytesPerHour', 'gb'),
+      'anonymous.upstreamRequestsPerHour': this.ceiling('anonymous', 'upstreamRequestsPerHour', 'requests'),
+      'signedIn.uncachedBytesPerHour': this.ceiling('signedIn', 'uncachedBytesPerHour', 'gb'),
+      'signedIn.upstreamRequestsPerHour': this.ceiling('signedIn', 'upstreamRequestsPerHour', 'requests'),
+    },
+    {
+      values: () => ({ anonymous: this.figuresOf('anonymous'), signedIn: this.figuresOf('signedIn') }),
+      closed: () => (!this.canWriteCeilings() ? lacks('limits:write') : !this.stored() ? 'The ceilings are not read yet.' : null),
+    },
+  );
 
   constructor() {
-    // The assistant's fill of the ceilings (R-AGENT-011), a figure as the API counts it (bytes, requests), null for unlimited; each
-    // class keeps its own save.
-    inject(AgentForms).register(
-      {
-        form: 'replaceLimitCeilings',
-        values: () => ({ anonymous: this.figuresOf('anonymous'), signedIn: this.figuresOf('signedIn') }),
-        fill: (values) =>
-          fillFields(values, {
-            form: 'replaceLimitCeilings',
-            fields: this.agentFields(),
-            marks: this.marks,
-            closed: () => (!this.canWriteCeilings() ? lacks('limits:write') : !this.stored() ? 'The ceilings are not read yet.' : null),
-          }),
-      },
-      inject(DestroyRef),
-    );
     effect(() => {
       if (!this.remote()) return;
       this.ref();
@@ -225,25 +224,20 @@ export class RepositoryLimitsSection {
     });
   }
 
-  private agentFields(): ReadonlyMap<string, FillField> {
-    const out = new Map<string, FillField>();
-    for (const c of this.classes) {
-      for (const [figure, field] of [['uncachedBytesPerHour', 'gb'], ['upstreamRequestsPerHour', 'requests']] as const) {
-        out.set(`${c}.${figure}`, {
-          read: () => {
-            const read = fromField(figure, this.texts()[c][field]);
-            return read.ok ? read.value : this.texts()[c][field];
-          },
-          write: (v) => {
-            const shown = v === null ? '' : typeof v === 'number' ? toField(figure, v) : null;
-            if (shown === null || !fromField(figure, shown).ok) return 'a whole number of at least 1 as the API counts it (bytes, requests), or null for unlimited';
-            this.set(c, field, shown);
-            return null;
-          },
-        });
-      }
-    }
-    return out;
+  /** A ceiling's field: the figure as the API counts it, written as the field shows it (GB, requests). */
+  private ceiling(c: CeilingClass, figure: 'uncachedBytesPerHour' | 'upstreamRequestsPerHour', field: 'gb' | 'requests'): FillField {
+    return {
+      read: () => {
+        const read = fromField(figure, this.texts()[c][field]);
+        return read.ok ? read.value : this.texts()[c][field];
+      },
+      write: (v) => {
+        const shown = v === null ? '' : typeof v === 'number' ? toField(figure, v) : null;
+        if (shown === null || !fromField(figure, shown).ok) return 'a whole number of at least 1 as the API counts it (bytes, requests), or null for unlimited';
+        this.set(c, field, shown);
+        return null;
+      },
+    };
   }
 
   protected classLabel(c: CeilingClass): string {

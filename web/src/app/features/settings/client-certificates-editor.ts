@@ -314,6 +314,8 @@ export class ClientCertificatesEditor implements HasUnsavedChanges {
     {
       values: () => ({ name: this.name_().trim(), hosts: hostsOf(this.hosts()) }),
       closed: () => (this.canWrite() ? null : lacks('settings:write')),
+      missing: (member) =>
+        member === 'pem' ? 'The certificate holds its private key, which the assistant never sets: the user pastes it or reads it from a file.' : null,
     },
   );
 

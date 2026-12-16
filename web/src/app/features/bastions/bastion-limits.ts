@@ -23,7 +23,7 @@ import { BastionPresetDialog, PresetDialogData } from './bastion-preset-dialog';
 import { bastionState, blockedText, edgeBelowFigures, judgedAt, limitedText, megabytesPerSecond, stateParts } from './bastion-state';
 import { PRESET_NAMES, PresetName, modeName, presetLabel } from './presets';
 import { AgentMark, AgentMarks } from '../../shared/agent-fill';
-import type { FillField } from '../../shared/agent-fill-map';
+import { FillField, UNITS, converted } from '../../shared/agent-fill-map';
 
 const MB = 1e6;
 
@@ -354,17 +354,8 @@ export class BastionLimits {
   agentFields(): ReadonlyMap<string, FillField> {
     const out = new Map<string, FillField>(this.details()?.agentFields() ?? []);
     if (!this.canLimits()) return out;
-    out.set('limits.throughput.bytesPerSecond', {
-      read: () => {
-        const t = this.throughput().trim();
-        return t === '' ? null : /^\d+$/.test(t) ? Number(t) * MB : t;
-      },
-      write: (v) => {
-        if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < MB || v % MB !== 0)) return 'a whole number of MB in bytes a second (1000000 for 1 MB/s), or null for unlimited';
-        this.throughput.set(v === null ? '' : String(v / MB));
-        return null;
-      },
-    });
+    // Whole MB/s as the field takes them, empty for unlimited; the API has no ceiling beyond int64, the largest a fill may give.
+    out.set('limits.throughput.bytesPerSecond', converted(this.throughput, UNITS.megabytesPerSecond, MB, Number.MAX_SAFE_INTEGER, { none: '' }));
     return out;
   }
 
