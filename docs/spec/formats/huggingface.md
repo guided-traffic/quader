@@ -1179,6 +1179,9 @@ carries an upload grant: R-EP-021's form, bound to the batch request's token, th
 - **Parts in order** ([Q-HF-71](#q-hf-71--an-lfs-part-that-arrives-early-waits-for-its-turn)): a session takes bytes in order. A part that
   arrives before its predecessor is complete waits, its body unread, until its turn, at most 5 minutes, then 409; a part already received
   answers its ETag without reading the body (a retry). huggingface_hub sends parts one by one, huggingface.js five at once [V-code].
+  *Measured on 2026-12-16* with `@huggingface/hub` 2.18.1 (`uploadFile`, Node.js 26.14.0) against a local repository at the smallest
+  `storage.uploads.part_size`, 5 MiB: one file of 12,582,912 bytes in three parts, whose three `PUT`s started within 2 ms of each other;
+  `uploadFile` answered in 1.29 s with the commit, and `downloadFile` read the file back with an equal SHA-256.
 - **Held for the commit:** an assembled session waits for the commit that names its oid (R-HF-025). One no commit takes expires as any
   session (`session_ttl`, `session_max_age`); until then its bytes count toward the caller's `storage.uploads.max_staged_bytes`.
 

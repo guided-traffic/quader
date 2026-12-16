@@ -117,8 +117,8 @@ in its location; that a client installs a module Quader fetched from an HTTPS ar
 route of every other module, which the e2e set installs). Not verified: that the Terraform 1.5.7 binary accepts Quader's signature (its library does, above; the e2e set proves the binary, R-TF-008);
 that `terraform init` never runs the provider's
 executable (the e2e set's tiny provider proves it); the name of the executable inside a provider zip that each client accepts beyond the
-prefix `terraform-provider-<type>`; which client log level prints a grant-bearing URL (H-2961). [NV]: whether api.opentofu.org bounds the requests of one client beyond
-its CDN (no header says so; Q-TF-96 paces the fetch regardless).
+prefix `terraform-provider-<type>`; which client log level prints a grant-bearing URL (H-2961). Measured on 2026-12-16: api.opentofu.org did not bound one client's fetch of
+a whole set (Q-TF-96).
 
 </details>
 
@@ -2821,6 +2821,11 @@ max-age=3600` and sends no rate-limit header [V].
 is complete is not enqueued again, so a later platform's zip resumes a set an earlier run left in part. Bounds: 5,000 pages (the
 index's further entries counted in `listed`, never fetched), the index at 8 MiB, a page's answer at 2 MiB and its Markdown cut at 500 KB
 (Q-TF-79), five attempts of 30 minutes each. **Applied in the spec:** R-TF-024.
+
+*Measured on 2026-12-16* through a remote of the OpenTofu Registry preset on the local profile: one `darwin_arm64` zip of
+`hashicorp/vault` 5.3.0 fetched through the network mirror started the job, which read the index and 211 pages (210 listed and the
+overview) from api.opentofu.org in 54.9 s, 212 requests, every answer `200`, no `429`; the set holds 211 of 211 pages, licence
+MPL-2.0. About 259 ms a request, the 50 ms pause included.
 
 ### Q-TF-97 · registry.terraform.io's page list pages by number, without links
 
