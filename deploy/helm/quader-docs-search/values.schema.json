@@ -50,7 +50,21 @@
       "additionalProperties": false,
       "properties": {
         "siteUrl": {"type": "string", "pattern": "^(|https?://[^/?#]+(/[^?#]*)?)$"},
-        "logLevel": {"enum": ["debug", "info", "warn", "error"]}
+        "logLevel": {"enum": ["debug", "info", "warn", "error"]},
+        "trustedProxies": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^[0-9A-Fa-f:.]+(/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))?$"}
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "rate": {"type": "number", "exclusiveMinimum": 0},
+            "burst": {"type": "integer", "minimum": 1},
+            "maxClients": {"type": "integer", "minimum": 1},
+            "maxConcurrent": {"type": "integer", "minimum": 1}
+          }
+        }
       }
     },
     "postgres": {

@@ -38,6 +38,10 @@ search** shows that address and cannot be changed. Quader reaches the pod over H
 `trustedCA`, so the render fails without it. Only the `api` pods of the release may connect. Every value, with its default:
 [Helm values › Chart quader-docs-search](../reference/helm-values.md#chart-quader-docs-search), set under `docsSearch`.
 
+Installed on its own behind the [public documentation](public-documentation.md), the chart needs two values more: the ingress
+controller in `networkPolicy.ingress.search.from`, so that it may connect, and the controller's addresses in `search.trustedProxies`.
+Without them every caller behind the controller shares one limit.
+
 | Pod | Replicas | Requested CPU, memory | Memory limit |
 |---|---|---|---|
 | `docs-search` (both containers) | 1 | 0.3, 1.6 GiB | 2.5 GiB |

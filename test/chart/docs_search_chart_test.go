@@ -186,6 +186,26 @@ func TestR_AGENT_019_TheDocsSearchChartRendersOnePodOfTwoContainers(t *testing.T
 			t.Errorf("Service %v", svc)
 		}
 	})
+	t.Run("the public endpoint's limits are the binary's defaults, and no edge is believed unless the values name it", func(t *testing.T) {
+		t.Parallel()
+		args := stringsOf(list(search, "args"))
+		for _, want := range []string{"--rate=0.5", "--burst=20", "--max-clients=100000", "--max-concurrent=16"} {
+			if !slices.Contains(args, want) {
+				t.Errorf("no %s in %v", want, args)
+			}
+		}
+		if slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--trusted-proxies") }) {
+			t.Errorf("an edge believed by default: %v", args)
+		}
+		_, public := docsSearchPod(t, docsSearchRender(t, []string{docsSearchSet("public")}, "search.trustedProxies={10.0.0.0/8,192.0.2.1}",
+			"search.limits.maxClients=2000000"), docsSearchRelease)
+		args = stringsOf(list(public["docs-search"], "args"))
+		for _, want := range []string{"--trusted-proxies=10.0.0.0/8,192.0.2.1", "--max-clients=2000000"} {
+			if !slices.Contains(args, want) {
+				t.Errorf("public: no %s in %v", want, args)
+			}
+		}
+	})
 	t.Run("the release's two images, by digest once the release wrote it", func(t *testing.T) {
 		t.Parallel()
 		if str(search, "image") != "docker.io/guidedtraffic/quader-docs-search:0.0.0-dev" || str(pg, "image") != "docker.io/guidedtraffic/quader-docs-search-postgres:0.0.0-dev" ||
@@ -224,7 +244,9 @@ func TestR_AGENT_019_TheDocsSearchNetworkPolicyAdmitsOnlyTheNamedPeers(t *testin
 				t.Errorf("required-only: rules %v", rules)
 			}
 		case "public":
-			if len(rules) != 2 || at(rules[1], "ports", "0", "port") != 8081 || str(rules[1], "from", "0", "ipBlock", "cidr") != "10.0.0.0/8" {
+			if len(rules) != 2 || at(rules[0], "ports", "0", "port") != 8443 ||
+				str(rules[0], "from", "0", "namespaceSelector", "matchLabels", "kubernetes.io/metadata.name") != "haproxy-ingress" ||
+				at(rules[1], "ports", "0", "port") != 8081 || str(rules[1], "from", "0", "ipBlock", "cidr") != "10.0.0.0/8" {
 				t.Errorf("public: rules %v", rules)
 			}
 		}
@@ -251,6 +273,8 @@ func TestR_AGENT_019_TheDocsSearchChartRefusesAnOpenOrUnverifiableSearch(t *test
 		"no issuer":                    {[]string{"tls.certManager.issuerRef.name="}, "issuerRef.name"},
 		"no pair without cert-manager": {[]string{"tls.certManager.enabled=false"}, "tls.existingSecret is required"},
 		"a digest that is none":        {[]string{"postgres.image.digest=latest"}, "digest"},
+		"every client's header":        {[]string{"search.trustedProxies={0.0.0.0/0}"}, "trustedProxies"},
+		"no burst":                     {[]string{"search.limits.burst=0"}, "burst"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

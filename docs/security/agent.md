@@ -128,6 +128,7 @@ The chart [quader-docs-search](../../deploy/helm/quader-docs-search/Chart.yaml) 
 | PostgreSQL runs on a copy of the image's data directory in an `emptyDir` bounded by `postgres.dataSizeLimit`, its socket in a memory `emptyDir`; no TCP listener (`listen_addresses` empty); the search's connection sets `default_transaction_read_only` itself, so even a role that could write is refused | a write that outlives the pod, a peer that reaches PostgreSQL over the network |
 | `docs-search` serves TLS on 8443 and on its operations port 8081, from a cert-manager certificate or an existing Secret; plain HTTP is a value for a local run, and Quader's chart refuses it | a query read or changed on the node's network |
 | A network policy admits 8443 from the peers in `networkPolicy.ingress.search.from` (Quader's chart: its own `api` pods) and 8081 from `ops.from` and `probeCIDRs`; the render fails without a peer, as an empty `from` would admit everyone | another workload of the cluster that searches or scrapes the pod |
+| The search believes `X-Forwarded-For` only from the addresses of `search.trustedProxies`, none by default; the schema and the binary refuse a prefix of length 0 | a caller that forges the header to take another address's bucket |
 | Quader verifies the pod's certificate against the bundle of `trustedCA`, which `docsSearch.enabled` requires (Q-AGENT-40) | a pod or a man in the middle that answers in place of the search |
 
 ## The public endpoint

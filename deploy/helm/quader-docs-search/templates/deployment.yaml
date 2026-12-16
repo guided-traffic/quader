@@ -141,6 +141,15 @@ spec:
             - --site-url={{ . }}
             {{- end }}
             - --log-level={{ .Values.search.logLevel }}
+            {{- with .Values.search.trustedProxies }}
+            - --trusted-proxies={{ join "," . }}
+            {{- end }}
+            {{- with .Values.search.limits }}
+            - --rate={{ .rate }}
+            - --burst={{ int .burst }}
+            - --max-clients={{ int .maxClients }}
+            - --max-concurrent={{ int .maxConcurrent }}
+            {{- end }}
             {{- if .Values.tls.enabled }}
             - --tls-cert=/var/run/secrets/quader-docs-search/tls/tls.crt
             - --tls-key=/var/run/secrets/quader-docs-search/tls/tls.key

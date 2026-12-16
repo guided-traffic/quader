@@ -588,7 +588,9 @@ key R-AGENT-020 reads.
   on 8443 from a cert-manager certificate (or an existing Secret), its operations port 8081 as well. A network policy admits 8443 from
   the peers the values name (Quader's role `api`, an ingress controller) and 8081 from the operations peers and the probe CIDRs, and
   nothing else. The chart refuses to render without a peer or without an issuer; plain HTTP (`tls.enabled: false`) is for a local run
-  only, and Quader's chart refuses it.
+  only, and Quader's chart refuses it. The public endpoint's bounds of R-AGENT-022 are values (`search.limits`, the binary's defaults),
+  and so is the edge whose `X-Forwarded-For` the search believes (`search.trustedProxies`, empty `# default`, a prefix of length 0
+  refused).
 - Quader's chart starts it on request: `docsSearch.enabled: true` (`false` `# default`) renders it as a Deployment of its own,
   `<release>-docs-search`, and puts `https://<release>-docs-search.<namespace>.svc:8443/mcp` into Quader's configuration (R-AGENT-020).
   The chart is Quader's one subchart ([Q-AGENT-39](#q-agent-39--quaders-chart-carries-the-docs-search-as-its-one-subchart)); Quader

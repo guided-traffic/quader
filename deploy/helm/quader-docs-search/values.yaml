@@ -95,6 +95,15 @@ probes:                                 # the container docs-search, on the ops 
 search:
   siteUrl: ""                           # the manual's public address, which each hit's url starts with; empty = hits without url; example: https://quader-docs.example.com/
   logLevel: info                        # debug | info | warn | error; a log line never holds a client's address
+  # The edge whose X-Forwarded-For the search believes (--trusted-proxies): a request from one of these addresses is limited by the
+  # right-most address of the header that is not itself one of them. Empty = every request is limited by its TCP peer, so behind an
+  # ingress controller every caller shares the controller's one bucket. A prefix of length 0 is refused.
+  trustedProxies: []                    # example: ["10.0.0.0/8"], the pod network the ingress controller's pods run in
+  limits:                               # the public endpoint /mcp (agent.md R-AGENT-022); the binary's defaults
+    rate: 0.5                           # requests a second one client address earns (--rate)
+    burst: 20                           # requests one client address may make at once (--burst)
+    maxClients: 100000                  # client addresses held in memory; beyond it new ones share one bucket (--max-clients)
+    maxConcurrent: 16                   # requests the pod serves at once; one more answers 503 (--max-concurrent)
 
 # ── PostgreSQL with the release's index ──────────────────────────────────────
 # A native sidecar of the image guidedtraffic/quader-docs-search-postgres: it starts before the search and stops after it. The init
@@ -152,7 +161,7 @@ networkPolicy:
   enabled: true
   ingress:
     search:
-      from: []                          # required with enabled: who searches; each entry is a template ({{ .Release.Name }}); example: [{podSelector: {matchLabels: {app.kubernetes.io/instance: quader, app.kubernetes.io/component: api}}}]
+      from: []                          # required with enabled: who searches (Quader's api pods; the ingress controller of the public endpoint, routed by the chart quader-docs); each entry is a template ({{ .Release.Name }}); example: [{podSelector: {matchLabels: {app.kubernetes.io/instance: quader, app.kubernetes.io/component: api}}}]
     ops:
       from: []                          # no peer: the ops port admits only what probeCIDRs names
     probeCIDRs: []                      # example: ["10.0.0.0/8"] where the kubelet's probes need a rule of their own

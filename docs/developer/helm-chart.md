@@ -1152,14 +1152,16 @@ flowchart LR
 
 | Template | Renders |
 |---|---|
-| `deployment.yaml` | `<fullname>`: the init container `pgdata` copies the index into the volume `pgdata`; `postgres`, a native sidecar, serves it on the socket in the volume `socket` with `listen_addresses` empty and every transaction read-only; `docs-search serve` with the pair of `<fullname>-tls` mounted as a directory; every container with a read-only root, its own user and resources |
+| `deployment.yaml` | `<fullname>`: the init container `pgdata` copies the index into the volume `pgdata`; `postgres`, a native sidecar, serves it on the socket in the volume `socket` with `listen_addresses` empty and every transaction read-only; `docs-search serve` with the pair of `<fullname>-tls` mounted as a directory; every container with a read-only root, its own user and resources; the public endpoint's flags from `search.limits` (the binary's defaults) and `--trusted-proxies` from `search.trustedProxies` (none by default) |
 | `service.yaml`, `certificate.yaml` | the search's port only (`https` 8443); the cert-manager Certificate of the Service's names |
-| `networkpolicy.yaml`, `pdb.yaml` | ingress rules for 8443 from `networkPolicy.ingress.search.from` (required, each entry a template) and 8081 from the probe peers only; the PDB |
+| `networkpolicy.yaml`, `pdb.yaml` | ingress rules for 8443 from `networkPolicy.ingress.search.from` (required, each entry a template: Quader's api pods, and for the public endpoint the ingress controller that the chart `quader-docs` routes `/mcp` through) and 8081 from the probe peers only; the PDB |
 
 In the chart `quader`, `charts/quader-docs-search` is a link to this directory and `Chart.yaml` names it under the alias `docsSearch`
 with the condition `docsSearch.enabled`; [_docs_search.tpl](../../deploy/helm/quader/templates/_docs_search.tpl) builds the subchart's
 `<fullname>` for `agent.docs_search_url` and refuses `docsSearch.tls.enabled: false`, a release without `trustedCA` and a
-`config.agent.docs_search_url` of its own. Helm reads the link at every render and logs it once at the level INFO; `helm package` stores
+`config.agent.docs_search_url` of its own. The chart `quader-docs` reaches the public endpoint by this chart's names: its `mcp.service` is
+`<fullname>`, and `mcp.caSecret` defaults to `<fullname>-tls`, the Secret of this chart's Certificate (with `tls.existingSecret` set,
+name that Secret there). Helm reads the link at every render and logs it once at the level INFO; `helm package` stores
 the files. The tests are [docs_search_chart_test.go](../../test/chart/docs_search_chart_test.go) (`TestR_AGENT_019_*`); the sets
 `ci/required-only.yaml`, `ci/public.yaml` and `ci/plaintext.yaml`, and the chart `quader` with `docsSearch.enabled`, are linted by
 `make chart-lint`. No value set of `quader/ci` starts the docs search: each set's configuration passes the binary, and

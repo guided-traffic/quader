@@ -1740,12 +1740,18 @@ The site and the ops listener serve this pair and read it again every reloadInte
 </details>
 
 <details>
-<summary>The search · 2 values</summary>
+<summary>The search · 8 values</summary>
 
 | Value | Default and description |
 |---|---|
 | `search.siteUrl` | `""`; the manual's public address, which each hit's url starts with; empty = hits without url; example: https://quader-docs.example.com/ |
 | `search.logLevel` | `info`; debug \| info \| warn \| error; a log line never holds a client's address |
+| `search.trustedProxies` | `[]`; The edge whose X-Forwarded-For the search believes (--trusted-proxies): a request from one of these addresses is limited by the right-most address of the header that is not itself one of them. Empty = every request is limited by its TCP peer, so behind an ingress controller every caller shares the controller's one bucket. A prefix of length 0 is refused. example: \["10.0.0.0/8"\], the pod network the ingress controller's pods run in |
+| `search.limits` | the public endpoint /mcp; the binary's defaults |
+| `search.limits.rate` | `0.5`; requests a second one client address earns (--rate) |
+| `search.limits.burst` | `20`; requests one client address may make at once (--burst) |
+| `search.limits.maxClients` | `100000`; client addresses held in memory; beyond it new ones share one bucket (--max-clients) |
+| `search.limits.maxConcurrent` | `16`; requests the pod serves at once; one more answers 503 (--max-concurrent) |
 
 </details>
 
@@ -1805,7 +1811,7 @@ The search and the ops listener serve this pair and read it again every reloadIn
 | Value | Default and description |
 |---|---|
 | `networkPolicy.enabled` | `true` |
-| `networkPolicy.ingress.search.from` | `[]`; required with enabled: who searches; each entry is a template ({{ .Release.Name }}); example: \[{podSelector: {matchLabels: {app.kubernetes.io/instance: quader, app.kubernetes.io/component: api}}}\] |
+| `networkPolicy.ingress.search.from` | `[]`; required with enabled: who searches (Quader's api pods; the ingress controller of the public endpoint, routed by the chart quader-docs); each entry is a template ({{ .Release.Name }}); example: \[{podSelector: {matchLabels: {app.kubernetes.io/instance: quader, app.kubernetes.io/component: api}}}\] |
 | `networkPolicy.ingress.ops.from` | `[]`; no peer: the ops port admits only what probeCIDRs names |
 | `networkPolicy.ingress.probeCIDRs` | `[]`; example: \["10.0.0.0/8"\] where the kubelet's probes need a rule of their own |
 
