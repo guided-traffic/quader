@@ -123,6 +123,7 @@ import {
   assistantFillsStorage,
   assistantFillsUser,
 } from './assistant-fills';
+import { assistantSavesIssuer, assistantSavesServiceAccount } from './assistant-saves';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
@@ -6569,6 +6570,7 @@ export const screens: readonly Screen[] = [
   { id: 'admin-group-configured', path: `/ui/admin/groups/${group}`, kinds: ['admin'], walk: helmGroup, de: true, states: overlays('delete') },
   { id: 'admin-user-external', path: `/ui/admin/users/${externalUser}`, kinds: admins },
   { id: 'admin-service-accounts', path: '/ui/admin/service-accounts', kinds: admins, walk: searched('release') },
+  { id: 'admin-service-accounts-assistant', path: '/ui/admin/service-accounts', kinds: admins, walk: assistantSavesServiceAccount },
   { id: 'admin-service-account', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: admins, de: true, walk: technicalTokens },
   { id: 'admin-service-account-menu', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: ['admin'], walk: rowMenuOpen },
   // An account a binding of the Helm configuration names: Delete unavailable, the reason tapped (Q-AUTHZ-235, R-UI-270).
@@ -6602,6 +6604,7 @@ export const screens: readonly Screen[] = [
   { id: 'admin-ci-states', path: '/ui/admin/ci', kinds: admins, walk: ciViewStates, de: true, states: { ...overlays('row-menu', 'editor', 'actions'), discard: { widths: narrowAndWide } } },
   { id: 'admin-ci-issuers', path: '/ui/admin/ci?tab=issuers', kinds: admins },
   { id: 'admin-ci-new', path: '/ui/admin/ci/new', kinds: admins },
+  { id: 'admin-ci-new-assistant', path: '/ui/admin/ci/new', kinds: admins, walk: assistantSavesIssuer, de: true },
   { id: 'admin-ci-issuances', path: '/ui/admin/ci?tab=issuances', kinds: admins, de: true, walk: issuances, states: overlays('detail') },
   // The direct reads from the object store on a registration's card (R-BAS-071), answered in the browser (bastions.ts).
   { id: 'admin-bastions', path: '/ui/admin/bastions', kinds: admins, de: true, walk: bastionsHandover, tables: 'quader-bastion-card quader-data-table' },
