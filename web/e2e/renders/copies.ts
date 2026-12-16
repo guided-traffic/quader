@@ -1,4 +1,6 @@
 import { Page, expect } from '@playwright/test';
+import { amend } from './answer';
+import { pypiProject, pypiRepos } from './pypi';
 import { otherProject, remoteSource } from './seed';
 
 /*
@@ -86,4 +88,66 @@ export async function* imageCopy(page: Page): AsyncGenerator<string> {
   await dryRun(page);
   yield 'report';
   await page.keyboard.press('Escape');
+}
+
+/**
+ * A release copied out of the PyPI remote while its page is past its period and the upstream does not answer (formats/pypi.md Q-PYPI-64),
+ * as a power user meets it: the version's Copy to… into the platform team's local repository, and the dry run's report, which refuses the
+ * version with `pypi_page_stale` and says why in the reader's language. The seed's remote renews its page from an upstream that answers,
+ * so the dry run's answer is the server's own with the version refused as the copy refuses it then: each distribution file with the code
+ * and the server's sentence, nothing linked (`staleClosure` of internal/formats/pypi/copy.go).
+ */
+export async function* pypiStaleCopy(page: Page): AsyncGenerator<string> {
+  const text =
+    `The upstream did not renew the remote's page of ${pypiProject.name}, which is past its period, so whether it yanked ` +
+    `${pypiProject.version} since is not known; copy it again once the upstream answers.`;
+  // A version is copied through its own operation (R-STOR-119), which answers as the copy of content does.
+  const copy = `**/api/v1/projects/*/repositories/${pypiRepos.cache}/packages/${pypiProject.name}/versions/${pypiProject.version}/copy`;
+  await page.route(copy, (r) =>
+    r.request().method() !== 'POST'
+      ? r.fallback()
+      : amend<'CopyResult'>(r, (b) => ({
+          ...b,
+          files: 0,
+          folders: 0,
+          unchanged: 0,
+          bytes: 0,
+          versions: b.versions.map((v) => ({
+            ...v,
+            outcome: 'refused' as const,
+            code: 'pypi_page_stale' as const,
+            text,
+          })),
+          messages: [
+            {
+              level: 'error',
+              path: `packages/${pypiProject.name}/acme_client-${pypiProject.version}.tar.gz`,
+              code: 'pypi_page_stale',
+              text,
+            },
+          ],
+        })),
+  );
+  // The seed's remote fetches from the local repository, which holds every version first: the version is read as one only the remote holds,
+  // whose release the platform team takes into its local repository.
+  const detail = `**/api/v1/packages/*/versions/${pypiProject.version}`;
+  await page.route(detail, (r) =>
+    amend<'PackageVersion'>(r, (b) => ({
+      ...b,
+      repositories: b.repositories.filter((h) => h.class === 'remote'),
+    })),
+  );
+  await page.reload();
+  const acts = page.locator('main [data-testid="version-acts"]');
+  await expect(acts).toBeVisible();
+  await acts.click();
+  await page.locator('.cdk-overlay-container [data-testid="version-copy"]').click();
+  await dialogReady(page);
+  await dialog(page).locator('#copy-target').selectOption(`${otherProject}/${pypiRepos.local}`);
+  await dryRun(page);
+  await expect(dialog(page).locator('[data-testid="copy-report"] li.refused')).toHaveCount(1);
+  yield 'refused';
+  await page.keyboard.press('Escape');
+  await page.unroute(detail);
+  await page.unroute(copy);
 }

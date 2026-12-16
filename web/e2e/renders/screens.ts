@@ -114,7 +114,7 @@ import { assistantSettings } from './assistant';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
-import { fileMove, folderCopy, imageCopy, versionCopy } from './copies';
+import { fileMove, folderCopy, imageCopy, pypiStaleCopy, versionCopy } from './copies';
 import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
 import { helmChart, helmRepos, helmSigned } from './helm';
@@ -5505,6 +5505,9 @@ export const screens: readonly Screen[] = [
     only: narrowAndWide,
     states: overlays('advanced', 'report'),
   },
+  // A release copied out of the PyPI remote whose page the upstream did not renew (formats/pypi.md Q-PYPI-64, copies.ts): the dry run's
+  // report refuses it with pypi_page_stale, at every width and in both schemes.
+  { id: 'copy-pypi-page-stale', path: ver(P, pypiProject, pypiProject.version), kinds: ['power'], walk: pypiStaleCopy, de: true },
   // The trash can (R-UI-014, Q-UI-2076, trash.ts): a repository's with a folder and a taken path, a row's details and the restore that
   // meets the taken path; the images' with an image named by its tag and its checksums; the admin area's with Empty trash can.
   { id: 'trash-repository', path: `${P}/repositories/assets/trash`, kinds: ['power'], walk: repositoryTrash, de: true, tables: 'quader-trash-list' },

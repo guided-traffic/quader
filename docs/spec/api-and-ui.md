@@ -5480,7 +5480,8 @@ sentence; a key missing from the map fails the build's type check), Go unit `Tes
 (**Copy to…** by format and sign-in); the dialog states `copy-dialog-file-report`, `copy-dialog-version-report` and `copy-dialog-refused`
 of `copy.states.spec.ts`; Go unit `TestR_UI_013_ACopyReportsEachVersionItTook` (`internal/items`) and
 `TestR_UI_013_TheFormatListSaysWhichFormatsCopyAndRename` (`internal/api/v1`); the integration `TestR_STOR_119_*` of the area `npm` reads
-the versions of the result; the renders `copy-folder`, `copy-file-move`, `copy-npm-version` and `copy-oci-image` (an image's rename under **Advanced**)
+the versions of the result; the renders `copy-folder`, `copy-file-move`, `copy-npm-version`, `copy-oci-image` (an image's rename under **Advanced**)
+and `copy-pypi-page-stale` (a release out of a PyPI remote refused with `pypi_page_stale`, the dry run's answer given in the browser)
 ([copies.ts](../../web/e2e/renders/copies.ts)).
 
 ### R-UI-014 · Trash can
