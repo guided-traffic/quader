@@ -149,11 +149,14 @@ type Phase = 'choose' | 'ready' | 'sending' | 'done' | 'refused';
                       @case ('refused') {
                         <span class="state failed">
                           <span class="material-icons bad" aria-hidden="true">error</span>
-                          <span>{{ describe(r.failure) }}</span>
+                          <!-- Details stands under its failure's sentence, its word where the sentence starts. -->
+                          <span class="why">
+                            <span>{{ describe(r.failure) }}</span>
+                            @if (r.failure; as f) {
+                              <button class="btn btn-tertiary details" type="button" (click)="details(f)" i18n="@@failure.details">Details</button>
+                            }
+                          </span>
                         </span>
-                        @if (r.failure; as f) {
-                          <button class="btn btn-tertiary details" type="button" (click)="details(f)" i18n="@@failure.details">Details</button>
-                        }
                       }
                     }
                   </td>
@@ -279,6 +282,15 @@ type Phase = 'choose' | 'ready' | 'sending' | 'done' | 'refused';
     }
     .state.failed {
       white-space: normal;
+    }
+    .why {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    /* The button's padding stands left of the sentence's start, so its word starts where the sentence does. */
+    .why .details {
+      margin-inline-start: calc(-1 * var(--quader-space-3));
     }
     progress {
       inline-size: 100%;

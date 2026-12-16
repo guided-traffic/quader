@@ -41037,8 +41037,8 @@
     </unit>
     <unit id="failure.details">
       <notes>
-        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:155,156</note>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:143,144</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:156,157</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:144,145</note>
         <note category="location">src/app/shared/failure-dialog.ts:43</note>
       </notes>
       <segment>
@@ -41048,7 +41048,7 @@
     </unit>
     <unit id="maven.upload.hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:172,175</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:175,178</note>
       </notes>
       <segment>
         <source> The POM and the files of one release version, as mvn package writes them into target/. Quader reads the coordinates from the POM and puts each file at its path. </source>
@@ -41057,7 +41057,7 @@
     </unit>
     <unit id="npm.upload.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:179,180</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:182,183</note>
         <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:99,101</note>
         <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:89,91</note>
       </notes>
@@ -41068,7 +41068,7 @@
     </unit>
     <unit id="npm.upload.close">
       <notes>
-        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:181,182</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:184,185</note>
         <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:95,96</note>
         <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:85,86</note>
       </notes>
@@ -41079,7 +41079,7 @@
     </unit>
     <unit id="maven.upload.open">
       <notes>
-        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:183,186</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:186,189</note>
       </notes>
       <segment>
         <source>Open version</source>
@@ -41088,7 +41088,7 @@
     </unit>
     <unit id="npm.upload.cancel-dialog">
       <notes>
-        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:186,188</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:189,191</note>
         <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:101,104</note>
         <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:91,94</note>
       </notes>
@@ -41099,7 +41099,7 @@
     </unit>
     <unit id="npm.upload.start">
       <notes>
-        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:197,199</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:200,202</note>
         <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:111,113</note>
         <note category="location">src/app/features/repositories/content/pypi-upload-dialog.ts:101,103</note>
       </notes>
@@ -41110,8 +41110,8 @@
     </unit>
     <unit id="upload.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:315</note>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:240</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:327</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:252</note>
       </notes>
       <segment>
         <source>Upload progress</source>
@@ -41120,7 +41120,7 @@
     </unit>
     <unit id="maven.upload.announce.refused">
       <notes>
-        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:410</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:422</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="row.file.name"/> was refused; the files after it were not sent.</source>
@@ -41129,7 +41129,7 @@
     </unit>
     <unit id="maven.upload.announce.done">
       <notes>
-        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:415</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:427</note>
       </notes>
       <segment>
         <source>The files are uploaded.</source>
@@ -41258,7 +41258,7 @@
     <unit id="upload.too-large">
       <notes>
         <note category="location">src/app/features/repositories/content/maven-upload-plan.ts:158</note>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:267</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:279</note>
       </notes>
       <segment>
         <source>Larger than <ph id="0" equiv="limit" disp="Math.floor(UPLOAD_LIMIT_BYTES / 1048576)"/> MiB. Use a native client or curl for files this large.</source>
@@ -42483,7 +42483,7 @@
     </unit>
     <unit id="upload.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:158,160</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:161,163</note>
       </notes>
       <segment>
         <source> Cancel upload </source>
@@ -42492,7 +42492,7 @@
     </unit>
     <unit id="upload.close">
       <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:161,162</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:164,165</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -42501,7 +42501,7 @@
     </unit>
     <unit id="upload.start">
       <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:168,169</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:171,172</note>
       </notes>
       <segment>
         <source> Upload </source>
@@ -42510,7 +42510,7 @@
     </unit>
     <unit id="upload.announce.done">
       <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:336</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:348</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="file.name"/> uploaded.</source>
@@ -42519,7 +42519,7 @@
     </unit>
     <unit id="upload.announce.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:343</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:355</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="file.name"/> failed.</source>
@@ -42528,7 +42528,7 @@
     </unit>
     <unit id="upload.exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:366</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:378</note>
       </notes>
       <segment>
         <source>A file already exists at this path. Tick &quot;Replace files that already exist&quot; to overwrite it.</source>
@@ -42537,7 +42537,7 @@
     </unit>
     <unit id="upload.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/upload-dialog.ts:370</note>
+        <note category="location">src/app/features/repositories/content/upload-dialog.ts:382</note>
       </notes>
       <segment>
         <source>The upload failed.</source>

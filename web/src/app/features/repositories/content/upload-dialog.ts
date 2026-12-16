@@ -137,11 +137,14 @@ interface Entry {
                     @case ('failed') {
                       <span class="state failed">
                         <span class="material-icons bad" aria-hidden="true">error</span>
-                        <span>{{ e.message }}</span>
+                        <!-- Details stands under its failure's sentence, its word where the sentence starts. -->
+                        <span class="why">
+                          <span>{{ e.message }}</span>
+                          @if (e.failure; as f) {
+                            <button class="btn btn-tertiary details" type="button" (click)="details(f)" i18n="@@failure.details">Details</button>
+                          }
+                        </span>
                       </span>
-                      @if (e.failure; as f) {
-                        <button class="btn btn-tertiary details" type="button" (click)="details(f)" i18n="@@failure.details">Details</button>
-                      }
                     }
                   }
                 </td>
@@ -211,6 +214,15 @@ interface Entry {
     }
     .state.failed {
       white-space: normal;
+    }
+    .why {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    /* The button's padding stands left of the sentence's start, so its word starts where the sentence does. */
+    .why .details {
+      margin-inline-start: calc(-1 * var(--quader-space-3));
     }
     /* The name keeps two fifths of the row: beside a failure's long sentence (a storage quota's, R-STOR-029) it was squeezed to a few
        letters a line at 390 px. */
