@@ -76,7 +76,5 @@
     - button "Set a tag back"
   - heading "Delete tags, images and layers" [level=3]:
     - button "Delete tags, images and layers"
-  - heading "On this endpoint" [level=3]:
-    - button "On this endpoint"
   - heading "Troubleshooting" [level=3]:
     - button "Troubleshooting"
