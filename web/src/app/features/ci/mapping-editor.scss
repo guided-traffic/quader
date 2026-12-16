@@ -10,6 +10,12 @@ fieldset.plain {
 .form-grid.wide {
   max-inline-size: 44rem;
   gap: var(--quader-space-1);
+
+  // The assistant's mark under a field takes back this grid's gap, not the wider one of a plain form grid (shared/agent-mark.scss),
+  // which would pull it up over the field's hint.
+  > :is(quader-text-field, quader-select-field) + quader-agent-mark.on {
+    margin-block-start: calc(-1 * var(--quader-space-1));
+  }
 }
 
 .stack {
