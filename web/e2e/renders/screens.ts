@@ -6555,6 +6555,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-service-account-configured', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: ['admin'], walk: helmServiceAccount, de: true, states: overlays('delete') },
   { id: 'admin-permissions', path: '/ui/admin/permissions', kinds: admins, de: true, walk: filtersOpen() },
   { id: 'admin-permission-new', path: '/ui/admin/permissions/new', kinds: admins },
+  // The instance-wide form of the same state (Q-AUTHZ-452), which only an administrator has (renders/states.ts virtualOnlyPolicy).
+  { id: 'admin-permission-new-virtual-only', path: '/ui/admin/permissions/new', kinds: ['admin'], walk: virtualOnlyPolicy, de: true },
   { id: 'admin-roles', path: '/ui/admin/roles', kinds: admins, de: true, walk: principalSearch(ui('roles.bind-principal', locale), 'sa') },
   // A binding of the Helm configuration: its Unbind unavailable, the reason tapped (R-UI-270, renders/helm-fixed.ts).
   { id: 'admin-roles-configured', path: '/ui/admin/roles', kinds: admins, walk: helmRoleBinding, de: true, states: overlays('unbind') },

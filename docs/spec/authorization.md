@@ -8805,7 +8805,7 @@ loads and decides as before (loading does not validate, and its patterns narrowe
 for any stored policy that no longer validates, and its next update has to drop the patterns; a delegated manager (R-AUTHZ-025), who
 changes the entries only, cannot save it until a writer of the policy has. Pre-alpha, so no migration.
 Code: `virtualPatternFields` and `resolvedPolicy.virtualOnly` of [validate.go](../../internal/authz/validate.go), `offersPatterns` of
-[policy-editor.ts](../../web/src/app/features/permissions/policy-editor.ts); the render `policy-new-virtual-only`.
+[policy-editor.ts](../../web/src/app/features/permissions/policy-editor.ts); the renders `policy-new-virtual-only` and `admin-permission-new-virtual-only`.
 
 ## What this does not cover
 
