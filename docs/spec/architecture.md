@@ -16728,8 +16728,6 @@ checks 23, 24 and 28 need it.
 every hive with `1.5.0` hidden between `1.0.0` and `2.0.0`, and fails with the page's filter taken out; the test format's remote case
 (`TestR_EP_018_KitCheck35`).
 
-## What this does not cover
-
 ### Q-ARCH-1310 · A coalesced enqueue that moves and merges nothing shares the waiting job's row
 
 Status: **Decided by the development agent on 2026-12-16**, building package LO-145 — selected from the options below; it stands until
