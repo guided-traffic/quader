@@ -155,7 +155,7 @@ One fact per line; each links to the page that explains it.
   ([coordination.md](coordination.md)).
 - **Singleton work:** a worker takes a session-level advisory lease on its lease pool and fences its writes
   to that session ([coordination.md](coordination.md)).
-- **Jobs:** a worker claims rows with `FOR UPDATE SKIP LOCKED`, extends its lease with a heartbeat, and settles
+- **Jobs:** a worker claims rows with `FOR NO KEY UPDATE SKIP LOCKED`, extends its lease with a heartbeat, and settles
   the attempt with the worker and attempt as owner ([coordination.md](coordination.md)).
 - **Valkey:** keys come from registered families with a mandatory expiry; the client follows the primary that
   Sentinel reports ([valkey.md](valkey.md)).

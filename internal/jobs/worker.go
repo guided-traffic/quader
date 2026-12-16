@@ -386,7 +386,7 @@ func (w *Worker) claimLoop() {
 }
 
 // claim claims jobs into the free worker slots of every queue with one
-// statement (the claim of R-ARCH-016, FOR UPDATE SKIP LOCKED).
+// statement (the claim of R-ARCH-016, FOR NO KEY UPDATE SKIP LOCKED).
 func (w *Worker) claim() {
 	w.mu.Lock()
 	var queues []string
@@ -473,10 +473,12 @@ func (w *Worker) execute(ctx context.Context, rj *runningJob) {
 		}()
 		return spec.Handler(ctx, run)
 	}
-	var err error
-	if w.o.Wrap != nil {
+	err := w.awaitEnqueuers(ctx, j)
+	switch {
+	case err != nil:
+	case w.o.Wrap != nil:
 		err = w.o.Wrap(ctx, j, call)
-	} else {
+	default:
 		err = call(ctx)
 	}
 	cause := context.Cause(ctx)
@@ -489,6 +491,34 @@ func (w *Worker) execute(ctx context.Context, rj *runningJob) {
 	w.forget(rj)
 	w.m.running.WithLabelValues(j.Kind).Dec()
 	w.kick() // a freed slot may take the next queued job at once
+}
+
+// awaitEnqueuers waits, before the handler of a job of the coalesce mode reads anything, for the enqueues that shared the job's row
+// before the claim took it (AwaitJobEnqueuers, Q-ARCH-1313): the claim does not wait for them, so the run does, and its handler reads
+// what each of them committed. The wait outlives the handler's context (a drain, the kind's timeout): a job released before it ended
+// could be superseded by the waiting job that the enqueues after the claim queued, whose run does not wait for these. Each statement
+// ends at database.lock_timeout and the next one waits on; only the end of the worker stops it.
+func (w *Worker) awaitEnqueuers(ctx context.Context, j Job) error {
+	if j.DedupMode != Coalesce {
+		return nil
+	}
+	wait, backoff := context.WithoutCancel(ctx), settleBackoff
+	for {
+		err := q.New(w.o.Main).AwaitJobEnqueuers(wait, j.ID)
+		if err == nil {
+			return nil
+		}
+		if w.root.Err() != nil {
+			return fmt.Errorf("jobs: waiting for the enqueues that share the job: %w", err)
+		}
+		w.log.Warn("the run waits on for the enqueues that share its job", "job", j.ID, "kind", j.Kind, "error", err)
+		select {
+		case <-w.root.Done():
+			return fmt.Errorf("jobs: waiting for the enqueues that share the job: %w", err)
+		case <-time.After(backoff):
+		}
+		backoff = min(2*backoff, 2*time.Second)
+	}
 }
 
 // forget removes a finished run from the books. The entry in w.running is

@@ -4726,13 +4726,19 @@ WITH next AS (
              SELECT 1 FROM job r
              WHERE r.dedup_key = j.dedup_key AND r.state IN ('running', 'cancelling')))
     ORDER BY j.priority, j.run_at
-    FOR UPDATE SKIP LOCKED
+    FOR NO KEY UPDATE SKIP LOCKED
     LIMIT $3)
 UPDATE job SET state = 'running', locked_by = $4, locked_until = now() + $5::interval,
                attempt = job.attempt + 1, started_at = coalesce(job.started_at, now())
 FROM next WHERE job.id = next.id
 RETURNING job.*;
 ```
+
+The claim takes its rows `FOR NO KEY UPDATE`, which a coalesced enqueue's `FOR KEY SHARE` does not hold back, so a waiting job is
+claimed while enqueues keep sharing it. Before the handler of a job of the `coalesce` mode reads anything, its run takes the job's row
+`FOR UPDATE` in a statement of its own and so waits for every enqueue that shared the row before the claim; its handler reads what
+each of them committed
+([Q-ARCH-1313](#q-arch-1313--the-claim-takes-a-shared-waiting-job-and-its-run-waits-for-the-enqueues-that-shared-it)).
 
 **Queues** (Q-ARCH-296, built in phase 6a's WP6a.2: [internal/config/jobs.go](../../internal/config/jobs.go) holds the queue
 names, the slots and the two settings, [internal/jobs/worker.go](../../internal/jobs/worker.go) the claim over them). Every
@@ -4809,9 +4815,10 @@ Normative rules:
     job is never touched. `exclusive` is unchanged: its conflicting enqueue returns the existing job as
     it is. An enqueue without a merge of arguments is one statement that inserts the waiting job or
     takes its row `FOR KEY SHARE`; only one that moves the job updates the row, so enqueuers of one key
-    do not wait for each other's commit, and the claim (`FOR UPDATE SKIP LOCKED`) passes the job by
-    until each has committed
-    ([Q-ARCH-1310](#q-arch-1310--a-coalesced-enqueue-that-moves-and-merges-nothing-shares-the-waiting-jobs-row)).
+    do not wait for each other's commit, and the run of the job waits for each of them before its handler
+    starts
+    ([Q-ARCH-1310](#q-arch-1310--a-coalesced-enqueue-that-moves-and-merges-nothing-shares-the-waiting-jobs-row),
+    [Q-ARCH-1313](#q-arch-1313--the-claim-takes-a-shared-waiting-job-and-its-run-waits-for-the-enqueues-that-shared-it)).
   - A manual reindex ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016) is a
     `coalesce` enqueue of the same kind and key as the automatic rebuild, `index:<repository id>`,
     with arguments that mark it a full reindex. A reindex while an automatic rebuild waits upgrades
@@ -16764,7 +16771,50 @@ timing out).
 `enqueueCoalesced` of [queue.go](../../internal/jobs/queue.go), query `EnqueueCoalesced` of
 [jobs.sql](../../internal/meta/postgres/queries/jobs.sql). Tests: `TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob` (integration
 `coordination`, about 3.5 s, one job row): two enqueues that coalesce into the waiting job without moving it do not wait for each other
-(red with `FOR UPDATE`), and the claim passes the waiting job by while an enqueue that coalesced into it is open (red without the lock).
+(red with `FOR UPDATE`), and the run of the waiting job does not start while an enqueue that coalesced into it is open (red without the
+lock).
+
+**Amended 2026-12-16** by [Q-ARCH-1313](#q-arch-1313--the-claim-takes-a-shared-waiting-job-and-its-run-waits-for-the-enqueues-that-shared-it):
+the claim no longer passes a shared job by; it takes the job `FOR NO KEY UPDATE`, and the run waits for the enqueues that shared it.
+
+### Q-ARCH-1313 · The claim takes a shared waiting job, and its run waits for the enqueues that shared it
+
+Status: **Decided by the development agent on 2026-12-16**, building package LO-145 — selected from the options below; it stands until
+the owner objects.
+
+Context: after [Q-ARCH-1310](#q-arch-1310--a-coalesced-enqueue-that-moves-and-merges-nothing-shares-the-waiting-jobs-row) an enqueue
+that coalesces into a waiting job holds the job's row `FOR KEY SHARE` to its commit, and the claim took rows `FOR UPDATE SKIP LOCKED`,
+which skips a row while any such enqueue holds it. Enqueues that overlap without a gap, which every upload into one Debian repository
+makes for the repository's index job and every publish of a scannable item for the instance's `malware-scan` job, so kept the job
+unclaimed for as long as they came: nothing bounded the wait. Measured (2026-12-16, integration stack, an enqueue of one key every
+200 ms, each open for 600 ms): with that claim the due job did not run in 8 s; the delay load of R-DEB-010 had seen a due index job
+unclaimed for up to 106 s, without separating this cause from the readiness of the replicas.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The claim takes rows `FOR NO KEY UPDATE SKIP LOCKED`; the run of a job of the `coalesce` mode takes its row `FOR UPDATE` before its handler (chosen) | `FOR KEY SHARE` does not conflict with `FOR NO KEY UPDATE`, so the claim takes a shared job; `FOR UPDATE` conflicts with it, so the run waits for the enqueues that shared the row before the claim | The wait is bounded by the enqueues that came before the claim: once the claim committed, an enqueue finds no waiting job of the key and queues the next one, whose run waits for its own; the run still reads every change it was enqueued for | One statement more per run of a `coalesce` job; the run holds its worker slot and a connection while it waits |
+| (b) The claim takes rows `FOR NO KEY UPDATE`, nothing more | One change | No wait anywhere | The handler can read before an enqueuer commits and miss the change it was enqueued for |
+| (c) An enqueue that meets a due waiting job queues another job | The enqueue checks `run_at` | The claim needs no change | `job_one_waiting` allows one waiting job per key; a second one is a second queue entry with its own run |
+| (d) As it was | The claim skips a shared row | — | The unbounded wait measured above |
+
+**Choice:** (a). **Rationale:** the guarantee of Q-ARCH-384 is the run's, not the claim's: the handler must read what the enqueuers
+committed. The claim's lock only has to keep two claims of one job apart, which `FOR NO KEY UPDATE` does, and the run's `FOR UPDATE` is
+the weakest lock that waits for `FOR KEY SHARE`. Only enqueues that took the row before the claim committed hold it, a set that stops
+growing at the claim, so the run's wait ends however many enqueues follow. The claim's own update changes no column of a unique index
+that is not partial, so it takes `FOR NO KEY UPDATE` too. The wait outlives the handler's context: a run released at a drain before the
+wait ended would let the waiting job the later enqueues queued supersede it, and that job's run does not wait for these enqueues. Each
+statement of the wait ends at `database.lock_timeout`, and the next one waits on; only the end of the worker stops it.
+
+What it does not remove: a worker lost while its run waits leaves the job to the reaper, which ends it superseded when a later enqueue
+queued the next job of the key; that job's run does not wait for the enqueues the lost run waited for, so a change of one of them that
+commits after that run read is published by the next run of the key.
+
+**Applied in the spec:** R-ARCH-016 (the claim and the enqueue modes), [ha-and-helm.md](ha-and-helm.md) R-HA-005 (job leases). Code:
+`ClaimJobs` and `AwaitJobEnqueuers` of [jobs.sql](../../internal/meta/postgres/queries/jobs.sql), `Worker.awaitEnqueuers` of
+[worker.go](../../internal/jobs/worker.go). Test: `TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob` (integration `coordination`,
+about 6 s, a few job rows): the waiting job runs while an enqueue every 200 ms keeps sharing it, and every enqueue that shared it before
+the claim committed before the run started (red with the claim `FOR UPDATE SKIP LOCKED`: the job did not run in 8 s); the run of a job
+whose enqueuer is open does not start before the commit (red without the run's `FOR UPDATE`).
 
 ## What this does not cover
 

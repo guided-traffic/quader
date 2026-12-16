@@ -4,6 +4,7 @@ package coordination
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -39,14 +40,23 @@ func (rep *replica) holdEnqueue(ctx context.Context, spec jobs.EnqueueSpec, rele
 
 // TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob: an enqueue of a coalesce kind that finds the key's waiting job and neither moves
 // nor merges it takes the job's row FOR KEY SHARE (Q-ARCH-1310). Two such enqueues do not wait for each other, which every upload into
-// one Debian repository did for its index job; the claim still passes the job by until the enqueuer commits, so the run reads the
-// enqueuer's change (Q-ARCH-384).
+// one Debian repository did for its index job. The claim takes the job while enqueues share it, and the run waits for those before its
+// handler starts, so it reads the enqueuer's change (Q-ARCH-384, Q-ARCH-1313).
+//
+// Integration, in process against the stack; a few job rows, about 10 s.
 func TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob(t *testing.T) {
 	e := newEnv(t)
-	started := make(chan time.Time, 4)
+	type run struct {
+		id string
+		at time.Time
+	}
+	started := make(chan run, 32)
 	kinds := func(r *jobs.Registry, rep *replica) {
-		r.RegisterKind("it.share", jobs.KindSpec{DedupMode: jobs.Coalesce, Handler: func(context.Context, *jobs.Run) error {
-			started <- time.Now()
+		r.RegisterKind("it.share", jobs.KindSpec{DedupMode: jobs.Coalesce, Handler: func(_ context.Context, rn *jobs.Run) error {
+			select {
+			case started <- run{rn.ID, time.Now()}:
+			default:
+			}
 			return nil
 		}})
 	}
@@ -86,7 +96,7 @@ func TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob(t *testing.T) {
 		}
 	})
 
-	t.Run("the claim passes the waiting job by while an enqueue that coalesced into it is open", func(t *testing.T) {
+	t.Run("the run of the waiting job does not start while an enqueue that coalesced into it is open", func(t *testing.T) {
 		first, err := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.share", DedupKey: "share:2", Delay: time.Second})
 		if err != nil || !first.Created {
 			t.Fatalf("first: %+v, %v", first, err)
@@ -97,13 +107,13 @@ func TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob(t *testing.T) {
 			close(release)
 			t.Fatalf("the held enqueue: %+v", r)
 		}
-		// The job is due after 1 s and the worker polls every second, so two polls at least find it due in the window. It must not run
-		// before the enqueuer commits.
+		// The job is due after 1 s and the worker polls every second, so two polls at least find it due in the window. The claim may take
+		// it; its handler must not start before the enqueuer commits.
 		select {
-		case at := <-started:
+		case r := <-started:
 			close(release)
 			<-held.done
-			t.Fatalf("the job ran at %s while the enqueue that coalesced into it was open", at.Format(time.RFC3339Nano))
+			t.Fatalf("the job ran at %s while the enqueue that coalesced into it was open", r.at.Format(time.RFC3339Nano))
 		case <-time.After(3 * time.Second):
 		}
 		close(release)
@@ -111,13 +121,94 @@ func TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob(t *testing.T) {
 			t.Fatal(err)
 		}
 		select {
-		case at := <-started:
-			if at.Before(held.committed) {
-				t.Fatalf("the job ran at %s, before the enqueuer committed at %s", at, held.committed)
+		case r := <-started:
+			if r.at.Before(held.committed) {
+				t.Fatalf("the job ran at %s, before the enqueuer committed at %s", r.at, held.committed)
 			}
 		case <-time.After(15 * time.Second):
 			t.Fatal("the job did not run after the enqueuer committed")
 		}
+		e.waitState(web, first.Job.ID, jobs.StateSucceeded, 10*time.Second)
+	})
+
+	t.Run("the waiting job runs while enqueues keep sharing it, after those that shared it before the claim committed", func(t *testing.T) {
+		spec := jobs.EnqueueSpec{Kind: "it.share", DedupKey: "share:3", Delay: time.Second}
+		first, err := web.enqueueTx(ctx, spec)
+		if err != nil || !first.Created {
+			t.Fatalf("first: %+v, %v", first, err)
+		}
+		// An enqueue every 200 ms, each open for 600 ms: from the first one on, the job's row is never without a holder of FOR KEY SHARE
+		// until the stream stops. A claim that passes a shared job by never takes it.
+		type enqueue struct {
+			res  jobs.Result
+			held *heldEnqueue
+		}
+		var (
+			mu    sync.Mutex
+			seen  []enqueue
+			stop  = make(chan struct{})
+			ended = make(chan struct{})
+		)
+		go func() {
+			defer close(ended)
+			tick := time.NewTicker(200 * time.Millisecond)
+			defer tick.Stop()
+			var wg sync.WaitGroup
+			defer wg.Wait()
+			for {
+				select {
+				case <-stop:
+					return
+				case <-tick.C:
+				}
+				release := make(chan struct{})
+				h := web.holdEnqueue(ctx, spec, release)
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					time.AfterFunc(600*time.Millisecond, func() { close(release) })
+					select {
+					case r := <-h.enqueued:
+						if err := <-h.done; err != nil {
+							t.Errorf("an enqueue of the stream: %v", err)
+						}
+						mu.Lock()
+						seen = append(seen, enqueue{r, h})
+						mu.Unlock()
+					case err := <-h.done:
+						t.Errorf("an enqueue of the stream: %v", err)
+					}
+				}()
+			}
+		}()
+		var ran run
+		select {
+		case ran = <-started:
+		case <-time.After(8 * time.Second):
+		}
+		close(stop)
+		<-ended
+		if ran.id == "" {
+			t.Fatal("the waiting job did not run in 8 s while enqueues kept sharing its row")
+		}
+		if ran.id != first.Job.ID {
+			t.Fatalf("job %s ran first, want the waiting job %s", ran.id, first.Job.ID)
+		}
+		var shared, after int
+		for _, x := range seen {
+			if x.res.Job.ID != first.Job.ID {
+				after++
+				continue
+			}
+			shared++
+			if x.held.committed.After(ran.at) {
+				t.Errorf("the run started at %s, before an enqueue that shared the job committed at %s", ran.at, x.held.committed)
+			}
+		}
+		if shared == 0 {
+			t.Fatal("no enqueue of the stream shared the waiting job")
+		}
+		t.Logf("%d enqueues shared the job, %d came after its claim and queued the next one", shared, after)
 		e.waitState(web, first.Job.ID, jobs.StateSucceeded, 10*time.Second)
 	})
 }

@@ -22,10 +22,10 @@ RETURNING *;
 
 -- name: EnqueueCoalesced :many
 -- The enqueue of a coalesce kind that merges no arguments, in one statement (Q-ARCH-384, Q-ARCH-1310): the insert of the key's waiting
--- job, or, when the key has one, that job FOR KEY SHARE with whether the enqueue asks for an earlier run time. The claim takes a job
--- FOR UPDATE SKIP LOCKED, so it passes the job by until the enqueuer commits and the run reads the enqueuer's change; enqueuers that
--- share the row do not wait for each other, and only one that moves the job updates it (AdjustWaitingJob). No row comes back when the
--- insert met a waiting job that this statement's snapshot does not hold yet; the caller runs it again.
+-- job, or, when the key has one, that job FOR KEY SHARE with whether the enqueue asks for an earlier run time. The run of a claimed
+-- job takes its row FOR UPDATE first (AwaitJobEnqueuers, Q-ARCH-1313), so it waits for the enqueuer's commit and reads its change;
+-- enqueuers that share the row do not wait for each other, and only one that moves the job updates it (AdjustWaitingJob). No row comes
+-- back when the insert met a waiting job that this statement's snapshot does not hold yet; the caller runs it again.
 WITH ins AS (
     INSERT INTO job (id, kind, queue, args, priority, run_at, max_attempts, dedup_key, dedup_mode,
                      task, scheduled_for, target_kind, target_key, created_by, traceparent)
@@ -95,7 +95,10 @@ SELECT * FROM job WHERE id = sqlc.arg(id)::text::uuid;
 -- name: ClaimJobs :many
 -- The claim of R-ARCH-016, one statement for every queue the replica has a free
 -- worker slot in: queues[i] has slots[i] free slots. A job whose dedup key is held
--- by a running job stays queued (jobs with one key never run together).
+-- by a running job stays queued (jobs with one key never run together). The rows are
+-- taken FOR NO KEY UPDATE, which a coalesced enqueue's FOR KEY SHARE does not hold
+-- back: a waiting job is claimed while enqueuers keep sharing it, and its run waits for
+-- the ones that shared it before (AwaitJobEnqueuers, Q-ARCH-1313).
 WITH next AS (
     SELECT picked.id
       FROM generate_series(1, cardinality(sqlc.arg(queues)::text[])) AS g(i)
@@ -108,7 +111,7 @@ WITH next AS (
                   SELECT 1 FROM job r
                    WHERE r.dedup_key = j.dedup_key AND r.state IN ('running', 'cancelling')))
          ORDER BY j.priority, j.run_at
-           FOR UPDATE OF j SKIP LOCKED
+           FOR NO KEY UPDATE OF j SKIP LOCKED
          LIMIT (sqlc.arg(slots)::int[])[g.i]) AS picked
 )
 UPDATE job
@@ -119,6 +122,12 @@ UPDATE job
   FROM next
  WHERE job.id = next.id
 RETURNING job.*;
+
+-- name: AwaitJobEnqueuers :exec
+-- The start of a claimed job of the coalesce mode (Q-ARCH-1313): its row FOR UPDATE, which waits for every coalesced enqueue that took
+-- the row FOR KEY SHARE before the claim and has not committed, so the run reads what each of them wrote. The statement commits on
+-- its own; an enqueue that comes after the claim finds no waiting job and queues the next one.
+SELECT id FROM job WHERE id = sqlc.arg(id)::text::uuid FOR UPDATE;
 
 -- name: HeartbeatJobs :many
 -- One statement extends the jobs the replica is running (R-ARCH-016): ids[i] is

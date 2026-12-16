@@ -278,10 +278,11 @@ func insertJob(ctx context.Context, qs *q.Queries, p q.InsertJobParams, e Enqueu
 }
 
 // enqueueCoalesced is the enqueue of a coalesce kind that merges no arguments (Q-ARCH-1310): it inserts the waiting job, or takes the
-// waiting job's row FOR KEY SHARE and returns it. The claim (FOR UPDATE SKIP LOCKED) passes the job by until this transaction ends, so
-// the run reads what the enqueuer committed, as under the row lock of Q-ARCH-384; enqueuers of one key share the row and wait for no
-// other's commit, which every upload into one Debian repository did for the repository's index job and every upload on the instance
-// for the malware scan's. Only an enqueue that asks for an earlier run time updates the row, which a second such enqueue waits for.
+// waiting job's row FOR KEY SHARE and returns it. The run of the job takes the row FOR UPDATE before its handler (Q-ARCH-1313), so it
+// waits for this transaction's end and reads what the enqueuer committed, as under the row lock of Q-ARCH-384; enqueuers of one key
+// share the row and wait for no other's commit, which every upload into one Debian repository did for the repository's index job and
+// every upload on the instance for the malware scan's. Only an enqueue that asks for an earlier run time updates the row, which a
+// second such enqueue waits for.
 func enqueueCoalesced(ctx context.Context, qs *q.Queries, p q.InsertJobParams, e EnqueueSpec) (Result, error) {
 	for range 3 {
 		rows, err := qs.EnqueueCoalesced(ctx, q.EnqueueCoalescedParams{
