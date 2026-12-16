@@ -187,7 +187,7 @@ func bumpFile(ctx context.Context, qs *q.Queries, repoID int64, b q.DebBinaryByP
 	if err != nil {
 		return err
 	}
-	if err := raise(ctx, qs, repoID, suitesOf(toCoords(cs))); err != nil {
+	if _, err := raise(ctx, qs, repoID, suitesOf(toCoords(cs))); err != nil {
 		return err
 	}
 	if _, err := packages.Insert(ctx, qs, repoID, b.Package, b.Package); err != nil {
@@ -237,7 +237,7 @@ func removeCoordinates(ctx context.Context, qs *q.Queries, in rows.CoordinatesRe
 	if len(touched) == 0 {
 		return rows.AlreadyInEffect, nil
 	}
-	if err := raise(ctx, qs, in.RepoID, touched); err != nil {
+	if _, err := raise(ctx, qs, in.RepoID, touched); err != nil {
 		return "", err
 	}
 	left, err := qs.DebCoordinateCount(ctx, b.ItemID)

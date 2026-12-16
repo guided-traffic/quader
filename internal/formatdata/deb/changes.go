@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -43,8 +44,9 @@ func (g *group) enqueueDefault(ctx context.Context, tx meta.Tx, repoID int64) er
 // the repository writes, so they are taken in the stage of the repository's rows, after the work of every other step, and held for
 // the commit only (meta.StageRepositoryRows, Q-REPO-624). changed says that a change happened that a build must
 // publish: a suite created by it starts with change_seq 1 and is not raised, but it needs its build as much as a raised one. after,
-// when not nil, runs in the same step once the suites are raised: the reading of the numbers a client waits on.
-func (g *group) raise(tx meta.Tx, repoID int64, suites []string, changed bool, after func(ctx context.Context, qs *q.Queries) error) {
+// when not nil, runs in the same step once the suites are raised: the reading of the numbers a client waits on, given the numbers
+// of the suites the step raised, which the raise returns, so that only the others are read while the rows are held.
+func (g *group) raise(tx meta.Tx, repoID int64, suites []string, changed bool, after afterRaise) {
 	p, _ := tx.Value(raisesKey{}).(*pendingRaises)
 	if p == nil {
 		p = &pendingRaises{repos: map[int64]*pendingRaise{}}
@@ -87,8 +89,11 @@ func (p *pendingRaises) Checkpoint() func() {
 type pendingRaise struct {
 	suites  map[string]bool
 	changed bool
-	after   []func(ctx context.Context, qs *q.Queries) error
+	after   []afterRaise
 }
+
+// afterRaise runs in the pre-commit step after the raise of a repository's suites, with the numbers of the suites it raised.
+type afterRaise func(ctx context.Context, qs *q.Queries, raised map[string]rows.SuiteSeq) error
 
 // raiseAtCommit is the pre-commit step of raise: per repository in the order of its id, one raise of the suites, the build, and then
 // the readers of the numbers.
@@ -100,7 +105,8 @@ func (g *group) raiseAtCommit(ctx context.Context, tx meta.Tx, p *pendingRaises)
 	ids := slices.Sorted(maps.Keys(p.repos))
 	for _, id := range ids {
 		r := p.repos[id]
-		if err := raise(ctx, qs, id, slices.Sorted(maps.Keys(r.suites))); err != nil {
+		raised, err := raise(ctx, qs, id, slices.Sorted(maps.Keys(r.suites)))
+		if err != nil {
 			return err
 		}
 		if r.changed {
@@ -109,7 +115,7 @@ func (g *group) raiseAtCommit(ctx context.Context, tx meta.Tx, p *pendingRaises)
 			}
 		}
 		for _, fn := range r.after {
-			if err := fn(ctx, qs); err != nil {
+			if err := fn(ctx, qs, raised); err != nil {
 				return err
 			}
 		}

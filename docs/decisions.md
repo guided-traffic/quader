@@ -16343,10 +16343,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-134 questions on [spec/formats/debian.md](spec/formats/debian.md).
+135 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 134 questions</summary>
+<summary>Q-DEB: 135 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16484,6 +16484,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-165](spec/formats/debian.md#q-deb-165--a-clients-sha-512-copy-of-an-index-keeps-the-indexs-rows) | A client's SHA-512 copy of an index keeps the index's rows | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-DEB-167](spec/formats/debian.md#q-deb-167--an-index-state-reads-wait-ends-before-the-handlers-bound) | An index state read's wait ends before the handler's bound | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-DEB-168](spec/formats/debian.md#q-deb-168--the-parse-of-a-remote-that-passes-artifacts-through-reads-an-index-at-its-plain-path) | The parse of a remote that passes artifacts through reads an index at its plain path | Decided by the development agent on 2026-12-16 | (a). | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
+| [Q-DEB-171](spec/formats/debian.md#q-deb-171--the-raise-of-an-uploads-suites-returns-the-numbers-its-answer-gives-so-the-rows-are-held-for-one-statement-less) | The raise of an upload's suites returns the numbers its answer gives, so the rows are held for one statement less | Decided by the development agent on 2026-12-16 | (a). | — |
 
 </details>
 

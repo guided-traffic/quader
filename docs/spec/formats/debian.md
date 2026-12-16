@@ -5023,6 +5023,37 @@ source fields and suites); an advisory change adds one statement (the stored nam
 [vuln_test.go](../../../internal/formats/deb/vuln_test.go) (unit), `TestR_VULN_039_ADebianVersionWithoutAReleaseSaysSo` (unit),
 `TestR_VULN_009_ADebianPackageIsMatchedByItsSourcePackageInTheReleaseOfItsSuite` (integration, area `deblocal`).
 
+### Q-DEB-171 · The raise of an upload's suites returns the numbers its answer gives, so the rows are held for one statement less
+
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner objects.
+R-DEB-010; extends [Q-DEB-157](#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step).
+
+Context: three rows order the first publishes into one Debian repository: the rows of its suites, which every upload raises in the
+stage of the repository's rows (Q-DEB-157); the repository's row, whose claims version a first publish raises after them
+([Q-REPO-624](../repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last));
+and the one row of `cluster_epoch`, which every write of the installation takes last. Measured with every statement logged, in
+`TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` (area `deblocal`, 49 of the fifty uploads raise a suite that exists), four runs
+at a host load of 7 to 19: the wait for the suite's row and its raise took 42 to 44% of the uploads' time from `BEGIN` to `COMMIT`
+(47 and 55% in two runs at a load of about 40), the raise of the claims version 0.6%, the epoch's update 0.6%. A suite's row is held
+from its raise to the commit, 9 to 11 ms median: the build's enqueue (2 to 3 ms), the read of the numbers the answer gives
+(`DebSuiteSeqs`, 1 ms), and the later stages (the claims version, the audit events, the revocation outbox, the epoch and the change
+log, about 1 ms each) and the commit.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The raise returns the numbers of the suites it raised (`DebRaiseSuites … RETURNING`), and only a suite the transaction did not raise is read (chosen)** | One round trip less while the rows are held; the numbers are the same, since the rows do not change before the commit; nothing else changes | A tenth of the hold; the rest of it is the later stages and the commit |
+| (b) Enqueue the build before the raise | The enqueue leaves the hold too | A waiting build is shared by its enqueuers and its run waits for them ([Q-ARCH-1313](../architecture.md#q-arch-1313--the-claim-takes-a-shared-waiting-job-and-its-run-waits-for-the-enqueues-that-shared-it)): an upload queued for the suite would share it while it waits, and the build would wait for the whole queue, the first upload of a burst published with the last (R-DEB-010's delay) |
+| (c) A row per change instead of the raise of the suite's row (Q-DEB-157's (b)) | No row every upload writes, so no queue | A new table, its migration and its clean-up; the build's snapshot and the delay bound read `change_seq` and `dirty_since` of the suite's row, and the answer's numbers would change meaning |
+| (d) Shorten the hold of the repository's row or of the epoch | They are what every first publish, or every write, takes | Less than 1% of an upload's time each in these runs |
+
+**Choice:** (a). **Rationale:** it is the one change that shortens the queue without changing what the build, the delay bound or a
+client reads. Measured in four pairs of runs, alternated, at a load of 7 to 29: `DebSuiteSeqs` no longer runs while a suite's row is
+held, whose hold went from 9 to 11 ms median to 7 to 10 ms; the total wait of the 49 uploads for the suite's row was 4.3 to 4.6 s before
+and 3.1 to 4.0 s after in three runs, 6.1 s in the fourth at a load of 29 against 7 to 19. The queue remains, and (c) is what would
+remove it. **Applied:** `raise`, `seqsOf` of [local_store.go](../../../internal/formatdata/deb/local_store.go), `raiseAtCommit` of
+[changes.go](../../../internal/formatdata/deb/changes.go). Test: `TestR_DEB_010_TheNumbersOfARaisedSuiteAreTheRaisesOwn` (unit, no
+database: with every suite raised nothing is read); the numbers an answer gives are asserted by the area `deblocal`.
+
 ## What this does not cover
 
 ### H-2170 · A package's maintainer scripts are not read, so its page cannot say that it runs code on install

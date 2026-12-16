@@ -69,25 +69,51 @@ func suitesOf(cs []rows.Coordinate) []string {
 	return out
 }
 
-func seqsOf(ctx context.Context, qs *q.Queries, repoID int64, suites []string) ([]rows.SuiteSeq, error) {
-	list, err := qs.DebSuiteSeqs(ctx, q.DebSuiteSeqsParams{RepoID: repoID, Suites: suites})
-	if err != nil {
-		return nil, err
+// seqsOf returns the numbers of the suites in their order: those of raised as the raise returned them, the others read. The raise is
+// the pre-commit step's, and the rows it raised are held to the commit, so a read would return the same: an upload into suites that
+// exist reads nothing while it holds them (Q-DEB-171).
+func seqsOf(ctx context.Context, qs *q.Queries, repoID int64, suites []string, raised map[string]rows.SuiteSeq) ([]rows.SuiteSeq, error) {
+	var unread []string
+	for _, s := range suites {
+		if _, ok := raised[s]; !ok {
+			unread = append(unread, s)
+		}
 	}
-	out := make([]rows.SuiteSeq, 0, len(list))
-	for _, s := range list {
-		out = append(out, rows.SuiteSeq{Suite: s.Suite, ChangeSeq: s.ChangeSeq, PublishedSeq: s.BuiltSeq})
+	read := map[string]rows.SuiteSeq{}
+	if len(unread) > 0 {
+		list, err := qs.DebSuiteSeqs(ctx, q.DebSuiteSeqsParams{RepoID: repoID, Suites: unread})
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range list {
+			read[s.Suite] = rows.SuiteSeq{Suite: s.Suite, ChangeSeq: s.ChangeSeq, PublishedSeq: s.BuiltSeq}
+		}
+	}
+	out := make([]rows.SuiteSeq, 0, len(suites))
+	for _, s := range suites {
+		if seq, ok := raised[s]; ok {
+			out = append(out, seq)
+		} else if seq, ok := read[s]; ok {
+			out = append(out, seq)
+		}
 	}
 	return out, nil
 }
 
-// raise raises change_seq of the suites; a suite that does not exist is no change.
-func raise(ctx context.Context, qs *q.Queries, repoID int64, suites []string) error {
+// raise raises change_seq of the suites and returns their numbers after the raise; a suite that does not exist is no change.
+func raise(ctx context.Context, qs *q.Queries, repoID int64, suites []string) (map[string]rows.SuiteSeq, error) {
 	if len(suites) == 0 {
-		return nil
+		return nil, nil
 	}
-	_, err := qs.DebRaiseSuites(ctx, q.DebRaiseSuitesParams{RepoID: repoID, Suites: suites})
-	return err
+	list, err := qs.DebRaiseSuites(ctx, q.DebRaiseSuitesParams{RepoID: repoID, Suites: suites})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]rows.SuiteSeq, len(list))
+	for _, s := range list {
+		out[s.Suite] = rows.SuiteSeq{Suite: s.Suite, ChangeSeq: s.ChangeSeq, PublishedSeq: s.BuiltSeq}
+	}
+	return out, nil
 }
 
 func binaryOf(r q.DebBinaryByItemRow) rows.Binary {
@@ -158,8 +184,8 @@ func (s localStore) RecordUpload(ctx context.Context, tx meta.Tx, in rows.Upload
 		return nil, err
 	}
 	res.Coordinates = toCoords(all)
-	s.raise(tx, in.RepoID, mapKeys(touched), len(res.Added) > 0, func(ctx context.Context, qs *q.Queries) (err error) {
-		res.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(res.Coordinates))
+	s.raise(tx, in.RepoID, mapKeys(touched), len(res.Added) > 0, func(ctx context.Context, qs *q.Queries, raised map[string]rows.SuiteSeq) (err error) {
+		res.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(res.Coordinates), raised)
 		return err
 	})
 	return res, nil
@@ -231,8 +257,8 @@ func (s localStore) SetCoordinates(ctx context.Context, tx meta.Tx, in rows.Coor
 	if err := checkBounds(ctx, qs, in.RepoID, len(in.Coordinates), suitesOf(out.Added)); err != nil {
 		return nil, err
 	}
-	s.raise(tx, in.RepoID, mapKeys(touched), len(out.Added)+len(out.Removed) > 0, func(ctx context.Context, qs *q.Queries) (err error) {
-		out.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(in.Coordinates))
+	s.raise(tx, in.RepoID, mapKeys(touched), len(out.Added)+len(out.Removed) > 0, func(ctx context.Context, qs *q.Queries, raised map[string]rows.SuiteSeq) (err error) {
+		out.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(in.Coordinates), raised)
 		return err
 	})
 	return out, nil
