@@ -27,6 +27,9 @@ import { FigureFields, FigureTexts, readTexts, textsOf } from './figure-fields';
 import { FIGURES, compactFigures, limitConflictFields, limitText } from './figures';
 import { Busy } from '../../shared/ui/busy';
 import { byShownName, profileName } from './builtin-profiles';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, text } from '../../shared/agent-fill-map';
+import { figureFills, profileFill } from './figure-fill';
 
 /** What "Applies to" offers (R-UI-179). */
 export type WhoChoice = 'user' | 'group' | 'technicalToken' | 'ciProject' | 'address' | 'every';
@@ -77,7 +80,7 @@ export const ADDRESS_PATTERN = /^(?:(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|[0-9a-
 @Component({
   selector: 'quader-limit-rule-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, CallerCell, DialogClose, DialogTitle, Disclosure, ErrorNotice, FigureFields, PrincipalField, SelectField, TextField],
+  imports: [AgentMark, Busy, CallerCell, DialogClose, DialogTitle, Disclosure, ErrorNotice, FigureFields, PrincipalField, SelectField, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="createInstanceLimitAssignment replaceInstanceLimitAssignment createBastionLimitAssignment replaceBastionLimitAssignment createProjectLimitAssignment replaceProjectLimitAssignment createRepositoryLimitAssignment replaceRepositoryLimitAssignment">{{ title }}</h2>
     <form data-agent-form="createInstanceLimitAssignment replaceInstanceLimitAssignment createBastionLimitAssignment replaceBastionLimitAssignment createProjectLimitAssignment replaceProjectLimitAssignment createRepositoryLimitAssignment replaceRepositoryLimitAssignment" (submit)="submit($event)" novalidate>
@@ -137,6 +140,7 @@ export const ADDRESS_PATTERN = /^(?:(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|[0-9a-
               />
             }
           }
+          <quader-agent-mark [on]="marks.has('who')" />
         }
 
         <quader-select-field
@@ -149,6 +153,7 @@ export const ADDRESS_PATTERN = /^(?:(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|[0-9a-
           (valueChange)="chooseProfile($event)"
           [error]="fieldError('/profile')"
         />
+        <quader-agent-mark [on]="marks.has('profile')" />
         @if (profile(); as p) {
           <p class="figures muted">{{ compact(p) }}</p>
         }
@@ -172,7 +177,7 @@ export const ADDRESS_PATTERN = /^(?:(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|[0-9a-
           [(expanded)]="singleOpen"
         >
           @if (profile(); as p) {
-            <quader-figure-fields [(texts)]="texts" [base]="p.figures" [(overridden)]="overridden" [errors]="figureErrors()" />
+            <quader-figure-fields [(texts)]="texts" [base]="p.figures" [(overridden)]="overridden" [errors]="figureErrors()" [marks]="marks" markPrefix="overrides" />
           }
         </quader-disclosure>
 
@@ -184,6 +189,7 @@ export const ADDRESS_PATTERN = /^(?:(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|[0-9a-
           [(value)]="note"
           [error]="fieldError('/note')"
         />
+        <quader-agent-mark [on]="marks.has('note')" />
       </div>
       <div class="dialog-actions">
         @if (data.tokenRule && data.rule) {
@@ -306,8 +312,87 @@ export class LimitRuleDialog {
     return shown;
   });
 
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014) of the place's create or replace: whom the rule applies to and its profile first,
+   * then single figures that differ from it, and the note; nothing is saved.
+   */
+  protected readonly marks = agentFill(
+    () =>
+      (
+        ({
+          instance: this.data.rule ? 'replaceInstanceLimitAssignment' : 'createInstanceLimitAssignment',
+          bastion: this.data.rule ? 'replaceBastionLimitAssignment' : 'createBastionLimitAssignment',
+          project: this.data.rule ? 'replaceProjectLimitAssignment' : 'createProjectLimitAssignment',
+          repository: this.data.rule ? 'replaceRepositoryLimitAssignment' : 'createRepositoryLimitAssignment',
+        }) as const
+      )[this.data.place.kind],
+    {
+      who: { read: () => this.who(), write: (v) => this.agentWho(v) },
+      profile: profileFill(this.profileKey, () => this.profiles(), (key) => this.chooseProfile(key)),
+      note: text(this.note),
+      ...Object.fromEntries(
+        figureFills('overrides', this.texts, {
+          overridden: this.overridden,
+          base: () => this.profile()?.figures ?? null,
+          open: () => this.singleOpen.set(true),
+        }),
+      ),
+    },
+    { values: () => this.agentValues() },
+  );
+
   constructor() {
     void this.loadProfiles();
+  }
+
+  /** The rule as the dialog holds it, as the create or replace would send it. */
+  private agentValues(): Readonly<Record<string, unknown>> {
+    const profile = this.profile();
+    const read = readTexts(this.texts());
+    return {
+      who: this.who(),
+      profile: this.profileKey(),
+      overrides: profile ? overridesOf(read.figures, this.overridden(), profile.figures) : {},
+      note: this.note().trim(),
+    };
+  }
+
+  /** Whom the rule applies to, as the API names it; a rule's or a token's caller is fixed. */
+  private agentWho(v: unknown): string | null {
+    if (this.fixedWho()) return 'nothing here: the caller of this rule is fixed';
+    const who = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
+    const name = (key: string): string | null => (typeof who[key] === 'string' && who[key] !== '' ? (who[key] as string) : null);
+    const pick = (kind: WhoChoice, ref: string): null => {
+      this.chooseKind(kind);
+      this.principal.set([ref]);
+      return null;
+    };
+    switch (who['kind']) {
+      case 'user':
+        return name('user') ? pick('user', `user:${name('user')}`) : 'a user as {"kind": "user", "user": "<username>"}';
+      case 'group':
+        return name('group') ? pick('group', `group:${name('group')}`) : 'a group as {"kind": "group", "group": "<name>"}';
+      case 'technicalToken':
+        return name('technicalToken') ? pick('technicalToken', `${TECHNICAL_TOKEN_PREFIX}:${name('technicalToken')}`) : 'a token as {"kind": "technicalToken", "technicalToken": "<name>"}';
+      case 'ciProject':
+        return name('issuer') && name('projectId')
+          ? pick('ciProject', `${CI_PROJECT_PREFIX}:${name('issuer')}:${name('projectId')}`)
+          : 'a CI project as {"kind": "ciProject", "issuer": "<issuer>", "projectId": "<id>"}';
+      case 'address':
+        if (!name('prefix') || !ADDRESS_PATTERN.test(name('prefix')!)) return 'an address or range as {"kind": "address", "prefix": "198.51.100.0/24"}';
+        this.chooseKind('address');
+        this.address.set(name('prefix')!);
+        return null;
+      case 'every': {
+        const kinds = this.kindOptions().map((o) => o.value);
+        if (!kinds.includes(who['callerKind'] as string)) return `every caller of a kind as {"kind": "every", "callerKind": one of ${kinds.join(', ')}}`;
+        this.chooseKind('every');
+        this.callerKind.set(who['callerKind'] as string);
+        return null;
+      }
+      default:
+        return 'an object whose kind is user, group, technicalToken, ciProject, address or every';
+    }
   }
 
   protected async loadProfiles(): Promise<void> {

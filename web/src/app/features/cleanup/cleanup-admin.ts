@@ -1,4 +1,4 @@
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CleanupApi, CleanupRule, CleanupRun } from '../../api/cleanup-api';
 import { ApiError, isApiError } from '../../api/problem';
@@ -15,6 +15,7 @@ import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
 import { runOpen } from './cleanup-model';
 import { CleanupRules, CleanupRuns } from './cleanup-tables';
+import { AgentForms, openWhen } from '../../shared/agent-fill';
 
 interface AdminData {
   readonly rules: readonly CleanupRule[];
@@ -128,6 +129,15 @@ export class CleanupAdmin {
     reload: () => refreshResource(this.read, () => readAdmin(this.api)),
     every: () => ((this.data()?.runs ?? []).some(runOpen) ? LIVE_FAST_MS : LIVE_SLOW_MS),
   });
+
+  constructor() {
+    // The assistant opens **Disable all rules** as its button does (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'disableAllCleanupRules',
+      openWhen(() => this.disableAll(), () => (this.isAdmin() ? null : 'Only an administrator disables every cleanup rule.')),
+      inject(DestroyRef),
+    );
+  }
 
   protected async disableAll(): Promise<void> {
     const ok = await this.confirm.ask({

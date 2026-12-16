@@ -1,7 +1,7 @@
 import { personName } from '../../shared/person-name';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { TimePipe } from '../../shared/time-pipe';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../../api/problem';
 import { SIGNING_CHAIN_URL, SIGNING_TRUSTED_ROOT_URL, SigningApi, SigningIdentity, SigningOverview } from '../../api/signing-api';
@@ -40,6 +40,7 @@ import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
 import { Unavailable } from '../../shared/ui/unavailable';
 import { TechnicalDetails } from '../../shared/technical-details';
+import { AgentForms, lacks, openWhen, rowConfirmation } from '../../shared/agent-fill';
 
 /**
  * The section **Signing identity** of **Admin area › Settings › Signatures** (R-SIG-056, Q-SIG-70), first on the page and open, in
@@ -214,6 +215,35 @@ export class SigningIdentitySection {
   protected readonly copyRequest = $localize`:@@signing.copy-request:Copy request`;
 
   constructor() {
+    // The section's acts, where it offers them, open their dialogs and confirmations for the assistant (R-AGENT-011).
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    const unless = (offered: () => boolean, otherwise: string) => (): string | null => {
+      if (!this.canWrite()) return lacks('security-settings:write');
+      if (this.fixedReason()) return 'The Helm configuration names the signing identity (signing.identity): it is changed there, not here.';
+      return offered() ? null : otherwise;
+    };
+    const pending = (): boolean => this.canChange() && !!this.overview()?.pending;
+    forms.registerOpener(
+      'createSigningKey',
+      openWhen(
+        () => this.createKey(!!this.overview()?.current),
+        unless(
+          () => (this.overview()?.current ? this.canReplace() : this.canChange() && !this.overview()?.pending),
+          'A key waits for its certificate or the next identity for its switch: upload the certificate or discard the key first.',
+        ),
+      ),
+      destroyed,
+    );
+    forms.registerOpener('uploadSigningCertificate', openWhen(() => this.uploadCertificate(), unless(pending, 'No key waits for its certificate: create a signing key first.')), destroyed);
+    forms.registerOpener('discardSigningKey', openWhen(() => this.discard(), unless(pending, 'No key waits for its certificate, so there is nothing to discard.')), destroyed);
+    forms.registerOpener(
+      'importSigningIdentity',
+      openWhen(() => this.importIdentity(), unless(() => this.canImport(), 'A key waits for its certificate or the next identity for its switch: finish or discard that first.')),
+      destroyed,
+    );
+    forms.registerOpener('removeSigningIdentity', openWhen(() => this.remove(), unless(() => this.canRemove(), 'Only an uploaded current identity is removed here.')), destroyed);
+    forms.registerOpener('retireSigningIdentity', () => (this.canWrite() ? rowConfirmation('previous identity') : lacks('security-settings:write')), destroyed);
     void this.load(true);
   }
 

@@ -70,6 +70,7 @@
           <quader-checkbox [checked]="projectAnchors()" [help]="switchHelp" [about]="switchName" (checkedChange)="projectAnchors.set($event)">
             <ng-container i18n="@@sig.settings.switch">Project owners may add trust anchors for their project</ng-container>
           </quader-checkbox>
+          <quader-agent-mark [on]="marks.has('projectAnchors')" />
         } @else {
           <p data-testid="project-anchors-state">
             <span class="help-anchor">

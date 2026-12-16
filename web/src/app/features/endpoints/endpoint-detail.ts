@@ -1,7 +1,7 @@
 import { NoValue } from '../../shared/ui/no-value';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { repositoryCommands } from '../../core/project-links';
-import { Component, computed, inject, input, resource, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EndpointsApi, ExposureRule, ruleEtag } from '../../api/endpoints-api';
 import { ApiError } from '../../api/problem';
@@ -22,6 +22,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { EmptyState } from '../../shared/ui/empty-state';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { AgentForms, lacks, rowConfirmation } from '../../shared/agent-fill';
 
 /**
  * One endpoint (R-EP-017): its configuration read-only and marked as coming from the
@@ -114,6 +115,11 @@ export class EndpointDetail {
     { id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true, width: '4.5rem' },
   ];
   protected readonly notServed = $localize`:@@ep.address.not-served:This endpoint does not serve this address.`;
+
+  constructor() {
+    // Each rule's Delete stands in its row (R-AGENT-011).
+    inject(AgentForms).registerOpener('deleteExposureRule', () => (this.canWrite() ? rowConfirmation('exposure rule') : lacks('endpoints:write')), inject(DestroyRef));
+  }
 
   /** The copy button's name and tooltip carry the address itself (Q-UI-330, Q-UI-331). */
   protected copyValueLabel(address: string): string {

@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BastionProject, BastionProjectList, BastionsApi } from '../../api/bastions-api';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '../../api/pagination';
@@ -19,6 +19,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { PrincipalField, refOf } from '../../shared/ui/principal-field';
 import { ProjectMark } from '../../shared/ui/project-mark';
 import { TimeAgo } from '../../shared/ui/time-ago';
+import { AgentForms, lacks, rowConfirmation } from '../../shared/agent-fill';
 
 /** The rows a card's section **Projects** shows at most; with more, its link leads to the Bastion's projects page (Q-UI-1637). */
 export const CARD_PROJECTS = 10;
@@ -273,6 +274,22 @@ export class BastionProjects {
   ]);
 
   constructor() {
+    // The assistant's fill of **Allow** (R-AGENT-011): the Bastion and the project are the request's path, so the form takes no member;
+    // the note says what the user chooses.
+    inject(AgentForms).register(
+      {
+        form: 'allowBastionProject',
+        values: () => ({}),
+        fill: (values) => ({
+          set: [],
+          refused: Object.keys(values).map((member) => ({ member, reason: `The form has no field for ${member}.` })),
+          note: this.canWrite()
+            ? `The project is chosen in the field ${this.allowLabel} of the Bastion ${this.name()} from its matches: tell the user which project to choose and to press Allow.`
+            : lacks('endpoints:write'),
+        }),
+      },
+      inject(DestroyRef),
+    );
     // A new Bastion or a new filter reads the first page again.
     effect(() => {
       this.name();
@@ -403,6 +420,11 @@ export class BastionProjects {
 export class BastionProjectsPage {
   /** The registration's name from the address. */
   readonly name = input.required<string>();
+
+  constructor() {
+    // Each project's **Remove** stands in its row (R-AGENT-011).
+    inject(AgentForms).registerOpener('removeBastionProject', () => rowConfirmation('project of the Bastion'), inject(DestroyRef));
+  }
 
   protected readonly heading = computed(() => $localize`:@@bastion.projects.page-title:Projects of ${this.name()}:name:`);
   protected readonly description = $localize`:@@bastion.help.projects:The projects whose owners may distribute their repositories through this Bastion. A new Bastion allows none.`;

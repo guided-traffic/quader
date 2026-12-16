@@ -15,6 +15,8 @@ import { Busy } from '../../../shared/ui/busy';
 import { Checkbox } from '../../../shared/ui/checkbox';
 import { Help } from '../../../shared/ui/help';
 import { Loading } from '../../../shared/ui/loading';
+import { AgentMark, lacks } from '../../../shared/agent-fill';
+import { agentFill, flag, text } from '../../../shared/agent-fill-map';
 
 /** The longest reason the server takes (repositories-and-proxy.md Q-REPO-577). */
 export const MAX_REASON = 500;
@@ -29,7 +31,7 @@ export const MAX_REASON = 500;
  */
 @Component({
   selector: 'quader-storage-offline',
-  imports: [Busy, Checkbox, ErrorNotice, Help, Loading, TextField, TimePipe],
+  imports: [AgentMark, Busy, Checkbox, ErrorNotice, Help, Loading, TextField, TimePipe],
   styleUrls: ['../../../shared/access/access.scss'],
   styles: `
     quader-checkbox {
@@ -78,6 +80,7 @@ export const MAX_REASON = 500;
               <quader-checkbox [checked]="enabled()" (checkedChange)="enabled.set($event)" data-testid="offline-enabled">
                 <ng-container i18n="@@storage.offline.enabled">Stop every remote repository from contacting its upstream</ng-container>
               </quader-checkbox>
+              <quader-agent-mark [on]="marks.has('enabled')" />
               <quader-text-field
                 [label]="reasonLabel"
                 [hint]="reasonHint"
@@ -87,6 +90,7 @@ export const MAX_REASON = 500;
                 (valueChange)="reason.set($event)"
                 [error]="reasonError() ?? localReason()"
               />
+              <quader-agent-mark [on]="marks.has('reason')" />
               <div class="row-actions">
                 <button class="btn btn-confirm" type="submit" [disabled]="busy() || !dirty()" [quaderBusy]="busy()">
                   <ng-container i18n="@@storage.offline.save">Save changes</ng-container>
@@ -137,6 +141,18 @@ export class OfflineSection {
     this.reason().trim().length > MAX_REASON ? $localize`:@@storage.offline.reason-long:Enter at most 500\u00a0characters.` : null,
   );
 
+  /** The switch and its reason, which the assistant fills where the section offers them (R-AGENT-011); the user saves. */
+  private readonly offeredHere = (): string | null => {
+    if (!this.canWrite()) return lacks('settings:write');
+    if (this.state()?.fromConfiguration) return 'The Helm configuration sets proxy.global_offline, so the page does not offer the switch.';
+    return this.state() ? null : 'The section has not read the offline mode yet.';
+  };
+  protected readonly marks = agentFill(
+    'putProxyOffline',
+    { enabled: flag(this.enabled), reason: text(this.reason, { max: MAX_REASON }) },
+    { closed: this.offeredHere },
+  );
+
   constructor() {
     // The fields take the stored values when they change: a read that brings the same values leaves what the administrator is typing.
     let shown: string | null = null;
@@ -167,6 +183,7 @@ export class OfflineSection {
       const next = await this.api.put({ enabled, reason: this.reason().trim() }, loaded.etag);
       this.read.set(next);
       this.saveFailure.set(null);
+      this.marks.clear();
       this.notifier.status(
         next.state.enabled
           ? $localize`:@@storage.offline.saved-on:Remote repositories are offline.`

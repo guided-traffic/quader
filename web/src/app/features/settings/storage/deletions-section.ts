@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, output } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { DeletionPause, DeletionsResumed } from '../../../api/system-api';
 import { docHref } from '../../../core/help-topics';
@@ -8,6 +8,7 @@ import { Tooltip } from '../../../shared/ui/tooltip';
 import { formatSize } from '../../packages/format-size';
 import { ResumeDeletionsDialog } from './resume-deletions-dialog';
 import { pauseReason, pauseWaiting } from './storage-model';
+import { AgentForms, openWhen } from '../../../shared/agent-fill';
 
 /**
  * The deletion pause on Settings › Storage (api-and-ui.md R-UI-262, backup-and-restore.md Q-BAK-130, Q-UI-1830): while it is set, a notice
@@ -106,6 +107,22 @@ export class DeletionsSection {
     return seen.reduce<(typeof seen)[number] | null>((last, p) => (!last || p.seenAt > last.seenAt ? p : last), null);
   });
   protected readonly help = $localize`:@@storage.pause.help:Garbage collection, the orphan sweep, the cleanup rules, the untagged image retention and the remote cache cleanup delete nothing while deletions are paused.`;
+
+  constructor() {
+    // Resume deletions, where the section offers it (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'resumeDeletions',
+      openWhen(
+        () => this.ask(),
+        () => {
+          if (!this.pause().paused) return 'Deletions are not paused: there is nothing to resume.';
+          if (this.predecessor()) return 'An installation the restore replaced still runs: the section offers Resume deletions 10 minutes after its last signal.';
+          return this.canResume() ? null : 'Only an instance administrator resumes deletions: tell the user whom to ask.';
+        },
+      ),
+      inject(DestroyRef),
+    );
+  }
 
   /** **Resume deletions**: the confirmation, which sends the request itself; its answer ends here. */
   protected async ask(): Promise<void> {

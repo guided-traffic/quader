@@ -43,3 +43,9 @@
 .levels quader-text-field {
   inline-size: auto;
 }
+
+// The assistant's mark of a level (R-AGENT-014): its line stands under the levels.
+.levels > quader-agent-mark {
+  flex-basis: 100%;
+  order: 1;
+}

@@ -1,5 +1,5 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { FindingFilter, StorageApi, StorageFinding, StoragePeriod } from '../../../api/storage-api';
@@ -15,6 +15,7 @@ import { blobName } from '../../../shared/blob-name';
 import { HashDetails, HashFact, checksumsOf, sha256Fact } from '../../../shared/ui/hash-details';
 import { AcknowledgeDialog } from './acknowledge-dialog';
 import { FindingState, findingState, findingStateWord, findingTone, periodColumns, reasonWord, sourceWord } from './storage-history';
+import { AgentForms, lacks, rowDialog } from '../../../shared/agent-fill';
 
 /** The findings one page shows; **Load more** reads the next. */
 export const FINDINGS_PAGE = 10;
@@ -199,6 +200,8 @@ export class FindingsList {
   );
 
   constructor() {
+    // Each finding's Acknowledge stands in its row (R-AGENT-011).
+    inject(AgentForms).registerOpener('acknowledgeStorageFinding', () => (this.canWrite() ? rowDialog('damaged copy', 'Acknowledge') : lacks('settings:write')), inject(DestroyRef));
     // A new period or filter is a new question: its load shows, never the rows of the one before (R-UI-217).
     effect(() => {
       const fetch = this.api.findings(this.period(), this.filter());

@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal, viewChildren } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { LIVE_FAST_MS, LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { firstValueFrom } from 'rxjs';
@@ -17,6 +18,7 @@ import { BastionCreateDialog, BastionTokenDraft } from './bastion-dialogs';
 import { PageHeader } from '../../shared/ui/page-header';
 import { EmptyState } from '../../shared/ui/empty-state';
 import { Loading } from '../../shared/ui/loading';
+import { AgentForms, lacks, openWhen, rowConfirmation } from '../../shared/agent-fill';
 
 /** A state the page reads fast while it lasts (R-UI-213): a web interface waiting for its first build, a disable waiting for its replicas. */
 function fastState(b: Bastion): boolean {
@@ -84,7 +86,31 @@ export class BastionList {
    */
   protected readonly connections = signal<readonly DownloadLinkConnection[] | null>(null);
 
+  private readonly route = inject(ActivatedRoute);
+  private readonly cards = viewChildren(BastionCard);
+
   constructor() {
+    // The assistant reaches a Bastion's card as the URL names it (/admin/bastions/{name} leads to its card), or the only card
+    // (R-AGENT-011): its fields take the fill of updateBastion, its buttons open their dialogs. Each token's Invalidate stands in its row.
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener('createBastion', openWhen(() => this.add(), () => (this.canWrite() ? null : lacks('endpoints:write'))), destroyed);
+    forms.registerOpener('createBastionToken', () => this.openOnCard('createBastionToken'), destroyed);
+    forms.registerOpener('deleteBastion', () => this.openOnCard('deleteBastion'), destroyed);
+    forms.registerOpener('revokeBastionToken', () => rowConfirmation("token of a Bastion's card"), destroyed);
+    forms.registerOpener('removeBastionProject', () => rowConfirmation("project in the section Projects of a Bastion's card"), destroyed);
+    forms.register(
+      {
+        form: 'updateBastion',
+        values: () => this.card()?.agentValues() ?? {},
+        fill: (values) =>
+          this.card()?.agentFill(values) ?? {
+            set: [],
+            refused: Object.keys(values).map((member) => ({ member, reason: this.whichCard() })),
+          },
+      },
+      destroyed,
+    );
     void this.load();
     // A Bastion's state (seen, its handovers) changes without the viewer: read again every minute in place (R-UI-213), every few
     // seconds while a web interface waits for its first build or a disable waits for its replicas (R-BAS-133: the badge turns from
@@ -98,6 +124,24 @@ export class BastionList {
       },
       every: () => (this.items().some((b) => fastState(b)) ? LIVE_FAST_MS : LIVE_IDLE_MS),
     });
+  }
+
+  /** The card the URL's fragment names (bastion-<name>), or the only one; null where the page holds several and names none. */
+  private card(): BastionCard | null {
+    const cards = this.cards();
+    const named = this.route.snapshot.fragment?.replace(/^bastion-/, '');
+    return cards.find((c) => c.bastion().name === named) ?? (cards.length === 1 ? (cards[0] ?? null) : null);
+  }
+
+  private openOnCard(form: 'createBastionToken' | 'deleteBastion'): string | void {
+    const card = this.card();
+    return card ? card.agentOpen(form) : this.whichCard();
+  }
+
+  private whichCard(): string {
+    return this.items().length === 0
+      ? 'There is no Bastion yet.'
+      : 'The page holds a card per Bastion: navigate to /admin/bastions/{name} of the Bastion meant, which leads to its card, then fill again.';
   }
 
   /** Reads the list again; the cards stay on screen meanwhile, so a card keeps a token it shows once. */

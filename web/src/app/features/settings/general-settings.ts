@@ -35,6 +35,8 @@ import { TimePipe } from '../../shared/time-pipe';
 import { timeFormatLabel, timeFormatOptions } from '../../shared/time-format-options';
 import { TimeFormat, isTimeFormat } from '../../shared/time-format';
 import { TimeFormatStore } from '../../core/time-format-store';
+import { AgentMark, lacks } from '../../shared/agent-fill';
+import { FillField, agentFill, flag, guarded, oneOf, text, whole } from '../../shared/agent-fill-map';
 
 type Severity = 'info' | 'warning' | 'critical';
 
@@ -54,6 +56,7 @@ const MAINTENANCE_MESSAGE_MAX = 500;
 @Component({
   selector: 'quader-general-settings',
   imports: [Busy,
+    AgentMark,
     PageHeader,
     TimePipe,
     Checkbox,
@@ -226,6 +229,55 @@ export class GeneralSettings {
   protected readonly messageHint = $localize`:@@general.banner.message-hint:Plain text. A link is written [text](https://example.com). Other links stay text. At most ${MESSAGE_MAX}:max:\u00a0characters.`;
   protected readonly modeMessageHint = $localize`:@@general.mode.message-hint:Shown to every user and sent with every refused write. At most ${MAINTENANCE_MESSAGE_MAX}:max:\u00a0characters.`;
 
+  /**
+   * The assistant's fills of the page's four forms (R-AGENT-011, R-AGENT-014), each saved with its own button. A field the user may
+   * not change takes nothing, and the model reads why.
+   */
+  private readonly settingsWrite = (): string | null => (this.canWrite() ? null : lacks('settings:write'));
+  private readonly visibilityWrite = (): string | null => (this.canWriteVisibility() ? null : lacks('security-settings:write'));
+  protected readonly visibilityMarks = agentFill(
+    'updateVisibilitySettings',
+    { defaultLevel: this.levelField(), restrictedLevels: this.restrictedField() },
+    {
+      closed: this.visibilityWrite,
+      missing: (member) =>
+        member === 'publicAvailable' || member === 'publicObjects'
+          ? `${member} is what the installation reports, which the page shows and no field sets.`
+          : `The form has no field for ${member}.`,
+    },
+  );
+  protected readonly timeFormatMarks = agentFill(
+    'putSystemTimeFormat',
+    {
+      timeFormat: oneOf(
+        this.chosenTimeFormat,
+        this.timeFormatChoices.map((o) => o.value),
+      ),
+    },
+    { closed: this.settingsWrite },
+  );
+  protected readonly bannerMarks = agentFill(
+    'putSystemBanner',
+    {
+      enabled: flag(this.bannerEnabled),
+      severity: oneOf(this.severity, ['info', 'warning', 'critical'] as const),
+      title: text(this.title),
+      message: text(this.message, { max: MESSAGE_MAX }),
+    },
+    { closed: this.settingsWrite },
+  );
+  /** The mode first: the message, the cache and the retry show only while read-only is ticked. */
+  protected readonly modeMarks = agentFill(
+    'putSystemMaintenance',
+    {
+      mode: this.modeField(),
+      message: guarded(text(this.modeMessage, { max: MAINTENANCE_MESSAGE_MAX }), () => this.readOnlyOnly()),
+      cacheFill: guarded(flag(this.cacheFill), () => this.readOnlyOnly()),
+      retryAfterSeconds: guarded(whole(this.retryAfter, 1, 86400), () => this.readOnlyOnly()),
+    },
+    { values: () => this.modeBody(), closed: this.settingsWrite },
+  );
+
   constructor() {
     void this.load();
   }
@@ -278,6 +330,7 @@ export class GeneralSettings {
     if (this.restrictedChanged()) patch.restrictedLevels = [...this.restricted()];
     try {
       this.adoptVisibility(await this.visibilityApi.patch(patch, current.etag));
+      this.visibilityMarks.clear();
       this.notifier.status($localize`:@@general.visibility.saved:Visibility settings saved.`);
     } catch (e) {
       this.visibilityError.set(asApiError(e));
@@ -290,6 +343,63 @@ export class GeneralSettings {
   protected repositoryLink(name: string): string[] {
     const [project = '', key = ''] = name.split('/');
     return ['/projects', project, 'repositories', key, 'settings'];
+  }
+
+  /** One of the levels the default may take: neither a restricted level nor Public while Public is unavailable (Q-AUTHZ-284). */
+  private levelField(): FillField {
+    return {
+      read: () => this.defaultLevel(),
+      write: (v) => {
+        const levels: readonly VisibilityLevel[] = ['private', 'internal', 'public'];
+        const open = levels.filter((l) => this.defaultReasons()[l] === undefined);
+        if (typeof v !== 'string' || !open.includes(v as VisibilityLevel)) return `one of ${open.join(', ')} (a restricted level, and Public while it is unavailable, cannot be the default)`;
+        this.visibilityOpen.set(true);
+        this.defaultLevel.set(v as VisibilityLevel);
+        return null;
+      },
+    };
+  }
+
+  /** The restricted levels, in the order the page lists them; never the default level. */
+  private restrictedField(): FillField {
+    return {
+      read: () => this.restricted(),
+      write: (v) => {
+        const levels: readonly VisibilityLevel[] = ['private', 'internal', 'public'];
+        if (!Array.isArray(v) || !v.every((l) => levels.includes(l as VisibilityLevel)) || v.includes(this.defaultLevel())) {
+          return `a list of the levels private, internal, public without the default level ${this.defaultLevel()}`;
+        }
+        this.visibilityOpen.set(true);
+        this.restricted.set(levels.filter((l) => v.includes(l)));
+        return null;
+      },
+    };
+  }
+
+  /** The mode as the request names it; the checkbox holds it as read-only or not. */
+  private modeField(): FillField {
+    return {
+      read: () => (this.readOnly() ? 'read_only' : 'normal'),
+      write: (v) => {
+        if (v !== 'normal' && v !== 'read_only') return 'one of normal, read_only';
+        this.modeOpen.set(true);
+        this.readOnly.set(v === 'read_only');
+        return null;
+      },
+    };
+  }
+
+  private readOnlyOnly(): string | null {
+    if (!this.readOnly()) return 'no value while the mode is not read_only: set mode to read_only with it';
+    this.modeOpen.set(true);
+    return null;
+  }
+
+  /** The body the mode's save sends. */
+  private modeBody(): Readonly<Record<string, unknown>> {
+    return this.readOnly()
+      ? { mode: 'read_only', message: this.modeMessage().trim(), cacheFill: this.cacheFill(), retryAfterSeconds: Number(this.retryAfter()) }
+      : { mode: 'normal' };
   }
 
   private adoptTimeFormat(value: string): void {
@@ -307,6 +417,7 @@ export class GeneralSettings {
     try {
       const saved = await this.api.setTimeFormat({ timeFormat: chosen });
       this.adoptTimeFormat(saved.timeFormat);
+      this.timeFormatMarks.clear();
       // The writer's own screens follow at once; every other screen with the next read of the banner store, within a minute.
       this.times.adoptInstallation(saved.timeFormat);
       this.notifier.status($localize`:@@general.time-format.saved:Time format saved.`);
@@ -359,6 +470,7 @@ export class GeneralSettings {
         message: this.message().trim(),
       });
       this.adoptBanner(saved);
+      this.bannerMarks.clear();
       this.notices.adopt(saved, null);
       this.notifier.status($localize`:@@general.banner.saved:Banner saved.`);
     } catch (e) {
@@ -386,6 +498,7 @@ export class GeneralSettings {
           : { mode: 'normal' },
       );
       this.adoptMode(saved);
+      this.modeMarks.clear();
       this.notices.adopt(null, saved);
       this.notifier.status(
         saved.mode === 'read_only'

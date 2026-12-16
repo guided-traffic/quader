@@ -12,6 +12,9 @@ import { FIGURES, compactFigures } from './figures';
 import { overridesOf } from './rule-dialog';
 import { Busy } from '../../shared/ui/busy';
 import { byShownName, profileName } from './builtin-profiles';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill } from '../../shared/agent-fill-map';
+import { figureFills, profileFill } from './figure-fill';
 
 export interface MaximumDialogData {
   /** The project; absent for **Add maximum**, which asks for it first. */
@@ -28,7 +31,7 @@ export interface MaximumDialogData {
 @Component({
   selector: 'quader-limit-maximum-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, FigureFields, SelectField],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, FigureFields, SelectField],
   template: `
     @if (data.maximum) {
       <h2 quaderDialogTitle data-agent-form="setLimitProjectMaximum" i18n="@@limits.maximum.change-title">Change maximum</h2>
@@ -69,10 +72,11 @@ export interface MaximumDialogData {
           [value]="profileKey()"
           (valueChange)="chooseProfile($event)"
         />
+        <quader-agent-mark [on]="marks.has('profile')" />
         @if (profile(); as p) {
           <p class="figures">{{ compact(p) }}</p>
           <quader-disclosure [inline]="true" i18n-heading="@@limits.rule.single" heading="Change single figures" [(expanded)]="singleOpen">
-            <quader-figure-fields [(texts)]="texts" [base]="p.figures" [(overridden)]="overridden" [errors]="errors()" />
+            <quader-figure-fields [(texts)]="texts" [base]="p.figures" [(overridden)]="overridden" [errors]="errors()" [marks]="marks" markPrefix="overrides" />
           </quader-disclosure>
         }
       </div>
@@ -130,6 +134,24 @@ export class LimitMaximumDialog {
     const read = readTexts(this.texts());
     return Object.fromEntries(FIGURES.filter((f) => this.overridden().has(f) && read.errors[f]).map((f) => [f, read.errors[f]!]));
   });
+
+  /** The assistant's fill (R-AGENT-011, R-AGENT-014): the profile first, then single figures that differ from it; nothing is saved. */
+  protected readonly marks = agentFill(
+    'setLimitProjectMaximum',
+    {
+      profile: profileFill(this.profileKey, this.profiles, (key) => this.chooseProfile(key)),
+      ...Object.fromEntries(
+        figureFills('overrides', this.texts, { overridden: this.overridden, base: () => this.profile()?.figures ?? null, open: () => this.singleOpen.set(true) }),
+      ),
+    },
+    {
+      values: () => {
+        const profile = this.profile();
+        return { profile: this.profileKey(), overrides: profile ? overridesOf(readTexts(this.texts()).figures, this.overridden(), profile.figures) : {} };
+      },
+      missing: (m) => (m === 'project' ? `The maximum is set for the project ${this.project() || 'the dialog names'}.` : null),
+    },
+  );
 
   constructor() {
     void this.loadProfiles();

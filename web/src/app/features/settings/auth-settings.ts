@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, LOCALE_ID, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, WritableSignal, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Disclosure } from '../../shared/ui/disclosure';
 import {
@@ -29,6 +29,8 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { TimePipe } from '../../shared/time-pipe';
 import { ScimSection } from './scim-section';
 import { IdentityApi } from '../../api/identity-api';
+import { AgentMark, lacks } from '../../shared/agent-fill';
+import { FillField, UNITS, agentFill, converted } from '../../shared/agent-fill-map';
 
 /** The states of the break-glass password in which every local sign-in on the answering replica is refused (R-AUTH-040). */
 const refusesBreakGlass: ReadonlySet<string> = new Set(['not_configured', 'unusable', 'superseded']);
@@ -56,7 +58,7 @@ interface Form {
  */
 @Component({
   selector: 'quader-auth-settings',
-  imports: [Loading, Busy, PageHeader, ErrorNotice, Needs, Disclosure, TextField, Help, DataTable, RouterLink, TimePipe, ScimSection],
+  imports: [AgentMark, Loading, Busy, PageHeader, ErrorNotice, Needs, Disclosure, TextField, Help, DataTable, RouterLink, TimePipe, ScimSection],
   templateUrl: './auth-settings.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
@@ -138,9 +140,46 @@ export class AuthSettings {
     return s !== null && Object.keys(this.diff(s)).length > 0;
   });
 
+  /**
+   * The assistant fills the token lifetimes in seconds, as the merge patch names them; the fields hold days (R-AGENT-011, R-AGENT-014).
+   * Each lifetime from 60 seconds to its ceiling from the Helm configuration; the marks go with the save.
+   */
+  protected readonly marks = agentFill(
+    'updateAuthSettings',
+    {
+      'tokens.pat.defaultTTLSeconds': this.lifetime(this.patDefault, (c) => c.pat.defaultTTLSeconds),
+      'tokens.pat.maxTTLSeconds': this.lifetime(this.patMax, (c) => c.pat.maxTTLSeconds),
+      'tokens.sat.defaultTTLSeconds': this.lifetime(this.satDefault, (c) => c.sat.defaultTTLSeconds),
+      'tokens.sat.maxTTLSeconds': this.lifetime(this.satMax, (c) => c.sat.maxTTLSeconds),
+      'tokens.expiryNoticeSeconds': this.lifetime(this.expiryNotice, (c) => c.expiryNoticeSeconds),
+    },
+    {
+      values: () => {
+        const f = this.form();
+        const seconds = (days: string): number | null => (Number.isNaN(fromDays(days)) ? null : fromDays(days));
+        return {
+          tokens: {
+            pat: { defaultTTLSeconds: seconds(f.patDefault), maxTTLSeconds: seconds(f.patMax) },
+            sat: { defaultTTLSeconds: seconds(f.satDefault), maxTTLSeconds: seconds(f.satMax) },
+            expiryNoticeSeconds: seconds(f.expiryNotice),
+          },
+        };
+      },
+      closed: () => (this.canWrite() ? null : lacks('settings:write')),
+    },
+  );
+
   constructor() {
     this.drafts.track(() => (this.dirty() ? this.form() : null), inject(DestroyRef));
     void this.load();
+  }
+
+  private lifetime(signal: WritableSignal<string>, ceiling: (c: AuthSettingsModel['ceilings']['tokens']) => number): FillField {
+    const top = (): number => {
+      const c = this.settings()?.ceilings.tokens;
+      return c ? ceiling(c) : 0;
+    };
+    return converted(signal, UNITS.days, 60, top, { open: () => this.tokensOpen.set(true) });
   }
 
   protected async load(): Promise<void> {
@@ -170,6 +209,7 @@ export class AuthSettings {
 
   /** Takes the stored document and its ETag; the fields follow it. */
   private adopt(loaded: LoadedAuthSettings): void {
+    this.marks.clear();
     this.loaded.set(loaded);
     this.takeStatus(loaded.settings.status);
     this.apply(this.formOf(loaded.settings));

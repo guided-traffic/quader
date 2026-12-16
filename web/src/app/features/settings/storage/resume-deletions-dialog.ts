@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { ApiError } from '../../../api/problem';
 import { DeletionPause, DeletionsApi, DeletionsResumed } from '../../../api/system-api';
 import { ErrorNotice } from '../../../shared/error-notice';
@@ -8,6 +8,7 @@ import { Busy } from '../../../shared/ui/busy';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { formatSize } from '../../packages/format-size';
 import { pauseOrphans, pauseReason } from './storage-model';
+import { AgentForms, confirmationFill } from '../../../shared/agent-fill';
 
 /**
  * **Resume deletions** (backup-and-restore.md Q-BAK-130, D-R1 of R-BAK-025): the dialog names the pause (since, why, what waits for the
@@ -77,6 +78,11 @@ export class ResumeDeletionsDialog {
   protected readonly orphans = this.pause.restore ? pauseOrphans(this.pause.restore, formatSize) : null;
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
+
+  constructor() {
+    // A confirmation with nothing to fill (R-AGENT-011): the user resumes with its button.
+    inject(AgentForms).register({ form: 'resumeDeletions', values: () => ({}), fill: confirmationFill }, inject(DestroyRef));
+  }
 
   protected async resume(): Promise<void> {
     if (this.busy()) return;

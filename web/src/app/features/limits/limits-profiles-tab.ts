@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, LOCALE_ID, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LimitProfile, LimitsApi } from '../../api/limits-api';
 import { ApiError } from '../../api/problem';
@@ -12,6 +12,7 @@ import { NoValue } from '../../shared/ui/no-value';
 import { compactFigures, formatCount } from './figures';
 import { Busy } from '../../shared/ui/busy';
 import { byShownName, profileDescription, profileName } from './builtin-profiles';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 
 /** "4 rules, 1 project maximum", "Nothing" (R-UI-178). */
 export function usedByText(p: LimitProfile, locale: string): string {
@@ -146,6 +147,8 @@ export class LimitsProfilesTab {
   ]);
 
   constructor() {
+    // A profile's Delete stands in its row (R-AGENT-011).
+    inject(AgentForms).registerOpener('deleteLimitProfile', () => rowConfirmation('profile'), inject(DestroyRef));
     void this.load();
   }
 

@@ -9,6 +9,8 @@ import { fieldErrorAt } from '../../../shared/field-errors';
 import { failureOf, valueOf } from '../../../shared/paged-resource';
 import { Busy } from '../../../shared/ui/busy';
 import { Loading } from '../../../shared/ui/loading';
+import { AgentMark, lacks } from '../../../shared/agent-fill';
+import { agentFill, whole } from '../../../shared/agent-fill-map';
 
 /**
  * The section **Untagged images** of the storage settings (formats/oci.md R-OCI-018, the owner's O1 of W-82: "Das muss konfigurierbar
@@ -18,7 +20,7 @@ import { Loading } from '../../../shared/ui/loading';
  */
 @Component({
   selector: 'quader-storage-untagged-images',
-  imports: [TextField, ErrorNotice, Busy, Loading],
+  imports: [AgentMark, TextField, ErrorNotice, Busy, Loading],
   // The sheet of the section Download links above it, so that both sections of settings read alike.
   styleUrl: '../../../shared/access/access.scss',
   template: `
@@ -46,6 +48,7 @@ import { Loading } from '../../../shared/ui/loading';
             [unavailable]="s.declared ? declaredReason : ''"
             [error]="fieldError() ?? localError()"
           />
+          <quader-agent-mark [on]="marks.has('untaggedManifestRetentionDays')" />
           @if (canWrite() && !s.declared) {
             <div class="row-actions">
               <button class="btn btn-confirm" type="submit" [disabled]="busy() || !dirty()" [quaderBusy]="busy()">
@@ -86,6 +89,20 @@ export class UntaggedImagesSection {
     return Number.isInteger(n) && n >= 1 && n <= 3650 ? null : $localize`:@@storage.untagged.range:Enter a whole number of days from 1 to 3,650.`;
   });
 
+  /** The retention is the form's one field the assistant fills (R-AGENT-011), unless the Helm configuration sets it. */
+  protected readonly marks = agentFill(
+    'putOciSettings',
+    { untaggedManifestRetentionDays: whole(this.days, 1, 3650) },
+    {
+      closed: () => {
+        if (!this.canWrite()) return lacks('settings:write');
+        if (!this.settings()) return 'The section has not read the retention yet.';
+        return this.settings()?.declared ? 'The Helm configuration sets the retention (config.oci.untagged_manifest_retention), so the page does not offer it.' : null;
+      },
+      missing: (member) => (member === 'declared' ? 'declared is what the installation reports, which the page shows and no field sets.' : `The form has no field for ${member}.`),
+    },
+  );
+
   constructor() {
     effect(() => {
       const s = this.settings();
@@ -101,6 +118,7 @@ export class UntaggedImagesSection {
       const s = await this.api.put(Number(this.days().trim()));
       this.read.set(s);
       this.saveFailure.set(null);
+      this.marks.clear();
       this.notifier.status($localize`:@@storage.untagged.saved:The retention of untagged images is saved.`);
     } catch (e) {
       if (!isApiError(e)) throw e;

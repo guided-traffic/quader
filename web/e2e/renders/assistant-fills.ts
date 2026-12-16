@@ -7,7 +7,8 @@ import { locale } from './paths';
  * fields, the deprecation of a NuGet version, which the fill opens from the version's page; and a settings page whose fill is written by
  * hand, the settings of a generic repository, whose sections open for the fields set; on a narrow window the panel closes after the
  * answer (agent.md Q-AGENT-65), so each state there shows the filled form or dialog;
- * and AG-9's dialog of a new project, whose marks take the same bar. No model runs: the walk answers each turn in the
+ * and AG-9's dialog of a new project, whose marks take the same bar; and the authentication settings, a page that saves a merge patch,
+ * whose lifetimes of the tokens the API counts in seconds and the fields in days. No model runs: the walk answers each turn in the
  * browser as assistant-panel.ts does, and the fill is the browser's own.
  */
 
@@ -27,6 +28,10 @@ const words = {
     projected: 'The dialog is filled in. Check the fields with the mark, then click **Create project**.',
     projectName: 'Billing',
     projectDescription: 'The invoices service and its client libraries.',
+    authQuestion: 'Let personal tokens last at most 90 days and service account tokens 30 days by default.',
+    authFilling: 'I set the lifetimes of the tokens for you.',
+    authFilled:
+      'Personal tokens now last at most 90 days, and a service account token 30 days unless its issuer says otherwise. Check the marked fields, then click **Save changes**.',
   },
   de: {
     deprecateQuestion: 'Markieren Sie diese Version als veraltet: sie ist überholt, ab 3.0.0 gilt Acme.Logging.',
@@ -43,6 +48,10 @@ const words = {
     projected: 'Der Dialog ist ausgefüllt. Prüfen Sie die markierten Felder und klicken Sie dann auf **Projekt anlegen**.',
     projectName: 'Abrechnung',
     projectDescription: 'Der Rechnungsdienst und seine Client-Bibliotheken.',
+    authQuestion: 'Persönliche Tokens sollen höchstens 90 Tage gelten und Tokens von Dienstkonten standardmäßig 30 Tage.',
+    authFilling: 'Ich trage die Laufzeiten der Tokens für Sie ein.',
+    authFilled:
+      'Persönliche Tokens gelten jetzt höchstens 90 Tage, ein Token eines Dienstkontos 30 Tage, wenn sein Aussteller nichts anderes angibt. Prüfen Sie die markierten Felder und klicken Sie dann auf **Änderungen speichern**.',
   },
 }[locale];
 
@@ -95,4 +104,12 @@ export async function* assistantFillsProject(page: Page): AsyncGenerator<string>
   await expect(page.locator('.quader-dialog')).toBeVisible();
   yield 'filled';
   await page.keyboard.press('Escape');
+}
+
+/** The authentication settings, filled by the assistant: the longest lifetime of a personal token and a service account token's default, in days. */
+export async function* assistantFillsAuthSettings(page: Page): AsyncGenerator<string> {
+  const call = { form: 'updateAuthSettings', values: { tokens: { pat: { maxTTLSeconds: 7_776_000 }, sat: { defaultTTLSeconds: 2_592_000 } } } };
+  await fillAndWait(page, words.authQuestion, (route) => formFillTurn(route, words.authFilling, call), words.authFilled, 2);
+  await page.locator('main quader-agent-mark.on').first().scrollIntoViewIfNeeded();
+  yield 'filled';
 }

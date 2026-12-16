@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Bastion, BastionsApi } from '../../api/bastions-api';
@@ -22,6 +22,8 @@ import { BastionLimitDetails } from './bastion-limit-details';
 import { BastionPresetDialog, PresetDialogData } from './bastion-preset-dialog';
 import { bastionState, blockedText, edgeBelowFigures, judgedAt, limitedText, megabytesPerSecond, stateParts } from './bastion-state';
 import { PRESET_NAMES, PresetName, modeName, presetLabel } from './presets';
+import { AgentMark, AgentMarks } from '../../shared/agent-fill';
+import type { FillField } from '../../shared/agent-fill-map';
 
 const MB = 1e6;
 
@@ -49,7 +51,7 @@ const MB = 1e6;
 @Component({
   selector: 'quader-bastion-limits',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BastionEgress, BastionLimitDetails, Busy, Disclosure, ErrorNotice, RouterLink, Setting, UsageMeter],
+  imports: [AgentMark, BastionEgress, BastionLimitDetails, Busy, Disclosure, ErrorNotice, RouterLink, Setting, UsageMeter],
   template: `
     <h3 [id]="headingId()" i18n="@@bastion.limits.heading">Limits</h3>
 
@@ -132,6 +134,7 @@ const MB = 1e6;
         @if (throughputError(); as message) {
           <p class="field-error" [id]="throughputId() + '-error'">{{ message }}</p>
         }
+        <quader-agent-mark [on]="marks()?.has('limits.throughput.bytesPerSecond') ?? false" />
       } @else {
         <span data-testid="bastion-throughput-text">{{ throughputText() }}</span>
       }
@@ -177,7 +180,7 @@ const MB = 1e6;
       >
         <!-- What the card puts first into Details: the web interface's expert setting (R-BAS-131). -->
         <ng-content select="[details-start]" />
-        <quader-bastion-limit-details [bastion]="bastion()" [canWrite]="canLimits()" (changed)="changed.emit()" />
+        <quader-bastion-limit-details [bastion]="bastion()" [canWrite]="canLimits()" [marks]="marks()" (changed)="changed.emit()" />
         <quader-bastion-egress part="list" [bastion]="bastion()" (changed)="changed.emit()" />
         @if (canReadRules()) {
           <p class="rules-link">
@@ -255,6 +258,9 @@ const MB = 1e6;
 })
 export class BastionLimits {
   readonly bastion = input.required<Bastion>();
+  /** The marks of the fields the assistant set on the card (R-AGENT-014); the card holds them. */
+  readonly marks = input<AgentMarks | null>(null);
+  private readonly details = viewChild(BastionLimitDetails);
   /** The registration changed: the page reads the list again. */
   readonly changed = output<void>();
 
@@ -343,6 +349,25 @@ export class BastionLimits {
       : $localize`:@@bastion.throughput.invalid:A whole number of MB/s from 1, or empty for unlimited.`;
   });
 
+  /** The fields of the card's limits as the assistant's fill reaches them (R-AGENT-011): the maximum throughput in bytes a second, and
+   *  the fields of Details. */
+  agentFields(): ReadonlyMap<string, FillField> {
+    const out = new Map<string, FillField>(this.details()?.agentFields() ?? []);
+    if (!this.canLimits()) return out;
+    out.set('limits.throughput.bytesPerSecond', {
+      read: () => {
+        const t = this.throughput().trim();
+        return t === '' ? null : /^\d+$/.test(t) ? Number(t) * MB : t;
+      },
+      write: (v) => {
+        if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < MB || v % MB !== 0)) return 'a whole number of MB in bytes a second (1000000 for 1 MB/s), or null for unlimited';
+        this.throughput.set(v === null ? '' : String(v / MB));
+        return null;
+      },
+    });
+    return out;
+  }
+
   protected edgeText(n: number): string {
     return formatCount(n, this.locale);
   }
@@ -393,6 +418,7 @@ export class BastionLimits {
       const { etag } = await this.api.get(name);
       await this.api.configure(name, { limits: { throughput: { bytesPerSecond } } }, etag);
       this.throughputAttempted.set(false);
+      this.marks()?.clear();
       this.notifier.status($localize`:@@bastion.throughput.saved:The maximum throughput of ${name}:name: is saved.`);
       this.changed.emit();
     } catch (e) {

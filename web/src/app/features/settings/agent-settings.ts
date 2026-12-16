@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, resource, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AgentAccessEntry, AgentEndpointTestResult, AgentSettings as AgentSettingsOf, AgentSettingsApi } from '../../api/agent-settings-api';
 import { ApiError } from '../../api/problem';
@@ -41,6 +41,14 @@ import {
   sameDraft,
   testOf,
 } from './agent-settings-model';
+import { AgentForms, AgentMark, AgentMarks, lacks } from '../../shared/agent-fill';
+import { FillField, fillFields, guarded } from '../../shared/agent-fill-map';
+
+/** A limit as its field holds it: the whole number typed, or null. */
+function whole(text: string): number | null {
+  const t = text.trim();
+  return t === '' || !Number.isInteger(Number(t)) ? null : Number(t);
+}
 
 /**
  * Settings › Assistant (agent.md R-AGENT-001, R-AGENT-002): the model endpoint the assistant of the UI talks to and who may use it. The
@@ -57,7 +65,7 @@ import {
 @Component({
   selector: 'quader-agent-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, Checkbox, Disclosure, ErrorNotice, ErrorSummary, Loading, PageHeader, PrincipalField, RouterLink, TextField],
+  imports: [AgentMark, Busy, Checkbox, Disclosure, ErrorNotice, ErrorSummary, Loading, PageHeader, PrincipalField, RouterLink, TextField],
   template: `
     <quader-page-header [heading]="heading" />
     @if (loadFailure(); as f) {
@@ -99,6 +107,7 @@ import {
               (valueChange)="set({ endpoint: $event })"
               [error]="problemText('endpoint')"
             />
+            <quader-agent-mark [on]="marks.has('endpointUrl')" />
           </div>
           <div id="agent-model">
             <quader-text-field
@@ -110,6 +119,7 @@ import {
               (valueChange)="set({ model: $event })"
               [error]="problemText('model')"
             />
+            <quader-agent-mark [on]="marks.has('model')" />
           </div>
           <div id="agent-key">
             <quader-text-field
@@ -169,6 +179,7 @@ import {
             <quader-checkbox [checked]="d.signedIn" [help]="signedInHelp" [about]="signedInLabel" (checkedChange)="set({ signedIn: $event })"
               ><span data-testid="agent-signed-in">{{ signedInLabel }}</span></quader-checkbox
             >
+            <quader-agent-mark [on]="marks.has('access.signedIn')" />
             @if (!d.signedIn) {
               <div class="list" id="agent-allow">
                 <quader-principal-field
@@ -184,6 +195,7 @@ import {
                   [value]="d.allow"
                   (valueChange)="set({ allow: $event })"
                 />
+                <quader-agent-mark [on]="marks.has('access.allow')" />
               </div>
             }
             <quader-disclosure class="deny" [heading]="denyHeading()" [level]="3" [(expanded)]="denyOpen">
@@ -201,6 +213,7 @@ import {
                   [value]="d.deny"
                   (valueChange)="set({ deny: $event })"
                 />
+                <quader-agent-mark [on]="marks.has('access.deny')" />
               </div>
             </quader-disclosure>
             <quader-checkbox
@@ -211,6 +224,7 @@ import {
               (checkedChange)="set({ anonymous: $event })"
               ><span data-testid="agent-anonymous">{{ anonymousLabel }}</span></quader-checkbox
             >
+            <quader-agent-mark [on]="marks.has('access.anonymous')" />
           </fieldset>
           @if (canReadUsage()) {
             <p class="usage-link">
@@ -230,6 +244,7 @@ import {
                 (valueChange)="set({ service: $event })"
                 [error]="problemText('service')"
               />
+              <quader-agent-mark [on]="marks.has('serviceName')" />
             </div>
             <div id="agent-docs" (focusin)="fromStart($event)">
               <quader-text-field
@@ -243,6 +258,7 @@ import {
                 (valueChange)="set({ docs: $event })"
                 [error]="problemText('docs')"
               />
+              <quader-agent-mark [on]="marks.has('docsSearchUrl')" />
             </div>
             <div id="agent-turns">
               <quader-text-field
@@ -255,6 +271,7 @@ import {
                 (valueChange)="set({ turns: $event })"
                 [error]="problemText('turns')"
               />
+              <quader-agent-mark [on]="marks.has('limits.turnsPerDay')" />
             </div>
             <div id="agent-tokens">
               <quader-text-field
@@ -268,6 +285,7 @@ import {
                 (valueChange)="set({ tokens: $event })"
                 [error]="problemText('tokens')"
               />
+              <quader-agent-mark [on]="marks.has('limits.tokensPerDay')" />
             </div>
             <div id="agent-retention">
               <quader-text-field
@@ -281,6 +299,7 @@ import {
                 (valueChange)="set({ retention: $event })"
                 [error]="problemText('retention')"
               />
+              <quader-agent-mark [on]="marks.has('limits.usageRetentionDays')" />
             </div>
             <h3 class="section-legend sub" i18n="@@agent.settings.anonymous-limits">Visitors who are not signed in</h3>
             <div id="agent-anonTurns">
@@ -295,6 +314,7 @@ import {
                 (valueChange)="set({ anonTurns: $event })"
                 [error]="problemText('anonTurns')"
               />
+              <quader-agent-mark [on]="marks.has('limits.anonymous.turnsPerHour')" />
             </div>
             <div id="agent-anonTokens">
               <quader-text-field
@@ -308,6 +328,7 @@ import {
                 (valueChange)="set({ anonTokens: $event })"
                 [error]="problemText('anonTokens')"
               />
+              <quader-agent-mark [on]="marks.has('limits.anonymous.tokensPerDay')" />
             </div>
             <div id="agent-anonAtOnce">
               <quader-text-field
@@ -321,6 +342,7 @@ import {
                 (valueChange)="set({ anonAtOnce: $event })"
                 [error]="problemText('anonAtOnce')"
               />
+              <quader-agent-mark [on]="marks.has('limits.anonymous.turnsAtOnce')" />
             </div>
           </quader-disclosure>
         </fieldset>
@@ -489,6 +511,100 @@ export class AgentSettingsPage implements HasUnsavedChanges {
       const fields = [...this.serverProblems().keys(), ...this.problems().map((p) => p.field)];
       if (fields.some((f) => ADVANCED_FIELDS.includes(f))) untracked(() => this.advancedOpen.set(true));
     });
+    // The assistant fills the draft by the members of the merge patch (R-AGENT-011); the key is the user's to type, and the save sends
+    // what changed with the ETag, as for the user's own entries.
+    inject(AgentForms).register(
+      {
+        form: 'updateAgentSettings',
+        values: () => {
+          const d = this.draft();
+          return {
+            endpointUrl: d.endpoint.trim(),
+            model: d.model.trim(),
+            serviceName: d.service.trim(),
+            docsSearchUrl: d.docs.trim(),
+            access: { signedIn: d.signedIn, anonymous: d.anonymous, allow: d.allow, deny: d.deny },
+            limits: {
+              turnsPerDay: whole(d.turns),
+              tokensPerDay: whole(d.tokens),
+              usageRetentionDays: whole(d.retention),
+              anonymous: { turnsPerHour: whole(d.anonTurns), tokensPerDay: whole(d.anonTokens), turnsAtOnce: whole(d.anonAtOnce) },
+            },
+          };
+        },
+        fill: (values) =>
+          fillFields(values, {
+            form: 'updateAgentSettings',
+            fields: this.agentFields(),
+            marks: this.marks,
+            closed: () => {
+              if (!this.canWrite()) return lacks('settings:write');
+              return this.base() ? null : 'The page has not read the settings yet.';
+            },
+          }),
+      },
+      inject(DestroyRef),
+    );
+  }
+
+  /** The fields the assistant filled (R-AGENT-014); they go with the save. */
+  protected readonly marks = new AgentMarks();
+
+  /**
+   * The draft's fields by the patch's members, in the order a fill sets them: the endpoint first, since the service's name follows it
+   * while nobody named it, and the switch for every signed-in user before the list it hides.
+   */
+  private agentFields(): ReadonlyMap<string, FillField> {
+    // Each field sets the draft through `set`, as its input does; `advanced` opens the disclosure it stands in.
+    const field = (key: keyof AgentDraft, fits: (v: unknown) => string | null, advanced = false): FillField => ({
+      read: () => this.draft()[key],
+      write: (v) => {
+        const kind = fits(v);
+        if (kind !== null) return kind;
+        if (advanced) this.advancedOpen.set(true);
+        if (key === 'deny') this.denyOpen.set(true);
+        this.set({ [key]: v });
+        return null;
+      },
+    });
+    const text = (max?: number) => (v: unknown) =>
+      typeof v === 'string' && (max === undefined || v.length <= max) ? null : `a text${max ? ` of at most ${max} characters` : ''}`;
+    const yes = (v: unknown): string | null => (typeof v === 'boolean' ? null : 'true or false');
+    const refs = (v: unknown): string | null =>
+      Array.isArray(v) && v.every((r) => typeof r === 'string' && /^(user|group):.+/.test(r)) ? null : 'a list of user:<name> and group:<name>';
+    const count = (key: 'turns' | 'tokens' | 'retention' | 'anonTurns' | 'anonTokens' | 'anonAtOnce', min: number, max: number): FillField => ({
+      read: () => whole(this.draft()[key]),
+      write: (v) => {
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) return `a whole number from ${min} to ${max}`;
+        this.advancedOpen.set(true);
+        this.set({ [key]: String(v) });
+        return null;
+      },
+    });
+    return new Map<string, FillField>([
+      ['endpointUrl', field('endpoint', text())],
+      ['model', field('model', text())],
+      ['serviceName', field('service', text(SERVICE_MAX), true)],
+      [
+        'docsSearchUrl',
+        guarded(field('docs', text(), true), () => (this.docsDeclared() ? 'no value here: the Helm configuration sets it (docsSearch.enabled)' : null)),
+      ],
+      ['access.signedIn', field('signedIn', yes)],
+      ['access.anonymous', guarded(field('anonymous', yes), () => this.anonymousUnavailable() || null)],
+      [
+        'access.allow',
+        guarded(field('allow', refs), () =>
+          this.draft().signedIn ? 'no value while every signed-in user may use the assistant: set access.signedIn to false with it' : null,
+        ),
+      ],
+      ['access.deny', field('deny', refs)],
+      ['limits.turnsPerDay', count('turns', TURNS_MIN, TURNS_MAX)],
+      ['limits.tokensPerDay', count('tokens', TOKENS_MIN, TOKENS_MAX)],
+      ['limits.usageRetentionDays', count('retention', RETENTION_MIN, RETENTION_MAX)],
+      ['limits.anonymous.turnsPerHour', count('anonTurns', ANON_TURNS_MIN, ANON_TURNS_MAX)],
+      ['limits.anonymous.tokensPerDay', count('anonTokens', TOKENS_MIN, TOKENS_MAX)],
+      ['limits.anonymous.turnsAtOnce', count('anonAtOnce', AT_ONCE_MIN, AT_ONCE_MAX)],
+    ]);
   }
 
   protected readonly askedAgain = computed(() => {

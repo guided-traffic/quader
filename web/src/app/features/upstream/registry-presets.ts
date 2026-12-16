@@ -1,5 +1,5 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../../api/problem';
 import { FormatDescriptor } from '../../api/repositories-api';
@@ -15,6 +15,7 @@ import { QuaderDialog } from '../../shared/ui/dialog';
 import { NoValue } from '../../shared/ui/no-value';
 import { RegistryPresetDialog, RegistryPresetDialogData } from './registry-preset-dialog';
 import { Busy } from '../../shared/ui/busy';
+import { AgentForms, lacks, openWhen } from '../../shared/agent-fill';
 
 /** One group of the table: a format and its presets in the administrator's order. */
 interface PresetGroup {
@@ -215,6 +216,19 @@ export class RegistryPresets {
   ]);
 
   constructor() {
+    // **Add a registry** opens its dialog for the assistant; an entry's Edit and Remove stand in its row (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'setRegistryPresets',
+      openWhen(
+        () => this.add(),
+        () => {
+          if (!this.canWrite()) return lacks('repositories:write-config');
+          if (this.list() === null) return 'The list has not been read yet.';
+          return this.busy() ? 'A change of the list is being saved.' : null;
+        },
+      ),
+      inject(DestroyRef),
+    );
     void this.load();
   }
 

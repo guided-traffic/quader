@@ -28,12 +28,14 @@
     }
     <div class="row">
       <quader-text-field width="name" i18n-label="@@user.display-name" label="Display name" name="displayName" [(value)]="displayName" [readonly]="!canEdit()" [error]="fieldError('/displayName')" />
+      <quader-agent-mark [on]="marks.has('displayName')" />
       <div>
         <quader-text-field width="name" i18n-label="@@user.email" label="Email" name="email" type="email" [(value)]="email" [readonly]="!canEdit()" [error]="fieldError('/email')" />
         @if (u.email && !u.emailVerified) {
           <!-- Under its field; the stored address, not the one being typed: the identity provider's verdict is about it (R-AUTH-007). -->
           <p class="email-state"><quader-email-unverified-mark /></p>
         }
+        <quader-agent-mark [on]="marks.has('email')" />
       </div>
     </div>
     @if (editable() && !scimManaged()) {
@@ -60,6 +62,7 @@
     >
       <ng-container i18n="@@user.external">External user</ng-container>
     </quader-checkbox>
+    <quader-agent-mark [on]="marks.has('external')" />
     <!-- What the flag means is its help (R-UI-267); why the box cannot change is its tooltip (R-UI-270, Q-UI-1654). -->
     @if (markedGroups().length > 0) {
       <!-- A group that marks its members external makes the user external whatever the box says (R-AUTH-044): the groups are named. -->
@@ -221,6 +224,7 @@
         />
         <button class="btn btn-confirm" type="submit" [disabled]="busy() || newGroup().length === 0" [quaderBusy]="busy()" i18n="@@user.add-group-submit">Add</button>
       </form>
+      <quader-agent-mark [on]="groupMarks.has('add')" />
     }
   </quader-disclosure>
 

@@ -37,13 +37,16 @@
     <form data-agent-form="updateGroup" (submit)="save($event)" novalidate>
       <div class="row">
         <quader-text-field width="name" i18n-label="@@group.name" label="Name" name="name" [(value)]="newName" [readonly]="readOnly() || !canWrite()" [unavailable]="nameReason()" [error]="fieldError('/name')" />
+        <quader-agent-mark [on]="marks.has('name')" />
         <quader-text-field width="name" i18n-label="@@group.origin" label="Origin" name="origin" [value]="originLabel(g.origin)" [readonly]="true" />
       </div>
       <quader-text-field width="name" i18n-label="@@group.created" label="Created" name="created" [value]="(g.createdAt | time) ?? ''" [readonly]="true" />
       <quader-text-field width="name" i18n-label="@@group.description" label="Description" name="description" [(value)]="description" [readonly]="readOnly() || !canWrite()" [error]="fieldError('/description')" />
+      <quader-agent-mark [on]="marks.has('description')" />
       <quader-checkbox [checked]="autoJoin()" [disabled]="readOnly() || !canWrite()" (checkedChange)="autoJoin.set($event)">
         <ng-container i18n="@@group.auto-join">Every user joins this group automatically</ng-container>
       </quader-checkbox>
+      <quader-agent-mark [on]="marks.has('autoJoin')" />
       @if (canWrite() && !readOnly()) {
         <button class="btn btn-confirm" type="submit" [disabled]="busy() || !dirty()" [quaderBusy]="busy()" i18n="@@group.save-changes">Save changes</button>
       }
@@ -64,6 +67,7 @@
       >
         <ng-container i18n="@@group.members-external">Members are external</ng-container>
       </quader-checkbox>
+      <quader-agent-mark [on]="marks.has('membersExternal')" />
       @if (canWrite()) {
         <button class="btn btn-confirm" type="submit" [disabled]="busy() || !externalDirty()" [quaderBusy]="busy()">
           <ng-container i18n="@@group.save-changes">Save changes</ng-container>
@@ -160,6 +164,7 @@
         />
         <button class="btn btn-confirm" type="submit" [disabled]="busy() || newMember().length === 0" [quaderBusy]="busy()" i18n="@@group.add-member-submit">Add</button>
       </form>
+      <quader-agent-mark [on]="memberMarks.has('add')" />
     }
   </quader-disclosure>
 

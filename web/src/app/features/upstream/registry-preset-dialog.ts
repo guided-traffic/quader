@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ApiError } from '../../api/problem';
 import { RegistryPreset } from '../../api/upstream-api';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
@@ -6,6 +6,8 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { fieldMessage, problemsAt } from '../../shared/field-errors';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
 import { Busy } from '../../shared/ui/busy';
+import { AgentForms, AgentMark, AgentMarks, FillOutcome } from '../../shared/agent-fill';
+import { FillField, fillFields, oneOf, text } from '../../shared/agent-fill-map';
 
 /** What the dialog of one registry of the installation is opened with (R-UI-195). */
 export interface RegistryPresetDialogData {
@@ -31,7 +33,7 @@ interface HostRow {
  */
 @Component({
   selector: 'quader-registry-preset-dialog',
-  imports: [Busy, DialogClose, DialogTitle, ErrorNotice, SelectField, TextField],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, ErrorNotice, SelectField, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="setRegistryPresets">{{ title }}</h2>
     <div class="dialog-body">
@@ -49,6 +51,7 @@ interface HostRow {
           [error]="error('format')"
           (valueChange)="format.set($event)"
         />
+        <quader-agent-mark [on]="marks.has('format')" />
         <quader-text-field
           width="name"
           i18n-label="@@presets.field.name"
@@ -59,6 +62,7 @@ interface HostRow {
           [error]="error('displayName')"
           [(value)]="name"
         />
+        <quader-agent-mark [on]="marks.has('displayName')" />
         <quader-text-field
           width="full"
           i18n-label="@@upstream.url"
@@ -67,6 +71,7 @@ interface HostRow {
           [error]="error('url')"
           [(value)]="url"
         />
+        <quader-agent-mark [on]="marks.has('url')" />
         <div class="field hosts" role="group" aria-labelledby="preset-hosts-label">
           <span id="preset-hosts-label" class="field-label" i18n="@@upstream.hosts">Further hosts</span>
           <p class="hint" i18n="@@presets.hosts.hint">
@@ -106,6 +111,7 @@ interface HostRow {
           @if (listError(); as message) {
             <p class="field-error">{{ message }}</p>
           }
+          <quader-agent-mark [on]="marks.has('extraHosts')" />
         </div>
       </form>
     </div>
@@ -162,6 +168,66 @@ export class RegistryPresetDialog {
   protected readonly saving = signal(false);
   private readonly failure = signal<ApiError | null>(null);
   private readonly prefix = `/presets/${this.data.index}`;
+
+  /** The fields the assistant filled (R-AGENT-014). */
+  protected readonly marks = new AgentMarks();
+
+  constructor() {
+    // The dialog edits one entry of the list the request sends (R-AGENT-011): the fill names it as the list of that one entry.
+    inject(AgentForms).register(
+      { form: 'setRegistryPresets', values: () => ({ presets: [this.entry()] }), fill: (values) => this.agentFill(values) },
+      inject(DestroyRef),
+    );
+  }
+
+  private agentFill(values: Readonly<Record<string, unknown>>): FillOutcome {
+    const refused: { member: string; reason: string }[] = [];
+    for (const member of Object.keys(values)) {
+      if (member !== 'presets') refused.push({ member, reason: `The form has no field for ${member}.` });
+    }
+    const list = values['presets'];
+    if (list === undefined) return { set: [], refused };
+    const entry: unknown = Array.isArray(list) && list.length === 1 ? list[0] : null;
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      refused.push({
+        member: 'presets',
+        reason: 'The dialog edits one registry of the list: give presets as a list of that one entry. Every other registry has its own Edit in its row.',
+      });
+      return { set: [], refused };
+    }
+    const hosts: FillField = {
+      read: () => this.hosts(),
+      write: (v) => {
+        const fits = (h: unknown): h is { pattern: string; sendCredentials?: boolean } =>
+          typeof h === 'object' && h !== null && typeof (h as { pattern?: unknown }).pattern === 'string' &&
+          ['boolean', 'undefined'].includes(typeof (h as { sendCredentials?: unknown }).sendCredentials);
+        if (!Array.isArray(v) || !v.every(fits)) return 'a list of {pattern, sendCredentials}';
+        this.hosts.set(v.map((h) => ({ pattern: h.pattern, sendCredentials: h.sendCredentials ?? true })));
+        return null;
+      },
+    };
+    const fields = new Map<string, FillField>([
+      ['format', oneOf(this.format, () => this.data.formats.map((f) => f.value))],
+      ['displayName', text(this.name)],
+      ['url', text(this.url)],
+      ['extraHosts', hosts],
+    ]);
+    const done = fillFields(entry as Readonly<Record<string, unknown>>, { form: 'setRegistryPresets', fields, marks: this.marks });
+    return {
+      set: done.set.map((m) => `presets.0.${m}`),
+      refused: [...refused, ...done.refused.map((r) => ({ member: `presets.0.${r.member}`, reason: r.reason }))],
+    };
+  }
+
+  /** The entry as the dialog holds it. */
+  private entry(): RegistryPreset {
+    return {
+      format: this.format(),
+      displayName: this.name().trim(),
+      url: this.url().trim(),
+      extraHosts: this.hosts().map((h) => ({ pattern: h.pattern.trim(), sendCredentials: h.sendCredentials })),
+    };
+  }
 
   /** A refusal that names no member of this entry, such as a conflict or the limit per format: it stands in the dialog. */
   protected readonly other = computed(() => {

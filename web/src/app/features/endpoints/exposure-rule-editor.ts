@@ -1,15 +1,5 @@
 import { NoValue } from '../../shared/ui/no-value';
-import {
-  Component,
-  DestroyRef,
-  computed,
-  effect,
-  inject,
-  input,
-  resource,
-  signal,
-  untracked,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { newIdempotencyKey } from '../../api/client';
 import {
@@ -48,6 +38,8 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { Busy } from '../../shared/ui/busy';
 import { Spinner } from '../../shared/ui/spinner';
 import { Help } from '../../shared/ui/help';
+import { AgentForms, AgentMark, AgentMarks, FillOutcome, lacks, openWhen } from '../../shared/agent-fill';
+import { fillDocument } from '../../shared/agent-fill-map';
 
 /** The preview waits this long after the last change before it asks the server (R-EP-017). */
 export const PREVIEW_DEBOUNCE_MS = 500;
@@ -117,11 +109,11 @@ const FIELD_LABELS: readonly (readonly [prefix: string, label: () => string])[] 
  */
 @Component({
   selector: 'quader-exposure-rule-editor',
-  imports: [Spinner, Busy, PageHeader, AddressField, Disclosure, ErrorNotice, ErrorSummary, NoValue, Help],
+  imports: [AgentMark, Spinner, Busy, PageHeader, AddressField, Disclosure, ErrorNotice, ErrorSummary, NoValue, Help],
   templateUrl: './exposure-rule-editor.html',
   styleUrl: './exposure-rule-editor.scss',
 })
-export class ExposureRuleEditor implements HasUnsavedChanges {
+export class ExposureRuleEditor implements HasUnsavedChanges, OnInit {
   protected readonly valueOf = valueOf;
   /** The rule of path patterns (R-AUTHZ-005, Q-AUTHZ-255), the help of the Paths legend. */
   protected readonly pathsHelp = $localize`:@@ep.paths-help:A path pattern names a package or a folder, never a version or a file of one. A pattern the format places inside a package is refused.`;
@@ -290,6 +282,53 @@ export class ExposureRuleEditor implements HasUnsavedChanges {
     });
   }
 
+  /** The fields the assistant set (R-AGENT-014). */
+  protected readonly marks = new AgentMarks();
+  private readonly forms = inject(AgentForms);
+
+  ngOnInit(): void {
+    // The assistant's fill (R-AGENT-011) through the rule's document, read back by the form's own reading of a rule; the route, bound by
+    // now, says whether the page creates or replaces. **Delete rule** of a stored rule opens for it as its button does.
+    this.forms.register(
+      { form: this.creating() ? 'createExposureRule' : 'replaceExposureRule', values: () => ruleOf(this.form()), fill: (v) => this.agentFill(v) },
+      this.destroyed,
+    );
+    if (!this.creating()) {
+      this.forms.registerOpener(
+        'deleteExposureRule',
+        openWhen(() => this.remove(), () => (!this.canWrite() ? lacks('endpoints:write') : this.stored() ? null : 'The rule is not read yet.')),
+        this.destroyed,
+      );
+    }
+  }
+
+  private agentFill(values: Readonly<Record<string, unknown>>): FillOutcome {
+    const offered = (): readonly string[] => this.repoOptions().map((r) => refOf(r));
+    return fillDocument(values, {
+      form: this.creating() ? 'createExposureRule' : 'replaceExposureRule',
+      closed: () => (!this.canWrite() ? lacks('endpoints:write') : this.inert() ? 'This endpoint takes no rule: it is inert.' : null),
+      doc: () => ruleOf(this.form()) as unknown as Readonly<Record<string, unknown>>,
+      apply: (next) => {
+        const rule = next as unknown as ExposureRule;
+        const form = ruleFormOf(rule);
+        // A repository the select does not offer stays as it was: the refusal names what it offers.
+        this.form.set({ ...form, repository: offered().includes(form.repository) ? form.repository : this.form().repository });
+      },
+      marks: this.marks,
+      refuse: (path) => {
+        if ((path === 'name' || path === 'repository') && !this.creating()) return `A rule's ${path} is fixed once it is created.`;
+        return null;
+      },
+      misfit: (path) =>
+        path === 'repository' ? `repository takes one of the repositories the select offers, as project/key: ${offered().slice(0, 20).join(', ')}` : null,
+    });
+  }
+
+  /** A mark under a fieldset: any member at or under the paths given carries one. */
+  protected under(...paths: string[]): boolean {
+    return [...this.marks.marked()].some((m) => paths.some((p) => m === p || m.startsWith(`${p}.`)));
+  }
+
   hasUnsavedChanges(): boolean {
     return !this.saved && this.dirty();
   }
@@ -428,6 +467,7 @@ export class ExposureRuleEditor implements HasUnsavedChanges {
   private async replace(rule: ExposureRule, etag: string): Promise<void> {
     const saved = await this.api.replaceRule(this.endpoint(), rule.name, rule, etag);
     this.adopt(saved.value, saved.etag);
+    this.marks.clear();
     this.notifier.status($localize`:@@ep.save.saved:Rule saved.`);
   }
 

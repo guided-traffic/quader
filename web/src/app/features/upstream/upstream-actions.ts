@@ -13,6 +13,8 @@ import { repositoryWarningText } from '../repositories/repository-warnings';
 import { ShadowingConfirm } from '../repositories/shadowing-dialog';
 import { clientsLoweredWarning, clientsSwitchedText, levelSetText, publicSentence, switchedText } from './upstream-words';
 import { valueText } from '../../shared/value-list';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill } from '../../shared/agent-fill-map';
 
 /**
  * A confirmation and the server's warnings as one status (R-UI-042): the toast shows one confirmation at a time, so a warning sent as a
@@ -32,7 +34,7 @@ interface SetAllData {
  */
 @Component({
   selector: 'quader-upstream-set-all-dialog',
-  imports: [DialogClose, DialogTitle, VisibilityLevelControl],
+  imports: [AgentMark, DialogClose, DialogTitle, VisibilityLevelControl],
   template: `
     <h2 quaderDialogTitle data-agent-form="setAllUpstreamRepositoriesVisibility" i18n="@@wellknown.set-all.title">Set the visibility of every registry</h2>
     <div class="dialog-body">
@@ -45,6 +47,7 @@ interface SetAllData {
         [reasons]="reasons"
         [notes]="notes"
       />
+      <quader-agent-mark [on]="marks.has('level')" />
     </div>
     <div class="dialog-actions">
       <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@confirm.cancel">Cancel</button>
@@ -58,6 +61,18 @@ export class SetAllVisibilityDialog {
   protected readonly level = signal<VisibilityLevel>('internal');
   protected readonly reasons = installationReasons(this.data.choices);
   protected readonly notes = restrictedNotes(this.data.choices);
+  /** The level takes the assistant's fill where the installation offers it (R-AGENT-011); Public still asks after Set visibility. */
+  protected readonly marks = agentFill('setAllUpstreamRepositoriesVisibility', {
+    level: {
+      read: () => this.level(),
+      write: (v) => {
+        const open = (['private', 'internal', 'public'] as const).filter((l) => !this.reasons[l]);
+        if (typeof v !== 'string' || !(open as readonly string[]).includes(v)) return `one of ${open.join(', ')}`;
+        this.level.set(v as VisibilityLevel);
+        return null;
+      },
+    },
+  });
 }
 
 /**

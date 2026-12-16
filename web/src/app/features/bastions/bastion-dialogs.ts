@@ -13,6 +13,8 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill } from '../../shared/agent-fill-map';
 
 /**
  * "New Bastion" (R-BAS-007, R-BAS-004). The idempotency key lives as long as the dialog (R-UI-042).
@@ -20,7 +22,7 @@ import { Loading } from '../../shared/ui/loading';
  */
 @Component({
   selector: 'quader-bastion-create-dialog',
-  imports: [Busy, DialogTitle, DialogClose, ErrorNotice, TextField],
+  imports: [AgentMark, Busy, DialogTitle, DialogClose, ErrorNotice, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="createBastion" i18n="@@bastion-create.title">New Bastion</h2>
     <form data-agent-form="createBastion" (submit)="submit($event)" novalidate>
@@ -38,6 +40,7 @@ import { Loading } from '../../shared/ui/loading';
           [error]="nameError()"
           [hint]="nameHint"
         />
+        <quader-agent-mark [on]="marks.has('name')" />
         <quader-text-field
           width="name"
           i18n-label="@@bastion-create.description"
@@ -46,6 +49,7 @@ import { Loading } from '../../shared/ui/loading';
           [(value)]="description"
           [error]="fieldError('/description')"
         />
+        <quader-agent-mark [on]="marks.has('description')" />
       </div>
       <div class="dialog-actions">
         <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@bastion-create.cancel">Cancel</button>
@@ -66,6 +70,15 @@ export class BastionCreateDialog {
   protected readonly description = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
+  /** The assistant's fill (R-AGENT-011) and the fields it set (R-AGENT-014); nothing is submitted. */
+  protected readonly marks = agentFill(
+    'createBastion',
+    { name: this.name, description: this.description },
+    {
+      values: () => ({ name: this.name().trim(), description: this.description().trim() }),
+      missing: (m) => (m === 'egress' ? "The addresses the Bastion connects from are set on its card once it is created." : `The dialog has no field for ${m}.`),
+    },
+  );
 
   protected nameError(): string | null {
     const typed = this.name().trim();
@@ -128,7 +141,7 @@ export interface BastionTokenDialogData {
  */
 @Component({
   selector: 'quader-bastion-token-dialog',
-  imports: [Busy, DialogTitle, DialogClose, ErrorNotice, Loading, TextField],
+  imports: [AgentMark, Busy, DialogTitle, DialogClose, ErrorNotice, Loading, TextField],
   template: `
     @if (data.rotate) {
       <h2 quaderDialogTitle data-agent-form="createBastionToken" i18n="@@bastion.token.rotate-title">Rotate the token of <span translate="no">{{ data.name }}</span></h2>
@@ -160,6 +173,7 @@ export interface BastionTokenDialogData {
           [error]="fieldError('/description')"
           [hint]="descriptionHint"
         />
+        <quader-agent-mark [on]="marks.has('description')" />
         @if (readFailure(); as e) {
           <quader-error-notice [error]="e" (retry)="read()" />
         } @else if (maxSeconds() !== null) {
@@ -174,6 +188,7 @@ export interface BastionTokenDialogData {
             [error]="daysError()"
             [hint]="daysHint()"
           />
+          <quader-agent-mark [on]="marks.has('ttlSeconds')" />
         } @else {
           <quader-loading i18n="@@bastion-token.lifetime-loading">Reading the installation's token lifetime.</quader-loading>
         }
@@ -215,6 +230,26 @@ export class BastionTokenDialog {
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
   private readonly localDaysError = signal<string | null>(null);
+  /** The assistant's fill (R-AGENT-011): the lifetime in seconds as whole days within the installation's maximum; nothing is submitted. */
+  protected readonly marks = agentFill(
+    'createBastionToken',
+    {
+      description: this.description,
+      ttlSeconds: {
+        read: () => fromDays(this.days()),
+        write: (v) => {
+          const max = this.maxSeconds();
+          if (max === null) return 'a lifetime once the dialog has read the installation\'s maximum';
+          if (typeof v !== 'number' || !Number.isInteger(v) || v < 86_400 || v % 86_400 !== 0 || v > max) {
+            return `a whole number of days in seconds (86400 a day), at most ${max}`;
+          }
+          this.days.set(toDays(v));
+          return null;
+        },
+      },
+    },
+    { values: () => ({ description: this.description().trim(), ttlSeconds: fromDays(this.days()) }) },
+  );
 
   constructor() {
     void this.read();

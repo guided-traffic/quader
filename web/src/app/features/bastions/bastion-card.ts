@@ -1,4 +1,4 @@
-import { Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { firstValueFrom } from 'rxjs';
 import { Bastion, BastionDisableMode, BastionsApi, BastionTokenCreated, BastionTokenSummary } from '../../api/bastions-api';
@@ -29,6 +29,8 @@ import { BastionSwitches } from './bastion-switches';
 import { ContactHealth, Deployment, Sharing, TokenHealth, contactHealth, deployments, headHosts, heardAt, judgedAt, newestContact, sharing, sharingWarns, tokenExpiry, tokenHealth } from './bastion-state';
 import { ADDRESS_MARKS, PartsText } from '../../shared/break-parts';
 import { Busy } from '../../shared/ui/busy';
+import { AgentMarks, FillOutcome, lacks } from '../../shared/agent-fill';
+import { FillField, fillFields } from '../../shared/agent-fill-map';
 
 /** The badge of a Bastion's state (bastion.md Q-BAS-511): its word, its tone and its icon; green only for the one positive state. */
 interface StateBadge {
@@ -202,7 +204,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
             <quader-bastion-handover [bastion]="bastion()" [connections]="connections()" (changed)="changed.emit()" />
           </div>
 
-          <quader-bastion-limits [bastion]="bastion()" (changed)="changed.emit()">
+          <quader-bastion-limits [bastion]="bastion()" [marks]="marks" (changed)="changed.emit()">
             <!-- The first group of Details: what the web interface hides (R-BAS-131, W-40's P6). -->
             <quader-bastion-switches details-start part="details" [bastion]="bastion()" (changed)="changed.emit()" />
             <!-- The projects it allows, one closed line before Details (R-BAS-134, Q-UI-1637). -->
@@ -764,6 +766,9 @@ export class BastionCard {
    * just created is kept open by the page). Only the viewer changes it: a live read and a change into a warning leave it as it is.
    */
   protected readonly open = linkedSignal(() => this.fold.choice(this.name()) ?? false);
+  /** The fields the assistant set on this card (R-AGENT-014), marked in its limits and their details. */
+  protected readonly marks = new AgentMarks();
+  private readonly limits = viewChild(BastionLimits);
 
   protected readonly contactsNote = computed(() => {
     const h = this.contacts();
@@ -826,6 +831,37 @@ export class BastionCard {
         void this.issue(draft);
       });
     });
+  }
+
+  /**
+   * The assistant's fill of this registration's fields (R-AGENT-011): the maximum throughput and the figures of Details, which open
+   * the card; nothing is saved. The acts of their own (a switch, a preset, the mode, Disable…, the addresses) are refused with the control
+   * that does them.
+   */
+  agentFill(values: Readonly<Record<string, unknown>>): FillOutcome {
+    const fields = this.limits()?.agentFields() ?? new Map<string, FillField>();
+    const outcome = fillFields(values, {
+      form: 'updateBastion',
+      fields,
+      marks: this.marks,
+      closed: () => (fields.size === 0 ? lacks('limits:write') : null),
+      missing: (member) => bastionMissing(member),
+    });
+    if (outcome.set.length > 0 && !this.open()) this.toggle();
+    return outcome;
+  }
+
+  /** The values of the fields the assistant fills, as the registration's merge patch names them. */
+  agentValues(): Readonly<Record<string, unknown>> {
+    return Object.fromEntries([...(this.limits()?.agentFields() ?? new Map()).entries()].map(([member, f]) => [member, f.read()]));
+  }
+
+  /** Opens a dialog or confirmation of this card for the assistant, as its button does; the reason where the card does not offer it. */
+  agentOpen(form: 'createBastionToken' | 'deleteBastion'): string | void {
+    if (!this.canWrite()) return lacks('endpoints:write');
+    if (this.bastion().declared) return form === 'deleteBastion' ? this.deleteReason : this.rotateReason;
+    if (!this.open()) this.toggle();
+    void (form === 'deleteBastion' ? this.remove() : this.issue());
   }
 
   /** The viewer folds or opens the card; the choice is kept for the next visit (Q-UI-1640). */
@@ -981,4 +1017,14 @@ export class BastionCard {
       this.busy.set(false);
     }
   }
+}
+
+/** Why the card has no field for a member of the registration's merge patch: the control that sets it instead. */
+function bastionMissing(member: string): string {
+  if (member === 'description') return "The description is set when the Bastion is created, or in the Helm configuration of a declared one.";
+  if (member === 'disabled') return 'The card has its own buttons Disable… and Enable: tell the user to press the one needed.';
+  if (member.startsWith('switches')) return 'Each switch of the web interface and of the direct reads saves when it is pressed: tell the user which to press.';
+  if (member === 'limits.mode' || member === 'limits.preset') return 'The mode and the preset are buttons of the card, each with its dialog: tell the user which to press.';
+  if (member.startsWith('egress')) return 'The addresses the Bastion connects from are a list of their own in Details, with its own save: tell the user the addresses.';
+  return `The card has no field for ${member}.`;
 }

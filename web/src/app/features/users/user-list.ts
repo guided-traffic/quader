@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -20,6 +20,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { PrincipalField, choiceFromRef, refOf } from '../../shared/ui/principal-field';
 import { QuaderAvatar } from '../../shared/ui/avatar';
 import { Tooltip } from '../../shared/ui/tooltip';
+import { AgentForms, lacks, openWhen } from '../../shared/agent-fill';
 
 /**
  * Users (R-UI-024): username, display name, email (marked when the identity provider did not verify it, R-AUTH-007), origin,
@@ -150,6 +151,11 @@ export class UserList implements OnInit {
    * (Q-UI-1803). An origin the drawer does not offer is ignored.
    */
   readonly origin = input<string | undefined>();
+
+  constructor() {
+    // The assistant opens **New user** as its button does (R-AGENT-011).
+    inject(AgentForms).registerOpener('createUser', openWhen(() => this.add(), () => (this.session.has('identities:write') ? null : lacks('identities:write'))), inject(DestroyRef));
+  }
 
   ngOnInit(): void {
     const origin = this.origin();

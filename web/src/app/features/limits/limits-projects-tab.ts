@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, LOCALE_ID, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { LimitProfile, LimitsApi, ProjectLimitsRow } from '../../api/limits-api';
@@ -18,6 +18,7 @@ import { formatCount } from './figures';
 import { LimitMaximumDialog, MaximumDialogData } from './maximum-dialog';
 import { Busy } from '../../shared/ui/busy';
 import { profileName } from './builtin-profiles';
+import { AgentForms, lacks, openWhen, rowConfirmation } from '../../shared/agent-fill';
 
 /** "Technical", "Technical + 2 changes", "None" (R-UI-177). */
 export function maximumText(row: ProjectLimitsRow, profiles: readonly LimitProfile[]): string {
@@ -156,6 +157,11 @@ export class LimitsProjectsTab {
   ]);
 
   constructor() {
+    // The assistant opens **Add maximum** as its button does (R-AGENT-011); a maximum's Remove stands in its row.
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener('setLimitProjectMaximum', openWhen(() => this.add(), () => (this.canWrite() ? null : lacks('limits:write'))), destroyed);
+    forms.registerOpener('deleteLimitProjectMaximum', () => rowConfirmation("project's maximum"), destroyed);
     void this.load();
   }
 

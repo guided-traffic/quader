@@ -15,6 +15,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { Setting } from '../../shared/ui/setting';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { Unavailable } from '../../shared/ui/unavailable';
+import { AgentForms, lacks, openWhen } from '../../shared/agent-fill';
 
 /**
  * The section **SCIM provisioning** of the authentication settings (R-UI-031, R-AUTH-039, Q-UI-1800): while `auth.scim.enabled` is off,
@@ -105,7 +106,23 @@ export class ScimSection {
   protected readonly provider = computed(() => this.providers().find((p) => p.id === this.scim().loginProvider) ?? null);
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.secret.set(null));
+    const destroyed = inject(DestroyRef);
+    destroyed.onDestroy(() => this.secret.set(null));
+    // **Issue new token** asks first, and that question opens for the assistant (R-AGENT-011); the first token is issued by its button
+    // at once, without a question, so the assistant does not press it.
+    inject(AgentForms).registerOpener(
+      'issueScimToken',
+      openWhen(
+        () => this.issue(),
+        () => {
+          const token = this.scim().token;
+          if (!this.canWrite()) return lacks('settings:write');
+          if (!token) return 'No token exists yet: Issue token issues one at once, without a question, so the user presses it.';
+          return token.declared ? 'The Helm configuration sets the token (scim.token.existingSecret): it is replaced in its Secret.' : null;
+        },
+      ),
+      destroyed,
+    );
   }
 
   protected linkLabel(linkBy: AuthSettingsScim['linkBy']): string {

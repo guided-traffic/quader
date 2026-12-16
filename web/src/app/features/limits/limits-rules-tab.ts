@@ -9,6 +9,8 @@ import { formatCount } from './figures';
 import { LimitRules } from './limit-rules';
 import { LimitsSettingsState } from './limits-state';
 import { Busy } from '../../shared/ui/busy';
+import { AgentMark, lacks } from '../../shared/agent-fill';
+import { agentFill } from '../../shared/agent-fill-map';
 
 /** The block time as it reads: "15 minutes", "1 minute". */
 export function minutesText(seconds: number, locale: string): string {
@@ -25,7 +27,7 @@ export function minutesText(seconds: number, locale: string): string {
 @Component({
   selector: 'quader-limits-rules-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, ErrorNotice, LimitRules],
+  imports: [AgentMark, Busy, ErrorNotice, LimitRules],
   template: `
     @if (canWrite()) {
       <div class="tab-head">
@@ -58,6 +60,7 @@ export function minutesText(seconds: number, locale: string): string {
           @if (minutesError(); as e) {
             <p id="block-minutes-error" class="field-error">{{ e }}</p>
           }
+          <quader-agent-mark [on]="marks.has('blockSeconds')" />
         } @else {
           <p class="line">
             <span i18n="@@limits.block-time.text">Block time after too many refused requests: {{ blockText(s.value.blockSeconds) }}</span>
@@ -120,6 +123,29 @@ export class LimitsRulesTab {
   protected readonly busy = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
 
+  /** The assistant's fill of the block time (R-AGENT-011), which opens its field as **Change** does; nothing is saved. */
+  protected readonly marks = agentFill(
+    'updateLimitSettings',
+    {
+      blockSeconds: {
+        read: () => (/^\d+$/.test(this.minutes().trim()) ? Number(this.minutes().trim()) * 60 : null),
+        write: (v) => {
+          const settings = this.state.settings();
+          if (!this.canWrite() || !settings) return this.canWrite() ? 'a value once the settings are read' : `no value: ${lacks('limits:write')}`;
+          if (typeof v !== 'number' || !Number.isInteger(v) || v % 60 !== 0 || v < 60 || v > 86_400) return 'whole minutes in seconds, from 60 to 86400';
+          if (!this.editing()) this.edit(settings.value.blockSeconds);
+          this.minutes.set(String(v / 60));
+          return null;
+        },
+      },
+    },
+    {
+      values: () => ({ blockSeconds: /^\d+$/.test(this.minutes().trim()) ? Number(this.minutes().trim()) * 60 : this.state.settings()?.value.blockSeconds }),
+      missing: (m) =>
+        m === 'mode' ? 'The mode is switched by Enforce or Audit at the head of the download limits, with its dialog: tell the user which to press.' : `The page has no field for ${m}.`,
+    },
+  );
+
   protected readonly minutesError = computed(() => {
     if (!this.attempted()) return null;
     const t = this.minutes().trim();
@@ -151,6 +177,7 @@ export class LimitsRulesTab {
       const saved = await this.api.patchSettings({ blockSeconds: Number(this.minutes().trim()) * 60 }, settings.etag);
       this.state.store(saved);
       this.editing.set(false);
+      this.marks.clear();
       this.notifier.status($localize`:@@limits.block-time.saved:Block time saved.`);
     } catch (e) {
       this.failure.set(asApiError(e));

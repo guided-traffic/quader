@@ -4,7 +4,7 @@ import { failureMayPass } from '../../shared/none-on-refusal';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { Unavailable } from '../../shared/ui/unavailable';
 import { classHelp, isSystemOnly } from '../repositories/repository-class';
-import { Component, ElementRef, LOCALE_ID, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, LOCALE_ID, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -69,6 +69,8 @@ import {
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
 import { docHref } from '../../core/help-topics';
+import { AgentForms, AgentMark, lacks, openWhen } from '../../shared/agent-fill';
+import { FillField, agentFill, guarded, oneOf, text } from '../../shared/agent-fill-map';
 
 /** A line of `freshclam.conf` as a client's command (R-CLAMAV-006). */
 function conf(text: string): WrittenCommand {
@@ -95,7 +97,7 @@ function needsAccount(e: ApiError): boolean {
  */
 @Component({
   selector: 'quader-upstream-registry',
-  imports: [Busy, Loading, 
+  imports: [AgentMark, Busy, Loading, 
     ArchiveKeys,
     ClientCommand,
     DistributionMark,
@@ -369,6 +371,47 @@ export class UpstreamRegistry {
       return isConsumerView(read.value) ? null : read.value;
     },
   });
+  /** Why the address takes no fill now; null where it does. */
+  private readonly addressClosed = (): string | null => {
+    if (!this.canWrite()) return lacks('repositories:write-config');
+    if (!this.item()) return 'The page has not read the registry yet.';
+    return this.noAddress() ? 'This registry has no address to set.' : null;
+  };
+  /** Why the account takes no fill now; null where it does. */
+  private readonly accountClosed = (): string | null =>
+    this.addressClosed() ?? (this.configured() ? 'The Helm configuration declares the account (secrets.upstreamAccounts), so the page does not offer it.' : null);
+  /** The address and the account take the assistant's fill (R-AGENT-011); each saves with its own button, the password is the user's. */
+  protected readonly addressMarks = agentFill(
+    'setUpstreamRepositoryAddress',
+    {
+      url: text(this.url),
+      extraHosts: this.hostsField(),
+      upstreamKeys: guarded(text(this.keys, { open: () => this.keysOpen.set(true) }), () =>
+        this.archiveKeys() ? null : 'This registry has no archive keys to replace.',
+      ),
+    },
+    {
+      closed: this.addressClosed,
+      values: () => ({
+        url: this.url().trim(),
+        extraHosts: this.hosts().filter((h) => h.pattern.trim() !== ''),
+        ...(this.keys().trim() !== '' ? { upstreamKeys: this.keys() } : {}),
+      }),
+      missing: (member) =>
+        member === 'account'
+          ? 'The account goes with the address only where the new address moves its hosts: the save asks the user for it in a dialog of its own.'
+          : `The form has no field for ${member}.`,
+    },
+  );
+  protected readonly accountMarks = agentFill(
+    'setUpstreamRepositoryAccount',
+    {
+      authMode: oneOf(this.authMode, ['none', 'basic', 'bearer'] as const),
+      username: guarded(text(this.username), () => (this.authMode() === 'basic' ? null : 'no value while authMode is not basic: set authMode to basic with it')),
+    },
+    { closed: this.accountClosed },
+  );
+
   /** The document's dates where the read answered; a refused read leaves them out and nothing else. */
   protected readonly documentValue = computed(() => valueOf(this.document) ?? null);
 
@@ -380,6 +423,24 @@ export class UpstreamRegistry {
       const key = this.key();
       untracked(() => void this.load(key));
     });
+    // The acts of the page's buttons that ask before they change anything open for the assistant; the others act at once, so the
+    // model reads which button the user presses (R-AGENT-011).
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    const atOnce = (button: string) => (): string =>
+      this.canWrite() ? `${button} acts at once, without a question: tell the user to press it.` : lacks('repositories:write-config');
+    forms.registerOpener('resetUpstreamRepositoryAddress', atOnce("Reset to Quader's address"), destroyed);
+    forms.registerOpener('removeUpstreamRepositoryAccount', atOnce('Remove account'), destroyed);
+    forms.registerOpener('setUpstreamRepositoryState', atOnce("The registry's switch (switching off asks first while virtual repositories list it)"), destroyed);
+    forms.registerOpener('setUpstreamRepositoryVisibility', atOnce("The registry's visibility (Public asks first)"), destroyed);
+    forms.registerOpener(
+      'setUpstreamRepositoryClients',
+      openWhen(
+        () => this.toggleClients(!this.clientsOn()),
+        () => (!this.canWrite() ? lacks('repositories:write-config') : this.clamav() ? null : 'Only the registry clamav serves definitions to ClamAV installations.'),
+      ),
+      destroyed,
+    );
     // The list's symbol of a cache that is off leads here with #cache: the line comes into view once the registry is read.
     effect(() => {
       if (this.fragment() !== 'cache' || !this.cacheShown()) return;
@@ -575,6 +636,21 @@ export class UpstreamRegistry {
 
   // ---- Address ----
 
+  /** The further hosts as the request names them; the rows follow. */
+  private hostsField(): FillField {
+    return {
+      read: () => this.hosts().filter((h) => h.pattern.trim() !== ''),
+      write: (v) => {
+        const fits = (h: unknown): h is { pattern: string; sendCredentials?: boolean } =>
+          typeof h === 'object' && h !== null && typeof (h as { pattern?: unknown }).pattern === 'string' &&
+          ['boolean', 'undefined'].includes(typeof (h as { sendCredentials?: unknown }).sendCredentials);
+        if (!Array.isArray(v) || !v.every(fits)) return 'a list of {pattern, sendCredentials}';
+        this.hosts.set(v.map(row));
+        return null;
+      },
+    };
+  }
+
   protected setHost(i: number, change: Partial<HostRow>): void {
     this.hosts.update((list) => list.map((h, j) => (j === i ? { ...h, ...change } : h)));
   }
@@ -630,6 +706,7 @@ export class UpstreamRegistry {
     this.addressError.set(null);
     try {
       this.take(await this.api.setAddress(r.key, body, this.etag));
+      this.addressMarks.clear();
       this.notifier.status($localize`:@@wellknown.address.saved:Address saved.`);
     } catch (e) {
       this.addressError.set(asApiError(e));
@@ -716,6 +793,7 @@ export class UpstreamRegistry {
     this.accountError.set(null);
     try {
       this.take(await this.api.setAccount(r.key, account, this.etag));
+      this.accountMarks.clear();
       this.notifier.status($localize`:@@wellknown.account.saved:Account saved.`);
     } catch (e) {
       this.accountError.set(asApiError(e));

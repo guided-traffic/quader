@@ -1,5 +1,5 @@
 import { TimePipe } from '../../shared/time-pipe';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { Router, RouterLink } from '@angular/router';
 import { PermissionPolicy, PolicyApi } from '../../api/authz-api';
@@ -25,6 +25,8 @@ import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
 import { Help } from '../../shared/ui/help';
 import { Unavailable } from '../../shared/ui/unavailable';
+import { AgentForms, AgentMark, lacks, openWhen } from '../../shared/agent-fill';
+import { agentFill, flag, guarded, text } from '../../shared/agent-fill-map';
 
 /**
  * One group (R-UI-025): name, description and auto-join; the switch that marks the members external with its own save, on a group of
@@ -38,7 +40,7 @@ import { Unavailable } from '../../shared/ui/unavailable';
  */
 @Component({
   selector: 'quader-group-detail',
-  imports: [Loading, Busy, Help, Unavailable, PageHeader, TimePipe, Checkbox, RouterLink, ErrorNotice, Needs, PrincipalField, QuaderAvatar, SelectField, Disclosure, TextField],
+  imports: [AgentMark, Loading, Busy, Help, Unavailable, PageHeader, TimePipe, Checkbox, RouterLink, ErrorNotice, Needs, PrincipalField, QuaderAvatar, SelectField, Disclosure, TextField],
   templateUrl: './group-detail.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
@@ -77,6 +79,12 @@ import { Unavailable } from '../../shared/ui/unavailable';
     .source {
       margin-inline-start: var(--quader-space-2);
       color: var(--quader-text-muted);
+    }
+
+    // The assistant's mark of a field in this grid (R-AGENT-014): its line spans the grid under the fields.
+    .row > quader-agent-mark {
+      grid-column: 1 / -1;
+      order: 1;
     }
   `,
 })
@@ -159,7 +167,54 @@ export class GroupDetail {
     { value: 'auto', label: $localize`:@@group.source.auto:Auto-join` },
   ];
 
+  /** The assistant's fill of the group's fields and its switch (R-AGENT-011, R-AGENT-014); each form keeps its own save. */
+  protected readonly marks = agentFill(
+    'updateGroup',
+    {
+      name: guarded(text(this.newName), () => this.fieldsReason() ?? (this.nameReason() || null)),
+      description: guarded(text(this.description), () => this.fieldsReason()),
+      autoJoin: guarded(flag(this.autoJoin), () => this.fieldsReason()),
+      membersExternal: guarded(flag(this.membersExternal), () => (this.canWrite() ? null : lacks('identities:write'))),
+    },
+    {
+      values: () => this.agentPatch(),
+      missing: (m) =>
+        m === 'syncDetached' ? 'A detached group has its own button, Attach to group synchronization again: tell the user to press it.' : `The page has no field for ${m}.`,
+    },
+  );
+  /** The assistant's choice of a member to add (R-AGENT-011): a user by its username or a service account as sa:<name>. */
+  protected readonly memberMarks = agentFill(
+    'patchGroupMembers',
+    {
+      add: {
+        read: () => this.newMember().map((r) => (r.startsWith('user:') ? r.slice(5) : r)),
+        write: (v) => {
+          const reason = this.fieldsReason();
+          if (reason) return `no member here: ${reason}`;
+          if (!Array.isArray(v) || v.length !== 1 || typeof v[0] !== 'string' || v[0] === '') return 'one member: a username, or sa:<name> for a service account';
+          this.newMember.set([v[0].startsWith('sa:') ? v[0] : `user:${v[0]}`]);
+          return null;
+        },
+      },
+    },
+    {
+      values: () => ({ add: this.newMember().map((r) => (r.startsWith('user:') ? r.slice(5) : r)), source: 'manual' }),
+      missing: (m) =>
+        m === 'remove'
+          ? 'Each manual member has its own Remove button in its row: tell the user which one to press.'
+          : m === 'source'
+            ? 'A member added here is always a manual member.'
+            : `The form has no field for ${m}.`,
+    },
+  );
+
   constructor() {
+    // The assistant opens the confirmation of **Delete** as its button does, where the page shows it (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'deleteGroup',
+      openWhen(() => this.remove(), () => (this.canWrite() ? this.deleteReason() || null : lacks('identities:write'))),
+      inject(DestroyRef),
+    );
     effect(() => {
       this.name();
       untracked(() => void this.load());
@@ -177,6 +232,24 @@ export class GroupDetail {
   protected retry(): void {
     void this.load();
     if (this.members.error()) void this.members.reload();
+  }
+
+  /** Why the name, the description, auto-join and the members take no fill; null where they do. */
+  private fieldsReason(): string | null {
+    if (!this.canWrite()) return lacks('identities:write');
+    return this.readOnly() ? "SCIM manages this group: its name, description and members are the provider's." : null;
+  }
+
+  /** What the two forms would send: the fields that differ from the stored group. */
+  private agentPatch(): GroupPatch {
+    const g = this.group();
+    if (!g) return {};
+    const patch: GroupPatch = {};
+    if (this.newName().trim() !== g.name) patch.name = this.newName().trim();
+    if (this.description().trim() !== g.description) patch.description = this.description().trim();
+    if (this.autoJoin() !== g.autoJoin) patch.autoJoin = this.autoJoin();
+    if (this.membersExternal() !== g.membersExternal) patch.membersExternal = this.membersExternal();
+    return patch;
   }
 
   protected async load(): Promise<void> {
@@ -264,7 +337,10 @@ export class GroupDetail {
       this.etag = result.current.etag;
       this.group.set(result.current.value);
       this.membersExternal.set(result.current.value.membersExternal);
-      if (result.outcome === 'saved') this.notifier.status($localize`:@@group.saved:Group saved.`);
+      if (result.outcome === 'saved') {
+        this.marks.clear();
+        this.notifier.status($localize`:@@group.saved:Group saved.`);
+      }
     } catch (e) {
       this.externalError.set(asApiError(e));
     } finally {
@@ -292,6 +368,7 @@ export class GroupDetail {
         this.adopt(result.current);
         return;
       }
+      this.marks.clear();
       this.notifier.status($localize`:@@group.saved:Group saved.`);
       if (result.current.value.name !== g.name) {
         await this.router.navigate(['/admin/groups', result.current.value.name]);
@@ -330,9 +407,10 @@ export class GroupDetail {
     // The members API names a user by its username and a service account by sa:<name>.
     const chosen = choiceFromRef(ref);
     const principal = chosen.kind === 'user' ? chosen.name : ref;
-    await this.changeMembers({ add: [principal] }, $localize`:@@group.member-added:Member added.`, () =>
-      this.newMember.set([]),
-    );
+    await this.changeMembers({ add: [principal] }, $localize`:@@group.member-added:Member added.`, () => {
+      this.newMember.set([]);
+      this.memberMarks.clear();
+    });
   }
 
   protected async removeMember(member: GroupMember): Promise<void> {

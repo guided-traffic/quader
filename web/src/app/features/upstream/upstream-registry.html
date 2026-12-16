@@ -275,6 +275,7 @@
               [value]="url()"
               (valueChange)="url.set($event)"
             />
+            <quader-agent-mark [on]="addressMarks.has('url')" />
             <!-- What scanner-trivy's registry must serve, with the setting for one that names the database otherwise (R-UI-188). -->
             @if (imageScanning()) {
               <p class="hint scanner-link" i18n="@@wellknown.scanner.hint">
@@ -319,6 +320,7 @@
                   <button class="btn btn-default" type="button" (click)="addHost()" i18n="@@upstream.hosts.add">Add host</button>
                 </div>
               }
+              <quader-agent-mark [on]="addressMarks.has('extraHosts')" />
             </div>
 
             @if (archiveKeys(); as keyList) {
@@ -333,6 +335,7 @@
                   [(replacement)]="keys"
                   [(open)]="keysOpen"
                 />
+                <quader-agent-mark [on]="addressMarks.has('upstreamKeys')" />
               </div>
             }
           </fieldset>
@@ -417,8 +420,10 @@
                 [value]="authMode()"
                 (valueChange)="authMode.set($any($event))"
               />
+              <quader-agent-mark [on]="accountMarks.has('authMode')" />
               @if (authMode() === 'basic') {
                 <quader-text-field width="name" i18n-label="@@upstream.username" label="Username" name="wkUser" [readonly]="!canWrite()" [value]="username()" (valueChange)="username.set($event)" />
+                <quader-agent-mark [on]="accountMarks.has('username')" />
               }
               <!-- The secret is written and never read (Q-UI-123): a reader has no field for it. -->
               @if (authMode() !== 'none' && canWrite()) {

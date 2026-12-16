@@ -474,7 +474,8 @@ Built (package AG-8): the server half, in [tools.go](../../internal/agent/tools/
 [agent-fill.ts](../../web/src/app/shared/agent-fill.ts); `ui_navigate` on every view, `form_fill` on two forms, the form of a new
 repository and the dialog of a new project. Built (package AG-12a): the hooks of the 63 other forms of the repositories, projects,
 packages, tokens, profile, file links, properties and property sets ([agent-fill-map.ts](../../web/src/app/shared/agent-fill-map.ts));
-the forms of every other directory take their hook in packages AG-12b and AG-12c
+built (package AG-12b): the hooks of the 95 forms of the admin area's settings, limits, users, groups, roles, Bastions, upstream
+registries, usage, cleanup rules and endpoints; the forms of every other directory take their hook in package AG-12c
 ([Q-AGENT-47](#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)). Tests: `TestR_AGENT_011_*` of
 `internal/agent/tools` and of `internal/agent`; the subtest `R-AGENT-011` of the integration area `agent`; the `R-AGENT-011` tests of
 [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts) and
@@ -482,7 +483,9 @@ the forms of every other directory take their hook in packages AG-12b and AG-12c
 `TestR_AGENT_011_EveryFormTakesAFillOrIsListed` and `TestR_AGENT_005_EveryFillMapNamesInputMembersAndNoSecret` of
 `internal/agent/tools/hooks_test.go`, [agent-fill-map.spec.ts](../../web/src/app/shared/agent-fill-map.spec.ts),
 [repository-detail.agent.spec.ts](../../web/src/app/features/repositories/repository-detail.agent.spec.ts) and
-[properties-dialog.agent.spec.ts](../../web/src/app/features/properties/properties-dialog.agent.spec.ts).
+[properties-dialog.agent.spec.ts](../../web/src/app/features/properties/properties-dialog.agent.spec.ts); for AG-12b the
+`*.agent.spec.ts` of `features/settings`, `limits`, `bastions`, `upstream`, `users`, `cleanup` and `endpoints`, such as
+[settings.agent.spec.ts](../../web/src/app/features/settings/settings.agent.spec.ts).
 
 | Tool | Input | What happens |
 |---|---|---|
@@ -568,7 +571,9 @@ Priority: **P1** · Covers: quader-only
 
 Built in part (package AG-9): `AgentMarks` and `<quader-agent-mark>` of [agent-fill.ts](../../web/src/app/shared/agent-fill.ts), on
 the form of a new repository and the dialog of a new project; built (package AG-12a) on the forms of the repositories, projects,
-packages, tokens, profile, file links, properties and property sets; every other form with its fill hook in packages AG-12b and AG-12c
+packages, tokens, profile, file links, properties and property sets, and (package AG-12b) on the 95 forms of the admin area's
+settings, limits, identities, Bastions, upstream registries, usage, cleanup rules and endpoints; every other form with its fill hook
+in package AG-12c
 ([Q-AGENT-47](#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)). Tests: the `R-AGENT-014` tests of
 [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts),
 [repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts) and
@@ -1710,7 +1715,8 @@ in two stages:
 |---|---|---|
 | AG-9 | the form of a new repository (`createProjectRepository`) and the dialog of a new project (`createProject`) | built |
 | AG-12a | the 63 other forms whose first source lies under `features/repositories/`, `projects/`, `packages/`, `tokens/`, `profile/`, `file-links/`, `properties/`, `property-sets/` or `shared/access/`: 30 by the map of their fields, 2 by hand, 31 confirmations and forms with a note alone; the steps in [developer/agent.md](../developer/agent.md#letting-a-form-take-a-fill) | built |
-| AG-12b, AG-12c | the forms of every other directory, the forms of the plain path first; `forms-without-fill.txt` of `internal/agent/tools/testdata` lists them | open |
+| AG-12b | the 95 forms whose first source lies under `features/settings/`, `limits/`, `users/`, `groups/`, `roles/`, `bastions/`, `upstream/`, `usage/`, `cleanup/` or `endpoints/`: 39 by the map of their fields, 13 by hand, 43 confirmations, dialogs a row's button opens and forms with a note alone | built |
+| AG-12c | the forms of every other directory, the forms of the plain path first; `forms-without-fill.txt` of `internal/agent/tools/testdata` lists them | open |
 
 Until a form has its hook, `form_fill` on it answers the reason, and the model tells the user the values to enter:
 

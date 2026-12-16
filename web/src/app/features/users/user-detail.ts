@@ -1,6 +1,6 @@
 import { Unavailable } from '../../shared/ui/unavailable';
 import { TimePipe } from '../../shared/time-pipe';
-import { Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { IdentityApi, User, UserGroupMembership, UserPatch } from '../../api/identity-api';
 import { ApiError } from '../../api/problem';
@@ -29,6 +29,8 @@ import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
 import { shownUserName } from '../../shared/access/local-administrator';
 import { UserCiAccounts } from './user-ci-accounts';
+import { AgentForms, AgentMark, lacks, openWhen } from '../../shared/agent-fill';
+import { agentFill, flag, guarded, text } from '../../shared/agent-fill-map';
 
 /**
  * One user (R-UI-024). Attributes from the identity provider are read-only and labelled as such;
@@ -44,7 +46,7 @@ import { UserCiAccounts } from './user-ci-accounts';
  */
 @Component({
   selector: 'quader-user-detail',
-  imports: [Loading, Busy, Unavailable, PageHeader, DataTable, TimePipe, RouterLink, Checkbox, ErrorNotice, Needs, PrincipalField, PrincipalRoles, Disclosure, TextField, TokenManager, QuaderAvatar, EmailUnverifiedMark, UserCiAccounts],
+  imports: [AgentMark, Loading, Busy, Unavailable, PageHeader, DataTable, TimePipe, RouterLink, Checkbox, ErrorNotice, Needs, PrincipalField, PrincipalRoles, Disclosure, TextField, TokenManager, QuaderAvatar, EmailUnverifiedMark, UserCiAccounts],
   templateUrl: './user-detail.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
@@ -76,6 +78,12 @@ import { UserCiAccounts } from './user-ci-accounts';
       .row {
         grid-template-columns: minmax(0, 1fr);
       }
+    }
+
+    // The assistant's mark of a field in this grid (R-AGENT-014): its line spans the grid under the fields.
+    .row > quader-agent-mark {
+      grid-column: 1 / -1;
+      order: 1;
     }
   `,
 })
@@ -172,11 +180,79 @@ export class UserDetail {
     return u === null ? [] : externalGroups(u);
   });
 
+  /** The assistant's fill of the attributes and the external flag (R-AGENT-011, R-AGENT-014); each form keeps its own save. */
+  protected readonly marks = agentFill(
+    'updateUser',
+    {
+      displayName: guarded(text(this.displayName), () => this.attributesReason()),
+      email: guarded(text(this.email), () => this.attributesReason()),
+      external: guarded(flag(this.external), () =>
+        this.canEditExternal() ? null : this.editable() ? lacks('identities:write') : 'The local administrator is never external.',
+      ),
+    },
+    {
+      values: () => this.agentPatch(),
+      missing: (m) => (m === 'identities' ? "An identity is linked by the user's sign-in at its provider, not on this page." : `The page has no field for ${m}.`),
+    },
+  );
+  /** The assistant's choice of a group to add the user to (R-AGENT-011): one group by its name; the person presses **Add**. */
+  protected readonly groupMarks = agentFill(
+    'patchUserGroups',
+    {
+      add: {
+        read: () => this.newGroup().map((r) => choiceFromRef(r).name),
+        write: (v) => {
+          if (!this.canWrite() || !this.editable()) return 'no group here: the page offers no group to add to this user';
+          if (!Array.isArray(v) || v.length !== 1 || typeof v[0] !== 'string' || v[0] === '') return 'the name of one group, which the field adds';
+          this.newGroup.set([`group:${v[0]}`]);
+          return null;
+        },
+      },
+    },
+    {
+      values: () => ({ add: this.newGroup().map((r) => choiceFromRef(r).name) }),
+      missing: (m) =>
+        m === 'remove' ? 'Each manual membership has its own Remove button in its row: tell the user which one to press.' : `The form has no field for ${m}.`,
+    },
+  );
+
   constructor() {
     effect(() => {
       this.username();
       untracked(() => void this.load());
     });
+    // The assistant opens the confirmations of the section Advanced as their buttons do, where the page shows them (R-AGENT-011).
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener('disableUser', openWhen(() => this.disable(), () => this.advancedReason() ?? (this.user()?.status === 'active' ? null : 'The user is disabled already.')), destroyed);
+    forms.registerOpener('deleteUser', openWhen(() => this.remove(), () => this.advancedReason() ?? (this.deleteReason() || null)), destroyed);
+    forms.registerOpener('endUserSessions', openWhen(() => this.endSessions(), () => (!this.canWrite() ? lacks('identities:write') : (this.sessions()?.length ?? 0) === 0 ? 'The user has no open session.' : null)), destroyed);
+    forms.registerOpener('removeUserAvatar', openWhen(() => this.removeAvatar(), () => (!this.canWrite() ? lacks('identities:write') : this.user()?.avatarUrl ? null : 'The user has no avatar of its own.')), destroyed);
+  }
+
+  /** Why the display name and the email take no fill; null where they do. */
+  private attributesReason(): string | null {
+    if (this.canEdit()) return null;
+    if (this.scimManaged()) return "SCIM provisions this user's name, display name and email.";
+    return this.editable() ? lacks('identities:write') : "The local administrator's attributes are not edited here.";
+  }
+
+  /** Why **Disable** and **Delete** do not open; null where they do. */
+  private advancedReason(): string | null {
+    if (!this.canWrite()) return lacks('identities:write');
+    if (!this.editable()) return 'The local administrator is neither disabled nor deleted here.';
+    return this.isSelf() ? 'Nobody disables or deletes their own account.' : null;
+  }
+
+  /** What the two forms would send: the attributes and the flag that differ from the stored user. */
+  private agentPatch(): UserPatch {
+    const u = this.user();
+    if (!u) return {};
+    return {
+      ...((u.email ?? '') !== this.email().trim() ? { email: this.email().trim() || null } : {}),
+      ...((u.displayName ?? '') !== this.displayName().trim() ? { displayName: this.displayName().trim() || null } : {}),
+      ...(u.external !== this.external() ? { external: this.external() } : {}),
+    } as UserPatch;
   }
 
   protected async load(): Promise<void> {
@@ -237,6 +313,7 @@ export class UserDetail {
         });
         if (result.outcome === 'dismissed') return false;
         this.adopt(result.current);
+        if (result.outcome === 'saved') this.marks.clear();
         return result.outcome === 'saved';
       },
       $localize`:@@user.saved:User saved.`,
@@ -263,6 +340,7 @@ export class UserDetail {
         this.etag = result.current.etag;
         this.user.set(result.current.value);
         this.external.set(result.current.value.external);
+        if (result.outcome === 'saved') this.marks.clear();
         return result.outcome === 'saved';
       },
       $localize`:@@user.external-saved:External flag saved.`,
@@ -335,6 +413,7 @@ export class UserDetail {
       async () => {
         this.setGroups(await this.api.changeUserGroups(this.username(), { add: [name] }));
         this.newGroup.set([]);
+        this.groupMarks.clear();
       },
       $localize`:@@user.group-added:Group membership added.`,
     );

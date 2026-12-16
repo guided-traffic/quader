@@ -112,7 +112,7 @@ import { certificateList, certificatePage, partnerCertificate, remoteCertificate
 import { gatewayProxy, proxyEditor, proxyList } from './outbound-proxies';
 import { assistantSettings, assistantUsage } from './assistant';
 import { assistantExpected, assistantPanel, assistantVisitor } from './assistant-panel';
-import { assistantFillsDialog, assistantFillsProject, assistantFillsSettings } from './assistant-fills';
+import { assistantFillsDialog, assistantFillsProject, assistantFillsSettings, assistantFillsAuthSettings } from './assistant-fills';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
@@ -6674,6 +6674,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-system-backups-verification', path: '/ui/admin/system/backups', kinds: admins, walk: backupVerifications, de: true },
   // In German: the longest word of a heading, "Authentifizierungseinstellungen", which broke inside itself at 390 px (Q-UI-1091).
   { id: 'admin-settings-auth', path: '/ui/admin/settings/auth', kinds: admins, de: true },
+  // The assistant's fill of a page that saves a merge patch (R-AGENT-011, R-AGENT-014): two lifetimes in days, marked, the save the user's.
+  { id: 'admin-settings-auth-assistant', path: '/ui/admin/settings/auth', kinds: ['admin'], de: true, walk: assistantFillsAuthSettings },
   // The local administrator's keys and the banner of its session (R-AUTH-048): none declared, two, and the page at another host.
   { id: 'admin-settings-auth-keys', path: '/ui/admin/settings/auth', kinds: admins, walk: authSettingsKeysWalk, de: true },
   // The local administrator locked after failed sign-ins (R-UI-032): the status open with the lockout's rule and Unlock.

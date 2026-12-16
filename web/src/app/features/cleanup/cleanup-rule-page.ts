@@ -1,5 +1,5 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, computed, inject, input, resource, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, resource, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   CleanupApi,
@@ -52,6 +52,7 @@ import {
 } from './cleanup-model';
 import { CleanupExceptions, CleanupKept, CleanupMarks, CleanupRuns } from './cleanup-tables';
 import { CleanupRemoteNote } from './cleanup-remote-note';
+import { AgentForms, openWhen } from '../../shared/agent-fill';
 
 /** The items of a run the page shows of each kind (what it did, what it kept); the report holds all. */
 export const PREVIEW_SAMPLE = 20;
@@ -144,6 +145,27 @@ export class CleanupRulePage {
   readonly project = input<string | undefined>();
   readonly key = input<string | undefined>();
   readonly rule = input.required<string>();
+
+  constructor() {
+    // The assistant opens the rule's confirmations as their buttons do, where the page offers them (R-AGENT-011); the form named
+    // must be of the rule's scope.
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    const why = (repository: boolean, more: () => string | null) => (): string | null => {
+      if ((this.scope().kind === 'repository') !== repository) return "This rule's page acts on it through the form of its own scope.";
+      if (!this.canWrite()) return 'The user may not change this rule: it needs manage and delete on the repository, or the administrator.';
+      return more();
+    };
+    const run = (): string | null =>
+      this.r()?.action === 'delete' ? (this.busy() !== null || this.openRun() ? 'A run of the rule is under way.' : null) : 'A rule that schedules runs without a question: tell the user to press Run now.';
+    const execute = (): string | null => (this.r()?.enabled && (this.r()?.marks ?? 0) > 0 && !this.openRun() ? null : 'The rule holds no scheduled deletion to execute now.');
+    forms.registerOpener('deleteCleanupRule', openWhen(() => this.remove(), why(false, () => null)), destroyed);
+    forms.registerOpener('deleteRepositoryCleanupRule', openWhen(() => this.remove(), why(true, () => null)), destroyed);
+    forms.registerOpener('runCleanupRule', openWhen(() => this.runNow(), why(false, run)), destroyed);
+    forms.registerOpener('runRepositoryCleanupRule', openWhen(() => this.runNow(), why(true, run)), destroyed);
+    forms.registerOpener('executeCleanupRule', openWhen(() => this.executeMarks(), why(false, execute)), destroyed);
+    forms.registerOpener('executeRepositoryCleanupRule', openWhen(() => this.executeMarks(), why(true, execute)), destroyed);
+  }
 
   protected readonly scope = computed<CleanupScope>(() => {
     const p = this.project();

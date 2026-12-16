@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -14,6 +14,7 @@ import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { NoValue } from '../../shared/ui/no-value';
 import { GroupCreateDialog } from './group-create-dialog';
 import { PageHeader } from '../../shared/ui/page-header';
+import { AgentForms, lacks, openWhen } from '../../shared/agent-fill';
 
 export function groupOriginLabel(origin: Group['origin']): string {
   switch (origin) {
@@ -138,6 +139,11 @@ export class GroupList implements OnInit {
    * (Q-UI-1803). An origin the drawer does not offer is ignored.
    */
   readonly origin = input<string | undefined>();
+
+  constructor() {
+    // The assistant opens **New group** as its button does (R-AGENT-011).
+    inject(AgentForms).registerOpener('createGroup', openWhen(() => this.add(), () => (this.session.has('identities:write') ? null : lacks('identities:write'))), inject(DestroyRef));
+  }
 
   ngOnInit(): void {
     const origin = this.origin();

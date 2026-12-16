@@ -10,6 +10,8 @@ import { Busy } from '../../../shared/ui/busy';
 import { Checkbox } from '../../../shared/ui/checkbox';
 import { Help } from '../../../shared/ui/help';
 import { Loading } from '../../../shared/ui/loading';
+import { AgentMark, AgentMarks, FillOutcome, lacks } from '../../../shared/agent-fill';
+import { fillFields, flag, whole } from '../../../shared/agent-fill-map';
 
 /** The longest retention the server takes (storage.md Q-STOR-749). */
 export const MAX_RETENTION_DAYS = 365;
@@ -22,7 +24,7 @@ export const MAX_RETENTION_DAYS = 365;
  */
 @Component({
   selector: 'quader-storage-trash',
-  imports: [Busy, Checkbox, ErrorNotice, Help, Loading, TextField],
+  imports: [AgentMark, Busy, Checkbox, ErrorNotice, Help, Loading, TextField],
   styleUrls: ['../../../shared/access/access.scss'],
   template: `
     <div class="settings">
@@ -42,6 +44,7 @@ export const MAX_RETENTION_DAYS = 365;
             <quader-checkbox [checked]="enabled()" [disabled]="!canWrite()" (checkedChange)="enabled.set($event)" data-testid="trash-enabled">
               <ng-container i18n="@@storage.trash.enabled">Keep deletions in the trash can</ng-container>
             </quader-checkbox>
+            <quader-agent-mark [on]="marks.has('trash.enabled')" />
             <quader-text-field
               [label]="daysLabel"
               [help]="daysHelp"
@@ -53,6 +56,7 @@ export const MAX_RETENTION_DAYS = 365;
               [readonly]="!canWrite()"
               [error]="daysError() ?? localDays()"
             />
+            <quader-agent-mark [on]="marks.has('trash.retentionDays')" />
             @if (canWrite()) {
               <div class="row-actions">
                 <button class="btn btn-confirm" type="submit" [disabled]="busy() || !dirty()" [quaderBusy]="busy()">
@@ -107,6 +111,27 @@ export class TrashSection {
   protected readonly daysError = computed(() => fieldErrorAt(this.saveFailure(), '/trash/retentionDays'));
   protected readonly localDays = computed(() => (retention(this.days()) === null ? range() : null));
 
+  /** The fields the assistant filled (R-AGENT-014); they go with the save. */
+  readonly marks = new AgentMarks();
+
+  /** The assistant's fill of the trash can, by the members of `putStorageSettings`; the page's hook hands them here. */
+  agentFill(given: Readonly<Record<string, unknown>>): FillOutcome {
+    return fillFields(given, {
+      form: 'putStorageSettings',
+      fields: { 'trash.enabled': flag(this.enabled), 'trash.retentionDays': whole(this.days, 0, MAX_RETENTION_DAYS) },
+      marks: this.marks,
+      closed: () => {
+        if (!this.canWrite()) return lacks('settings:write');
+        return this.settings() ? null : 'The section has not read the trash settings yet.';
+      },
+    });
+  }
+
+  /** The trash can as entered, as the request names it. */
+  agentValues(): Readonly<Record<string, unknown>> {
+    return { enabled: this.enabled(), retentionDays: retention(this.days()) };
+  }
+
   constructor() {
     // The fields take the stored values when they change: the page reads the document again while it is seen (R-UI-213), and a read
     // that brings the same values leaves what the administrator is typing.
@@ -134,6 +159,7 @@ export class TrashSection {
       const s = await this.api.put({ capacity, trash: { enabled: this.enabled(), retentionDays } }, this.etag());
       this.saved.emit(s);
       this.saveFailure.set(null);
+      this.marks.clear();
       this.notifier.status($localize`:@@storage.trash.saved:The trash settings are saved.`);
     } catch (e) {
       if (!isApiError(e)) throw e;

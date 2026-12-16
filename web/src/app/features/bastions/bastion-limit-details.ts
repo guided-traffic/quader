@@ -9,6 +9,8 @@ import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { Help } from '../../shared/ui/help';
 import { BastionLimits } from './presets';
+import { AgentMark, AgentMarks } from '../../shared/agent-fill';
+import type { FillField } from '../../shared/agent-fill-map';
 
 /** How a figure reads in its field: a count, a share in per cent, or gigabytes. */
 type Unit = 'count' | 'percent' | 'gb';
@@ -126,7 +128,7 @@ function setAt(target: Record<string, unknown>, key: string, value: unknown): vo
 @Component({
   selector: 'quader-bastion-limit-details',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, ErrorNotice, Help, TextField],
+  imports: [AgentMark, Busy, ErrorNotice, Help, TextField],
   template: `
     @if (canWrite()) {
       <form data-agent-form="updateBastion" (submit)="save($event)" novalidate>
@@ -137,6 +139,7 @@ function setAt(target: Record<string, unknown>, key: string, value: unknown): vo
             <div class="fields">
               @for (f of fieldsOf(g); track f.key) {
                 <quader-text-field width="number" [label]="f.label" [name]="f.key" [value]="texts()[f.key] ?? ''" (valueChange)="set(f.key, $event)" [error]="errorOf(f.key)" />
+                <quader-agent-mark [on]="marked('limits.' + f.key)" />
               }
             </div>
           </fieldset>
@@ -153,11 +156,13 @@ function setAt(target: Record<string, unknown>, key: string, value: unknown): vo
           [value]="exempt()"
           (valueChange)="exempt.set($event)"
         />
+        <quader-agent-mark [on]="marked('limits.flood.exemptNetworks')" />
         @for (g of otherGroups; track g) {
           <h4><span class="help-anchor">{{ legend(g) }}</span><quader-help [text]="hintOf(g)" [about]="legend(g)" /></h4>
           <div class="fields">
             @for (f of fieldsOf(g); track f.key) {
               <quader-text-field width="number" [label]="f.label" [name]="f.key" [value]="texts()[f.key] ?? ''" (valueChange)="set(f.key, $event)" [error]="errorOf(f.key)" />
+              <quader-agent-mark [on]="marked('limits.' + f.key)" />
             }
           </div>
         }
@@ -247,12 +252,20 @@ function setAt(target: Record<string, unknown>, key: string, value: unknown): vo
       display: block;
       margin-block: var(--quader-space-2);
     }
+
+    // The assistant's mark of a field in this grid (R-AGENT-014): its line spans the grid under the fields.
+    .fields > quader-agent-mark {
+      grid-column: 1 / -1;
+      order: 1;
+    }
   `,
 })
 export class BastionLimitDetails {
   readonly bastion = input.required<Bastion>();
   /** `limits:write`: the figures are fields; otherwise text. */
   readonly canWrite = input(false);
+  /** The marks of the fields the assistant set on the card (R-AGENT-014); the card holds them. */
+  readonly marks = input<AgentMarks | null>(null);
   /** The registration changed: the page reads the list again. */
   readonly changed = output<void>();
 
@@ -286,6 +299,45 @@ export class BastionLimitDetails {
 
   private textsOf(l: BastionLimits): Record<string, string> {
     return Object.fromEntries(this.fields.map((f) => [f.key, fieldText(f, f.read(l))]));
+  }
+
+  protected marked(member: string): boolean {
+    return this.marks()?.has(member) ?? false;
+  }
+
+  /**
+   * The fields as the assistant's fill reaches them (R-AGENT-011), by the member of the registration's merge patch: each figure as the
+   * API counts it (a share from 0 to 1, bytes), written into its field as the field reads it; the exempt networks as a list.
+   */
+  agentFields(): ReadonlyMap<string, FillField> {
+    const out = new Map<string, FillField>();
+    if (!this.canWrite()) return out;
+    for (const f of this.fields) {
+      out.set(`limits.${f.key}`, {
+        read: () => {
+          const read = readField(f, this.texts()[f.key] ?? '');
+          return 'value' in read ? read.value : null;
+        },
+        write: (v) => {
+          const fits = (v === null && f.nullable) || (typeof v === 'number' && Number.isFinite(v) && v >= (f.unit === 'count' ? f.min : 0));
+          if (!fits || (f.unit === 'count' && !Number.isInteger(v)) || (f.unit === 'percent' && (v as number) > 1)) {
+            const what = f.unit === 'percent' ? 'a share from 0 to 1' : f.unit === 'gb' ? 'a number of bytes' : `a whole number from ${f.min}`;
+            return f.nullable ? `${what}, or null for unlimited` : what;
+          }
+          this.set(f.key, fieldText(f, v as number | null));
+          return null;
+        },
+      });
+    }
+    out.set('limits.flood.exemptNetworks', {
+      read: () => this.exempt().split(/[,\s]+/).map((e) => e.trim()).filter((e) => e !== ''),
+      write: (v) => {
+        if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) return 'a list of addresses or networks';
+        this.exempt.set(v.join(', '));
+        return null;
+      },
+    });
+    return out;
   }
 
   protected fieldsOf(g: GroupId): readonly DetailField[] {
@@ -396,6 +448,7 @@ export class BastionLimitDetails {
       const { etag } = await this.api.get(name);
       await this.api.configure(name, { limits }, etag);
       this.attempted.set(false);
+      this.marks()?.clear();
       this.notifier.status($localize`:@@bastion.details.saved:The limits of ${name}:name: are saved.`);
       this.changed.emit();
     } catch (e) {

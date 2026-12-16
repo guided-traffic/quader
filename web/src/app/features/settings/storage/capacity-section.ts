@@ -13,6 +13,8 @@ import { Loading } from '../../../shared/ui/loading';
 import { formatSize } from '../../packages/format-size';
 import { StorageMeter } from './storage-meter';
 import { capacityTone, percentOf, shownConnections } from './storage-model';
+import { AgentMark, AgentMarks, FillOutcome, lacks } from '../../../shared/agent-fill';
+import { fillFields, guarded, whole } from '../../../shared/agent-fill-map';
 
 /**
  * The section **Capacity** of the storage settings (storage.md R-STOR-029, the plan's P7 and P8 of #68): the stored bytes against the
@@ -23,7 +25,7 @@ import { capacityTone, percentOf, shownConnections } from './storage-model';
  */
 @Component({
   selector: 'quader-storage-capacity',
-  imports: [TextField, ErrorNotice, Busy, Help, Loading, StorageMeter],
+  imports: [AgentMark, TextField, ErrorNotice, Busy, Help, Loading, StorageMeter],
   styleUrls: ['../../../shared/access/access.scss', './storage-capacity.scss'],
   template: `
     <div class="settings">
@@ -89,6 +91,7 @@ import { capacityTone, percentOf, shownConnections } from './storage-model';
                 [unavailable]="c.declared?.warnPercent ? warnDeclared : ''"
                 [error]="warnError() ?? localWarn()"
               />
+              <quader-agent-mark [on]="marks.has('capacity.warnPercent')" />
               <quader-text-field
                 [label]="limitLabel"
                 [help]="limitHelp"
@@ -101,6 +104,7 @@ import { capacityTone, percentOf, shownConnections } from './storage-model';
                 [unavailable]="c.declared?.limitPercent ? limitDeclared : ''"
                 [error]="limitError() ?? localLimit()"
               />
+              <quader-agent-mark [on]="marks.has('capacity.limitPercent')" />
             </div>
             @if (canWrite() && !(c.declared?.warnPercent && c.declared.limitPercent)) {
               <div class="row-actions">
@@ -171,6 +175,36 @@ export class CapacitySection {
   });
   protected readonly localLimit = computed(() => (level(this.limit()) === null ? range() : null));
 
+  /** The levels the assistant filled (R-AGENT-014); they go with the save. */
+  readonly marks = new AgentMarks();
+
+  /** The assistant's fill of the two levels, by the members of `putStorageSettings`; the page's hook hands them here. */
+  agentFill(given: Readonly<Record<string, unknown>>): FillOutcome {
+    const declared = (level: 'warnPercent' | 'limitPercent') => (): string | null =>
+      this.settings()?.capacity?.declared?.[level] ? 'The Helm configuration sets this level, so the page does not offer it.' : null;
+    return fillFields(given, {
+      form: 'putStorageSettings',
+      fields: {
+        'capacity.warnPercent': guarded(whole(this.warn, 1, 99), declared('warnPercent')),
+        'capacity.limitPercent': guarded(whole(this.limit, 1, 100), declared('limitPercent')),
+      },
+      marks: this.marks,
+      closed: () => {
+        if (!this.canWrite()) return lacks('settings:write');
+        return this.settings()?.capacity ? null : 'The section has not read the levels yet.';
+      },
+      missing: (member) =>
+        ['capacity.capacityBytes', 'capacity.usedBytes', 'capacity.state', 'capacity.declared'].some((m) => member.startsWith(m))
+          ? `${member} is what the installation reports, which the page shows and no field sets.`
+          : null,
+    });
+  }
+
+  /** The levels as typed, as the request names them. */
+  agentValues(): Readonly<Record<string, unknown>> {
+    return { warnPercent: level(this.warn()), limitPercent: level(this.limit()) };
+  }
+
   constructor() {
     // The fields take the stored levels when they change, as the trash section's do: the page reads the document again while it is
     // seen (R-UI-213) and after the trash section's save, and a read that brings the same levels leaves what the administrator types.
@@ -197,6 +231,7 @@ export class CapacitySection {
       const s = await this.api.put({ capacity, trash: current.trash }, this.etag());
       this.saved.emit(s);
       this.saveFailure.set(null);
+      this.marks.clear();
       this.notifier.status($localize`:@@storage.capacity.saved:The levels of the capacity are saved.`);
     } catch (e) {
       if (!isApiError(e)) throw e;

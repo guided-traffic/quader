@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, resource, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ClientCertificate, ClientCertificatesApi } from '../../api/client-certificates-api';
 import { ApiError } from '../../api/problem';
@@ -16,6 +16,8 @@ import { HashDetails, HashFact, fingerprintFact, fingerprintsOf } from '../../sh
 import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
 import { certificateDaysLeft, certificateValidity } from './client-certificates-page';
+import { AgentForms, AgentMark, lacks, openWhen } from '../../shared/agent-fill';
+import { agentFill, lineList, text } from '../../shared/agent-fill-map';
 
 const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 /** The bound of an upload (R-API-017's key material, 64 KiB), counted as the server counts it: bytes of UTF-8. */
@@ -52,7 +54,7 @@ export function hostsOf(text: string): string[] {
 @Component({
   selector: 'quader-client-certificates-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, ErrorNotice, ErrorSummary, HashDetails, Loading, PageHeader, RouterLink, TextField, TimePipe],
+  imports: [AgentMark, Busy, ErrorNotice, ErrorSummary, HashDetails, Loading, PageHeader, RouterLink, TextField, TimePipe],
   template: `
     <quader-page-header [heading]="title()" [name]="!creating()">
       @if (!creating() && canWrite() && certificate()) {
@@ -83,6 +85,7 @@ export function hostsOf(text: string): string[] {
               (valueChange)="name_.set($event)"
               [error]="problem('name')"
             />
+            <quader-agent-mark [on]="marks.has('name')" />
           </div>
           <div id="clientcert-hosts">
             <quader-text-field
@@ -99,6 +102,7 @@ export function hostsOf(text: string): string[] {
               (valueChange)="hosts.set($event)"
               [error]="problem('hosts')"
             />
+            <quader-agent-mark [on]="marks.has('hosts')" />
           </div>
           <div id="clientcert-pem">
             <quader-text-field
@@ -293,6 +297,38 @@ export class ClientCertificatesEditor implements HasUnsavedChanges {
   protected readonly pemHint = $localize`:@@clientcert.pem-hint:PEM text: the certificate first, then its intermediate certificates, and its private key without a password.`;
   protected readonly pemHelp = $localize`:@@clientcert.pem-help:Quader encrypts the private key when it stores it and never shows it again. Remove a password from the key before, for example with openssl pkey.`;
 
+  /**
+   * The new certificate's name and hosts take the assistant's fill (R-AGENT-011, R-AGENT-014); the certificate with its private key
+   * is the user's to paste or read from a file. Which page it is is known once the route's name is bound; the marks go with the save.
+   */
+  protected readonly marks = agentFill(
+    () => (this.creating() ? 'createClientCertificate' : null),
+    {
+      name: text(this.name_),
+      hosts: lineList(
+        () => this.hosts(),
+        (t) => this.hosts.set(t),
+        (t) => hostsOf(t),
+      ),
+    },
+    {
+      values: () => ({ name: this.name_().trim(), hosts: hostsOf(this.hosts()) }),
+      closed: () => (this.canWrite() ? null : lacks('settings:write')),
+    },
+  );
+
+  constructor() {
+    // A stored certificate's page offers its Delete to the assistant as its button does.
+    inject(AgentForms).registerOpener(
+      'deleteClientCertificate',
+      openWhen(
+        () => this.remove(),
+        () => (this.creating() ? 'A certificate that is not stored yet has nothing to delete.' : this.canWrite() ? null : lacks('settings:write')),
+      ),
+      inject(DestroyRef),
+    );
+  }
+
   /** The draft's own problems, shown once a save was tried. */
   private readonly ownProblems = computed(() => {
     if (!this.tried()) return new Map<Field, string>();
@@ -379,6 +415,7 @@ export class ClientCertificatesEditor implements HasUnsavedChanges {
       this.name_.set('');
       this.hosts.set('');
       this.pem.set('');
+      this.marks.clear();
       this.tried.set(false);
       this.notifier.status($localize`:@@clientcert.saved:Client certificate ${saved.name}:name: stored.`);
       await this.router.navigate(['/admin/settings/client-certificates']);

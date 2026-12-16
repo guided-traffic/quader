@@ -75,6 +75,7 @@
           @for (e of errors('/name'); track e.code) {
             <p class="field-error">{{ message(e) }}</p>
           }
+          <quader-agent-mark [on]="marks.has('name')" />
         </div>
 
         <div class="field">
@@ -136,6 +137,7 @@
               <p class="hint" i18n="@@ep.address.not-served">This endpoint does not serve this address.</p>
             }
           }
+          <quader-agent-mark [on]="marks.has('repository')" />
         </div>
 
         <div class="field">
@@ -152,6 +154,7 @@
           @for (e of errors('/description'); track e.code) {
             <p class="field-error">{{ message(e) }}</p>
           }
+          <quader-agent-mark [on]="marks.has('description')" />
         </div>
 
         <label class="check-row" for="f-enabled">
@@ -163,6 +166,7 @@
           />
           <span i18n="@@ep.field.enabled">Enabled</span>
         </label>
+        <quader-agent-mark [on]="marks.has('enabled')" />
       </div>
 
       @if (byName()) {
@@ -228,6 +232,7 @@
               An empty include list leaves the dimension open; an exclude pattern wins.
             </p>
           </quader-disclosure>
+          <quader-agent-mark [on]="under('packages')" />
         </fieldset>
 
         <fieldset class="dimension">
@@ -292,6 +297,7 @@
             />
             <span i18n="@@ep.field.prereleases">Expose pre-release versions</span>
           </label>
+          <quader-agent-mark [on]="under('versions', 'prereleases')" />
         </fieldset>
 
         <fieldset class="dimension">
@@ -329,6 +335,7 @@
               ></textarea>
             </div>
           </div>
+          <quader-agent-mark [on]="under('distTags')" />
         </fieldset>
       } @else if (!offerPaths()) {
         <fieldset class="dimension">
@@ -405,6 +412,7 @@
               An empty include list leaves the dimension open; an exclude pattern wins.
             </p>
           </quader-disclosure>
+          <quader-agent-mark [on]="under('paths')" />
         </fieldset>
       }
 

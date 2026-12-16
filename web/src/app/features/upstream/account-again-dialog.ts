@@ -4,6 +4,8 @@ import { SelectField, SelectOption, TextField } from '../../shared/access/fields
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
 import { ValueList } from '../../shared/value-list';
 import { AuthMode, authOptions } from './upstream-account';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, oneOf, text } from '../../shared/agent-fill-map';
 
 export interface AccountAgainData {
   /** The hosts the stored account goes to now; the dialog says them as one list of values (Q-UI-1213). */
@@ -24,7 +26,7 @@ export interface AccountAgainAnswer {
  */
 @Component({
   selector: 'quader-account-again-dialog',
-  imports: [DialogClose, DialogTitle, SelectField, TextField, ValueList],
+  imports: [AgentMark, DialogClose, DialogTitle, SelectField, TextField, ValueList],
   template: `
     <h2 quaderDialogTitle data-agent-form="setUpstreamRepositoryAccount" i18n="@@wellknown.again.title">Enter the account again</h2>
     <div class="dialog-body">
@@ -38,8 +40,10 @@ export interface AccountAgainAnswer {
           [value]="mode()"
           (valueChange)="mode.set($any($event))"
         />
+        <quader-agent-mark [on]="marks.has('authMode')" />
         @if (mode() === 'basic') {
           <quader-text-field width="name" i18n-label="@@upstream.username" label="Username" name="againUser" [(value)]="username" />
+          <quader-agent-mark [on]="marks.has('username')" />
         }
         @if (mode() !== 'none') {
           <quader-text-field
@@ -70,6 +74,11 @@ export class AccountAgainDialog {
   protected readonly mode = signal<AuthMode>(this.data.authMode);
   protected readonly username = signal(this.data.username);
   protected readonly password = signal('');
+  /** The mode and the username take the assistant's fill (R-AGENT-011); the password is the user's to type again. */
+  protected readonly marks = agentFill('setUpstreamRepositoryAccount', {
+    authMode: oneOf(this.mode, ['none', 'basic', 'bearer'] as const),
+    username: { read: () => this.username(), write: (v) => (this.mode() !== 'basic' ? 'no value unless authMode is basic' : text(this.username).write(v)) },
+  });
   /** The account needs its secret again: the old one was the old hosts'. */
   protected readonly ready = computed(() => this.mode() === 'none' || this.password() !== '');
 

@@ -9,6 +9,8 @@ import { everyPhrase, placeLabel, whoView } from '../limits/callers';
 import { FIGURES, compactFigures, figureName, formatCount, limitText } from '../limits/figures';
 import { Busy } from '../../shared/ui/busy';
 import { Sentence, typedName } from '../../shared/sentence';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, text } from '../../shared/agent-fill-map';
 
 /**
  * One step of the resolution as a sentence (R-UI-184): "Repository web/npm-remote: no rule for alice." `subjectName` null: the step is the
@@ -54,7 +56,7 @@ export function stepText(step: ExplainStep, subjectName: string | null): string 
 @Component({
   selector: 'quader-limit-explain',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, ErrorNotice, Sentence],
+  imports: [AgentMark, Busy, ErrorNotice, Sentence],
   template: `
     <button class="btn btn-tertiary" type="button" [attr.aria-expanded]="open()" aria-controls="explain-panel" (click)="open.set(!open())">
       <span class="material-icons expand-chevron" aria-hidden="true">expand_more</span>
@@ -81,6 +83,7 @@ export function stepText(step: ExplainStep, subjectName: string | null): string 
                 <option [value]="r"></option>
               }
             </datalist>
+            <quader-agent-mark [on]="marks.has('repository')" />
           </div>
           <button class="btn btn-default" type="submit" [disabled]="busy() || !repository().includes('/')" [quaderBusy]="busy()" i18n="@@explain.ask">Explain</button>
         </form>
@@ -183,6 +186,15 @@ export class LimitExplain {
   protected readonly anonymousCeiling = $localize`:@@limits.ceilings.anonymous:All anonymous callers`;
   protected readonly signedInCeiling = $localize`:@@limits.ceilings.signed-in:All signed-in callers`;
   private loadedRepositories = false;
+  /** The assistant's fill (R-AGENT-011): the repository, as project/repository, which opens the panel; the person presses **Explain**. */
+  protected readonly marks = agentFill(
+    'explainLimits',
+    { repository: text(this.repository, { open: () => this.open.set(true) }) },
+    {
+      values: () => ({ repository: this.repository().trim() }),
+      missing: (m) => (m === 'subject' ? 'The caller explained is the one this page shows.' : `The form has no field for ${m}.`),
+    },
+  );
 
   constructor() {
     effect(() => {

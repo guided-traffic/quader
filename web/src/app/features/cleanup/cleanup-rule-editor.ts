@@ -1,6 +1,6 @@
-import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { CleanupApi, CleanupDraftPreview, CleanupRuleInput, CleanupScope } from '../../api/cleanup-api';
+import { CleanupApi, CleanupDraftPreview, CleanupRule, CleanupRuleInput, CleanupScope } from '../../api/cleanup-api';
 import { newIdempotencyKey } from '../../api/client';
 import { ApiError, isApiError } from '../../api/problem';
 import { RepositoriesApi, isMirror } from '../../api/repositories-api';
@@ -44,6 +44,8 @@ import {
   packageColumn,
   versionColumn,
 } from './cleanup-model';
+import { AgentForms, AgentMark, AgentMarks, FillOutcome } from '../../shared/agent-fill';
+import { fillDocument } from '../../shared/agent-fill-map';
 
 /** An input as a preview compares it: a preview is current while the form says what it was taken of. */
 function comparable(input: CleanupRuleInput): string {
@@ -65,11 +67,11 @@ function comparable(input: CleanupRuleInput): string {
  */
 @Component({
   selector: 'quader-cleanup-rule-editor',
-  imports: [PageHeader, RouterLink, TextField, ErrorNotice, ErrorSummary, Disclosure, Help, Busy, Loading, DataTable, TimePipe, CleanupKept, CleanupRemoteNote],
+  imports: [AgentMark, PageHeader, RouterLink, TextField, ErrorNotice, ErrorSummary, Disclosure, Help, Busy, Loading, DataTable, TimePipe, CleanupKept, CleanupRemoteNote],
   templateUrl: './cleanup-rule-editor.html',
   styleUrl: './cleanup-rule-editor.scss',
 })
-export class CleanupRuleEditor implements HasUnsavedChanges {
+export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
   private readonly api = inject(CleanupApi);
   private readonly repositories = inject(RepositoriesApi);
   private readonly catalog = inject(FormatCatalog);
@@ -278,6 +280,64 @@ export class CleanupRuleEditor implements HasUnsavedChanges {
     this.ready.set(true);
   }
 
+  /** The fields the assistant set (R-AGENT-014), and **Advanced settings**, which a fill of a field in it opens. */
+  protected readonly marks = new AgentMarks();
+  protected readonly advancedOpen = signal(false);
+  private readonly forms = inject(AgentForms);
+  private readonly destroyed = inject(DestroyRef);
+
+  ngOnInit(): void {
+    // The assistant's fill (R-AGENT-011) through the rule's input: merged into the draft's, read back by the draft's own reading of a
+    // stored rule; what the draft cannot hold (a condition the format lacks) is refused. The route, bound by now, names the form.
+    const repository = this.scope().kind === 'repository';
+    this.forms.register(
+      {
+        form: this.isNew()
+          ? repository
+            ? 'createRepositoryCleanupRule'
+            : 'createCleanupRule'
+          : repository
+            ? 'replaceRepositoryCleanupRule'
+            : 'replaceCleanupRule',
+        values: () => this.input(),
+        fill: (values) => this.agentFill(values),
+      },
+      this.destroyed,
+    );
+  }
+
+  private agentFill(values: Readonly<Record<string, unknown>>): FillOutcome {
+    // The form ngOnInit registered, whose secret members fillDocument refuses (a cleanup rule has none).
+    const repository = this.scope().kind === 'repository';
+    const form = this.isNew() ? (repository ? 'createRepositoryCleanupRule' : 'createCleanupRule') : repository ? 'replaceRepositoryCleanupRule' : 'replaceCleanupRule';
+    const outcome = fillDocument(values, {
+      form,
+      closed: () => (this.ready() ? null : 'The rule is not read yet: fill again in a moment.'),
+      doc: () => this.input() as unknown as Readonly<Record<string, unknown>>,
+      apply: (next) => {
+        const n = next as unknown as CleanupRuleInput;
+        const rule = { ...n, execute: n.execute ?? { mode: 'button' }, spec: { ...n.spec, conditions: n.spec?.conditions ?? {} } } as unknown as CleanupRule;
+        this.draft.set({ ...draftOf(rule, this.scope()), key: this.isNew() ? (n.key ?? '') : this.draft().key });
+      },
+      marks: this.marks,
+      refuse: (path) => {
+        if (path === 'key' && !this.isNew()) return "A rule's key is fixed once it is created.";
+        if (path === 'enabled') return "A rule is switched by Disable or Enable on its page; the editor saves it enabled.";
+        if ((path.startsWith('spec.formats') || path.startsWith('spec.repositories')) && this.scope().kind !== 'instance') {
+          return "A repository's rule reaches its repository alone.";
+        }
+        return null;
+      },
+    });
+    if (outcome.set.some((m) => /^(description|spec\.(packages|versions|paths)|spec\.repositories\.exclude)/.test(m))) this.advancedOpen.set(true);
+    return outcome;
+  }
+
+  /** A mark under a fieldset: any member at or under the paths given carries one. */
+  protected under(...paths: string[]): boolean {
+    return [...this.marks.marked()].some((m) => paths.some((p) => m === p || m.startsWith(`${p}.`)));
+  }
+
   hasUnsavedChanges(): boolean {
     return !this.saved && this.dirty();
   }
@@ -386,6 +446,7 @@ export class CleanupRuleEditor implements HasUnsavedChanges {
         ? await this.api.create(this.scope(), input, newIdempotencyKey())
         : await this.api.replace(this.scope(), this.rule()!, input, this.etag!);
       this.saved = true;
+      this.marks.clear();
       this.saveFailure.set(null);
       const key = loaded.rule.key;
       this.notifier.status(this.isNew() ? $localize`:@@cleanup.editor.created:The cleanup rule ${key}:rule: is created.` : $localize`:@@cleanup.editor.saved:The cleanup rule ${key}:rule: is saved.`);

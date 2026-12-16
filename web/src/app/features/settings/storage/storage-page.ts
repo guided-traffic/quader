@@ -34,6 +34,8 @@ import { periodLong, periodWord } from './storage-history';
 import { levelsOf, shownConnections } from './storage-model';
 import { StorageSummary } from './storage-summary';
 import { docHref } from '../../../core/help-topics';
+import { AgentForms, FillOutcome } from '../../../shared/agent-fill';
+import { joinOutcomes } from '../../../shared/agent-fill-map';
 
 /** The tasks a holder of `settings:write` runs from the page (B.11): the count of the figures, the reconciliation and the scrub. */
 export type StorageTask = 'storage-summary' | 'storage-reconcile' | 'scrub';
@@ -144,6 +146,8 @@ export class StoragePage {
 
   private readonly integrity = viewChild(IntegritySection);
   private readonly problems = viewChild(ProblemsSection);
+  private readonly capacitySection = viewChild(CapacitySection);
+  private readonly trashSection = viewChild(TrashSection);
 
   protected readonly canWrite = computed(() => this.session.has('settings:write'));
   protected readonly now = signal(Date.now());
@@ -190,6 +194,30 @@ export class StoragePage {
       this.goTo(fragment);
     });
     inject(DestroyRef).onDestroy(() => this.keys.clear());
+    // One document, two sections with a save each (R-AGENT-011): the capacity's levels go to the capacity section, the trash can's to
+    // the trash section, and the user saves each section that took something.
+    inject(AgentForms).register(
+      {
+        form: 'putStorageSettings',
+        values: () => ({ capacity: this.capacitySection()?.agentValues() ?? null, trash: this.trashSection()?.agentValues() ?? null }),
+        fill: (values) => this.agentFill(values),
+      },
+      inject(DestroyRef),
+    );
+  }
+
+  /** Hands each section its members; each saves with its own button. */
+  private agentFill(values: Readonly<Record<string, unknown>>): FillOutcome {
+    const outcomes: FillOutcome[] = [];
+    for (const [member, value] of Object.entries(values)) {
+      const section = member === 'capacity' ? this.capacitySection() : member === 'trash' ? this.trashSection() : undefined;
+      if (section) outcomes.push(section.agentFill({ [member]: value }));
+      else {
+        const reason = member === 'capacity' || member === 'trash' ? 'The page has not shown the section yet.' : `The form has no field for ${member}.`;
+        outcomes.push({ set: [], refused: [{ member, reason }] });
+      }
+    }
+    return joinOutcomes(...outcomes, { set: [], refused: [], note: 'The capacity and the trash can each save with their own button: the user saves each section that took a value.' });
   }
 
   /** The period's button's name for assistive technology and its tooltip: "the last 30 days". */

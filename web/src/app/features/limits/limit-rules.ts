@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Figure, LimitPlace, LimitProfile, LimitRule, LimitsApi } from '../../api/limits-api';
 import { ApiError } from '../../api/problem';
@@ -14,6 +14,7 @@ import { FIGURES, figureName, limitText, overridesSummary } from './figures';
 import { LimitRuleDialog, RuleDialogData } from './rule-dialog';
 import { Busy } from '../../shared/ui/busy';
 import { profileName } from './builtin-profiles';
+import { AgentForms, lacks, rowConfirmation } from '../../shared/agent-fill';
 
 /** The rules in the order resolution tries them (R-LIM-013, Q-UI-751): single callers and addresses, groups, kinds; by name within. */
 export function orderRules(rules: readonly LimitRule[]): LimitRule[] {
@@ -175,6 +176,30 @@ export class LimitRules {
       this.place();
       untracked(() => void this.load());
     });
+    // The assistant opens **Add rule** of this place as its button does (R-AGENT-011); a rule's Change and Delete stand in its row.
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener('createInstanceLimitAssignment', () => this.agentAdd('instance'), destroyed);
+    forms.registerOpener('createBastionLimitAssignment', () => this.agentAdd('bastion'), destroyed);
+    forms.registerOpener('createProjectLimitAssignment', () => this.agentAdd('project'), destroyed);
+    forms.registerOpener('createRepositoryLimitAssignment', () => this.agentAdd('repository'), destroyed);
+    const change = (): string => 'Each rule has its own row, whose Applies to opens the rule to change: tell the user which one to open.';
+    forms.registerOpener('replaceInstanceLimitAssignment', change, destroyed);
+    forms.registerOpener('replaceBastionLimitAssignment', change, destroyed);
+    forms.registerOpener('replaceProjectLimitAssignment', change, destroyed);
+    forms.registerOpener('replaceRepositoryLimitAssignment', change, destroyed);
+    const remove = (): string => rowConfirmation('rule');
+    forms.registerOpener('deleteInstanceLimitAssignment', remove, destroyed);
+    forms.registerOpener('deleteBastionLimitAssignment', remove, destroyed);
+    forms.registerOpener('deleteProjectLimitAssignment', remove, destroyed);
+    forms.registerOpener('deleteRepositoryLimitAssignment', remove, destroyed);
+  }
+
+  /** **Add rule** for the assistant, where this view shows the rules of that kind of place and the user may add one. */
+  private agentAdd(kind: LimitPlace['kind']): string | void {
+    if (!this.canWrite()) return lacks('limits:write');
+    if (this.place().kind !== kind) return `This view shows the ${this.caption()}: a rule of another place is added on that place's page of limits.`;
+    void this.add();
   }
 
   async load(): Promise<void> {

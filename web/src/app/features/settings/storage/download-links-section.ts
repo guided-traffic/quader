@@ -1,5 +1,5 @@
 import { personName } from '../../../shared/person-name';
-import { Component, LOCALE_ID, computed, inject, output, resource, signal } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, computed, inject, output, resource, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
   DownloadLinkConnection,
@@ -29,6 +29,8 @@ import { Busy } from '../../../shared/ui/busy';
 import { Loading } from '../../../shared/ui/loading';
 import { docHref } from '../../../core/help-topics';
 import { ValueText, ValueTextView, valueText } from '../../../shared/value-list';
+import { AgentForms, AgentMark, AgentMarks, lacks } from '../../../shared/agent-fill';
+import { FillField, UNITS, converted, fillFields, flag, whole } from '../../../shared/agent-fill-map';
 
 /** One MiB, the unit of the minimum size on the screen (Q-UI-951). */
 const MIB = 1048576;
@@ -122,7 +124,7 @@ interface TestOutcome {
  */
 @Component({
   selector: 'quader-storage-download-links',
-  imports: [Loading, Busy, AddressField, Checkbox, Disclosure, ErrorNotice, Help, TimeAgo, ValueTextView],
+  imports: [AgentMark, Loading, Busy, AddressField, Checkbox, Disclosure, ErrorNotice, Help, TimeAgo, ValueTextView],
   templateUrl: './download-links-section.html',
   styleUrl: '../../../shared/access/access.scss',
   styles: `
@@ -274,6 +276,56 @@ export class DownloadLinksSection {
     // The Bastions screen links here with the fragment `details` (R-BAS-071): the public addresses and their test links are in Details.
     if (inject(ActivatedRoute).snapshot.fragment === 'details') this.detailsOpen.set(true);
     void this.load();
+    // The assistant fills the members of the merge patch (R-AGENT-011): the size in bytes, the addresses by connection; the save sends
+    // what changed with the ETag, as for the user's own entries.
+    inject(AgentForms).register(
+      {
+        form: 'updateDownloadLinkSettings',
+        values: () => ({
+          enabled: this.enabled(),
+          minSize: this.minSizeError() === null ? Math.round(Number(this.minSize().trim()) * MIB) : null,
+          linkLifeSeconds: this.linkLifeError() === null ? Number(this.linkLife().trim()) : null,
+          publicAddresses: Object.fromEntries(this.connections().map((c) => [c.name, this.wantedAddress(c)])),
+        }),
+        fill: (values) =>
+          fillFields(values, {
+            form: 'updateDownloadLinkSettings',
+            fields: this.agentFields(),
+            marks: this.marks,
+            closed: () => (this.canWrite() ? null : lacks('settings:write')),
+            missing: (member) =>
+              member.startsWith('publicAddresses.') ? `The object store has no connection ${member.slice('publicAddresses.'.length)}.` : null,
+          }),
+      },
+      inject(DestroyRef),
+    );
+  }
+
+  /** The fields the assistant filled (R-AGENT-014); they go with the save. */
+  protected readonly marks = new AgentMarks();
+
+  /** The switch, the size in bytes (the field holds MiB), the life of a link, and each connection's address, while the user may write. */
+  private agentFields(): ReadonlyMap<string, FillField> {
+    const open = (): void => this.detailsOpen.set(true);
+    const fields = new Map<string, FillField>([
+      ['enabled', flag(this.enabled)],
+      ['minSize', converted(this.minSize, UNITS.mebibytes, 0, MAX_MIN_SIZE_MIB * MIB, { open })],
+      ['linkLifeSeconds', whole(this.linkLife, MIN_LIFE, MAX_LIFE, { open })],
+    ]);
+    for (const c of this.connections()) {
+      fields.set(`publicAddresses.${c.name}`, {
+        read: () => this.wantedAddress(c),
+        write: (v) => {
+          if (v !== null && (typeof v !== 'string' || !isHttpsOrigin(v))) {
+            return 'an https address without a path, such as https://objects.example.com, or null for the connection\'s endpoint';
+          }
+          open();
+          this.setAddress(c, v ?? c.endpoint);
+          return null;
+        },
+      });
+    }
+    return fields;
   }
 
   /** The page notice's Retry (R-UI-216): the settings, and the formats' names when their read failed with them. */
@@ -292,6 +344,7 @@ export class DownloadLinksSection {
   }
 
   private adopt(loaded: LoadedDownloadLinkSettings): void {
+    this.marks.clear();
     const s = loaded.settings;
     this.loaded.set(loaded);
     this.enabled.set(s.enabled);

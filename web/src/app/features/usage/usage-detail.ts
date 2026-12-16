@@ -1,5 +1,5 @@
 import { formatTime } from '../../shared/time-format';
-import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { Router, RouterLink } from '@angular/router';
 import { LimitBlock, LimitsApi, UsageDetail, UsagePeriod, UsageScope, UsageSubject, UsageSubjectKind } from '../../api/limits-api';
@@ -20,6 +20,7 @@ import { UsageByCredentialTable, UsageByRepositoryTable } from './usage-tables';
 import { PERIODS, periodLabel, periodPhrase } from './usage-words';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { AgentForms, lacks, openWhen } from '../../shared/agent-fill';
 
 /** The page of a technical token's service account (R-UI-181): `sa:<name>`, `sa:<project>/<name>`, `sa:<project>/<repo>/<name>`. */
 export function accountLink(account: string): readonly string[] | null {
@@ -202,6 +203,12 @@ export class UsageDetailPage {
   protected readonly emptyText = computed(() => $localize`:@@usage.empty:No downloads ${periodPhrase(this.activePeriod())}:period:.`);
 
   constructor() {
+    // The assistant opens **Lift block** as its button does, while the caller is blocked (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'liftLimitBlock',
+      openWhen(() => this.lift(), () => (!this.canLift() ? lacks('limits:write') : this.block() ? null : 'The caller is not blocked.')),
+      inject(DestroyRef),
+    );
     effect(() => {
       this.kind();
       this.id();

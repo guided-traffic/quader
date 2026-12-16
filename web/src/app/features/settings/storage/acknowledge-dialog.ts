@@ -12,6 +12,8 @@ import { formatSize } from '../../packages/format-size';
 import { blobName } from '../../../shared/blob-name';
 import { HashDetails, checksumsOf, sha256Fact } from '../../../shared/ui/hash-details';
 import { reasonWord, sourceWord } from './storage-history';
+import { AgentMark } from '../../../shared/agent-fill';
+import { agentFill, text } from '../../../shared/agent-fill-map';
 
 /** The longest note the API takes (R-STOR-111). */
 export const ACKNOWLEDGE_NOTE_MAX = 500;
@@ -23,7 +25,7 @@ export const ACKNOWLEDGE_NOTE_MAX = 500;
  */
 @Component({
   selector: 'quader-storage-acknowledge-dialog',
-  imports: [Busy, DialogClose, DialogTitle, ErrorNotice, HashDetails, TextField, TimePipe],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, ErrorNotice, HashDetails, TextField, TimePipe],
   template: `
     <h2 quaderDialogTitle data-agent-form="acknowledgeStorageFinding" i18n="@@storage.ack.title">Acknowledge the damaged copy?</h2>
     <form data-agent-form="acknowledgeStorageFinding" (submit)="submit($event)" novalidate>
@@ -54,6 +56,7 @@ export const ACKNOWLEDGE_NOTE_MAX = 500;
           [error]="noteError()"
           [hint]="noteHint"
         />
+        <quader-agent-mark [on]="marks.has('note')" />
       </div>
       <div class="dialog-actions">
         <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@storage.ack.cancel">Cancel</button>
@@ -89,6 +92,8 @@ export class AcknowledgeDialog {
   protected readonly source = sourceWord(this.finding.source);
   protected readonly reason = reasonWord(this.finding.reason);
   protected readonly note = signal(this.finding.acknowledged?.note ?? '');
+  /** The note is the dialog's one field the assistant fills (R-AGENT-011); the user acknowledges. */
+  protected readonly marks = agentFill('acknowledgeStorageFinding', { note: text(this.note, { max: ACKNOWLEDGE_NOTE_MAX }) });
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
 

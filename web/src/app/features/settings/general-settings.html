@@ -38,6 +38,7 @@
           [reasons]="defaultReasons()"
           [disabled]="!canWriteVisibility()"
         />
+        <quader-agent-mark [on]="visibilityMarks.has('defaultLevel')" />
         <p class="muted" i18n="@@general.visibility.default-note">
           A new project takes this level. It also bounds new repositories: a new repository takes it, or its project's level where
           that is lower. Projects and repositories that exist keep their levels.
@@ -50,6 +51,7 @@
           [reasons]="restrictReasons()"
           [disabled]="!canWriteVisibility()"
         />
+        <quader-agent-mark [on]="visibilityMarks.has('restrictedLevels')" />
         <p class="muted" i18n="@@general.visibility.restricted-note">
           A project or repository that already has a restricted level keeps it, and its Owner may lower it, but only an
           administrator chooses it again.
@@ -110,6 +112,7 @@
             [options]="timeFormatChoices"
             [(value)]="chosenTimeFormat"
           />
+          <quader-agent-mark [on]="timeFormatMarks.has('timeFormat')" />
         </fieldset>
         <p class="muted" i18n="@@general.time-format.note">
           Every user who chose no time format of their own reads times in this one, and so does the sign-in page. A user's choice in
@@ -172,6 +175,7 @@
             [hint]="messageHint"
             [error]="bannerFieldError('/message')"
           />
+          <quader-agent-mark [on]="bannerMarks.any('enabled', 'severity', 'title', 'message')" />
         </fieldset>
         @if (preview().length > 0) {
           <div class="preview" data-testid="banner-preview">
@@ -264,6 +268,7 @@
               [error]="modeFieldError('/retryAfterSeconds')"
             />
           }
+          <quader-agent-mark [on]="modeMarks.any('mode', 'message', 'cacheFill', 'retryAfterSeconds')" />
         </fieldset>
         @if (canWrite()) {
           <div class="row-actions">

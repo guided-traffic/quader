@@ -1,5 +1,5 @@
 import { formatNumber } from '@angular/common';
-import { Component, LOCALE_ID, computed, inject, input, linkedSignal, resource, signal } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, computed, inject, input, linkedSignal, resource, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiError } from '../../api/problem';
 import { RepositoriesApi } from '../../api/repositories-api';
@@ -35,6 +35,7 @@ import {
 } from './upstream-words';
 import { Busy } from '../../shared/ui/busy';
 import { formatSize } from '../packages/format-size';
+import { AgentForms, lacks, openWhen } from '../../shared/agent-fill';
 
 /** One group of the list: a format and its well-known repositories, in catalog order. */
 interface FormatGroup {
@@ -394,6 +395,26 @@ export class UpstreamRegistries {
   ];
 
   constructor() {
+    // The page's two buttons open their dialog and their question for the assistant; each registry's switch and level stand in its
+    // row and act at once (Public and switching off ask first), so the model reads which the user uses (R-AGENT-011).
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    const page = (): string | null => {
+      if (!this.canWrite()) return lacks('repositories:write-config');
+      if (this.items() === null) return 'The list has not been read yet.';
+      return this.bulkBusy() ? 'A change of every registry is being saved.' : null;
+    };
+    forms.registerOpener('setAllUpstreamRepositoriesVisibility', openWhen(() => this.setAll(), page), destroyed);
+    forms.registerOpener(
+      'switchOnAllUpstreamRepositories',
+      openWhen(() => this.switchAllOn(), () => page() ?? (this.offRows().length === 0 ? 'Every registry is on.' : null)),
+      destroyed,
+    );
+    const row = (what: string) => (): string =>
+      this.canWrite() ? `Each registry has its own ${what} in its row, which acts at once: tell the user which row's to use.` : lacks('repositories:write-config');
+    forms.registerOpener('setUpstreamRepositoryState', row('switch (switching off asks first while virtual repositories list it)'), destroyed);
+    forms.registerOpener('setUpstreamRepositoryVisibility', row('level (Public asks first)'), destroyed);
+    forms.registerOpener('setUpstreamRepositoryClients', row('switch for ClamAV installations (it asks first)'), destroyed);
     // A read beside the page's own that failed reads again by itself (R-UI-216).
     readAgainWhileFailed(this.formats, this.choices);
     void this.load();

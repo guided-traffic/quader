@@ -17,6 +17,9 @@ import { FigureFields, FigureTexts, readTexts, textsOf } from './figure-fields';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
 import { profileDescription, profileName } from './builtin-profiles';
+import { AgentMark, lacks } from '../../shared/agent-fill';
+import { agentFill, guarded, text } from '../../shared/agent-fill-map';
+import { figureFills } from './figure-fill';
 
 /** A profile's key (R-LIM-010). */
 export const PROFILE_KEY_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
@@ -41,7 +44,7 @@ export function keyFromName(name: string): string {
 @Component({
   selector: 'quader-limit-profile-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, Loading, ErrorNotice, FigureFields, PageHeader, TextField],
+  imports: [AgentMark, Busy, Loading, ErrorNotice, FigureFields, PageHeader, TextField],
   template: `
     @if (isNew()) {
       <quader-page-header heading="New profile" i18n-heading="@@limits.profile.new-title" />
@@ -69,6 +72,7 @@ export function keyFromName(name: string): string {
           [readonly]="readonly()"
           [error]="nameError()"
         />
+        <quader-agent-mark [on]="marks.has('name')" />
         @if (isNew()) {
           <quader-text-field
             width="name"
@@ -81,6 +85,7 @@ export function keyFromName(name: string): string {
             hint="Lower case letters, digits and hyphens. It cannot be changed."
             [error]="keyError()"
           />
+          <quader-agent-mark [on]="marks.has('key')" />
         } @else {
           <quader-text-field width="name" i18n-label="@@limits.profile.key" label="Key" name="key" [value]="key() ?? ''" [readonly]="true" />
         }
@@ -94,11 +99,12 @@ export function keyFromName(name: string): string {
           [readonly]="readonly()"
           [error]="fieldError('/description')"
         />
+        <quader-agent-mark [on]="marks.has('description')" />
 
         @if (unlimited()) {
           <p class="hint" i18n="@@limits.profile.unlimited">Unlimited is always unlimited.</p>
         }
-        <quader-figure-fields [(texts)]="texts" [readonly]="readonly() || unlimited()" [errors]="figureErrors()" [cacheNote]="true" />
+        <quader-figure-fields [(texts)]="texts" [readonly]="readonly() || unlimited()" [errors]="figureErrors()" [cacheNote]="true" [marks]="marks" />
 
         @if (!readonly() && !unlimited()) {
           <button class="btn btn-confirm" type="submit" [disabled]="busy() || (!isNew() && !dirty())" [quaderBusy]="busy()">
@@ -172,6 +178,31 @@ export class LimitProfileEditor {
     if (!s) return true;
     return this.name().trim() !== s.name || this.description().trim() !== s.description || this.dirtyFigures();
   });
+
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014): the name first, the key of a new profile, the description and the figures; nothing
+   * is saved. The route's key, read once it is bound, says whether the page creates or replaces.
+   */
+  protected readonly marks = agentFill(
+    () => (this.isNew() ? 'createLimitProfile' : 'replaceLimitProfile'),
+    {
+      name: { read: () => this.name(), write: (v) => (typeof v === 'string' ? (this.setName(v), null) : 'a text') },
+      description: text(this.description),
+      key: guarded({ read: () => this.keyText(), write: (v) => (typeof v === 'string' ? (this.setKey(v), null) : 'a text') }, () =>
+        this.isNew() ? null : "A profile's key is fixed once it is created.",
+      ),
+      ...Object.fromEntries(
+        [...figureFills('figures', this.texts)].map(([member, f]) => [
+          member,
+          guarded(f, () => (this.unlimited() ? 'Unlimited is always unlimited: its figures stay empty.' : null)),
+        ]),
+      ),
+    },
+    {
+      values: () => ({ ...(this.isNew() ? { key: this.keyText() } : {}), ...this.storedTexts(), figures: readTexts(this.texts()).figures }),
+      closed: () => (this.readonly() ? lacks('limits:write') : null),
+    },
+  );
 
   constructor() {
     effect(() => {
@@ -267,6 +298,7 @@ export class LimitProfileEditor {
       if (result.outcome === 'dismissed') return;
       this.show(result.current);
       this.attempted.set(false);
+      this.marks.clear();
       if (result.outcome === 'saved') this.notifier.status($localize`:@@limits.profile.saved:Profile saved.`);
     } catch (e) {
       this.failure.set(asApiError(e));

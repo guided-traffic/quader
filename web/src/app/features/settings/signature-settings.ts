@@ -1,7 +1,7 @@
 import { personName } from '../../shared/person-name';
 import { DecimalPipe } from '@angular/common';
 import { TimePipe } from '../../shared/time-pipe';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../../api/problem';
@@ -29,6 +29,8 @@ import { TimeAgo } from '../../shared/ui/time-ago';
 import { SigningIdentitySection } from './signing-identity';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
+import { AgentForms, AgentMark, lacks, openWhen, rowConfirmation } from '../../shared/agent-fill';
+import { agentFill, flag } from '../../shared/agent-fill-map';
 
 /**
  * **Admin area › Settings › Signatures** (R-SIG-036, Q-SIG-44): for the holder of `settings:read`, its controls for the holder of
@@ -42,7 +44,7 @@ import { Loading } from '../../shared/ui/loading';
  */
 @Component({
   selector: 'quader-signature-settings',
-  imports: [Loading, Busy, AnchorTable, Checkbox, DataTable, TimePipe, DecimalPipe, Disclosure, ErrorNotice, Help, Needs, PageHeader, RouterLink, SigningIdentitySection, TechnicalDetails, TimeAgo],
+  imports: [AgentMark, Loading, Busy, AnchorTable, Checkbox, DataTable, TimePipe, DecimalPipe, Disclosure, ErrorNotice, Help, Needs, PageHeader, RouterLink, SigningIdentitySection, TechnicalDetails, TimeAgo],
   templateUrl: './signature-settings.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
@@ -161,8 +163,33 @@ export class SignatureSettingsPage {
     ...(this.canWrite() ? [{ id: 'actions', label: $localize`:@@sig.anchor.col.actions:Actions`, hideLabel: true }] : []),
   ]);
 
+  /** The switch for project Owners, which the assistant fills (R-AGENT-011); the user saves. */
+  protected readonly marks = agentFill(
+    'updateSignatureSettings',
+    { projectAnchors: flag(this.projectAnchors) },
+    { closed: () => (this.canWrite() ? null : lacks('security-settings:write')) },
+  );
+
   constructor() {
     void this.load();
+    // An anchor's switch, an anchor's Remove and a block's Lift stand in their rows (R-AGENT-011).
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    const row = (what: string) => (): string => (this.canWrite() ? rowConfirmation(what) : lacks('security-settings:write'));
+    forms.registerOpener(
+      'updateSignatureAnchor',
+      () =>
+        this.canWrite()
+          ? 'Each trust anchor has its own switch in its row, which switches it on, or asks before it switches it off: tell the user which row\'s switch to use.'
+          : lacks('security-settings:write'),
+      destroyed,
+    );
+    forms.registerOpener('deleteSignatureAnchor', row('trust anchor'), destroyed);
+    forms.registerOpener('deleteSignatureBlock', row('block'), destroyed);
+    // **Add trust anchor** and **Block signer** open their dialogs, whose hooks fill them.
+    const page = (): string | null => (!this.canWrite() ? lacks('security-settings:write') : this.settings() ? null : 'The page is not read yet.');
+    forms.registerOpener('createSignatureAnchor', openWhen(() => this.addAnchor(), page), destroyed);
+    forms.registerOpener('createSignatureBlock', openWhen(() => this.blockSigner(), page), destroyed);
   }
 
   protected async load(): Promise<void> {
@@ -295,6 +322,7 @@ export class SignatureSettingsPage {
     this.switchError.set(null);
     try {
       this.adopt(await this.api.updateSettings(on, current.etag));
+      this.marks.clear();
       this.projectAnchorList.update((list) => list.map((a) => ({ ...a, applied: on })));
       this.notifier.status(
         on
@@ -330,6 +358,7 @@ export class SignatureSettingsPage {
     if (decision === 'overwrite') {
       try {
         this.adopt(await this.api.updateSettings(on, theirs.etag));
+        this.marks.clear();
       } catch (e) {
         this.switchError.set(asApiError(e));
       }

@@ -10,11 +10,13 @@ import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { ErrorNotice } from '../../shared/error-notice';
 import { Busy } from '../../shared/ui/busy';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill } from '../../shared/agent-fill-map';
 
 /** "New group" (R-UI-025). The idempotency key lives as long as the dialog (R-UI-042). */
 @Component({
   selector: 'quader-group-create-dialog',
-  imports: [Busy, Checkbox, DialogTitle, DialogClose, ErrorNotice, TextField],
+  imports: [AgentMark, Busy, Checkbox, DialogTitle, DialogClose, ErrorNotice, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="createGroup" i18n="@@group-create.title">New group</h2>
     <form data-agent-form="createGroup" (submit)="submit($event)" novalidate>
@@ -33,10 +35,13 @@ import { Busy } from '../../shared/ui/busy';
           i18n-hint="@@group-create.name-hint"
           hint="Lower-case letters, digits and . _ -"
         />
+        <quader-agent-mark [on]="marks.has('name')" />
         <quader-text-field width="name" i18n-label="@@group-create.description" label="Description" name="description" [(value)]="description" [error]="fieldError('/description')" />
+        <quader-agent-mark [on]="marks.has('description')" />
         <quader-checkbox [checked]="autoJoin()" (checkedChange)="autoJoin.set($event)">
           <ng-container i18n="@@group-create.auto-join">Every user joins this group automatically</ng-container>
         </quader-checkbox>
+        <quader-agent-mark [on]="marks.has('autoJoin')" />
       </div>
       <div class="dialog-actions">
         <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@group-create.cancel">Cancel</button>
@@ -57,6 +62,19 @@ export class GroupCreateDialog {
   protected readonly autoJoin = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
+  /** The assistant's fill (R-AGENT-011) and the fields it set (R-AGENT-014); nothing is submitted. */
+  protected readonly marks = agentFill(
+    'createGroup',
+    { name: this.name, description: this.description, autoJoin: this.autoJoin },
+    {
+      values: () => this.body(),
+      missing: (m) => (m === 'members' ? "The members are added on the group's page once it is created." : `The dialog has no field for ${m}.`),
+    },
+  );
+
+  private body(): { name: string; description: string; autoJoin: boolean } {
+    return { name: this.name().trim(), description: this.description().trim(), autoJoin: this.autoJoin() };
+  }
 
   protected fieldError(pointer: string): string | null {
     return fieldErrorAt(this.error(), pointer);
@@ -67,10 +85,7 @@ export class GroupCreateDialog {
     this.busy.set(true);
     this.error.set(null);
     try {
-      const created = await this.api.createGroup(
-        { name: this.name().trim(), description: this.description().trim(), autoJoin: this.autoJoin() },
-        this.key,
-      );
+      const created = await this.api.createGroup(this.body(), this.key);
       this.notifier.status($localize`:@@group-create.created:Group created.`);
       this.ref.close(created);
     } catch (e) {

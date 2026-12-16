@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { OutboundProxiesApi, OutboundProxyScope } from '../../api/outbound-proxies-api';
 import { ApiError } from '../../api/problem';
@@ -20,6 +20,7 @@ import {
   DraftProblem,
   ProxyDraft,
   SCOPES,
+  bypassOf,
   draftOf,
   draftProblems,
   emptyDraft,
@@ -28,6 +29,8 @@ import {
   patchOf,
   sameDraft,
 } from './outbound-proxy-model';
+import { AgentForms, AgentMark, lacks, openWhen } from '../../shared/agent-fill';
+import { FillField, agentFill, guarded } from '../../shared/agent-fill-map';
 
 /**
  * The editor of a named outbound proxy (repositories-and-proxy.md R-REPO-037, Q-UI-2081), a page of Settings › Outbound proxies: its name
@@ -39,7 +42,7 @@ import {
 @Component({
   selector: 'quader-outbound-proxy-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, Disclosure, ErrorNotice, ErrorSummary, Help, Loading, PageHeader, RouterLink, TextField],
+  imports: [AgentMark, Busy, Disclosure, ErrorNotice, ErrorSummary, Help, Loading, PageHeader, RouterLink, TextField],
   template: `
     <quader-page-header [heading]="title()" [name]="!creating()">
       @if (!creating() && canWrite() && loaded()) {
@@ -79,6 +82,7 @@ import {
                 (valueChange)="set({ name: $event })"
                 [error]="problemText('name')"
               />
+              <quader-agent-mark [on]="marks.has('name')" />
             </div>
           }
           <div id="proxy-url">
@@ -92,6 +96,7 @@ import {
               (valueChange)="set({ url: $event })"
               [error]="problemText('url')"
             />
+            <quader-agent-mark [on]="marks.has('proxyUrl')" />
           </div>
           <div id="proxy-username">
             <quader-text-field
@@ -103,6 +108,7 @@ import {
               (valueChange)="set({ username: $event })"
               [error]="problemText('username')"
             />
+            <quader-agent-mark [on]="marks.has('username')" />
           </div>
           <div id="proxy-password">
             <quader-text-field
@@ -145,6 +151,7 @@ import {
             @if (problemText('defaults'); as e) {
               <p class="field-error">{{ e }}</p>
             }
+            <quader-agent-mark [on]="marks.has('defaultScopes')" />
           </fieldset>
 
           <quader-disclosure class="proxy-details" i18n-heading="@@proxy.details" heading="Details" [level]="2" [(expanded)]="detailsOpen">
@@ -162,6 +169,7 @@ import {
                 (valueChange)="set({ bypass: $event })"
                 [error]="problemText('bypass')"
               />
+              <quader-agent-mark [on]="marks.has('bypassHosts')" />
             </div>
           </quader-disclosure>
         </fieldset>
@@ -285,6 +293,14 @@ export class OutboundProxyEditor implements HasUnsavedChanges {
   protected readonly scopes = SCOPES;
 
   constructor() {
+    inject(AgentForms).registerOpener(
+      'deleteOutboundProxy',
+      openWhen(
+        () => this.remove(),
+        () => (this.creating() ? 'A proxy that is not saved yet has nothing to delete.' : this.canWrite() ? null : lacks('settings:write')),
+      ),
+      inject(DestroyRef),
+    );
     effect(() => {
       const l = valueOf(this.load);
       if (!l) return;
@@ -303,6 +319,55 @@ export class OutboundProxyEditor implements HasUnsavedChanges {
         untracked(() => this.detailsOpen.set(true));
       }
     });
+  }
+
+  /**
+   * The assistant's fill of the new proxy or of the stored one's changes (R-AGENT-011, R-AGENT-014), by the request's members; the
+   * password is the user's to type. The form is known once the route's name is bound; the marks go with the save.
+   */
+  protected readonly marks = agentFill(
+    () => (this.creating() ? 'createOutboundProxy' : 'updateOutboundProxy'),
+    {
+      name: guarded(this.draftText('name'), () => (this.creating() ? null : "no value for a stored proxy: the name is the proxy's key and stays")),
+      proxyUrl: this.draftText('url'),
+      username: this.draftText('username'),
+      bypassHosts: {
+        read: () => bypassOf(this.draft()),
+        write: (v) => {
+          if (!Array.isArray(v) || !v.every((h) => typeof h === 'string')) return 'a list of host patterns';
+          this.detailsOpen.set(true);
+          this.set({ bypass: v.join('\n') });
+          return null;
+        },
+      },
+      defaultScopes: {
+        read: () => this.draft().defaults,
+        write: (v) => {
+          if (!Array.isArray(v) || !v.every((x) => (SCOPES as readonly unknown[]).includes(x))) return `a list of ${SCOPES.join(', ')}`;
+          this.set({ defaults: SCOPES.filter((x) => v.includes(x)) });
+          return null;
+        },
+      },
+    },
+    {
+      // The password is never among the values the model reads.
+      values: () => Object.fromEntries(Object.entries(inputOf(this.draft())).filter(([k]) => k !== 'password')),
+      closed: () => {
+        if (!this.canWrite()) return lacks('settings:write');
+        return this.ready() ? null : 'The page has not read the proxy yet.';
+      },
+    },
+  );
+
+  private draftText(key: 'name' | 'url' | 'username'): FillField {
+    return {
+      read: () => this.draft()[key].trim(),
+      write: (v) => {
+        if (typeof v !== 'string') return 'a text';
+        this.set({ [key]: v });
+        return null;
+      },
+    };
   }
 
   protected readonly askedAgain = computed(() => passwordAskedAgain(this.base(), this.draft()));
@@ -412,6 +477,7 @@ export class OutboundProxyEditor implements HasUnsavedChanges {
       this.etag = saved.etag;
       this.draft.set(d);
       this.tried.set(false);
+      this.marks.clear();
       this.notifier.status($localize`:@@proxy.saved:Outbound proxy ${saved.proxy.name}:name: saved.`);
       await this.router.navigate(['/admin/settings/outbound-proxies']);
     } catch (e) {

@@ -1,5 +1,5 @@
 import { personName } from '../../shared/person-name';
-import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, LOCALE_ID, computed, inject, signal } from '@angular/core';
 import { LimitBlock, LimitsApi } from '../../api/limits-api';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
@@ -14,6 +14,7 @@ import { CallerCell } from './caller-cell';
 import { placeLabel, subjectView } from './callers';
 import { formatCount } from './figures';
 import { Busy } from '../../shared/ui/busy';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 
 /** "61 of 60 per hour" (R-UI-177). */
 export function refusedOfLimit(b: LimitBlock, locale: string): string {
@@ -115,6 +116,8 @@ export class LimitsBlocksTab {
   ]);
 
   constructor() {
+    // A block's Lift stands in its row (R-AGENT-011).
+    inject(AgentForms).registerOpener('liftLimitBlock', () => rowConfirmation('block'), inject(DestroyRef));
     void this.load();
   }
 

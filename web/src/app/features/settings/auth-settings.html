@@ -37,6 +37,7 @@
             [error]="fieldError('/tokens/pat/defaultTTLSeconds')"
             [hint]="ceilingHint(s.ceilings.tokens.pat.defaultTTLSeconds)"
           />
+          <quader-agent-mark [on]="marks.has('tokens.pat.defaultTTLSeconds')" />
           <quader-text-field
             width="duration"
             i18n-label="@@auth-settings.pat-max"
@@ -48,6 +49,7 @@
             [error]="fieldError('/tokens/pat/maxTTLSeconds')"
             [hint]="ceilingHint(s.ceilings.tokens.pat.maxTTLSeconds)"
           />
+          <quader-agent-mark [on]="marks.has('tokens.pat.maxTTLSeconds')" />
           <h3 i18n="@@auth-settings.sat">Service account tokens</h3>
           <quader-text-field
             width="duration"
@@ -60,6 +62,7 @@
             [error]="fieldError('/tokens/sat/defaultTTLSeconds')"
             [hint]="ceilingHint(s.ceilings.tokens.sat.defaultTTLSeconds)"
           />
+          <quader-agent-mark [on]="marks.has('tokens.sat.defaultTTLSeconds')" />
           <quader-text-field
             width="duration"
             i18n-label="@@auth-settings.sat-max"
@@ -71,6 +74,7 @@
             [error]="fieldError('/tokens/sat/maxTTLSeconds')"
             [hint]="ceilingHint(s.ceilings.tokens.sat.maxTTLSeconds)"
           />
+          <quader-agent-mark [on]="marks.has('tokens.sat.maxTTLSeconds')" />
           <h3 i18n="@@auth-settings.notice">Expiry notice</h3>
           <quader-text-field
             width="duration"
@@ -83,6 +87,7 @@
             [error]="fieldError('/tokens/expiryNoticeSeconds')"
             [hint]="ceilingHint(s.ceilings.tokens.expiryNoticeSeconds)"
           />
+          <quader-agent-mark [on]="marks.has('tokens.expiryNoticeSeconds')" />
         </div>
         @if (canWrite()) {
           <button class="btn btn-confirm" type="submit" [disabled]="busy() || !dirty()" [quaderBusy]="busy()">

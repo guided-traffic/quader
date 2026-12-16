@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, WritableSignal, computed, inject, signal } from '@angular/core';
 import { ApiError } from '../../api/problem';
 import { SigningApi, SigningCertificateUpload, SigningIdentity, SigningKeyRequest } from '../../api/signing-api';
 import { SelectField, TextField } from '../../shared/access/fields';
@@ -10,6 +10,8 @@ import { SIGNING_REQUEST_KEY_TYPES, signingFieldError, signingKeyTypeText } from
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Busy } from '../../shared/ui/busy';
+import { AgentMark } from '../../shared/agent-fill';
+import { FillField, agentFill, oneOf, text } from '../../shared/agent-fill-map';
 
 /** The entries of the key request, kept as a draft of the route when the write needs a recent sign-in (R-API-007, R-UI-042). */
 export interface SigningKeyDraft {
@@ -58,7 +60,7 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
  */
 @Component({
   selector: 'quader-signing-key-dialog',
-  imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, SelectField, TextField],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, SelectField, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="createSigningKey">{{ heading }}</h2>
     <form data-agent-form="createSigningKey" (submit)="submit($event)" novalidate>
@@ -73,8 +75,10 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
           <quader-error-notice [error]="e" />
         }
         <quader-text-field width="name" i18n-label="@@signing.key.cn" label="Common name" name="cn" [(value)]="cn" [error]="err('/subject/CN')" />
+        <quader-agent-mark [on]="marks.has('subject.CN')" />
         <div class="row">
           <quader-text-field width="name" i18n-label="@@signing.key.o" label="Organization" name="o" [(value)]="o" [error]="err('/subject/O')" />
+          <quader-agent-mark [on]="marks.has('subject.O')" />
           <quader-text-field
             width="number"
             i18n-label="@@signing.key.c"
@@ -85,6 +89,7 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
             i18n-hint="@@signing.key.c-hint"
             hint="Two letters, such as DE."
           />
+          <quader-agent-mark [on]="marks.has('subject.C')" />
         </div>
         <quader-text-field
           width="full"
@@ -96,12 +101,17 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
           i18n-hint="@@signing.key.uri-hint"
           hint="The identity a verifier names, such as cosign's --certificate-identity."
         />
-        <quader-disclosure [inline]="true" i18n-heading="@@signing.key.more" heading="More options">
+        <quader-agent-mark [on]="marks.has('uris')" />
+        <quader-disclosure [inline]="true" i18n-heading="@@signing.key.more" heading="More options" [(expanded)]="moreOpen">
           <div class="row">
             <quader-text-field width="name" i18n-label="@@signing.key.ou" label="Organizational unit" name="ou" [(value)]="ou" [error]="err('/subject/OU')" />
+            <quader-agent-mark [on]="marks.has('subject.OU')" />
             <quader-text-field width="name" i18n-label="@@signing.key.l" label="Locality" name="l" [(value)]="l" [error]="err('/subject/L')" />
+            <quader-agent-mark [on]="marks.has('subject.L')" />
             <quader-text-field width="name" i18n-label="@@signing.key.st" label="State or province" name="st" [(value)]="st" [error]="err('/subject/ST')" />
+            <quader-agent-mark [on]="marks.has('subject.ST')" />
             <quader-text-field width="name" type="email" i18n-label="@@signing.key.email" label="E-mail address" name="email" [(value)]="email" [error]="err('/emails/0') ?? err('/emails')" />
+            <quader-agent-mark [on]="marks.has('emails')" />
           </div>
           <quader-select-field
             width="fit"
@@ -114,6 +124,7 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
             i18n-hint="@@signing.key.type-hint"
             hint="npm's client takes an ECDSA P-256 key alone: with another type, packages of local npm repositories carry no registry signature."
           />
+          <quader-agent-mark [on]="marks.has('keyType')" />
         </quader-disclosure>
       </div>
       <div class="dialog-actions">
@@ -137,6 +148,12 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
         grid-template-columns: minmax(0, 1fr);
       }
     }
+
+    // The assistant's mark of a field in this grid (R-AGENT-014): its line spans the grid under the fields.
+    .row > quader-agent-mark {
+      grid-column: 1 / -1;
+      order: 1;
+    }
   `,
 })
 export class SigningKeyDialog {
@@ -158,6 +175,37 @@ export class SigningKeyDialog {
   protected readonly email = signal(this.data.draft?.email ?? '');
   protected readonly keyType = signal<string>(this.data.draft?.keyType ?? 'ecdsa-p256');
   protected readonly keyTypes = SIGNING_REQUEST_KEY_TYPES.map((value) => ({ value, label: signingKeyTypeText(value) }));
+  protected readonly moreOpen = signal(false);
+  /** The request's subject by its dotted names, one URI and one address (R-AGENT-011, R-AGENT-014); the user creates the key. */
+  protected readonly marks = agentFill(
+    'createSigningKey',
+    {
+      'subject.CN': text(this.cn),
+      'subject.O': text(this.o),
+      'subject.C': text(this.c, { max: 2 }),
+      'subject.OU': text(this.ou, { open: () => this.moreOpen.set(true) }),
+      'subject.L': text(this.l, { open: () => this.moreOpen.set(true) }),
+      'subject.ST': text(this.st, { open: () => this.moreOpen.set(true) }),
+      uris: this.one(this.uri, false),
+      emails: this.one(this.email, true),
+      keyType: oneOf(this.keyType, SIGNING_REQUEST_KEY_TYPES, { open: () => this.moreOpen.set(true) }),
+    },
+    { values: () => this.request() },
+  );
+
+  /** A list of at most one text, which the form holds in one field. */
+  private one(signal: WritableSignal<string>, opens: boolean): FillField {
+    return {
+      read: () => (signal().trim() ? [signal().trim()] : []),
+      write: (v) => {
+        if (!Array.isArray(v) || v.length > 1 || !v.every((x) => typeof x === 'string')) return 'a list of at most one text: the form holds one';
+        if (opens) this.moreOpen.set(true);
+        signal.set((v[0] as string | undefined) ?? '');
+        return null;
+      },
+    };
+  }
+
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
   /** A refusal that names no field of the form stands at the top. */
@@ -236,7 +284,7 @@ export interface SigningCertificateDialogData {
  */
 @Component({
   selector: 'quader-signing-certificate-dialog',
-  imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, TextField],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="uploadSigningCertificate" i18n="@@signing.cert.heading">Upload certificate</h2>
     <form data-agent-form="uploadSigningCertificate" (submit)="submit($event)" novalidate>
@@ -248,7 +296,8 @@ export interface SigningCertificateDialogData {
           <quader-error-notice [error]="e" />
         }
         <quader-text-field width="full" type="textarea" i18n-label="@@signing.cert.chain" label="Certificate and chain (PEM)" name="chain" [(value)]="chain" [required]="true" [error]="err('/chain')" />
-        <quader-disclosure [inline]="true" i18n-heading="@@signing.key.more" heading="More options">
+        <quader-agent-mark [on]="marks.has('chain')" />
+        <quader-disclosure [inline]="true" i18n-heading="@@signing.key.more" heading="More options" [(expanded)]="moreOpen">
           <quader-text-field
             width="full"
             type="textarea"
@@ -260,6 +309,7 @@ export interface SigningCertificateDialogData {
             i18n-hint="@@signing.cert.ca-hint"
             hint="Only if the chain does not end in the root."
           />
+          <quader-agent-mark [on]="marks.has('ca')" />
         </quader-disclosure>
       </div>
       <div class="dialog-actions">
@@ -283,6 +333,9 @@ export class SigningCertificateDialog {
 
   protected readonly chain = signal(this.data?.draft?.chain ?? '');
   protected readonly ca = signal(this.data?.draft?.ca ?? '');
+  protected readonly moreOpen = signal(false);
+  /** The certificates are public: the assistant fills them where the user gave them (R-AGENT-011); the user uploads. */
+  protected readonly marks = agentFill('uploadSigningCertificate', { chain: text(this.chain), ca: text(this.ca, { open: () => this.moreOpen.set(true) }) });
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
   protected readonly otherError = computed(() => {
@@ -322,7 +375,7 @@ export class SigningCertificateDialog {
  */
 @Component({
   selector: 'quader-signing-import-dialog',
-  imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, TextField],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="importSigningIdentity" i18n="@@signing.import.heading">Import key and certificate</h2>
     <form data-agent-form="importSigningIdentity" (submit)="submit($event)" novalidate>
@@ -366,7 +419,8 @@ export class SigningCertificateDialog {
           hint="Only if the key is encrypted. It is used once and never stored."
         />
         <quader-text-field width="full" type="textarea" i18n-label="@@signing.cert.chain" label="Certificate and chain (PEM)" name="chain" [(value)]="chain" [required]="true" [error]="err('/chain')" />
-        <quader-disclosure [inline]="true" i18n-heading="@@signing.key.more" heading="More options">
+        <quader-agent-mark [on]="marks.has('chain')" />
+        <quader-disclosure [inline]="true" i18n-heading="@@signing.key.more" heading="More options" [(expanded)]="moreOpen">
           <quader-text-field
             width="full"
             type="textarea"
@@ -378,6 +432,7 @@ export class SigningCertificateDialog {
             i18n-hint="@@signing.cert.ca-hint"
             hint="Only if the chain does not end in the root."
           />
+          <quader-agent-mark [on]="marks.has('ca')" />
         </quader-disclosure>
       </div>
       <div class="dialog-actions">
@@ -417,6 +472,17 @@ export class SigningImportDialog {
   protected readonly passphrase = signal('');
   protected readonly chain = signal('');
   protected readonly ca = signal('');
+  protected readonly moreOpen = signal(false);
+  /** The certificates take the assistant's fill (R-AGENT-011); the private key and its passphrase are the user's to paste. */
+  protected readonly marks = agentFill(
+    'importSigningIdentity',
+    { chain: text(this.chain), ca: text(this.ca, { open: () => this.moreOpen.set(true) }) },
+    {
+      values: () => ({ chain: this.chain(), ca: this.ca() }),
+      missing: (member) =>
+        member === 'key' ? 'The private key is never set by the assistant: the user pastes it.' : `The form has no field for ${member}.`,
+    },
+  );
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
   protected readonly otherError = computed(() => {

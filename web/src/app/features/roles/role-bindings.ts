@@ -1,6 +1,6 @@
 import { personName } from '../../shared/person-name';
 import { TimePipe } from '../../shared/time-pipe';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Role, RoleBinding, RoleName, RolesApi } from '../../api/authz-api';
 import { collectAll } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
@@ -18,6 +18,7 @@ import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
 import { Unavailable } from '../../shared/ui/unavailable';
 import { NoValue } from '../../shared/ui/no-value';
+import { AgentForms, lacks, rowConfirmation } from '../../shared/agent-fill';
 
 /**
  * System roles and their bindings (R-UI-024, R-AUTHZ-022). The five roles are fixed (R-AUTHZ-010);
@@ -87,6 +88,25 @@ export class RoleBindings {
   }
 
   constructor() {
+    // The assistant's fill of **Bind to** (R-AGENT-011): the role and the principal are the request's path, so the form takes no member; the
+    // note says what the user chooses. Each binding's **Unbind** stands in its row.
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.register(
+      {
+        form: 'bindRole',
+        values: () => ({}),
+        fill: (values) => ({
+          set: [],
+          refused: Object.keys(values).map((member) => ({ member, reason: `The form has no field for ${member}.` })),
+          note: this.canWrite()
+            ? 'Each role has its own field Bind to: tell the user which principal to type into the field of which role, and to press its Bind.'
+            : lacks('roles:write'),
+        }),
+      },
+      destroyed,
+    );
+    forms.registerOpener('unbindRole', () => (this.canWrite() ? rowConfirmation('binding of a role') : lacks('roles:write')), destroyed);
     void this.load();
   }
 

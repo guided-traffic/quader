@@ -61,6 +61,7 @@
           <quader-checkbox [checked]="enabled()" [help]="switchHelp" [about]="switchName" describedBy="links-bytes" (checkedChange)="enabled.set($event)">
             <ng-container i18n="@@links.switch">Deliver large downloads by signed links of the object store</ng-container>
           </quader-checkbox>
+          <quader-agent-mark [on]="marks.has('enabled')" />
         } @else {
           <p data-testid="links-switch-state">
             <span class="help-anchor">
@@ -109,6 +110,7 @@
               @if (shownError('/minSize', minSizeError()); as text) {
                 <p id="links-min-size-error" class="field-error">{{ text }}</p>
               }
+              <quader-agent-mark [on]="marks.has('minSize')" />
             </div>
             <div class="field">
               <label class="field-label" for="links-life" i18n="@@links.life">Link valid for, in seconds</label>
@@ -130,6 +132,7 @@
               @if (shownError('/linkLifeSeconds', linkLifeError()); as text) {
                 <p id="links-life-error" class="field-error">{{ text }}</p>
               }
+              <quader-agent-mark [on]="marks.has('linkLifeSeconds')" />
             </div>
 
             <!-- Every connection's address and test link; an encrypted connection serves no client, its address is for a Bastion's
@@ -174,6 +177,7 @@
                   @if (shownError(addressPointer(c), addressError(c)) ?? testFieldError(c); as text) {
                     <p class="field-error">{{ text }}</p>
                   }
+                  <quader-agent-mark [on]="marks.has('publicAddresses.' + c.name)" />
                 </div>
                 @if (canWrite()) {
                   <div class="row-actions">

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CeilingFigures, LimitCeilings, LimitPlace, LimitsApi } from '../../api/limits-api';
 import { ApiError } from '../../api/problem';
@@ -13,6 +13,8 @@ import { fromField, limitConflictFields, toField } from './figures';
 import { LimitRules } from './limit-rules';
 import { rulesNote } from './project-limits-section';
 import { Busy } from '../../shared/ui/busy';
+import { AgentForms, AgentMark, AgentMarks, lacks } from '../../shared/agent-fill';
+import { FillField, fillFields } from '../../shared/agent-fill-map';
 
 type CeilingClass = 'anonymous' | 'signedIn';
 
@@ -33,7 +35,7 @@ function textsOf(c: CeilingFigures | undefined): CeilingTexts {
 @Component({
   selector: 'quader-repository-limits',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, Disclosure, ErrorNotice, LimitRules, RouterLink],
+  imports: [AgentMark, Busy, Disclosure, ErrorNotice, LimitRules, RouterLink],
   template: `
     <quader-disclosure
       i18n-heading="@@limits.section.heading"
@@ -78,6 +80,7 @@ function textsOf(c: CeilingFigures | undefined): CeilingTexts {
                   @if (errorOf(c, 'gb'); as e) {
                     <p class="field-error">{{ e }}</p>
                   }
+                  <quader-agent-mark [on]="marks.has(c + '.uncachedBytesPerHour')" />
                 </div>
                 <div class="field">
                   <label class="field-label" [for]="'ceiling-' + c + '-requests'" i18n="@@limits.ceilings.requests">Upstream requests per hour</label>
@@ -97,6 +100,7 @@ function textsOf(c: CeilingFigures | undefined): CeilingTexts {
                   @if (errorOf(c, 'requests'); as e) {
                     <p class="field-error">{{ e }}</p>
                   }
+                  <quader-agent-mark [on]="marks.has(c + '.upstreamRequestsPerHour')" />
                 </div>
               </div>
               @if (canWriteCeilings()) {
@@ -194,12 +198,52 @@ export class RepositoryLimitsSection {
   protected readonly busy = signal(false);
   protected readonly ceilingsFailure = signal<ApiError | null>(null);
 
+  /** The ceilings the assistant set (R-AGENT-014). */
+  protected readonly marks = new AgentMarks();
+
   constructor() {
+    // The assistant's fill of the ceilings (R-AGENT-011), a figure as the API counts it (bytes, requests), null for unlimited; each
+    // class keeps its own save.
+    inject(AgentForms).register(
+      {
+        form: 'replaceLimitCeilings',
+        values: () => ({ anonymous: this.figuresOf('anonymous'), signedIn: this.figuresOf('signedIn') }),
+        fill: (values) =>
+          fillFields(values, {
+            form: 'replaceLimitCeilings',
+            fields: this.agentFields(),
+            marks: this.marks,
+            closed: () => (!this.canWriteCeilings() ? lacks('limits:write') : !this.stored() ? 'The ceilings are not read yet.' : null),
+          }),
+      },
+      inject(DestroyRef),
+    );
     effect(() => {
       if (!this.remote()) return;
       this.ref();
       untracked(() => void this.loadCeilings());
     });
+  }
+
+  private agentFields(): ReadonlyMap<string, FillField> {
+    const out = new Map<string, FillField>();
+    for (const c of this.classes) {
+      for (const [figure, field] of [['uncachedBytesPerHour', 'gb'], ['upstreamRequestsPerHour', 'requests']] as const) {
+        out.set(`${c}.${figure}`, {
+          read: () => {
+            const read = fromField(figure, this.texts()[c][field]);
+            return read.ok ? read.value : this.texts()[c][field];
+          },
+          write: (v) => {
+            const shown = v === null ? '' : typeof v === 'number' ? toField(figure, v) : null;
+            if (shown === null || !fromField(figure, shown).ok) return 'a whole number of at least 1 as the API counts it (bytes, requests), or null for unlimited';
+            this.set(c, field, shown);
+            return null;
+          },
+        });
+      }
+    }
+    return out;
   }
 
   protected classLabel(c: CeilingClass): string {
@@ -272,7 +316,10 @@ export class RepositoryLimitsSection {
       // The other class keeps what the person typed and has not saved.
       const other: CeilingClass = c === 'anonymous' ? 'signedIn' : 'anonymous';
       this.texts.update((t) => ({ ...t, [other]: keep[other] }));
-      if (result.outcome === 'saved') this.notifier.status($localize`:@@limits.ceilings.saved:Ceilings saved.`);
+      if (result.outcome === 'saved') {
+        this.marks.clear();
+        this.notifier.status($localize`:@@limits.ceilings.saved:Ceilings saved.`);
+      }
     } catch (e) {
       this.ceilingsFailure.set(asApiError(e));
     } finally {

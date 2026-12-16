@@ -12,6 +12,8 @@ import { asApiError } from '../../shared/paged-resource';
 import { ErrorNotice } from '../../shared/error-notice';
 import { Busy } from '../../shared/ui/busy';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill } from '../../shared/agent-fill-map';
 
 /**
  * "New user" (R-UI-024, R-AUTH-016, Q-UI-573): creates the user's record in Quader before its first sign-in, so pre-provisions a user and optionally links the identity of a
@@ -22,7 +24,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
  */
 @Component({
   selector: 'quader-user-create-dialog',
-  imports: [Busy, DialogTitle, DialogClose, Checkbox, Disclosure, ErrorNotice, SelectField, TextField],
+  imports: [AgentMark, Busy, DialogTitle, DialogClose, Checkbox, Disclosure, ErrorNotice, SelectField, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="createUser" i18n="@@user-create.title">New user</h2>
     <form data-agent-form="createUser" (submit)="submit($event)" novalidate>
@@ -41,11 +43,15 @@ import { Disclosure } from '../../shared/ui/disclosure';
           i18n-hint="@@user-create.username-hint"
           hint="Lower-case letters, digits and . _ @ + -"
         />
+        <quader-agent-mark [on]="marks.has('username')" />
         <quader-text-field width="name" i18n-label="@@user-create.display-name" label="Display name" name="displayName" [(value)]="displayName" [error]="fieldError('/displayName')" />
+        <quader-agent-mark [on]="marks.has('displayName')" />
         <quader-text-field width="name" i18n-label="@@user-create.email" label="Email" name="email" type="email" [(value)]="email" [error]="fieldError('/email')" />
+        <quader-agent-mark [on]="marks.has('email')" />
         <quader-checkbox [checked]="external()" [help]="externalHelp" [about]="externalName" (checkedChange)="external.set($event)">
           <ng-container i18n="@@user-create.external">External user</ng-container>
         </quader-checkbox>
+        <quader-agent-mark [on]="marks.has('external')" />
         @if (providers().length > 1) {
           <quader-select-field
             i18n-label="@@user-create.provider"
@@ -69,6 +75,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
               />
             </quader-disclosure>
           }
+          <quader-agent-mark [on]="marks.has('identities')" />
         }
       </div>
       <div class="dialog-actions">
@@ -102,9 +109,47 @@ export class UserCreateDialog {
   protected readonly externalHelp = $localize`:@@user-create.external-note:Sees only the projects it is a member of, what a policy grants it, and what is public. Internal projects and repositories stay hidden.`;
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
+  /** The assistant's fill (R-AGENT-011) and the fields it set (R-AGENT-014); nothing is submitted. */
+  protected readonly marks = agentFill(
+    'createUser',
+    {
+      username: this.username,
+      displayName: this.displayName,
+      email: this.email,
+      external: this.external,
+      identities: { read: () => this.body().identities ?? [], write: (v) => this.link(v) },
+    },
+    { values: () => this.body() },
+  );
 
   constructor() {
     void this.loadProviders();
+  }
+
+  /** The create's body as the dialog holds it. */
+  private body(): NewUser {
+    return {
+      username: this.username().trim(),
+      ...(this.email().trim() ? { email: this.email().trim() } : {}),
+      ...(this.displayName().trim() ? { displayName: this.displayName().trim() } : {}),
+      ...(this.external() ? { external: true } : {}),
+      ...(this.provider() ? { identities: [{ provider: this.provider(), ...(this.subject().trim() ? { subject: this.subject().trim() } : {}) }] } : {}),
+    };
+  }
+
+  /** The assistant's link: one identity of a provider the installation offers; its subject opens **More options**. */
+  private link(v: unknown): string | null {
+    const offered = this.providers().map((p) => p.value).filter((p) => p !== '');
+    const list = Array.isArray(v) ? (v as unknown[]) : null;
+    const one = list?.[0] as { provider?: unknown; subject?: unknown } | undefined;
+    if (!list || list.length > 1 || (one !== undefined && (typeof one !== 'object' || one === null || !offered.includes(one.provider as string)))) {
+      return `at most one identity, whose provider is one of ${offered.join(', ') || 'the providers once they are read'}`;
+    }
+    if (one !== undefined && one.subject !== undefined && one.subject !== null && typeof one.subject !== 'string') return 'a text or null as an identity\'s subject';
+    this.provider.set((one?.provider as string | undefined) ?? '');
+    this.subject.set(typeof one?.subject === 'string' ? one.subject : '');
+    if (this.subject()) this.more.set(true);
+    return null;
   }
 
   private async loadProviders(): Promise<void> {
@@ -127,13 +172,7 @@ export class UserCreateDialog {
     event.preventDefault();
     this.busy.set(true);
     this.error.set(null);
-    const body: NewUser = {
-      username: this.username().trim(),
-      ...(this.email().trim() ? { email: this.email().trim() } : {}),
-      ...(this.displayName().trim() ? { displayName: this.displayName().trim() } : {}),
-      ...(this.external() ? { external: true } : {}),
-      ...(this.provider() ? { identities: [{ provider: this.provider(), ...(this.subject().trim() ? { subject: this.subject().trim() } : {}) }] } : {}),
-    };
+    const body = this.body();
     try {
       const created = await this.api.createUser(body, this.key);
       this.notifier.status($localize`:@@user-create.created:User added.`);

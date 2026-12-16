@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, input, model } from '@angular/core';
 import { Figure, FigureOverrides, Figures } from '../../api/limits-api';
 import { FIGURES, fieldLabel, fieldWidth, figureGroups, fromField, limitText, toField } from './figures';
+import { AgentMark, AgentMarks } from '../../shared/agent-fill';
 
 let nextId = 1;
 
@@ -50,6 +51,7 @@ export function readTexts(texts: FigureTexts): { figures: Record<Figure, number 
 @Component({
   selector: 'quader-figure-fields',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AgentMark],
   template: `
     @for (g of groups; track g.id) {
       <fieldset class="group" [attr.aria-describedby]="id + '-' + g.id + '-help'">
@@ -90,6 +92,7 @@ export function readTexts(texts: FigureTexts): { figures: Record<Figure, number 
                   <span class="visually-hidden"> ({{ baseText(f) }})</span>
                 </button>
               }
+              <quader-agent-mark [on]="marks()?.has(markPrefix() + '.' + f) ?? false" />
             </div>
           }
         </div>
@@ -161,6 +164,9 @@ export class FigureFields {
   readonly errors = input<Partial<Record<Figure, string>>>({});
   /** The note under From the cache that a very low rate fails some clients (R-UI-178). */
   readonly cacheNote = input(false);
+  /** The marks of the figures the assistant set (R-AGENT-014), by the member `<markPrefix>.<figure>` of the form's input. */
+  readonly marks = input<AgentMarks | null>(null);
+  readonly markPrefix = input('figures');
 
   protected readonly id = `quader-figures-${nextId++}`;
   protected readonly groups = figureGroups();
