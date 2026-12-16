@@ -855,12 +855,21 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    remote offers the well-known module sources as one-click further hosts, Q-TF-119) with LO-128 (a module fetched over plain `http://`
    is marked on its page, per repository's copy, Q-UI-2184) and LO-52 (a Debian remote whose upstream keeps failing waits for the
    parse's retry; one parse of an index of 63,000 packages costs 2.7 to 3.2 s of CPU, so replicas do not share it).
+   Chain 52: LO-98 (the format kit's check 35 holds every document of an endpoint with rules, a virtual's merged documents and a NuGet
+   remote's registration page to the versions it may name; H-295 narrowed to a route added later without a fixture entry; Q-ARCH-1304 to
+   Q-ARCH-1307), LO-62 (the approval page of a command-line login names a start over the other address family, H-2760 closed; deleting
+   from a mirror and a cleanup rule on one say that the next pass fetches it again; a long commit name keeps its time; the rules' When
+   holds its stamp; a run's kept versions are rendered) and LO-56 with LO-11 (a render waits for a running animation before its quiet;
+   the vulnerability measurement seeds the folds; a package that a replay or a reinstate brings back is found by the search again: one
+   write path folds every package row and an architecture rule keeps it the only one, Q-HA-571; A7 closed: no handler was cut in 80
+   integration shard logs of 20 runs on main, and 15 s would cost about 240 s of the area's tests).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
    beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next as
-   chain 52: LO-98 and LO-62; at work: LO-145 (LO-57's rows and the nightly's red legs), LO-56 with LO-11, LO-13 with LO-61, LO-124 with
-   LO-125. Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   chain 53: LO-124 with LO-125, LO-123 and LO-13 with LO-61; at work: LO-145 (the nightly's red legs: the queue of first publishes on
+   a repository's row), LO-15 and, since about 11:00, the agent harness's AG-1 (the measurement of the embedding runtime and model) and
+   AG-2 (its spec and security page). Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -881,6 +890,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 2 · Open work
 
+- **A question for the owner, to ask when he writes** (from LO-123, 2026-12-16): the clients of APT, OCI and Ollama keep their own
+  defaults in every class (the system's APT sources, an image or model named without a registry goes to Docker Hub or the Ollama
+  library), and no guide, the virtual class's included, routes them through Quader. Should the virtual class's guide of these formats
+  say how (APT sources replaced, Docker's `registry-mirrors` for Docker Hub, Ollama names with the host), as LO-123 did for the local
+  guides of Maven, Gradle, Terraform and npm? Nothing is built until he answers.
 - **What LO-89, LO-86, LO-44, LO-43 and LO-88 left** (their builders, 2026-12-15):
   - Not run: the go command against a streamed zip cut before its end (the cut is derived to be a failed download); a NuGet client
     reading the new `licenseUrl` (as H-1682); the copy dialog's new refusal `pypi_page_stale` has no render seed and was not rendered.
@@ -915,8 +929,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **What FC-23, RS-26, FC-11 and RS-4 left** (their builders, 2026-12-14; RS-23 built the rest):
   - Other formats opt in to pass-through only after a review of their routes, one kit run each.
 - **What FC-18, RS-6 and FC-15 left** (their builders, 2026-12-14):
-  - The integration harness runs with `api.handler_timeout` at 5 s since RS-6: a slow management handler on a loaded runner answers
-    `503`; to be watched in the nightly shards. A chart value whose grace period the API role would refuse fails `helm template`
+  - A chart value whose grace period the API role would refuse fails `helm template`
     since RS-27. A start whose grace period is unknown is not checked (accepted: the 25 s default would refuse the defaults).
 - **What RS-28, FC-30, FC-28 and FC-29 left** (their builders, 2026-12-14):
   - H-3654 (another user of the machine can listen on the loopback port) and H-3655 (the login's token is not bound to the host and
@@ -973,8 +986,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     fixed at its cause.
   - Accepted: a PyPI remote shows an upstream's
     yank as of its page's last fill (H-3698); a mirror-mode remote fetches a removed tag again on its next pass.
-  - SW-33: a model's commit name in a version list starts with text and gets no reserve for its time (not measured); the cleanup
-    rules' **When** moves 20 px at midnight with 78 px to spare.
 
 - **What SW-7, SW-17, SW-18, SW-20, SW-21 and SW-25 left** (their builders, 2026-12-15); the follow-ups are SW-31 and SW-32 of
   [sweep-plan.md](plans/sweep-plan.md):
@@ -995,15 +1006,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     H-3678: a fresh replica before a main installation of another release knows its own release's formats until the handshake.
   - H-3226's rest: a model without `latest` the remote never fetched is seen by the pushed tag only (no upstream lists tags,
     H-3114); accepted.
-  - H-2760's rest: an egress pool wider than the prefix and not configured as an equivalent range is warned about its own login; an
-    IPv4 start approved over IPv6 from another machine is not.
   - SW-13: the runner pod of `npm-ha` reached its 28 GiB in the Valkey outage of 12-14 (k6's virtual users suspected; the next
     nightly's `pod-memory.csv` shows it).
 
 - **What SW-1, SW-3, SW-12, SW-14 and SW-22 left** (their builders, 2026-12-14):
   - SW-12: the measurement's V-5b failed once locally (a repository snapshot refilled on a download path, 5 statements); the first
-    nightly shows whether it holds. Issues #58 and #59 are closed with the first green `vuln-perf` run's link. The seed's package rows
-    lack the fold columns (the measurement reads none).
+    nightly shows whether it holds. Issues #58 and #59 are closed with the first green `vuln-perf` run's link.
   - SW-14: the owner's installation pulled moving tags and runs Valkey 9.2.0 and an older build of PostgreSQL 18.7; its manifests
     under `apps/quader` of his Flux repository are pinned to the same digests once `k8s-main-delta` is back (its Valkey, Sentinel
     and PostgreSQL pods hang there terminating, and a rolling update could wait on them; NotReady since 2026-12-12).
@@ -1011,8 +1019,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **What FC-54, RS-41, RS-40 and RS-39 left** (their builders, 2026-12-14):
   - A site link loses its search text on every remote that can protect a term (Q-CUR-279); accepted until someone asks for a
     per-term check.
-  - Kept rows are not capped by `cleanup.max_versions_per_run`; the renders never open the kept fold (`cleanup-run-kept` is a state of
-    the component's unit spec only), and LO-62 adds a render state that does.
+  - Kept rows are not capped by `cleanup.max_versions_per_run`.
   - SW-2 left untested, read in the code: a `/files/` read of a virtual through a Bastion, the signature gate's member list, the
     malware switch of the virtual and a remote member's delivery rules through it.
 
@@ -1034,9 +1041,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   - A Bastion's catalogue builds no Terraform documentation (announced by other members); left until a package asks for it. A
     client that leaves in the instant the transport hands back the answer still ends the fill (Q-BAS-573's option (c) would cost a
     slot per departed client); an abandoned handover records no outcome. All accepted.
-- **What RS-36 and FC-53 left** (their builders, 2026-12-14):
-  - `settle()` and `resizeAndSettle` of `web/e2e/renders/settle.ts` still ask for running animations only after their quiet
-    watch; no walk meets an animation there today (dormant).
 - **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
   (PY-P5, 2026-12-12: an inclusion proof signs no time, so the check takes the time from the promise): once publishers' attestations
   carry such entries, a signed timestamp (RFC 3161) is the time source to accept beside the promise (the builder of PY-P5's
@@ -1057,6 +1061,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   of 6)` failed in its seed: the read of a blob of `qwen3` through the remote `ollama-docs-cache` waited 30 s and was cancelled, and the
   remote's upstream request for that blob started 90 ms after the cancel and took 23 ms (audit actor `background-download`). It is the
   second hang of that read (chain 36's run, below): a flight lock no hold owned, fixed in chain 51 (Q-REPO-618).
+- **Chain 51's run (49756328563, e4b937452, 2026-12-16):** `unit tests` failed `TestR_DEB_022`'s retry case: the test ran the retry
+  for 10 ms and then asked for the file, and on the loaded runner the fill came after the retry's end, found the row and waited for
+  nothing, so the scope was not remembered and the next file queued a parse ("QueueParses ran 2 times"; a 50 ms sleep reproduces it).
+  The retry takes 500 ms since 05d00c2a6, which released chain 51. Chain 52's gate failed `deblocal` once at a machine load of about
+  38 (database and handler timeouts in `TestR_DEB_010_DelayBound` and `TestR_DEB_009`, beside a kind run of the npm set); alone at the
+  same load it passed, and LO-145 works the cause.
 - **Chain 49's run (49737423715, f9a57eef4, 2026-12-16):** Semantic Release succeeded. `e2e (deb)` failed: the journey of the signing
   keys looked for a next key's menu named by its fingerprint, which LO-142 had named by the key's creation date (R-UI-283); the
   journey opens the menu of the row marked Next since chain 50.
