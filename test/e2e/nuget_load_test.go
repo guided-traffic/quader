@@ -5,10 +5,10 @@ package e2e
 // The NuGet part of the load of R-HA-052 and R-HA-059 (Q-NUGET-73, Q-HA-100), which the drain and failover scenarios of
 // nuget_ha_test.go run under next to the npm part (npm_load_test.go):
 //
-//   - dotnet restore loops (R-HA-059: four) of a project of 61 packages through the virtual repository nuget-ha-all,
-//     whose members are nuget-ha-local (three packages of this run) and nuget-ha-remote (the corpus of the counting NuGet
-//     test upstream), with quader's cache warm and an empty global packages folder per iteration
-//     (`dotnet restore --no-cache --force` with a new NUGET_PACKAGES);
+//   - dotnet restore loops (R-HA-059: four, each starting a restore at most every haRestoreEvery, Q-HA-572) of a project of
+//     61 packages through the virtual repository nuget-ha-all, whose members are nuget-ha-local (three packages of this run) and
+//     nuget-ha-remote (the corpus of the counting NuGet test upstream), with quader's cache warm and an empty global packages
+//     folder per iteration (`dotnet restore --no-cache --force` with a new NUGET_PACKAGES);
 //   - a dotnet nuget push of a new version to nuget-ha-local every 10 s;
 //   - the k6 NuGet requests of k6/nuget.js through the edge, the 20 % of R-HA-059's 150 requests/s.
 //
@@ -45,6 +45,12 @@ const (
 	nugetHAAll    = "nuget-ha-all"
 	// haRestoreLoops is R-HA-059's four parallel dotnet restore loops.
 	haRestoreLoops = 4
+	// haRestoreEvery is how often each dotnet restore loop starts a command at most, the loops haRestoreEvery/haRestoreLoops apart
+	// (Q-HA-572, as Q-HA-563 paced npm ci): one restore every 3 s, a fifth of the 1.65 a second the loops ran as fast as the server
+	// let them, so the whole load of a drain leg comes to about the 10 cores a large runner is guaranteed. R-ARCH-024 wants 100
+	// restores in a drain run of at least 7 minutes: 140 at this pace, about 120 when a starved runner costs a sixth of them, as it
+	// cost npm ci in drain-load-b of 2026-12-16 (104 of 123).
+	haRestoreEvery = 12 * time.Second
 	// haMinPackages is R-HA-059's "60 packages": the fixture's restore graph, the three local packages included, has at least
 	// this many.
 	haMinPackages = 60
@@ -232,11 +238,14 @@ func buildNuGetHAFixture(t *testing.T, fx *nugetFixture) *nugetHAFixture {
 // cache, again and again until the file stop appears, on the loop's two tokens in turn. Each command writes
 // `R restore <start ms> <end ms> <exit status> <n>`; the output of a failed one stays. dotnet exits 0 on some failures
 // (docs/developer/e2e.md#the-nuget-clients), so a restore that exits 0 but extracted other than $EXPECT packages counts as
-// failed (exit status 96).
+// failed (exit status 96). With RESTORE_EVERY_MS set, a restore starts at most that often, counted from the start of the previous
+// one (nugetLoadOpts.restoreEvery), and the first after START_AFTER_MS; without it the next starts as soon as the last ended.
 const restoreLoopScript = `#!/bin/sh
 mkdir -p out iter
 first="$QUADER_TOKEN"
 n=0
+begin="$(date +%s%3N)"
+while [ ! -e stop ] && [ $(( $(date +%s%3N) - begin )) -lt "${START_AFTER_MS:-0}" ]; do sleep 0.2; done
 while [ ! -e stop ]; do
   n=$((n + 1))
   if [ $((n % 2)) -eq 0 ]; then QUADER_TOKEN="$QUADER_TOKEN_ALT"; else QUADER_TOKEN="$first"; fi
@@ -254,6 +263,9 @@ while [ ! -e stop ]; do
   rm -rf "$d" obj
   [ "$rc" -eq 0 ] && rm -f "out/$n.log"
   echo "R restore $start $end $rc $n" >>records
+  if [ -n "${RESTORE_EVERY_MS:-}" ]; then
+    while [ ! -e stop ] && [ $(( $(date +%s%3N) - start )) -lt "$RESTORE_EVERY_MS" ]; do sleep 0.2; done
+  fi
 done
 echo finished >finished
 `
@@ -288,11 +300,14 @@ type nugetLoadOpts struct {
 	restoreLoops int  // dotnet restore loops; R-HA-059: four
 	push         bool // a dotnet nuget push of a new version to nuget-ha-local every 10 s
 	k6           bool // the k6 NuGet requests at nugetK6Rate
+	// restoreEvery, when set, starts each loop's restore at most that often instead of as soon as the last one ended, and the
+	// loops restoreEvery/restoreLoops apart, so the loops' rate does not follow the speed of the server (Q-HA-572).
+	restoreEvery time.Duration
 }
 
-// nugetFullLoad is the NuGet part of R-HA-059's load.
+// nugetFullLoad is the NuGet part of R-HA-059's load, its restore loops paced (Q-HA-572).
 func nugetFullLoad() nugetLoadOpts {
-	return nugetLoadOpts{restoreLoops: haRestoreLoops, push: true, k6: true}
+	return nugetLoadOpts{restoreLoops: haRestoreLoops, push: true, k6: true, restoreEvery: haRestoreEvery}
 }
 
 type nugetLoop struct {
@@ -308,6 +323,8 @@ type nugetLoad struct {
 	hashes  map[string]string // version -> the base64 sha512 of the archive the push loop pushes
 	k6      *k6run
 	started time.Time
+	every   time.Duration // nugetLoadOpts.restoreEvery
+	nLoops  int           // nugetLoadOpts.restoreLoops
 }
 
 // nugetClientStdin runs a command in clients pod i with the bytes on its standard input.
@@ -345,7 +362,7 @@ func pushArchives(id string) ([]byte, map[string]string) {
 // startNuGetLoad starts the loops in the client pods (spread over them) and k6, and returns once each has begun.
 func startNuGetLoad(t *testing.T, h *nugetHAFixture, name string, o nugetLoadOpts) *nugetLoad {
 	t.Helper()
-	l := &nugetLoad{name: name, h: h, pubPkg: fmt.Sprintf("E2e.NugetHa%s.%s.Pub", h.fx.run, name)}
+	l := &nugetLoad{name: name, h: h, pubPkg: fmt.Sprintf("E2e.NugetHa%s.%s.Pub", h.fx.run, name), every: o.restoreEvery, nLoops: o.restoreLoops}
 	pods := nugetClientCount(t)
 	loopEnv := func(c *nugetClient, extra ...string) []string {
 		return append([]string{"QUADER_TOKEN=" + c.token}, extra...)
@@ -359,7 +376,12 @@ func startNuGetLoad(t *testing.T, h *nugetHAFixture, name string, o nugetLoadOpt
 		c.write("fixture.csproj", h.csproj)
 		c.write("loop.sh", []byte(restoreLoopScript))
 		l.loops = append(l.loops, &nugetLoop{name: fmt.Sprintf("restore%d", i), c: c})
-		envs = append(envs, loopEnv(c, "QUADER_TOKEN_ALT="+h.tokens[2*i+1], "EXPECT="+strconv.Itoa(h.packages)))
+		env := loopEnv(c, "QUADER_TOKEN_ALT="+h.tokens[2*i+1], "EXPECT="+strconv.Itoa(h.packages))
+		if o.restoreEvery > 0 {
+			env = append(env, "RESTORE_EVERY_MS="+strconv.FormatInt(o.restoreEvery.Milliseconds(), 10),
+				"START_AFTER_MS="+strconv.FormatInt(int64(i)*o.restoreEvery.Milliseconds()/int64(o.restoreLoops), 10))
+		}
+		envs = append(envs, env)
 	}
 	if o.push {
 		c := h.fx.client(t, 0, fmt.Sprintf("ha-%s-push", name))
@@ -390,17 +412,19 @@ func startNuGetLoad(t *testing.T, h *nugetHAFixture, name string, o nugetLoadOpt
 	if o.k6 {
 		l.k6 = startK6Script(t, "nuget-"+name, "nuget.js", time.Hour, k6Opts{rate: nugetK6Rate, prefix: "G ", token: strings.Join(h.k6Tokens(), "\n"), files: map[string][]byte{"nuget-fixture.json": h.k6Input}})
 	}
-	t.Logf("NuGet load %s: %d dotnet restore loops, push %v, k6 %v", name, o.restoreLoops, o.push, o.k6)
+	t.Logf("NuGet load %s: %d dotnet restore loops (a command at most every %s, 0s: as soon as the last ended), push %v, k6 %v", name, o.restoreLoops, o.restoreEvery, o.push, o.k6)
 	return l
 }
 
 type nugetLoadResult struct {
-	Name      string
-	Commands  []npmCommand // the same record as an npm command: Kind is restore or push
-	Published []string     // the versions whose push exited 0
-	PubPkg    string
-	Hashes    map[string]string
-	K6        *npmK6Result
+	Name         string
+	Commands     []npmCommand // the same record as an npm command: Kind is restore or push
+	Published    []string     // the versions whose push exited 0
+	PubPkg       string
+	Hashes       map[string]string
+	K6           *npmK6Result
+	RestoreEvery time.Duration // the restore loops' pace, 0 when they ran as fast as the server let them
+	RestoreLoops int           // the number of restore loops
 }
 
 var (
@@ -411,7 +435,7 @@ var (
 // stop ends k6, lets every loop finish the command it is running, and collects the records.
 func (l *nugetLoad) stop(t *testing.T) nugetLoadResult {
 	t.Helper()
-	res := nugetLoadResult{Name: l.name, PubPkg: l.pubPkg, Hashes: l.hashes}
+	res := nugetLoadResult{Name: l.name, PubPkg: l.pubPkg, Hashes: l.hashes, RestoreEvery: l.every, RestoreLoops: l.nLoops}
 	if l.k6 != nil {
 		k := parseK6Lines(t, l.k6, nugetK6Pattern)
 		res.K6 = &k
@@ -477,29 +501,11 @@ func (r nugetLoadResult) allExitZero(t *testing.T) {
 	}
 }
 
-// loopsSpan requires that every dotnet restore loop ran a command that overlapped [from, to]; as for npm, the push loop's
-// overlap is reported only (a fault of a second may fall between two pushes).
+// loopsSpan requires that the fault [from, to] met the dotnet restore loops, by the rule of the npm ci loops (loopsMet); the push
+// loop's overlap is reported only (a fault of a second may fall between two pushes).
 func (r nugetLoadResult) loopsSpan(t *testing.T, from, to time.Time) {
 	t.Helper()
-	overlap := map[string]int{}
-	loops := map[string]bool{}
-	for _, c := range r.Commands {
-		if c.Kind == "restore" {
-			loops[c.Loop] = true
-		}
-		if c.Start.Before(to) && c.End.After(from) {
-			overlap[c.Loop]++
-		}
-	}
-	if len(loops) == 0 {
-		t.Errorf("the NuGet load %s ran no dotnet restore command", r.Name)
-	}
-	for loop := range loops {
-		if overlap[loop] == 0 {
-			t.Errorf("the %s loop ran no command between %s and %s: the fault did not meet it", loop, from.Format("15:04:05"), to.Format("15:04:05"))
-		}
-	}
-	t.Logf("NuGet commands per loop that overlapped %s to %s: %v", from.Format("15:04:05"), to.Format("15:04:05"), overlap)
+	loopsMet(t, "NuGet load "+r.Name, "dotnet restore", "restore", r.RestoreEvery, r.RestoreLoops, r.Commands, from, to)
 }
 
 // count says how many commands of a kind the load ran.

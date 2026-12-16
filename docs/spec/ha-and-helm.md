@@ -1835,7 +1835,7 @@ it, which is the platform's drain, row 5 above), except where a variant says oth
 | Load | Rate |
 |---|---|
 | `npm ci --cache "$(mktemp -d)"` of a fixture with 400 locked dependencies through the virtual repository `npm-all` (remote and local members, cache warm) | 8 parallel loops, each starting a command at most every 32 s, the loops 4 s apart ([Q-HA-563](#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small)) |
-| `dotnet restore --no-cache --force` of a fixture with 60 packages through `nuget-all` | 4 parallel loops |
+| `dotnet restore --no-cache --force` of a fixture with 60 packages through `nuget-all` | 4 parallel loops, each starting a command at most every 12 s, the loops 3 s apart ([Q-HA-572](#q-ha-572--the-drain-under-load-holds-its-p99-to-twice-the-larger-of-the-warm-ups-and-the-post-drain-windows)) |
 | `npm publish` of a new version to `npm-local`; `dotnet nuget push` of a new version to `nuget-local` | one each every 10 s |
 | k6 `constant-arrival-rate` against the edge: 50 % npm packument GETs, 30 % npm tarball GETs of 128–640 KiB ([Q-HA-563](#q-ha-563--the-npm-load-of-the-ha-legs-is-paced-and-its-k6-tarballs-are-small)), 20 % NuGet registration and flat-container GETs | 150 requests/s |
 | Long-transfer probes: `curl --limit-rate 2M -C - -o big.bin …/files/web/generic-local/1gib.bin` (about 512 s, longer than the `packages` grace period), run again by the client when it ends before the whole file is there (at most six invocations; [Q-HA-241](#q-ha-241--the-long-transfer-probes-hold-one-download-on-the-evicted-pod-and-the-uploads-are-repeated-by-the-client)) | 2 parallel loops |
@@ -14305,11 +14305,11 @@ drain window the replacement replica measured p50 40 to 75 ms where k6 measured 
 |---|---|---|---|
 | (a) The bound is twice the larger of the warm-up's p99 and the post-drain window's, from 2 minutes after the drain until the load ends (about a minute), each window of at least 1,000 requests; variant C keeps its switchover window (chosen) | `drainp99.Judge` of the drain per role, in `drainUnderLoad` | A neighbour that lasts past the drain lifts the baseline with the window, as it did on both red nights; a drain that alone lifts its window fails as before; the rule the drain per role has held since 2026-11-26; no minute more on the leg | A neighbour that runs only during the drain window still fails it; a drain that leaves the release slow for minutes after it raises its own baseline, which the latency table of Q-HA-573 then shows |
 | (b) Raise the factor | 3 × the warm-up | Nothing to build | 4.47 s is 66 times the warm-up; no factor that hides a full host keeps a regression visible on a quiet night |
-| (c) Lower the leg's demand to the runner's 10 cores | Pace the `dotnet restore` loops as Q-HA-563 paced `npm ci` | The leg would fit what the runner guarantees | Derived, not measured; the pod got 6 to 8 cores while the host was full, below its request, so a leg of 10 cores would still be starved |
+| (c) Lower the leg's demand to the runner's 10 cores: each of the four `dotnet restore` loops starts a command at most every 12 s, the loops 3 s apart, as Q-HA-563 paced `npm ci` (chosen besides (a)) | One restore every 3 s instead of 1.65 a second | The leg asks for about what the runner guarantees instead of half again as much; a fifth of the restores' bytes | Derived, not measured; the pod got 6 to 8 cores while the host was full, below its request, so (c) does not keep out a neighbour that fills the host, which (a) is for |
 | (d) Run the drain legs alone on a host, or raise the runner's request | The runner's capacity | No neighbour | Not in this repository (the runner's definition lives in the cluster's own repository); the nightly's legs already share |
 | (e) As it is | — | — | The legs measure the push that ran beside them, not the drain |
 
-**Choice:** (a). **Rationale:** the slow requests began 110 s after the eviction, with the neighbour's jobs and not with the drain's
+**Choice:** (a) and (c). **Rationale:** the slow requests began 110 s after the eviction, with the neighbour's jobs and not with the drain's
 steps, on every replica alike, and lasted past the window into the minute after it at the same height; the drain's own window until then
 was at 125 ms. Under (a) the night's bound is 7.7 s and the window passes; the night of 2026-12-15 passes as well (bound 6.6 s).
 `e2e (drain-load-pooler)` of that night (157 ms against twice the warm-up's 76 ms, its host not full) still fails under (a), its post-drain
@@ -14321,6 +14321,22 @@ kind legs is noted and opens nothing ([Q-ARCH-1062](architecture.md#q-arch-1062-
 conditions of the drain variants). Code: `drainUnderLoad` ([drain_load_test.go](../../test/e2e/drain_load_test.go)),
 [drainp99](../../test/e2e/drainp99/drainp99.go) (`TestR_HA_059_TheDrainIsHeldToTheLargerOfWarmUpAndPostDrain`); the note
 `<kind>-ha-drain[-<variant>].json` carries `p99_post_ms` and `p99_bound_ms`. Not run on a cluster before it landed.
+
+**(c), built the same day.** Measured in the warm-up of `e2e (drain-load-b)`: the leg's pod 15.0 cores on average, of which the NuGet
+client pods 4.4, while the four loops ran 1.65 restores a second (each about 2.4 s, the 61 packages through `nuget-ha-all`, 415 of the
+681 client requests a second the `packages` replicas logged); the npm part alone, `e2e (npm-ha)` of the same night, 9.0 cores. Derived,
+not measured: the restores took 5.5 to 6.5 cores, about 3.5 to 3.9 core-seconds a restore with the server's share; at one restore every
+3 s they take 1.1 to 1.3, and the leg about 10 cores (9.8 to 10.5). The pace is bounded by R-ARCH-024, which wants 100 restores in a
+drain run ([Q-HA-101](#q-ha-101--how-r-arch-024s-drain-criterion-is-counted)): the shortest run, variant A, loads for about 7.5 minutes
+(449 s on 2026-12-16), which at 12 s gives 4 × 37 = about 150 restores, and about 125 if a starved runner costs a sixth of them, as it
+cost `npm ci` in `drain-load-b` (104 of 123); 16 s would leave about 95 on such a night. What R-HA-059 proves stays: every restore
+still exits 0 with dotnet's retries, every loop meets every drain window (a drain window lasts longer than the pace: `drain.sh` returns
+at least the drain delay of 15 s after the first eviction), and k6's 150 requests a second meet every instant of it; the loops starting
+3 s apart and a restore lasting about 2.4 s, one is in flight about four fifths of the time instead of always, the trade Q-HA-563 made
+for `npm ci`. The leg's run time does not change: its windows (2 minutes of warm-up, the drain, 3 minutes after it) set it, and a paced
+loop ends within 0.2 s of its stop. Below 10 cores with room the leg does not go by its loops: the npm load alone, with the cluster under it, takes 9 of them, at
+R-ARCH-024's floor of 100 `npm ci` and R-HA-059's 150 k6 requests a second. Code: `haRestoreEvery`, `restoreLoopScript` and `loopsMet`
+([nuget_load_test.go](../../test/e2e/nuget_load_test.go), [npm_load_test.go](../../test/e2e/npm_load_test.go)).
 
 ### Q-HA-573 · The drain under load keeps the latency per second of k6 and of each replica
 

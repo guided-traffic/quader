@@ -564,39 +564,45 @@ func (r npmLoadResult) count(kind string) int {
 	return n
 }
 
-// loopsSpan requires that the fault [from, to] met the npm ci loops, not a gap between their commands. A loop that runs as fast
-// as the server lets it is always in a command, so every loop must have met the fault. A paced loop (Q-HA-563) waits less than
-// its pace between two commands, so a fault at least that long met every loop, and a shorter one at least one command of the
-// loops, which start a pace's eighth apart: a fault shorter than that stagger is held from its start over one stagger, since a
-// command shorter than the stagger may leave a gap between two loops. The publish loop runs one short command every 10 s, which a fault of a second
-// (a Sentinel failover) may fall between; its overlap is reported.
+// loopsSpan requires that the fault [from, to] met the npm ci loops (loopsMet); the publish loop's overlap is reported only.
 func (r npmLoadResult) loopsSpan(t *testing.T, from, to time.Time) {
+	t.Helper()
+	loopsMet(t, "npm load "+r.Name, "npm ci", "ci", r.CIEvery, r.CILoops, r.Commands, from, to)
+}
+
+// loopsMet requires that the fault [from, to] met a load's client loops, the commands of kind, not a gap between their commands. A
+// loop that runs as fast as the server lets it is always in a command, so every loop must have met the fault. A paced loop
+// (Q-HA-563, Q-HA-572) waits less than its pace between two commands, so a fault at least that long met every loop, and a
+// shorter one at least one command of the loops, which start a pace's n-th apart: a fault shorter than that stagger is held from its
+// start over one stagger, since a command shorter than the stagger may leave a gap between two loops. The publish and push loops run
+// one short command every 10 s, which a fault of a second (a Sentinel failover) may fall between; their overlap is reported.
+func loopsMet(t *testing.T, load, command, kind string, every time.Duration, loopCount int, commands []npmCommand, from, to time.Time) {
 	t.Helper()
 	overlap := map[string]int{}
 	loops := map[string]bool{}
 	met := 0
 	metTo := to
-	if r.CIEvery > 0 && r.CILoops > 0 && to.Sub(from) < r.CIEvery/time.Duration(r.CILoops) {
-		metTo = from.Add(r.CIEvery / time.Duration(r.CILoops))
+	if every > 0 && loopCount > 0 && to.Sub(from) < every/time.Duration(loopCount) {
+		metTo = from.Add(every / time.Duration(loopCount))
 	}
-	for _, c := range r.Commands {
-		if c.Kind == "ci" {
+	for _, c := range commands {
+		if c.Kind == kind {
 			loops[c.Loop] = true
 		}
 		if c.Start.Before(to) && c.End.After(from) {
 			overlap[c.Loop]++
 		}
-		if c.Kind == "ci" && c.Start.Before(metTo) && c.End.After(from) {
+		if c.Kind == kind && c.Start.Before(metTo) && c.End.After(from) {
 			met++
 		}
 	}
 	if len(loops) == 0 {
-		t.Errorf("the npm load %s ran no npm ci command", r.Name)
+		t.Errorf("the %s ran no %s command", load, command)
 	}
-	if r.CIEvery > 0 && to.Sub(from) < r.CIEvery {
+	if every > 0 && to.Sub(from) < every {
 		if met == 0 {
-			t.Errorf("no npm ci command ran between %s and %s (the fault took %s, less than the loops' pace of %s): the fault did not meet the loops",
-				from.Format("15:04:05"), metTo.Format("15:04:05"), to.Sub(from).Round(time.Second), r.CIEvery)
+			t.Errorf("no %s command ran between %s and %s (the fault took %s, less than the loops' pace of %s): the fault did not meet the loops",
+				command, from.Format("15:04:05"), metTo.Format("15:04:05"), to.Sub(from).Round(time.Second), every)
 		}
 	} else {
 		for loop := range loops {
@@ -605,7 +611,7 @@ func (r npmLoadResult) loopsSpan(t *testing.T, from, to time.Time) {
 			}
 		}
 	}
-	t.Logf("commands per loop that overlapped %s to %s: %v", from.Format("15:04:05"), to.Format("15:04:05"), overlap)
+	t.Logf("%s: commands per loop that overlapped %s to %s: %v", load, from.Format("15:04:05"), to.Format("15:04:05"), overlap)
 }
 
 // installPublished is R-HA-059's "every acknowledged publish installs afterwards": one npm install through npm-all of
