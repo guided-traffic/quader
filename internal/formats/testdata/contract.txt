@@ -486,8 +486,10 @@ formats.PageRefresh: field Data any
 formats.PageRefresh: field Package string
 formats.PageRefresh: field Page PageRef
 formats.PageRefresh: field RepoID int64
+formats.PageRefresh: field Stored func(context.Context, string, string) (bool, error)
 formats.PageRefresh: field Up discover.Upstream
 formats.PageRefresh: field Version string
+formats.PageRefresh: method StoredUpstream() discover.Upstream
 formats.Params: method Get(string) string
 formats.Params: type map[string]string
 formats.Path: alias repository.Cleaned

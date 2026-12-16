@@ -30,11 +30,12 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// pageUpstream is the remote's background upstream of a refresh: it notes every document read through it and answers each as the
-// upstream does not have it, so a format reads nothing beyond its page. hold, when set, keeps every read until it is closed.
+// pageUpstream is the remote's background upstream of a refresh: it notes every document read through it and answers each with its
+// body in docs, else as the upstream does not have it. hold, when set, keeps every read until it is closed.
 type pageUpstream struct {
 	mu   sync.Mutex
 	read []string
+	docs map[string][]byte // path#variant -> body
 	hold chan struct{}
 }
 
@@ -54,6 +55,7 @@ func (u *pageUpstream) Document(ctx context.Context, path, variant string) ([]by
 	u.mu.Lock()
 	u.read = append(u.read, path+"#"+variant)
 	hold := u.hold
+	doc, found := u.docs[path+"#"+variant]
 	u.mu.Unlock()
 	if hold != nil {
 		select {
@@ -62,7 +64,7 @@ func (u *pageUpstream) Document(ctx context.Context, path, variant string) ([]by
 			return nil, false, ctx.Err()
 		}
 	}
-	return nil, false, nil
+	return doc, found, nil
 }
 
 func (u *pageUpstream) reads() []string {
@@ -72,7 +74,7 @@ func (u *pageUpstream) reads() []string {
 }
 
 // refreshFixture is a replica's refreshes over a page store the test sets: a page is stored and current, stored and past its period, or
-// not stored.
+// not stored. The discovery document of a format that has one is stored and current.
 type refreshFixture struct {
 	v       *viewRefresh
 	up      *pageUpstream
@@ -85,7 +87,8 @@ type refreshFixture struct {
 func newRefreshFixture(rf formats.ViewRefresher, data any) *refreshFixture {
 	fx := &refreshFixture{up: &pageUpstream{}, stale: map[string]bool{}, now: time.Unix(1_800_000_000, 0)}
 	fx.v = &viewRefresh{
-		caps: func(formats.ID) formats.ViewRefresher { return rf },
+		caps:      func(formats.ID) formats.ViewRefresher { return rf },
+		discovery: func(formats.ID) (string, string, bool) { return discoveryOf(rf) },
 		state: func(_ context.Context, _ proxy.Remote, path, variant string) (bool, bool, error) {
 			fx.mu.Lock()
 			defer fx.mu.Unlock()
@@ -103,7 +106,20 @@ func newRefreshFixture(rf formats.ViewRefresher, data any) *refreshFixture {
 		},
 		runs: map[pageKey]time.Time{},
 	}
+	if path, variant, ok := discoveryOf(rf); ok {
+		fx.stale[path+"#"+variant] = false
+	}
 	return fx
+}
+
+// discoveryOf names the discovery document of a format's remote adapter, as formats.RemoteCapabilities reads it off.
+func discoveryOf(rf formats.ViewRefresher) (path, variant string, ok bool) {
+	d, is := rf.(formats.Discoverer)
+	if !is {
+		return "", "", false
+	}
+	p, variant, ok := d.DiscoveryDocument()
+	return p.Path, variant, ok
 }
 
 func (fx *refreshFixture) set(stale bool, pages ...string) {
@@ -199,6 +215,12 @@ func refreshFormats() []refreshFormat {
 			rf: terraform.Format{}.Remote().(formats.ViewRefresher), pkg: "acme/vpc/aws", version: "1.0.0",
 			pages: []string{"modules/acme/vpc/aws/versions#"}, versionPages: []string{"modules/acme/vpc/aws/1.0.0/location#"},
 		},
+		{
+			// Three lower-case segments as a module's, but its first is a hostname: what the package is reads off that, not module-first.
+			name: "Terraform: a provider's version list, by the hostname of its address", format: "terraform",
+			rf: terraform.Format{}.Remote().(formats.ViewRefresher), pkg: "registry.terraform.io/hashicorp/aws", version: "5.0.0",
+			pages: []string{"mirror/registry.terraform.io/hashicorp/aws/versions#"},
+		},
 	}
 }
 
@@ -267,6 +289,92 @@ func TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever(t *test
 				t.Errorf("a page the remote does not store was read through the upstream: %v", r)
 			}
 		})
+	}
+}
+
+// R-REPO-027, Q-REPO-626, Q-NUGET-215: a screen's renewal of NuGet's registration index reads the registration pages the index does not
+// inline that hold a version the remote holds only where the remote stores them; one that cleanup removed is skipped, not fetched, so a
+// screen's read fills nothing the remote does not store.
+func TestR_REPO_027_ANuGetRenewalReadsOnlyTheRegistrationPagesTheRemoteStores(t *testing.T) {
+	i := slices.IndexFunc(refreshFormats(), func(c refreshFormat) bool { return c.format == "nuget" })
+	c := refreshFormats()[i]
+	index := nuget.RegistrationIndexPath("acme.widgets") + "#doc"
+	page := nuget.RegistrationPagePath("acme.widgets", "1.0.0", "1.0.0") + "#doc"
+	repo := refreshRepo(t, repository.Remote, c.format)
+	for _, tc := range []struct {
+		name   string
+		stored bool
+		want   []string
+	}{
+		{name: "a page cleanup removed is not fetched", want: []string{index}},
+		{name: "a page the remote stores is renewed", stored: true, want: []string{index, page}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newRefreshFixture(c.rf, c.data())
+			fx.set(true, index)
+			if tc.stored {
+				fx.set(true, page)
+			}
+			// The index does not inline the page that holds 1.0.0, the version the remote holds.
+			fx.up.docs = map[string][]byte{index: []byte(`{"items":[{"@id":"https://feed.test/reg/acme.widgets/page/1.0.0/1.0.0.json","lower":"1.0.0","upper":"1.0.0"}]}`)}
+			if !fx.v.refresh(t.Context(), repo, c.pkg, "") {
+				t.Fatal("a stale registration index started no refresh")
+			}
+			fx.v.wg.Wait()
+			got := fx.up.reads()
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("the refresh read %v through the upstream, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// R-REPO-027, Q-REPO-626: a format whose upstream addressing follows a discovery document resolves it before every other fill; a remote
+// that does not store it renews nothing on a screen's read, so the read never fills it.
+func TestR_REPO_027_ARemoteThatDoesNotStoreItsDiscoveryDocumentRenewsNothing(t *testing.T) {
+	n := 0
+	for _, c := range refreshFormats() {
+		path, variant, ok := discoveryOf(c.rf)
+		if !ok {
+			continue
+		}
+		n++
+		t.Run(c.name, func(t *testing.T) {
+			var data any
+			if c.data != nil {
+				data = c.data()
+			}
+			fx := newRefreshFixture(c.rf, data)
+			fx.set(true, slices.Concat(c.pages, c.versionPages)...)
+			delete(fx.stale, path+"#"+variant)
+			if fx.v.refresh(t.Context(), refreshRepo(t, repository.Remote, c.format), c.pkg, c.version) {
+				t.Error("a remote without its discovery document started a refresh")
+			}
+			fx.v.wg.Wait()
+			if r := fx.up.reads(); len(r) != 0 {
+				t.Errorf("the upstream was read: %v", r)
+			}
+		})
+	}
+	if n != 4 {
+		t.Errorf("%d rows of formats with a discovery document, want 4 (Ansible, NuGet, Terraform's module and provider)", n)
+	}
+}
+
+// R-REPO-027, Q-REPO-627: a name that is no package a remote of the format holds names no page: the Hugging Face remote serves models
+// only (formats/huggingface.md R-HF-008), and a Terraform provider without a hostname is a local repository's.
+func TestR_REPO_027_ANameNoRemoteHoldsNamesNoPage(t *testing.T) {
+	for _, c := range []struct {
+		name, pkg string
+		rf        formats.ViewRefresher
+	}{
+		{name: "a Hugging Face dataset", pkg: "datasets/squad", rf: huggingface.New().Remote().(formats.ViewRefresher)},
+		{name: "a Hugging Face Space", pkg: "spaces/acme", rf: huggingface.New().Remote().(formats.ViewRefresher)},
+		{name: "a Terraform provider of a local repository", pkg: "hashicorp/aws", rf: terraform.Format{}.Remote().(formats.ViewRefresher)},
+	} {
+		if got := c.rf.ViewPages(c.pkg, ""); len(got) != 0 {
+			t.Errorf("%s (%s) names %v, want none", c.name, c.pkg, pageKeys(got))
+		}
 	}
 }
 

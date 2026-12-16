@@ -2,7 +2,9 @@ package formats
 
 import (
 	"context"
+	"net/url"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -18,7 +20,8 @@ type ViewRefresher interface {
 	// adds the documents of that version (a tag's manifest, a version's own document). None for a name the format has no document of.
 	ViewPages(pkg, version string) []PageRef
 	// RefreshPage reads one of them through the upstream as the fill of a client's read would store it: most formats read the page
-	// alone (up.Document); a format whose state is split over documents the page names reads those too (NuGet's registration pages).
+	// alone ([RefreshDocument]); a format whose state is split over documents the page names reads those too, through
+	// [PageRefresh.StoredUpstream] and so only those the remote stores (NuGet's registration pages).
 	RefreshPage(ctx context.Context, r PageRefresh) error
 }
 
@@ -39,11 +42,47 @@ type PageRefresh struct {
 	// Package and Version are what ViewPages was asked for, and Page the page it named.
 	Package, Version string
 	Page             PageRef
+	// Stored reports whether the remote stores a metadata document, whatever its period. A screen's read renews what the remote
+	// stores and never fills what it does not (Q-REPO-626): a refresh reads every document through [PageRefresh.StoredUpstream].
+	Stored func(ctx context.Context, path, variant string) (bool, error)
 }
 
 // RefreshDocument is RefreshPage of a format whose page holds the whole state: the page is read through the upstream, which fills it
-// and runs the format's fill hooks; an upstream that no longer has it is no error.
+// and runs the format's fill hooks; an upstream that no longer has it, or a page the remote no longer stores, is no error.
 func RefreshDocument(ctx context.Context, r PageRefresh) error {
-	_, _, err := r.Up.Document(ctx, r.Page.Path.Path, r.Page.Variant)
+	_, _, err := r.StoredUpstream().Document(ctx, r.Page.Path.Path, r.Page.Variant)
 	return err
 }
+
+// StoredUpstream is Up restricted to what the remote stores: Document reads a document the remote stores as Up does and answers found
+// false for one it does not, with no request upstream; Get and Artifact are refused. A refresh with no Stored reads nothing.
+func (r PageRefresh) StoredUpstream() discover.Upstream {
+	return storedUpstream{Upstream: r.Up, stored: r.Stored}
+}
+
+// storedUpstream is [PageRefresh.StoredUpstream].
+type storedUpstream struct {
+	discover.Upstream
+	stored func(ctx context.Context, path, variant string) (bool, error)
+}
+
+func (s storedUpstream) Document(ctx context.Context, path, variant string) ([]byte, bool, error) {
+	if s.stored == nil {
+		return nil, false, nil
+	}
+	ok, err := s.stored(ctx, path, variant)
+	if err != nil || !ok {
+		return nil, false, err
+	}
+	return s.Upstream.Document(ctx, path, variant)
+}
+
+func (storedUpstream) Get(context.Context, *url.URL, string, int64) (*discover.Response, error) {
+	return nil, errNotStored
+}
+
+func (storedUpstream) Artifact(context.Context, string, int64) ([]byte, bool, error) {
+	return nil, false, errNotStored
+}
+
+var errNotStored = errs.E(errs.Internal, errs.CodeInternal, "A screen's refresh reads only the documents the remote stores.")

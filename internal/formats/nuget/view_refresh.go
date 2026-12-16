@@ -23,8 +23,9 @@ func (remoteAdapter) ViewPages(id, _ string) []formats.PageRef {
 }
 
 // RefreshPage implements [formats.ViewRefresher]: the version list alone; the registration as the job nuget-remote-describe reads it
-// (DescribeCached): the index, and of the pages it does not inline those whose bounds hold a version the remote holds, each a fill that
-// writes the deprecations it states.
+// (DescribeCached), but through the upstream of what the remote stores (formats.PageRefresh.StoredUpstream): the index, and of the pages
+// it does not inline those whose bounds hold a version the remote holds and that the remote stores, each a fill that writes the
+// deprecations it states. A page cleanup removed is skipped, not fetched (Q-NUGET-215): a screen's read fills nothing new.
 func (remoteAdapter) RefreshPage(ctx context.Context, r formats.PageRefresh) error {
 	lower, ok := lowerID(r.Package)
 	if !ok || r.Page.Path.Path != RegistrationIndexPath(lower) {
@@ -34,5 +35,5 @@ func (remoteAdapter) RefreshPage(ctx context.Context, r formats.PageRefresh) err
 	if err != nil {
 		return err
 	}
-	return DescribeCached(ctx, r.Up, st, r.RepoID, lower)
+	return DescribeCached(ctx, r.StoredUpstream(), st, r.RepoID, lower)
 }

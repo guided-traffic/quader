@@ -30,7 +30,7 @@ import (
 // caller's question (the populate check of the API, edge.Access.MayPopulateOnView).
 
 const (
-	// refreshTimeout bounds one refresh: a page and, for NuGet, the registration pages that hold versions the remote holds.
+	// refreshTimeout bounds one refresh: a page and, for NuGet, the registration pages it stores that hold versions the remote holds.
 	refreshTimeout = 60 * time.Second
 	// refreshPause is how long a page is not renewed again after its refresh ended: a screen read every 3 s while it refreshes, or a
 	// remote whose period is 0, costs a request per page and pause, not one per read.
@@ -49,8 +49,10 @@ type pageKey struct {
 
 // viewRefresh holds a replica's refreshes. Its functions are the engine's and the host's, a test's fakes.
 type viewRefresh struct {
-	// caps is the format's ViewRefresher, nil for a format without one.
-	caps func(formats.ID) formats.ViewRefresher
+	// caps is the format's ViewRefresher, nil for a format without one; discovery the document its upstream addressing follows
+	// (formats.Discoverer), ok false for a format without one.
+	caps      func(formats.ID) formats.ViewRefresher
+	discovery func(formats.ID) (path, variant string, ok bool)
 	// state reads whether the page is stored and current (proxy.Engine.PageState); offline the remote's offline mode or the global switch.
 	state   func(ctx context.Context, rem proxy.Remote, path, variant string) (stored, current bool, err error)
 	offline func(proxy.Remote) bool
@@ -82,7 +84,15 @@ func newViewRefresh(m *MirrorHost) *viewRefresh {
 		return nil
 	}
 	return &viewRefresh{
-		caps:    func(id formats.ID) formats.ViewRefresher { return formats.RemoteCapabilities(id).Refresh },
+		caps: func(id formats.ID) formats.ViewRefresher { return formats.RemoteCapabilities(id).Refresh },
+		discovery: func(id formats.ID) (string, string, bool) {
+			d := formats.RemoteCapabilities(id).Discovery
+			if d == nil {
+				return "", "", false
+			}
+			p, variant, ok := d.DiscoveryDocument()
+			return p.Path, variant, ok
+		},
 		state:   st.PageState,
 		offline: st.Offline,
 		upstream: func(ctx context.Context, repoID int64) (discover.Upstream, error) {
@@ -130,6 +140,13 @@ func (v *viewRefresh) refresh(ctx context.Context, repo repository.Repository, p
 	if err != nil || v.offline(rem) {
 		return false
 	}
+	stored := func(ctx context.Context, path, variant string) (bool, error) {
+		ok, _, err := v.state(ctx, rem, path, variant)
+		return ok, err
+	}
+	// A format whose upstream addressing follows a discovery document resolves it before every other fill: a remote that does not
+	// store it renews nothing, so a screen's read never fills it (Q-REPO-626).
+	discovered := v.discovered(ctx, format, stored)
 	running := false
 	for _, pg := range pages {
 		k := pageKey{repo: repo.NumericID(), path: pg.Path.Path, variant: pg.Variant}
@@ -137,20 +154,33 @@ func (v *viewRefresh) refresh(ctx context.Context, repo repository.Repository, p
 			running = running || run
 			continue
 		}
-		stored, current, err := v.state(ctx, rem, k.path, k.variant)
+		kept, current, err := v.state(ctx, rem, k.path, k.variant)
 		if err != nil {
 			v.log.Warn("the state of a remote's page cannot be read; the screen shows it as stored", "repo", repo.Name.String(), "path", k.path, "error", err)
 			continue
 		}
-		if !stored || current {
+		if !kept || current || !discovered() {
 			continue
 		}
-		run := formats.PageRefresh{Data: v.data(format), RepoID: k.repo, Package: pkg, Version: version, Page: pg}
+		run := formats.PageRefresh{Data: v.data(format), RepoID: k.repo, Package: pkg, Version: version, Page: pg, Stored: stored}
 		if v.start(ctx, k, repo.Name.String(), rf, run) {
 			running = true
 		}
 	}
 	return running
+}
+
+// discovered answers whether the remote stores the discovery document of the format (true for a format without one); it reads the
+// state once, when first asked, and a state that cannot be read is no.
+func (v *viewRefresh) discovered(ctx context.Context, format formats.ID, stored func(ctx context.Context, path, variant string) (bool, error)) func() bool {
+	path, variant, ok := v.discovery(format)
+	if !ok {
+		return func() bool { return true }
+	}
+	return sync.OnceValue(func() bool {
+		ok, err := stored(ctx, path, variant)
+		return err == nil && ok
+	})
 }
 
 // held reports whether the page is held: its refresh runs (running), or it ended within refreshPause.
