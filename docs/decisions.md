@@ -14277,10 +14277,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-55 questions on [spec/agent.md](spec/agent.md).
+56 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 55 questions</summary>
+<summary>Q-AGENT: 56 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14339,6 +14339,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-60](spec/agent.md#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default) | The panel names the service the questions go to: a name of the setting, the endpoint's host by default | Decided by the development agent on 2026-12-16 | (a), the field behind **Advanced** of the setting (R-UI-067: the default works). | — |
 | [Q-AGENT-61](spec/agent.md#q-agent-61--a-visitors-conversation-is-kept-in-the-pages-memory-only) | A visitor's conversation is kept in the page's memory only | Decided by the development agent on 2026-12-16 | (a) In memory for the page's life; a reload or a closed tab ends it, and the panel says so | — |
 | [Q-AGENT-63](spec/agent.md#q-agent-63--a-bucket-is-dropped-at-the-first-sweep-after-it-refilled) | A bucket is dropped at the first sweep after it refilled | Decided by the development agent on 2026-12-16 | (a) The buckets that have refilled | — |
+| [Q-AGENT-65](spec/agent.md#q-agent-65--where-the-panel-takes-the-whole-width-it-closes-after-an-answer-that-filled-a-form) | Where the panel takes the whole width, it closes after an answer that filled a form | Decided by the development agent on 2026-12-16 | (a) The panel closes once the answer of a question that filled a form has come; the conversation stays, the top bar's button opens it again | — |
 
 </details>
 
