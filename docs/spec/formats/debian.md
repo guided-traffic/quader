@@ -1601,6 +1601,10 @@ sudo apt-get update && sudo apt-get install hello
   lists the versions the archive dropped. The sign stands outside the labels, so its tap chooses no class; the manual's section
   [Remote or virtual](../../manual/formats/apt-packages.md#remote-or-virtual-who-signs-what-is-listed) has the whole table. No other
   format has the signs: no other client refuses an index that no key it trusts signed, so the class decides no trust.
+- **Virtual: the distribution's own sources** ([Q-UI-2199](../api-and-ui.md#q-ui-2199--a-virtual-guide-says-how-the-clients-own-defaults-come-through-it)). The guide's configure section says how
+  `debian.sources`, `ubuntu.sources` or `sources.list` read through the repository: a remote member with upstream keys for every archive
+  the file names, its suites and components in `deb.suites` and `deb.components`, and in every entry `URIs` the repository's address and
+  `Signed-By` the snippet's key file, since the virtual repository signs its own index (R-DEB-025); `Suites` and `Components` stay.
 - No snippet uses `trusted=yes`, `allow-insecure`, `apt-key` or credentials in a URL (they would end up in world-readable files and
   in logs).
 - **Guide** sections ([api-and-ui.md](../api-and-ui.md) R-UI-049, R-API-053) for every class and topic the kit's check 8 requires, with

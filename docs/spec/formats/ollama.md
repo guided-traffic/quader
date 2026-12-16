@@ -749,6 +749,9 @@ ollama push ollama.quader.example.com/team/llama3.2:3b
 - **No token.** Ollama sends none, so the screen offers none: its credential row says that Ollama signs with the server's key and links
   **User settings › Ollama keys**; its address is the bound host, as a Terraform repository's is.
 - A remote's screen also shows the remote's public key (R-OLL-011) in its details.
+- **A virtual repository and the library** ([Q-UI-2199](../api-and-ui.md#q-ui-2199--a-virtual-guide-says-how-the-clients-own-defaults-come-through-it)): its guide says that a model named without a host
+  comes from the Ollama library, past Quader, and through the repository is `<bound host>/library/<model>:<tag>` from a remote of the
+  library.
 
 Acceptance criteria:
 

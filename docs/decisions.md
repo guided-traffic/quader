@@ -19287,10 +19287,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1089 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1090 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1089 questions</summary>
+<summary>Q-UI: 1090 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20383,6 +20383,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2192](spec/api-and-ui.md#q-ui-2192--an-overlay-hung-from-a-control-keeps-16-px-from-each-edge-of-the-window-whatever-the-cdks-push-does) | An overlay hung from a control keeps 16 px from each edge of the window, whatever the CDK's push does | Decided by the development agent on 2026-12-16 (package LO-15) | (a) One function corrects the two private methods on the strategy it is given: the fit and the push measure against the narrowed window where it stands; every overlay of Quader with a margin uses it | — |
 | [Q-UI-2193](spec/api-and-ui.md#q-ui-2193--a-stacked-list-without-a-sort-button-shows-no-head-row) | A stacked list without a sort button shows no head row | Decided by the development agent on 2026-12-16 (package LO-15) | (a) A head without a sort button has no padding and no rule; the headers stay for assistive technology | — |
 | [Q-UI-2194](spec/api-and-ui.md#q-ui-2194--a-local-guide-names-the-projects-virtual-repository-for-everything-else) | A local guide names the project's virtual repository for everything else | Decided by the owner on 2026-12-15 ("(a') Lassen + Hinweis") as to keeping the defaults and saying so | (a) The guide data names one virtual repository of the project and format the reader may read, one whose members hold the local repository first, then by key; without one, the sentence names the virtual class and its guide | [ADR-682](#adr-682--the-guide-data-names-the-virtual-repository-a-local-repositorys-guide-points-to-for-everything-else) |
+| [Q-UI-2199](spec/api-and-ui.md#q-ui-2199--a-virtual-guide-says-how-the-clients-own-defaults-come-through-it) | A virtual guide says how the client's own defaults come through it | Decided by the owner on 2026-12-16 ("(b) Hinweis im Guide der virtuellen Klasse") | (b) A hint in the virtual class's guide | — |
 
 </details>
 

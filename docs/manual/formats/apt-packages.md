@@ -70,21 +70,22 @@ APT checks the signature of every index, so the class decides whom the client tr
 | A version the upstream dropped | downloadable by its pool path while cached, not listed | listed while a remote member holds its file |
 | A version the delivery rules refuse | listed; its download fails with `403` and no reason | not listed |
 
-A reader who may not fill the remote (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what the remote has cached, signed with the same key. A local repository signs with its own key. Point clients at the remote to mirror an archive without a key exchange; at a virtual repository when builds must keep installing what the upstream removed, or when the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Any suite of the archive works through a remote, also a flat one (`./`). Reading a virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Through a Bastion the snippets name its address; it passes the signed files unchanged.
+A reader who may not fill a remote member (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what it has cached, signed with the same key. Reading a virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Point clients at a remote to mirror an archive without a key exchange; at a virtual repository when builds must keep what the upstream removed or the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Through a Bastion the snippets name its address; it passes the signed files unchanged.
+
+A virtual repository's guide says how the system's own sources (`debian.sources`, `ubuntu.sources`) read through it. The repository needs a remote member per archive they name, such as the presets **Debian** and **Debian security updates**; in the file, `URIs` becomes its address and `Signed-By` its key.
 
 ## Search the upstream
 
 The tab **Upstream** of a remote searches the indexes the remote holds, as `apt search` does: every word must occur in the name,
 `Provides` or the short or long description; **Names only** searches name and `Provides`. A suite is searchable once a client ran
-`apt update` through the remote, or after **Read the index** at a suite, component or architecture. For a suite the tab does not list
-yet, **Read the index** stands beside the **Suite** field. The read verifies the release with the **Upstream keys** and fetches the
+`apt update` through the remote, or after **Read the index** at a suite, component or architecture, also one the tab does not list yet.
+The read verifies the release with the **Upstream keys** and fetches the
 level's `Packages` and `Translation-en`. It is a row on the tab **Downloads**, charged to you
-([Downloads into a remote's cache](../administer/remote-downloads.md)); trixie's `main` and `amd64` (about 21 MB) took 17 seconds.
-A level not read yet says so, with its own **Read the index**.
+([Downloads into a remote's cache](../administer/remote-downloads.md)).
 
 ## Keys and clocks
 
-Every `Release` is dated a minute behind the database's clock. A client whose clock trails by about a minute or more fails with `not valid yet` or a failed signature check: keep clients on synchronized time.
+Every `Release` is dated a minute behind the database's clock, so a client whose clock trails by a minute or more fails with `not valid yet` or a failed signature check: keep clients' time synchronized.
 
 APT cannot learn a new key from a repository, so a rotation has an overlap:
 
@@ -124,7 +125,7 @@ A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu*
 gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.gpg --export --armor > archive.asc   # example: the archive's keyring
 ```
 
-Stored keys are named by user ID and created date; a new block replaces them, **Remove the keys** removes them.
+A new block replaces the stored keys; **Remove the keys** removes them.
 
 ![Settings of a Debian remote: Upstream keys, each key named by its user ID and created date, Remove the keys and the fold Replace the keys](../shots/deb-remote-keys.light.png)
 

@@ -1266,6 +1266,10 @@ Priority: **P1** · Covers: PKG-DOCKER-011, PKG-DOCKER-013, PKG-DOCKER-015, PKG-
   without `overwrite`). Helm's sections speak of charts and Helm's commands alone: the login to the host and Helm's own credential
   file, the CA by `--ca-file`, pull and install by `oci://` with `--version`, and the push whose reference names no chart
   ("Pull a chart", "Push a chart"); the models' are R-OCI-050.
+- A virtual repository's guide says, for Docker and Podman, that an image named without a registry passes Quader by, and how it is named
+  through the repository (its prefix, then the name at its registry: `…/library/nginx:1.27`); Docker's adds that `registry-mirrors`
+  covers Docker Hub and pulls alone, at a host an administrator binds to the repository (R-OCI-029,
+  [Q-UI-2199](../api-and-ui.md#q-ui-2199--a-virtual-guide-says-how-the-clients-own-defaults-come-through-it)).
 
 Acceptance criteria:
 

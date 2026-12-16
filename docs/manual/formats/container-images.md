@@ -48,7 +48,7 @@ podman manifest push --all myapp quader.example.com/web/docker-local/myapp:1.0
 docker pull quader.example.com/web/docker/myapp@sha256:<hex>          # by digest
 ```
 
-Quader stores a manifest as sent: Docker schema 2 manifests and lists, OCI manifests and indexes, each at most 4 MiB; schema 1 is refused. Podman without `--all` sends only the index, refused with `MANIFEST_BLOB_UNKNOWN`. A moved tag leaves its old image pullable by digest, so a deployment pinned to a digest keeps starting. One tag per push request.
+Quader stores a manifest as sent: Docker schema 2 manifests and lists, OCI manifests and indexes, each at most 4 MiB; schema 1 is refused. Podman without `--all` sends only the index, refused with `MANIFEST_BLOB_UNKNOWN`. One tag per push request.
 
 Signing tools push their signatures, attestations and SBOMs as referrers or cosign's `.sig`, `.att` and `.sbom` tags; they belong to the image and leave with it. Sign by digest with a token that may deploy ([Signatures](../security/signatures.md)).
 
@@ -81,13 +81,13 @@ The Docker CLI cannot delete; `skopeo delete`, `crane delete` or `curl -X DELETE
 | `DELETE …/manifests/sha256:<hex>` | the manifest, its tags, referrers and signature tags, and an index's platform manifests nothing else names |
 | `DELETE …/blobs/sha256:<hex>` | a layer no manifest references |
 
-A manifest an index lists, or a layer still referenced, answers `409 DENIED`. A layer nothing references is swept after [`oci.unreferenced_blob_grace`](../reference/configuration.md#oci). An image that lost its last tag stays pullable by digest for 90 days after it lost the tag or after its last pull by digest, whichever is later, and is then removed with what only it uses. The 90 days are an administrator's setting (or [`oci.untagged_manifest_retention`](../reference/configuration.md#oci) in the values), and a repository can set its own in its settings, **Keep untagged images (days)**. Before the first sweep on an installation with many old untagged images, run the task `oci-sweep` with `{"dryRun": true}` and read its result.
+A manifest an index lists, or a layer still referenced, answers `409 DENIED`. A layer nothing references is swept after [`oci.unreferenced_blob_grace`](../reference/configuration.md#oci). An image that lost its last tag stays pullable by digest for 90 days after it lost the tag or after its last pull by digest, whichever is later, and is then removed with what only it uses. The 90 days are an administrator's setting ([`oci.untagged_manifest_retention`](../reference/configuration.md#oci)), which a repository overrides with **Keep untagged images (days)**. Before the first sweep of many old untagged images, read the result of the task `oci-sweep` with `{"dryRun": true}`.
 
 ## Settings
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-The key appears in every image reference, so choose one that reads well there (`docker-local`, `docker-hub`). Registry clients sign in with HTTP Basic, so [`auth.clients.basic.enabled`](../reference/configuration.md#auth) stays on. A local or virtual OCI repository has no settings of its format. A remote offers **Docker Hub** (the default), **Quay**, **GitHub (ghcr.io)** and **GitLab**, with a metadata period and a remembered "not found" of 300 seconds each and a **Largest file in bytes** of `161061273600` (150 GiB), room for a model's layer.
+Choose a key that reads well in an image reference (`docker-local`, `docker-hub`). Registry clients sign in with HTTP Basic, so [`auth.clients.basic.enabled`](../reference/configuration.md#auth) stays on. A local or virtual OCI repository has no settings of its format. A remote offers **Docker Hub** (the default), **Quay**, **GitHub (ghcr.io)** and **GitLab**, with a metadata period and a remembered "not found" of 300 seconds each and a **Largest file in bytes** of `161061273600` (150 GiB), room for a model's layer.
 
 - **Docker Hub** gets `auth.docker.io` as a further host that receives the credential. It limits pulls per address, and every client behind Quader shares one: give the remote a Docker Hub account and access token whenever more than a few pulls an hour go through it, always for a mirror. A stale tag is checked with a `HEAD`, which costs no pull.
 - **Another registry** whose token service lives on another host: **Test connection** names that host and offers **Allow**; without it pulls fail with `foreign_host_denied`.
@@ -120,7 +120,7 @@ The facts are read from the model's config: a person whose access excludes the b
 | KitOps (`kit`) | `kit login <host> --password-stdin` | `kit pull …` and `kit unpack … -d ./model`; `kit pack . -t …` then `kit push …` | ModelKits |
 | ORAS | `oras login <host> --password-stdin` | `oras pull …`; `oras push … ./model.gguf` | any other artifact: ORAS files, signatures, SBOMs, attestations |
 
-Model Runner reads `~/.docker/config.json` whatever `DOCKER_CONFIG` says. An older Model Runner refuses the sign-in of a Quader on a private network. Every Model Runner speaks plain HTTP to a registry named `localhost` or `*.local`: name Quader by another host name it is served under. Its mirror of Docker Hub's `ai/` models is a host bound to a Docker Hub remote ([below](#a-docker-engine-mirror-on-a-bound-host)): `export MODEL_RUNNER_REGISTRY_MIRRORS=https://mirror.example.com`.
+Model Runner reads `~/.docker/config.json` whatever `DOCKER_CONFIG` says. Every Model Runner speaks plain HTTP to a registry named `localhost` or `*.local`: name Quader by another host name it is served under. Its mirror of Docker Hub's `ai/` models is a host bound to a Docker Hub remote ([below](#a-docker-engine-mirror-on-a-bound-host)): `export MODEL_RUNNER_REGISTRY_MIRRORS=https://mirror.example.com`.
 
 ## Build caches, WebAssembly
 
@@ -131,7 +131,7 @@ Model Runner reads `~/.docker/config.json` whatever `DOCKER_CONFIG` says. An old
 
 ## A Docker Engine mirror on a bound host
 
-A Docker Engine pulls Docker Hub images through `registry-mirrors`, at the root of a host. Bind a host of its own to one repository, a remote of Docker Hub or a virtual over one, on an endpoint ([Endpoints](../operate/endpoints.md)), give it a certificate the engines trust, and point them at it:
+An image named without a registry (`nginx`) comes from Docker Hub past Quader; a virtual repository's guide names it `quader.example.com/web/docker/library/nginx:1.27`. A Docker Engine keeps the short name with `registry-mirrors`, at the root of a host. Bind a host of its own to one repository, a remote of Docker Hub or a virtual over one, on an endpoint ([Endpoints](../operate/endpoints.md)), give it a certificate the engines trust, and point them at it:
 
 ```yaml
 endpoints:                    # values of the chart, example

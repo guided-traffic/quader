@@ -5819,6 +5819,15 @@ in the reader's language (Q-UI-86).
   Terraform's addresses beside the public registries', npm's scope beside the default registry), the setup stays so, and the guide
   says in one sentence beside it that the project's virtual repository is the one address for everything else: by its name where the
   project has one the reader may read, otherwise the virtual class and its guide under **Guides**.
+- **A virtual repository and the client's own defaults** (owner, 2026-12-16: "(b) Hinweis im Guide der virtuellen Klasse",
+  [Q-UI-2199](#q-ui-2199--a-virtual-guide-says-how-the-clients-own-defaults-come-through-it)). Where a client keeps defaults of its own
+  in every class, the guide of a virtual repository says beside its setup how they come through it, and changes nothing itself:
+
+  | Format | The client's default | Through the virtual repository |
+  |---|---|---|
+  | Debian | the distribution's sources (`debian.sources`, `ubuntu.sources`, `sources.list`) | every archive a remote member with upstream keys, the file's suites and components in `deb.suites` and `deb.components`; `URIs` the repository's address, `Signed-By` its key |
+  | OCI (Docker, Podman) | an image named without a registry: Docker Hub, or Podman's short-name resolution | the image named with the repository's prefix and its name at its registry; Docker's `registry-mirrors` for Docker Hub's pulls only at a host bound to the repository |
+  | Ollama | a model named without a host: the Ollama library | `<bound host>/library/<model>:<tag>` from a remote of the library |
 - **Anonymous readers** of anonymously readable repositories get the guide without credential steps: snippets without
   an authentication line and no publishing, tag or unpublish sections.
 - Accessibility as R-UI-044: headings in order, landmarks, every control reachable by keyboard.
@@ -5835,6 +5844,9 @@ Acceptance criteria:
 - The local guides of Maven, Gradle, Terraform, OpenTofu and npm's four clients name the project's virtual repository, or the class and its
   guide, and no remote's or virtual's guide does (`TestR_UI_049_ALocalGuideNamesTheOneAddressForEverythingElse`
   of [guide_virtual_test.go](../../internal/formats/all/guide_virtual_test.go), milliseconds).
+- The virtual guides of Debian, Docker, Podman and Ollama say how the client's defaults come through the repository, with its address
+  (and Debian's key file) or the class's placeholders, and no local's or remote's guide does; Docker's alone names `registry-mirrors`
+  (`TestR_UI_049_AVirtualGuideSaysHowTheClientsDefaultsComeThroughIt` of the same file, milliseconds).
 
 ### R-UI-050 · The documentation site
 Priority: **MVP** · Covers: quader-only
@@ -41844,8 +41856,9 @@ replace them, he chose to leave them and to add a note. The note needs a name: t
 | (c) A link into the virtual repository's setup page | One click | The guide's HTML keeps no relative link (R-UI-008); the README component would learn the application's routes |
 
 **Choice:** (a). The name is code text with "this project's virtual repository" after it, not a link. Debian's, an OCI image's and an
-Ollama model's local setup are left: their setup is the same in every class, and the virtual repository's guide does not take the
-client's defaults out of the way either, so the sentence would promise what no guide does. PyPI, NuGet, Ansible, Go and Hugging Face
+Ollama model's local setup are left: their setup is the same in every class, and the virtual repository's guide did not then say how
+the client's defaults come through it, so the sentence would promise what no guide did (since
+[Q-UI-2199](#q-ui-2199--a-virtual-guide-says-how-the-clients-own-defaults-come-through-it) the virtual guide says it). PyPI, NuGet, Ansible, Go and Hugging Face
 replace the defaults and Helm has none; their local guides stay as they are.
 **Applied in the spec:** R-UI-049, R-API-053, [formats/maven.md](formats/maven.md) R-MVN-020,
 [formats/terraform.md](formats/terraform.md) R-TF-012, [formats/npm.md](formats/npm.md) R-NPM-041.
@@ -41928,6 +41941,34 @@ two rules with nothing between them.
 **Choice:** (a).
 
 **Applied in the spec:** R-UI-002 (List screens), Q-UI-391.
+
+### Q-UI-2199 · A virtual guide says how the client's own defaults come through it
+
+Status: **Decided by the owner** on 2026-12-16 ("(b) Hinweis im Guide der virtuellen Klasse"); the wording of each hint by the
+development agent (LO-146), under his rule. Built: the virtual branch of the guides'
+[deb configure.md](../../internal/formats/deb/guide/configure.md), [oci install.md](../../internal/formats/oci/guide/install.md) and
+[ollama configure.md](../../internal/formats/ollama/guide/configure.md); unit `TestR_UI_049_AVirtualGuideSaysHowTheClientsDefaultsComeThroughIt`.
+
+Context: Q-UI-2194 left the clients of APT, OCI and Ollama alone, because they keep their own defaults in every class: the system's APT
+sources, an image or a model named without a registry, which goes to Docker Hub or the Ollama library. No guide routed them through
+Quader, the virtual class's included.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Leave it | Nothing to keep | A reader of a virtual repository learns only from elsewhere that the defaults pass Quader by |
+| (b) A hint in the virtual class's guide (chosen) | The reader learns how, beside the setup; nothing on the system changes without the reader | A step for the reader per system or per name |
+| (c) The guide's setup replaces the defaults | One snippet | A snippet that rewrites a system file or a daemon's configuration acts on more than the repository |
+
+**Choice:** (b). Debian: every archive of the distribution's file (`/etc/apt/sources.list.d/debian.sources` on Debian 12 and 13,
+`ubuntu.sources` on Ubuntu 24.04, `/etc/apt/sources.list` on Ubuntu 22.04, read in the four client images of [formats/debian.md](formats/debian.md) R-DEB-035) needs a remote
+member with upstream keys, and `deb.suites` and `deb.components` its suites and components; `URIs` becomes the repository's address and
+`Signed-By` the snippet's key file, because the virtual repository signs its merged index with its own key
+([formats/debian.md](formats/debian.md) R-DEB-025); `Suites` and `Components` stay. OCI: the image is named with the repository's prefix
+and its name at its registry; Docker's `registry-mirrors` covers Docker Hub and pulls alone and needs a host bound to the repository,
+the administrator's step ([formats/oci.md](formats/oci.md) R-OCI-029). containerd's `hosts.toml` and Podman's mirrors in `registries.conf` are not named: no client of
+Quader's tests reaches a repository that way. Ollama: the model is named with the bound host and the library's namespace `library`.
+**Applied in the spec:** R-UI-049, [formats/debian.md](formats/debian.md) R-DEB-029, [formats/oci.md](formats/oci.md) R-OCI-030,
+[formats/ollama.md](formats/ollama.md) R-OLL-019.
 
 ## What this does not cover
 

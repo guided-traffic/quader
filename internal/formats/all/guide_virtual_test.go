@@ -49,6 +49,73 @@ func TestR_UI_049_ALocalGuideNamesTheOneAddressForEverythingElse(t *testing.T) {
 	}
 }
 
+// TestR_UI_049_AVirtualGuideSaysHowTheClientsDefaultsComeThroughIt: where a client keeps defaults of its own in every class (the
+// distribution's APT sources, an image or a model named without a registry), the guide of a virtual repository says, beside its setup, how
+// those defaults come through it, and names the repository's own address and key; a local's and a remote's guide say nothing of it
+// (api-and-ui.md Q-UI-2199). With a repository and in the guide of the class, which names none. Milliseconds, the templates only.
+func TestR_UI_049_AVirtualGuideSaysHowTheClientsDefaultsComeThroughIt(t *testing.T) {
+	const base = "https://quader.example.com/api/"
+	cases := []struct {
+		format, client, section string
+		data                    formats.SetupData
+		// marker is a phrase only the hint says; named and unnamed what it names with a repository and in the guide of the class.
+		marker, named, unnamed string
+	}{
+		{
+			"deb", "apt", "deb.configure",
+			formats.SetupData{RegistryURL: base + "deb/web/apt/", Repository: "web/apt", Project: "web", Key: "apt"},
+			"### The distribution's own sources",
+			"`/etc/apt/keyrings/quader-web-apt.asc`, the key of the snippet",
+			"`/etc/apt/keyrings/quader-<project>-<repository>.asc`, the key of the snippet",
+		},
+		{
+			"oci", "docker", "oci.install",
+			formats.SetupData{ImagePrefix: "quader.example.com/web/images", Repository: "web/images", Project: "web", Key: "images"},
+			"### Images named without a registry", "`quader.example.com/web/images/library/nginx:1.27`", "`<host>/<project>/<repository>/library/nginx:1.27`",
+		},
+		{
+			"oci", "podman", "oci.install",
+			formats.SetupData{ImagePrefix: "quader.example.com/web/images", Repository: "web/images", Project: "web", Key: "images"},
+			"### Images named without a registry", "`quader.example.com/web/images/library/nginx:1.27`", "`<host>/<project>/<repository>/library/nginx:1.27`",
+		},
+		{
+			"ollama", "ollama", "ollama.configure",
+			formats.SetupData{BoundHost: "ollama.example.com", Repository: "web/models", Project: "web", Key: "models"},
+			"comes from the Ollama library", "`ollama.example.com/library/llama3.2:3b`", "`<host>/library/llama3.2:3b`",
+		},
+	}
+	for _, c := range cases {
+		f, ok := formats.Lookup(c.format)
+		if !ok {
+			t.Fatalf("no format %s", c.format)
+		}
+		for _, class := range []formats.Class{formats.Local, formats.Remote, formats.Virtual} {
+			for _, d := range []formats.SetupData{c.data, {}} {
+				d.RequiresAuth = true
+				text := guideSectionText(t, f, c.section, formats.GuideData{SetupData: d, Class: class, Client: c.client, TokenEnvVar: "QUADER_TOKEN"})
+				want := c.named
+				if d.Repository == "" {
+					want = c.unnamed
+				}
+				switch {
+				case class != formats.Virtual && strings.Contains(text, c.marker):
+					t.Errorf("%s %s %s: the guide of a %s repository says how the client's defaults come through it", c.format, c.client, class, class)
+				case class == formats.Virtual && (!strings.Contains(text, c.marker) || !strings.Contains(text, want)):
+					t.Errorf("%s %s, repository %q: the virtual guide does not say how the client's defaults come through %s:\n%s", c.format, c.client, d.Repository, want, text)
+				}
+			}
+		}
+	}
+	// Docker alone has a mirror for Docker Hub's short names, and only on a host bound to the repository.
+	oci, _ := formats.Lookup("oci")
+	for client, want := range map[string]bool{"docker": true, "podman": false} {
+		text := guideSectionText(t, oci, "oci.install", formats.GuideData{SetupData: cases[1].data, Class: formats.Virtual, Client: client})
+		if got := strings.Contains(text, "`registry-mirrors`") && strings.Contains(text, "`endpoints.<name>.hostRoots`"); got != want {
+			t.Errorf("%s: the virtual guide names the Docker Engine's mirror on a bound host: %v, want %v", client, got, want)
+		}
+	}
+}
+
 // guideSectionText runs one section of a format's guide over d; "" when the section is not written for d's class and client.
 func guideSectionText(t *testing.T, f formats.Format, id string, d formats.GuideData) string {
 	t.Helper()
