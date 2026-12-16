@@ -1,0 +1,203 @@
+{{- /*
+The docs-search pod (R-AGENT-019): a Deployment of its own, never a container in another workload (Q-AGENT-5), of two containers
+(Q-AGENT-6). The init container pgdata copies the index's data directory from the image into the volume pgdata (the root file
+systems are read-only; nothing outlives the pod); postgres, a native sidecar, starts on that copy before the search and stops after
+it, listens on no TCP port and runs every transaction read-only; docs-search reaches it as the reader role over the Unix socket in the
+volume socket and serves the search on 8443 and the probes on 8081, both with the pair of <fullname>-tls, mounted as a directory (no
+subPath), so a renewed certificate serves new handshakes within tls.reloadInterval.
+*/ -}}
+{{- include "quader-docs-search.validate" . -}}
+{{- $fullname := include "quader-docs-search.fullname" . -}}
+{{- $socket := include "quader-docs-search.socketDir" . -}}
+{{- $data := include "quader-docs-search.dataDir" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "quader-docs-search.labels" (dict "root" . "component" "docs-search") | nindent 4 }}
+  {{- with (include "quader-docs-search.commonAnnotations" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  minReadySeconds: {{ .Values.minReadySeconds }}
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  strategy:
+    {{- toYaml .Values.strategy | nindent 4 }}
+  selector:
+    matchLabels:
+      {{- include "quader-docs-search.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "quader-docs-search.labels" (dict "root" . "component" "docs-search") | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml .Values.topologySpreadConstraints | nindent 8 }}
+      {{- else if .Values.topologySpread.enabled }}
+      topologySpreadConstraints:
+        {{- range $key, $c := dict "topology.kubernetes.io/zone" .Values.topologySpread.zone "kubernetes.io/hostname" .Values.topologySpread.host }}
+        - topologyKey: {{ $key }}
+          maxSkew: {{ $c.maxSkew }}
+          whenUnsatisfiable: {{ $c.whenUnsatisfiable }}
+          nodeTaintsPolicy: {{ $.Values.topologySpread.nodeTaintsPolicy }}
+          matchLabelKeys:
+            - pod-template-hash
+          labelSelector:
+            matchLabels:
+              {{- include "quader-docs-search.selectorLabels" $ | nindent 14 }}
+        {{- end }}
+      {{- end }}
+      initContainers:
+        - name: pgdata
+          image: {{ include "quader-docs-search.image" (dict "root" . "image" .Values.postgres.image) | quote }}
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+          command: [cp, -a, /usr/share/quader-docs-search/pgdata, {{ $data }}/]
+          securityContext:
+            {{- toYaml .Values.postgres.securityContext | nindent 12 }}
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: pgdata
+              mountPath: {{ $data }}
+        - name: postgres
+          image: {{ include "quader-docs-search.image" (dict "root" . "image" .Values.postgres.image) | quote }}
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+          restartPolicy: Always
+          args:
+            - -D
+            - {{ $data }}/pgdata
+            - -c
+            - listen_addresses=
+            - -c
+            - unix_socket_directories={{ $socket }}
+            - -c
+            - default_transaction_read_only=on
+          securityContext:
+            {{- toYaml .Values.postgres.securityContext | nindent 12 }}
+          {{- range $name := list "startup" "liveness" }}
+          {{ $name }}Probe:
+            exec:
+              command: [pg_isready, -q, -h, {{ $socket }}, -d, quader_docs, -U, quader_docs_search]
+            periodSeconds: {{ ternary 1 10 (eq $name "startup") }}
+            timeoutSeconds: 2
+            failureThreshold: {{ ternary 60 3 (eq $name "startup") }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.postgres.resources | nindent 12 }}
+          volumeMounts:
+            - name: pgdata
+              mountPath: {{ $data }}
+            - name: socket
+              mountPath: {{ $socket }}
+      containers:
+        - name: docs-search
+          image: {{ include "quader-docs-search.image" (dict "root" . "image" .Values.image) | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - serve
+            - --listen=:8443
+            - --ops-listen=:8081
+            - --database=host={{ $socket }} dbname=quader_docs user=quader_docs_search
+            {{- with .Values.search.siteUrl }}
+            - --site-url={{ . }}
+            {{- end }}
+            - --log-level={{ .Values.search.logLevel }}
+            {{- if .Values.tls.enabled }}
+            - --tls-cert=/var/run/secrets/quader-docs-search/tls/tls.crt
+            - --tls-key=/var/run/secrets/quader-docs-search/tls/tls.key
+            - --tls-reload-interval={{ .Values.tls.reloadInterval }}
+            {{- else }}
+            - --plain-http
+            {{- end }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: {{ include "quader-docs-search.portName" . }}
+              containerPort: 8443
+              protocol: TCP
+            - name: ops
+              containerPort: 8081
+              protocol: TCP
+          {{- range $name := list "startup" "liveness" "readiness" }}
+          {{- $p := get $.Values.probes $name }}
+          {{ $name }}Probe:
+            httpGet:
+              path: {{ ternary "/readyz" "/healthz" (eq $name "readiness") }}
+              port: ops
+              {{- if $.Values.tls.enabled }}
+              scheme: HTTPS
+              {{- end }}
+            periodSeconds: {{ $p.periodSeconds }}
+            timeoutSeconds: {{ $p.timeoutSeconds }}
+            failureThreshold: {{ $p.failureThreshold }}
+            {{- if eq $name "readiness" }}
+            successThreshold: {{ $p.successThreshold }}
+            {{- end }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: socket
+              mountPath: {{ $socket }}
+            {{- if .Values.tls.enabled }}
+            - name: tls
+              mountPath: /var/run/secrets/quader-docs-search/tls
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: pgdata
+          emptyDir:
+            sizeLimit: {{ .Values.postgres.dataSizeLimit }}
+        - name: socket
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        {{- if .Values.tls.enabled }}
+        - name: tls
+          secret:
+            secretName: {{ include "quader-docs-search.tlsSecretName" . }}
+            items:
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+        {{- end }}

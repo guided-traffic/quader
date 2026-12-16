@@ -4355,8 +4355,10 @@ Priority: **MVP** · Covers: HA-029, HA-032, HA-038, HA-021
 
 - The chart `quader` lives in `deploy/helm/quader`, `apiVersion: v2`, and follows the
   [Helm chart best practices](https://helm.sh/docs/chart_best_practices/): camelCase values,
-  standard `app.kubernetes.io/*` labels, no CRDs shipped, no subcharts. It is released with
-  `version` = `appVersion` = Quader's version.
+  standard `app.kubernetes.io/*` labels, no CRDs shipped, and one subchart only: the release's documentation search
+  `quader-docs-search`, rendered when `docsSearch.enabled`
+  ([agent.md](agent.md) R-AGENT-019, [Q-AGENT-39](agent.md#q-agent-39--quaders-chart-carries-the-docs-search-as-its-one-subchart)).
+  It is released with `version` = `appVersion` = Quader's version.
 - There is no bundled database, no bundled Valkey and no bundled object store, because production
   needs all three to be highly available (INV-12). The local development profile (R-HA-051)
   installs them separately.
@@ -4394,11 +4396,14 @@ from it, R-HA-029 and [Q-HA-374](#q-ha-374--the-chart-refuses-a-fullname-too-lon
 | Service, Ingress, HTTPRoute | `<fullname>-ep-<name>` per further endpoint, and `<fullname>-api-ep-<name>` when its surface holds families of both roles: its Services and port, its own Ingress or HTTPRoute with its class, hosts (a wildcard host included), TLS entries and the path rules of its surface ([endpoints.md](endpoints.md) R-EP-008, Q-EP-71) | per entry of `endpoints`; the Ingress with its `ingress.enabled`, the HTTPRoute with its `gateway.enabled` |
 | Deployment, PodDisruptionBudget, HorizontalPodAutoscaler | `<fullname>-packages-ep-<name>` and `<fullname>-api-ep-<name>`, the optional pool of an endpoint, one per role its surface holds ([endpoints.md](endpoints.md) R-EP-008, Q-EP-70) | `endpoints.<name>.pool.enabled` |
 | ServiceMonitor, PrometheusRule | `<fullname>` | `metrics.serviceMonitor.enabled`, `metrics.prometheusRule.enabled` |
+| Deployment, Service, Certificate, PodDisruptionBudget, NetworkPolicy | `<release>-docs-search`, from the subchart `quader-docs-search`: one pod of the search and its read-only PostgreSQL of the release's index ([agent.md](agent.md) R-AGENT-019) | `docsSearch.enabled` |
 | anything | from `extraObjects` | listed |
 
 - The chart renders no StatefulSet, no PersistentVolumeClaim and no Valkey, PostgreSQL or object
-  store (R-HA-061).
-- Labels on every object: `app.kubernetes.io/name: quader`, `app.kubernetes.io/instance`,
+  store (R-HA-061). The one PostgreSQL it may render is the docs search's: a container of that pod holding
+  only the release's index, read-only, with no TCP port and no volume that outlives the pod (R-AGENT-019).
+- Labels on every object but the docs search's (which carry `app.kubernetes.io/name: docs-search` and the component
+  `docs-search` of their own chart): `app.kubernetes.io/name: quader`, `app.kubernetes.io/instance`,
   `app.kubernetes.io/version`, `app.kubernetes.io/managed-by`, `helm.sh/chart`, and
   `app.kubernetes.io/component` (`api`, `packages`, `worker`, `migrate`, `restore`, `backup`). The
   pods of `api`, `packages` and `worker` also carry `quader/pool` (name proposed): `<name>` for the pods of a pool of
@@ -5076,6 +5081,28 @@ malwareUpdaterFreshclam:
   podAnnotations: {}
   podLabels: {}                         # the label an egress policy of the cluster admits for the way to ClamAV's network
   extraEnv: []                          # the quader container's own; the shared extraEnv does not reach it
+
+# ── The docs search: the subchart quader-docs-search, started on request (agent.md R-AGENT-019, Q-AGENT-39) ────
+# docsSearch.enabled renders the chart quader-docs-search of this release as a Deployment of its own, <release>-docs-search (one pod
+# of the search with the embedding model and its read-only PostgreSQL with the release's manual), and sets config.agent.docs_search_url
+# to its Service, https://<release>-docs-search.<namespace>.svc:8443/mcp. Every key below enabled is a value of that chart (Helm values ›
+# Chart quader-docs-search); its network policy admits the api pods of this release. Quader verifies the pod's certificate with the
+# system roots and trustedCA, which must hold the CA of docsSearch.tls.certManager.issuerRef (Q-AGENT-40).
+docsSearch:
+  enabled: false                        # true: the assistant searches the manual of this release in its own pod
+  nameOverride: docs-search             # the objects are <release>-docs-search
+  tls:
+    certManager:
+      issuerRef:
+        name: ""                        # required with enabled; example: cluster-ca (the issuer of tls.certManager.issuerRef, whose CA trustedCA holds)
+  networkPolicy:
+    ingress:
+      search:
+        from:                           # the api pods of this release, which run the assistant
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/instance: "{{ .Release.Name }}"
+                app.kubernetes.io/component: api
 
 # ── Quader configuration (rendered to /etc/quader/quader.yaml) ─────────────────
 # Chart-managed keys (secret file paths, storage.spool.dir, server.content_base_url) must not be set here (R-HA-029).

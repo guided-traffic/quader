@@ -1,10 +1,11 @@
 # The agent: a chat that prepares, and the manual's search
 
-Status: specified on 2026-12-16. Built: the manual's index and search (AG-3: R-AGENT-016 to R-AGENT-018), the server half of the chat
-(AG-7: R-AGENT-001 to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020) and the tool registry (AG-8: R-AGENT-004,
-R-AGENT-005, R-AGENT-010 to R-AGENT-012); the packages AG-3 to AG-9 of the plan ([agent-plan.md](../projektplan/plans/agent-plan.md))
-build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13 are the owner's decisions of 2026-12-14, Q-AGENT-14 is
-decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-36 and Q-AGENT-45 are the development agent's.
+Status: specified on 2026-12-16. Built: the manual's index and search (AG-3: R-AGENT-016 to R-AGENT-018), the docs-search pod (AG-4:
+R-AGENT-019), the server half of the chat (AG-7: R-AGENT-001 to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020) and
+the tool registry (AG-8: R-AGENT-004, R-AGENT-005, R-AGENT-010 to R-AGENT-012); the packages AG-3 to AG-9 of the plan
+([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
+are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-36, Q-AGENT-39 to
+Q-AGENT-41 and Q-AGENT-45 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
 
 The owner, 2026-12-14: "Ich möchte für quader und quader-docs eine Agent Harness aufbauen, darüber soll der Nutzer Informationen über
@@ -475,8 +476,8 @@ Containerfile's stages `docs-search-model`, `docs-search-build` and `docs-search
 ([check-docs-search-pins.sh](../../tools/check-docs-search-pins.sh)); the model's SPDX document (`SPDX` of
 [spdx.go](../../internal/docssearch/granite/spdx.go), [tools/model-spdx](../../tools/model-spdx/main.go)) in the image, read into its SBOM
 by the generator of [tools/sbom-generator](../../tools/sbom-generator/scan.sh) and checked by
-[package.sh](../../tools/sbom-generator/package.sh) with [model-refs.sh](../../tools/sbom-generator/model-refs.sh). Not built: the model's name in the manual (the docs search's administration page
-comes with AG-4).
+[package.sh](../../tools/sbom-generator/package.sh) with [model-refs.sh](../../tools/sbom-generator/model-refs.sh); the model's name,
+revision and licence in the manual (AG-4, [operate/docs-search.md](../manual/operate/docs-search.md)).
 
 - One model embeds the manual at release time and each query at search time, in the binary `quader-docs-search` (the container
   `docs-search` of R-AGENT-019); the model's files and the vectors are pinned together per release
@@ -565,7 +566,12 @@ Acceptance criteria:
 ### R-AGENT-019 · The docs-search pod: its own Deployment, two containers, read-only
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-4).
+**Built** (AG-4): the chart [deploy/helm/quader-docs-search](../../deploy/helm/quader-docs-search/Chart.yaml) with its
+[values.schema.json](../../deploy/helm/quader-docs-search/values.schema.json), Quader's chart through the subchart `docsSearch`
+([_docs_search.tpl](../../deploy/helm/quader/templates/_docs_search.tpl)), `PoolConfig` of
+[search.go](../../internal/docssearch/search.go), the release's job `release-helm-gh` and
+[chart-digests.sh](../../.github/scripts/chart-digests.sh). The address reaches Quader's configuration as `agent.docs_search_url`, the
+key R-AGENT-020 reads.
 
 - The chart `quader-docs-search` renders one Deployment whose pod runs two containers: `docs-search` and `postgres`
   ([Q-AGENT-6](#q-agent-6--images-per-release-on-the-registry-one-pod-of-two-containers)). It never runs inside another workload, and it
@@ -574,17 +580,34 @@ Not built (package AG-4).
 - PostgreSQL holds only the release's index ([Q-AGENT-4](#q-agent-4--a-separate-read-only-postgresql-with-pgvector-released-per-release)),
   never an installation's operational data. It listens on no TCP port: `docs-search` reaches it on a Unix socket in a volume of the pod,
   with a role that may only `SELECT`, and the server runs with `default_transaction_read_only`. Its data directory is the image's,
-  copied into the pod's own volume at start, so nothing outlives the pod.
-- Both containers run with a read-only root file system and no privileges; `docs-search` serves TLS as every listener; a network policy
-  admits its port from the peers the values name (Quader's role `api`, an ingress controller) and nothing else.
-- Quader's chart starts it on request: `docsSearch.enabled: true` (`false` `# default`) renders it as a Deployment of its own and puts
-  its Service's address into Quader's configuration (R-AGENT-020).
+  copied into the pod's own volume at start, so nothing outlives the pod. An init container copies the image's data directory into an
+  `emptyDir`, and `postgres` runs as a native sidecar after it, its socket in a memory `emptyDir` at `/run/postgresql`
+  ([Q-AGENT-41](#q-agent-41--postgresql-runs-as-a-native-sidecar-on-a-copy-of-the-images-data-directory)). The binary's connection also
+  sets `default_transaction_read_only` itself, so a role that could write is refused as well.
+- Both containers run with a read-only root file system and no privileges, without a service account token; `docs-search` serves TLS
+  on 8443 from a cert-manager certificate (or an existing Secret), its operations port 8081 as well. A network policy admits 8443 from
+  the peers the values name (Quader's role `api`, an ingress controller) and 8081 from the operations peers and the probe CIDRs, and
+  nothing else. The chart refuses to render without a peer or without an issuer; plain HTTP (`tls.enabled: false`) is for a local run
+  only, and Quader's chart refuses it.
+- Quader's chart starts it on request: `docsSearch.enabled: true` (`false` `# default`) renders it as a Deployment of its own,
+  `<release>-docs-search`, and puts `https://<release>-docs-search.<namespace>.svc:8443/mcp` into Quader's configuration (R-AGENT-020).
+  The chart is Quader's one subchart ([Q-AGENT-39](#q-agent-39--quaders-chart-carries-the-docs-search-as-its-one-subchart)); Quader
+  verifies the pod's certificate with the CA bundle of `trustedCA`, which the chart requires then
+  ([Q-AGENT-40](#q-agent-40--quader-verifies-the-docs-search-with-the-ca-bundle-of-trustedca)).
+- The release publishes the chart beside Quader's, with the digests of both images written into its values; `release-helm-gh` waits for
+  the job `docs-search` and its digest check fails when a digest is missing or another.
 
 Acceptance criteria:
 
 - Chart cases: the Deployment, its two containers with read-only roots, the network policy; Quader's chart with `docsSearch.enabled`
-  renders the Deployment beside Quader's and sets the address.
-- In the integration area `docssearch`, an `INSERT` through the binary's connection is refused.
+  renders the Deployment beside Quader's and sets the address
+  ([docs_search_chart_test.go](../../test/chart/docs_search_chart_test.go): `TestR_AGENT_019_TheDocsSearchChartRendersOnePodOfTwoContainers`,
+  `TestR_AGENT_019_TheDocsSearchNetworkPolicyAdmitsOnlyTheNamedPeers`, `TestR_AGENT_019_TheDocsSearchChartRefusesAnOpenOrUnverifiableSearch`,
+  `TestR_AGENT_019_QuaderStartsTheDocsSearchOnRequest`, `TestR_AGENT_019_TheReleasePublishesTheDocsSearchChart`).
+- In the integration area `docssearch`, an `INSERT` through the binary's connection is refused, also as the owner of the table
+  ([docssearch_test.go](../../test/integration/docssearch/docssearch_test.go)).
+- Not in CI: on a kind cluster the pod became ready in about 11 s and answered over HTTPS with a verified certificate
+  ([docs-search.md](../developer/docs-search.md#the-pod)); its search route comes with R-AGENT-021.
 
 ### R-AGENT-020 · An installation's agent searches its own pod or the URL its administrator enters
 Priority: **P1** · Covers: quader-only
@@ -689,7 +712,7 @@ runs against the stub.
 | Integration `docssearch` | a ten-page manual indexed with a stub embedder of 8 dimensions and searched, a refused write, a refused model; later through MCP and a refused burst | 1.8 to 2.9 s of a throwaway pgvector container (its image 174 MB compressed, pulled once per runner), kilobytes |
 | SBOM generator (`sbom-generator` of Test and Release) | the test image carries a 1 KB SPDX document; both attestations must name its package with the document's CPE alone | one more file in the two-platform build the check runs anyway; not measured apart |
 | Nightly `docs-search-index` (large, lane 3) | the release's index build on amd64 with the real model, the card, the product's ranking of 54 questions against the floors | about 12 minutes estimated (not yet run): the model's 390 MB, the pgvector image, the builds of the indexer and the check, the index (3.6 to 5.5 min in Docker on the development machine) |
-| Chart | `quader-docs-search`, `docsSearch.enabled`, the path rule of `quader-docs` | under a second |
+| Chart | `quader-docs-search`, `docsSearch.enabled`, the release's digests of the chart, the path rule of `quader-docs` | about 0.4 s for the docs search's five tests, no data |
 | Render | the panel's four states, both schemes, wide and narrow; the settings page `admin-assistant` (built) | about 30 s of a render leg |
 
 No model runs in CI. The real model is checked where it runs: the release's index build and every start of `serve` embed the model
@@ -1090,6 +1113,66 @@ finds a broken runtime before the next release a day later at the latest. The de
 fails in `docs-search` on something the nightly did not show.
 
 **Applied in the spec:** R-AGENT-016, R-AGENT-018.
+
+### Q-AGENT-39 · Quader's chart carries the docs search as its one subchart
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+`docsSearch.enabled` must render the docs search as a Deployment of its own beside Quader's (Q-AGENT-5, R-AGENT-019), while the chart
+`quader-docs-search` is also released and installed alone (an installation beside several Quaders, a central search).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A subchart: a link `charts/quader-docs-search` to the chart, a dependency with the alias `docsSearch` and the condition `docsSearch.enabled` (chosen) | one set of templates for both ways to install it; `helm package` stores the files, so the released chart holds them; Quader's values reach it under `docsSearch` | R-HA-028's "no subcharts" gains an exception; Helm logs a line about the link on each render in the repository |
+| (b) Templates of its own in Quader's chart | no dependency | the same Deployment, policy and certificate twice, kept in step by hand |
+| (c) Two releases the operator installs, the address entered by hand | Quader's chart unchanged | not "started on request": the operator copies an address and a CA, and an upgrade of one forgets the other |
+
+**Choice:** (a). The subchart's objects are named `<release>-docs-search`; its values carry no `enabled`, so Quader's `false` decides.
+
+**Rationale:** the one way that keeps a single source for the pod. The development agent would revisit this if a second chart has to be
+carried the same way.
+
+**Applied in the spec:** R-AGENT-019; [ha-and-helm.md](ha-and-helm.md) R-HA-028.
+
+### Q-AGENT-40 · Quader verifies the docs search with the CA bundle of trustedCA
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+The pod serves TLS with a certificate from the issuer `docsSearch.tls.certManager.issuerRef` names, usually a CA of the cluster that
+Quader's outbound client does not trust by itself.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `docsSearch.enabled` requires `trustedCA`; the operator puts the issuer's CA into that bundle (chosen) | no code: Quader's outbound client trusts the bundle already | the bundle is trusted by every outbound client of Quader, so a cluster CA that is only meant for the docs search is trusted for upstreams and webhooks as well (security/agent.md H-3940) |
+| (b) A CA of its own for the docs search, `agent.docs_search_ca_file`, mounted from the issuer's Secret | trust limited to this one address | a key and its client in the agent's code (AG-7), not in this package |
+| (c) Plain HTTP inside the cluster | nothing to trust | the search's queries carry what a user asks, readable on the node's network; the agent's rule for the address (AG-7) allows HTTP only to loopback |
+
+**Choice:** (a), with the render refusing `docsSearch.enabled` without `trustedCA` and with `docsSearch.tls.enabled: false`.
+
+**Rationale:** it works with the code that exists, and an installation with a public issuer (Let's Encrypt through an ingress) trusts
+nothing more than before. The development agent would revisit this when the agent's client (AG-7) can take a CA of its own.
+
+**Applied in the spec:** R-AGENT-019.
+
+### Q-AGENT-41 · PostgreSQL runs as a native sidecar on a copy of the image's data directory
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+The image's data directory holds the index; PostgreSQL writes its lock file, its WAL position and its statistics there even when every
+transaction is read-only, so it cannot run on a read-only root.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An init container copies the directory into an `emptyDir` (`cp -a`, mode 0700 kept), `postgres` runs on it as a native sidecar (`restartPolicy: Always`) (chosen) | read-only roots in both containers; the sidecar is up before `serve` starts and stops after it; nothing outlives the pod | Kubernetes 1.29 or later (the chart asks for 1.31); the copy costs the index's size in the node's disk and a second at start |
+| (b) Two ordinary containers, `serve` retrying until the socket appears | no init container | a start that logs failures, and a shutdown that may stop PostgreSQL before `serve` |
+| (c) The root writable for `postgres` | no copy | a container that can rewrite its own binaries and the index |
+
+**Choice:** (a), the `emptyDir` bounded by `postgres.dataSizeLimit` (256 Mi `# default`), the socket in a memory `emptyDir` of 1 Mi.
+
+**Rationale:** the order of start and stop is Kubernetes', not a retry loop's, and both roots stay read-only. The development agent would
+revisit this if the index outgrows a copy at start.
+
+**Applied in the spec:** R-AGENT-019.
 
 ### Q-AGENT-27 · A turn is one answer, and done carries what the history appends
 

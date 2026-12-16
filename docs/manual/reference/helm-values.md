@@ -1,6 +1,6 @@
 # Helm values
 
-Every value of the charts quader, quader-bastion and quader-docs of this version, with its default and its comment in values.yaml.
+Every value of the charts quader, quader-bastion, quader-docs and quader-docs-search of this version, with its default and its comment in values.yaml.
 
 `helm show values quader/quader` prints the same file with its layout. The value `config` is Quader's configuration file: its keys, and the defaults the binary has for the keys the chart leaves out, are on [Configuration keys](configuration.md). How to install with these values: [Install](../operate/installation.md).
 
@@ -397,6 +397,20 @@ The analysis of container images for the worker's image scanning with Trivy, \<f
 | `malwareUpdaterFreshclam.podAnnotations` | `{}` |
 | `malwareUpdaterFreshclam.podLabels` | `{}`; the label an egress policy of the cluster admits for the way to ClamAV's network |
 | `malwareUpdaterFreshclam.extraEnv` | `[]`; the quader container's own; the shared extraEnv does not reach it |
+
+</details>
+
+<details>
+<summary>The docs search: the subchart quader-docs-search, started on request · 4 values</summary>
+
+docsSearch.enabled renders the chart quader-docs-search of this release as a Deployment of its own, \<release\>-docs-search (one pod of the search with the embedding model and its read-only PostgreSQL with the release's manual), and sets config.agent.docs\_search\_url to its Service, https://\<release\>-docs-search.\<namespace\>.svc:8443/mcp. Every key below enabled is a value of that chart (Helm values › Chart quader-docs-search); its network policy admits the api pods of this release. Quader verifies the pod's certificate with the system roots and trustedCA, which must hold the CA of docsSearch.tls.certManager.issuerRef.
+
+| Value | Default and description |
+|---|---|
+| `docsSearch.enabled` | `false`; true: the assistant searches the manual of this release in its own pod |
+| `docsSearch.nameOverride` | `docs-search`; the objects are \<release\>-docs-search |
+| `docsSearch.tls.certManager.issuerRef.name` | `""`; required with enabled; example: cluster-ca (the issuer of tls.certManager.issuerRef, whose CA trustedCA holds) |
+| `docsSearch.networkPolicy.ingress.search.from` | `[{podSelector: {matchLabels: {app.kubernetes.io/instance: "{{ .Release.Name }}", app.kubernetes.io/component: api}}}]`; the api pods of this release, which run the assistant |
 
 </details>
 
@@ -1644,4 +1658,157 @@ The site and the ops listener serve this pair and read it again every reloadInte
 
 </details>
 
-This page is generated from `deploy/helm/quader/values.yaml`, `deploy/helm/quader-bastion/values.yaml` and `deploy/helm/quader-docs/values.yaml` by `go generate ./internal/manual`; change the source, not the page.
+## Chart `quader-docs-search`
+
+<details>
+<summary>Global · 12 values</summary>
+
+| Value | Default and description |
+|---|---|
+| `global.imageRegistry` | `""`; empty = image.registry and postgres.image.registry |
+| `global.imagePullSecrets` | `[]`; example: \[{name: registry-pull}\] |
+| `nameOverride` | `""`; empty = quader-docs-search; the chart quader sets docs-search |
+| `fullnameOverride` | `""` |
+| `commonLabels` | `{}` |
+| `commonAnnotations` | `{}` |
+| `image` | the search: the binary quader-docs-search and the model's files |
+| `image.registry` | `docker.io`; Docker Hub, as the charts quader and quader-docs |
+| `image.repository` | `guidedtraffic/quader-docs-search` |
+| `image.tag` | `""`; empty = chart appVersion |
+| `image.digest` | `""`; a released chart: its image's index digest (build.yml); wins over tag |
+| `image.pullPolicy` | `IfNotPresent` |
+
+</details>
+
+<details>
+<summary>Pods · 51 values</summary>
+
+| Value | Default and description |
+|---|---|
+| `replicaCount` | `1`; an installation's assistant answers without its docs tools while the pod is away; 2 for a public endpoint |
+| `minReadySeconds` | `5` |
+| `revisionHistoryLimit` | `5` |
+| `strategy.type` | `RollingUpdate` |
+| `strategy.rollingUpdate.maxSurge` | `1` |
+| `strategy.rollingUpdate.maxUnavailable` | `0` |
+| `terminationGracePeriodSeconds` | `30`; the search answers not ready for 5 s, then requests have 15 s to finish; postgres stops after it |
+| `resources` | the container docs-search: the model and one query embedded at a time |
+| `resources.requests.cpu` | `250m`; one query is about 33 ms of CPU |
+| `resources.requests.memory` | `1536Mi` |
+| `resources.limits.memory` | `2Gi`; the model loaded takes about 1.3 GiB; no CPU limit |
+| `podDisruptionBudget.enabled` | `true` |
+| `podDisruptionBudget.maxUnavailable` | `1` |
+| `podDisruptionBudget.minAvailable` | `null`; mutually exclusive with maxUnavailable |
+| `podDisruptionBudget.unhealthyPodEvictionPolicy` | `AlwaysAllow` |
+| `topologySpread.enabled` | `true` |
+| `topologySpread.nodeTaintsPolicy` | `Honor` |
+| `topologySpread.zone.maxSkew` | `1` |
+| `topologySpread.zone.whenUnsatisfiable` | `ScheduleAnyway` |
+| `topologySpread.host.maxSkew` | `1` |
+| `topologySpread.host.whenUnsatisfiable` | `DoNotSchedule` |
+| `topologySpreadConstraints` | `[]`; non-empty replaces the generated constraints |
+| `affinity` | `{}` |
+| `nodeSelector` | `{}` |
+| `tolerations` | `[]` |
+| `priorityClassName` | `""` |
+| `podAnnotations` | `{}` |
+| `podLabels` | `{}` |
+| `podSecurityContext.runAsNonRoot` | `true` |
+| `podSecurityContext.fsGroup` | `65532`; the volumes' group; each container runs as its image's user (securityContext, postgres.securityContext) |
+| `podSecurityContext.seccompProfile.type` | `RuntimeDefault` |
+| `securityContext` | the container docs-search |
+| `securityContext.runAsUser` | `65532` |
+| `securityContext.runAsGroup` | `65532` |
+| `securityContext.allowPrivilegeEscalation` | `false` |
+| `securityContext.privileged` | `false` |
+| `securityContext.readOnlyRootFilesystem` | `true` |
+| `securityContext.runAsNonRoot` | `true` |
+| `securityContext.capabilities.drop` | `[ALL]` |
+| `securityContext.seccompProfile.type` | `RuntimeDefault` |
+| `probes` | the container docs-search, on the ops port |
+| `probes.startup.periodSeconds` | `2` |
+| `probes.startup.timeoutSeconds` | `2` |
+| `probes.startup.failureThreshold` | `60`; the model is checked against its card and the index opened before the listeners open |
+| `probes.liveness.periodSeconds` | `10` |
+| `probes.liveness.timeoutSeconds` | `2` |
+| `probes.liveness.failureThreshold` | `3` |
+| `probes.readiness.periodSeconds` | `5` |
+| `probes.readiness.timeoutSeconds` | `2` |
+| `probes.readiness.failureThreshold` | `2` |
+| `probes.readiness.successThreshold` | `1` |
+
+</details>
+
+<details>
+<summary>The search · 2 values</summary>
+
+| Value | Default and description |
+|---|---|
+| `search.siteUrl` | `""`; the manual's public address, which each hit's url starts with; empty = hits without url; example: https://quader-docs.example.com/ |
+| `search.logLevel` | `info`; debug \| info \| warn \| error; a log line never holds a client's address |
+
+</details>
+
+<details>
+<summary>PostgreSQL with the release's index · 18 values</summary>
+
+A native sidecar of the image guidedtraffic/quader-docs-search-postgres: it starts before the search and stops after it. The init container pgdata copies the image's data directory into the volume pgdata first; postgres listens on no TCP port, only on the Unix socket in the volume both containers mount, admits the reader role there and nothing else, and runs every transaction read-only.
+
+| Value | Default and description |
+|---|---|
+| `postgres.image.registry` | `docker.io` |
+| `postgres.image.repository` | `guidedtraffic/quader-docs-search-postgres` |
+| `postgres.image.tag` | `""`; empty = chart appVersion |
+| `postgres.image.digest` | `""`; a released chart: its image's index digest (build.yml); wins over tag |
+| `postgres.image.pullPolicy` | `IfNotPresent` |
+| `postgres.resources.requests.cpu` | `50m` |
+| `postgres.resources.requests.memory` | `128Mi` |
+| `postgres.resources.limits.memory` | `512Mi`; the index is about 14 MB; PostgreSQL's own shared buffers are 128 MiB |
+| `postgres.dataSizeLimit` | `256Mi`; the volume pgdata: the copy of the data directory (about 14 MB) and what PostgreSQL writes beside it |
+| `postgres.securityContext` | postgres and the init container pgdata: the image's user postgres |
+| `postgres.securityContext.runAsUser` | `999` |
+| `postgres.securityContext.runAsGroup` | `999` |
+| `postgres.securityContext.allowPrivilegeEscalation` | `false` |
+| `postgres.securityContext.privileged` | `false` |
+| `postgres.securityContext.readOnlyRootFilesystem` | `true` |
+| `postgres.securityContext.runAsNonRoot` | `true` |
+| `postgres.securityContext.capabilities.drop` | `[ALL]` |
+| `postgres.securityContext.seccompProfile.type` | `RuntimeDefault` |
+
+</details>
+
+<details>
+<summary>TLS of the pod's listeners · 12 values</summary>
+
+The search and the ops listener serve this pair and read it again every reloadInterval: a renewed certificate serves new handshakes without a restart. Quader verifies it (: the docs search is https, or http to loopback).
+
+| Value | Default and description |
+|---|---|
+| `tls.enabled` | `true`; false serves plain HTTP (--plain-http): a local run only; the chart quader refuses it |
+| `tls.existingSecret` | `""`; a kubernetes.io/tls Secret with tls.crt and tls.key; empty = the Certificate below |
+| `tls.reloadInterval` | `10s` |
+| `tls.certManager.enabled` | `true` |
+| `tls.certManager.issuerRef.kind` | `ClusterIssuer` |
+| `tls.certManager.issuerRef.name` | `""`; required with certManager.enabled and no existingSecret; example: cluster-ca |
+| `tls.certManager.duration` | `2160h`; 90 days |
+| `tls.certManager.renewBefore` | `720h`; 30 days |
+| `service.type` | `ClusterIP` |
+| `service.port` | `8443` |
+| `service.annotations` | `{}` |
+| `service.labels` | `{}` |
+
+</details>
+
+<details>
+<summary>Network policy: ingress rules only · 4 values</summary>
+
+| Value | Default and description |
+|---|---|
+| `networkPolicy.enabled` | `true` |
+| `networkPolicy.ingress.search.from` | `[]`; required with enabled: who searches; each entry is a template ({{ .Release.Name }}); example: \[{podSelector: {matchLabels: {app.kubernetes.io/instance: quader, app.kubernetes.io/component: api}}}\] |
+| `networkPolicy.ingress.ops.from` | `[]`; no peer: the ops port admits only what probeCIDRs names |
+| `networkPolicy.ingress.probeCIDRs` | `[]`; example: \["10.0.0.0/8"\] where the kubelet's probes need a rule of their own |
+
+</details>
+
+This page is generated from `deploy/helm/quader/values.yaml`, `deploy/helm/quader-bastion/values.yaml`, `deploy/helm/quader-docs/values.yaml` and `deploy/helm/quader-docs-search/values.yaml` by `go generate ./internal/manual`; change the source, not the page.

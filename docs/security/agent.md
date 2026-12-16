@@ -1,10 +1,10 @@
 # The agent
 
-Status: specified on 2026-12-16 ([spec/agent.md](../spec/agent.md)); built are the manual's index, its model and its search
-(R-AGENT-016 to R-AGENT-018) and the server half of the chat (AG-7: the setting, the turn endpoint, the loop, the limits, the docs
-client) and the tool registry (AG-8); the panel is not. This page says whom the assistant and the manual's search trust with what,
-what each party sees, and what a text the agent reads can make it do. Every gap below says whether it is live or dormant until the
-requirement it names is built.
+Status: specified on 2026-12-16 ([spec/agent.md](../spec/agent.md)); built are the manual's index, its model, its search and the pod
+that runs them (R-AGENT-016 to R-AGENT-019) and the server half of the chat (AG-7: the setting, the turn endpoint, the loop, the
+limits, the docs client) and the tool registry (AG-8); the panel is not. This page says whom the assistant and the manual's search
+trust with what, what each party sees, and what a text the agent reads can make it do. Every gap below says whether it is live or
+dormant until the requirement it names is built.
 
 ## Trust boundaries
 
@@ -117,6 +117,19 @@ flowchart LR
 | The model's package carries the document's CPE and none syft guessed: a CPE in the document's `externalRefs` (`SECURITY`, `cpe23Type`) keeps syft from making up its own, and the release tags no image whose SBOM gives the package another (`package.sh` with the CPE of [model-refs.sh](../../tools/sbom-generator/model-refs.sh)) | a scanner of the image, Docker Scout or Quader's own, that matches another product's advisories on a guessed CPE such as one of the vendor `ibm` and reports them against the image |
 | The data directory's `pg_hba.conf` admits `quader_docs_search` over the Unix socket and nothing else; no TCP listener; `default_transaction_read_only`; the role may `SELECT` the four tables and nothing more, `CREATE` on `public` is revoked from everyone | a write through the search's connection, a login as the cluster's owner (R-AGENT-019) |
 
+## The pod
+
+The chart [quader-docs-search](../../deploy/helm/quader-docs-search/Chart.yaml) runs both images in one pod, alone or as the subchart
+`docsSearch` of Quader's chart ([developer/helm-chart.md](../developer/helm-chart.md#the-docs-search-chart)).
+
+| Mechanism | What it holds against |
+|---|---|
+| Both containers run as non-root (`docs-search` 65532, `postgres` 999) with a read-only root, no privilege escalation, every capability dropped, the runtime's seccomp profile; the pod mounts no service account token and gets no service links | a process of the pod that rewrites its binaries or the model's files, or reaches the Kubernetes API |
+| PostgreSQL runs on a copy of the image's data directory in an `emptyDir` bounded by `postgres.dataSizeLimit`, its socket in a memory `emptyDir`; no TCP listener (`listen_addresses` empty); the search's connection sets `default_transaction_read_only` itself, so even a role that could write is refused | a write that outlives the pod, a peer that reaches PostgreSQL over the network |
+| `docs-search` serves TLS on 8443 and on its operations port 8081, from a cert-manager certificate or an existing Secret; plain HTTP is a value for a local run, and Quader's chart refuses it | a query read or changed on the node's network |
+| A network policy admits 8443 from the peers in `networkPolicy.ingress.search.from` (Quader's chart: its own `api` pods) and 8081 from `ops.from` and `probeCIDRs`; the render fails without a peer, as an empty `from` would admit everyone | another workload of the cluster that searches or scrapes the pod |
+| Quader verifies the pod's certificate against the bundle of `trustedCA`, which `docsSearch.enabled` requires (Q-AGENT-40) | a pod or a man in the middle that answers in place of the search |
+
 ## The public endpoint
 
 `docs-search` serves `search_docs` and `read_page` over MCP to anyone, without a credential (R-AGENT-021, R-AGENT-022):
@@ -196,6 +209,15 @@ Component: the docs search of R-AGENT-020. Subject: the questions the agent turn
 where an administrator enters the central endpoint's URL (nothing leaves an installation by default). The operator
 of `quader-docs.guided-traffic.com` and its edge see the installation's address and each query, which may name its projects or
 packages; the pod logs no query, but the edge and its operator are outside Quader.
+
+### H-3940 · The docs search's CA is trusted by every outbound client of Quader
+
+Component: Quader's chart with `docsSearch.enabled` ([_docs_search.tpl](../../deploy/helm/quader/templates/_docs_search.tpl)).
+Subject: the CA of the issuer that signs the pod's certificate. Live wherever `docsSearch.enabled` is set with an issuer whose CA Quader
+did not trust before, such as a cluster's own CA. Quader verifies the pod with the bundle of `trustedCA`, and that bundle is trusted by
+every outbound TLS connection of the installation (upstreams of remote repositories, OIDC issuers, GitLab, webhooks; R-HA-043), so anyone who can have that
+CA sign a certificate can also answer in place of an upstream. A CA of its own for the docs search's address would limit the trust to
+that address; it needs a key in the agent's client (Q-AGENT-40).
 ### H-3936 · A secret under a name that says nothing, in the free content of an answer
 
 Component: the filter of R-AGENT-005 in [secret.go](../../internal/agent/tools/secret.go). Subject: every user who chats. Live as a

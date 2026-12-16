@@ -1,0 +1,31 @@
+{{- /*
+The search's Service: the pod's search port, never the ops port, which only the kubelet's probes reach. The chart quader points
+agent.docs_search_url at https://<fullname>.<namespace>.svc:<port>/mcp; the Certificate names it.
+*/ -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "quader-docs-search.fullname" . }}
+  labels:
+    {{- include "quader-docs-search.labels" (dict "root" . "component" "docs-search") | nindent 4 }}
+    {{- with .Values.service.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- $ann := merge (dict) .Values.service.annotations .Values.commonAnnotations }}
+  {{- if $ann }}
+  annotations:
+    {{- toYaml $ann | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  sessionAffinity: None
+  ports:
+    - name: {{ include "quader-docs-search.portName" . }}
+      port: {{ .Values.service.port }}
+      targetPort: {{ include "quader-docs-search.portName" . }}
+      protocol: TCP
+      {{- if .Values.tls.enabled }}
+      appProtocol: https
+      {{- end }}
+  selector:
+    {{- include "quader-docs-search.selectorLabels" . | nindent 4 }}

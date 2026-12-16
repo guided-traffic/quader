@@ -359,7 +359,11 @@ func TestR_UI_050_TheReferenceNamesEverythingOfItsSources(t *testing.T) {
 	onPage("configuration.md", keys)
 
 	var values []string
-	for _, f := range []string{"deploy/helm/quader/values.yaml", "deploy/helm/quader-bastion/values.yaml", "deploy/helm/quader-docs/values.yaml"} {
+	charts := []string{
+		"deploy/helm/quader/values.yaml", "deploy/helm/quader-bastion/values.yaml", "deploy/helm/quader-docs/values.yaml",
+		"deploy/helm/quader-docs-search/values.yaml",
+	}
+	for _, f := range charts {
 		groups, err := helmGroups([]byte(read(f)))
 		if err != nil {
 			t.Fatal(err)

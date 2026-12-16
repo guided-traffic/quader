@@ -1,0 +1,7 @@
+quader-docs-search {{ .Chart.AppVersion }}: the search over the manual of this release, {{ .Values.replicaCount }} pod(s).
+
+  Address of its MCP endpoint: {{ ternary "https" "http" .Values.tls.enabled }}://{{ include "quader-docs-search.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}/mcp
+{{- if not .Values.tls.enabled }}
+
+  Plain HTTP: Quader refuses this address for its assistant (https, or http to loopback only).
+{{- end }}

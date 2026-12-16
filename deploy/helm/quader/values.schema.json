@@ -2779,6 +2779,14 @@
       "additionalProperties": false,
       "description": "The Deployment <fullname>-malware-updater-freshclam, freshclam beside a quader container of the role scanner and the kind freshclam (R-HA-069, Q-HA-375): rendered while config.malware.enabled is true and config.malware.database.source is updater"
     },
+    "docsSearch": {
+      "type": "object",
+      "description": "The subchart quader-docs-search (agent.md R-AGENT-019): enabled renders it; every other key is a value of that chart, whose own schema checks it.",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": {"type": "boolean"}
+      }
+    },
     "config": {
       "type": "object",
       "description": "Rendered to /etc/quader/quader.yaml. Free-form until the binary emits internal/config/schema.json; the chart-owned parts are typed below.",

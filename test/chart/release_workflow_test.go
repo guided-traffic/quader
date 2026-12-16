@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -144,8 +145,9 @@ func TestR_HA_047_TheChartsPullTheReleasesImagesByDigest(t *testing.T) {
 		}
 	}
 	job := w.Jobs["release-helm-gh"]
-	if job.Needs.Value != "build" {
-		t.Errorf("release-helm-gh needs %q, want build", job.Needs.Value)
+	var needs []string
+	if err := job.Needs.Decode(&needs); err != nil || !slices.Contains(needs, "build") {
+		t.Errorf("release-helm-gh needs %v (%v), want build among them", needs, err)
 	}
 	at := map[string]int{}
 	for i, s := range job.Steps {

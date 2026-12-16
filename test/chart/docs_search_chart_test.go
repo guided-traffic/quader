@@ -1,0 +1,420 @@
+//go:build chart
+
+// The render assertions of the chart deploy/helm/quader-docs-search (agent.md R-AGENT-019): one pod of the search and its read-only
+// PostgreSQL, TLS on the search's listeners, a network policy with ingress rules only, the chart quader's subchart docsSearch, and the
+// release pipeline that publishes the chart with the digests of its two images. They share the helpers of chart_test.go and need helm
+// at the pinned version, no cluster.
+package chart_test
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+const docsSearchRelease = "quader-docs-search"
+
+func docsSearchChartDir() string {
+	return filepath.Join(repoRoot, "deploy", "helm", "quader-docs-search")
+}
+
+func docsSearchSet(name string) string {
+	return filepath.Join(docsSearchChartDir(), "ci", name+".yaml")
+}
+
+func docsSearchRender(t *testing.T, files []string, sets ...string) []doc {
+	t.Helper()
+	out, stderr, err := helm(t, docsSearchArgs(files, sets)...)
+	if err != nil {
+		t.Fatalf("helm template failed: %v\n%s", err, stderr)
+	}
+	return parse(t, out)
+}
+
+func docsSearchArgs(files []string, sets []string) []string {
+	args := []string{"template", docsSearchRelease, docsSearchChartDir(), "--namespace", "docs"}
+	for _, f := range files {
+		args = append(args, "-f", f)
+	}
+	for _, s := range sets {
+		args = append(args, "--set", s)
+	}
+	return args
+}
+
+// docsSearchPod is the pod spec of the Deployment name and its containers by name, the init containers among them.
+func docsSearchPod(t *testing.T, docs []doc, name string) (pod any, containers map[string]any) {
+	t.Helper()
+	d := find(docs, "Deployment", name)
+	if d == nil {
+		t.Fatalf("no Deployment %s", name)
+	}
+	pod = at(d, "spec", "template", "spec")
+	containers = map[string]any{}
+	for _, c := range append(list(pod, "initContainers"), list(pod, "containers")...) {
+		containers[str(c, "name")] = c
+	}
+	return pod, containers
+}
+
+func stringsOf(v []any) []string {
+	out := make([]string, 0, len(v))
+	for _, a := range v {
+		s, _ := a.(string)
+		out = append(out, s)
+	}
+	return out
+}
+
+// quaderWithDocsSearch are the --set pairs that start the docs search beside Quader's required values.
+var quaderWithDocsSearch = []string{
+	"docsSearch.enabled=true", "docsSearch.tls.certManager.issuerRef.name=cluster-ca", "trustedCA.existingConfigMap=cluster-ca-bundle",
+}
+
+func TestR_AGENT_019_TheDocsSearchChartRendersOnePodOfTwoContainers(t *testing.T) {
+	t.Parallel()
+	docs := docsSearchRender(t, []string{docsSearchSet("required-only")})
+	pod, cs := docsSearchPod(t, docs, docsSearchRelease)
+	search, pg, copyData := cs["docs-search"], cs["postgres"], cs["pgdata"]
+	t.Run("the search and its PostgreSQL in one pod, PostgreSQL a native sidecar after the copy of its data", func(t *testing.T) {
+		t.Parallel()
+		if len(list(pod, "containers")) != 1 || str(pod, "containers", "0", "name") != "docs-search" {
+			t.Errorf("containers %v", list(pod, "containers"))
+		}
+		inits := list(pod, "initContainers")
+		if len(inits) != 2 || str(inits[0], "name") != "pgdata" || str(inits[1], "name") != "postgres" || str(inits[1], "restartPolicy") != "Always" {
+			t.Errorf("init containers %v", inits)
+		}
+		if got := stringsOf(list(copyData, "command")); !slices.Equal(got, []string{"cp", "-a", "/usr/share/quader-docs-search/pgdata", "/var/lib/quader-docs-search/"}) {
+			t.Errorf("pgdata copies %v", got)
+		}
+		if len(ofKind(docs, "Deployment")) != 1 || at(find(docs, "Deployment", docsSearchRelease), "spec", "replicas") != 1 {
+			t.Errorf("Deployments %d", len(ofKind(docs, "Deployment")))
+		}
+	})
+	t.Run("PostgreSQL listens on no TCP port, only on the socket the search mounts, every transaction read-only", func(t *testing.T) {
+		t.Parallel()
+		args := strings.Join(stringsOf(list(pg, "args")), " ")
+		for _, want := range []string{"-D /var/lib/quader-docs-search/pgdata", "-c listen_addresses= ", "-c unix_socket_directories=/run/postgresql", "-c default_transaction_read_only=on"} {
+			if !strings.Contains(args+" ", want) {
+				t.Errorf("postgres args %q lack %q", args, want)
+			}
+		}
+		if at(pg, "ports") != nil {
+			t.Errorf("postgres opens ports %v", at(pg, "ports"))
+		}
+		if !slices.Contains(stringsOf(list(search, "args")), "--database=host=/run/postgresql dbname=quader_docs user=quader_docs_search") {
+			t.Errorf("docs-search args %v", list(search, "args"))
+		}
+		for _, c := range []any{search, pg} {
+			found := false
+			for _, m := range list(c, "volumeMounts") {
+				found = found || (str(m, "name") == "socket" && str(m, "mountPath") == "/run/postgresql")
+			}
+			if !found {
+				t.Errorf("%s does not mount the socket at /run/postgresql: %v", str(c, "name"), list(c, "volumeMounts"))
+			}
+		}
+	})
+	t.Run("read-only roots, no privileges, no token, nothing written that outlives the pod", func(t *testing.T) {
+		t.Parallel()
+		for name, c := range cs {
+			sc := at(c, "securityContext")
+			if at(sc, "readOnlyRootFilesystem") != true || at(sc, "allowPrivilegeEscalation") != false || at(sc, "privileged") != false ||
+				at(sc, "runAsNonRoot") != true || str(sc, "seccompProfile", "type") != "RuntimeDefault" || !slices.Equal(list(sc, "capabilities", "drop"), []any{"ALL"}) {
+				t.Errorf("%s securityContext %v", name, sc)
+			}
+		}
+		if at(pod, "automountServiceAccountToken") != false || at(pod, "securityContext", "runAsNonRoot") != true || at(pod, "enableServiceLinks") != false {
+			t.Errorf("pod %v", pod)
+		}
+		for _, v := range list(pod, "volumes") {
+			switch str(v, "name") {
+			case "pgdata":
+				if str(v, "emptyDir", "sizeLimit") != "256Mi" {
+					t.Errorf("pgdata %v", v)
+				}
+			case "socket":
+				if str(v, "emptyDir", "medium") != "Memory" {
+					t.Errorf("socket %v", v)
+				}
+			case "tls":
+			default:
+				t.Errorf("a further volume %v", v)
+			}
+			if at(v, "persistentVolumeClaim") != nil || at(v, "hostPath") != nil {
+				t.Errorf("a volume that outlives the pod %v", v)
+			}
+		}
+	})
+	t.Run("its own resources for each container", func(t *testing.T) {
+		t.Parallel()
+		for name, want := range map[string][2]string{"docs-search": {"1536Mi", "2Gi"}, "postgres": {"128Mi", "512Mi"}, "pgdata": {"16Mi", "64Mi"}} {
+			r := at(cs[name], "resources")
+			if str(r, "requests", "memory") != want[0] || str(r, "limits", "memory") != want[1] || at(r, "requests", "cpu") == nil {
+				t.Errorf("%s resources %v", name, r)
+			}
+		}
+	})
+	t.Run("TLS from the mounted pair of cert-manager, probes over HTTPS", func(t *testing.T) {
+		t.Parallel()
+		args := stringsOf(list(search, "args"))
+		for _, want := range []string{"serve", "--tls-cert=/var/run/secrets/quader-docs-search/tls/tls.crt", "--tls-key=/var/run/secrets/quader-docs-search/tls/tls.key", "--tls-reload-interval=10s", "--listen=:8443", "--ops-listen=:8081"} {
+			if !slices.Contains(args, want) {
+				t.Errorf("args %v lack %s", args, want)
+			}
+		}
+		if slices.Contains(args, "--plain-http") {
+			t.Error("--plain-http with TLS")
+		}
+		cert := find(docs, "Certificate", "quader-docs-search-tls")
+		if cert == nil || str(cert, "spec", "issuerRef", "name") != "internal-ca" || !slices.Contains(list(cert, "spec", "dnsNames"), any("quader-docs-search.docs.svc")) ||
+			!slices.Contains(list(cert, "spec", "usages"), any("server auth")) {
+			t.Errorf("Certificate %v", cert)
+		}
+		for _, p := range []string{"startupProbe", "livenessProbe", "readinessProbe"} {
+			if str(search, p, "httpGet", "scheme") != "HTTPS" || str(search, p, "httpGet", "port") != "ops" {
+				t.Errorf("%s %v", p, at(search, p))
+			}
+		}
+		svc := find(docs, "Service", docsSearchRelease)
+		if svc == nil || str(svc, "spec", "ports", "0", "name") != "https" || at(svc, "spec", "ports", "0", "port") != 8443 ||
+			str(svc, "spec", "ports", "0", "appProtocol") != "https" || len(list(svc, "spec", "ports")) != 1 {
+			t.Errorf("Service %v", svc)
+		}
+	})
+	t.Run("the release's two images, by digest once the release wrote it", func(t *testing.T) {
+		t.Parallel()
+		if str(search, "image") != "docker.io/guidedtraffic/quader-docs-search:0.0.0-dev" || str(pg, "image") != "docker.io/guidedtraffic/quader-docs-search-postgres:0.0.0-dev" ||
+			str(copyData, "image") != str(pg, "image") {
+			t.Errorf("images %q %q %q", str(search, "image"), str(pg, "image"), str(copyData, "image"))
+		}
+		d1, d2 := "sha256:"+strings.Repeat("a", 64), "sha256:"+strings.Repeat("b", 64)
+		_, pinned := docsSearchPod(t, docsSearchRender(t, []string{docsSearchSet("required-only")}, "image.digest="+d1, "postgres.image.digest="+d2, "global.imageRegistry=mirror.example.com"), docsSearchRelease)
+		if str(pinned["docs-search"], "image") != "mirror.example.com/guidedtraffic/quader-docs-search@"+d1 || str(pinned["postgres"], "image") != "mirror.example.com/guidedtraffic/quader-docs-search-postgres@"+d2 {
+			t.Errorf("pinned images %q %q", str(pinned["docs-search"], "image"), str(pinned["postgres"], "image"))
+		}
+	})
+}
+
+func TestR_AGENT_019_TheDocsSearchNetworkPolicyAdmitsOnlyTheNamedPeers(t *testing.T) {
+	t.Parallel()
+	for _, set := range []string{"required-only", "public"} {
+		docs := docsSearchRender(t, []string{docsSearchSet(set)})
+		nps := ofKind(docs, "NetworkPolicy")
+		if len(nps) != 1 {
+			t.Fatalf("%s: %d policies", set, len(nps))
+		}
+		np := nps[0]
+		if !slices.Equal(list(np, "spec", "policyTypes"), []any{"Ingress"}) || at(np, "spec", "egress") != nil {
+			t.Errorf("%s: policy types %v, egress %v", set, list(np, "spec", "policyTypes"), at(np, "spec", "egress"))
+		}
+		rules := list(np, "spec", "ingress")
+		for _, r := range rules {
+			if len(list(r, "ports")) != 1 || len(list(r, "from")) == 0 {
+				t.Errorf("%s: a rule without one port or a peer: %v", set, r)
+			}
+		}
+		switch set {
+		case "required-only":
+			if len(rules) != 1 || at(rules[0], "ports", "0", "port") != 8443 || str(rules[0], "from", "0", "podSelector", "matchLabels", "app.kubernetes.io/component") != "api" {
+				t.Errorf("required-only: rules %v", rules)
+			}
+		case "public":
+			if len(rules) != 2 || at(rules[1], "ports", "0", "port") != 8081 || str(rules[1], "from", "0", "ipBlock", "cidr") != "10.0.0.0/8" {
+				t.Errorf("public: rules %v", rules)
+			}
+		}
+	}
+	// A peer is a template: the chart quader names the api pods of its own release.
+	peer := filepath.Join(t.TempDir(), "peer.yaml")
+	if err := os.WriteFile(peer, []byte("networkPolicy:\n  ingress:\n    search:\n      from:\n        - podSelector:\n            matchLabels:\n"+
+		"              app.kubernetes.io/instance: \"{{ .Release.Name }}\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	docs := docsSearchRender(t, []string{docsSearchSet("required-only"), peer})
+	if got := str(ofKind(docs, "NetworkPolicy")[0], "spec", "ingress", "0", "from", "0", "podSelector", "matchLabels", "app.kubernetes.io/instance"); got != docsSearchRelease {
+		t.Errorf("the templated peer is %q", got)
+	}
+}
+
+func TestR_AGENT_019_TheDocsSearchChartRefusesAnOpenOrUnverifiableSearch(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		sets []string
+		want string
+	}{
+		"no peer":                      {[]string{"networkPolicy.ingress.search.from=null"}, "networkPolicy.ingress.search.from"},
+		"no issuer":                    {[]string{"tls.certManager.issuerRef.name="}, "issuerRef.name"},
+		"no pair without cert-manager": {[]string{"tls.certManager.enabled=false"}, "tls.existingSecret is required"},
+		"a digest that is none":        {[]string{"postgres.image.digest=latest"}, "digest"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			out, stderr, err := helm(t, docsSearchArgs([]string{docsSearchSet("required-only")}, c.sets)...)
+			if err == nil {
+				t.Fatalf("rendered (%d bytes)", len(out))
+			}
+			if !strings.Contains(stderr, c.want) {
+				t.Errorf("the error does not name %s:\n%s", c.want, stderr)
+			}
+		})
+	}
+	plain := docsSearchRender(t, []string{docsSearchSet("plaintext")})
+	_, cs := docsSearchPod(t, plain, docsSearchRelease)
+	if args := stringsOf(list(cs["docs-search"], "args")); !slices.Contains(args, "--plain-http") || find(plain, "Certificate", "quader-docs-search-tls") != nil || len(ofKind(plain, "NetworkPolicy")) != 0 {
+		t.Errorf("plaintext: %v", args)
+	}
+}
+
+func TestR_AGENT_019_QuaderStartsTheDocsSearchOnRequest(t *testing.T) {
+	t.Parallel()
+	t.Run("off by default: no pod and no address", func(t *testing.T) {
+		t.Parallel()
+		out, docs := render(t, required())
+		if strings.Contains(out, "docs-search") || strings.Contains(out, "docs_search_url") {
+			t.Errorf("the default render names the docs search")
+		}
+		if len(ofKind(docs, "Deployment")) == 0 {
+			t.Fatal("no Deployment")
+		}
+	})
+	t.Run("enabled: its own Deployment beside Quader's, the address in the configuration", func(t *testing.T) {
+		t.Parallel()
+		_, docs := render(t, required(), quaderWithDocsSearch...)
+		if find(docs, "Deployment", "quader-api") == nil || find(docs, "Deployment", "quader-docs-search") == nil {
+			t.Fatal("the docs search's Deployment does not stand beside quader-api")
+		}
+		_, cs := docsSearchPod(t, docs, "quader-docs-search")
+		if len(cs) != 3 || cs["docs-search"] == nil || cs["postgres"] == nil {
+			t.Errorf("containers %v", cs)
+		}
+		cfg := str(find(docs, "ConfigMap", "quader-config"), "data", "quader.yaml")
+		if !strings.Contains(cfg, "docs_search_url: https://quader-docs-search.default.svc:8443/mcp") {
+			t.Errorf("quader.yaml does not point at the docs search:\n%s", cfg)
+		}
+		if svc := find(docs, "Service", "quader-docs-search"); svc == nil || at(svc, "spec", "ports", "0", "port") != 8443 {
+			t.Errorf("Service %v", svc)
+		}
+		cert := find(docs, "Certificate", "quader-docs-search-tls")
+		if cert == nil || !slices.Contains(list(cert, "spec", "dnsNames"), any("quader-docs-search.default.svc")) || str(cert, "spec", "issuerRef", "name") != "cluster-ca" {
+			t.Errorf("Certificate %v", cert)
+		}
+		// The policy's peer selects the api pods of this release, and only them.
+		sel := at(find(docs, "NetworkPolicy", "quader-docs-search"), "spec", "ingress", "0", "from", "0", "podSelector", "matchLabels").(map[string]any)
+		matches := func(d doc) bool {
+			labels, _ := at(d, "spec", "template", "metadata", "labels").(map[string]any)
+			for k, v := range sel {
+				if labels[k] != v {
+					return false
+				}
+			}
+			return true
+		}
+		for _, d := range ofKind(docs, "Deployment") {
+			if want := str(d, "metadata", "name") == "quader-api"; matches(d) != want {
+				t.Errorf("the docs search's peer %v selects %s: %v", sel, str(d, "metadata", "name"), matches(d))
+			}
+		}
+	})
+	t.Run("the address follows the release's name", func(t *testing.T) {
+		t.Parallel()
+		_, docs := renderRelease(t, "prod", required(), quaderWithDocsSearch...)
+		if find(docs, "Deployment", "prod-docs-search") == nil ||
+			!strings.Contains(str(find(docs, "ConfigMap", "prod-quader-config"), "data", "quader.yaml"), "docs_search_url: https://prod-docs-search.default.svc:8443/mcp") {
+			t.Error("release prod: no prod-docs-search or no address of it")
+		}
+	})
+	for name, c := range map[string]struct {
+		sets []string
+		want string
+	}{
+		"no trusted CA":      {[]string{"docsSearch.enabled=true", "docsSearch.tls.certManager.issuerRef.name=cluster-ca"}, "docsSearch.enabled needs trustedCA"},
+		"plain HTTP":         {append(slices.Clone(quaderWithDocsSearch), "docsSearch.tls.enabled=false"), "docsSearch.tls.enabled is false"},
+		"an address of mine": {append(slices.Clone(quaderWithDocsSearch), "config.agent.docs_search_url=https://docs.example.com/mcp"), "config.agent.docs_search_url is managed by the chart"},
+		"no issuer":          {[]string{"docsSearch.enabled=true", "trustedCA.existingConfigMap=cluster-ca-bundle"}, "tls.certManager.issuerRef.name is required"},
+	} {
+		t.Run("refused: "+name, func(t *testing.T) {
+			t.Parallel()
+			renderFails(t, required(), c.sets, c.want)
+		})
+	}
+}
+
+// TestR_AGENT_019_TheReleasePublishesTheDocsSearchChart: release-helm-gh waits for both jobs that push images, writes the digests of
+// the docs search's two images into its chart, packages it beside the others (and inside quader, the subchart's link), checks that
+// every package pulls by those digests, and attaches it.
+func TestR_AGENT_019_TheReleasePublishesTheDocsSearchChart(t *testing.T) {
+	t.Parallel()
+	w := loadBuildWorkflow(t)
+	job := w.Jobs["release-helm-gh"]
+	var needs []string
+	if err := job.Needs.Decode(&needs); err != nil || !slices.Equal(needs, []string{"build", "docs-search"}) {
+		t.Errorf("release-helm-gh needs %v (%v), want [build docs-search]", needs, err)
+	}
+	if w.Jobs["docs-search"].Outputs["search_digest"] != "${{ steps.build_search.outputs.digest }}" ||
+		w.Jobs["docs-search"].Outputs["postgres_digest"] != "${{ steps.build_postgres.outputs.digest }}" {
+		t.Errorf("docs-search outputs %v", w.Jobs["docs-search"].Outputs)
+	}
+	var version, check, assets bool
+	for _, s := range job.Steps {
+		switch {
+		case s.ID == "version":
+			version = true
+			if s.Env["SEARCH_DIGEST"] != "${{ needs.docs-search.outputs.search_digest }}" || s.Env["POSTGRES_DIGEST"] != "${{ needs.docs-search.outputs.postgres_digest }}" {
+				t.Errorf("the step version takes %v", s.Env)
+			}
+			for _, want := range []string{
+				`for d in "$IMAGE_DIGEST" "$DOCS_DIGEST" "$BASTION_DIGEST" "$SEARCH_DIGEST" "$POSTGRES_DIGEST"; do`,
+				"for chart in quader quader-bastion quader-docs quader-docs-search; do",
+				`sed -i "s/^  digest:.*$/  digest: \"${SEARCH_DIGEST}\"/" deploy/helm/quader-docs-search/values.yaml`,
+				`sed -i "s/^    digest:.*$/    digest: \"${POSTGRES_DIGEST}\"/" deploy/helm/quader-docs-search/values.yaml`,
+			} {
+				if !strings.Contains(s.Run, want) {
+					t.Errorf("the step version does not run %s", want)
+				}
+			}
+		case strings.Contains(s.Run, ".github/scripts/chart-digests.sh deploy/helm/repo"):
+			check = true
+			if !strings.Contains(s.Run, `"$SEARCH_DIGEST" "$POSTGRES_DIGEST"`) || s.Env["SEARCH_DIGEST"] != "${{ needs.docs-search.outputs.search_digest }}" ||
+				s.Env["POSTGRES_DIGEST"] != "${{ needs.docs-search.outputs.postgres_digest }}" {
+				t.Errorf("the digest check does not take the docs search's digests: %q %v", s.Run, s.Env)
+			}
+		case strings.Contains(s.Run, "helm package"):
+			if !strings.Contains(s.Run, "helm package quader/ quader-bastion/ quader-docs/ quader-docs-search/") {
+				t.Errorf("the packages %q", s.Run)
+			}
+		case s.With["files"] != "" && strings.Contains(s.With["files"], "index.yaml"):
+			assets = strings.Contains(s.With["files"], "quader-docs-search-${{ steps.version.outputs.version }}.tgz")
+		}
+	}
+	if !version || !check || !assets {
+		t.Errorf("release-helm-gh: version step %v, digest check %v, asset %v", version, check, assets)
+	}
+	// The release's seds find exactly one line each: image.digest and postgres.image.digest.
+	raw, err := os.ReadFile(filepath.Join(docsSearchChartDir(), "values.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, re := range []string{`(?m)^  digest:`, `(?m)^    digest:`} {
+		if n := len(regexp.MustCompile(re).FindAll(raw, -1)); n != 1 {
+			t.Errorf("quader-docs-search/values.yaml has %d lines matching %s, want 1", n, re)
+		}
+	}
+	script, err := os.ReadFile(filepath.Join(repoRoot, ".github", "scripts", "chart-digests.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`check quader-docs-search guidedtraffic/quader-docs-search "$search" "  "`,
+		`check quader-docs-search guidedtraffic/quader-docs-search-postgres "$postgres" "    "`,
+		"--set docsSearch.enabled=true",
+	} {
+		if !strings.Contains(string(script), want) {
+			t.Errorf("chart-digests.sh lacks %s", want)
+		}
+	}
+}

@@ -514,6 +514,10 @@ export interface DocPages {
     | 'what-each-part-holds'
     | 'what-is-exposed';
   'operate/public-documentation': 'install' | 'what-it-keeps-of-a-reader' | 'what-the-site-answers';
+  'operate/docs-search':
+    | 'start-it-with-quader'
+    | 'the-embedding-model-and-its-licence'
+    | 'what-it-keeps-of-a-question';
   'operate/monitor':
     | 'alerts'
     | 'downloads-from-upstreams'
@@ -626,7 +630,11 @@ export interface DocPages {
     | 'ui'
     | 'valkey'
     | 'vulnerabilities';
-  'reference/helm-values': 'chart-quader' | 'chart-quader-bastion' | 'chart-quader-docs';
+  'reference/helm-values':
+    | 'chart-quader'
+    | 'chart-quader-bastion'
+    | 'chart-quader-docs'
+    | 'chart-quader-docs-search';
   'reference/api':
     | 'agent'
     | 'ansible'

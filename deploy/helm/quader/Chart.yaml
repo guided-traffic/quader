@@ -12,3 +12,11 @@ kubeVersion: ">=1.31.0-0"
 home: https://github.com/guided-traffic/quader
 sources:
   - https://github.com/guided-traffic/quader
+# The docs search (agent.md R-AGENT-019, Q-AGENT-39): the chart quader-docs-search of the same release, charts/quader-docs-search a
+# link to deploy/helm/quader-docs-search, so `helm package` carries it; rendered while docsSearch.enabled.
+dependencies:
+  - name: quader-docs-search
+    alias: docsSearch
+    version: ">=0.0.0-0"
+    repository: file://../quader-docs-search
+    condition: docsSearch.enabled

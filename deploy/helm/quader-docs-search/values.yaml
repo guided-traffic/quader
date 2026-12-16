@@ -1,0 +1,158 @@
+# Values of the chart quader-docs-search: the search over the manual of a release (agent.md R-AGENT-019). One pod holds the search
+# (quader-docs-search with the embedding model) and its PostgreSQL with the release's index; nothing in it is written but the copy of
+# the index's data directory, which ends with the pod. The chart quader renders it as its subchart docsSearch; this file's values are
+# then docsSearch.<value> there.
+
+# ── Global ──────────────────────────────────────────────────────────────────
+global:
+  imageRegistry: ""                     # empty = image.registry and postgres.image.registry
+  imagePullSecrets: []                  # example: [{name: registry-pull}]
+
+nameOverride: ""                        # empty = quader-docs-search; the chart quader sets docs-search
+fullnameOverride: ""
+commonLabels: {}
+commonAnnotations: {}
+
+image:                                  # the search: the binary quader-docs-search and the model's files
+  registry: docker.io                   # Docker Hub, as the charts quader and quader-docs
+  repository: guidedtraffic/quader-docs-search
+  tag: ""                               # empty = chart appVersion
+  digest: ""                            # a released chart: its image's index digest (build.yml); wins over tag
+  pullPolicy: IfNotPresent
+
+# ── Pods ─────────────────────────────────────────────────────────────────────
+replicaCount: 1                         # an installation's assistant answers without its docs tools while the pod is away; 2 for a public endpoint
+minReadySeconds: 5
+revisionHistoryLimit: 5
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+terminationGracePeriodSeconds: 30       # the search answers not ready for 5 s, then requests have 15 s to finish; postgres stops after it
+resources:                              # the container docs-search: the model and one query embedded at a time
+  requests:
+    cpu: 250m                           # one query is about 33 ms of CPU (Q-AGENT-14)
+    memory: 1536Mi
+  limits:
+    memory: 2Gi                         # the model loaded takes about 1.3 GiB (Q-AGENT-14); no CPU limit
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+  minAvailable: null                    # mutually exclusive with maxUnavailable
+  unhealthyPodEvictionPolicy: AlwaysAllow
+topologySpread:
+  enabled: true
+  nodeTaintsPolicy: Honor
+  zone:
+    maxSkew: 1
+    whenUnsatisfiable: ScheduleAnyway
+  host:
+    maxSkew: 1
+    whenUnsatisfiable: DoNotSchedule
+topologySpreadConstraints: []           # non-empty replaces the generated constraints
+affinity: {}
+nodeSelector: {}
+tolerations: []
+priorityClassName: ""
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  fsGroup: 65532                        # the volumes' group; each container runs as its image's user (securityContext, postgres.securityContext)
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:                        # the container docs-search
+  runAsUser: 65532
+  runAsGroup: 65532
+  allowPrivilegeEscalation: false
+  privileged: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  capabilities:
+    drop: [ALL]
+  seccompProfile:
+    type: RuntimeDefault
+
+probes:                                 # the container docs-search, on the ops port
+  startup:
+    periodSeconds: 2
+    timeoutSeconds: 2
+    failureThreshold: 60                # the model is checked against its card and the index opened before the listeners open
+  liveness:
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+  readiness:
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 2
+    successThreshold: 1
+
+# ── The search ───────────────────────────────────────────────────────────────
+search:
+  siteUrl: ""                           # the manual's public address, which each hit's url starts with; empty = hits without url; example: https://quader-docs.example.com/
+  logLevel: info                        # debug | info | warn | error; a log line never holds a client's address
+
+# ── PostgreSQL with the release's index ──────────────────────────────────────
+# A native sidecar of the image guidedtraffic/quader-docs-search-postgres: it starts before the search and stops after it. The init
+# container pgdata copies the image's data directory into the volume pgdata first; postgres listens on no TCP port, only on the Unix
+# socket in the volume both containers mount, admits the reader role there and nothing else, and runs every transaction read-only.
+postgres:
+  image:
+    registry: docker.io
+    repository: guidedtraffic/quader-docs-search-postgres
+    tag: ""                             # empty = chart appVersion
+    digest: ""                          # a released chart: its image's index digest (build.yml); wins over tag
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi                     # the index is about 14 MB; PostgreSQL's own shared buffers are 128 MiB
+  dataSizeLimit: 256Mi                  # the volume pgdata: the copy of the data directory (about 14 MB) and what PostgreSQL writes beside it
+  securityContext:                      # postgres and the init container pgdata: the image's user postgres
+    runAsUser: 999
+    runAsGroup: 999
+    allowPrivilegeEscalation: false
+    privileged: false
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    capabilities:
+      drop: [ALL]
+    seccompProfile:
+      type: RuntimeDefault
+
+# ── TLS of the pod's listeners ───────────────────────────────────────────────
+# The search and the ops listener serve this pair and read it again every reloadInterval: a renewed certificate serves new handshakes
+# without a restart. Quader verifies it (Q-AGENT-29: the docs search is https, or http to loopback).
+tls:
+  enabled: true                         # false serves plain HTTP (--plain-http): a local run only; the chart quader refuses it
+  existingSecret: ""                    # a kubernetes.io/tls Secret with tls.crt and tls.key; empty = the Certificate below
+  reloadInterval: 10s
+  certManager:
+    enabled: true
+    issuerRef:
+      kind: ClusterIssuer
+      name: ""                          # required with certManager.enabled and no existingSecret; example: cluster-ca
+    duration: 2160h                     # 90 days
+    renewBefore: 720h                   # 30 days
+
+service:
+  type: ClusterIP
+  port: 8443
+  annotations: {}
+  labels: {}
+
+# ── Network policy: ingress rules only ──────────────────────────────────────
+networkPolicy:
+  enabled: true
+  ingress:
+    search:
+      from: []                          # required with enabled: who searches; each entry is a template ({{ .Release.Name }}); example: [{podSelector: {matchLabels: {app.kubernetes.io/instance: quader, app.kubernetes.io/component: api}}}]
+    ops:
+      from: []                          # no peer: the ops port admits only what probeCIDRs names
+    probeCIDRs: []                      # example: ["10.0.0.0/8"] where the kubelet's probes need a rule of their own

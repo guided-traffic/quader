@@ -1,0 +1,18 @@
+# The central endpoint's shape (AG-6): two pods behind an ingress controller, the manual's address in every hit, the probes from the
+# nodes' network.
+replicaCount: 2
+search:
+  siteUrl: https://quader-docs.example.com/
+tls:
+  certManager:
+    issuerRef:
+      kind: Issuer
+      name: docs-ca
+networkPolicy:
+  ingress:
+    search:
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: haproxy-ingress
+    probeCIDRs: ["10.0.0.0/8"]

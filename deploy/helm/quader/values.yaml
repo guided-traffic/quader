@@ -463,6 +463,28 @@ malwareUpdaterFreshclam:
   podLabels: {}                         # the label an egress policy of the cluster admits for the way to ClamAV's network
   extraEnv: []                          # the quader container's own; the shared extraEnv does not reach it
 
+# ── The docs search: the subchart quader-docs-search, started on request (agent.md R-AGENT-019, Q-AGENT-39) ────
+# docsSearch.enabled renders the chart quader-docs-search of this release as a Deployment of its own, <release>-docs-search (one pod
+# of the search with the embedding model and its read-only PostgreSQL with the release's manual), and sets config.agent.docs_search_url
+# to its Service, https://<release>-docs-search.<namespace>.svc:8443/mcp. Every key below enabled is a value of that chart (Helm values ›
+# Chart quader-docs-search); its network policy admits the api pods of this release. Quader verifies the pod's certificate with the
+# system roots and trustedCA, which must hold the CA of docsSearch.tls.certManager.issuerRef (Q-AGENT-40).
+docsSearch:
+  enabled: false                        # true: the assistant searches the manual of this release in its own pod
+  nameOverride: docs-search             # the objects are <release>-docs-search
+  tls:
+    certManager:
+      issuerRef:
+        name: ""                        # required with enabled; example: cluster-ca (the issuer of tls.certManager.issuerRef, whose CA trustedCA holds)
+  networkPolicy:
+    ingress:
+      search:
+        from:                           # the api pods of this release, which run the assistant
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/instance: "{{ .Release.Name }}"
+                app.kubernetes.io/component: api
+
 # ── Quader configuration (rendered to /etc/quader/quader.yaml) ─────────────────
 # Chart-managed keys (secret file paths, storage.spool.dir) must not be set here.
 # One file serves every Deployment and Job; the role is the container argument --role.

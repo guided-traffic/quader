@@ -3,7 +3,7 @@
 # documentation site, R-ARCH-039; the Containerfile's target docs) and guidedtraffic/quader-bastion (the Bastion, R-BAS-001; the
 # target bastion) on Docker Hub for linux/amd64 and linux/arm64, built from the Containerfile; the docs search's two images
 # guidedtraffic/quader-docs-search and guidedtraffic/quader-docs-search-postgres with the index of the release's manual (R-AGENT-016,
-# the job docs-search); and the Helm charts quader, quader-bastion and quader-docs in the gh-pages branch (the chart repository
+# the job docs-search); and the Helm charts quader, quader-bastion, quader-docs and quader-docs-search in the gh-pages branch (the chart repository
 # https://guided-traffic.github.io/quader/) with the release's assets; and Quader's Terraform provider of the same version, attached
 # to the release and uploaded to the Terraform repository of the owner's installation (R-TFP-002).
 # docs/developer/releasing.md (The release pipeline) describes the jobs and the secrets.
@@ -437,7 +437,8 @@ jobs:
     # contents: write for the release assets (the SPDX files).
     permissions:
       contents: write
-    # The digests of the two image indexes this job pushed, asserted and tagged: the docs search's chart takes them.
+    # The digests of the two image indexes this job pushed, asserted and tagged: release-helm-gh writes them into the chart
+    # quader-docs-search, which the chart quader carries as its subchart.
     outputs:
       search_digest: ${{ steps.build_search.outputs.digest }}
       postgres_digest: ${{ steps.build_postgres.outputs.digest }}
@@ -694,9 +695,11 @@ jobs:
           dockerhub-user: guidedtraffic
           dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
 
+  # Waits for both jobs that push images: a chart is published only with the digests of images this release pushed, asserted and
+  # tagged, the docs search's two among them (R-AGENT-019).
   release-helm-gh:
     name: Release Helm Chart to GitHub Pages
-    needs: build
+    needs: [build, docs-search]
     # Publishes: release events only (a dispatch runs the check alone).
     runs-on: self-hosted
     # The gh-pages branch is pushed with git. contents: write is what the push needs; pages: write stays as the workflow always had it,
@@ -718,31 +721,36 @@ jobs:
         with:
           version: ${{ env.HELM_VERSION }}
 
-      # Update the chart version and the app version of the three charts to the release (R-ARCH-025, R-BAS-045, R-ARCH-039),
-      # the image tag in the values.yaml of the chart quader (the only line that starts with two spaces
-      # and "tag:", see test/chart/image_test.go), and image.digest of each chart to the index the job build pushed (the only
-      # line that starts with two spaces and "digest:"): quader runs guidedtraffic/quader, quader-bastion guidedtraffic/quader-bastion,
-      # quader-docs guidedtraffic/quader-docs, so an installation pulls by digest and a moved tag reaches no one (R-HA-047). The charts
-      # quader-bastion and quader-docs keep image.tag empty, which means their appVersion.
+      # Update the chart version and the app version of the four charts to the release (R-ARCH-025, R-BAS-045, R-ARCH-039,
+      # R-AGENT-019), the image tag in the values.yaml of the chart quader (the only line that starts with two spaces
+      # and "tag:", see test/chart/image_test.go), and image.digest of each chart to the index the jobs build and docs-search pushed
+      # (the only line that starts with two spaces and "digest:"): quader runs guidedtraffic/quader, quader-bastion
+      # guidedtraffic/quader-bastion, quader-docs guidedtraffic/quader-docs, quader-docs-search guidedtraffic/quader-docs-search and,
+      # in postgres.image.digest (the only line that starts with four spaces and "digest:"), guidedtraffic/quader-docs-search-postgres,
+      # so an installation pulls by digest and a moved tag reaches no one (R-HA-047). The other charts keep image.tag empty, which
+      # means their appVersion. The chart quader carries quader-docs-search through the link charts/quader-docs-search, so it is
+      # packaged with these values too.
       - name: Update Chart Versions
         id: version
         env:
           IMAGE_DIGEST: ${{ needs.build.outputs.image_digest }}
           DOCS_DIGEST: ${{ needs.build.outputs.docs_digest }}
           BASTION_DIGEST: ${{ needs.build.outputs.bastion_digest }}
+          SEARCH_DIGEST: ${{ needs.docs-search.outputs.search_digest }}
+          POSTGRES_DIGEST: ${{ needs.docs-search.outputs.postgres_digest }}
         run: |
           set -euo pipefail
           # The tag is a plain vX.Y.Z before it reaches sed
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the release tag is not vX.Y.Z"; exit 1; }
           # The digests are plain sha256:<64 hex> before they reach sed; a chart without one is never published
-          for d in "$IMAGE_DIGEST" "$DOCS_DIGEST" "$BASTION_DIGEST"; do
-            [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the job build passed no image digest"; exit 1; }
+          for d in "$IMAGE_DIGEST" "$DOCS_DIGEST" "$BASTION_DIGEST" "$SEARCH_DIGEST" "$POSTGRES_DIGEST"; do
+            [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the jobs build and docs-search passed no image digest"; exit 1; }
           done
           # Extract the version from the release tag (without the 'v' prefix)
           VERSION=${GITHUB_REF_NAME#v}
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          # Update the chart version and the app version of the three charts
-          for chart in quader quader-bastion quader-docs; do
+          # Update the chart version and the app version of the four charts
+          for chart in quader quader-bastion quader-docs quader-docs-search; do
             sed -i "s/^version:.*$/version: ${VERSION}/" "deploy/helm/${chart}/Chart.yaml"
             sed -i "s/^appVersion:.*$/appVersion: \"${VERSION}\"/" "deploy/helm/${chart}/Chart.yaml"
           done
@@ -752,11 +760,13 @@ jobs:
           sed -i "s/^  digest:.*$/  digest: \"${IMAGE_DIGEST}\"/" deploy/helm/quader/values.yaml
           sed -i "s/^  digest:.*$/  digest: \"${BASTION_DIGEST}\"/" deploy/helm/quader-bastion/values.yaml
           sed -i "s/^  digest:.*$/  digest: \"${DOCS_DIGEST}\"/" deploy/helm/quader-docs/values.yaml
+          sed -i "s/^  digest:.*$/  digest: \"${SEARCH_DIGEST}\"/" deploy/helm/quader-docs-search/values.yaml
+          sed -i "s/^    digest:.*$/    digest: \"${POSTGRES_DIGEST}\"/" deploy/helm/quader-docs-search/values.yaml
 
       - name: Create Helm Packages
         run: |
           cd deploy/helm
-          helm package quader/ quader-bastion/ quader-docs/
+          helm package quader/ quader-bastion/ quader-docs/ quader-docs-search/
           mkdir -p repo
           mv ./*.tgz repo/
           # Create a temporary index for the new charts
@@ -770,7 +780,11 @@ jobs:
           IMAGE_DIGEST: ${{ needs.build.outputs.image_digest }}
           DOCS_DIGEST: ${{ needs.build.outputs.docs_digest }}
           BASTION_DIGEST: ${{ needs.build.outputs.bastion_digest }}
-        run: .github/scripts/chart-digests.sh deploy/helm/repo "$VERSION" "$IMAGE_DIGEST" "$DOCS_DIGEST" "$BASTION_DIGEST"
+          SEARCH_DIGEST: ${{ needs.docs-search.outputs.search_digest }}
+          POSTGRES_DIGEST: ${{ needs.docs-search.outputs.postgres_digest }}
+        run: >-
+          .github/scripts/chart-digests.sh deploy/helm/repo "$VERSION" "$IMAGE_DIGEST" "$DOCS_DIGEST" "$BASTION_DIGEST"
+          "$SEARCH_DIGEST" "$POSTGRES_DIGEST"
 
       - name: Configure Git
         run: |
@@ -822,6 +836,7 @@ jobs:
             quader-${{ steps.version.outputs.version }}.tgz
             quader-bastion-${{ steps.version.outputs.version }}.tgz
             quader-docs-${{ steps.version.outputs.version }}.tgz
+            quader-docs-search-${{ steps.version.outputs.version }}.tgz
             index.yaml
           fail_on_unmatched_files: true
         env:

@@ -118,6 +118,7 @@ sections:
       - { id: upgrades, kind: concept }
       - { id: security-overview, kind: concept }
       - { id: public-documentation, kind: concept }
+      - { id: docs-search, kind: concept }
       - { id: monitor, kind: task }
       - { id: audit-log, kind: task }
       - { id: maintenance, kind: task }

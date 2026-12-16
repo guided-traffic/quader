@@ -14277,10 +14277,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-37 questions on [spec/agent.md](spec/agent.md).
+40 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 37 questions</summary>
+<summary>Q-AGENT: 40 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14320,6 +14320,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-34](spec/agent.md#q-agent-34--one-read-tool-for-every-json-get-and-a-catalog-to-find-it) | One read tool for every JSON GET, and a catalog to find it | Decided by the development agent on 2026-12-16 | (a) One tool `api_read` (an operation's id and its parameters) over every JSON `GET` of `/api/v1`, and `ui_catalog`, which finds views, forms and read operations by words and shows one in full | — |
 | [Q-AGENT-35](spec/agent.md#q-agent-35--the-registry-is-generated-from-the-route-table-and-from-a-marker-on-each-form) | The registry is generated from the route table and from a marker on each form | Decided by the development agent on 2026-12-16 | (a) The views from the built rows of the route table of R-UI-003, which a web test holds equal to the router; the forms from a marker where each is written: `data-agent-form` on every `<form>` and every dialog title, the typed member `agentForm` of every confirmation; its value the operationIds the form submits, or `none`; a generator writes both halves | — |
 | [Q-AGENT-36](spec/agent.md#q-agent-36--a-fill-is-checked-leniently-a-reads-answer-strictly) | A fill is checked leniently, a read's answer strictly | Decided by the development agent on 2026-12-16 | (a) A fill is checked with every member optional and `oneOf` read as `anyOf`, a secret or read-only member refused; a merge-patch form takes the `200` answer of the `GET` of its path as its input; an operation without a JSON body takes its query parameters; a read's answer is filtered by its schema, a member no schema describes by its name, and withheld whole when it cannot be read as JSON (more than 1 MiB, or cut); the view's form values keep only what the input describes | — |
+| [Q-AGENT-39](spec/agent.md#q-agent-39--quaders-chart-carries-the-docs-search-as-its-one-subchart) | Quader's chart carries the docs search as its one subchart | Decided by the development agent on 2026-12-16 | (a) A subchart: a link `charts/quader-docs-search` to the chart, a dependency with the alias `docsSearch` and the condition `docsSearch.enabled` | — |
+| [Q-AGENT-40](spec/agent.md#q-agent-40--quader-verifies-the-docs-search-with-the-ca-bundle-of-trustedca) | Quader verifies the docs search with the CA bundle of trustedCA | Decided by the development agent on 2026-12-16 | (a), with the render refusing `docsSearch.enabled` without `trustedCA` and with `docsSearch.tls.enabled: false`. | — |
+| [Q-AGENT-41](spec/agent.md#q-agent-41--postgresql-runs-as-a-native-sidecar-on-a-copy-of-the-images-data-directory) | PostgreSQL runs as a native sidecar on a copy of the image's data directory | Decided by the development agent on 2026-12-16 | (a), the `emptyDir` bounded by `postgres.dataSizeLimit` (256 Mi `# default`), the socket in a memory `emptyDir` of 1 Mi. | — |
 | [Q-AGENT-45](spec/agent.md#q-agent-45--the-docs-search-pods-ca-is-trusted-for-its-address-alone) | The docs-search pod's CA is trusted for its address alone | Decided by the development agent on 2026-12-16 | (a) `agent.docs_search_ca_file`, a PEM bundle that verifies `agent.docs_search_url` instead of the system roots and `proxy.outbound.tls.ca_files` | — |
 
 </details>

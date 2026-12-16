@@ -3,7 +3,8 @@
 The chart lives in [deploy/helm/quader](../../deploy/helm/quader). This page covers its layout, what
 it renders, how its values reach the pods, how it is validated and tested, and how to extend it.
 The second chart, `quader-bastion`, has its own section at the end: [The Bastion chart](#the-bastion-chart); the third,
-`quader-docs`, after it: [The documentation chart](#the-documentation-chart).
+`quader-docs`, after it: [The documentation chart](#the-documentation-chart); the fourth, `quader-docs-search`, which the chart `quader`
+also carries as its one subchart, last: [The docs search chart](#the-docs-search-chart).
 The requirements are in [ha-and-helm.md](../spec/ha-and-helm.md) (R-HA-002, R-HA-011, R-HA-016, R-HA-019,
 R-HA-027 to R-HA-037, R-HA-042, R-HA-056, R-HA-060 to R-HA-063; the Jobs also R-BAK-012) and [endpoints.md](../spec/endpoints.md) (R-EP-008); the dev profile that installs it is described in
 [local-profile.md](local-profile.md).
@@ -1129,6 +1130,40 @@ The values have a schema ([values.schema.json](../../deploy/helm/quader-docs/val
 64 KiB); the generated reference lists them ([helm-values.md](../manual/reference/helm-values.md#chart-quader-docs)). The tests are
 [docs_chart_test.go](../../test/chart/docs_chart_test.go) (`TestR_ARCH_039_*`); the value sets `ci/required-only.yaml`,
 `ci/gateway-legal.yaml` and `ci/plaintext.yaml` are linted by `make chart-lint`.
+
+## The docs search chart
+
+[deploy/helm/quader-docs-search](../../deploy/helm/quader-docs-search/values.yaml) runs the search over the release's manual
+([R-AGENT-019](../spec/agent.md#r-agent-019--the-docs-search-pod-its-own-deployment-two-containers-read-only)), standalone (the
+central endpoint) or as the subchart `docsSearch` of the chart `quader`
+([Q-AGENT-39](../spec/agent.md#q-agent-39--quaders-chart-carries-the-docs-search-as-its-one-subchart)). Its helpers are
+`quader-docs-search.*`, its idioms the documentation chart's; the name is `quader-docs-search` or `nameOverride`, never `.Chart.Name`,
+which the alias turns into `docsSearch`.
+
+```mermaid
+flowchart LR
+  subgraph pod["&lt;fullname&gt; pod"]
+    I["init pgdata<br/>cp -a the image's data directory"] --> V[("emptyDir pgdata")]
+    P["postgres (native sidecar)<br/>no TCP port, read-only"] --- V
+    P -- "Unix socket, emptyDir socket" --- D["docs-search serve<br/>:8443 search, :8081 probes, TLS"]
+  end
+  Q["Quader's api pods<br/>agent.docs_search_url"] -- "https, the policy's peer" --> D
+```
+
+| Template | Renders |
+|---|---|
+| `deployment.yaml` | `<fullname>`: the init container `pgdata` copies the index into the volume `pgdata`; `postgres`, a native sidecar, serves it on the socket in the volume `socket` with `listen_addresses` empty and every transaction read-only; `docs-search serve` with the pair of `<fullname>-tls` mounted as a directory; every container with a read-only root, its own user and resources |
+| `service.yaml`, `certificate.yaml` | the search's port only (`https` 8443); the cert-manager Certificate of the Service's names |
+| `networkpolicy.yaml`, `pdb.yaml` | ingress rules for 8443 from `networkPolicy.ingress.search.from` (required, each entry a template) and 8081 from the probe peers only; the PDB |
+
+In the chart `quader`, `charts/quader-docs-search` is a link to this directory and `Chart.yaml` names it under the alias `docsSearch`
+with the condition `docsSearch.enabled`; [_docs_search.tpl](../../deploy/helm/quader/templates/_docs_search.tpl) builds the subchart's
+`<fullname>` for `agent.docs_search_url` and refuses `docsSearch.tls.enabled: false`, a release without `trustedCA` and a
+`config.agent.docs_search_url` of its own. Helm reads the link at every render and logs it once at the level INFO; `helm package` stores
+the files. The tests are [docs_search_chart_test.go](../../test/chart/docs_search_chart_test.go) (`TestR_AGENT_019_*`); the sets
+`ci/required-only.yaml`, `ci/public.yaml` and `ci/plaintext.yaml`, and the chart `quader` with `docsSearch.enabled`, are linted by
+`make chart-lint`. No value set of `quader/ci` starts the docs search: each set's configuration passes the binary, and
+`agent.docs_search_url` is a key of package AG-7.
 
 ## Notes beside the values reference
 

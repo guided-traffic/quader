@@ -1,8 +1,8 @@
 # The docs search
 
-The search over the manual of a release ([agent.md](../spec/agent.md) R-AGENT-016 to R-AGENT-018, package AG-3): the binary
-`quader-docs-search`, its index in a PostgreSQL of its own, and the two images the release publishes. The MCP endpoint (AG-5) and the
-chart (AG-4) are not built yet; [What is left for AG-4 and AG-5](#what-is-left-for-ag-4-and-ag-5) names the seams they take.
+The search over the manual of a release ([agent.md](../spec/agent.md) R-AGENT-016 to R-AGENT-019, packages AG-3 and AG-4): the binary
+`quader-docs-search`, its index in a PostgreSQL of its own, the two images and the chart `quader-docs-search` the release publishes. The
+MCP endpoint (AG-5) is not built yet; [What is left for AG-5](#what-is-left-for-ag-5) names the seam it takes.
 
 What to have in your head first:
 
@@ -36,6 +36,7 @@ What to have in your head first:
 | [tools/sbom-generator/package.sh](../../tools/sbom-generator/package.sh) | fails when an image's SBOM attestation or SPDX file does not name a package URL, or, with a CPE given, gives that package another CPE; build.yml asserts the model with it |
 | [tools/sbom-generator/model-refs.sh](../../tools/sbom-generator/model-refs.sh) | the model's package URL and CPE from `model.sums`, for the release job, which has no Go; a unit test holds them equal to `PURL` and `CPE` |
 | [cmd/quader-docs-search/](../../cmd/quader-docs-search/main.go) | the modes `index` (the release's index build) and `serve` (the ops listener and the search listener, whose mux is empty until AG-5) |
+| [deploy/helm/quader-docs-search/](../../deploy/helm/quader-docs-search/values.yaml) | the pod: the search, PostgreSQL as a native sidecar on a copy of the image's data directory, TLS, the network policy; the chart `quader`'s subchart `docsSearch` ([helm-chart.md](helm-chart.md#the-docs-search-chart)) |
 | [hack/docs-search-eval/](../../hack/docs-search-eval/README.md) | the fusion's measurement; with `--check` the nightly's check of the card and the hit@5 floors |
 | [test/integration/docssearch/](../../test/integration/docssearch/docssearch_test.go) | the integration area: a ten-page manual against a throwaway pgvector container |
 | [internal/archtest/docssearch.go](../../internal/archtest/docssearch.go) | who may import the search, what the binary may hold, and no native library loader in it |
@@ -56,7 +57,7 @@ flowchart LR
   subgraph nightly["the nightly's job docs-search-index (large, amd64)"]
     I -. "the same stages" .-> E["docs-search-eval<br/>card, product's ranking,<br/>hit@5 floors"]
   end
-  subgraph pod["the pod (AG-4)"]
+  subgraph pod["the pod (deploy/helm/quader-docs-search)"]
     D["quader-docs-search serve"] -- "Unix socket, reader role,<br/>read-only transactions" --> PG[("postgres")]
   end
   S -. image .-> D
@@ -89,6 +90,7 @@ sequenceDiagram
 | `make image-docs-search` | builds `guidedtraffic/quader-docs-search:<DEV_TAG>`: the binary, the model's files and their SPDX document |
 | `make docs-search-check` | the nightly's check for `IMAGE_ARCH`: the index built as above, then the card and the product's ranking of the 54 questions of [hack/docs-search-eval](../../hack/docs-search-eval/README.md) against the hit@5 floors; keeps nothing but the build cache |
 | `test/integration/run.sh ./test/integration/docssearch/` | the integration area (a stub embedder, a throwaway container of `DOCS_SEARCH_POSTGRES_IMAGE`) |
+| `make chart-lint`, `make chart-test` | the chart's value sets and its render cases (`TestR_AGENT_019_*`, about 0.4 s of the chart tests) |
 | `QUADER_DOCS_SEARCH_MODEL=<dir> GOEXPERIMENT=simd go test -tags NODOWNLOAD -run TheModelRunsAsItsCardSays ./internal/docssearch/granite/` | the real model against its card, where its files are at hand |
 
 Run the two images together locally (`--plain-http` is for a local run only):
@@ -142,12 +144,21 @@ No CI build of these images reads or writes a build cache (no `cache-from` or `c
 starts an empty builder per job), so the release and the nightly build the index every time; the gain is local, where the lander's
 gate runs `make docs-search-check`.
 
-## What is left for AG-4 and AG-5
+## The pod
 
-- **AG-5** registers `/mcp` in `routes` of [serve.go](../../cmd/quader-docs-search/serve.go) and calls `Index.SearchDocs` and
-  `Index.ReadPage`, whose argument types carry the JSON schema tags.
-- **AG-4** runs the two images in one pod. The database image starts as `postgres` on its own data directory. A pod with a read-only
-  root copies `/usr/share/quader-docs-search/pgdata` into a volume first and keeps its mode at 0700. The socket directory
-  `/var/run/postgresql` is a volume both containers mount. `serve` tries the database for `--database-wait` (one minute) while it
-  starts. The job `docs-search` of [build.yml](../../.github/workflows/build.yml) answers both digests as `search_digest` and
-  `postgres_digest`.
+The chart runs the two images in one pod ([helm-chart.md](helm-chart.md#the-docs-search-chart)). The init container `pgdata` copies
+`/usr/share/quader-docs-search/pgdata` into an `emptyDir` with `cp -a`, which keeps its mode at 0700; `postgres` starts on the copy as a
+native sidecar, so it runs before `serve` and stops after it, with the socket in a second `emptyDir` at `/run/postgresql` (the
+Debian image's `/var/run` is a link to `/run`). `serve` connects there as `quader_docs_search`. The release's job `release-helm-gh`
+waits for the job `docs-search` and writes its `search_digest` and `postgres_digest` into the chart.
+
+Measured once on a single-node kind cluster (Kubernetes 1.37, arm64, the images of `make image-docs-search` and
+`make docs-search-index`): the pod was ready 11 s after the install; `docs-search` held 928 MiB of working set at rest, `postgres`
+30 MiB; a pod with the api labels reached `:8443` over TLS verified with the issuer's CA, and a pod without them, and the ops port from
+any pod, timed out under kindnet's network policy.
+
+## What is left for AG-5
+
+**AG-5** registers `/mcp` in `routes` of [serve.go](../../cmd/quader-docs-search/serve.go) and calls `Index.SearchDocs` and
+`Index.ReadPage`, whose argument types carry the JSON schema tags. Until then the search's listener answers 404 to every path, the
+address the chart `quader` sets included.

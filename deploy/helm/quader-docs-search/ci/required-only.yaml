@@ -1,0 +1,13 @@
+# The values a render needs: the issuer of the pod's certificate and who may search. Everything else is the chart's default.
+tls:
+  certManager:
+    issuerRef:
+      name: internal-ca
+networkPolicy:
+  ingress:
+    search:
+      from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: quader
+              app.kubernetes.io/component: api

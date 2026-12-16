@@ -1,0 +1,44 @@
+{{- /*
+Network policy (ADR-154): ingress rules only, and every rule names its port. The chart renders no egress rule: the pod dials nothing
+but its own PostgreSQL over a Unix socket, and its egress is the cluster operator's own policy.
+
+The search's port only from networkPolicy.ingress.search.from (Quader's api pods, an ingress controller; each entry is a template, so
+the chart quader names its own release's pods), the ops port only from networkPolicy.ingress.ops.from and
+networkPolicy.ingress.probeCIDRs. No peer for the ops port closes it for everyone: an empty "from" would mean from anywhere. An empty
+search.from is refused at render time (quader-docs-search.validate) for the same reason. PostgreSQL has no port.
+*/ -}}
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy }}
+{{- $ops := list }}
+{{- range $np.ingress.ops.from }}{{ $ops = append $ops . }}{{- end }}
+{{- range $np.ingress.probeCIDRs }}{{ $ops = append $ops (dict "ipBlock" (dict "cidr" .)) }}{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "quader-docs-search.fullname" . }}
+  labels:
+    {{- include "quader-docs-search.labels" (dict "root" . "component" "docs-search") | nindent 4 }}
+  {{- with (include "quader-docs-search.commonAnnotations" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "quader-docs-search.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8443
+      from:
+        {{- tpl (toYaml $np.ingress.search.from) . | nindent 8 }}
+    {{- if $ops }}
+    - ports:
+        - protocol: TCP
+          port: 8081
+      from:
+        {{- toYaml $ops | nindent 8 }}
+    {{- end }}
+{{- end }}

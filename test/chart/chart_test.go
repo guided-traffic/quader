@@ -141,7 +141,7 @@ func helmKey(args []string) (key string, ok bool) {
 		return "", false
 	}
 	switch args[2] {
-	case chartDir, bastionDir(), docsChartDir():
+	case chartDir, bastionDir(), docsChartDir(), docsSearchChartDir():
 	default:
 		return "", false
 	}
@@ -351,7 +351,7 @@ func TestChart(t *testing.T) {
 		}
 	})
 
-	t.Run("R-HA-028 chart is apiVersion v2 with no CRDs, no subcharts and no Secret", func(t *testing.T) {
+	t.Run("R-HA-028 chart is apiVersion v2 with no CRDs, no Secret and no subchart but the release's docs search", func(t *testing.T) {
 		t.Parallel()
 		raw, err := os.ReadFile(filepath.Join(chartDir, "Chart.yaml"))
 		if err != nil {
@@ -364,13 +364,20 @@ func TestChart(t *testing.T) {
 		if str(chart, "apiVersion") != "v2" || str(chart, "name") != "quader" {
 			t.Errorf("Chart.yaml apiVersion/name = %q/%q", str(chart, "apiVersion"), str(chart, "name"))
 		}
-		if chart["dependencies"] != nil {
-			t.Error("Chart.yaml lists dependencies; the chart ships no subcharts")
+		// The one subchart is the docs search of the same release, a link to its chart (Q-AGENT-39); no third-party chart.
+		deps := list(chart, "dependencies")
+		if len(deps) != 1 || str(deps[0], "name") != "quader-docs-search" || str(deps[0], "alias") != "docsSearch" ||
+			str(deps[0], "condition") != "docsSearch.enabled" || str(deps[0], "repository") != "file://../quader-docs-search" {
+			t.Errorf("Chart.yaml dependencies %v, want only quader-docs-search as docsSearch", deps)
 		}
-		for _, dir := range []string{"crds", "charts"} {
-			if _, err := os.Stat(filepath.Join(chartDir, dir)); err == nil {
-				t.Errorf("deploy/helm/quader/%s exists; the chart ships no CRDs and no subcharts", dir)
-			}
+		entries, err := os.ReadDir(filepath.Join(chartDir, "charts"))
+		if err != nil || len(entries) != 1 || entries[0].Name() != "quader-docs-search" {
+			t.Errorf("deploy/helm/quader/charts holds %v (%v), want the link quader-docs-search alone", entries, err)
+		} else if target, err := os.Readlink(filepath.Join(chartDir, "charts", "quader-docs-search")); err != nil || target != "../../quader-docs-search" {
+			t.Errorf("charts/quader-docs-search is no link to ../../quader-docs-search: %q %v", target, err)
+		}
+		if _, err := os.Stat(filepath.Join(chartDir, "crds")); err == nil {
+			t.Error("deploy/helm/quader/crds exists; the chart ships no CRDs")
 		}
 		eachSet(t, func(t *testing.T, _ string, out string, docs []doc) {
 			if n := len(ofKind(docs, "Secret")); n != 0 {
