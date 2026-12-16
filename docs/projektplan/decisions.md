@@ -5,6 +5,15 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-16 late evening · The decided queue to its end, then stop and a morning report
+
+The owner, about 22:40, asked what is open for the night and offered (a) stopping after LO-103, (b) a small sweep of open.md §2's
+newer rests, (c) something new: "Nach LO-103 aufhören, Morgenbericht vorbereiten".
+
+- What is built or decided lands: LO-153, AG-12, LO-154, V-4's leg, the runner image; then LO-103's measurements on a quiet host.
+- No new package fills a free slot. After the measurements the work stops, the morning report is written and the night's check-in
+  ends.
+
 ## 2026-12-16 · Firefox's and WebKit's libraries in the runner image; nothing waits for a nightly
 
 The owner, on the question whether the runner image `guidedtraffic/actions-runner` should carry the system libraries of Firefox and

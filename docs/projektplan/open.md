@@ -919,15 +919,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    hour of every UTC hour); the e2e legs build with Buildx's docker driver, so no BuildKit image comes from Docker Hub before the
    login (Docker Hub had locked a runner's address out of chain 62's e2e (ci) and e2e (vuln)); the project journey opens the folded
    Access group (Q-UI-2228) before it looks for the project's access entries.
+   Chain 64: LO-153 (the web tests without Angular's warnings, and a warning that marks a fault fails its test: the test fakes declare
+   their injectability, two lists keep rows apart that share a name or a path, jsdom gets a canvas and a layout box, so an axe rule
+   that had never run now checks every control's name against its words and five controls were fixed; the German specs load the whole
+   translation file; `make web-test` prints 830 lines where it printed 265,160).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
    beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): AG-12a, AG-12b and AG-12c
    (every form of the registry takes a fill: one helper over a form's signals, the plain path, the admin area, and CI, service
    accounts, permissions and signatures; 220 forms; the panel closes after a fill where it covers the page, Q-AGENT-65, and loads as a
-   chunk of its own), LO-153 (the web tests without Angular's warnings) and LO-154 (a replica's last flush of the tokens' last use that
-   waited out the lock timeout in CI's shard a); each lands in a chain of its own after the previous release, LO-153 before AG-12.
-   Next: LO-103's measurements on a quiet host. AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
+   chunk of its own) and LO-154 (a replica's last flush of the tokens' last use that waited out the lock timeout in CI's shard a);
+   each lands in a chain of its own after the previous release. Then LO-103's measurements on a quiet host, and the night stops
+   ([decisions.md](decisions.md#2026-12-16-late-evening--the-decided-queue-to-its-end-then-stop-and-a-morning-report)). AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
    notice says an address is forgotten at the latest two minutes after its last request since v0.325.1 (the owner's flux repository
    5bb3ba3).
    Planned from the builders' reports, decided by the development agent on 2026-12-15:
