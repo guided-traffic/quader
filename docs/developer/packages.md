@@ -206,33 +206,29 @@ frameworks, Ansible's `requires_ansible`, PyPI's `Requires-Python`).
 `package_dependencies_by_name (repo_id, name)` for those alone; the list's visibility (`whole`, `rows`, `withheld`) applies to each row
 read. A repository the caller may not read is never walked.
 
-**Measured** (2026-11-26, `TestMeasureUsedBy` of [test/integration/querybudget](../../test/integration/querybudget/dependents_measure_test.go),
-`QUADER_TEST_MEASURE_DEPENDENTS=1`; 50,000 npm packages of one version each, 5,000 of them depending on `lib`, and a second repository of
-5,000 more that depend on it; median and slowest of twelve requests through a replica, after a first):
+**Measured** (2026-12-17, `TestMeasureUsedBy` of [test/integration/querybudget](../../test/integration/querybudget/dependents_measure_test.go),
+`QUADER_TEST_MEASURE_DEPENDENTS=1`, three runs on a quiet host: macOS arm64 of 20 cores at a load of 7 to 13, the run capped at 6 cores).
+The data: 50,000 npm packages of one version each, 5,000 of them depending on `lib`, a second repository of 5,000 more that depend on it,
+the package `lib` at 1.0.0 whose page is read, and one dependent with 300 versions in three ranges (`^0.9.0`, `^1.0.0`, `^2.0.0`, the
+newest outside). Each cell is the median of the three runs' medians of twelve requests through a replica after a first, then the slowest
+of the 36; "Used by" is `GET …/versions/1.0.0/dependents` with the version's own lookup and the marks:
 
 | Caller | Used by | List `dependsOn=lib` | List without the filter |
 |---|---|---|---|
-| reads both repositories (10,000 dependents) | 31.4 ms, 34.5 ms | 160.6 ms, 171.9 ms | 288.1 ms, 295.3 ms |
-| reads the first only (5,000 dependents, 5,000 hidden) | 23.3 ms, 27.8 ms | 149.9 ms, 162.0 ms | 269.2 ms, 278.2 ms |
+| reads both repositories (10,000 dependents) | 64.8 ms, 77.9 ms | 171.4 ms, 189.2 ms | 33.8 ms, 65.0 ms |
+| reads the first only (5,000 dependents, 5,000 hidden) | 60.9 ms, 100.5 ms | 155.2 ms, 175.2 ms | 34.0 ms, 39.0 ms |
 
-The statements alone (`EXPLAIN ANALYZE`, the reader): `PackageViewDependents` 25 ms, `PackageViewDependentVersions` 20 ms,
-`PackageViewList` with the 5,000 ids 114 ms. Before the list was planned for its values when it carries ids (Q-API-459), the same list took
-1.5 s from the sixth request on (the cached generic plan compared every row with every id), and a hashed join tried in its place ran into
-the statement timeout under the generic plan.
+The statements alone (`EXPLAIN ANALYZE`, median of the three runs):
 
-**Measured again with the marks** (2026-12-06, the same test and data, plus the package `lib` at 1.0.0 whose page is read and one
-dependent with 300 versions in three ranges, `^0.9.0`, `^1.0.0`, `^2.0.0`, the newest outside; `GET …/versions/1.0.0/dependents`).
-The host ran at a load of 43 to 45 on 20 cores beside other builders, so the end-to-end figures are not comparable with the quiet ones
-above; the statements' own times are the marks' share:
+| Caller | `PackageViewList` with the ids | `PackageViewDependentVersions` | `PackageViewDependents` | `PackageViewDependentRanges` (the marks) |
+|---|---|---|---|---|
+| reads both repositories | 132.8 ms | 34.0 ms | 44.3 ms | 1.8 ms |
+| reads the first only | 122.9 ms | 23.6 ms | 34.9 ms | 1.8 ms |
 
-| Caller | Used by (median, slowest of 12) | `PackageViewDependents` alone | `PackageViewDependentRanges` alone |
-|---|---|---|---|
-| reads both repositories | 171.2 ms, 281.2 ms | 56.2 ms | 4.9 ms (350 rows) |
-| reads the first only | 132.4 ms, 281.4 ms | 53.8 ms | 2.3 ms |
-
-The marks' statement reads the versions of the 50 shown dependents (350 rows, the one with 300 versions among them) and parses each
-distinct range once; it adds 2 to 5 ms beside the page's statement. Not measured on a quiet host: the end-to-end time of the read of a
-version (it adds the version's own lookup, `oneVersionHeld`).
+The marks' statement reads the versions of the 50 shown dependents (the one with 300 versions among them) and parses each distinct range
+once. Before the list was planned for its values when it carries ids (Q-API-459), the same list took 1.5 s from the sixth request on (the
+cached generic plan compared every row with every id), and a hashed join tried in its place ran into the statement timeout under the
+generic plan.
 
 ## The list by content (Q-API-432)
 

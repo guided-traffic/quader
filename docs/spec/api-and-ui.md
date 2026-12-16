@@ -3063,12 +3063,10 @@ the project's package list filtered by `dependsOn`, where the filter is a chip *
 depends on it." for a caller who reads every repository of the format whole, else "No package you may read depends on it." It reads again
 while it is seen (R-UI-213) and when the head switches the version.
 
-Measured (2026-11-26, `TestMeasureUsedBy`, [packages.md](../developer/packages.md#who-depends-on-a-package)): with 50,000 npm packages of which
-5,000 depend on one name, the read answers in 31 ms for a caller who reads 10,000 dependents and in 23 ms for a reader of the repository
-of 5,000 beside a second one she may not read with 5,000 more; the list filtered by `dependsOn` in 150 to 160 ms, the list without the
-filter in 270 to 290 ms on the same data. With the marks (2026-12-06, a dependent of 300 versions in three ranges among them, on a host
-under a load of 43 to 45 on 20 cores): the marks' statement takes 2 to 5 ms for the 50 dependents shown, beside 54 to 56 ms of the
-page's statement under that load ([packages.md](../developer/packages.md#who-depends-on-a-package)).
+Measured (2026-12-17, `TestMeasureUsedBy` on a quiet host, [packages.md](../developer/packages.md#who-depends-on-a-package)): with 50,000
+npm packages of which 5,000 depend on one name, one dependent of 300 versions in three ranges among them, a version's "Used by" answers in
+65 ms for a caller who reads 10,000 dependents and in 61 ms for a reader of the repository of 5,000 beside a second one she may not read
+with 5,000 more (the marks' statement 2 ms of it); the list filtered by `dependsOn` in 155 to 171 ms, the list without the filter in 34 ms.
 
 Acceptance criteria:
 

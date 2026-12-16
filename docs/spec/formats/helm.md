@@ -939,7 +939,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Unit and kit | names, versions, the archive reader, the index writer, the hint, the snippets, the extractor; the kit's checks | strings and archives of a few hundred bytes built in the test | about 4 |
 | Integration `helmlocal` | R-HELM-002, R-HELM-006 to R-HELM-012 (the copy's SQL included), the store's SQL of R-HELM-022, R-HELM-023 | archives of 300 to 600 bytes built in the test; the `.prov` fixture | about 10 |
 | Integration `helmremote` | R-HELM-013 to R-HELM-016 | the counting stub `test/helmstub` (an index, two host names), archives of 300 bytes | about 7 |
-| Integration `helmvirtual` | R-HELM-017, R-HELM-018 | the same | about 4 |
+| Integration `helmvirtual` | R-HELM-017, R-HELM-018 | the same | the test 2.5, the package 3.6 (medians of three runs, 2026-12-17, macOS arm64 of 20 cores at a load of 12 to 14) [V] |
 | e2e `e2e (helm)` | three cases, one per client's difference (R-HELM-019), and what `helm` prints on Quader's `403` and `503` | `helm` of the runner, the plugin pinned in `tools/versions.env`; the stub's three charts of about 400 bytes, three of the same size and one `.prov` of about 600 bytes built in the test, about 3 KB in all; the stub as upstream | the set 5.1 s, its step 33 s in runs with the images built [V, locally]; the leg 4 min 9 s (`make dev-up` 3 min 22 s, the step 38 s, `make dev-down` 8 s) [V, locally], about 9 runner-minutes [I] |
 
 - **The e2e cases** (Q-HELM-25, Q-HELM-37): (1) on a local repository an anonymous `helm repo add` is refused with the `401`; `helm repo
