@@ -166,7 +166,10 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
 - **What gates a release:** only the minimal jobs of `Test and Release` ([releasing.md](../developer/releasing.md#until-the-first-stable-release)).
   A red `integration`, `e2e` or layout leg holds nothing back and is still worked on until its cause is fixed. The long legs run in
   `HA and Performance (nightly)`; a red one is a finding. Nothing waits for a nightly, and what it shows red is fixed (the owner,
-  2026-12-12: "Wir warten nie auf den nightly. Wir fixen nur die Fehler die er offenbart."). Nor does a landing wait for a whole
+  2026-12-12: "Wir warten nie auf den nightly. Wir fixen nur die Fehler die er offenbart."; 2026-12-16: "Auf einen roten nigtly
+  wird reagiert, wir fixen ihn, aber wir haben keine Zeit auf einen Mega Ci Lauf zu warten der 6 Stunden braucht."). A fix of a red
+  leg is shown by a dispatch of that leg alone (`gh workflow run performance.yml -f sets=<leg>,…`), started once the fix is released,
+  not by the next nightly; no decision and no package is planned "after the next nightly". Nor does a landing wait for a whole
   non-gating leg run locally: the gate renders the screens a change touches, and the layout legs after the push show the rest (a
   full local render set held a push for an hour on 2026-12-12).
 - **Pipeline windows** (the owner, 2026-11-18: "You may push, but the result is of no interest in that time."): pipeline results are

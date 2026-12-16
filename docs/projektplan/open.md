@@ -887,17 +887,23 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    name into its key (`lock_names`, Q-ARCH-1314), a delete that changes a virtual repository takes the locks of its save, the drain
    legs held to the larger of the warm-up's and the post-drain window's p99 (Q-HA-572); the local stack: a failover test puts the
    Valkey roles back and `locked.sh` recreates an instance left swapped, the postgres area clones the template).
+   Chain 58: AG-7 (the agent's server half: the model endpoint's setting, the turn that streams its answer, one turn of a user at a
+   time on every replica, the docs search verified against a CA bundle of its own) and AG-8 (the tool registry: every view, form and
+   read of the UI and the API, never a secret field; every secret of the API document marked).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
    beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next, one
-   chain each after the previous release: AG-7 with AG-8 (the agent's server half and its tool registry), the docs search line (AG-3
-   the binary and the release's index, AG-4 its chart, AG-5 the public MCP endpoint), LO-105 (the plan, the spec and the manual say what
-   is built). At work: AG-INT (the trial landing of AG-7, AG-8 and the docs search line on chain 57, and their end-to-end proof on a
-   cluster), AG-9 (the chat panel), AG-10 (who may use the assistant and what each used, the owner's points of 2026-12-16,
-   [decisions.md](decisions.md#2026-12-16--the-assistant-usage-per-user-who-may-use-it-anonymous-users-the-view-it-answers-in)) and
-   LO-148 (the signature gate's untested paths; it found Q-SIG-509). Next: AG-11 (the view the assistant answers in) after AG-9 and
-   AG-10; LO-147 (test tooling) once AG-7 and LO-105 have landed; AG-6 after the docs search's first release; LO-103 on a quiet host.
+   chain each after the previous release: the docs search line (AG-3 the binary and the release's index, AG-4 its chart, AG-5 the
+   public MCP endpoint, with AG-INT's end-to-end proof on a cluster and its fixes), LO-105 (the plan, the spec and the manual say what
+   is built), LO-148 (the signature gate's untested paths; it found Q-SIG-509), AG-10 (who may use the assistant and what each used,
+   the owner's points of 2026-12-16,
+   [decisions.md](decisions.md#2026-12-16--the-assistant-usage-per-user-who-may-use-it-anonymous-users-the-view-it-answers-in)) with
+   AG-9 (the chat panel; the side bar opens only the current page's group, Q-UI-2228), landed from AG-11's branch, which resolves
+   the two. At work: AG-11 (the view the assistant answers in, the panel for visitors, the model service named), AG-9 (the
+   `setup-nuget` docs shot under load) and LO-149 (every integration test of a cluster limiter runs against Valkey: the area `agent`
+   had tested only the fallback). Next: AG-12 (every form takes a fill) once AG-10 and LO-148 have landed; LO-147 (test tooling)
+   once LO-105 has landed; AG-6 after the docs search's first release; LO-103 on a quiet host.
    Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
@@ -1098,6 +1104,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **Chain 51's gate (2026-12-16):** the English render of `admin-dashboard` failed once: `GET /api/v1/users/me`, the storage overview
   and the upstream downloads' summary answered 503 at a machine load of about 30, and the verification mark never showed. Rendered
   alone on the same tree it passed, and the other 152 screens of the pass did, so it is counted as load; a second failure is traced.
+- **Chain 58's gate (2026-12-16):** `ui-states` failed "A package switched on whose versions have settings of their own: Keep or
+  Reset": AG-7 made a confirmation's `agentForm` required, and the states spec 0c6e4f3af added opened the dialog without it (the
+  dialog's constructor threw). The spec's data is checked against `ConfirmData` since 1cf4db88f, so the compiler finds the next one.
 - **Chain 56's gate (2026-12-16):** the render `package-nuget-widest-row as plain` (English, 1440 px, light) found the version
   list's grade "1,145 vulnerabilities · 112 fixable" in two lines while "Version" kept 8 px, short by under a pixel ("needs 0 px
   more"), with the host at full load; rendered alone it passed with no finding. To watch: a second time is a finding of the cramped
@@ -1158,7 +1167,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   until `BumpClaimsVersion` hit the 5 s statement timeout. It and `CountUpstreamListedBy` are rewritten, and
   `TestNoStatementIsCompiledOnAnEmptyInstallation` (area `postgres`) fails on the next statement costed past `jit_above_cost`. On the
   integration stack after it, both modes held at a host load of 11 to 22; above 22 the host still misses, with the row's holder idle
-  in its transaction waiting for its replica. The next nightly's `Latency` row says whether the runner holds the bound. One run after
+  in its transaction waiting for its replica. The `latency` leg dispatched alone on v0.323.1 (49846553769, with `vuln-perf` and
+  `backup`) says whether the runner holds the bound; nothing waits for the nightly ([rules.md](rules.md)). One run after
   the fix (instance 2, load 22 to 24) lost only its first upload, `load0001` (503 `database_timeout` after 6.77 s, `BumpClaimsVersion`
   cancelled at the 5 s statement timeout, 899 of 900 published). Ten runs of the with-Valkey case alone under the gate (2026-12-16,
   instances 1 and 2, host load 19 to 96 at their starts and ends, some beside this package's own measurements) did not lose the first
@@ -1186,8 +1196,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   compilation ([Q-HA-574](../spec/ha-and-helm.md#q-ha-574--no-statement-is-costed-past-jit_above_cost-on-an-empty-installation); in
   the 12-15 run's log a first publish took 88 to 92 ms median in its first 200 and 554 to 576 ms after, a publish of a stored package
   39 ms), so V-4's rounds grew from about 10 s to about 2 min of runner time and a neighbour reached every round, which the median of three rounds
-  (Q-VULN-284) relies on not happening; locally the 900 publishes take 92 s after it against 419 s before. What shows it: the nightly's
-  vulnerability performance job after Q-HA-574 with no kind leg and no Test and Release job in its window (its neighbours table):
+  (Q-VULN-284) relies on not happening; locally the 900 publishes take 92 s after it against 419 s before. What shows it: the
+  `vuln-perf` leg after Q-HA-574 (dispatched alone, 49846553769) with no kind leg and no Test and Release job in its window (its neighbours table):
   V-4 about 3 ms and its subtest about 30 s, as on 12-06 to 12-08; a miss there points at the evaluation. V-4's names are in the npm
   dump and always were: nine in ten publishes are a first publish that writes a claimed-name match, the shape V-4 keeps; the code
   called them "not in the dump" and now says what they are
