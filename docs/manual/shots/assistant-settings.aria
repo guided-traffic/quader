@@ -1,0 +1,21 @@
+- heading "Assistant" [level=1]
+- paragraph: The assistant is on for every signed-in user.
+- paragraph: The assistant answers in the user interface with a model you run or rent. Quader sends it the conversation and what the user may read, and keeps neither.
+- group:
+  - text: Endpoint
+  - button "About Endpoint"
+  - textbox "Endpoint": https://models.example.com/v1
+  - paragraph: The base address of an OpenAI-compatible API, such as https://models.example.com/v1.
+  - text: Model
+  - textbox "Model": qwen3-coder-30b
+  - paragraph: The model's name as the endpoint lists it.
+  - text: API key
+  - button "About API key"
+  - textbox "API key"
+  - paragraph: A key is stored. Type a new one to replace it.
+  - checkbox "Remove the stored key"
+  - text: Remove the stored key
+  - button "Test connection"
+  - heading "Advanced" [level=2]:
+    - button "Advanced"
+- button "Save changes"

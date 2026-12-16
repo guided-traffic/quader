@@ -88,6 +88,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'signatures-version', screen: 'package-version-signatures', kind: 'plain', state: '', region: 'main quader-version-signatures' },
   // Its figures count every artifact of the instance and its scans, which grow with whatever the instance has stored before the run.
   { id: 'malware-settings', screen: 'admin-settings-malware', kind: 'admin', state: '', region: 'main quader-malware-settings', maskNumbers: true },
+  // The assistant's settings (docs/manual/administer/assistant.md): the render seed's endpoint, model and limits.
+  { id: 'assistant-settings', screen: 'admin-assistant', kind: 'admin', state: '', region: 'main quader-agent-settings' },
   { id: 'advisory-sources', screen: 'admin-advisory-sources', kind: 'admin', state: '', region: 'main quader-vulnerability-sources', masks: [SOURCE_RECORDS] },
   // Get started and Use (docs/manual/get-started/, docs/manual/use/).
   { id: 'sign-in', screen: 'login', kind: 'anonymous', state: '', region: 'main', height: 548 },

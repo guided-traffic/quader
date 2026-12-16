@@ -1,6 +1,8 @@
 # Assistant
 
-Connect the assistant of the web interface to a model you run or rent, and set how much each user may ask of it in a day.
+Connect the web interface's assistant to a model you run or rent, and limit what each user may ask of it per day.
+
+![Assistant settings: whether the assistant is on, the endpoint, the model, whether a key is stored, Test connection and the advanced settings](../shots/assistant-settings.light.png)
 
 ## The settings page
 
