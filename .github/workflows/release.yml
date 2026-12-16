@@ -1272,6 +1272,15 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      # How near the job came to its runner pod's memory limit, also on a red run: the web build in the image ended twice without a
+      # word (chains 30 and 31). A one-off container of the daemon (the BuildKit image setup-buildx pulled, never pulled here) reads the
+      # memory.peak of its daemon's cgroup parent (the job's containers, BuildKit's build steps among them) and of the pod above it
+      # (runner, daemon and containers), as deploy/dev/e2e-evidence.sh reads them; a runner without that layout prints "unknown".
+      - name: Peak memory of the job
+        if: always()
+        run: |
+          docker run --rm --pull never --network none --cgroupns host -v /sys/fs/cgroup:/cg:ro --entrypoint sh moby/buildkit:buildx-stable-1 -c 'p=$(sed -n "s|^0::||p" /proc/self/cgroup); d=${p%/*}; pod=${d%/*}; g() { awk "{ if (\$1 == \"max\") print \"no limit\"; else printf \"%.1f GiB\", \$1 / 1073741824 }" "/cg$1/$2" 2>/dev/null || echo unknown; }; echo "memory.peak: the Docker containers of the job $(g "$d" memory.peak), the runner pod $(g "$pod" memory.peak) of its memory.max $(g "$pod" memory.max)"' || true
+
   # The images the chart runs and Quader does not build (H-1003, H-1109, Q-ARCH-596): the analyser of the image scanning
   # (TRIVY_IMAGE) and ClamAV (CLAMAV_IMAGE), by the digests tools/versions.env pins and the chart's values hold to. The job
   # reports and gates nothing: Semantic Release does not need it and a finding does not fail it, because a finding in an
