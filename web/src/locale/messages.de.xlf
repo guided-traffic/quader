@@ -22498,7 +22498,7 @@
     </unit>
     <unit id="ep.col.mode">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:41</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:40</note>
         <note category="location">src/app/features/endpoints/endpoint-list.ts:108</note>
       </notes>
       <segment>
@@ -22508,7 +22508,7 @@
     </unit>
     <unit id="ep.col.surface">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:42</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:43</note>
         <note category="location">src/app/features/endpoints/endpoint-list.ts:103</note>
       </notes>
       <segment>

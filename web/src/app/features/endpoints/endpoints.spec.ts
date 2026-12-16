@@ -95,6 +95,10 @@ describe('Endpoint screen', () => {
       expect(root.querySelector<HTMLInputElement>(`input[name="${name}"]`)!.readOnly).toBe(true);
     }
     expect(root.querySelector('section.card')).toBeNull();
+    // The surface lists up to five parts: a line of its own, never half of a phone's column beside the exposure (R-UI-085).
+    const surface = root.querySelector<HTMLInputElement>('input[name="surface"]')!;
+    expect(surface.classList).toContain('field-w-name');
+    expect(surface.closest('.row')).toBeNull();
   });
 
   it('R-EP-017 the configuration names the web interface the page links name, or none', async () => {
