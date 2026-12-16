@@ -99,6 +99,7 @@ pull`, `ollama push`, and every program that asks an Ollama server to pull).
 | What one download is | an image's: one tag pulled with its blobs (`DownloadUnitImage`, R-OLL-016) |
 | Signatures | none (`formats.NoSignatures`: Ollama has no signature of a model; a manifest names its blobs by digest) |
 | Vulnerability data, runtimes, dependencies, a version line | none: `not_covered`, `NoDependencies`, `NoVersionLine` (tags such as `70b-instruct-q4_K_M` have no major and minor) |
+| `PassThrough` | `true` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595): a blob is answered from the remote engine's answer, so a remote may pass it through; a tag's manifest stays stored as metadata; kit check 32 passes a layer through |
 
 - An Ollama client reaches a repository only through a bound host, because the name has one segment for a namespace and one for a
   model and no room for a project and a repository (Q-OLL-2). An administrator binds the host (`host_roots`, R-EP-006); the repository's

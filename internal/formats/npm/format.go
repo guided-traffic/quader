@@ -105,6 +105,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 			SettingsSchema:   settingsSchema,
 			// npm always compares the announced digest (R-REPO-041, R-NPM-025).
 			ChecksumAlwaysVerified: true,
+			// A tarball is answered from the remote engine's answer and never read back from the store, so the remote can pass it through
+			// (R-REPO-044, Q-REPO-595).
+			PassThrough: true,
 		},
 		ContractVersion: formats.ContractVersion,
 		VersionFetch:    formats.FetchLeadFile, // the tarball; the provenance bundle beside it is none (R-API-079)

@@ -109,6 +109,7 @@ The format `go` is registered in `internal/formats/all` ([all.go](../../../inter
 | `VersionFetch` | `FetchLeadFile`, the `.zip` | the module graph reads many versions' `.mod` and no zip: such a read is no fetch |
 | `DownloadUnit` | `DownloadUnitVersion` | a version's `.info`, `.mod` and `.zip` one caller fetches are one download |
 | `Probes` | `go.zip.get`, `HEAD` | R-GO-013 |
+| `PassThrough` | `true` | a version's `.zip` and `.mod` are answered from the remote engine's answer and never read back from the store, so a remote may pass them through ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595); kit check 32 |
 | Bastion facts | error shape `text`; no route read with a body | R-GO-022 |
 
 - The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `RawDeployer`, `ScreenPublisher`, `VersionLiner`,

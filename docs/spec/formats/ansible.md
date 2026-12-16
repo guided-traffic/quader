@@ -126,6 +126,7 @@ Format registration (R-REPO-003):
 | `packageOwnership` default of a local repository | `enforce` |
 | Package document | `collections/<ns>/<name>/collection.json`: a remote answers the shadowing check by asking for it (R-REPO-048) |
 | `ChecksumAlwaysVerified` | `true` (R-ANS-018: the archive digest is part of the protocol); the policies `ignore` and `pass-through` are refused with 422 `not_applicable` |
+| `PassThrough` | `true` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595): a collection's archive is answered from the remote engine's answer and never read back from the store, so a remote may pass it through; kit check 32 |
 | Data port | `internal/formatdata/ansible` (R-ANS-011) |
 | Settings | the member `ansible` of the repository document (R-ANS-019 for a remote of a hub); no setting for local and virtual repositories |
 | Clients | `ansible-galaxy` of ansible-core 2.17 and later, of the Ansible community package 10 and later (the catalog's matrix); the e2e images pin ansible-core 2.17.14 and 2.21.6 (R-ANS-032) |

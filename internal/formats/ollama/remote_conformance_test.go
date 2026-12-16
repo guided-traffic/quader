@@ -52,6 +52,8 @@ func remoteDelivery() *formattest.DeliveryFixture {
 		NoLists:  "no Ollama registry answers a name's tags (registry.ollama.ai and the Hub answer tags/list with 404): a version is a tag, and the tag's manifest is its file",
 		NoRange:  "no tag of a model is a ranked version (Q-OLL-17), so a range of an allow holds none",
 		Artifact: "v2/" + remoteName + "/manifests/3b", KeptArtifact: "v2/" + remoteName + "/manifests/1b",
+		// Check 32 (R-REPO-044, Q-REPO-595): a tag's manifest stays stored as metadata; a layer of the tag passes through.
+		PassArtifact: remoteDownload()[1],
 	}
 }
 

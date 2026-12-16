@@ -1596,6 +1596,9 @@ Priority: **MVP** · Covers: PKG-NPM-038, PKG-NPM-062, RMT-022
 - Hosts other than the upstream origin need `remote.extraHosts` (R-REPO-043, `foreign_host_denied`);
   every connection passes the egress policy (R-REPO-038) and the redirect rules (R-REPO-039).
   Cached tarballs never expire.
+- **Pass-through** (`catalog.Facts.PassThrough`, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595): a
+  tarball is answered from the remote engine's answer and never read back from the store, so a remote with `cache.storeArtifacts: false`
+  passes it through, verified as above and stored nowhere; the package document is cached as usual. Kit check 32.
 
 Acceptance criteria:
 

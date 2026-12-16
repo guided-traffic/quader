@@ -894,7 +894,11 @@ Status: **Built** (TF-6; the signature of the role `registry` FC-25).
   version shows that it carries no signature.
 - The format's remote declarations: probes (the download answer starts the background download, R-REPO-065), the upstream catalogue and
   version canon (R-CUR-006, R-CUR-007), the download unit `DownloadUnitFile` (one platform's zip is what a person asked for, R-OPS-049),
-  a purger of the remote's caches (R-BAK-008).
+  a purger of the remote's caches (R-BAK-008), and pass-through (`catalog.Facts.PassThrough`,
+  [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595): a provider's zip and a module's package are answered
+  from the remote engine's answer, verified as above and never read back from the store, so a remote with `cache.storeArtifacts: false`
+  passes them through; its version document then names each zip's `zh:` hash alone, since the `h1:` hash is read from a stored zip
+  (R-TF-015). Kit check 32.
 
 Acceptance criteria:
 

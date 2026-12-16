@@ -140,6 +140,9 @@ func (Format) Descriptor() formats.Descriptor {
 			// Service discovery is read at the root of a host bound to the repository (R-TF-002, endpoints.md R-EP-006); the route of
 			// the same template answers it there and by path below the repository's address.
 			BoundPaths: []string{"/" + DiscoveryPath},
+			// A provider's archive and a module's package are answered from the remote engine's answer, so the remote can pass them through
+			// (R-REPO-044, Q-REPO-595).
+			PassThrough: true,
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           names{},

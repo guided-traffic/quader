@@ -115,6 +115,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | `VersionFetch` | `FetchLeadFile`, the POM | every resolve reads the POM; a version of packaging `pom` has nothing else (Q-MVN-24) |
 | `DownloadUnit` | `DownloadUnitVersion` | a POM, its JAR and its sources one caller fetches are one download (Q-MVN-24) |
 | `Probes` | `maven.file.get`, `HEAD`: a version's file names its version; a document is no probe | R-MVN-015, R-REPO-065 |
+| `PassThrough` | `true` | a file is answered from the remote engine's answer and never read back from the store, so a remote may pass it through ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595); kit check 32 |
 | `Catalogue` | `Lookup` from the artifact's document; `NoLevels` with its reason | R-MVN-015 |
 | Bastion facts | error shape `catalog.ShapeText`; no route read with a body | R-MVN-022, Q-MVN-22 |
 | `DataPort`, `NotifyAreas` | the format's store; `metadata_changed` | the side tables; a remote's document replaced |

@@ -102,6 +102,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 			BoundRegistry: true,
 			// Ollama prints the registry's error list as it came (R-OLL-003); a Bastion answers in the same shape.
 			Bastion: catalog.BastionFacts{ErrorShape: catalog.ShapeDistribution, ReplayHeaders: []string{"Docker-Content-Digest"}},
+			// A blob is answered from the remote engine's answer, so the remote can pass it through; a tag's manifest stays stored as
+			// metadata (R-REPO-044, Q-REPO-595).
+			PassThrough: true,
 		},
 		ContractVersion: formats.ContractVersion,
 		CopyRenames:     true,

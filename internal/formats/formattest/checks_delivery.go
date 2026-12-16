@@ -68,6 +68,9 @@ type DeliveryFixture struct {
 	// Artifact is the escaped request path of a file of the refused version; KeptArtifact the escaped request path of a file of the kept
 	// one, which mode onlyAllowed with an allow of Kept delivers.
 	Artifact, KeptArtifact string
+	// PassArtifact is the escaped request path of the file check 32 passes through when Artifact is not one: a tag's manifest, which a
+	// remote keeps as metadata (Q-OCI-352). Empty, check 32 passes Artifact through.
+	PassArtifact string
 	// Seed stores what the format reads besides the fake upstream (a remote's parsed rows), in a Host built for the request; nil
 	// stores nothing.
 	Seed func(h *Host) error

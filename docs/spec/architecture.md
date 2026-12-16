@@ -4097,7 +4097,8 @@ Check 32 is specified with the pass-through mode ([repositories-and-proxy.md](re
 `checks_passthrough.go`):
 
 32. Pass-through, for a format that declares it (`catalog.Facts.PassThrough`): on a remote with `cache.storeArtifacts: false` and nothing
-    stored, a `GET` of the `Delivery` fixture's artifact asks the remote engine, answers `200` with the upstream's bytes, reads no stored
+    stored, a `GET` of the `Delivery` fixture's artifact (`PassArtifact`, else `Artifact`: a tag's manifest a remote keeps as metadata is
+    none) asks the remote engine, answers `200` with the upstream's bytes, reads no stored
     copy after the engine answered and leaves no item. A format that does not declare it skips with that reason; the catalog refuses the
     facet on a format without the class remote. In process, bytes, milliseconds.
 

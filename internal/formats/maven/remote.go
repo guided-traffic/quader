@@ -45,6 +45,9 @@ const probePath = "org/apache/maven/apache-maven/maven-metadata.xml"
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
+	// A file is answered from the remote engine's answer and never read back from the store, so the remote can pass it through (R-REPO-044,
+	// Q-REPO-595).
+	d.PassThrough = true
 	// The presets (Q-MVN-15, presets.go) and their repositories in the project upstream (R-REPO-066).
 	d.UpstreamPresets = upstreamPresets()
 	d.ProbePath = probePath

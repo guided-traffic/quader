@@ -135,6 +135,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 			// 503, as WriteError renders it: ansible-galaxy retries a 429 of a document it caches and then reads the empty entry
 			// its first attempt left in its response cache, which 2.17 ends with exit 250 (measured 2026-11-26, Q-BAS-451).
 			Bastion: catalog.BastionFacts{RetryAfterMax: maxRetryAfter, ErrorShape: catalog.ShapeGalaxy, RateLimitedStatus: http.StatusServiceUnavailable},
+			// A collection's archive is answered from the remote engine's answer and never read back from the store, so the remote can pass
+			// it through (R-REPO-044, Q-REPO-595).
+			PassThrough: slices.Contains(f.classes, formats.Remote),
 		},
 		ContractVersion: formats.ContractVersion,
 		VersionFetch:    formats.FetchLeadFile, // the collection archive (R-API-079)

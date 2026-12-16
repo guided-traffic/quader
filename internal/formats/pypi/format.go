@@ -68,6 +68,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 			// A local project's name keeps remotes away from it: a write passes the ownership check with the project as the package.
 			OwnershipDefault: catalog.OwnershipEnforce,
 			Bastion:          bastionFacts(),
+			// A distribution file is answered from the remote engine's answer and never read back from the store, so the remote can pass it
+			// through (R-REPO-044, Q-REPO-595).
+			PassThrough: true,
 		},
 		ContractVersion: formats.ContractVersion,
 		Clients:         clients(), // pip with Twine, uv and Poetry, and their setup (setup.go, R-PYPI-020)

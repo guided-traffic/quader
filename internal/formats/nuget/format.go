@@ -111,6 +111,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 			// A Bastion's own refusals tell a NuGet client at most the wait WriteError tells it (R-NUGET-002, R-BAS-058), in the
 			// one line WriteError writes: dotnet prints the status and never a body (measured 2026-11-26), the line serves curl.
 			Bastion: catalog.BastionFacts{RetryAfterMax: maxRetryAfter, ErrorShape: catalog.ShapeText, ReplayHeaders: []string{"X-Nuget-Warning"}},
+			// A package is answered from the remote engine's answer, so the remote can pass it through; the files embedded in it are
+			// answered only from a stored copy (R-REPO-044, Q-NUGET-137).
+			PassThrough: true,
 		},
 		ContractVersion: formats.ContractVersion,
 		VersionFetch:    formats.FetchLeadFile, // the .nupkg; the .nuspec and the symbol package beside it are none (R-API-079)

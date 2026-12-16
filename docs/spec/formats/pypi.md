@@ -99,6 +99,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | `VersionFetch` | `FetchAnyFile` | each wheel and the sdist is the whole version for its platform; the `.metadata` file is no fetch (R-PYPI-008) |
 | `DownloadUnit` | `DownloadUnitVersion` | the files of one version one caller fetches at once |
 | `Probes` | `pypi.file.get`, `HEAD` | Q-PYPI-15 |
+| `PassThrough` | `true` | a distribution file is answered from the remote engine's answer and never read back from the store, so a remote may pass it through ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595); kit check 32 |
 | `Catalogue` | `Lookup`; `NoSearch`, `NoLevels` with their reasons | Q-PYPI-16 |
 | Bastion facts | error shape `text`; no route read with a body | R-PYPI-024 |
 | `DataPort`, `NotifyAreas` | the format's store; `metadata_changed` | the side tables; a remote page replaced |

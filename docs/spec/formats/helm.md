@@ -114,6 +114,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | `VersionFetch` | `FetchLeadFile` | the archive is the version; its `.prov` is no fetch |
 | `DownloadUnit` | `DownloadUnitVersion` | an archive and its `.prov` one caller fetches are one download |
 | `Probes` | `helm.chart.get`, `HEAD` | Q-HELM-18 |
+| `PassThrough` | `true` | a chart's archive and its `.prov` are answered from the remote engine's answer and never read back from the store, so a remote may pass them through ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595); kit check 32 |
 | `Catalogue` | `Lookup`, `Search`; `NoLevels` with its reason | Q-HELM-19 |
 | Bastion facts | error shape `npm` (`{"error": "<detail>"}`); no route read with a body | R-HELM-023 |
 | `DataPort`, `NotifyAreas` | the format's store; `metadata_changed` | the side tables; a remote's index replaced |

@@ -1460,6 +1460,11 @@ time (R-REPO-043) apply. The NuGet plug-in classifies requests into descriptors 
   502 `upstream_package_mismatch`. A refused package is not stored. NuGet v3 announces no content
   digest (H-35), so the declared identity is the only check that the upstream served the package that
   was asked for.
+- **Pass-through** (`catalog.Facts.PassThrough`, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595): a
+  `.nupkg` and a `.nuspec` are answered from the remote engine's answer and never read back from the store, so a remote with
+  `cache.storeArtifacts: false` passes them through. The `.nupkg` is spooled and its identity checked as above before its first byte, and
+  no row records it; the icon, license and README embedded in it are answered from a stored package only (Q-NUGET-137), so such a remote
+  answers them 404. Kit check 32.
 - Patterns and package-less requests (Q-NUGET-7). Include and exclude patterns of the remote
   (R-REPO-005), namespace claims and pin rules (R-REPO-023) are name patterns matched against the
   descriptor's package name, so `excludePatterns: ["Acme.*"]` keeps internal IDs away from

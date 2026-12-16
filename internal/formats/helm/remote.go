@@ -50,6 +50,9 @@ const (
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
+	// A chart's archive is answered from the remote engine's answer and never read back from the store, so the remote can pass it through
+	// (R-REPO-044, Q-REPO-595).
+	d.PassThrough = true
 	d.UpstreamPresets = upstreamPresets()
 	// The upstream test reads the index, at most 64 KiB of it (R-HELM-014, Q-HELM-18): a site's page tells itself apart at once.
 	d.ProbePath = fileIndex
