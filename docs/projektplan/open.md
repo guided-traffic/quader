@@ -890,20 +890,23 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    Chain 58: AG-7 (the agent's server half: the model endpoint's setting, the turn that streams its answer, one turn of a user at a
    time on every replica, the docs search verified against a CA bundle of its own) and AG-8 (the tool registry: every view, form and
    read of the UI and the API, never a secret field; every secret of the API document marked).
+   Chain 59: AG-3, AG-4 and AG-5 (each release ships a search over its manual: the binary `docs-search` with its index built once per
+   release, its own chart that Quader's chart starts on request, Quader verifying it with the CA of its own certificate, and a public
+   MCP endpoint with limits per client address) with AG-INT's proof on a cluster (a first install with the docs search no longer
+   waits for its migration; the UI profile's Bastion starts beside a backend with the docs search declared), and a failed install of
+   the browsers' system libraries in CI runs once more (an Ubuntu mirror in its sync failed chain 58's fixture job).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
    beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next, one
-   chain each after the previous release: the docs search line (AG-3 the binary and the release's index, AG-4 its chart, AG-5 the
-   public MCP endpoint, with AG-INT's end-to-end proof on a cluster and its fixes), LO-105 (the plan, the spec and the manual say what
-   is built), LO-148 (the signature gate's untested paths; it found Q-SIG-509), AG-10 (who may use the assistant and what each used,
+   chain each after the previous release: LO-105 (the plan, the spec and the manual say what is built), LO-148 (the signature gate's untested paths; it found Q-SIG-509), AG-10 (who may use the assistant and what each used,
    the owner's points of 2026-12-16,
    [decisions.md](decisions.md#2026-12-16--the-assistant-usage-per-user-who-may-use-it-anonymous-users-the-view-it-answers-in)) with
    AG-9 (the chat panel; the side bar opens only the current page's group, Q-UI-2228), landed from AG-11's branch, which resolves
    the two. At work: AG-11 (the view the assistant answers in, the panel for visitors, the model service named), AG-9 (the
    `setup-nuget` docs shot under load) and LO-149 (every integration test of a cluster limiter runs against Valkey: the area `agent`
    had tested only the fallback). Next: AG-12 (every form takes a fill) once AG-10 and LO-148 have landed; LO-147 (test tooling)
-   once LO-105 has landed; AG-6 after the docs search's first release; LO-103 on a quiet host.
+   once LO-105 has landed; AG-6 (the owner's central deployment of the docs search) after this release; LO-103 on a quiet host.
    Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
@@ -1104,6 +1107,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **Chain 51's gate (2026-12-16):** the English render of `admin-dashboard` failed once: `GET /api/v1/users/me`, the storage overview
   and the upstream downloads' summary answered 503 at a machine load of about 30, and the verification mark never showed. Rendered
   alone on the same tree it passed, and the other 152 screens of the pass did, so it is counted as load; a second failure is traced.
+- **Chain 58's run (49849598060, 9ef0ef5ed, 2026-12-16):** Semantic Release published v0.324.0. `UI layout checks (fixtures and
+  dialog states)` failed before its tests: Playwright's install of Firefox's and WebKit's system libraries read `noble-updates`'
+  index from an Ubuntu mirror in the middle of its sync ("File has unexpected size … Mirror sync in progress?") and found none of
+  them. The install runs once more after 60 s since ebf870f32, and the runner image carries the libraries since container-images
+  feefd54 ([decisions.md](decisions.md#2026-12-16--firefoxs-and-webkits-libraries-in-the-runner-image-nothing-waits-for-a-nightly)).
 - **Chain 58's gate (2026-12-16):** `ui-states` failed "A package switched on whose versions have settings of their own: Keep or
   Reset": AG-7 made a confirmation's `agentForm` required, and the states spec 0c6e4f3af added opened the dialog without it (the
   dialog's constructor threw). The spec's data is checked against `ConfirmData` since 1cf4db88f, so the compiler finds the next one.

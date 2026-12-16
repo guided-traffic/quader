@@ -5,6 +5,19 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-16 · Firefox's and WebKit's libraries in the runner image; nothing waits for a nightly
+
+The owner, on the question whether the runner image `guidedtraffic/actions-runner` should carry the system libraries of Firefox and
+WebKit: "Ja, Firefox- und WebKit-Libs ins Runner-Image aufnehmen". The fixture job of Test and Release 49849598060 had failed on an
+Ubuntu mirror in the middle of its sync, because the image carried Chromium's libraries only and the job installs all three engines'
+from the archive on every run. Done in `guided-traffic/container-images` feefd54 (45 packages, Playwright 1.64's list for Ubuntu
+24.04); the scale sets of `flux-runner` move to the new tag once no long leg runs. `.github/scripts/playwright-install.sh` keeps its
+retry after 60 s as the fallback for a library the image lacks.
+
+The owner, the same day: "Wir warten in der aktuellen Projektphase nicht auf den nightly. Auf einen roten nigtly wird reagiert, wir
+fixen ihn, aber wir haben keine Zeit auf einen Mega Ci Lauf zu warten der 6 Stunden braucht." Recorded in
+[rules.md](rules.md#4--push-ci-release) beside his words of 2026-12-12: a fix of a red leg is shown by a dispatch of that leg alone.
+
 ## 2026-12-16 · The assistant: usage per user, who may use it, anonymous users, the view it answers in
 
 The owner: "Mir sind noch Dinge zum Agent eingefallen.
