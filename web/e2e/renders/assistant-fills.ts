@@ -28,6 +28,19 @@ const words = {
     projected: 'The dialog is filled in. Check the fields with the mark, then click **Create project**.',
     projectName: 'Billing',
     projectDescription: 'The invoices service and its client libraries.',
+    check: 'The fields are filled in. Check the fields with the mark, then save.',
+    userQuestion: 'Sam is now Sam Rivera, with the address sam.rivera@example.com.',
+    userFilling: 'I fill in the name and the address of this user for you.',
+    groupQuestion: 'Rename this group to web-platform and describe it as the team of the web platform.',
+    groupFilling: 'I fill in the name and the description of this group for you.',
+    groupDescription: 'The team of the web platform: the portal, its build and its releases.',
+    keyQuestion: 'Prepare a signing key for Example Corp in Germany, for releases from https://quader.example.com.',
+    keyFilling: 'I open the dialog of a new signing key and fill in its subject for you.',
+    keyName: 'Example Corp release signing',
+    bastionQuestion: 'Let the web interface of this Bastion take 40 requests a second, with bursts of 80.',
+    bastionFilling: 'I fill in the flood protection of the web interface for you.',
+    storageQuestion: 'Warn at 75 percent of the storage and refuse uploads at 90 percent.',
+    storageFilling: 'I fill in the two levels of the storage for you.',
     authQuestion: 'Let personal tokens last at most 90 days and service account tokens 30 days by default.',
     authFilling: 'I set the lifetimes of the tokens for you.',
     authFilled:
@@ -48,6 +61,19 @@ const words = {
     projected: 'Der Dialog ist ausgefüllt. Prüfen Sie die markierten Felder und klicken Sie dann auf **Projekt anlegen**.',
     projectName: 'Abrechnung',
     projectDescription: 'Der Rechnungsdienst und seine Client-Bibliotheken.',
+    check: 'Die Felder sind ausgefüllt. Prüfen Sie die markierten Felder und speichern Sie dann.',
+    userQuestion: 'Sam heißt jetzt Sam Rivera, mit der Adresse sam.rivera@example.com.',
+    userFilling: 'Ich fülle den Namen und die Adresse dieses Benutzers für Sie aus.',
+    groupQuestion: 'Benennen Sie diese Gruppe in web-platform um und beschreiben Sie sie als das Team der Web-Plattform.',
+    groupFilling: 'Ich fülle den Namen und die Beschreibung dieser Gruppe für Sie aus.',
+    groupDescription: 'Das Team der Web-Plattform: das Portal, sein Build und seine Releases.',
+    keyQuestion: 'Bereiten Sie einen Signaturschlüssel für Example Corp in Deutschland vor, für Releases von https://quader.example.com.',
+    keyFilling: 'Ich öffne den Dialog eines neuen Signaturschlüssels und fülle seinen Inhaber für Sie aus.',
+    keyName: 'Example Corp Release-Signatur',
+    bastionQuestion: 'Die Weboberfläche dieser Bastion soll 40 Anfragen in der Sekunde annehmen, in Spitzen 80.',
+    bastionFilling: 'Ich fülle den Flutschutz der Weboberfläche für Sie aus.',
+    storageQuestion: 'Warnen Sie bei 75 Prozent des Speichers und weisen Sie Uploads ab 90 Prozent ab.',
+    storageFilling: 'Ich fülle die beiden Schwellen des Speichers für Sie aus.',
     authQuestion: 'Persönliche Tokens sollen höchstens 90 Tage gelten und Tokens von Dienstkonten standardmäßig 30 Tage.',
     authFilling: 'Ich trage die Laufzeiten der Tokens für Sie ein.',
     authFilled:
@@ -113,3 +139,78 @@ export async function* assistantFillsAuthSettings(page: Page): AsyncGenerator<st
   await page.locator('main quader-agent-mark.on').first().scrollIntoViewIfNeeded();
   yield 'filled';
 }
+
+/**
+ * A form whose marks stand in a grid or a flex row of fields (R-AGENT-014), filled by the assistant: each mark under its own field,
+ * with its bar. `before` opens what holds the fields (a disclosure) once the fill is in.
+ */
+function marksWalk(
+  question: string,
+  filling: string,
+  call: { readonly form: string; readonly values: Record<string, unknown> },
+  marks: number,
+  options: { readonly before?: (page: Page) => Promise<void>; readonly dialog?: boolean } = {},
+): (page: Page) => AsyncGenerator<string> {
+  return async function* (page: Page): AsyncGenerator<string> {
+    await fillAndWait(page, question, (route) => formFillTurn(route, filling, call), words.check, marks);
+    await options.before?.(page);
+    await page.locator('quader-agent-mark.on').first().scrollIntoViewIfNeeded();
+    yield 'filled';
+    // A dialog stands over the panel and the page at every width: the filled state shows it whole.
+    if (options.dialog) return;
+    // On a narrow window the panel covers the page: closed, the page shows each field with its mark and bar.
+    await page.locator('quader-agent-panel [data-testid="agent-close"]').click();
+    await expect(page.locator('quader-agent-panel #agent-field')).toHaveCount(0);
+    await page.locator('quader-agent-mark.on').first().scrollIntoViewIfNeeded();
+    yield 'closed';
+  };
+}
+
+/** A user's display name, in the grid beside the address, and the address. */
+export const assistantFillsUser = marksWalk(
+  words.userQuestion,
+  words.userFilling,
+  { form: 'updateUser', values: { displayName: 'Sam Rivera', email: 'sam.rivera@example.com' } },
+  2,
+);
+
+/** A group's name, in the grid beside its origin, and its description. */
+export const assistantFillsGroup = marksWalk(
+  words.groupQuestion,
+  words.groupFilling,
+  { form: 'updateGroup', values: { name: 'web-platform', description: words.groupDescription } },
+  2,
+);
+
+/** The dialog of a new signing key, opened by the fill: the common name, the organization and the country side by side, the URI. */
+export const assistantFillsSigningKey = marksWalk(
+  words.keyQuestion,
+  words.keyFilling,
+  { form: 'createSigningKey', values: { subject: { CN: words.keyName, O: 'Example Corp', C: 'DE' }, uris: ['https://quader.example.com'] } },
+  4,
+  { dialog: true },
+);
+
+/** A Bastion's flood protection of its web interface, two fields of a grid in the card's Details. */
+export const assistantFillsBastion = marksWalk(
+  words.bastionQuestion,
+  words.bastionFilling,
+  { form: 'updateBastion', values: { limits: { flood: { gui: { requestsPerSecond: 40, burst: 80 } } } } },
+  2,
+  {
+    before: async (page) => {
+      const details = page.locator('main quader-bastion-limits quader-disclosure.details button[aria-expanded]').first();
+      if ((await details.getAttribute('aria-expanded')) !== 'true') await details.click();
+      await expect(details).toHaveAttribute('aria-expanded', 'true');
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    },
+  },
+);
+
+/** The storage's two levels, side by side in a flex row. */
+export const assistantFillsStorage = marksWalk(
+  words.storageQuestion,
+  words.storageFilling,
+  { form: 'putStorageSettings', values: { capacity: { warnPercent: 75, limitPercent: 90 } } },
+  2,
+);
