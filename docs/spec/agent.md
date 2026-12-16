@@ -708,8 +708,9 @@ Acceptance criteria:
 
 - A unit test of the limiter: the 21st request of an address within a second is refused, another address passes, an IPv6 `/64` is one
   bucket, the bound shares a bucket and a refilled bucket is dropped; with no other call, the minute's sweep drops an address called
-  once, keeps a bucket not yet refilled, and ends with its context; a peer outside `--trusted-proxies` is keyed by itself whatever
-  `X-Forwarded-For` says ([limit_test.go](../../internal/docssearch/limit_test.go)).
+  once, keeps a bucket not yet refilled, and ends with its context; with the defaults an address is gone at the first sweep after its
+  refill, at most 100 s after a drained bucket's last request and 62 s after a single request; a peer outside `--trusted-proxies` is
+  keyed by itself whatever `X-Forwarded-For` says ([limit_test.go](../../internal/docssearch/limit_test.go)).
 - A unit test of the endpoint: one request beyond the bound at once answers `503` with `Retry-After: 1`, a body above 16 KiB `413`, a
   batch `400`, each counted by its reason, and no log line holds the address or the query.
 - In the integration area `docssearch`, a burst from one address is refused with `429`, and the log holds neither the address nor the

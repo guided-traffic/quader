@@ -124,6 +124,54 @@ func TestR_AGENT_022_TheLimiterForgetsAQuietAddressEveryMinute(t *testing.T) {
 	})
 }
 
+// TestR_AGENT_022_TheLimiterHoldsAnAddressAtMostItsRefillPlusAMinute: with the default limits a drained bucket refills 40 s after its
+// last request and a bucket called once 2 s after it; the address is held until the first sweep after the refill, so at most 100 s
+// and 62 s. Each last request lands where that sweep comes latest: its refill ends just after a sweep.
+func TestR_AGENT_022_TheLimiterHoldsAnAddressAtMostItsRefillPlusAMinute(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		calls  int
+		at     time.Duration // the last request, counted from the limiter's start
+		refill time.Duration
+		sweep  time.Duration // the first sweep after the refill
+		bound  time.Duration
+	}{
+		{"a drained bucket", DefaultBurst, 20500 * time.Millisecond, 40 * time.Second, 2 * sweepEvery, 100 * time.Second},
+		{"an address called once", 1, 58500 * time.Millisecond, 2 * time.Second, 2 * sweepEvery, 62 * time.Second},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				start := time.Now()
+				l := NewLimiter(DefaultRate, DefaultBurst, DefaultMaxBuckets, nil)
+				go l.Run(ctx)
+				held := func(at time.Duration) bool {
+					time.Sleep(at - time.Since(start))
+					synctest.Wait()
+					return l.Len() == 1
+				}
+				time.Sleep(c.at)
+				for range c.calls {
+					l.Allow(addr("203.0.113.7"))
+				}
+				if !held(c.at + c.refill + time.Millisecond) {
+					t.Error("the address is gone right after its refill, before a sweep")
+				}
+				if !held(c.sweep - time.Millisecond) {
+					t.Error("the address is gone before the first sweep after its refill")
+				}
+				if held(c.sweep) {
+					t.Errorf("the address is still held at the first sweep after its refill, %s after its last request", c.sweep-c.at)
+				}
+				if c.sweep-c.at > c.bound {
+					t.Errorf("that sweep came %s after the last request, beyond %s", c.sweep-c.at, c.bound)
+				}
+			})
+		})
+	}
+}
+
 // TestR_AGENT_022_TheClientAddressTrustsOnlyTheEdge: a peer outside --trusted-proxies is keyed by itself whatever X-Forwarded-For
 // says; behind a trusted peer the right-most untrusted entry counts, an entry that is no address keeps the peer, and a chain of
 // trusted proxies resolves to its left-most. A prefix of length 0 is refused.
