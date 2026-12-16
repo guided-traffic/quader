@@ -45,13 +45,13 @@ sequenceDiagram
 | [internal/agent/history.go](../../internal/agent/history.go) | The history in the chat completion form, its checks (`400 malformed_request` at the message's pointer) and its translation to openai-go's parameters |
 | [internal/agent/loop.go](../../internal/agent/loop.go) | `Runner`: `Admit`, `Run`, the stream's accumulation, `dispatch` (the one place a tool runs), the charge after each call |
 | [internal/agent/model.go](../../internal/agent/model.go) | `endpointDoer`: the key as Bearer on the endpoint's origin only, the byte counter; `TestEndpoint`: the list of models and its verdict |
-| [internal/agent/docs.go](../../internal/agent/docs.go) | `Docs`, the interface of the manual's search; `MCPDocs`, its go-sdk client, one stateless session per call |
+| [internal/agent/docs.go](../../internal/agent/docs.go) | `Docs`, the interface of the manual's search; `MCPDocs`, its go-sdk client, one stateless session per call; `ClientFor`, which sends the configured address alone on the client of `agent.docs_search_ca_file` |
 | [internal/agent/events.go](../../internal/agent/events.go) | `Sink` and the server-sent events writer |
 | [internal/agent/metrics.go](../../internal/agent/metrics.go) | `quader_agent_turns_total`, `quader_agent_tokens_total`, `quader_agent_tool_calls_total` |
 | [internal/agent/reseal.go](../../internal/agent/reseal.go) | The key's part of `secrets-reencrypt` |
 | [internal/agent/tools/tools.go](../../internal/agent/tools/tools.go) | The registry seam: `Read`, `View`, `Action`, `Docs` tools with compiled schemas; `Default()` holds the UI tools and two read tools |
 | [internal/api/v1/agent_api.go](../../internal/api/v1/agent_api.go) | The five operations; `agentReader`, which serves a read tool's `GET` through the router; `agentSink`, which renders an error event as the request's problem |
-| [internal/app/wire_agent.go](../../internal/app/wire_agent.go) | The store, the usage, the `agent_model` and `docs_search` clients of the outbound factory, the runner |
+| [internal/app/wire_agent.go](../../internal/app/wire_agent.go) | The store, the usage, the runner; `agentClients`: the `agent_model` and `docs_search` clients of the outbound factory, and with `agent.docs_search_ca_file` a `docs_search` client of its own on a trust store of that bundle alone (`TrustStore`, `WithRootCAs`) |
 | [web/src/app/features/settings/agent-settings.ts](../../web/src/app/features/settings/agent-settings.ts) | **Admin area › Settings › Assistant**, its draft in `agent-settings-model.ts` |
 | [test/agentstub/stub.go](../../test/agentstub/stub.go) | An OpenAI-compatible server for tests: scripted replies, streamed in pieces, tool calls split across chunks, `reasoning_content`, usage or none, an error status |
 
@@ -67,6 +67,9 @@ sequenceDiagram
 - **The key is Quader's.** openai-go gets no API key and no environment: `openai.NewChatCompletionService` with `option.WithBaseURL`,
   `option.WithHTTPClient(endpointDoer)` and no retries; the doer adds `Authorization` only for the endpoint's origin and the outbound
   client follows no redirect (`agent.NoRedirect`).
+- **The docs search's CA is its address's alone** (Q-AGENT-45). `agent.docs_search_ca_file` goes into one trust store, built in
+  `agentClients` and handed to one client, which `MCPDocs.ClientFor` uses for exactly `agent.docs_search_url`. Never add the bundle to
+  `proxy.outbound.tls.ca_files` or give its store to another client: every outbound connection would then trust the cluster's issuer.
 - **Read tools are API requests.** `agentReader` builds a `GET` from the tool's path with each path argument escaped as one segment and
   the rest as the query, and serves it with the turn's context, so `x-quader-permission` decides for the session.
 
@@ -75,6 +78,7 @@ sequenceDiagram
 | Tier | Where | Run time | Data |
 |---|---|---|---|
 | Unit | `go test ./internal/agent/...` against the stub | about 0.6 s | bytes to 40 KiB (the cut test) |
+| Unit | `TestR_AGENT_020_TheDocsSearchCA*` of `internal/app` (two CAs, two TLS servers of the test, every purpose's client) and `internal/config` | about 0.05 s | bytes |
 | Integration `agent` | `test/integration/run.sh ./test/integration/agent/` | about 8 s (one stack, one replica, and a pool of the test's own that stands in for a second replica) | kilobytes |
 | Web | `agent-settings.spec.ts` | under a second | none |
 | Render | `admin-assistant`, `admin-assistant-read` | seconds of a render leg | the seed's one setting |

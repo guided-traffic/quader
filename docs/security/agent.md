@@ -36,6 +36,25 @@ only, follows no redirect, and keeps a stored key only while the endpoint stays 
 connection is a client of the outbound factory with the purpose `agent_model` and the address policy on ([egress.md](egress.md)); the
 docs search is one with the purpose `docs_search`, at an address under the same rule (Q-AGENT-29).
 
+## The trust of the docs search's address
+
+The chart's `docs-search` pod serves `https` with a certificate of an issuer of the cluster. That issuer's CA is not put into
+`trustedCA` (`proxy.outbound.tls.ca_files`), which every outbound TLS connection trusts; the configuration names it for the pod's
+address alone ([Q-AGENT-45](../spec/agent.md#q-agent-45--the-docs-search-pods-ca-is-trusted-for-its-address-alone), `agentClients` of
+[wire_agent.go](../../internal/app/wire_agent.go), `MCPDocs.ClientFor` of [docs.go](../../internal/agent/docs.go)).
+
+| Address | Verified against | Who sets it |
+|---|---|---|
+| `agent.docs_search_url` with `agent.docs_search_ca_file` | that bundle only: neither the system roots nor `proxy.outbound.tls.ca_files` | the operator, in the configuration (the chart) |
+| `agent.docs_search_url` without the bundle | the system roots and `proxy.outbound.tls.ca_files` | the operator |
+| `docsSearchUrl` of the setting | the system roots and `proxy.outbound.tls.ca_files`, never the bundle | an `admin` (Q-AGENT-32); read-only while the configuration declares an address |
+
+No other client of the installation trusts the bundle: the model endpoint's, the upstreams', OIDC's, the webhooks' and the CI
+providers' clients are built without it (`TestR_AGENT_020_TheDocsSearchCAIsTrustedByTheConfiguredAddressAlone` of `internal/app`). So a certificate the cluster's issuer signs can stand
+in only for the docs search's address, which receives the users' questions and nothing else (H-3908); a public CA or a CA of
+`trustedCA` cannot stand in for the pod. A bundle that does not load refuses the start, and a changed one applies to the next connection
+within 10 s of use.
+
 ## Who changes the endpoint and the key
 
 The setting is read with `settings:read` and written with `settings:write`

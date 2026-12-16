@@ -3,8 +3,8 @@
 Status: specified on 2026-12-16. The server half of the chat is built (package AG-7: R-AGENT-001, R-AGENT-002, R-AGENT-003,
 R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020, and R-AGENT-005 in part); the packages AG-3 to AG-9 of the plan
 ([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
-are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-21 and Q-AGENT-27 to
-Q-AGENT-33 are the development agent's.
+are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-21, Q-AGENT-27 to
+Q-AGENT-33 and Q-AGENT-45 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
 
 The owner, 2026-12-14: "Ich möchte für quader und quader-docs eine Agent Harness aufbauen, darüber soll der Nutzer Informationen über
@@ -91,7 +91,7 @@ sequenceDiagram
 Priority: **P1** · Covers: quader-only
 
 Built (package AG-7): the setting in [settings.go](../../internal/agent/settings.go) over the table `agent_settings` (migration
-`00291_agent`), the operations in [agent_api.go](../../internal/api/v1/agent_api.go), the endpoint test in
+`00292_agent`), the operations in [agent_api.go](../../internal/api/v1/agent_api.go), the endpoint test in
 [model.go](../../internal/agent/model.go), the page **Admin area › Settings › Assistant** in
 [agent-settings.ts](../../web/src/app/features/settings/agent-settings.ts). Tests: `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting`
 (integration area `agent`), the unit tests `TestR_AGENT_001_*` of `internal/agent` and the web test `agent-settings.spec.ts`.
@@ -480,9 +480,11 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Built (package AG-7): `MCPDocs` of [docs.go](../../internal/agent/docs.go), behind the interface `Docs`, on the go-sdk's streamable
-client; the configuration key `agent.docs_search_url` in [agent.go](../../internal/config/agent.go). Tests: `TestR_AGENT_020_*` of
-`internal/agent` and the subtest `R-AGENT-020` of the integration area `agent`, against an MCP server of the test that stands in for
-`docs-search` (AG-3 builds the real one; a test against it waits for AG-4's pod).
+client; the configuration keys `agent.docs_search_url` and `agent.docs_search_ca_file` in
+[agent.go](../../internal/config/agent.go), the clients in `agentClients` of [wire_agent.go](../../internal/app/wire_agent.go). Tests:
+`TestR_AGENT_020_*` of `internal/agent` and the subtest `R-AGENT-020` of the integration area `agent`, against an MCP server of the test
+that stands in for `docs-search` (AG-3 builds the real one; a test against it waits for AG-4's pod); the trust of the configured
+address `TestR_AGENT_020_TheDocsSearchCA*` of `internal/app` and `internal/config`.
 
 - The agent is an MCP client of `docs-search` and offers the model its two tools, `search_docs` and `read_page`
   ([Q-AGENT-18](#q-agent-18--the-installations-agent-is-an-mcp-client-of-docs-search)).
@@ -491,12 +493,21 @@ client; the configuration key `agent.docs_search_url` in [agent.go](../../intern
   docs tools. Nothing leaves an installation by default. Either address is `https`, or `http` to a loopback address
   ([Q-AGENT-29](#q-agent-29--the-docs-searchs-address-follows-the-endpoints-rule)).
 - The connection is a client of the outbound factory with the purpose `docs_search`, the address policy on.
+- The configured address alone may name its own CA bundle, `agent.docs_search_ca_file` (the chart's pod has a certificate of an
+  in-cluster issuer): its client verifies `agent.docs_search_url` against that bundle instead of the system roots and
+  `proxy.outbound.tls.ca_files`, and no other client of the installation trusts the bundle. An unreadable bundle, or one without a PEM
+  certificate, refuses the start; the key without an `https` `agent.docs_search_url` is a configuration error. The administrator's
+  `docsSearchUrl` is verified as every outbound connection is, against the system roots and `proxy.outbound.tls.ca_files`
+  ([Q-AGENT-45](#q-agent-45--the-docs-search-pods-ca-is-trusted-for-its-address-alone)).
 
 Acceptance criteria:
 
 - Without an address, the tools sent to the stub hold neither docs tool.
 - In the integration area `agent`, a turn whose stub stream calls `search_docs` gets the hits of a `docs-search` with the ten-page
   manual.
+- With `agent.docs_search_ca_file`, the client of `agent.docs_search_url` connects to a server whose certificate the bundle signed and
+  refuses one that another CA signed, a CA of `proxy.outbound.tls.ca_files` included; the model's client, the client of any other docs
+  address and the default client of every other purpose refuse the bundle's server.
 
 ### R-AGENT-021 · The public endpoint: MCP over streamable HTTP, stateless, anonymous
 Priority: **P1** · Covers: quader-only
@@ -572,8 +583,8 @@ The release gains the index build; AG-1 measures it.
 ## Decisions
 
 The owner decided Q-AGENT-1 to Q-AGENT-13 in the interview of 2026-12-14; each question from Q-AGENT-15 on was decided by the
-development agent from the listed options, and the choices stand until the owner objects. Q-AGENT-27 to Q-AGENT-33 were decided while
-AG-7 was built.
+development agent from the listed options, and the choices stand until the owner objects. Q-AGENT-27 to Q-AGENT-33 and Q-AGENT-45 were
+decided while AG-7 was built.
 
 ### Q-AGENT-1 · A chat in Quader's UI on the administrator's model endpoint; quader-docs gets no chat
 
@@ -990,6 +1001,36 @@ R-AGENT-009's "a turn that crosses the token budget ends after its current call"
 users asked for parallel conversations: then (b) with `n = 2`.
 
 **Applied in the spec:** R-AGENT-009.
+
+### Q-AGENT-45 · The docs-search pod's CA is trusted for its address alone
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+The chart's `docs-search` pod (R-AGENT-019) serves `https` with a certificate of a cert-manager issuer of the cluster, at the address
+the chart writes into `agent.docs_search_url`. Quader verified it only if the issuer's CA went into `trustedCA`
+(`proxy.outbound.tls.ca_files`), which every outbound TLS connection trusts: remotes' upstreams, OIDC discovery and JWKS, webhooks,
+CI providers, the model endpoint (R-REPO-035, R-HA-043). Whoever can have that issuer sign a certificate could then stand in for any of those.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `agent.docs_search_ca_file`, a PEM bundle that verifies `agent.docs_search_url` instead of the system roots and `proxy.outbound.tls.ca_files` (chosen) | A private in-cluster address needs only its own CA; neither a public CA nor a CA of `trustedCA` can stand in for the pod; no other client gains a CA | A pod behind a public certificate needs no key, so an operator who sets one for such an address must name that CA too |
+| (b) The same key, beside the system roots and `proxy.outbound.tls.ca_files` | A wrongly set bundle still connects to a publicly certified address | Every public CA and `trustedCA` can stand in for the pod, which only sees the users' questions; the bundle adds trust and takes none |
+| (c) The same key, beside the system roots only | The issuer's CA stays out of `trustedCA` | A public CA can still stand in for an in-cluster name it should never certify |
+| (d) The issuer's CA in `trustedCA` (as it was) | No key | Every outbound connection trusts a cluster's issuer (H-3940 of AG-4) |
+| (e) The key also for the administrator's `docsSearchUrl` | One trust for both addresses | The key is the operator's configuration, the setting the administrator's: the setting would gain a CA the operator chose for another address |
+
+**Choice:** (a). The bundle is loaded where the client is built: unreadable, or without a PEM certificate, it refuses the start, as
+`proxy.outbound.tls.ca_files` does; it is read again at most every 10 s on use, as every outbound trust store (R-REPO-035), so a rotated
+issuer's CA needs no restart. The key without an `https` `agent.docs_search_url` is a configuration error. The client serves exactly the
+configured address; the administrator's `docsSearchUrl`, which the configuration overrides while both are set, keeps the trust of
+every outbound connection, the system roots and `proxy.outbound.tls.ca_files`.
+
+**Rationale:** the questions a user asks are what the docs search receives (H-3908); the pod's certificate is the only one that may
+receive them at that address, and the issuer that signs it is the cluster's, not one the installation's other connections should
+trust. The development agent would revisit this if an installation pointed `agent.docs_search_url` at a publicly certified address and
+wanted a private CA for it at once: then (b).
+
+**Applied in the spec:** R-AGENT-020.
 
 ## What this does not cover
 

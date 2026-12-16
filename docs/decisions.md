@@ -14277,10 +14277,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-28 questions on [spec/agent.md](spec/agent.md).
+29 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 28 questions</summary>
+<summary>Q-AGENT: 29 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14312,6 +14312,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-31](spec/agent.md#q-agent-31--the-endpoint-test-is-an-operation-of-its-own-on-the-upstream-tests-budget) | The endpoint test is an operation of its own, on the upstream tests' budget | Decided by the development agent on 2026-12-16 | (a) `POST /api/v1/settings/agent/test` with the form's endpoint, model and key (`{"set": true}` for the stored one), `settings:write`, allowed in maintenance mode, on the per-user budget of the upstream tests; a verdict and the listed models | — |
 | [Q-AGENT-32](spec/agent.md#q-agent-32--the-setting-is-read-with-settingsread-and-written-with-settingswrite) | The setting is read with settings:read and written with settings:write | Decided by the development agent on 2026-12-16 | (a) `settings:read` and `settings:write`, as every instance setting (storage, outbound proxies, log levels) | — |
 | [Q-AGENT-33](spec/agent.md#q-agent-33--a-users-turns-run-one-at-a-time-on-every-replica) | A user's turns run one at a time on every replica | Decided by the development agent on 2026-12-16 | (a) One turn at a time per user: a row per user in PostgreSQL, claimed in the admission's transaction, ended before the turn's last event, lapsing at the turn's bound and a grace (150 s) by the database's clock; a second turn `409 agent_turn_running` | — |
+| [Q-AGENT-45](spec/agent.md#q-agent-45--the-docs-search-pods-ca-is-trusted-for-its-address-alone) | The docs-search pod's CA is trusted for its address alone | Decided by the development agent on 2026-12-16 | (a) `agent.docs_search_ca_file`, a PEM bundle that verifies `agent.docs_search_url` instead of the system roots and `proxy.outbound.tls.ca_files` | — |
 
 </details>
 

@@ -55554,7 +55554,7 @@
         <note category="location">src/app/features/settings/agent-settings.ts:346</note>
       </notes>
       <segment>
-        <source>Set in config.agent.docs_search_url of the Helm configuration.</source>
+        <source>Set by the installation&apos;s configuration (agent.docs_search_url).</source>
       </segment>
     </unit>
     <unit id="agent.settings.turns">

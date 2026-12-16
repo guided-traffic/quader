@@ -29,7 +29,10 @@ A day ends at midnight UTC. A user at a limit is refused until then, and the ans
 A user asks one question at a time. While an answer is still coming, a question from a second window or tab of the same user is
 refused, and is possible again once the answer has ended, at the latest after two and a half minutes.
 
-When the Helm configuration sets `config.agent.docs_search_url` (the configuration key `agent.docs_search_url`), the documentation search shows that address and cannot be changed here.
+When the installation's configuration sets `agent.docs_search_url` (an operator in `config.agent.docs_search_url` of the Helm values, or the chart for its own documentation search), the documentation search shows that address and cannot be changed here.
+The configuration key `agent.docs_search_ca_file` names the CA bundle that address's certificate is checked against, and only that
+address trusts it. An address entered here is checked like every other outbound connection, against the system's certificate
+authorities and the trusted CA bundle of the installation.
 
 ## What the endpoint receives
 
@@ -39,4 +42,4 @@ and logs no content, only how many questions and tokens each user used today. Ev
 as `settings.agent.changed` with the changed fields.
 
 See also [the assistant's model API in the reference](../reference/api.md#agent) and
-[the configuration key `agent.docs_search_url`](../reference/configuration.md#agent).
+[the configuration keys `agent.docs_search_url` and `agent.docs_search_ca_file`](../reference/configuration.md#agent).

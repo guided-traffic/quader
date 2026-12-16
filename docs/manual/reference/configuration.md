@@ -7,10 +7,11 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `agent`
 
 <details>
-<summary>1 key</summary>
+<summary>2 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
+| `agent.docs_search_ca_file` `QUADER_AGENT_DOCS_SEARCH_CA_FILE` | string; default `""` | A PEM bundle of the CAs that verify the certificate of docs\_search\_url, instead of the system roots and proxy.outbound.tls.ca\_files; only the assistant's client of that address trusts it, no other outbound client. Empty (the default): the address is verified like every outbound connection. Needs an https docs\_search\_url; a file that holds no PEM certificate refuses the start. The administrator's docsSearchUrl setting never uses it. |
 | `agent.docs_search_url` `QUADER_AGENT_DOCS_SEARCH_URL` | string; default `""` | The MCP endpoint of the manual's search the assistant calls, https or http to a loopback address. Empty (the default) declares nothing: the administrator's setting applies, and without one the assistant has no docs tools. Set, it wins over the setting, which is then read-only (409 managed\_by\_config). Every question the assistant turns into a search goes to this address. |
 
 </details>
