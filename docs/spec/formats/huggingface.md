@@ -179,6 +179,7 @@ built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) a
 | Bastion | the error shape above, the replay headers `X-Error-Code`, `X-Error-Message`, `X-Linked-Etag`, `X-Linked-Size`, `X-Repo-Commit`, `X-Xet-Hash`, and `paths-info` as a read with a body |
 | Exposure rules, vulnerability matching | none in L1 |
 | `Wiki` | `true`: the body of a commit's model card is wiki content (R-HF-018, R-AUTHZ-034, [Q-HF-122](#q-hf-122--the-model-cards-body-is-wiki-content-and-the-format-says-so)); a repository's settings offer its wiki level |
+| `PassThrough` | `true` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595): a file is answered from the remote engine's answer; a remote that passes files through names no Xet signal and refuses a Xet read ([Q-HF-134](#q-hf-134--a-remote-that-passes-files-through-serves-them-over-http-only)); kit check 32 |
 
 **Address.** The repository URL is the client's endpoint, with its path ([Q-HF-3](#q-hf-3--the-repository-url-is-the-clients-endpoint-with-a-path-and-l1-binds-no-host-root)):
 
@@ -1382,7 +1383,9 @@ unit `TestR_HF_033_AFileAboveTheThresholdSignalsXet`; integration `TestR_HF_034_
   before the file is stored). A file at or below it gets neither (R-HF-008). No tree carries `xetHash`, so `snapshot_download` sends the
   `HEAD` [V-code]. `GET` of `resolve` serves every file by HTTP as before; its `200` carries the same two signals, and for every file
   `X-Linked-Etag` and `X-Linked-Size`, so that a cache that keeps it answers the `HEAD` with them (Q-HF-132). Only a file in LFS signals: a file in git names no SHA-256
-  ([Q-HF-97](#q-hf-97--only-a-file-in-lfs-signals-xet)).
+  ([Q-HF-97](#q-hf-97--only-a-file-in-lfs-signals-xet)). Nor does a file of a remote that passes files through (`cache.storeArtifacts:
+  false`): it keeps no copy to read through Xet, and its client downloads the file over HTTP
+  ([Q-HF-134](#q-hf-134--a-remote-that-passes-files-through-serves-them-over-http-only)).
 - **The limit** ([Q-HF-68](#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib)): a new remote's
   `limits.maxArtifactBytes` becomes 161,061,273,600 (150 GiB), the most a staged fill and an upload session hold at the default part size
   (10,000 × 16 MiB, R-STOR-117, R-STOR-118); a local repository's bound is the session's. The Hub's own limit, 500 GB a file [V-doc], needs
@@ -1406,7 +1409,10 @@ which both sides call; unit `TestR_HF_034_ABastionsAskForTheSourceGetsTheStoredF
 `TestR_HF_034_AFileAboveTheThresholdIsReadByXetThroughABastion`. With `downloadOnProbe` off **built** (SW-8,
 [Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says)): `formats.Probe.Download`, read by
 `switchedOff` of [formathost/probe.go](../../../internal/formathost/probe.go); unit
-`TestR_REPO_065_ADownloadStartsItsBackgroundDownloadWhereDownloadOnProbeIsOff` and `TestR_HF_034_AStoredFileIsReadByXet`.
+`TestR_REPO_065_ADownloadStartsItsBackgroundDownloadWhereDownloadOnProbeIsOff` and `TestR_HF_034_AStoredFileIsReadByXet`. On a remote that
+passes files through **built** (LO-10, [Q-HF-134](#q-hf-134--a-remote-that-passes-files-through-serves-them-over-http-only)): a
+reconstruction and a link of a file it does not store answer `422` and start no download (`passesThrough`, `errXetPassThrough`); unit
+`TestR_HF_034_ARemoteThatPassesFilesThroughServesThemOverHTTPOnly`.
 
 Below `<repo URL>/api/xet/read/{id}/{commit}`, the read token's `casUrl`
 ([Q-HF-98](#q-hf-98--the-read-tokens-casurl-names-the-commit)); every route has the kind `Volatile`
@@ -3196,6 +3202,25 @@ upstream (R-REPO-029, conformance check 24). **Applied in the spec:** R-HF-033; 
 `commitWriter` and `writeEntryHeaders` of [handlers.go](../../../internal/formats/huggingface/handlers.go), `remoteEntryHeaders` of
 [xet_read.go](../../../internal/formats/huggingface/xet_read.go), the replay headers of [format.go](../../../internal/formats/huggingface/format.go).
 
+### Q-HF-134 · A remote that passes files through serves them over HTTP only
+
+Status: **Decided by the development agent on 2026-12-16** (package LO-10) — selected from the options below; it stands until the owner
+objects.
+
+Context: [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595. Every route of a remote that answers a file asks
+the remote engine for it, so the format can pass files through. A Xet read (R-HF-034) synthesizes its xorbs from the stored file, and a
+remote's file not stored yet starts its background download at the reconstruction (Q-HF-99); a remote that passes files through stores
+nothing and starts no download (Q-REPO-596), so its links would answer 503 until hf_xet gave up.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Declare pass-through; such a remote names no Xet signal, and a reconstruction or a link of a file it does not store answers `422 not_applicable` (chosen) | `writeXetSignals` leaves a remote with `cache.storeArtifacts: false` out; `errXetPassThrough` | Every file is served over HTTP, as the Hub's own HTTP download serves it; no client waits for a download that never starts | `huggingface_hub` refuses a plain download above 50,000,000,000 bytes, so such a file cannot be fetched with it ([H-3844](#h-3844--a-file-above-50-gb-cannot-be-downloaded-with-huggingface_hub-through-a-remote-that-passes-files-through)) |
+| (b) Declare it and keep the signals | Nothing else changes | — | A file above the threshold answers 503 to hf_xet for 6 minutes, below 50 GB too when the threshold is lowered, although HTTP would serve it |
+| (c) Do not declare it | The save refuses pass-through on a Hugging Face remote | Every file reads by Xet | A remote next to another cache stores every model again, for the sake of files above 50 GB alone |
+
+**Choice:** (a). **Applied in the spec:** R-HF-033, R-HF-034, the table of facts; `passesThrough` and `errXetPassThrough` of
+[xet_read.go](../../../internal/formats/huggingface/xet_read.go).
+
 ## What this does not cover
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
@@ -3283,7 +3308,8 @@ administrator turned `downloadOnProbe` off; the file is then fetched once throug
 
 Closed on 2026-12-14 by SW-8 ([Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says),
 ADR-578): the reconstruction and its links start the download as a download, which `downloadOnProbe` does not hold back. Nothing
-remains: a Hugging Face remote always stores artifacts, since the format offers no pass-through.
+remains for a remote that stores its files; one that passes them through serves them over HTTP only
+([H-3844](#h-3844--a-file-above-50-gb-cannot-be-downloaded-with-huggingface_hub-through-a-remote-that-passes-files-through)).
 
 ### H-3626 · A file above the Xet threshold cannot be read through a Bastion
 
@@ -3361,3 +3387,11 @@ Stage: R-HF-031. The reassembly keeps four xorbs spooled; a file whose segments 
 writes a file's new chunks into one xorb after another and refers back to earlier ones for repeated content, which the four cover. Live
 since FC-15. What makes it real: a file whose repeated blocks first appeared in five or more different xorbs, interleaved; the uploader
 sets `HF_HUB_DISABLE_XET=1`.
+
+### H-3844 · A file above 50 GB cannot be downloaded with `huggingface_hub` through a remote that passes files through
+
+Stage: R-HF-033, R-HF-034 ([Q-HF-134](#q-hf-134--a-remote-that-passes-files-through-serves-them-over-http-only)). A remote with
+`cache.storeArtifacts: false` keeps no copy to read through Xet, so it names no Xet signal and serves every file over HTTP; `huggingface_hub`
+refuses a plain download above 50,000,000,000 bytes [V-code]. `curl` and any other HTTP client still fetch it. Live from the setting on.
+What makes it real: a model with a file above 50 GB fetched with `hf download` through such a remote; the file is then fetched through a
+remote that stores it.

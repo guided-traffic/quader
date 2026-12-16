@@ -78,9 +78,10 @@ func (f Format) xetThreshold(h formats.Host) int64 {
 
 // writeXetSignals adds Quader's two Xet signals to the header of a file larger than the threshold (R-HF-033): its SHA-256 as X-Xet-Hash and
 // the token route of its commit as Link rel="xet-auth". A file at or below the threshold gets neither (R-HF-008), and so does a file in
-// git, which names no SHA-256 (Q-HF-97).
+// git, which names no SHA-256 (Q-HF-97), and a file of a remote that passes files through, which keeps no copy for Xet to read: its
+// client downloads it over HTTP (Q-HF-134).
 func (f Format) writeXetSignals(rq *formats.Request, h http.Header, id, commit string, e Entry) {
-	if e.LFS == nil || e.FileSize() <= f.xetThreshold(rq.Host) {
+	if e.LFS == nil || e.FileSize() <= f.xetThreshold(rq.Host) || passesThrough(rq) {
 		return
 	}
 	h.Set(headerXetHash, e.LFS.OID)
@@ -283,6 +284,9 @@ func (f Format) xetReconstruction(ctx context.Context, rq *formats.Request, w ht
 	if err != nil {
 		return err
 	}
+	if !stored && passesThrough(rq) {
+		return errXetPassThrough()
+	}
 	if !stored && !isLocal(rq) {
 		// The xorbs read the stored file: its download starts with the reconstruction, not with the first xorb (Q-HF-99), whatever
 		// downloadOnProbe says, since the reconstruction downloads the file and is no probe (Q-HF-123).
@@ -374,6 +378,23 @@ func storedXetItem(ctx context.Context, rq *formats.Request, x xetFile) (formats
 	return rq.Host.Remote().Cached(ctx, rq, formats.Path{Path: x.stored})
 }
 
+// passesThrough reports whether the repository of rq is a remote that passes files through (remote.cache.storeArtifacts false,
+// R-REPO-044): it stores no file, so a Xet read has no copy to read and starts no download (Q-HF-134).
+func passesThrough(rq *formats.Request) bool {
+	if rq.Repo == nil {
+		return false
+	}
+	s, ok := rq.Repo.Remote()
+	return ok && !s.Cache.StoreArtifacts
+}
+
+// errXetPassThrough is a Xet read of a file a remote that passes files through does not store (Q-HF-134): the file is served over HTTP
+// only, which the file's HEAD says by naming no Xet signal.
+func errXetPassThrough() error {
+	return errs.E(errs.Unprocessable, errs.CodeNotApplicable,
+		"The repository passes files through and keeps no copy to read through Xet; download the file over HTTP.")
+}
+
 // xetDownload is what a reconstruction and a link of a remote's file not stored tell the host: the background download of the file,
 // which downloadOnProbe does not hold back (Q-HF-123).
 func xetDownload(x xetFile) formats.Probe {
@@ -411,6 +432,8 @@ func (f Format) xetXorb(ctx context.Context, rq *formats.Request, w http.Respons
 		return err
 	case !found && isLocal(rq):
 		return noXetFile(x.commit, x.entry.LFS.OID)
+	case !found && passesThrough(rq):
+		return errXetPassThrough()
 	case !found:
 		rq.Host.Remote().Probed(ctx, rq, xetDownload(x))
 		return errs.E(errs.Unavailable, errs.CodeUnavailable, "The file is being downloaded from the upstream; ask again.", errs.WithRetryAfter(xetRetryAfter))

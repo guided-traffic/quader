@@ -409,6 +409,37 @@ func TestR_HF_034_AStoredFileIsReadByXet(t *testing.T) {
 	}
 }
 
+// TestR_HF_034_ARemoteThatPassesFilesThroughServesThemOverHTTPOnly: a remote with cache.storeArtifacts false keeps no copy for Xet to read,
+// so a file above the threshold names no Xet signal in its HEAD and its GET's 200 and is served over HTTP, and a reconstruction and a link
+// of the file answer 422 and start no download (R-HF-033, R-HF-034, R-REPO-044, Q-HF-134). Unit tier, milliseconds; the
+// fixture's files of a few dozen bytes.
+func TestR_HF_034_ARemoteThatPassesFilesThroughServesThemOverHTTPOnly(t *testing.T) {
+	sum, file := weightsSHA256(keptCommit), weights(keptCommit)
+	f, m := New(), upstream()
+	h := remoteHostOf(f, m, formattest.HostOptions{Document: map[string]any{"cache": map[string]any{"storeArtifacts": false}}})
+	bindThreshold(f, h, int64(len(file))-1)
+	for _, method := range []string{http.MethodHead, http.MethodGet} {
+		resp := get(t, h, method, testModel+"/resolve/"+keptCommit+"/model.gguf")
+		if hd := resp.Header(); resp.Code != http.StatusOK || hd.Get(headerXetHash) != "" || hd.Get("Link") != "" {
+			t.Errorf("%s: %d X-Xet-Hash %q Link %q", method, resp.Code, hd.Get(headerXetHash), hd.Get("Link"))
+		}
+		if method == http.MethodGet && !bytes.Equal(resp.Body.Bytes(), file) {
+			t.Errorf("GET: %q, want %q", resp.Body.Bytes(), file)
+		}
+	}
+	for _, p := range []string{xetCase(keptCommit, "v1/reconstructions/"+sum), xetCase(keptCommit, "xorbs/"+sum+"/0")} {
+		resp := get(t, h, http.MethodGet, p)
+		if resp.Code != http.StatusUnprocessableEntity || !strings.Contains(resp.Body.String(), "passes files through") {
+			t.Errorf("%s: %d %s", p, resp.Code, resp.Body.String())
+		}
+	}
+	for _, p := range m.ProbesSeen() {
+		if p.Download {
+			t.Errorf("a Xet read of a remote that passes files through started a download: %+v", p)
+		}
+	}
+}
+
 // storedRemote is the kit's remote engine whose cache is what the Host stores: a filled file is cached.
 type storedRemote struct {
 	*formattest.MemRemote

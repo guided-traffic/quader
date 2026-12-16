@@ -134,6 +134,9 @@ func (Format) Descriptor() formats.Descriptor {
 					{Method: http.MethodPost, Template: "/api/models/{org}/{name}/paths-info/{rev}"},
 				},
 			},
+			// A file is answered from the remote engine's answer, so the remote can pass it through; a file above the Xet threshold is read
+			// through Xet from a stored copy and is refused on a remote that passes files through (R-REPO-044, Q-HF-134).
+			PassThrough: true,
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           names{},
