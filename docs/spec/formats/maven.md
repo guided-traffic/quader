@@ -824,16 +824,19 @@ data port.
   the status line only (Q-MVN-22). Maven and Gradle retry the `503` themselves (the client table above), and each request waits up to
   `malware.download_wait` for the scan the first one asked (R-MAL-014), so a file whose scan ends within the window below is served in the
   same build; a longer scan fails the build, and the next run gets the file. The window per file is requests × the wait + the pauses
-  between them. Measured against a replica [V-run]: with a wait of 3 s and no verdict, Maven 3.10.3 and 3.9.16 sent their 4 requests
-  33.0 s apart and gave up after 102.0 s, Gradle 9.9.4 its 3 after 12.0 s, both as the sum says. With the default wait each request was
-  held 25.0 s, and a verdict written 40 s after the build started was served in the same build: Maven's second request, 55 s after its first,
-  got the file at once (build 57 s); Gradle's second, 26 s after its first, was held until the verdict arrived (build 40 s). A client's first
-  request carries no credential and is answered `401` at once (R-MVN-018); it is not counted.
+  between them, measured against a replica [V-run] with no verdict: with the default wait every request was held 25.0 s, with a wait of
+  3 s 3.0 s, and each run ended as the sum says.
 
-  | Client | Requests | Window with the default wait of 25 s |
-  |---|---|---|
-  | Maven 3.9, 3.10 | 4, 30 s apart (`Retry-After`) | 4 × 25 s + 3 × 30 s = 190 s |
-  | Gradle 9.9 | 3, 1 s and 2 s apart | 3 × 25 s + 3 s = 78 s |
+  | Client | Requests | Window, wait 25 s | Window, wait 3 s |
+  |---|---|---|---|
+  | Maven 3.10.3 (3.9.16 the same at 3 s) | 4, 30 s apart (`Retry-After`) | 190.0 s | 102.0 s |
+  | Gradle 9.9.4 | 3, 1 s and 2 s apart | 78.0 s | 12.0 s |
+
+  A verdict written 40 s after the build started was served in the same build: Maven's second request, 55 s after its first, got the
+  file at once (build 57 s, with Valkey and without); Gradle's second, 26 s after its first, was held until the verdict arrived (build
+  40 s, without Valkey). A held request learns the verdict from the signal another replica's job raises within about 60 ms with Valkey,
+  and from its next read of the row, once a second, without (510 ms in the run). A client's first request carries no credential and is
+  answered `401` at once (R-MVN-018); it is not counted.
 
 ### R-MVN-024 · Exposure
 Priority: **P1** · Covers: PKG-MAVEN-001
