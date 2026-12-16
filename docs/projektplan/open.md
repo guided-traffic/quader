@@ -1104,9 +1104,36 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   included); the unit job's race and coverage run on a loaded runner. Semantic Release skipped. b81b73d07 holds the test to 5 s, well
   below the 9.0 s of a walk that never looks at its context; the error stays what shows the context ended it.
 - **The nightly's `e2e (drain-load-b)` (49678236850):** every client command exited 0, but R-HA-059's p99 from the first eviction
-  until 2 minutes after the drain was 4.47 s against twice the warm-up's 68 ms, while the Valkey primary's node drained (the failover
-  took about 1.2 s). The drain legs also failed in the nightlies of 2026-12-14 and 2026-12-15 without a recorded cause. LO-144 checks
-  whether the client's wait past its command timeout explains it.
+  until 2 minutes after the drain was 4.47 s against twice the warm-up's 68 ms. Cause, measured from its artifacts: a neighbour, not
+  the product. The drain's first 110 s held 125 ms (the Valkey failover included); from 03:44:00 the requests were slow on all three
+  remaining replicas and every kind alike, after a push's `Test and Release` run (49712154733) had started 33 jobs at 03:42:06: the
+  host's 32 CPUs at 29.8 to 31.9 cores, CPU pressure 54 to 95 %, load up to 383, the leg's pod down from about 15 cores to 7 to 8.
+  The minute after the drain window was as slow (3.87 s). The reds of 2026-12-14 were the warm-up itself (before Q-HA-563); those of
+  2026-12-15 were R-STOR-046's collection run (6f27fced4) and, in `drain-load-e`, the same full host (460 ms against 70 ms, 3.3 s
+  after the window). LO-145 holds the variants to twice the larger of the warm-up's and the post-drain window's p99 (Q-HA-572, the
+  rule of the drain per role) and keeps the latency per second of k6 and of each replica (Q-HA-573): the replicas' own logs were cut
+  by the evidence recorder's 32 MiB at 03:40:52. Not run on a cluster yet. Under the new rule `drain-load-pooler` of 2026-12-15 still
+  fails (157 ms against 2 × 76 ms, 75 ms after the window, its host not full): its slow seconds came with the eviction and with the
+  end of the four 400 MiB upload probes, when `quader-s3` rose from 1.0 to 2.7 cores. To watch: a second such night is a finding of
+  the upload's commit on a single S3 pod.
+- **The nightly's `e2e (drain-load-c)` (49678236850):** red on the same condition, 2.28 s outside the switchover against twice the
+  warm-up's 449 ms, every other condition held. The host was full from the leg's start (26 to 31 cores, pressure 47 to 76 % in the
+  warm-up, up to 91 % and load 243 in the drain window) with nine kind legs of three pushes beside it, four started inside the drain
+  window; a miss beside kind legs opens nothing (Q-ARCH-1062). The replicas' own logs, kept for part of the leg, measured their k6
+  requests at a fraction of what k6 measured of them (warm-up p99 113 to 131 ms against 437 to 457 ms; the replacement replica p50
+  40 to 75 ms against 210 to 500 ms in the drain window): the wait was outside the replicas' handlers. Red under Q-HA-572 as well
+  (525 ms after the window): a neighbour that peaks inside the drain window is what that rule does not cover.
+- **LO-57, the rows read in the nightly 49678236850 (d64c096df, v0.313.0):** row 18 green: the six "every screen" parts rendered
+  1,221 screens in 18,075 shots with no finding and no `contrast` (part 1 red only for its render walk, LO-142). Row 52 green:
+  `npm-ha`'s pod memory peaked at 15.5 GiB of 28 (anon at most 6.8 GiB, no OOM kill). Row 41 answered by measurement: the npm load
+  of `npm-ha` took 8 to 10 cores in its warm-up and fits the large runner's 10; the full load of the drain variants took 9 to 19,
+  about 15, and does not; `npm-ha`, `drain-roles` and `drain-load-pooler` green, `drain-load-b` and `-c` red on latency beside a
+  full host (above), no leg timed out. Row 4 not decided: the report step ran in CI and wrote a pass report
+  into each of the four `e2e-platform-report-k8s-*` artifacts, but no platform leg failed, and a leg cancelled at its timeout writes
+  none by design (`tools/step-report.sh`). Row 12 not decidable from a nightly: no nightly takes docs shots; the screen it shoots
+  (`admin-bastions`, reasons) rendered without a finding at three widths in both schemes. Row 58 and `e2e (drain-load-e)` had not
+  ended when this was written (`e2e (drain-load-e)` queued since 02:29 for a large runner); `Latency` and `Vulnerability scanning
+  performance` start after it.
 - **Chain 46's gate (2026-12-16):** the new `TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember`
   failed every run (its builder had reported the area green): the first read after the removal answered 502 for about 20 ms, while
   the serving replica still held the keys and the stored release was no longer marked verified (Q-REPO-606's window). The test now
