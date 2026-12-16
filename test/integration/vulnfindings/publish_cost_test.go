@@ -35,9 +35,10 @@ func histogramTotals(text, name, selector string) (sum float64, count int64, ok 
 
 // TestR_VULN_028_TheEvaluationOfAPublishIsMeasured: the evaluation a publish adds (V-4 of R-VULN-028, p99 5 ms) against
 // advisory data at the size of the npm archive (231,000 records, one affected entry each, so that the name lookup reads an index
-// of the real depth). 300 versions (30 without the gate) of names the data does not hold and of names it holds at another version are
-// published to a repository that claims a name at its first publish, so that the name is internal and an advisory that names it is recorded
-// as a claimed-name match (R-VULN-010), as in the performance run; the evaluation of each is read from the change of the duration histogram's sum
+// of the real depth). 300 versions (30 without the gate), each the first publish of a name the data holds at version 1.0.0 only, are
+// published to a repository that claims a name at its first publish, so that the name is internal and its advisory is recorded as a
+// claimed-name match (R-VULN-010): the shape of nine publishes in ten of the performance run's V-4 (Q-VULN-382), the evaluation's
+// heavier one, and no publish gets a finding. The evaluation of each is read from the change of the duration histogram's sum
 // between two scrapes, as the performance run does (Q-VULN-76). The median and the p99 are logged and bounded with the
 // performance gate (QUADER_PERF_GATE) only: the shared stack's load is not the reference environment's. The evaluation reads in
 // one round trip and writes the claimed-name match of an internal name in a second (Q-VULN-82), and a round trip is the cost a
@@ -56,9 +57,8 @@ func TestR_VULN_028_TheEvaluationOfAPublishIsMeasured(t *testing.T) {
 	const metric, series = "quader_vuln_evaluation_duration_seconds", `trigger="publish"`
 	e.publish("npm-local", "quader-test-filler-warm", "1.0.0")
 	sum, count, _ := histogramTotals(e.rep.Metrics(t), metric, series)
-	// The gate's p99 takes 300 publishes, as the performance run. Without the gate the p99 bounds nothing, and 30 (three of names
-	// the data holds) show that every publish is evaluated as 300 do: the test took 30 to 63 s with 300 on a loaded development
-	// machine, 8 to 27 s with 30.
+	// The gate's p99 takes 300 publishes, as the performance run. Without the gate the p99 bounds nothing, and 30 show that every
+	// publish is evaluated as 300 do: the test took 30 to 63 s with 300 on a loaded development machine, 8 to 27 s with 30.
 	gate := os.Getenv("QUADER_PERF_GATE") != ""
 	n := 30
 	if gate {
@@ -66,10 +66,7 @@ func TestR_VULN_028_TheEvaluationOfAPublishIsMeasured(t *testing.T) {
 	}
 	var samples []time.Duration
 	for i := range n {
-		name := fmt.Sprintf("quader-test-filler-%04d", 100000+i)
-		if i%10 == 0 {
-			name = fmt.Sprintf("quader-test-filler-%04d", i)
-		}
+		name := fmt.Sprintf("quader-test-filler-%04d", 100000+i) // in the data, as every name up to 230999
 		e.publish("npm-local", name, fmt.Sprintf("1.%d.0", 20+i))
 		nextSum, nextCount, ok := histogramTotals(e.rep.Metrics(t), metric, series)
 		if !ok || nextCount == count {

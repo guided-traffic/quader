@@ -1159,7 +1159,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   publish did not change: read at `5df1cd1ed` (12-09), the npm publish wrote its auto claim in the body before the evaluation, so
   its first publishes recorded a claimed-name match then as now (810 `vulnerability.claimed_name_match` events in the 12-15 run's
   log); the six reads and the one write are the same statements, none compiled, 0.05 to 0.5 ms each on the run's data (EXPLAIN
-  ANALYZE during V-4); the advisory tables grew from 0.153 to 0.609 GiB. Measured on the integration stack at a host load of 30 to 35,
+  ANALYZE during V-4); the advisory tables grew from 0.153 to 0.609 GiB, because the run's filler went to every ecosystem of the
+  test source, five dumps of npm's size since 12-10, and now fills npm alone
+  ([Q-VULN-383](../spec/vulnerability-scanning.md#q-vuln-383--the-performance-runs-filler-fills-the-npm-dump-alone)). Measured on the integration stack at a host load of 30 to 35,
   per publish: the read round trip 1.23 ms median and 4.7 ms p99, the claimed-name match write 0.84 ms median and 3.2 ms p99 (in the
   810 first publishes), the Go work between them 0.02 ms; V-4 there 6.80 ms, median 2.09 ms. The value is two database round trips on
   a shared runner. What changed around it: each first publish ran about half a second longer from `MembershipsOfMember`'s
@@ -1168,11 +1170,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   39 ms), so V-4's rounds grew from about 10 s to about 2 min of runner time and a neighbour reached every round, which the median of three rounds
   (Q-VULN-284) relies on not happening; locally the 900 publishes take 92 s after it against 419 s before. What shows it: the nightly's
   vulnerability performance job after Q-HA-574 with no kind leg and no Test and Release job in its window (its neighbours table):
-  V-4 about 3 ms and its subtest about 30 s, as on 12-06 to 12-08; a miss there points at the evaluation. Seen, not changed: the
-  "new names" of V-4 (`quader-test-filler-100000` on) are in the dump, whose fillers run to 230,999, though `perf_test.go` calls them
-  "not in the dump: the common case of a publish": 9 in 10 of V-4's publishes are the first publish of a name a public advisory
-  names, which writes a claimed-name match; the names have been in the dump since V-4 was built (`495ba1f6d`, 2026-11-03). Names
-  from 300,000 on would measure the common case, the reads alone, and change what every recorded V-4 measured. Left to the owner.
+  V-4 about 3 ms and its subtest about 30 s, as on 12-06 to 12-08; a miss there points at the evaluation. V-4's names are in the npm
+  dump and always were: nine in ten publishes are a first publish that writes a claimed-name match, the shape V-4 keeps; the code
+  called them "not in the dump" and now says what they are
+  ([Q-VULN-382](../spec/vulnerability-scanning.md#q-vuln-382--v-4-measures-the-first-publish-of-a-name-the-npm-dump-holds-with-its-claimed-name-match)).
 - **Chain 46's gate (2026-12-16):** the new `TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember`
   failed every run (its builder had reported the area green): the first read after the removal answered 502 for about 20 ms, while
   the serving replica still held the keys and the stored release was no longer marked verified (Q-REPO-606's window). The test now

@@ -28,22 +28,27 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 )
 
-// Config configures a Stub. The zero value serves the fixture for npm and NuGet and has no control API.
+// Config configures a Stub. The zero value serves the fixture of every ecosystem (DefaultFixture) and has no control API.
 type Config struct {
 	// Fixture is the dataset the stub starts with and returns to on ResetAll; nil means DefaultFixture().
 	Fixture *Fixture
 	// ControlToken enables the control API under /-/stub/ for requests with this bearer token. Empty: the API
 	// does not exist (the in-process Go methods are always available).
 	ControlToken string
-	// Filler adds this many synthetic records to every ecosystem at start, so percentages of records are exact
-	// (see SetFiller).
+	// Filler adds this many synthetic records to every ecosystem at start, or to those FillerEcosystems names, so percentages of
+	// records are exact (see SetFiller).
 	Filler int
+	// FillerEcosystems, when set, are the only ecosystems Filler goes to; the others hold their fixture records alone. A
+	// measurement whose dumps are named (perf/vuln: npm's and NuGet's) sets it, so an ecosystem the fixture gains later does
+	// not add a dump of the filler's size to it.
+	FillerEcosystems []string
 	// Now is the clock for modification times; nil means time.Now.
 	Now func() time.Time
 	// Logger receives one line per request; nil discards.
@@ -132,7 +137,7 @@ func (s *Stub) load() {
 			mod := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC).Add(time.Duration(i) * time.Minute)
 			s.putLocked(st, r.ID, r.Body, mod)
 		}
-		if s.cfg.Filler > 0 {
+		if s.cfg.Filler > 0 && (len(s.cfg.FillerEcosystems) == 0 || slices.Contains(s.cfg.FillerEcosystems, name)) {
 			s.setFillerLocked(st, s.cfg.Filler, time.Date(2026, 10, 15, 0, 0, 0, 0, time.UTC))
 		}
 	}

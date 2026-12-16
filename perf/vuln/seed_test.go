@@ -17,7 +17,8 @@ import (
 
 // TestR_VULN_028_TheSeededInstallation checks the setup of the run: 100,000 stored versions of the stated shape, named like
 // the records of the dumps as the formats store a name, so that one version in ten has a record to match: 9,000 npm and
-// 1,000 NuGet findings, 10,000 in all; and dumps of the stated sizes, 231,000 npm and 7,400 NuGet filler records (R-VULN-028).
+// 1,000 NuGet findings, 10,000 in all; and dumps of the stated sizes, 231,000 npm and 7,400 NuGet filler records and no
+// filler in another ecosystem (R-VULN-028).
 func TestR_VULN_028_TheSeededInstallation(t *testing.T) {
 	in := newInstallation(t)
 	n := func(q string, args ...any) int64 { return in.st.Number(q, args...) }
@@ -62,9 +63,12 @@ func TestR_VULN_028_TheSeededInstallation(t *testing.T) {
 		t.Errorf("%d packages have %s as their highest sort key, a release, want %d", got, last, npmPackages+nugetPackages)
 	}
 
-	// The dumps: the filler of every ecosystem besides the fixture, NuGet's lowered to its size.
+	// The dumps: npm's and NuGet's filler besides the fixture, and every other ecosystem of the source its fixture alone, so the
+	// run imports the two dumps R-VULN-028 names and not a filler for every ecosystem the fixture holds (Q-VULN-382).
 	fixture := osvstub.New(osvstub.Config{})
-	for eco, filler := range map[string]int{"npm": npmFiller, "NuGet": nugetFiller} {
+	fillers := map[string]int{"npm": npmFiller, "NuGet": nugetFiller}
+	for _, eco := range osvstub.DefaultFixture().Ecosystems() {
+		filler := fillers[eco]
 		if got, want := len(in.stub.IDs(eco)), len(fixture.IDs(eco))+filler; got != want {
 			t.Errorf("the %s dump holds %d records, want %d (%d filler records and the fixture)", eco, got, want, filler)
 		}

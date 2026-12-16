@@ -20473,10 +20473,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-246 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+248 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 246 questions</summary>
+<summary>Q-VULN: 248 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20726,6 +20726,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-375](spec/vulnerability-scanning.md#q-vuln-375--a-malicious-finding-sorts-above-every-exploit-probability) | A malicious finding sorts above every exploit probability | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-VULN-378](spec/vulnerability-scanning.md#q-vuln-378--a-range-below-its-runtimes-oldest-line-is-at-its-end-of-life) | A range below its runtime's oldest line is at its end of life | Decided by the development agent on 2026-12-16 | (b), for every range a format declares: each reader tells its ceiling, the bound from which a clause admits nothing (`<w` at or below, `<=w`, `=w` or a bare `w` below, a prefix `==w.*`, `~=w` or go-version's `~> w` whose next release is at or below), and a range every alternative of which has one at or below the oldest line's first version (`<line>.0`) is below it: go-version for `required_version` (`goVersionCeiling` of runtimeeol), node-semver for `engines.node` and `kubeVersion` (`Range.Below`), PEP 440 for `Requires-Python` (`SpecifierSet.Below`) and `requires_ansible` (`Specifier.Below`). | — |
 | [Q-VULN-379](spec/vulnerability-scanning.md#q-vuln-379--a-line-the-data-marks-ended-without-a-day-has-ended) | A line the data marks ended without a day has ended | Decided by the development agent on 2026-12-16 | (a). | — |
+| [Q-VULN-382](spec/vulnerability-scanning.md#q-vuln-382--v-4-measures-the-first-publish-of-a-name-the-npm-dump-holds-with-its-claimed-name-match) | V-4 measures the first publish of a name the npm dump holds, with its claimed-name match | Decided by the development agent on 2026-12-16 | (a). | — |
+| [Q-VULN-383](spec/vulnerability-scanning.md#q-vuln-383--the-performance-runs-filler-fills-the-npm-dump-alone) | The performance run's filler fills the npm dump alone | Decided by the development agent on 2026-12-16 | (a). | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

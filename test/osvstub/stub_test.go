@@ -616,9 +616,9 @@ func TestFiller(t *testing.T) {
 	}
 }
 
-// The dumps of the performance run are a filler of 231,000 records for every ecosystem, lowered to 7,400 for NuGet
-// (R-VULN-028, R-VULN-029). A filler number above 9,999 has five digits or more; lowering the count removes those records
-// too, so the ecosystem holds exactly the lowered count besides its fixture.
+// A filler lowered after the start, as the performance run once lowered NuGet's from npm's 231,000 to 7,400 (R-VULN-028,
+// R-VULN-029). A filler number above 9,999 has five digits or more; lowering the count removes those records too, so the
+// ecosystem holds exactly the lowered count besides its fixture.
 func TestFillerLoweredFromAboveTenThousand(t *testing.T) {
 	base := len(New(Config{}).IDs("NuGet"))
 	s := New(Config{Filler: 12345})
@@ -644,6 +644,25 @@ func TestFillerLoweredFromAboveTenThousand(t *testing.T) {
 	}
 	if n := len(s.IDs("npm")); n != len(New(Config{}).IDs("npm"))+12345 {
 		t.Errorf("npm holds %d records; lowering NuGet's filler changed it", n)
+	}
+}
+
+// FillerEcosystems bounds the start's filler to the ecosystems it names: the performance run fills npm alone and sets NuGet's,
+// so an ecosystem the fixture gains holds its fixture records and no dump of npm's size (Q-VULN-383).
+func TestFillerGoesToTheNamedEcosystems(t *testing.T) {
+	plain := New(Config{})
+	s := New(Config{Filler: 30, FillerEcosystems: []string{"npm"}})
+	for _, eco := range DefaultFixture().Ecosystems() {
+		want := len(plain.IDs(eco))
+		if eco == "npm" {
+			want += 30
+		}
+		if n := len(s.IDs(eco)); n != want {
+			t.Errorf("%s holds %d records, want %d", eco, n, want)
+		}
+	}
+	if n := len(New(Config{Filler: 30}).IDs("PyPI")); n != len(plain.IDs("PyPI"))+30 {
+		t.Errorf("without FillerEcosystems PyPI holds %d records, want its fixture and 30", n)
 	}
 }
 

@@ -25,7 +25,8 @@ stored versions in SQL (90,000 npm in 9,000 packages across `npm-local` and `npm
 sort key and pre-release answer of its format's view adapter as the host's package writer stores them (R-API-029), and each package
 with the folds of its names (`packages.Folds`, Q-HA-511), which only the search reads, no scenario of the run; it starts the
 test advisory source ([test/osvstub](../test/osvstub)) with 231,000 npm and 7,400 NuGet records, which are the frozen dumps (the
-generator is deterministic), and runs one `web` and one `worker` replica of the composition root against the integration stack. The
+generator is deterministic), and every other ecosystem of the source with its fixture records alone, and runs one `web` and one
+`worker` replica of the composition root against the integration stack. The
 package names are those of the filler records, a NuGet package's name its lower-cased ID and its display name the declared ID, as
 a push stores them, so version 1.0.0 of every package has one finding: 10,000 findings, 9,000 npm and 1,000 NuGet. Runs before
 2026-11-05 seeded the NuGet names in mixed case, which no advisory name matches, and found 9,000.
@@ -97,6 +98,18 @@ Runs before 2026-11-05 do not compare with later ones on V-1, V-8 and V-9: the t
 10,000 or above when the NuGet filler was lowered from 231,000 to 7,400, so NuGet held 228,403 records instead of 7,403. V-1 included
 their import (NuGet runs before npm), V-8 served a page of the 228,403 (28,569,143 bytes, computed with the page's renderer; the page
 of 7,403 is 903,143 bytes), and V-9 counted 459,415 advisories. `TestR_VULN_028_TheSeededInstallation` checks the sizes of the dumps.
+
+Runs from 2026-12-10 to 2026-12-16 do not compare with others on V-1, V-2 and V-9: the test source gave its 231,000 filler records to
+every ecosystem of its fixture, which gained Debian on 2026-12-10, PyPI on 2026-12-12 and Go and Maven on 2026-12-13, so the run
+imported five dumps of npm's size (the nightlies of 2026-12-15 and 2026-12-16: V-1 3.323 and 4.389 min, V-9 0.609 GiB, V-2 0.461 and
+0.841 min, against V-1 0.69 to 0.71 min, V-9 0.153 GiB and V-2 1.08 to 1.47 min from 2026-12-06 to 2026-12-09). From the change of
+2026-12-16 the filler fills npm alone again (a local run after it: V-9 0.153 GiB with 238,419 advisories)
+([Q-VULN-383](../docs/spec/vulnerability-scanning.md#q-vuln-383--the-performance-runs-filler-fills-the-npm-dump-alone)).
+
+V-4 publishes names the npm dump holds and has since its first run (2026-11-03): nine in ten are the first publish of a name, which
+records the dump's advisory of the name as a claimed-name match, one in ten the next version of a stored package. Until 2026-12-16 the
+code called those names "not in the dump"; the description changed, the measurement did not
+([Q-VULN-382](../docs/spec/vulnerability-scanning.md#q-vuln-382--v-4-measures-the-first-publish-of-a-name-the-npm-dump-holds-with-its-claimed-name-match)).
 
 ## The npm load scripts
 

@@ -56,7 +56,9 @@ const (
 // the stored versions get a finding, 10,000.
 func newInstallation(t *testing.T) *installation {
 	t.Helper()
-	stub := osvstub.New(osvstub.Config{Filler: npmFiller})
+	// The run's dumps are npm's and NuGet's (R-VULN-028): the filler goes to those two, and every other ecosystem of the source
+	// holds its fixture records alone, so an ecosystem the source gains does not add a dump of npm's size to V-1 and V-9.
+	stub := osvstub.New(osvstub.Config{Filler: npmFiller, FillerEcosystems: []string{"npm"}})
 	if err := stub.SetFiller("NuGet", nugetFiller); err != nil {
 		t.Fatal(err)
 	}
@@ -387,20 +389,27 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 	// histogram of the trigger publish observes each evaluation once, inside the publish; scraped before and after every
 	// publish, its _sum and _count move by that one call's duration, so the p99 is read from 300 exact samples and not from
 	// a bucket (F-43). The histogram stays what production reads; its bucket bound is noted beside the exact value. The publishes
-	// run in three rounds of 300, each of new names and versions, and the value is the median of the three rounds' p99 (Q-VULN-284):
-	// a neighbour on the shared runner that loads one round lifts one p99, not the value.
+	// run in three rounds of 300, each of new versions, and the value is the median of the three rounds' p99 (Q-VULN-284):
+	// a neighbour on the shared runner that loads one round lifts one p99, not the value. Every name is one the npm dump holds,
+	// in the evaluation's two shapes (Q-VULN-382): nine in ten are the first publish of a name, which the publish's own auto
+	// claim makes internal, so the evaluation reads in one round trip and records the dump's advisory of the name as a
+	// claimed-name match in a second (Q-VULN-82); one in ten is the next version of a stored package, a public name whose
+	// advisory affects 1.0.0 only, which the reads alone decide. No version published is 1.0.0, so no publish gets a finding.
 	rep.scenario(t, "V-4 evaluation on publish", []string{"V-4"}, evaluated, func(t *testing.T) {
 		const metric, series = "quader_vuln_evaluation_duration_seconds", `trigger="publish"`
 		sum, count, _ := histogramTotals(web.Metrics(t), metric, series)
+		if firstPublished+publishRounds*publishes > npmFiller {
+			t.Fatalf("the names from quader-test-filler-%d on are not all in the npm dump of %d records", firstPublished, npmFiller)
+		}
 		var samples, p99s []time.Duration
 		repeated := 0
 		for r := range publishRounds {
 			var round []time.Duration
 			for i := range publishes {
 				n := r*publishes + i
-				name := fmt.Sprintf("quader-test-filler-%04d", 100000+n) // not in the dump: the common case of a publish
+				name := fmt.Sprintf("quader-test-filler-%04d", firstPublished+n) // a first publish: reads and a claimed-name match
 				if i%10 == 0 {
-					name = fmt.Sprintf("quader-test-filler-%04d", n) // one in ten has an advisory (version 1.0.0 is affected)
+					name = fmt.Sprintf("quader-test-filler-%04d", n) // the next version of a stored package: the reads alone
 				}
 				publish(t, in, web, repoNPMLocal, name, fmt.Sprintf("1.%d.0", 20+n))
 				nextSum, nextCount, ok := histogramTotals(web.Metrics(t), metric, series)

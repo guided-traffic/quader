@@ -41,6 +41,7 @@ const (
 	nugetFiller      = 7400   // the records of the real NuGet archive, about
 	changedRecords   = 500    // V-3
 	publishes        = 300    // V-4, per round
+	firstPublished   = 100000 // V-4: the number of the first name published for the first time, inside the npm dump
 	publishRounds    = 3      // V-4: the value is the median of the rounds' p99
 	cachedDownloads  = 2000   // V-5
 	auditPackages    = 1000   // V-6

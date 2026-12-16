@@ -873,7 +873,7 @@ Two tests waited longer than what they wait for:
 | Test (area) | Before | After | What changed |
 |---|---|---|---|
 | `TestR_DEB_025_UnchangedInputsPublishNothingNew` (`debvirtual`) | 16.3, 21.6, 25.0 | 14.1, 12.1, 14.3 | It slept 4 s after the refresh and then compared the generations. It waits for the refresh's build to end now (`buildsEnded`) and asserts that one ended after the refresh: a refresh that enqueues nothing passed the sleep, since the generation stays as well. |
-| `TestR_VULN_028_TheEvaluationOfAPublishIsMeasured` (`vulnfindings`) | 34.8, 63.0, 29.7 | 14.5, 27.3, 7.8 | Without the performance gate it publishes 30 versions, not 300, three of them of names the advisory data holds; each is still asserted to be evaluated. Only `QUADER_PERF_GATE` bounds the p99, and with it the test still publishes 300. No job sets it for this package: the nightly performance run bounds the same p99 in `perf/vuln` (V-4, 300 publishes in each of three rounds). |
+| `TestR_VULN_028_TheEvaluationOfAPublishIsMeasured` (`vulnfindings`) | 34.8, 63.0, 29.7 | 14.5, 27.3, 7.8 | Without the performance gate it publishes 30 versions, not 300, each the first publish of a name the advisory data holds, which records a claimed-name match (Q-VULN-382); each is still asserted to be evaluated. Only `QUADER_PERF_GATE` bounds the p99, and with it the test still publishes 300. No job sets it for this package: the nightly performance run bounds the same p99 in `perf/vuln` (V-4, 300 publishes in each of three rounds). |
 
 In Test and Release 49097373643 they took 15.4 and 38.5 s of shard a. The first saves at most the 4 s it slept there; the second
 about 23 s, scaled by its local share left (derived, not seen on a runner).
