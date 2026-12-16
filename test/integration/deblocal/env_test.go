@@ -93,14 +93,16 @@ func newEnvOpts(t *testing.T, o envOpts) *env {
 }
 
 // primaryKey gives the repository its first signing key. The stack seeds the repository by SQL, so the creation hook that generates
-// the key did not run: a generated next key is promoted, which a repository without a primary allows (R-DEB-017).
+// the key did not run: a generated next key is promoted, which a repository without a primary allows (R-DEB-017). It is the first
+// request of the replica; one the handler's bound cut is asked again (Stack.DoSetup), and a conflict with the key a cut attempt
+// stored, or promoted, is that attempt's work done.
 func (e *env) primaryKey() {
 	e.t.Helper()
 	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/signing-keys"
-	if a := e.st.Do(e.r, "POST", keys, e.tokAdmin, map[string]any{"generate": true}); a.Status/100 != 2 {
+	if a, cut := e.st.DoSetup(e.r, "POST", keys, e.tokAdmin, map[string]any{"generate": true}); !testenv.SetupDone(e.t, a, cut, "deb_key_state") {
 		e.t.Fatalf("create the first key: %d %s", a.Status, a.Body)
 	}
-	if a := e.st.Do(e.r, "POST", keys+"/promote", e.tokAdmin, nil); a.Status/100 != 2 {
+	if a, cut := e.st.DoSetup(e.r, "POST", keys+"/promote", e.tokAdmin, nil); !testenv.SetupDone(e.t, a, cut, "deb_no_next_key") {
 		e.t.Fatalf("promote the first key: %d %s", a.Status, a.Body)
 	}
 }

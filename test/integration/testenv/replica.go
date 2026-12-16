@@ -385,6 +385,34 @@ func (s *Stack) Do(r *Replica, method, path, token string, body any, hdr ...stri
 	return s.DoAt(r.Addr("default"), DefaultHost, method, path, token, body, hdr...)
 }
 
+// DoSetup is Do for a request that sets a test up and is not what the test asserts: an answer that the handler's bound cut
+// (CutByBound) is asked again, up to three attempts in all. On a host at a load of 40 and more, a fresh replica's first request
+// took longer than the stack's api.handler_timeout of 5 s (HandlerTimeoutEnv), most of it before the handler started, and the
+// test failed in its setup (2026-12-16). A cut request may have done its work before the cut: cut is true for an answer of a later
+// attempt, so that the caller can take a conflict with what the cut attempt left for done.
+func (s *Stack) DoSetup(r *Replica, method, path, token string, body any) (a Answer, cut bool) {
+	s.tb.Helper()
+	for attempt := 1; ; attempt++ {
+		a = s.Do(r, method, path, token, body)
+		if attempt == 3 || !CutByBound(a) {
+			return a, attempt > 1
+		}
+		s.tb.Logf("%s %s: the handler's bound cut attempt %d, asking again", method, path, attempt)
+	}
+}
+
+// SetupDone reports whether a setup request of DoSetup did its work: a 2xx answer, or, for an answer of a later attempt, a 409 with
+// code, the conflict with the state the cut attempt left.
+func SetupDone(tb testing.TB, a Answer, cut bool, code string) bool {
+	tb.Helper()
+	return a.Status/100 == 2 || cut && a.Status == http.StatusConflict && a.Code(tb) == code
+}
+
+// CutByBound reports whether an answer is the handler's bound cutting a request off: 503 handler_timeout (R-API-017).
+func CutByBound(a Answer) bool {
+	return a.Status == http.StatusServiceUnavailable && bytes.Contains(a.Body, []byte(`"handler_timeout"`))
+}
+
 // DoAt is Do against an address and a Host, for a further endpoint.
 func (s *Stack) DoAt(addr, host, method, path, token string, body any, hdr ...string) Answer {
 	tb := s.tb

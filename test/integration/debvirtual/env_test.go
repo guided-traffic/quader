@@ -165,14 +165,16 @@ func (e *venv) remoteDoc(ttl int, fill string) string {
 		`"limits":{"maxArtifactBytes":null,"maxMetadataBytes":null,"maxConcurrentFetches":16}},"deb":{"upstreamKeys":` + strconv.Quote(e.keyA) + `}}`
 }
 
-// primaryKey gives a repository its first signing key (the stack seeds repositories by SQL, so the creation hook did not run).
+// primaryKey gives a repository its first signing key (the stack seeds repositories by SQL, so the creation hook did not run). A
+// request the handler's bound cut is asked again (Stack.DoSetup), and a conflict with the key a cut attempt stored, or promoted, is
+// that attempt's work done.
 func (e *venv) primaryKey(repo string) {
 	e.t.Helper()
 	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/signing-keys"
-	if a := e.st.Do(e.r, "POST", keys, e.admin, map[string]any{"generate": true}); a.Status/100 != 2 {
+	if a, cut := e.st.DoSetup(e.r, "POST", keys, e.admin, map[string]any{"generate": true}); !testenv.SetupDone(e.t, a, cut, "deb_key_state") {
 		e.t.Fatalf("create the first key of %s: %d %s", repo, a.Status, a.Body)
 	}
-	if a := e.st.Do(e.r, "POST", keys+"/promote", e.admin, nil); a.Status/100 != 2 {
+	if a, cut := e.st.DoSetup(e.r, "POST", keys+"/promote", e.admin, nil); !testenv.SetupDone(e.t, a, cut, "deb_no_next_key") {
 		e.t.Fatalf("promote the first key of %s: %d %s", repo, a.Status, a.Body)
 	}
 }
