@@ -266,8 +266,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    992–1,151 s were waits for a runner (runs 49366659482, 49375386632; test-cost.md §48); the shards are cut by run 49375386632's
    seconds (planned 1,557 → 1,387 s, the slowest about 60 s sooner, derived), an integration stack schedules no advisory sync (a new
    worker's first 6 s: 29 → 8 WARN or ERROR lines; Q-ARCH-1277), and the kit's time bounds run in `build-no-node` behind its build
-   (the unit job 47–60 s shorter, derived; Q-ARCH-1278). Next: whether `OSV_MODE=off`, still set by 50 areas, also stops the
-   advisory lookup at a store; if not, it goes from the lists, if so, its reason stands at Q-ARCH-1277.
+   (the unit job 47–60 s shorter, derived; Q-ARCH-1278). `OSV_MODE=off` and `KEV_MODE=off` stop nothing a store does (a store reads only
+   the stored advisories and KEV rows): 61 of the 66 and 5 of the 6 settings went, the rest stay where off is what the test means (LO-97).
 4. **M8 · copy, move, the trash can and promotion** (the owner's choice of 2026-12-12, [decisions.md](decisions.md#2026-12-12--promotion-is-built-with-m8s-copy-and-move)):
    planned on 2026-12-13 ([m8-plan.md](plans/m8-plan.md): eighteen packages, 39 builder-days, no question for the owner; Q-STOR-741 to
    Q-STOR-750, Q-UI-2076, Q-UI-2077, ADR-480, ADR-481). Two lanes: A M8-1 (the formats cascade on every reason, before the trash), M8-P1
@@ -843,12 +843,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    keys, platforms, layers, downloads and builds are named by what a person recognises, their hashes behind the checksums button and
    copyable whole; an endpoint's surface no longer cut off on a phone) and LO-16 (a Hugging Face model file of any size can be
    uploaded from the screen; a refused file's reason stays in view in the upload dialogs).
+   Chain 50: LO-14 with LO-59 (no file of 1.37 million that are no model begins like a pickle; real weights walk at most 0.012 % of the
+   opcode bound), LO-97 (the stacks keep the advisory and KEV sources on; a Bastion that read a late commit behind its synthetic feed
+   cursor resets when that commit is lost, Q-BAS-587), LO-60 (the findings page's extra read for a remote's reader costs 5 ms and stays)
+   with LO-58 (a cleanup run reads the formats' protected versions once per page, ADR-681: a rule over every package 16.9 → 1.2 s in
+   npm, 14.8 → 1.5 s in Debian), LO-102 (what lengthened the lint, the image scan and the layout legs, test-cost.md §50; one Go build
+   cache of the day for the lint and GoSec, Q-ARCH-1303) and LO-104 (one reindex panel for npm and NuGet; a class guide shows the XML
+   address as written).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
    beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next as
-   chain 50: LO-14 with LO-59, LO-97, LO-60 with LO-58, LO-102 and LO-104; at work: LO-145 (LO-57's rows and the nightly's red legs),
-   LO-127 with LO-128, LO-52 and the Ollama remote's blob read that waited 30 s (§3). Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   chain 51: the Ollama remote's blob read that waited 30 s (§3, Q-REPO-618), LO-127 with LO-128 and LO-52; at work: LO-145 (LO-57's
+   rows and the nightly's red legs), LO-98, LO-56 with LO-11 and LO-62. Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -937,9 +944,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   that scroll sideways were not reproduced: at 1,024 px and wider they are the designed tables of the reference
   (`docs-reference div.table-wrap`), the rest are tables and tab strips at 390 px (the builder of FU-7, 2026-12-13).
 
-- **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
-  `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
-  before the recognition is tightened (the builder of HF-6, 2026-12-11).
 - **What SW-52 left** (its builder, 2026-12-15): the question marks every part of a split word as a prefix, so `f8` alone finds
   `00e3f8` and `1e5x` finds the text `1e55 xylophone` (measured); kept, as it needs that rare shape of word and a fitting neighbour.
 - **What SW-15, SW-16, SW-29 and SW-42 to SW-46 left** (their builders, 2026-12-15); the follow-ups are SW-47 to SW-49 of
@@ -1004,8 +1008,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     per-term check.
   - Kept rows are not capped by `cleanup.max_versions_per_run`; the renders never open the kept fold (`cleanup-run-kept` is a state of
     the component's unit spec only), and LO-62 adds a render state that does.
-  - The opcode bound refuses (`model_unreadable`) a legitimate data pickle of more than about 134 million objects while the switch
-    "Only checked artifacts can be downloaded" is on; whether such pickles occur is to be seen on real artifacts.
   - SW-2 left untested, read in the code: a `/files/` read of a virtual through a Bastion, the signature gate's member list, the
     malware switch of the virtual and a remote member's delivery rules through it.
 
