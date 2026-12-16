@@ -57,6 +57,10 @@ if [ "$db_locale" != "c C C" ]; then
   exit 1
 fi
 
+# pg_stat_statements is preloaded (compose.yaml). Its view is created in the database postgres, which no test uses, and shows the
+# statements of every database; Quader's databases do not get the extension, so the support bundle's slow queries stay absent there.
+docker exec "$IT_PROJECT-postgres" psql -U quader -d postgres -qAtc 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements' >/dev/null
+
 # The Bastion's Valkey reads its ACL file at start only, and a bind mount of one file keeps the file it started with: a changed
 # conf/users-bastion.acl applies after a restart of that container, which holds nothing but what the Bastion's areas write.
 acl_sum="$(cksum < test/integration/conf/users-bastion.acl)"

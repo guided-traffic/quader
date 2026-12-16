@@ -56,6 +56,10 @@ services:
       - ssl_min_protocol_version=TLSv1.2
       - -c
       - hba_file=/etc/postgresql/pg_hba.conf
+      # The statement statistics of every database of the cluster, read in the database postgres (up.sh creates the view there
+      # and nowhere else); measured against no preload with pgbench, the difference was inside the run-to-run spread.
+      - -c
+      - shared_preload_libraries=pg_stat_statements
     volumes:
       - ${CERT_DIR}:/certs:ro
       - ./conf/postgres.sh:/conf/postgres.sh:ro

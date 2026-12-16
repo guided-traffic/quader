@@ -1151,9 +1151,10 @@ uses its own directory, names and ports, [Instances and their ports](#instances-
    ([certs.sh](../../test/integration/certs.sh); every certificate covers `localhost`, `127.0.0.1`, `::1`
    and the compose service names; openssl runs from `OPENSSL_IMAGE`, the script needs only Docker);
 2. starts [test/integration/compose.yaml](../../test/integration/compose.yaml) with `docker compose up --wait`;
-3. creates the buckets (`go run ./test/integration/cmd/seed`);
-4. writes `.dev/integration/env`;
-5. records the definition it started the instance from in `.dev/integration/definition`
+3. creates the view of `pg_stat_statements` in the database `postgres` ([Statement statistics](#statement-statistics));
+4. creates the buckets (`go run ./test/integration/cmd/seed`);
+5. writes `.dev/integration/env`;
+6. records the definition it started the instance from in `.dev/integration/definition`
    ([An instance follows the pins by itself](#an-instance-follows-the-pins-by-itself)).
 
 **Several stacks, each under its own lock.** The stacks belong to the machine: they are started in the main checkout, and every
@@ -1433,6 +1434,26 @@ The comparison costs about 0.5 s a run: `QUADER_TEST_INSTANCE=2 locked.sh true` 
 (three runs each, host load 28, 2026-12-16). A change of `compose.yaml`, `conf/` or a pin therefore recreates every instance once, at
 its first run after the change lands in the main checkout. The pipeline is not affected: it starts a stack per job and runs
 `make test-integration`, which takes no lock.
+
+### Statement statistics
+
+PostgreSQL preloads `pg_stat_statements` (`shared_preload_libraries` in `compose.yaml`), and `up.sh` creates its view in the database
+`postgres`, which no test uses; there it lists the statements of every database of the instance, the tests' clones included.
+Quader's own databases do not get the extension, so a support bundle's `slow-queries` stays absent in the tests as on an
+installation without it.
+
+```sh
+docker exec quader-it2-postgres psql -U quader -d postgres -c 'SELECT pg_stat_statements_reset()'   # before the run
+docker exec quader-it2-postgres psql -U quader -d postgres -c \
+  "SELECT calls, round(total_exec_time) AS ms, round(max_exec_time) AS max_ms, left(query, 100) FROM pg_stat_statements
+   ORDER BY total_exec_time DESC LIMIT 20"
+```
+
+What it costs, measured on 2026-12-16 with `pgbench` (scale 10, 8 clients, prepared statements, 15 s a run) on two containers of the
+pinned image with the stack's locale, tmpfs and `max_connections`, one with the preload and one without, eight pairs in both orders at a host load of 21 to 69:
+the ratio of the transactions per second with to without was 0.78 to 1.39 for the select-only run (median 0.96; one pair of 0.09
+under a burst of load left out) and 0.90 to 1.45 for the TPC-B-like run (median 1.2). The spread between two runs of the same container
+is larger than any cost of the extension, so no cost was measurable.
 
 ### Why one stack takes one run at a time
 
