@@ -1,4 +1,4 @@
-import { DestroyRef, ResourceRef, Signal, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, ResourceRef, Signal, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { PageVisibility } from './page-visibility';
 import { SessionEnd } from './session-end';
 
@@ -167,4 +167,17 @@ export async function refreshResource<T>(ref: ResourceRef<T>, read: () => Promis
   const now = untracked(() => (ref.hasValue() ? ref.value() : undefined));
   if (untracked(() => ref.isLoading()) || now !== before) return;
   ref.set(value);
+}
+
+/**
+ * Whether the server renews something of a view in the background (R-UI-213, Q-UI-2206): true while the last answer says so, and for the
+ * answer after the one that said so last, so that a view reads fast while a remote's upstream page is renewed (`refreshing` of a package
+ * or a version, repositories-and-proxy.md Q-REPO-625) and once more after it ended: what the renewal started (a job it queued) may land
+ * a moment after the page. Each new answer is a new value of `answer`; an answer read again unchanged is a new object too.
+ */
+export function renewing<T>(answer: () => T | undefined, says: (a: T) => boolean | undefined): Signal<boolean> {
+  return linkedSignal<T | undefined, boolean>({
+    source: answer,
+    computation: (now, previous) => (now !== undefined && !!says(now)) || (previous?.source !== undefined && !!says(previous.source)),
+  }).asReadonly();
 }

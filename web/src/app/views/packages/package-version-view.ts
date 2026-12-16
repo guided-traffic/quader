@@ -123,7 +123,7 @@ import { hasSignatureBadge } from '../signatures/signature-words';
 import { VersionSignatures } from './version-signatures';
 import { isSystemRepositoryName, systemRepositoryNames, upstreamName, CLAMAV_KEY } from '../../core/upstream-project';
 import { systemClosed } from '../../core/system-clients';
-import { live, refreshResource, slowingWhile } from '../../core/live-refresh';
+import { live, refreshResource, renewing, slowingWhile } from '../../core/live-refresh';
 import { Disclosure } from '../../shared/ui/disclosure';
 import {
   ClamavState,
@@ -389,6 +389,8 @@ export class PackageVersionView {
     loader: ({ params }) => this.api.version(params.id, params.version),
   });
   protected readonly detail = computed(() => valueOf(this.details));
+  /** A remote renews the upstream's page of the version, or did at the read before (`renewing`, Q-UI-2206). */
+  private readonly renewal = renewing(() => this.detail(), (d) => d.refreshing);
   /**
    * The README's version, equal by value: the page reads the version again while it is open (R-UI-213), and a new answer of the same
    * version must not ask for its README again.
@@ -1574,11 +1576,14 @@ export class PackageVersionView {
    * scan, or the read of an image's stored configuration (R-OCI-040). The page reads the version again every few seconds until it has,
    * slower the longer it waits (slowingWhile), and every minute after. A scan waits only while its state passes on its own (R-VULN-039, Q-UI-1122): a file queued for its malware
    * scan, an image queued or being scanned; one that waits for what the installation lacks (no scanner, no database) reads every minute,
-   * as a page with nothing in flight, and so does a configuration the repository does not hold.
+   * as a page with nothing in flight, and so does a configuration the repository does not hold. A remote that renews the upstream's page
+   * of the version (`refreshing`, Q-REPO-625) is in flight too, and the read after it ended: a yank, a deprecation or the mark of a
+   * version the upstream no longer offers shows in place once it has landed (Q-UI-2206).
    */
   protected readonly inFlight = computed(() => {
     const d = this.detail();
     if (!d) return false;
+    if (this.renewal()) return true;
     const signaturePending = (s: SignatureStatus | undefined): boolean => s?.state === 'not_checked' || s?.refusedReason === 'pending';
     if (signaturePending(d.signatures)) return true;
     if (this.debContentsValue()?.state === 'pending') return true;

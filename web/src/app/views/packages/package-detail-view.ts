@@ -1,7 +1,7 @@
 import { CleanupBadge } from './cleanup-badge';
 import { DecimalPipe, NgComponentOutlet } from '@angular/common';
 import { NamespaceOf } from './namespace-of';
-import { LIVE_IDLE_MS, live, refreshResource, slowingWhile } from '../../core/live-refresh';
+import { LIVE_FAST_MS, LIVE_IDLE_MS, live, refreshResource, renewing, slowingWhile } from '../../core/live-refresh';
 import { Component, computed, effect, inject, input, linkedSignal, output, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { PackageSummary, VersionFilters } from '../../api/packages-api';
@@ -148,6 +148,8 @@ export class PackageDetailView {
     loader: ({ params }) => this.api.lookup(params.format, params.name),
   });
   protected readonly pkg = computed(() => valueOf(this.summary));
+  /** A remote renews the upstream's page of the package, or did at the read before (`renewing`, Q-UI-2206). */
+  private readonly renewal = renewing(() => this.pkg(), (p) => p.refreshing);
   /**
    * The repositories that hold the package with the newest version's mark of each whose status badges answer a state (R-API-087): the
    * badge without a version shows the newest.
@@ -480,7 +482,9 @@ export class PackageDetailView {
 
   constructor() {
     // The package is read again every minute while the page is seen (R-UI-213): its summary and the grades, one request each, and
-    // its versions (a request per 500) only when the summary says a version was added, removed or downloaded.
+    // its versions (a request per 500) only when the summary says a version was added, removed or downloaded. While a remote renews
+    // the upstream's page of the package, and once after, every 3 s with its versions: a yank, a deprecation or the mark of a version
+    // the upstream no longer offers changes no summary (Q-UI-2206).
     live({
       reload: async () => {
         const id = this.pkg()?.id;
@@ -494,12 +498,12 @@ export class PackageDetailView {
         // A cleanup rule's marks change no summary (storage.md R-STOR-041): while a version carries one its Keep or its deletion is
         // read every minute, and a mark a run sets shows within the fifth minute.
         this.ticks = (this.ticks + 1) % MARKS_EVERY;
-        if (this.stamp() !== before || this.clamav() || this.marked() || this.ticks === 0) {
+        if (this.stamp() !== before || this.renewal() || this.clamav() || this.marked() || this.ticks === 0) {
           reads.push(refreshResource(this.versions, () => collectAll(this.api.versions(id, this.versionQuery()))));
         }
         await Promise.all(reads);
       },
-      every: () => LIVE_IDLE_MS,
+      every: () => (this.renewal() ? LIVE_FAST_MS : LIVE_IDLE_MS),
     });
     // The page records the package it opened in "recently opened" (R-UI-007) and names it in the trail.
     effect(() => {

@@ -20,6 +20,7 @@ import { Breadcrumbs } from '../../core/breadcrumbs';
 import { PackageVersionPage } from './package-version';
 import { relationsOf } from '../../views/packages/used-by';
 import { RepositoriesApi } from '../../api/repositories-api';
+import { LIVE_FAST_MS, LIVE_IDLE_MS } from '../../core/live-refresh';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeRepositoriesApi, GENERIC_FORMAT, GO_FORMAT, HELM_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
@@ -678,6 +679,48 @@ describe('The page of a version (R-UI-111)', () => {
       const r = await renderScreen(PackageVersionPage, inProject({ inputs: { format: 'npm', name: '@team-a/ui', version: '1.4.0' } }));
       expect(r.root.querySelector('[data-testid="upstream-gone-mark"]')).toBeNull();
       expect(r.root.querySelector('[data-testid="upstream-gone-note"]')).toBeNull();
+    });
+  });
+
+  // Q-REPO-625, Q-UI-2206: a remote's renewal of the upstream's page, read again while it runs.
+  describe("A remote that renews the upstream's page of the version", () => {
+    it("R-UI-213 the page reads the version every 3 s while the remote renews its page, shows the yank it brought in place, reads once more, then every minute", async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const r = await open({}, (fake) => {
+          for (const v of fake.versionList) {
+            if (v.version !== '1.4.0') continue;
+            v.arrivedBy = 'fetch';
+            v.repositories = [{ key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, arrivedBy: 'fetch', available: true, badge: false }];
+            v.refreshing = true;
+          }
+        });
+        const entry = r.fake.versionList.find((v) => v.version === '1.4.0')!;
+        const reads = vi.spyOn(r.fake, 'version');
+        const tick = async (ms: number) => {
+          vi.advanceTimersByTime(ms);
+          await settle(r.fixture);
+        };
+        const banner = () => r.root.querySelector('[data-testid="yank-banner"] .deprecation-text');
+        expect(banner()).toBeNull();
+        await tick(LIVE_FAST_MS);
+        expect(reads).toHaveBeenCalledTimes(1);
+        // The fill lands: the remote's yank is written, and the version no longer says that its page is renewed.
+        entry.yanked = { reason: 'broken build' };
+        delete entry.refreshing;
+        await tick(LIVE_FAST_MS);
+        expect(reads).toHaveBeenCalledTimes(2);
+        expect(text(banner()!)).toBe('Yanked upstream. Installers take this version only when a project asks for exactly it. Reason: broken build');
+        // Once more after the renewal ended (a job it queued may land a moment later), then the idle minute.
+        await tick(LIVE_FAST_MS);
+        expect(reads).toHaveBeenCalledTimes(3);
+        await tick(LIVE_FAST_MS * 3);
+        expect(reads).toHaveBeenCalledTimes(3);
+        await tick(LIVE_IDLE_MS);
+        expect(reads).toHaveBeenCalledTimes(4);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 
