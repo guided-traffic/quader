@@ -94644,5 +94644,222 @@
         <source>Nothing is shown here yet.</source>
       </segment>
     </unit>
+    <unit id="shell.assistant">
+      <notes>
+        <note category="location">src/app/app.html:71,73</note>
+      </notes>
+      <segment>
+        <source>Assistant</source>
+      </segment>
+    </unit>
+    <unit id="shell.assistant.loading">
+      <notes>
+        <note category="location">src/app/app.html:340,342</note>
+      </notes>
+      <segment>
+        <source>Loading the assistant.</source>
+      </segment>
+    </unit>
+    <unit id="agent.title">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:32,34</note>
+      </notes>
+      <segment>
+        <source>Assistant</source>
+      </segment>
+    </unit>
+    <unit id="agent.new">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:36,38</note>
+      </notes>
+      <segment>
+        <source>New conversation</source>
+      </segment>
+    </unit>
+    <unit id="agent.close">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:44,45</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:46,47</note>
+      </notes>
+      <segment>
+        <source>Close the assistant</source>
+      </segment>
+    </unit>
+    <unit id="agent.intro">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:57,59</note>
+      </notes>
+      <segment>
+        <source> Ask about Quader: your projects and repositories, or how to set up a client. The assistant reads what you may read, and it can open views and fill in forms for you. It never saves: you check a form and save it yourself. </source>
+      </segment>
+    </unit>
+    <unit id="agent.intro.endpoint">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:61,63</note>
+      </notes>
+      <segment>
+        <source> Your questions and what the assistant reads for you go to the language model service your administrator has set up. </source>
+      </segment>
+    </unit>
+    <unit id="agent.wait.answer">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:86,88</note>
+      </notes>
+      <segment>
+        <source>Waiting for the answer.</source>
+      </segment>
+    </unit>
+    <unit id="agent.wait.reading">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:89,91</note>
+      </notes>
+      <segment>
+        <source>Looking it up in Quader.</source>
+      </segment>
+    </unit>
+    <unit id="agent.wait.acting">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:92,94</note>
+      </notes>
+      <segment>
+        <source>Opening the view and filling in the form.</source>
+      </segment>
+    </unit>
+    <unit id="agent.off">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:97,98</note>
+      </notes>
+      <segment>
+        <source>The assistant is off: no language model service is set up.</source>
+      </segment>
+    </unit>
+    <unit id="agent.off.settings">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:100,102</note>
+      </notes>
+      <segment>
+        <source>Set it up in the admin area</source>
+      </segment>
+    </unit>
+    <unit id="agent.field">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:112,114</note>
+      </notes>
+      <segment>
+        <source>Your question</source>
+      </segment>
+    </unit>
+    <unit id="agent.field.hint">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:126,127</note>
+      </notes>
+      <segment>
+        <source>Enter sends, Shift+Enter starts a new line.</source>
+      </segment>
+    </unit>
+    <unit id="agent.stop">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:129,131</note>
+      </notes>
+      <segment>
+        <source>Stop</source>
+      </segment>
+    </unit>
+    <unit id="agent.send">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:139,140</note>
+      </notes>
+      <segment>
+        <source> Send </source>
+      </segment>
+    </unit>
+    <unit id="agent.limit">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:165</note>
+      </notes>
+      <segment>
+        <source>You have used the assistant&apos;s budget for today. It returns at midnight UTC.</source>
+      </segment>
+    </unit>
+    <unit id="agent.limit.in">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:166</note>
+      </notes>
+      <segment>
+        <source>You have used the assistant&apos;s budget for today. It returns at midnight UTC, in <ph id="0" equiv="wait" disp="durationText(wait)"/>.</source>
+      </segment>
+    </unit>
+    <unit id="agent.running">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:169</note>
+      </notes>
+      <segment>
+        <source>Your previous question is still being answered, in this tab or another one. Ask again once it has finished.</source>
+      </segment>
+    </unit>
+    <unit id="agent.cut">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:174</note>
+      </notes>
+      <segment>
+        <source>The answer broke off. Ask again.</source>
+      </segment>
+    </unit>
+    <unit id="agent.action.opened">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:228</note>
+      </notes>
+      <segment>
+        <source>Opened <ph id="0" equiv="path" disp="e.detail"/>.</source>
+      </segment>
+    </unit>
+    <unit id="agent.action.not-opened">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:229</note>
+      </notes>
+      <segment>
+        <source>Could not open <ph id="0" equiv="path" disp="e.detail"/>.</source>
+      </segment>
+    </unit>
+    <unit id="agent.action.filled">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:232</note>
+      </notes>
+      <segment>
+        <source>Filled in the form. Check the fields with the mark and save it yourself.</source>
+      </segment>
+    </unit>
+    <unit id="agent.action.not-filled">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:233</note>
+      </notes>
+      <segment>
+        <source>Could not fill in the form.</source>
+      </segment>
+    </unit>
+    <unit id="agent.bounded">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:238</note>
+      </notes>
+      <segment>
+        <source>The assistant took too many steps for this question. Ask again, more narrowly.</source>
+      </segment>
+    </unit>
+    <unit id="agent.mark.fields">
+      <notes>
+        <note category="location">src/app/shared/agent-fill.ts:153,154</note>
+      </notes>
+      <segment>
+        <source>Filled by the assistant: <ph id="0" equiv="INTERPOLATION" disp="{{ f }}"/></source>
+      </segment>
+    </unit>
+    <unit id="agent.mark">
+      <notes>
+        <note category="location">src/app/shared/agent-fill.ts:155,157</note>
+      </notes>
+      <segment>
+        <source>Filled by the assistant</source>
+      </segment>
+    </unit>
   </file>
 </xliff>

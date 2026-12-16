@@ -12,6 +12,8 @@ import { AuthzEpoch } from './authz-epoch';
 import { asFailure } from './http/failure';
 import { BrowserNavigation } from './browser-navigation';
 import { SessionEnd } from './session-end';
+import { BrowserStorage } from './storage';
+import { agentHistoryKey } from './agent-history-key';
 
 /**
  * `ended`: `whoami` answered `session_expired` at load. The browser still sends the cookie of a session that has ended, and the
@@ -36,6 +38,7 @@ export class SessionStore {
   private readonly epoch = inject(AuthzEpoch);
   private readonly router = inject(Router);
   private readonly navigation = inject(BrowserNavigation);
+  private readonly storage = inject(BrowserStorage);
 
   private readonly _state = signal<SessionState>('unknown');
   private readonly _whoami = signal<Whoami | null>(null);
@@ -88,6 +91,7 @@ export class SessionStore {
     this.channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL);
     this.channel?.addEventListener('message', (event: MessageEvent<unknown>) => {
       if (event.data === 'signed-out') {
+        this.forgetConversation();
         this.reset();
         void this.router.navigateByUrl('/logged-out');
       }
@@ -286,6 +290,7 @@ export class SessionStore {
     } finally {
       this._signingOut.set(false);
     }
+    this.forgetConversation();
     this.reset();
     this.channel?.postMessage('signed-out');
     if (answer.redirectTo) {
@@ -293,6 +298,12 @@ export class SessionStore {
     } else {
       await this.router.navigateByUrl('/logged-out');
     }
+  }
+
+  /** The signed-in user's conversation with the assistant leaves the browser at sign-out (R-AGENT-008). */
+  private forgetConversation(): void {
+    const id = this._whoami()?.principal?.id;
+    if (id) this.storage.remove('local', agentHistoryKey(id));
   }
 
   private async doLoad(): Promise<void> {

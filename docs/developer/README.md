@@ -78,7 +78,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 | [valkey.md](valkey.md) | The Valkey client, Sentinel discovery, key families, degraded mode, the flight lock and the negative store |
 | [observability.md](observability.md) | Logs, metrics, traces, health and the ops listener |
 | [secrets.md](secrets.md) | The stored-secret key ring and the envelope of sealed columns |
-| [agent.md](agent.md) | The assistant's server half: the model endpoint's setting, a turn and its one dispatch point, the daily limits, the client of the manual's search, the stub endpoint of the tests |
+| [agent.md](agent.md) | The assistant: the model endpoint's setting, a turn and its one dispatch point, the daily limits, the client of the manual's search, the stub endpoint of the tests; the panel in the browser, its actions and a form's fill hook |
 | [tls.md](tls.md) | TLS material on every listener and client: loading, reloading, rotating, testing |
 | [endpoints.md](endpoints.md) | Endpoints: listeners, identity, hosts, surfaces, TLS per endpoint, the chart rendering, accepted credentials, exposure rules and their ceiling, package formats on an endpoint (the exposure view, filtered documents, member names, the cache-fill policy), the endpoint rate-limit class, the endpoint API |
 | [http-api.md](http-api.md) | Listeners, the middleware chain, the system API and the problem format |

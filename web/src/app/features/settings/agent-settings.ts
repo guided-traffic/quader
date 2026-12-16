@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, resource,
 import { RouterLink } from '@angular/router';
 import { AgentAccessEntry, AgentEndpointTestResult, AgentSettings as AgentSettingsOf, AgentSettingsApi } from '../../api/agent-settings-api';
 import { ApiError } from '../../api/problem';
+import { AgentStatus } from '../../core/agent-status';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { TextField } from '../../shared/access/fields';
@@ -411,6 +412,7 @@ export class AgentSettingsPage implements HasUnsavedChanges {
   private readonly api = inject(AgentSettingsApi);
   private readonly session = inject(SessionStore);
   private readonly notifier = inject(Notifier);
+  private readonly agentStatus = inject(AgentStatus);
 
   protected readonly heading = $localize`:@@agent.settings.title:Assistant`;
   protected readonly canWrite = computed(() => this.session.has('settings:write'));
@@ -679,6 +681,8 @@ export class AgentSettingsPage implements HasUnsavedChanges {
       this.etag = saved.etag;
       this.draft.set(d);
       this.loaded$(saved.settings);
+      // The top bar's button follows the setting at once (R-AGENT-013).
+      void this.agentStatus.refresh();
       this.tried.set(false);
       this.notifier.status($localize`:@@agent.settings.saved:The assistant's setting is saved.`);
     } catch (e) {

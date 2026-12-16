@@ -56,7 +56,7 @@ browsers stay signed in: **Settings › Sessions › End all other sessions** en
 
 | Part | What it holds |
 |---|---|
-| Top bar | The menu button, **Quader** (back to your projects), the [search](search.md), **Admin** for administrators, **Documentation** (the page for the screen you are on), the light and dark toggle, the user menu (**Settings**, **Guides**, **Language**, **Sign out**) |
+| Top bar | The menu button, **Quader** (back to your projects), the [search](search.md), **Admin** for administrators, **Documentation** (the page for the screen you are on), **Assistant** once an administrator set it up ([Ask the assistant](../use/assistant.md)), the light and dark toggle, the user menu (**Settings**, **Guides**, **Language**, **Sign out**) |
 | Side bar in a project | The project switcher, **Repositories**, **Packages**, **Vulnerabilities**; for members above Reader also **Access** and **Settings** |
 | Side bar elsewhere | **Your work**: **Projects**, **Repositories** of every project, **Guides**, **Recently opened** (your last five repositories in this browser); auditors and administrators also **Security audit** |
 | Side bar in your settings | **User settings**: **Profile**, **Personal tokens**, **Preferences**, **Sessions**, **Usage**; **Quader** in the top bar leads back |

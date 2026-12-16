@@ -2,8 +2,8 @@
 
 Status: specified on 2026-12-16 ([spec/agent.md](../spec/agent.md)); built are the manual's index, its model, its search and the pod
 that runs them (R-AGENT-016 to R-AGENT-019), the public endpoint with its limits (R-AGENT-021 to R-AGENT-023), the server half of the
-chat (AG-7: the setting, the turn endpoint, the loop, the limits, the docs client), the tool registry (AG-8), and who may use it with
-the usage per user (AG-10); the panel is not.
+chat (AG-7: the setting, the turn endpoint, the loop, the limits, the docs client), the tool registry (AG-8), who may use it with the
+usage per user (AG-10), and the panel (AG-9).
 This page says whom the assistant and the manual's search trust with what, what each party sees, and what a text the agent reads can
 make it do. Every gap below says whether it is live or dormant until the requirement it names is built.
 
@@ -136,7 +136,8 @@ model, and can carry instructions.
   whole and refuses a fill that sets a secret at any depth (R-AGENT-005, [secret.go](../../internal/agent/tools/secret.go), H-3936).
 - **It is bounded.** A turn makes at most 10 calls of the model in 120 s, each user has a budget of turns and tokens a day, and a
   user's turns run one at a time on every replica, so a day ends at most one call beyond the token budget (R-AGENT-003, R-AGENT-009,
-  [Q-AGENT-33](../spec/agent.md#q-agent-33--a-users-turns-run-one-at-a-time-on-every-replica)).
+  [Q-AGENT-33](../spec/agent.md#q-agent-33--a-users-turns-run-one-at-a-time-on-every-replica)). The browser carries out at most 8
+  rounds of actions for one question ([Q-AGENT-50](../spec/agent.md#q-agent-50--the-browser-carries-out-at-most-eight-rounds-of-actions-per-question)).
 
 ## The index and the model
 
@@ -225,8 +226,8 @@ reaches every `GET` of `/api/v1` that answers JSON and that the user may call
 ([Q-AGENT-34](../spec/agent.md#q-agent-34--one-read-tool-for-every-json-get-and-a-catalog-to-find-it)), the audit log for an auditor
 included. No
 token value goes there, but the picture of what the user may read does, and what the operator keeps or trains on is the operator's
-policy. The panel does not name the endpoint, so a user does not see where the data goes; an administrator who repoints it receives
-every later turn.
+policy. The empty panel says that the questions and what the assistant reads go to the language model service the administrator set
+up, but not which one, so a user does not see where the data goes; an administrator who repoints it receives every later turn.
 
 ### H-3901 · Callers behind one address share the public endpoint's bucket
 
@@ -250,22 +251,32 @@ pod's CPU, not the callers' share of it; the edge's own limits are the next boun
 
 ### H-3904 · A text a tool read can prepare a form the user saves without reading it
 
-Component: `form_fill` and `ui_navigate` of R-AGENT-011. Subject: the user who chats, and what that user may change. Dormant until
-the panel of R-AGENT-013 carries the actions out and R-AGENT-014 marks them (AG-9); the server sends them since AG-8. An instruction in a README or a package description can make the agent fill a remote's upstream
-address, a member's role or a delete dialog's target; the marks of R-AGENT-014 show what the agent set, and nothing stops a user who
-clicks without reading.
+Component: `form_fill` and `ui_navigate` of R-AGENT-011. Subject: the user who chats, and what that user may change. Live since AG-9:
+the panel carries the actions out and marks what a fill set (R-AGENT-014). A fill reaches the forms that take one, today the form of a
+new repository and the dialog of a new project
+([Q-AGENT-47](../spec/agent.md#q-agent-47--a-form-takes-a-fill-through-a-hook-of-its-own-two-forms-have-one-first)); a navigation
+reaches every view the user may open. An instruction in a README or a package description can make the agent fill a remote's upstream
+address and username, a project's owners or its visibility; the marks show what the agent set, the submit button is neither pressed
+nor focused by a fill (the `R-AGENT-014` test of
+[repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts)), and nothing stops a user
+who clicks without reading. Each further form that takes a fill widens the subject by that form's fields.
 
 ### H-3905 · A link in an answer can carry data out on the user's click
 
-Component: the renderer of R-AGENT-015. Subject: what the read tools returned to the model. Dormant until R-AGENT-015 is built. An
-injected instruction can make the model write a link to another origin whose address holds data it read; the link shows that address
-and opens only on a click, but a user who clicks sends it.
+Component: the renderer of R-AGENT-015 ([agent-markdown.ts](../../web/src/app/features/agent/agent-markdown.ts)). Subject: what the
+read tools returned to the model. Live since AG-9. An injected instruction can make the model write a link to another origin whose
+address holds data it read; the link shows that address as its text and opens a new tab with `noopener noreferrer` only on a click (the
+`R-AGENT-015` test of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts)), but a user who clicks sends it. An
+image is its alternative text, so no address is fetched without the click.
 
 ### H-3906 · The history stays in the browser after a session ends without sign-out
 
-Component: the panel's storage of R-AGENT-008. Subject: the conversation and the tool results it holds. Dormant until R-AGENT-008 is
-built. The key is removed at sign-out; a session that expires, or a browser closed without signing out, leaves the history in local
-storage, where the next person at that browser profile and any script on the installation's origin can read it.
+Component: the panel's storage of R-AGENT-008 ([agent-chat.ts](../../web/src/app/features/agent/agent-chat.ts)). Subject: the
+conversation and the tool results it holds. Live since AG-9. The key `quader.agent.<principal id>` is removed at sign-out, in this tab
+and in every other tab of the installation (the `R-AGENT-008` tests of
+[agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts)), and another user who signs in at the browser reads a key
+of their own. A session that expires, or a browser closed without signing out, leaves the history in local storage, where the next
+person at that browser profile and any script on the installation's origin can read it.
 
 ### H-3907 · A signed-in user can spend the model endpoint on anything within the daily limit
 

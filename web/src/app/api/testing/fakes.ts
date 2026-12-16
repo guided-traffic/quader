@@ -6,6 +6,7 @@ import { provideExplainFakes } from './fakes-explain';
 import { providePropertiesFakes } from './fakes-properties';
 import { provideOutboundProxiesFakes } from './fakes-outbound-proxies';
 import { provideAgentSettingsFakes } from './fakes-agent-settings';
+import { provideAgentFakes } from './fakes-agent';
 import { provideClientCertificatesFakes } from './fakes-client-certificates';
 import { provideCopyFakes } from './fakes-copy';
 import { provideTrashFakes } from './fakes-trash';
@@ -710,6 +711,7 @@ export function provideFakeApis(): Provider[] {
     ...providePropertiesFakes(),
     ...provideOutboundProxiesFakes(),
     ...provideAgentSettingsFakes(),
+    ...provideAgentFakes(),
     ...provideClientCertificatesFakes(),
     ...provideCopyFakes(),
     ...provideTrashFakes(),

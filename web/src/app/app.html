@@ -58,6 +58,19 @@
           <span class="visually-hidden" i18n="@@pkg.meta.new-tab">(opens in a new tab)</span>
         </a>
       }
+      @if (agent.available()) {
+        <!-- The assistant (R-AGENT-013): shown while an administrator has set its model endpoint (R-AGENT-001); opens its panel. -->
+        <button
+          type="button"
+          class="btn btn-tertiary assistant-toggle"
+          aria-controls="agent-panel"
+          [attr.aria-expanded]="agent.open()"
+          (click)="agent.toggle()"
+        >
+          <span class="material-icons" aria-hidden="true">auto_awesome</span>
+          <span class="topbar-label" i18n="@@shell.assistant">Assistant</span>
+        </button>
+      }
       <!-- The downloads from upstreams, for a holder of content:metadata-read (R-UI-210); the button renders nothing for anyone else. -->
       <quader-upstream-downloads-button />
       <!-- A toggle between light and dark for the current view only (the owner, 2026-12-03): it stores nothing, a reload shows the mode
@@ -318,6 +331,16 @@
       }
     </main>
   </div>
+  @if (shell() && agent.open()) {
+    <!-- The assistant's panel (R-AGENT-013), beside the content or over its end; its code loads when it first opens. -->
+    @defer (on immediate) {
+      <quader-agent-panel />
+    } @loading (after 300ms) {
+      <aside class="agent-panel-loading">
+        <quader-loading i18n="@@shell.assistant.loading">Loading the assistant.</quader-loading>
+      </aside>
+    }
+  }
 </div>
 
 <quader-notices />

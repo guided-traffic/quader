@@ -111,6 +111,7 @@ import {
 import { certificateList, certificatePage, partnerCertificate, remoteCertificate } from './client-certificates';
 import { gatewayProxy, proxyEditor, proxyList } from './outbound-proxies';
 import { assistantSettings, assistantUsage } from './assistant';
+import { assistantExpected, assistantPanel } from './assistant-panel';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
@@ -3043,6 +3044,7 @@ const createStates: Screen[] = [
   { id: 'new-npm-errors', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: createErrors, expected: refused },
   { id: 'new-npm-eight-members', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: eightMembers },
   { id: 'new-npm-restricted', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], walk: restrictedCreate },
+  { id: 'new-npm-assistant', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: assistantPanel, expected: assistantExpected },
 ];
 
 /**

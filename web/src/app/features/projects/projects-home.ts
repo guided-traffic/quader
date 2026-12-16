@@ -1,5 +1,6 @@
 import { formatNumber } from '@angular/common';
-import { Component, LOCALE_ID, computed, inject, resource, signal } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, computed, inject, resource, signal } from '@angular/core';
+import { AgentForms } from '../../shared/agent-fill';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -173,6 +174,8 @@ export class ProjectsHome {
   constructor() {
     // The sizes change with every upload and every cached fill: the list reads the projects again while it is seen (R-UI-213).
     live({ reload: () => this.context.refresh(), every: () => LIVE_IDLE_MS });
+    // The assistant opens **New project** as the button does, for whom the button shows (R-AGENT-011).
+    if (this.canCreate()) inject(AgentForms).registerOpener('createProject', () => void this.create(), inject(DestroyRef));
   }
   /** "web-leads, alice": the Owners by name, as the API orders them; the `user:` and `group:` of a reference is not shown. */
   protected ownerSummary(p: Project): string {

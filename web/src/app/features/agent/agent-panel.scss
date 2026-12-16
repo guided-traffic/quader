@@ -1,0 +1,162 @@
+// The assistant's panel (R-AGENT-013): a column of the frame beside the content panel, in the content panel's look, from 80 rem; a
+// drawer over the view's end below, without a backdrop, so the view stays usable beside it; the whole width under 36 rem. The
+// conversation is its one scroll (R-UI-215, Q-UI-2216), the field stands at its end.
+
+:host {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  inline-size: 24rem;
+  margin: 0 var(--quader-panel-gap) var(--quader-panel-gap) 0;
+  border-radius: var(--quader-panel-radius);
+  background: var(--quader-surface);
+  color: var(--quader-on-surface);
+  overflow: hidden;
+}
+
+@media (max-width: 79.99rem) {
+  :host {
+    position: fixed;
+    inset-block: calc(var(--quader-topbar-height) + var(--quader-panel-gap)) var(--quader-panel-gap);
+    inset-inline-end: var(--quader-panel-gap);
+    z-index: 21;
+    margin: 0;
+    max-inline-size: calc(100vw - 2 * var(--quader-panel-gap));
+    border: 1px solid var(--quader-border);
+    box-shadow: var(--quader-elevation-2);
+  }
+}
+
+@media (max-width: 35.99rem) {
+  :host {
+    inset: var(--quader-topbar-height) 0 0;
+    inline-size: auto;
+    max-inline-size: none;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+.agent-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--quader-space-2);
+  min-block-size: var(--quader-breadcrumb-height);
+  padding: 0 var(--quader-space-2) 0 var(--quader-space-4);
+  border-block-end: 1px solid var(--quader-border);
+}
+
+.agent-title {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--quader-space-2);
+  margin: 0;
+  font-size: 1rem;
+
+  .material-icons {
+    color: var(--quader-accent);
+    font-size: 1.25rem;
+  }
+}
+
+.agent-log {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--quader-space-3);
+  min-block-size: 0;
+  padding: var(--quader-space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  > * {
+    flex-shrink: 0;
+  }
+}
+
+.agent-intro p {
+  margin: 0 0 var(--quader-space-2);
+}
+
+.muted {
+  color: var(--quader-text-muted);
+}
+
+// The user's question: their own words, right, on the accent's container.
+.agent-question {
+  align-self: flex-end;
+  max-inline-size: 85%;
+  margin: 0;
+  padding: var(--quader-space-2) var(--quader-space-3);
+  border-radius: var(--quader-radius-l);
+  background: var(--quader-accent-container);
+  color: var(--quader-on-accent-container);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-answer {
+  display: block;
+}
+
+.agent-action {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--quader-space-2);
+  margin: 0;
+  color: var(--quader-text-muted);
+  font-size: var(--quader-text-muted-size);
+
+  .material-icons {
+    font-size: 1.125rem;
+    color: var(--quader-accent);
+  }
+
+  &.failed .material-icons {
+    color: var(--quader-text-muted);
+  }
+}
+
+.agent-notice {
+  margin: 0;
+  padding: var(--quader-space-3);
+  border-radius: var(--quader-radius-m);
+  background: var(--quader-badge-info-bg);
+  color: var(--quader-badge-info-fg);
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-block-start: var(--quader-space-2);
+  }
+}
+
+.agent-ask {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--quader-space-2);
+  padding: var(--quader-space-3) var(--quader-space-4) var(--quader-space-4);
+  border-block-start: 1px solid var(--quader-border);
+
+  textarea {
+    inline-size: 100%;
+    box-sizing: border-box;
+    resize: none;
+  }
+
+  .hint {
+    margin: 0;
+  }
+}
+
+.agent-ask-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--quader-space-2);
+}

@@ -102,6 +102,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'search-files', screen: 'search-results-files', kind: 'plain', state: '', region: 'main quader-search-files', maskNumbers: true, height: 250 },
   { id: 'repository-images', screen: 'repository-oci', kind: 'plain', state: '', region: 'main' },
   { id: 'packages-install', screen: 'packages-row-menu', kind: 'plain', state: 'row-menu', region: 'body' },
+  // The assistant's panel beside the form it filled (docs/manual/use/assistant.md): the drawer of a window narrower than 80 rem.
+  { id: 'assistant-panel', screen: 'new-npm-assistant', kind: 'power', state: 'filled', region: 'body' },
   { id: 'package-version', screen: 'package-version-npm', kind: 'plain', state: '', region: 'main', maskNumbers: true },
   // A model's version page (docs/manual/formats/container-images.md#models): its facts beside the size, its files by their roles.
   { id: 'oci-model-version', screen: 'package-version-oci-model-docker', kind: 'plain', state: '', region: 'main', maskNumbers: true },

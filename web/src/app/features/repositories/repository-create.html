@@ -65,6 +65,7 @@
           </span>
         </div>
       }
+      <quader-agent-mark [on]="marks.has('class')" />
     </fieldset>
 
     <div class="field">
@@ -93,6 +94,7 @@
           <ng-container i18n="@@repo.key.free">The key is available.</ng-container>
         }
       </p>
+      <quader-agent-mark [on]="marks.has('key')" />
     </div>
 
     <div class="field">
@@ -112,6 +114,7 @@
       @if (descriptionError(); as text) {
         <p class="field-error" id="e-description">{{ text }}</p>
       }
+      <quader-agent-mark [on]="marks.has('description')" />
     </div>
 
     @if (artifacts(); as level) {
@@ -124,6 +127,7 @@
         [reasons]="levelReasons()"
         [notes]="levelNotes()"
       />
+      <quader-agent-mark [on]="marks.has('visibility')" />
       @if (fmt.wiki) {
         <p class="hint wiki-note" i18n="@@repo.create.wiki">The wiki starts at the same level; its own level is in the repository's settings.</p>
       }
@@ -143,6 +147,7 @@
           [virtualLink]="newVirtualLink()"
           [virtualQuery]="newVirtualQuery"
         />
+        <quader-agent-mark [on]="marks.any('remote.url', 'remote.username')" [fields]="markedLabels('remote.url', 'remote.username')" />
       </div>
     }
 
@@ -169,6 +174,7 @@
           (added)="presetTarget()"
           (removed)="onMemberRemoved($event)"
         />
+        <quader-agent-mark [on]="marks.has('virtual.members')" />
         <div class="field target">
           <label class="field-label" for="f-deployTarget" i18n="@@repo.create.target">Deployment target</label>
           <select id="f-deployTarget" class="select-input field-w-name" aria-describedby="d-deployTarget" (change)="setTarget($any($event.target).value)">
@@ -179,6 +185,7 @@
           <p id="d-deployTarget" class="hint" i18n="@@repo.create.target-hint">
             A publish through this repository's address is stored in this local member. None makes the repository read-only.
           </p>
+          <quader-agent-mark [on]="marks.has('virtual.deployTarget')" />
         </div>
       </section>
     }
@@ -192,15 +199,18 @@
     >
       <h3 i18n="@@repo.field.notes">Administrator notes</h3>
       <quader-repository-fields section="notes" [(form)]="form" [fieldErrors]="fieldErrors()" />
+      <quader-agent-mark [on]="marks.has('adminNotes')" />
 
       <!-- A remote repository has no include and exclude patterns: its delivery rules decide what it delivers (R-CUR-002). -->
       @if (cls() !== 'remote') {
         <h3 i18n="@@repo.group.paths">Paths</h3>
         <quader-repository-fields section="paths" [(form)]="form" [fieldErrors]="fieldErrors()" />
+        <quader-agent-mark [on]="marks.any('includePatterns', 'excludePatterns')" />
       }
 
       <h3 i18n="@@repo.group.access">Access details</h3>
       <quader-repository-fields section="access" [(form)]="form" [fieldErrors]="fieldErrors()" />
+      <quader-agent-mark [on]="marks.has('hideExistence')" />
 
       @if (mirrorGroup()) {
         <h3 i18n="@@mirror.heading">Mirror</h3>
@@ -235,6 +245,7 @@
           (valueChange)="setFormatMember($event)"
           [fieldErrors]="fieldErrors()"
         />
+        <quader-agent-mark [on]="marks.has(fmt.name)" />
       }
     </quader-disclosure>
 

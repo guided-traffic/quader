@@ -31,6 +31,7 @@ import { GrowArea } from '../../shared/ui/grow-area';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { PageHeader } from '../../shared/ui/page-header';
 import {
+  VISIBILITY_LEVELS,
   VisibilityLevel,
   VisibilityLevelControl,
   aboveProjectReasons,
@@ -64,6 +65,7 @@ import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstre
 import { Loading } from '../../shared/ui/loading';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { Busy } from '../../shared/ui/busy';
+import { AgentForms, AgentMark, AgentMarks, FillOutcome } from '../../shared/agent-fill';
 
 type KeyCheck = 'idle' | 'checking' | 'free' | 'taken' | 'unknown';
 
@@ -115,7 +117,7 @@ interface CreateDraft {
  */
 @Component({
   selector: 'quader-repository-create',
-  imports: [Busy, Loading, 
+  imports: [AgentMark, Busy, Loading, 
     GrowArea,
     RouterLink,
     Tooltip,
@@ -145,6 +147,8 @@ export class RepositoryCreate implements HasUnsavedChanges {
   private readonly drafts = inject(DraftStore);
   private readonly serverAddress = inject(ServerAddress);
   private readonly destroyed = inject(DestroyRef);
+  /** The fields the assistant set (R-AGENT-014). */
+  protected readonly marks = new AgentMarks();
 
   /** Route parameter `:project`: the project the repository is created in, given by the address and not chosen (Q-UI-1040). */
   readonly project = input<string | undefined>();
@@ -454,6 +458,11 @@ export class RepositoryCreate implements HasUnsavedChanges {
 
   constructor() {
     this.destroyed.onDestroy(() => clearTimeout(this.keyTimer));
+    // The assistant fills this form through its model and never submits it (R-AGENT-011, R-AGENT-004).
+    inject(AgentForms).register(
+      { form: 'createProjectRepository', values: () => this.agentValues(), fill: (values) => this.agentFill(values) },
+      this.destroyed,
+    );
     const draft = this.drafts.take<CreateDraft>();
     if (draft) this.restore(draft);
     // A form that asks for a recent sign-in keeps its draft without secrets across the redirect.
@@ -607,6 +616,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
       );
       if (!created) return;
       this.created = true;
+      this.marks.clear();
       this.notifier.status($localize`:@@repo.wizard.created:Repository ${created.value.key}:key: created.`);
       await this.router.navigate(['/projects', this.chosenProject(), 'repositories', created.value.key]);
     } catch (e) {
@@ -682,6 +692,139 @@ export class RepositoryCreate implements HasUnsavedChanges {
       if (this.form().key !== key || this.chosenProject() !== project) return;
       this.keyCheck.set(e instanceof ApiError && e.status === 404 ? 'free' : 'unknown');
     }
+  }
+
+  /** The form's values as the create's input names them (R-AGENT-011); the viewer drops the password (R-AGENT-005). */
+  private agentValues(): Readonly<Record<string, unknown>> {
+    return (this.body() as Readonly<Record<string, unknown>> | null) ?? { class: this.cls(), format: this.format() ?? '' };
+  }
+
+  /** The labels of the marked members among `members`, for the line under a group (R-AGENT-014). */
+  protected markedLabels(...members: string[]): string {
+    return members.filter((m) => this.marks.has(m)).map((m) => this.pointerLabel(`/${m.replace(/\./g, '/')}`)).join(', ');
+  }
+
+  /**
+   * The assistant's fill (R-AGENT-011): the class first, since another class starts its own fields; then each member the form has a
+   * field for, each marked; a member of Advanced settings opens it, so the user sees every value the assistant set (R-AGENT-014).
+   * Nothing is submitted, and the focus stays where it is.
+   */
+  private agentFill(values: Readonly<Record<string, unknown>>): FillOutcome {
+    const set: string[] = [];
+    const refused: { member: string; reason: string }[] = [];
+    const refuse = (member: string, reason: string): void => void refused.push({ member, reason });
+    const done = (member: string, read: () => unknown): void => {
+      this.marks.mark(member, read);
+      set.push(member);
+    };
+    const format = this.descriptor()?.name ?? '';
+    if (!format) return { set, refused: [{ member: '', reason: 'The form has not loaded its format yet.' }] };
+    const cls = values['class'];
+    if (cls !== undefined) {
+      if (typeof cls === 'string' && CLASSES.includes(cls as RepositoryClass) && this.supports(cls as RepositoryClass)) {
+        this.chooseClass(cls as RepositoryClass);
+        done('class', () => this.cls());
+      } else refuse('class', `The format ${format} has no class ${String(cls)}.`);
+    }
+    for (const [member, value] of Object.entries(values)) {
+      if (member === 'class') continue;
+      const problem = this.fillMember(member, value, format, done);
+      if (problem) refuse(member, problem);
+    }
+    if (set.some((m) => ['adminNotes', 'includePatterns', 'excludePatterns', 'hideExistence', format].includes(m))) {
+      this.advancedOpen.set(true);
+    }
+    return { set, refused };
+  }
+
+  /** Sets one member of a fill; the reason it was not set, or null. */
+  private fillMember(member: string, value: unknown, format: string, done: (member: string, read: () => unknown) => void): string | null {
+    const text = typeof value === 'string' ? value : null;
+    const lineList = Array.isArray(value) && value.every((v) => typeof v === 'string') ? (value as string[]) : null;
+    switch (member) {
+      case 'format':
+        return value === format ? null : `This is the form of the format ${format}: open the form of ${String(value)} instead.`;
+      case 'key':
+        if (text === null) return 'The key is a text.';
+        this.setKey(text);
+        done('key', () => this.form().key);
+        return null;
+      case 'description':
+        if (text === null) return 'The description is a text.';
+        this.setDescription(text);
+        done('description', () => this.form().description);
+        return null;
+      case 'adminNotes':
+        if (text === null) return 'The notes are a text.';
+        this.form.update((f) => ({ ...f, adminNotes: text }));
+        done('adminNotes', () => this.form().adminNotes);
+        return null;
+      case 'includePatterns':
+      case 'excludePatterns':
+        if (this.cls() === 'remote') return 'A remote repository has no include and exclude patterns.';
+        if (lineList === null) return 'The patterns are a list of texts.';
+        this.form.update((f) => ({ ...f, [member]: lineList.join('\n') }));
+        done(member, () => this.form()[member]);
+        return null;
+      case 'hideExistence':
+        if (text !== 'true' && text !== 'false' && text !== 'inherit') return 'hideExistence is true, false or inherit.';
+        this.form.update((f) => ({ ...f, hideExistence: text }));
+        done('hideExistence', () => this.form().hideExistence);
+        return null;
+      case 'visibility':
+        return this.fillVisibility(value, done);
+      case 'remote':
+        return this.fillRemote(value, done);
+      case 'virtual':
+        return this.fillVirtual(value, done);
+      default:
+        if (member !== format) return 'The form has no field for this member: the user sets it after the repository is created.';
+        if (typeof value !== 'object' || value === null || Array.isArray(value)) return `The settings of ${format} are an object.`;
+        this.setFormatMember({ ...this.form().formatMember, ...(value as Record<string, unknown>) });
+        done(format, () => this.form().formatMember);
+        return null;
+    }
+  }
+
+  private fillVisibility(value: unknown, done: (member: string, read: () => unknown) => void): string | null {
+    const level = (value as { artifacts?: unknown } | null)?.artifacts;
+    if (!VISIBILITY_LEVELS.includes(level as VisibilityLevel)) return 'visibility.artifacts is private, internal or public.';
+    this.setArtifacts(level as VisibilityLevel);
+    done('visibility', () => this.artifacts());
+    return null;
+  }
+
+  private fillRemote(value: unknown, done: (member: string, read: () => unknown) => void): string | null {
+    if (this.cls() !== 'remote') return 'Only a remote repository has an upstream: fill the class remote first.';
+    if (typeof value !== 'object' || value === null) return 'remote is an object.';
+    const unknown: string[] = [];
+    for (const [name, v] of Object.entries(value)) {
+      if (name === 'url' && typeof v === 'string') {
+        this.form.update((f) => ({ ...f, upstream: { ...f.upstream, url: v } }));
+        done('remote.url', () => this.form().upstream.url);
+      } else if (name === 'username' && typeof v === 'string') {
+        this.form.update((f) => ({ ...f, upstream: { ...f.upstream, username: v, authMode: f.upstream.authMode === 'none' ? 'basic' : f.upstream.authMode } }));
+        done('remote.username', () => this.form().upstream.username);
+      } else unknown.push(name);
+    }
+    return unknown.length > 0 ? `Of the upstream, the assistant fills the URL and the username; the user sets ${unknown.join(', ')}.` : null;
+  }
+
+  private fillVirtual(value: unknown, done: (member: string, read: () => unknown) => void): string | null {
+    if (this.cls() !== 'virtual') return 'Only a virtual repository has members: fill the class virtual first.';
+    const v = (typeof value === 'object' && value !== null ? value : {}) as { members?: unknown; deployTarget?: unknown };
+    if (v.members !== undefined) {
+      if (!Array.isArray(v.members) || !v.members.every((m) => typeof m === 'string')) return 'virtual.members is a list of keys.';
+      this.members.set([...(v.members as string[])]);
+      this.presetTarget();
+      done('virtual.members', () => this.members());
+    }
+    if (v.deployTarget !== undefined) {
+      if (v.deployTarget !== null && typeof v.deployTarget !== 'string') return 'virtual.deployTarget is a key or null.';
+      this.setTarget(v.deployTarget ?? '');
+      done('virtual.deployTarget', () => this.deployTarget());
+    }
+    return null;
   }
 
   private keepDraft(): void {

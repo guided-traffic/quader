@@ -123,7 +123,8 @@ quader-root {
     }
 
     .admin-button,
-    .docs-link {
+    .docs-link,
+    .assistant-toggle {
       padding-inline: var(--quader-space-2);
     }
   }
@@ -141,11 +142,11 @@ quader-root {
     }
   }
 
-  // The button Downloads of a holder of content:metadata-read (R-UI-210) takes 40 px more: below 440 px such a bar (an administrator's
-  // needs 433 px with the name) gives up the name and half of its actions' gaps, as the bar below 360 px does for everybody. A bar
-  // without the button keeps its name.
+  // The button Downloads of a holder of content:metadata-read (R-UI-210) takes 40 px more, and so does the assistant's (R-AGENT-013):
+  // below 440 px such a bar (an administrator's needs 433 px with the name) gives up the name and half of its actions' gaps, as the
+  // bar below 360 px does for everybody. A bar without either button keeps its name.
   @media (max-width: 27.49rem) {
-    &:has(.downloads-button) {
+    &:has(.downloads-button, .assistant-toggle) {
       .product-name {
         position: absolute;
         inline-size: 1px;
@@ -223,6 +224,26 @@ quader-root {
     inset: var(--quader-topbar-height) 0 0;
     z-index: 19;
     background: rgb(0 0 0 / 40%);
+  }
+
+  // The place of the assistant's panel while its code loads (R-AGENT-013, R-UI-217): where the panel will stand.
+  .agent-panel-loading {
+    flex: none;
+    box-sizing: border-box;
+    inline-size: 24rem;
+    margin: 0 var(--quader-panel-gap) var(--quader-panel-gap) 0;
+    padding: var(--quader-space-4);
+    border-radius: var(--quader-panel-radius);
+    background: var(--quader-surface);
+
+    @media (max-width: 79.99rem) {
+      position: fixed;
+      inset-block: calc(var(--quader-topbar-height) + var(--quader-panel-gap)) auto;
+      inset-inline-end: var(--quader-panel-gap);
+      z-index: 21;
+      max-inline-size: calc(100vw - 2 * var(--quader-panel-gap));
+      box-shadow: var(--quader-elevation-2);
+    }
   }
 
   // The title of a block of the sidebar, in the current entry's colour (the reference's context header): the area's name, and in

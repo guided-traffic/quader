@@ -2,10 +2,11 @@
 
 Status: specified on 2026-12-16. Built: the manual's index and search (AG-3: R-AGENT-016 to R-AGENT-018), the docs-search pod (AG-4:
 R-AGENT-019), the public endpoint with its limits (AG-5: R-AGENT-021 to R-AGENT-023), the server half of the chat (AG-7: R-AGENT-001
-to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020) and the tool registry (AG-8: R-AGENT-004, R-AGENT-005, R-AGENT-010
-to R-AGENT-012); the packages AG-3 to AG-9 of the plan ([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each
-requirement names its package. Q-AGENT-1 to Q-AGENT-13 are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the
-measurement AG-1, Q-AGENT-15 to Q-AGENT-36, Q-AGENT-39 to Q-AGENT-43 and Q-AGENT-45 are the development agent's.
+to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020), the tool registry (AG-8: R-AGENT-004, R-AGENT-005, R-AGENT-010
+to R-AGENT-012) and the panel (AG-9: R-AGENT-008, R-AGENT-013 to R-AGENT-015); the packages AG-3 to AG-9 of the plan
+([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
+are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-36, Q-AGENT-39 to
+Q-AGENT-43, Q-AGENT-45 and Q-AGENT-47 to Q-AGENT-50 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
 
 The owner, 2026-12-14: "Ich möchte für quader und quader-docs eine Agent Harness aufbauen, darüber soll der Nutzer Informationen über
@@ -325,13 +326,21 @@ Acceptance criteria:
 ### R-AGENT-008 · The history lives in the browser, per user and instance, until sign-out
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-9).
+Built (package AG-9): `AgentChat` of [agent-chat.ts](../../web/src/app/features/agent/agent-chat.ts); the key of
+[agent-history-key.ts](../../web/src/app/core/agent-history-key.ts), removed by `SessionStore`'s sign-out
+([session-store.ts](../../web/src/app/core/session-store.ts)). Tests: the `R-AGENT-008` tests of
+[agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts).
 
-- The panel keeps the conversation in local storage through `BrowserStorage` (`web/src/app/core/storage.ts`) under a key that names
-  the user and the installation, and sends the whole history with each turn.
+- The panel keeps the conversation in local storage through `BrowserStorage` (`web/src/app/core/storage.ts`) under the key
+  `quader.agent.<principal id>`: the user's ID names the user, the installation's origin, whose storage it is, names the installation
+  ([Q-AGENT-48](#q-agent-48--the-conversation-is-kept-under-the-users-id-and-a-call-the-browser-did-not-answer-is-answered-before-the-next-question)).
+  It sends the whole history with each turn.
 - Sign-out, and a sign-out in another tab, remove the key. Another user in the same browser sees nothing of it.
 - Blocked storage keeps the conversation in memory for the page's life.
 - A **New conversation** action clears it.
+- A call of a UI tool the browser did not answer (the user asked on during the actions, the page closed between two turns) gets a
+  tool message that says it was not carried out, before the next question, so the model's endpoint never meets a call without its
+  answer.
 
 Acceptance criteria:
 
@@ -415,8 +424,13 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Built (package AG-8): the server half, in [tools.go](../../internal/agent/tools/tools.go) and
-[catalog.go](../../internal/agent/tools/catalog.go); the browser carries the actions out with the panel (AG-9). Tests:
-`TestR_AGENT_011_*` of `internal/agent/tools` and of `internal/agent`; the subtest `R-AGENT-011` of the integration area `agent`.
+[catalog.go](../../internal/agent/tools/catalog.go). Built (package AG-9): the browser half, `AgentViewer` of
+[agent-view.ts](../../web/src/app/features/agent/agent-view.ts) over the forms' fill hooks of
+[agent-fill.ts](../../web/src/app/shared/agent-fill.ts); the form of a new repository and the dialog of a new project take a fill
+([Q-AGENT-47](#q-agent-47--a-form-takes-a-fill-through-a-hook-of-its-own-two-forms-have-one-first)). Tests: `TestR_AGENT_011_*` of
+`internal/agent/tools` and of `internal/agent`; the subtest `R-AGENT-011` of the integration area `agent`; the `R-AGENT-011` tests of
+[agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts) and
+[repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts).
 
 | Tool | Input | What happens |
 |---|---|---|
@@ -427,6 +441,11 @@ Built (package AG-8): the server half, in [tools.go](../../internal/agent/tools/
 
 - An action's result, sent back by the browser, says what was done or why not (a route the user may not open, a form that is not on
   the view, a field the form refused).
+- A form takes a fill through a hook of its own, which sets its model's fields by the form's input, never the page's elements. A form
+  of the registry without a hook answers `form_fill` with the reason, so the model tells the user the values to enter
+  ([Q-AGENT-47](#q-agent-47--a-form-takes-a-fill-through-a-hook-of-its-own-two-forms-have-one-first)).
+- The browser carries out at most 8 rounds of actions for one question, then stops and says so; the user's next question goes on
+  ([Q-AGENT-50](#q-agent-50--the-browser-carries-out-at-most-eight-rounds-of-actions-per-question)).
 
 Acceptance criteria:
 
@@ -453,12 +472,22 @@ Acceptance criteria:
 ### R-AGENT-013 · The chat panel
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-9).
+Built (package AG-9): [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts), loaded when it first opens; the button and
+the availability in [app.html](../../web/src/app/app.html) and [agent-status.ts](../../web/src/app/core/agent-status.ts); the turn's
+stream of `postStream` in [client.ts](../../web/src/app/api/client.ts) and [agent-api.ts](../../web/src/app/api/agent-api.ts). Tests:
+the `R-AGENT-013` tests of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts); the render screen
+`new-npm-assistant` of [assistant-panel.ts](../../web/e2e/renders/assistant-panel.ts).
 
 - While the assistant is available (R-AGENT-001), one button in the top bar opens a side panel beside the view; the view stays usable.
+  The button comes and goes without a reload when the administrator turns the assistant on or off (R-UI-213): the availability is
+  read once a minute while the window is seen, after a save of the setting, and a turn refused `409 agent_off` takes it away at once.
+- The panel is a column beside the content panel from 80 rem, a drawer over the view's end below, the whole width under 36 rem; its
+  conversation is its one scroll and the field stands at its end
+  ([Q-AGENT-49](#q-agent-49--the-panel-is-a-column-beside-the-view-a-drawer-on-a-narrow-window), R-UI-215).
 - The answer streams in as it comes; every wait shows `<quader-loading>` with the sentence of what it waits for (R-UI-217).
 - Simple by default (R-UI-067): a field, the conversation and **New conversation**; no settings in the panel. A refusal of R-AGENT-009
-  says when the budget returns.
+  says when the budget returns. An empty panel says what the assistant does and that the questions go to the language model service
+  the administrator set up.
 - Both schemes, wide and narrow, German and English.
 
 Acceptance criteria:
@@ -468,7 +497,11 @@ Acceptance criteria:
 ### R-AGENT-014 · A form marks what the agent filled until the user changes or saves it
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-9).
+Built (package AG-9): `AgentMarks` and `<quader-agent-mark>` of [agent-fill.ts](../../web/src/app/shared/agent-fill.ts), on the
+form of a new repository and the dialog of a new project. Tests: the `R-AGENT-014` tests of
+[agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts),
+[repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts) and
+[project-dialog.spec.ts](../../web/src/app/features/projects/project-dialog.spec.ts).
 
 - A field `form_fill` set carries a mark and a line that the assistant filled it; the mark goes when the user changes the field or
   the form is saved or closed.
@@ -481,7 +514,8 @@ Acceptance criteria:
 ### R-AGENT-015 · The answer renders without HTML, images or hidden link targets
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-9).
+Built (package AG-9): [agent-markdown.ts](../../web/src/app/features/agent/agent-markdown.ts), which renders text and links only.
+Tests: the `R-AGENT-015` tests of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts).
 
 - The model's text is rendered as Markdown without raw HTML and without images
   ([Q-AGENT-21](#q-agent-21--the-answer-is-markdown-without-html-and-images-and-a-foreign-link-shows-its-address)): an image becomes its
@@ -817,6 +851,7 @@ runs against the stub.
 | Tier | What | Run time, data |
 |---|---|---|
 | Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes; the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built); the splitter's test of the release's manual about 0.3 s |
+| Web unit | the panel, the stream's reader, the history and its sign-out, the marks, the view without secrets, the Markdown; the fill of the form of a new repository and of the dialog of a new project | about 0.5 s, bytes (built: 19 tests) |
 | Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool, who may use it, a visitor's turn, the usage read | about 8 s, kilobytes (built: four tests, one replica of `web`, one of `api` for the usage read, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
 | Unit | the model's SPDX document from `model.sums`, and the release job's `model-refs.sh` against it | tens of milliseconds, bytes |
 | Unit (`ciworkflows`) | the stage `docs-search-source` copies every package of the three programs' closure for linux/amd64 and linux/arm64; the indexer is built without the commit and the date | 0.8 s (two `go list -deps`), no data |
@@ -825,7 +860,7 @@ runs against the stub.
 | SBOM generator (`sbom-generator` of Test and Release) | the test image carries a 1 KB SPDX document; both attestations must name its package with the document's CPE alone | one more file in the two-platform build the check runs anyway; not measured apart |
 | Nightly `docs-search-index` (large, lane 3) | the release's index build on amd64 with the real model, the card, the product's ranking of 54 questions against the floors | about 12 minutes estimated (not yet run): the model's 390 MB, the pgvector image, the builds of the indexer and the check, the index (3.6 to 5.5 min in Docker on the development machine) |
 | Chart | `quader-docs-search`, `docsSearch.enabled`, the release's digests of the chart, the path rule of `quader-docs` | about 0.4 s for the docs search's five tests, no data |
-| Render | the panel's four states, both schemes, wide and narrow; the settings page `admin-assistant` and the usage page `admin-assistant-usage` (built) | about 45 s of a render leg |
+| Render | the panel's six states on the form of a new npm repository (`new-npm-assistant`: empty, streaming, an answer, a filled form, the limit, off), both schemes, wide and narrow, English and German; the settings page `admin-assistant` and the usage page `admin-assistant-usage` (built) | the panel about 70 s of a render leg per language (36 pictures, measured locally), kilobytes |
 
 No model runs in CI. The real model is checked where it runs: the release's index build and every start of `serve` embed the model
 card's example and stop when it differs (R-AGENT-017), and `QUADER_DOCS_SEARCH_MODEL` runs the same check as a unit test on a machine that
@@ -838,10 +873,11 @@ development machine's Docker (R-AGENT-016); the runner's time is first measured 
 
 The owner decided Q-AGENT-1 to Q-AGENT-13 in the interview of 2026-12-14; each question from Q-AGENT-15 on was decided by the
 development agent from the listed options, and the choices stand until the owner objects. Q-AGENT-27 to Q-AGENT-33 and Q-AGENT-45 were
-decided while AG-7 was built, Q-AGENT-34 to Q-AGENT-36 while AG-8 was built, Q-AGENT-53 to Q-AGENT-56 while AG-10 was built, on the
-owner's words of 2026-12-16: "ein Admin muss die Usage pro User (token in / out) nachvollziehen können", "es muss möglich sein den
-Agent Chat für alle User freizugeben oder zu sperren und mit white/black-lists für spezifische User zu konkretisieren", "es müssen auch
-anonyme user freigegeben oder gesperrt werden können, damit sie sich beim einrichten von public repos unterstützen lassen können".
+decided while AG-7 was built, Q-AGENT-34 to Q-AGENT-36 while AG-8 was built, Q-AGENT-47 to Q-AGENT-50 while AG-9 was built,
+Q-AGENT-53 to Q-AGENT-56 while AG-10 was built, on the owner's words of 2026-12-16: "ein Admin muss die Usage pro User (token in / out)
+nachvollziehen können", "es muss möglich sein den Agent Chat für alle User freizugeben oder zu sperren und mit white/black-lists für
+spezifische User zu konkretisieren", "es müssen auch anonyme user freigegeben oder gesperrt werden können, damit sie sich beim
+einrichten von public repos unterstützen lassen können".
 
 ### Q-AGENT-1 · A chat in Quader's UI on the administrator's model endpoint; quader-docs gets no chat
 
@@ -1584,6 +1620,86 @@ without that. The development agent would revisit this if a privacy notice neede
 interval below the refill.
 
 **Applied in the spec:** R-AGENT-022.
+
+### Q-AGENT-47 · A form takes a fill through a hook of its own; two forms have one first
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+Q-AGENT-7 makes every form a tool and R-AGENT-011 fills a form of the registry; the registry names about 300 forms. Neither said how
+the browser sets a form's fields, nor whether every form takes a fill at once.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A hook per form sets its model's fields by the form's input; the form of a new repository and the dialog of a new project have one now, every other form of the registry answers the model why it takes no fill yet (chosen) | Each field set the way the form sets it (a class chosen first, Advanced opened for an advanced field, a secret never set); the creation of a project and a repository, the owner's example, works now | Most forms take no fill yet: the model tells the user the values instead |
+| (b) A hook for every form at once | Q-AGENT-7 whole | About 300 forms, each with its own model; a change too large to look at form by form |
+| (c) The browser sets the page's fields by their names | Every form at once | A field outside the form's model (a choice that opens a group, a picker, a list) stays unset or breaks the form's state |
+
+**Choice:** (a). The development agent would extend the hooks form by form, the forms of the plain path first (a repository's
+settings, a token, a member), in a package of its own.
+
+```mermaid
+flowchart LR
+  M[form_fill] --> V{form on the view?}
+  V -- no --> D{a dialog with an opener?}
+  D -- yes --> O[open it, then fill]
+  D -- no --> R1[reason: open its view first]
+  V -- yes --> H{hook?}
+  H -- yes --> F[set the fields, mark them]
+  H -- no --> R2[reason: tell the user the values]
+```
+
+**Applied in the spec:** R-AGENT-011, R-AGENT-014.
+
+### Q-AGENT-48 · The conversation is kept under the user's ID, and a call the browser did not answer is answered before the next question
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+R-AGENT-008 asks for a key that names the user and the installation; it did not say what names them, nor what happens to a call of a
+UI tool the browser never answered.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `quader.agent.<principal id>` in the installation's local storage; an unanswered call gets a tool message "not carried out" before the next question (chosen) | The origin is the installation, so no other installation reads it; the ID never changes with a rename; the endpoint never meets a call without its answer | Two installations under one origin, behind one host and two paths, would share a user's conversation only if the IDs met |
+| (b) The username and the host in the key | Readable | A renamed user loses the conversation; the host is the origin already |
+| (c) Drop the unanswered call from the history | Shorter | The model forgets what it asked to do; the next turn reads as if it had never proposed it |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-AGENT-008.
+
+### Q-AGENT-49 · The panel is a column beside the view, a drawer on a narrow window
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+R-AGENT-013 asks for a side panel beside the view that leaves the view usable; it did not say where it stands at each width, nor how a
+long conversation fits R-UI-215's one scrollbar.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A column of 24 rem beside the content panel from 80 rem, a drawer over the view's end without a backdrop below, the whole width under 36 rem; the conversation scrolls in the panel, the field stays at its end (chosen) | The form being filled stays beside the answer on a wide window; the field is always in reach; the page's own scroll is not touched | A second scroll beside the page's, which R-UI-215 must name |
+| (b) A modal dialog | One scroll | The view the assistant fills is covered |
+| (c) The conversation grows the page | One scroll | The field moves to the page's end; the view scrolls with every answer |
+
+**Choice:** (a), named in R-UI-215 by [Q-UI-2216](api-and-ui.md#q-ui-2216--the-assistants-conversation-scrolls-in-its-panel).
+
+**Applied in the spec:** R-AGENT-013; [api-and-ui.md](api-and-ui.md) R-UI-215.
+
+### Q-AGENT-50 · The browser carries out at most eight rounds of actions per question
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+R-AGENT-003 bounds a turn on the server; a question whose turns end in actions starts a new turn after each round in the browser, and
+each counts against R-AGENT-009's budget. Nothing bounded the rounds.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 8 rounds, then the panel stops and says so; the next question goes on (chosen) | A model that navigates in circles costs at most 8 turns of the day's 200; a navigation and a fill need two | A long task needs a second question |
+| (b) No bound | Nothing stops a long task | A loop spends the day's budget |
+| (c) One round | Cheapest | Navigate, then fill, takes two questions |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-AGENT-011.
 
 ### Q-AGENT-53 · The usage per caller and day, prompt and completion apart, kept for a retention
 

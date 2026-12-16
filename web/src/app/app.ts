@@ -56,6 +56,8 @@ import { Loading } from './shared/ui/loading';
 import { LegalFooter } from './shared/legal-footer';
 import { SignedOut } from './shared/signed-out';
 import { SessionExpiryDialog } from './shared/session-expiry-dialog';
+import { AgentStatus } from './core/agent-status';
+import { AgentPanel } from './features/agent/agent-panel';
 
 /** Whether a key typed at `target` is text: a text field, a text area, a select or an editable element. */
 function isTextTarget(target: EventTarget | null): boolean {
@@ -102,6 +104,7 @@ function isBare(route: ActivatedRouteSnapshot | null): boolean {
     LegalFooter,
     SignedOut,
     SessionExpiryDialog,
+    AgentPanel,
   ],
   // Escape closes the drawer (the key bubbles up from the focus trapped in it); the pinned sidebar stays. `/`, Ctrl+K and ⌘K
   // focus the search (R-UI-095).
@@ -115,6 +118,8 @@ export class App {
   /** The warning before the session ends (R-UI-002): a non-modal dialog, its code loaded when it is first due (`@defer`). */
   protected readonly expiry = inject(SessionExpiry);
   protected readonly avatars = inject(AvatarStore);
+  /** Whether the assistant is on for the signed-in user, and whether its panel is open (R-AGENT-013). */
+  protected readonly agent = inject(AgentStatus);
   protected readonly navigation = inject(Navigation);
   protected readonly preferences = inject(PreferencesStore);
   private readonly times = inject(TimeFormatStore);

@@ -1,8 +1,8 @@
-# The assistant's server half
+# The assistant
 
 The setting of the model endpoint, the turn endpoint, the loop on openai-go and its one dispatch point, the daily limits and the client
-of the manual's search, who may use it, what each caller used, and the tool registry ([spec/agent.md](../spec/agent.md) R-AGENT-001 to R-AGENT-012, R-AGENT-020; the trust
-boundaries in [security/agent.md](../security/agent.md)). The panel in the browser is AG-9's.
+of the manual's search, who may use it, what each caller used, the tool registry, and the panel in the browser that carries the actions out
+([spec/agent.md](../spec/agent.md) R-AGENT-001 to R-AGENT-015, R-AGENT-020; the trust boundaries in [security/agent.md](../security/agent.md)).
 
 ## A turn
 
@@ -62,6 +62,14 @@ sequenceDiagram
 | [internal/app/wire_agent.go](../../internal/app/wire_agent.go) | The store, the usage, the visitors' bucket, the job `agent-usage-cleanup`, the registry over the embedded API document, the runner; `agentClients`: the `agent_model` and `docs_search` clients of the outbound factory, and with `agent.docs_search_ca_file` a `docs_search` client of its own on a trust store of that bundle alone (`TrustStore`, `WithRootCAs`) |
 | [web/src/app/features/settings/agent-settings.ts](../../web/src/app/features/settings/agent-settings.ts) | **Admin area › Settings › Assistant**, its draft in `agent-settings-model.ts` |
 | [web/src/app/features/settings/agent-usage-page.ts](../../web/src/app/features/settings/agent-usage-page.ts) | **Admin area › Settings › Assistant › What each user used** |
+| [web/src/app/core/agent-status.ts](../../web/src/app/core/agent-status.ts) | Whether the assistant is on for the signed-in user (the top bar's button, read once a minute while the window is seen) and whether the panel is open; part of the first page |
+| [web/src/app/api/agent-status-api.ts](../../web/src/app/api/agent-status-api.ts) | `AgentStatusApi`: whether the assistant is on, in the first page |
+| [web/src/app/api/agent-api.ts](../../web/src/app/api/agent-api.ts) | `AgentApi`: a turn's stream, loaded with the panel; `EventReader` reads the server-sent events of the text received so far, each once |
+| [web/src/app/features/agent/agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts) | The panel, loaded when it first opens (`@defer` in `app.html`): the conversation, the waits, the refusals, the field |
+| [web/src/app/features/agent/agent-chat.ts](../../web/src/app/features/agent/agent-chat.ts) | `AgentChat`: the history in local storage under `quader.agent.<principal id>`, a question's turns and its rounds of actions (at most `MAX_ACTION_ROUNDS`), `completed` for a call the browser never answered |
+| [web/src/app/features/agent/agent-view.ts](../../web/src/app/features/agent/agent-view.ts) | `AgentViewer`: the turn's `view` (route, query, dialog, forms, the open form's values without secrets) and an action carried out, with its result for the model |
+| [web/src/app/features/agent/agent-markdown.ts](../../web/src/app/features/agent/agent-markdown.ts) | The answer's Markdown as text and links only (R-AGENT-015) |
+| [web/src/app/shared/agent-fill.ts](../../web/src/app/shared/agent-fill.ts) | A form's fill hook (`AgentForms`, `AgentFillTarget`), its marks (`AgentMarks`, `<quader-agent-mark>`) and `withoutSecrets` |
 | [test/agentstub/stub.go](../../test/agentstub/stub.go) | An OpenAI-compatible server for tests: scripted replies, streamed in pieces, tool calls split across chunks, `reasoning_content`, usage or none, an error status |
 
 ## Who is admitted
@@ -119,6 +127,23 @@ Every `<form>` and every dialog title (`quaderDialogTitle`) names the operation 
 Then run `make generate` and commit `ui.json` and `agent-registry.generated.ts`. A new route needs no step of its own: its row in the
 route table of R-UI-003, which `app.route-table.spec.ts` already demands, is its entry.
 
+## Letting a form take a fill
+
+A form without a hook answers `form_fill` with the reason, and the model tells the user the values
+([Q-AGENT-47](../spec/agent.md#q-agent-47--a-form-takes-a-fill-through-a-hook-of-its-own-two-forms-have-one-first)). The form of a new
+repository ([repository-create.ts](../../web/src/app/features/repositories/repository-create.ts)) is the example.
+
+1. In the form's component, `marks = new AgentMarks()` and, in the constructor, `inject(AgentForms).register({ form, values, fill },
+   inject(DestroyRef))`: `form` is the operationId of its marker, `values()` the body it would submit, `fill(values)` sets the model's
+   fields member by member and returns `{ set, refused }`, each refusal with a reason the model can act on.
+2. For each field `fill` sets, `marks.mark(member, () => value)`: the mark goes once the value differs from what the fill set. A
+   secret member is refused, never set; `fill` never submits and never moves the focus.
+3. In the template, `<quader-agent-mark [on]="marks.has('member')" />` as the last child of the field's `.field` (or its fieldset);
+   `marks.clear()` after the form is saved.
+4. A dialog that a page opens: `registerOpener(form, open, destroyRef)` on that page, so a fill opens it first.
+5. A unit test like [repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts): the
+   marks after a fill, the one mark gone after a change, nothing submitted.
+
 ## Tests
 
 | Tier | Where | Run time | Data |
@@ -129,7 +154,8 @@ route table of R-UI-003, which `app.route-table.spec.ts` already demands, is its
 | Unit, access | `access_test.go` of `internal/agent` (the rule's table, refusal before counting, the bucket's give-back, the retention's bounds), `agent_usage_api_test.go` of `internal/api/v1` (the period, the pages in every sort) | well under a second | bytes |
 | Integration `agent` | `test/integration/run.sh ./test/integration/agent/` | about 8 s (one stack, one replica, and a pool of the test's own that stands in for a second replica) | kilobytes |
 | Web | `agent-settings.spec.ts`; `agent-registry.spec.ts` (the router walked once) | about a second each | none |
-| Render | `admin-assistant`, `admin-assistant-read`, `admin-assistant-usage` | seconds of a render leg | the seed's one setting, a dozen usage rows |
+| Web, panel | `agent-panel.spec.ts`, `repository-create.agent.spec.ts`, the fill test of `project-dialog.spec.ts` | about 0.5 s | bytes |
+| Render | `admin-assistant`, `admin-assistant-read`, `admin-assistant-usage`; `new-npm-assistant` (the panel's six states, each turn answered in the browser) | seconds of a render leg | the seed's one setting, a dozen usage rows |
 
 No model runs in a test: the stub answers what each test scripts, and the docs tool's integration test stands an MCP server of its own
 in for `docs-search`.

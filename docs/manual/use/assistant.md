@@ -1,0 +1,46 @@
+# Ask the assistant
+
+Ask about Quader and your projects, and let the assistant open a page or fill in a form that you check and save.
+
+![The assistant's panel beside the form of a new npm repository: a question, the form filled in, and the answer](../shots/assistant-panel.light.png)
+
+**Who:** every signed-in user, once an administrator has set the assistant up ([Assistant](../administer/assistant.md))
+**Where:** **Assistant** in the top bar opens the panel beside the page; the button is missing while the assistant is off
+
+## What it does
+
+| You ask | The assistant |
+|---|---|
+| How something works, such as pointing npm at a repository | Answers, with the commands and links to the pages |
+| What your projects and repositories hold | Reads them with your own rights: what you cannot read, it cannot read either |
+| To go somewhere | Opens the page and says which one it opened |
+| To create a repository or a project | Fills in the form of a new repository, or the dialog of a new project, and leaves it to you |
+
+It never saves. A field the assistant filled in carries the line **Filled by the assistant** and a mark at its side until you change
+the field or save the form. Check each one, then save with the form's own button. For any other form, the assistant tells you the
+values to enter.
+
+## The panel
+
+| Part | What it does |
+|---|---|
+| **Your question** | Enter sends, Shift+Enter starts a new line |
+| **Stop** | Ends the answer that is coming |
+| **New conversation** | Clears the conversation and starts again |
+| A link in an answer | A page of Quader opens in place; a link to another site shows its whole address and opens in a new tab |
+| The close button, or Esc | Closes the panel; the conversation stays |
+
+While the answer comes, the panel shows what it waits for: the answer, a look-up in Quader, or a page being opened and filled in.
+
+## What is kept, and where it goes
+
+- The conversation stays in this browser, for your user only, until you sign out or start a new one. Quader keeps none of it. On a
+  shared computer, sign out when you are done: a session that just expires leaves the conversation in the browser.
+- Your questions, the page you are on and what the assistant reads for you go to the language model service your administrator set
+  up. Values of secret fields, such as passwords and tokens, are not sent.
+
+## Limits
+
+Each user has a number of questions and tokens a day. At the limit the panel says when it returns: at midnight UTC. One question is
+answered at a time: a question from another tab is refused until the first has its answer. When the assistant is switched off, the panel
+says so, with a link to its settings for an administrator.

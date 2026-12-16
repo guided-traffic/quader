@@ -1,5 +1,6 @@
 import { ProjectsApi } from '../../api/projects-api';
 import { FakeProjectsApi } from '../../api/testing/fakes-projects';
+import { AgentForms } from '../../shared/agent-fill';
 import { answerOf, buttonByText, renderScreen, settle, text, typeInto } from '../../testing/screen';
 import { ProjectsHome } from './projects-home';
 
@@ -56,5 +57,25 @@ describe('The project dialog saves a sequence of calls (R-UI-041, R-UI-042, R-AP
     const api = get(ProjectsApi) as FakeProjectsApi;
     expect(api.calls).toEqual(['create team-a']);
     expect(api.projects.some((p) => p.key === 'team-a')).toBe(true);
+  });
+});
+
+describe('The assistant fills the project dialog (R-AGENT-011, R-AGENT-014)', () => {
+  it('R-AGENT-014 a fill opens the dialog, sets and marks its fields, creates nothing, and a change takes its mark', async () => {
+    const { fixture, get } = await renderScreen(ProjectsHome);
+    const forms = get(AgentForms);
+    expect(forms.open('createProject')).toBe(true);
+    await settle(fixture);
+    const outcome = forms.target('createProject')!.fill({ key: 'team-a', displayName: 'Team A', visibility: 'internal', color: 'red' });
+    await settle(fixture);
+    expect(outcome.set).toEqual(['key', 'displayName', 'visibility']);
+    expect(outcome.refused.map((r) => r.member)).toEqual(['color']);
+    const dialog = dialogOf();
+    expect(dialog.querySelectorAll('quader-agent-mark.on')).toHaveLength(3);
+    expect(dialog.contains(document.activeElement) && document.activeElement?.textContent?.includes('Create project')).toBe(false);
+    typeInto(dialog, 'Display name', 'Team B');
+    await settle(fixture);
+    expect(dialog.querySelectorAll('quader-agent-mark.on')).toHaveLength(2);
+    expect((get(ProjectsApi) as FakeProjectsApi).calls).toEqual([]);
   });
 });

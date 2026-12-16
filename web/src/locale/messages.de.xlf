@@ -106295,5 +106295,267 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="problem.virtual_patterns_not_applicable">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-access.ts:94</note>
+      </notes>
+      <segment>
+        <source>A virtual repository&apos;s content is decided on its members, so these patterns narrow nothing. Put them on a policy of the members.</source>
+        <target>Über den Inhalt eines virtuellen Repositorys entscheiden seine Mitglieder, daher schränken diese Muster nichts ein. Legen Sie sie in einer Richtlinie der Mitglieder fest.</target>
+      </segment>
+    </unit>
+    <unit id="policy.virtual-only">
+      <notes>
+        <note category="location">src/app/features/permissions/policy-editor.html:192,194</note>
+      </notes>
+      <segment>
+        <source> These selectors name only virtual repositories. A virtual repository serves what its members allow, so limit package names or paths in a policy of the members. </source>
+        <target> Diese Selektoren nennen nur virtuelle Repositories. Ein virtuelles Repository liefert, was seine Mitglieder erlauben; schränken Sie Paketnamen oder Pfade daher in einer Richtlinie der Mitglieder ein. </target>
+      </segment>
+    </unit>
+    <unit id="shell.assistant">
+      <notes>
+        <note category="location">src/app/app.html:71,73</note>
+      </notes>
+      <segment>
+        <source>Assistant</source>
+        <target>Assistent</target>
+      </segment>
+    </unit>
+    <unit id="shell.assistant.loading">
+      <notes>
+        <note category="location">src/app/app.html:340,342</note>
+      </notes>
+      <segment>
+        <source>Loading the assistant.</source>
+        <target>Der Assistent wird geladen.</target>
+      </segment>
+    </unit>
+    <unit id="agent.title">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:32,34</note>
+      </notes>
+      <segment>
+        <source>Assistant</source>
+        <target>Assistent</target>
+      </segment>
+    </unit>
+    <unit id="agent.new">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:36,38</note>
+      </notes>
+      <segment>
+        <source>New conversation</source>
+        <target>Neues Gespräch</target>
+      </segment>
+    </unit>
+    <unit id="agent.close">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:44,45</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:46,47</note>
+      </notes>
+      <segment>
+        <source>Close the assistant</source>
+        <target>Assistenten schließen</target>
+      </segment>
+    </unit>
+    <unit id="agent.intro">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:57,59</note>
+      </notes>
+      <segment>
+        <source> Ask about Quader: your projects and repositories, or how to set up a client. The assistant reads what you may read, and it can open views and fill in forms for you. It never saves: you check a form and save it yourself. </source>
+        <target> Fragen Sie zu Quader: zu Ihren Projekten und Repositorys oder dazu, wie Sie einen Client einrichten. Der Assistent liest, was Sie lesen dürfen, und kann für Sie Ansichten öffnen und Formulare ausfüllen. Er speichert nie: Sie prüfen ein Formular und speichern es selbst. </target>
+      </segment>
+    </unit>
+    <unit id="agent.intro.endpoint">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:61,63</note>
+      </notes>
+      <segment>
+        <source> Your questions and what the assistant reads for you go to the language model service your administrator has set up. </source>
+        <target> Ihre Fragen und was der Assistent für Sie liest, gehen an den Sprachmodell-Dienst, den Ihre Administration eingerichtet hat. </target>
+      </segment>
+    </unit>
+    <unit id="agent.wait.answer">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:86,88</note>
+      </notes>
+      <segment>
+        <source>Waiting for the answer.</source>
+        <target>Warten auf die Antwort.</target>
+      </segment>
+    </unit>
+    <unit id="agent.wait.reading">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:89,91</note>
+      </notes>
+      <segment>
+        <source>Looking it up in Quader.</source>
+        <target>Der Assistent schlägt in Quader nach.</target>
+      </segment>
+    </unit>
+    <unit id="agent.wait.acting">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:92,94</note>
+      </notes>
+      <segment>
+        <source>Opening the view and filling in the form.</source>
+        <target>Die Ansicht wird geöffnet und das Formular ausgefüllt.</target>
+      </segment>
+    </unit>
+    <unit id="agent.off">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:97,98</note>
+      </notes>
+      <segment>
+        <source>The assistant is off: no language model service is set up.</source>
+        <target>Der Assistent ist ausgeschaltet: Es ist kein Sprachmodell-Dienst eingerichtet.</target>
+      </segment>
+    </unit>
+    <unit id="agent.off.settings">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:100,102</note>
+      </notes>
+      <segment>
+        <source>Set it up in the admin area</source>
+        <target>Im Admin-Bereich einrichten</target>
+      </segment>
+    </unit>
+    <unit id="agent.field">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:112,114</note>
+      </notes>
+      <segment>
+        <source>Your question</source>
+        <target>Ihre Frage</target>
+      </segment>
+    </unit>
+    <unit id="agent.field.hint">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:126,127</note>
+      </notes>
+      <segment>
+        <source>Enter sends, Shift+Enter starts a new line.</source>
+        <target>Enter sendet, Umschalt+Enter beginnt eine neue Zeile.</target>
+      </segment>
+    </unit>
+    <unit id="agent.stop">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:129,131</note>
+      </notes>
+      <segment>
+        <source>Stop</source>
+        <target>Anhalten</target>
+      </segment>
+    </unit>
+    <unit id="agent.send">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:139,140</note>
+      </notes>
+      <segment>
+        <source> Send </source>
+        <target> Senden </target>
+      </segment>
+    </unit>
+    <unit id="agent.limit">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:165</note>
+      </notes>
+      <segment>
+        <source>You have used the assistant&apos;s budget for today. It returns at midnight UTC.</source>
+        <target>Sie haben das Kontingent des Assistenten für heute aufgebraucht. Es steht ab Mitternacht UTC wieder bereit.</target>
+      </segment>
+    </unit>
+    <unit id="agent.limit.in">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:166</note>
+      </notes>
+      <segment>
+        <source>You have used the assistant&apos;s budget for today. It returns at midnight UTC, in <ph id="0" equiv="wait" disp="durationText(wait)"/>.</source>
+        <target>Sie haben das Kontingent des Assistenten für heute aufgebraucht. Es steht ab Mitternacht UTC wieder bereit, in <ph id="0" equiv="wait" disp="durationText(wait)"/>.</target>
+      </segment>
+    </unit>
+    <unit id="agent.running">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:169</note>
+      </notes>
+      <segment>
+        <source>Your previous question is still being answered, in this tab or another one. Ask again once it has finished.</source>
+        <target>Ihre vorige Frage wird noch beantwortet, in diesem oder einem anderen Tab. Fragen Sie erneut, wenn sie beantwortet ist.</target>
+      </segment>
+    </unit>
+    <unit id="agent.cut">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:174</note>
+      </notes>
+      <segment>
+        <source>The answer broke off. Ask again.</source>
+        <target>Die Antwort ist abgebrochen. Fragen Sie erneut.</target>
+      </segment>
+    </unit>
+    <unit id="agent.action.opened">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:228</note>
+      </notes>
+      <segment>
+        <source>Opened <ph id="0" equiv="path" disp="e.detail"/>.</source>
+        <target><ph id="0" equiv="path" disp="e.detail"/> geöffnet.</target>
+      </segment>
+    </unit>
+    <unit id="agent.action.not-opened">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:229</note>
+      </notes>
+      <segment>
+        <source>Could not open <ph id="0" equiv="path" disp="e.detail"/>.</source>
+        <target><ph id="0" equiv="path" disp="e.detail"/> konnte nicht geöffnet werden.</target>
+      </segment>
+    </unit>
+    <unit id="agent.action.filled">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:232</note>
+      </notes>
+      <segment>
+        <source>Filled in the form. Check the fields with the mark and save it yourself.</source>
+        <target>Formular ausgefüllt. Prüfen Sie die markierten Felder und speichern Sie das Formular selbst.</target>
+      </segment>
+    </unit>
+    <unit id="agent.action.not-filled">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:233</note>
+      </notes>
+      <segment>
+        <source>Could not fill in the form.</source>
+        <target>Das Formular konnte nicht ausgefüllt werden.</target>
+      </segment>
+    </unit>
+    <unit id="agent.bounded">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:238</note>
+      </notes>
+      <segment>
+        <source>The assistant took too many steps for this question. Ask again, more narrowly.</source>
+        <target>Der Assistent hat für diese Frage zu viele Schritte gebraucht. Fragen Sie erneut, enger gefasst.</target>
+      </segment>
+    </unit>
+    <unit id="agent.mark.fields">
+      <notes>
+        <note category="location">src/app/shared/agent-fill.ts:153,154</note>
+      </notes>
+      <segment>
+        <source>Filled by the assistant: <ph id="0" equiv="INTERPOLATION" disp="{{ f }}"/></source>
+        <target>Vom Assistenten ausgefüllt: <ph id="0" equiv="INTERPOLATION" disp="{{ f }}"/></target>
+      </segment>
+    </unit>
+    <unit id="agent.mark">
+      <notes>
+        <note category="location">src/app/shared/agent-fill.ts:155,157</note>
+      </notes>
+      <segment>
+        <source>Filled by the assistant</source>
+        <target>Vom Assistenten ausgefüllt</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

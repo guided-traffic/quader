@@ -14277,10 +14277,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-47 questions on [spec/agent.md](spec/agent.md).
+51 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 47 questions</summary>
+<summary>Q-AGENT: 51 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14326,6 +14326,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-42](spec/agent.md#q-agent-42--the-public-endpoint-answers-json-not-an-event-stream) | The public endpoint answers JSON, not an event stream | Decided by the development agent on 2026-12-16 | (a) One JSON document per `POST` (`JSONResponse`, chosen) | — |
 | [Q-AGENT-43](spec/agent.md#q-agent-43--mcp-gets-an-ingress-of-its-own) | /mcp gets an Ingress of its own | Decided by the development agent on 2026-12-16 | (a), `pathType: Exact`. | — |
 | [Q-AGENT-45](spec/agent.md#q-agent-45--the-docs-search-pods-ca-is-trusted-for-its-address-alone) | The docs-search pod's CA is trusted for its address alone | Decided by the development agent on 2026-12-16 | (a) `agent.docs_search_ca_file`, a PEM bundle that verifies `agent.docs_search_url` instead of the system roots and `proxy.outbound.tls.ca_files` | — |
+| [Q-AGENT-47](spec/agent.md#q-agent-47--a-form-takes-a-fill-through-a-hook-of-its-own-two-forms-have-one-first) | A form takes a fill through a hook of its own; two forms have one first | Decided by the development agent on 2026-12-16 | (a) A hook per form sets its model's fields by the form's input; the form of a new repository and the dialog of a new project have one now, every other form of the registry answers the model why it takes no fill yet | — |
+| [Q-AGENT-48](spec/agent.md#q-agent-48--the-conversation-is-kept-under-the-users-id-and-a-call-the-browser-did-not-answer-is-answered-before-the-next-question) | The conversation is kept under the user's ID, and a call the browser did not answer is answered before the next question | Decided by the development agent on 2026-12-16 | (a) `quader.agent.<principal id>` in the installation's local storage; an unanswered call gets a tool message "not carried out" before the next question | — |
+| [Q-AGENT-49](spec/agent.md#q-agent-49--the-panel-is-a-column-beside-the-view-a-drawer-on-a-narrow-window) | The panel is a column beside the view, a drawer on a narrow window | Decided by the development agent on 2026-12-16 | (a), named in R-UI-215 by [Q-UI-2216](spec/api-and-ui.md#q-ui-2216--the-assistants-conversation-scrolls-in-its-panel). | — |
+| [Q-AGENT-50](spec/agent.md#q-agent-50--the-browser-carries-out-at-most-eight-rounds-of-actions-per-question) | The browser carries out at most eight rounds of actions per question | Decided by the development agent on 2026-12-16 | (a) 8 rounds, then the panel stops and says so; the next question goes on | — |
 | [Q-AGENT-53](spec/agent.md#q-agent-53--the-usage-per-caller-and-day-prompt-and-completion-apart-kept-for-a-retention) | The usage per caller and day, prompt and completion apart, kept for a retention | Decided by the development agent on 2026-12-16 | (a) One row per caller and UTC day with turns, prompt and completion tokens apart, tool calls and the last use; kept for `limits.usageRetentionDays` (90 `# default (proposed)`, 1 to 730), deleted by the daily task `agent-usage-cleanup`; the visitors in one row on the built-in principal `anonymous`; a backup keeps the table | — |
 | [Q-AGENT-54](spec/agent.md#q-agent-54--who-may-use-the-assistant-a-switch-and-two-lists-of-users-and-groups) | Who may use the assistant: a switch and two lists of users and groups | Decided by the development agent on 2026-12-16 | (a) `access.signedIn` (on `# default`), `allow` and `deny` of users and groups, written as references, stored by principal ID in `agent_access` with a foreign key; on: everyone but the deny list; off: only the allow list; on both: out; a member of a listed group counts as listed; checked at each admission from PostgreSQL, `403 agent_not_allowed` | — |
 | [Q-AGENT-55](spec/agent.md#q-agent-55--visitors-who-are-not-signed-in-a-switch-off-by-default-and-limits-of-their-own) | Visitors who are not signed in: a switch off by default, and limits of their own | Decided by the development agent on 2026-12-16 | (a) `access.anonymous` (off `# default`); switching it on is refused `409 agent_anonymous_unavailable` while the default endpoint admits no anonymous request, and a turn needs the request's endpoint to admit one; a token bucket per client address (`turnsPerHour`, 20 `# default (proposed)`) on the cluster limiter `agent.anonymous_turns`, one shared `tokensPerDay` (200,000 `# default (proposed)`), at most `turnsAtOnce` (4 `# default (proposed)`) at once in `agent_turn`'s slots | — |
@@ -19407,10 +19411,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1094 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1095 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1094 questions</summary>
+<summary>Q-UI: 1095 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20506,6 +20510,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2196](spec/api-and-ui.md#q-ui-2196--a-version-its-upstream-no-longer-offers-carries-the-plain-mark-no-longer-upstream-with-the-date-in-its-sentence) | A version its upstream no longer offers carries the plain mark "No longer upstream" with the date in its sentence | Decided by the development agent on 2026-12-16 (item 9 of the plan) | (a) A plain badge "No longer upstream" (German "Nicht mehr im Upstream", the word the German UI uses) with `cloud_off`, in the one mark of the lists; its title the date Quader learned it and that the stored copy stays served; on the version page the same badge with that sentence as the note under the facts (Q-UI-1363), and the badge on a remote's entry on Details | — |
 | [Q-UI-2199](spec/api-and-ui.md#q-ui-2199--a-virtual-guide-says-how-the-clients-own-defaults-come-through-it) | A virtual guide says how the client's own defaults come through it | Decided by the owner on 2026-12-16 ("(b) Hinweis im Guide der virtuellen Klasse") | (b) A hint in the virtual class's guide | — |
 | [Q-UI-2206](spec/api-and-ui.md#q-ui-2206--a-screen-reads-again-every-3-s-while-a-remote-renews-the-upstreams-page-it-shows) | A screen reads again every 3 s while a remote renews the upstream's page it shows | Decided by the development agent on 2026-12-16 (package LO-63), building the owner's "(b) Ansicht lädt nach" of 2026-12-15 ([formats/pypi.md](spec/formats/pypi.md) Q-PYPI-70) | (a) The answer says `refreshing: true` while a renewal runs; the page reads every 3 s while the last or the one before said so, then by its usual rate | — |
+| [Q-UI-2216](spec/api-and-ui.md#q-ui-2216--the-assistants-conversation-scrolls-in-its-panel) | The assistant's conversation scrolls in its panel | Decided by the development agent on 2026-12-16 (package AG-9) | (a) The conversation scrolls in the panel, which is as tall as the window below the top bar; the field stands at its end | — |
 | [Q-UI-2223](spec/api-and-ui.md#q-ui-2223--the-assistants-access-the-two-boxes-in-the-plain-form-the-lists-where-they-are-needed) | The assistant's access: the two boxes in the plain form, the lists where they are needed | Decided by the development agent on 2026-12-16 | (a) **Who may use it** in the plain form: the box **Every signed-in user**; under it the allow list while the box is off, because then nobody else gets in; the deny list folded while it is empty and open with its count once it holds someone; the box **Visitors who are not signed in**, held with its reason from the Helm configuration while the default endpoint admits no visitor. The visitors' limits and the retention behind **Advanced** | — |
 | [Q-UI-2224](spec/api-and-ui.md#q-ui-2224--the-assistants-usage-is-a-page-under-its-setting) | The assistant's usage is a page under its setting | Decided by the development agent on 2026-12-16 | (a) **Settings › Assistant › Assistant usage**, linked from the setting for a holder of `usage:read`: the periods as the download usage's segmented buttons (**Today**, **7 days**, **30 days**, **90 days**, **From – to** with two days), the period's sums, a table of every user with **Questions**, **Tokens in**, **Tokens out**, **Tool calls**, **Last used**, sortable by each, the visitors as one row; the page grows and loads more on request; every load shows the spinner | — |
 
