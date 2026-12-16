@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // TestR_HA_020_TheParallelTransfersStepKeepsAnAdministratorsValue: the step that renames the figure parallelDownloads to
@@ -46,7 +46,7 @@ func TestR_HA_020_TheParallelTransfersStepKeepsAnAdministratorsValue(t *testing.
 		}
 		old[e.Name()] = &fstest.MapFile{Data: data}
 	}
-	if _, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(old)); err != nil {
+	if _, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(old)); err != nil {
 		t.Fatal(err)
 	}
 	// The release before: an administrator set Standard to 30 parallel downloads; a rule and a project's maximum override the figure,
@@ -62,7 +62,7 @@ func TestR_HA_020_TheParallelTransfersStepKeepsAnAdministratorsValue(t *testing.
 	mustExec(t, admin, `INSERT INTO quader.usage_limit_event (granularity, bucket_start, subject_kind, subject_ref, place, figure, mode, count)
 	                    VALUES ('1h', now(), 'user', 'u-1', 'instance', 'parallelDownloads', 'enforce', 3)`)
 
-	if _, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(nil)); err != nil {
+	if _, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(nil)); err != nil {
 		t.Fatalf("the steps from %s: %v", step, err)
 	}
 	got := scalar[string](t, admin, `SELECT string_agg(key || '=' || COALESCE(parallel_transfers::text, 'null'), ',' ORDER BY key)

@@ -25,6 +25,12 @@ import (
 // template if the server has none for the embedded migrations of the day, under an advisory lock, so that several test binaries
 // and several stacks that start at once make it once; every later stack of the process clones it.
 
+// MigrationBound bounds a run of every migration step into a new database: the template's build, and a test of the migration that
+// migrates a database of its own (the area postgres). The run took 2 s on an idle host, 8.5 s in a run of the area and more than a
+// minute at a host load of 30 (2026-11-23, 2026-12-16): a bound of 60 s failed such a test under the gate's load with a deadline the
+// migration met for no fault of its own.
+const MigrationBound = 3 * time.Minute
+
 // templateFormat is part of the template's hash. Raise it when what the harness puts into a template changes other than through
 // the migration files (the options of the migration, the settings of the database), so that no stack clones a template of the
 // old kind.
@@ -96,7 +102,7 @@ func stackTemplate(tb testing.TB, cfg config.Database, renew bool) string {
 	if name := templates.names[server]; name != "" && !renew {
 		return name
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), MigrationBound)
 	defer cancel()
 	name, _, err := ensureTemplate(ctx, PgDSN(tb, "postgres"), cfg, postgres.EmbeddedFS(), templateDay(time.Now()), tb.Logf)
 	if err != nil {

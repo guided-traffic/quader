@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 func TestMigrateEmptyDatabase(t *testing.T) {
@@ -26,7 +27,7 @@ func TestMigrateEmptyDatabase(t *testing.T) {
 			t.Fatalf("the integration tier runs PostgreSQL 18, server_version_num = %d", v)
 		}
 
-		res, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(nil))
+		res, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(nil))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -108,7 +109,7 @@ func TestMigrateEmptyDatabase(t *testing.T) {
 		if len(rep.Pending) != len(embedded) || len(rep.Applied) != 0 || rep.Servable {
 			t.Fatalf("status of an empty database = %+v", rep)
 		}
-		if _, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(nil)); err != nil {
+		if _, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(nil)); err != nil {
 			t.Fatal(err)
 		}
 		rep, err = postgres.Status(ctxT(t, 30*time.Second), cfg, opts(nil))
@@ -191,7 +192,7 @@ func TestMigrateConcurrentRunners(t *testing.T) {
 	t.Run("R-HA-019 the lock wait is bounded by migrate.advisory_lock_wait and names the holder", func(t *testing.T) {
 		name, admin := st.newDatabase(t)
 		cfg := st.config(t, name)
-		if _, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(nil)); err != nil {
+		if _, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(nil)); err != nil {
 			t.Fatal(err)
 		}
 		// A backup's database phase holds the lock shared (R-ARCH-017).
@@ -252,7 +253,7 @@ func TestMigrateFailure(t *testing.T) {
 	t.Run("R-ARCH-026 a session killed inside a transactional step leaves neither its objects nor its row", func(t *testing.T) {
 		name, admin := st.newDatabase(t)
 		cfg := st.config(t, name)
-		if _, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(nil)); err != nil {
+		if _, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(nil)); err != nil {
 			t.Fatal(err)
 		}
 		slow := stepsWith(t, map[string]string{
@@ -380,7 +381,7 @@ func TestMigrateDDLLockRetry(t *testing.T) {
 		o.Migrate.DDLLockTimeout = time.Second
 		o.Migrate.DDLLockRetries = 10
 		start := time.Now()
-		res, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, o)
+		res, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, o)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -542,7 +543,7 @@ func TestPreflight(t *testing.T) {
 			t.Fatal("preflight must fail before the schema is touched")
 		}
 		cfg.Preflight.ConnectionBudget = "warn"
-		if _, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(nil)); err != nil {
+		if _, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(nil)); err != nil {
 			t.Fatalf("warn must continue: %v", err)
 		}
 	})

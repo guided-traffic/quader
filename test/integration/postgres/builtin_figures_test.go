@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // TestR_HA_020_TheBuiltInFiguresStepKeepsAnAdministratorsValue: the step that sets the built-in profiles' byte, upstream and
@@ -46,7 +46,7 @@ func TestR_HA_020_TheBuiltInFiguresStepKeepsAnAdministratorsValue(t *testing.T) 
 		}
 		old[e.Name()] = &fstest.MapFile{Data: data}
 	}
-	if _, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(old)); err != nil {
+	if _, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(old)); err != nil {
 		t.Fatal(err)
 	}
 	// The release before: an administrator set Anonymous to 100 upstream requests an hour and made its uncached bytes per hour
@@ -55,7 +55,7 @@ func TestR_HA_020_TheBuiltInFiguresStepKeepsAnAdministratorsValue(t *testing.T) 
 	mustExec(t, admin, `UPDATE quader.limit_profile SET refused_per_hour = 3000 WHERE key = 'technical'`)
 	before := scalar[string](t, admin, `SELECT string_agg(key || '=' || version, ',' ORDER BY key) FROM quader.limit_profile WHERE builtin AND NOT key LIKE 'bastion-%'`)
 
-	if _, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(nil)); err != nil {
+	if _, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(nil)); err != nil {
 		t.Fatalf("the steps from %s: %v", step, err)
 	}
 	const row = `key || ':' || concat_ws(',', COALESCE(cached_bytes_per_second::text, 'null'), COALESCE(cached_bytes_per_hour::text, 'null'),

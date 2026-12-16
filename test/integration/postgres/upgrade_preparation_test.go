@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // The upgrade preparation of R-HA-021 at the runner, against PostgreSQL: step 4 (the report shows the state of a
@@ -195,7 +196,7 @@ func TestR_HA_021_UpgradePreparation(t *testing.T) {
 			time.Sleep(1500 * time.Millisecond)
 			_, _ = holder.Exec(context.Background(), "SELECT pg_advisory_unlock_shared(3, 0)")
 		}()
-		res, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, o)
+		res, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, o)
 		if err != nil || !res.WaitedForLock || res.LockWaitMs < 1000 || len(res.Applied) != 1 {
 			t.Fatalf("a migration during the backup's database phase: res = %+v, err = %v", res, err)
 		}

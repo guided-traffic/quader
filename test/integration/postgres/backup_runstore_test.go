@@ -243,7 +243,7 @@ func TestBackupRoleGrants(t *testing.T) {
 
 	t.Run("R-BAK-015 quader migrate grants the backup role what the backup pod needs, and nothing else", func(t *testing.T) {
 		cfg.BackupRole = role
-		if _, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(nil)); err != nil {
+		if _, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(nil)); err != nil {
 			t.Fatalf("migrate: %v", err)
 		}
 		can := func(table, priv string) bool {
@@ -282,7 +282,7 @@ func TestBackupRoleGrants(t *testing.T) {
 	})
 	t.Run("R-BAK-015 a configured backup role that does not exist stops the run and names it", func(t *testing.T) {
 		cfg.BackupRole = "quader_no_such_role"
-		_, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(nil))
+		_, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(nil))
 		if err == nil || !strings.Contains(err.Error(), "quader_no_such_role") {
 			t.Fatalf("err = %v", err)
 		}

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // TestOCIMigrations checks 00054_upload_sessions, 00055_oci, 00056_key_grammar, 00057_upload_session_tails and 00058_upload_session_indexes against the migrated schema (R-STOR-011, R-OCI-002,
@@ -205,17 +205,17 @@ func TestKeyGrammarStopsAtAKeyItRefuses(t *testing.T) {
 		}
 		old[e.Name()] = &fstest.MapFile{Data: data}
 	}
-	if _, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(old)); err != nil {
+	if _, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(old)); err != nil {
 		t.Fatal(err)
 	}
 	mustExec(t, admin, "INSERT INTO quader.project (id, key, display_name) VALUES (gen_random_uuid(), 'it', 'it')")
 	mustExec(t, admin, "INSERT INTO quader.repositories (key, format, class, project_id) VALUES ('docker-', 'generic', 'local', (SELECT id FROM quader.project WHERE key = 'it'))")
-	_, err = postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(nil))
+	_, err = postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(nil))
 	if err == nil || !strings.Contains(err.Error(), "repositories_key_check") {
 		t.Fatalf("err = %v", err)
 	}
 	mustExec(t, admin, "DELETE FROM quader.repositories")
-	if res, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(nil)); err != nil || len(res.Applied) != later {
+	if res, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(nil)); err != nil || len(res.Applied) != later {
 		t.Fatalf("after the key is gone: %+v, %v", res, err)
 	}
 }

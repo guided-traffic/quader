@@ -321,7 +321,7 @@ func TestM1AuditFunctionsFollowTheSchema(t *testing.T) {
 	name, admin := st.newDatabase(t)
 	cfg := st.config(t, name)
 	cfg.Schema = "access_core"
-	if _, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(nil)); err != nil {
+	if _, err := postgres.Migrate(ctxT(t, testenv.MigrationBound), cfg, opts(nil)); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	t.Run("R-OPS-015 the partitions and the functions live in the configured schema", func(t *testing.T) {
