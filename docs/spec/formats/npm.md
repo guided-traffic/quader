@@ -2216,7 +2216,9 @@ are [Q-NPM-99](#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-na
 - Qualifiers `scope:<scope>` and `keywords:<k1,k2>` MUST be honoured; other qualifiers are free
   text. The free words are prefixes, every one required; a text of qualifiers only lists every package they admit (Q-NPM-99). The
   question is read by the parser that built the vector, so a word it cuts (`00e3f8` is the number `00e3` and the word `f8`) is found by
-  itself and by its prefixes ([Q-NPM-115](#q-npm-115--a-searchs-question-is-read-by-the-parser-of-its-vector)).
+  itself and by its prefixes ([Q-NPM-115](#q-npm-115--a-searchs-question-is-read-by-the-parser-of-its-vector)); the parts of a cut word
+  are a phrase and only the last is a prefix, so `1e5x` finds `1e5xylo` and not `1e55 xylophone`
+  ([Q-NPM-124](#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix)).
 - Index: PostgreSQL full-text over name, description and keywords of each package's `latest`
   version (`search_vector` of R-NPM-006 and R-NPM-024), updated inside the publish, unpublish and
   dist-tag transactions, so a package is searchable as soon as its publish returns. Remote
@@ -2241,8 +2243,8 @@ Acceptance criteria:
   `latest`, the search answers it with the version below, and the data port reads a local package's live versions with their own text
   (integration `npm`, `TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead`, about 0.1 s each of its run, the
   corpus's documents and one publish).
-- `e2e-npm12-00e3f8-plain` is found through `npm-all` by `npm12-00e3f8`, `00e3f8`, `00e3f` and `00e` (the same test's subtest, 0.4 s,
-  one publish of a tarball of bytes).
+- `e2e-npm12-00e3f8-plain` is found through `npm-all` by `npm12-00e3f8`, `00e3f8`, `00e3f`, `00e3` and `00e`, and `1e5x` finds
+  `e2e-npm12-1e5xylo` and not `e2e-npm12-1e55-xylophone` (the same test's subtest, 0.35 s, three publishes of tarballs of bytes).
 - Unit (`TestR_NPM_037_AVersionShownForAHiddenLatestIsFoundByItsOwnText`, microseconds): the shown version's own text decides the free
   words and `keywords:`.
 - `links.npm` of a search on the endpoint `customers` names `http://quader.test/ui/projects/it/packages/npm/@acme/sdk`, and a browser
@@ -6026,7 +6028,39 @@ without `simple` ([decisions.md](../../decisions.md) ADR-619). The vectors are b
 **Applied in the spec:** R-NPM-037; NuGet's search ([Q-NUGET-198](nuget.md#q-nuget-198--the-searchs-questions-are-read-by-the-parser-of-their-vectors));
 [ha-and-helm.md](../ha-and-helm.md) Q-HA-511; [bastion.md](../bastion.md) Q-BAS-418. Code: `NPMSearchLocal` and `NPMSearchRemote` of
 [npm_search.sql](../../../internal/meta/postgres/queries/npm_search.sql), `tsqueryScan` of
-[casefold.go](../../../internal/archtest/casefold.go).
+[casefold.go](../../../internal/archtest/casefold.go). *Amended on 2026-12-16 by the development agent*
+([Q-NPM-124](#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix)): the prefix mark lands on the last part of a cut
+word alone, so `1e5x` no longer finds `1e55 xylophone`; `f8` still finds `00e3f8`.
+
+### Q-NPM-124 · Only the last part of a word the parser cuts is a prefix
+
+Status: **Decided by the development agent on 2026-12-16** (package LO-9) — selected from the options below, by a measurement; it
+stands until the owner objects. **Built.**
+
+Context: Q-NPM-115 reads the question with `to_tsquery('simple', …)`, which puts the prefix mark of `'1e5x':*` on every part of the cut
+word, `'1e5':* <-> 'x':*`: the parts were already a phrase, but `1e5` as a prefix finds `1e55`, so `1e5x` found `1e55 xylophone`. Only
+the last part of a word the question asks for can be cut short; the parts before it are whole. Go cannot mark them: where the parser
+cuts is PostgreSQL's (Q-NPM-115 (c)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A database function, `prefix_tsquery` (migration 00287), reads each word of the text Go builds with the vector's parser as a whole word and puts the prefix mark on its last part; every search statement calls it, and `to_tsquery` is called nowhere else (chosen)** | One place for the rule, the parser still PostgreSQL's; Go's text and its builders are unchanged; the case-fold rule of `TestRealTree` names a `to_tsquery` outside the function, so a new statement cannot read a question the old way | A migration; a call costs about 18 µs against about 1 µs of `to_tsquery`, so a statement reads it once (a scalar subquery, a materialized CTE, or a plan made for its text) where a plan would call it per row |
+| (b) The same expression written into each of the eleven statements | No migration | Eleven copies of a regular expression over the question; a new statement may miss it |
+| (c) Go cuts each word as the parser does and writes the marks itself | No SQL | Go copies part of PostgreSQL's parser, which a release may change unseen (rejected by Q-NPM-115) |
+
+Measured once on PostgreSQL 18.7, UTF-8 under `C`, not a test: of the 324,726 pairs of Q-NPM-115 (every word of one to six characters
+over `0`, `1`, `9`, `e`, `x`, `é` against each of its prefixes) `prefix_tsquery` misses none, without a weight and with NuGet's `A`.
+
+**Choice:** (a). **Rationale:** the rule lives where the parser lives, so it holds on any release of PostgreSQL and for every format's
+search at once. What stays found beyond the word: a text whose own words are the parts, since its vector is the same (`1e5x` finds
+`1e5 xylophone`); only a vector Go writes itself could tell them apart (Q-NPM-115 (b)). **Applied in the spec:** R-NPM-037, Q-NPM-115;
+NuGet's search ([Q-NUGET-198](nuget.md#q-nuget-198--the-searchs-questions-are-read-by-the-parser-of-their-vectors)); Ansible's
+searches and the global search's statement B ([api-and-ui.md](../api-and-ui.md) R-API-064) read their questions the same way;
+[decisions.md](../../decisions.md) ADR-619. Code: [00287_prefix_tsquery.sql](../../../internal/meta/postgres/migrations/00287_prefix_tsquery.sql),
+the statements of `npm_search.sql`, `nuget_search.sql`, `ansible_local.sql`, `ansible_roles.sql`, `ansible_docs.sql` and `search.sql`,
+`tsqueryScan` of [casefold.go](../../../internal/archtest/casefold.go). Tests: the subtest `a word the database's parser splits …` of
+`TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead` (integration `npm`), `TestR_HA_013_ANewDatabaseFoldFailsWithTheRule`
+(unit).
 
 ### Q-NPM-121 · Every write checks every key, a key the stored document lists included
 

@@ -6910,7 +6910,10 @@ ID's words (`"contoso 00e3f8"`, no substring of `contoso.00e3f8`) and a field te
 `'00e3':*A <-> 'f8':*A`, in its place in the phrase, so the weight and the order hold. The substring of the ID and the similar words
 (Q-NUGET-180) are unchanged. **Applied in the spec:** R-NUGET-010. Code: `NuGetSearchCount`, `NuGetSearchPage` and `NuGetSearchScan` of
 [nuget_search.sql](../../../internal/meta/postgres/queries/nuget_search.sql). Tests: `TestR_NUGET_010_IDTokensAndSubstringsMatch`
-(integration `nuget`).
+(integration `nuget`). *Amended on 2026-12-16 by the development agent*
+([Q-NPM-124](npm.md#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix)): the statements read `tsq` and `tsq_id` once
+per term with `prefix_tsquery`, which marks only the last part of a cut word as a prefix: `'00e3f8':*A` becomes
+`'00e3':A <-> 'f8':*A`, so `title:1e5x` no longer finds a title `1e55 xylophone`.
 
 ### Q-NUGET-199 · The registration and the search link a licence file Quader does not serve at the version's page
 

@@ -1354,10 +1354,10 @@ WITH m AS MATERIALIZED (
   -- The matching rows through the index alone, before any join: a join that led from the repositories would read every version.
   -- The name in the collation of packages.name, so that the join below reads packages_repo_id_name_key by both columns.
   SELECT v.repo_id, (v.name COLLATE "default") AS name, v.version,
-         least(999, floor(1000 * ts_rank(v.search, to_tsquery('simple', $2::text))))::integer AS rank
+         least(999, floor(1000 * ts_rank(v.search, (SELECT prefix_tsquery($2::text)))))::integer AS rank
     FROM ansible_collection_versions v
    WHERE $2::text <> ''
-     AND v.search @@ to_tsquery('simple', $2::text)
+     AND v.search @@ (SELECT prefix_tsquery($2::text))
 )
 SELECT pv.id AS version_id, m.rank
   FROM m
@@ -1395,9 +1395,9 @@ type AnsibleViewFindRow struct {
 // The generic versions of the repositories (by key) that match, each with its rank (0 to 999): with a query, every word of it begins a
 // word of the collection's namespace and name (weight A), of its tags (B) or of its description (C), the full-text configuration of
 // the documentation search ('simple', R-ANS-036), ranked by ts_rank (R-ANS-057, Q-ANS-120); with a keyword, its tags hold it (rank
-// 0). query is a to_tsquery text of the folded words of the text (textfold.PrefixQuery: 'w1':* & 'w2':*), so no operator of the tsquery
-// syntax reaches it from a request. The vector is the row's search column, built of folded words when the row was written (Q-HA-511),
-// and the matching rows are read through its index ansible_collection_versions_search first (MATERIALIZED), then joined to the
+// 0). query is a text of the folded words of the text (textfold.PrefixQuery: 'w1':* & 'w2':*), so no operator of the tsquery
+// syntax reaches it from a request, read once by prefix_tsquery (00287, Q-NPM-124). The vector is the row's search column, built of
+// folded words when the row was written (Q-HA-511), and the matching rows are read through its index ansible_collection_versions_search first (MATERIALIZED), then joined to the
 // repositories asked: the vector built per row took 447 ms with 50,000 collections (the measurement in docs/developer/packages.md). The
 // two branches are apart (UNION ALL), so the query's branch keeps the index in a generic plan; an empty query or keyword switches its
 // branch off.

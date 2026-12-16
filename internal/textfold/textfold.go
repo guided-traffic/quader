@@ -65,7 +65,7 @@ func foldRune(r rune) rune {
 // built of words joined by one space and its question of the same words, so no character between two words joins them. Inside a
 // word the database's parser may still cut: a word that starts with ASCII digits, e and digits starts with a number in scientific
 // notation, so 00e3f8 is read as 00e3 and f8, and 1e5x as 1e5 and x. Every question is therefore read by the parser of its vector,
-// to_tsquery('simple', …), never cast to tsquery (ADR-619).
+// the database's prefix_tsquery, never cast to tsquery (ADR-619).
 func Words(s string) []string {
 	return strings.FieldsFunc(Fold(s), func(r rune) bool { return !wordRune(r) })
 }
@@ -80,10 +80,11 @@ func wordRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r)
 }
 
-// PrefixQuery is the to_tsquery text of the words of s, each a prefix and every one required: 'w1':* & 'w2':*. A word holds only
+// PrefixQuery is the tsquery text of the words of s, each a prefix and every one required: 'w1':* & 'w2':*. A word holds only
 // letters, marks and digits, so no operator of the tsquery syntax reaches the database from a request. "" for a text without a word.
-// The text is for to_tsquery('simple', …), which cuts a word as the vector's parser did: '00e3f8':* becomes '00e3':* <-> 'f8':*, and
-// the prefix '00e3f':* becomes '00e3':* <-> 'f':*, which still finds it (ADR-619). Cast to tsquery it would look for 00e3f8 whole.
+// The text is for the database's prefix_tsquery (migration 00287), which cuts each word as the vector's parser did and puts the prefix
+// mark on its last part alone: '1e5x':* becomes '1e5' <-> 'x':*, which finds 1e5xylo and not 1e55 xylophone, and the prefix '00e3f':*
+// becomes '00e3' <-> 'f':*, which finds 00e3f8 (ADR-619, Q-NPM-124). Cast to tsquery it would look for 00e3f8 whole.
 func PrefixQuery(s string) string {
 	words := Words(s)
 	parts := make([]string, 0, len(words))

@@ -366,7 +366,7 @@ type SearchSource struct {
 }
 
 // SearchQuery is one search of one repository's packages (R-NPM-037, Q-NPM-99), its text already folded by the format: TSQuery is the
-// to_tsquery text of the free words, each a prefix ("" for none: every package matches), Exact the free text as sent (a name equal to it
+// tsquery text of the free words, each a prefix ("" for none: every package matches), Exact the free text as sent (a name equal to it
 // scores 1), Scopes and Keywords the folded values of the qualifiers (empty for none). Remote searches the stored documents of a remote
 // repository; WithGone keeps the documents of packages the upstream deleted (npm.serveRemovedVersions). Offset and Limit cut the page of
 // the matches in their order: the score, then the name in byte order.

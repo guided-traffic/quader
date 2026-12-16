@@ -14573,7 +14573,7 @@ lists' filters, R-VULN-020). Tests: `TestR_HA_013_FoldFoldsCaseOnceTheSameForEve
 `TestR_HA_013_PatternMatchesEveryCaseOfTheQuestion` ([textfold_test.go](../../internal/textfold/textfold_test.go), unit, 0.03 s);
 `TestR_HA_013_ANewDatabaseFoldFailsWithTheRule` and the subtest `R-HA-013 case is folded by Quader, not by the database` of `TestRealTree`
 ([casefold.go](../../internal/archtest/casefold.go): no fold function, `ILIKE`, `~*`, letter class or vector of unfolded text in a
-query or a migration after 00169, and no question cast to `tsquery` or read by `to_tsquery` without `simple`); `TestR_HA_013_ASearchFindsALetterOutsideASCIIInEitherCase` and
+query or a migration after 00169, and no question cast to `tsquery` or read by `to_tsquery` outside `prefix_tsquery`); `TestR_HA_013_ASearchFindsALetterOutsideASCIIInEitherCase` and
 `TestR_HA_013_NoIndexOrStoredColumnFoldsCase` ([casefold_test.go](../../test/integration/search/casefold_test.go), integration,
 `search`, about 4 s); `TestR_VULN_020_TheFiltersFoldCaseInGo` ([api_test.go](../../internal/vuln/store/api_test.go), unit),
 `TestR_VULN_020_ThePackageFilterFollowsTheNameRuleOfTheFormat` and `TestR_VULN_028_ThePackagePrefixReadsItsIndex`

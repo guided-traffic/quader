@@ -263,7 +263,7 @@ func (q *Queries) AnsibleDocsAllFiles(ctx context.Context, arg AnsibleDocsAllFil
 const ansibleDocsCandidates = `-- name: AnsibleDocsCandidates :many
 SELECT DISTINCT e.repo_id, (e.name COLLATE "C")::text AS name, (e.version COLLATE "C")::text AS version
   FROM ansible_doc_entries e
- WHERE e.search @@ to_tsquery('simple', $1::text)
+ WHERE e.search @@ prefix_tsquery($1::text)
    AND e.repo_id = ANY($2::bigint[])
  LIMIT $3::int
 `
@@ -282,8 +282,10 @@ type AnsibleDocsCandidatesRow struct {
 
 // The first step of the documentation searched across collections (R-ANS-058, Q-ANS-127): the versions of the repositories asked that
 // hold an entry every word of the query begins a word of (its name, short description, options, return values: the search vector of
-// R-ANS-036), through the index ansible_doc_entries_search. query is a to_tsquery text of the folded words of the text
-// (textfold.PrefixQuery: 'w1':* & 'w2':*); the search text was folded when the entry was stored (Q-HA-511).
+// R-ANS-036), through the index ansible_doc_entries_search. query is a text of the folded words of the text (textfold.PrefixQuery:
+// 'w1':* & 'w2':*), read by prefix_tsquery (00287, Q-NPM-124), not in a subquery: the call's cost on every row of another index is
+// what keeps the generic plan on ansible_doc_entries_search (a subquery read once lets it walk the primary key by repo_id and filter).
+// The search text was folded when the entry was stored (Q-HA-511).
 // The caller keeps the newest version of each collection the reader may read the wiki of, then reads their entries
 // (AnsibleDocsSearch); a version without a matching entry is never read.
 func (q *Queries) AnsibleDocsCandidates(ctx context.Context, arg AnsibleDocsCandidatesParams) ([]AnsibleDocsCandidatesRow, error) {
@@ -738,7 +740,7 @@ WITH k AS (
                ELSE 3 END)::integer AS tier
     FROM k
     JOIN ansible_doc_entries e ON e.repo_id = k.repo_id AND e.name = k.name AND e.version = k.version
-   WHERE e.search @@ to_tsquery('simple', $12::text)
+   WHERE e.search @@ (SELECT prefix_tsquery($12::text))
 )
 SELECT pg.repo_id, pg.name, pg.version, pg.content_type, pg.content_name, pg.short_description, pg.tier,
        (d.repo_id IS NOT NULL)::boolean AS deprecated, COALESCE(d.message, '')::text AS deprecation_message
@@ -1008,14 +1010,15 @@ func (q *Queries) AnsibleDocsStaleVersions(ctx context.Context, arg AnsibleDocsS
 }
 
 const ansibleDocsTree = `-- name: AnsibleDocsTree :many
+WITH t AS MATERIALIZED (
+  SELECT ($5::text[])[i] AS pattern, prefix_tsquery(($6::text[])[i]) AS query
+    FROM generate_series(1, cardinality($5::text[])) AS i
+)
 SELECT content_type, content_name, short_description, has_docs
   FROM ansible_doc_entries
  WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
    AND (NOT $4::boolean OR NOT EXISTS (
-         SELECT 1 FROM generate_series(1, cardinality($5::text[])) AS i
-          WHERE NOT (content_name ~ ($5::text[])[i]
-                     OR (($6::text[])[i] <> ''
-                         AND search @@ to_tsquery('simple', ($6::text[])[i])))))
+         SELECT 1 FROM t WHERE NOT (content_name ~ t.pattern OR COALESCE(search @@ t.query, false))))
  ORDER BY content_type, content_name
  LIMIT 5000
 `
@@ -1037,9 +1040,9 @@ type AnsibleDocsTreeRow struct {
 }
 
 // The entries of a version in type and name order. With has_terms every term must match the name (a substring in any case: patterns holds
-// textfold.Pattern of each term) or a word of the search vector (word_queries: the to_tsquery text of the term's folded letters and
-// digits as one prefix, ” for a term without one). Terms, patterns and queries side by side are parameters built by the caller; nothing
-// of a term is ever put into query text (Q-ANS-67, Q-HA-511).
+// textfold.Pattern of each term) or a word of the search vector (word_queries: the text of the term's folded letters and digits as one
+// prefix, ” for a term without one, read once per term by prefix_tsquery, 00287, Q-NPM-124). Terms, patterns and queries side by side
+// are parameters built by the caller; nothing of a term is ever put into query text (Q-ANS-67, Q-HA-511).
 func (q *Queries) AnsibleDocsTree(ctx context.Context, arg AnsibleDocsTreeParams) ([]AnsibleDocsTreeRow, error) {
 	rows, err := q.db.Query(ctx, ansibleDocsTree,
 		arg.RepoID,

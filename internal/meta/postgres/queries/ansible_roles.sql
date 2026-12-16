@@ -61,14 +61,14 @@ SELECT pv.id AS version_id, pk.name AS package, r.role_id, r.owner, r.name, r.de
 -- are few beside its collections.
 SELECT pv.id AS version_id,
        (CASE WHEN sqlc.arg(query)::text = '' THEN 0
-             ELSE least(999, floor(1000 * ts_rank(ro.search, to_tsquery('simple', sqlc.arg(query)::text)))) END)::integer AS rank
+             ELSE least(999, floor(1000 * ts_rank(ro.search, (SELECT prefix_tsquery(sqlc.arg(query)::text))))) END)::integer AS rank
   FROM ansible_roles ro
   JOIN repositories r ON r.id = ro.repo_id
   JOIN project p ON p.id = r.project_id
   JOIN packages pk ON pk.repo_id = ro.repo_id AND pk.name = 'role/' || ro.role_id::text
   JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
  WHERE (p.key || '/' || r.key) = ANY(sqlc.arg(repos)::text[])
-   AND ((sqlc.arg(query)::text <> '' AND ro.search @@ to_tsquery('simple', sqlc.arg(query)::text))
+   AND ((sqlc.arg(query)::text <> '' AND ro.search @@ (SELECT prefix_tsquery(sqlc.arg(query)::text)))
         OR (sqlc.arg(keyword)::text <> '' AND ro.tags ? sqlc.arg(keyword)::text))
  ORDER BY pv.id
  LIMIT sqlc.arg(row_limit)::int;

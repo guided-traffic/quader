@@ -31,15 +31,16 @@ SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.fo
 -- name: SearchPackagesByWords :many
 -- Statement B of R-API-064: the packages each of whose query words begins a word of the name or of the display name (packages.name_words,
 -- the vector of search_words: the folded words of both, Q-HA-511; an Ansible role's display name is <owner>.<name>), in the same
--- repositories, without the packages of statement A (skip). query is a to_tsquery text of the folded words of the text
--- (textfold.PrefixQuery: 'w1':* & 'w2':*), so no operator of the tsquery syntax reaches it from a request. It runs after
--- SearchCustomPlans: planned for its text, it reads packages_name_words for a rare word and may walk packages_name_fold for a word so
--- common that the first max_rows names in order hold enough matches. Its check of a served version is statement A's, per candidate.
+-- repositories, without the packages of statement A (skip). query is a text of the folded words of the text (textfold.PrefixQuery:
+-- 'w1':* & 'w2':*), so no operator of the tsquery syntax reaches it from a request, read by prefix_tsquery (00287, Q-NPM-124). It runs
+-- after SearchCustomPlans: planned for its text (the plan reads the question once), it reads packages_name_words for a rare word and
+-- may walk packages_name_fold for a word so common that the first max_rows names in order hold enough matches. Its check of a served
+-- version is statement A's, per candidate.
 SELECT p.id, p.repo_id, (p.name COLLATE "C")::text AS name, p.display_name, r.format
   FROM packages p
   JOIN repositories r ON r.id = p.repo_id
  WHERE p.repo_id = ANY(sqlc.arg(repos)::bigint[])
-   AND p.name_words @@ to_tsquery('simple'::regconfig, sqlc.arg(query)::text)
+   AND p.name_words @@ prefix_tsquery(sqlc.arg(query)::text)
    AND NOT (p.id = ANY(sqlc.arg(skip)::bigint[]))
    AND EXISTS (SELECT 1 FROM package_version_listing pv
                 WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[])) OFFSET 0)

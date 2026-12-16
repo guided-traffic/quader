@@ -110,7 +110,7 @@ func TestR_HA_013_NoIndexOrStoredColumnFoldsCase(t *testing.T) {
 		textfold.WordText("Prüft die Werkzeuge von Hans Ölmann"))
 	for _, q := range []string{"ölmann", "ÖLMANN", "Ölm prüft"} {
 		t.Run("R-ANS-036 the documentation's full text finds Ölmann by "+q, func(t *testing.T) {
-			if n := st.Number(`SELECT count(*) FROM ansible_doc_entries WHERE search @@ to_tsquery('simple', $1)`, textfold.PrefixQuery(q)); n != 1 {
+			if n := st.Number(`SELECT count(*) FROM ansible_doc_entries WHERE search @@ prefix_tsquery($1)`, textfold.PrefixQuery(q)); n != 1 {
 				t.Fatalf("%d entries for %s", n, textfold.PrefixQuery(q))
 			}
 		})

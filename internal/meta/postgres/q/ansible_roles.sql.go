@@ -214,14 +214,14 @@ func (q *Queries) AnsibleRoleSearchSet(ctx context.Context, arg AnsibleRoleSearc
 const ansibleRoleViewFind = `-- name: AnsibleRoleViewFind :many
 SELECT pv.id AS version_id,
        (CASE WHEN $1::text = '' THEN 0
-             ELSE least(999, floor(1000 * ts_rank(ro.search, to_tsquery('simple', $1::text)))) END)::integer AS rank
+             ELSE least(999, floor(1000 * ts_rank(ro.search, (SELECT prefix_tsquery($1::text))))) END)::integer AS rank
   FROM ansible_roles ro
   JOIN repositories r ON r.id = ro.repo_id
   JOIN project p ON p.id = r.project_id
   JOIN packages pk ON pk.repo_id = ro.repo_id AND pk.name = 'role/' || ro.role_id::text
   JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
  WHERE (p.key || '/' || r.key) = ANY($2::text[])
-   AND (($1::text <> '' AND ro.search @@ to_tsquery('simple', $1::text))
+   AND (($1::text <> '' AND ro.search @@ (SELECT prefix_tsquery($1::text)))
         OR ($3::text <> '' AND ro.tags ? $3::text))
  ORDER BY pv.id
  LIMIT $4::int

@@ -13809,7 +13809,12 @@ changes; a Bastion's catalogues are rendered again once (revision `catalogue/6`)
 change and every stored row is rebuilt, and `array_to_tsvector` would lose positions and weights. `textfold.Words` cutting as the parser
 does: Go would copy part of PostgreSQL's parser, which a release may change unseen.
 
-**Spec:** [formats/npm.md](spec/formats/npm.md) R-NPM-037, Q-NPM-115; [formats/nuget.md](spec/formats/nuget.md) R-NUGET-010,
+*Amended on 2026-12-16 by the development agent* ([Q-NPM-124](spec/formats/npm.md#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix)):
+the question is `prefix_tsquery(…)` of that text, a database function (migration 00287) that reads each word with the same parser and
+marks only its last part as a prefix, so `1e5x` finds `1e5xylo` and no longer `1e55 xylophone`; `to_tsquery` is called nowhere else, and
+the case-fold rule names it outside the function.
+
+**Spec:** [formats/npm.md](spec/formats/npm.md) R-NPM-037, Q-NPM-115, Q-NPM-124; [formats/nuget.md](spec/formats/nuget.md) R-NUGET-010,
 Q-NUGET-198; [ha-and-helm.md](spec/ha-and-helm.md) Q-HA-511; [bastion.md](spec/bastion.md) R-BAS-124, Q-BAS-418.
 
 ### ADR-623 · Quader fetches a Git repository with a client of its own, not a Git library or binary
@@ -17191,10 +17196,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-110 questions on [spec/formats/npm.md](spec/formats/npm.md).
+111 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 110 questions</summary>
+<summary>Q-NPM: 111 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17308,6 +17313,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-116](spec/formats/npm.md#q-npm-116--a-search-links-a-package-at-its-page-of-the-web-interface) | A search links a package at its page of the web interface | Decided by the development agent on 2026-12-15 | (a) The link builder's page, `LinkBuilder.Page("projects/<project>/packages/npm/<name>")` | — |
 | [Q-NPM-121](spec/formats/npm.md#q-npm-121--every-write-checks-every-key-a-key-the-stored-document-lists-included) | Every write checks every key, a key the stored document lists included | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-NPM-122](spec/formats/npm.md#q-npm-122--a-key-whose-remote-went-away-is-logged-once-per-process-and-key) | A key whose remote went away is logged once per process and key | Decided by the development agent on 2026-12-15 | (b): level `WARN`, the fields `component` `npm-external` (registered, so an override of R-OPS-012 can raise it), `repo` and `remote`, held in a map of the npm format keyed by the virtual repository's id and the key; the map holds at most the 32 keys of each virtual repository whose remote went away while the process runs. | — |
+| [Q-NPM-124](spec/formats/npm.md#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix) | Only the last part of a word the parser cuts is a prefix | Decided by the development agent on 2026-12-16 | (a). | [ADR-619](#adr-619--a-full-text-question-is-read-by-the-parser-of-its-vector) |
 
 </details>
 
