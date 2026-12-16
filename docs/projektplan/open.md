@@ -850,12 +850,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    npm, 14.8 → 1.5 s in Debian), LO-102 (what lengthened the lint, the image scan and the layout legs, test-cost.md §50; one Go build
    cache of the day for the lint and GoSec, Q-ARCH-1303) and LO-104 (one reindex panel for npm and NuGet; a class guide shows the XML
    address as written).
+   Chain 51: a client no longer waits half a minute for a file it takes over from a remote's background download (a leader that left
+   while it took the flight lock leaves no lock, Q-REPO-618; every remote and the Bastion's leases had the race), LO-127 (a Terraform
+   remote offers the well-known module sources as one-click further hosts, Q-TF-119) with LO-128 (a module fetched over plain `http://`
+   is marked on its page, per repository's copy, Q-UI-2184) and LO-52 (a Debian remote whose upstream keeps failing waits for the
+   parse's retry; one parse of an index of 63,000 packages costs 2.7 to 3.2 s of CPU, so replicas do not share it).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
    beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next as
-   chain 51: the Ollama remote's blob read that waited 30 s (§3, Q-REPO-618), LO-127 with LO-128 and LO-52; at work: LO-145 (LO-57's
-   rows and the nightly's red legs), LO-98, LO-56 with LO-11 and LO-62. Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   chain 52: LO-98 and LO-62; at work: LO-145 (LO-57's rows and the nightly's red legs), LO-56 with LO-11, LO-13 with LO-61, LO-124 with
+   LO-125. Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -1021,7 +1026,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     upload's POST through a Bastion is derived from the method rule, not tested. A HEAD a Bastion answers from a file it kept
     through a plain GET carries no Xet signal (recorded under H-3649).
 - **What FC-47, FC-48, RS-31, FC-49 and RS-32 left** (their builders, 2026-12-14):
-  - Each replica remembers its own parses (Q-DEB-163), so N replicas parse a scope up to N times a period (derived).
+  - Each replica remembers its own parses (Q-DEB-163), so N replicas parse a scope up to N times a period: one parse of an index of
+    63,000 packages costs 2.7 to 3.2 s of CPU (measured by LO-52, `debian.md`), so it stays per replica.
 - **What FC-50, RS-33, RS-35, FC-51, RS-34, RS-37 and FC-52 left** (their builders, 2026-12-14):
   - An upstream release that names other bytes for a path in `SHA256` and in `SHA512` loses its SHA-512 copy at the housekeeping
     (Q-DEB-164); accepted, an upstream fault.
@@ -1031,8 +1037,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **What RS-36 and FC-53 left** (their builders, 2026-12-14):
   - `settle()` and `resizeAndSettle` of `web/e2e/renders/settle.ts` still ask for running animations only after their quiet
     watch; no walk meets an animation there today (dormant).
-  - While an upstream keeps failing, every fill of a package file of the scope moves the parse's retry to now, so it costs one
-    parse job a fill until the job's five attempts are spent (Q-DEB-163); accepted.
 - **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
   (PY-P5, 2026-12-12: an inclusion proof signs no time, so the check takes the time from the promise): once publishers' attestations
   carry such entries, a signed timestamp (RFC 3161) is the time source to accept beside the promise (the builder of PY-P5's
@@ -1052,13 +1056,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **Chain 48's run (49729497454, db8ffdd2d, 2026-12-16):** Semantic Release published v0.316.0. `UI layout checks (screens, part 2
   of 6)` failed in its seed: the read of a blob of `qwen3` through the remote `ollama-docs-cache` waited 30 s and was cancelled, and the
   remote's upstream request for that blob started 90 ms after the cancel and took 23 ms (audit actor `background-download`). It is the
-  second hang of that read (chain 36's run, below), so a finding of the remote's blob path; a builder traces it.
+  second hang of that read (chain 36's run, below): a flight lock no hold owned, fixed in chain 51 (Q-REPO-618).
+- **Chain 49's run (49737423715, f9a57eef4, 2026-12-16):** Semantic Release succeeded. `e2e (deb)` failed: the journey of the signing
+  keys looked for a next key's menu named by its fingerprint, which LO-142 had named by the key's creation date (R-UI-283); the
+  journey opens the menu of the row marked Next since chain 50.
 - **Chain 44's run (49705847774, 0d1d533e0, 2026-12-16):** Semantic Release published v0.314.0. `integration (shard a)` failed
   `TestR_HA_057_SlowValkeyBoundsEachRequest` in the area `valkey`: one command waited 999 ms past `valkey.command_timeout` (500 ms)
   while the primary paused all commands; the chain touched no Valkey code and the run before it passed, so it comes and goes
   (again in b81b73d07's run 49714786548). LO-144 found the cause in the client library: a command whose connection another caller's
   timeout closed is sent again, and a command waits without a deadline for the connection another caller is making; since chain 48
   every Valkey call ends at the timeout (Q-HA-569).
+- **Chain 51's gate (2026-12-16):** the English render of `admin-dashboard` failed once: `GET /api/v1/users/me`, the storage overview
+  and the upstream downloads' summary answered 503 at a machine load of about 30, and the verification mark never showed. Rendered
+  alone on the same tree it passed, and the other 152 screens of the pass did, so it is counted as load; a second failure is traced.
 - **Chain 48's gate (2026-12-16):** `TestEndpointFailover` (area `valkey`) failed once: the client did not meet the replica behind
   the endpoint within 15 s, at a machine load of about 29. It passed 13 times alone and twice in the whole area on the same tree, and
   10 times on the tree before the chain, so it is counted as load; a second failure is traced.
