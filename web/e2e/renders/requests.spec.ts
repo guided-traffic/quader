@@ -57,15 +57,16 @@ const resizing = `<!doctype html><title>resizing</title><script>
 </script>`;
 
 /**
- * A page whose resize starts a fade of 300 ms, whose end begins a call answered after 200 ms, as a panel that slides in and then loads
- * does: the document stands still while it fades.
+ * A page whose resize starts a fade of 300 ms two frames after its event, as a panel a layout observer slides in does, and whose end
+ * begins a call answered after 200 ms: the document stands still while it fades. The fade starts after the resize has returned, as the
+ * resize's event itself did on a loaded runner (CI run 49768271967).
  */
 const fading = `<!doctype html><title>fading</title>
 <style>.fade { animation: fade 300ms linear; } @keyframes fade { from { opacity: 0; } to { opacity: 1; } }</style>
 <body><div id="panel">panel</div><script>
   addEventListener('resize', () => {
     panel.addEventListener('animationend', () => fetch('/api/slow').then((r) => r.text()).then(() => { window.answered = true; }));
-    panel.className = 'fade';
+    requestAnimationFrame(() => requestAnimationFrame(() => { panel.className = 'fade'; }));
   }, { once: true });
 </script></body>`;
 

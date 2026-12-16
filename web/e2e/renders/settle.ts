@@ -185,9 +185,9 @@ export async function settleAct(page: Page): Promise<'calls' | 'frames'> {
 /**
  * Sets the window's size and waits until the screen stands still in it. A change of the window's height begins no call of the app's
  * API: its observers of the window lay out and measure, and its breakpoints are widths. So when the resize began no call (watchCalls of
- * requests.ts counts them in the page) and none is open, the screen stands still once the finite animations have ended and then its
- * document changed in none of three frames in a row, at most 2 s, and the fonts are loaded: the 400 ms of quiet `settle` asks for are
- * not waited. A resize
+ * requests.ts counts them in the page) and none is open, the screen stands still once its document changed in none of three frames in a
+ * row (at most 2 s), again after every finite animation that ran in them has ended (at most five times), and the fonts are loaded: the
+ * 400 ms of quiet `settle` asks for are not waited. A resize
  * that began a call, a call open, or a page that does not count, waits as `settle` does. Answers which of the two it waited: `calls`
  * or `frames`. The render run grows a window to the page's length in rounds, each of which waited at least 500 ms before
  * (docs/developer/build-and-test.md#the-render-walks-resizes); it shrinks the window back without a wait (render.spec.ts).
@@ -196,9 +196,13 @@ export async function resizeAndSettle(page: Page, size: { width: number; height:
   const t0 = Date.now();
   const before = await page.evaluate(callsBegun);
   await page.setViewportSize(size);
-  // An animation the resize started ends before the still frames begin, so a call its end begins falls into them.
-  await page.evaluate(finished);
-  const after = await page.evaluate(stillFrames);
+  // The resize's event and what it starts come in a frame after the window changed, so the still frames come first. An animation that
+  // ran in them or still runs is waited for, and the still frames again, so a call its end begins (its end event may come a frame after
+  // its end) falls into them. Asked for before the frames, a fade the resize's event started was not running yet on a loaded runner,
+  // and its call began after the wait (CI run 49768271967; 3 of 30 under a CPU throttled twentyfold).
+  let still = await page.evaluate(stillFrames);
+  for (let round = 1; round <= 5 && ((await page.evaluate(finished)) > 0 || still.ran); round++) still = await page.evaluate(stillFrames);
+  const after = still.begun;
   if (before === undefined || after !== before || [...openCalls(page)].some((r) => !isHeld(r))) {
     await settle(page);
     return 'calls';
@@ -243,15 +247,18 @@ async function finished(): Promise<number> {
 
 /**
  * Waits until the document changed in none of three frames in a row, at most 2 s, and answers the calls the page began by then, as
- * callsBegun of requests.ts counts them (run in the page; the function holds what it needs, since the page runs it alone).
+ * callsBegun of requests.ts counts them, and whether a finite animation ran in one of the frames (run in the page; the function holds
+ * what it needs, since the page runs it alone).
  */
-async function stillFrames(): Promise<number | undefined> {
+async function stillFrames(): Promise<{ begun: number | undefined; ran: boolean }> {
+  let ran = false;
   await new Promise<void>((done) => {
     let still = 0;
     const changes = new MutationObserver(() => (still = 0));
     changes.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
     const end = performance.now() + 2000;
     const frame = (): void => {
+      ran ||= document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity);
       if (++still >= 3 || performance.now() > end) {
         changes.disconnect();
         done();
@@ -259,7 +266,7 @@ async function stillFrames(): Promise<number | undefined> {
     };
     requestAnimationFrame(frame);
   });
-  return (window as unknown as { __renders?: { begun: number } }).__renders?.begun;
+  return { begun: (window as unknown as { __renders?: { begun: number } }).__renders?.begun, ran };
 }
 
 /**
