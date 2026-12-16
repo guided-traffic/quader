@@ -342,7 +342,9 @@ Test and Release 48535761976. Search the tree for the readers of the table befor
 `make test` runs every package under the race detector with the coverage of the whole module (`-coverpkg=./...`), eight
 packages at a time on the CI runner (`GOMAXPROCS: 8`). Go ends a test binary after `-timeout`, 10 minutes by default; the
 Makefile sets `UNIT_TIMEOUT` to 20 minutes. The job is bound by the runner's eight CPUs: when the slowest packages started
-first (Test and Release 48979027687) they slowed each other and the job took as long as before. What a test costs the job is
+first (Test and Release 48979027687) they slowed each other and the job took as long as before. The changes below halved the run's
+CPU seconds locally; the job's median on the runners moved from 15.7 to 15.3 minutes
+([test-cost.md](test-cost.md#49-what-ut-1-ut-2-and-ut-8-to-ut-10-gained-in-ci-measured-2026-12-16) §49). What a test costs the job is
 its CPU time, user and system, its subprocesses included: a test that waits costs little, and a test made parallel saves
 nothing unless it does less work. The slowest packages in that mode on a workstation after the changes below (2026-12-12,
 `GOMAXPROCS=8`, a warm build cache, other builders' load; the whole run 256 to 336 s and 1,195 to 1,266 CPU seconds, against 449 to

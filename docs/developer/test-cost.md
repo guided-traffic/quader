@@ -1975,7 +1975,7 @@ development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/a
 | Unit, `internal/tools/ciworkflows` | the format in `e2eFormats`, its paths, its jobs, its minutes in the lanes | no measurable change [V] | none | nothing measurable |
 | e2e, set `huggingface` | `TestHuggingFaceClients` (2 pods), `TestHuggingFace_R_HF_001_…` (three `hf download`), `TestHuggingFace_R_HF_006_…` (one `llama-cli -hf`) | go test 10.1 and 9.3 s in two runs; the stub's image, its start and the check of the client images 26 and 65 s; the step 58 s and 1 min 50 s [V] | four files of 1.5 KB in all, a GGUF of 112 bytes | no other leg: `e2e (huggingface)` starts only on a change of the format's own files (`e2e-legs.sh`) |
 | e2e, the leg as a whole | `make dev-up`, the client images, the step | locally 3.8 to 4.7 min (dev-up 2 min 51 s, the step 58 s to 1 min 50 s) with the images built [V]; the two images 39 s [V], in CI from the client-images cache; in CI about 9 min [I: format-terraform's push leg, 7.1 to 8.7 min] | 222 and 886 MB of images, never pushed; the bases 54 and 315 MB compressed (`linux/amd64`) | a push that changes the format: about 9 runner minutes [I]; on such a push the job `client-images` has one row more, which builds the two images on a cache miss |
-| Nightly, `format-huggingface` | the same leg in lane 2 after `format-terraform` | 9 min [I] in `nightlyMinutes` | as above | lane 2: 141 to 150 minutes, still below lane 1's 260 |
+| Nightly, `format-huggingface` | the same leg in lane 2 after `format-terraform` | 9 min [I] in `nightlyMinutes` then; 7.5 min in nightly 49350391071 [V] | as above | lane 2: 141 to 150 minutes, still below lane 1's 260 |
 
 With 25 formats the leg stays one of its own, started by its format's files alone, and loads only its two client images; what the remote
 does between a client and the Hub is tested once, in process, in the area `huggingfaceremote` (section 28).
@@ -2055,7 +2055,7 @@ Measured on the development machine (the cluster `linux/arm64` in kind, the unit
 | e2e, the leg as a whole | `make dev-up`, the client image, the step | locally about 4 minutes (`make dev-up` about 3.5 minutes, the step 34 to 38 s) [V]; in CI about 9 min [I: `e2e (huggingface)`, 7.2 to 8.6 min on `main`] | the client image of 144 MB, never pushed | a push that changes the format: about 9 runner minutes [I] |
 | Client image | `quader-e2e-ollamaclients-ollama`: `bin/ollama` of the release's archive, checked against its SHA-256 pin | 67 s cold, 62 s of it the fetch stage (1.7 GB downloaded in about 40 s), 2 s warm [V]; in CI only when the key of the set `ollama` changes (a pin, the Dockerfile, the scripts it mounts; not the npm clients' forwarder, which the image does not carry) [I: 1 to 2 min, the download of 1.68 GB for `linux/amd64`] | 1.7 GB downloaded on a cache miss, 144 MB kept | the job `clients images`, row `ollama`: a lookup of about a minute on a hit (the `huggingface` row 0.75 to 1.1 min [V]), only on a run whose leg runs |
 | Test upstream image | `quader-e2e-ollamastub` with the proxy's `-proxy-to` | 2 to 6 s [V], built by `e2e.sh` in the leg | the stub's corpus, generated in code | `e2e (ollama)` only |
-| Nightly, `format-ollama` | the same leg in lane 2 after `format-huggingface` | 9 min [I] in `nightlyMinutes` | as above | lane 2: 150 to 159 minutes, still below lane 1's 260 |
+| Nightly, `format-ollama` | the same leg in lane 2 after `format-huggingface` | 9 min [I] in `nightlyMinutes` then; 7.5 min in nightly 49350391071 [V] | as above | lane 2: 150 to 159 minutes, still below lane 1's 260 |
 
 With 25 formats the leg stays one of its own, started by its format's files alone, and loads only its one client image; what the remote,
 the push and the virtual repository do between the client and the upstream is tested once, in process, in the format's three integration
@@ -2105,7 +2105,7 @@ sessions' runs) [V] unless marked [I].
 | e2e, the leg as a whole | `make dev-up`, the client image, the step | locally about 6 minutes (`make dev-up` 4.6 minutes, the step 79 s) [V]; in CI 7.2 min (`e2e (pypi)` of run 49034072626, 2026-12-12) [V] | the client image of 323 MB, never pushed | a push that changes the format: about 7 runner minutes [V] |
 | Client image | `quader-e2e-pypiclients-python`: pip, uv, Poetry and Twine of their pins and 53 pinned packages on the pinned Python 3.15 image, with the forwarder | 42 s with the base present [V]; in CI only when the key of the set `pypi` changes (a pin, the Dockerfile, the constraints, the scripts it mounts, the forwarder) [I: 1 to 2 min, the base of 54 MB compressed for `linux/amd64` as HF-5 measured it, and the four clients with their dependencies from pypi.org] | 323 MB kept | the job `clients images`, row `pypi`: a lookup of about a minute on a hit (the `huggingface` row 0.75 to 1.1 min [V]), only on a run whose leg runs |
 | Test upstream image | `quader-e2e-pypistub`: the stub as its own process, the corpus generated in code | 2 s to build [V], built by `e2e.sh` in the leg; its start with the client pod 13 s [V] | 9.4 MB | `e2e (pypi)` only |
-| Nightly, `format-pypi` | the same leg in lane 3 after `format-npm` | 9 min [I] in `nightlyMinutes` | as above | lane 3: 151 to 160 minutes, still below lane 1's 260 |
+| Nightly, `format-pypi` | the same leg in lane 3 after `format-npm` | 9 min [I] in `nightlyMinutes` then; 8.6 min in nightly 49350391071 [V] | as above | lane 3: 151 to 160 minutes, still below lane 1's 260 |
 
 With 25 formats the leg stays one of its own, started by its format's files alone, and loads only its one client image: the four clients
 share one image and one pod, so a fifth Python client adds a case and no image. What the upload, the pages, the remote and the virtual
@@ -2233,7 +2233,7 @@ the cluster and the nightly's `format-helm`. Measured on the development machine
 | e2e, the leg as a whole | `make dev-up`, the step | locally 4 min 9 s (`make dev-up` 3 min 22 s, the step 38 s, `make dev-down` 8 s) [V]; in CI 6.4 and 8.5 min (`e2e (helm)` of runs 49027831456 and 49034072626, 2026-12-12) [V] | no client image | a push that changes the format: 6 to 9 runner minutes [V] |
 | The push plugin | `make helm-push`: the release archive of the pin, checked against the release's checksums file | once per runner, then kept in `.bin` [V: "Nothing to be done" on the second run] | the archive 10.7 MB, the binary 31.7 MB | `e2e (helm)` only |
 | Test upstream image | `quader-e2e-helmstub`: the stub as its own process, the corpus generated in code | about 2 s to build [V], built by `e2e.sh` in the leg | 9.3 MB | `e2e (helm)` only |
-| Nightly, `format-helm` | the same leg in lane 2 after `format-ollama` | 9 min [I] in `nightlyMinutes` | as above | lane 2: 159 to 168 minutes, still below lane 1's 260 |
+| Nightly, `format-helm` | the same leg in lane 2 after `format-ollama` | 9 min [I] in `nightlyMinutes` then; 8.2 min in nightly 49350391071 [V] | as above | lane 2: 159 to 168 minutes, still below lane 1's 260 |
 
 With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, no client image and nothing
 loaded into another format's leg; the only shared thing the leg adds to the template is that `clients` may be empty. What the upload,
@@ -2378,7 +2378,7 @@ tests `darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
 | e2e, set `go` | `TestR_GO_017_R_GO_023_TheGoCommand`: `go get` through the virtual with the relay, and the `401` without a `.netrc` | go test 2.6, 2.7 and 2.9 s in three runs (the installation about 2 s, the cases 0.6 to 0.7 s and 0.1 s); the driver and the stub's image and start 11 to 26 s; the step 26, 29 and 46 s, the last with the driver and the stub's image built anew [V] | two modules of one `go.mod`, zips of about 200 bytes | no other leg: `e2e (go)` starts only on a change of Go's own files (`e2e-legs.sh`) |
 | e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | locally about 4 min 5 s to 4 min 25 s (`make dev-up` 3 min 30 s, the step 26 to 46 s, `make dev-down` 9 s, each measured on its own) [V]; in CI about 8 runner minutes [I: `e2e (helm)`'s 6.4 and 8.5, the leg of the same shape] | no client image | a push that changes the format: about 8 runner minutes [I] |
 | Test upstream image | `quader-e2e-gostub`: the stub as its own process, the corpus generated in code | about 3 s to build [V], built by `e2e.sh` in the leg | 9.7 MB | `e2e (go)` only |
-| Nightly, `format-go` | the same leg in lane 3 after `format-pypi` | 9 min [I] in `nightlyMinutes` | as above | lane 3: 160 to 169 minutes, still below lane 1's 260 |
+| Nightly, `format-go` | the same leg in lane 3 after `format-pypi` | 9 min [I] in `nightlyMinutes` then; 5.8 min in nightly 49350391071 [V] | as above | lane 3: 160 to 169 minutes, still below lane 1's 260 |
 
 Each case failed first (a remote without `checksumDatabase`; the `.netrc` in the second case), and the leg's new push cases failed when
 the `gomod` pattern was dropped or widened to `go` [V]. With 25 formats the cost stays a constant of the format's own: one leg started by
@@ -2399,7 +2399,7 @@ sessions' runs) [V] unless marked [I].
 | e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | locally 4 min 45 s (`make dev-up` 2 min 51 s, the step 108 s, `make dev-down` 5 s) [V]; in CI about 9 runner minutes [I: `e2e (pypi)`'s 7.2 minutes, the leg of the same shape, and a larger image to restore and load] | the client image of 674 MB | a push that changes the format: about 9 runner minutes [I] |
 | Client image | `quader-e2e-mavenclients-jdk21`: Temurin's JDK 21, Maven 3.10.3, Gradle 9.9.4, the deploy and dependency plugins in a read-only repository, with the forwarder | 24 s without the build cache, the base present [V]; in CI only when the key of the set `maven` changes (a pin, the Dockerfile, the scripts it mounts, the forwarder) [I: 1 to 2 min with the base's pull] | 674 MB, 387 MB as `docker save` through `gzip -1` [V] | the job `clients images`, row `maven`: a lookup of about a minute on a hit [I: the `huggingface` row's 0.75 to 1.1 min], only on a run whose leg runs |
 | Test upstream image | `quader-e2e-mavenstub`: the stub as its own process, the corpus generated in code | about 5 s to build [V], built by `e2e.sh` in the leg | 9.3 MB | `e2e (maven)` only |
-| Nightly, `format-maven` | the same leg in lane 2 after `format-helm` | 10 min [I] in `nightlyMinutes` | as above | lane 2: 168 to 178 minutes, still below lane 1's 260 |
+| Nightly, `format-maven` | the same leg in lane 2 after `format-helm` | 10 min [I] in `nightlyMinutes` then; 13.8 min in nightly 49350391071 [V] | as above | lane 2: 168 to 178 minutes, still below lane 1's 260 |
 
 Each case failed first, in one run with four changes of the test (a resolve through the local repository alone, the builds in the other
 order, the second release with the first's bytes, Gradle's module metadata off) [V]. With 25 formats the cost stays a constant of the
@@ -2545,3 +2545,21 @@ refusals cost milliseconds.
 
 Each fails on a mutation [V]: the kit's run with `-race`, the step left out of the workflow; `mergeTasks` keeping only the last list.
 The unit job gains about 1 s of tests for them.
+
+## 49. What UT-1, UT-2 and UT-8 to UT-10 gained in CI, measured (2026-12-16)
+
+Their gains were derived when they landed (on 2026-12-12 and 2026-12-13); these are the jobs of Test and Release that ran since. Read
+with `gh api …/actions/runs/<id>/jobs` on 2026-12-16 from the 156 push runs on main of 2026-12-07 02:51 to 2026-12-16 02:57 UTC [V]: the
+median of each job's successful runs (start to end), before and after the landing, cut by the run's creation at 17:00 UTC on 2026-12-12
+(UT-1, UT-2) and 19:00 UTC on 2026-12-13 (UT-8 to UT-10) [I]. The small runners changed on 2026-12-14 (flux-runner 88a6df1), so the after
+window is also split at 12:00 UTC that day.
+
+| Job | Derived at the landing | Before | After | After, before / since the runners changed | Measured gain |
+|---|---|---:|---:|---:|---|
+| unit tests (UT-1, UT-2) | at most about 100 s | 15.7 min, n=73 | 15.3 min, n=65 | 15.4 / 15.3 min | about 25 s |
+| e2e (bastion) (UT-8) | about 6.5 of 33 min | 35.4 min, n=25 | 25.4 min, n=18 | 25.1 / 27.7 min | about 10 min |
+| e2e (access-long) (UT-9, UT-10) | about 3.3 min and 165 s | 26.3 min, n=87 | 22.0 min, n=44 | 21.5 / 22.1 min | about 4.3 min |
+| e2e (push) (UT-9) | about 2.8 min | 19.1 min, n=93 | 18.6 min, n=47 | 19.1 / 18.6 min | none before the runners changed; 0.5 min after |
+
+The Bastion leg gained more than derived and access-long about what was derived, both already before the runners changed. The unit
+job's 25 s are a quarter of the bound, and the push leg's gain is not seen: its median moved only with the runners [I].

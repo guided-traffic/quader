@@ -8,26 +8,16 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// nightlyMinutes are the minutes of each lane job of performance.yml, from its first leg's start to its last leg's end, the longer
-// of the nightlies 47638922542 (2026-12-06) and 48069772257 (2026-12-08). A new lane job writes its own here from a nightly or a
-// dispatch of its sets (Q-ARCH-545); format-terraform's 11 are format-deb's, the leg of the same shape (a fresh cluster, three client
-// pods, a set of seconds), until a nightly writes its own: locally the leg took 4.0 minutes on 2026-12-10 (dev-up 2.8, the set 1.2).
-// format-huggingface's 9 are the longest of format-terraform's green push legs on main on 2026-12-11 (7.1 to 8.7 minutes), the leg of
-// the same shape (a fresh cluster, two client pods, a stub, a set of seconds), until a nightly writes its own: locally the leg took
-// 3.8 to 4.7 minutes on 2026-12-11 (dev-up 2.85, the step 1.0 to 1.8 with the images built). format-ollama's 9 are format-huggingface's,
-// the leg of the same shape (a fresh cluster, one client pod, a stub, a set of seconds), until a nightly writes its own. format-pypi's 9
-// are format-ollama's, the leg of the same shape (a fresh cluster, one client pod, a stub, a set of half a minute), until a nightly writes
-// its own. format-helm's 9 are format-pypi's, the leg of the same shape without a client pod (a fresh cluster, a stub, a set of half a
-// minute), until a nightly writes its own. format-go's 9 are format-helm's, the leg of the same shape (a fresh cluster, a stub, the
-// runner's go command, a set of seconds), until a nightly writes its own. format-maven's 10 are format-pypi's 9, the leg of the same
-// shape (a fresh cluster, one client pod, a stub), and the minute its larger client image and its longer set add, until a nightly
-// writes its own.
+// nightlyMinutes are the minutes of each lane job of performance.yml, from its first leg's start to its last leg's end, rounded up.
+// The seven formats' jobs (format-terraform, -huggingface, -ollama, -helm, -maven, -pypi, -go) are measured in the nightly 49350391071
+// (2026-12-14); the rest are the longer of the nightlies 47638922542 (2026-12-06) and 48069772257 (2026-12-08). A new lane job writes
+// its own here from a nightly or a dispatch of its sets (Q-ARCH-545).
 var nightlyMinutes = map[string]int{
 	"e2e-npm": 150, "e2e-nuget": 110,
 	"e2e": 38, "npm-ha-soak": 40, "e2e-edge": 28, "e2e-drain-pooler": 24,
 	"e2e-vuln": 34, "e2e-backup": 28, "e2e-oci": 19, "format-oci": 20, "format-deb": 11, "format-ansible": 15, "format-npm": 24,
-	"format-terraform": 11, "format-huggingface": 9, "format-ollama": 9, "format-pypi": 9,
-	"format-helm": 9, "format-go": 9, "format-maven": 10,
+	"format-terraform": 10, "format-huggingface": 8, "format-ollama": 8, "format-pypi": 9,
+	"format-helm": 9, "format-go": 6, "format-maven": 14,
 }
 
 // perfJobs run after the lanes, alone on the large class (Q-ARCH-325).

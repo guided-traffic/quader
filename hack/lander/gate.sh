@@ -64,10 +64,9 @@ if [ -n "$IT" ]; then
 else
   skip integration "no IT"
 fi
-# The renders run on a freshly seeded instance, as CI's layout legs do: the seed writes some rows once per instance (a cleanup rule's
-# runs), and an instance seeded on an earlier day shows their times as dates where CI shows "Today …", which widened a column and
-# stacked a table that CI does not stack (the docs shot cleanup-tab, 2026-12-14). A fresh seed costs about two minutes.
-check renders-fresh make ui-dev-down PURGE=1
+# The renders run on the checkout's instance as it stands, without a fresh seed: the seed seeds a cleanup rule again when a reused
+# instance's schedule ran it (web/e2e/renders/cleanup.ts), and cleanup-tab and upstream-registries rendered and compared clean on a reused
+# instance and on one whose runs were moved to the day before (2026-12-16). A fresh seed cost about four minutes of a render pass.
 if [ -n "$GREP" ]; then
   check renders-en make ui-renders GREP="$GREP"
   check renders-de env UI_RENDERS_LOCALE=de make ui-renders GREP="$GREP"

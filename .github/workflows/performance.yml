@@ -1916,8 +1916,8 @@ jobs:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
   # The Terraform set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (130 minutes,
-  # against 151 of lane 3 and 260 of lane 1; Q-ARCH-545): after e2e-drain-pooler, whatever its result. Its minutes in nightlyMinutes are the
-  # leg's measured locally until a nightly writes its own.
+  # against 151 of lane 3 and 260 of lane 1; Q-ARCH-545): after e2e-drain-pooler, whatever its result. Its minutes in nightlyMinutes are measured
+  # in the nightly 49350391071.
   format-terraform:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, e2e-drain-pooler]
@@ -1940,8 +1940,8 @@ jobs:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
   # The Hugging Face set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (141
-  # minutes, against 151 of lane 3 and 260 of lane 1; Q-ARCH-545): after format-terraform, whatever its result. Its 9 minutes in
-  # nightlyMinutes are format-terraform's push leg, the leg of the same shape, until a nightly writes its own.
+  # minutes, against 151 of lane 3 and 260 of lane 1; Q-ARCH-545): after format-terraform, whatever its result. Its minutes in
+  # nightlyMinutes are measured in the nightly 49350391071.
   format-huggingface:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-terraform]
@@ -1965,7 +1965,7 @@ jobs:
 
   # The Ollama set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (150 minutes,
   # against 151 of lane 3 and 260 of lane 1; Q-ARCH-545): after format-huggingface, whatever its result. Its minutes in nightlyMinutes are
-  # format-huggingface's, the leg of the same shape, until a nightly writes its own.
+  # measured in the nightly 49350391071.
   format-ollama:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-huggingface]
@@ -2013,7 +2013,7 @@ jobs:
   # >>> PY-9 format-pypi
   # The PyPI set of Test and Release in the nightly (above). Lane 3 (Q-ARCH-431), the lane that ended first when the set came (151 minutes,
   # against 159 of lane 2 and 260 of lane 1; Q-ARCH-545): after format-npm, whatever its result. Its minutes in nightlyMinutes are
-  # format-ollama's, the leg of the same shape, until a nightly writes its own.
+  # measured in the nightly 49350391071.
   format-pypi:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-npm]
@@ -2039,8 +2039,8 @@ jobs:
   # >>> HELM-9 format-helm
   # The Helm set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (159 minutes,
   # against 160 of lane 3 and 260 of lane 1; Q-ARCH-545): after format-ollama, whatever its result. It loads no clients image: helm is the
-  # runner's and its push plugin a download of its pin. Its minutes in nightlyMinutes are format-pypi's, the leg of the same shape, until a
-  # nightly writes its own.
+  # runner's and its push plugin a download of its pin. Its minutes in nightlyMinutes are measured in the nightly
+  # 49350391071.
   format-helm:
     name: e2e (${{ matrix.set }})
     needs: [image, format-ollama]
@@ -2065,7 +2065,7 @@ jobs:
   # >>> GO-10 format-go
   # The Go set of Test and Release in the nightly (above). Lane 3 (Q-ARCH-431), the lane that ended first when the set came (160 minutes,
   # against 168 of lane 2 and 260 of lane 1; Q-ARCH-545): after format-pypi, whatever its result. It loads no clients image: the go command
-  # is the runner's, of go.mod. Its minutes in nightlyMinutes are format-helm's, the leg of the same shape, until a nightly writes its own.
+  # is the runner's, of go.mod. Its minutes in nightlyMinutes are measured in the nightly 49350391071.
   format-go:
     name: e2e (${{ matrix.set }})
     needs: [image, format-pypi]
@@ -2090,7 +2090,7 @@ jobs:
   # >>> MVN-11 format-maven
   # The Maven set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (168 minutes,
   # against 169 of lane 3 and 260 of lane 1; Q-ARCH-545): after format-helm, whatever its result. Its minutes in nightlyMinutes are
-  # format-pypi's 9 and a minute for its larger client image and its longer set, until a nightly writes its own.
+  # measured in the nightly 49350391071.
   format-maven:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-helm]
