@@ -73,7 +73,7 @@ import { ManagedBy, withManagedLine } from '../../shared/managed-by';
         [empty]="mappings().length === 0"
         [emptyText]="emptyText()"
       >
-        @for (m of mappings(); track m.issuer + '/' + m.name; let n = $index) {
+        @for (m of mappings(); track m.tier + ' ' + m.issuer + '/' + m.name; let n = $index) {
           <tr>
             <td class="num">{{ n + 1 }}</td>
             <th scope="row">

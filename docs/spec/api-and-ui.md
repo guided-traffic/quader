@@ -42189,6 +42189,24 @@ without settings:read …` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetti
 
 **Choice:** (a). **Applied in the spec:** [agent.md](agent.md) R-AGENT-001.
 
+### Q-UI-2243 · A version's file is told apart by its path and its address
+
+Status: **Decided by the development agent on 2026-12-16** (package LO-153) — it stands until the owner objects. Built: the files'
+table and the malware banners of [package-version-view.html](../../web/src/app/views/packages/package-version-view.html). Test: `R-UI-274 a
+refused artifact's banner says the repository in place of its key, once for an artifact two repositories refuse` of
+[repositories-shown.spec.ts](../../web/src/app/views/packages/repositories-shown.spec.ts).
+
+Context: the page treats a version's files as the files of the repositories that hold it, each naming its repository in its address
+(`repositoryOfContent`, R-UI-274); the table tracked a file by its path, which two repositories share.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The path and the address (`f.path + ' ' + f.contentUrl`) (chosen) | Unique in every case; a Bastion's catalogue that leaves the address out still has the path | A longer key |
+| (b) The address alone | Names the repository and the path | A Bastion whose download address is on another origin leaves it null for every file |
+| (c) The position | Never a duplicate | A row's element and its open menu would not follow the file (the convention of tracking by the key) |
+
+**Choice:** (a). **Applied in the spec:** R-UI-274.
+
 ## What this does not cover
 
 ### H-2691 · The drawer's repositories are a list of every readable repository

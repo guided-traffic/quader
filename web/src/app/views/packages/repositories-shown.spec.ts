@@ -110,5 +110,7 @@ describe('The views of a Bastion that hides its repositories', () => {
     expect(banners).toHaveLength(1);
     expect(banners[0]).toMatch(/^Downloads are refused: the repository serves only artifacts with a verified signature, and .+ has no signature/);
     expect(banners[0]).not.toContain('web/npm-');
+    // The two copies share their path: each is a row of its own (Q-UI-2243).
+    expect(root.querySelectorAll('.version-files tbody tr')).toHaveLength(2);
   });
 });

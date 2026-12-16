@@ -258,7 +258,7 @@
     }
     <!-- A file the malware scan's gate refuses in a repository the reader may read (R-MAL-024, Q-UI-872); nothing for a clean or a
          pending one. -->
-    @for (f of refusedFiles(); track f.path) {
+    @for (f of refusedFiles(); track f.path + ' ' + f.contentUrl) {
       <p class="banner-warning" role="note" data-testid="malware-banner">
         <span class="material-icons inline warn" aria-hidden="true">bug_report</span>
         @if (f.malware?.state === 'infected') {
@@ -682,7 +682,7 @@
                 </quader-data-table>
               } @else {
                 <quader-data-table class="version-files" [caption]="tableCaptionFiles" [columns]="fileColumns()" [empty]="d.files.length === 0">
-                  @for (f of d.files; track f.path) {
+                  @for (f of d.files; track f.path + ' ' + f.contentUrl) {
                     <tr>
                       <th scope="row" class="wrap-name">
                         <!-- The path is the file's download, as a package's files are in the reference (Q-UI-1051): a column of its own for
