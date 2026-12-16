@@ -213,3 +213,64 @@ func TestR_STOR_042_ARunListsItsKeptVersionsUpToTheBoundAndCountsTheRest(t *test
 		t.Fatalf("listed %d, the bound is %d", x.c.Kept-x.c.KeptUnlisted, x.maxKept)
 	}
 }
+
+// TestR_STOR_042_TheFormatIsAskedOnlyForAPackageTheRuleSelectsFrom: a run asks the format for a package's protections only where the
+// core's evaluation selects a version of it (Q-STOR-829); a package whose matched versions the core keeps (its latest, an exception, a
+// withheld one) costs no read and names the core's reasons alone, and where the format is asked its protections still keep what they
+// name. Unit, milliseconds, no data.
+func TestR_STOR_042_TheFormatIsAskedOnlyForAPackageTheRuleSelectsFrom(t *testing.T) {
+	prot := map[string][]Reason{"1.0.0": {{Kind: "dist-tag", Detail: "next"}}, "1.2.0": {{Kind: "dist-tag", Detail: "latest"}}}
+	e := mustEval(t, Spec{Conditions: Conditions{OlderThanDays: 30}})
+	for _, c := range []struct {
+		name      string
+		units     []Unit
+		withheld  map[int64]bool
+		kept      map[int64]bool
+		asked     int
+		sel, held []string
+	}{
+		{"only the latest matches: not asked", pkg("1.0.0@10", "1.1.0@10", "1.2.0@60"), nil, nil, 0, []string{}, []string{"1.2.0=latest"}},
+		{"only an exception matches: not asked", pkg("1.0.0@60", "1.2.0@10"), nil, map[int64]bool{1: true}, 0, []string{}, []string{"1.0.0=exception"}},
+		{"only a withheld version matches: not asked", pkg("1.0.0@60", "1.2.0@10"), map[int64]bool{1: true}, nil, 0, []string{}, []string{"1.0.0=withheld"}},
+		{"nothing matches: not asked", pkg("1.0.0@10", "1.2.0@10"), nil, nil, 0, []string{}, []string{}},
+		{
+			"a version is selected: asked once, and its protections keep what they name",
+			pkg("1.0.0@60", "1.1.0@60", "1.2.0@60"), nil, nil, 1,
+			[]string{"1.1.0"},
+			[]string{"1.0.0=dist-tag next", "1.2.0=latest; dist-tag latest"},
+		},
+		{
+			"every selected version is protected: asked once, nothing selected",
+			pkg("1.0.0@60", "1.2.0@60"), nil, nil, 1,
+			[]string{},
+			[]string{"1.0.0=dist-tag next", "1.2.0=latest; dist-tag latest"},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			asked := 0
+			sel, h, _, err := e.judge(c.units, c.withheld, c.kept, func() (map[string][]Reason, error) {
+				asked++
+				return prot, nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if asked != c.asked {
+				t.Fatalf("the format was asked %d times, want %d", asked, c.asked)
+			}
+			if got := versions(sel); !slices.Equal(got, c.sel) {
+				t.Fatalf("selected %v, want %v", got, c.sel)
+			}
+			if got := held(h); !slices.Equal(got, c.held) {
+				t.Fatalf("held %v, want %v", got, c.held)
+			}
+		})
+	}
+	t.Run("the format's error ends the evaluation", func(t *testing.T) {
+		if _, _, _, err := e.judge(pkg("1.0.0@60", "1.2.0@60"), nil, nil, func() (map[string][]Reason, error) {
+			return nil, fmt.Errorf("unreachable")
+		}); err == nil {
+			t.Fatal("no error")
+		}
+	})
+}

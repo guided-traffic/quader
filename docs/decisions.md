@@ -18656,10 +18656,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-366 questions on [spec/storage.md](spec/storage.md).
+367 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 366 questions</summary>
+<summary>Q-STOR: 367 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19029,6 +19029,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-810](spec/storage.md#q-stor-810--a-copy-a-promotion-and-a-move-store-the-arrival-copy-a-restore-keeps-the-one-the-row-had) | A copy, a promotion and a move store the arrival copy; a restore keeps the one the row had | Decided by the development agent on 2026-12-15 (package LO-47) | (a) for the move; the rest of the table follows from what happened at the row's date. | — |
 | [Q-STOR-815](spec/storage.md#q-stor-815--a-file-carries-its-versions-mark-only-where-the-versions-removal-takes-it) | A file carries its version's mark only where the version's removal takes it | Decided by the development agent on 2026-12-15 (package LO-48) | (a) The join of Q-STOR-803 gives the candidates; a version's mark stays on a file only when the execution's own statement names the file for the version | — |
 | [Q-STOR-816](spec/storage.md#q-stor-816--a-run-lists-its-kept-versions-up-to-a-bound-of-their-own-and-counts-the-rest) | A run lists its kept versions up to a bound of their own and counts the rest | Decided by the development agent on 2026-12-15 (package LO-48) | (a) A key of its own, `cleanup.max_kept_items_per_run` (default 10,000): the rows stop there, `kept` counts every one and `keptUnlisted` the ones past it | — |
+| [Q-STOR-829](spec/storage.md#q-stor-829--a-run-asks-the-format-for-its-protections-only-where-the-rule-selects-a-version) | A run asks the format for its protections only where the rule selects a version | Decided by the development agent on 2026-12-16 (package LO-58) | (a), the measurement's planned answer: below 10 % of the run the reads would have stayed. | — |
 
 </details>
 

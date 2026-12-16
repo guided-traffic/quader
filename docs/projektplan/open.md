@@ -1002,8 +1002,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **What FC-54, RS-41, RS-40 and RS-39 left** (their builders, 2026-12-14):
   - A site link loses its search text on every remote that can protect a term (Q-CUR-279); accepted until someone asks for a
     per-term check.
-  - A cleanup run now asks the format's protector for every package whose versions the rule matches, not only those it selects
-    (derived, not measured): to be measured on a large npm or Debian repository before the first stable release. Kept rows are not
+  - A cleanup run asks the format's protector only for a package it selects a version of (LO-58, Q-STOR-829: measured 13.1 s → 1.4 s
+    on npm, 32.4 s → 1.4 s on Debian); a run that selects from every package still asks once per package (5,000 reads 10 to 37 s on
+    the loaded laptop, derived), which one read per page (Q-STOR-829 option b, a contract method) would remove. Kept rows are not
     capped by `cleanup.max_versions_per_run`; the renders never open the kept fold (`cleanup-run-kept` is a state of the component's
     unit spec only), and LO-62 adds a render state that does.
   - The opcode bound refuses (`model_unreadable`) a legitimate data pickle of more than about 134 million objects while the switch

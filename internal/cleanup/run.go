@@ -521,20 +521,37 @@ func (x *executor) versions(ctx context.Context, repo repository.Repository, f F
 }
 
 // selection evaluates one package of a page: its units without the withheld, what the rule selects of them and what it matched but
-// kept, with the format's protections where it matches anything (Q-STOR-790), and for an execution the due marks it no longer matches.
+// kept (Q-STOR-790, with the format's protections where the rule selects a version, Q-STOR-829), and for an execution the due marks it
+// no longer matches.
 func (x *executor) selection(ctx context.Context, repo repository.Repository, f Format, units []Unit, withheld map[int64]bool, st ruleState) (sel []Unit, held []Held, unmatched, live []Unit, err error) {
-	sel, held, live = x.ev.evaluate(units, withheld, nil, st.kept)
-	if len(units) == 0 || len(sel)+len(held) == 0 {
-		sel, held, unmatched = x.candidates(sel, held, live, st)
-		return sel, held, unmatched, live, nil
-	}
-	prot, err := f.Protected(ctx, repo, units[0].Package)
+	sel, held, live, err = x.ev.judge(units, withheld, st.kept, protector(ctx, repo, f, units))
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
-	sel, held, live = x.ev.evaluate(units, withheld, prot, st.kept)
 	sel, held, unmatched = x.candidates(sel, held, live, st)
 	return sel, held, unmatched, live, nil
+}
+
+// protector asks the format for the protections of the package of units (all of one package), when [eval.judge] needs them.
+func protector(ctx context.Context, repo repository.Repository, f Format, units []Unit) func() (map[string][]Reason, error) {
+	return func() (map[string][]Reason, error) { return f.Protected(ctx, repo, units[0].Package) }
+}
+
+// judge decides one package's units as [eval.evaluate] does, asking the format for its protections only where the core's own
+// evaluation selects a version (Q-STOR-829): a protection can only turn a selected version into a kept one, so a package the rule
+// selects nothing from costs no read of the format. A version the core keeps there (the latest, an exception, a withheld one) is named
+// with the core's reasons alone.
+func (e eval) judge(units []Unit, withheld, kept map[int64]bool, protected func() (map[string][]Reason, error)) (sel []Unit, held []Held, live []Unit, err error) {
+	sel, held, live = e.evaluate(units, withheld, nil, kept)
+	if len(sel) == 0 {
+		return sel, held, live, nil
+	}
+	prot, err := protected()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	sel, held, live = e.evaluate(units, withheld, prot, kept)
+	return sel, held, live, nil
 }
 
 // evaluate decides one package's units: the live ones (none withheld), what the rule selects of them, and what it matched but kept,
@@ -885,7 +902,7 @@ func (x *executor) failed(ctx context.Context, repo repository.Repository, us []
 }
 
 // removeIn is one attempt of a package's removal; only, when set, narrows it to those version ids. The format's protections are asked
-// again after the package's row is locked: a writer of the package (a dist-tag set, a push) waits for the lock, so what it committed
+// again after the package's row is locked, where the rule still selects a version: a writer of the package (a dist-tag set, a push) waits for the lock, so what it committed
 // before counts, and what it commits after cannot change the versions this transaction removes.
 func (x *executor) removeIn(ctx context.Context, repo repository.Repository, f Format, pkgID int64, withheld map[int64]bool, only map[int64]bool) error {
 	rm := x.s.o.Remover()
@@ -905,15 +922,14 @@ func (x *executor) removeIn(ctx context.Context, repo repository.Repository, f F
 		if len(units) == 0 {
 			return nil
 		}
-		prot, err := f.Protected(ctx, repo, units[0].Package)
-		if err != nil {
-			return err
-		}
 		st, err := x.stateOf(ctx, qs, units)
 		if err != nil {
 			return err
 		}
-		sel, held, live := x.ev.evaluate(units, withheld, prot, st.kept)
+		sel, held, live, err := x.ev.judge(units, withheld, st.kept, protector(ctx, repo, f, units))
+		if err != nil {
+			return err
+		}
 		sel, held, unmatched := x.candidates(sel, held, live, st)
 		if only != nil {
 			sel, held, unmatched = narrow(sel, only), narrowHeld(held, only), narrow(unmatched, only)

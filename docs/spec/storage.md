@@ -7292,7 +7292,9 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
   format withholds (a restore's replay, R-HA-054, `ViewAdapter.Withheld`); the versions a person kept against the rule (R-STOR-041).
   No protection by signature, vulnerability or malware state is built: the owner named none. A version the rule matches and a
   protection keeps is named in the run's items with every protection that holds it (R-STOR-042,
-  [Q-STOR-790](#q-stor-790--a-run-names-every-version-its-rule-matched-and-a-protection-kept-with-each-protection)).
+  [Q-STOR-790](#q-stor-790--a-run-names-every-version-its-rule-matched-and-a-protection-kept-with-each-protection)); the format is asked
+  only for a package the rule selects a version of, so in a package it selects nothing from, the core's reasons alone are named
+  ([Q-STOR-829](#q-stor-829--a-run-asks-the-format-for-its-protections-only-where-the-rule-selects-a-version)).
 - **Removal.** A version is removed in a transaction that locks its package's row (`SELECT … FOR UPDATE`, the writers' order) and
   evaluates the package again on what is committed then: a newer version pushed meanwhile becomes the latest, a download flushed
   meanwhile counts. The format's protections are asked before the selection and again after the lock: a writer of the package (a
@@ -7497,7 +7499,9 @@ Priority: **P1** · Covers: RET-020, RET-021
 - **Kept versions.** A version the rule's conditions and patterns match (the newest N of `keepNewest` are not matched) and a protection
   of R-STOR-038 holds is a row with the status `kept`, in a preview as in an apply or an execution, and counts in `kept`
   ([Q-STOR-790](#q-stor-790--a-run-names-every-version-its-rule-matched-and-a-protection-kept-with-each-protection)). Its `reasons` name
-  every protection that holds it, the core's first (`latest`, `exception`, `withheld`), then the format's sorted by kind and detail:
+  every protection that holds it, the core's first (`latest`, `exception`, `withheld`), then the format's sorted by kind and detail; the
+  format's only in a package the rule selects a version of
+  ([Q-STOR-829](#q-stor-829--a-run-asks-the-format-for-its-protections-only-where-the-rule-selects-a-version)):
 
   | Kind | Detail (example) | Who keeps it |
   |---|---|---|
@@ -14659,7 +14663,7 @@ latest from their own **Keep**.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A version is *matched* when every condition and pattern selects it (the newest N of `keepNewest` are not); a matched version a protection holds is a row `kept` with every reason, in every kind of run; a mark whose version is kept goes, as `kept` instead of `unmatched` or `unmarked` (chosen) | One status beside `selected`, `marked`, `unmatched` | The report says exactly what the rule would have taken and why it did not; a preview shows what the next execution keeps; `keepNewest`'s versions are what the rule says, not a protection | The format is asked whenever the rule matches a version of the package, not only when it selects one: more calls of `Protected` on a package all of whose matched versions are protected |
+| (a) A version is *matched* when every condition and pattern selects it (the newest N of `keepNewest` are not); a matched version a protection holds is a row `kept` with every reason, in every kind of run; a mark whose version is kept goes, as `kept` instead of `unmatched` or `unmarked` (chosen) | One status beside `selected`, `marked`, `unmatched` | The report says exactly what the rule would have taken and why it did not; a preview shows what the next execution keeps; `keepNewest`'s versions are what the rule says, not a protection | The format is asked whenever the rule matches a version of the package, not only when it selects one: more calls of `Protected` on a package all of whose matched versions are protected (narrowed by [Q-STOR-829](#q-stor-829--a-run-asks-the-format-for-its-protections-only-where-the-rule-selects-a-version)) |
 | (b) A row for every version a protection holds, matched or not | — | Simplest | Every latest version of every package in the scope is a row of every run; the report drowns the rule's work |
 | (c) The reason as text in `message` | No column | No migration | The screen and the API cannot name a kind in the reader's language; one row can hold two reasons only as prose |
 | (d) Keep `unmatched` for an execution's mark a protection now holds | — | No change to the execution | "no longer matches" is false: the rule matches it, a dist-tag keeps it |
@@ -15185,6 +15189,36 @@ of 200,000 packages wrote 200,000 rows per run, each kept for `cleanup.item_deta
 **Choice:** (a). The answer of a run carries `keptUnlisted` beside `kept`; `kept - keptUnlisted` are its items of the status `kept`. The
 run's details on the rule's page say under the kept fold "The first 20 of them; the report lists 10,000 with why, the other 2,500 are only
 counted." when the run listed fewer than it kept.
+
+### Q-STOR-829 · A run asks the format for its protections only where the rule selects a version
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-58) — selected from the options below, by a measurement; it
+stands until the owner objects. Built: `judge` and `protector` of [cleanup/run.go](../../internal/cleanup/run.go); unit
+`TestR_STOR_042_TheFormatIsAskedOnlyForAPackageTheRuleSelectsFrom` (milliseconds, no data).
+
+Context: [Q-STOR-790](#q-stor-790--a-run-names-every-version-its-rule-matched-and-a-protection-kept-with-each-protection) asked the
+format's `CleanupProtector` for every package the rule matches a version of, one read per package, also where the only matched version is
+the latest. Measured once on 2026-12-16 (not a test) with a throwaway seed on the integration stacks of a shared arm64 laptop (load average
+21 to 35): 5,000 packages × 20 versions per repository (npm manifests of about 750 B), a preview of `olderThanDays: 30` that matches every
+package's latest and selects the 19 other versions of 1 % of the packages (950 of 100,000), three runs each; before at `67c3d6ca1`,
+after with this change, each on a fresh seed:
+
+| Repository | Format asked | Calls | Run (median) | The format's reads |
+|---|---|---|---|---|
+| npm, local | every matched package (before) | 5,000 | 13.1 s | 11.6 s, 86 to 90 % |
+| npm, local | where a version is selected (after) | 50 | 1.4 s | 0.1 s |
+| Debian, local | every matched package (before) | 5,000 | 32.4 s | 30.6 s, 91 to 96 % |
+| Debian, local | where a version is selected (after) | 50 | 1.4 s | 0.2 s |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Ask the format only where the core's evaluation selects a version (chosen) | A protection can only turn a selected version into a kept one, so the selection, the marks and the removals are what they were; a package the rule selects nothing from costs no read | A version the core keeps (the latest, an exception, a withheld one) in such a package is named with the core's reasons alone, without the format's (`latest`, not `latest; dist-tag latest`) |
+| (b) One read of the format's protections per page of packages | Every reason stays; also a rule that selects from every package pays one read a page, not one a package | A new method of the format contract in npm, Debian and Hugging Face |
+| (c) Keep it | Every reason in every package | The format's reads are nine tenths of a run that selects little |
+
+**Choice:** (a), the measurement's planned answer: below 10 % of the run the reads would have stayed. A run that selects from every
+package still asks once per package (5,000 reads cost 10 to 37 s above, derived from the calls); (b) is what removes that.
+**Applied in the spec:** R-STOR-038, R-STOR-042.
 
 ## What this does not cover
 

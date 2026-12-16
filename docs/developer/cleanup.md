@@ -87,8 +87,9 @@ flowchart LR
 The engine asks a format through its port `cleanup.Format`; [wire_cleanup.go](../../internal/app/wire_cleanup.go) builds it from the
 format contract's optional `formats.VersionLiner` (release lines) and `formats.CleanupProtector` (protected versions), both found by
 `CapabilitiesOf` ([internal/formats/cleanup.go](../../internal/formats/cleanup.go), package W82-B), and from the view adapter's
-`Withheld`. A protector's `formats.Protection` (kind and detail) becomes a `cleanup.Reason`, sorted by kind and detail without
-duplicates; a new kind is added to the enum of `CleanupKeptReason` in [api/openapi.yaml](../../api/openapi.yaml) and worded in
+`Withheld`. The protector is asked only for a package the core's evaluation selects a version of (`judge` of
+[run.go](../../internal/cleanup/run.go), Q-STOR-829). A protector's `formats.Protection` (kind and detail) becomes a `cleanup.Reason`,
+sorted by kind and detail without duplicates; a new kind is added to the enum of `CleanupKeptReason` in [api/openapi.yaml](../../api/openapi.yaml) and worded in
 `keptReasonText` ([cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts)), and
 `TestR_STOR_042_ARunsKeptItemsSayWhyAsTheAPIDeclares` fails until the enum has it. A format without a `VersionLiner` has the two conditions of release lines refused with the contract's `NoVersionLine`
 sentence (`422 not_applicable`); without a protector it protects nothing of its own. `Modules(repo)` is the format's `formats.ModuleLayouter` read on the repository's
@@ -99,7 +100,7 @@ document, nil for none.
 | Test | Tier | Time | Data |
 |---|---|---|---|
 | [select_test.go](../../internal/cleanup/select_test.go): each condition, their AND, the latest, keep newest, protected and kept versions, release lines per line, patterns, the order of unranked strings, files, the versions of modules (`TestR_GENERIC_012_*`), the execution's re-check | unit | milliseconds | none |
-| [kept_test.go](../../internal/cleanup/kept_test.go): a kept version of every reason kind in a preview, an apply and an execution; a withheld version matched in the order of all; a module's file with its version's reasons; the unsaved preview's kept sample (`TestR_STOR_042_*`) | unit | milliseconds | none |
+| [kept_test.go](../../internal/cleanup/kept_test.go): a kept version of every reason kind in a preview, an apply and an execution; a withheld version matched in the order of all; a module's file with its version's reasons; the unsaved preview's kept sample; the format asked only where the rule selects (`TestR_STOR_042_*`) | unit | milliseconds | none |
 | [cachedtags_test.go](../../internal/cleanup/cachedtags_test.go): a remote OCI or Ollama repository's cached tags selected by fetch date, last pull and keep newest (Ollama's unranked), kept by an exception; what a removed tag takes (its manifest, an index's or a list's children, OCI's attachments, a blob only it names, the rows that go) and keeps (a shared layer, another tag's manifest, a pin by digest, a file the eviction keeps); an Ollama row without its item holds nothing (`TestR_STOR_039_*`) | unit | milliseconds | none |
 | [validate_test.go](../../internal/cleanup/validate_test.go): the defaults, the required condition, schedules, executions per lifetime, conditions per format, scopes, the reserved key, the remote warning | unit | milliseconds | none |
 | [test/integration/cleanup](../../test/integration/cleanup): preview, mark, the badge on a version and on its tarball's read and folder, Keep, the execution with a download since; a deleting rule, a mark whose time came through the dispatch, the gate at one run, a generic repository, one in the Maven 2 layout (keep the newest two, the latest-version lookup), an instance-wide rule, disable-all with a queued and a running run; the kept latest version with its reasons in the items and the report, the exception after Keep | integration | about 25 s with two replica starts | 11 npm versions and 11 files of a few hundred bytes at most |
