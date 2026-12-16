@@ -824,12 +824,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    (a provider documentation's search suggestion offers the newest versions; Q-API-569). Chain 45: LO-143 (the nightly's point-in-time
    drill expects what Q-STOR-792 withholds and deletes the restore's marker, Q-BAK-133) and LO-55 with LO-17 (a Bastion proven to
    apply a virtual's raw file rules and its malware switch, a module's submodule and example reaching its web interface; a Terraform
-   input's type and default wrap line by line under their own text, their columns as wide as their longest line).
+   input's type and default wrap line by line under their own text, their columns as wide as their longest line). Chain 46: LO-4 (a
+   package that only ended runtime releases can run is graded at its runtime's end of life: a Terraform constraint, a range below the
+   oldest line of node-semver, PEP 440 and Ansible's readers, and a line the data marks ended without a date, io.js among them;
+   migration 00288, Q-VULN-378, Q-VULN-379, H-3848 and H-3849 closed), LO-93 (the Terraform provider sets a remote's custom headers,
+   the sensitive values a write-only map; Q-TFP-44, ADR-678) and LO-94 with LO-95 (tests: a copy out of an OCI remote, NuGet's own
+   advisories on a remote, a Debian remote's keys removed by `PATCH null`, Terraform and OpenTofu installing through a virtual).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
    beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): LO-142, LO-10, LO-96 (then LO-144)
-   and LO-12 with LO-99 and LO-100; LO-4, LO-93 and LO-94 with LO-95 are built and land next. Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   and LO-16; LO-12 with LO-99 and LO-100 is built and lands next. Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -1031,6 +1036,18 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   `TestR_HA_057_SlowValkeyBoundsEachRequest` in the area `valkey`: one command waited 999 ms past `valkey.command_timeout` (500 ms)
   while the primary paused all commands; the chain touched no Valkey code and the run before it passed, so it comes and goes.
   LO-144 finds the cause in the client.
+- **Chain 45's run (49712154733, a44324b44, 2026-12-16):** `unit tests` failed `TestR_MAL_044_AWalkStopsWithItsCheck`: the walk ended
+  with the deadline's error, as it should, but after 1.39 s against a ceiling of 1 s (0.06 s on a developer's machine, race detector
+  included); the unit job's race and coverage run on a loaded runner. Semantic Release skipped. b81b73d07 holds the test to 5 s, well
+  below the 9.0 s of a walk that never looks at its context; the error stays what shows the context ended it.
+- **The nightly's `e2e (drain-load-b)` (49678236850):** every client command exited 0, but R-HA-059's p99 from the first eviction
+  until 2 minutes after the drain was 4.47 s against twice the warm-up's 68 ms, while the Valkey primary's node drained (the failover
+  took about 1.2 s). The drain legs also failed in the nightlies of 2026-12-14 and 2026-12-15 without a recorded cause. LO-144 checks
+  whether the client's wait past its command timeout explains it.
+- **Chain 46's gate (2026-12-16):** the new `TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember`
+  failed every run (its builder had reported the area green): the first read after the removal answered 502 for about 20 ms, while
+  the serving replica still held the keys and the stored release was no longer marked verified (Q-REPO-606's window). The test now
+  waits for the release to be served.
 - **The scheduled HA and Performance run of 2026-12-15 (49655900158, on v0.312.0)** ended green in 31 minutes because every leg's
   step "Select the leg" skipped it: on the schedule a leg runs only without a recent full run. It tested nothing; the nightly is
   dispatched by hand once chains 42 and 43 are released.
