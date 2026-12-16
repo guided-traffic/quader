@@ -1,9 +1,10 @@
-import { Component, Injectable, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from './ui/dialog';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ValueText, ValueTextView, valueText } from './value-list';
-import { AgentFormMarker, OperationId } from '../core/agent-registry';
+import { AgentFormId, AgentFormMarker, OperationId } from '../core/agent-registry';
+import { AgentForms, confirmationFill } from './agent-fill';
 
 export interface ConfirmData {
   readonly title: string;
@@ -133,6 +134,17 @@ export class ConfirmDialog {
 
   protected readonly typed = signal('');
   protected readonly checked = signal(this.data.choiceChecked ?? false);
+
+  constructor() {
+    // The assistant's fill of a confirmation sets nothing (R-AGENT-011): the person confirms; a view's opener opened it for its object.
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    const ids = typeof this.data.agentForm === 'string' ? [this.data.agentForm] : this.data.agentForm;
+    for (const form of ids) {
+      // uigen reads every agentForm literal into the registry: each id here is a form of it.
+      if (form !== 'none') forms.register({ form: form as AgentFormId, values: () => ({}), fill: confirmationFill }, destroyed);
+    }
+  }
 
   protected ready(): boolean {
     return this.data.typeToConfirm === undefined || this.typed() === this.data.typeToConfirm;

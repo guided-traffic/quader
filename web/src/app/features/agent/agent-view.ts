@@ -80,11 +80,15 @@ export class AgentViewer {
       return { done: false, reason: 'The view did not open: the user kept the view, for example to keep unsaved changes.' };
     }
     const dialog = typeof args['dialog'] === 'string' ? args['dialog'] : '';
-    if (dialog && !this.forms.open(dialog)) {
+    const shown = dialog ? this.forms.open(dialog) : true;
+    if (shown !== true) {
       return {
         done: true,
         path,
-        dialog: `not opened: this view does not open the dialog ${dialog} for the assistant; tell the user which button opens it`,
+        dialog:
+          typeof shown === 'string'
+            ? `not opened: ${shown}`
+            : `not opened: this view does not open the dialog ${dialog} for the assistant; tell the user which button opens it`,
       };
     }
     return { done: true, path, ...(dialog ? { dialog: 'opened' } : {}) };
@@ -99,7 +103,11 @@ export class AgentViewer {
     const values = args['values'];
     if (typeof values !== 'object' || values === null || Array.isArray(values)) return { done: false, reason: 'The values are no object.' };
     let target = this.forms.target(form);
-    if (!target && this.forms.open(form)) target = await this.waitFor(form);
+    if (!target) {
+      const opened = this.forms.open(form);
+      if (typeof opened === 'string') return { done: false, reason: opened };
+      if (opened) target = await this.waitFor(form);
+    }
     if (!target) {
       const known = (AGENT_FORMS as readonly string[]).includes(form);
       const onPage = (formsOn(document) as readonly string[]).includes(form);
@@ -113,7 +121,13 @@ export class AgentViewer {
       };
     }
     const outcome = target.fill(values as Readonly<Record<string, unknown>>);
-    return { done: outcome.set.length > 0, form, set: outcome.set, ...(outcome.refused.length > 0 ? { refused: outcome.refused } : {}) };
+    return {
+      done: outcome.set.length > 0 || (outcome.note !== undefined && outcome.refused.length === 0),
+      form,
+      set: outcome.set,
+      ...(outcome.refused.length > 0 ? { refused: outcome.refused } : {}),
+      ...(outcome.note ? { note: outcome.note } : {}),
+    };
   }
 
   /** The form of a dialog that was just opened, once it shows; null when it does not show in time. */

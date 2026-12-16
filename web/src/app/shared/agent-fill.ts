@@ -12,6 +12,8 @@ import type { AgentFormId } from '../core/agent-registry';
 export interface FillOutcome {
   readonly set: readonly string[];
   readonly refused: readonly { readonly member: string; readonly reason: string }[];
+  /** What the model tells the user beside the members, where the form asks for something the fill does not do (a confirmation). */
+  readonly note?: string;
 }
 
 /** A form that takes the assistant's fill. */
@@ -28,7 +30,7 @@ export interface AgentFillTarget {
 @Injectable({ providedIn: 'root' })
 export class AgentForms {
   private readonly targets = signal<readonly AgentFillTarget[]>([]);
-  private readonly openers = signal<ReadonlyMap<AgentFormId, () => void>>(new Map());
+  private readonly openers = signal<ReadonlyMap<AgentFormId, Opener>>(new Map());
 
   /** The form opened last that is still shown: the open form of the view a turn carries (Q-AGENT-20). */
   readonly current = computed<AgentFillTarget | null>(() => this.targets().at(-1) ?? null);
@@ -39,8 +41,11 @@ export class AgentForms {
     destroyed.onDestroy(() => this.targets.update((ts) => ts.filter((t) => t !== target)));
   }
 
-  /** Registers the way a view opens the dialog of `form` (its button's act), while the view lives. */
-  registerOpener(form: AgentFormId, open: () => void, destroyed: DestroyRef): void {
+  /**
+   * Registers the way a view opens the dialog of `form` (its button's act), while the view lives. Where the view cannot open it for
+   * the assistant (a row's own button, nothing chosen yet), `open` returns the reason, which the model reads.
+   */
+  registerOpener(form: AgentFormId, open: Opener, destroyed: DestroyRef): void {
     this.openers.update((m) => new Map(m).set(form, open));
     destroyed.onDestroy(() =>
       this.openers.update((m) => {
@@ -57,13 +62,32 @@ export class AgentForms {
     return [...this.targets()].reverse().find((t) => t.form === form) ?? null;
   }
 
-  /** Opens the dialog of `form` where the view offers it; false where it does not. */
-  open(form: string): boolean {
+  /** Opens the dialog of `form` where the view offers it: true; false where it does not; the reason where it cannot now. */
+  open(form: string): boolean | string {
     const open = this.openers().get(form as AgentFormId);
     if (!open) return false;
-    open();
-    return true;
+    return open() ?? true;
   }
+}
+
+/** A view's act that opens a dialog; a reason where it cannot. */
+export type Opener = () => string | void;
+
+/** The reason of a confirmation a row's own button opens, for the opener of a view with many rows. */
+export function rowConfirmation(what: string): string {
+  return `Each ${what} has its own button in its row, which opens this confirmation for it: tell the user which row's button to press.`;
+}
+
+/**
+ * The fill of a confirmation (R-AGENT-011): it acts on what it names and has nothing to fill; the person confirms it, by typing the
+ * name where it asks for it. Every member is refused, and the note says so.
+ */
+export function confirmationFill(values: Readonly<Record<string, unknown>>): FillOutcome {
+  return {
+    set: [],
+    refused: Object.keys(values).map((member) => ({ member, reason: `The confirmation has no field for ${member}: it acts on what it names.` })),
+    note: 'The confirmation is open and has nothing to fill: the user reads what it names and confirms it with its button, or cancels it.',
+  };
 }
 
 /**

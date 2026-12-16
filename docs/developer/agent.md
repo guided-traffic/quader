@@ -72,6 +72,7 @@ sequenceDiagram
 | [web/src/app/features/agent/agent-view.ts](../../web/src/app/features/agent/agent-view.ts) | `AgentViewer`: the turn's `view` (title, route, query, dialog, forms, the open form's values without secrets, the trail by the registry's routes) and an action carried out, with its result for the model |
 | [web/src/app/features/agent/agent-markdown.ts](../../web/src/app/features/agent/agent-markdown.ts) | The answer's Markdown as text and links only (R-AGENT-015) |
 | [web/src/app/shared/agent-fill.ts](../../web/src/app/shared/agent-fill.ts) | A form's fill hook (`AgentForms`, `AgentFillTarget`), its marks (`AgentMarks`, `<quader-agent-mark>`) and `withoutSecrets` |
+| [web/src/app/shared/agent-fill-map.ts](../../web/src/app/shared/agent-fill-map.ts) | `agentFill`, a form's hook from a map of its signals |
 | [test/agentstub/stub.go](../../test/agentstub/stub.go) | An OpenAI-compatible server for tests: scripted replies, streamed in pieces, tool calls split across chunks, `reasoning_content`, usage or none, an error status |
 
 ## Who is admitted
@@ -131,50 +132,55 @@ route table of R-UI-003, which `app.route-table.spec.ts` already demands, is its
 
 ## Letting a form take a fill
 
-Every form of the registry takes a fill (Q-AGENT-7). AG-9 gave two forms their hook, the form of a new repository
-([repository-create.ts](../../web/src/app/features/repositories/repository-create.ts)) and the dialog of a new project
-([project-dialog.ts](../../web/src/app/features/projects/project-dialog.ts)); package AG-12 gives every other form its hook, form by
-form ([Q-AGENT-47](../spec/agent.md#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)).
-Until then a form without a hook answers `form_fill` with the reason, and the model tells the user the values.
+Every form of the registry takes a fill (Q-AGENT-7), through a hook of its own; package AG-12 gives the forms their hooks
+([Q-AGENT-47](../spec/agent.md#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)).
+A form without one answers `form_fill` with the reason, and the model tells the user the values.
 
 | File | What a form's hook uses of it |
 |---|---|
-| [web/src/app/shared/agent-fill.ts](../../web/src/app/shared/agent-fill.ts) | `AgentForms` (`register`, `registerOpener`), `AgentFillTarget`, `FillOutcome`, `AgentMarks`, `<quader-agent-mark>` |
-| [web/src/app/features/agent/agent-view.ts](../../web/src/app/features/agent/agent-view.ts) | Nothing to change: it finds the registered hook by the form's id, opens a dialog through its opener, and answers the model |
-| [internal/agent/tools/ui.json](../../internal/agent/tools/ui.json) | The 220 forms of the registry with the files that hold them: the list AG-12 works through |
-| `api/openapi.yaml` | The form's input: the operation's request body, whose member names the hook takes |
+| [agent-fill-map.ts](../../web/src/app/shared/agent-fill-map.ts) | `agentFill(form, map, options)`, the helper; the fields `text`, `whole`, `flag`, `oneOf`, `texts`, or a `FillField` of the form's own |
+| [agent-fill.ts](../../web/src/app/shared/agent-fill.ts) | `AgentForms` (`register`, `registerOpener`, `rowConfirmation`), `FillOutcome`, `AgentMarks`, `<quader-agent-mark>`, `confirmationFill` |
+| [agent-view.ts](../../web/src/app/features/agent/agent-view.ts) | Nothing to change: it finds the hook by the form's id, opens a dialog through its opener, and answers the model |
+| [ui.json](../../internal/agent/tools/ui.json) | The 220 forms of the registry with the files that hold them |
+| [forms-without-fill.txt](../../internal/agent/tools/testdata/forms-without-fill.txt) | The forms without a hook yet; a form's line goes in the change that gives it one |
+| `api/openapi.yaml` | The form's input: the operation's request body, or its query where it has no body |
 
-The steps for one form:
+**The helper.** A form that holds each member of its input in a signal of its own, one to one, takes its fill from a map:
 
-1. In the form's component, `marks = new AgentMarks()` and, in the constructor, `inject(AgentForms).register({ form, values, fill },
-   inject(DestroyRef))`: `form` is the operationId of its marker, `values()` the body it would submit, `fill(values)` sets the model's
-   fields member by member and returns `{ set, refused }`, each refusal with a reason the model can act on (a member the form has no
-   field for, a value that does not fit it).
-2. For each field `fill` sets, `marks.mark(member, () => value)`: the mark goes once the value differs from what the fill set. A
-   secret member is refused, never set; `fill` never submits and never moves the focus. A field behind a disclosure opens it; a
-   member that decides which other fields show (a class, a mode) is set first.
-3. In the template, `<quader-agent-mark [on]="marks.has('member')" />` as the last child of the field's `.field` (or its fieldset);
-   `marks.clear()` after the form is saved.
-4. A dialog that a page opens: `registerOpener(form, open, destroyRef)` on that page, so a fill opens it first.
-5. A unit test like [repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts) or the
-   fill test of [project-dialog.spec.ts](../../web/src/app/features/projects/project-dialog.spec.ts): the marks after a fill, the one
-   mark gone after a change, a refused member with its reason, nothing submitted.
+```ts
+protected readonly marks = agentFill('createProject', {
+  key: this.key,                                   // a bare signal: its current value says its kind
+  visibility: oneOf(this.chosenLevel, VISIBILITY_LEVELS, { read: this.shownLevel }),
+  owners: texts(this.owners),
+}, { values: () => this.body() });
+```
 
-**A generic hook over a typed FormGroup serves no form today.** No component of `web/src/app` uses Angular's `FormGroup`,
-`FormBuilder`, `ReactiveFormsModule` or the signal forms of `@angular/forms/signals`; a form holds each field as a signal of its
-component and builds the body from them (98 of the 104 components with a form marker hold field signals, counted on 2026-12-16). What
-can serve most forms at once is a helper of the same idea over those signals: a map from the API's member names to the form's writable
-signals, from which the helper builds `values`, `fill` (type checks per signal, the marks, the refusals) and the template's marks. It
-serves the forms whose members are flat values that a field holds one to one: most dialogs that create, rename or set one thing. It
-cannot serve, and these keep a hook written by hand:
+The map's keys are typed by the operation's input (a key the API does not have fails the build). The helper registers the form,
+sets the given members in the map's order (a member that decides which fields show stands first), type-checks each, marks what it
+set, and refuses the rest with a reason the model reads: a misfit (`key takes a text of at most 32 characters.`), a member without a
+field, and a member with a secret's name, never set. `open` opens the disclosure a field stands in, `read` names what the form shows
+where it is not the signal. The template puts `<quader-agent-mark [on]="marks.has('key')" />` as the field's last child, and the
+save calls `marks.clear()`. A dialog a page opens gets `registerOpener(form, open, destroyRef)` on that page.
+
+**A confirmation** (`Confirm.ask` with an `agentForm`) takes the fill of `ConfirmDialog`, which sets nothing and answers a note that
+the person confirms. Its hook is the opener on its page, which opens it for the page's object; a confirmation of a row returns
+`rowConfirmation('…')`, the reason that each row has its button.
+
+**A hook by hand** (`inject(AgentForms).register({ form, values, fill }, destroyRef)` with `AgentMarks`, as
+[repository-create.ts](../../web/src/app/features/repositories/repository-create.ts)) where the map cannot serve:
 
 | Kind of form | Why the map does not fit | Examples |
 |---|---|---|
-| A form with a draft model | Its body is built from a draft whose members depend on each other (a class or mode first, a format's settings, a remote's sign-in) | the form of a new repository, a repository's settings, the 20 components with a draft |
-| A settings form that sends a merge patch | Its body is the difference to the document it loaded, sent with that document's ETag | the admin area's settings pages |
-| A member that names another object | The value is found by a search before it is set (a principal, a repository, a member of a virtual repository) | the owners of a project, the member picker, a grant's principal |
-| A confirmation | Its input is the object it acts on, taken from the page it opens on, and nothing else to fill; its hook opens it for that object, and the person confirms | the 69 confirmations with `agentForm` (deletes, revokes, removals) |
-| A form with a secret member | The secret is refused at any depth; the map must leave it out | a token's or a remote's credentials |
+| A form with a draft model | Its body is built from a draft whose members depend on each other (a class or mode first, a format's settings, a remote's sign-in) | the form of a new repository, a repository's settings |
+| A settings form that sends a merge patch | Its body is the difference to the document it loaded; a fill sets the draft and leaves the save to the person | the admin area's settings pages |
+| A member that names another object | The value is found by a search before it is set (a repository, a member of a virtual repository); the hook refuses it with the reason where it cannot search | the member picker, a grant's principal |
+| A form with a secret member | The secret is refused at any depth; the map leaves it out | a token's or a remote's credentials |
+
+**The checks.** `hooks_test.go` of `internal/agent/tools` reads the `.ts` files of `web/src/app`: a form has a hook when an
+`agentFill` or a `register` names it in a quoted literal, or, for a confirmation, an opener does. The forms without one must equal
+`forms-without-fill.txt`, and every map's member must be a member of its operation's input and neither a secret field nor an object
+that holds one. A hook gets a unit test like [repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts);
+a form on the helper needs none beyond a field the helper does not know.
 
 ## Tests
 
@@ -188,6 +194,8 @@ cannot serve, and these keep a hook written by hand:
 | Integration `agent` | `test/integration/run.sh ./test/integration/agent/`; among its turns the view that reaches the stub, and a repository the user may not read against one that does not exist (the two last messages the same but for the name) | about 8 s (one stack, one replica, and a pool of the test's own that stands in for a second replica) | kilobytes |
 | Web | `agent-settings.spec.ts` (the service's name follows the endpoint until typed); `agent-registry.spec.ts` (the router walked once); `agent-trail.spec.ts` (order, a query stays on its view, last 10, once per turn) | about a second each | none |
 | Web, panel | `agent-panel.spec.ts` (with the button by allowed, the deny list, `403 agent_not_allowed`, the visitor's panel that stores nothing, the trail once per turn), `repository-create.agent.spec.ts`, the fill test of `project-dialog.spec.ts` | about 0.5 s | bytes |
+| Unit, hooks | `TestR_AGENT_011_EveryFormTakesAFillOrIsListed`, `TestR_AGENT_005_EveryFillMapNamesInputMembersAndNoSecret` of `tools/hooks_test.go` over the `.ts` files of `web/src/app` and the document | about a second together | the document, the sources read once each |
+| Web, helper | `agent-fill-map.spec.ts` (order, marks, the refusals, a query's form, a confirmation's note, a row's reason) | about 0.04 s | bytes |
 | Render | `admin-assistant`, `admin-assistant-read`, `admin-assistant-usage`; `new-npm-assistant` (the panel's six states, each turn answered in the browser) | seconds of a render leg | the seed's one setting, a dozen usage rows |
 
 No model runs in a test: the stub answers what each test scripts, and the docs tool's integration test stands an MCP server of its own

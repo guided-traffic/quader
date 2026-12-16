@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
 import { newIdempotencyKey } from '../../api/client';
 import { ApiError } from '../../api/problem';
@@ -19,7 +19,8 @@ import { asApiError } from '../../shared/paged-resource';
 import { TextField } from '../../shared/access/fields';
 import { PrincipalField } from '../../shared/ui/principal-field';
 import { Busy } from '../../shared/ui/busy';
-import { AgentForms, AgentMark, AgentMarks, FillOutcome } from '../../shared/agent-fill';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, oneOf, texts } from '../../shared/agent-fill-map';
 
 /**
  * Create a project (R-UI-041, R-AUTHZ-026), from **New project** of the start page. The key is fixed at creation. A new project takes
@@ -135,16 +136,21 @@ export class ProjectDialog {
 
   /** The failed read of the levels the installation offers, shown in the dialog and read again by its notice (R-UI-216). */
   protected readonly choicesError = signal<ApiError | null>(null);
-  /** The fields the assistant set (R-AGENT-014). */
-  protected readonly marks = new AgentMarks();
+  /** The assistant's fill (R-AGENT-011) and the fields it set (R-AGENT-014); nothing is submitted. */
+  protected readonly marks = agentFill(
+    'createProject',
+    {
+      key: this.key,
+      displayName: this.displayName,
+      description: this.description,
+      visibility: oneOf(this.chosenLevel, VISIBILITY_LEVELS, { read: this.shownLevel }),
+      owners: texts(this.owners),
+    },
+    { values: () => this.body() },
+  );
 
   constructor() {
     this.readChoices();
-    // The assistant fills this dialog through its model and never submits it (R-AGENT-011, R-AGENT-004).
-    inject(AgentForms).register(
-      { form: 'createProject', values: () => this.body(), fill: (values) => this.agentFill(values) },
-      inject(DestroyRef),
-    );
   }
 
   /** The create's body as the dialog holds it. */
@@ -156,34 +162,6 @@ export class ProjectDialog {
       visibility: this.shownLevel(),
       ...(this.owners().length > 0 ? { owners: [...this.owners()] } : {}),
     };
-  }
-
-  /** The assistant's fill (R-AGENT-011): each member the dialog has a field for, marked (R-AGENT-014); nothing is submitted. */
-  private agentFill(values: Readonly<Record<string, unknown>>): FillOutcome {
-    const set: string[] = [];
-    const refused: { member: string; reason: string }[] = [];
-    const text = (member: 'key' | 'displayName' | 'description', value: unknown): void => {
-      if (typeof value !== 'string') {
-        refused.push({ member, reason: `${member} is a text.` });
-        return;
-      }
-      this[member].set(value);
-      this.marks.mark(member, () => this[member]());
-      set.push(member);
-    };
-    for (const [member, value] of Object.entries(values)) {
-      if (member === 'key' || member === 'displayName' || member === 'description') text(member, value);
-      else if (member === 'visibility' && (VISIBILITY_LEVELS as readonly unknown[]).includes(value)) {
-        this.chosenLevel.set(value as VisibilityLevel);
-        this.marks.mark('visibility', () => this.shownLevel());
-        set.push('visibility');
-      } else if (member === 'owners' && Array.isArray(value) && value.every((o) => typeof o === 'string')) {
-        this.owners.set([...(value as string[])]);
-        this.marks.mark('owners', () => this.owners());
-        set.push('owners');
-      } else refused.push({ member, reason: 'The dialog has no field for this member, or the value does not fit it.' });
-    }
-    return { set, refused };
   }
 
   /** The levels the installation offers; without them every level read as open to choose, public among them. */
