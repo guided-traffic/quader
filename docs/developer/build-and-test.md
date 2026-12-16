@@ -162,7 +162,7 @@ and Go from the Actions cache and saves it once a day, under a key that moves wi
 warm: golangci-lint loads the packages through the go command's build cache, and with that cold a lint of the tree took 105 s on the
 development machine against 4.5 s with both warm. So the lint and GoSec jobs also restore one Go build cache of the day, which the
 first lint of the day trims to the files it used and saves ([go-build-cache](../../.github/actions/go-build-cache/action.yml),
-[Q-CI-147](../spec/architecture.md#q-ci-147--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day)).
+[Q-ARCH-1303](../spec/architecture.md#q-arch-1303--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day)).
 
 ### The lint's memory
 

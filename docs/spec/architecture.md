@@ -13546,7 +13546,7 @@ module with requirements; the eight `go.mod` files under `internal/archtest/test
 | (c) setup-go's cache, plus `go mod download` after it | | Small change | The entry still holds whatever the first job's build cache held (GOCACHE is part of it), and a hit is never re-saved, so a short entry stays short until `go.sum` changes |
 
 **Choice:** (a). The build cache (`GOCACHE`) is no longer cached, except the lint's, which the lint and GoSec jobs share since
-[Q-CI-147](#q-ci-147--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day): on the self-hosted runners setup-go's entry held 24 MB of it, so the
+[Q-ARCH-1303](#q-arch-1303--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day): on the self-hosted runners setup-go's entry held 24 MB of it, so the
 jobs there compiled from scratch already; the GitHub-hosted legs lose a 416 MB entry of one leg's build cache and compile their stubs
 and the driver again (not measured). Jobs whose Go builds nothing of `go.sum` skip the step, each named with its reason in
 `goModulesExempt` of [caches_test.go](../../internal/tools/ciworkflows/caches_test.go): `image` of both workflows and `container-scan`
@@ -13558,7 +13558,7 @@ before any step that runs make or go.
 
 **Applied:** [go-modules](../../.github/actions/go-modules/action.yml), both workflows.
 
-### Q-CI-147 · The lint and GoSec jobs share a Go build cache of the day
+### Q-ARCH-1303 · The lint and GoSec jobs share a Go build cache of the day
 
 Status: **Decided by the development agent on 2026-12-16**, building package LO-102 — selected from the options below; it stands until
 the owner objects. It revises [Q-ARCH-523](#q-arch-523--the-go-module-cache-the-download-cache-keyed-by-gosum-completed-by-every-job-saved-by-the-first-that-missed)'s

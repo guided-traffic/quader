@@ -196,7 +196,7 @@ jobs:
         with:
           module: cmd/quader-grype
 
-      # The build cache golangci-lint loads the packages through: without it a warm lint cache still loads the tree cold (Q-CI-147).
+      # The build cache golangci-lint loads the packages through: without it a warm lint cache still loads the tree cold (Q-ARCH-1303).
       - name: Restore the Go build cache of the lint
         id: go_build_cache
         timeout-minutes: 5
@@ -247,7 +247,7 @@ jobs:
           key: ${{ steps.lint_cache_key.outputs.prefix }}${{ steps.lint_cache_key.outputs.day }}
 
       # Once a day, also after findings: the first lint of a day without the day's entry trims the build cache to what it used and
-      # saves it for both jobs; GoSec only restores, since this job's cache holds what GoSec loads (Q-CI-147).
+      # saves it for both jobs; GoSec only restores, since this job's cache holds what GoSec loads (Q-ARCH-1303).
       - name: Save the Go build cache of the day
         if: always() && steps.go_build_cache.outcome == 'success' && steps.go_build_cache.outputs.cache-hit != 'true'
         timeout-minutes: 8
@@ -291,7 +291,7 @@ jobs:
           package: github.com/golangci/golangci-lint/v2/cmd/golangci-lint
           version: ${{ env.GOLANGCI_LINT_VERSION }}
 
-      # The lint job's build cache of the day (Q-CI-147); this job does not save it.
+      # The lint job's build cache of the day (Q-ARCH-1303); this job does not save it.
       - name: Restore the Go build cache of the lint
         timeout-minutes: 5
         uses: ./.github/actions/go-build-cache

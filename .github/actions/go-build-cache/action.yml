@@ -1,4 +1,4 @@
-# The Go build cache of the lint (Q-CI-147). golangci-lint has the go command build the export data of every package it loads into the
+# The Go build cache of the lint (Q-ARCH-1303). golangci-lint has the go command build the export data of every package it loads into the
 # build cache, which is new in every job (no setup-go cache, Q-ARCH-523): with its own cache warm and the build cache cold a lint of the
 # tree took 105 s on the development machine, with both warm 4.5 s (docs/developer/test-cost.md, section 50). The jobs lint and gosec,
 # which load the same packages with the same build tags (.golangci.yml), restore one shared entry of the day, keyed by the runner's

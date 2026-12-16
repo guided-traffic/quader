@@ -540,7 +540,7 @@ func TestTheBastionLegsLoadTheBastionImageOfTheRun(t *testing.T) {
 	}
 }
 
-// goBuildCacheJobs are the jobs that restore the Go build cache of the lint (Q-CI-147), with what they do with it: golangci-lint
+// goBuildCacheJobs are the jobs that restore the Go build cache of the lint (Q-ARCH-1303), with what they do with it: golangci-lint
 // loads every package through the build cache, which no other cache keeps (Q-ARCH-523).
 var goBuildCacheJobs = map[string]string{
 	"release.yml/lint":  "restores and, once a day, trims and saves",

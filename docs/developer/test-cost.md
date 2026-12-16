@@ -2605,7 +2605,7 @@ line of that command to the next command's line, [I]); GoSec (n = 47, 29, 12, 36
 - GoSec's step rose from C to D (237 → 334 s) under the same two settings, without a cache. Not by `GOMEMLIMIT` [I]: a cold `make gosec`
   on the development machine (`GOMAXPROCS=8`, `--concurrency 8`, no limit, run once) peaked at 3.5 GiB resident, half the limit, so the
   limit never acts on it; with a warm build cache it took 11 s with the limit, without it and with `--concurrency 32` alike. What is left, the concurrency or the nodes' load, is not separated.
-- **Where the minutes are: the Go build cache** [V on the development machine, run once each]. Until Q-CI-147, CI restored golangci-lint's own
+- **Where the minutes are: the Go build cache** [V on the development machine, run once each]. Until Q-ARCH-1303, CI restored golangci-lint's own
   cache (about 7 MB compressed, job 152158537547) but no Go build cache (`setup-go` with `cache: false`). On the development machine, each
   run once with `GOMAXPROCS=8` and `--concurrency 8`, at a load of 17 to 43:
 
@@ -2620,7 +2620,7 @@ line of that command to the next command's line, [I]); GoSec (n = 47, 29, 12, 36
   With a cold build cache golangci-lint's own cache saves a fifth (130 → 105 s; in CI, B → C, a quarter), and the run still holds
   7 GiB; with both warm it takes 4.5 s and 0.24 GiB.
 
-  **Built since: the Go build cache of the day** ([Q-CI-147](../spec/architecture.md#q-ci-147--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day),
+  **Built since: the Go build cache of the day** ([Q-ARCH-1303](../spec/architecture.md#q-arch-1303--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day),
   [go-build-cache](../../.github/actions/go-build-cache/action.yml)). The lint and GoSec jobs restore one entry of the day; the first
   lint of a day without it trims the build cache to the files it used and saves it. In a Linux container the trim kept 299 of 1,423
   files after one of two programs was built again, and that program then compiled nothing, the other 140 packages [V, run once].
