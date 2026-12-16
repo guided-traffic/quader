@@ -45,7 +45,7 @@ func (w valkeyWindows) hitNet(ctx context.Context, limiter, bucket string, idx i
 	if err != nil {
 		return 0, 0, err
 	}
-	got, err := execValue(v, ctx, "incr", func(ctx context.Context, c valkey.Client) ([2]int64, error) {
+	got, err := execValue(ctx, v, "incr", func(ctx context.Context, c valkey.Client) ([2]int64, error) {
 		res := c.DoMulti(ctx,
 			c.B().Multi().Build(),
 			c.B().Incr().Key(ck.name).Build(),

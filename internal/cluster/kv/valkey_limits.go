@@ -227,7 +227,7 @@ func (v *Valkey) runLimits(ctx context.Context, b *LimitBatch) ([]LimitResult, e
 		out     []LimitResult
 		missing []int
 	}
-	r, err := execValue(v, ctx, "multi", func(ctx context.Context, c valkey.Client) (replies, error) {
+	r, err := execValue(ctx, v, "multi", func(ctx context.Context, c valkey.Client) (replies, error) {
 		cmds := make(valkey.Commands, 0, 2+4*len(b.Ops))
 		roles := make([]limCommand, 0, 4*len(b.Ops))
 		cmds = append(cmds, c.B().Multi().Build())

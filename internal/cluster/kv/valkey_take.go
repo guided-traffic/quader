@@ -202,7 +202,7 @@ func readTake(m valkey.ValkeyMessage) (LimitResult, error) {
 // them and loads the script for the next EVALSHA. Each did nothing the first time, so nothing is counted twice. It returns the
 // results in the order of missing.
 func (v *Valkey) takeWithBody(ctx context.Context, b *LimitBatch, missing []int) ([]LimitResult, error) {
-	return execValue(v, ctx, "eval", func(ctx context.Context, c valkey.Client) ([]LimitResult, error) {
+	return execValue(ctx, v, "eval", func(ctx context.Context, c valkey.Client) ([]LimitResult, error) {
 		cmds := make(valkey.Commands, 0, len(missing))
 		for _, i := range missing {
 			keys, args, err := v.takeArgs(b.Ops[i])

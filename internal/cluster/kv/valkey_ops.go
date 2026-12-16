@@ -24,7 +24,7 @@ import (
 
 // exec runs fn against the current client under the breaker and the command timeout; see [execValue].
 func (v *Valkey) exec(ctx context.Context, command string, fn func(ctx context.Context, c valkey.Client) error) error {
-	_, err := execValue(v, ctx, command, func(ctx context.Context, c valkey.Client) (struct{}, error) {
+	_, err := execValue(ctx, v, command, func(ctx context.Context, c valkey.Client) (struct{}, error) {
 		return struct{}{}, fn(ctx, c)
 	})
 	return err
@@ -37,7 +37,7 @@ func (v *Valkey) exec(ctx context.Context, command string, fn func(ctx context.C
 // and a command that needs a connection waits for the connection attempt another caller started, which ends at that caller's
 // deadline, not at this one's (Q-HA-569). fn's results reach the caller only through its return values, so a command the call
 // gave up writes nothing the caller reads.
-func execValue[T any](v *Valkey, ctx context.Context, command string, fn func(ctx context.Context, c valkey.Client) (T, error)) (T, error) {
+func execValue[T any](ctx context.Context, v *Valkey, command string, fn func(ctx context.Context, c valkey.Client) (T, error)) (T, error) {
 	var zero T
 	c := v.current()
 	if c == nil || v.isUnsupported() {
@@ -140,7 +140,7 @@ func (v *Valkey) get(ctx context.Context, k Key) (value string, found bool, err 
 		value string
 		found bool
 	}
-	r, err := execValue(v, ctx, "get", func(ctx context.Context, c valkey.Client) (reply, error) {
+	r, err := execValue(ctx, v, "get", func(ctx context.Context, c valkey.Client) (reply, error) {
 		s, err := c.Do(ctx, c.B().Get().Key(k.name).Build()).ToString()
 		if valkey.IsValkeyNil(err) {
 			return reply{}, nil
@@ -175,7 +175,7 @@ func (v *Valkey) setNX(ctx context.Context, k Key, value string) (ok bool, err e
 	if err := checkSize(value); err != nil {
 		return false, err
 	}
-	return execValue(v, ctx, "set", func(ctx context.Context, c valkey.Client) (bool, error) {
+	return execValue(ctx, v, "set", func(ctx context.Context, c valkey.Client) (bool, error) {
 		err := c.Do(ctx, c.B().Set().Key(k.name).Value(value).Nx().Px(k.ttl).Build()).Error()
 		if valkey.IsValkeyNil(err) {
 			return false, nil
@@ -194,7 +194,7 @@ func (v *Valkey) setIfEq(ctx context.Context, k Key, old, value string) (ok bool
 	if err := checkSize(old, value); err != nil {
 		return false, err
 	}
-	return execValue(v, ctx, "set", func(ctx context.Context, c valkey.Client) (bool, error) {
+	return execValue(ctx, v, "set", func(ctx context.Context, c valkey.Client) (bool, error) {
 		err := c.Do(ctx, c.B().Set().Key(k.name).Value(value).Ifeq(old).Px(k.ttl).Build()).Error()
 		if valkey.IsValkeyNil(err) {
 			return false, nil
@@ -213,7 +213,7 @@ func (v *Valkey) delIfEq(ctx context.Context, k Key, value string) (deleted bool
 	if err := checkSize(value); err != nil {
 		return false, err
 	}
-	return execValue(v, ctx, "delifeq", func(ctx context.Context, c valkey.Client) (bool, error) {
+	return execValue(ctx, v, "delifeq", func(ctx context.Context, c valkey.Client) (bool, error) {
 		n, err := c.Do(ctx, c.B().Delifeq().Key(k.name).Value(value).Build()).AsInt64()
 		if err != nil {
 			return false, err
@@ -231,7 +231,7 @@ func (v *Valkey) incr(ctx context.Context, k Key) (n int64, err error) {
 	if err := validKey(k); err != nil {
 		return 0, err
 	}
-	return execValue(v, ctx, "incr", func(ctx context.Context, c valkey.Client) (int64, error) {
+	return execValue(ctx, v, "incr", func(ctx context.Context, c valkey.Client) (int64, error) {
 		res := c.DoMulti(ctx,
 			c.B().Multi().Build(),
 			c.B().Incr().Key(k.name).Build(),

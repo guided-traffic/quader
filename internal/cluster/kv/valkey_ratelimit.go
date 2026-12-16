@@ -37,7 +37,7 @@ func (v *Valkey) windowHit(ctx context.Context, limiter, bucket string, idx int6
 	if err != nil {
 		return 0, 0, err
 	}
-	got, err := execValue(v, ctx, "incr", func(ctx context.Context, c valkey.Client) ([2]int64, error) {
+	got, err := execValue(ctx, v, "incr", func(ctx context.Context, c valkey.Client) ([2]int64, error) {
 		res := c.DoMulti(ctx,
 			c.B().Multi().Build(),
 			c.B().Incr().Key(ck.name).Build(),
@@ -102,7 +102,7 @@ func (v *Valkey) windowRead(ctx context.Context, limiter, bucket string, idx int
 	if err != nil {
 		return 0, 0, err
 	}
-	got, err := execValue(v, ctx, "get", func(ctx context.Context, c valkey.Client) ([2]int64, error) {
+	got, err := execValue(ctx, v, "get", func(ctx context.Context, c valkey.Client) ([2]int64, error) {
 		res := c.DoMulti(ctx, c.B().Get().Key(ck.name).Build(), c.B().Get().Key(pk.name).Build())
 		var got [2]int64
 		for i := range got {

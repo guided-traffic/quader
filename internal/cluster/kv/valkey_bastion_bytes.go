@@ -50,7 +50,7 @@ func (s *BastionStore) counterKey(fam CounterFamily, name string, idx int64, ttl
 // incrBy adds n to the key in one round trip (MULTI, INCRBY, EXPIRE NX, GET of also when it is set, EXEC) and returns the new
 // value and the value of also (0 for none).
 func (s *BastionStore) incrBy(ctx context.Context, k Key, n int64, also *Key) (cur, other int64, err error) {
-	got, err := execValue(s.v, ctx, "incrby", func(ctx context.Context, c valkey.Client) ([2]int64, error) {
+	got, err := execValue(ctx, s.v, "incrby", func(ctx context.Context, c valkey.Client) ([2]int64, error) {
 		cmds := valkey.Commands{
 			c.B().Multi().Build(),
 			c.B().Incrby().Key(k.name).Increment(n).Build(),
