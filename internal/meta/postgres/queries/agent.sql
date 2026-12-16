@@ -1,4 +1,4 @@
--- The assistant (agent.md R-AGENT-001, R-AGENT-002, R-AGENT-009, 00292): the one row of the model endpoint and who may use it, read by
+-- The assistant (agent.md R-AGENT-001, R-AGENT-002, R-AGENT-009, 00292 to 00294): the one row of the model endpoint and who may use it, read by
 -- every turn and by the management API and written by PATCH /api/v1/settings/agent under If-Match; the users and groups it lists; the
 -- counters of a caller's day, taken before a turn calls the model, charged after each call, read per period and kept for the setting's
 -- retention. The package internal/agent is the one door.

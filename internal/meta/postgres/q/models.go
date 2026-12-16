@@ -26,32 +26,32 @@ type AgentSetting struct {
 	DocsSearchUrl         string
 	TurnsPerDay           int32
 	TokensPerDay          int64
+	Revision              int64
+	UpdatedAt             pgtype.Timestamptz
+	UpdatedBy             pgtype.UUID
 	UsageRetentionDays    int32
 	SignedIn              bool
 	Anonymous             bool
 	AnonymousTurnsPerHour int32
 	AnonymousTokensPerDay int64
 	AnonymousTurnsAtOnce  int32
-	Revision              int64
-	UpdatedAt             pgtype.Timestamptz
-	UpdatedBy             pgtype.UUID
 	ServiceName           string
 }
 
 type AgentTurn struct {
 	PrincipalID pgtype.UUID
-	Slot        int16
 	TurnID      pgtype.UUID
 	Until       pgtype.Timestamptz
+	Slot        int16
 }
 
 type AgentUsage struct {
 	PrincipalID      pgtype.UUID
 	Day              pgtype.Date
 	Turns            int32
+	ToolCalls        int32
 	PromptTokens     int64
 	CompletionTokens int64
-	ToolCalls        int32
 	LastUsedAt       pgtype.Timestamptz
 }
 

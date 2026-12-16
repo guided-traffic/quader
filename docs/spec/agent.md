@@ -98,12 +98,12 @@ Built (package AG-7): the setting in [settings.go](../../internal/agent/settings
 [model.go](../../internal/agent/model.go), the page **Admin area › Settings › Assistant** in
 [agent-settings.ts](../../web/src/app/features/settings/agent-settings.ts). Tests: `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting`
 (integration area `agent`), the unit tests `TestR_AGENT_001_*` of `internal/agent` and the web test `agent-settings.spec.ts`.
-Built (package AG-10): who may use it, the switch and the lists in the table `agent_access` and the rule `Decide` of
+Built (package AG-10): who may use it, the switch and the lists in the table `agent_access` (migration `00293_agent_access`) and the rule `Decide` of
 [access.go](../../internal/agent/access.go), checked by `Runner.Admit` of [loop.go](../../internal/agent/loop.go). Tests: the subtests
 `R-AGENT-001` of `TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed` (integration area `agent`),
 `TestR_AGENT_001_TheSwitchAndTheListsDecideWhoUsesTheAssistant` and the admissions of `internal/agent`, the web tests of
 `agent-settings.spec.ts`.
-Built (package AG-11): the name of the service, `serviceName` (migration `00293_agent_service_name`, `Settings.Service` of
+Built (package AG-11): the name of the service, `serviceName` (migration `00294_agent_service_name`, `Settings.Service` of
 [settings.go](../../internal/agent/settings.go)) and the status's `service`. Tests: `TestR_AGENT_001_TheServiceNameIsTheEndpointsHostUntilOneIsSet`
 of `internal/agent`, the subtests `R-AGENT-001 R-AGENT-013 the service's name …` and `… every caller reads whether the assistant is on
 and for it` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting` (integration area `agent`), the `R-AGENT-013` test of
