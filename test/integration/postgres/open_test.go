@@ -499,7 +499,7 @@ func TestInTx(t *testing.T) {
 		for i := range typ.NumMethod() {
 			names = append(names, typ.Method(i).Name)
 		}
-		if got, want := strings.Join(names, ","), "After,Before,OnRollback,SetValue,Value"; got != want {
+		if got, want := strings.Join(names, ","), "After,Before,BeforeAt,OnRollback,SetValue,Value"; got != want {
 			t.Fatalf("meta.Tx methods = %s, want %s", got, want)
 		}
 		_ = db.InTx(ctx, func(tx meta.Tx) error {
