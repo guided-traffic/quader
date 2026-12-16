@@ -178,7 +178,7 @@ func TestR_LIM_028_ADeletedTechnicalTokensRuleGoesAndItsUsageStays(t *testing.T)
 // R-LIM-019: with Valkey stopped, a replica decides on its own share and never refuses because Valkey failed: the hour's
 // requests up to the limit pass, the next is refused by the figure, and the fallback is the metric's.
 func TestR_LIM_019_WithValkeyStoppedTheReplicaDecidesOnItsShare(t *testing.T) {
-	e := newEnvWith(t, envOptions{valkey: false})
+	e := newEnvWith(t, envOptions{valkey: false, limiterFallback: true})
 	e.setStandard(t, map[string]any{"requestsPerHour": 4})
 	e.setMode(t, "enforce")
 	e.awaitIndex(t)

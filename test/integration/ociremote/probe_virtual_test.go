@@ -87,6 +87,7 @@ func TestR_REPO_065_AProbeThroughAVirtualRepositoryDownloadsAtTheMemberThatServe
 		if err != nil {
 			t.Fatal(err)
 		}
+		limits := e.st.ExpectClusterLimits(t)
 		if a := e.do(rep, http.MethodHead, rProbeVX, "other/c/manifests/1.0"); a.Status != http.StatusOK {
 			t.Fatalf("HEAD of the tag: %d %s", a.Status, a.Body)
 		}
@@ -94,6 +95,7 @@ func TestR_REPO_065_AProbeThroughAVirtualRepositoryDownloadsAtTheMemberThatServe
 			return e.st.Number(`SELECT COALESCE(sum(count), 0) FROM usage_limit_event WHERE granularity = '5m' AND subject_ref = $1
 				AND figure = 'ceiling.signedIn' AND mode = 'enforce'`, reader) >= 1
 		})
+		limits()
 		time.Sleep(time.Second)
 		if n := e.jobsOf(rProbeX); n != 0 {
 			t.Errorf("%d background downloads past the member's ceiling", n)

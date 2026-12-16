@@ -14720,10 +14720,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-357 questions on [spec/architecture.md](spec/architecture.md).
+358 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 357 questions</summary>
+<summary>Q-ARCH: 358 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15084,6 +15084,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1310](spec/architecture.md#q-arch-1310--a-coalesced-enqueue-that-moves-and-merges-nothing-shares-the-waiting-jobs-row) | A coalesced enqueue that moves and merges nothing shares the waiting job's row | Decided by the development agent on 2026-12-16 | (b), for an enqueue of the `coalesce` mode without `MergeArgs`. | — |
 | [Q-ARCH-1313](spec/architecture.md#q-arch-1313--the-claim-takes-a-shared-waiting-job-and-its-run-waits-for-the-enqueues-that-shared-it) | The claim takes a shared waiting job, and its run waits for the enqueues that shared it | Decided by the development agent on 2026-12-16 | (a) The claim takes rows `FOR NO KEY UPDATE SKIP LOCKED`; the run of a job of the `coalesce` mode takes its row `FOR UPDATE` before its handler | — |
 | [Q-ARCH-1314](spec/architecture.md#q-arch-1314--a-lock-whose-subject-is-a-name-is-keyed-by-the-id-of-the-names-row) | A lock whose subject is a name is keyed by the id of the name's row | Decided by the development agent on 2026-12-16 | (a) A category per subject; a subject that is a repository (the coordinates) is keyed by the repository's id, one that is a name within a repository by the id of the name's row of an identity table `lock_names`, which the first lock of the name inserts in its transaction | — |
+| [Q-ARCH-1321](spec/architecture.md#q-arch-1321--a-test-of-a-cluster-limiter-runs-on-valkey-and-the-harness-fails-one-that-proved-the-fallback) | A test of a cluster limiter runs on Valkey, and the harness fails one that proved the fallback | Decided by the development agent on 2026-12-16 | (a) The harness checks: a replica of a stack without Valkey reads its metrics when it stops and fails its test if it refused a request on its share, unless `StackOptions.LimiterFallback` says the test is about the fallback; a test on Valkey whose refusal a share makes too asserts the mode with `Stack.ExpectClusterLimiter` (`ExpectClusterLimits` for the download limits) | — |
 
 </details>
 

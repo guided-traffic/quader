@@ -44,9 +44,11 @@ func newEnv(t *testing.T) *env { return newEnvWith(t, envOptions{valkey: true}) 
 // of the replica's environment.
 type envOptions struct {
 	valkey bool
-	role   string
-	seed   func(st *testenv.Stack)
-	env    []string
+	// limiterFallback says the test is about the replica's share without Valkey (StackOptions.LimiterFallback).
+	limiterFallback bool
+	role            string
+	seed            func(st *testenv.Stack)
+	env             []string
 	// readable are further repositories (made by seed) the reader reads
 	readable []string
 	// endpoints is server.endpoints of the replica (QUADER_SERVER_ENDPOINTS); empty keeps the default endpoint as it is.
@@ -55,7 +57,7 @@ type envOptions struct {
 
 func newEnvWith(t *testing.T, o envOptions) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "limits", Valkey: o.valkey, Env: []string{
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "limits", Valkey: o.valkey, LimiterFallback: o.limiterFallback, Env: []string{
 		"QUADER_LIMITS_FLUSH_INTERVAL=200ms", "QUADER_LIMITS_USAGE_FLUSH_INTERVAL=1s", "QUADER_LIMITS_PARALLEL_WAIT=0s",
 	}})
 	ada, reader := st.User("ada"), st.User("reader")
@@ -163,10 +165,11 @@ func TestR_LIM_017_ACachedDownloadCostsTwoRoundTrips(t *testing.T) {
 }
 
 // R-LIM-026, Q-LIM-4 (the owner's (b), 2026-11-19): a new instance starts in enforce; in audit nothing on a protocol path is refused
-// or slowed, neither by a figure nor by package_write, and every figure that would have refused is recorded; enforce refuses.
+// or slowed, neither by a figure nor by package_write, and every figure that would have refused is recorded; enforce refuses, from
+// Valkey's count (Q-ARCH-1321).
 func TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses(t *testing.T) {
 	// The stack turns the classes of R-API-016 off; this test needs package_write.
-	e := newEnvWith(t, envOptions{env: []string{
+	e := newEnvWith(t, envOptions{valkey: true, env: []string{
 		"QUADER_API_RATE_LIMITS_ENABLED=true",
 		"QUADER_API_RATE_LIMITS_PACKAGE_WRITE_REQUESTS_PER_SECOND=0.01", "QUADER_API_RATE_LIMITS_PACKAGE_WRITE_BURST=3",
 	}})
@@ -194,6 +197,7 @@ func TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses(t *testing.T) {
 	e.setMode(t, "enforce")
 	e.awaitIndex(t)
 	t.Run("R-API-016 in enforce package_write refuses the writes beyond its burst", func(t *testing.T) {
+		cluster := e.st.ExpectClusterLimiter(t, "api_package_write")
 		var last testenv.Answer
 		for i := range 4 {
 			last = e.st.Do(e.r, "PUT", "/files/it/"+rFiles+"/e"+strconv.Itoa(i)+".bin", e.admin, e.file, "Content-Type", "application/octet-stream")
@@ -201,7 +205,9 @@ func TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses(t *testing.T) {
 		if last.Status != 429 || !strings.Contains(last.Header.Get("RateLimit-Policy"), `"package_write"`) {
 			t.Fatalf("the 4th write in enforce: %d %v", last.Status, last.Header)
 		}
+		cluster()
 	})
+	limits := e.st.ExpectClusterLimits(t)
 	codes := map[string]int{}
 	for range 6 {
 		a := e.st.Do(e.r, "GET", e.filePath, e.reader, nil)
@@ -215,6 +221,7 @@ func TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses(t *testing.T) {
 	if codes["rate_limited"]+codes["download_limit_reached"] == 0 {
 		t.Fatalf("enforce refused nothing: %v", codes)
 	}
+	limits()
 	t.Run("R-LIM-021 the problem names the figure", func(t *testing.T) {
 		time.Sleep(2500 * time.Millisecond) // two burst windows: the admitted requests of the last one weigh on the next (R-ARCH-034)
 		a := e.st.Do(e.r, "GET", e.filePath, e.reader, nil)

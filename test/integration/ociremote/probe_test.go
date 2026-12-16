@@ -30,9 +30,11 @@ const (
 )
 
 // probeEnv is newEnv with the three repositories and one replica of the role all, which runs the jobs of the background downloads.
+// It runs on Valkey: step 9a decides on the caller's budget and the remote's ceiling across the replicas, which only Valkey's count is
+// (Q-ARCH-1321).
 func probeEnv(t *testing.T) (*renv, *testenv.Replica) {
 	t.Helper()
-	e := newEnv(t, options{env: []string{
+	e := newEnv(t, options{valkey: true, env: []string{
 		"QUADER_LIMITS_FLUSH_INTERVAL=200ms", "QUADER_LIMITS_USAGE_FLUSH_INTERVAL=1s", "QUADER_JOBS_POLL_INTERVAL=200ms",
 	}})
 	for key, extra := range map[string]map[string]any{
@@ -308,10 +310,12 @@ func TestR_LIM_037_TheUpstreamBudgetOfTheProbesCallerDecides(t *testing.T) {
 	}
 
 	t.Run("enforce: the probe is answered and nothing is downloaded", func(t *testing.T) {
+		limits := e.st.ExpectClusterLimits(t)
 		if a := e.get(rep, rProbe, "other/c/manifests/1.0"); a.Status != http.StatusOK {
 			t.Fatalf("the probe: %d %s", a.Status, a.Body)
 		}
 		testenv.WaitFor(t, "the limit the decision met", 30*time.Second, func() bool { return events("enforce") >= 1 })
+		limits()
 		time.Sleep(time.Second)
 		for _, b := range blobsOf(other) {
 			if e.stub.Counts().BlobFetches(b) != 0 {
@@ -426,10 +430,12 @@ func TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers(t 
 	time.Sleep(2 * time.Second) // the usage store's flush of the last bytes
 	own, ahead := reader("uncached_bytes"), system("uncached_bytes")
 	ceiling(own + max(1, ahead/2))
+	limits := e.st.ExpectClusterLimits(t)
 	if a := e.get(rep, rProbe2, "acme/a/manifests/1.0"); a.Status != http.StatusTooManyRequests {
 		t.Fatalf("the reader's next upstream request answered %d, want the ceiling's 429 (the reader's %d bytes, the system's %d): %s",
 			a.Status, own, ahead, a.Body)
 	}
+	limits()
 	testenv.WaitFor(t, "the ceiling's refusal recorded", 30*time.Second, func() bool {
 		return e.st.Number(`SELECT COALESCE(sum(count), 0) FROM usage_limit_event WHERE granularity = '5m' AND subject_ref = $1
 			AND figure = 'ceiling.signedIn' AND mode = 'enforce'`, e.readerID()) >= 1

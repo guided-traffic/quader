@@ -188,7 +188,9 @@ func basic(secret string) string {
 // TestR_AUTH_038_E1_8_ThrottleAcrossThreeReplicas is E1.8 over HTTP: rejected
 // credentials presented as Bearer and as Basic count in one cluster-wide budget
 // per address, so the address is throttled on a replica that saw none of them.
-// With Valkey stopped each replica counts its own share of the budget.
+// With Valkey stopped each replica counts its own share of the budget. The case with
+// Valkey asserts that no replica decided on its share (Q-ARCH-1321): a share that the
+// rejections filled would refuse as well.
 //
 // The limiters' clock stands still (replicaOpts.limiterNow): the budget is 9 a minute, so with the real clock a token came
 // back every 6.7 s and a window of the cluster's count turned once a minute, and a host whose requests took that long
@@ -222,23 +224,24 @@ func TestR_AUTH_038_E1_8_ThrottleAcrossThreeReplicas(t *testing.T) {
 			nodes[i] = r.serve(e, nil)
 		}
 		want(t, nodes[0].call(get, "/api/v1/auth/whoami", fx.adminToken, nil), 200, "") // cached on replica a
-		// Nine rejected credentials, three per replica, Bearer on two replicas and Basic on one.
+		// Nine rejected credentials on replicas a and b, Bearer on a and Basic on b: five on a, more than its share of 9/3, so
+		// its share would refuse the fourth; c sees none.
 		for i := range 9 {
-			n := nodes[i%3]
+			n := nodes[i%2]
 			var rp reply
-			if i%3 == 1 {
+			if i%2 == 1 {
 				rp = n.call(get, "/api/v1/auth/whoami", "", nil, "Authorization", basic(bad(t)))
 			} else {
 				rp = n.call(get, "/api/v1/auth/whoami", bad(t), nil)
 			}
 			want(t, rp, 401, "invalid_token")
 		}
-		// The budget is used up: an unknown credential gets 429 on every replica, and a
-		// replica that counted 3 of the 9 does not wait for its own share.
+		// The budget is used up: an unknown credential gets 429 on every replica, c included,
+		// and a replica that counted 4 of the 9 does not wait for its own share.
 		t.Cleanup(func() {
-			if t.Failed() {
-				for _, r := range reps {
-					t.Logf("%s decided %v times on its share instead of the cluster's count", r.name, fallbackDecisions(t, r))
+			for _, r := range reps {
+				if n := fallbackDecisions(t, r); n != 0 {
+					t.Errorf("%s decided %v times on its share instead of the cluster's count", r.name, n)
 				}
 			}
 		})

@@ -189,11 +189,13 @@ func TestR_CI_008_EveryReasonOfTheErrorTable(t *testing.T) {
 	})
 
 	t.Run("R-CI-008 rate_limited: the per-address budget is spent, with Retry-After", func(t *testing.T) {
+		cluster := x.stack.ExpectClusterLimiter(t, "ci_exchange_address")
 		var last testenv.Answer
 		for i := 0; i < 130 && last.Status != 429; i++ {
 			last = x.exchangeFrom(a, "198.51.100.8", "garbage")
 		}
 		wantOAuth(t, last, 429, "slow_down", "rate_limited")
+		cluster()
 		if last.Header.Get("Retry-After") == "" {
 			t.Error("a 429 without Retry-After")
 		}

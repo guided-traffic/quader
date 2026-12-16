@@ -75,7 +75,7 @@ func TestR_CI_021_TheAddressBudgetIsOneAcrossReplicas(t *testing.T) {
 		{"three web replicas with Valkey stopped", false, 3},
 	} {
 		t.Run("R-CI-021 "+c.name+": 1,000 requests from one address in 5 s get at most 200 answers that are not 429", func(t *testing.T) {
-			x := newXEnv(t, options{valkey: c.valkey})
+			x := newXEnv(t, options{valkey: c.valkey, limiterFallback: !c.valkey})
 			var reps []*testenv.Replica
 			for i := range c.replicas {
 				reps = append(reps, x.web(fmt.Sprintf("web-%d", i)))
@@ -88,9 +88,16 @@ func TestR_CI_021_TheAddressBudgetIsOneAcrossReplicas(t *testing.T) {
 				})
 				time.Sleep(1500 * time.Millisecond) // one heartbeat interval: every replica's count reads the others
 			}
+			// With Valkey the refusals are the cluster's count: an even flood on three replicas fills each replica's share
+			// as well, so only the mode tells them apart (Q-ARCH-1321).
+			cluster := func() {}
+			if c.valkey {
+				cluster = x.stack.ExpectClusterLimiter(t, "ci_exchange_address")
+			}
 			start := time.Now()
 			got, retry := flood(t, reps, "203.0.113.1", 1000, 25, garbage)
 			took := time.Since(start)
+			cluster()
 			// The criterion bounds the answers of a flood of 1,000 requests within 5 s. A flood on a loaded machine may
 			// take longer; the budget then is what the limiter admits over the time the flood took: its burst plus its
 			// rate times that window (the defaults of ci.exchange.rate_limit.per_client_ip_*). Within 5 s that is 150,
@@ -125,6 +132,7 @@ func TestR_CI_021_AnExemptAddressIsBoundedByTheSubjectBudget(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-021 its exchanges of one project stop at the project's budget, a second project's go on", func(t *testing.T) {
+		cluster := x.stack.ExpectClusterLimiter(t, "ci_exchange_subject")
 		var last testenv.Answer
 		ok := 0
 		for range 10 {
@@ -140,6 +148,7 @@ func TestR_CI_021_AnExemptAddressIsBoundedByTheSubjectBudget(t *testing.T) {
 		if d := last.JSON(t)["error_description"].(string); !strings.Contains(d, "project") {
 			t.Errorf("the refusal is not the subject's: %q", d)
 		}
+		cluster()
 		second := x.mint(oidcstub.MintOptions{Claims: map[string]any{"project_id": "2222", "job_project_id": "2222", "namespace_id": "4712"}})
 		wantToken(t, x.exchangeFrom(a, runner, second))
 	})
@@ -306,7 +315,7 @@ func outcome(a testenv.Answer) string {
 func TestR_CI_029_AValkeyOutageChangesNoAnswerButThe429Budget(t *testing.T) {
 	answers := map[bool][]string{}
 	for _, valkey := range []bool{true, false} {
-		x := newXEnv(t, options{valkey: valkey})
+		x := newXEnv(t, options{valkey: valkey, limiterFallback: !valkey})
 		a, b := x.web("web-a"), x.web("web-b")
 		x.issuer(a, map[string]any{"singleUseSubjectTokens": true})
 		x.addMapping(a, releaseMapping("acme-release-publish", 100))

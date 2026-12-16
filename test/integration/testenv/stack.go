@@ -60,6 +60,11 @@ type StackOptions struct {
 	// Empty creates the database from nothing with an empty schema instead of cloning the migrated template: what a restore starts
 	// from. It has no row, so no identity rows and no project either.
 	Empty bool
+	// LimiterFallback says the stack's tests are about the fallback of the cluster limiters and the download limits, the share of
+	// their budget a replica decides on while Valkey cannot be used (R-ARCH-034, R-LIM-019). Without it, a replica of a stack without
+	// Valkey that refused a request on that share fails its test when it stops: such a test means the cluster's count and proves only
+	// the fallback's (Q-ARCH-1321).
+	LimiterFallback bool
 	// Pooled runs the replicas' main pool and control connection through PgBouncer in transaction mode, as QUADER_TEST_PG_POOLED=1
 	// does for every stack (PgPooled): a test that must hold behind a pooler whatever the run's mode.
 	Pooled bool
@@ -85,6 +90,8 @@ type stackState struct {
 	sealed string // the key file of the default key ring
 	pg     config.Database
 	valkey bool
+	// limiterFallback is StackOptions.LimiterFallback.
+	limiterFallback bool
 	// tls is StackOptions.TLS: the replicas serve https and the harness verifies against the stack's CA.
 	tls bool
 	// signIn is StackOptions.SignIn.
@@ -228,7 +235,7 @@ func NewStack(tb testing.TB, o StackOptions) *Stack {
 		}
 	}
 
-	s := &Stack{tb: tb, stackState: &stackState{name: name, dir: dir, pg: cfg, valkey: o.Valkey, tls: o.TLS, admin: conn, val: apitest.New(tb, v1.EmbeddedYAML())}}
+	s := &Stack{tb: tb, stackState: &stackState{name: name, dir: dir, pg: cfg, valkey: o.Valkey, limiterFallback: o.LimiterFallback, tls: o.TLS, admin: conn, val: apitest.New(tb, v1.EmbeddedYAML())}}
 	// Registered before any replica starts, so it runs after every replica has stopped (F-113).
 	RemoveObjectsAtCleanup(tb, S3Config(tb).BlobsBucket, s.ObjectPrefix())
 	var pooler []string

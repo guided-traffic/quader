@@ -46,6 +46,8 @@ func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 type options struct {
 	// valkey false is the state "Valkey stopped": every replica's Sentinel never answers.
 	valkey bool
+	// limiterFallback says the test is about the fallback of the exchange's limiters without Valkey (StackOptions.LimiterFallback).
+	limiterFallback bool
 	// kidInterval is ci.signing_keys.unknown_kid_refresh_interval (default 1 s: the tests that rotate twice).
 	kidInterval string
 	// env is appended to every replica's environment.
@@ -79,7 +81,7 @@ func newEnv(t *testing.T, o options) *env {
 	if o.kidInterval == "" {
 		o.kidInterval = defaultKIDInterval.String()
 	}
-	s := testenv.NewStack(t, testenv.StackOptions{Valkey: o.valkey, Name: "ci", SignIn: o.signIn, Env: append([]string{
+	s := testenv.NewStack(t, testenv.StackOptions{Valkey: o.valkey, LimiterFallback: o.limiterFallback, Name: "ci", SignIn: o.signIn, Env: append([]string{
 		// The issuer double listens on the loopback address, which the egress policy denies by default.
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.0/8","::1/128"]`,
 		"QUADER_CLUSTER_EPOCH_POLL_INTERVAL=" + epochPollInterval.String(), "QUADER_JOBS_POLL_INTERVAL=200ms",

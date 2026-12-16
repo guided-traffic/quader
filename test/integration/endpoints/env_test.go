@@ -70,7 +70,14 @@ type env struct {
 // "Valkey stopped".
 func newEnv(t *testing.T, valkey bool) *env {
 	t.Helper()
-	s := testenv.NewStack(t, testenv.StackOptions{Valkey: valkey, Name: "ep"})
+	return newEnvWith(t, testenv.StackOptions{Valkey: valkey})
+}
+
+// newEnvWith is newEnv with the stack's options; the name is always ep.
+func newEnvWith(t *testing.T, o testenv.StackOptions) *env {
+	t.Helper()
+	o.Name = "ep"
+	s := testenv.NewStack(t, o)
 	e := &env{t: t, name: s.Database(), stack: s, val: s.Validator()}
 	e.seed()
 	return e

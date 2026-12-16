@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -112,6 +113,10 @@ type Replica struct {
 	cancel context.CancelFunc
 	stop   sync.Once
 	err    error
+	// down is set once Stop began; fallback is what refused a request on the replica's share instead of Valkey's count, read
+	// just before it stopped (fallbackRefused, Q-ARCH-1321).
+	down     atomic.Bool
+	fallback []string
 }
 
 // Start brings up one replica through app.New, waits until it has passed the
@@ -175,6 +180,11 @@ func (s *Stack) Start(tb testing.TB, o ReplicaOptions) *Replica {
 		if err := r.Stop(); err != nil {
 			tb.Errorf("stop %s: %v", o.Name, err)
 		}
+		if len(r.fallback) > 0 {
+			tb.Errorf("%s refused requests on its share instead of Valkey's count (%s) on a stack without Valkey: a test of a cluster "+
+				"limiter runs on a stack with Valkey and asserts its cluster mode (Stack.ExpectClusterLimiter); a test of the fallback "+
+				"says so with StackOptions.LimiterFallback (Q-ARCH-1321)", o.Name, strings.Join(r.fallback, ", "))
+		}
 		if tb.Failed() {
 			tb.Logf("log of %s:\n%s", o.Name, Tail(logs.String(), 40))
 			if f := Failures(logs.String(), 20); f != "" {
@@ -199,6 +209,8 @@ func (s *Stack) Start(tb testing.TB, o ReplicaOptions) *Replica {
 // its error. It is idempotent, and the cleanup of the test calls it too.
 func (r *Replica) Stop() error {
 	r.stop.Do(func() {
+		r.fallback = r.fallbackRefused()
+		r.down.Store(true)
 		r.cancel()
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
@@ -206,6 +218,9 @@ func (r *Replica) Stop() error {
 	})
 	return r.err
 }
+
+// stopped reports whether Stop began.
+func (r *Replica) stopped() bool { return r.down.Load() }
 
 // Addr is the address of the listener of an endpoint ("default" or a configured
 // name); empty if the replica serves none of that name (a worker serves none).

@@ -16876,6 +16876,43 @@ other category does not wait, one row per name and category, and the diagnostics
 repository): a call is read to the parenthesis that closes it and a hashed or computed key fails (red on the sources before this change:
 the five hashed calls).
 
+### Q-ARCH-1321 · A test of a cluster limiter runs on Valkey, and the harness fails one that proved the fallback
+
+Status: **Decided by the development agent on 2026-12-16**, building package LO-149 — selected from the options below; it stands until
+the owner objects.
+
+Context: a stack of the in-process harness has no Valkey unless its test asks (`StackOptions.Valkey`). Without it every cluster limiter
+of R-ARCH-034 and the download limits (R-LIM-019) decide on a replica's share, so a test there that asserts a refusal proves the
+fallback, while the requirement it names means the count across the replicas. The area `agent` did so until 2026-12-16; the inventory of
+LO-149 found three more tests without Valkey (`TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses` of `limits`, two of R-LIM-037 and
+one of R-REPO-065 in `ociremote`), and tests on Valkey whose assertion a share makes as well: an even flood over the replicas, or one
+replica, fills each share exactly as it fills the cluster's budget.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The harness checks: a replica of a stack without Valkey reads its metrics when it stops and fails its test if it refused a request on its share, unless `StackOptions.LimiterFallback` says the test is about the fallback; a test on Valkey whose refusal a share makes too asserts the mode with `Stack.ExpectClusterLimiter` (`ExpectClusterLimits` for the download limits) (chosen) | One scrape of `/metrics` per stopping replica of a stack without Valkey | Every area at once, a new test included; the test that forgets Valkey fails with the reason; about 2 ms per replica | The suites with a composition of their own (`identity`, `bastionshared`) are not checked; a test on Valkey that does not call the helper is not either |
+| (b) A helper only, `expectClusterLimiter(t, replica, name)`, that each test calls | The test asserts the mode itself | Nothing in the harness | The hole was a test that forgot Valkey; it forgets the helper as well |
+| (c) Every stack on Valkey | No fallback anywhere unless a test stops Valkey | No refusal on a share by accident | 60 of the 82 areas on the harness never start a stack with Valkey and mean the state "Valkey stopped" (the propagation through the database, R-HA-001); each would change what it proves |
+| (d) A source check: a test without `Valkey: true` that asserts a 429 fails | A scan of the test files | Before a run | A 429 is also an upstream's, a quota's or a staging bound's; a refusal asserted by a count or a job's result is not a 429 |
+
+**Choice:** (a). The decisions of `quader_ratelimit_decisions_total` of mode `fallback` and outcome `refused`, and every `limited`
+decision of `quader_limits_decisions_total`, which carries no mode and is the share's on a stack without Valkey, fail the test.
+**Rationale:** the check sits where the hole was, in the stack a test chose, and costs a read of the metrics per replica; the helper is
+for what the check cannot see, a refusal on Valkey that a share would have made as well.
+
+What it does not cover: `kv.Limiter.Exceeded` counts no decision in the cluster mode (only its fallback does), so the count-only
+limiters (`auth.credential_failures`, `auth.device_code_failures`, the Bastion's counters) cannot be asserted through
+`quader_ratelimit_decisions_total` in that mode; `identity` asserts its case on Valkey by the absence of decisions on the share.
+
+**Applied:** [limiters.go](../../test/integration/testenv/limiters.go) (`FallbackRefusals`, `ExpectClusterLimiter`,
+`ExpectClusterLimits`), [replica.go](../../test/integration/testenv/replica.go) (`Stop`, the cleanup of `Start`),
+[stack.go](../../test/integration/testenv/stack.go) (`StackOptions.LimiterFallback`);
+[build-and-test.md](../developer/build-and-test.md#the-in-process-harness). The fallback tests say so: `TestClusterWideRateLimit`
+(`api`), `TestE1_14_CustomerEndpoint` (`endpoints`), `TestR_CI_021_TheAddressBudgetIsOneAcrossReplicas` and
+`TestR_CI_029_AValkeyOutageChangesNoAnswerButThe429Budget` (`ci`), `TestR_LIM_019_WithValkeyStoppedTheReplicaDecidesOnItsShare`
+(`limits`). Tests: `TestFallbackRefusalsNamesWhatRefusedOnTheShare` (unit, under 0.1 s); the four tests above moved to Valkey, each red
+without it.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

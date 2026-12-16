@@ -46,7 +46,8 @@ const releasesRule = `{"name":"releases","description":"Released files for custo
 func TestE1_14_CustomerEndpoint(t *testing.T) {
 	for _, valkey := range []bool{true, false} {
 		t.Run(mode(valkey), func(t *testing.T) {
-			e := newEnv(t, valkey)
+			// Without Valkey the rate-limit class is its fallback's, which the case asserts (R-EP-015).
+			e := newEnvWith(t, testenv.StackOptions{Valkey: valkey, LimiterFallback: !valkey})
 			for i := range 3 {
 				e.start(fmt.Sprintf("ep-%s-%d", mode(valkey), i))
 			}
@@ -274,6 +275,11 @@ func TestE1_14_CustomerEndpoint(t *testing.T) {
 				// Wait until every replica counts the others serving its pool, which
 				// the fallback share divides by.
 				time.Sleep(1500 * time.Millisecond)
+				// With Valkey the refusals are the cluster's count (Q-ARCH-1321); without, the fallback's.
+				cluster := func() {}
+				if valkey {
+					cluster = e.stack.ExpectClusterLimiter(t, "endpoint_external")
+				}
 				var admitted, limited atomic.Int64
 				var wg sync.WaitGroup
 				start := time.Now()
@@ -298,6 +304,7 @@ func TestE1_14_CustomerEndpoint(t *testing.T) {
 				}
 				wg.Wait()
 				took := time.Since(start)
+				cluster()
 				limit := 200 + int64(50*took.Seconds()+1)
 				t.Logf("%d admitted, %d limited in %s (bound %d)", admitted.Load(), limited.Load(), took, limit)
 				if admitted.Load() > limit || limited.Load() == 0 {

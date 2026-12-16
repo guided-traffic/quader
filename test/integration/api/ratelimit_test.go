@@ -141,7 +141,9 @@ func TestClusterWideRateLimit(t *testing.T) {
 		// TestRateLimitAddsNoDelayOnceTheCircuitIsOpen.
 		e := newEnv(t, true, append([]string{"QUADER_VALKEY_COMMAND_TIMEOUT=10s"}, rateLimitsOn...)...)
 		nodes := e.startWebs(t)
+		cluster := e.stack.ExpectClusterLimiter(t, "api_read")
 		admitted, refused, elapsed, noRetry := burstOf(t, e, nodes, e.alice.token, 1000)
+		cluster()
 		budget := readBudget(elapsed)
 		t.Logf("admitted %d, refused %d in %s; the budget over that time is %d", admitted, refused, elapsed, budget)
 		if admitted > budget || admitted < 150 || noRetry != 0 || refused != 1000-admitted {
@@ -166,7 +168,7 @@ func TestClusterWideRateLimit(t *testing.T) {
 
 	for _, mode := range []string{"the client is closed", "no Sentinel answers"} {
 		t.Run("R-ARCH-034 R-API-016 with Valkey unavailable ("+mode+"): at most 300 admitted and the fallback gauge is 1", func(t *testing.T) {
-			e := newEnv(t, mode == "the client is closed", rateLimitsOn...)
+			e := newEnvOpts(t, testenv.StackOptions{Valkey: mode == "the client is closed", LimiterFallback: true, Env: rateLimitsOn})
 			nodes := e.startWebs(t)
 			if mode == "the client is closed" {
 				for _, n := range nodes {
