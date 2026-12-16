@@ -23,17 +23,23 @@ import (
 // local files-a asks the same read: pia's counts x.bin and its signature only, sam's, a security-admin who reads nothing of files-a, is
 // empty, rita's and olga's count all five files, and pia's release check of y.bin there is not found. The lists of releases ask the same
 // read: rita's release of y.bin in files-a is not in pia's lists while only priv/y.bin holds it, is named pub/y.bin for her once that path
-// holds the same bytes, and, with both paths deleted, stands unnamed in rita's lists alone; the installation's list holds files-all's
-// release for pia (R-SIG-065, R-SIG-070, R-SIG-072, R-SIG-073, Q-SIG-502, Q-SIG-503, Q-SIG-504, Q-SIG-505). Two locals stand for a local and a remote
-// member: whether a member counts for a path is the same question for both classes, and a remote adds an upstream and a fill the
-// assertions do not read. Integration, about 3 s (6 s alone on a loaded host), four files of 16 bytes and two
-// signatures of about 120 bytes.
+// holds the same bytes, and, with both paths deleted, stands unnamed in rita's and olga's lists alone (olga reads it in full by
+// content:metadata-read); the installation's list holds files-all's release for pia. The gate of files-all is asked as the pull asks it:
+// vic, whose read of files-all is narrowed to pub/** and who reads both members, pulls, previews and lists what rita does, since the gate
+// is repository-level and the content is decided on the member; walt, who reads the members and not files-all, pulls nothing through it
+// and previews it empty. The impact of a block of the release key lists w.bin's release at files-all, made while it was unsigned, for
+// rita and not for pia, who reads no file of it (R-SIG-065, R-SIG-070, R-SIG-071, R-SIG-072, R-SIG-073, Q-SIG-502, Q-SIG-503, Q-SIG-504,
+// Q-SIG-505, Q-SIG-509). Two locals stand for a local and a remote member: whether a member counts for a path is the same question for
+// both classes, and a remote adds an upstream and a fill the assertions do not read. Integration, about 4 s (7 s alone on a loaded host),
+// five files of 16 to 24 bytes and three signatures of about 120 bytes.
 func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDoes(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "signatures"})
 	rita, pia, olga, sam := st.User("rita"), st.User("pia"), st.User("olga"), st.User("sam")
+	vic, walt := st.User("vic"), st.User("walt")
 	st.Bind("admin", rita)
-	st.Bind("security-admin", pia)
-	st.Bind("security-admin", sam)
+	for _, p := range []testenv.Person{pia, sam, vic, walt} {
+		st.Bind("security-admin", p)
+	}
 	st.Bind("auditor", olga)
 	st.Repository("web/files-a", "local", "generic", `{}`)
 	st.Repository("web/files-b", "local", "generic", `{}`)
@@ -46,11 +52,16 @@ func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDo
 	st.Policy("pia-public", []string{"read"}, []string{"web/files-a"}, pia)
 	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern) SELECT id, 'path', 'include', 'pub/**'
 		FROM authz_policy WHERE name = 'pia-public'`)
+	st.Policy("vic-all", []string{"read"}, []string{"web/files-all"}, vic)
+	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern) SELECT id, 'path', 'include', 'pub/**'
+		FROM authz_policy WHERE name = 'vic-all'`)
+	st.Policy("members", []string{"read"}, []string{"web/files-a", "web/files-b"}, vic, walt)
 	e := &trustEnv{t: t, st: st}
 	e.tokRita = st.Token(rita, scope.Scope{Inherit: true, Admin: true})
 	tokPia := st.Token(pia, scope.Scope{Inherit: true, System: []string{"repositories:read-config", "vulnerabilities:triage"}})
 	tokOlga := st.Token(olga, scope.Scope{Inherit: true, System: []string{"repositories:read-config", "content:metadata-read"}})
-	tokSam := st.Token(sam, scope.Scope{Inherit: true, System: []string{"repositories:read-config", "vulnerabilities:triage"}})
+	triager := scope.Scope{Inherit: true, System: []string{"repositories:read-config", "vulnerabilities:triage"}}
+	tokSam, tokVic, tokWalt := st.Token(sam, triager), st.Token(vic, triager), st.Token(walt, triager)
 	env := []string{"QUADER_API_RATE_LIMITS_ENABLED=false", "QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_CLUSTER_EPOCH_POLL_INTERVAL=500ms"}
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web1", Env: env})
 	st.Start(t, testenv.ReplicaOptions{Name: "worker1", Role: "worker", Env: env})
@@ -151,6 +162,37 @@ func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDo
 			t.Errorf("files-all's releases for pia: %v %v", list.Items, err)
 		}
 	})
+	t.Run("the gate of the virtual repository decides as for the pull, and a path grant on it narrows nothing", func(t *testing.T) {
+		// The gate is a read of the virtual repository itself, decided once (R-AUTHZ-009 rule 1); the content is decided on the member, so
+		// vic, whose read of files-all is narrowed to pub/**, pulls priv/z.bin from the members he reads in full. walt reads the members
+		// and not files-all: his pull of every path stops at the gate.
+		for _, c := range []struct {
+			who, token string
+			want       map[string]int
+		}{
+			{"vic", tokVic, map[string]int{"pub/x.bin": http.StatusOK, "priv/z.bin": http.StatusOK, "priv/y.bin": http.StatusForbidden}},
+			{"walt", tokWalt, map[string]int{"pub/x.bin": http.StatusNotFound, "priv/z.bin": http.StatusNotFound, "priv/y.bin": http.StatusNotFound}},
+		} {
+			for path, want := range c.want {
+				if a := st.Do(e.r, "GET", "/files/web/files-all/"+path, c.token, nil); a.Status != want {
+					t.Errorf("%s's pull of %s through files-all: %d, want %d", c.who, path, a.Status, want)
+				}
+			}
+		}
+		if p := previewOf("files-all", tokVic); p.Examined != 6 || p.Artifacts != 4 || p.Pass != 3 || p.Refused["missing"] != 1 ||
+			len(p.Examples) != 1 || p.Examples[0].Path != "priv/y.bin" {
+			t.Errorf("vic's preview: %+v; want rita's: 6 examined, 4 artifacts, 3 passing and y.bin refused as missing", p)
+		}
+		if p := previewOf("files-all", tokWalt); p.Examined != 0 || p.Artifacts != 0 || len(p.Examples) != 0 {
+			t.Errorf("walt's preview of files-all, whose gate refuses him: %+v; want the empty answer", p)
+		}
+		var list struct{ Items []map[string]any }
+		releases := "/api/v1/projects/web/repositories/files-all/signatures/releases"
+		if err := json.Unmarshal(e.call("GET", releases, tokVic, nil, http.StatusOK).Body, &list); err != nil || len(list.Items) != 1 || list.Items[0]["path"] != "priv/z.bin" {
+			t.Errorf("files-all's releases for vic: %v %v, want z.bin's named priv/z.bin", list.Items, err)
+		}
+		e.call("GET", releases, tokWalt, nil, http.StatusNotFound)
+	})
 	t.Run("the lists of releases name only a release the caller reads a file of", func(t *testing.T) {
 		sha := hex.EncodeToString(sha256Of(y))
 		// named answers the path of y's release in a list of releases, "" for one listed without a name, absent when not listed.
@@ -199,12 +241,43 @@ func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDo
 			}
 		}
 		for _, list := range []string{local, all} {
-			if p, ok := named(list, e.tokRita); !ok || p != "" {
-				t.Errorf("rita's %s: y's release at %q (listed %v), want it listed without a path", list, p, ok)
+			for who, token := range map[string]string{"rita": e.tokRita, "olga, an auditor": tokOlga} {
+				if p, ok := named(list, token); !ok || p != "" {
+					t.Errorf("%s's %s: y's release at %q (listed %v), want it listed without a path", who, list, p, ok)
+				}
 			}
 			if _, ok := named(list, tokPia); ok {
 				t.Errorf("pia's %s lists y's release, which no file she reads holds", list)
 			}
+		}
+	})
+	t.Run("the impact lists a release only to a caller who reads a file of it", func(t *testing.T) {
+		// w.bin, only at files-a's priv/, is released at files-all while unsigned and signed by the release key afterwards: a block of the
+		// key would refuse it and z.bin there but for their releases.
+		w := []byte("w: released, then signed")
+		e.put(e.tokRita, "web/files-a/priv/w.bin", w)
+		e.call("POST", "/api/v1/projects/web/repositories/files-all/signatures/releases", e.tokRita,
+			map[string]string{"sha256": hex.EncodeToString(sha256Of(w)), "reason": "signed later"}, http.StatusCreated)
+		e.put(e.tokRita, "web/files-a/priv/w.bin.asc", k.sign(t, w))
+		e.waitFor("the trust of w.bin", signedTrust, "1", "files-a", "priv/w.bin")
+		released := func(token string) map[string]any {
+			t.Helper()
+			imp := e.call("POST", "/api/v1/signatures/impact", token, map[string]any{"block": map[string]string{"kind": "fingerprint", "value": k.fp}}, http.StatusOK).JSON(t)
+			out := map[string]any{}
+			items, _ := imp["released"].([]any)
+			for _, it := range items {
+				m, _ := it.(map[string]any)
+				out[m["sha256"].(string)] = m["path"]
+			}
+			return out
+		}
+		zSum, wSum := hex.EncodeToString(sha256Of(z)), hex.EncodeToString(sha256Of(w))
+		if got := released(e.tokRita); len(got) != 2 || got[zSum] != "priv/z.bin" || got[wSum] != "priv/w.bin" {
+			t.Errorf("rita's impact of a block of the release key: released %v, want z.bin's and w.bin's", got)
+		}
+		tokPiaSettings := st.Token(pia, scope.Scope{Inherit: true, System: []string{"security-settings:write"}})
+		if got := released(tokPiaSettings); len(got) != 1 || got[zSum] != "priv/z.bin" {
+			t.Errorf("pia's impact of a block of the release key: released %v, want z.bin's alone, w.bin lies outside her read", got)
 		}
 	})
 }

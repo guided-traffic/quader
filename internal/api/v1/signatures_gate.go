@@ -146,8 +146,8 @@ func (s *Server) requireGateRead(ctx context.Context, sv SignatureServices, repo
 	return ctx, nil
 }
 
-// gateReader is a repository's gate as the API judges it for the caller (R-SIG-065): the repository and, for a virtual repository, the
-// members the caller reads in full or in part. An item counts, and a member counts for it, exactly where the caller may read the item's
+// gateReader is a repository's gate as the API judges it for the caller (R-SIG-065): the repository and, for a virtual repository whose
+// gate admits the caller, the members the caller reads in full or in part. An item counts, and a member counts for it, exactly where the caller may read the item's
 // path through the repository, the question the download asks (Files.ReadsThrough), so the preview and a release of every class decide as
 // the pull does (Q-SIG-502, Q-SIG-503, Q-SIG-504). A holder of content:metadata-read pulls nothing; it reads a path where its metadata read
 // admits it.
@@ -179,8 +179,18 @@ func (s *Server) gateView(ctx context.Context, r *http.Request, sv SignatureServ
 		return ctx, g, err
 	}
 	keys := []qname.Repo{repo.Name}
+	gate := true
+	if repo.Class == repository.Virtual {
+		// The pull asks the read of the virtual repository itself before any member (authorization.md R-AUTHZ-009 rule 1): a caller its
+		// gate refuses reads no member through it (Q-SIG-509).
+		var readable []repository.Repository
+		if ctx, readable, err = s.readableOf(ctx, sv, []repository.Repository{repo}); err != nil {
+			return ctx, g, err
+		}
+		gate = len(readable) == 1
+	}
 	for _, m := range read {
-		if repo.Class == repository.Virtual && g.scope.reads(m.NumericID()) {
+		if repo.Class == repository.Virtual && gate && g.scope.reads(m.NumericID()) {
 			g.members = append(g.members, m)
 			keys = append(keys, m.Name)
 		}

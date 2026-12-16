@@ -18599,10 +18599,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-259 questions on [spec/signatures.md](spec/signatures.md).
+260 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 259 questions</summary>
+<summary>Q-SIG: 260 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18865,6 +18865,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-506](spec/signatures.md#q-sig-506--the-preview-says-always-that-it-counts-only-what-the-reader-may-read) | The preview says always that it counts only what the reader may read | Decided by the development agent on 2026-12-15 in building package LO-131 | (b) The sentence always, under the state line | — |
 | [Q-SIG-507](spec/signatures.md#q-sig-507--a-restore-and-a-copy-write-their-signing-work-at-once) | A restore and a copy write their signing work at once | Decided by the development agent on 2026-12-15 in building package LO-134 | (a) The restore and the copy write the work a commit writes, in their transaction | — |
 | [Q-SIG-508](spec/signatures.md#q-sig-508--an-attestation-names-the-bytes-its-item-holds-an-overwrite-makes-it-again) | An attestation names the bytes its item holds; an overwrite makes it again | Decided by the development agent on 2026-12-15 in building package LO-134 | (a) The job makes it again when its subject is not the item's blob, and the route serves only an attestation of the item's blob | — |
+| [Q-SIG-509](spec/signatures.md#q-sig-509--a-virtual-repositorys-preview-reads-no-member-for-a-caller-its-gate-refuses) | A virtual repository's preview reads no member for a caller its gate refuses | Decided by the development agent on 2026-12-16 in building package LO-148 | (a) The gate is asked once per view: without the read of the virtual repository, as `readableOf` decides it, no member counts | — |
 
 </details>
 
