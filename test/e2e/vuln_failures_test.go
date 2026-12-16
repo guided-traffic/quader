@@ -92,6 +92,7 @@ func TestVulnLong_R_VULN_011_SwitchoverDuringEvaluation(t *testing.T) {
 	const names = 20000
 	e.ensureRepo(t, vulnNPMBulk, map[string]any{"key": vulnNPMBulk, "class": "local", "format": "npm"},
 		map[string]any{"vulnerabilities": map[string]any{"matchPublicAdvisories": "always"}})
+	awaitChangesApplied(t)
 	repo := sql(t, `SELECT id FROM quader.repositories WHERE key = '`+vulnNPMBulk+`'`)
 	wipe := func() {
 		sql(t, `DELETE FROM quader.vuln_finding WHERE repo_id = `+repo)

@@ -236,9 +236,12 @@ func (e *vulnEnv) buildRepositories(t testing.TB) {
 	// npm-all and nuget-all are keys of the CI tests as well (a different list of members): on a cluster that ran them, the
 	// members are set again here; a CI run of this suite has a cluster of its own.
 	e.ensureRepo(t, npmAllKey, nil, map[string]any{"virtual": map[string]any{"members": []string{npmLocalKey, npmRemoteKey}, "deployTarget": npmLocalKey}})
+	awaitChangesApplied(t)
 }
 
-// ensureRepo creates the repository (body nil: it exists, the npm fixture made it) and applies the settings by a merge patch.
+// ensureRepo creates the repository (body nil: it exists, the npm fixture made it) and applies the settings by a merge patch. A
+// replica holds the patched settings once its change log applied them: the caller waits with awaitChangesApplied after its last
+// patch, once for all of them.
 func (e *vulnEnv) ensureRepo(t testing.TB, key string, body map[string]any, patch map[string]any) {
 	t.Helper()
 	if body != nil {
@@ -256,6 +259,39 @@ func (e *vulnEnv) ensureRepo(t testing.TB, key string, body map[string]any, patc
 	g := e.adm.get(reposBase+key).want(t, "read "+key, 200)
 	e.adm.do(http.MethodPatch, reposBase+key, patch, "If-Match", g.Header.Get("ETag"), "Content-Type", "application/merge-patch+json").
 		want(t, "settings of "+key, 200)
+}
+
+// changeLogPoll is the gauge of a replica's last successful change-log poll: its end, in whole seconds (R-ARCH-018).
+const changeLogPoll = "quader_cluster_poll_last_success_timestamp_seconds"
+
+// awaitChangesApplied waits until every replica has applied the changes committed before the call (a repository's settings or a
+// virtual repository's members a PATCH answered): until it ended a change-log poll that began after the call (R-ARCH-018). A
+// replica exposes no epoch of the area repo_config, only the end of its last poll. A poll that ends in a later second than the one
+// read first may have begun before the call; one that ends in a later second again began after that one ended. Two polls that end
+// between two reads count as one, which only waits a poll longer. Valkey's message usually brings a change sooner, but the poll is
+// what applies it on every replica, with or without Valkey.
+func awaitChangesApplied(t testing.TB) {
+	t.Helper()
+	start := time.Now()
+	pods := readyPodsOf(t, selQuader)
+	last := make(map[string]float64, len(pods))
+	ended := make(map[string]int, len(pods))
+	for _, p := range pods {
+		last[p] = metricsOf(t, p)[changeLogPoll]
+	}
+	waitFor(t, "every replica to end a change-log poll that began after the changes", 30*time.Second, 100*time.Millisecond, func() bool {
+		done := true
+		for _, p := range pods {
+			if ended[p] < 2 {
+				if v := metricsOf(t, p)[changeLogPoll]; v > last[p] {
+					last[p], ended[p] = v, ended[p]+1
+				}
+			}
+			done = done && ended[p] >= 2
+		}
+		return done
+	})
+	t.Logf("changes: applied on all %d replicas after %s", len(pods), time.Since(start).Round(time.Millisecond))
 }
 
 func (e *vulnEnv) buildNuGetPublisher(t testing.TB) {
