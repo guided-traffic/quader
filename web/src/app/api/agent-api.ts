@@ -12,13 +12,24 @@ export type AgentMessage = Schema<'AgentMessage'>;
  * What the browser shows (Q-AGENT-20, R-AGENT-011): the registry's route with its parameters, the query, the open dialog, the
  * registry's forms on the page, and the open form with its values without secret fields (R-AGENT-005). `ui_state` answers from it.
  */
+/** A view the user opened since the previous turn (R-AGENT-002): the registry's route with its parameters, and the page's title. */
+export interface AgentTrailView {
+  readonly title: string;
+  readonly route: string;
+  readonly params: Readonly<Record<string, string>>;
+}
+
 export interface AgentView {
+  /** The page's title as its route names it, without the product's name. */
+  readonly title: string;
   readonly route: string;
   readonly params: Readonly<Record<string, string>>;
   readonly query: Readonly<Record<string, string>>;
   readonly dialog?: string;
   readonly forms: readonly string[];
   readonly form?: { readonly id: string; readonly values: Readonly<Record<string, unknown>> };
+  /** The views opened since the previous turn, oldest first, the current one not among them; at most `MAX_TRAIL`. */
+  readonly trail: readonly AgentTrailView[];
 }
 
 /** A UI action the server sends for the browser to carry out (R-AGENT-011): its result goes back as the tool message of `id`. */

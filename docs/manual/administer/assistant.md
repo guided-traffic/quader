@@ -16,6 +16,7 @@ The assistant is on once an endpoint and a model are set. Without them it is off
 | **Endpoint** | empty | The base address of an OpenAI-compatible API, such as `https://models.example.com/v1`. `https://`, or plain `http://` to the machine itself (`localhost`, `127.0.0.1`, `::1`); no user, query or fragment. Empty switches the assistant off and removes the key |
 | **Model** | empty | The model's name as the endpoint lists it |
 | **API key** | none | Sent to the endpoint alone, as `Authorization: Bearer`. Quader seals it and never shows it again. Empty for an endpoint that asks for none |
+| **Advanced › Name of the model service** | the endpoint's host | Up to 64 characters. The assistant's empty panel names it, as the service that receives the questions |
 | **Advanced › Documentation search** | empty | The address of the manual's search service; without it the assistant does not search the manual |
 | **Advanced › Questions per user and day** | 200 | 1 to 100,000 |
 | **Advanced › Tokens per user and day** | 2,000,000 | 1,000 to 1,000,000,000, what the model reads and writes for one user, as the endpoint reports it |
@@ -73,8 +74,8 @@ The same list is `GET /api/v1/agent/usage`.
 
 ## What the endpoint receives
 
-The conversation of the user's session, the page the user is on, and what the assistant reads with the user's own rights: a
-repository the user cannot read stays unread. No token or key value is sent. Quader keeps no conversation
+The conversation of the user's session, the page the user is on and the titles of up to ten pages opened before it. Then what the
+assistant reads with the user's own rights: a repository the user cannot read stays unread. No token or key value is sent. Quader keeps no conversation
 and logs no content, only how many questions, tokens and tool calls each user used per day. Every change of the setting is recorded in the audit log
 as `settings.agent.changed` with the changed fields.
 

@@ -106361,20 +106361,11 @@
     </unit>
     <unit id="agent.intro">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:57,59</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:67,68</note>
       </notes>
       <segment>
-        <source> Ask about Quader: your projects and repositories, or how to set up a client. The assistant reads what you may read, and it can open views and fill in forms for you. It never saves: you check a form and save it yourself. </source>
-        <target> Fragen Sie zu Quader: zu Ihren Projekten und Repositorys oder dazu, wie Sie einen Client einrichten. Der Assistent liest, was Sie lesen dürfen, und kann für Sie Ansichten öffnen und Formulare ausfüllen. Er speichert nie: Sie prüfen ein Formular und speichern es selbst. </target>
-      </segment>
-    </unit>
-    <unit id="agent.intro.endpoint">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:61,63</note>
-      </notes>
-      <segment>
-        <source> Your questions and what the assistant reads for you go to the language model service your administrator has set up. </source>
-        <target> Ihre Fragen und was der Assistent für Sie liest, gehen an den Sprachmodell-Dienst, den Ihre Administration eingerichtet hat. </target>
+        <source> Ask about Quader: your projects and repositories, or how to set up a client. The assistant reads what you may read, knows the page you are on, and can open views and fill in forms for you. It never saves: you check a form and save it yourself. </source>
+        <target> Fragen Sie zu Quader: zu Ihren Projekten und Repositorys oder dazu, wie Sie einen Client einrichten. Der Assistent liest, was Sie lesen dürfen, kennt die Seite, auf der Sie sind, und kann für Sie Ansichten öffnen und Formulare ausfüllen. Er speichert nie: Sie prüfen ein Formular und speichern es selbst. </target>
       </segment>
     </unit>
     <unit id="agent.wait.answer">
@@ -106555,6 +106546,78 @@
       <segment>
         <source>Filled by the assistant</source>
         <target>Vom Assistenten ausgefüllt</target>
+      </segment>
+    </unit>
+    <unit id="agent.intro.visitor">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:58,60</note>
+      </notes>
+      <segment>
+        <source> Ask about Quader: its public repositories, or how to set up a client for them. The assistant reads what is public and answers in the context of the page you are on. </source>
+        <target> Fragen Sie zu Quader: zu seinen öffentlichen Repositorys oder dazu, wie Sie einen Client für sie einrichten. Der Assistent liest, was öffentlich ist, und antwortet im Zusammenhang der Seite, auf der Sie sind. </target>
+      </segment>
+    </unit>
+    <unit id="agent.intro.visitor.sign-in">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:62,64</note>
+      </notes>
+      <segment>
+        <source> You are not signed in: the assistant prepares nothing that needs a sign-in, such as a new repository. The conversation stays on this page only, until you reload or close it. </source>
+        <target> Sie sind nicht angemeldet: Der Assistent bereitet nichts vor, das eine Anmeldung braucht, etwa ein neues Repository. Das Gespräch bleibt nur auf dieser Seite, bis Sie sie neu laden oder schließen. </target>
+      </segment>
+    </unit>
+    <unit id="agent.intro.service">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:73,75</note>
+      </notes>
+      <segment>
+        <source> Your questions, the page you are on and what the assistant reads for you go to <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ service }}"/></pc>, the language model service of this installation. </source>
+        <target> Ihre Fragen, die Seite, auf der Sie sind, und was der Assistent für Sie liest, gehen an <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ service }}"/></pc>, den Sprachmodell-Dienst dieser Installation. </target>
+      </segment>
+    </unit>
+    <unit id="agent.not-allowed">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:120,122</note>
+      </notes>
+      <segment>
+        <source> The assistant is not available to you: its setting does not let you in. </source>
+        <target> Der Assistent steht Ihnen nicht zur Verfügung: Seine Einstellung lässt Sie nicht zu. </target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.service">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:520</note>
+      </notes>
+      <segment>
+        <source>Name of the model service</source>
+        <target>Name des Modell-Dienstes</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.service-hint">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:521</note>
+      </notes>
+      <segment>
+        <source>Up to <ph id="0" equiv="max" disp="SERVICE_MAX"/> characters. The endpoint&apos;s host until you name it.</source>
+        <target>Bis zu <ph id="0" equiv="max" disp="SERVICE_MAX"/> Zeichen. Der Host des Endpunkts, bis Sie einen Namen vergeben.</target>
+      </segment>
+    </unit>
+    <unit id="agent.settings.service-help">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:522</note>
+      </notes>
+      <segment>
+        <source>The assistant&apos;s panel tells everyone who uses it that their questions go to this service.</source>
+        <target>Das Panel des Assistenten sagt allen, die ihn nutzen, dass ihre Fragen an diesen Dienst gehen.</target>
+      </segment>
+    </unit>
+    <unit id="agent.problem.service">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:740</note>
+      </notes>
+      <segment>
+        <source>Enter at most <ph id="0" equiv="max" disp="SERVICE_MAX"/> characters.</source>
+        <target>Geben Sie höchstens <ph id="0" equiv="max" disp="SERVICE_MAX"/> Zeichen ein.</target>
       </segment>
     </unit>
   </file>

@@ -4653,7 +4653,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/settings` (leads to `general`), `/admin/settings/general`, `/admin/settings/auth`, `/admin/settings/storage` | The group Settings: General, Authentication with the sign-in protection of R-UI-032 (Q-UI-326, [Q-UI-2105](#q-ui-2105--the-sign-in-protection-is-part-of-the-authentication-settings-no-page-sign-in)); Storage, the page of the stored content with its section **Download links** (R-UI-262, R-UI-200) | R-UI-031 to R-UI-034, R-UI-200, R-UI-262 |
 | `/admin/settings/outbound-proxies`, `/admin/settings/outbound-proxies/new`, `/admin/settings/outbound-proxies/{name}` | Outbound proxies of the group Settings: the list and a proxy's page ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037, Q-UI-2080, Q-UI-2081) | R-REPO-037 |
 | `/admin/settings/client-certificates`, `/admin/settings/client-certificates/new`, `/admin/settings/client-certificates/{name}` | Client certificates of the group Settings: the list by name and expiry date, the upload and a certificate's page ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034, Q-UI-2102, Q-UI-2103) | R-REPO-034 |
-| `/admin/settings/assistant` | Assistant of the group Settings: the model endpoint, the model and the key, who may use it, behind Advanced the docs search, the limits per user, the usage's retention and the visitors' limits ([agent.md](agent.md) R-AGENT-001, R-AGENT-002) | R-AGENT-001 |
+| `/admin/settings/assistant` | Assistant of the group Settings: the model endpoint, the model and the key, who may use it, behind Advanced the name of the model service, the docs search, the limits per user, the usage's retention and the visitors' limits ([agent.md](agent.md) R-AGENT-001, R-AGENT-002) | R-AGENT-001 |
 | `/admin/settings/assistant/usage` | Assistant usage: each user's questions, tokens in and out, tool calls and last use of a period, the visitors who are not signed in as one row; for `usage:read` ([agent.md](agent.md) R-AGENT-009, Q-UI-2224) | R-AGENT-009 |
 | `/admin/settings/property-sets`, `/admin/settings/property-sets/new`, `/admin/settings/property-sets/{name}` | Property sets of the group Settings: the list and a set's page ([storage.md](storage.md) R-STOR-021, Q-UI-1842) | R-STOR-021 |
 | `/admin/cleanup`, `/admin/cleanup/new`, `/admin/cleanup/{rule}`, `/admin/cleanup/{rule}/edit` | Cleanup rules of the group Settings (the role `admin`): the instance-wide rules and every run, the editor, a rule's page | R-UI-282 |
@@ -42156,6 +42156,38 @@ entries may scroll it.
 picture at 1,440 px; nothing per format.
 
 **Applied in the spec:** R-UI-215, Q-UI-1113.
+
+### Q-UI-2230 · The assistant's empty panel names the service and tells a visitor what needs a sign-in
+
+Status: **Decided by the development agent on 2026-12-16** (package AG-11) — selected from the options below; it stands until the owner
+objects. Built: [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts). Tests: the `R-AGENT-013` tests of
+[agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts); renders `new-npm-assistant` (the state `panel`) and
+`projects-anonymous-assistant`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The empty panel says what the assistant does and that it knows the page the user is on, then, muted, "Your questions, the page you are on and what the assistant reads for you go to **service**, the language model service of this installation"; a visitor's says instead that the assistant reads what is public, prepares nothing that needs a sign-in, such as a new repository, and keeps the conversation on this page only (chosen) | Where the data goes is said where the first question is typed; a visitor learns before asking what the assistant cannot do for them | Two more sentences for a visitor |
+| (b) The service in the panel's heading | Always in view | A host name in a heading is noise once read; the heading names the thing, the assistant (R-UI-067) |
+| (c) A link to the setting | The administrator's view | A user cannot open the setting |
+
+**Choice:** (a). The service's name is the status's `service` ([agent.md](agent.md) Q-AGENT-60); a caller the setting does not let in
+gets no button and, in a panel open from before, "The assistant is not available to you: its setting does not let you in."
+
+**Applied in the spec:** [agent.md](agent.md) R-AGENT-013.
+
+### Q-API-595 · The assistant's status names the service only to a caller who may use it
+
+Status: **Decided by the development agent on 2026-12-16** (package AG-11) — selected from the options below; it stands until the owner
+objects. Built: `GetAgentStatus` of [agent_api.go](../../internal/api/v1/agent_api.go). Test: the subtest `R-AGENT-001 a session
+without settings:read …` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting` (integration area `agent`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `service` in `GET /api/v1/agent` while `allowed`, absent otherwise (chosen) | The panel's one read gives button and sentence; a caller the assistant is not for, a visitor of an installation that keeps visitors out among them, learns nothing of the endpoint | The member's presence varies |
+| (b) Always | One shape | A public operation would name an internal host to every stranger |
+| (c) A read of its own for the panel | Separate | A second request for a sentence |
+
+**Choice:** (a). **Applied in the spec:** [agent.md](agent.md) R-AGENT-001.
 
 ## What this does not cover
 

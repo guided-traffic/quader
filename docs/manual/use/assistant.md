@@ -4,21 +4,22 @@ Ask about Quader and your projects, and let the assistant open a page or fill in
 
 ![The assistant's panel beside the form of a new npm repository: a question, the form filled in, and the answer](../shots/assistant-panel.light.png)
 
-**Who:** every signed-in user, once an administrator has set the assistant up ([Assistant](../administer/assistant.md))
-**Where:** **Assistant** in the top bar opens the panel beside the page; the button is missing while the assistant is off
+**Who:** the users and visitors an administrator lets in ([Assistant](../administer/assistant.md))
+**Where:** **Assistant** in the top bar opens the panel beside the page; without it, the assistant is off or not for you
 
 ## What it does
 
 | You ask | The assistant |
 |---|---|
 | How something works, such as pointing npm at a repository | Answers, with the commands and links to the pages |
+| About the page you are on: "what is this repository?", "why is this empty?" | Knows the page and the pages you opened since your last question, and reads what it needs |
 | What your projects and repositories hold | Reads them with your own rights: what you cannot read, it cannot read either |
 | To go somewhere | Opens the page and says which one it opened |
 | To create a repository or a project | Fills in the form of a new repository, or the dialog of a new project, and leaves it to you |
 
 It never saves. A field the assistant filled in carries the line **Filled by the assistant** and a mark at its side until you change
 the field or save the form. Check each one, then save with the form's own button. For any other form, the assistant tells you the
-values to enter.
+values to enter. A visitor's assistant answers and opens pages, but prepares nothing that needs a sign-in, such as a new repository.
 
 ## The panel
 
@@ -36,9 +37,9 @@ While the answer comes, the panel shows what it waits for: the answer, a look-up
 
 - The conversation stays in this browser, for your user only, until you sign out, your session ends or you start a new one. Quader
   keeps none of it. A session that ends while Quader is not open leaves it in the browser until Quader is next opened there: on a
-  shared computer, sign out when you are done.
-- Your questions, the page you are on and what the assistant reads for you go to the language model service your administrator set
-  up. Values of secret fields, such as passwords and tokens, are not sent.
+  shared computer, sign out when you are done. A visitor's conversation stays on the page only, until it is reloaded or closed.
+- Your questions, the page you are on, the titles of the pages you opened since your last question and what the assistant reads for
+  you go to the language model service the empty panel names. Values of secret fields, such as passwords and tokens, are not sent.
 
 ## Limits
 

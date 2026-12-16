@@ -174,3 +174,35 @@ func mustTime(t *testing.T, s string) time.Time {
 	}
 	return v
 }
+
+func TestR_AGENT_001_TheServiceNameIsTheEndpointsHostUntilOneIsSet(t *testing.T) {
+	s := NewStore(Options{})
+	next, _, err := applied(s, defaults(), Patch{EndpointURL: ptr("https://Models.Example.com/v1"), Model: ptr("m")})
+	if err != nil || next.service != "" {
+		t.Fatalf("%+v %v", next, err)
+	}
+	if got := (Settings{EndpointURL: "https://Models.Example.com/v1"}).Service(); got != "models.example.com" {
+		t.Errorf("the default is %q, want the endpoint's host", got)
+	}
+	if got := (Settings{}).Service(); got != "" {
+		t.Errorf("without an endpoint the service is %q", got)
+	}
+	// A name of its own is stored and named; the host typed as a name is the default again and follows the endpoint.
+	named, changes, err := applied(s, next, Patch{ServiceName: ptr("  Our model service  ")})
+	if err != nil || named.service != "Our model service" || strings.Join(changes, ",") != "serviceName" {
+		t.Fatalf("%+v %v %v", named, changes, err)
+	}
+	if got := (Settings{EndpointURL: named.endpoint, ServiceName: named.service}).Service(); got != "Our model service" {
+		t.Errorf("the set name is answered as %q", got)
+	}
+	host, _, err := applied(s, named, Patch{ServiceName: ptr("MODELS.example.com"), EndpointURL: ptr("https://models.example.com/v2")})
+	if err != nil || host.service != "" {
+		t.Errorf("the host as a name is stored as %q, %v", host.service, err)
+	}
+	for _, bad := range []string{strings.Repeat("n", 65), "two\nlines"} {
+		_, _, err := applied(s, next, Patch{ServiceName: ptr(bad)})
+		if _, p, _ := field(t, err); p != "/serviceName" {
+			t.Errorf("%q: %s", bad, p)
+		}
+	}
+}

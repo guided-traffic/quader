@@ -35,6 +35,7 @@ type AgentSetting struct {
 	Revision              int64
 	UpdatedAt             pgtype.Timestamptz
 	UpdatedBy             pgtype.UUID
+	ServiceName           string
 }
 
 type AgentTurn struct {

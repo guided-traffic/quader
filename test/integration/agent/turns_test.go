@@ -3,6 +3,7 @@
 package agent
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -202,6 +203,41 @@ func TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession(t *testing.T) {
 		m := e.r.Metrics(t)
 		if !strings.Contains(m, `quader_agent_turns_total{outcome="answered"}`) || !strings.Contains(m, `quader_agent_tool_calls_total{outcome="error",tool="ui_state"}`) {
 			t.Fatalf("the agent's metrics are missing:\n%s", grep(m, "quader_agent_"))
+		}
+	})
+
+	t.Run("R-AGENT-002 the turn's view reaches the model in words, and one of a repository the user may not read tells no more than one that does not exist", func(t *testing.T) {
+		e := e.at(t)
+		view := func(key string) map[string]any {
+			return map[string]any{
+				"title": "Settings", "route": "/projects/{project}/repositories/{key}/settings",
+				"params": map[string]any{"project": "vault", "key": key},
+				"trail":  []any{map[string]any{"title": "Projects", "route": "/projects", "params": map[string]any{}}},
+			}
+		}
+		lastUser := func(key string) string {
+			e.stub.Script(agentstub.Reply{Text: "I see."})
+			before := e.stub.Calls()
+			e.want(e.turn(e.bob, map[string]any{"messages": []any{map[string]any{"role": "user", "content": "what is this?"}}, "view": view(key)}).Answer, 200, "")
+			var body struct {
+				Messages []struct{ Role, Content string } `json:"messages"`
+			}
+			if err := json.Unmarshal(e.stub.Bodies()[before], &body); err != nil {
+				t.Fatal(err)
+			}
+			return body.Messages[len(body.Messages)-1].Content
+		}
+		hidden := lastUser("npm-private") // exists; bob is no member of vault
+		for _, want := range []string{
+			"<quader-view>", `Page: "Settings", the view /projects/{project}/repositories/{key}/settings`, `key "npm-private", project "vault"`,
+			`- "Projects", the view /projects`, "</quader-view>\n\nwhat is this?",
+		} {
+			if !strings.Contains(hidden, want) {
+				t.Fatalf("the stub's last user message lacks %q: %s", want, hidden)
+			}
+		}
+		if missing := lastUser("npm-nothere"); strings.ReplaceAll(missing, "npm-nothere", "npm-private") != hidden {
+			t.Fatalf("the view of a hidden repository differs from the view of none:\n%s\n%s", hidden, missing)
 		}
 	})
 

@@ -529,3 +529,41 @@ func TestR_AGENT_003_ACutIsAtARuneBoundary(t *testing.T) {
 		t.Fatal("a short result was changed")
 	}
 }
+
+func TestR_AGENT_002_TheViewIsInTheLastUserMessageWithoutAToolCall(t *testing.T) {
+	h := newHarness(t)
+	h.stub.Script(agentstub.Reply{Calls: []agentstub.Call{{ID: "n1", Name: "ui_navigate", Arguments: `{"route":"/projects"}`}}})
+	rd := &reader{status: 404, body: `{"code":"not_found"}`}
+	view := `{"title":"Settings","route":"/projects/{project}/repositories/{key}/settings","params":{"project":"vault","key":"npm-private"},` +
+		`"trail":[{"title":"Projects","route":"/projects","params":{}}]}`
+	msgs := []Message{
+		{Role: "user", Content: "first question"}, {Role: "assistant", Content: "first answer"}, {Role: "user", Content: "what is this?"},
+	}
+	s := &sink{}
+	h.runner.Run(context.Background(), h.conn, Turn{Principal: "p1", Messages: msgs, View: json.RawMessage(view), Reader: rd}, s)
+	var body struct {
+		Messages []struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(h.stub.Bodies()[0], &body); err != nil || len(body.Messages) != 4 {
+		t.Fatalf("%v: %s", err, h.stub.Bodies()[0])
+	}
+	last := body.Messages[3].Content
+	if !strings.HasPrefix(last, "<quader-view>\n") || !strings.HasSuffix(last, "</quader-view>\n\nwhat is this?") ||
+		!strings.Contains(last, `key "npm-private", project "vault"`) || !strings.Contains(last, `- "Projects", the view /projects`) {
+		t.Errorf("the last user message lacks the view's block: %q", last)
+	}
+	if body.Messages[1].Content != "first question" || strings.Contains(body.Messages[0].Content, "npm-private") {
+		t.Errorf("the view stands elsewhere than in the last user message: %+v", body.Messages)
+	}
+	// The view is words the browser sent: nothing is read for it, so a repository the user may not read is only repeated, and the
+	// words are the same as for one that does not exist (R-AGENT-006).
+	if len(rd.paths) != 0 || len(h.stub.Bodies()) != 1 {
+		t.Errorf("the view read %v", rd.paths)
+	}
+	if done := s.last("done"); strings.Contains(done, "quader-view") {
+		t.Errorf("the history the browser keeps holds the view: %s", done)
+	}
+}

@@ -58,8 +58,9 @@
           <span class="visually-hidden" i18n="@@pkg.meta.new-tab">(opens in a new tab)</span>
         </a>
       }
-      @if (agent.available()) {
-        <!-- The assistant (R-AGENT-013): shown while an administrator has set its model endpoint (R-AGENT-001); opens its panel. -->
+      @if (agent.usable()) {
+        <!-- The assistant (R-AGENT-013): shown while it is on and its setting lets this caller in, a visitor who is not signed in too
+             (R-AGENT-001, R-AGENT-002); opens its panel. -->
         <button
           type="button"
           class="btn btn-tertiary assistant-toggle"

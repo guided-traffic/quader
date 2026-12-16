@@ -286,8 +286,8 @@ func (q *Queries) AgentReleaseTurn(ctx context.Context, arg AgentReleaseTurnPara
 
 const agentSettings = `-- name: AgentSettings :one
 
-SELECT st.endpoint_url, st.model, COALESCE(st.api_key, '')::text AS api_key, st.api_key_ref, st.docs_search_url, st.turns_per_day, st.tokens_per_day,
-       st.usage_retention_days, st.signed_in, st.anonymous, st.anonymous_turns_per_hour, st.anonymous_tokens_per_day,
+SELECT st.endpoint_url, st.model, st.service_name, COALESCE(st.api_key, '')::text AS api_key, st.api_key_ref, st.docs_search_url,
+       st.turns_per_day, st.tokens_per_day, st.usage_retention_days, st.signed_in, st.anonymous, st.anonymous_turns_per_hour, st.anonymous_tokens_per_day,
        st.anonymous_turns_at_once, st.revision, st.updated_at
   FROM agent_settings st
  WHERE st.singleton
@@ -296,6 +296,7 @@ SELECT st.endpoint_url, st.model, COALESCE(st.api_key, '')::text AS api_key, st.
 type AgentSettingsRow struct {
 	EndpointUrl           string
 	Model                 string
+	ServiceName           string
 	ApiKey                string
 	ApiKeyRef             string
 	DocsSearchUrl         string
@@ -321,6 +322,7 @@ func (q *Queries) AgentSettings(ctx context.Context) (AgentSettingsRow, error) {
 	err := row.Scan(
 		&i.EndpointUrl,
 		&i.Model,
+		&i.ServiceName,
 		&i.ApiKey,
 		&i.ApiKeyRef,
 		&i.DocsSearchUrl,
@@ -339,7 +341,7 @@ func (q *Queries) AgentSettings(ctx context.Context) (AgentSettingsRow, error) {
 }
 
 const agentSettingsForUpdate = `-- name: AgentSettingsForUpdate :one
-SELECT endpoint_url, model, COALESCE(api_key, '')::text AS api_key, api_key_ref, docs_search_url, turns_per_day, tokens_per_day,
+SELECT endpoint_url, model, service_name, COALESCE(api_key, '')::text AS api_key, api_key_ref, docs_search_url, turns_per_day, tokens_per_day,
        usage_retention_days, signed_in, anonymous, anonymous_turns_per_hour, anonymous_tokens_per_day, anonymous_turns_at_once, revision
   FROM agent_settings
  WHERE singleton
@@ -349,6 +351,7 @@ SELECT endpoint_url, model, COALESCE(api_key, '')::text AS api_key, api_key_ref,
 type AgentSettingsForUpdateRow struct {
 	EndpointUrl           string
 	Model                 string
+	ServiceName           string
 	ApiKey                string
 	ApiKeyRef             string
 	DocsSearchUrl         string
@@ -369,6 +372,7 @@ func (q *Queries) AgentSettingsForUpdate(ctx context.Context) (AgentSettingsForU
 	err := row.Scan(
 		&i.EndpointUrl,
 		&i.Model,
+		&i.ServiceName,
 		&i.ApiKey,
 		&i.ApiKeyRef,
 		&i.DocsSearchUrl,
@@ -482,20 +486,22 @@ func (q *Queries) AgentUsageSweep(ctx context.Context, before string) (int64, er
 
 const updateAgentSettings = `-- name: UpdateAgentSettings :execrows
 UPDATE agent_settings
-   SET endpoint_url = $1::text, model = $2::text, api_key = NULLIF($3::text, ''),
-       api_key_ref = $4::text, docs_search_url = $5::text,
-       turns_per_day = $6::integer, tokens_per_day = $7::bigint,
-       usage_retention_days = $8::integer, signed_in = $9::boolean,
-       anonymous = $10::boolean, anonymous_turns_per_hour = $11::integer,
-       anonymous_tokens_per_day = $12::bigint,
-       anonymous_turns_at_once = $13::integer, revision = revision + 1,
-       updated_at = now(), updated_by = (SELECT pr.id FROM principal pr WHERE pr.id::text = $14::text)
- WHERE singleton AND revision = $15::bigint
+   SET endpoint_url = $1::text, model = $2::text, service_name = $3::text,
+       api_key = NULLIF($4::text, ''),
+       api_key_ref = $5::text, docs_search_url = $6::text,
+       turns_per_day = $7::integer, tokens_per_day = $8::bigint,
+       usage_retention_days = $9::integer, signed_in = $10::boolean,
+       anonymous = $11::boolean, anonymous_turns_per_hour = $12::integer,
+       anonymous_tokens_per_day = $13::bigint,
+       anonymous_turns_at_once = $14::integer, revision = revision + 1,
+       updated_at = now(), updated_by = (SELECT pr.id FROM principal pr WHERE pr.id::text = $15::text)
+ WHERE singleton AND revision = $16::bigint
 `
 
 type UpdateAgentSettingsParams struct {
 	EndpointUrl           string
 	Model                 string
+	ServiceName           string
 	ApiKey                string
 	ApiKeyRef             string
 	DocsSearchUrl         string
@@ -516,6 +522,7 @@ func (q *Queries) UpdateAgentSettings(ctx context.Context, arg UpdateAgentSettin
 	result, err := q.db.Exec(ctx, updateAgentSettings,
 		arg.EndpointUrl,
 		arg.Model,
+		arg.ServiceName,
 		arg.ApiKey,
 		arg.ApiKeyRef,
 		arg.DocsSearchUrl,

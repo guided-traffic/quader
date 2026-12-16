@@ -110,9 +110,32 @@ func TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting(t *testing.T) {
 			"the administrator's token": {token: e.admin},
 		} {
 			a := e.do("GET", "/api/v1/agent", c.token, nil, c.hdr...)
-			if got := a.JSON(t); a.Status != 200 || got["available"] != true || got["allowed"] != c.allowed || len(got) != 2 {
+			got := a.JSON(t)
+			if a.Status != 200 || got["available"] != true || got["allowed"] != c.allowed {
 				t.Fatalf("%s: %d %s", who, a.Status, a.Body)
 			}
+			// Only a caller the assistant is for learns where the questions go (R-AGENT-013): the endpoint's host by default.
+			if service, named := got["service"]; named != c.allowed || (c.allowed && service != "127.0.0.1") {
+				t.Fatalf("%s: %s", who, a.Body)
+			}
+		}
+	})
+
+	t.Run("R-AGENT-001 R-AGENT-013 the service's name is the host until an administrator names it, and the host again when cleared", func(t *testing.T) {
+		e := e.at(t)
+		status := func() any {
+			return e.do("GET", "/api/v1/agent", "", nil, e.st.BrowserSession(e.bob).Headers()...).JSON(t)["service"]
+		}
+		a := e.patch(map[string]any{"serviceName": "Team model service"})
+		e.want(a, 200, "")
+		if a.JSON(t)["serviceName"] != "Team model service" || status() != "Team model service" {
+			t.Fatalf("%s", a.Body)
+		}
+		e.want(e.patch(map[string]any{"serviceName": "two\nlines"}), 422, "validation_failed")
+		a = e.patch(map[string]any{"serviceName": ""})
+		e.want(a, 200, "")
+		if a.JSON(t)["serviceName"] != "127.0.0.1" || status() != "127.0.0.1" {
+			t.Fatalf("%s", a.Body)
 		}
 	})
 }

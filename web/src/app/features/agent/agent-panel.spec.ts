@@ -50,7 +50,10 @@ describe('The assistant panel (R-AGENT-013)', () => {
   it('R-AGENT-013 starts empty with what the assistant does and where the questions go, and has no settings', async () => {
     const r = await panel();
     expect(text(r.root.querySelector('[data-testid="agent-log"]')!)).toContain('It never saves: you check a form and save it yourself.');
-    expect(text(r.root)).toContain('go to the language model service your administrator has set up');
+    expect(text(r.root.querySelector('[data-testid="agent-service"]')!)).toBe(
+      'Your questions, the page you are on and what the assistant reads for you go to models.example.com, the language model service of this installation.',
+    );
+    expect(r.root.querySelector('[data-testid="agent-visitor"]')).toBeNull();
     expect(r.root.querySelector('[data-testid="agent-new"]')).toBeNull();
     expect(r.root.querySelectorAll('select, input[type="checkbox"], quader-disclosure')).toHaveLength(0);
   });
@@ -115,6 +118,80 @@ describe('The assistant panel (R-AGENT-013)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('The button and the panel for every caller the setting lets in (R-AGENT-001, R-AGENT-013)', () => {
+  it('R-AGENT-013 the button shows only while the assistant is on and for this user; the deny list takes it away', async () => {
+    const r = await panel();
+    const status = TestBed.inject(AgentStatus);
+    expect([status.available(), status.usable(), status.service()]).toEqual([true, true, 'models.example.com']);
+    fake(r.get).isAllowed = false;
+    await status.refresh();
+    expect([status.available(), status.usable(), status.service()]).toEqual([true, false, '']);
+    await settle(r.fixture);
+    expect(text(r.root.querySelector('[data-testid="agent-not-allowed"]')!)).toContain('The assistant is not available to you');
+    expect(r.root.querySelector<HTMLTextAreaElement>('#agent-field')!.disabled).toBe(true);
+  });
+
+  it('R-AGENT-013 a turn refused 403 agent_not_allowed takes the button away at once', async () => {
+    const r = await panel((agent) => (agent.turns = [{ refusal: new ApiError(403, { code: 'agent_not_allowed' }, null) }]));
+    await ask(r, 'Hello');
+    expect(TestBed.inject(AgentStatus).usable()).toBe(false);
+    expect(r.root.querySelector('[data-testid="agent-not-allowed"]')).not.toBeNull();
+  });
+
+  it('R-AGENT-002 R-AGENT-013 a visitor sees the button while the setting lets visitors in, is told what needs a sign-in, and keeps nothing in the browser', async () => {
+    new BrowserStorage().clear('local');
+    new BrowserStorage().clear('session');
+    const r = await renderScreen(AgentPanel, {
+      setup: (get) => {
+        (get(SessionApi) as FakeSessionApi).whoamiResult = new ApiError(401, { code: 'unauthenticated', status: 401 }, null);
+        fake(get).isAvailable = true;
+        fake(get).isAllowed = false;
+      },
+    });
+    const status = TestBed.inject(AgentStatus);
+    await TestBed.inject(SessionStore).load();
+    await status.refresh();
+    expect([status.visitor(), status.usable()]).toEqual([true, false]);
+    fake(r.get).isAllowed = true;
+    await status.refresh();
+    await settle(r.fixture);
+    expect(status.usable()).toBe(true);
+    expect(text(r.root.querySelector('[data-testid="agent-visitor"]')!)).toBe(
+      'You are not signed in: the assistant prepares nothing that needs a sign-in, such as a new repository. The conversation stays on this page only, until you reload or close it.',
+    );
+    expect(r.root.querySelector('[data-testid="agent-service"]')).not.toBeNull();
+    await ask(r, 'Which public npm repositories are there?');
+    expect(TestBed.inject(AgentChat).entries().map((e) => e.kind)).toEqual(['user', 'assistant']);
+    expect(fake(r.get).sent).toHaveLength(1);
+    const storage = TestBed.inject(BrowserStorage);
+    const kept = [...storage.entries('local'), ...storage.entries('session')].map(([k]) => k).filter((k) => k.startsWith('quader.agent'));
+    expect(kept).toEqual([]);
+  });
+
+  it('R-AGENT-002 each turn carries the page and the views opened since the previous turn, by the registry\'s routes, once', async () => {
+    const r = await panel();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/projects');
+    await router.navigateByUrl('/projects/web/repositories?tab=x');
+    await router.navigateByUrl('/projects/web/repositories/npm-local/settings');
+    await ask(r, 'What is this?');
+    await ask(r, 'And now?');
+    const [first, second] = fake(r.get).sent;
+    expect(first?.view).toMatchObject({
+      route: '/projects/{project}/repositories/{key}/settings',
+      params: { project: 'web', key: 'npm-local' },
+      trail: [
+        { title: '', route: '/projects', params: {} },
+        { title: '', route: '/projects/{project}/repositories', params: { project: 'web' } },
+      ],
+    });
+    expect(typeof first?.view.title).toBe('string');
+    expect(second?.view.trail).toEqual([]);
+    // The question the browser keeps is the user's text alone: the view is the server's to word (R-AGENT-007).
+    expect(second?.messages[0]).toEqual({ role: 'user', content: 'What is this?' });
   });
 });
 

@@ -1,6 +1,6 @@
 import { Injectable, Provider } from '@angular/core';
 import { AgentApi, AgentEvent, AgentMessage, AgentView } from '../agent-api';
-import { AgentStatusApi } from '../agent-status-api';
+import { AgentStatusApi, AgentStatusOf } from '../agent-status-api';
 import { ApiError } from '../problem';
 
 /** A turn of the fake: its events in order, or the refusal before the stream; `hold` stops it after so many events until `release`. */
@@ -44,19 +44,24 @@ export function actionTurn(id: string, tool: 'ui_navigate' | 'form_fill', args: 
 }
 
 /**
- * The assistant in memory: `isAvailable` answers whether it is on; each turn takes the next of `turns` (an empty list answers "Done.")
+ * The assistant in memory: `isAvailable` answers whether it is on, `isAllowed` whether for the caller; each turn takes the next of `turns` (an empty list answers "Done.")
  * and records what was sent. A turn with `hold` stops after so many events until `release` is called, the state of an answer that
  * streams.
  */
 @Injectable()
 export class FakeAgentApi extends AgentApi {
   isAvailable = false;
+  /** Whether the setting lets the caller in, while the assistant is available. */
+  isAllowed = true;
+  /** Where the questions go, as the status names it to a caller who is allowed. */
+  service = 'models.example.com';
   turns: FakeTurn[] = [];
   readonly sent: { readonly messages: AgentMessage[]; readonly view: AgentView }[] = [];
   private releaseHeld: (() => void) | null = null;
 
-  async available(): Promise<boolean> {
-    return this.isAvailable;
+  async status(): Promise<AgentStatusOf> {
+    const allowed = this.isAvailable && this.isAllowed;
+    return { available: this.isAvailable, allowed, ...(allowed ? { service: this.service } : {}) };
   }
 
   release(): void {

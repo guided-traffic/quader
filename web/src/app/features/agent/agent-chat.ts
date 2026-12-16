@@ -2,8 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { AgentAction, AgentApi, AgentEvent, AgentMessage } from '../../api/agent-api';
 import { ApiError } from '../../api/problem';
 import { agentHistoryKey } from '../../core/agent-history-key';
-import { AgentStatus } from '../../core/agent-status';
-import { SessionStore } from '../../core/session-store';
+import { AgentStatus, VISITOR } from '../../core/agent-status';
 import { BrowserStorage } from '../../core/storage';
 import { asApiError } from '../../shared/paged-resource';
 import { AgentViewer } from './agent-view';
@@ -76,19 +75,20 @@ function parse(text: string): Record<string, unknown> {
 }
 
 /**
- * The conversation of the signed-in user with the assistant (R-AGENT-008, R-AGENT-013): kept in local storage under the user's key, in
- * memory alone where storage is blocked, and sent whole with each turn. A turn streams its answer; the actions it ends with are carried
+ * The conversation of the signed-in user, or of a visitor, with the assistant (R-AGENT-008, R-AGENT-013): a user's kept in local storage
+ * under the user's key, in memory alone where storage is blocked, a visitor's in memory alone for the page's life; sent whole with each
+ * turn. A turn streams its answer; the actions it ends with are carried
  * out in the browser (`AgentViewer`) and their results sent with the next turn, until the model answers without one.
  */
 @Injectable({ providedIn: 'root' })
 export class AgentChat {
   private readonly api = inject(AgentApi);
   private readonly status = inject(AgentStatus);
-  private readonly session = inject(SessionStore);
   private readonly storage = inject(BrowserStorage);
   private readonly viewer = inject(AgentViewer);
 
-  private readonly principal = computed(() => (this.session.authenticated() ? (this.session.whoami()?.principal?.id ?? null) : null));
+  /** The signed-in user's principal ID, or the visitor's mark: whose conversation this is. */
+  private readonly principal = computed(() => this.status.caller());
   private readonly _history = signal<readonly AgentMessage[]>([]);
   private readonly _streaming = signal('');
   private readonly _wait = signal<AgentWait | null>(null);
@@ -139,7 +139,7 @@ export class AgentChat {
     this._bounded.set(false);
     this._history.set([]);
     const p = this.principal();
-    if (p !== null) this.storage.remove('local', agentHistoryKey(p));
+    if (p !== null && p !== VISITOR) this.storage.remove('local', agentHistoryKey(p));
   }
 
   /** Stops the turn that runs; what streamed of it is dropped, the question stays. */
@@ -173,7 +173,7 @@ export class AgentChat {
     } catch (e) {
       if (controller.signal.aborted) return;
       const error = asApiError(e);
-      if (error.code === 'agent_off') this.status.off();
+      if (error.code === 'agent_off' || error.code === 'agent_not_allowed') this.status.refused(error.code);
       this._failure.set(error);
     } finally {
       if (this.running === controller) {
@@ -229,6 +229,7 @@ export class AgentChat {
   }
 
   private read(principal: string): AgentMessage[] {
+    if (principal === VISITOR) return [];
     const raw = this.storage.get('local', agentHistoryKey(principal));
     if (raw === null) return [];
     try {
@@ -239,10 +240,13 @@ export class AgentChat {
     }
   }
 
-  /** Writes the history under the user's key; blocked storage keeps it in memory for the page's life. */
+  /**
+   * Writes the history under the user's key; blocked storage keeps it in memory for the page's life, and so does a visitor's
+   * conversation always (Q-AGENT-61): a visitor has no key of their own, and nothing of it stays in the browser.
+   */
   private save(): void {
     const p = this.principal();
-    if (p === null) return;
+    if (p === null || p === VISITOR) return;
     const history = this._history();
     if (history.length === 0) this.storage.remove('local', agentHistoryKey(p));
     else this.storage.set('local', agentHistoryKey(p), JSON.stringify(history));

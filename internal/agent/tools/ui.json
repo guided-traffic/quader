@@ -318,7 +318,7 @@
   {
    "route": "/admin/settings/assistant",
    "params": [],
-   "shows": "Assistant of the group Settings: the model endpoint, the model and the key, who may use it, behind Advanced the docs search, the limits per user, the usage's retention and the visitors' limits (agent.md R-AGENT-001, R-AGENT-002)",
+   "shows": "Assistant of the group Settings: the model endpoint, the model and the key, who may use it, behind Advanced the name of the model service, the docs search, the limits per user, the usage's retention and the visitors' limits (agent.md R-AGENT-001, R-AGENT-002)",
    "requirements": "R-AGENT-001"
   },
   {

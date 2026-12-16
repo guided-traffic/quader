@@ -122,7 +122,7 @@
     </unit>
     <unit id="shell.assistant">
       <notes>
-        <note category="location">src/app/app.html:71,73</note>
+        <note category="location">src/app/app.html:72,74</note>
       </notes>
       <segment>
         <source>Assistant</source>
@@ -130,7 +130,7 @@
     </unit>
     <unit id="shell.signing-out">
       <notes>
-        <note category="location">src/app/app.html:91,93</note>
+        <note category="location">src/app/app.html:92,94</note>
       </notes>
       <segment>
         <source>Signing out.</source>
@@ -138,7 +138,7 @@
     </unit>
     <unit id="shell.user-menu">
       <notes>
-        <note category="location">src/app/app.html:98,99</note>
+        <note category="location">src/app/app.html:99,100</note>
       </notes>
       <segment>
         <source>User menu</source>
@@ -146,7 +146,7 @@
     </unit>
     <unit id="shell.sign-in">
       <notes>
-        <note category="location">src/app/app.html:103,106</note>
+        <note category="location">src/app/app.html:104,107</note>
       </notes>
       <segment>
         <source>Sign in</source>
@@ -154,7 +154,7 @@
     </unit>
     <unit id="shell.menu.settings">
       <notes>
-        <note category="location">src/app/app.html:116,118</note>
+        <note category="location">src/app/app.html:117,119</note>
       </notes>
       <segment>
         <source> Settings </source>
@@ -162,7 +162,7 @@
     </unit>
     <unit id="shell.menu.guides">
       <notes>
-        <note category="location">src/app/app.html:120,122</note>
+        <note category="location">src/app/app.html:121,123</note>
       </notes>
       <segment>
         <source> Guides </source>
@@ -170,7 +170,7 @@
     </unit>
     <unit id="shell.menu.language">
       <notes>
-        <note category="location">src/app/app.html:131,132</note>
+        <note category="location">src/app/app.html:132,133</note>
       </notes>
       <segment>
         <source>Language</source>
@@ -178,7 +178,7 @@
     </unit>
     <unit id="shell.menu.sign-out">
       <notes>
-        <note category="location">src/app/app.html:136,139</note>
+        <note category="location">src/app/app.html:137,140</note>
       </notes>
       <segment>
         <source> Sign out </source>
@@ -186,7 +186,7 @@
     </unit>
     <unit id="shell.close-nav">
       <notes>
-        <note category="location">src/app/app.html:158,161</note>
+        <note category="location">src/app/app.html:159,162</note>
       </notes>
       <segment>
         <source>Close navigation</source>
@@ -194,7 +194,7 @@
     </unit>
     <unit id="shell.nav">
       <notes>
-        <note category="location">src/app/app.html:174,175</note>
+        <note category="location">src/app/app.html:175,176</note>
       </notes>
       <segment>
         <source>Main navigation</source>
@@ -202,7 +202,7 @@
     </unit>
     <unit id="nav.recent">
       <notes>
-        <note category="location">src/app/app.html:249,250</note>
+        <note category="location">src/app/app.html:250,251</note>
       </notes>
       <segment>
         <source>Recently opened</source>
@@ -210,7 +210,7 @@
     </unit>
     <unit id="shell.collapse">
       <notes>
-        <note category="location">src/app/app.html:280,282</note>
+        <note category="location">src/app/app.html:281,283</note>
       </notes>
       <segment>
         <source>Collapse sidebar</source>
@@ -218,7 +218,7 @@
     </unit>
     <unit id="shell.breadcrumbs">
       <notes>
-        <note category="location">src/app/app.html:292,294</note>
+        <note category="location">src/app/app.html:293,295</note>
       </notes>
       <segment>
         <source>Breadcrumb</source>
@@ -226,8 +226,8 @@
     </unit>
     <unit id="shell.loading">
       <notes>
-        <note category="location">src/app/app.html:314,316</note>
-        <note category="location">src/app/app.html:321,322</note>
+        <note category="location">src/app/app.html:315,317</note>
+        <note category="location">src/app/app.html:322,323</note>
       </notes>
       <segment>
         <source>Loading Quader.</source>
@@ -235,7 +235,7 @@
     </unit>
     <unit id="shell.assistant.loading">
       <notes>
-        <note category="location">src/app/app.html:340,342</note>
+        <note category="location">src/app/app.html:341,343</note>
       </notes>
       <segment>
         <source>Loading the assistant.</source>
@@ -3488,25 +3488,41 @@
         <source>Close the assistant</source>
       </segment>
     </unit>
-    <unit id="agent.intro">
+    <unit id="agent.intro.visitor">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:57,59</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:58,60</note>
       </notes>
       <segment>
-        <source> Ask about Quader: your projects and repositories, or how to set up a client. The assistant reads what you may read, and it can open views and fill in forms for you. It never saves: you check a form and save it yourself. </source>
+        <source> Ask about Quader: its public repositories, or how to set up a client for them. The assistant reads what is public and answers in the context of the page you are on. </source>
       </segment>
     </unit>
-    <unit id="agent.intro.endpoint">
+    <unit id="agent.intro.visitor.sign-in">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:61,63</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:62,64</note>
       </notes>
       <segment>
-        <source> Your questions and what the assistant reads for you go to the language model service your administrator has set up. </source>
+        <source> You are not signed in: the assistant prepares nothing that needs a sign-in, such as a new repository. The conversation stays on this page only, until you reload or close it. </source>
+      </segment>
+    </unit>
+    <unit id="agent.intro">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:67,68</note>
+      </notes>
+      <segment>
+        <source> Ask about Quader: your projects and repositories, or how to set up a client. The assistant reads what you may read, knows the page you are on, and can open views and fill in forms for you. It never saves: you check a form and save it yourself. </source>
+      </segment>
+    </unit>
+    <unit id="agent.intro.service">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:73,75</note>
+      </notes>
+      <segment>
+        <source> Your questions, the page you are on and what the assistant reads for you go to <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ service }}"/></pc>, the language model service of this installation. </source>
       </segment>
     </unit>
     <unit id="agent.wait.answer">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:86,88</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:100,102</note>
       </notes>
       <segment>
         <source>Waiting for the answer.</source>
@@ -3514,7 +3530,7 @@
     </unit>
     <unit id="agent.wait.reading">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:89,91</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:103,105</note>
       </notes>
       <segment>
         <source>Looking it up in Quader.</source>
@@ -3522,7 +3538,7 @@
     </unit>
     <unit id="agent.wait.acting">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:92,94</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:106,108</note>
       </notes>
       <segment>
         <source>Opening the view and filling in the form.</source>
@@ -3530,7 +3546,7 @@
     </unit>
     <unit id="agent.off">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:97,98</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:111,112</note>
       </notes>
       <segment>
         <source>The assistant is off: no language model service is set up.</source>
@@ -3538,15 +3554,23 @@
     </unit>
     <unit id="agent.off.settings">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:100,102</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:114,116</note>
       </notes>
       <segment>
         <source>Set it up in the admin area</source>
       </segment>
     </unit>
+    <unit id="agent.not-allowed">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:120,122</note>
+      </notes>
+      <segment>
+        <source> The assistant is not available to you: its setting does not let you in. </source>
+      </segment>
+    </unit>
     <unit id="agent.field">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:112,114</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:130,132</note>
       </notes>
       <segment>
         <source>Your question</source>
@@ -3554,7 +3578,7 @@
     </unit>
     <unit id="agent.field.hint">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:126,127</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:144,145</note>
       </notes>
       <segment>
         <source>Enter sends, Shift+Enter starts a new line.</source>
@@ -3562,7 +3586,7 @@
     </unit>
     <unit id="agent.stop">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:129,131</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:147,149</note>
       </notes>
       <segment>
         <source>Stop</source>
@@ -3570,7 +3594,7 @@
     </unit>
     <unit id="agent.send">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:139,140</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:157,158</note>
       </notes>
       <segment>
         <source> Send </source>
@@ -3578,7 +3602,7 @@
     </unit>
     <unit id="agent.limit">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:165</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:183</note>
       </notes>
       <segment>
         <source>You have used the assistant&apos;s budget for today. It returns at midnight UTC.</source>
@@ -3586,7 +3610,7 @@
     </unit>
     <unit id="agent.limit.in">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:166</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:184</note>
       </notes>
       <segment>
         <source>You have used the assistant&apos;s budget for today. It returns at midnight UTC, in <ph id="0" equiv="wait" disp="durationText(wait)"/>.</source>
@@ -3594,7 +3618,7 @@
     </unit>
     <unit id="agent.running">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:169</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:187</note>
       </notes>
       <segment>
         <source>Your previous question is still being answered, in this tab or another one. Ask again once it has finished.</source>
@@ -3602,7 +3626,7 @@
     </unit>
     <unit id="agent.cut">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:174</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:192</note>
       </notes>
       <segment>
         <source>The answer broke off. Ask again.</source>
@@ -3610,7 +3634,7 @@
     </unit>
     <unit id="agent.action.opened">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:228</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:246</note>
       </notes>
       <segment>
         <source>Opened <ph id="0" equiv="path" disp="e.detail"/>.</source>
@@ -3618,7 +3642,7 @@
     </unit>
     <unit id="agent.action.not-opened">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:229</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:247</note>
       </notes>
       <segment>
         <source>Could not open <ph id="0" equiv="path" disp="e.detail"/>.</source>
@@ -3626,7 +3650,7 @@
     </unit>
     <unit id="agent.action.filled">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:232</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:250</note>
       </notes>
       <segment>
         <source>Filled in the form. Check the fields with the mark and save it yourself.</source>
@@ -3634,7 +3658,7 @@
     </unit>
     <unit id="agent.action.not-filled">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:233</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:251</note>
       </notes>
       <segment>
         <source>Could not fill in the form.</source>
@@ -3642,7 +3666,7 @@
     </unit>
     <unit id="agent.bounded">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:238</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:256</note>
       </notes>
       <segment>
         <source>The assistant took too many steps for this question. Ask again, more narrowly.</source>
@@ -55624,7 +55648,7 @@
     </unit>
     <unit id="agent.settings.loading">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:63,65</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:66,68</note>
       </notes>
       <segment>
         <source>Loading the assistant&apos;s setting.</source>
@@ -55632,7 +55656,7 @@
     </unit>
     <unit id="agent.settings.off">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:69,70</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:72,73</note>
       </notes>
       <segment>
         <source>The assistant is off: it needs an endpoint and a model.</source>
@@ -55640,7 +55664,7 @@
     </unit>
     <unit id="agent.settings.on">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:71,73</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:74,76</note>
       </notes>
       <segment>
         <source>The assistant is on for every signed-in user.</source>
@@ -55648,7 +55672,7 @@
     </unit>
     <unit id="agent.settings.on-listed">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:73,76</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:76,79</note>
       </notes>
       <segment>
         <source>The assistant is on for the users and groups on its list.</source>
@@ -55656,7 +55680,7 @@
     </unit>
     <unit id="agent.settings.lead">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:77,80</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:80,83</note>
       </notes>
       <segment>
         <source> The assistant answers in the user interface with a model you run or rent. Quader sends it the conversation and what the user may read, and keeps neither. </source>
@@ -55664,7 +55688,7 @@
     </unit>
     <unit id="agent.settings.key.again">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:128,130</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:131,133</note>
       </notes>
       <segment>
         <source>The stored key was given for another host: type it again, or remove it.</source>
@@ -55672,7 +55696,7 @@
     </unit>
     <unit id="agent.settings.key.clear">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:134,136</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:137,139</note>
       </notes>
       <segment>
         <source>Remove the stored key</source>
@@ -55680,7 +55704,7 @@
     </unit>
     <unit id="agent.settings.test">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:150,151</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:153,154</note>
       </notes>
       <segment>
         <source> Test connection </source>
@@ -55688,7 +55712,7 @@
     </unit>
     <unit id="agent.settings.access">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:165,166</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:168,169</note>
       </notes>
       <segment>
         <source>Who may use it</source>
@@ -55696,7 +55720,7 @@
     </unit>
     <unit id="agent.settings.usage-link">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:214,218</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:217,221</note>
       </notes>
       <segment>
         <source>What each user used</source>
@@ -55704,7 +55728,7 @@
     </unit>
     <unit id="agent.settings.advanced">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:218</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:221</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -55712,7 +55736,7 @@
     </unit>
     <unit id="agent.settings.anonymous-limits">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:270,272</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:285,287</note>
       </notes>
       <segment>
         <source>Visitors who are not signed in</source>
@@ -55720,7 +55744,7 @@
     </unit>
     <unit id="agent.settings.save">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:316,317</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:331,332</note>
       </notes>
       <segment>
         <source> Save changes </source>
@@ -55728,7 +55752,7 @@
     </unit>
     <unit id="agent.settings.title">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:417</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:432</note>
       </notes>
       <segment>
         <source>Assistant</source>
@@ -55736,7 +55760,7 @@
     </unit>
     <unit id="agent.settings.endpoint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:497</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:513</note>
       </notes>
       <segment>
         <source>Endpoint</source>
@@ -55744,7 +55768,7 @@
     </unit>
     <unit id="agent.settings.endpoint-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:498</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:514</note>
       </notes>
       <segment>
         <source>The base address of an OpenAI-compatible API, such as https://models.example.com/v1.</source>
@@ -55752,7 +55776,7 @@
     </unit>
     <unit id="agent.settings.endpoint-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:499</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:515</note>
       </notes>
       <segment>
         <source>Plain http only to the machine itself. Empty switches the assistant off and removes the key.</source>
@@ -55760,7 +55784,7 @@
     </unit>
     <unit id="agent.settings.model">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:500</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:516</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -55768,7 +55792,7 @@
     </unit>
     <unit id="agent.settings.model-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:501</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:517</note>
       </notes>
       <segment>
         <source>The model&apos;s name as the endpoint lists it.</source>
@@ -55776,7 +55800,7 @@
     </unit>
     <unit id="agent.settings.key">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:502</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:518</note>
       </notes>
       <segment>
         <source>API key</source>
@@ -55784,15 +55808,39 @@
     </unit>
     <unit id="agent.settings.key-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:503</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:519</note>
       </notes>
       <segment>
         <source>Sent to the endpoint alone, as a bearer token. Quader seals it and never shows it again. Empty for an endpoint that asks for none.</source>
       </segment>
     </unit>
+    <unit id="agent.settings.service">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:520</note>
+      </notes>
+      <segment>
+        <source>Name of the model service</source>
+      </segment>
+    </unit>
+    <unit id="agent.settings.service-hint">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:521</note>
+      </notes>
+      <segment>
+        <source>Up to <ph id="0" equiv="max" disp="SERVICE_MAX"/> characters. The endpoint&apos;s host until you name it.</source>
+      </segment>
+    </unit>
+    <unit id="agent.settings.service-help">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:522</note>
+      </notes>
+      <segment>
+        <source>The assistant&apos;s panel tells everyone who uses it that their questions go to this service.</source>
+      </segment>
+    </unit>
     <unit id="agent.settings.docs">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:504</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:523</note>
       </notes>
       <segment>
         <source>Documentation search</source>
@@ -55800,7 +55848,7 @@
     </unit>
     <unit id="agent.settings.docs-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:505</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:524</note>
       </notes>
       <segment>
         <source>The address of the manual&apos;s search service. Empty: the assistant does not search the manual.</source>
@@ -55808,7 +55856,7 @@
     </unit>
     <unit id="agent.settings.docs-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:506</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:525</note>
       </notes>
       <segment>
         <source>With it the assistant looks up how Quader works before it answers.</source>
@@ -55816,7 +55864,7 @@
     </unit>
     <unit id="agent.settings.docs-declared">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:507</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:526</note>
       </notes>
       <segment>
         <source>From the Helm configuration: docsSearch.enabled sets config.agent.docs_search_url.</source>
@@ -55824,7 +55872,7 @@
     </unit>
     <unit id="agent.settings.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:508</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:527</note>
       </notes>
       <segment>
         <source>Questions per user and day</source>
@@ -55832,7 +55880,7 @@
     </unit>
     <unit id="agent.settings.turns-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:509</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:528</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TURNS_MAX)"/>.</source>
@@ -55840,7 +55888,7 @@
     </unit>
     <unit id="agent.settings.tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:510</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:529</note>
       </notes>
       <segment>
         <source>Tokens per user and day</source>
@@ -55848,7 +55896,7 @@
     </unit>
     <unit id="agent.settings.tokens-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:511</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:530</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(TOKENS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TOKENS_MAX)"/>.</source>
@@ -55856,7 +55904,7 @@
     </unit>
     <unit id="agent.settings.tokens-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:512</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:531</note>
       </notes>
       <segment>
         <source>What the model reads and writes for one user in a day, counted as the endpoint reports it. The day ends at midnight UTC.</source>
@@ -55864,7 +55912,7 @@
     </unit>
     <unit id="agent.settings.retention">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:513</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:532</note>
       </notes>
       <segment>
         <source>Keep the usage for (days)</source>
@@ -55872,7 +55920,7 @@
     </unit>
     <unit id="agent.settings.retention-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:514</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:533</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/>.</source>
@@ -55880,7 +55928,7 @@
     </unit>
     <unit id="agent.settings.retention-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:515</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:534</note>
       </notes>
       <segment>
         <source>How long each user&apos;s questions and tokens of a day are kept for the usage page. Older days are deleted at night.</source>
@@ -55888,7 +55936,7 @@
     </unit>
     <unit id="agent.settings.signed-in">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:516</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:535</note>
       </notes>
       <segment>
         <source>Every signed-in user</source>
@@ -55896,7 +55944,7 @@
     </unit>
     <unit id="agent.settings.signed-in-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:517</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:536</note>
       </notes>
       <segment>
         <source>Off, only the users and groups you list may use the assistant.</source>
@@ -55904,7 +55952,7 @@
     </unit>
     <unit id="agent.settings.allow">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:518</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:537</note>
       </notes>
       <segment>
         <source>Only these users and groups</source>
@@ -55912,7 +55960,7 @@
     </unit>
     <unit id="agent.settings.allow-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:519</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:538</note>
       </notes>
       <segment>
         <source>A member of a listed group counts as listed.</source>
@@ -55920,7 +55968,7 @@
     </unit>
     <unit id="agent.settings.deny">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:520</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:539</note>
       </notes>
       <segment>
         <source>Users and groups kept out</source>
@@ -55928,7 +55976,7 @@
     </unit>
     <unit id="agent.settings.deny-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:521</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:540</note>
       </notes>
       <segment>
         <source>Kept out even when they are on the other list.</source>
@@ -55936,7 +55984,7 @@
     </unit>
     <unit id="agent.settings.anonymous">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:522</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:541</note>
       </notes>
       <segment>
         <source>Visitors who are not signed in</source>
@@ -55944,7 +55992,7 @@
     </unit>
     <unit id="agent.settings.anonymous-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:523</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:542</note>
       </notes>
       <segment>
         <source>They get help with what is public, such as finding a public repository and setting up a client. They read nothing else, and share the limits under Advanced.</source>
@@ -55952,7 +56000,7 @@
     </unit>
     <unit id="agent.settings.anonymous-unavailable">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:524</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:543</note>
       </notes>
       <segment>
         <source>From the Helm configuration: endpoints.default.auth.anonymous is off, so no visitor reaches Quader without signing in.</source>
@@ -55960,7 +56008,7 @@
     </unit>
     <unit id="agent.settings.anon-turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:525</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:544</note>
       </notes>
       <segment>
         <source>Questions per address and hour</source>
@@ -55968,7 +56016,7 @@
     </unit>
     <unit id="agent.settings.anon-turns-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:526</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:545</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/>.</source>
@@ -55976,7 +56024,7 @@
     </unit>
     <unit id="agent.settings.anon-turns-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:527</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:546</note>
       </notes>
       <segment>
         <source>Counted for each client address; a whole network behind one address shares them.</source>
@@ -55984,7 +56032,7 @@
     </unit>
     <unit id="agent.settings.anon-tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:528</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:547</note>
       </notes>
       <segment>
         <source>Tokens per day, all visitors together</source>
@@ -55992,7 +56040,7 @@
     </unit>
     <unit id="agent.settings.anon-tokens-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:529</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:548</note>
       </notes>
       <segment>
         <source>One budget every visitor who is not signed in shares. Once it is spent, visitors wait for midnight UTC; signed-in users keep their own.</source>
@@ -56000,7 +56048,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:530</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:549</note>
       </notes>
       <segment>
         <source>Visitors answered at once</source>
@@ -56008,7 +56056,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:531</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:550</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/>.</source>
@@ -56016,7 +56064,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:532</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:551</note>
       </notes>
       <segment>
         <source>How many answers to visitors run at the same time on every server together.</source>
@@ -56024,7 +56072,7 @@
     </unit>
     <unit id="agent.settings.deny-heading">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:546</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:565</note>
       </notes>
       <segment>
         <source>Keep users or groups out</source>
@@ -56032,7 +56080,7 @@
     </unit>
     <unit id="agent.settings.deny-heading-count">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:547</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:566</note>
       </notes>
       <segment>
         <source>Kept out (<ph id="0" equiv="count" disp="formatCount(n)"/>)</source>
@@ -56040,7 +56088,7 @@
     </unit>
     <unit id="agent.settings.key.stored">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:554</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:573</note>
       </notes>
       <segment>
         <source>A key is stored. Type a new one to replace it.</source>
@@ -56048,7 +56096,7 @@
     </unit>
     <unit id="agent.settings.key.stored-read">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:555</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:574</note>
       </notes>
       <segment>
         <source>A key is stored.</source>
@@ -56056,7 +56104,7 @@
     </unit>
     <unit id="agent.settings.key.reference">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:557</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:576</note>
       </notes>
       <segment>
         <source>The key is read from a file of the installation. Type one to store it instead.</source>
@@ -56064,7 +56112,7 @@
     </unit>
     <unit id="agent.test.accepted-one">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:634</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:655</note>
       </notes>
       <segment>
         <source>The endpoint answered and lists one model.</source>
@@ -56072,7 +56120,7 @@
     </unit>
     <unit id="agent.test.accepted">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:635</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:656</note>
       </notes>
       <segment>
         <source>The endpoint answered and lists <ph id="0" equiv="count" disp="formatCount(n)"/> models.</source>
@@ -56080,7 +56128,7 @@
     </unit>
     <unit id="agent.test.model-missing">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:637</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:658</note>
       </notes>
       <segment>
         <source>The model is not among them.</source>
@@ -56088,7 +56136,7 @@
     </unit>
     <unit id="agent.test.refused">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:640</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:661</note>
       </notes>
       <segment>
         <source>The endpoint refused the key.</source>
@@ -56096,7 +56144,7 @@
     </unit>
     <unit id="agent.test.error">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:642</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:663</note>
       </notes>
       <segment>
         <source>The endpoint answered with an error (HTTP <ph id="0" equiv="status" disp="t.httpStatus ?? &apos;&apos;"/>).</source>
@@ -56104,7 +56152,7 @@
     </unit>
     <unit id="agent.test.unreachable">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:644</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:665</note>
       </notes>
       <segment>
         <source>The endpoint could not be reached.</source>
@@ -56112,7 +56160,7 @@
     </unit>
     <unit id="agent.test.not-sent">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:646</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:667</note>
       </notes>
       <segment>
         <source>No request was sent: the endpoint&apos;s address is not one Quader may reach.</source>
@@ -56120,7 +56168,7 @@
     </unit>
     <unit id="agent.settings.saved">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:687</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:708</note>
       </notes>
       <segment>
         <source>The assistant&apos;s setting is saved.</source>
@@ -56128,15 +56176,23 @@
     </unit>
     <unit id="agent.problem.endpoint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:716</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:738</note>
       </notes>
       <segment>
         <source>Enter an https:// address, or http:// to the machine itself, without a query.</source>
       </segment>
     </unit>
+    <unit id="agent.problem.service">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:740</note>
+      </notes>
+      <segment>
+        <source>Enter at most <ph id="0" equiv="max" disp="SERVICE_MAX"/> characters.</source>
+      </segment>
+    </unit>
     <unit id="agent.problem.docs">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:718</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:742</note>
       </notes>
       <segment>
         <source>Enter an https:// address, or http:// to the machine itself, without a query.</source>
@@ -56144,7 +56200,7 @@
     </unit>
     <unit id="agent.problem.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:720</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:744</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TURNS_MAX)"/>.</source>
@@ -56152,7 +56208,7 @@
     </unit>
     <unit id="agent.problem.tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:722</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:746</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(TOKENS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TOKENS_MAX)"/>.</source>
@@ -56160,7 +56216,7 @@
     </unit>
     <unit id="agent.problem.retention">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:724</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:748</note>
       </notes>
       <segment>
         <source>Enter a whole number of days from <ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/>.</source>
@@ -56168,7 +56224,7 @@
     </unit>
     <unit id="agent.problem.anon-turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:726</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:750</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/>.</source>
@@ -56176,7 +56232,7 @@
     </unit>
     <unit id="agent.problem.at-once">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:728</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:752</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/>.</source>

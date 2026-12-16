@@ -14098,8 +14098,12 @@ type AgentSettings struct {
 	Model string `json:"model"`
 
 	// Revision The revision, the ETag's value.
-	Revision  int64     `json:"revision"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Revision int64 `json:"revision"`
+
+	// ServiceName The name the assistant's panel gives the language model service its questions go to (R-AGENT-013): the name an administrator
+	// set, or the endpoint's host where none is set (`# default`); empty without an endpoint.
+	ServiceName string    `json:"serviceName"`
+	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
 // AgentSettingsPatch A JSON merge patch of the assistant's setting; `apiKey` null removes the key.
@@ -14113,6 +14117,9 @@ type AgentSettingsPatch struct {
 	// Limits A merge patch of the budgets; an absent member keeps its value.
 	Limits *AgentLimitsPatch `json:"limits,omitempty"`
 	Model  *string           `json:"model,omitempty"`
+
+	// ServiceName One line; empty, or the endpoint's host, stores none, and the panel then names the endpoint's host.
+	ServiceName *string `json:"serviceName,omitempty"`
 }
 
 // AgentStatus defines model for AgentStatus.
@@ -14122,6 +14129,10 @@ type AgentStatus struct {
 
 	// Available An endpoint and a model are set (R-AGENT-001).
 	Available bool `json:"available"`
+
+	// Service Where the caller's questions go, as the panel names it (R-AGENT-013): the setting's `serviceName`. Only while `allowed`; absent
+	// otherwise, so that a caller the assistant is not for learns nothing of the endpoint.
+	Service *string `json:"service,omitempty"`
 }
 
 // AgentToolCall defines model for AgentToolCall.
@@ -14142,8 +14153,11 @@ type AgentToolCallType string
 type AgentTurnRequest struct {
 	Messages []AgentMessage `json:"messages"`
 
-	// View What the browser shows (Q-AGENT-20): the registry's route with its parameters, the open dialog, and the open form's id with
-	// its values without secret fields (R-AGENT-005). `ui_state` answers from it.
+	// View What the browser shows (Q-AGENT-20): the page's `title`, the registry's `route` with its `params` and `query`, the open
+	// `dialog`, the `forms` on the page, the open `form`'s id with its values without secret fields (R-AGENT-005), and the `trail`
+	// of the views opened since the previous turn (`title`, `route`, `params` each, the last 10). The model reads it in words in
+	// the turn's last user message (R-AGENT-002); `ui_state` answers from it whole. It is the browser's report: no right follows
+	// from it.
 	View *map[string]interface{} `json:"view,omitempty"`
 }
 

@@ -49,6 +49,8 @@ export const NEVER_ONE = new Map([
   ['bastion.projects.all', 'shown when the projects are more than the rows shown'],
   ['general.banner.message-hint', 'a bound of characters, a constant'],
   ['general.mode.message-hint', 'a bound of characters, a constant'],
+  ['agent.settings.service-hint', 'a bound of characters, a constant (SERVICE_MAX, 64)'],
+  ['agent.problem.service', 'a bound of characters, a constant (SERVICE_MAX, 64)'],
   ['upstream.results.total-window', 'shown when the hits pass the window, so at least 2'],
   ['audit.download.all', 'shown when the items are more than the rows shown'],
   ['audit.download.items-more', 'more than the rows shown, a count of at least one row and more'],

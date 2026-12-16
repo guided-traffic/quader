@@ -88,6 +88,24 @@ func badMessage(pointer, detail string) error {
 		errs.WithFields(errs.FieldError{Pointer: pointer, Code: "invalid_value", Detail: detail}))
 }
 
+// withView is the history as the model reads it in this turn: the view's block before the text of the last user message (R-AGENT-002,
+// Q-AGENT-58). The block is the user's report, so it stands in the user's message, not in the server's instructions; the history the
+// browser keeps never holds it, so an earlier view does not stay in the conversation. A history without a user message, or an empty
+// block, is returned as it is.
+func withView(msgs []Message, block string) []Message {
+	if block == "" {
+		return msgs
+	}
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].Role == "user" {
+			out := append([]Message(nil), msgs...)
+			out[i].Content = block + "\n\n" + msgs[i].Content
+			return out
+		}
+	}
+	return msgs
+}
+
 // params converts a checked history into the chat completion's messages.
 func params(msgs []Message) []openai.ChatCompletionMessageParamUnion {
 	out := make([]openai.ChatCompletionMessageParamUnion, 0, len(msgs))

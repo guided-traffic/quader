@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AgentAction, AgentMessage, AgentView } from '../../api/agent-api';
 import { AGENT_FORMS, formsOn, pathOf, viewOf } from '../../core/agent-registry';
+import { AgentTrail } from '../../core/agent-trail';
 import { AgentForms, withoutSecrets } from '../../shared/agent-fill';
 
 /** How long a fill waits for a dialog it opened to show its form. */
@@ -21,8 +22,12 @@ export interface ActionResult {
 export class AgentViewer {
   private readonly router = inject(Router);
   private readonly forms = inject(AgentForms);
+  private readonly trail = inject(AgentTrail);
 
-  /** What the user sees now (Q-AGENT-20): the registry's route, the query, the open dialog, the forms, the open form's values. */
+  /**
+   * What the user sees now (Q-AGENT-20): the page's title, the registry's route, the query, the open dialog, the forms, the open form's
+   * values, and the views opened since the previous turn (R-AGENT-002), which this takes from the trail: each turn sends them once.
+   */
   view(): AgentView {
     const url = this.router.url;
     const tree = this.router.parseUrl(url);
@@ -32,6 +37,7 @@ export class AgentViewer {
     const dialog = this.openDialog();
     const current = this.forms.current();
     return {
+      title: this.trail.title(),
       route: match?.route ?? (url.split(/[?#]/)[0] ?? '/'),
       params: match?.params ?? {},
       query,
@@ -40,6 +46,10 @@ export class AgentViewer {
       ...(current
         ? { form: { id: current.form, values: withoutSecrets(current.values()) as Readonly<Record<string, unknown>> } }
         : {}),
+      trail: this.trail.take().map((e) => {
+        const m = viewOf(e.path);
+        return { title: e.title, route: m?.route ?? e.path, params: m?.params ?? {} };
+      }),
     };
   }
 

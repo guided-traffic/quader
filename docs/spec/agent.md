@@ -3,11 +3,11 @@
 Status: specified on 2026-12-16. Built: the manual's index and search (AG-3: R-AGENT-016 to R-AGENT-018), the docs-search pod (AG-4:
 R-AGENT-019), the public endpoint with its limits (AG-5: R-AGENT-021 to R-AGENT-023), the server half of the chat (AG-7: R-AGENT-001
 to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020), the tool registry (AG-8: R-AGENT-004, R-AGENT-005, R-AGENT-010
-to R-AGENT-012) and the panel (AG-9: R-AGENT-008, R-AGENT-013, R-AGENT-015; R-AGENT-011 and R-AGENT-014 in part, on two forms); the
-packages AG-3 to AG-9 and AG-12 of the plan
+to R-AGENT-012), the panel (AG-9: R-AGENT-008, R-AGENT-013, R-AGENT-015; R-AGENT-011 and R-AGENT-014 in part, on two forms) and the
+view each turn answers in with the panel for visitors (AG-11: R-AGENT-002, R-AGENT-013); the packages AG-3 to AG-9 and AG-12 of the plan
 ([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
 are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-36, Q-AGENT-39 to
-Q-AGENT-43, Q-AGENT-45 and Q-AGENT-47 to Q-AGENT-50 are the development agent's.
+Q-AGENT-43, Q-AGENT-45, Q-AGENT-47 to Q-AGENT-50, Q-AGENT-53 to Q-AGENT-56 and Q-AGENT-58 to Q-AGENT-61 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
 
 The owner, 2026-12-14: "Ich möchte für quader und quader-docs eine Agent Harness aufbauen, darüber soll der Nutzer Informationen über
@@ -103,9 +103,17 @@ Built (package AG-10): who may use it, the switch and the lists in the table `ag
 `R-AGENT-001` of `TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed` (integration area `agent`),
 `TestR_AGENT_001_TheSwitchAndTheListsDecideWhoUsesTheAssistant` and the admissions of `internal/agent`, the web tests of
 `agent-settings.spec.ts`.
+Built (package AG-11): the name of the service, `serviceName` (migration `00293_agent_service_name`, `Settings.Service` of
+[settings.go](../../internal/agent/settings.go)) and the status's `service`. Tests: `TestR_AGENT_001_TheServiceNameIsTheEndpointsHostUntilOneIsSet`
+of `internal/agent`, the subtests `R-AGENT-001 R-AGENT-013 the service's name …` and `… every caller reads whether the assistant is on
+and for it` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting` (integration area `agent`), the `R-AGENT-013` test of
+`agent-settings.spec.ts`.
 
 - `GET` (`settings:read`) and `PATCH` (`settings:write`, `If-Match`, a JSON merge patch) `/api/v1/settings/agent` hold the model
-  endpoint: `endpointUrl` (an OpenAI-compatible base URL), `model` (the name the endpoint takes), `apiKey` (a `SecretField`: sealed
+  endpoint: `endpointUrl` (an OpenAI-compatible base URL), `model` (the name the endpoint takes), `serviceName` (the name the panel
+  gives the service, at most 64 characters on one line; none, or the endpoint's host, is stored as none and answered as the host, so it
+  follows the endpoint, [Q-AGENT-60](#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default)),
+  `apiKey` (a `SecretField`: sealed
   with the key ring or a `secretRef` bound to the endpoint's host, answered as `{"set": true}` or the reference, never returned), the
   docs search of R-AGENT-020 and the limits of R-AGENT-009. A change is audited as `settings.agent.changed` with the names of the
   changed fields, without the key. Neither write is taken from a CI token. Of the system roles only `admin` holds `settings:write`;
@@ -140,13 +148,13 @@ Built (package AG-10): who may use it, the switch and the lists in the table `ag
   ```
 
 - `GET /api/v1/agent` answers every caller, signed in or not, `{"available", "allowed"}`: whether the assistant is on, and whether the
-  caller may take a turn by that rule, `false` for a token
+  caller may take a turn by that rule, `false` for a token; to a caller who is `allowed` also `service`, the setting's `serviceName`
   ([Q-API-593](api-and-ui.md#q-api-593--the-assistants-status-says-whether-the-caller-may-use-it-and-answers-every-caller)).
 - The connection to the endpoint is a client of the outbound factory with the purpose `agent_model`, the address policy on.
 - The admin area's settings page holds the endpoint, the model and the key, then **Who may use it**: the box **Every signed-in user**,
   the allow list under it while the box is off, the deny list folded under it while it is empty, and the box of the visitors of
-  R-AGENT-002; the docs address, the limits, the usage's retention and the visitors' limits, values in their fields, are behind
-  **Advanced** ([Q-UI-2223](api-and-ui.md#q-ui-2223--the-assistants-access-the-two-boxes-in-the-plain-form-the-lists-where-they-are-needed)). **Test connection** calls `POST /api/v1/settings/agent/test` (`settings:write`, allowed in maintenance mode,
+  R-AGENT-002; the name of the service, the docs address, the limits, the usage's retention and the visitors' limits, values in their
+  fields, are behind **Advanced** ([Q-UI-2223](api-and-ui.md#q-ui-2223--the-assistants-access-the-two-boxes-in-the-plain-form-the-lists-where-they-are-needed)). **Test connection** calls `POST /api/v1/settings/agent/test` (`settings:write`, allowed in maintenance mode,
   on the budget of the upstream tests), which lists the endpoint's models with the typed or the stored key before the setting is saved
   and answers a verdict `accepted`, `refused`, `upstream_error`, `unreachable` or `not_sent`
   ([Q-AGENT-31](#q-agent-31--the-endpoint-test-is-an-operation-of-its-own-on-the-upstream-tests-budget)).
@@ -169,6 +177,13 @@ Built (package AG-10): the visitors' turn, `agentCaller` and `agentAnonymousOK` 
 the bucket of [bucket.go](../../internal/agent/bucket.go), the visitors' prompt of [loop.go](../../internal/agent/loop.go). Tests: the
 subtest `R-AGENT-002` of `TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed` (integration area `agent`),
 `TestR_AGENT_002_*` of `internal/agent`.
+Built (package AG-11): the view in words, `ViewContext` of [view.go](../../internal/agent/tools/view.go) and `withView` of
+[history.go](../../internal/agent/history.go); the trail of [agent-trail.ts](../../web/src/app/core/agent-trail.ts), sent by
+`AgentViewer.view` of [agent-view.ts](../../web/src/app/features/agent/agent-view.ts). Tests: `TestR_AGENT_002_*` of
+`internal/agent/tools` and `TestR_AGENT_002_TheViewIsInTheLastUserMessageWithoutAToolCall` of `internal/agent`; the subtest
+`R-AGENT-002 the turn's view reaches the model in words, …` of `TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession` (integration
+area `agent`); [agent-trail.spec.ts](../../web/src/app/core/agent-trail.spec.ts) and the `R-AGENT-002` tests of
+[agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts).
 
 - `POST /api/v1/agent/turns` takes `{"messages": [...], "view": {...}}` and answers `text/event-stream` with the events `text`
   (`{"text"}`, a piece of the answer), `tool` (`{"name", "outcome"}`, no arguments), `action` (`{"id", "tool", "arguments"}`, a UI
@@ -179,8 +194,25 @@ subtest `R-AGENT-002` of `TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssi
   tool calls in one. A `system` or `developer` message, and a history whose last message is the assistant's, are refused
   `400 malformed_request` at the message's pointer: the instructions are the server's
   ([Q-AGENT-30](#q-agent-30--a-refused-history-is-400-malformed_request)).
-- `view` is what the browser shows: the registry's route with its parameters, the open dialog, and the open form's id with its values
-  without secret fields (R-AGENT-005).
+- `view` is what the browser shows: the page's title, the registry's route with its parameters and query, the open dialog, the open
+  form's id with its values without secret fields (R-AGENT-005), and the trail: the views opened since the previous turn, the current
+  one not among them, each its title, route and parameters, at most the last 10
+  ([Q-AGENT-59](#q-agent-59--the-views-opened-since-the-previous-turn-the-last-10-cut-and-never-refused)).
+- The model reads the view in every turn without a tool call: a block `<quader-view>` in words before the text of the history's last
+  user message, in the copy the server sends; the history the browser keeps never holds it
+  ([Q-AGENT-58](#q-agent-58--the-view-stands-in-words-before-the-turns-last-question-made-of-the-browsers-report-alone)).
+
+  | The block says | From the view | Never |
+  |---|---|---|
+  | `Page:` the title, the registry's route and what it shows | `title`, `route` | the address of a route the registry does not name: "an address the registry names no view for" |
+  | `It shows:` the names, by the registry's parameter names | `params` that name a thing | an `id`, a login's public code, a hash |
+  | `Its state:` | the `query` members the registry names for the route | any other member |
+  | `Open dialog:`, `Open form:` | `dialog`, `form.id` of the registry | a form's values (`ui_state` answers them, R-AGENT-005) |
+  | `Opened since the previous question:` a line per view | `trail`, its last 10 | |
+
+  Every text is cut at 120 characters and loses angle brackets and line breaks; the block is cut at 4 KiB at a line's end, with a line
+  that says so. A view is cut, never refused. The view grants nothing: it is the browser's report, the server reads nothing for it, and
+  every read still goes through the caller's rights (R-AGENT-006).
 - A UI session takes a turn, and a caller without a credential where the setting lets visitors in; a request with a token is refused
   `403 session_required`. CSRF is checked as on every unsafe method of `/api/v1` (R-API-006)
   ([Q-AGENT-15](#q-agent-15--a-turn-is-taken-only-in-a-ui-session-and-streams-server-sent-events)).
@@ -205,6 +237,9 @@ Acceptance criteria:
 - Without a credential, the turn answers `403 agent_not_allowed` while `access.anonymous` is off; with it on, a read tool of the turn
   answers the public repository and the `401` of a repository the visitor may not read, and the turn counts in the one row of the
   visitors.
+- The stub endpoint's last user message of a turn holds the view's block with the page's title, its route and the names it shows,
+  followed by the question; the block of a repository the user may not read equals, but for the name, the block of one that does not
+  exist.
 
 ### R-AGENT-003 · The loop: one dispatch point, read tools on the server, UI tools end the turn
 Priority: **P1** · Covers: quader-only
@@ -294,7 +329,8 @@ A visitor's turn (AG-10) reads with the anonymous caller's request context: the 
   of the turn: what the user may not read, the tool does not return, and hidden existence stays hidden. A visitor's turn reads as
   an anonymous request of the same endpoint: what is public there, nothing more.
 - The history is the browser's and is untrusted: a forged `assistant` or `tool` message changes what the model reads, never what a
-  tool may do.
+  tool may do. So is the view (R-AGENT-002): a name in it is repeated to the model as the browser sent it, never looked up, so it tells
+  nothing of what the user may not read.
 
 Acceptance criteria:
 
@@ -340,7 +376,9 @@ Built (package AG-9): `AgentChat` of [agent-chat.ts](../../web/src/app/features/
   (`401 session_expired`, the dialog "Your session has ended"), or a load finds it ended or none, which removes every conversation
   of the browser, and a load signed in as another user removes the conversations of the others. Another user in the same browser
   sees nothing of it.
-- Blocked storage keeps the conversation in memory for the page's life.
+- Blocked storage keeps the conversation in memory for the page's life. A visitor's conversation is kept in memory for the page's
+  life always, and the panel says so
+  ([Q-AGENT-61](#q-agent-61--a-visitors-conversation-is-kept-in-the-pages-memory-only)).
 - A **New conversation** action clears it.
 - A call of a UI tool the browser did not answer (the user asked on during the actions, the page closed between two turns) gets a
   tool message that says it was not carried out, before the next question, so the model's endpoint never meets a call without its
@@ -483,23 +521,35 @@ the availability in [app.html](../../web/src/app/app.html) and [agent-status.ts]
 stream of `postStream` in [client.ts](../../web/src/app/api/client.ts) and [agent-api.ts](../../web/src/app/api/agent-api.ts). Tests:
 the `R-AGENT-013` tests of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts); the render screen
 `new-npm-assistant` of [assistant-panel.ts](../../web/e2e/renders/assistant-panel.ts).
+Built (package AG-11): the button by `allowed`, for a visitor too, the service named, the visitor's empty panel, in
+[agent-status.ts](../../web/src/app/core/agent-status.ts) and [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts). Tests:
+the `R-AGENT-013` tests of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts) (the button, the deny list, a
+visitor); the render screen `projects-anonymous-assistant`.
 
-- While the assistant is available (R-AGENT-001), one button in the top bar opens a side panel beside the view; the view stays usable.
-  The button comes and goes without a reload when the administrator turns the assistant on or off (R-UI-213): the availability is
-  read once a minute while the window is seen, after a save of the setting, and a turn refused `409 agent_off` takes it away at once.
+- While the assistant is on for the caller (R-AGENT-001: `available` and `allowed`), one button in the top bar opens a side panel
+  beside the view; the view stays usable. A visitor who is not signed in sees it while the setting lets visitors in (R-AGENT-002); a
+  signed-in user the deny list takes out does not. The button comes and goes without a reload (R-UI-213): the status is read once a
+  minute while the window is seen, after a save of the setting, and a turn refused `409 agent_off` or `403 agent_not_allowed` takes it
+  away at once.
 - The panel is a column beside the content panel from 80 rem, a drawer over the view's end below, the whole width under 36 rem; its
   conversation is its one scroll and the field stands at its end
   ([Q-AGENT-49](#q-agent-49--the-panel-is-a-column-beside-the-view-a-drawer-on-a-narrow-window)). Whether that scroll beside the
   page's may stay is the owner's rule R-UI-215, asked as [Q-UI-2216](api-and-ui.md#q-ui-2216--may-the-assistants-conversation-scroll-in-its-panel-beside-the-page) and not decided.
 - The answer streams in as it comes; every wait shows `<quader-loading>` with the sentence of what it waits for (R-UI-217).
 - Simple by default (R-UI-067): a field, the conversation and **New conversation**; no settings in the panel. A refusal of R-AGENT-009
-  says when the budget returns. An empty panel says what the assistant does and that the questions go to the language model service
-  the administrator set up.
+  says when the budget returns. An empty panel says what the assistant does, that it knows the page the user is on, and where the
+  questions go: the status's `service`
+  ([Q-AGENT-60](#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default)). A
+  visitor's empty panel says that the assistant reads what is public, prepares nothing that needs a sign-in, and keeps the conversation
+  on the page only
+  ([Q-UI-2230](api-and-ui.md#q-ui-2230--the-assistants-empty-panel-names-the-service-and-tells-a-visitor-what-needs-a-sign-in)).
 - Both schemes, wide and narrow, German and English.
 
 Acceptance criteria:
 
 - Render states: the panel empty, streaming, after a filled creation form, at the limit; both schemes, wide and narrow.
+- Render state: a visitor's empty panel on the projects' list, with the service named; both schemes, wide and narrow, German and
+  English.
 
 ### R-AGENT-014 · A form marks what the agent filled until the user changes or saves it
 Priority: **P1** · Covers: quader-only
@@ -858,9 +908,9 @@ runs against the stub.
 
 | Tier | What | Run time, data |
 |---|---|---|
-| Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes; the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built); the splitter's test of the release's manual about 0.3 s |
-| Web unit | the panel, the stream's reader, the history and its sign-out, the marks, the view without secrets, the Markdown; the fill of the form of a new repository and of the dialog of a new project | about 0.5 s, bytes (built: 19 tests) |
-| Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool, who may use it, a visitor's turn, the usage read | about 8 s, kilobytes (built: four tests, one replica of `web`, one of `api` for the usage read, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
+| Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt`; the view in words before the last question, names and never ids or hashes, every parameter of the registry a name or left out, the cut at 4 KiB; the service's name | milliseconds, bytes (the view's six tests about 0.02 s, 6 KiB for the cut); the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built); the splitter's test of the release's manual about 0.3 s |
+| Web unit | the panel, the stream's reader, the history and its sign-out, the marks, the view without secrets, the Markdown; the fill of the form of a new repository and of the dialog of a new project; the trail, the button by allowed and the deny list, the visitor's panel that stores nothing, the service's field | about 0.5 s, bytes (built: 19 tests; AG-11 adds 7) |
+| Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool, who may use it, a visitor's turn, the usage read; the view the stub sees, the same for a repository the user may not read as for one that does not exist; the service's name and the status's `service` | about 8 s, kilobytes (built: four tests, one replica of `web`, one of `api` for the usage read, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
 | Unit | the model's SPDX document from `model.sums`, and the release job's `model-refs.sh` against it | tens of milliseconds, bytes |
 | Unit (`ciworkflows`) | the stage `docs-search-source` copies every package of the three programs' closure for linux/amd64 and linux/arm64; the indexer is built without the commit and the date | 0.8 s (two `go list -deps`), no data |
 | Unit (`docssearch`) | the limiter, the client address, the endpoint's `503`, `413`, batch refusal and log | about 10 ms, bytes |
@@ -868,7 +918,7 @@ runs against the stub.
 | SBOM generator (`sbom-generator` of Test and Release) | the test image carries a 1 KB SPDX document; both attestations must name its package with the document's CPE alone | one more file in the two-platform build the check runs anyway; not measured apart |
 | Nightly `docs-search-index` (large, lane 3) | the release's index build on amd64 with the real model, the card, the product's ranking of 54 questions against the floors | about 12 minutes estimated (not yet run): the model's 390 MB, the pgvector image, the builds of the indexer and the check, the index (3.6 to 5.5 min in Docker on the development machine) |
 | Chart | `quader-docs-search`, `docsSearch.enabled`, the release's digests of the chart, the path rule of `quader-docs` | about 0.4 s for the docs search's five tests, no data |
-| Render | the panel's six states on the form of a new npm repository (`new-npm-assistant`: empty, streaming, an answer, a filled form, the limit, off), both schemes, wide and narrow, English and German; the settings page `admin-assistant` and the usage page `admin-assistant-usage` (built) | the panel about 70 s of a render leg per language (36 pictures, measured locally), kilobytes |
+| Render | the panel's six states on the form of a new npm repository (`new-npm-assistant`: empty, streaming, an answer, a filled form, the limit, off), both schemes, wide and narrow, English and German; the settings page `admin-assistant` and the usage page `admin-assistant-usage` (built); a visitor's empty panel on the start page (`projects-anonymous-assistant`) | the panel about 70 s of a render leg per language (36 pictures, measured locally), kilobytes |
 
 No model runs in CI. The real model is checked where it runs: the release's index build and every start of `serve` embed the model
 card's example and stop when it differs (R-AGENT-017), and `QUADER_DOCS_SEARCH_MODEL` runs the same check as a unit test on a machine that
@@ -882,10 +932,11 @@ development machine's Docker (R-AGENT-016); the runner's time is first measured 
 The owner decided Q-AGENT-1 to Q-AGENT-13 in the interview of 2026-12-14; each question from Q-AGENT-15 on was decided by the
 development agent from the listed options, and the choices stand until the owner objects. Q-AGENT-27 to Q-AGENT-33 and Q-AGENT-45 were
 decided while AG-7 was built, Q-AGENT-34 to Q-AGENT-36 while AG-8 was built, Q-AGENT-47 to Q-AGENT-50 while AG-9 was built,
-Q-AGENT-53 to Q-AGENT-56 while AG-10 was built, on the owner's words of 2026-12-16: "ein Admin muss die Usage pro User (token in / out)
+Q-AGENT-53 to Q-AGENT-56 while AG-10 was built, Q-AGENT-58 to Q-AGENT-61 while AG-11 was built, on the owner's words of 2026-12-16: "ein Admin muss die Usage pro User (token in / out)
 nachvollziehen können", "es muss möglich sein den Agent Chat für alle User freizugeben oder zu sperren und mit white/black-lists für
 spezifische User zu konkretisieren", "es müssen auch anonyme user freigegeben oder gesperrt werden können, damit sie sich beim
-einrichten von public repos unterstützen lassen können".
+einrichten von public repos unterstützen lassen können", "der Agent muss wissen wohin der Nutzer gerade Navigiert hat und muss
+daduech in der Lage seine eine Nutzerfrage im aktuellen Kontext zu beantworten".
 
 ### Q-AGENT-1 · A chat in Quader's UI on the administrator's model endpoint; quader-docs gets no chat
 
@@ -1794,6 +1845,87 @@ A visitor reads what is public and can save nothing; the turn's tools must not s
 development agent would revisit this if visitors' turns spent their budget on refused reads: then (b).
 
 **Applied in the spec:** R-AGENT-002, R-AGENT-006.
+
+### Q-AGENT-58 · The view stands in words before the turn's last question, made of the browser's report alone
+
+Status: **Decided by the development agent on 2026-12-16** (package AG-11) — it stands until the owner objects.
+
+The owner, 2026-12-16: "der Agent muss wissen wohin der Nutzer gerade Navigiert hat und muss daduech in der Lage seine eine Nutzerfrage
+im aktuellen Kontext zu beantworten". Until AG-11 the model saw the view only when it called `ui_state`, which it rarely did for "what
+is this?".
+
+| Option | For | Against |
+|---|---|---|
+| (a) A block `<quader-view>` in words before the text of the history's last user message, in the copy the model reads; the browser's history never holds it (chosen) | No tool call; the block carries the user's authority, not the server's, as the browser's report should; the conversation before the last question stays the same bytes, so an endpoint's prefix cache keeps it; an earlier view does not pile up in the history | The block repeats in every turn of an action round |
+| (b) The view appended to the system prompt | One place | A name another person chose (a package's, a project's) would read with the server's authority; every turn changes the first message, so no prefix cache holds |
+| (c) A second system message before the last message | Separate from the question | Many chat templates of self-hosted models refuse a system message after the first; the same authority as (b) |
+| (d) The server reads the view's project, repository or package and adds what it holds | Richer context | A read for every turn the model did not ask for; a mistake in it would tell whether a hidden repository exists |
+
+**Choice:** (a). The block holds the page's title, the registry's route and what it shows, the parameters that name a thing
+(`project`, `key`, `format`, `name`, `version` and the other names of `namingParams` in
+[view.go](../../internal/agent/tools/view.go); an `id`, a login's public code and a hash are left out, R-UI-283), the query members the
+registry names for the route, the open dialog and the open form by id, never a value (those stay `ui_state`'s, R-AGENT-005), and the
+trail of Q-AGENT-59. It reads nothing: a name the user may not read is repeated as sent, so the words of a hidden repository are those
+of one that does not exist (R-AGENT-006). A route the registry does not name is said to be unknown, without its address, which may
+hold anything the user typed. Angle brackets and line breaks are taken out of every text, so no text closes the block.
+
+**Rationale:** the view is what the user reports, and only the user's tools may confirm it. The development agent would revisit this if
+an endpoint in use refused or mangled a user message of this shape.
+
+**Applied in the spec:** R-AGENT-002, R-AGENT-006.
+
+### Q-AGENT-59 · The views opened since the previous turn: the last 10, cut and never refused
+
+Status: **Decided by the development agent on 2026-12-16** (package AG-11) — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The browser keeps every view it opens in memory from the first page on, a query alone not as a new one, and each turn sends the views since the previous turn, the current one not among them, at most the last 10; the server cuts each text at 120 characters, keeps the last 10 entries and cuts the block at 4 KiB at a line's end, with a line that says so (chosen) | "This one" after a few clicks is answerable; at most about a thousand tokens a turn; a long title never costs the question | Eleven views back is gone |
+| (b) Only the current view | Smallest | "The repository before" is not answerable |
+| (c) The whole navigation of the session | Complete | Grows without bound, and with it every turn's tokens |
+| (d) Refuse a view over the bound with `400` | Strict | The user cannot shorten the page they stand on: the question would be lost for a title |
+
+**Choice:** (a). The trail is cleared when the caller changes (sign-in, sign-out); it never leaves the browser but in a turn.
+**Rationale:** ten is the number of views a person can still mean by "the one before", and the bound keeps a turn's added context
+under the size of one tool result. The development agent would revisit this if users asked about views further back.
+
+**Applied in the spec:** R-AGENT-002.
+
+### Q-AGENT-60 · The panel names the service the questions go to: a name of the setting, the endpoint's host by default
+
+Status: **Decided by the development agent on 2026-12-16** (package AG-11) — it stands until the owner objects.
+
+Until AG-11 the empty panel said that the questions go to "the language model service your administrator has set up", not to which
+one (H-3900).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `serviceName` of the setting, at most 64 characters, one line; none, or the endpoint's host, is stored as none and answered as the host, so it follows the endpoint; the status answers it as `service` to a caller who is `allowed` (chosen) | The user sees where the data goes; an administrator can say "our vLLM in Frankfurt" instead of an internal host name, and a host name that means nothing to users is not the only choice; the field shows a value, as a default should | One column and one field more |
+| (b) The endpoint's host alone | Nothing to set | `vllm-0.ml.svc.cluster.local` tells a user nothing, and the administrator cannot hide an internal name from visitors |
+| (c) The model's name | Already in the setting | Names the model, not who receives the data |
+
+**Choice:** (a), the field behind **Advanced** of the setting (R-UI-067: the default works). A caller who is not `allowed` gets no
+`service`, so a visitor of an installation that keeps visitors out learns nothing of the endpoint.
+**Rationale:** the user's question is "who reads this?", and the administrator knows the answer best. The development agent would
+revisit this if administrators wanted the panel to link a privacy notice of the service.
+
+**Applied in the spec:** R-AGENT-001, R-AGENT-013; [security/agent.md](../security/agent.md) H-3900.
+
+### Q-AGENT-61 · A visitor's conversation is kept in the page's memory only
+
+Status: **Decided by the development agent on 2026-12-16** (package AG-11) — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) In memory for the page's life; a reload or a closed tab ends it, and the panel says so (chosen) | Nothing of a stranger's conversation stays in a browser others may use; no key to name it by, nothing to remove at a sign-in | A reload starts a new conversation |
+| (b) Session storage of the tab under one key of the visitors | Survives a reload | A shared computer's next visitor in the same tab reads it; it must be removed at a sign-in |
+| (c) Local storage under one key of the visitors | Survives a closed tab | Every later visitor of that browser reads it |
+
+**Choice:** (a). A sign-in ends it with the page's load; the signed-in user's own conversation follows R-AGENT-008. **Rationale:** a
+visitor's question is about public content and short; keeping it costs more than asking again. The development agent would revisit
+this if visitors asked for a conversation across a reload.
+
+**Applied in the spec:** R-AGENT-008, R-AGENT-013.
 
 ## What this does not cover
 

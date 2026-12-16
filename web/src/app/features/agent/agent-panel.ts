@@ -52,14 +52,28 @@ import { AgentText } from './agent-markdown';
 
     <div #log class="agent-log" data-testid="agent-log">
       @if (chat.entries().length === 0 && !chat.busy()) {
-        <div class="agent-intro">
-          <p i18n="@@agent.intro">
-            Ask about Quader: your projects and repositories, or how to set up a client. The assistant reads what you may read, and it
-            can open views and fill in forms for you. It never saves: you check a form and save it yourself.
-          </p>
-          <p class="muted" i18n="@@agent.intro.endpoint">
-            Your questions and what the assistant reads for you go to the language model service your administrator has set up.
-          </p>
+        <div class="agent-intro" data-testid="agent-intro">
+          @if (status.visitor()) {
+            <p i18n="@@agent.intro.visitor">
+              Ask about Quader: its public repositories, or how to set up a client for them. The assistant reads what is public and
+              answers in the context of the page you are on.
+            </p>
+            <p data-testid="agent-visitor" i18n="@@agent.intro.visitor.sign-in">
+              You are not signed in: the assistant prepares nothing that needs a sign-in, such as a new repository. The conversation stays
+              on this page only, until you reload or close it.
+            </p>
+          } @else {
+            <p i18n="@@agent.intro">
+              Ask about Quader: your projects and repositories, or how to set up a client. The assistant reads what you may read, knows
+              the page you are on, and can open views and fill in forms for you. It never saves: you check a form and save it yourself.
+            </p>
+          }
+          @if (status.service(); as service) {
+            <p class="muted" data-testid="agent-service" i18n="@@agent.intro.service">
+              Your questions, the page you are on and what the assistant reads for you go to <strong>{{ service }}</strong>, the language
+              model service of this installation.
+            </p>
+          }
         </div>
       }
       @for (e of chat.entries(); track $index) {
@@ -101,6 +115,10 @@ import { AgentText } from './agent-markdown';
             </p>
           }
         </div>
+      } @else if (!status.usable()) {
+        <p class="agent-notice" role="status" data-testid="agent-not-allowed" i18n="@@agent.not-allowed">
+          The assistant is not available to you: its setting does not let you in.
+        </p>
       } @else if (refusal(); as text) {
         <p class="agent-notice" role="status" data-testid="agent-refusal">{{ text }}</p>
       } @else if (chat.failure(); as f) {
@@ -119,7 +137,7 @@ import { AgentText } from './agent-markdown';
         maxlength="16000"
         aria-describedby="agent-field-hint"
         [value]="draft()"
-        [disabled]="!status.available()"
+        [disabled]="!status.usable()"
         (input)="draft.set($any($event.target).value)"
         (keydown.enter)="enter($event)"
       ></textarea>
@@ -132,7 +150,7 @@ import { AgentText } from './agent-markdown';
           type="submit"
           class="btn btn-confirm"
           data-testid="agent-send"
-          [disabled]="chat.busy() || !status.available()"
+          [disabled]="chat.busy() || !status.usable()"
           [quaderBusy]="chat.busy()"
           i18n="@@agent.send"
         >

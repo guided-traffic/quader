@@ -14277,10 +14277,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-51 questions on [spec/agent.md](spec/agent.md).
+55 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 51 questions</summary>
+<summary>Q-AGENT: 55 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14334,6 +14334,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-54](spec/agent.md#q-agent-54--who-may-use-the-assistant-a-switch-and-two-lists-of-users-and-groups) | Who may use the assistant: a switch and two lists of users and groups | Decided by the development agent on 2026-12-16 | (a) `access.signedIn` (on `# default`), `allow` and `deny` of users and groups, written as references, stored by principal ID in `agent_access` with a foreign key; on: everyone but the deny list; off: only the allow list; on both: out; a member of a listed group counts as listed; checked at each admission from PostgreSQL, `403 agent_not_allowed` | — |
 | [Q-AGENT-55](spec/agent.md#q-agent-55--visitors-who-are-not-signed-in-a-switch-off-by-default-and-limits-of-their-own) | Visitors who are not signed in: a switch off by default, and limits of their own | Decided by the development agent on 2026-12-16 | (a) `access.anonymous` (off `# default`); switching it on is refused `409 agent_anonymous_unavailable` while the default endpoint admits no anonymous request, and a turn needs the request's endpoint to admit one; a token bucket per client address (`turnsPerHour`, 20 `# default (proposed)`) on the cluster limiter `agent.anonymous_turns`, one shared `tokensPerDay` (200,000 `# default (proposed)`), at most `turnsAtOnce` (4 `# default (proposed)`) at once in `agent_turn`'s slots | — |
 | [Q-AGENT-56](spec/agent.md#q-agent-56--a-visitors-turn-uses-the-same-tools-with-the-anonymous-callers-rights) | A visitor's turn uses the same tools with the anonymous caller's rights | Decided by the development agent on 2026-12-16 | (a) The same registry and tools; the read tools run with the anonymous request's context; a system prompt of its own says that the visitor is not signed in and that a `401` asks for a sign-in | — |
+| [Q-AGENT-58](spec/agent.md#q-agent-58--the-view-stands-in-words-before-the-turns-last-question-made-of-the-browsers-report-alone) | The view stands in words before the turn's last question, made of the browser's report alone | Decided by the development agent on 2026-12-16 | (a) A block `<quader-view>` in words before the text of the history's last user message, in the copy the model reads; the browser's history never holds it | — |
+| [Q-AGENT-59](spec/agent.md#q-agent-59--the-views-opened-since-the-previous-turn-the-last-10-cut-and-never-refused) | The views opened since the previous turn: the last 10, cut and never refused | Decided by the development agent on 2026-12-16 | (a) The browser keeps every view it opens in memory from the first page on, a query alone not as a new one, and each turn sends the views since the previous turn, the current one not among them, at most the last 10; the server cuts each text at 120 characters, keeps the last 10 entries and cuts the block at 4 KiB at a line's end, with a line that says so | — |
+| [Q-AGENT-60](spec/agent.md#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default) | The panel names the service the questions go to: a name of the setting, the endpoint's host by default | Decided by the development agent on 2026-12-16 | (a), the field behind **Advanced** of the setting (R-UI-067: the default works). | — |
+| [Q-AGENT-61](spec/agent.md#q-agent-61--a-visitors-conversation-is-kept-in-the-pages-memory-only) | A visitor's conversation is kept in the page's memory only | Decided by the development agent on 2026-12-16 | (a) In memory for the page's life; a reload or a closed tab ends it, and the panel says so | — |
 | [Q-AGENT-63](spec/agent.md#q-agent-63--a-bucket-is-dropped-at-the-first-sweep-after-it-refilled) | A bucket is dropped at the first sweep after it refilled | Decided by the development agent on 2026-12-16 | (a) The buckets that have refilled | — |
 
 </details>
@@ -14480,10 +14484,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-239 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+240 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 239 questions</summary>
+<summary>Q-API: 240 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14726,6 +14730,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-581](spec/api-and-ui.md#q-api-581--the-handler-timeout-defaults-to-25-s-and-is-held-on-every-start) | The handler timeout defaults to 25 s and is held on every start | Decided by the development agent on 2026-12-16 (package LO-7) | (a) The bound's default is 25 s, the default shutdown timeout, and the 25 s is held like a set or derived one | — |
 | [Q-API-592](spec/api-and-ui.md#q-api-592--the-assistants-usage-is-one-list-per-period-sorted-and-paged-with-its-sums) | The assistant's usage is one list per period, sorted and paged, with its sums | Decided by the development agent on 2026-12-16 | (a) `GET /api/v1/agent/usage?period=today\|7d\|30d\|90d` or `from` and `to` (UTC days), `sort` by each figure or the name, `limit` and `cursor`, the period's `sums` beside the page; summed in PostgreSQL, sorted and cut on the replica | — |
 | [Q-API-593](spec/api-and-ui.md#q-api-593--the-assistants-status-says-whether-the-caller-may-use-it-and-answers-every-caller) | The assistant's status says whether the caller may use it, and answers every caller | Decided by the development agent on 2026-12-16 | (a) The status answers `{"available", "allowed"}` and is `public` | — |
+| [Q-API-595](spec/api-and-ui.md#q-api-595--the-assistants-status-names-the-service-only-to-a-caller-who-may-use-it) | The assistant's status names the service only to a caller who may use it | Decided by the development agent on 2026-12-16 | (a) `service` in `GET /api/v1/agent` while `allowed`, absent otherwise | — |
 
 </details>
 
@@ -19411,10 +19416,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1097 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1098 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1097 questions</summary>
+<summary>Q-UI: 1098 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20515,6 +20520,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2224](spec/api-and-ui.md#q-ui-2224--the-assistants-usage-is-a-page-under-its-setting) | The assistant's usage is a page under its setting | Decided by the development agent on 2026-12-16 | (a) **Settings › Assistant › Assistant usage**, linked from the setting for a holder of `usage:read`: the periods as the download usage's segmented buttons (**Today**, **7 days**, **30 days**, **90 days**, **From – to** with two days), the period's sums, a table of every user with **Questions**, **Tokens in**, **Tokens out**, **Tool calls**, **Last used**, sortable by each, the visitors as one row; the page grows and loads more on request; every load shows the spinner | — |
 | [Q-UI-2228](spec/api-and-ui.md#q-ui-2228--the-side-bar-opens-only-the-group-of-the-current-page-so-its-navigation-does-not-scroll-by-itself) | The side bar opens only the group of the current page, so its navigation does not scroll by itself | Decided by the development agent on 2026-12-16 under the owner's rule R-UI-215 | (a) Only the group that holds the current page starts open, every other group folded; a group the viewer opened or folded stays so | — |
 | [Q-UI-2229](spec/api-and-ui.md#q-ui-2229--the-render-check-sidebar-scroll-judges-the-side-bars-navigation-at-1440--900) | The render check sidebar-scroll judges the side bar's navigation at 1,440 × 900 | Decided by the development agent on 2026-12-16 | (a) A check of its own, `sidebarScroll` of [layout.ts](../web/e2e/renders/layout.ts): `aside.sidebar nav` that scrolls up and down is a finding at 1,440 px, in the window's first height of 900 px, light scheme | — |
+| [Q-UI-2230](spec/api-and-ui.md#q-ui-2230--the-assistants-empty-panel-names-the-service-and-tells-a-visitor-what-needs-a-sign-in) | The assistant's empty panel names the service and tells a visitor what needs a sign-in | Decided by the development agent on 2026-12-16 | (a) The empty panel says what the assistant does and that it knows the page the user is on, then, muted, "Your questions, the page you are on and what the assistant reads for you go to **service**, the language model service of this installation"; a visitor's says instead that the assistant reads what is public, prepares nothing that needs a sign-in, such as a new repository, and keeps the conversation on this page only | — |
 
 </details>
 
