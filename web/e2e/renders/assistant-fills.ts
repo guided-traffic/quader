@@ -1,11 +1,12 @@
 import { Page, Route, expect } from '@playwright/test';
-import { TURNS, ask, formFillTurn, textTurn } from './assistant-panel';
+import { TURNS, afterFill, ask, formFillTurn, textTurn } from './assistant-panel';
 import { locale } from './paths';
 
 /*
  * The assistant's fill of the forms beyond a new repository (agent.md R-AGENT-011, R-AGENT-014): a dialog whose fill is a map of its
  * fields, the deprecation of a NuGet version, which the fill opens from the version's page; and a settings page whose fill is written by
- * hand, the settings of a generic repository, whose sections open for the fields set, and with the drawer closed on a narrow window;
+ * hand, the settings of a generic repository, whose sections open for the fields set; on a narrow window the panel closes after the
+ * answer (agent.md Q-AGENT-65), so each state there shows the filled form or dialog;
  * and AG-9's dialog of a new project, whose marks take the same bar. No model runs: the walk answers each turn in the
  * browser as assistant-panel.ts does, and the fill is the browser's own.
  */
@@ -57,9 +58,8 @@ async function fillAndWait(page: Page, question: string, turn: (route: Route) =>
   const turns = (route: Route): Promise<void> => (n++ === 0 ? turn(route) : textTurn(route, answer));
   await page.route(TURNS, turns);
   await ask(page, question);
-  await expect(page.locator('quader-agent-panel [data-testid="agent-action"]')).toBeVisible();
-  await expect(page.locator('quader-agent-panel [data-testid="agent-answer"]')).toHaveCount(2);
   await expect(page.locator('quader-agent-mark.on')).toHaveCount(marks);
+  await afterFill(page);
   await page.unroute(TURNS, turns);
 }
 
@@ -83,11 +83,6 @@ export async function* assistantFillsSettings(page: Page): AsyncGenerator<string
   };
   await fillAndWait(page, words.settingsQuestion, (route) => formFillTurn(route, words.setting, call), words.set, 3);
   yield 'filled';
-  // On a narrow window the panel is a drawer over the page: closed, the page shows the fields with their marks and bars.
-  await page.locator('quader-agent-panel [data-testid="agent-close"]').click();
-  await expect(page.locator('quader-agent-panel #agent-field')).toHaveCount(0);
-  await expect(page.locator('main quader-agent-mark.on')).toHaveCount(3);
-  yield 'closed';
 }
 
 /** The dialog of a new project, opened from the list of projects and filled by the assistant: AG-9's form, with the bar at each field. */

@@ -391,6 +391,30 @@ describe('A fill and its marks (R-AGENT-011, R-AGENT-014)', () => {
     expect(TestBed.inject(AgentChat).entries().map((e) => e.kind)).toEqual(['user', 'assistant', 'action', 'assistant']);
     expect(r.root.querySelectorAll('quader-agent-mark.on')).toHaveLength(2);
   });
+
+  it('R-AGENT-013 where the panel takes the whole width, it closes after an answer that filled a form; a wider window keeps it', async () => {
+    for (const narrow of [true, false]) {
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: narrow && q === '(max-width: 35.99rem)' }));
+      const r = await renderScreen(TestForm, {
+        setup: (get) => {
+          fake(get).isAvailable = true;
+          fake(get).turns = [
+            actionTurn('c1', 'form_fill', { form: 'createProject', values: { key: 'web' } }, 'I fill it in.'),
+            answerTurn('Check the form and click Create project.'),
+          ];
+        },
+      });
+      const status = TestBed.inject(AgentStatus);
+      await settle(r.fixture);
+      status.show();
+      await TestBed.inject(AgentChat).ask('Create a project web');
+      await settle(r.fixture);
+      expect(status.open()).toBe(!narrow);
+      expect(TestBed.inject(AgentChat).entries().at(-1)?.kind).toBe('assistant');
+      vi.unstubAllGlobals();
+      TestBed.resetTestingModule();
+    }
+  });
 });
 
 describe('The answer renders without HTML, images or hidden link targets (R-AGENT-015)', () => {

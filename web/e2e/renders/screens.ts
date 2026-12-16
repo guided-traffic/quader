@@ -5479,14 +5479,7 @@ export const screens: readonly Screen[] = [
   { id: 'deprecation-packages', path: `${P}/packages?deprecated=true`, kinds: ['plain'], de: true },
   // The assistant fills a dialog by its map and a settings page by its own hook, opening the dialog and the sections (R-AGENT-011, R-AGENT-014).
   { id: 'assistant-fill-deprecation', path: ver(O, nugetPackage, nugetPackage.versions[0]), kinds: ['power'], de: true, walk: assistantFillsDialog },
-  {
-    id: 'assistant-fill-settings',
-    path: `${P}/repositories/assets/settings`,
-    kinds: ['power'],
-    de: true,
-    walk: assistantFillsSettings,
-    states: { closed: { widths: [390], dark: [390] } },
-  },
+  { id: 'assistant-fill-settings', path: `${P}/repositories/assets/settings`, kinds: ['power'], de: true, walk: assistantFillsSettings },
   { id: 'assistant-fill-project', path: '/ui/projects', kinds: ['admin'], de: true, walk: assistantFillsProject },
   // Yank (R-API-085, Q-UI-2016, Q-UI-2019): the banner, the switch's and the table's marks, the head's menu below the deprecation's act,
   // the dialog of the reason and its refusal, answered in the browser while no format of the seed yanks (yanks.ts).

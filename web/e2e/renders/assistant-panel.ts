@@ -141,6 +141,21 @@ export const assistantExpected = [
   { match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/npm-registry answered 404$/, why: 'the key check of the filled key: 404 is a free key' },
 ];
 
+/**
+ * What follows the answer of a question that filled a form: where the panel takes the whole width (under 36 rem) it closes, so the
+ * filled form is what shows (agent.md Q-AGENT-65); elsewhere it stays with the action and both answers. True where it closed.
+ */
+export async function afterFill(page: Page): Promise<boolean> {
+  const narrow = (page.viewportSize()?.width ?? 1440) < 576;
+  if (narrow) {
+    await expect(page.locator('quader-agent-panel')).toHaveCount(0);
+  } else {
+    await expect(page.locator('quader-agent-panel [data-testid="agent-action"]')).toBeVisible();
+    await expect(page.locator('quader-agent-panel [data-testid="agent-answer"]')).toHaveCount(2);
+  }
+  return narrow;
+}
+
 export async function* assistantPanel(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main form[data-agent-form="createProjectRepository"]')).toBeVisible();
   // Each width loads the screen again in the same browser, whose storage keeps the conversation of the width before (R-AGENT-008).
@@ -168,11 +183,15 @@ export async function* assistantPanel(page: Page): AsyncGenerator<string> {
     turn++ === 0 ? fillTurn(route) : textTurn(route, words.filled);
   await page.route(TURNS, turns);
   await ask(page, words.fillQuestion);
-  await expect(page.locator('quader-agent-panel [data-testid="agent-action"]')).toBeVisible();
-  await expect(page.locator('quader-agent-panel [data-testid="agent-answer"]')).toHaveCount(2);
   await expect(page.locator('main quader-agent-mark.on')).toHaveCount(4);
+  const closed = await afterFill(page);
   yield 'filled';
   await page.unroute(TURNS, turns);
+  if (closed) {
+    // The conversation stays: the top bar's button opens it again with the fill and its answer.
+    await page.locator('.assistant-toggle').click();
+    await expect(page.locator('quader-agent-panel [data-testid="agent-answer"]')).toHaveCount(2);
+  }
 
   const spent = (route: Route): Promise<void> => problem(route, limit, { headers: { 'Retry-After': '18720' } });
   await page.route(TURNS, spent);

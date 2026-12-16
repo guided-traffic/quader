@@ -7,7 +7,7 @@ to R-AGENT-012), the panel (AG-9: R-AGENT-008, R-AGENT-013, R-AGENT-015; R-AGENT
 view each turn answers in with the panel for visitors (AG-11: R-AGENT-002, R-AGENT-013); the packages AG-3 to AG-9 and AG-12 of the plan
 ([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
 are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-36, Q-AGENT-39 to
-Q-AGENT-43, Q-AGENT-45, Q-AGENT-47 to Q-AGENT-50, Q-AGENT-53 to Q-AGENT-56 and Q-AGENT-58 to Q-AGENT-61 are the development agent's.
+Q-AGENT-43, Q-AGENT-45, Q-AGENT-47 to Q-AGENT-50, Q-AGENT-53 to Q-AGENT-56, Q-AGENT-58 to Q-AGENT-61 and Q-AGENT-65 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
 
 The owner, 2026-12-14: "Ich möchte für quader und quader-docs eine Agent Harness aufbauen, darüber soll der Nutzer Informationen über
@@ -544,6 +544,9 @@ visitor); the render screen `projects-anonymous-assistant`.
   conversation is its one scroll and the field stands at its end
   ([Q-AGENT-49](#q-agent-49--the-panel-is-a-column-beside-the-view-a-drawer-on-a-narrow-window)). Whether that scroll beside the
   page's may stay is the owner's rule R-UI-215, asked as [Q-UI-2216](api-and-ui.md#q-ui-2216--may-the-assistants-conversation-scroll-in-its-panel-beside-the-page) and not decided.
+- Where the panel takes the whole width, it closes once the answer to a question that filled a form has come, so the filled form or
+  dialog with its marks is what the user sees; the conversation stays and the top bar's button opens it again
+  ([Q-AGENT-65](#q-agent-65--where-the-panel-takes-the-whole-width-it-closes-after-an-answer-that-filled-a-form)).
 - The answer streams in as it comes; every wait shows `<quader-loading>` with the sentence of what it waits for (R-UI-217).
 - Simple by default (R-UI-067): a field, the conversation and **New conversation**; no settings in the panel. A refusal of R-AGENT-009
   says when the budget returns. An empty panel says what the assistant does, that it knows the page the user is on, and where the
@@ -945,7 +948,7 @@ development machine's Docker (R-AGENT-016); the runner's time is first measured 
 The owner decided Q-AGENT-1 to Q-AGENT-13 in the interview of 2026-12-14; each question from Q-AGENT-15 on was decided by the
 development agent from the listed options, and the choices stand until the owner objects. Q-AGENT-27 to Q-AGENT-33 and Q-AGENT-45 were
 decided while AG-7 was built, Q-AGENT-34 to Q-AGENT-36 while AG-8 was built, Q-AGENT-47 to Q-AGENT-50 while AG-9 was built,
-Q-AGENT-53 to Q-AGENT-56 while AG-10 was built, Q-AGENT-58 to Q-AGENT-61 while AG-11 was built, on the owner's words of 2026-12-16: "ein Admin muss die Usage pro User (token in / out)
+Q-AGENT-53 to Q-AGENT-56 while AG-10 was built, Q-AGENT-58 to Q-AGENT-61 while AG-11 was built, Q-AGENT-65 while AG-12a was built, on the owner's words of 2026-12-16: "ein Admin muss die Usage pro User (token in / out)
 nachvollziehen können", "es muss möglich sein den Agent Chat für alle User freizugeben oder zu sperren und mit white/black-lists für
 spezifische User zu konkretisieren", "es müssen auch anonyme user freigegeben oder gesperrt werden können, damit sie sich beim
 einrichten von public repos unterstützen lassen können", "der Agent muss wissen wohin der Nutzer gerade Navigiert hat und muss
@@ -1756,6 +1759,24 @@ conversation may scroll beside the page is not this decision's: R-UI-215 is the 
 | (c) The conversation grows the page | One scroll | The field moves to the page's end; the view scrolls with every answer |
 
 **Choice:** (a) for where the panel stands; its scroll is built as (a) until the owner answers Q-UI-2216.
+
+**Applied in the spec:** R-AGENT-013.
+
+### Q-AGENT-65 · Where the panel takes the whole width, it closes after an answer that filled a form
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+Under 36 rem the panel takes the whole width (Q-AGENT-49). A fill there sets a form the user cannot see: a form of the page lies under
+the panel, and a dialog the fill opened stands over a dimmed panel that cannot be closed while the dialog is open, so after the dialog the
+panel still covers the page.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The panel closes once the answer of a question that filled a form has come; the conversation stays, the top bar's button opens it again (chosen) | The user sees the filled form and its marks at once, with nothing to close; the answer was read as it streamed | The panel closes without the user's act |
+| (b) The panel stands over the dialog's backdrop | The panel can be closed while the dialog is open | The panel covers the dialog it filled |
+| (c) Nothing changes | No surprise | The user closes the panel by hand to see what was filled, after a dialog as well |
+
+**Choice:** (a). A wider window keeps the panel: from 36 rem the drawer leaves the view's start in sight, and a dialog stands over it.
 
 **Applied in the spec:** R-AGENT-013.
 

@@ -13,6 +13,9 @@ import { AgentViewer } from './agent-view';
  */
 export const MAX_ACTION_ROUNDS = 8;
 
+/** The window on which the panel takes the whole width (agent-panel.scss): it covers the view it fills. */
+const COVERING = '(max-width: 35.99rem)';
+
 /** What the panel waits for (R-UI-217): the answer, a read of the server's tools, the browser's own steps. */
 export type AgentWait = 'answer' | 'reading' | 'acting';
 
@@ -155,10 +158,15 @@ export class AgentChat {
     this.running = controller;
     this._failure.set(null);
     this._bounded.set(false);
+    let filled = false;
     try {
       for (let round = 0; ; round++) {
         const actions = await this.turn(controller.signal);
-        if (actions.length === 0 || controller.signal.aborted) return;
+        if (controller.signal.aborted) return;
+        if (actions.length === 0) {
+          if (filled) this.yieldToForm();
+          return;
+        }
         if (round + 1 >= MAX_ACTION_ROUNDS) {
           // The actions are not carried out; the next question answers them as such (`completed`).
           this._bounded.set(true);
@@ -166,7 +174,11 @@ export class AgentChat {
         }
         this._wait.set('acting');
         const results: AgentMessage[] = [];
-        for (const action of actions) results.push(await this.viewer.carryOut(action));
+        for (const action of actions) {
+          const result = await this.viewer.carryOut(action);
+          filled ||= action.tool === 'form_fill' && didFill(result);
+          results.push(result);
+        }
         if (controller.signal.aborted) return;
         this.append(results);
       }
@@ -222,6 +234,17 @@ export class AgentChat {
     return done ? actions : [];
   }
 
+  /**
+   * After a question whose answer filled a form, on a window where the panel takes the whole width and so covers the form and its
+   * dialog: the panel closes, and the filled form, with its marks, is what the user sees (Q-AGENT-65). The conversation stays; the
+   * top bar's button opens it again. A dialog that is open keeps the focus; otherwise it goes to that button, as a close does.
+   */
+  private yieldToForm(): void {
+    if (typeof matchMedia !== 'function' || !matchMedia(COVERING).matches || !this.status.open()) return;
+    this.status.close();
+    if (!document.querySelector('.cdk-overlay-container .cdk-overlay-pane')) document.querySelector<HTMLElement>('.assistant-toggle')?.focus();
+  }
+
   private append(messages: readonly AgentMessage[]): void {
     if (messages.length === 0) return;
     this._history.update((h) => [...h, ...messages]);
@@ -273,4 +296,13 @@ export function completed(history: readonly AgentMessage[]): AgentMessage[] {
     }
   }
   return out;
+}
+
+/** A tool message that answers a `form_fill` the form took. */
+function didFill(result: AgentMessage): boolean {
+  try {
+    return (JSON.parse(result.content ?? '') as { done?: unknown }).done === true;
+  } catch {
+    return false;
+  }
 }
