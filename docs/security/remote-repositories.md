@@ -172,6 +172,13 @@ alone. When the document is a package document, a request for anything of the pa
 upstream request; each replica holds the gone set in memory, reloaded through the change area `upstream_state`
 ([engine.go](../../internal/proxy/engine.go) `goneGate`, which runs after the cache lookup).
 
+**The mark of a version the upstream no longer offers** ([R-REPO-079](../spec/repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)).
+The same `404` or `410`, and a stored document that leaves a held version out, mark that version in `version_upstream_gone`; a document
+that names it again clears the mark. The mark is what the upstream said and nothing more: it gates no request and no delivery, and the
+stored copy stays served as above. An upstream decides what it lists, so a hostile one can set or clear the mark of its own versions at
+will; it reaches no other remote's versions, since a remote marks only versions it holds. Quader sends no request for it, so it is learned
+late or never ([H-3920](#h-3920--a-version-the-upstream-deleted-shows-no-mark-until-something-else-fetches-its-document)).
+
 ## One fetch for many requests
 
 Concurrent misses of one entry cause one upstream fetch per cluster ([flight.go](../../internal/proxy/flight.go)).
@@ -392,6 +399,7 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-3574](#h-3574--the-offline-switch-stops-the-remotes-not-the-installations-other-outbound-clients): the global offline switch stops the remotes, not the installation's other outbound clients.
 - [H-3610](malware-scanning.md#h-3610--an-artifact-passed-through-is-never-scanned): an artifact passed through is never scanned.
 - [H-3611](#h-3611--a-remote-that-passes-through-sends-the-upstream-one-request-per-download): a remote that passes through sends the upstream one request per download.
+- [H-3920](#h-3920--a-version-the-upstream-deleted-shows-no-mark-until-something-else-fetches-its-document): a version the upstream deleted shows no mark until something else fetches its document.
 
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host
 
@@ -537,3 +545,16 @@ replica's share of [the fetch slots](#the-fetch-slots)) and the download limits 
 [usage-and-limits.md](usage-and-limits.md) bound it. What makes it real: a CI fleet that installs one large artifact at once through such a
 remote, against an upstream that rate-limits or bills per transfer. A remote that stores keeps the one fetch per cluster of
 [one fetch for many requests](#one-fetch-for-many-requests).
+
+### H-3920 · A version the upstream deleted shows no mark until something else fetches its document
+
+Component: the mark of R-REPO-079 ([upstream_versions.go](../../internal/formathost/upstream_versions.go),
+[upstream_gone.go](../../internal/packages/upstream_gone.go)), which reads only what the remote fetches anyway (the owner, 2026-12-15;
+[Q-REPO-621](../spec/repositories-and-proxy.md#q-repo-621--the-fact-is-read-from-the-documents-a-fill-stores-and-the-upstreams-404-for-a-document)).
+
+Subject: a reader of the packages API or the UI who takes the missing mark as "the upstream still offers this version". Live for every
+remote. What makes it real: a takedown upstream (a malicious npm version removed by the registry) while the remote's clients install
+from a lock file, which fetches the cached tarball and never the package's document; the mark then appears only when a client, a mirror
+pass or a background download next fetches the document, and never where nothing does. A format without a `VersionLister` (Debian,
+generic) never shows it, nor does Maven or Helm for an upstream's 404. The mark is no takedown signal: what stops a malicious version is the
+malware gate, the vulnerability block and the delivery rules ([remote-curation.md](remote-curation.md)).

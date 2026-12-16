@@ -56,6 +56,8 @@ export interface VersionRow {
   readonly yanked: PackageYank | null;
   /** The format hides it from its search and serves it by its number (NuGet, R-NUGET-006). */
   readonly unlisted: boolean;
+  /** When a remote learned that its upstream no longer offers it, every remote that holds it (R-REPO-079); null while one offers it. */
+  readonly upstreamGone: { readonly at: string } | null;
   /** Its malware state, its worst stored part's (R-MAL-039); null while the scanning is off. */
   readonly malware: MalwareSummary | null;
   /** The mark of a cleanup rule that scheduled it for deletion (storage.md R-STOR-041); null for none. */
@@ -120,6 +122,7 @@ export function versionRows(
     deprecation: v.deprecation ?? null,
     yanked: v.yanked ?? null,
     unlisted: v.unlisted ?? false,
+    upstreamGone: v.upstreamGone ?? null,
     malware: v.malware ?? null,
     cleanup: v.cleanup ?? null,
     refs: v.refs ?? [],

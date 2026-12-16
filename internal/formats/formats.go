@@ -612,6 +612,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Index, _ = ra.(IndexReader)
 		c.Remote.Hint, _ = ra.(ProbeHinter)
 		c.Remote.Rows, _ = ra.(DocumentRowsDropper)
+		c.Remote.Versions, _ = ra.(VersionLister)
 	}
 	return c
 }

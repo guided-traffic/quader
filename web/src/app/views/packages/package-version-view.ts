@@ -19,6 +19,7 @@ import { failureOf, valueOf } from '../../shared/paged-resource';
 import { failureMayPass, noneOnRefusal } from '../../shared/none-on-refusal';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { PageHeader } from '../../shared/ui/page-header';
+import { DeprecationMark, upstreamGoneTitle } from '../../shared/ui/deprecation-mark';
 import { TabGroup, TabPage } from '../../shared/ui/tabs';
 import { checkWaits, worstGrade } from '../../shared/vulnerability/grade-words';
 import { barSeverityOf, blockedRepositories, PackageVulnerabilities } from '../vulnerabilities/package-vulnerabilities';
@@ -258,6 +259,7 @@ interface TabEntry {
   selector: 'quader-package-version-view',
   imports: [
     CleanupBadge,
+    DeprecationMark,
     EarlierImagesBlock,
     MavenBuildsBlock,
     HashDetails,
@@ -725,6 +727,11 @@ export class PackageVersionView {
   protected readonly keywords = computed(() => this.detail()?.keywords ?? []);
   /** A NuGet version the publisher unlisted (R-NUGET-006): it restores when pinned and is hidden from search. */
   protected readonly unlisted = computed(() => this.detail()?.unlisted === true);
+  /** The sentence of a version the upstream of every remote that holds it no longer offers (R-REPO-079), null while one offers it. */
+  protected readonly upstreamGone = computed(() => {
+    const gone = this.detail()?.upstreamGone;
+    return gone ? { gone, text: upstreamGoneTitle(gone.at) } : null;
+  });
   protected readonly authors = computed(() => strings(this.metadata()['authors']));
   /**
    * The facts of the format that only it has, in its section **Package details** (R-UI-221): npm's runtimes, types, the tarball's facts and

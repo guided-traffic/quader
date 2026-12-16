@@ -157,7 +157,7 @@ import {
 import { auditRows } from './audit-rows';
 import { auditSearch, auditSearchChips } from './audit-search';
 import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk } from './downloads';
-import { cachedDeb, cachedNpm } from './cached';
+import { cachedDeb, cachedNpm, goneNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
 import { nestedMembers } from './nested-members';
 import { runningJob } from './job-units';
@@ -5846,6 +5846,11 @@ export const screens: readonly Screen[] = [
   // (cached.ts). npm: the description, the dependencies and links, and the README of its tarball with headings, a table and
   // a code block; Debian: the control paragraph with its relation fields and the coordinate of the index that listed it.
   { id: 'package-version-npm-cached', path: ver(P, cachedNpm, cachedNpm.version), kinds: ['plain'], de: true },
+  // A version the remote's upstream no longer offers (R-REPO-079, Q-UI-2196): its mark in the table of versions, the mark and the
+  // sentence on its page, and the mark of the remote's entry on Details.
+  { id: 'package-npm-upstream-gone', path: table(P, goneNpm), kinds: ['plain'], de: true, tables: versionList },
+  { id: 'package-version-npm-upstream-gone', path: ver(P, goneNpm, goneNpm.gone), kinds: ['plain'], de: true },
+  { id: 'package-version-npm-upstream-gone-details', path: `${ver(P, goneNpm, goneNpm.gone)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-deb-cached', path: ver(P, cachedDeb, cachedDeb.version), kinds: ['plain'], de: true, expected: debRelationLookups },
   { id: 'package-version-deb-cached-files', path: `${ver(P, cachedDeb, cachedDeb.version)}?tab=files`, kinds: ['plain'], expected: debRelationLookups },
   // What a Debian package tells about itself (W-30 G8, R-DEB-038, R-DEB-039): the relations, the long description and the facts on

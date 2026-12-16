@@ -41972,6 +41972,31 @@ answered ([formats/oci.md](formats/oci.md) R-OCI-029), but no client binary runs
 **Applied in the spec:** R-UI-049, [formats/debian.md](formats/debian.md) R-DEB-029, [formats/oci.md](formats/oci.md) R-OCI-030,
 [formats/ollama.md](formats/ollama.md) R-OLL-019.
 
+### Q-UI-2196 · A version its upstream no longer offers carries the plain mark "No longer upstream" with the date in its sentence
+
+Status: **Decided by the development agent** on 2026-12-16 (item 9 of the plan) — selected from the options below; it stands until the
+owner objects. Built: `upstreamGone` of [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts), passed by the table of
+versions, a repository's versions and the version switch; the note `upstream-gone-note` and the mark of a remote's entry on Details in
+[package-version-view.html](../../web/src/app/views/packages/package-version-view.html). Tests:
+[deprecation-mark.spec.ts](../../web/src/app/shared/ui/deprecation-mark.spec.ts),
+[package-version.spec.ts](../../web/src/app/features/packages/package-version.spec.ts).
+
+Context: [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-079; the owner asked for a pill that shows the version is no
+longer available at the remote's upstream, with no setting. The lists already mark deprecated, yanked and unlisted versions with one
+component (Q-UI-1300, Q-UI-2016).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A plain badge "No longer upstream" (German "Nicht mehr im Upstream", the word the German UI uses) with `cloud_off`, in the one mark of the lists; its title the date Quader learned it and that the stored copy stays served; on the version page the same badge with that sentence as the note under the facts (Q-UI-1363), and the badge on a remote's entry on Details (chosen) | One look wherever a version is listed; readable without a pointer on the page; a remote whose upstream dropped it is named where another's still offers it | The sentence stands twice on the page (the title and the note) |
+| (b) A warning badge | Draws the eye | The version is served as before and the upstream gives no reason; a warning would read as a takedown Quader cannot see |
+| (c) A banner on the version page | Strong | A banner says the product refuses or hides something (Q-UI-2184); this version is served as it is |
+| (d) The owner's own words "Remote nicht mehr verfügbar" as the German label | His words | "Remote" names a repository in the UI, not its upstream, and the label is long for a list's cell |
+
+**Choice:** (a). The mark says what Quader learned and when, never that the version is unsafe; the stored copy's service is said
+plainly so that nobody deletes a version a lock file still needs. The date is the reader's form of a date (R-UI-250).
+
+**Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-079.
+
 ## What this does not cover
 
 ### H-2691 · The drawer's repositories are a list of every readable repository

@@ -1106,6 +1106,11 @@ Acceptance criteria:
   refused with `502` and nothing stored, and a module at an HTTPS archive and one at a Git tag answered with Quader's archive and served
   from the store after the stub forgot them (integration area `terraformremote`, `TestR_TF_017_ARemotesModules`).
 
+**The mark of a version the registry no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored versions document of a module, and of a provider in the network
+mirror, names every version, so a held version it leaves out is marked and one it names again loses the mark; the registry's 404 or 410
+for a module's versions document marks every held version of the module, for its download document that version, and for a provider's
+versions document every held version of the provider.
+
 ### R-TF-018 · Upstreams: presets, terms and tokens
 Priority: **P2** · Covers: PKG-TF-011, PKG-TF-012
 

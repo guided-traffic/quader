@@ -1145,6 +1145,10 @@ Acceptance criteria:
   transaction, milliseconds, in `TestR_DEB_021_ByHashFilesAreContentFetchedOnceAndTheOtherHashesAre404WithoutARequest` and
   `TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed`).
 
+**No mark of a version the archive no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): an index is one suite's, component's and architecture's, and a package
+missing from one is not missing from the archive (another suite, component or architecture may hold it); and a client that reads an index
+by its by-hash path fetches content, which no fill of a document stores. A Debian remote implements no `VersionLister`.
+
 ### R-DEB-022 · Remote repository: pool files and their digests
 Priority: **P2** · Covers: PKG-DEB-021
 

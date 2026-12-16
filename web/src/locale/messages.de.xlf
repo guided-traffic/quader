@@ -105323,5 +105323,23 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="mark.upstream-gone">
+      <notes>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:53,55</note>
+      </notes>
+      <segment>
+        <source>No longer upstream</source>
+        <target>Nicht mehr im Upstream</target>
+      </segment>
+    </unit>
+    <unit id="mark.upstream-gone-title">
+      <notes>
+        <note category="location">src/app/shared/ui/deprecation-mark.ts:97</note>
+      </notes>
+      <segment>
+        <source>Quader noticed on <ph id="0" equiv="date" disp="date"/> that the upstream no longer offers this version; it keeps serving its stored copy.</source>
+        <target>Quader hat am <ph id="0" equiv="date" disp="date"/> bemerkt, dass der Upstream diese Version nicht mehr anbietet; die gespeicherte Kopie liefert Quader weiter aus.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

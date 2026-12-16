@@ -118,8 +118,13 @@ func (a remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p
 	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {
 		return formats.Prepared{}, err
 	}
-	if _, err := metadata.Read(doc, a.f.documentLimits()); err != nil {
+	up, err := metadata.Read(doc, a.f.documentLimits())
+	if err != nil {
 		return formats.Prepared{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's "+p.Path+" is no Maven metadata document: "+err.Error()+".")
+	}
+	if pkg := documentPackage(lp.Document); pkg != "" && lp.Document.Snapshot.ArtifactID == "" {
+		// The artifact level names the artifact's versions (repositories-and-proxy.md R-REPO-079).
+		return formats.Prepared{Data: listedArtifact{pkg: pkg, versions: up.Versions}}, nil
 	}
 	return formats.Prepared{}, nil
 }

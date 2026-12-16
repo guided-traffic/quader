@@ -753,6 +753,11 @@ Acceptance criteria:
 - The served version document has no `metadata.contents` and `download_url` on the remote's address; the stored one is byte-identical to
   the stub's.
 
+**The mark of a version the Galaxy no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored page of a collection's version list that holds the whole list
+names every version, so a held version it leaves out is marked and one it names again loses the mark; another page and a version's
+document name only their own. The Galaxy's 404 or 410 for a collection's document marks every held version, for a version's document that
+version. A role's version list names none: it names only the versions whose archives the host rule admits (R-ANS-020).
+
 ### R-ANS-018 · Remote repository: collection archives, digests and immutability
 Priority: **P1** · Covers: PKG-ANSIBLE-009
 

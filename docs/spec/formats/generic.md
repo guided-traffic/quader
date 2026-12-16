@@ -857,6 +857,9 @@ Acceptance criteria:
 - Unit (`internal/repository`): a restricted caller's create with `privateAddresses: true` answers 422 `outbound_path_restricted`; its
   write that keeps a stored `true` and the url saves; the same write with another url answers 422.
 
+**No mark of a version the upstream no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a generic remote holds files, not versions, and implements no
+`VersionLister`.
+
 ## The virtual class
 
 ### R-GENERIC-010 · A generic virtual repository resolves a path over members of any format

@@ -121,10 +121,10 @@ func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p f
 		if err == nil && s.commit != "" && commit != s.commit {
 			err = upstreamBroken("the model info at the commit " + s.commit + " names the commit " + commit)
 		}
-		return formats.Prepared{}, err
+		return formats.Prepared{Data: namedCommit{id: s.id, commit: commit}}, err
 	case kindRefs:
-		_, err := parseRefs(doc)
-		return formats.Prepared{}, err
+		r, err := parseRefs(doc)
+		return formats.Prepared{Data: namedRefs{id: s.id, refs: r}}, err
 	}
 	_, err := parsePage(doc)
 	return formats.Prepared{}, err

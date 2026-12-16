@@ -2128,6 +2128,7 @@ type RemoteCaps struct {
 	Hint       ProbeHinter      // what the upstream test's answer says of the address (R-REPO-024, ADR-329); nil adds nothing
 	Index      IndexReader      // Read the index of a level (formats/debian.md R-DEB-036, remote-curation.md Q-CUR-270); nil for a catalogue that asks its upstream itself
 	Rows       DocumentRowsDropper // the rows parsed from the metadata documents remote-cache-cleanup removes (storage.md R-STOR-045); nil for a fill that writes none
+	Versions   VersionLister       // the versions the upstream offers, read from the documents the remote fetches anyway (R-REPO-079); nil for a format whose upstream says none
 }
 
 func RemoteCapabilities(id ID) RemoteCaps
@@ -2153,6 +2154,32 @@ type RemovedDocuments struct {
 type RemovedDocument struct {
 	Path    Path
 	Variant string
+}
+
+// VersionLister reads which versions the upstream offers from the documents a remote fetches anyway (repositories-and-proxy.md
+// R-REPO-079, Q-REPO-620): ListedVersions in the transaction of every fill that stored a document, from what PrepareFill returned for it
+// (Prepared.Data), and DeletedVersions after the upstream answered 404 or 410 for a document, the version "" for every version of the
+// package. Both are pure, and the core never sends a request for either. ok false says nothing of a version.
+type VersionLister interface {
+	ListedVersions(p Path, variant string, data any) (l VersionListing, ok bool)
+	DeletedVersions(p Path, variant string) (pkg, version string, ok bool)
+}
+
+// VersionListing names the packages a document names with their versions, as the format stores names and versions. Partial: it names
+// only some versions of its packages (one version's document, a page), which are offered, and nothing is learned of the others. Every:
+// it names every package of the upstream (a Helm index), so a held package it does not name has none of its versions there.
+type VersionListing struct {
+	Packages []ListedPackage
+	Partial  bool
+	Every    bool
+}
+
+// ListedPackage is a package a document names; Covers says which versions its list speaks for, nil for every version (Go's list names no
+// pseudo-version).
+type ListedPackage struct {
+	Name     string
+	Versions []string
+	Covers   func(version string) bool
 }
 
 // ProbeHinter reads the answer of the upstream test's probe (ProbeAnswer = catalog.ProbeAnswer: the address asked, the status, the media
@@ -3341,7 +3368,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 59: 34 on the format and 25 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 60: 34 on the format and 26 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3410,6 +3437,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `IndexReader` | `Index` | **Read the index** of a level of the upstream the catalogue searches | R-DEB-036, Q-CUR-270 |
 | `ProbeHinter` | `Hint` | what the upstream test's answer says of the address; `Entry.Hint` | R-REPO-024, [ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address) |
 | `DocumentRowsDropper` | `Rows` | the rows a fill parsed from the metadata documents remote-cache-cleanup removes, dropped in its transaction; with `Descriptor.DocumentRows` | R-STOR-045, [Q-STOR-787](storage.md#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes), [ADR-551](../decisions.md#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
+| `VersionLister` | `Versions` | the versions a stored document names and the ones a document the upstream deleted took with it, for the mark of a held version the upstream no longer offers | R-REPO-079, [Q-REPO-620](repositories-and-proxy.md#q-repo-620--the-fact-that-the-upstream-no-longer-offers-a-version-is-kept-per-package-and-version), [ADR-684](../decisions.md#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name) |
 
 One optional interface of the contract lies outside this package: `match.QualifiedAdapter`, of a vulnerability adapter whose advisories
 name a package in a release (Debian), which the advisory decoder asserts
@@ -4045,7 +4073,11 @@ pages. Two more are specified on 2026-11-23
     the rows; a format whose lists cannot names why (`NoHeld`: a Debian remote's signed upstream indexes; its virtual repository keeps
     the version listed, [formats/debian.md](formats/debian.md) R-DEB-025), and a format whose remote serves no version list names that
     (`NoLists`: an Ollama remote, whose upstream answers no tags list, [formats/ollama.md](formats/ollama.md) R-OLL-016); its fixture
-    names no document and checks 23 and 24 run on its files. A format without the class remote skips it with the reason.
+    names no document and checks 23 and 24 run on its files. For a format whose remote adapter is a `VersionLister`
+    ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-079), the documents the format reads to answer those lists and its
+    files, filled as the engine fills them, name `Refused` and `Kept` of the package; over the `Held` upstream a whole list of the package
+    leaves `Refused` out (or a list of every package leaves the package out); and `DeletedVersions` of each names only the package
+    (`checks_versions.go`). A format without the class remote skips it with the reason.
 
 Check 26 is specified with the checksum files ([storage.md](storage.md) R-STOR-010, built in `checks_sidecars.go`):
 

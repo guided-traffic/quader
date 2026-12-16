@@ -23098,8 +23098,12 @@ type PackageVersion struct {
 	SizePartial bool `json:"sizePartial"`
 
 	// Unlisted As in the version list (R-NUGET-006); absent for a version that is not unlisted.
-	Unlisted *bool  `json:"unlisted,omitempty"`
-	Version  string `json:"version"`
+	Unlisted *bool `json:"unlisted,omitempty"`
+
+	// UpstreamGone As in the version list (R-REPO-079), over every remote repository among `repositories`: present while each of them has learned
+	// that its upstream no longer offers the version.
+	UpstreamGone *UpstreamGone `json:"upstreamGone,omitempty"`
+	Version      string        `json:"version"`
 
 	// Yanked As in the version list (R-API-085); absent for a version that is not yanked.
 	Yanked *PackageYank `json:"yanked,omitempty"`
@@ -23270,6 +23274,10 @@ type PackageVersionRepository struct {
 	// allow (R-CUR-026). Absent where the repository delivers it or `available` is false
 	// for another reason.
 	UnavailableReason *PackageVersionRepositoryUnavailableReason `json:"unavailableReason,omitempty"`
+
+	// UpstreamGone Present while this remote repository has learned that its upstream no longer offers the version (R-REPO-079); absent while
+	// it is offered, and for a local or a virtual repository, whose remote members carry their own.
+	UpstreamGone *UpstreamGone `json:"upstreamGone,omitempty"`
 }
 
 // PackageVersionRepositoryClass defines model for PackageVersionRepository.Class.
@@ -23389,8 +23397,13 @@ type PackageVersionSummary struct {
 
 	// Unlisted `true` for a version the format hides from its search while it still serves it by its exact number (NuGet's unlist,
 	// R-NUGET-006); absent otherwise. It is not a deprecation.
-	Unlisted *bool  `json:"unlisted,omitempty"`
-	Version  string `json:"version"`
+	Unlisted *bool `json:"unlisted,omitempty"`
+
+	// UpstreamGone Present while every remote repository among `repositories` (in a list narrowed by `repository`, among those) has learned
+	// that its upstream no longer offers the version (R-REPO-079); `at` is the latest of those times. Absent while one of them
+	// is offered there, and for a version no remote repository holds.
+	UpstreamGone *UpstreamGone `json:"upstreamGone,omitempty"`
+	Version      string        `json:"version"`
 
 	// Yanked The version's yank (PEP 592, R-API-085); absent when it is not yanked. It is neither a deprecation nor an unlist.
 	Yanked *PackageYank `json:"yanked,omitempty"`
@@ -29273,6 +29286,15 @@ type UpstreamDownloadWaiting struct {
 
 	// Waiting The rows of the queue that wait.
 	Waiting int64 `json:"waiting"`
+}
+
+// UpstreamGone The upstream of a remote repository no longer offers a version the repository holds (repositories-and-proxy.md R-REPO-079,
+// Q-REPO-620). Quader learns it only from what the remote fetches anyway - a revalidated document that no longer names the version,
+// the upstream's 404 or 410 for the document of the version or its package - and never asks the upstream for it; the mark clears
+// when a stored document names the version again. The stored copy stays served under Quader's rules (Q-REPO-494).
+type UpstreamGone struct {
+	// At When Quader learned it.
+	At time.Time `json:"at"`
 }
 
 // UpstreamHit A package of a search or a level (R-CUR-009): the upstream's facts as plain text and the repository's state: `delivery` (the

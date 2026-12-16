@@ -209,6 +209,11 @@
         >&ngsp;<span>{{ u.before }}<quader-value-list [values]="u.repos" [stop]="u.stop" />{{ u.after }}</span>
       </p>
     }
+    <!-- The upstream of every remote that holds the version no longer offers it (R-REPO-079, Q-UI-2196): the mark of the lists and the
+         sentence its title holds, when Quader learned it and that the stored copy stays served, readable without a pointer. -->
+    @if (upstreamGone(); as g) {
+      <p class="version-note" data-testid="upstream-gone-note"><quader-deprecation-mark [upstreamGone]="g.gone" />&ngsp;<span>{{ g.text }}</span></p>
+    }
     <!-- What runs when a project uses a NuGet package (R-NUGET-039): the same note in the same place, the format's own sentence and the
          files, as text. -->
     @for (r of runs(); track r.kind) {
@@ -1366,7 +1371,9 @@
                             /></span>
                           }
                         </th>
-                        <td>{{ classText(r.class) }}</td>
+                        <!-- A remote whose upstream no longer offers the version carries the mark under its class (R-REPO-079), also where
+                             another holder's upstream still offers it. -->
+                        <td>{{ classText(r.class) }}@if (r.upstreamGone; as g) {<span class="secondary"><quader-deprecation-mark [upstreamGone]="g" /></span>}</td>
                         <td>
                           <quader-time-ago [at]="r.publishedAt" absolute="title" />
                           <!-- How the version came to this repository, where the rows came differently (Q-UI-2140). -->

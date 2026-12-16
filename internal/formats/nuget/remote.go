@@ -334,6 +334,8 @@ type fillData struct {
 	kind docKind
 	id   string
 	deps map[string]*rows.Deprecation
+	// versions are the versions a package's version list names, as its URL form (repositories-and-proxy.md R-REPO-079).
+	versions []string
 }
 
 // PrepareFill checks a fetched metadata document before anything is stored, outside every
@@ -361,7 +363,10 @@ func (a remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, 
 	case kindDiscovery:
 		_, err = remote.ParseDiscovery(doc)
 	case kindVersions:
-		_, err = remote.VersionList(doc, MaxDocumentBytes)
+		var vs []string
+		if vs, err = remote.VersionList(doc, MaxDocumentBytes); err == nil {
+			data.versions = urlForms(vs)
+		}
 	case kindRegIndex:
 		maps, leaves, err = a.indexMappings(rc, t, doc)
 		data.deps = upstreamDeprecations(t.id, leaves)

@@ -406,6 +406,9 @@ formats.LinkBuilder: method Page(string) string
 formats.LinkBuilder: method Path(string) string
 formats.LinkBuilder: method Registry(qname.Repo) string
 formats.LinkBuilder: method Repository() string
+formats.ListedPackage: field Covers func(string) bool
+formats.ListedPackage: field Name string
+formats.ListedPackage: field Versions []string
 formats.Markup: method Markdown(string) (string, bool)
 formats.Markup: method Policy() string
 formats.Markup: method SanitizeHTML(string) string
@@ -576,6 +579,7 @@ formats.RemoteCaps: field Signatures SignatureFetcher
 formats.RemoteCaps: field Signs bool
 formats.RemoteCaps: field Stood StoodChallengeReader
 formats.RemoteCaps: field VersionProbe VersionProber
+formats.RemoteCaps: field Versions VersionLister
 formats.RemoteContext: field Data any
 formats.RemoteContext: field Discovery any
 formats.RemoteContext: field Repo *repository.Repository
@@ -852,6 +856,11 @@ formats.VersionFetch: method String() string
 formats.VersionFetch: type uint8
 formats.VersionID: type int64
 formats.VersionLiner: method VersionLine(string) (string, string, string, string, bool)
+formats.VersionLister: method DeletedVersions(Path, string) (string, string, bool)
+formats.VersionLister: method ListedVersions(Path, string, any) (VersionListing, bool)
+formats.VersionListing: field Every bool
+formats.VersionListing: field Packages []ListedPackage
+formats.VersionListing: field Partial bool
 formats.VersionProber: method VersionProbe(context.Context, discover.Upstream, string, string) (Probe, bool, error)
 formats.VersionRow: field Attributes json.RawMessage
 formats.VersionRow: field CreatedAt time.Time

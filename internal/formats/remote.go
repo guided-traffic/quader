@@ -502,6 +502,9 @@ type RemoteCaps struct {
 	// Rows drops the rows the format parsed from metadata documents the cache cleanup removes (storage.md R-STOR-045, Q-STOR-787); nil for
 	// an adapter whose fill writes none (Descriptor.DocumentRows false).
 	Rows DocumentRowsDropper
+	// Versions reads which versions the upstream offers from the documents the remote fetches anyway, and which ones a document the
+	// upstream deleted took with it (repositories-and-proxy.md R-REPO-079); nil for a format whose upstream says neither.
+	Versions VersionLister
 }
 
 // DocumentRowsDropper is an optional interface of a [RemoteAdapter] whose OnFill writes rows it parsed from a metadata document

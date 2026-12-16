@@ -649,6 +649,38 @@ describe('The page of a version (R-UI-111)', () => {
     });
   });
 
+  describe('A version its upstream no longer offers (R-REPO-079)', () => {
+    it("R-REPO-079 the note under the facts carries the mark and says when Quader learned it and that the copy stays served, and Details marks the remote's entry", async () => {
+      const at = '2026-12-14T09:30:00Z';
+      const r = await renderScreen(
+        PackageVersionPage,
+        inProject({
+          inputs: { format: 'npm', name: '@team-a/ui', version: '1.4.0', tab: 'details' },
+          setup: (get) => {
+            for (const v of (get(PackagesApi) as FakePackagesApi).versionList) {
+              if (v.version !== '1.4.0') continue;
+              v.upstreamGone = { at };
+              v.repositories = [{ key: 'web/npm-remote', class: 'remote', publishedAt: v.publishedAt, arrivedBy: 'fetch', available: true, badge: false, upstreamGone: { at } }];
+            }
+          },
+        }),
+      );
+      const marks = r.root.querySelectorAll('[data-testid="upstream-gone-mark"]');
+      expect(marks.length).toBe(2);
+      const note = text(r.root.querySelector('[data-testid="upstream-gone-note"]')!);
+      expect(note).toContain('No longer upstream');
+      expect(note).toContain('2026');
+      expect(note).toContain('keeps serving its stored copy.');
+      await expectAccessible(r.root);
+    });
+
+    it('R-REPO-079 a version its upstream offers carries neither the mark nor the sentence', async () => {
+      const r = await renderScreen(PackageVersionPage, inProject({ inputs: { format: 'npm', name: '@team-a/ui', version: '1.4.0' } }));
+      expect(r.root.querySelector('[data-testid="upstream-gone-mark"]')).toBeNull();
+      expect(r.root.querySelector('[data-testid="upstream-gone-note"]')).toBeNull();
+    });
+  });
+
   describe('Copying (R-STOR-119, R-UI-013)', () => {
     it('R-STOR-119 Copy to… stands first in the menu of the version where its format copies, and opens the dialog named by the version', async () => {
       const r = await renderScreen(

@@ -666,6 +666,8 @@ type run struct {
 	refusalsMet map[string]bool
 	// journaledDelete is set by check 9 once a removal with the reason "delete" journaled something in the format's own journal.
 	journaledDelete bool
+	// lastRead are the documents the format read in the last request of check 24's version case.
+	lastRead []readDoc
 }
 
 func (r *run) failf(format string, a ...any) {

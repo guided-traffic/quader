@@ -1568,6 +1568,9 @@ Priority: **MVP** · Covers: PKG-NPM-038, PKG-NPM-062, RMT-022
   `serveRemovedVersions: true` (the default) it is served from the cache on every road without asking the upstream, whatever the
   upstream deleted since and however old its package document is; the digests it was verified against are compared with those the
   stored document announces (R-REPO-041).
+- **The mark of a version the registry no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored full document names every version, so a held version it
+  leaves out is marked and one it names again loses the mark; the registry's 404 or 410 for the package's document marks every held
+  version.
 - **With `serveRemovedVersions: false` a cached tarball waits for a current document** (Q-NPM-13). It is served only
   while its package document's cache entry is current: not expired, and validated (a 200 or 304
   from the upstream, `validated_at`) after the last restore of the installation

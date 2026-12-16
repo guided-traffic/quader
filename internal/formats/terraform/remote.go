@@ -172,8 +172,12 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 	}
 	switch {
 	case s.Document == fileVersions:
-		_, err := parseUpstreamVersions(doc)
-		return formats.Prepared{}, err
+		uv, err := parseUpstreamVersions(doc)
+		l := listedVersions{pkg: s.Package}
+		for _, v := range uv {
+			l.versions = append(l.versions, v.Version)
+		}
+		return formats.Prepared{Data: l}, err
 	case s.Document == fileDownload:
 		return prepareDownload(rc, p, s, doc)
 	case s.Kind == providerFileSums:

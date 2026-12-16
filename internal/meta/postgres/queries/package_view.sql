@@ -344,9 +344,11 @@ SELECT g.format, g.name, g.display_name, g.created_at, g.updated_at, g.version_c
 -- version's files (when asked), the downloads that are fetches of the version by its format's rule and when the latest of them was
 -- (R-API-029, R-API-079). The caller names the versions of one page or one version, so the per-row subplans run for those rows alone
 -- (Q-API-417); versions empty names every version, which no caller asks. The caller groups the rows per version. arrived_by is how the
--- version came to the repository, as its row stores it (storage.md Q-STOR-797).
+-- version came to the repository, as its row stores it (storage.md Q-STOR-797); upstream_gone_at is when a remote learned that its
+-- upstream no longer offers the version (repositories-and-proxy.md R-REPO-079), NULL while it offers it or the row is no remote's.
 SELECT pv.id AS version_id, r.format, p.name, p.display_name, pv.version, pv.created_at,
        r.id AS repo_id, pv.arrived_by,
+       (SELECT g.gone_at FROM version_upstream_gone g WHERE g.package_id = pv.package_id AND g.version = pv.version) AS upstream_gone_at,
        CASE WHEN sqlc.arg(with_size)::boolean
             THEN COALESCE((SELECT sum(i.size) FROM items i WHERE i.version_id = pv.id AND i.kind = 'file' AND i.trashed_at IS NULL), 0)
             ELSE 0 END::bigint AS size_bytes,

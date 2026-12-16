@@ -1,23 +1,32 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { DeprecationLike, DeprecationMark, YankLike } from './deprecation-mark';
+import { DeprecationLike, DeprecationMark, UpstreamGoneLike, YankLike } from './deprecation-mark';
 
 @Component({
   imports: [DeprecationMark],
-  template: `<p><quader-deprecation-mark [deprecation]="deprecation()" [yanked]="yanked()" [unlisted]="unlisted()" /></p>`,
+  template: `<p>
+    <quader-deprecation-mark [deprecation]="deprecation()" [yanked]="yanked()" [unlisted]="unlisted()" [upstreamGone]="upstreamGone()" />
+  </p>`,
 })
 class Host {
   readonly deprecation = signal<DeprecationLike | boolean | null>(null);
   readonly yanked = signal<YankLike | boolean | null>(null);
   readonly unlisted = signal(false);
+  readonly upstreamGone = signal<UpstreamGoneLike | null>(null);
 }
 
 describe('The mark of a deprecated or unlisted version (R-API-085)', () => {
-  function render(deprecation: DeprecationLike | boolean | null, unlisted = false, yanked: YankLike | boolean | null = null): HTMLElement {
+  function render(
+    deprecation: DeprecationLike | boolean | null,
+    unlisted = false,
+    yanked: YankLike | boolean | null = null,
+    upstreamGone: UpstreamGoneLike | null = null,
+  ): HTMLElement {
     const fixture = TestBed.createComponent(Host);
     fixture.componentInstance.deprecation.set(deprecation);
     fixture.componentInstance.yanked.set(yanked);
     fixture.componentInstance.unlisted.set(unlisted);
+    fixture.componentInstance.upstreamGone.set(upstreamGone);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -52,6 +61,17 @@ describe('The mark of a deprecated or unlisted version (R-API-085)', () => {
     expect(root.querySelector('i')).toBeNull();
     expect(root.querySelector('[data-testid="deprecated-mark"]')).toBeNull();
     expect(render(null, false, { reason: '' }).querySelector('[data-testid="yanked-mark"]')?.getAttribute('title')).toContain('exactly this version');
+  });
+
+  it('R-REPO-079 a version its upstream no longer offers is a plain mark of its own words, its title the date Quader learned it and that the copy stays served', () => {
+    const root = render(null, false, null, { at: '2026-12-14T09:30:00Z' });
+    const badge = root.querySelector('[data-testid="upstream-gone-mark"]')!;
+    expect(badge.textContent?.trim()).toContain('No longer upstream');
+    expect(badge.classList).not.toContain('warn');
+    const title = badge.getAttribute('title') ?? '';
+    expect(title).toContain('2026');
+    expect(title).toContain('stored copy');
+    expect(render(null).querySelector('[data-testid="upstream-gone-mark"]')).toBeNull();
   });
 
   it('R-API-085 a yanked, deprecated and unlisted version carries the three marks in that order', () => {

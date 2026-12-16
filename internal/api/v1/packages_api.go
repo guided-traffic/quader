@@ -622,6 +622,7 @@ func versionSummaryOf(v view.VersionSummary, sig *gen.SignatureStatus) gen.Packa
 		SizeBytes: v.SizeBytes, SizePartial: v.SizePartial,
 		Repositories: repoTexts(v.Repositories), DownloadCount: v.DownloadCount, LastDownloadedAt: v.LastDownloadedAt,
 		Signatures: sig, Deprecation: deprecationRep(v.Deprecation), Unlisted: unlistedRep(v.Unlisted), Yanked: yankRep(v.Yanked),
+		UpstreamGone: upstreamGoneRep(v.UpstreamGoneAt),
 	}
 	if v.Digest != "" {
 		digest := v.Digest
@@ -827,6 +828,7 @@ func versionOf(base string, d view.VersionDetail) gen.PackageVersion {
 		PublishedAt: d.PublishedAt, ArrivedBy: gen.VersionArrival(d.ArrivedBy), Licenses: d.Licenses, Keywords: d.Keywords, SizeBytes: d.SizeBytes, SizePartial: d.SizePartial, DownloadCount: d.DownloadCount,
 		LastDownloadedAt: d.LastDownloadedAt, HasReadme: d.HasReadme, Metadata: metadataOf(d.Metadata),
 		Deprecation: deprecationRep(d.Deprecation), Unlisted: unlistedRep(d.Unlisted), Yanked: yankRep(d.Yanked),
+		UpstreamGone: upstreamGoneRep(d.UpstreamGoneAt),
 		Repositories: make([]gen.PackageVersionRepository, 0, len(d.Repositories)),
 		Files:        make([]gen.PackageFile, 0, len(d.Files)),
 	}
@@ -837,7 +839,7 @@ func versionOf(base string, d view.VersionDetail) gen.PackageVersion {
 	for _, r := range d.Repositories {
 		out.Repositories = append(out.Repositories, gen.PackageVersionRepository{
 			Key: r.Repo.String(), Class: gen.PackageVersionRepositoryClass(r.Class), PublishedAt: r.PublishedAt,
-			ArrivedBy: gen.VersionArrival(r.ArrivedBy), Marks: holderMarks(r.Marks),
+			ArrivedBy: gen.VersionArrival(r.ArrivedBy), Marks: holderMarks(r.Marks), UpstreamGone: upstreamGoneRep(r.UpstreamGoneAt),
 		})
 	}
 	for _, f := range d.Files {
@@ -848,6 +850,14 @@ func versionOf(base string, d view.VersionDetail) gen.PackageVersion {
 		})
 	}
 	return out
+}
+
+// upstreamGoneRep is the mark that the upstream no longer offers a version (R-REPO-079), nil while it does: the member is absent.
+func upstreamGoneRep(at *time.Time) *gen.UpstreamGone {
+	if at == nil {
+		return nil
+	}
+	return &gen.UpstreamGone{At: *at}
 }
 
 // holderMarks are the marks of a repository's copy of a version (formats/terraform.md Q-TF-109), nil for none: the member is absent.

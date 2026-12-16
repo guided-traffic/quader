@@ -635,7 +635,7 @@ func (f *fetcher) fillLink(resp *http.Response, sp *items.Spooled, prepared Prep
 			if h, ok := rq.Adapter.(DocumentHook); ok {
 				if err := h.DocumentStored(ctx, tx, StoredDocument{
 					Path: rq.Path, Variant: rq.Variant, Digest: sp.SHA256, MediaType: mediaType(resp.Header.Get("Content-Type")),
-					Content: items.SpooledContent(sp),
+					Content: items.SpooledContent(sp), Data: prepared.Data,
 				}); err != nil {
 					return err
 				}

@@ -126,6 +126,10 @@ type fillData struct {
 	content *roleContent
 	// deprecated is the flag of a collection document (R-ANS-060).
 	deprecated bool
+	// listed are the versions a page of a collection's version list names, and whole says the page is the first and names every
+	// version the list counts (repositories-and-proxy.md R-REPO-079).
+	listed []string
+	whole  bool
 }
 
 // PrepareFill checks a fetched metadata document before anything is stored, outside every transaction (R-ARCH-019): an upstream
@@ -160,11 +164,18 @@ func (a remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, 
 	case kindCollection:
 		data.deprecated, err = a.checkCollection(doc, t)
 	case kindVersions:
-		if _, ok := parseOffsetVariant(variant); !ok {
+		offset, ok := parseOffsetVariant(variant)
+		if !ok {
 			err = errs.E(errs.Internal, errs.CodeInternal, "The version list of a collection is stored in pages with the variant offset=<n>.")
 			break
 		}
-		_, err = parsePage(doc)
+		var pg upstreamPage
+		if pg, err = parsePage(doc); err == nil {
+			for _, e := range pg.entries {
+				data.listed = append(data.listed, e.Version)
+			}
+			data.whole = offset == 0 && len(pg.entries) == pg.count
+		}
 	case kindVersion:
 		out.Mappings, data.announced, err = a.checkVersion(rc, hosts, doc, t)
 		if err == nil {

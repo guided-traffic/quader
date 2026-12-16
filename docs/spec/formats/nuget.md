@@ -1496,6 +1496,9 @@ time (R-REPO-043) apply. The NuGet plug-in classifies requests into descriptors 
   upstream withdrew it or deleted the ID; its entry is rendered from that row. The documents are the stored upstream documents plus the
   held versions they lack, read with every document request in one statement (`NuGetRegistration`), whose revision of the ID is part of
   the validator; a virtual repository merges a remote member's part with them, so `dotnet restore` of an exact version keeps working.
+- **The mark of a version the feed no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored version list of the flat container names every version, so a held
+  version it leaves out is marked and one it names again loses the mark; the feed's 404 or 410 for the list marks every held version of the
+  ID. The registration is not read for it: its pages may be split, and the list is the one document every restore reads.
 - Digests (R-REPO-041): NuGet v3 package metadata announces no content digest, so in the MVP the
   plug-in supplies none; `verify-if-available` records the computed digests.
   `remote.integrity.checksumPolicy: require` on a NuGet remote is refused with 422 until

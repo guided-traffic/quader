@@ -20,7 +20,9 @@ A repository is local, remote or virtual; the class is chosen when it is created
 | Debian | Other bytes for the same package, version and architecture; the same bytes only add suites and components |
 | Generic | Nothing: other bytes at a path replace the file, for holders of the overwrite permission |
 
-A remote keeps serving what it cached when its upstream deletes it, unless an administrator chose otherwise. Through a virtual repository you
+A remote keeps serving what it cached when its upstream deletes it, unless an administrator chose otherwise. When Quader notices the
+deletion while it fetches anyway, the version carries **No longer upstream**; pointing at the mark shows the date. Quader never asks the
+upstream only for this, so the mark can come late, and a Debian or generic remote never shows it. Through a virtual repository you
 read only the members you may read; a name a local member claims is served only from it, so a public package never replaces an
 internal one. [Managing repositories](../administer/repositories.md) has the settings of each class.
 

@@ -258,9 +258,13 @@ func (d Deps) recordOrigin(ctx context.Context, tx meta.Tx, itemID int64, kind, 
 
 var _ proxy.DocumentHook = (*adapter)(nil)
 
-// DocumentStored implements [proxy.DocumentHook]: the signatures a remote's stored document carries are recorded with it, in the fill's
-// transaction (R-SIG-011), and a document is a subject that may have arrived after its signature.
+// DocumentStored implements [proxy.DocumentHook]: the versions the document names mark and clear the versions the upstream no longer
+// offers (R-REPO-079), the signatures a remote's stored document carries are recorded with it, in the fill's transaction (R-SIG-011),
+// and a document is a subject that may have arrived after its signature.
 func (a *adapter) DocumentStored(ctx context.Context, tx meta.Tx, d proxy.StoredDocument) error {
+	if err := a.versionsListed(ctx, tx, d); err != nil {
+		return err
+	}
 	if a.deps.Signatures == nil {
 		return nil
 	}

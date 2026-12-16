@@ -1126,6 +1126,25 @@ func (g versionGroup) shown(only []int64) q.PackageViewVersionsRow {
 // arrivalOf is how the version of a row came to be in its repository, as the row stores it (storage.md Q-STOR-797, Q-STOR-810).
 func arrivalOf(r q.PackageViewVersionsRow) Arrival { return Arrival(r.ArrivedBy) }
 
+// upstreamGoneOf is when Quader learned that the upstream no longer offers a version, from its rows (R-REPO-079, Q-REPO-622): the latest
+// mark of the rows of remote repositories, when each of them carries one, and of those in only when the list is narrowed to repositories;
+// nil while a remote holds it unmarked, and for a version no remote holds. A local copy says nothing of an upstream.
+func upstreamGoneOf(sc Scope, rows []q.PackageViewVersionsRow, only []int64) *time.Time {
+	var latest *time.Time
+	for _, r := range rows {
+		if class, _ := sc.topo.Class(r.RepoID); class != repository.Remote || (len(only) > 0 && !slices.Contains(only, r.RepoID)) {
+			continue
+		}
+		if !r.UpstreamGoneAt.Valid {
+			return nil
+		}
+		if at := r.UpstreamGoneAt.Time; latest == nil || at.After(*latest) {
+			latest = &at
+		}
+	}
+	return latest
+}
+
 // holderEntries are the repositories that show a version, from its rows: each physical repository with its oldest row's date and how
 // the version arrived there, and each virtual repository that contains one with the oldest of its members' (a virtual repository holds
 // nothing of its own). marks are the marks of the rows' copies by row id (HolderMarker): a physical repository carries those of its own
@@ -1159,10 +1178,14 @@ func holderEntries(sc Scope, rows []q.PackageViewVersionsRow, marks map[int64][]
 				copies = append(copies, ids[m]...)
 			}
 		}
-		out = append(out, RepositoryEntry{
+		e := RepositoryEntry{
 			Repo: sc.topo.Name(id), Class: string(class), PublishedAt: r.CreatedAt.Time, ArrivedBy: arrivalOf(r), VersionIDs: ids[id],
 			Marks: marksOf(copies, marks),
-		})
+		}
+		if class == repository.Remote {
+			e.UpstreamGoneAt = upstreamGoneOf(sc, rows, []int64{id})
+		}
+		out = append(out, e)
 	}
 	return out
 }
@@ -1348,7 +1371,7 @@ func (s *Service) Versions(ctx context.Context, sc Scope, format, name string, f
 		files, shown := g.primary().SizeBytes, g.shown(only)
 		out = append(out, VersionSummary{
 			Version: k.version, Prerelease: a.Prerelease(k.version), PublishedAt: shown.CreatedAt.Time, ArrivedBy: arrivalOf(shown),
-			SizeBytes: &files, Repositories: sc.topo.Names(sc.holders(g.repoIDs())), DownloadCount: g.downloads(),
+			UpstreamGoneAt: upstreamGoneOf(sc, g.rows, only), SizeBytes: &files, Repositories: sc.topo.Names(sc.holders(g.repoIDs())), DownloadCount: g.downloads(),
 			LastDownloadedAt: g.lastDownload(), Unranked: k.unranked,
 			VersionID: g.primary().VersionID, Repo: sc.topo.Name(g.primary().RepoID), ShownID: shown.VersionID,
 		})
@@ -1844,7 +1867,7 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 	files := pri.SizeBytes
 	d := VersionDetail{
 		PackageID: ID(format, name), Format: format, Name: pri.DisplayName, Version: version,
-		Prerelease: a.Prerelease(version), PublishedAt: g.published, ArrivedBy: arrivalOf(pri),
+		Prerelease: a.Prerelease(version), PublishedAt: g.published, ArrivedBy: arrivalOf(pri), UpstreamGoneAt: upstreamGoneOf(sc, g.rows, nil),
 		SizeBytes: &files, DownloadCount: g.downloads(), LastDownloadedAt: g.lastDownload(), Repo: sc.topo.Name(pri.RepoID),
 		VersionID: pri.VersionID, Licenses: []string{}, Keywords: []string{}, Metadata: map[string]any{},
 	}

@@ -20661,6 +20661,12 @@ export interface components {
             /** @description How the version came to be in the repository whose date `publishedAt` is. */
             arrivedBy: components["schemas"]["VersionArrival"];
             /**
+             * @description Present while every remote repository among `repositories` (in a list narrowed by `repository`, among those) has learned
+             *     that its upstream no longer offers the version (R-REPO-079); `at` is the latest of those times. Absent while one of them
+             *     is offered there, and for a version no remote repository holds.
+             */
+            upstreamGone?: components["schemas"]["UpstreamGone"];
+            /**
              * Format: int64
              * @description The size of the version's files, summed; for a format whose files are not its content, the size the format reports (an OCI
              *     tag - the size of its image, config and layers, not of the manifest document; of an index the sum over the platforms the
@@ -20793,6 +20799,11 @@ export interface components {
              *     date `publishedAt` is.
              */
             arrivedBy: components["schemas"]["VersionArrival"];
+            /**
+             * @description Present while this remote repository has learned that its upstream no longer offers the version (R-REPO-079); absent while
+             *     it is offered, and for a local or a virtual repository, whose remote members carry their own.
+             */
+            upstreamGone?: components["schemas"]["UpstreamGone"];
             /** @description A client gets the version through this repository. False where the repository is disabled, where it is a remote repository whose delivery rules do not deliver the version (remote-curation.md R-CUR-014, Q-CUR-26: stored, listed and not delivered), and where it is a virtual repository whose members that hold and deliver the version are all disabled, since a virtual repository leaves a disabled member out (R-REPO-019): the version page offers no install command and no download through it (Q-UI-965). */
             available: boolean;
             /**
@@ -20817,6 +20828,19 @@ export interface components {
              *     hold copies fetched in different ways. Absent for none.
              */
             marks?: "unencryptedSource"[];
+        };
+        /**
+         * @description The upstream of a remote repository no longer offers a version the repository holds (repositories-and-proxy.md R-REPO-079,
+         *     Q-REPO-620). Quader learns it only from what the remote fetches anyway - a revalidated document that no longer names the version,
+         *     the upstream's 404 or 410 for the document of the version or its package - and never asks the upstream for it; the mark clears
+         *     when a stored document names the version again. The stored copy stays served under Quader's rules (Q-REPO-494).
+         */
+        UpstreamGone: {
+            /**
+             * Format: date-time
+             * @description When Quader learned it.
+             */
+            at: string;
         };
         /**
          * @description How a version came to be in a repository, stored on the version's row when it is written (storage.md Q-STOR-797, Q-STOR-810):
@@ -20864,6 +20888,11 @@ export interface components {
             publishedAt: string;
             /** @description How the version came to be in the repository whose row `publishedAt` is, the one that holds it longest. */
             arrivedBy: components["schemas"]["VersionArrival"];
+            /**
+             * @description As in the version list (R-REPO-079), over every remote repository among `repositories`: present while each of them has learned
+             *     that its upstream no longer offers the version.
+             */
+            upstreamGone?: components["schemas"]["UpstreamGone"];
             /** @description SPDX identifiers or the license expression the package declares; empty when it declares none. */
             licenses: string[];
             /**

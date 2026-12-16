@@ -23,6 +23,9 @@ func init() {
 	// The cycle between package_versions and items: restore loads lead_item_id as
 	// NULL and fills it afterwards.
 	tables.Register("package_versions", tables.Data, tables.Options{CycleBreak: "lead_item_id"})
+	// The versions a remote holds that its upstream no longer offers (00289, R-REPO-079): learned from what the remote fetched, which
+	// nothing derives again, so a restore brings them back.
+	tables.Register("version_upstream_gone", tables.Data, tables.Options{})
 	tables.Register("items", tables.Data, tables.Options{})
 	tables.Register("item_properties", tables.Data, tables.Options{})
 	tables.Register("item_download_stats", tables.Data, tables.Options{})

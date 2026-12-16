@@ -504,4 +504,16 @@ type StoredDocument struct {
 	MediaType     string
 	// Content reads the stored bytes from the fill's spool.
 	Content items.Content
+	// Data is what [Adapter.PrepareFill] derived from the document (Prepared.Data): the versions it names, for the mark of the versions
+	// the upstream no longer offers (repositories-and-proxy.md R-REPO-079).
+	Data any
+}
+
+// DeletionHook is the optional interface of an [Adapter] that learns of the upstream's 404 or 410 for a document, whether or not the
+// cache holds it (repositories-and-proxy.md R-REPO-079): the versions such a document took with it are marked as no longer offered.
+// DeletesVersions answers without I/O, so that a 404 of a document that names no version costs no transaction; DocumentDeleted runs in
+// a transaction of the engine's own after the negative entry and the gone mark are recorded. An error is logged and changes no answer.
+type DeletionHook interface {
+	DeletesVersions(path, variant string) bool
+	DocumentDeleted(ctx context.Context, tx meta.Tx, path, variant string) error
 }

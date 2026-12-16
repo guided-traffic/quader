@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { APIRequestContext } from '@playwright/test';
 import { ollamaCached, ollamaCachedModel, pullOllamaModel, pushOllamaModel } from './ollama';
-import { Api, ar, cachedSources, expectStatus, mainProject, otherProject, patient, tarEntry, tarGz } from './seed';
+import { Api, ar, cachedSources, expectStatus, lit, mainProject, otherProject, patient, psql, tarEntry, tarGz } from './seed';
 
 /**
  * A version a remote repository cached, described as a published one (npm R-NPM-050, R-NPM-051; Debian R-DEB-037): the render profile
@@ -13,6 +13,13 @@ import { Api, ar, cachedSources, expectStatus, mainProject, otherProject, patien
 
 /** The npm package the remote caches: a README with headings, a table and a code block, dependencies and links. */
 export const cachedNpm = { format: 'npm', name: 'table-format-kit', version: '2.4.0' } as const;
+
+/**
+ * The npm package of a remote whose upstream no longer offers one of its versions (repositories-and-proxy.md R-REPO-079): the remote
+ * cached both versions, and the seed writes the fact for `gone` with a fixed time, as a revalidation of the package's document that left
+ * the version out would (a render reaches no registry that deletes one).
+ */
+export const goneNpm = { format: 'npm', name: 'retired-widget', versions: ['1.0.0', '1.1.0'], gone: '1.0.0', goneAt: '2026-12-14T09:30:00Z' } as const;
 
 /** The Debian package the remote caches: Depends, Recommends, Suggests and a long description of two paragraphs. */
 export const cachedDeb = { format: 'deb', name: 'acme-log-shipper', version: '3.1.0-2' } as const;
@@ -98,6 +105,52 @@ async function cacheNpm(ctx: APIRequestContext, edge: string, auth: Record<strin
   const cache = `/api/npm/${mainProject}/${cachedSources.npmCache}`;
   await expectStatus(await patient(() => ctx.get(`${cache}/${name}`, { headers: auth })), [200], `${name} through ${cachedSources.npmCache}`);
   await expectStatus(await patient(() => ctx.get(`${cache}/${name}/-/${file}`, { headers: auth })), [200], `${file} through ${cachedSources.npmCache}`);
+}
+
+/** Publishes both versions of {@link goneNpm} into the source and fetches its document and both tarballs through the remote. */
+async function cacheGoneNpm(ctx: APIRequestContext, edge: string, auth: Record<string, string>): Promise<void> {
+  const { name } = goneNpm;
+  const source = `/api/npm/${otherProject}/${cachedSources.npm}`;
+  const cache = `/api/npm/${mainProject}/${cachedSources.npmCache}`;
+  for (const version of goneNpm.versions) {
+    const manifest = { name, version, description: 'Draws the dashboard widgets of the old portal.', license: 'MIT' };
+    const tgz = gzipSync(Buffer.concat([tarEntry('package/package.json', Buffer.from(JSON.stringify(manifest, null, 2))), Buffer.alloc(1024)]));
+    const file = `${name}-${version}.tgz`;
+    const body = {
+      _id: name,
+      name,
+      description: manifest.description,
+      'dist-tags': { latest: version },
+      versions: {
+        [version]: {
+          ...manifest,
+          _id: `${name}@${version}`,
+          dist: {
+            integrity: `sha512-${createHash('sha512').update(tgz).digest('base64')}`,
+            shasum: createHash('sha1').update(tgz).digest('hex'),
+            tarball: `${edge}${source}/${name}/-/${file}`,
+          },
+        },
+      },
+      access: null,
+      _attachments: { [file]: { content_type: 'application/octet-stream', data: tgz.toString('base64'), length: tgz.length } },
+    };
+    await expectStatus(await patient(() => ctx.put(`${source}/${name}`, { data: body, headers: auth })), [200, 201, 409], `npm publish ${name}@${version}`);
+  }
+  await expectStatus(await patient(() => ctx.get(`${cache}/${name}`, { headers: auth })), [200], `${name} through ${cachedSources.npmCache}`);
+  for (const version of goneNpm.versions) {
+    const file = `${name}-${version}.tgz`;
+    await expectStatus(await patient(() => ctx.get(`${cache}/${name}/-/${file}`, { headers: auth })), [200], `${file} through ${cachedSources.npmCache}`);
+  }
+}
+
+/** Writes the fact that the upstream of the remote no longer offers {@link goneNpm}'s `gone` version, once its row is there. */
+function markGoneNpm(): void {
+  psql(`INSERT INTO version_upstream_gone (package_id, version, gone_at)
+        SELECT p.id, ${lit(goneNpm.gone)}, ${lit(goneNpm.goneAt)}::timestamptz
+          FROM packages p JOIN repositories r ON r.id = p.repo_id JOIN project pr ON pr.id = r.project_id
+         WHERE pr.key = ${lit(mainProject)} AND r.key = ${lit(cachedSources.npmCache)} AND p.name = ${lit(goneNpm.name)}
+        ON CONFLICT (package_id, version) DO NOTHING;`);
 }
 
 /** A `.deb` of {@link cachedDeb}: a control paragraph with the relation fields and a long description, and one script. */
@@ -220,6 +273,7 @@ export async function removeCachedSources(admin: Api): Promise<void> {
 export async function seedCachedVersions(ctx: APIRequestContext, edge: string, token: string): Promise<void> {
   const auth = { Authorization: `Bearer ${token}` };
   await cacheNpm(ctx, edge, auth);
+  await cacheGoneNpm(ctx, edge, auth);
   await cacheDeb(ctx, auth);
   await cacheOllama(ctx, auth);
   const ollama = `${otherProject}/${cachedSources.ollamaCache}`;
@@ -232,4 +286,11 @@ export async function seedCachedVersions(ctx: APIRequestContext, edge: string, t
       (await listed(ctx, auth, repo, format)).some((p) => p.name === name && !!p.description),
     );
   }
+  const npmCache = `${mainProject}/${cachedSources.npmCache}`;
+  await until(120, `both versions of ${goneNpm.name} in ${npmCache}`, async () => {
+    const res = await ctx.get(`/api/v1/packages?format=npm&repository=${encodeURIComponent(npmCache)}`, { headers: auth });
+    const items = res.ok() ? ((await res.json()) as { items: { name: string; versionCount?: number }[] }).items : [];
+    return items.some((p) => p.name === goneNpm.name && p.versionCount === goneNpm.versions.length);
+  });
+  markGoneNpm();
 }

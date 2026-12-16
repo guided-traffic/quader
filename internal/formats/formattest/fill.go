@@ -27,6 +27,9 @@ func (h *Host) FillUpstream(ctx context.Context, p string) error {
 	if !ok {
 		return fmt.Errorf("formattest: the fake upstream has no document %s", p)
 	}
+	if lr, ok := h.opts.Remote.(*listedRemote); ok {
+		lr.note(p, "")
+	}
 	base := "https://upstream.kit.test/"
 	if rs, ok := h.Repo().Remote(); ok && rs.URL != "" {
 		base = rs.URL
@@ -57,6 +60,8 @@ func upstreamOf(r formats.RemoteFetcher) *MemRemote {
 	case *goneRemote:
 		return r.MemRemote
 	case *planRemote:
+		return r.MemRemote
+	case *listedRemote:
 		return r.MemRemote
 	case rulesRemote:
 		return upstreamOf(r.RemoteFetcher)

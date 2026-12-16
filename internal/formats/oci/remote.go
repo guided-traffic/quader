@@ -573,10 +573,11 @@ func (a remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p
 		}
 		return formats.Prepared{Aliases: []formats.Path{{Path: ManifestPath(t.name, fm.m.Digest)}}, Data: fm}, nil
 	case fileTaglist:
-		if _, err := parseTaglist(doc); err != nil {
+		tl, err := parseTaglist(doc)
+		if err != nil {
 			return formats.Prepared{}, err
 		}
-		return formats.Prepared{}, nil
+		return formats.Prepared{Data: &listedTags{name: t.name, list: tl}}, nil
 	}
 	return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "The OCI remote fills tag documents and tags lists as metadata.")
 }

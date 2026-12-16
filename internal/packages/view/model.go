@@ -268,6 +268,10 @@ type VersionSummary struct {
 	PublishedAt time.Time
 	// ArrivedBy is how the version came to be in the repository whose row PublishedAt is (Q-STOR-797).
 	ArrivedBy Arrival
+	// UpstreamGoneAt is when Quader learned that the upstream no longer offers the version, the latest of its remote rows' marks, while
+	// every remote repository among those the entry reads holds it so marked (repositories-and-proxy.md R-REPO-079, Q-REPO-622); nil
+	// while one of them is offered, and for a version no remote holds.
+	UpstreamGoneAt *time.Time
 	// SizeBytes is the version's size; nil when it is not known (R-API-080). SizePartial says that it counts only the parts the
 	// repository holds.
 	SizeBytes   *int64
@@ -328,6 +332,9 @@ type RepositoryEntry struct {
 	PublishedAt time.Time
 	// ArrivedBy is how the version came to be in the repository; for a virtual repository, in the member whose date PublishedAt is.
 	ArrivedBy Arrival
+	// UpstreamGoneAt is when a remote repository learned that its upstream no longer offers the version (R-REPO-079); nil while it is
+	// offered, and for a repository that is no remote.
+	UpstreamGoneAt *time.Time
 	// VersionIDs are the ids of the version's rows the repository holds, whose cleanup marks are its own (storage.md Q-STOR-798); nil
 	// for a virtual repository, which holds no row.
 	VersionIDs []int64
@@ -372,7 +379,9 @@ type VersionDetail struct {
 	PublishedAt time.Time
 	// ArrivedBy is how the version came to be in the repository whose row PublishedAt is, the oldest (Q-STOR-797).
 	ArrivedBy Arrival
-	Licenses  []string
+	// UpstreamGoneAt is as in VersionSummary, over every row the caller may read (R-REPO-079).
+	UpstreamGoneAt *time.Time
+	Licenses       []string
 	// Keywords are the keywords or tags the version declares (npm's keywords, NuGet's tags, an Ansible collection's tags; R-UI-221),
 	// empty for a format without them.
 	Keywords []string

@@ -236,8 +236,8 @@ func prepareModule(p formats.Path, doc []byte) (formats.Prepared, error) {
 	s, _ := ParsePath(p.Path)
 	switch s.Document {
 	case fileVersions:
-		_, err := parseModuleVersions(doc)
-		return formats.Prepared{}, err
+		vs, err := parseModuleVersions(doc)
+		return formats.Prepared{Data: listedVersions{pkg: s.Package, versions: vs}}, err
 	case fileRefs:
 		_, err := parseRefsDocument(doc)
 		return formats.Prepared{}, err

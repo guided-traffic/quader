@@ -1513,6 +1513,9 @@ and the content page of [R-UI-052](../api-and-ui.md#r-ui-052--repository-content
   shows its old digest until a request revalidates it and the fill stores the new document (R-OCI-022), then the new one, with a new
   time. An entry past its metadata period is still listed (it is still served stale, R-REPO-029). A tag the upstream answered 404 or 410 for at
   revalidation, or whose entry was evicted (R-REPO-046), is not listed.
+- **The mark of a tag the registry no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored tag list names every tag of the name (unless it is truncated)
+  and a tag's manifest its own tag, so a held tag the whole list leaves out is marked and one either names again loses the mark; the
+  registry's 404 or 410 for a tag's manifest marks that tag.
 - **Who sees what.** The listing uses the read scope of R-API-029 and nothing of its own: a repository's include and exclude patterns
   (R-REPO-005) and a caller's grants narrowed by package or path patterns are decided for each image name and tag as for a local
   repository, so an image or tag the caller may not read is not listed, counted or found by a search, and its details answer 404.

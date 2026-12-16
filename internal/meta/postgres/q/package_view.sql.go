@@ -2827,6 +2827,7 @@ func (q *Queries) PackageViewVersionUnrankedDesc(ctx context.Context, arg Packag
 const packageViewVersions = `-- name: PackageViewVersions :many
 SELECT pv.id AS version_id, r.format, p.name, p.display_name, pv.version, pv.created_at,
        r.id AS repo_id, pv.arrived_by,
+       (SELECT g.gone_at FROM version_upstream_gone g WHERE g.package_id = pv.package_id AND g.version = pv.version) AS upstream_gone_at,
        CASE WHEN $1::boolean
             THEN COALESCE((SELECT sum(i.size) FROM items i WHERE i.version_id = pv.id AND i.kind = 'file' AND i.trashed_at IS NULL), 0)
             ELSE 0 END::bigint AS size_bytes,
@@ -2883,6 +2884,7 @@ type PackageViewVersionsRow struct {
 	CreatedAt      pgtype.Timestamptz
 	RepoID         int64
 	ArrivedBy      string
+	UpstreamGoneAt pgtype.Timestamptz
 	SizeBytes      int64
 	Downloads      int64
 	LastDownloadAt pgtype.Timestamptz
@@ -2892,7 +2894,8 @@ type PackageViewVersionsRow struct {
 // version's files (when asked), the downloads that are fetches of the version by its format's rule and when the latest of them was
 // (R-API-029, R-API-079). The caller names the versions of one page or one version, so the per-row subplans run for those rows alone
 // (Q-API-417); versions empty names every version, which no caller asks. The caller groups the rows per version. arrived_by is how the
-// version came to the repository, as its row stores it (storage.md Q-STOR-797).
+// version came to the repository, as its row stores it (storage.md Q-STOR-797); upstream_gone_at is when a remote learned that its
+// upstream no longer offers the version (repositories-and-proxy.md R-REPO-079), NULL while it offers it or the row is no remote's.
 func (q *Queries) PackageViewVersions(ctx context.Context, arg PackageViewVersionsParams) ([]PackageViewVersionsRow, error) {
 	rows, err := q.db.Query(ctx, packageViewVersions,
 		arg.WithSize,
@@ -2921,6 +2924,7 @@ func (q *Queries) PackageViewVersions(ctx context.Context, arg PackageViewVersio
 			&i.CreatedAt,
 			&i.RepoID,
 			&i.ArrivedBy,
+			&i.UpstreamGoneAt,
 			&i.SizeBytes,
 			&i.Downloads,
 			&i.LastDownloadAt,

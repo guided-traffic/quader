@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 925 specified, 1,314 open. 1,736 spec requirements:
-980 cover catalog features, 756 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 925 specified, 1,314 open. 1,737 spec requirements:
+980 cover catalog features, 757 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>756 requirements</summary>
+<summary>757 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3574,6 +3574,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-REPO-040 | Size and concurrency limits | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-078 | What a remote of large files needs of the engine | P2 | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-043 | Metadata URL rewriting | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
+| R-REPO-079 | A version the upstream no longer offers says so | P2 | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-065 | A probe starts the background download of its version | P1 | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-051 | What a mirror discovers, and what bounds it | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-052 | Storage bounds of a mirror | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |

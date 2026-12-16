@@ -44216,6 +44216,12 @@ components:
         arrivedBy:
           $ref: "#/components/schemas/VersionArrival"
           description: How the version came to be in the repository whose date `publishedAt` is.
+        upstreamGone:
+          $ref: "#/components/schemas/UpstreamGone"
+          description: |
+            Present while every remote repository among `repositories` (in a list narrowed by `repository`, among those) has learned
+            that its upstream no longer offers the version (R-REPO-079); `at` is the latest of those times. Absent while one of them
+            is offered there, and for a version no remote repository holds.
         sizeBytes:
           type: [integer, "null"]
           format: int64
@@ -44375,6 +44381,11 @@ components:
           description: |
             How the version came to be in this repository; for a virtual repository, which holds nothing of its own, in the member whose
             date `publishedAt` is.
+        upstreamGone:
+          $ref: "#/components/schemas/UpstreamGone"
+          description: |
+            Present while this remote repository has learned that its upstream no longer offers the version (R-REPO-079); absent while
+            it is offered, and for a local or a virtual repository, whose remote members carry their own.
         available:
           type: boolean
           description: >-
@@ -44413,6 +44424,20 @@ components:
             members' copies, which it serves. `unencryptedSource`: a Terraform remote fetched the module's archive from its source over
             HTTP without TLS (formats/terraform.md R-TF-017, Q-TF-109). The marks are a copy's, never the version's: two repositories may
             hold copies fetched in different ways. Absent for none.
+    UpstreamGone:
+      type: object
+      additionalProperties: false
+      required: [at]
+      description: |
+        The upstream of a remote repository no longer offers a version the repository holds (repositories-and-proxy.md R-REPO-079,
+        Q-REPO-620). Quader learns it only from what the remote fetches anyway - a revalidated document that no longer names the version,
+        the upstream's 404 or 410 for the document of the version or its package - and never asks the upstream for it; the mark clears
+        when a stored document names the version again. The stored copy stays served under Quader's rules (Q-REPO-494).
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: When Quader learned it.
     VersionArrival:
       type: string
       enum: [upload, copy, fetch]
@@ -44479,6 +44504,11 @@ components:
         arrivedBy:
           $ref: "#/components/schemas/VersionArrival"
           description: How the version came to be in the repository whose row `publishedAt` is, the one that holds it longest.
+        upstreamGone:
+          $ref: "#/components/schemas/UpstreamGone"
+          description: |
+            As in the version list (R-REPO-079), over every remote repository among `repositories`: present while each of them has learned
+            that its upstream no longer offers the version.
         licenses:
           type: array
           description: SPDX identifiers or the license expression the package declares; empty when it declares none.

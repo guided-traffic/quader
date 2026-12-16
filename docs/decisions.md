@@ -14188,6 +14188,40 @@ repository's setup page (the guide's HTML keeps no relative link, R-UI-008); eve
 the rule asks for one address).
 
 **Spec:** [api-and-ui.md](spec/api-and-ui.md) R-UI-049, R-API-053, Q-UI-2194; [architecture.md](spec/architecture.md) R-ARCH-008.
+### ADR-684 · The format contract gains the versions a remote's documents name
+
+**Status:** Decided by the development agent on 2026-12-16, building item 9 of the plan
+([Q-REPO-620](spec/repositories-and-proxy.md#q-repo-620--the-fact-that-the-upstream-no-longer-offers-a-version-is-kept-per-package-and-version),
+[Q-REPO-621](spec/repositories-and-proxy.md#q-repo-621--the-fact-is-read-from-the-documents-a-fill-stores-and-the-upstreams-404-for-a-document)).
+An addition: `ContractVersion` stays 26.
+
+**Context.** A version a remote holds is to say when its upstream no longer offers it (R-REPO-079), learned only from what the remote
+fetches anyway. Only the format knows which versions a document names (an npm document every version, an OCI tag's manifest one tag, a
+Go list no pseudo-version) and what a document's 404 took with it.
+
+**Decision.**
+
+- The contract gains the optional interface `VersionLister` on a remote adapter, read into `RemoteCaps.Versions`:
+  `ListedVersions(p, variant, data) (VersionListing, bool)` reads the `Prepared.Data` of a document's fill; `VersionListing` names the
+  packages with their versions, `Partial` for a document that names only some, `Every` for one that names every package of the
+  upstream, and a package's `Covers` for the versions its list speaks for. `DeletedVersions(p, variant)` names the package and the
+  version, or every version, a document's 404 or 410 took with it.
+- The engine hands the fill's `Prepared.Data` to `proxy.DocumentHook.DocumentStored` (`StoredDocument.Data`) and calls the new
+  `proxy.DeletionHook` after a document's 404 or 410; `formathost` adapts both to the format's methods and `internal/packages` writes the
+  marks.
+- Kit check 24 holds every implementing format to its Delivery fixture: the documents it reads name both versions, and once the
+  upstream dropped one a document speaks for every version without it.
+- `internal/formats/testdata/contract.txt` records the additions.
+
+**Consequences.** Eleven formats implement it; Debian and generic do not, and their pages say why. A format whose fill computed nothing
+of the versions (Maven's artifact metadata, Go's list, OCI's tag list, Terraform's versions documents, Ansible's version list, Hugging
+Face's refs) now returns what it parsed as `Prepared.Data`. Both methods are pure, so the kit calls them without a host.
+
+**Alternatives considered.** The engine parsing each format's documents itself (it would learn every format's shape). A method on
+`OnFill`'s decision (it runs before the document is stored, also for a fill the engine then keeps older, and has no 404). A job per
+remote that compares stored documents with held rows (a second reader of the same bytes, and late).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-079.
 
 ## Decisions by the development agent
 
@@ -18146,10 +18180,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-311 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+314 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 311 questions</summary>
+<summary>Q-REPO: 314 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18464,6 +18498,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-616](spec/repositories-and-proxy.md#q-repo-616--a-remote-that-passes-artifacts-through-fetches-no-signature-in-the-background) | A remote that passes artifacts through fetches no signature in the background | Decided by the development agent on 2026-12-16 (package LO-10) | (a) The run reads `fetch` false on such a remote: it asks nothing and detects again what the store holds, as with `signatures.fetch: false` | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
 | [Q-REPO-617](spec/repositories-and-proxy.md#q-repo-617--an-image-a-remote-passes-through-is-not-scanned-and-a-missing-data-block-refuses-pass-through) | An image a remote passes through is not scanned, and a missing-data block refuses pass-through | Decided by the development agent on 2026-12-16 (package LO-10) | (a) The discovery leaves out a remote with `cache.storeArtifacts: false`; the save refuses pass-through on a format of images beside `onMissingData: block` | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
 | [Q-REPO-618](spec/repositories-and-proxy.md#q-repo-618--a-leader-that-leaves-while-it-takes-the-flight-lock-leaves-no-lock) | A leader that leaves while it takes the flight lock leaves no lock | Decided by the development agent on 2026-12-16 (package fix-ollama-hang) | (a) `Acquire` waits for the `SET`'s answer whatever the caller's context does (within `valkey.command_timeout`) and gives a key it took for a caller that left back at once, released `failed` | — |
+| [Q-REPO-620](spec/repositories-and-proxy.md#q-repo-620--the-fact-that-the-upstream-no-longer-offers-a-version-is-kept-per-package-and-version) | The fact that the upstream no longer offers a version is kept per package and version | Decided by the development agent on 2026-12-16 (item 9 of the plan) | (a) A table `version_upstream_gone (package_id, version, gone_at)`, cascading with the package | [ADR-684](#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name) |
+| [Q-REPO-621](spec/repositories-and-proxy.md#q-repo-621--the-fact-is-read-from-the-documents-a-fill-stores-and-the-upstreams-404-for-a-document) | The fact is read from the documents a fill stores and the upstream's 404 for a document | Decided by the development agent on 2026-12-16 (item 9 of the plan), within the owner's words of 2026-12-15 (R-REPO-079) | (a) Every fill that stores a document, and every 404 or 410 of a document | [ADR-684](#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name) |
+| [Q-REPO-622](spec/repositories-and-proxy.md#q-repo-622--a-version-says-upstreamgone-while-every-remote-that-holds-it-has-learned-it) | A version says upstreamGone while every remote that holds it has learned it | Decided by the development agent on 2026-12-16 (item 9 of the plan) | (a) The version's `upstreamGone` while every remote among its rows has the fact, `at` the latest; each remote's entry carries its own | — |
 
 </details>
 
@@ -19287,10 +19324,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1090 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1091 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1090 questions</summary>
+<summary>Q-UI: 1091 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20383,6 +20420,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2192](spec/api-and-ui.md#q-ui-2192--an-overlay-hung-from-a-control-keeps-16-px-from-each-edge-of-the-window-whatever-the-cdks-push-does) | An overlay hung from a control keeps 16 px from each edge of the window, whatever the CDK's push does | Decided by the development agent on 2026-12-16 (package LO-15) | (a) One function corrects the two private methods on the strategy it is given: the fit and the push measure against the narrowed window where it stands; every overlay of Quader with a margin uses it | — |
 | [Q-UI-2193](spec/api-and-ui.md#q-ui-2193--a-stacked-list-without-a-sort-button-shows-no-head-row) | A stacked list without a sort button shows no head row | Decided by the development agent on 2026-12-16 (package LO-15) | (a) A head without a sort button has no padding and no rule; the headers stay for assistive technology | — |
 | [Q-UI-2194](spec/api-and-ui.md#q-ui-2194--a-local-guide-names-the-projects-virtual-repository-for-everything-else) | A local guide names the project's virtual repository for everything else | Decided by the owner on 2026-12-15 ("(a') Lassen + Hinweis") as to keeping the defaults and saying so | (a) The guide data names one virtual repository of the project and format the reader may read, one whose members hold the local repository first, then by key; without one, the sentence names the virtual class and its guide | [ADR-682](#adr-682--the-guide-data-names-the-virtual-repository-a-local-repositorys-guide-points-to-for-everything-else) |
+| [Q-UI-2196](spec/api-and-ui.md#q-ui-2196--a-version-its-upstream-no-longer-offers-carries-the-plain-mark-no-longer-upstream-with-the-date-in-its-sentence) | A version its upstream no longer offers carries the plain mark "No longer upstream" with the date in its sentence | Decided by the development agent on 2026-12-16 (item 9 of the plan) | (a) A plain badge "No longer upstream" (German "Nicht mehr im Upstream", the word the German UI uses) with `cloud_off`, in the one mark of the lists; its title the date Quader learned it and that the stored copy stays served; on the version page the same badge with that sentence as the note under the facts (Q-UI-1363), and the badge on a remote's entry on Details | — |
 | [Q-UI-2199](spec/api-and-ui.md#q-ui-2199--a-virtual-guide-says-how-the-clients-own-defaults-come-through-it) | A virtual guide says how the client's own defaults come through it | Decided by the owner on 2026-12-16 ("(b) Hinweis im Guide der virtuellen Klasse") | (b) A hint in the virtual class's guide | — |
 
 </details>

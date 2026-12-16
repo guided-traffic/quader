@@ -5138,6 +5138,102 @@ Acceptance criteria:
   removed by a cleanup run and fetched from the upstream again on the next install; a tarball
   installed ten minutes ago stays.
 
+### R-REPO-079 · A version the upstream no longer offers says so
+Priority: **P2** · Covers: quader-only
+
+Built (2026-12-16), for every format with a remote class. The owner, 2026-12-15: "Eine für Quader bekannte Version die im Remote
+gelöscht wurde, soll eine Pille bekommen die zeigt, dass die Version remote nicht mehr verfügbar ist. Die Info soll durch Quader aber
+nicht aktiv beschafft werden. Vielmehr soll Quader diese Info dann bereitstellen, wenn er doch einen anderen Trigger zufällig an diese
+Information gelangt."
+
+1. **The fact.** A version a remote repository holds carries the fact that its upstream no longer offers it, with the time Quader learned
+   it ([Q-REPO-620](#q-repo-620--the-fact-that-the-upstream-no-longer-offers-a-version-is-kept-per-package-and-version)). The stored copy
+   stays served, listed and installable as before ([Q-REPO-494](#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)): the
+   fact changes no answer of a client's protocol.
+2. **Learned only from what the remote fetches anyway**
+   ([Q-REPO-621](#q-repo-621--the-fact-is-read-from-the-documents-a-fill-stores-and-the-upstreams-404-for-a-document)). Two points of
+   the remote engine, nothing else:
+   - a fill that stores a metadata document (a client's read after the document's period, a mirror pass, a background download, a fetch
+     of signatures): a held version that a document speaking for every version of its package leaves out is marked, and one any stored
+     document names again loses its mark, in the fill's transaction;
+   - the upstream's 404 or 410 for a document: the versions that document took with it (one version, or every version of its package).
+
+   Quader sends no request, job or poll of its own for it; a 304 says nothing new and changes nothing. A file's 404 is not read: a
+   missing file is not a missing version (another classifier, another wheel), and a held file is never asked for again.
+3. **The mark clears** when a stored document names the version again, and when the version's row is written anew.
+4. **Per format** the remote adapter names what a document says ([ADR-684](../decisions.md#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name),
+   `formats.VersionLister`); a format whose upstream cannot say it implements nothing:
+
+| Format | Documents that name the versions offered | A 404 or 410 that takes versions with it |
+|---|---|---|
+| npm | the package's full document | the package's document: the package |
+| PyPI | the project's simple page (the versions of its files) | the project's page: the project |
+| NuGet | the flat container's version list | the version list: the package |
+| Maven | an artifact's `maven-metadata.xml` | none: a repository may publish no metadata, and a missing file says nothing |
+| Go | a module's `@v/list` (it never names a pseudo-version, so it speaks for none) | `@v/list`: the module; `@v/<version>.info`: that version |
+| Helm | the repository's `index.yaml`, every chart of it (a page with an entry it skipped speaks only for what it names) | none: a missing index says nothing of a chart |
+| OCI | the tag list (unless truncated); a tag's manifest names its tag | a tag's manifest: that tag |
+| Ollama | a tag's manifest names its tag; there is no tag list a client reads | a tag's manifest: that tag |
+| Terraform | a module's versions document; a provider's versions document of the network mirror | a module's versions or download document: the module or that version; a provider's versions document: the provider |
+| Ansible | a collection's version list (a page that holds the whole list); a version's document names its version | a collection's document: the collection; a version's: that version |
+| Hugging Face | a model's info, a revision's info and the refs name commits; nothing lists every commit | a model's info: the model; the info at a commit: that commit |
+| Debian | none: an index is one suite, component and architecture's, and a package missing from one is not missing from the archive (formats/debian.md R-DEB-021) | none |
+| Generic | none: a generic remote holds files, not versions | none |
+
+A role of Ansible names none: its version list names only the versions whose archives the host rule admits (R-ANS-020), so a version it
+leaves out is not one the Galaxy deleted.
+
+5. **Shown** on the packages API as `upstreamGone: {at}` of a version in the version list, of the version, and of a remote's entry among
+   its repositories ([Q-REPO-622](#q-repo-622--a-version-says-upstreamgone-while-every-remote-that-holds-it-has-learned-it)), and in the
+   UI as the mark "No longer upstream" ([api-and-ui.md](api-and-ui.md) Q-UI-2196). There is no setting.
+
+```mermaid
+sequenceDiagram
+  participant C as Client, pass or job
+  participant E as Remote engine
+  participant U as Upstream
+  participant F as Format (VersionLister)
+  participant DB as version_upstream_gone
+  C->>E: GET document (period over)
+  E->>U: GET document
+  alt 200: the document is stored
+    E->>F: ListedVersions(path, data of the fill)
+    F-->>E: packages, versions, partial or every
+    E->>DB: mark held versions left out, clear the ones named (same transaction)
+  else 404 or 410
+    E->>F: DeletedVersions(path)
+    F-->>E: package, version or every version
+    E->>DB: mark the held versions
+  end
+  E-->>C: the stored copy, as before
+```
+
+| Part | Where it is built |
+|---|---|
+| The contract | `VersionLister`, `VersionListing`, `ListedPackage` of [upstream_versions.go](../../internal/formats/upstream_versions.go), `RemoteCaps.Versions` |
+| The engine's two points | `DocumentStored` of [metadata.go](../../internal/proxy/metadata.go) with `StoredDocument.Data`; `versionsDeleted` and `DeletionHook` of [fetch.go](../../internal/proxy/fetch.go) and [types.go](../../internal/proxy/types.go) |
+| The host | [upstream_versions.go](../../internal/formathost/upstream_versions.go) |
+| What is marked and cleared | `RecordUpstreamListing`, `RecordUpstreamDeleted` and `upstreamChanges` of [upstream_gone.go](../../internal/packages/upstream_gone.go); the queries of [upstream_gone.sql](../../internal/meta/postgres/queries/upstream_gone.sql); the table of [00289_version_upstream_gone.sql](../../internal/meta/postgres/migrations/00289_version_upstream_gone.sql); a written row clears its mark in `InsertPackageVersion` |
+| The answers | `upstreamGoneOf` of [service.go](../../internal/packages/view/service.go); `upstreamGoneRep` of [packages_api.go](../../internal/api/v1/packages_api.go) |
+| The formats | `upstream_versions.go` of npm, PyPI, NuGet, Maven, Go, Helm, OCI, Ollama, Terraform, Ansible and Hugging Face under [internal/formats](../../internal/formats) |
+| The UI | `upstreamGone` of [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts); the version page's sentence |
+
+Acceptance criteria:
+
+- Unit (`internal/packages`, `TestR_REPO_079_ADocumentMarksTheHeldVersionsItLeavesOutAndClearsTheOnesItNamesAgain`): a whole list marks
+  the held version it leaves out and clears one it names again; a partial list and a version the list does not cover mark nothing; a list
+  of every package marks a held package it does not name; a mark keeps its first time.
+- Kit (check 24 of [architecture.md](architecture.md) R-ARCH-010, every format with a `VersionLister`): the documents the format reads
+  for the fixture's lists name both versions, and once the upstream dropped one (`DeliveryFixture.Held`) a document speaks for every
+  version of the package without it; `DeletedVersions` names only the fixture's package. Unit
+  `TestR_REPO_079_TheKitTakesAVersionAsDroppedOnlyFromAListThatSpeaksForIt` holds the kit's reading of a listing.
+- Integration (`test/integration/npm`, `TestR_REPO_079_AVersionTheUpstreamDroppedCarriesTheFactUntilItIsListedAgain`): over a stub
+  registry, a revalidated document that leaves a cached version out marks it, with no request of Quader's own; the version list, the
+  version and the remote's entry say `upstreamGone` on a replica of the role `api`; the document that lists it again clears it; the
+  registry's 404 for the package's document marks it and the document's return clears it.
+- Web (`deprecation-mark.spec.ts`, `package-version.spec.ts`): the mark's words and title, the version page's sentence and the mark of
+  the remote's entry on Details.
+
 ## A probe starts the download
 
 A client that asks a remote repository about exactly one version or one file and does not fetch its content - the manifest of an
@@ -13327,6 +13423,75 @@ sequenceDiagram
 answer, bounded as every call is, is the one place that knows. A `SET` given up on at `valkey.command_timeout` keeps the degraded mode of
 R-REPO-026 ("Valkey unavailable"): its answer never came, so no release can be ordered after it. **Applied in the spec:** R-REPO-026
 step 3, R-REPO-065, R-REPO-078 rule 1, [bastion.md](bastion.md) R-BAS-031, [architecture.md](architecture.md) R-ARCH-033.
+
+### Q-REPO-620 · The fact that the upstream no longer offers a version is kept per package and version
+
+Status: **Decided by the development agent** on 2026-12-16 (item 9 of the plan) — selected from the options below; it stands until the
+owner objects. Built: the table `version_upstream_gone` of
+[00289_version_upstream_gone.sql](../../internal/meta/postgres/migrations/00289_version_upstream_gone.sql), the queries of
+[upstream_gone.sql](../../internal/meta/postgres/queries/upstream_gone.sql). Tests:
+`TestR_REPO_079_ADocumentMarksTheHeldVersionsItLeavesOutAndClearsTheOnesItNamesAgain` (unit),
+`TestR_REPO_079_AVersionTheUpstreamDroppedCarriesTheFactUntilItIsListedAgain` (integration, `npm`).
+
+Context: R-REPO-079 needs one fact per held version: the upstream no longer offers it, since when. A remote's versions are rows of
+`package_versions`, except the tags of a remote OCI or Ollama repository, which are views over its cache entries
+(`package_version_listing`, negative ids). The stored documents already carry `remote_cache_entries.upstream_gone_at`, a mark per
+document.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A table `version_upstream_gone (package_id, version, gone_at)`, cascading with the package (chosen) | One row per marked version | One place for rows and tags alike; a mark survives a rewrite of the document; the version page reads it by key; no trigger of `package_versions` fires | One more table and its join |
+| (b) A column on `package_versions` | The fact on the row | No join | A remote tag has no row; every mark fires the row's grade triggers (`package_versions_grade_upd`) |
+| (c) Read `remote_cache_entries.upstream_gone_at` | Reuse the document's mark | Nothing new to store | A mark per document, not per version: a list that drops one version leaves the document stored and unmarked; setting it from a list would change what the engine serves (R-REPO-029) |
+
+**Choice:** (a). **Rationale:** the fact is about a version, and the version is named by its package and its version string in every
+holder's form, row or tag; a table of that key is the one shape that holds both and lets the engine's two points write without touching
+what they serve. A version whose row is written again (`InsertPackageVersion`) loses its mark in the same statement. The table is data of
+the backup ([tables_m0.go](../../internal/meta/postgres/tables_m0.go)). **Applied in the spec:** R-REPO-079,
+[database.md](../developer/database.md).
+
+### Q-REPO-621 · The fact is read from the documents a fill stores and the upstream's 404 for a document
+
+Status: **Decided by the development agent** on 2026-12-16 (item 9 of the plan), within the owner's words of 2026-12-15 (R-REPO-079) —
+selected from the options below; it stands until the owner objects. Built: `DocumentStored` of
+[metadata.go](../../internal/proxy/metadata.go), `versionsDeleted` of [fetch.go](../../internal/proxy/fetch.go),
+[formathost/upstream_versions.go](../../internal/formathost/upstream_versions.go). Tests: kit check 24, the integration test of
+R-REPO-079.
+
+Context: the owner wants the fact only when Quader comes across it by another trigger. The remote engine fetches documents for clients,
+mirror passes, background downloads and signatures, and meets the upstream's 404 or 410 for documents and files.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every fill that stores a document, and every 404 or 410 of a document (chosen) | The two points every trigger passes | Every trigger at once, mirror and background included; no request of its own; the fill's transaction holds the mark with the document | A format has to say what its documents name |
+| (b) Also a file's 404 | A missing file marks its version | Learns more | A missing file is not a missing version (another classifier, another wheel, a layer); a held file is never asked for again, so it would rarely fire |
+| (c) A check of its own (a job or a probe per held version) | Asks the upstream | Complete | What the owner excluded: Quader does not fetch the fact |
+| (d) Only a client's revalidation | Ignores passes and downloads | Fewer points | A mirror pass learns the same and would be thrown away |
+
+**Choice:** (a). **Rationale:** both points are passed by every trigger the owner named, cost no request and know exactly what the
+upstream said. A document whose fill the engine keeps older than the stored one (R-NPM-024, R-REPO-026) says nothing, and a 304 says
+nothing new; a 404 counts whether or not the document was stored, since the held versions are what is marked. An error of the mark after
+a 404 is logged and never changes the answer. **Applied in the spec:** R-REPO-079,
+[architecture.md](architecture.md) R-ARCH-008 (`VersionLister`).
+
+### Q-REPO-622 · A version says upstreamGone while every remote that holds it has learned it
+
+Status: **Decided by the development agent** on 2026-12-16 (item 9 of the plan) — selected from the options below; it stands until the
+owner objects. Built: `upstreamGoneOf` of [service.go](../../internal/packages/view/service.go), the schema `UpstreamGone` of
+[openapi.yaml](../../api/openapi.yaml). Tests: the integration test of R-REPO-079.
+
+Context: the packages API groups a package's versions across the repositories the reader may read; a version can be held by a local, a
+virtual and several remote repositories at once.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The version's `upstreamGone` while every remote among its rows has the fact, `at` the latest; each remote's entry carries its own (chosen) | All or nothing over the remotes | Never says a version is gone while a remote's upstream still offers it; the entry tells which remote's did | A version two upstreams hold shows no mark until both dropped it |
+| (b) While any remote has it | One is enough | Shows the fact early | Says "gone" of a version one upstream still serves |
+| (c) Only on the entries | No aggregate | Exact | The version's row and page, where the reader looks, would carry nothing |
+
+**Choice:** (a). **Rationale:** the mark says the version can no longer be had from upstream; that is true only when no remote's
+upstream offers it, and the entry keeps the per-remote fact visible on Details. A local or virtual repository's rows never carry it.
+**Applied in the spec:** R-REPO-079, [api-and-ui.md](api-and-ui.md) Q-UI-2196.
 
 ## What this does not cover
 

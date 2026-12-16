@@ -284,6 +284,9 @@ revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBra
 - **Held.** When the upstream answers 404 for a branch, a tag or the model, while the repository holds files of the commit it last
   resolved the name to, the stored model info answers and its commit stays resolvable: a remote keeps what it holds
   ([Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted), kit check 24's `Held` case).
+- **The mark of a commit the Hub no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored model info, a revision's info and the refs name commits the Hub
+  offers, which clears their marks; nothing lists every commit, and a commit no branch names is still served by its hash, so only the Hub's
+  404 or 410 marks: for a model's info every held commit, for the info at a commit that commit.
 - **Refs** pass through with the metadata period; their `targetCommit` values are not rewritten. llama.cpp resolves `main` by them; the
   commit it then names reads by the rule above.
 - **Delivery rules** (R-CUR-003) decide per model and per commit: a refused model answers 403 `not_allowed_in_repository` on every route,

@@ -136,7 +136,7 @@ func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p f
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "go: a remote fills the documents of the module proxy protocol only")
 	}
 	if c.kind == kindList {
-		return formats.Prepared{}, nil
+		return formats.Prepared{Data: readList(body, size, c.module)}, nil
 	}
 	if c.kind != kindLatest && c.kind != kindInfo {
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "go: a remote fills the documents of the module proxy protocol only")

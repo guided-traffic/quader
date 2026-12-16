@@ -1345,6 +1345,15 @@ manifests stored before from their `blobs` ([formats/oci.md](../spec/formats/oci
 `OCIChartWaiting`, and walked by the task `describe`) and `helm_versions_files_unread` (live versions still to be read) empty as the jobs
 `oci-describe` and `helm-describe` read the stored archives. A view reads the column and never the archive. Expand phase only.
 
+## A version the upstream no longer offers (00289)
+
+[00289_version_upstream_gone](../../internal/meta/postgres/migrations/00289_version_upstream_gone.sql) adds `version_upstream_gone`
+(`package_id` cascading with `packages`, `version`, `gone_at`; key `(package_id, version)`): the versions a remote holds whose upstream no
+longer offers them ([repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-079, Q-REPO-620). It is keyed by the package
+and the version string, not by a row of `package_versions`, so that a remote OCI or Ollama tag, which has none (`package_version_listing`),
+takes a mark too. The queries are [upstream_gone.sql](../../internal/meta/postgres/queries/upstream_gone.sql); `InsertPackageVersion`
+deletes the mark of the row it writes, and `PackageViewVersions` reads it. Data of the backup. Expand phase only.
+
 ## The rows of changes in the audit log (00144)
 
 [00144_audit_change_rows](../../internal/meta/postgres/migrations/00144_audit_change_rows.sql) replaces 00142's key and index with

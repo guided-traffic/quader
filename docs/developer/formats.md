@@ -951,6 +951,11 @@ and writes its row there.
    `held.go`), and gives kit check 24 the `Held` case of its `Delivery` fixture: the upstream without `Refused`, a `Hold` that writes its
    twin's rows of the cached version, and the `Lists` that must name it ([repositories-and-proxy.md](../spec/repositories-and-proxy.md)
    Q-REPO-494).
+   Where its upstream's documents say which versions it offers, the remote adapter implements `formats.VersionLister` in its
+   `upstream_versions.go` (R-REPO-079): `ListedVersions` reads what its `PrepareFill` returned as `Prepared.Data` (return the parsed list
+   there, not only the rows `OnFill` writes) and says `Partial` for a document of some versions, `Every` for one of every package and a
+   `Covers` where its list speaks for only some versions; `DeletedVersions` names what a document's 404 took with it. Kit check 24 then
+   holds the same `Delivery` fixture to it. A format whose upstream cannot say it implements nothing and says why on its spec page.
    A format with the class `remote` also declares its upstream catalogue (`Descriptor.Catalogue`) and its version canon
    (`Descriptor.VersionCanon`), implements `formats.Catalogue` on its remote adapter in its `catalogue.go` (`Register` refuses a remote
    adapter without it), gives kit check 22 its `Catalogue` fixture of answers its real upstream gave (one case per upstream whose

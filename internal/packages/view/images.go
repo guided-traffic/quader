@@ -272,7 +272,7 @@ func (s *Service) imageSummaries(ctx context.Context, sc Scope, a Adapter, forma
 		files, shown := g.primary().SizeBytes, g.shown(only)
 		v := VersionSummary{
 			Version: e.key.version, Prerelease: a.Prerelease(e.key.version), PublishedAt: shown.CreatedAt.Time, ArrivedBy: arrivalOf(shown),
-			SizeBytes:    &files,
+			UpstreamGoneAt: upstreamGoneOf(sc, g.rows, only), SizeBytes: &files,
 			Repositories: sc.topo.Names(sc.holders(g.repoIDs())), DownloadCount: g.downloads(), LastDownloadedAt: g.lastDownload(),
 			Unranked: e.key.unranked, Aliases: []string{}, VersionID: g.primary().VersionID, Repo: sc.topo.Name(g.primary().RepoID),
 			ShownID: shown.VersionID,

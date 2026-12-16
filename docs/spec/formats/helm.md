@@ -568,6 +568,11 @@ Acceptance criteria:
 - Unit (`helm`, `TestR_HELM_013_ARowAnotherFillChangedIsMappedAtTheNextFill`, HELM-5): a row that a concurrent fill wrote without its
   URL map rows is written again by the next fill, which records its address (Q-HELM-34).
 
+**The mark of a version the chart repository no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored `index.yaml` names every chart of the repository with
+its versions, so a held version it leaves out is marked, a held chart it does not name has every version marked, and one it names again
+loses the mark; an index with an entry the read skipped speaks only for what it names. A 404 marks nothing: a missing index says nothing
+of a chart.
+
 ### R-HELM-014 · Remote: presets, the connection test, the probe and the catalogue
 Priority: **P1** · Covers: PKG-HELM-011
 

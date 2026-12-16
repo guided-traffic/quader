@@ -3033,6 +3033,12 @@ type UserPreference struct {
 	TimeFormat        pgtype.Text
 }
 
+type VersionUpstreamGone struct {
+	PackageID int64
+	Version   string
+	GoneAt    pgtype.Timestamptz
+}
+
 type VirtualDeployTarget struct {
 	VirtualID int64
 	TargetID  int64

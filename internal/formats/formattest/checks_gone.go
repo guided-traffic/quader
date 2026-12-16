@@ -19,7 +19,9 @@ import (
 // format's gate asks the upstream for no document before it is served; a file the cache does not hold answers 404, the engine's
 // answer for a package the upstream deleted. And when the upstream only stopped listing a version the remote holds, every version list
 // of the format still lists it (DeliveryFixture.Held); a format whose lists cannot names why (NoHeld), and a format without lists
-// (NoLists) has no such case.
+// (NoLists) has no such case. For a format whose remote adapter implements formats.VersionLister (R-REPO-079), the documents it reads to
+// answer those lists name both versions, and once the upstream dropped Refused, one of them speaks for every version of the package
+// without it (versionsListed).
 const CheckUpstreamDeleted Check = 24
 
 // goneAt is the instant the kit's upstream deleted the package.
@@ -122,6 +124,7 @@ func (r *run) upstreamDeleted() {
 		r.failf("the format has the class remote and no Delivery fixture with Remote, Documents, Listings or Passthrough (or NoLists), and Artifact: check 24 cannot hold its remote to what the cache keeps")
 		return
 	}
+	r.versionsListed(fx)
 	for _, p := range append(append(slices.Clone(fx.Documents), fx.Listings...), fx.Passthrough...) {
 		kept, ok := r.goneRequest(fx, p, nil)
 		if !ok {

@@ -1,4 +1,5 @@
 import { Component, computed, input } from '@angular/core';
+import { formatTime } from '../time-format';
 
 /** What a mark needs of a deprecation (R-API-085): its scope and its message; `true` where a list knows only that there is one. */
 export interface DeprecationLike {
@@ -11,13 +12,19 @@ export interface YankLike {
   readonly reason?: string;
 }
 
+/** What a mark needs of the fact that the upstream no longer offers a version (R-REPO-079): when Quader learned it. */
+export interface UpstreamGoneLike {
+  readonly at: string;
+}
+
 /**
  * The one look of a deprecated, a yanked or an unlisted version or package (R-API-085, Q-UI-1300, Q-UI-2016), wherever one is listed or
  * named: the table of a package's versions, the switch in a version's head, a repository's and the product's package lists, the search's
  * hits and suggestions, and the tab Upstream of a remote. **Deprecated** is a warning badge; its title is the publisher's message, plain
  * text. **Yanked** (PEP 592: found and served, installed only when pinned exactly) is a warning badge of its own word, the reason as its
  * title. **Unlisted** (NuGet: hidden from search, still restored by its number) is a plain badge of its own word and never a deprecation.
- * Nothing renders for a version that is none of them.
+ * **No longer upstream** (R-REPO-079, Q-UI-2196) is a plain badge: a remote learned that its upstream no longer offers the version; its
+ * title says when, and that the stored copy stays served. Nothing renders for a version that is none of them.
  */
 @Component({
   selector: 'quader-deprecation-mark',
@@ -40,6 +47,12 @@ export interface YankLike {
         <ng-container i18n="@@mark.unlisted">Unlisted</ng-container>
       </span>
     }
+    @if (goneTitle(); as t) {
+      <span class="badge" data-testid="upstream-gone-mark" [attr.title]="t">
+        <span class="material-icons" aria-hidden="true">cloud_off</span>
+        <ng-container i18n="@@mark.upstream-gone">No longer upstream</ng-container>
+      </span>
+    }
   `,
   styles: `
     :host {
@@ -54,6 +67,8 @@ export class DeprecationMark {
   readonly yanked = input<YankLike | boolean | null | undefined>(null);
   /** The version is unlisted (NuGet, R-NUGET-006). */
   readonly unlisted = input<boolean | null | undefined>(false);
+  /** The upstream of a remote that holds the version no longer offers it (R-REPO-079), nothing while it does. */
+  readonly upstreamGone = input<UpstreamGoneLike | null | undefined>(null);
 
   protected readonly deprecated = computed(() => !!this.deprecation());
   /** The message as the badge's title, plain text; none when the publisher gave none. */
@@ -69,4 +84,15 @@ export class DeprecationMark {
   });
   private readonly yankedTitle = $localize`:@@mark.yanked-title:Installed only when a project asks for exactly this version.`;
   protected readonly unlistedTitle = $localize`:@@mark.unlisted-title:Hidden from search; still downloaded when a project asks for exactly this version.`;
+  /** When Quader learned it, in the reader's form of a date (R-UI-250), and that the stored copy stays served (Q-REPO-494). */
+  protected readonly goneTitle = computed(() => {
+    const g = this.upstreamGone();
+    return g ? upstreamGoneTitle(g.at) : null;
+  });
+}
+
+/** The sentence of a version its upstream no longer offers (R-REPO-079): when Quader learned it, and that the stored copy stays served. */
+export function upstreamGoneTitle(at: string): string {
+  const date = formatTime(at, { part: 'date' });
+  return $localize`:@@mark.upstream-gone-title:Quader noticed on ${date}:date: that the upstream no longer offers this version; it keeps serving its stored copy.`;
 }

@@ -555,6 +555,9 @@ flowchart LR
   longer lists (Q-REPO-494), less those the delivery rules or an endpoint's exposure refuse, the kind `maven.versionPolicy` does not take
   and those whose POM the caller may not read; the group's plugin prefixes whose artifact the caller may read. A snapshot version's level
   is served as the upstream wrote it (H-3455). A checksum file of a document is the digest of the bytes answered.
+- **The mark of a version the repository no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored artifact-level `maven-metadata.xml` names every version,
+  so a held version it leaves out is marked and one it names again loses the mark. A 404 marks nothing: a repository may publish no
+  metadata at all, and a file's absence is not its version's.
 - **A base-version name** reads the snapshot version's document and answers the build it names for the classifier and extension, fetched
   and kept as that build's file (Q-MVN-31).
 - **The rows of a remote's versions**: a fetched file gets its row in `maven_files` and its build's in `maven_builds`, joins its version,

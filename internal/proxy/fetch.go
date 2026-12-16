@@ -728,7 +728,24 @@ func (f *fetcher) notFound(ctx context.Context, resp *http.Response) flightResul
 			return flightResult{err: err}
 		}
 	}
+	if rq.Kind == Metadata {
+		e.versionsDeleted(ctx, rq)
+	}
 	return flightResult{negative: true, status: resp.StatusCode}
+}
+
+// versionsDeleted hands the upstream's 404 or 410 for a document to the adapter's [DeletionHook], which marks the versions the document
+// took with it as no longer offered (R-REPO-079). The mark is a fact for the screens: a failure to record it is logged and changes neither
+// the answer nor the negative entry.
+func (e *Engine) versionsDeleted(ctx context.Context, rq Request) {
+	h, ok := rq.Adapter.(DeletionHook)
+	if !ok || !h.DeletesVersions(rq.Path, rq.Variant) {
+		return
+	}
+	err := e.o.Runner.InTx(ctx, func(tx meta.Tx) error { return h.DocumentDeleted(ctx, tx, rq.Path, rq.Variant) })
+	if err != nil {
+		e.log.Warn("recording the versions a deleted document took with it failed", "repo", rq.Remote.Repo.Name, "path", rq.Path, "error", err)
+	}
 }
 
 // contentTypeBlocked applies R-REPO-042: a response whose media type is on the

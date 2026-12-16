@@ -594,6 +594,9 @@ sequenceDiagram
   R-PYPI-023), the file's properties and Requires-Python (`OnCommit` of the fill, not `OnFill`, which runs for the page). A file whose
   metadata the reader refuses is stored as it came, with the facts its file name tells. A file the remote holds that the upstream's page
   no longer lists stays on the remote's page (Q-REPO-494).
+- **The mark of a version the index no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored simple page names the versions of its files, so a held version
+  none of its files names is marked and one it names again loses the mark; the index's 404 or 410 for the page marks every held version
+  of the project.
 - **Who reads what is stored** is Quader's alone: an upstream's account decides only what the remote may fetch; once stored, a file is read
   by whoever the remote's members, visibility and grants allow ([CLAUDE.md](../../../CLAUDE.md), "A remote's restrictions end where the
   data is stored").

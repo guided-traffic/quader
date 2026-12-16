@@ -251,6 +251,10 @@ func (q *Queries) InsertPackage(ctx context.Context, arg InsertPackageParams) (i
 }
 
 const insertPackageVersion = `-- name: InsertPackageVersion :many
+WITH cleared AS (
+    DELETE FROM version_upstream_gone g
+     WHERE g.package_id = $1::bigint AND g.version = $2::text
+)
 INSERT INTO package_versions (package_id, version, display_version, lead_item_id, attributes, created_by, sort_key, prerelease, document_sha256,
                               arrived_by)
 VALUES ($1::bigint, $2::text, $3::text,
@@ -281,7 +285,8 @@ type InsertPackageVersionParams struct {
 // A live version of the same name is left as it is and nothing comes back. sort_key and prerelease are the format's (R-API-029,
 // Q-API-429); with document the version names its lead item's content, whose digest it stores (Q-API-432, ADR-280). arrived_by is how
 // the version came to its repository (storage.md Q-STOR-810): copy for a copy's writer, else fetch in a remote and upload in a local
-// repository, the only writes a remote and a local repository take besides a copy.
+// repository, the only writes a remote and a local repository take besides a copy. A remote's row written anew clears the mark that
+// its upstream no longer offered the version (R-REPO-079): the remote fetched it from an upstream that had it.
 func (q *Queries) InsertPackageVersion(ctx context.Context, arg InsertPackageVersionParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, insertPackageVersion,
 		arg.PackageID,

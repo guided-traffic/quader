@@ -55,7 +55,7 @@ import { versionCommands, versionsCommands } from '../../features/packages/packa
               <span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>
             }
             <!-- A deprecated, yanked or unlisted version says so here as in every list (R-API-085, Q-UI-1300, Q-UI-2016). -->
-            <quader-deprecation-mark [deprecation]="v.deprecation" [yanked]="v.yanked" [unlisted]="v.unlisted" />
+            <quader-deprecation-mark [deprecation]="v.deprecation" [yanked]="v.yanked" [unlisted]="v.unlisted" [upstreamGone]="v.upstreamGone" />
           </a>
         }
         <div class="menu-divider" role="separator"></div>
