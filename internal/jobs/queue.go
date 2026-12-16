@@ -76,6 +76,11 @@ type EnqueueSpec struct {
 	// full rebuild where an incremental one waits) upgrades the waiting job instead of queuing a second (Q-ARCH-384). It is not
 	// called for a job that is running, and not for a waiting job of another kind. A kind in another mode refuses it.
 	MergeArgs func(waiting json.RawMessage) (merged json.RawMessage, changed bool)
+	// KeepRetry, for a kind in the Coalesce mode only, leaves the run time of a waiting job that failed and waits for its retry as it
+	// is: the enqueue asks for the work, not for an earlier attempt against what failed. The decision is the statement's, under the
+	// waiting job's row lock, so a job that fails between a caller's read and this enqueue keeps its backoff too. The parse a Debian
+	// remote's gate queues per package request sets it (formats/debian.md Q-DEB-163). A kind in another mode refuses it.
+	KeepRetry bool
 }
 
 // Result is the outcome of an enqueue.
@@ -120,6 +125,9 @@ func paramsFor(spec KindSpec, e EnqueueSpec) (q.InsertJobParams, error) {
 	}
 	if e.MergeArgs != nil && spec.DedupMode != Coalesce {
 		return q.InsertJobParams{}, kindError(e.Kind, "is not a coalesce kind, so an enqueue cannot merge into a waiting job")
+	}
+	if e.KeepRetry && spec.DedupMode != Coalesce {
+		return q.InsertJobParams{}, kindError(e.Kind, "is not a coalesce kind, so an enqueue cannot keep a waiting job's retry")
 	}
 	prio := spec.Priority
 	if e.Priority != 0 {
@@ -265,15 +273,17 @@ func insertJob(ctx context.Context, qs *q.Queries, p q.InsertJobParams, e Enqueu
 	return Result{}, errors.New("jobs: the dedup key kept conflicting with a job that kept ending")
 }
 
-// adjustWaiting moves the waiting job of a coalesce key to the run time of the enqueue when that is earlier, and merges the
-// enqueue's arguments into it.
+// adjustWaiting moves the waiting job of a coalesce key to the run time of the enqueue when that is earlier, unless KeepRetry asks to
+// leave a job that waits for its retry, and merges the enqueue's arguments into it.
 func adjustWaiting(ctx context.Context, qs *q.Queries, waiting q.Job, p q.InsertJobParams, e EnqueueSpec) (Result, error) {
 	old := fromRow(waiting)
 	args, merged := json.RawMessage(nil), false
 	if e.MergeArgs != nil && old.Kind == p.Kind {
 		args, merged = e.MergeArgs(old.Args)
 	}
-	rows, err := qs.AdjustWaitingJob(ctx, q.AdjustWaitingJobParams{ID: old.ID, DelaySecs: p.DelaySecs, SetArgs: merged, Args: string(args)})
+	rows, err := qs.AdjustWaitingJob(ctx, q.AdjustWaitingJobParams{
+		ID: old.ID, DelaySecs: p.DelaySecs, KeepRetry: e.KeepRetry, SetArgs: merged, Args: string(args),
+	})
 	if err != nil {
 		return Result{}, err
 	}

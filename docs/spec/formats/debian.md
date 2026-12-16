@@ -4789,8 +4789,8 @@ statements on the flat root's copies).
 ### Q-DEB-163 · The gate parses a scope again only after the not-found period
 
 Status: **Decided by the development agent on 2026-12-14** (package FC-49), revised the same day (package FC-53: a parse that waits for
-its retry had been remembered as ended) and on 2026-12-16 (package LO-52: a fill moved a waiting retry to now) — selected from the
-options below; it stands until the owner objects. **Built.** R-DEB-022, Q-DEB-160.
+its retry had been remembered as ended) and on 2026-12-16 (package LO-52: a fill moved a waiting retry to now; the same day its
+enqueue also keeps a retry, closing the window between the read and the enqueue) — selected from the options below; it stands until the owner objects. **Built.** R-DEB-022, Q-DEB-160.
 
 Context: an index that never gets rows (no key verifies its release, the upstream lacks it) left the gate of Q-DEB-160 enqueueing one
 `deb-remote-parse` per request of a package file of its component and architecture, each reading the release from the upstream again.
@@ -4807,7 +4807,7 @@ queues only an index that has none queued or running, and waits while one runs:
 | The job of an index | The gate queues it | The scope's jobs together: the gate | Remembered |
 |---|---|---|---|
 | Runs, waits for its first attempt, or is due for a retry | no | waits, up to the bound | when they end within the bound |
-| Failed and waits for its retry's later run time | no: the enqueue would move the retry to now (Q-ARCH-384) | none runs: answers at once (Q-DEB-160) | no |
+| Failed and waits for its retry's later run time | no: the enqueue would move the retry to now (Q-ARCH-384); one that fails after the read keeps its run time all the same (`KeepRetry`) | none runs: answers at once (Q-DEB-160) | no |
 | None queued or running: none yet, or it ended with rows, without (no key verifies the release), or failed with no attempt left | yes | waits for it | when it ends within the bound |
 
 ```mermaid
@@ -4820,18 +4820,23 @@ stateDiagram-v2
     Ended --> [*]: remembered for the not-found period
 ```
 
-A transient upstream failure costs the one fill that met it, not the whole period. An upstream that keeps failing costs the job's five
-attempts on their backoff, whatever the number of fills, then one job per period. A scope is remembered only after an index of it was
+The read and the enqueue are two steps: a parse that another replica queues and that fails between them would have its retry moved
+once. The gate's enqueue therefore sets `EnqueueSpec.KeepRetry`, and `AdjustWaitingJob` keeps the run time of a waiting job with an
+attempt behind it under the job's row lock (Q-ARCH-384); no other caller sets it. A transient upstream failure costs the one fill that
+met it, not the whole period. An upstream that keeps failing costs the job's five attempts on their backoff, whatever the number of
+fills, then one job per period. A scope is remembered only after an index of it was
 listed, which needs a component and an architecture a stored release lists, so the memory grows with the releases' scopes, not with the
 paths clients send; an entry past its period is deleted when read. The memory and the shared waits belong to the replica the request's Host was bound
 for: a process that builds several installations, as the integration tests do, would otherwise skip a parse for a repository of another
 database with the same id. **Applied:** `parseIndexesOf`, `awaitParse`, `parsedScopes` and `notFoundPeriod` of
 [remote_reparse.go](../../../internal/formats/deb/remote_reparse.go), the `replica` of [bind.go](../../../internal/formats/deb/bind.go),
 `ScopeState` of [file_scope.go](../../../internal/formats/deb/rows/file_scope.go), `FileParses` and `QueueParses` of
-[remote_file_parse.go](../../../internal/formatdata/deb/remote_file_parse.go) and the statement `DebRemoteParseStates`. Tests: R-DEB-022's
+[remote_file_parse.go](../../../internal/formatdata/deb/remote_file_parse.go), the statements `DebRemoteParseStates` and
+`AdjustWaitingJob` with `KeepRetry` of [queue.go](../../../internal/jobs/queue.go). Tests: R-DEB-022's
 unit tests, its cases of two replicas with one repository id and of a parse that waits for its retry included, and
 `TestR_DEB_022_AFillLeavesAParseThatWaitsForItsRetryToItsBackoff` (five fills against a failing upstream queue the parse once and move
-its retry never); the statement in `TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified` (integration).
+its retry never); the statement in `TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified` and the `KeepRetry` case of
+`TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob` (integration, rolled back).
 
 **The cost of a replica each, measured on 2026-12-16.** One parse of Debian 12's `main/binary-amd64/Packages.xz` (63,440 packages,
 8.8 MB, 50 MB unpacked), on an Apple M1 Ultra with 20 cores at a load average of 13 to 22: the product's decompression and reading of

@@ -188,7 +188,8 @@ A coalesced job that would return to `queued` while another waits ends `cancelle
 An enqueue of a `coalesce` kind that meets the waiting job of its key **adjusts** it (`insertJob` / `adjustWaiting` in
 [queue.go](../../internal/jobs/queue.go), Q-ARCH-384): under `LockWaitingJobByKey` it runs `AdjustWaitingJob` (`run_at = LEAST(run_at,
 now() + delay)`, the arguments replaced when `EnqueueSpec.MergeArgs` returned a change), reports `Result.Moved` / `Result.Merged` and, for a
-move, wakes the workers. Nothing moves later; a running job is never touched (the enqueue waits as the one job behind it); `exclusive` returns
+move, wakes the workers; with `EnqueueSpec.KeepRetry` (the Debian gate's parse, Q-DEB-163) a job that waits for its retry (`attempt > 0`)
+keeps its run time. Nothing moves later; a running job is never touched (the enqueue waits as the one job behind it); `exclusive` returns
 the existing job as before; a kind that is not `coalesce` refuses `MergeArgs`. `Queue.Running(ctx, tx, key)` reads the running job of a key, for
 a caller that must tell it from the waiting one (the Debian reindex).
 

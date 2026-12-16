@@ -48,14 +48,18 @@ func (s remoteStore) FileParses(ctx context.Context, sc rows.FileScope) ([]rows.
 }
 
 // QueueParses enqueues deb-remote-parse for the indexes of the repository in one transaction. The run reads the release again when its
-// document is gone (usableRelease) and fetches the index through the background path, as for a client's fetch of the index.
+// document is gone (usableRelease) and fetches the index through the background path, as for a client's fetch of the index. The enqueue
+// keeps the run time of a parse that waits for its retry (EnqueueSpec.KeepRetry, Q-DEB-163): one that another replica queued and that
+// failed after FileParses read it keeps its backoff.
 func (s remoteStore) QueueParses(ctx context.Context, repoID int64, list []rows.IndexParse) error {
 	if s.o.Jobs == nil || len(list) == 0 {
 		return nil
 	}
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		for _, p := range list {
-			if _, err := s.o.Jobs.Enqueue(ctx, tx, parseSpec(ParseArgs{RepoID: repoID, Dir: p.Dir, Path: p.Path})); err != nil {
+			spec := parseSpec(ParseArgs{RepoID: repoID, Dir: p.Dir, Path: p.Path})
+			spec.KeepRetry = true
+			if _, err := s.o.Jobs.Enqueue(ctx, tx, spec); err != nil {
 				return err
 			}
 		}

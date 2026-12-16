@@ -12393,7 +12393,11 @@ enqueue do to the job that waits?
 | (d) The manual reindex as an `exclusive` job, as R-REPO-016 first said | A second kind of mode on one key | Existing modes | The exclusive index forbids a waiting automatic job while the reindex waits and says nothing about upgrading it |
 
 **Choice:** (a). A kind that is not `coalesce` refuses `MergeArgs`. The Debian reindex marks its arguments `reindex` and `full`
-(formatdata/deb/enqueue.go); the index builder reads them.
+(formatdata/deb/enqueue.go); the index builder reads them. `EnqueueSpec.KeepRetry` (coalesce only) leaves a waiting job that failed
+and waits for its retry at its run time, decided in `AdjustWaitingJob` under the row lock: the parse a Debian remote's gate queues per
+package request sets it, so an upstream that keeps failing is asked on the job's backoff, not per request
+([Q-DEB-163](formats/debian.md#q-deb-163--the-gate-parses-a-scope-again-only-after-the-not-found-period)). Every other caller moves a
+retry as before.
 
 **Rationale:** the unique index `job_one_waiting` already makes the waiting job the one place two enqueues meet, and the row lock
 serialises them there. The development agent would revisit (d) if a kind needed a reindex that never merges with automatic work.

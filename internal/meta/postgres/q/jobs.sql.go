@@ -13,13 +13,15 @@ import (
 
 const adjustWaitingJob = `-- name: AdjustWaitingJob :many
 UPDATE job
-   SET run_at = LEAST(run_at, now() + make_interval(secs => $1::float8)),
-       args = CASE WHEN $2::bool THEN $3::text::jsonb ELSE args END
- WHERE id = $4::text::uuid AND state = 'queued'
+   SET run_at = CASE WHEN $1::bool AND attempt > 0 THEN run_at
+                     ELSE LEAST(run_at, now() + make_interval(secs => $2::float8)) END,
+       args = CASE WHEN $3::bool THEN $4::text::jsonb ELSE args END
+ WHERE id = $5::text::uuid AND state = 'queued'
 RETURNING id, kind, queue, args, state, priority, run_at, attempt, max_attempts, dedup_key, dedup_mode, task, scheduled_for, target_kind, target_key, locked_by, locked_until, progress_done, progress_total, progress_unit, checkpoint, result, error, created_by, traceparent, created_at, started_at, finished_at, ran_by
 `
 
 type AdjustWaitingJobParams struct {
+	KeepRetry bool
 	DelaySecs float64
 	SetArgs   bool
 	Args      string
@@ -27,9 +29,11 @@ type AdjustWaitingJobParams struct {
 }
 
 // Moves a waiting job to an earlier run time and replaces its arguments (Q-ARCH-384). LEAST keeps a run time that is earlier already;
-// the arguments change only when set_args says so. A job that was claimed meanwhile is left alone and no row comes back.
+// with keep_retry a job that failed and waits for its retry keeps its run time, its backoff (formats/debian.md Q-DEB-163); the
+// arguments change only when set_args says so. A job that was claimed meanwhile is left alone and no row comes back.
 func (q *Queries) AdjustWaitingJob(ctx context.Context, arg AdjustWaitingJobParams) ([]Job, error) {
 	rows, err := q.db.Query(ctx, adjustWaitingJob,
+		arg.KeepRetry,
 		arg.DelaySecs,
 		arg.SetArgs,
 		arg.Args,

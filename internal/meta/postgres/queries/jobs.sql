@@ -52,9 +52,11 @@ SELECT * FROM job
 
 -- name: AdjustWaitingJob :many
 -- Moves a waiting job to an earlier run time and replaces its arguments (Q-ARCH-384). LEAST keeps a run time that is earlier already;
--- the arguments change only when set_args says so. A job that was claimed meanwhile is left alone and no row comes back.
+-- with keep_retry a job that failed and waits for its retry keeps its run time, its backoff (formats/debian.md Q-DEB-163); the
+-- arguments change only when set_args says so. A job that was claimed meanwhile is left alone and no row comes back.
 UPDATE job
-   SET run_at = LEAST(run_at, now() + make_interval(secs => sqlc.arg(delay_secs)::float8)),
+   SET run_at = CASE WHEN sqlc.arg(keep_retry)::bool AND attempt > 0 THEN run_at
+                     ELSE LEAST(run_at, now() + make_interval(secs => sqlc.arg(delay_secs)::float8)) END,
        args = CASE WHEN sqlc.arg(set_args)::bool THEN sqlc.arg(args)::text::jsonb ELSE args END
  WHERE id = sqlc.arg(id)::text::uuid AND state = 'queued'
 RETURNING *;

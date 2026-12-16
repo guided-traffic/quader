@@ -5,16 +5,20 @@ package coordination
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
 // TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob: the enqueue of a coalesce kind that finds a waiting job under its key moves it
 // to an earlier run time and merges its arguments into it (Q-ARCH-384), so "without delay" never waits behind a delayed job and a
-// request for a full rebuild upgrades the incremental one that waits. A running job is never touched; the other modes are unchanged.
+// request for a full rebuild upgrades the incremental one that waits; with KeepRetry a job that waits for its retry keeps its run time
+// (formats/debian.md Q-DEB-163). A running job is never touched; the other modes are unchanged.
 func TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob(t *testing.T) {
 	e := newEnv(t)
 	var ran atomic.Int64
@@ -150,6 +154,52 @@ func TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob(t *testing.T) {
 			t.Errorf("waiting args %s", got)
 		}
 		e.waitState(web, behind.Job.ID, jobs.StateSucceeded, 30*time.Second)
+	})
+
+	t.Run("KeepRetry leaves a job that waits for its retry where it is, and moves one that waits for its first attempt", func(t *testing.T) {
+		// In one transaction that is rolled back, so no worker sees the jobs; the statements alone, milliseconds.
+		spec := jobs.KindSpec{DedupMode: jobs.Coalesce}
+		errRollback := errors.New("rolled back")
+		err := web.db.InTx(ctx, func(tx meta.Tx) error {
+			ptx, _ := postgres.Unwrap(tx)
+			for _, j := range []struct {
+				key     string
+				attempt int
+			}{{"keep:retry", 1}, {"keep:first", 0}, {"keep:plain", 1}} {
+				if _, err := ptx.Exec(ctx, `INSERT INTO job (id, kind, state, attempt, run_at, dedup_key, dedup_mode)
+					VALUES (gen_random_uuid(), 'it.move', 'queued', $1, now() + interval '1 hour', $2, 'coalesce')`, j.attempt, j.key); err != nil {
+					return err
+				}
+			}
+			runAt := func(key string) time.Time {
+				var at time.Time
+				if err := ptx.QueryRow(ctx, `SELECT run_at FROM job WHERE dedup_key = $1 AND state = 'queued'`, key).Scan(&at); err != nil {
+					t.Fatal(err)
+				}
+				return at
+			}
+			before := runAt("keep:retry")
+			res, err := jobs.EnqueueTx(ctx, tx, spec, jobs.EnqueueSpec{Kind: "it.move", DedupKey: "keep:retry", KeepRetry: true})
+			if err != nil || res.Created || res.Moved || !runAt("keep:retry").Equal(before) {
+				t.Errorf("a retry under KeepRetry: %+v, %v, run time %v; want the job found and its run time %v", res, err, runAt("keep:retry"), before)
+			}
+			res, err = jobs.EnqueueTx(ctx, tx, spec, jobs.EnqueueSpec{Kind: "it.move", DedupKey: "keep:first", KeepRetry: true})
+			if err != nil || res.Created || !res.Moved {
+				t.Errorf("a first attempt under KeepRetry: %+v, %v; want it moved to now", res, err)
+			}
+			res, err = jobs.EnqueueTx(ctx, tx, spec, jobs.EnqueueSpec{Kind: "it.move", DedupKey: "keep:plain"})
+			if err != nil || res.Created || !res.Moved {
+				t.Errorf("a retry without KeepRetry: %+v, %v; want it moved to now", res, err)
+			}
+			return errRollback
+		})
+		if !errors.Is(err, errRollback) {
+			t.Fatal(err)
+		}
+		// A kind that is not coalesce refuses KeepRetry.
+		if _, err := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.excl", KeepRetry: true}); err == nil {
+			t.Error("an exclusive kind took KeepRetry")
+		}
 	})
 
 	t.Run("the exclusive mode is unchanged: an earlier request returns the existing job as it is", func(t *testing.T) {
