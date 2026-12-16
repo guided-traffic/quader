@@ -871,15 +871,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    on hugot's pure Go backend for the manual's search, Q-AGENT-14) and AG-2 (the spec [agent.md](../spec/agent.md) and the security
    page [agent.md](../security/agent.md)), and the render harness's wait for a fade a resize starts frames late (chain 52's red fixture
    job).
+   Chain 54: LO-15 (at 390 px no data table scrolls sideways, measured over 1,227 pairs; a detail card or a command panel keeps 16 px
+   from both edges of a phone's window, one correction of the CDK's private placement for all overlays, Q-UI-2192; a stacked list
+   without sort buttons shows no empty head row, Q-UI-2193), LO-18 (closed gaps lose their headings: 30 removed, H-10, H-1176 and
+   H-3067 narrowed to what remains; the Terraform page 1,500 → 1,361 words) and LO-146 (the virtual class's guide of APT, OCI and
+   Ollama says how the client's own defaults come through Quader, Q-UI-2199; Docker's `registry-mirrors` on a host bound to a virtual
+   repository and containerd's and Podman's path mirrors shown by their requests, the binaries not run: H-3923; the OCI guide's endpoint
+   section only with exposure rules).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
    beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next as
-   chain 54: LO-15 (no region of a phone's screen scrolls sideways but tab strips, documentation tables and code; a detail card keeps
-   its gutter, Q-UI-2191 to Q-UI-2193); at work: LO-145 (the nightly's red legs: the queue of first publishes on a repository's row),
-   GONE-1 (item 9), LO-146 (the virtual class's guide of APT, OCI and Ollama) and LO-18 (closed gaps lose their headings; the
-   Terraform page gets room). Next: LO-63 once GONE-1 has landed (both touch a remote's version screens), then the agent harness's
-   AG-3, AG-7 and AG-8; LO-103 on a quiet host; LO-105 last. Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   chain 55: GONE-1 (item 9); at work: LO-145 (the nightly's red legs: the queue of first publishes on a repository's row, gone in
+   every measured run; its third round takes the journal replay's claims, narrower advisory keys, the Debian suite rows and the
+   integration stack's pool), LO-63 (built on GONE-1) and the agent harness's AG-3 (the binary `docs-search` and the release's index)
+   and AG-7 (the agent's server half). Next: AG-8 once AG-7 has landed (both own `internal/agent/`); LO-103 on a quiet host; LO-105
+   last. Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -896,7 +903,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    version that a revalidated upstream document no longer names (Q-REPO-494). What does not exist: a fact per version that the
    upstream dropped it, and any mark of it in the API or the UI. To settle in the build: where the fact is kept per version (from a
    document's `GoneAt` and from a revalidated list that lacks a held version), that it clears when the upstream lists the version
-   again, and the pill's words. In work since 2026-12-16 (GONE-1).
+   again, and the pill's words. Built (GONE-1, R-REPO-079), landing as chain 55.
 
 ## 2 · Open work
 
@@ -1056,6 +1063,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Chain 53's run (49778556095, 2f8fd8c50, 2026-12-16):** every job passed; Semantic Release published v0.320.0.
 - **Chain 52's run (49768271967, da9dd4fa6, 2026-12-16):** Semantic Release published v0.319.0. `UI layout checks (fixtures and
   dialog states)` failed `requests.spec.ts:249` ("a resize waits for the fade it starts"): the render harness asked for running
   animations right after the window changed, before the resize's event started the fade, so on a loaded runner the still frames passed
