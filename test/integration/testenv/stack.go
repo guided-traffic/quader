@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -94,6 +95,9 @@ type stackState struct {
 	limiterFallback bool
 	// tls is StackOptions.TLS: the replicas serve https and the harness verifies against the stack's CA.
 	tls bool
+	// clientTLS is the configuration of the harness's requests on a stack with TLS, built once by NewStack: a request reports no
+	// failure of it, so every view's request reports against the view's own test only.
+	clientTLS *tls.Config
 	// signIn is StackOptions.SignIn.
 	signIn bool
 	// pairs are the files of the pair of each role on a stack with TLS (rolePairs): role -> cert and key file.
@@ -258,6 +262,7 @@ func NewStack(tb testing.TB, o StackOptions) *Stack {
 	// own Env names another (the malware scanner's clamav, the loader's trivy-db). Grype's own tests set grype themselves.
 	s.base = append(s.base, "QUADER_VULNERABILITIES_IMAGES_SCANNER_TOOL=trivy", "QUADER_PROCESS_SCANNER_KIND=trivy")
 	if o.TLS {
+		s.clientTLS = TLSConfig(tb)
 		// Every role gets a pair of its own, as every kind of pod does in the chart (R-HA-063, Q-ARCH-553); Start serves it, and
 		// each end of a link checks the other's name.
 		s.pairs = rolePairs(tb, dir)

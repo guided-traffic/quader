@@ -245,13 +245,14 @@ func (s *Stack) Origin(addr string) string {
 	return "http://" + addr
 }
 
-// client is the harness's client of the stack: Client, or one that verifies against the stack's CA on a stack with TLS.
+// client is the harness's client of the stack: Client, or one that verifies against the stack's CA on a stack with TLS. It reads
+// no test: its TLS configuration was built when the stack was made.
 func (s *Stack) client() *http.Client {
 	if !s.tls {
 		return Client
 	}
 	return &http.Client{
-		Transport: &http.Transport{DisableKeepAlives: true, MaxIdleConnsPerHost: -1, TLSClientConfig: TLSConfig(s.tb)},
+		Transport: &http.Transport{DisableKeepAlives: true, MaxIdleConnsPerHost: -1, TLSClientConfig: s.clientTLS},
 		Timeout:   Client.Timeout,
 	}
 }
