@@ -188,18 +188,25 @@ current() {
 
 # renew <instance> takes the instance down and up again with the main checkout's down.sh and up.sh, while this script holds its
 # lock, so no run is inside it; their output goes to stderr. It records the definition itself, for an up.sh that predates the
-# record. The containers' data is the tests' own (a tmpfs, throwaway volumes); the certificates are kept.
+# record. The containers' data is the tests' own (a tmpfs, throwaway volumes); the certificates are kept. The seconds it took
+# go to renewing, which the line of the instance taken does not count as waiting, and to recreated when it succeeded.
 renew() {
-  local began
+  local began ok=0
   began="$(date +%s)"
   say "instance $1 ($IT_PROJECT) $WHY: taking it down and up again under its lock"
-  if ! { "$main/test/integration/down.sh" "$1" && "$main/test/integration/up.sh" "$1"; } >&2; then
+  if { "$main/test/integration/down.sh" "$1" && "$main/test/integration/up.sh" "$1"; } >&2; then
+    it_instance "$1" "$main"
+    it_definition "$main" "$(it_config "$main")" >"$IT_STATE/definition"
+    ok=1
+  fi
+  recreated=$(($(date +%s) - began))
+  renewing=$((renewing + recreated))
+  if [ "$ok" = 0 ]; then
     WHY="its down.sh or up.sh failed (above)"
+    recreated=""
     return 1
   fi
-  it_instance "$1" "$main"
-  it_definition "$main" "$(it_config "$main")" >"$IT_STATE/definition"
-  say "instance $1 ($IT_PROJECT) recreated in $(($(date +%s) - began)) s"
+  say "instance $1 ($IT_PROJECT) recreated in $recreated s"
 }
 
 # skip_line <instance>: what is said of an instance that does not serve, with what brings it back.
@@ -211,6 +218,8 @@ skip_line() {
 start="$(date +%s)"
 chosen=""
 took="took"
+renewing=0   # seconds spent recreating instances, not waiting for one
+recreated="" # seconds the instance taken took to recreate, when it was
 # A command run through this script that runs it again already holds the lock (QUADER_TEST_INSTANCE is then the instance it
 # took); a second lock would wait on itself.
 if [ "$candidates" = "${QUADER_TEST_INSTANCE:-}" ] && it_instance "$candidates" "$main" && [ "${QUADER_TEST_LOCK_HELD:-}" = "$IT_LOCK" ]; then
@@ -269,7 +278,7 @@ fi
 
 it_instance "$chosen" "$main"
 export QUADER_TEST_INSTANCE="$chosen" QUADER_TEST_LOCK_HELD="$IT_LOCK"
-say "$took instance $chosen ($IT_PROJECT) after waiting $(($(date +%s) - start)) s (pid $$): $*"
+say "$took instance $chosen ($IT_PROJECT) after waiting $(($(date +%s) - start - renewing)) s${recreated:+ and recreating it in $recreated s} (pid $$): $*"
 
 set -a
 # shellcheck disable=SC1091

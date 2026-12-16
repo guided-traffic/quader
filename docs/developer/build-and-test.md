@@ -1424,11 +1424,17 @@ fails ends the script with exit 1 for a pinned or only instance and skips the in
 ```text
 locked.sh: 2026-12-16 09:44:39 instance 1 (quader-it) runs postgres:18.6, valkey/valkey:9.1.3-alpine3.24, which the pins of /Users/hfi/repos/quader/tools/versions.env no longer name: taking it down and up again under its lock
 locked.sh: 2026-12-16 09:45:09 instance 1 (quader-it) recreated in 30 s
-locked.sh: 2026-12-16 09:45:09 took instance 1 (quader-it) after waiting 120 s (pid 5488): true
+locked.sh: 2026-12-16 09:45:09 took instance 1 (quader-it) after waiting 90 s and recreating it in 30 s (pid 5488): true
 locked.sh: 2026-12-16 09:42:33 instance 2 (quader-it2) no definition is recorded (started by an up.sh that did not record one): taking it down and up again under its lock
 locked.sh: 2026-12-16 09:42:55 instance 2 (quader-it2) recreated in 22 s
-locked.sh: 2026-12-16 09:42:55 took instance 2 (quader-it2) after waiting 22 s (pid 4884): true
+locked.sh: 2026-12-16 09:42:55 took instance 2 (quader-it2) after waiting 0 s and recreating it in 22 s (pid 4884): true
 ```
+
+The line of the instance taken counts the recreation apart from the wait for a lock: the wait is the time to the lock minus every
+recreation the run did, its own and that of an instance it then skipped; the lines above are what the script says now. Checked
+with a stand-in instance whose `down.sh` and `up.sh` sleep 2 and 3 s (`QUADER_TEST_STACK_ROOT` on a scratch folder, a `docker`
+script that reports one healthy container): a run that waited for another run's recreation and command, then recreated the instance
+itself, said `after waiting 8 s and recreating it in 5 s`.
 
 The comparison costs about 0.5 s a run: `QUADER_TEST_INSTANCE=2 locked.sh true` took 0.69 to 0.76 s against 0.18 to 0.20 s without it
 (three runs each, host load 28, 2026-12-16). A change of `compose.yaml`, `conf/` or a pin therefore recreates every instance once, at
