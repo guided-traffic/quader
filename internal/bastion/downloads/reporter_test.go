@@ -136,8 +136,9 @@ func TestR_BAS_039_EventsAreSentOnlyWhileRecordDownloadsIsTrue(t *testing.T) {
 		t.Error("turning the recording off kept the buffer")
 	}
 	e.r.Add(ev(4))
-	e.run(t)
-	time.Sleep(100 * time.Millisecond)
+	// The loop sends only through a flush: one run here shows what any of its flushes would send. The flush may send the count of
+	// the downloads served from the cache, which is kept whatever recordDownloads says (R-BAS-140), but no event.
+	downloads.Flush(t.Context(), e.r)
 	if n := len(e.snd.events()); n != 0 {
 		t.Errorf("%d events sent with recordDownloads false", n)
 	}
@@ -159,23 +160,26 @@ func TestR_BAS_139_ADownloadThroughALinkIsSentWhileRecordDownloadsIsFalse(t *tes
 }
 
 // TestR_BAS_039_ABatchGoesAtBatchSizeAndAPartialOneAtTheFlushInterval: a partial batch waits for the interval; a full batch
-// does not; the events keep their time. The partial batch is held before any batch is full: a flush that a full batch starts
-// sends the whole buffer, so events added while it runs go with it, which is what R-BAS-039 says ("sent … at batch_size events")
-// and what a test that added them right after the full batch saw on a loaded runner (chain 33, 2026-12-15).
+// does not; the events keep their time. With an interval of an hour the loop flushes only when a full batch asks it to, so the
+// events are added before it runs and the request is read where Add leaves it: none after a partial batch, one after a full one,
+// which the loop then sends as one batch. A flush that a full batch starts sends the whole buffer, so events added while it runs
+// go with it, which is what R-BAS-039 says ("sent … at batch_size events").
 func TestR_BAS_039_ABatchGoesAtBatchSizeAndAPartialOneAtTheFlushInterval(t *testing.T) {
 	e := newEnv(t, func(c *config.BastionAudit, _ *downloads.ReporterOptions) { c.FlushInterval = time.Hour })
 	e.r.SetEnabled(true)
-	e.run(t)
 	for i := 0; i < 3; i++ {
 		e.r.Add(ev(i))
 	}
-	time.Sleep(100 * time.Millisecond)
-	if n := len(e.snd.events()); n != 0 {
-		t.Fatalf("a partial batch was sent before the flush interval: %d", n)
+	if downloads.KickPending(e.r) {
+		t.Fatal("a partial batch asked for a flush before the flush interval")
 	}
 	for i := 3; i < 10; i++ {
 		e.r.Add(ev(i))
 	}
+	if !downloads.KickPending(e.r) {
+		t.Fatal("a full batch did not ask for a flush")
+	}
+	e.run(t)
 	eventually(t, "the full batch", func() bool { return len(e.snd.events()) == 10 })
 	if b := e.snd.all(); len(b) != 1 || len(b[0].Events) != 10 || b[0].Dropped != 0 || b[0].DroppedSince != nil {
 		t.Errorf("batches: %+v", b)
@@ -210,9 +214,9 @@ func TestR_BAS_039_WhileUnreachableTheBufferGrowsToItsBoundAndTheExcessIsReporte
 	for i := 0; i < 150; i++ {
 		e.r.Add(ev(i))
 	}
-	time.Sleep(100 * time.Millisecond)
-	if n := len(e.snd.events()); n != 0 {
-		t.Fatalf("%d events sent while unreachable", n)
+	downloads.Flush(t.Context(), e.r) // a flush while unreachable, as the loop's are
+	if n := e.snd.tries(); n != 0 {
+		t.Fatalf("%d batches sent while unreachable", n)
 	}
 	if maintest.Value(e.m.AuditBuffer) != 100 || maintest.Value(e.m.AuditDropped) != 50 || maintest.Value(e.m.AuditEvents.WithLabelValues("dropped")) != 50 {
 		t.Fatalf("buffer %v dropped %v", maintest.Value(e.m.AuditBuffer), maintest.Value(e.m.AuditDropped))
@@ -554,7 +558,7 @@ func TestR_BAS_039_EventsArriveAtTheMainInstallationWithTheirOriginalTimeAfterAC
 	for i := 0; i < 120; i++ {
 		r.Add(ev(i))
 	}
-	time.Sleep(100 * time.Millisecond)
+	downloads.Flush(ctx, r) // a flush during the cut, as the loop's are
 	if n := len(main.DownloadEvents()); n != 0 {
 		t.Fatalf("%d events arrived during the cut", n)
 	}
