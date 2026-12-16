@@ -254,7 +254,7 @@ Classes: **C** closed · **B** build · **M** measure · **OD** owner decision �
 | 7 | 859 | H-3704: the registration and search send NuGet's deprecation notice as `licenseUrl` for a licence file outside its limits or not yet checked | B | `docs/spec/formats/nuget.md:6912-6918`; Q-NUGET-197 (`nuget.md:6836`) already made one server rule for the screens [V] | LO-43 |
 | 8 | 859 | H-3701: the asker's usage and a client's `malware_found` each tell one guess about its examination | OD | `docs/security/remote-curation.md:435-449` [V] | OD-1 |
 | 9 | 863 | H-3701's third row: the packages list sorted by grade sorts a package whose grade names a withheld version as ungraded | OD | `remote-curation.md:445`; Q-UI-373 (`api-and-ui.md:1795`) [V] | OD-1 |
-| 10 | 863 | A pattern grant's reader of a remote pays one more transaction a page (228 ms median, no baseline) | M | `test/integration/vulnapi/scale_test.go:61`, SW-41 `f256ca921` [V] | LO-60 |
+| 10 | 863 | A pattern grant's reader of a remote pays one more transaction a page (228 ms median, no baseline) | M | `test/integration/vulnapi/scale_test.go:61`, SW-41 `f256ca921` [V] | LO-60: measured 2026-12-16, 73 → 78 ms median (+5 ms < 10 ms), the line goes; numbers in Q-VULN-374 |
 | 11 | 867 | A render pass's sheet counts earlier passes' failures | C | SW-43 `7e263b249` [V] | delete |
 | 12 | 867 | The Bastion handover's docs shot failed once in a full English pass | M | one red, no cause; open.md §3 lists two more single reds of SW-40's pass [R] | LO-57 |
 | 13 | 869 | The tab Upstream links NuGet's notice; a README tab for a package without one | C | SW-42 `b952dc751`, `849864e5c` [V] | delete |

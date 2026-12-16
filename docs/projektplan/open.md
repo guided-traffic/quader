@@ -952,8 +952,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     usage and a client's `malware_found` still answer one guess per request about its examination (recorded, accepted).
   - H-3701 gained a row SW-41 read in the code and did not test: the packages list sorted by grade uses a grade stored for the
     newest version, an examined one included, so a package whose stored grade names a withheld version sorts as ungraded; closing
-    it would grade per caller at every read, so it stays recorded. A pattern grant's reader of a remote pays one more transaction a
-    page (`TestR_VULN_028`, 228 ms median, not measured before).
+    it would grade per caller at every read, so it stays recorded.
   - The Bastion handover's docs shot failed once in a full English pass (SW-43).
   - Upstream releases wait for their Renovate groups (the secret generator 1.6.21, HAProxy Ingress 0.16.4, Envoy Gateway v1.10.1);
     their chart's SHA-256 pin needs a hand edit in those pull requests. An OCI item with a version id shows its version's mark,
