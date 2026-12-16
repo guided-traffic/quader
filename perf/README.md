@@ -109,7 +109,10 @@ imported five dumps of npm's size (the nightlies of 2026-12-15 and 2026-12-16: V
 V-4 publishes names the npm dump holds and has since its first run (2026-11-03): nine in ten are the first publish of a name, which
 records the dump's advisory of the name as a claimed-name match, one in ten the next version of a stored package. Until 2026-12-16 the
 code called those names "not in the dump"; the description changed, the measurement did not
-([Q-VULN-382](../docs/spec/vulnerability-scanning.md#q-vuln-382--v-4-measures-the-first-publish-of-a-name-the-npm-dump-holds-with-its-claimed-name-match)).
+([Q-VULN-382](../docs/spec/vulnerability-scanning.md#q-vuln-382--v-4-measures-the-first-publish-of-a-name-the-npm-dump-holds-with-its-claimed-name-match)). From
+2026-12-16 the claimed-name match is written in the round trip of the reads, so V-4 measures one round trip where it measured two;
+values before and after do not compare
+([Q-VULN-384](../docs/spec/vulnerability-scanning.md#q-vuln-384--the-commit-hook-writes-the-claimed-name-matches-with-its-reads-and-takes-them-back-where-the-claims-rule-decides-otherwise)).
 
 ## The npm load scripts
 

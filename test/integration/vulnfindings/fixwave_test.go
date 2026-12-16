@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -485,43 +486,114 @@ func TestR_VULN_012_TheHistoryDoesNotGrowByModificationsOrByAFlappingCache(t *te
 	}
 }
 
-// R-VULN-011, Q-VULN-66 (A4): the statements of the commit hook's evaluation of one version. A version of a name that is no
-// internal name costs six: the repository row, the version of the item, the findings of the name in the repository, the data state,
-// the affected entries and the claims that can cover the name (the repository row and the claims are read in the transaction, so
-// that the commit takes no second pool connection); a claimed name adds the prune of its matches. The six are read in one round
-// trip (Q-VULN-82), the package named by the item inside the statements that need the name; the prune (and the insert of each
-// claimed-name match) is a second. The claim of npm-local is the auto claim of the first publish.
+// R-VULN-011, Q-VULN-66 (A4), Q-VULN-384: the statements of the commit hook's evaluation of one version, all in one round trip:
+// the repository row, the version of the item, the findings of the name in the repository, the data state, the affected entries,
+// the claims that can cover the name (the repository row and the claims are read in the transaction, so that the commit takes no
+// second pool connection) and the insert of the claimed-name matches a claim may give the name, the package named by the item
+// inside each statement (Q-VULN-82). A public name and a claimed name cost the same seven. The claim of npm-local is the auto claim
+// of the first publish. Data: two versions, one advisory row; about 2 s.
 func TestR_VULN_011_TheCommitEvaluationCostsAFixedNumberOfStatements(t *testing.T) {
 	e := newEnv(t)
 	e.setComplete("npm", true)
 	tr := &stmtCounter{}
 	svc, db := e.serviceDB(evaluate.Options{}, tr)
-	ctx := context.Background()
-	count := func(repo, name string) []string {
-		t.Helper()
-		e.publish(repo, name, "1.0.0")
-		item := e.st.Number(`SELECT pv.lead_item_id FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
-			WHERE r.key = $1 AND p.name = $2`, repo, name)
-		repoID := e.st.Number(`SELECT id FROM repositories WHERE key = $1`, repo)
+	e.addAdvisory("npm", "GHSA-count-b", "", "vulnerability", "high")
+	e.addAffected("npm", "GHSA-count-b", 0, "quader-test-count-b", everyVersionRange, nil, true, nil)
+	for _, tc := range []struct{ why, repo, name string }{
+		{"a public name", "npm-vendor", "quader-test-count-a"},
+		{"a claimed name with an advisory", "npm-local", "quader-test-count-b"},
+	} {
+		e.publish(tc.repo, tc.name, "1.0.0")
 		tr.reset()
-		if err := db.InTx(ctx, func(tx meta.Tx) error {
-			return svc.OnVersionCommitted(ctx, tx, vuln.CommittedVersion{RepoID: repoID, Repo: qr(repo), Format: "npm", ItemID: item})
-		}); err != nil {
-			t.Fatal(err)
+		e.commit(svc, db, tc.repo, tc.name, "1.0.0")
+		if got := tr.statements(); len(got) != 7 {
+			t.Errorf("%s: %d statements, want 7:\n%s", tc.why, len(got), strings.Join(got, "\n---\n"))
 		}
-		return tr.statements()
+		if n := tr.roundTrips(); n != 1 {
+			t.Errorf("%s: %d round trips, want 1", tc.why, n)
+		}
 	}
-	if got := count("npm-vendor", "quader-test-count-a"); len(got) != 6 {
-		t.Errorf("%d statements for a public name, want 6:\n%s", len(got), strings.Join(got, "\n---\n"))
+}
+
+// commit runs the commit hook's evaluation of the version's lead item in a transaction of its own, as the commit of the version
+// does.
+func (e *env) commit(svc *evaluate.Service, db *postgres.DB, repo, name, version string) {
+	e.t.Helper()
+	item := e.st.Number(`SELECT pv.lead_item_id FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
+		WHERE r.key = $1 AND p.name = $2 AND pv.version = $3`, repo, name, version)
+	repoID := e.st.Number(`SELECT id FROM repositories WHERE key = $1`, repo)
+	ctx := context.Background()
+	if err := db.InTx(ctx, func(tx meta.Tx) error {
+		return svc.OnVersionCommitted(ctx, tx, vuln.CommittedVersion{RepoID: repoID, Repo: qr(repo), Format: "npm", ItemID: item})
+	}); err != nil {
+		e.t.Fatal(err)
 	}
-	if n := tr.roundTrips(); n != 1 {
-		t.Errorf("%d round trips for a public name, want 1", n)
+}
+
+// R-VULN-010, Q-VULN-384: the claimed-name matches the commit hook inserts with its reads are what the claims rule decides. The first
+// publish of a name, whose auto claim the transaction holds, records one match per live advisory of the name, with its kind, and its
+// security event once; the next version finds it there and writes no second event. A match the advisories no longer hold is pruned
+// in a second round trip. A name a claim's prefilter passes and the rule does not cover (`*` stops at `/`) is public: the rows the
+// insert wrote are removed in a second round trip, it gets its finding and no event. Data: four advisory rows, four versions; about
+// 3 s.
+func TestR_VULN_010_TheClaimedNameMatchesWrittenWithTheReadsAreTheRulesDecision(t *testing.T) {
+	e := newEnv(t)
+	e.setComplete("npm", true)
+	tr := &stmtCounter{}
+	svc, db := e.serviceDB(evaluate.Options{}, tr)
+	const name = "quader-test-claimed"
+	e.addAdvisory("npm", "MAL-2026-9201", "", "malicious", "critical")
+	e.addAffected("npm", "MAL-2026-9201", 0, name, everyVersionRange, nil, true, nil)
+	e.addAdvisory("npm", "GHSA-9201-gone", "", "vulnerability", "high")
+	e.st.Exec(`UPDATE vuln_advisory SET withdrawn = now() WHERE id = 'GHSA-9201-gone'`)
+	e.addAffected("npm", "GHSA-9201-gone", 0, name, everyVersionRange, nil, true, nil)
+	matches := func() string {
+		return e.st.Text(`SELECT COALESCE(string_agg(advisory_id || ':' || kind, ',' ORDER BY advisory_id), '') FROM vuln_claimed_match WHERE name = $1`, name)
 	}
-	if got := count("npm-local", "quader-test-count-b"); len(got) != 7 {
-		t.Errorf("%d statements for a claimed name, want 7:\n%s", len(got), strings.Join(got, "\n---\n"))
+
+	e.publish("npm-local", name, "1.0.0")
+	if got := matches(); got != "MAL-2026-9201:malicious" {
+		t.Errorf("after the first publish the matches are %q, want MAL-2026-9201:malicious", got)
+	}
+	testenv.WaitFor(t, "the security event", 10*time.Second, func() bool { return e.events("vulnerability.claimed_name_match") == 1 })
+	e.publish("npm-local", name, "1.1.0")
+	time.Sleep(500 * time.Millisecond) // the event is written after the commit, asynchronously
+	if got := e.events("vulnerability.claimed_name_match"); got != 1 {
+		t.Errorf("the event was written %d times after the next version, want once per advisory and name", got)
+	}
+	if got := e.findings("npm-local", name, "", ""); got != 0 {
+		t.Errorf("the claimed name has %d findings", got)
+	}
+
+	e.st.Exec(`INSERT INTO vuln_claimed_match (ecosystem, advisory_id, name, kind) VALUES ('npm', 'GHSA-9201-old', $1, 'vulnerability')`, name)
+	tr.reset()
+	e.commit(svc, db, "npm-local", name, "1.1.0")
+	if got := matches(); got != "MAL-2026-9201:malicious" {
+		t.Errorf("after a commit with a stale match the matches are %q, want MAL-2026-9201:malicious", got)
 	}
 	if n := tr.roundTrips(); n != 2 {
-		t.Errorf("%d round trips for a claimed name, want 2", n)
+		t.Errorf("%d round trips with a match to prune, want 2", n)
+	}
+
+	const scoped = "@quader-guess/pkg"
+	e.addAdvisory("npm", "GHSA-9202", "", "vulnerability", "high")
+	e.addAffected("npm", "GHSA-9202", 0, scoped, everyVersionRange, nil, true, nil)
+	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, '@quader-guess*', 'manual', 'members' FROM repositories WHERE key = 'npm-local'`)
+	e.publish("npm-noclaim", scoped, "1.0.0")
+	tr.reset()
+	e.commit(svc, db, "npm-noclaim", scoped, "1.0.0")
+	if n := tr.roundTrips(); n != 2 {
+		t.Errorf("%d round trips for a name the insert took for claimed, want 2", n)
+	}
+	if got := e.st.Number(`SELECT count(*) FROM vuln_claimed_match WHERE name = $1`, scoped); got != 0 {
+		t.Errorf("%d claimed-name matches of a name no claim covers", got)
+	}
+	if got := e.findings("npm-noclaim", scoped, "1.0.0", "GHSA-9202"); got != 1 {
+		t.Errorf("%d findings of a name no claim covers, want 1", got)
+	}
+	time.Sleep(500 * time.Millisecond)
+	if got := e.events("vulnerability.claimed_name_match"); got != 1 {
+		t.Errorf("%d security events, want only the first publish's", got)
 	}
 }
 

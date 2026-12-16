@@ -56,11 +56,13 @@ func (s *Service) viewOfInputs(row store.RepoInputs, found bool) (repoView, Ecos
 }
 
 // OnVersionCommitted implements [vuln.Evaluator]: it evaluates the version of the item a commit wrote, in the commit's
-// transaction, after the format's OnCommit linked the item to its version (R-VULN-011). It reads in one round trip and writes in
-// one (Q-VULN-82): the repository row, the item's version, the findings of its package in the repository, the ecosystem's state
-// row, the affected entries of the package and the namespace claims that can cover it are sent as one batch, the package named
-// by the item inside each statement; the claimed-name matches an internal name gets are written in a second. Findings are
-// written in the same transaction. A version that is committed again (a re-fill) changes nothing the second time.
+// transaction, after the format's OnCommit linked the item to its version (R-VULN-011). It costs one round trip (Q-VULN-82,
+// Q-VULN-384): the repository row, the item's version, the findings of its package in the repository, the ecosystem's state row,
+// the affected entries of the package, the namespace claims that can cover it and the insert of the claimed-name matches a claim
+// may give it are sent as one batch, the package named by the item inside each statement. The claims rule then decides whether the
+// name is internal; when it decides other than the insert assumed, or the name has matches to prune, a second round trip corrects
+// the matches. Findings are written in the same transaction. A version that is committed again (a re-fill) changes nothing the
+// second time.
 func (s *Service) OnVersionCommitted(ctx context.Context, tx meta.Tx, c vuln.CommittedVersion) error {
 	if !s.o.Enabled {
 		return nil
@@ -77,40 +79,75 @@ func (s *Service) OnVersionCommitted(ctx context.Context, tx meta.Tx, c vuln.Com
 	// connections a cache load would need. The repository row, the claims and the data state are read in the transaction; the
 	// replica's snapshot, claim index and state cache load through the pool on a miss, so they are not read.
 	started := time.Now()
-	var (
-		row      store.RepoInputs
-		rowOK    bool
-		ver      store.StoredVersion
-		verOK    bool
-		existing []store.Finding
-		gate     store.DataGate
-		affected []store.AffectedRow
-		holders  = make([][]store.ClaimHolder, len(eco.Formats))
-	)
+	var rd commitReads
+	if err := ev.Pipeline(ctx, rd.steps(ctx, tx, eco, c)...); err != nil {
+		return err
+	}
+	err = s.evaluateCommit(ctx, tx, ev, eco, c, &rd, started)
+	if w := rd.claimed; err == nil && w != nil && !w.settled {
+		// The evaluation ended before the claims rule (the scanning is off in the repository, a companion file): the inserted rows go.
+		if undo := w.undo(ctx, eco.Name); undo != nil {
+			err = ev.Pipeline(ctx, undo)
+		}
+	}
+	return err
+}
+
+// commitReads are the answers of the commit hook's one round trip.
+type commitReads struct {
+	row      store.RepoInputs
+	rowOK    bool
+	ver      store.StoredVersion
+	verOK    bool
+	existing []store.Finding
+	gate     store.DataGate
+	affected []store.AffectedRow
+	holders  [][]store.ClaimHolder
+	// claimed is the insert of the claimed-name matches; nil for an ecosystem with keys, whose advisories name no stored name.
+	claimed *claimedWrite
+}
+
+// steps are the statements of the round trip, each keeping its answer in rd.
+func (rd *commitReads) steps(ctx context.Context, tx meta.Tx, eco Ecosystem, c vuln.CommittedVersion) []func(*store.Eval) error {
+	rd.holders = make([][]store.ClaimHolder, len(eco.Formats))
 	steps := []func(*store.Eval) error{
-		func(e *store.Eval) (err error) { row, rowOK, err = e.RepositoryInputs(ctx, c.RepoID); return err },
-		func(e *store.Eval) (err error) { ver, verOK, err = e.ItemVersion(ctx, c.ItemID); return err },
+		func(e *store.Eval) (err error) { rd.row, rd.rowOK, err = e.RepositoryInputs(ctx, c.RepoID); return err },
+		func(e *store.Eval) (err error) { rd.ver, rd.verOK, err = e.ItemVersion(ctx, c.ItemID); return err },
 		func(e *store.Eval) (err error) {
-			existing, err = e.FindingsOfRepoItem(ctx, c.RepoID, eco.Name, c.ItemID)
+			rd.existing, err = e.FindingsOfRepoItem(ctx, c.RepoID, eco.Name, c.ItemID)
 			return err
 		},
-		func(e *store.Eval) (err error) { gate, err = e.DataGate(ctx, eco.Name); return err },
+		func(e *store.Eval) (err error) { rd.gate, err = e.DataGate(ctx, eco.Name); return err },
 	}
 	if eco.Keys == nil {
 		// An ecosystem with keys reads the affected entries by the keys of the version, which the evaluation reads first.
 		steps = append(steps, func(e *store.Eval) (err error) {
-			affected, err = e.AffectedForItem(ctx, eco.Name, c.ItemID)
+			rd.affected, err = e.AffectedForItem(ctx, eco.Name, c.ItemID)
 			return err
 		})
 	}
 	for i, f := range eco.Formats {
-		steps = append(steps, func(e *store.Eval) (err error) { holders[i], err = e.ClaimHoldersForItem(ctx, f, c.ItemID); return err })
+		steps = append(steps, func(e *store.Eval) (err error) {
+			rd.holders[i], err = e.ClaimHoldersForItem(ctx, f, c.ItemID)
+			return err
+		})
 	}
-	if err := ev.Pipeline(ctx, steps...); err != nil {
-		return err
+	if eco.Keys == nil {
+		rd.claimed = &claimedWrite{}
+		pending := repository.PendingAutoClaims(tx, c.RepoID)
+		steps = append(steps, func(e *store.Eval) (err error) {
+			rd.claimed.got, err = e.ClaimedMatchesForItem(ctx, eco.Name, c.RepoID, c.ItemID, eco.Formats, pending)
+			return err
+		})
 	}
-	rv, rowEco, ok, err := s.viewOfInputs(row, rowOK)
-	if err != nil || !ok || !rv.Settings.Enabled || !verOK {
+	return steps
+}
+
+// evaluateCommit evaluates the committed version from the answers of the round trip.
+func (s *Service) evaluateCommit(ctx context.Context, tx meta.Tx, ev *store.Eval, eco Ecosystem, c vuln.CommittedVersion, rd *commitReads, started time.Time) error {
+	row, ver := rd.row, rd.ver
+	rv, rowEco, ok, err := s.viewOfInputs(row, rd.rowOK)
+	if err != nil || !ok || !rv.Settings.Enabled || !rd.verOK {
 		return err
 	}
 	if rowEco.Name != eco.Name {
@@ -121,7 +158,7 @@ func (s *Service) OnVersionCommitted(ctx context.Context, tx meta.Tx, c vuln.Com
 	}
 	ver.RepoID = rv.ID
 	var ofVersion []store.Finding
-	for _, f := range existing {
+	for _, f := range rd.existing {
 		if f.Version == ver.Version {
 			ofVersion = append(ofVersion, f)
 		}
@@ -132,20 +169,22 @@ func (s *Service) OnVersionCommitted(ctx context.Context, tx meta.Tx, c vuln.Com
 	}
 	claims := newTxClaims(ev)
 	for i, f := range eco.Formats {
+		holders := rd.holders[i]
 		if f == row.Format {
-			holders[i] = withPendingAutoClaims(tx, row, holders[i])
+			holders = withPendingAutoClaims(tx, row, holders)
 		}
-		if err := claims.prime(f, ver.Name, holders[i]); err != nil {
+		if err := claims.prime(f, ver.Name, holders); err != nil {
 			return err
 		}
 	}
 	r := &run{
-		s: s, tx: tx, ev: ev, eco: eco, trigger: trigger, canResolve: canResolveWith(gate), rule: ClaimRule{Claims: claims}, single: true,
-		holdBlocked: holdsEvictedBlocks(gate.Complete, gate.NotSyncedSinceRestore),
+		s: s, tx: tx, ev: ev, eco: eco, trigger: trigger, canResolve: canResolveWith(rd.gate), rule: ClaimRule{Claims: claims}, single: true,
+		holdBlocked: holdsEvictedBlocks(rd.gate.Complete, rd.gate.NotSyncedSinceRestore),
 		repos:       func(id int64) (repoView, bool) { return rv, id == rv.ID },
+		claimed:     rd.claimed,
 	}
 	if eco.Keys == nil {
-		r.affected = &affected
+		r.affected = &rd.affected
 	}
 	if err := r.evaluateNames(ctx, []string{ver.Name}, []store.StoredVersion{ver}, ofVersion); err != nil {
 		return err

@@ -321,6 +321,99 @@ func (q *Queries) VulnClaimHoldersForItem(ctx context.Context, arg VulnClaimHold
 	return items, nil
 }
 
+const vulnClaimedMatchesForItem = `-- name: VulnClaimedMatchesForItem :one
+WITH n AS (
+    SELECT p.name, r.config
+      FROM items i
+      JOIN package_versions pv ON pv.id = i.version_id
+      JOIN packages p ON p.id = pv.package_id
+      JOIN repositories r ON r.id = $2::bigint
+     WHERE i.id = $3::bigint
+       AND pv.trashed_at IS NULL
+       AND (pv.lead_item_id IS NULL OR pv.lead_item_id = i.id)
+       AND r.lifecycle = 'active' AND r.class <> 'virtual'
+       AND (r.config #> '{vulnerabilities,enabled}') IS DISTINCT FROM 'false'::jsonb
+), claimed AS (
+    SELECT n.name
+      FROM n
+     WHERE (EXISTS (SELECT 1 FROM unnest($4::text[]) AS pc(pattern)
+                     WHERE pc.pattern = n.name
+                        OR position(chr(92) IN pc.pattern) > 0
+                        OR (right(pc.pattern, 1) = '*' AND starts_with(n.name, rtrim(pc.pattern, '*'))))
+            AND (n.config #> '{vulnerabilities,matchPublicAdvisories}') IS DISTINCT FROM '"always"'::jsonb)
+        OR EXISTS (SELECT 1
+                     FROM namespace_claims c
+                     JOIN repositories h ON h.id = c.repo_id
+                    WHERE h.format = ANY($5::text[])
+                      AND h.class = 'local'
+                      AND (h.config #> '{vulnerabilities,matchPublicAdvisories}') IS DISTINCT FROM '"always"'::jsonb
+                      AND (c.pattern = n.name
+                           OR position(chr(92) IN c.pattern) > 0
+                           OR (right(c.pattern, 1) = '*' AND starts_with(n.name, rtrim(c.pattern, '*')))))
+), live AS (
+    SELECT a.name, v.canonical_id AS advisory_id,
+           CASE WHEN bool_or(v.kind = 'malicious') THEN 'malicious' ELSE min(v.kind) END AS kind
+      FROM claimed c
+      JOIN vuln_affected a ON a.ecosystem = $1::text AND a.name = c.name
+      JOIN vuln_advisory v ON v.ecosystem = a.ecosystem AND v.id = a.advisory_id
+     WHERE v.withdrawn IS NULL
+     GROUP BY a.name, v.canonical_id
+), ins AS (
+    INSERT INTO vuln_claimed_match (ecosystem, advisory_id, name, kind)
+    SELECT $1::text, l.advisory_id, l.name, l.kind FROM live l
+    ON CONFLICT (ecosystem, advisory_id, name) DO NOTHING
+    RETURNING advisory_id
+)
+SELECT COALESCE((SELECT c.name FROM claimed c), '')::text AS name,
+       COALESCE((SELECT array_agg(l.advisory_id) FROM live l), '{}')::text[] AS advisory_ids,
+       COALESCE((SELECT array_agg(l.kind) FROM live l), '{}')::text[] AS kinds,
+       COALESCE((SELECT array_agg(i.advisory_id) FROM ins i), '{}')::text[] AS inserted,
+       EXISTS (SELECT 1 FROM vuln_claimed_match m JOIN claimed c ON m.name = c.name
+                WHERE m.ecosystem = $1::text
+                  AND NOT EXISTS (SELECT 1 FROM live l WHERE l.advisory_id = m.advisory_id))::boolean AS stale
+`
+
+type VulnClaimedMatchesForItemParams struct {
+	Ecosystem string
+	RepoID    int64
+	ItemID    int64
+	Pending   []string
+	Formats   []string
+}
+
+type VulnClaimedMatchesForItemRow struct {
+	Name        string
+	AdvisoryIds []string
+	Kinds       []string
+	Inserted    []string
+	Stale       bool
+}
+
+// The claimed-name matches of the commit hook, written with its reads (Q-VULN-384): when a claim may make the item's name internal,
+// one row per canonical advisory that has a non-withdrawn entry for the name, with the kind malicious when such a record is. "May"
+// is wider than the claims rule of R-VULN-010, never narrower: the repository is active, not virtual and does not turn the scanning
+// off, the item leads its version, and a pending auto claim of the transaction (pending) or a claim of a local repository of the
+// ecosystem's formats that does not set matchPublicAdvisories always passes the prefilter of VulnClaimHolders. The caller decides
+// with the rule and compares: inserted is what it undoes when the rule says otherwise, stale whether the prune has rows to remove.
+func (q *Queries) VulnClaimedMatchesForItem(ctx context.Context, arg VulnClaimedMatchesForItemParams) (VulnClaimedMatchesForItemRow, error) {
+	row := q.db.QueryRow(ctx, vulnClaimedMatchesForItem,
+		arg.Ecosystem,
+		arg.RepoID,
+		arg.ItemID,
+		arg.Pending,
+		arg.Formats,
+	)
+	var i VulnClaimedMatchesForItemRow
+	err := row.Scan(
+		&i.Name,
+		&i.AdvisoryIds,
+		&i.Kinds,
+		&i.Inserted,
+		&i.Stale,
+	)
+	return i, err
+}
+
 const vulnClearFullEvaluation = `-- name: VulnClearFullEvaluation :execrows
 UPDATE vuln_source_state
    SET full_evaluation_requested_at = NULL
@@ -400,6 +493,24 @@ func (q *Queries) VulnDataGate(ctx context.Context, ecosystem string) (VulnDataG
 	var i VulnDataGateRow
 	err := row.Scan(&i.Complete, &i.NotSyncedSinceRestore)
 	return i, err
+}
+
+const vulnDeleteClaimedMatches = `-- name: VulnDeleteClaimedMatches :exec
+DELETE FROM vuln_claimed_match
+ WHERE ecosystem = $1::text AND name = $2::text AND advisory_id = ANY($3::text[])
+`
+
+type VulnDeleteClaimedMatchesParams struct {
+	Ecosystem string
+	Name      string
+	Ids       []string
+}
+
+// Undoes the rows VulnClaimedMatchesForItem inserted for a name the claims rule does not make internal, or whose advisories the
+// evaluation read otherwise (Q-VULN-384): they were new in the transaction, so removing them leaves the table as it was.
+func (q *Queries) VulnDeleteClaimedMatches(ctx context.Context, arg VulnDeleteClaimedMatchesParams) error {
+	_, err := q.db.Exec(ctx, vulnDeleteClaimedMatches, arg.Ecosystem, arg.Name, arg.Ids)
+	return err
 }
 
 const vulnDeleteFinding = `-- name: VulnDeleteFinding :exec

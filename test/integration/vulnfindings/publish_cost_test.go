@@ -40,9 +40,9 @@ func histogramTotals(text, name, selector string) (sum float64, count int64, ok 
 // claimed-name match (R-VULN-010): the shape of nine publishes in ten of the performance run's V-4 (Q-VULN-382), the evaluation's
 // heavier one, and no publish gets a finding. The evaluation of each is read from the change of the duration histogram's sum
 // between two scrapes, as the performance run does (Q-VULN-76). The median and the p99 are logged and bounded with the
-// performance gate (QUADER_PERF_GATE) only: the shared stack's load is not the reference environment's. The evaluation reads in
-// one round trip and writes the claimed-name match of an internal name in a second (Q-VULN-82), and a round trip is the cost a
-// loaded host multiplies; before the pipeline it took eight.
+// performance gate (QUADER_PERF_GATE) only: the shared stack's load is not the reference environment's. The evaluation reads and
+// writes the claimed-name match of an internal name in one round trip (Q-VULN-82, Q-VULN-384), and a round trip is the cost a
+// loaded host multiplies; before the pipeline it took eight, before Q-VULN-384 two.
 func TestR_VULN_028_TheEvaluationOfAPublishIsMeasured(t *testing.T) {
 	e := newEnv(t)
 	e.setComplete("npm", true)

@@ -392,8 +392,8 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 	// run in three rounds of 300, each of new versions, and the value is the median of the three rounds' p99 (Q-VULN-284):
 	// a neighbour on the shared runner that loads one round lifts one p99, not the value. Every name is one the npm dump holds,
 	// in the evaluation's two shapes (Q-VULN-382): nine in ten are the first publish of a name, which the publish's own auto
-	// claim makes internal, so the evaluation reads in one round trip and records the dump's advisory of the name as a
-	// claimed-name match in a second (Q-VULN-82); one in ten is the next version of a stored package, a public name whose
+	// claim makes internal, so the evaluation records the dump's advisory of the name as a claimed-name match in the round
+	// trip of its reads (Q-VULN-82, Q-VULN-384); one in ten is the next version of a stored package, a public name whose
 	// advisory affects 1.0.0 only, which the reads alone decide. No version published is 1.0.0, so no publish gets a finding.
 	rep.scenario(t, "V-4 evaluation on publish", []string{"V-4"}, evaluated, func(t *testing.T) {
 		const metric, series = "quader_vuln_evaluation_duration_seconds", `trigger="publish"`

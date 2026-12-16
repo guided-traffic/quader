@@ -464,6 +464,47 @@ func (e *Eval) PruneClaimedMatches(ctx context.Context, ecosystem string, names,
 	return e.qs.VulnPruneClaimedMatches(ctx, q.VulnPruneClaimedMatchesParams{Ecosystem: ecosystem, Names: nonNil(names), Keep: keep})
 }
 
+// ClaimedForItem is what [Eval.ClaimedMatchesForItem] wrote and found for the name of a committed item (Q-VULN-384).
+type ClaimedForItem struct {
+	// Name is the item's name when a claim may make it internal; "" when none can, and then the statement wrote nothing.
+	Name string
+	// Live are the canonical advisories with a non-withdrawn entry for the name, with their kind: the matches the statement keeps.
+	Live map[string]advisory.Kind
+	// Inserted are the advisories of Live whose row is new in the transaction.
+	Inserted map[string]bool
+	// Stale is true when the name has a match of an advisory outside Live, which the prune removes.
+	Stale bool
+}
+
+// ClaimedMatchesForItem inserts the claimed-name matches of the item's name when a claim may make it internal, in the commit hook's
+// round trip of reads (Q-VULN-384). Its condition is wider than the claims rule of R-VULN-010: the caller decides with the rule,
+// keeps the rows when the rule and the advisories it read agree, and removes them with [Eval.DeleteClaimedMatches] otherwise.
+func (e *Eval) ClaimedMatchesForItem(ctx context.Context, ecosystem string, repoID, itemID int64, formats, pending []string) (ClaimedForItem, error) {
+	row, err := e.qs.VulnClaimedMatchesForItem(ctx, q.VulnClaimedMatchesForItemParams{
+		Ecosystem: ecosystem, RepoID: repoID, ItemID: itemID, Formats: nonNil(formats), Pending: nonNil(pending),
+	})
+	if err != nil {
+		return ClaimedForItem{}, fmt.Errorf("claimed-name matches of an item: %w", err)
+	}
+	if len(row.AdvisoryIds) != len(row.Kinds) {
+		return ClaimedForItem{}, fmt.Errorf("claimed-name matches of an item: %d advisories and %d kinds", len(row.AdvisoryIds), len(row.Kinds))
+	}
+	out := ClaimedForItem{Name: row.Name, Live: make(map[string]advisory.Kind, len(row.AdvisoryIds)), Inserted: make(map[string]bool, len(row.Inserted)), Stale: row.Stale}
+	for i, id := range row.AdvisoryIds {
+		out.Live[id] = advisory.Kind(row.Kinds[i])
+	}
+	for _, id := range row.Inserted {
+		out.Inserted[id] = true
+	}
+	return out, nil
+}
+
+// DeleteClaimedMatches removes the matches of the name with the advisories: the rows [Eval.ClaimedMatchesForItem] inserted where the
+// caller's decision differs.
+func (e *Eval) DeleteClaimedMatches(ctx context.Context, ecosystem, name string, ids []string) error {
+	return e.qs.VulnDeleteClaimedMatches(ctx, q.VulnDeleteClaimedMatchesParams{Ecosystem: ecosystem, Name: name, Ids: nonNil(ids)})
+}
+
 // FullRequest is a requested full evaluation of an ecosystem (Q-VULN-18).
 type FullRequest struct {
 	Ecosystem   string
