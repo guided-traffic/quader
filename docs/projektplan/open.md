@@ -880,15 +880,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    section only with exposure rules).
    Chain 55: GONE-1 (a version its upstream no longer offers carries "No longer upstream" on its row and page, learned only from
    requests Quader makes anyway, cleared when it is listed again, R-REPO-079).
+   Chain 56: LO-63 (a remote's package and version screens renew the stale upstream pages their marks and states come from, every
+   format; the cookie-carrying read fills nothing the remote does not store, Q-REPO-626).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
-   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next: LO-63 (a remote's screen renews the stale upstream pages its marks and states come from, every
-   format; the cookie-carrying read fills nothing the remote does not store, Q-REPO-626); at work: LO-145 (the nightly's red legs: the queue of first publishes on a repository's row, gone in
-   every measured run; its third round takes the journal replay's claims, narrower advisory keys, the Debian suite rows and the
-   integration stack's pool), LO-63 (built on GONE-1) and the agent harness's AG-3 (the binary `docs-search` and the release's index)
-   and AG-7 (the agent's server half). Next: AG-8 once AG-7 has landed (both own `internal/agent/`); LO-103 on a quiet host; LO-105
-   last. Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next:
+   LO-145's first part (the nightly's red legs: the queue of first publishes on a repository's row, gone in every measured run; the
+   journal replay's claims, the Debian suite rows and the integration stack's pool); then AG-7 (the agent's server half, on LO-145's
+   migration), AG-3 (the binary `docs-search` and the release's index) and LO-105 (the plan, the spec and the manual say what is
+   built). At work: LO-145's rest (narrower advisory keys, a virtual repository's delete, the claim's liveness, and a Valkey failover
+   test that leaves the local stack's roles swapped), AG-3's pinned shellcheck, AG-7's last round and AG-8 (the tool registry, on
+   AG-7's branch: AG-7 owns the loop and the endpoint, AG-8 the registry below `internal/agent/tools/`). Next: LO-103 on a quiet host.
+   Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -1088,6 +1092,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **Chain 51's gate (2026-12-16):** the English render of `admin-dashboard` failed once: `GET /api/v1/users/me`, the storage overview
   and the upstream downloads' summary answered 503 at a machine load of about 30, and the verification mark never showed. Rendered
   alone on the same tree it passed, and the other 152 screens of the pass did, so it is counted as load; a second failure is traced.
+- **Chain 56's gate (2026-12-16):** the render `package-nuget-widest-row as plain` (English, 1440 px, light) found the version
+  list's grade "1,145 vulnerabilities · 112 fixable" in two lines while "Version" kept 8 px, short by under a pixel ("needs 0 px
+  more"), with the host at full load; rendered alone it passed with no finding. To watch: a second time is a finding of the cramped
+  check's rounding or of the column's width under load.
 - **Chain 48's gate (2026-12-16):** `TestEndpointFailover` (area `valkey`) failed once: the client did not meet the replica behind
   the endpoint within 15 s, at a machine load of about 29. It passed 13 times alone and twice in the whole area on the same tree, and
   10 times on the tree before the chain, so it is counted as load; a second failure is traced.
