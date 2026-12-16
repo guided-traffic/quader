@@ -3850,8 +3850,8 @@ test calls `vulnFx` ([vuln_env_test.go](../../test/e2e/vuln_env_test.go)), which
    `trivy.image` of values-vuln.yaml names, so no node pulls either from Docker Hub, and waits for every Deployment but the malware scanner); two `worker` replicas come from [values-dev.yaml](../../deploy/dev/values-dev.yaml), which switches both advisory sources off (`vulnerabilities.sources.osv.mode` and `kev.mode`: no test cluster reaches the public hosts, and the npm audit default is `forward` again, which the npm matrix expects); `values-vuln.yaml` turns them back on at the stub and switches the three scheduled syncs (`maintenance.tasks.vuln-sync-osv`, `vuln-sync-osv-full`, `vuln-sync-kev`) off, so that a request the source sees in a test's window is one the test caused (finding 14); the tests start each sync through the task API, which runs a disabled task. The profile is returned to `default` at the end of the run.
 2. The three upstreams are reset (the source's dataset back to its fixture, the counters and modes of the npm and NuGet upstreams).
 3. The repositories (`ensureRepo` creates them or brings them to the settings; keys another suite defines differently, `npm-all` and `nuget-all` of the CI tests, get their members again).
-   After the last patch `awaitChangesApplied` waits until every replica ended a change-log poll that began after it (two advances of
-   `quader_cluster_poll_last_success_timestamp_seconds`, which counts whole seconds), so no replica decides with the old settings or members:
+   After the last patch `awaitChangesApplied` waits until every replica's `quader_cluster_applied_epoch` of the areas `repo_config`
+   and `claims` reaches the epoch the database holds (Q-HA-570), so no replica decides with the old settings, members or claims:
 
    | Repository | Class | Setting that matters |
    |---|---|---|

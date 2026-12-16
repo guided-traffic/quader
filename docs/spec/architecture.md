@@ -5174,7 +5174,9 @@ Rules:
   signal areas are not flushed, because they never rely on signals for correctness.
 - Metrics ([operations-and-observability.md](operations-and-observability.md) R-OPS-008):
   `quader_cluster_poll_last_success_timestamp_seconds`, whose age the `invalidation` check compares
-  with `cluster.epoch_max_staleness`; `quader_cluster_changes_applied_total{area,source}`, with
+  with `cluster.epoch_max_staleness`; `quader_cluster_applied_epoch{area}`, the epoch up to which the poll applied every change of
+  the area, 0 before the first poll ([ha-and-helm.md](ha-and-helm.md#q-ha-570--a-replica-reports-the-applied-epoch-of-every-change-area)
+  Q-HA-570); `quader_cluster_changes_applied_total{area,source}`, with
   `source` = `poll` for changes applied from the change log, `message` for early evictions from
   Valkey and `local` for changes the replica applies to itself; `quader_cluster_changes_published_total{area}`,
   `quader_cluster_changes_dropped_total{area}` and `quader_cluster_poll_errors_total` for the change

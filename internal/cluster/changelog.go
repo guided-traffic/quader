@@ -106,6 +106,8 @@ type areaState struct {
 	at      time.Time  // changed_at of the epoch applied last
 	known   bool       // poll goroutine only: false until the first poll set the starting point
 	missing bool       // poll goroutine only: logged once, no cluster_epoch row
+	// epoch is the area's series of quader_cluster_applied_epoch (Q-HA-570).
+	epoch prometheus.Gauge
 }
 
 // set records the epoch and changed_at the poll applied last.
@@ -114,10 +116,12 @@ func (st *areaState) set(epoch int64, at time.Time) {
 	st.applied.Store(epoch)
 	st.at = at
 	st.mu.Unlock()
+	st.epoch.Set(float64(epoch))
 }
 
 type changeMetrics struct {
 	applied   *prometheus.CounterVec
+	epoch     *prometheus.GaugeVec
 	lastOK    prometheus.Gauge
 	pollErrs  prometheus.Counter
 	published *prometheus.CounterVec
@@ -136,12 +140,13 @@ func NewChanges(o ChangesOptions) (*Changes, error) {
 	}
 	m := &changeMetrics{
 		applied:   prometheus.NewCounterVec(prometheus.CounterOpts{Name: "quader_cluster_changes_applied_total", Help: "Changes applied by area and source (poll, message, local)."}, []string{"area", "source"}),
+		epoch:     prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "quader_cluster_applied_epoch", Help: "The epoch of the change area up to which the change-log poll applied every change (R-ARCH-018); 0 before the first poll."}, []string{"area"}),
 		lastOK:    prometheus.NewGauge(prometheus.GaugeOpts{Name: "quader_cluster_poll_last_success_timestamp_seconds", Help: "End of the last successful change-log poll."}),
 		pollErrs:  prometheus.NewCounter(prometheus.CounterOpts{Name: "quader_cluster_poll_errors_total", Help: "Change-log polls that failed."}),
 		published: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "quader_cluster_changes_published_total", Help: "Change messages published to Valkey by area."}, []string{"area"}),
 		dropped:   prometheus.NewCounterVec(prometheus.CounterOpts{Name: "quader_cluster_changes_dropped_total", Help: "Change messages not published because Valkey was unavailable, by area."}, []string{"area"}),
 	}
-	if err := register(o.Metrics, m.applied, m.lastOK, m.pollErrs, m.published, m.dropped); err != nil {
+	if err := register(o.Metrics, m.applied, m.epoch, m.lastOK, m.pollErrs, m.published, m.dropped); err != nil {
 		return nil, err
 	}
 	c := &Changes{
@@ -150,7 +155,7 @@ func NewChanges(o ChangesOptions) (*Changes, error) {
 	}
 	c.sql = pgChangeSQL{}
 	for _, a := range Areas(ChangeArea) {
-		c.areas[a.Name] = &areaState{meta: a}
+		c.areas[a.Name] = &areaState{meta: a, epoch: m.epoch.WithLabelValues(a.Name)}
 	}
 	return c, nil
 }

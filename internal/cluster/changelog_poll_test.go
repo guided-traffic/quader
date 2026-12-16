@@ -64,3 +64,52 @@ func TestPollListenerMayReadAreaState(t *testing.T) {
 		}
 	})
 }
+
+// TestR_ARCH_018_TheAppliedEpochOfAnAreaIsAGauge: quader_cluster_applied_epoch{area} is 0 before the first poll and then follows
+// the epoch the poll applied, also when a flush takes the database's lower one (Q-HA-570).
+func TestR_ARCH_018_TheAppliedEpochOfAnAreaIsAGauge(t *testing.T) {
+	reg := prometheus.NewRegistry()
+	c, err := NewChanges(ChangesOptions{DB: nopDB{}, Config: config.Cluster{EpochPollInterval: time.Second, EpochMaxStaleness: 20 * time.Second}, Metrics: reg})
+	if err != nil {
+		t.Fatal(err)
+	}
+	epoch := func(area string) float64 {
+		t.Helper()
+		mfs, err := reg.Gather()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, mf := range mfs {
+			if mf.GetName() != "quader_cluster_applied_epoch" {
+				continue
+			}
+			for _, m := range mf.GetMetric() {
+				if m.GetLabel()[0].GetValue() == area {
+					return m.GetGauge().GetValue()
+				}
+			}
+		}
+		t.Fatalf("no series of quader_cluster_applied_epoch for the area %s", area)
+		return 0
+	}
+	if got := epoch(AreaRepoConfig); got != 0 {
+		t.Fatalf("before the first poll: %v, want 0", got)
+	}
+	st := c.areas[AreaRepoConfig]
+	at := time.Now().UTC()
+	if err := c.reconcile(t.Context(), nil, st, 7, at); err != nil { // the first poll starts at the database's epoch
+		t.Fatal(err)
+	}
+	if got := epoch(AreaRepoConfig); got != 7 {
+		t.Fatalf("after the first poll: %v, want 7", got)
+	}
+	if err := c.reconcile(t.Context(), nil, st, 3, at.Add(time.Second)); err != nil { // a lower epoch flushes the area
+		t.Fatal(err)
+	}
+	if got := epoch(AreaRepoConfig); got != 3 {
+		t.Fatalf("after the flush: %v, want 3", got)
+	}
+	if got := epoch(AreaClaims); got != 0 {
+		t.Fatalf("another area: %v, want 0", got)
+	}
+}

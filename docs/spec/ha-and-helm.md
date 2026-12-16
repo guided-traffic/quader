@@ -14216,6 +14216,30 @@ until the replica's circuit opened after 5 failures; a p99 of 4.473 s needs abou
 seconds per replica does not give. The cause is elsewhere and not found: the leg's evidence has no latency per second and no log of
 the replicas.
 
+### Q-HA-570 · A replica reports the applied epoch of every change area
+
+Status: **Decided by the development agent** on 2026-12-16, building package LO-96 — selected from the options below; it stands until the
+owner objects.
+
+Context: the end-to-end tests of the vulnerability scanning change repositories' settings, a virtual repository's members and a
+repository's claims, and must not use them before every replica applied them (R-VULN-029). A replica exposed only the end of its last
+change-log poll, in whole seconds, so the tests waited for two advances of it on every replica: up to two poll intervals more than
+needed, and a proof by the order of two times, not by the change. `quader_limits_index_epoch`
+([usage-and-limits.md](usage-and-limits.md#q-lim-111--a-replica-reports-the-epoch-of-the-limits-it-decides-with) Q-LIM-111)
+had solved the same for the limits alone.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A gauge `quader_cluster_applied_epoch{area}`, set where the poll records the epoch it applied (chosen) | One series per change area and replica, 27 areas today | Exact: a change and its epoch commit together, and the poll records an epoch only after its listeners applied the change or flushed the area; a test waits for each area it wrote, as long as the replica takes and no longer | Series an operator seldom reads, though a value that stays below the database's shows a replica whose change log stands still |
+| (b) A gauge of `repo_config` alone, as Q-LIM-111 has for `limits` | One series | Smallest | The tests also write `claims`; every further area a test waits for needs a gauge of its own |
+| (c) Two advances of `quader_cluster_poll_last_success_timestamp_seconds`, as before | — | No change of the product | Waits up to two poll intervals; whole seconds |
+
+**Choice:** (a). A message from Valkey that evicts early does not move the gauge: the poll is what applies a change on every replica.
+**Applied in the spec:** [architecture.md](architecture.md) R-ARCH-018 (metrics), [operations-and-observability.md](operations-and-observability.md)
+R-OPS-008. Code: `areaState.set` ([changelog.go](../../internal/cluster/changelog.go)); `TestR_ARCH_018_TheAppliedEpochOfAnAreaIsAGauge`
+(unit). `awaitChangesApplied` ([vuln_env_test.go](../../test/e2e/vuln_env_test.go)) reads the epochs of `repo_config` and `claims` from
+`cluster_epoch` and waits until every replica's gauge reaches them; it was not run on a cluster before it landed.
+
 ## What this does not cover
 
 

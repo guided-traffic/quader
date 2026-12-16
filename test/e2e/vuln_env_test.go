@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -261,37 +262,42 @@ func (e *vulnEnv) ensureRepo(t testing.TB, key string, body map[string]any, patc
 		want(t, "settings of "+key, 200)
 }
 
-// changeLogPoll is the gauge of a replica's last successful change-log poll: its end, in whole seconds (R-ARCH-018).
-const changeLogPoll = "quader_cluster_poll_last_success_timestamp_seconds"
+// appliedAreas are the change areas the fixture's writes commit to: a repository's settings and a virtual repository's members
+// (repo_config), the claims of a repository (claims).
+var appliedAreas = []string{"repo_config", "claims"}
 
-// awaitChangesApplied waits until every replica has applied the changes committed before the call (a repository's settings or a
-// virtual repository's members a PATCH answered): until it ended a change-log poll that began after the call (R-ARCH-018). A
-// replica exposes no epoch of the area repo_config, only the end of its last poll. A poll that ends in a later second than the one
-// read first may have begun before the call; one that ends in a later second again began after that one ended. Two polls that end
-// between two reads count as one, which only waits a poll longer. Valkey's message usually brings a change sooner, but the poll is
-// what applies it on every replica, with or without Valkey.
+// awaitChangesApplied waits until every replica has applied the changes committed before the call: its gauge
+// quader_cluster_applied_epoch of each area reaches the epoch the database holds (Q-HA-570). A change and its epoch commit together,
+// so a replica at that epoch decides with the change. Valkey's message usually brings a change sooner, but the poll is what applies
+// it on every replica, with or without Valkey, and only the poll advances the gauge. The bound is a failure's, not a wait.
 func awaitChangesApplied(t testing.TB) {
 	t.Helper()
 	start := time.Now()
-	pods := readyPodsOf(t, selQuader)
-	last := make(map[string]float64, len(pods))
-	ended := make(map[string]int, len(pods))
-	for _, p := range pods {
-		last[p] = metricsOf(t, p)[changeLogPoll]
+	want := map[string]float64{}
+	for _, row := range strings.Split(sql(t, "SELECT area, epoch FROM quader.cluster_epoch WHERE area IN ('"+strings.Join(appliedAreas, "', '")+"')"), "\n") {
+		area, epoch, ok := strings.Cut(row, "|")
+		v, err := strconv.ParseFloat(epoch, 64)
+		if !ok || err != nil {
+			t.Fatalf("the epochs of the areas %v: %q", appliedAreas, row)
+		}
+		want[area] = v
 	}
-	waitFor(t, "every replica to end a change-log poll that began after the changes", 30*time.Second, 100*time.Millisecond, func() bool {
-		done := true
-		for _, p := range pods {
-			if ended[p] < 2 {
-				if v := metricsOf(t, p)[changeLogPoll]; v > last[p] {
-					last[p], ended[p] = v, ended[p]+1
+	if len(want) != len(appliedAreas) {
+		t.Fatalf("the epochs of the areas %v: %v", appliedAreas, want)
+	}
+	pods := readyPodsOf(t, selQuader)
+	for _, p := range pods {
+		waitFor(t, p+" to apply the changes of "+fmt.Sprint(want), 30*time.Second, 100*time.Millisecond, func() bool {
+			m := metricsOf(t, p)
+			for area, epoch := range want {
+				if m[`quader_cluster_applied_epoch{area="`+area+`"}`] < epoch {
+					return false
 				}
 			}
-			done = done && ended[p] >= 2
-		}
-		return done
-	})
-	t.Logf("changes: applied on all %d replicas after %s", len(pods), time.Since(start).Round(time.Millisecond))
+			return true
+		})
+	}
+	t.Logf("changes: %v applied on all %d replicas after %s", want, len(pods), time.Since(start).Round(time.Millisecond))
 }
 
 func (e *vulnEnv) buildNuGetPublisher(t testing.TB) {

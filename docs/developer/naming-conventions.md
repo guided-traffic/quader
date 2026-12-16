@@ -422,6 +422,7 @@ Built families, all with the `quader_` prefix:
 | `quader_ready` | none; 1 while `/readyz` answers 200 |
 | `quader_tls_certificate_expiry_timestamp_seconds`, `quader_tls_reloads_total`, `quader_tls_reload_errors_total` | `kind` (`listener`, `client` for the pair a pod presents on a link, `database`, `valkey`, `objectstore`, `outbound`), `listener` (`client`, `client:<endpoint>`, `ops`; on a link the unit or listener it reaches, `vuln-scanner-trivy`, `malware-scanner-clamav` or `scan`; empty for another outgoing connection), `name` (the configured file) |
 | `quader_cluster_changes_applied_total` | `area`, `source` (`poll`, `message`, `local`) |
+| `quader_cluster_applied_epoch` | `area` |
 | `quader_cluster_changes_published_total`, `quader_cluster_changes_dropped_total` | `area` |
 | `quader_cluster_poll_errors_total`, `quader_cluster_poll_last_success_timestamp_seconds` | counter, gauge |
 | `quader_cluster_signals_published_total`, `quader_cluster_signals_dropped_total` | `area` |
