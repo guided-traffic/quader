@@ -6690,8 +6690,9 @@ export const screens: readonly Screen[] = [
   { id: 'admin-user-assistant', path: '/ui/admin/users/sam', kinds: ['admin'], de: true, walk: assistantFillsUser },
   { id: 'admin-group-assistant', path: `/ui/admin/groups/${group}`, kinds: ['admin'], de: true, walk: assistantFillsGroup },
   { id: 'admin-signing-key-assistant', path: '/ui/admin/settings/signatures', kinds: ['admin'], de: true, walk: assistantFillsSigningKey },
-  // The profile's Bastion (deploy/ui-dev/bastion.sh) by the fragment that names its card: the page may hold more than one.
-  { id: 'admin-bastion-assistant', path: '/ui/admin/bastions#bastion-ui-dev', kinds: ['admin'], de: true, walk: assistantFillsBastion },
+  // The profile's Bastion (deploy/ui-dev/bastion.sh) by the path that leads to its card: the page may hold more than one. A fragment
+  // would not load the page again at the next width, and the panel would keep the turn of the last.
+  { id: 'admin-bastion-assistant', path: '/ui/admin/bastions/ui-dev', kinds: ['admin'], de: true, walk: assistantFillsBastion },
   { id: 'admin-storage-assistant', path: '/ui/admin/settings/storage', kinds: ['admin'], de: true, walk: assistantFillsStorage },
   // The local administrator's keys and the banner of its session (R-AUTH-048): none declared, two, and the page at another host.
   { id: 'admin-settings-auth-keys', path: '/ui/admin/settings/auth', kinds: admins, walk: authSettingsKeysWalk, de: true },

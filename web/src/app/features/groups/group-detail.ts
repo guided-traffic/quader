@@ -80,12 +80,6 @@ import { agentFill, flag, guarded, text } from '../../shared/agent-fill-map';
       margin-inline-start: var(--quader-space-2);
       color: var(--quader-text-muted);
     }
-
-    // The assistant's mark of a field in this grid (R-AGENT-014): its line spans the grid under the fields.
-    .row > quader-agent-mark {
-      grid-column: 1 / -1;
-      order: 1;
-    }
   `,
 })
 export class GroupDetail {

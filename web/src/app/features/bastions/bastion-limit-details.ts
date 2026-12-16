@@ -138,8 +138,10 @@ function setAt(target: Record<string, unknown>, key: string, value: unknown): vo
             <legend>{{ legend(g) }}</legend>
             <div class="fields">
               @for (f of fieldsOf(g); track f.key) {
-                <quader-text-field width="number" [label]="f.label" [name]="f.key" [value]="texts()[f.key] ?? ''" (valueChange)="set(f.key, $event)" [error]="errorOf(f.key)" />
-                <quader-agent-mark [on]="marked('limits.' + f.key)" />
+                <div class="cell">
+                  <quader-text-field width="number" [label]="f.label" [name]="f.key" [value]="texts()[f.key] ?? ''" (valueChange)="set(f.key, $event)" [error]="errorOf(f.key)" />
+                  <quader-agent-mark [on]="marked('limits.' + f.key)" />
+                </div>
               }
             </div>
           </fieldset>
@@ -161,8 +163,10 @@ function setAt(target: Record<string, unknown>, key: string, value: unknown): vo
           <h4><span class="help-anchor">{{ legend(g) }}</span><quader-help [text]="hintOf(g)" [about]="legend(g)" /></h4>
           <div class="fields">
             @for (f of fieldsOf(g); track f.key) {
-              <quader-text-field width="number" [label]="f.label" [name]="f.key" [value]="texts()[f.key] ?? ''" (valueChange)="set(f.key, $event)" [error]="errorOf(f.key)" />
-              <quader-agent-mark [on]="marked('limits.' + f.key)" />
+              <div class="cell">
+                <quader-text-field width="number" [label]="f.label" [name]="f.key" [value]="texts()[f.key] ?? ''" (valueChange)="set(f.key, $event)" [error]="errorOf(f.key)" />
+                <quader-agent-mark [on]="marked('limits.' + f.key)" />
+              </div>
             }
           </div>
         }
@@ -253,10 +257,14 @@ function setAt(target: Record<string, unknown>, key: string, value: unknown): vo
       margin-block: var(--quader-space-2);
     }
 
-    // The assistant's mark of a field in this grid (R-AGENT-014): its line spans the grid under the fields.
-    .fields > quader-agent-mark {
-      grid-column: 1 / -1;
-      order: 1;
+    // A field and the assistant's mark of it (R-AGENT-014) take two rows of the grid: the inputs of a row stay on one line, and each
+    // mark's line stands right under its field. Not a .field: that class would draw one bar beside the whole box, and two marked fields one
+    // under the other on a narrow card would read as one.
+    .fields > .cell {
+      display: grid;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      align-items: end;
     }
   `,
 })

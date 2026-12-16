@@ -142,27 +142,22 @@ export async function* assistantFillsAuthSettings(page: Page): AsyncGenerator<st
 
 /**
  * A form whose marks stand in a grid or a flex row of fields (R-AGENT-014), filled by the assistant: each mark under its own field,
- * with its bar. `before` opens what holds the fields (a disclosure) once the fill is in.
+ * with its bar. `before` opens what holds the fields (a card and its disclosure) before the question is asked.
  */
 function marksWalk(
   question: string,
   filling: string,
   call: { readonly form: string; readonly values: Record<string, unknown> },
   marks: number,
-  options: { readonly before?: (page: Page) => Promise<void>; readonly dialog?: boolean } = {},
+  options: { readonly before?: (page: Page) => Promise<void> } = {},
 ): (page: Page) => AsyncGenerator<string> {
   return async function* (page: Page): AsyncGenerator<string> {
-    await fillAndWait(page, question, (route) => formFillTurn(route, filling, call), words.check, marks);
+    // What the page opens first, before the panel stands over it on a narrow window.
     await options.before?.(page);
+    // On a narrow window the panel closes after the answer (fillAndWait's afterFill): the state there shows the page with its marks.
+    await fillAndWait(page, question, (route) => formFillTurn(route, filling, call), words.check, marks);
     await page.locator('quader-agent-mark.on').first().scrollIntoViewIfNeeded();
     yield 'filled';
-    // A dialog stands over the panel and the page at every width: the filled state shows it whole.
-    if (options.dialog) return;
-    // On a narrow window the panel covers the page: closed, the page shows each field with its mark and bar.
-    await page.locator('quader-agent-panel [data-testid="agent-close"]').click();
-    await expect(page.locator('quader-agent-panel #agent-field')).toHaveCount(0);
-    await page.locator('quader-agent-mark.on').first().scrollIntoViewIfNeeded();
-    yield 'closed';
   };
 }
 
@@ -188,7 +183,6 @@ export const assistantFillsSigningKey = marksWalk(
   words.keyFilling,
   { form: 'createSigningKey', values: { subject: { CN: words.keyName, O: 'Example Corp', C: 'DE' }, uris: ['https://quader.example.com'] } },
   4,
-  { dialog: true },
 );
 
 /** A Bastion's flood protection of its web interface, two fields of a grid in the card's Details. */
@@ -199,7 +193,11 @@ export const assistantFillsBastion = marksWalk(
   2,
   {
     before: async (page) => {
-      const details = page.locator('main quader-bastion-limits quader-disclosure.details button[aria-expanded]').first();
+      // The profile's card, opened, then its Details: a closed card's Details are not seen.
+      const card = page.locator('main').getByRole('button', { name: 'ui-dev', exact: true });
+      if ((await card.getAttribute('aria-expanded')) !== 'true') await card.click();
+      await expect(card).toHaveAttribute('aria-expanded', 'true');
+      const details = page.locator('main .collapse-region.open quader-bastion-limits quader-disclosure.details button[aria-expanded]').first();
       if ((await details.getAttribute('aria-expanded')) !== 'true') await details.click();
       await expect(details).toHaveAttribute('aria-expanded', 'true');
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));

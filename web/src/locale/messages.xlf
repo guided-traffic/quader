@@ -8736,7 +8736,7 @@
     <unit id="bastion.details.flood">
       <notes>
         <note category="location">src/app/features/bastions/bastion-limit-details.ts:135,136</note>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:177,178</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:181,182</note>
       </notes>
       <segment>
         <source>Flood protection per address</source>
@@ -8744,9 +8744,9 @@
     </unit>
     <unit id="bastion.flood.exempt">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:151,153</note>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:183</note>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:276</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:153,155</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:187</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:284</note>
         <note category="location">src/app/features/bastions/presets.ts:116</note>
       </notes>
       <segment>
@@ -8755,7 +8755,7 @@
     </unit>
     <unit id="bastion.details.exempt-hint">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:154,156</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:156,158</note>
       </notes>
       <segment>
         <source>Addresses or networks, separated by commas</source>
@@ -8763,7 +8763,7 @@
     </unit>
     <unit id="bastion.details.save">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:173,175</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:177,179</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -8771,7 +8771,7 @@
     </unit>
     <unit id="bastion.details.exempt-help">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:277</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:285</note>
       </notes>
       <segment>
         <source>No flood figure, timeout or block applies to them.</source>
@@ -8779,7 +8779,7 @@
     </unit>
     <unit id="bastion.details.anonymous">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:350</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:358</note>
       </notes>
       <segment>
         <source>Anonymous callers</source>
@@ -8787,7 +8787,7 @@
     </unit>
     <unit id="bastion.details.signed-in">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:352</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:360</note>
       </notes>
       <segment>
         <source>Signed-in callers</source>
@@ -8795,7 +8795,7 @@
     </unit>
     <unit id="bastion.details.pages">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:354</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:362</note>
       </notes>
       <segment>
         <source>Pages of the web interface</source>
@@ -8803,7 +8803,7 @@
     </unit>
     <unit id="bastion.details.failed">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:356</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:364</note>
       </notes>
       <segment>
         <source>Failed sign-ins</source>
@@ -8811,7 +8811,7 @@
     </unit>
     <unit id="bastion.details.blocks">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:358</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:366</note>
       </notes>
       <segment>
         <source>Blocks</source>
@@ -8819,7 +8819,7 @@
     </unit>
     <unit id="bastion.details.slots">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:360</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:368</note>
       </notes>
       <segment>
         <source>Slots to the main installation</source>
@@ -8827,7 +8827,7 @@
     </unit>
     <unit id="bastion.details.ceiling">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:362</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:370</note>
       </notes>
       <segment>
         <source>Anonymous ceiling</source>
@@ -8835,7 +8835,7 @@
     </unit>
     <unit id="bastion.details.throughput">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:364</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:372</note>
       </notes>
       <segment>
         <source>Throughput by class</source>
@@ -8843,7 +8843,7 @@
     </unit>
     <unit id="bastion.details.slots-hint">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:371</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:379</note>
       </notes>
       <segment>
         <source>The requests this Bastion&apos;s replicas send to the main installation at once, together.</source>
@@ -8851,7 +8851,7 @@
     </unit>
     <unit id="bastion.details.ceiling-hint">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:373</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:381</note>
       </notes>
       <segment>
         <source>What all anonymous callers of this Bastion together may ask of the main installation. Empty is unlimited.</source>
@@ -8859,7 +8859,7 @@
     </unit>
     <unit id="bastion.details.throughput-hint">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:375</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:383</note>
       </notes>
       <segment>
         <source>The anonymous callers&apos; share of the maximum throughput, and what each class may read an hour. Empty is unlimited.</source>
@@ -8867,7 +8867,7 @@
     </unit>
     <unit id="limits.unlimited">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:390</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:398</note>
         <note category="location">src/app/features/bastions/bastion-limits.ts:342</note>
         <note category="location">src/app/features/limits/figure-fields.ts:80,81</note>
         <note category="location">src/app/features/limits/figures.ts:85</note>
@@ -8883,7 +8883,7 @@
     </unit>
     <unit id="bastion.preset.none">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:403</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:411</note>
         <note category="location">src/app/features/bastions/presets.ts:116</note>
       </notes>
       <segment>
@@ -8892,7 +8892,7 @@
     </unit>
     <unit id="bastion.details.burst-needs-rate">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:417</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:425</note>
       </notes>
       <segment>
         <source>A burst needs requests a second.</source>
@@ -8900,7 +8900,7 @@
     </unit>
     <unit id="bastion.details.saved">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limit-details.ts:452</note>
+        <note category="location">src/app/features/bastions/bastion-limit-details.ts:460</note>
       </notes>
       <segment>
         <source>The limits of <ph id="0" equiv="name" disp="name"/> are saved.</source>
@@ -9187,7 +9187,7 @@
     </unit>
     <unit id="bastion.preset.applied">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:385</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:376</note>
       </notes>
       <segment>
         <source>The preset <ph id="0" equiv="preset" disp="presetLabel(preset)"/> applies to <ph id="1" equiv="name" disp="this.bastion().name"/>.</source>
@@ -9195,7 +9195,7 @@
     </unit>
     <unit id="bastion.mode.switched">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:404</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:395</note>
       </notes>
       <segment>
         <source>Mode of <ph id="0" equiv="name" disp="name"/>: <ph id="1" equiv="mode" disp="modeName(result.value.limits.mode)"/>.</source>
@@ -9203,7 +9203,7 @@
     </unit>
     <unit id="bastion.throughput.saved">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-limits.ts:422</note>
+        <note category="location">src/app/features/bastions/bastion-limits.ts:413</note>
       </notes>
       <segment>
         <source>The maximum throughput of <ph id="0" equiv="name" disp="name"/> is saved.</source>
@@ -18388,7 +18388,7 @@
     <unit id="cleanup.editor.formats">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:38,39</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:228</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:229</note>
       </notes>
       <segment>
         <source>Formats</source>
@@ -18414,8 +18414,8 @@
     <unit id="cleanup.editor.which">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:82,84</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:240</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:383</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:241</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:375</note>
       </notes>
       <segment>
         <source>Which versions</source>
@@ -18488,7 +18488,7 @@
     <unit id="cleanup.editor.not-current-major">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:168</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:244</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:245</note>
       </notes>
       <segment>
         <source>Not in the current major version</source>
@@ -18497,7 +18497,7 @@
     <unit id="cleanup.editor.older-patch">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:172</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:245</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:246</note>
       </notes>
       <segment>
         <source>Older patch levels of older minor versions</source>
@@ -18506,7 +18506,7 @@
     <unit id="cleanup.editor.prereleases">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:179</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:246</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:247</note>
       </notes>
       <segment>
         <source>Pre-releases only</source>
@@ -18515,7 +18515,7 @@
     <unit id="cleanup.editor.when">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:189,190</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:378</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:370</note>
       </notes>
       <segment>
         <source>When</source>
@@ -18588,7 +18588,7 @@
     <unit id="cleanup.editor.then">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:265,266</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:381</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:373</note>
       </notes>
       <segment>
         <source>Then</source>
@@ -18597,7 +18597,7 @@
     <unit id="cleanup.editor.schedule">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:268</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:247</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:248</note>
       </notes>
       <segment>
         <source>Schedule them for deletion</source>
@@ -18638,7 +18638,7 @@
     <unit id="cleanup.editor.delete">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.html:317</note>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:248</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:249</note>
       </notes>
       <segment>
         <source>Delete them at once</source>
@@ -18697,7 +18697,7 @@
     </unit>
     <unit id="cleanup.editor.edit-title">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:146</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:147</note>
       </notes>
       <segment>
         <source>Edit cleanup rule <ph id="0" equiv="rule" disp="key"/></source>
@@ -18705,7 +18705,7 @@
     </unit>
     <unit id="cleanup.editor.new-instance-title">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:148</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:149</note>
       </notes>
       <segment>
         <source>New instance-wide cleanup rule</source>
@@ -18713,7 +18713,7 @@
     </unit>
     <unit id="cleanup.editor.new-title">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:150</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:151</note>
       </notes>
       <segment>
         <source>New cleanup rule for <ph id="0" equiv="repository" disp="repo"/></source>
@@ -18721,7 +18721,7 @@
     </unit>
     <unit id="cleanup.editor.save-run">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:196</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:197</note>
       </notes>
       <segment>
         <source>Save and run</source>
@@ -18729,7 +18729,7 @@
     </unit>
     <unit id="cleanup.editor.create">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:197</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:198</note>
       </notes>
       <segment>
         <source>Create rule</source>
@@ -18737,7 +18737,7 @@
     </unit>
     <unit id="cleanup.editor.save">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:197</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:198</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -18745,7 +18745,7 @@
     </unit>
     <unit id="cleanup.preview.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:205</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:206</note>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:304</note>
       </notes>
       <segment>
@@ -18754,7 +18754,7 @@
     </unit>
     <unit id="cleanup.col.repository">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:207</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:208</note>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:289</note>
         <note category="location">src/app/features/cleanup/cleanup-tables.ts:417</note>
       </notes>
@@ -18764,7 +18764,7 @@
     </unit>
     <unit id="cleanup.col.size">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:210</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:211</note>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:292</note>
       </notes>
       <segment>
@@ -18773,7 +18773,7 @@
     </unit>
     <unit id="cleanup.col.downloaded">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:211</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:212</note>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:294</note>
       </notes>
       <segment>
@@ -18782,7 +18782,7 @@
     </unit>
     <unit id="cleanup.editor.name">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:215</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:216</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -18790,7 +18790,7 @@
     </unit>
     <unit id="cleanup.editor.name-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:216</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:217</note>
       </notes>
       <segment>
         <source>The rule&apos;s name in its lists, its runs and the audit log. It does not change later.</source>
@@ -18798,7 +18798,7 @@
     </unit>
     <unit id="cleanup.editor.name-hint">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:217</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:218</note>
       </notes>
       <segment>
         <source>3 to 64 letters, digits, hyphens or underscores</source>
@@ -18806,7 +18806,7 @@
     </unit>
     <unit id="cleanup.editor.conditions-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:218</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:219</note>
       </notes>
       <segment>
         <source>A version is selected when every ticked condition holds. The newest version of every package, and a version a client still needs (an npm tag, Debian&apos;s newest per suite), are always kept.</source>
@@ -18814,7 +18814,7 @@
     </unit>
     <unit id="cleanup.editor.not-downloaded-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:219</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:220</note>
       </notes>
       <segment>
         <source>Counted from its last download, or from when it was stored if no client ever downloaded it.</source>
@@ -18822,7 +18822,7 @@
     </unit>
     <unit id="cleanup.editor.older-than-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:220</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:221</note>
       </notes>
       <segment>
         <source>Counted from when the version was stored here.</source>
@@ -18830,7 +18830,7 @@
     </unit>
     <unit id="cleanup.editor.keep-newest-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:221</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:222</note>
       </notes>
       <segment>
         <source>The newest versions of each package, in the format&apos;s version order, are never selected.</source>
@@ -18838,7 +18838,7 @@
     </unit>
     <unit id="cleanup.editor.major-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:222</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:223</note>
       </notes>
       <segment>
         <source>Selects 1.x and 2.x when 3.0.0 is the newest release; a line of its own, such as an image&apos;s -alpine tags, is measured against itself.</source>
@@ -18846,7 +18846,7 @@
     </unit>
     <unit id="cleanup.editor.patch-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:223</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:224</note>
       </notes>
       <segment>
         <source>In every minor version below the newest, every version but its highest patch: 2.3.4 stays, 2.3.0 to 2.3.3 go.</source>
@@ -18854,7 +18854,7 @@
     </unit>
     <unit id="cleanup.editor.prerelease-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:224</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:225</note>
       </notes>
       <segment>
         <source>Only versions the format calls pre-releases, such as 2.0.0-rc.1.</source>
@@ -18862,7 +18862,7 @@
     </unit>
     <unit id="cleanup.editor.schedule-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:225</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:226</note>
       </notes>
       <segment>
         <source>Marks are reversible: each scheduled version shows the badge Deletion scheduled with Keep, and is checked again when it is deleted.</source>
@@ -18870,7 +18870,7 @@
     </unit>
     <unit id="cleanup.editor.delete-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:226</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:227</note>
       </notes>
       <segment>
         <source>Deletes what the rule selects in each run, without a stage in between. Save asks first with the numbers of a preview.</source>
@@ -18878,7 +18878,7 @@
     </unit>
     <unit id="cleanup.editor.cron-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:227</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:228</note>
       </notes>
       <segment>
         <source>Five fields in UTC: minute, hour, day of month, month, day of week. At most every 6 hours.</source>
@@ -18886,7 +18886,7 @@
     </unit>
     <unit id="cleanup.editor.repositories">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:229</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:230</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -18894,7 +18894,7 @@
     </unit>
     <unit id="cleanup.editor.repositories-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:230</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:231</note>
       </notes>
       <segment>
         <source>Selectors of repositories, one per line: @any-local, @any-remote, a project&apos;s repositories as web/*, one as web/npm-internal.</source>
@@ -18902,7 +18902,7 @@
     </unit>
     <unit id="cleanup.editor.repositories-exclude">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:231</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:232</note>
       </notes>
       <segment>
         <source>Repositories left out</source>
@@ -18910,7 +18910,7 @@
     </unit>
     <unit id="cleanup.editor.description">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:232</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:233</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -18918,7 +18918,7 @@
     </unit>
     <unit id="cleanup.editor.pattern-hint">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:233</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:234</note>
       </notes>
       <segment>
         <source>One pattern per line; * stands for any characters</source>
@@ -18926,7 +18926,7 @@
     </unit>
     <unit id="cleanup.editor.packages-include">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:234</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:235</note>
       </notes>
       <segment>
         <source>Only these packages</source>
@@ -18934,7 +18934,7 @@
     </unit>
     <unit id="cleanup.editor.packages-exclude">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:235</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:236</note>
       </notes>
       <segment>
         <source>Never these packages</source>
@@ -18942,7 +18942,7 @@
     </unit>
     <unit id="cleanup.editor.versions-include">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:236</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:237</note>
       </notes>
       <segment>
         <source>Only these versions</source>
@@ -18950,7 +18950,7 @@
     </unit>
     <unit id="cleanup.editor.versions-exclude">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:237</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:238</note>
       </notes>
       <segment>
         <source>Never these versions</source>
@@ -18958,7 +18958,7 @@
     </unit>
     <unit id="cleanup.editor.paths-include">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:238</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:239</note>
       </notes>
       <segment>
         <source>Only these paths</source>
@@ -18966,7 +18966,7 @@
     </unit>
     <unit id="cleanup.editor.paths-exclude">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:239</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:240</note>
       </notes>
       <segment>
         <source>Never these paths</source>
@@ -18974,7 +18974,7 @@
     </unit>
     <unit id="cleanup.editor.not-downloaded-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:241</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:242</note>
       </notes>
       <segment>
         <source>Days not downloaded</source>
@@ -18982,7 +18982,7 @@
     </unit>
     <unit id="cleanup.editor.older-than-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:242</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:243</note>
       </notes>
       <segment>
         <source>Days since it was stored</source>
@@ -18990,7 +18990,7 @@
     </unit>
     <unit id="cleanup.editor.keep-newest-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:243</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:244</note>
       </notes>
       <segment>
         <source>Newest versions kept of each package</source>
@@ -18998,7 +18998,7 @@
     </unit>
     <unit id="cleanup.editor.cadence-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:249</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:250</note>
       </notes>
       <segment>
         <source>How often the rule runs</source>
@@ -19006,7 +19006,7 @@
     </unit>
     <unit id="cleanup.editor.cron-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:250</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:251</note>
       </notes>
       <segment>
         <source>Schedule</source>
@@ -19014,7 +19014,7 @@
     </unit>
     <unit id="cleanup.editor.time-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:251</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:252</note>
       </notes>
       <segment>
         <source>Time of day (UTC)</source>
@@ -19022,7 +19022,7 @@
     </unit>
     <unit id="cleanup.editor.run-at-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:252</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:253</note>
       </notes>
       <segment>
         <source>Date and time of the run</source>
@@ -19030,7 +19030,7 @@
     </unit>
     <unit id="cleanup.editor.execute-at-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:253</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:254</note>
       </notes>
       <segment>
         <source>Date and time of the deletion</source>
@@ -19038,7 +19038,7 @@
     </unit>
     <unit id="cleanup.editor.after-days-aria">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:254</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:255</note>
       </notes>
       <segment>
         <source>Days after being scheduled</source>
@@ -19046,7 +19046,7 @@
     </unit>
     <unit id="cleanup.editor.advanced">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:255</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:256</note>
       </notes>
       <segment>
         <source>Advanced settings</source>
@@ -19054,7 +19054,7 @@
     </unit>
     <unit id="cleanup.editor.advanced-hint">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:256</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:257</note>
       </notes>
       <segment>
         <source>Patterns and a description.</source>
@@ -19062,7 +19062,7 @@
     </unit>
     <unit id="cleanup.where.instance">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:441</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:433</note>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:178</note>
       </notes>
       <segment>
@@ -19071,7 +19071,7 @@
     </unit>
     <unit id="cleanup.editor.created">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:452</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:444</note>
       </notes>
       <segment>
         <source>The cleanup rule <ph id="0" equiv="rule" disp="key"/> is created.</source>
@@ -19079,7 +19079,7 @@
     </unit>
     <unit id="cleanup.editor.saved">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:452</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:444</note>
       </notes>
       <segment>
         <source>The cleanup rule <ph id="0" equiv="rule" disp="key"/> is saved.</source>
@@ -19087,7 +19087,7 @@
     </unit>
     <unit id="cleanup.kept.hint">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:483</note>
+        <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:475</note>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:341</note>
       </notes>
       <segment>
@@ -20640,7 +20640,7 @@
     <unit id="ep.rule.delete.title">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:196</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:521</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:519</note>
       </notes>
       <segment>
         <source>Delete rule <ph id="0" equiv="name" disp="rule.name"/>?</source>
@@ -20649,7 +20649,7 @@
     <unit id="ep.rule.delete.text">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:198</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:523</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:521</note>
       </notes>
       <segment>
         <source>Content that only this rule exposes stops being retrievable on this endpoint.</source>
@@ -20658,7 +20658,7 @@
     <unit id="ep.rule.delete.confirm">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:200</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:525</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:523</note>
       </notes>
       <segment>
         <source>Delete rule</source>
@@ -20667,7 +20667,7 @@
     <unit id="ep.rule.deleted">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:206</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:531</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:529</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="rule.name"/> deleted.</source>
@@ -21496,7 +21496,7 @@
     </unit>
     <unit id="ep.paths.refused">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:385</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:383</note>
       </notes>
       <segment>
         <source>A path pattern cannot narrow <ph id="0" equiv="repository" disp="repository"/>: its packages have no path of their own. A rule exposes it whole, so leave the paths empty.</source>
@@ -21504,7 +21504,7 @@
     </unit>
     <unit id="ep.save.diff.title">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:435</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:433</note>
       </notes>
       <segment>
         <source>Save changes to rule <ph id="0" equiv="name" disp="form.name"/>?</source>
@@ -21512,7 +21512,7 @@
     </unit>
     <unit id="ep.save.confirm">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:439</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:437</note>
       </notes>
       <segment>
         <source>Save</source>
@@ -21520,7 +21520,7 @@
     </unit>
     <unit id="ep.save.created">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:449</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:447</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="created.value.name"/> created.</source>
@@ -21528,8 +21528,8 @@
     </unit>
     <unit id="ep.save.saved">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:471</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:492</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:469</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:490</note>
       </notes>
       <segment>
         <source>Rule saved.</source>
@@ -21537,7 +21537,7 @@
     </unit>
     <unit id="ep.copy-address">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:538</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:536</note>
       </notes>
       <segment>
         <source>Copy client address</source>
@@ -21545,7 +21545,7 @@
     </unit>
     <unit id="ep.editor.address">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:539</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:537</note>
       </notes>
       <segment>
         <source>Client address on this endpoint</source>
@@ -21898,8 +21898,8 @@
     </unit>
     <unit id="group.name">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:39</note>
-        <note category="location">src/app/features/groups/group-detail.ts:359</note>
+        <note category="location">src/app/features/groups/group-detail.html:41</note>
+        <note category="location">src/app/features/groups/group-detail.ts:353</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -21907,7 +21907,7 @@
     </unit>
     <unit id="group.origin">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:41</note>
+        <note category="location">src/app/features/groups/group-detail.html:44</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -21915,7 +21915,7 @@
     </unit>
     <unit id="group.created">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:43</note>
+        <note category="location">src/app/features/groups/group-detail.html:46</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -21923,8 +21923,8 @@
     </unit>
     <unit id="group.description">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:44</note>
-        <note category="location">src/app/features/groups/group-detail.ts:360</note>
+        <note category="location">src/app/features/groups/group-detail.html:47</note>
+        <note category="location">src/app/features/groups/group-detail.ts:354</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -21932,8 +21932,8 @@
     </unit>
     <unit id="group.auto-join">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:47,48</note>
-        <note category="location">src/app/features/groups/group-detail.ts:361</note>
+        <note category="location">src/app/features/groups/group-detail.html:50,51</note>
+        <note category="location">src/app/features/groups/group-detail.ts:355</note>
       </notes>
       <segment>
         <source>Every user joins this group automatically</source>
@@ -21941,8 +21941,8 @@
     </unit>
     <unit id="group.save-changes">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:51,55</note>
-        <note category="location">src/app/features/groups/group-detail.html:73,74</note>
+        <note category="location">src/app/features/groups/group-detail.html:54,58</note>
+        <note category="location">src/app/features/groups/group-detail.html:76,77</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -21950,8 +21950,8 @@
     </unit>
     <unit id="group.members-external">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:68,69</note>
-        <note category="location">src/app/features/groups/group-detail.ts:127</note>
+        <note category="location">src/app/features/groups/group-detail.html:71,72</note>
+        <note category="location">src/app/features/groups/group-detail.ts:121</note>
       </notes>
       <segment>
         <source>Members are external</source>
@@ -21959,7 +21959,7 @@
     </unit>
     <unit id="group.save-members-external">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:74,77</note>
+        <note category="location">src/app/features/groups/group-detail.html:77,80</note>
       </notes>
       <segment>
         <source> (members are external)</source>
@@ -21967,7 +21967,7 @@
     </unit>
     <unit id="group.members">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:81,82</note>
+        <note category="location">src/app/features/groups/group-detail.html:84,85</note>
       </notes>
       <segment>
         <source>Members (<ph id="0" equiv="INTERPOLATION" disp="{{ g.memberCount }}"/>)</source>
@@ -21975,7 +21975,7 @@
     </unit>
     <unit id="group.members-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:83,86</note>
+        <note category="location">src/app/features/groups/group-detail.html:86,89</note>
       </notes>
       <segment>
         <source>Who is in the group and where each membership comes from.</source>
@@ -21983,7 +21983,7 @@
     </unit>
     <unit id="group.source-filter">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:90</note>
+        <note category="location">src/app/features/groups/group-detail.html:93</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -21991,7 +21991,7 @@
     </unit>
     <unit id="group.no-members">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:97,99</note>
+        <note category="location">src/app/features/groups/group-detail.html:100,102</note>
       </notes>
       <segment>
         <source>No member matches.</source>
@@ -21999,7 +21999,7 @@
     </unit>
     <unit id="group.members-region">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:99,101</note>
+        <note category="location">src/app/features/groups/group-detail.html:102,104</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -22007,7 +22007,7 @@
     </unit>
     <unit id="group.members-caption">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:101,103</note>
+        <note category="location">src/app/features/groups/group-detail.html:104,106</note>
       </notes>
       <segment>
         <source>Members and where each membership comes from</source>
@@ -22015,7 +22015,7 @@
     </unit>
     <unit id="group.member">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:104,105</note>
+        <note category="location">src/app/features/groups/group-detail.html:107,108</note>
       </notes>
       <segment>
         <source>Member</source>
@@ -22023,7 +22023,7 @@
     </unit>
     <unit id="group.sources">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:105,106</note>
+        <note category="location">src/app/features/groups/group-detail.html:108,109</note>
       </notes>
       <segment>
         <source>Sources</source>
@@ -22031,7 +22031,7 @@
     </unit>
     <unit id="group.member-actions">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:106,108</note>
+        <note category="location">src/app/features/groups/group-detail.html:109,111</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -22039,7 +22039,7 @@
     </unit>
     <unit id="group.kind-account">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:125,126</note>
+        <note category="location">src/app/features/groups/group-detail.html:128,129</note>
       </notes>
       <segment>
         <source>Service account</source>
@@ -22047,7 +22047,7 @@
     </unit>
     <unit id="group.remove">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:138,139</note>
+        <note category="location">src/app/features/groups/group-detail.html:141,142</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -22055,7 +22055,7 @@
     </unit>
     <unit id="group.more">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:149,151</note>
+        <note category="location">src/app/features/groups/group-detail.html:152,154</note>
       </notes>
       <segment>
         <source>Load more</source>
@@ -22063,7 +22063,7 @@
     </unit>
     <unit id="group.add-member">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:157,159</note>
+        <note category="location">src/app/features/groups/group-detail.html:160,162</note>
       </notes>
       <segment>
         <source>Add a member</source>
@@ -22071,7 +22071,7 @@
     </unit>
     <unit id="group.add-member-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:163,165</note>
+        <note category="location">src/app/features/groups/group-detail.html:166,168</note>
       </notes>
       <segment>
         <source>A user or a service account: type its name.</source>
@@ -22079,7 +22079,7 @@
     </unit>
     <unit id="group.add-member-submit">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:165,167</note>
+        <note category="location">src/app/features/groups/group-detail.html:168,170</note>
       </notes>
       <segment>
         <source>Add</source>
@@ -22087,7 +22087,7 @@
     </unit>
     <unit id="group.roles">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:173,174</note>
+        <note category="location">src/app/features/groups/group-detail.html:176,177</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -22095,7 +22095,7 @@
     </unit>
     <unit id="group.roles-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:175,177</note>
+        <note category="location">src/app/features/groups/group-detail.html:178,180</note>
       </notes>
       <segment>
         <source>The roles bound to this group.</source>
@@ -22103,7 +22103,7 @@
     </unit>
     <unit id="group.no-roles">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:178,180</note>
+        <note category="location">src/app/features/groups/group-detail.html:181,183</note>
       </notes>
       <segment>
         <source>No system role is bound to this group.</source>
@@ -22111,7 +22111,7 @@
     </unit>
     <unit id="group.roles-link">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:196,198</note>
+        <note category="location">src/app/features/groups/group-detail.html:199,201</note>
       </notes>
       <segment>
         <source>Manage role bindings</source>
@@ -22119,7 +22119,7 @@
     </unit>
     <unit id="group.policies">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:203,204</note>
+        <note category="location">src/app/features/groups/group-detail.html:206,207</note>
       </notes>
       <segment>
         <source>Permission policies naming this group</source>
@@ -22127,7 +22127,7 @@
     </unit>
     <unit id="group.policies-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:205,207</note>
+        <note category="location">src/app/features/groups/group-detail.html:208,210</note>
       </notes>
       <segment>
         <source>Read only: the policies that grant to this group.</source>
@@ -22135,7 +22135,7 @@
     </unit>
     <unit id="group.no-policies">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:208,210</note>
+        <note category="location">src/app/features/groups/group-detail.html:211,213</note>
       </notes>
       <segment>
         <source>No policy names this group.</source>
@@ -22143,7 +22143,7 @@
     </unit>
     <unit id="group.advanced">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:224,225</note>
+        <note category="location">src/app/features/groups/group-detail.html:227,228</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -22151,7 +22151,7 @@
     </unit>
     <unit id="group.advanced-hint">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:226,228</note>
+        <note category="location">src/app/features/groups/group-detail.html:229,231</note>
       </notes>
       <segment>
         <source>Delete this group.</source>
@@ -22159,7 +22159,7 @@
     </unit>
     <unit id="group.delete-note">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:228,229</note>
+        <note category="location">src/app/features/groups/group-detail.html:231,232</note>
       </notes>
       <segment>
         <source>Deleting the group removes its memberships and the role bindings of the group. Policies that name it stop granting to its members.</source>
@@ -22167,7 +22167,7 @@
     </unit>
     <unit id="group.delete">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:229,230</note>
+        <note category="location">src/app/features/groups/group-detail.html:232,233</note>
       </notes>
       <segment>
         <source>Delete group</source>
@@ -22175,7 +22175,7 @@
     </unit>
     <unit id="group.loading">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.html:234,236</note>
+        <note category="location">src/app/features/groups/group-detail.html:237,239</note>
       </notes>
       <segment>
         <source>Loading the group.</source>
@@ -22183,7 +22183,7 @@
     </unit>
     <unit id="group.members-external-note">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:128</note>
+        <note category="location">src/app/features/groups/group-detail.ts:122</note>
       </notes>
       <segment>
         <source>Every member is an external user: sees only the projects it is a member of, what a policy grants it, and what is public. A user is external if any of its groups says so or its own flag is set.</source>
@@ -22191,7 +22191,7 @@
     </unit>
     <unit id="group.name.helm">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:146</note>
+        <note category="location">src/app/features/groups/group-detail.ts:140</note>
       </notes>
       <segment>
         <source>Its name is declared in config.authz.role_bindings of the Helm configuration: change it there.</source>
@@ -22199,7 +22199,7 @@
     </unit>
     <unit id="group.delete.helm">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:151</note>
+        <note category="location">src/app/features/groups/group-detail.ts:145</note>
       </notes>
       <segment>
         <source>Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.</source>
@@ -22207,7 +22207,7 @@
     </unit>
     <unit id="group.role.helm">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:154</note>
+        <note category="location">src/app/features/groups/group-detail.ts:148</note>
       </notes>
       <segment>
         <source>Helm configuration</source>
@@ -22215,7 +22215,7 @@
     </unit>
     <unit id="group.role.helm-help">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:155</note>
+        <note category="location">src/app/features/groups/group-detail.ts:149</note>
       </notes>
       <segment>
         <source>This role is bound to the group in config.authz.role_bindings of the Helm configuration and changed there.</source>
@@ -22223,7 +22223,7 @@
     </unit>
     <unit id="group.source.all">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:165</note>
+        <note category="location">src/app/features/groups/group-detail.ts:159</note>
       </notes>
       <segment>
         <source>All sources</source>
@@ -22231,7 +22231,7 @@
     </unit>
     <unit id="group.source.manual">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:166</note>
+        <note category="location">src/app/features/groups/group-detail.ts:160</note>
       </notes>
       <segment>
         <source>Manual</source>
@@ -22239,7 +22239,7 @@
     </unit>
     <unit id="group.source.auto">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:167</note>
+        <note category="location">src/app/features/groups/group-detail.ts:161</note>
       </notes>
       <segment>
         <source>Auto-join</source>
@@ -22247,8 +22247,8 @@
     </unit>
     <unit id="group.saved">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:342</note>
-        <note category="location">src/app/features/groups/group-detail.ts:372</note>
+        <note category="location">src/app/features/groups/group-detail.ts:336</note>
+        <note category="location">src/app/features/groups/group-detail.ts:366</note>
       </notes>
       <segment>
         <source>Group saved.</source>
@@ -22256,7 +22256,7 @@
     </unit>
     <unit id="group.delete-title">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:388</note>
+        <note category="location">src/app/features/groups/group-detail.ts:382</note>
       </notes>
       <segment>
         <source>Delete this group?</source>
@@ -22264,7 +22264,7 @@
     </unit>
     <unit id="group.delete-text">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:389</note>
+        <note category="location">src/app/features/groups/group-detail.ts:383</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="group" disp="this.name()"/> and its memberships are removed. Policies and roles that name it stop applying.</source>
@@ -22272,7 +22272,7 @@
     </unit>
     <unit id="group.delete-confirm">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:390</note>
+        <note category="location">src/app/features/groups/group-detail.ts:384</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -22280,7 +22280,7 @@
     </unit>
     <unit id="group.deleted">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:396</note>
+        <note category="location">src/app/features/groups/group-detail.ts:390</note>
       </notes>
       <segment>
         <source>Group deleted.</source>
@@ -22288,7 +22288,7 @@
     </unit>
     <unit id="group.member-added">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:410</note>
+        <note category="location">src/app/features/groups/group-detail.ts:404</note>
       </notes>
       <segment>
         <source>Member added.</source>
@@ -22296,7 +22296,7 @@
     </unit>
     <unit id="group.member-removed">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:417</note>
+        <note category="location">src/app/features/groups/group-detail.ts:411</note>
       </notes>
       <segment>
         <source>Member removed.</source>
@@ -22304,7 +22304,7 @@
     </unit>
     <unit id="group.src.manual">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:446</note>
+        <note category="location">src/app/features/groups/group-detail.ts:440</note>
       </notes>
       <segment>
         <source>Manual</source>
@@ -22312,7 +22312,7 @@
     </unit>
     <unit id="group.src.auto">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:447</note>
+        <note category="location">src/app/features/groups/group-detail.ts:441</note>
       </notes>
       <segment>
         <source>Auto-join</source>
@@ -22320,7 +22320,7 @@
     </unit>
     <unit id="group.src.provider">
       <notes>
-        <note category="location">src/app/features/groups/group-detail.ts:449</note>
+        <note category="location">src/app/features/groups/group-detail.ts:443</note>
       </notes>
       <segment>
         <source>Identity provider</source>
@@ -24482,7 +24482,7 @@
     <unit id="limits.ceilings.anonymous">
       <notes>
         <note category="location">src/app/features/limits/figures.ts:93</note>
-        <note category="location">src/app/features/limits/repository-limits-section.ts:251</note>
+        <note category="location">src/app/features/limits/repository-limits-section.ts:245</note>
         <note category="location">src/app/features/usage/limit-explain.ts:186</note>
       </notes>
       <segment>
@@ -24492,7 +24492,7 @@
     <unit id="limits.ceilings.signed-in">
       <notes>
         <note category="location">src/app/features/limits/figures.ts:94</note>
-        <note category="location">src/app/features/limits/repository-limits-section.ts:252</note>
+        <note category="location">src/app/features/limits/repository-limits-section.ts:246</note>
         <note category="location">src/app/features/usage/limit-explain.ts:187</note>
       </notes>
       <segment>
@@ -26099,7 +26099,7 @@
     </unit>
     <unit id="limits.ceilings.saved">
       <notes>
-        <note category="location">src/app/features/limits/repository-limits-section.ts:321</note>
+        <note category="location">src/app/features/limits/repository-limits-section.ts:315</note>
       </notes>
       <segment>
         <source>Ceilings saved.</source>
@@ -54778,7 +54778,7 @@
       <notes>
         <note category="location">src/app/features/service-accounts/service-account-detail.ts:133,135</note>
         <note category="location">src/app/features/tokens/token-manager.ts:160,162</note>
-        <note category="location">src/app/features/users/user-detail.html:287,289</note>
+        <note category="location">src/app/features/users/user-detail.html:290,292</note>
       </notes>
       <segment>
         <source>Every token stops working at once, and the tools that use them are refused. This cannot be undone.</source>
@@ -54788,7 +54788,7 @@
       <notes>
         <note category="location">src/app/features/service-accounts/service-account-detail.ts:135,137</note>
         <note category="location">src/app/features/tokens/token-manager.ts:162,164</note>
-        <note category="location">src/app/features/users/user-detail.html:289,292</note>
+        <note category="location">src/app/features/users/user-detail.html:292,295</note>
       </notes>
       <segment>
         <source>Revoke all tokens</source>
@@ -55648,7 +55648,7 @@
     </unit>
     <unit id="agent.settings.loading">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:74,76</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:89,91</note>
       </notes>
       <segment>
         <source>Loading the assistant&apos;s setting.</source>
@@ -55656,7 +55656,7 @@
     </unit>
     <unit id="agent.settings.off">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:80,81</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:95,96</note>
       </notes>
       <segment>
         <source>The assistant is off: it needs an endpoint and a model.</source>
@@ -55664,7 +55664,7 @@
     </unit>
     <unit id="agent.settings.on">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:82,84</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:97,99</note>
       </notes>
       <segment>
         <source>The assistant is on for every signed-in user.</source>
@@ -55672,7 +55672,7 @@
     </unit>
     <unit id="agent.settings.on-listed">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:84,87</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:99,102</note>
       </notes>
       <segment>
         <source>The assistant is on for the users and groups on its list.</source>
@@ -55680,7 +55680,7 @@
     </unit>
     <unit id="agent.settings.lead">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:88,91</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:103,106</note>
       </notes>
       <segment>
         <source> The assistant answers in the user interface with a model you run or rent. Quader sends it the conversation and what the user may read, and keeps neither. </source>
@@ -55688,7 +55688,7 @@
     </unit>
     <unit id="agent.settings.key.again">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:141,143</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:156,158</note>
       </notes>
       <segment>
         <source>The stored key was given for another host: type it again, or remove it.</source>
@@ -55696,7 +55696,7 @@
     </unit>
     <unit id="agent.settings.key.clear">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:147,149</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:162,164</note>
       </notes>
       <segment>
         <source>Remove the stored key</source>
@@ -55704,7 +55704,7 @@
     </unit>
     <unit id="agent.settings.test">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:163,164</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:178,179</note>
       </notes>
       <segment>
         <source> Test connection </source>
@@ -55712,7 +55712,7 @@
     </unit>
     <unit id="agent.settings.access">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:178,179</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:193,194</note>
       </notes>
       <segment>
         <source>Who may use it</source>
@@ -55720,7 +55720,7 @@
     </unit>
     <unit id="agent.settings.usage-link">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:231,235</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:246,250</note>
       </notes>
       <segment>
         <source>What each user used</source>
@@ -55728,7 +55728,7 @@
     </unit>
     <unit id="agent.settings.advanced">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:235</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:250</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -55736,7 +55736,7 @@
     </unit>
     <unit id="agent.settings.anonymous-limits">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:304,306</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:319,321</note>
       </notes>
       <segment>
         <source>Visitors who are not signed in</source>
@@ -55744,7 +55744,7 @@
     </unit>
     <unit id="agent.settings.save">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:353,354</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:368,369</note>
       </notes>
       <segment>
         <source> Save changes </source>
@@ -55752,7 +55752,7 @@
     </unit>
     <unit id="agent.settings.title">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:454</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:469</note>
       </notes>
       <segment>
         <source>Assistant</source>
@@ -57122,7 +57122,7 @@
     </unit>
     <unit id="clientcert.problem.name">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:337</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:339</note>
       </notes>
       <segment>
         <source>Enter a name of lower-case letters, digits, dots, hyphens and underscores, at most 64.</source>
@@ -57130,7 +57130,7 @@
     </unit>
     <unit id="clientcert.problem.hosts">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:341</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:343</note>
       </notes>
       <segment>
         <source>Enter at least one host the certificate is for.</source>
@@ -57138,7 +57138,7 @@
     </unit>
     <unit id="clientcert.problem.host">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:342</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:344</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="host" disp="bad"/> is no host name: letters, digits, dots, hyphens, underscores and * or ? only, without port or path.</source>
@@ -57146,7 +57146,7 @@
     </unit>
     <unit id="clientcert.problem.hosts-many">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:343</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:345</note>
       </notes>
       <segment>
         <source>At most 20 hosts.</source>
@@ -57154,7 +57154,7 @@
     </unit>
     <unit id="clientcert.problem.pem">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:345</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:347</note>
       </notes>
       <segment>
         <source>Paste the certificate and its private key, or read them from a file.</source>
@@ -57162,7 +57162,7 @@
     </unit>
     <unit id="clientcert.problem.pem-size">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:346</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:348</note>
       </notes>
       <segment>
         <source>At most 64 KiB.</source>
@@ -57170,7 +57170,7 @@
     </unit>
     <unit id="clientcert.fact.fingerprint">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:380</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:382</note>
       </notes>
       <segment>
         <source>Fingerprint (SHA-256)</source>
@@ -57178,7 +57178,7 @@
     </unit>
     <unit id="clientcert.saved">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:420</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:422</note>
       </notes>
       <segment>
         <source>Client certificate <ph id="0" equiv="name" disp="saved.name"/> stored.</source>
@@ -57186,7 +57186,7 @@
     </unit>
     <unit id="clientcert.delete.title">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:434</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:436</note>
       </notes>
       <segment>
         <source>Delete the client certificate <ph id="0" equiv="name" disp="name"/>?</source>
@@ -57194,7 +57194,7 @@
     </unit>
     <unit id="clientcert.delete.text">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:435</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:437</note>
       </notes>
       <segment>
         <source>Its private key is removed for good. Store it again to use it once more.</source>
@@ -57202,7 +57202,7 @@
     </unit>
     <unit id="clientcert.delete.action">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:436</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:438</note>
       </notes>
       <segment>
         <source>Delete client certificate</source>
@@ -57210,7 +57210,7 @@
     </unit>
     <unit id="clientcert.deleted">
       <notes>
-        <note category="location">src/app/features/settings/client-certificates-editor.ts:443</note>
+        <note category="location">src/app/features/settings/client-certificates-editor.ts:445</note>
       </notes>
       <segment>
         <source>Client certificate <ph id="0" equiv="name" disp="name"/> deleted.</source>
@@ -60153,7 +60153,7 @@
     </unit>
     <unit id="signing.key.o">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:80</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:82</note>
       </notes>
       <segment>
         <source>Organization</source>
@@ -60161,7 +60161,7 @@
     </unit>
     <unit id="signing.key.c">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:86,87</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:90,91</note>
       </notes>
       <segment>
         <source>Country</source>
@@ -60169,7 +60169,7 @@
     </unit>
     <unit id="signing.key.c-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:90,92</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:94,96</note>
       </notes>
       <segment>
         <source>Two letters, such as DE.</source>
@@ -60177,7 +60177,7 @@
     </unit>
     <unit id="signing.key.uri">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:98,99</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:103,104</note>
       </notes>
       <segment>
         <source>URI</source>
@@ -60185,7 +60185,7 @@
     </unit>
     <unit id="signing.key.uri-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:102,104</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:107,109</note>
       </notes>
       <segment>
         <source>The identity a verifier names, such as cosign&apos;s --certificate-identity.</source>
@@ -60193,9 +60193,9 @@
     </unit>
     <unit id="signing.key.more">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:105,106</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:300,301</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:423,424</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:110,111</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:307,308</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:430,431</note>
         <note category="location">src/app/features/settings/signing-identity.html:199,200</note>
       </notes>
       <segment>
@@ -60204,7 +60204,7 @@
     </unit>
     <unit id="signing.key.ou">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:107</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:113</note>
       </notes>
       <segment>
         <source>Organizational unit</source>
@@ -60212,7 +60212,7 @@
     </unit>
     <unit id="signing.key.l">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:109</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:117</note>
       </notes>
       <segment>
         <source>Locality</source>
@@ -60220,7 +60220,7 @@
     </unit>
     <unit id="signing.key.st">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:111</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:121</note>
       </notes>
       <segment>
         <source>State or province</source>
@@ -60228,7 +60228,7 @@
     </unit>
     <unit id="signing.key.email">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:113</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:125</note>
       </notes>
       <segment>
         <source>E-mail address</source>
@@ -60236,7 +60236,7 @@
     </unit>
     <unit id="signing.key.type">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:119,121</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:132,134</note>
       </notes>
       <segment>
         <source>Key type</source>
@@ -60244,7 +60244,7 @@
     </unit>
     <unit id="signing.key.type-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:125,127</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:138,140</note>
       </notes>
       <segment>
         <source>npm&apos;s client takes an ECDSA P-256 key alone: with another type, packages of local npm repositories carry no registry signature.</source>
@@ -60252,9 +60252,9 @@
     </unit>
     <unit id="signing.dialog.cancel">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:131,132</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:316,317</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:439,440</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:144,145</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:323,324</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:446,447</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -60262,7 +60262,7 @@
     </unit>
     <unit id="signing.key.submit">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:132,134</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:145,147</note>
       </notes>
       <segment>
         <source>Create signing key</source>
@@ -60270,7 +60270,7 @@
     </unit>
     <unit id="signing.key.heading-replace">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:166</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:173</note>
       </notes>
       <segment>
         <source>Replace signing identity</source>
@@ -60278,7 +60278,7 @@
     </unit>
     <unit id="signing.key.heading">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:167</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:174</note>
         <note category="location">src/app/features/settings/signing-identity.html:194,198</note>
       </notes>
       <segment>
@@ -60287,7 +60287,7 @@
     </unit>
     <unit id="signing.cert.heading">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:289,290</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:296,297</note>
         <note category="location">src/app/features/settings/signing-identity.html:188,189</note>
       </notes>
       <segment>
@@ -60296,7 +60296,7 @@
     </unit>
     <unit id="signing.cert.lead">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:293,295</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:300,302</note>
       </notes>
       <segment>
         <source> The certificate your CA issued for the request, with its chain: the certificate first, then its intermediates, the root last. </source>
@@ -60304,8 +60304,8 @@
     </unit>
     <unit id="signing.cert.chain">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:298</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:421</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:305</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:428</note>
       </notes>
       <segment>
         <source>Certificate and chain (PEM)</source>
@@ -60313,8 +60313,8 @@
     </unit>
     <unit id="signing.cert.ca">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:305,307</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:428,430</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:312,314</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:435,437</note>
       </notes>
       <segment>
         <source>Root certificate (PEM)</source>
@@ -60322,8 +60322,8 @@
     </unit>
     <unit id="signing.cert.ca-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:310,312</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:433,435</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:317,319</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:440,442</note>
       </notes>
       <segment>
         <source>Only if the chain does not end in the root.</source>
@@ -60331,7 +60331,7 @@
     </unit>
     <unit id="signing.cert.submit">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:317,319</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:324,326</note>
       </notes>
       <segment>
         <source>Upload certificate</source>
@@ -60339,7 +60339,7 @@
     </unit>
     <unit id="signing.import.heading">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:380,381</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:387,388</note>
         <note category="location">src/app/features/settings/signing-identity.html:203,205</note>
       </notes>
       <segment>
@@ -60348,7 +60348,7 @@
     </unit>
     <unit id="signing.import.lead">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:384,387</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:391,394</note>
       </notes>
       <segment>
         <source> For a CA that hands out the key and the certificate together, or a key moved from another installation. The key is sent once and sealed on the server; it is never shown again. </source>
@@ -60356,7 +60356,7 @@
     </unit>
     <unit id="signing.import.key">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:391,393</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:398,400</note>
       </notes>
       <segment>
         <source>Private key (PEM)</source>
@@ -60364,7 +60364,7 @@
     </unit>
     <unit id="signing.import.key-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:404,406</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:411,413</note>
       </notes>
       <segment>
         <source> PKCS#8 or SEC 1, encrypted or not. PKCS#12 is not taken: convert it with <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">openssl pkcs12 -in &lt;file&gt; -nodes</pc>.</pc></source>
@@ -60372,7 +60372,7 @@
     </unit>
     <unit id="signing.import.passphrase">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:414,416</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:421,423</note>
       </notes>
       <segment>
         <source>Passphrase</source>
@@ -60380,7 +60380,7 @@
     </unit>
     <unit id="signing.import.passphrase-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:419,421</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:426,428</note>
       </notes>
       <segment>
         <source>Only if the key is encrypted. It is used once and never stored.</source>
@@ -60388,7 +60388,7 @@
     </unit>
     <unit id="signing.import.submit">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:440,443</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:447,450</note>
       </notes>
       <segment>
         <source>Import</source>
@@ -61344,7 +61344,7 @@
     <unit id="storage.capacity.heading">
       <notes>
         <note category="location">src/app/features/settings/storage/capacity-section.ts:34</note>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:145</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:150</note>
       </notes>
       <segment>
         <source>Capacity</source>
@@ -61392,7 +61392,7 @@
     </unit>
     <unit id="storage.capacity.save">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:112,113</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:117,118</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -61400,7 +61400,7 @@
     </unit>
     <unit id="storage.capacity.save-for">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:113,115</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:118,120</note>
       </notes>
       <segment>
         <source> (capacity)</source>
@@ -61408,7 +61408,7 @@
     </unit>
     <unit id="storage.capacity.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:119,121</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:124,126</note>
       </notes>
       <segment>
         <source>Loading the capacity.</source>
@@ -61416,7 +61416,7 @@
     </unit>
     <unit id="storage.capacity.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:146</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:151</note>
       </notes>
       <segment>
         <source>Each connection&apos;s capacity is set in the Helm configuration; the smallest of the connections without drain counts.</source>
@@ -61424,7 +61424,7 @@
     </unit>
     <unit id="storage.capacity.warn">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:147</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:152</note>
       </notes>
       <segment>
         <source>Warn at (%)</source>
@@ -61432,7 +61432,7 @@
     </unit>
     <unit id="storage.capacity.warn.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:148</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:153</note>
       </notes>
       <segment>
         <source>From this share administrators see a notice, and mirrors, syncs and bulk downloads add nothing.</source>
@@ -61440,7 +61440,7 @@
     </unit>
     <unit id="storage.capacity.limit">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:149</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:154</note>
       </notes>
       <segment>
         <source>Refuse uploads at (%)</source>
@@ -61448,7 +61448,7 @@
     </unit>
     <unit id="storage.capacity.limit.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:150</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:155</note>
       </notes>
       <segment>
         <source>From this share every upload and every new download into a cache is refused. What is stored stays readable.</source>
@@ -61456,7 +61456,7 @@
     </unit>
     <unit id="storage.capacity.warn.declared">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:151</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:156</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.storage.capacity.warn_percent).</source>
@@ -61464,7 +61464,7 @@
     </unit>
     <unit id="storage.capacity.limit.declared">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:152</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:157</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.storage.capacity.limit_percent).</source>
@@ -61472,7 +61472,7 @@
     </unit>
     <unit id="storage.capacity.use-label">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:158</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:163</note>
       </notes>
       <segment>
         <source>Stored bytes of the capacity</source>
@@ -61480,7 +61480,7 @@
     </unit>
     <unit id="storage.capacity.order">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:174</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:179</note>
       </notes>
       <segment>
         <source>Warn below the share at which uploads are refused.</source>
@@ -61488,7 +61488,7 @@
     </unit>
     <unit id="storage.capacity.saved">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:235</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:240</note>
       </notes>
       <segment>
         <source>The levels of the capacity are saved.</source>
@@ -61496,7 +61496,7 @@
     </unit>
     <unit id="storage.capacity.range">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:252</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:257</note>
       </notes>
       <segment>
         <source>Enter a whole number of percent from 1 to 100.</source>
@@ -73938,8 +73938,8 @@
     </unit>
     <unit id="user.display-name">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:30</note>
-        <note category="location">src/app/features/users/user-detail.ts:309</note>
+        <note category="location">src/app/features/users/user-detail.html:32</note>
+        <note category="location">src/app/features/users/user-detail.ts:303</note>
       </notes>
       <segment>
         <source>Display name</source>
@@ -73947,8 +73947,8 @@
     </unit>
     <unit id="user.email">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:33</note>
-        <note category="location">src/app/features/users/user-detail.ts:308</note>
+        <note category="location">src/app/features/users/user-detail.html:36</note>
+        <note category="location">src/app/features/users/user-detail.ts:302</note>
       </notes>
       <segment>
         <source>Email</source>
@@ -73956,7 +73956,7 @@
     </unit>
     <unit id="user.attributes-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:43,46</note>
+        <note category="location">src/app/features/users/user-detail.html:46,49</note>
       </notes>
       <segment>
         <source> Name and email come from the identity provider and are replaced at the user&apos;s next sign-in. </source>
@@ -73964,8 +73964,8 @@
     </unit>
     <unit id="user.save-changes">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:47,51</note>
-        <note category="location">src/app/features/users/user-detail.html:79,80</note>
+        <note category="location">src/app/features/users/user-detail.html:50,54</note>
+        <note category="location">src/app/features/users/user-detail.html:82,83</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -73973,9 +73973,9 @@
     </unit>
     <unit id="user.external">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:63,64</note>
-        <note category="location">src/app/features/users/user-detail.ts:335</note>
-        <note category="location">src/app/features/users/user-detail.ts:504</note>
+        <note category="location">src/app/features/users/user-detail.html:66,67</note>
+        <note category="location">src/app/features/users/user-detail.ts:329</note>
+        <note category="location">src/app/features/users/user-detail.ts:498</note>
       </notes>
       <segment>
         <source>External user</source>
@@ -73983,7 +73983,7 @@
     </unit>
     <unit id="user.external-groups">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:71,72</note>
+        <note category="location">src/app/features/users/user-detail.html:74,75</note>
       </notes>
       <segment>
         <source>External as a member of</source>
@@ -73991,7 +73991,7 @@
     </unit>
     <unit id="user.save-external">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:80,83</note>
+        <note category="location">src/app/features/users/user-detail.html:83,86</note>
       </notes>
       <segment>
         <source> (external user)</source>
@@ -73999,7 +73999,7 @@
     </unit>
     <unit id="user.id">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:87</note>
+        <note category="location">src/app/features/users/user-detail.html:90</note>
       </notes>
       <segment>
         <source>ID</source>
@@ -74007,7 +74007,7 @@
     </unit>
     <unit id="user.origin">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:88</note>
+        <note category="location">src/app/features/users/user-detail.html:91</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -74015,7 +74015,7 @@
     </unit>
     <unit id="user.details">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:96</note>
+        <note category="location">src/app/features/users/user-detail.html:99</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -74023,7 +74023,7 @@
     </unit>
     <unit id="user.details-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:97,100</note>
+        <note category="location">src/app/features/users/user-detail.html:100,103</note>
       </notes>
       <segment>
         <source>Avatar, status, administrator role, last sign-in and creation.</source>
@@ -74031,7 +74031,7 @@
     </unit>
     <unit id="user.avatar">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:100,102</note>
+        <note category="location">src/app/features/users/user-detail.html:103,105</note>
       </notes>
       <segment>
         <source>Avatar</source>
@@ -74039,7 +74039,7 @@
     </unit>
     <unit id="user.remove-avatar">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:105,106</note>
+        <note category="location">src/app/features/users/user-detail.html:108,109</note>
       </notes>
       <segment>
         <source>Remove avatar</source>
@@ -74047,7 +74047,7 @@
     </unit>
     <unit id="user.avatar-generated">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:109,112</note>
+        <note category="location">src/app/features/users/user-detail.html:112,115</note>
       </notes>
       <segment>
         <source>Generated</source>
@@ -74055,7 +74055,7 @@
     </unit>
     <unit id="user.status">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:112,114</note>
+        <note category="location">src/app/features/users/user-detail.html:115,117</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -74063,7 +74063,7 @@
     </unit>
     <unit id="user.status.active">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:115,116</note>
+        <note category="location">src/app/features/users/user-detail.html:118,119</note>
       </notes>
       <segment>
         <source>Active</source>
@@ -74071,7 +74071,7 @@
     </unit>
     <unit id="user.status.disabled">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:117,118</note>
+        <note category="location">src/app/features/users/user-detail.html:120,121</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -74079,7 +74079,7 @@
     </unit>
     <unit id="user.locked">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:123</note>
+        <note category="location">src/app/features/users/user-detail.html:126</note>
       </notes>
       <segment>
         <source>Locked until</source>
@@ -74087,7 +74087,7 @@
     </unit>
     <unit id="user.admin">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:126,128</note>
+        <note category="location">src/app/features/users/user-detail.html:129,131</note>
       </notes>
       <segment>
         <source>Administrator</source>
@@ -74095,7 +74095,7 @@
     </unit>
     <unit id="user.admin.yes">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:129</note>
+        <note category="location">src/app/features/users/user-detail.html:132</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -74103,7 +74103,7 @@
     </unit>
     <unit id="user.admin.no">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:131,133</note>
+        <note category="location">src/app/features/users/user-detail.html:134,136</note>
       </notes>
       <segment>
         <source>No</source>
@@ -74111,7 +74111,7 @@
     </unit>
     <unit id="user.last-login">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:134,135</note>
+        <note category="location">src/app/features/users/user-detail.html:137,138</note>
       </notes>
       <segment>
         <source>Last sign-in</source>
@@ -74119,7 +74119,7 @@
     </unit>
     <unit id="user.created">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:136,137</note>
+        <note category="location">src/app/features/users/user-detail.html:139,140</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -74127,7 +74127,7 @@
     </unit>
     <unit id="user.audit">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:140,142</note>
+        <note category="location">src/app/features/users/user-detail.html:143,145</note>
       </notes>
       <segment>
         <source>Audit log of this user</source>
@@ -74135,7 +74135,7 @@
     </unit>
     <unit id="user.identities">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:144</note>
+        <note category="location">src/app/features/users/user-detail.html:147</note>
       </notes>
       <segment>
         <source>Identities</source>
@@ -74143,7 +74143,7 @@
     </unit>
     <unit id="user.identities-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:144,145</note>
+        <note category="location">src/app/features/users/user-detail.html:147,148</note>
       </notes>
       <segment>
         <source>The identity providers linked to this user.</source>
@@ -74151,7 +74151,7 @@
     </unit>
     <unit id="user.no-identities">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:146,149</note>
+        <note category="location">src/app/features/users/user-detail.html:149,152</note>
       </notes>
       <segment>
         <source>No identity provider is linked.</source>
@@ -74159,7 +74159,7 @@
     </unit>
     <unit id="user.linked">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:153,154</note>
+        <note category="location">src/app/features/users/user-detail.html:156,157</note>
       </notes>
       <segment>
         <source>Linked</source>
@@ -74167,7 +74167,7 @@
     </unit>
     <unit id="user.pending">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:155,156</note>
+        <note category="location">src/app/features/users/user-detail.html:158,159</note>
       </notes>
       <segment>
         <source>Pending first sign-in</source>
@@ -74175,7 +74175,7 @@
     </unit>
     <unit id="user.groups">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:167</note>
+        <note category="location">src/app/features/users/user-detail.html:170</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -74183,7 +74183,7 @@
     </unit>
     <unit id="user.groups-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:168,169</note>
+        <note category="location">src/app/features/users/user-detail.html:171,172</note>
       </notes>
       <segment>
         <source>Group memberships and where each comes from.</source>
@@ -74191,7 +74191,7 @@
     </unit>
     <unit id="user.claim-missing.keep">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:176,177</note>
+        <note category="location">src/app/features/users/user-detail.html:179,180</note>
       </notes>
       <segment>
         <source> Since <ph id="0" equiv="INTERPOLATION" disp="{{ missing.since | time }}"/>, sign-ins through <ph id="1" equiv="INTERPOLATION_1" disp="{{ missing.provider }}"/> carry <ph id="2" equiv="INTERPOLATION_2" disp="{{ claimReason(missing.reason) }}"/>. The groups synchronized from it are kept as they were, also any the provider has taken away since. </source>
@@ -74199,7 +74199,7 @@
     </unit>
     <unit id="user.claim-missing.clear">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:180,181</note>
+        <note category="location">src/app/features/users/user-detail.html:183,184</note>
       </notes>
       <segment>
         <source> Since <ph id="0" equiv="INTERPOLATION" disp="{{ missing.since | time }}"/>, sign-ins through <ph id="1" equiv="INTERPOLATION_1" disp="{{ missing.provider }}"/> carry <ph id="2" equiv="INTERPOLATION_2" disp="{{ claimReason(missing.reason) }}"/>. The groups synchronized from it are removed at each of them. </source>
@@ -74207,7 +74207,7 @@
     </unit>
     <unit id="user.no-groups">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:186,188</note>
+        <note category="location">src/app/features/users/user-detail.html:189,191</note>
       </notes>
       <segment>
         <source>This user is in no group.</source>
@@ -74215,7 +74215,7 @@
     </unit>
     <unit id="user.groups-caption">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:189,191</note>
+        <note category="location">src/app/features/users/user-detail.html:192,194</note>
       </notes>
       <segment>
         <source>Group memberships and their sources</source>
@@ -74223,7 +74223,7 @@
     </unit>
     <unit id="user.group">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:192,193</note>
+        <note category="location">src/app/features/users/user-detail.html:195,196</note>
       </notes>
       <segment>
         <source>Group</source>
@@ -74231,7 +74231,7 @@
     </unit>
     <unit id="user.source">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:193,194</note>
+        <note category="location">src/app/features/users/user-detail.html:196,197</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -74239,7 +74239,7 @@
     </unit>
     <unit id="user.actions">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:194,195</note>
+        <note category="location">src/app/features/users/user-detail.html:197,198</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -74247,7 +74247,7 @@
     </unit>
     <unit id="user.remove-group">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:205,206</note>
+        <note category="location">src/app/features/users/user-detail.html:208,209</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -74255,7 +74255,7 @@
     </unit>
     <unit id="user.add-group">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:219,221</note>
+        <note category="location">src/app/features/users/user-detail.html:222,224</note>
       </notes>
       <segment>
         <source>Add to group</source>
@@ -74263,7 +74263,7 @@
     </unit>
     <unit id="user.add-group-submit">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:225,227</note>
+        <note category="location">src/app/features/users/user-detail.html:228,230</note>
       </notes>
       <segment>
         <source>Add</source>
@@ -74271,7 +74271,7 @@
     </unit>
     <unit id="user.tokens">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:240</note>
+        <note category="location">src/app/features/users/user-detail.html:243</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -74279,7 +74279,7 @@
     </unit>
     <unit id="user.tokens-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:241,242</note>
+        <note category="location">src/app/features/users/user-detail.html:244,245</note>
       </notes>
       <segment>
         <source>The personal tokens of this user.</source>
@@ -74287,7 +74287,7 @@
     </unit>
     <unit id="user.sessions">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:248</note>
+        <note category="location">src/app/features/users/user-detail.html:251</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -74295,7 +74295,7 @@
     </unit>
     <unit id="user.sessions-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:248,249</note>
+        <note category="location">src/app/features/users/user-detail.html:251,252</note>
       </notes>
       <segment>
         <source>Open sessions of this user.</source>
@@ -74303,7 +74303,7 @@
     </unit>
     <unit id="user.no-sessions">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:254,256</note>
+        <note category="location">src/app/features/users/user-detail.html:257,259</note>
       </notes>
       <segment>
         <source>No open session.</source>
@@ -74311,7 +74311,7 @@
     </unit>
     <unit id="user.end-sessions">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:270,272</note>
+        <note category="location">src/app/features/users/user-detail.html:273,275</note>
       </notes>
       <segment>
         <source>End all sessions</source>
@@ -74319,7 +74319,7 @@
     </unit>
     <unit id="user.advanced">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:283,284</note>
+        <note category="location">src/app/features/users/user-detail.html:286,287</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -74327,7 +74327,7 @@
     </unit>
     <unit id="user.disable-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:293,295</note>
+        <note category="location">src/app/features/users/user-detail.html:296,298</note>
       </notes>
       <segment>
         <source>A disabled user can no longer sign in and their sessions end; you can also revoke their tokens.</source>
@@ -74335,7 +74335,7 @@
     </unit>
     <unit id="user.disable">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:296,297</note>
+        <note category="location">src/app/features/users/user-detail.html:299,300</note>
       </notes>
       <segment>
         <source>Disable</source>
@@ -74343,7 +74343,7 @@
     </unit>
     <unit id="user.enable">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:298,299</note>
+        <note category="location">src/app/features/users/user-detail.html:301,302</note>
       </notes>
       <segment>
         <source>Enable</source>
@@ -74351,7 +74351,7 @@
     </unit>
     <unit id="user.scim-enable">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:300,302</note>
+        <note category="location">src/app/features/users/user-detail.html:303,305</note>
       </notes>
       <segment>
         <source>The identity provider enables this user again.</source>
@@ -74359,7 +74359,7 @@
     </unit>
     <unit id="user.unlock-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:305,306</note>
+        <note category="location">src/app/features/users/user-detail.html:308,309</note>
       </notes>
       <segment>
         <source>The account is locked after failed sign-ins. Unlocking lets it sign in again at once.</source>
@@ -74367,7 +74367,7 @@
     </unit>
     <unit id="user.unlock">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:306,308</note>
+        <note category="location">src/app/features/users/user-detail.html:309,311</note>
       </notes>
       <segment>
         <source>Unlock</source>
@@ -74375,7 +74375,7 @@
     </unit>
     <unit id="user.delete-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:309,310</note>
+        <note category="location">src/app/features/users/user-detail.html:312,313</note>
       </notes>
       <segment>
         <source>Deleting the user removes their tokens and sessions. This cannot be undone.</source>
@@ -74383,7 +74383,7 @@
     </unit>
     <unit id="user.delete">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:310,312</note>
+        <note category="location">src/app/features/users/user-detail.html:313,315</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -74391,7 +74391,7 @@
     </unit>
     <unit id="user.self-guard">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:313,315</note>
+        <note category="location">src/app/features/users/user-detail.html:316,318</note>
       </notes>
       <segment>
         <source>You cannot disable or delete your own account.</source>
@@ -74399,7 +74399,7 @@
     </unit>
     <unit id="user.loading">
       <notes>
-        <note category="location">src/app/features/users/user-detail.html:319,321</note>
+        <note category="location">src/app/features/users/user-detail.html:322,324</note>
       </notes>
       <segment>
         <source>Loading the user.</source>
@@ -74407,7 +74407,7 @@
     </unit>
     <unit id="user.advanced-hint-tokens">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:108</note>
+        <note category="location">src/app/features/users/user-detail.ts:102</note>
       </notes>
       <segment>
         <source>Revoke all tokens, disable, unlock or delete this account.</source>
@@ -74415,7 +74415,7 @@
     </unit>
     <unit id="user.advanced-hint">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:109</note>
+        <note category="location">src/app/features/users/user-detail.ts:103</note>
       </notes>
       <segment>
         <source>Disable, unlock or delete this account.</source>
@@ -74423,7 +74423,7 @@
     </unit>
     <unit id="user.sessions-caption">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:120</note>
+        <note category="location">src/app/features/users/user-detail.ts:114</note>
       </notes>
       <segment>
         <source>Open sessions of this user</source>
@@ -74431,7 +74431,7 @@
     </unit>
     <unit id="user.session.created">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:123</note>
+        <note category="location">src/app/features/users/user-detail.ts:117</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -74439,7 +74439,7 @@
     </unit>
     <unit id="user.session.last-seen">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:124</note>
+        <note category="location">src/app/features/users/user-detail.ts:118</note>
       </notes>
       <segment>
         <source>Last seen</source>
@@ -74447,7 +74447,7 @@
     </unit>
     <unit id="user.session.address">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:125</note>
+        <note category="location">src/app/features/users/user-detail.ts:119</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -74455,7 +74455,7 @@
     </unit>
     <unit id="user.session.agent">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:128</note>
+        <note category="location">src/app/features/users/user-detail.ts:122</note>
       </notes>
       <segment>
         <source>Browser</source>
@@ -74463,7 +74463,7 @@
     </unit>
     <unit id="user.delete.helm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:146</note>
+        <note category="location">src/app/features/users/user-detail.ts:140</note>
       </notes>
       <segment>
         <source>Declared in config.authz.role_bindings of the Helm configuration: remove it there first, then delete it here.</source>
@@ -74471,7 +74471,7 @@
     </unit>
     <unit id="user.external-system">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:176</note>
+        <note category="location">src/app/features/users/user-detail.ts:170</note>
       </notes>
       <segment>
         <source>The local administrator is never external.</source>
@@ -74479,7 +74479,7 @@
     </unit>
     <unit id="user.saved">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:319</note>
+        <note category="location">src/app/features/users/user-detail.ts:313</note>
       </notes>
       <segment>
         <source>User saved.</source>
@@ -74487,7 +74487,7 @@
     </unit>
     <unit id="user.external-saved">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:346</note>
+        <note category="location">src/app/features/users/user-detail.ts:340</note>
       </notes>
       <segment>
         <source>External flag saved.</source>
@@ -74495,7 +74495,7 @@
     </unit>
     <unit id="user.disable-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:353</note>
+        <note category="location">src/app/features/users/user-detail.ts:347</note>
       </notes>
       <segment>
         <source>Disable this user?</source>
@@ -74503,7 +74503,7 @@
     </unit>
     <unit id="user.disable-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:354</note>
+        <note category="location">src/app/features/users/user-detail.ts:348</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="user" disp="this.username()"/> can no longer sign in, and their sessions end.</source>
@@ -74511,7 +74511,7 @@
     </unit>
     <unit id="user.disable-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:355</note>
+        <note category="location">src/app/features/users/user-detail.ts:349</note>
       </notes>
       <segment>
         <source>Disable</source>
@@ -74519,7 +74519,7 @@
     </unit>
     <unit id="user.disable-revoke">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:356</note>
+        <note category="location">src/app/features/users/user-detail.ts:350</note>
       </notes>
       <segment>
         <source>Also revoke all tokens of this user</source>
@@ -74527,7 +74527,7 @@
     </unit>
     <unit id="user.disabled">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:362</note>
+        <note category="location">src/app/features/users/user-detail.ts:356</note>
       </notes>
       <segment>
         <source>User disabled.</source>
@@ -74535,7 +74535,7 @@
     </unit>
     <unit id="user.enabled">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:367</note>
+        <note category="location">src/app/features/users/user-detail.ts:361</note>
       </notes>
       <segment>
         <source>User enabled.</source>
@@ -74543,7 +74543,7 @@
     </unit>
     <unit id="user.unlocked">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:371</note>
+        <note category="location">src/app/features/users/user-detail.ts:365</note>
       </notes>
       <segment>
         <source>Account unlocked.</source>
@@ -74551,7 +74551,7 @@
     </unit>
     <unit id="user.remove-avatar-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:378</note>
+        <note category="location">src/app/features/users/user-detail.ts:372</note>
       </notes>
       <segment>
         <source>Remove the avatar of this user?</source>
@@ -74559,7 +74559,7 @@
     </unit>
     <unit id="user.remove-avatar-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:380</note>
+        <note category="location">src/app/features/users/user-detail.ts:374</note>
       </notes>
       <segment>
         <source>The avatar of <ph id="0" equiv="user" disp="this.username()"/> is removed and replaced by the generated one. The user can upload a new one.</source>
@@ -74567,7 +74567,7 @@
     </unit>
     <unit id="user.remove-avatar-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:382</note>
+        <note category="location">src/app/features/users/user-detail.ts:376</note>
       </notes>
       <segment>
         <source>Remove avatar</source>
@@ -74575,7 +74575,7 @@
     </unit>
     <unit id="user.avatar-removed">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:385</note>
+        <note category="location">src/app/features/users/user-detail.ts:379</note>
       </notes>
       <segment>
         <source>Avatar removed.</source>
@@ -74583,7 +74583,7 @@
     </unit>
     <unit id="user.delete-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:391</note>
+        <note category="location">src/app/features/users/user-detail.ts:385</note>
       </notes>
       <segment>
         <source>Delete this user?</source>
@@ -74591,7 +74591,7 @@
     </unit>
     <unit id="user.delete-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:392</note>
+        <note category="location">src/app/features/users/user-detail.ts:386</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="user" disp="this.username()"/> and their tokens and sessions are removed. This cannot be undone.</source>
@@ -74599,7 +74599,7 @@
     </unit>
     <unit id="user.delete-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:393</note>
+        <note category="location">src/app/features/users/user-detail.ts:387</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -74607,7 +74607,7 @@
     </unit>
     <unit id="user.deleted">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:399</note>
+        <note category="location">src/app/features/users/user-detail.ts:393</note>
       </notes>
       <segment>
         <source>User deleted.</source>
@@ -74615,7 +74615,7 @@
     </unit>
     <unit id="user.group-added">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:418</note>
+        <note category="location">src/app/features/users/user-detail.ts:412</note>
       </notes>
       <segment>
         <source>Group membership added.</source>
@@ -74623,7 +74623,7 @@
     </unit>
     <unit id="user.group-removed">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:426</note>
+        <note category="location">src/app/features/users/user-detail.ts:420</note>
       </notes>
       <segment>
         <source>Group membership removed.</source>
@@ -74631,7 +74631,7 @@
     </unit>
     <unit id="user.end-sessions-title">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:433</note>
+        <note category="location">src/app/features/users/user-detail.ts:427</note>
       </notes>
       <segment>
         <source>End all sessions of this user?</source>
@@ -74639,7 +74639,7 @@
     </unit>
     <unit id="user.end-sessions-text">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:434</note>
+        <note category="location">src/app/features/users/user-detail.ts:428</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="user" disp="this.username()"/> is signed out of every browser at once.</source>
@@ -74647,7 +74647,7 @@
     </unit>
     <unit id="user.end-sessions-confirm">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:435</note>
+        <note category="location">src/app/features/users/user-detail.ts:429</note>
       </notes>
       <segment>
         <source>End sessions</source>
@@ -74655,7 +74655,7 @@
     </unit>
     <unit id="user.sessions-ended">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:444</note>
+        <note category="location">src/app/features/users/user-detail.ts:438</note>
       </notes>
       <segment>
         <source>Sessions ended.</source>
@@ -74663,7 +74663,7 @@
     </unit>
     <unit id="user.source.manual">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:454</note>
+        <note category="location">src/app/features/users/user-detail.ts:448</note>
       </notes>
       <segment>
         <source>Manual</source>
@@ -74671,7 +74671,7 @@
     </unit>
     <unit id="user.source.auto">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:455</note>
+        <note category="location">src/app/features/users/user-detail.ts:449</note>
       </notes>
       <segment>
         <source>Auto-join</source>
@@ -74679,7 +74679,7 @@
     </unit>
     <unit id="user.source.provider">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:457</note>
+        <note category="location">src/app/features/users/user-detail.ts:451</note>
       </notes>
       <segment>
         <source>Identity provider</source>
@@ -74687,7 +74687,7 @@
     </unit>
     <unit id="user.claim-reason.wrong-type">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:462</note>
+        <note category="location">src/app/features/users/user-detail.ts:456</note>
       </notes>
       <segment>
         <source>a group claim of the wrong type</source>
@@ -74695,7 +74695,7 @@
     </unit>
     <unit id="user.claim-reason.overage">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:463</note>
+        <note category="location">src/app/features/users/user-detail.ts:457</note>
       </notes>
       <segment>
         <source>too many groups for the token</source>
@@ -74703,7 +74703,7 @@
     </unit>
     <unit id="user.claim-reason.absent">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:464</note>
+        <note category="location">src/app/features/users/user-detail.ts:458</note>
       </notes>
       <segment>
         <source>no group claim</source>
@@ -74711,7 +74711,7 @@
     </unit>
     <unit id="user.external-note">
       <notes>
-        <note category="location">src/app/features/users/user-detail.ts:505</note>
+        <note category="location">src/app/features/users/user-detail.ts:499</note>
       </notes>
       <segment>
         <source>Sees only the projects it is a member of, what a policy grants it, and what is public. Internal projects and repositories stay hidden.</source>

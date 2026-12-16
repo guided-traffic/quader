@@ -78,33 +78,38 @@ import { fillFields, guarded, whole } from '../../../shared/agent-fill-map';
                 <quader-error-notice [error]="e" />
               }
             }
+            <!-- A level and its mark share a box, so the mark's line stands right under its field (R-AGENT-014). -->
             <div class="levels">
-              <quader-text-field
-                [label]="warnLabel"
-                [help]="warnHelp"
-                width="number"
-                type="number"
-                name="capacity-warn"
-                [value]="warn()"
-                (valueChange)="warn.set($event)"
-                [readonly]="!canWrite()"
-                [unavailable]="c.declared?.warnPercent ? warnDeclared : ''"
-                [error]="warnError() ?? localWarn()"
-              />
-              <quader-agent-mark [on]="marks.has('capacity.warnPercent')" />
-              <quader-text-field
-                [label]="limitLabel"
-                [help]="limitHelp"
-                width="number"
-                type="number"
-                name="capacity-limit"
-                [value]="limit()"
-                (valueChange)="limit.set($event)"
-                [readonly]="!canWrite()"
-                [unavailable]="c.declared?.limitPercent ? limitDeclared : ''"
-                [error]="limitError() ?? localLimit()"
-              />
-              <quader-agent-mark [on]="marks.has('capacity.limitPercent')" />
+              <div>
+                <quader-text-field
+                  [label]="warnLabel"
+                  [help]="warnHelp"
+                  width="number"
+                  type="number"
+                  name="capacity-warn"
+                  [value]="warn()"
+                  (valueChange)="warn.set($event)"
+                  [readonly]="!canWrite()"
+                  [unavailable]="c.declared?.warnPercent ? warnDeclared : ''"
+                  [error]="warnError() ?? localWarn()"
+                />
+                <quader-agent-mark [on]="marks.has('capacity.warnPercent')" />
+              </div>
+              <div>
+                <quader-text-field
+                  [label]="limitLabel"
+                  [help]="limitHelp"
+                  width="number"
+                  type="number"
+                  name="capacity-limit"
+                  [value]="limit()"
+                  (valueChange)="limit.set($event)"
+                  [readonly]="!canWrite()"
+                  [unavailable]="c.declared?.limitPercent ? limitDeclared : ''"
+                  [error]="limitError() ?? localLimit()"
+                />
+                <quader-agent-mark [on]="marks.has('capacity.limitPercent')" />
+              </div>
             </div>
             @if (canWrite() && !(c.declared?.warnPercent && c.declared.limitPercent)) {
               <div class="row-actions">

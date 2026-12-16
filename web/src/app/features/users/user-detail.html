@@ -27,8 +27,11 @@
       <quader-error-notice [error]="e" />
     }
     <div class="row">
-      <quader-text-field width="name" i18n-label="@@user.display-name" label="Display name" name="displayName" [(value)]="displayName" [readonly]="!canEdit()" [error]="fieldError('/displayName')" />
-      <quader-agent-mark [on]="marks.has('displayName')" />
+      <!-- A field and its mark share a cell of the grid, so the mark's line stands right under its field (R-AGENT-014). -->
+      <div>
+        <quader-text-field width="name" i18n-label="@@user.display-name" label="Display name" name="displayName" [(value)]="displayName" [readonly]="!canEdit()" [error]="fieldError('/displayName')" />
+        <quader-agent-mark [on]="marks.has('displayName')" />
+      </div>
       <div>
         <quader-text-field width="name" i18n-label="@@user.email" label="Email" name="email" type="email" [(value)]="email" [readonly]="!canEdit()" [error]="fieldError('/email')" />
         @if (u.email && !u.emailVerified) {

@@ -36,8 +36,11 @@
     }
     <form data-agent-form="updateGroup" (submit)="save($event)" novalidate>
       <div class="row">
-        <quader-text-field width="name" i18n-label="@@group.name" label="Name" name="name" [(value)]="newName" [readonly]="readOnly() || !canWrite()" [unavailable]="nameReason()" [error]="fieldError('/name')" />
-        <quader-agent-mark [on]="marks.has('name')" />
+        <!-- A field and its mark share a cell of the grid, so the mark's line stands right under its field (R-AGENT-014). -->
+        <div>
+          <quader-text-field width="name" i18n-label="@@group.name" label="Name" name="name" [(value)]="newName" [readonly]="readOnly() || !canWrite()" [unavailable]="nameReason()" [error]="fieldError('/name')" />
+          <quader-agent-mark [on]="marks.has('name')" />
+        </div>
         <quader-text-field width="name" i18n-label="@@group.origin" label="Origin" name="origin" [value]="originLabel(g.origin)" [readonly]="true" />
       </div>
       <quader-text-field width="name" i18n-label="@@group.created" label="Created" name="created" [value]="(g.createdAt | time) ?? ''" [readonly]="true" />

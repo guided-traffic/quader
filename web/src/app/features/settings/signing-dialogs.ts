@@ -76,20 +76,25 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
         }
         <quader-text-field width="name" i18n-label="@@signing.key.cn" label="Common name" name="cn" [(value)]="cn" [error]="err('/subject/CN')" />
         <quader-agent-mark [on]="marks.has('subject.CN')" />
+        <!-- A field and its mark share a cell of the grid, so the mark's line stands right under its field (R-AGENT-014). -->
         <div class="row">
-          <quader-text-field width="name" i18n-label="@@signing.key.o" label="Organization" name="o" [(value)]="o" [error]="err('/subject/O')" />
-          <quader-agent-mark [on]="marks.has('subject.O')" />
-          <quader-text-field
-            width="number"
-            i18n-label="@@signing.key.c"
-            label="Country"
-            name="c"
-            [(value)]="c"
-            [error]="err('/subject/C')"
-            i18n-hint="@@signing.key.c-hint"
-            hint="Two letters, such as DE."
-          />
-          <quader-agent-mark [on]="marks.has('subject.C')" />
+          <div>
+            <quader-text-field width="name" i18n-label="@@signing.key.o" label="Organization" name="o" [(value)]="o" [error]="err('/subject/O')" />
+            <quader-agent-mark [on]="marks.has('subject.O')" />
+          </div>
+          <div>
+            <quader-text-field
+              width="number"
+              i18n-label="@@signing.key.c"
+              label="Country"
+              name="c"
+              [(value)]="c"
+              [error]="err('/subject/C')"
+              i18n-hint="@@signing.key.c-hint"
+              hint="Two letters, such as DE."
+            />
+            <quader-agent-mark [on]="marks.has('subject.C')" />
+          </div>
         </div>
         <quader-text-field
           width="full"
@@ -104,14 +109,22 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
         <quader-agent-mark [on]="marks.has('uris')" />
         <quader-disclosure [inline]="true" i18n-heading="@@signing.key.more" heading="More options" [(expanded)]="moreOpen">
           <div class="row">
-            <quader-text-field width="name" i18n-label="@@signing.key.ou" label="Organizational unit" name="ou" [(value)]="ou" [error]="err('/subject/OU')" />
-            <quader-agent-mark [on]="marks.has('subject.OU')" />
-            <quader-text-field width="name" i18n-label="@@signing.key.l" label="Locality" name="l" [(value)]="l" [error]="err('/subject/L')" />
-            <quader-agent-mark [on]="marks.has('subject.L')" />
-            <quader-text-field width="name" i18n-label="@@signing.key.st" label="State or province" name="st" [(value)]="st" [error]="err('/subject/ST')" />
-            <quader-agent-mark [on]="marks.has('subject.ST')" />
-            <quader-text-field width="name" type="email" i18n-label="@@signing.key.email" label="E-mail address" name="email" [(value)]="email" [error]="err('/emails/0') ?? err('/emails')" />
-            <quader-agent-mark [on]="marks.has('emails')" />
+            <div>
+              <quader-text-field width="name" i18n-label="@@signing.key.ou" label="Organizational unit" name="ou" [(value)]="ou" [error]="err('/subject/OU')" />
+              <quader-agent-mark [on]="marks.has('subject.OU')" />
+            </div>
+            <div>
+              <quader-text-field width="name" i18n-label="@@signing.key.l" label="Locality" name="l" [(value)]="l" [error]="err('/subject/L')" />
+              <quader-agent-mark [on]="marks.has('subject.L')" />
+            </div>
+            <div>
+              <quader-text-field width="name" i18n-label="@@signing.key.st" label="State or province" name="st" [(value)]="st" [error]="err('/subject/ST')" />
+              <quader-agent-mark [on]="marks.has('subject.ST')" />
+            </div>
+            <div>
+              <quader-text-field width="name" type="email" i18n-label="@@signing.key.email" label="E-mail address" name="email" [(value)]="email" [error]="err('/emails/0') ?? err('/emails')" />
+              <quader-agent-mark [on]="marks.has('emails')" />
+            </div>
           </div>
           <quader-select-field
             width="fit"
@@ -147,12 +160,6 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
       .row {
         grid-template-columns: minmax(0, 1fr);
       }
-    }
-
-    // The assistant's mark of a field in this grid (R-AGENT-014): its line spans the grid under the fields.
-    .row > quader-agent-mark {
-      grid-column: 1 / -1;
-      order: 1;
     }
   `,
 })
