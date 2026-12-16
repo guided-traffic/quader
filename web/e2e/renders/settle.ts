@@ -4,10 +4,15 @@ import { isHeld } from './routes';
 
 /**
  * Waits until the screen stands still: the document loaded, the app's first navigation ended (its spinner of the first paint,
- * `.quader-boot`, gone) and no call of the app's API open for 400 ms after it (at most 15 s: a screen that polls never gets there and
- * is taken as it is), the fonts loaded and every finite animation finished. It looks every 100 ms; on a page that watches its calls
- * (watchCalls of requests.ts) a call that began since the last look counts as open, also one answered before it. The renders
- * (render.spec.ts) and the documentation's screenshots (docs-shots.spec.ts) take their pictures of a screen that stands still.
+ * `.quader-boot`, gone), no finite animation running and no call of the app's API open for 400 ms after both (at most 15 s: a screen
+ * that polls never gets there and is taken as it is), the fonts loaded and every finite animation finished. It looks every 100 ms; on
+ * a page that watches its calls (watchCalls of requests.ts) a call that began since the last look counts as open, also one answered
+ * before it. The renders (render.spec.ts) and the documentation's screenshots (docs-shots.spec.ts) take their pictures of a screen that
+ * stands still.
+ *
+ * A running animation ends before the quiet begins, so what its end begins (a dialog that loads once it stands) falls into the quiet
+ * and is waited for. Asked only after the quiet, a fade of 1 s outlasted it and the call its end began was open when the wait ended
+ * (requests.spec.ts).
  *
  * The first navigation loads the screen's code, which is no call of the API: on a busy runner 400 ms passed without a call between the
  * session's read and the screen's, and the run measured and pictured the first paint as the screen at 1,024 px (CI run 46312267845,
@@ -39,11 +44,17 @@ export async function settle(page: Page): Promise<void> {
     const seen = await page.evaluate(look).catch(() => null);
     const booting = !held && (seen === null || seen.booting);
     const began = seen !== null && seen.begun !== begun;
+    const animating = seen !== null && seen.animating;
     if (seen !== null) begun = seen.begun;
     const open = [...pending].filter((r) => !isHeld(r)).map((r) => r.url());
-    if (booting || began || open.length > 0) {
+    if (booting || began || animating || open.length > 0) {
       quietSince = Date.now();
-      why = [booting ? 'the first paint still shows' : '', open.length > 0 ? `still open: ${open.join(', ')}` : '', began ? 'a call began' : '']
+      why = [
+        booting ? 'the first paint still shows' : '',
+        open.length > 0 ? `still open: ${open.join(', ')}` : '',
+        began ? 'a call began' : '',
+        animating ? 'an animation runs' : '',
+      ]
         .filter((w) => w !== '')
         .join('; ');
     } else if (Date.now() - quietSince >= 400) {
@@ -174,8 +185,9 @@ export async function settleAct(page: Page): Promise<'calls' | 'frames'> {
 /**
  * Sets the window's size and waits until the screen stands still in it. A change of the window's height begins no call of the app's
  * API: its observers of the window lay out and measure, and its breakpoints are widths. So when the resize began no call (watchCalls of
- * requests.ts counts them in the page) and none is open, the screen stands still once its document changed in none of three frames
- * in a row, at most 2 s, and the fonts and the finite animations are done: the 400 ms of quiet `settle` asks for are not waited. A resize
+ * requests.ts counts them in the page) and none is open, the screen stands still once the finite animations have ended and then its
+ * document changed in none of three frames in a row, at most 2 s, and the fonts are loaded: the 400 ms of quiet `settle` asks for are
+ * not waited. A resize
  * that began a call, a call open, or a page that does not count, waits as `settle` does. Answers which of the two it waited: `calls`
  * or `frames`. The render run grows a window to the page's length in rounds, each of which waited at least 500 ms before
  * (docs/developer/build-and-test.md#the-render-walks-resizes); it shrinks the window back without a wait (render.spec.ts).
@@ -184,6 +196,8 @@ export async function resizeAndSettle(page: Page, size: { width: number; height:
   const t0 = Date.now();
   const before = await page.evaluate(callsBegun);
   await page.setViewportSize(size);
+  // An animation the resize started ends before the still frames begin, so a call its end begins falls into them.
+  await page.evaluate(finished);
   const after = await page.evaluate(stillFrames);
   if (before === undefined || after !== before || [...openCalls(page)].some((r) => !isHeld(r))) {
     await settle(page);
@@ -207,12 +221,13 @@ export function debug(line: string): void {
 }
 
 /**
- * What `settle` reads at each look (run in the page): whether the first paint shows, and the calls the page's document began, as
- * callsBegun of requests.ts counts them (undefined on a page that does not watch them).
+ * What `settle` reads at each look (run in the page): whether the first paint shows, whether a finite animation runs, and the calls the
+ * page's document began, as callsBegun of requests.ts counts them (undefined on a page that does not watch them).
  */
-function look(): { booting: boolean; begun: number | undefined } {
+function look(): { booting: boolean; animating: boolean; begun: number | undefined } {
   return {
     booting: document.querySelector('.quader-boot') !== null,
+    animating: document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity),
     begun: (window as unknown as { __renders?: { begun: number } }).__renders?.begun,
   };
 }

@@ -56,6 +56,19 @@ const resizing = `<!doctype html><title>resizing</title><script>
   }, { once: true });
 </script>`;
 
+/**
+ * A page whose resize starts a fade of 300 ms, whose end begins a call answered after 200 ms, as a panel that slides in and then loads
+ * does: the document stands still while it fades.
+ */
+const fading = `<!doctype html><title>fading</title>
+<style>.fade { animation: fade 300ms linear; } @keyframes fade { from { opacity: 0; } to { opacity: 1; } }</style>
+<body><div id="panel">panel</div><script>
+  addEventListener('resize', () => {
+    panel.addEventListener('animationend', () => fetch('/api/slow').then((r) => r.text()).then(() => { window.answered = true; }));
+    panel.className = 'fade';
+  }, { once: true });
+</script></body>`;
+
 /** A page whose resize changes its document in eight frames in a row, as a list that fits its columns to the window does. */
 const fitting = `<!doctype html><title>fitting</title><body><script>
   addEventListener('resize', () => {
@@ -119,10 +132,15 @@ const loads: Record<string, string> = {
     if (n < 20) setTimeout(() => next(n + 1), 100); }); next(1);`,
   // Loads its view's module, which arrives after 300 ms and begins its call, as the app's first navigation does.
   module: `import('/module.js?' + Date.now());`,
+  // Fades in for 1 s, longer than settle's quiet of 400 ms, and begins a call answered after 200 ms once the fade has ended.
+  fade: `const d = document.createElement('div'); d.className = 'fade'; d.textContent = 'fading';
+    d.addEventListener('animationend', () => fetch('/api/slow').then((r) => r.text()).then((t) => (out.textContent = t)));
+    document.body.append(d);`,
 };
 
-const loadPage = (script: string): string =>
-  `<!doctype html><title>load</title><link rel="icon" href="data:,"><body><p id="out"></p><script>${script}</script></body>`;
+const loadPage = (script: string): string => `<!doctype html><title>load</title>
+<style>.fade { animation: fade 1s linear; } @keyframes fade { from { opacity: 0; } to { opacity: 1; } }</style>
+<link rel="icon" href="data:,"><body><p id="out"></p><script>${script}</script></body>`;
 
 function serve(req: IncomingMessage, res: ServerResponse): void {
   const path = new URL(req.url ?? '/', base).pathname;
@@ -141,6 +159,7 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
   if (path === '/boot') return html(booting);
   if (path === '/resizing') return html(resizing);
   if (path === '/fitting') return html(fitting);
+  if (path === '/fading') return html(fading);
   if (path === '/quiet') return html('<!doctype html><title>quiet</title>');
   const act = path.startsWith('/act/') ? acts[path.slice(5)] : undefined;
   if (act) return html(actPage(act));
@@ -224,6 +243,18 @@ test('a resize that begins no call waits until the document stands still', async
   const { width, height } = page.viewportSize() ?? { width: 1280, height: 720 };
   expect(await resizeAndSettle(page, { width, height: height + 200 })).toBe('frames');
   expect(await page.locator('.step').count()).toBe(8);
+});
+
+// A fade the resize starts ends before the still frames begin, so the call its end begins is waited for.
+test('a resize waits for the fade it starts and for the call its end begins', async ({ context }) => {
+  const page = await context.newPage();
+  trackRequests(page);
+  await watchCalls(page);
+  await page.goto(`${base}/fading`);
+  await settle(page);
+  const { width, height } = page.viewportSize() ?? { width: 1280, height: 720 };
+  expect(await resizeAndSettle(page, { width, height: height + 200 })).toBe('calls');
+  expect(await page.evaluate(() => (window as unknown as { answered?: boolean }).answered)).toBe(true);
 });
 
 // A resize waits as settle does while a call it did not begin is open.
@@ -415,6 +446,15 @@ test('settle waits for every call of a chain, also one answered between two of i
   await page.goto(`${base}/load/twenty`);
   await settle(page);
   await expect(page.locator('#out')).toHaveText('20', { timeout: 1 });
+});
+
+// A fade of 1 s outlasts settle's quiet of 400 ms: it ends before the quiet begins, so the call its end begins falls into the quiet
+// and is waited for. Asked for only after the quiet, the fade's end came after it and the call was still open.
+test('settle waits for a running animation before its quiet, and for the call its end begins', async ({ context }) => {
+  const page = await watchedPage(context);
+  await page.goto(`${base}/load/fade`);
+  await settle(page);
+  await expect(page.locator('#out')).toHaveText('call-answer', { timeout: 1 });
 });
 
 // A call a walk holds open to picture a load is not waited for (holdCalls of routes.ts): the load waits as settle does, which leaves
