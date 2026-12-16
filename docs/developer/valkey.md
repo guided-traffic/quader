@@ -158,7 +158,7 @@ l.Count(ctx, bucket)             // one failure
   `valkey.command_timeout` (and counts for the breaker). The count-only form falls back to local sliding-window counters with
   the limit `max(1, burst ÷ n)`. Local buckets are bounded (`MaxFallbackBuckets` per limiter, idle buckets dropped first); a
   dropped bucket starts full.
-- **Metrics.** `quader_ratelimit_decisions_total{limiter,mode,outcome}`, `quader_ratelimit_fallback{limiter}` (1 from the first
+- **Metrics.** `quader_ratelimit_decisions_total{limiter,mode,outcome}` (every check, the count-only `Exceeded` included, in either mode), `quader_ratelimit_fallback{limiter}` (1 from the first
   fallback decision until a decision used Valkey again, and while Valkey is unavailable), and
   `quader_valkey_degraded_total{mechanism="rate_limit"}`.
 - The verdict carries what the `429` and the `RateLimit` fields need: `RetryAfter` is computed from the same counters

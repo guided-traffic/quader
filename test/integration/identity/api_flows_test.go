@@ -157,9 +157,10 @@ func TestR_API_014_ConcurrentCreatesWithOneKeyMakeOneObject(t *testing.T) {
 	}
 }
 
-// fallbackDecisions is how often the replica's limiters decided on the replica's share (quader_ratelimit_decisions_total of
-// mode fallback): a Valkey that did not answer in time.
-func fallbackDecisions(t *testing.T, r *replica) float64 {
+// decisions is how often the replica's limiters decided in mode (quader_ratelimit_decisions_total): cluster from Valkey's count,
+// fallback on the replica's share, a Valkey that did not answer in time; outcome "" is every outcome. The suite builds its limiters
+// itself, so it reads its replicas' registries where a stack of the harness has Stack.ExpectClusterLimiter (Q-ARCH-1321).
+func decisions(t *testing.T, r *replica, mode, outcome string) float64 {
 	t.Helper()
 	families, err := r.reg.Gather()
 	if err != nil {
@@ -171,10 +172,12 @@ func fallbackDecisions(t *testing.T, r *replica) float64 {
 			continue
 		}
 		for _, m := range f.GetMetric() {
+			labels := map[string]string{}
 			for _, l := range m.GetLabel() {
-				if l.GetName() == "mode" && l.GetValue() == "fallback" {
-					n += m.GetCounter().GetValue()
-				}
+				labels[l.GetName()] = l.GetValue()
+			}
+			if labels["mode"] == mode && (outcome == "" || labels["outcome"] == outcome) {
+				n += m.GetCounter().GetValue()
 			}
 		}
 	}
@@ -224,6 +227,17 @@ func TestR_AUTH_038_E1_8_ThrottleAcrossThreeReplicas(t *testing.T) {
 			nodes[i] = r.serve(e, nil)
 		}
 		want(t, nodes[0].call(get, "/api/v1/auth/whoami", fx.adminToken, nil), 200, "") // cached on replica a
+		// Every replica's refusals below are the cluster's count, and none decided on its share (Q-ARCH-1321).
+		t.Cleanup(func() {
+			for _, r := range reps {
+				if n := decisions(t, r, "fallback", ""); n != 0 {
+					t.Errorf("%s decided %v times on its share instead of the cluster's count", r.name, n)
+				}
+				if n := decisions(t, r, "cluster", "refused"); n < 2 {
+					t.Errorf("%s refused %v requests from the cluster's count, want its two", r.name, n)
+				}
+			}
+		})
 		// Nine rejected credentials on replicas a and b, Bearer on a and Basic on b: five on a, more than its share of 9/3, so
 		// its share would refuse the fourth; c sees none.
 		for i := range 9 {
@@ -238,13 +252,6 @@ func TestR_AUTH_038_E1_8_ThrottleAcrossThreeReplicas(t *testing.T) {
 		}
 		// The budget is used up: an unknown credential gets 429 on every replica, c included,
 		// and a replica that counted 4 of the 9 does not wait for its own share.
-		t.Cleanup(func() {
-			for _, r := range reps {
-				if n := fallbackDecisions(t, r); n != 0 {
-					t.Errorf("%s decided %v times on its share instead of the cluster's count", r.name, n)
-				}
-			}
-		})
 		for _, n := range nodes {
 			rp := n.call(get, "/api/v1/auth/whoami", bad(t), nil)
 			want(t, rp, 429, "rate_limited")

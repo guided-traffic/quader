@@ -250,6 +250,8 @@ func TestR_AUTH_036_DeviceGrantWithAStandardClient(t *testing.T) {
 	t.Run("R-AUTH-036 wrong user codes on alternating replicas: the sixth is refused with 429", func(t *testing.T) {
 		bob := e.st.User("bob")
 		bobB := e.st.BrowserSession(bob)
+		// The sixth is refused from Valkey's count: the share of a replica, 5/2, would refuse the third on a replica (Q-ARCH-1321).
+		defer e.st.ExpectClusterLimiter(t, "auth.device_code_failures")()
 		for i := range 6 {
 			r := []*testenv.Replica{e.a, e.b}[i%2]
 			a := e.st.Do(r, "POST", "/api/v1/auth/device/verify", "", `{"userCode":"BCDF-GHJK"}`, bobB.Headers()...)

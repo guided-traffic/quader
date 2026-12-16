@@ -591,7 +591,9 @@ func (l *Limiter) Exceeded(ctx context.Context, bucket string) bool {
 		cur, prev, err := l.set.store.read(ctx, l.keyName, l.bucketKey(bucket), idx, 2*l.window)
 		if err == nil {
 			l.inFallback.Store(false)
-			return float64(prev)*(1-el)+float64(cur) >= float64(l.burst)
+			exceeded := float64(prev)*(1-el)+float64(cur) >= float64(l.burst)
+			l.countOutcome(ModeCluster, !exceeded)
+			return exceeded
 		}
 		l.failedCall()
 	} else if l.scope == ScopeCluster && l.set.store != nil {

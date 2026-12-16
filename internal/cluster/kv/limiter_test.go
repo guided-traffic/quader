@@ -505,6 +505,30 @@ func TestLimiterCountOnly(t *testing.T) {
 		}
 	})
 
+	t.Run("R-ARCH-034 Exceeded counts its decision in the cluster mode as in the fallback", func(t *testing.T) {
+		st, clk := newMemWindows(), newLimClock()
+		ls := replica(t, st, clk, 1, nil)
+		l := ls.NewLimiter("auth.credential_failures", ScopeCluster, 1.0/60, 1)
+		count := func(mode Mode, outcome string) float64 {
+			var m dto.Metric
+			if err := ls.decisions.WithLabelValues("auth.credential_failures", string(mode), outcome).Write(&m); err != nil {
+				t.Fatal(err)
+			}
+			return m.GetCounter().GetValue()
+		}
+		l.Exceeded(t.Context(), "alice")
+		l.Count(t.Context(), "alice")
+		l.Exceeded(t.Context(), "alice")
+		if a, r := count(ModeCluster, "admitted"), count(ModeCluster, "refused"); a != 1 || r != 1 {
+			t.Fatalf("cluster decisions admitted %v refused %v, want 1 and 1", a, r)
+		}
+		st.down = true
+		l.Exceeded(t.Context(), "alice")
+		if n := count(ModeFallback, "admitted"); n != 1 {
+			t.Fatalf("fallback decisions admitted %v, want 1", n)
+		}
+	})
+
 	t.Run("R-ARCH-034 count-only form falls back to a local share", func(t *testing.T) {
 		st, clk := newMemWindows(), newLimClock()
 		st.down = true

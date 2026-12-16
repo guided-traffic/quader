@@ -16898,9 +16898,9 @@ decision of `quader_limits_decisions_total`, which carries no mode and is the sh
 **Rationale:** the check sits where the hole was, in the stack a test chose, and costs a read of the metrics per replica; the helper is
 for what the check cannot see, a refusal on Valkey that a share would have made as well.
 
-What it does not cover: `kv.Limiter.Exceeded` counts no decision in the cluster mode (only its fallback does), so the count-only
-limiters (`auth.credential_failures`, `auth.device_code_failures`, the Bastion's counters) cannot be asserted through
-`quader_ratelimit_decisions_total` in that mode; `identity` asserts its case on Valkey by the absence of decisions on the share.
+The count-only form, `kv.Limiter.Exceeded`, counted its decision only in the fallback, against R-ARCH-034's "every decision counts";
+it counts it in the cluster mode too since the same package (`TestLimiterCountOnly`), so `auth.credential_failures` and
+`auth.device_code_failures` are asserted like the others. `identity` builds its limiters itself and reads its replicas' registries.
 
 **Applied:** [limiters.go](../../test/integration/testenv/limiters.go) (`FallbackRefusals`, `ExpectClusterLimiter`,
 `ExpectClusterLimits`), [replica.go](../../test/integration/testenv/replica.go) (`Stop`, the cleanup of `Start`),
@@ -16911,7 +16911,7 @@ limiters (`auth.credential_failures`, `auth.device_code_failures`, the Bastion's
 (`limits`). Tests: `TestFallbackRefusalsNamesWhatRefusedOnTheShare` (unit, under 0.1 s, a metrics text of ten lines). Moved to Valkey,
 the probe tests of `ociremote` with them, and asserting the mode: the four tests named in the context; asserting the mode on Valkey:
 `TestR_AUTH_038_E1_8_ThrottleAcrossThreeReplicas` (`identity`, whose rejections now go to two replicas only, so a share would refuse
-before the budget is spent), `TestR_CI_021_TheAddressBudgetIsOneAcrossReplicas`, `TestR_CI_021_AnExemptAddressIsBoundedByTheSubjectBudget`
+before the budget is spent), R-AUTH-036's wrong user codes on alternating replicas (`login`), `TestR_CI_021_TheAddressBudgetIsOneAcrossReplicas`, `TestR_CI_021_AnExemptAddressIsBoundedByTheSubjectBudget`
 and R-CI-008's `rate_limited` (`ci`), `TestClusterWideRateLimit` (`api`) and `TestE1_14_CustomerEndpoint` (`endpoints`). Each is red on
 a stack without Valkey (2026-12-16). Valkey added no time beyond the noise of a loaded host: the probe tests of `ociremote` took 37.1 s
 without it and 34.9 s with it, `TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses` 5.4 s and 6.1 s; the check adds about 2 ms per stop
