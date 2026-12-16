@@ -69,33 +69,18 @@
   </quader-disclosure>
 </ng-template>
 
-<!-- The reindex of a local NuGet repository (R-NUGET-025, Q-NUGET-182): to a holder of `manage`, in the place of Debian's indexes. The
-     panel reads the newest reindex as the page opens, also while the section is closed, whose heading then says that one runs
-     (Q-NUGET-184). -->
-<ng-template #nugetReindexPanel>
+<!-- The package metadata and its reindex of a local npm or NuGet repository (R-NPM-035, R-NUGET-025, Q-NUGET-182): to a holder of
+     `manage`, in the place of Debian's indexes. The panel reads the newest reindex as the page opens, also while the section is closed,
+     whose heading then says that one runs (Q-NUGET-184). -->
+<ng-template #reindexPanel let-format>
   <quader-disclosure
-    i18n-heading="@@repo.settings.nuget-reindex"
+    i18n-heading="@@repo.settings.reindex"
     heading="Package metadata"
-    i18n-hint="@@repo.settings.nuget-reindex-hint"
-    hint="Read the stored packages again after a fix of the package reader."
-    [note]="nugetReindexNote()"
-    (expandedChange)="nugetReindexOpen.set($event)"
+    [hint]="reindexHint()"
+    [note]="reindexNote()"
+    (expandedChange)="reindexOpen.set($event)"
   >
-    <quader-nuget-reindex [key]="ref()" [open]="nugetReindexOpen()" (runningChange)="nugetReindexRunning.set($event)" />
-  </quader-disclosure>
-</ng-template>
-
-<!-- The reindex of a local npm repository (R-NPM-035), built as NuGet's. -->
-<ng-template #npmReindexPanel>
-  <quader-disclosure
-    i18n-heading="@@repo.settings.npm-reindex"
-    heading="Package metadata"
-    i18n-hint="@@repo.settings.npm-reindex-hint"
-    hint="Read the stored tarballs again after a fix of the tarball reader."
-    [note]="npmReindexNote()"
-    (expandedChange)="npmReindexOpen.set($event)"
-  >
-    <quader-npm-reindex [key]="ref()" [open]="npmReindexOpen()" (runningChange)="npmReindexRunning.set($event)" />
+    <quader-package-reindex [format]="format" [key]="ref()" [open]="reindexOpen()" (runningChange)="reindexRunning.set($event)" />
   </quader-disclosure>
 </ng-template>
 
@@ -172,11 +157,10 @@
         @if (debSection() && manages()) {
           <ng-container *ngTemplateOutlet="debPanels" />
         }
-        @if (nugetReindexSection() && manages()) {
-          <ng-container *ngTemplateOutlet="nugetReindexPanel" />
-        }
-        @if (npmReindexSection() && manages()) {
-          <ng-container *ngTemplateOutlet="npmReindexPanel" />
+        @if (reindexFormat(); as format) {
+          @if (manages()) {
+            <ng-container *ngTemplateOutlet="reindexPanel; context: { $implicit: format }" />
+          }
         }
         @if (cacheInvalidationSection() && manages()) {
           <quader-remote-cache-invalidation [project]="project()" [repository]="key()" [format]="c.format" [virtual]="c.class === 'virtual'" />
@@ -657,11 +641,10 @@
         @if (debSection()) {
           <ng-container *ngTemplateOutlet="debPanels" />
         }
-        @if (nugetReindexSection() && canManage()) {
-          <ng-container *ngTemplateOutlet="nugetReindexPanel" />
-        }
-        @if (npmReindexSection() && canManage()) {
-          <ng-container *ngTemplateOutlet="npmReindexPanel" />
+        @if (reindexFormat(); as format) {
+          @if (canManage()) {
+            <ng-container *ngTemplateOutlet="reindexPanel; context: { $implicit: format }" />
+          }
         }
         <!-- Invalidate cache of a remote or virtual repository while it serves (R-UI-011, Q-UI-2098): a closed section, details on demand;
              on a remote whose format can pass through it holds Keep a copy of every downloaded artifact too (R-REPO-044, Q-UI-2114). -->

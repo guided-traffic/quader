@@ -356,7 +356,7 @@ describe('The sections of the repository settings page (R-UI-087)', () => {
           (get(NuGetApi) as FakeNuGetApi).latest = nugetReindexJob(NUGET_REINDEX_JOB, 'running', 3);
         },
       });
-      const section = () => [...r.root.querySelectorAll<HTMLElement>('quader-disclosure')].find((d) => d.querySelector('quader-nuget-reindex'))!;
+      const section = () => [...r.root.querySelectorAll<HTMLElement>('quader-disclosure')].find((d) => d.querySelector('quader-package-reindex'))!;
       expect(text(section().querySelector('.toggle .note')!)).toBe('Reading the packages again');
       await openSection(r.fixture, r.root, 'Package metadata');
       expect(section().querySelector('.toggle .note')).toBeNull();
@@ -370,7 +370,7 @@ describe('The sections of the repository settings page (R-UI-087)', () => {
           (get(NuGetApi) as FakeNuGetApi).latest = nugetReindexJob(NUGET_REINDEX_JOB, 'succeeded', 3);
         },
       });
-      expect(ended.root.querySelector('quader-nuget-reindex')).not.toBeNull();
+      expect(ended.root.querySelector('quader-package-reindex')).not.toBeNull();
       expect(ended.root.querySelector('quader-disclosure .toggle .note')).toBeNull();
     });
 

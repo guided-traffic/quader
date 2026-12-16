@@ -2103,7 +2103,7 @@ Priority: **P1** · Covers: PKG-NPM-030, FMT-012, REPO-009
 Built on 2026-12-14: [formatdata/npm/reindex.go](../../../internal/formatdata/npm/reindex.go) (the job `npm-reindex`, the comparison,
 the writes), [npm_reindex.sql](../../../internal/meta/postgres/queries/npm_reindex.sql) (the statements) and
 [reindex.go](../../../internal/formats/npm/reindex.go) (the reader with the publish limits), and the section **Package metadata** of a
-local repository's page, built as NuGet's ([npm-reindex.ts](../../../web/src/app/features/repositories/npm-reindex.ts)); the checkpoint is
+local repository's page, one panel with NuGet's ([package-reindex.ts](../../../web/src/app/features/repositories/package-reindex.ts)); the checkpoint is
 [Q-NPM-106](#q-npm-106--a-reindex-saves-its-checkpoint-right-after-a-step-commits), what it writes and reports
 [Q-NPM-107](#q-npm-107--a-reindex-writes-the-tarballs-facts-into-the-columns-and-the-stored-manifest-and-leaves-an-unreadable-version-as-stored).
 

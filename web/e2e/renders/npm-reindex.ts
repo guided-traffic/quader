@@ -29,7 +29,7 @@ function job(state: 'running' | 'succeeded', done: number, result: Record<string
 }
 
 /**
- * The section **Package metadata** of the local npm repository npm-internal (R-NPM-035), built as NuGet's (nuget-reindex.ts): open with
+ * The section **Package metadata** of the local npm repository npm-internal (R-NPM-035), one panel with NuGet's (nuget-reindex.ts): open with
  * no reindex, the question of **Read all packages again**, the job's progress in place (21 of 64 packages) and its outcome (64 packages
  * and 212 versions read, 5 packages rewritten, one damaged and two refused versions named). The request and `GET …/reindex` are
  * answered in the browser, so no job runs on the profile's worker.
@@ -46,19 +46,19 @@ export async function* npmReindex(page: Page): AsyncGenerator<string> {
   });
   yield '';
 
-  const section = page.locator('main quader-disclosure').filter({ hasText: ui('repo.settings.npm-reindex', locale) });
+  const section = page.locator('main quader-disclosure').filter({ hasText: ui('repo.settings.reindex', locale) });
   await section.locator('.toggle').first().click();
-  await expect(page.locator('[data-testid="npm-reindex"]')).toBeVisible();
-  await expect(page.locator('main quader-npm-reindex quader-loading')).toHaveCount(0);
+  await expect(page.locator('[data-testid="reindex"]')).toBeVisible();
+  await expect(page.locator('main quader-package-reindex quader-loading')).toHaveCount(0);
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'open';
 
-  await page.locator('[data-testid="npm-reindex"]').click();
+  await page.locator('[data-testid="reindex"]').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   yield 'confirm';
   await dialog.locator('.dialog-actions .btn-confirm').click();
-  await expect(page.locator('[data-testid="npm-reindex-notice"] progress')).toBeVisible();
+  await expect(page.locator('[data-testid="reindex-notice"] progress')).toBeVisible();
   yield 'running';
 
   latest = job('succeeded', 64, {
@@ -70,7 +70,7 @@ export async function* npmReindex(page: Page): AsyncGenerator<string> {
     damagedVersions: ['@acme/ui-kit@4.1.0'],
     refusedVersions: ['@acme/legacy-grid@0.3.0', '@acme/legacy-grid@0.3.1'],
   });
-  await expect(page.locator('[data-testid="npm-reindex-outcome"]')).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('[data-testid="reindex-outcome"]')).toBeVisible({ timeout: 10_000 });
   yield 'done';
   await page.unroute(reindex);
 }

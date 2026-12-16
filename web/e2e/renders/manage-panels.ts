@@ -82,7 +82,7 @@ export function managePanels(repository: string, manage = true): (page: Page) =>
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
     }
-    await expect(page.locator('main .consumer-panels table, main .consumer-panels quader-mirror-status [data-testid="mirror-state"], main .consumer-panels [data-testid="nuget-reindex"], main .consumer-panels [data-testid="npm-reindex"]').first()).toBeVisible();
+    await expect(page.locator('main .consumer-panels table, main .consumer-panels quader-mirror-status [data-testid="mirror-state"], main .consumer-panels [data-testid="reindex"]').first()).toBeVisible();
     yield 'open';
     await page.unroute(check);
     await page.unroute(tombstones);

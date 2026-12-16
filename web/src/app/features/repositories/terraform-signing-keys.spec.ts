@@ -107,7 +107,7 @@ describe('Terraform signing keys panel', () => {
   });
 
   describe('live', () => {
-    // The panel's reads run on the test's clock, stepped to the millisecond, at the real intervals (as nuget-reindex.spec.ts does).
+    // The panel's reads run on the test's clock, stepped to the millisecond, at the real intervals (as package-reindex.spec.ts does).
     beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
     afterEach(() => void vi.useRealTimers());
     const elapse = async (r: { fixture: Parameters<typeof settle>[0] }, ms: number): Promise<void> => {

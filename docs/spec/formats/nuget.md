@@ -2279,7 +2279,7 @@ Acceptance criteria:
   reindex, the queued job without `triggeredBy` to a holder of `manage` who did not start it, with it to the administrator who did, 403
   to a reader, and the succeeded job with its result.
 - A reindex another administrator starts shows in the section by its own read, with its progress, and with its outcome when it ends
-  (`nuget-reindex.spec.ts`, "a reindex started elsewhere shows by itself").
+  (`package-reindex.spec.ts`, "a reindex started elsewhere shows by itself").
 - Killing the replica that runs the job resumes it elsewhere without reprocessing finished IDs.
 - `kubectl drain` of the node that runs the job: the job is `queued` again before its pod exits,
   with `attempt` unchanged, and another `worker` finishes it from its checkpoint.
@@ -6544,9 +6544,9 @@ which changes what a push stores and leaves the rows the old reader wrote.
 `reindexRepository` operation of the OpenAPI document. Code: [reparse.go](../../../internal/formats/nuget/rows/reparse.go) (the rule),
 [reindex.go](../../../internal/formats/nuget/reindex.go) (the reader), [reparse.go](../../../internal/formatdata/nuget/reparse.go) and
 [symbols_reindex.go](../../../internal/formatdata/nuget/symbols_reindex.go) (the job), [nuget_reindex.sql](../../../internal/meta/postgres/queries/nuget_reindex.sql),
-[wire_nuget_symbols.go](../../../internal/app/wire_nuget_symbols.go), [nuget-reindex.ts](../../../web/src/app/features/repositories/nuget-reindex.ts).
+[wire_nuget_symbols.go](../../../internal/app/wire_nuget_symbols.go), [package-reindex.ts](../../../web/src/app/features/repositories/package-reindex.ts).
 Tests: `TestR_NUGET_025_TheReparseRewritesWhatTheReaderReadsDifferently`, `TestR_NUGET_025_AReindexServesWhatTheStoredPackageSays`,
-the vitest of `nuget-reindex.spec.ts`.
+the vitest of `package-reindex.spec.ts`.
 
 ### Q-NUGET-183 · The reindex section reads the repository's newest reindex by itself
 
@@ -6569,8 +6569,8 @@ rule and no filter by target.
 **Applied in the spec:** R-NUGET-025, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016 (the `GET`), the
 `getRepositoryReindex` operation of the OpenAPI document. Code: [reindex.go](../../../internal/api/v1/reindex.go) (`GetRepositoryReindex`),
 `NewestJobViewOfTarget` of [api.sql](../../../internal/meta/postgres/queries/api.sql), `ReindexKind` of the three data ports,
-[nuget-reindex.ts](../../../web/src/app/features/repositories/nuget-reindex.ts), [job-progress.ts](../../../web/src/app/shared/job-progress.ts)
-(`snapshot`). Tests: `TestR_NUGET_025_AReindexServesWhatTheStoredPackageSays` (the `GET`), the vitest of `nuget-reindex.spec.ts` (the
+[package-reindex.ts](../../../web/src/app/features/repositories/package-reindex.ts), [job-progress.ts](../../../web/src/app/shared/job-progress.ts)
+(`snapshot`). Tests: `TestR_NUGET_025_AReindexServesWhatTheStoredPackageSays` (the `GET`), the vitest of `package-reindex.spec.ts` (the
 live read).
 
 ### Q-NUGET-184 · A closed Package metadata section says in its heading that a reindex runs
@@ -6588,9 +6588,9 @@ while the section stayed closed.
 | While the section is open | (a) No note: the panel shows the reindex with its progress (chosen); (b) the note as well | (a): the same sentence twice, one above the other |
 
 **Applied in the spec:** R-NUGET-025, [api-and-ui.md](../api-and-ui.md) R-UI-087. Code: `open` and `runningChange` of
-[nuget-reindex.ts](../../../web/src/app/features/repositories/nuget-reindex.ts), `nugetReindexNote` of
+[package-reindex.ts](../../../web/src/app/features/repositories/package-reindex.ts), `reindexNote` of
 [repository-detail.ts](../../../web/src/app/features/repositories/repository-detail.ts). Tests: the case "a closed section reads once" of
-`nuget-reindex.spec.ts` and the case "the closed section Package metadata says that a reindex runs" of `settings-sections.spec.ts`
+`package-reindex.spec.ts` and the case "the closed section Package metadata says that a reindex runs" of `settings-sections.spec.ts`
 (Vitest).
 
 ### Q-NUGET-185 · The `.nuspec` is an ordinary item, and a delete of it alone is refused

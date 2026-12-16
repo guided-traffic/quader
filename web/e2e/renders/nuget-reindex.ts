@@ -49,26 +49,26 @@ export async function* nugetReindex(page: Page): AsyncGenerator<string> {
   });
   yield '';
 
-  const section = page.locator('main quader-disclosure').filter({ hasText: ui('repo.settings.nuget-reindex', locale) });
+  const section = page.locator('main quader-disclosure').filter({ hasText: ui('repo.settings.reindex', locale) });
   const open = async (): Promise<void> => {
     await section.locator('.toggle').first().click();
-    await expect(page.locator('[data-testid="nuget-reindex"]')).toBeVisible();
-    await expect(page.locator('main quader-nuget-reindex quader-loading')).toHaveCount(0);
+    await expect(page.locator('[data-testid="reindex"]')).toBeVisible();
+    await expect(page.locator('main quader-package-reindex quader-loading')).toHaveCount(0);
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   };
   await open();
   yield 'open';
 
-  await page.locator('[data-testid="nuget-reindex"]').click();
+  await page.locator('[data-testid="reindex"]').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   yield 'confirm';
   await dialog.locator('.dialog-actions .btn-confirm').click();
-  await expect(page.locator('[data-testid="nuget-reindex-notice"] progress')).toBeVisible();
+  await expect(page.locator('[data-testid="reindex-notice"] progress')).toBeVisible();
   yield 'running';
 
   latest = job(JOB_ID, 'succeeded', 120, { read: 120, rewritten: 4, refused: 1, cleared: 0, queued: 0 });
-  await expect(page.locator('[data-testid="nuget-reindex-outcome"]')).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('[data-testid="reindex-outcome"]')).toBeVisible({ timeout: 10_000 });
   yield 'done';
 
   // Another administrator starts a reindex. The section reads it by itself while it is seen (every half minute while none runs and
@@ -79,7 +79,7 @@ export async function* nugetReindex(page: Page): AsyncGenerator<string> {
   await expect(section.locator('.toggle .note')).toBeVisible();
   yield 'elsewhere-closed';
   await open();
-  await expect(page.locator('[data-testid="nuget-reindex-notice"] progress')).toBeVisible();
+  await expect(page.locator('[data-testid="reindex-notice"] progress')).toBeVisible();
   yield 'elsewhere';
   await page.unroute(reindex);
 }

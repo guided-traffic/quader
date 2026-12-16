@@ -476,8 +476,8 @@ It enqueues `npm-reindex` on `index:<repository id>`; the endpoint refuses a rem
 | The checkpoint and the progress | `run.SaveCheckpoint`, `run.SaveProgress` | after the step's commit |
 
 A read the blob store cannot serve now (`errs.Unavailable`, the context) fails the step and the job tries it again; any other failed
-read is `damaged`. The section on the repository page is [npm-reindex.ts](../../web/src/app/features/repositories/npm-reindex.ts), the
-twin of NuGet's.
+read is `damaged`. The section on the repository page is [package-reindex.ts](../../web/src/app/features/repositories/package-reindex.ts), one
+panel with NuGet's.
 
 ## The guide
 

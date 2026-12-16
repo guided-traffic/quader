@@ -49,8 +49,7 @@ import { VisibilityIcon, VisibilityLevel } from '../../shared/ui/visibility-leve
 import { AnsibleImportTasks } from './ansible-import-tasks';
 import { AnsibleTombstones } from './ansible-tombstones';
 import { DebIndexStatePanel } from './deb-index-state';
-import { NuGetReindexPanel } from './nuget-reindex';
-import { NpmReindexPanel } from './npm-reindex';
+import { PackageReindexPanel, ReindexFormat } from './package-reindex';
 import { RemoteCacheInvalidation, RemoteCacheSection } from './remote-cache';
 import { DebSigningKeys } from './deb-signing-keys';
 import { DebUpstreamKeys } from './deb-upstream-keys';
@@ -134,8 +133,7 @@ const AHEAD_ONLY: ReadonlySet<string> = new Set(['/huggingface/downloadFiles', '
     TimePipe,
     TechnicalDetails,
     DebIndexStatePanel,
-    NuGetReindexPanel,
-    NpmReindexPanel,
+    PackageReindexPanel,
     DebSigningKeys,
     DebUpstreamKeys,
     Disclosure,
@@ -386,29 +384,25 @@ export class RepositoryDetail implements HasUnsavedChanges {
     return repo?.format === 'ansible' && repo.class !== 'remote';
   });
   /**
-   * The package metadata and its reindex: a local NuGet repository (R-NUGET-025, Q-NUGET-182), in the settings for whoever may manage it
-   * or, for a holder of `manage`, the consumer view.
+   * The package metadata and its reindex: the format of a local npm or NuGet repository (R-NPM-035, R-NUGET-025, Q-NUGET-182), in the
+   * settings for whoever may manage it or, for a holder of `manage`, the consumer view; null for every other repository.
    */
-  protected readonly nugetReindexSection = computed(() => {
+  protected readonly reindexFormat = computed<ReindexFormat | null>(() => {
     const repo = this.stored() ?? this.consumer();
-    return repo?.format === 'nuget' && repo.class === 'local';
+    return repo?.class === 'local' && (repo.format === 'npm' || repo.format === 'nuget') ? repo.format : null;
   });
   /** Whether the section **Package metadata** is open, and whether its panel read a reindex that waits or runs (Q-NUGET-184). */
-  protected readonly nugetReindexOpen = signal(false);
-  protected readonly nugetReindexRunning = signal(false);
+  protected readonly reindexOpen = signal(false);
+  protected readonly reindexRunning = signal(false);
   /** The closed section's heading says that a reindex waits or runs; the open one shows it with its progress. */
-  protected readonly nugetReindexNote = computed(() =>
-    this.nugetReindexRunning() && !this.nugetReindexOpen() ? $localize`:@@repo.settings.nuget-reindex-running:Reading the packages again` : '',
+  protected readonly reindexNote = computed(() =>
+    this.reindexRunning() && !this.reindexOpen() ? $localize`:@@repo.settings.reindex-running:Reading the packages again` : '',
   );
-  /** The package metadata and its reindex of a local npm repository (R-NPM-035), as NuGet's: its section's state and heading note. */
-  protected readonly npmReindexSection = computed(() => {
-    const repo = this.stored() ?? this.consumer();
-    return repo?.format === 'npm' && repo.class === 'local';
-  });
-  protected readonly npmReindexOpen = signal(false);
-  protected readonly npmReindexRunning = signal(false);
-  protected readonly npmReindexNote = computed(() =>
-    this.npmReindexRunning() && !this.npmReindexOpen() ? $localize`:@@repo.settings.npm-reindex-running:Reading the packages again` : '',
+  /** The section's hint names what the format's reader reads. */
+  protected readonly reindexHint = computed(() =>
+    this.reindexFormat() === 'npm'
+      ? $localize`:@@repo.settings.npm-reindex-hint:Read the stored tarballs again after a fix of the tarball reader.`
+      : $localize`:@@repo.settings.nuget-reindex-hint:Read the stored packages again after a fix of the package reader.`,
   );
   /**
    * **Invalidate cache** of a remote or virtual repository while it serves (R-UI-011, Q-UI-2098), in the settings for whoever may manage
@@ -438,8 +432,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   private readonly manageRight = resource({
     params: () =>
       this.debSection() ||
-      this.nugetReindexSection() ||
-      this.npmReindexSection() ||
+      this.reindexFormat() !== null ||
       this.cacheInvalidationSection() ||
       this.ansibleTombstonesSection() ||
       this.mirrorCapable() ||
@@ -480,8 +473,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
       (this.ansibleImportsSection() ||
         (this.manages() &&
           (this.debSection() ||
-            this.nugetReindexSection() ||
-            this.npmReindexSection() ||
+            this.reindexFormat() !== null ||
             this.cacheInvalidationSection() ||
             this.ansibleTombstonesSection() ||
             this.consumerMirrorShown() ||
