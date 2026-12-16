@@ -58,9 +58,6 @@ but one of the protections above keeps is counted as kept; **Details** of a run 
 | The newest version in `bookworm/main/amd64` | a Debian suite lists it as its newest |
 | Named by the branch or tag `main` | a Hugging Face remote's branch or tag names the commit |
 
-The format's reasons (the last three rows) are named only in a package the rule deletes or schedules something from; in any other package
-a kept version shows only the reasons of the first three rows.
-
 The report lists the first 10,000 kept versions of a run (`cleanup.max_kept_items_per_run`); the rest are counted, and the line under the
 fold says how many. A version that was scheduled and is kept by the time it is due loses its scheduled deletion. **Disable all** under **Admin area ›
 Settings › Cleanup rules** disables every rule and stops every open run at once: a waiting run ends at once, a running one before its next

@@ -44,21 +44,23 @@ SELECT e.path::text AS path,
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: HuggingFaceRefDocuments :many
--- The metadata documents of a model in the repository repo_id that name its commits (formats/huggingface.md R-HF-004): the model info
--- (info), the refs (refs) and the model infos at a revision, every path in [lower, upper); never the pages of a listing. A cleanup
--- rule's protection reads them, outside a transaction of the engine, as HuggingFaceStoredDocuments lists them, at most max_rows.
-SELECT e.path::text AS path,
-       e.variant::text AS variant,
-       e.validated_at,
-       e.blob_sha256,
-       b.size
-  FROM remote_cache_entries e
-  JOIN blobs b ON b.sha256 = e.blob_sha256
- WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.kind = 'metadata' AND e.variant = ''
-   AND (e.path IN (sqlc.arg(info)::text, sqlc.arg(refs)::text)
-        OR (e.path >= sqlc.arg(lower)::text COLLATE "C" AND e.path < sqlc.arg(upper)::text COLLATE "C"))
- ORDER BY e.path, e.variant
- LIMIT sqlc.arg(max_rows)::int;
+-- The metadata documents of the given models in the repository repo_id that name their commits (formats/huggingface.md R-HF-004): per
+-- model the model info (infos), the refs (refs) and the model infos at a revision, every path in [lowers, uppers); never the pages of a
+-- listing. A cleanup run's protections of a page of models read them in one statement (storage.md Q-STOR-829), outside a transaction of
+-- the engine, as HuggingFaceStoredDocuments lists them, at most max_rows per model.
+SELECT x.model::text AS model, d.path::text AS path, d.variant::text AS variant, d.validated_at, d.blob_sha256, d.size::bigint AS size
+  FROM (SELECT unnest(sqlc.arg(models)::text[]) AS model, unnest(sqlc.arg(infos)::text[]) AS info, unnest(sqlc.arg(refs)::text[]) AS refs,
+               unnest(sqlc.arg(lowers)::text[]) AS lower, unnest(sqlc.arg(uppers)::text[]) AS upper) x
+ CROSS JOIN LATERAL (
+       SELECT e.path, e.variant, e.validated_at, e.blob_sha256, b.size
+         FROM remote_cache_entries e
+         JOIN blobs b ON b.sha256 = e.blob_sha256
+        WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.kind = 'metadata' AND e.variant = ''
+          AND (e.path IN (x.info, x.refs) OR (e.path >= x.lower COLLATE "C" AND e.path < x.upper COLLATE "C"))
+        ORDER BY e.path, e.variant
+        LIMIT sqlc.arg(max_rows)::int
+       ) d
+ ORDER BY x.model, d.path, d.variant;
 
 -- name: HuggingFaceVersionAttributes :many
 -- The attributes of the given versions as the format recorded them: a commit's origin (R-HF-014).

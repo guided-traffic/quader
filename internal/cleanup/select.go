@@ -21,11 +21,12 @@ type Format interface {
 	// VersionLine is formats.VersionLiner's answer for a normalized version: its major, minor and patch numbers (decimal, without
 	// leading zeros) and its line; ok is false for a string in no release line, which neither condition of release lines selects.
 	VersionLine(version string) (major, minor, patch, line string, ok bool)
-	// Protected returns the versions of one package (normalized name) of the repository the format never lets a rule remove, each with
-	// why (formats.CleanupProtector): npm's dist-tag targets, Debian's newest per suite, the commits of a Hugging Face remote's refs. A
-	// version absent from the answer, or with no reason, is not protected. The engine asks it when the rule matches a version of the
-	// package and again after it took the package's row lock.
-	Protected(ctx context.Context, repo repository.Repository, name string) (map[string][]Reason, error)
+	// Protected returns, of the named packages (normalized names) of the repository, the versions the format never lets a rule remove,
+	// by package and version, each with why (formats.CleanupProtector): npm's dist-tag targets, Debian's newest per suite, the commits
+	// of a Hugging Face model's refs. A package or version absent from the answer, or with no reason, is not protected. The engine asks
+	// it once per page for the packages the rule matches a version of, and again for one package after it took the package's row lock
+	// (Q-STOR-829).
+	Protected(ctx context.Context, repo repository.Repository, names []string) (map[string]map[string][]Reason, error)
 	// Withheld returns the ids of the versions of the repository the format does not serve (ViewAdapter.Withheld): a version a
 	// restore's replay withheld is the administrator's (R-HA-054), never a rule's candidate.
 	Withheld(ctx context.Context, repo string) (map[int64]bool, error)
@@ -61,7 +62,7 @@ func (NoFormat) VersionLine(string) (major, minor, patch, line string, ok bool) 
 }
 
 // Protected implements [Format].
-func (NoFormat) Protected(context.Context, repository.Repository, string) (map[string][]Reason, error) {
+func (NoFormat) Protected(context.Context, repository.Repository, []string) (map[string]map[string][]Reason, error) {
 	return nil, nil
 }
 
@@ -284,7 +285,7 @@ func (l moduleLines) VersionLine(v string) (major, minor, patch, line string, ok
 	return l.m.VersionLine(v)
 }
 
-func (moduleLines) Protected(context.Context, repository.Repository, string) (map[string][]Reason, error) {
+func (moduleLines) Protected(context.Context, repository.Repository, []string) (map[string]map[string][]Reason, error) {
 	return nil, nil
 }
 func (moduleLines) Withheld(context.Context, string) (map[int64]bool, error) { return nil, nil }

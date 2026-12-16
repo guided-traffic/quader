@@ -113,13 +113,19 @@ SELECT c.version_id, c.summary, COALESCE(r.name, '')::text AS name, COALESCE(r.k
  ORDER BY c.version_id, r.kind, r.name;
 
 -- name: HuggingFaceLocalModelNames :many
--- The commits a model's branches and tags name, by name, at most max_rows: a cleanup rule's protection (R-HF-004).
-SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id
-  FROM huggingface_refs r
-  JOIN huggingface_commits c ON c.version_id = r.version_id
- WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.model = sqlc.arg(model)::text
- ORDER BY r.name
- LIMIT sqlc.arg(max_rows)::int;
+-- The commits the branches and tags of the given models name, by model and name, at most max_rows per model: a cleanup run's protections
+-- of a page of models in one statement (R-HF-004, storage.md Q-STOR-829).
+SELECT m.model::text AS model, n.name::text AS name, n.kind::text AS kind, n.commit_id::text AS commit_id
+  FROM (SELECT unnest(sqlc.arg(models)::text[]) AS model) m
+ CROSS JOIN LATERAL (
+       SELECT r.name, r.kind, c.commit_id
+         FROM huggingface_refs r
+         JOIN huggingface_commits c ON c.version_id = r.version_id
+        WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.model = m.model
+        ORDER BY r.name
+        LIMIT sqlc.arg(max_rows)::int
+       ) n
+ ORDER BY m.model, n.name;
 
 -- name: HuggingFaceLiveVersionFiles :many
 -- The paths of the live files of a version, at most max_rows: what a removal of some of a commit's files leaves (R-HF-036).

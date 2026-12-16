@@ -31,10 +31,11 @@ type Store interface {
 	// RepoDocuments reads as Documents does, the documents of the remote repository repoID, through tx: the commit of a commit's first
 	// file reads what the remote stored before it (R-HF-014).
 	RepoDocuments(ctx context.Context, tx formats.Tx, repoID int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error)
-	// RefDocuments reads, in a transaction of its own, the documents of the remote repository repoID at the paths of rq that want keeps,
-	// as Documents reads them and within its bounds, past which it fails with errs.TooLarge: what names a model's commits by a branch, a
-	// tag or a revision, for a cleanup rule's protection (R-HF-004). A port that reads no stored document fails.
-	RefDocuments(ctx context.Context, repoID int64, rq rows.RefsQuery, want func(path, variant string) bool) ([]rows.Document, error)
+	// RefDocuments reads, in one statement in a transaction of its own, the documents of the remote repository repoID at the paths of
+	// each query that want keeps for its model, by model, as Documents reads them and within its bounds per model, past which it fails
+	// with errs.TooLarge: what names the models' commits by a branch, a tag or a revision, for a cleanup run's protections of a page of
+	// models (R-HF-004, storage.md Q-STOR-829). A port that reads no stored document fails.
+	RefDocuments(ctx context.Context, repoID int64, rqs []rows.RefsQuery, want func(model, path, variant string) bool) (map[string][]rows.Document, error)
 	// VersionAttributes reads the attributes of the given versions (their row ids), as OnCommit recorded them; a version without a row
 	// is absent.
 	VersionAttributes(ctx context.Context, versionIDs []int64) (map[int64][]byte, error)
@@ -76,9 +77,9 @@ type LocalStore interface {
 	// LocalCommitViews reads what the screens name the commits of the given version rows by (R-HF-037): each local commit's summary and
 	// the branches and tags that name it; a version row that holds no local commit is absent, so a remote's commits read none.
 	LocalCommitViews(ctx context.Context, versionIDs []int64) (map[int64]rows.LocalView, error)
-	// LocalModelNames reads the commits a model's branches and tags name, by name, at most rows.MaxLocalRefs + 1: a cleanup rule's
-	// protection (R-HF-004).
-	LocalModelNames(ctx context.Context, repoID int64, model string) ([]rows.LocalRef, error)
+	// LocalModelNames reads the commits the branches and tags of the given models name, by model and name, at most rows.MaxLocalRefs + 1
+	// per model, in one statement: a cleanup run's protections of a page of models (R-HF-004, storage.md Q-STOR-829).
+	LocalModelNames(ctx context.Context, repoID int64, models []string) (map[string][]rows.LocalRef, error)
 	// LiveVersionFiles reads, in tx, the paths of the live files of a version row, at most max: what a removal of some of a commit's
 	// files leaves (R-HF-036).
 	LiveVersionFiles(ctx context.Context, tx formats.Tx, versionID int64, max int) ([]string, error)

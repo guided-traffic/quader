@@ -1,4 +1,4 @@
-contract version 25
+contract version 26
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -90,7 +90,7 @@ formats.CatalogueDeclaration: field NoLevels string
 formats.CatalogueDeclaration: field NoSearch string
 formats.CatalogueDeclaration: field Search bool
 formats.Class: alias catalog.Class
-formats.CleanupProtector: method CleanupProtected(context.Context, DataPorts, RepoRef, string) (map[string][]Protection, error)
+formats.CleanupProtector: method CleanupProtected(context.Context, DataPorts, RepoRef, []string) (map[string]map[string][]Protection, error)
 formats.Client: field DisplayName string
 formats.Client: field ID string
 formats.Client: field Versions []string
@@ -995,7 +995,7 @@ formats.ActionRead: value = authz.Read
 formats.Admin: value = (repeated, place 5 of its group)
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 25
+formats.ContractVersion: value = 26
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

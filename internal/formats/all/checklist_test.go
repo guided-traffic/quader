@@ -151,9 +151,10 @@ func TestR_REPO_065_EveryRemoteFormatTestsItsProbes(t *testing.T) {
 	}
 }
 
-// TestR_STOR_038_EveryCleanupProtectorHasItsUnitTest: a format that implements formats.CleanupProtector has a unit test that asks it
-// (step 2 of How to add a format): the versions it keeps from every cleanup rule are read from its own rows, which no kit check
-// seeds. A format without a protector owes none.
+// TestR_STOR_038_EveryCleanupProtectorHasItsUnitTest: a format that implements formats.CleanupProtector has a unit test that runs the
+// kit's case formattest.CheckCleanupProtector (step 2 of How to add a format): the versions it keeps from every cleanup rule are read
+// from its own rows, which no kit check seeds, and its answer for a page of packages must be the union of each package's (Q-STOR-829).
+// A format without a protector owes none.
 func TestR_STOR_038_EveryCleanupProtectorHasItsUnitTest(t *testing.T) {
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -162,13 +163,13 @@ func TestR_STOR_038_EveryCleanupProtectorHasItsUnitTest(t *testing.T) {
 		}
 		tested := false
 		for _, fn := range packageFuncs(t, string(d.ID), true) {
-			if strings.HasPrefix(fn.Name.Name, "Test") && fn.Recv == nil && calls(fn, "CleanupProtected") {
+			if strings.HasPrefix(fn.Name.Name, "Test") && fn.Recv == nil && calls(fn, "CheckCleanupProtector") {
 				tested = true
 				break
 			}
 		}
 		if !tested {
-			t.Errorf("%s implements formats.CleanupProtector and no test of internal/formats/%s calls CleanupProtected: write its unit test in internal/formats/%s/cleanup_test.go (R-STOR-038)", d.ID, d.ID, d.ID)
+			t.Errorf("%s implements formats.CleanupProtector and no test of internal/formats/%s calls formattest.CheckCleanupProtector: write its unit test in internal/formats/%s/cleanup_test.go (R-STOR-038)", d.ID, d.ID, d.ID)
 		}
 	}
 }

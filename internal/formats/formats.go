@@ -69,8 +69,10 @@ import (
 // the class remote declares no catalogue and no version canon, which Register refuses for it.
 // Version 25 is the catalogue's notes as codes (remote-curation.md Q-CUR-281, ADR-585): discover.SearchPage.Note goes, since a search
 // page says it was cut by Truncated and the screen writes the sentence; npm and NuGet set it no more.
+// Version 26 is the cleanup's protections of a page (storage.md Q-STOR-829): [CleanupProtector.CleanupProtected] takes the packages of a
+// page of a run and answers by package, so npm, Debian and Hugging Face read them in one statement instead of one per package.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 25
+const ContractVersion = 26
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

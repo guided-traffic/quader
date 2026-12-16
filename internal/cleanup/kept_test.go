@@ -1,6 +1,7 @@
 package cleanup
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -214,63 +215,90 @@ func TestR_STOR_042_ARunListsItsKeptVersionsUpToTheBoundAndCountsTheRest(t *test
 	}
 }
 
-// TestR_STOR_042_TheFormatIsAskedOnlyForAPackageTheRuleSelectsFrom: a run asks the format for a package's protections only where the
-// core's evaluation selects a version of it (Q-STOR-829); a package whose matched versions the core keeps (its latest, an exception, a
-// withheld one) costs no read and names the core's reasons alone, and where the format is asked its protections still keep what they
-// name. Unit, milliseconds, no data.
-func TestR_STOR_042_TheFormatIsAskedOnlyForAPackageTheRuleSelectsFrom(t *testing.T) {
-	prot := map[string][]Reason{"1.0.0": {{Kind: "dist-tag", Detail: "next"}}, "1.2.0": {{Kind: "dist-tag", Detail: "latest"}}}
+// pageFormat is a format whose protections answer by package, recording every call with the names it was asked for.
+type pageFormat struct {
+	semverLines
+	prot  map[string]map[string][]Reason
+	calls *[][]string
+}
+
+func (f pageFormat) Protected(_ context.Context, _ repository.Repository, names []string) (map[string]map[string][]Reason, error) {
+	*f.calls = append(*f.calls, slices.Clone(names))
+	out := map[string]map[string][]Reason{}
+	for _, n := range names {
+		if p, ok := f.prot[n]; ok {
+			out[n] = p
+		}
+	}
+	return out, nil
+}
+
+// TestR_STOR_042_TheFormatIsAskedOncePerPageForThePackagesTheRuleMatches: a run reads the format's protections in one call per page of
+// packages, for every package the rule matches a version of and no other (Q-STOR-829); a page it matches nothing of asks nothing, and
+// every kept version names the format's reasons beside the core's, also in a package the rule selects nothing from. Unit, milliseconds,
+// no data.
+func TestR_STOR_042_TheFormatIsAskedOncePerPageForThePackagesTheRuleMatches(t *testing.T) {
+	named := func(name string, id int64, specs ...string) []Unit {
+		us := pkg(specs...)
+		for i := range us {
+			us[i].Package, us[i].PackageID, us[i].VersionID = name, id, id*100+int64(i)
+		}
+		return us
+	}
+	byPkg := map[int64][]Unit{
+		1: named("only-latest", 1, "1.0.0@10", "1.2.0@60"),         // the latest alone matches: kept, nothing selected
+		2: named("selects", 2, "1.0.0@60", "1.1.0@60", "1.2.0@60"), // 1.1.0 selected, 1.0.0 tagged, 1.2.0 the latest
+		3: named("young", 3, "1.0.0@10", "1.2.0@10"),               // nothing matches
+		4: nil,                                                     // no live unit
+	}
+	tags := map[string]map[string][]Reason{
+		"only-latest": {"1.2.0": {{Kind: "dist-tag", Detail: "latest"}}},
+		"selects":     {"1.0.0": {{Kind: "dist-tag", Detail: "next"}}, "1.2.0": {{Kind: "dist-tag", Detail: "latest"}}},
+		"young":       {"1.2.0": {{Kind: "dist-tag", Detail: "latest"}}},
+	}
 	e := mustEval(t, Spec{Conditions: Conditions{OlderThanDays: 30}})
+	var calls [][]string
+	f := pageFormat{prot: tags, calls: &calls}
+	prot, err := e.protections(context.Background(), f, repository.Repository{}, []int64{1, 2, 3, 4}, byPkg, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := [][]string{{"only-latest", "selects"}}; !slices.EqualFunc(calls, want, slices.Equal[[]string]) {
+		t.Fatalf("the format was asked %v, want %v", calls, want)
+	}
 	for _, c := range []struct {
-		name      string
-		units     []Unit
-		withheld  map[int64]bool
-		kept      map[int64]bool
-		asked     int
+		id        int64
 		sel, held []string
 	}{
-		{"only the latest matches: not asked", pkg("1.0.0@10", "1.1.0@10", "1.2.0@60"), nil, nil, 0, []string{}, []string{"1.2.0=latest"}},
-		{"only an exception matches: not asked", pkg("1.0.0@60", "1.2.0@10"), nil, map[int64]bool{1: true}, 0, []string{}, []string{"1.0.0=exception"}},
-		{"only a withheld version matches: not asked", pkg("1.0.0@60", "1.2.0@10"), map[int64]bool{1: true}, nil, 0, []string{}, []string{"1.0.0=withheld"}},
-		{"nothing matches: not asked", pkg("1.0.0@10", "1.2.0@10"), nil, nil, 0, []string{}, []string{}},
-		{
-			"a version is selected: asked once, and its protections keep what they name",
-			pkg("1.0.0@60", "1.1.0@60", "1.2.0@60"), nil, nil, 1,
-			[]string{"1.1.0"},
-			[]string{"1.0.0=dist-tag next", "1.2.0=latest; dist-tag latest"},
-		},
-		{
-			"every selected version is protected: asked once, nothing selected",
-			pkg("1.0.0@60", "1.2.0@60"), nil, nil, 1,
-			[]string{},
-			[]string{"1.0.0=dist-tag next", "1.2.0=latest; dist-tag latest"},
-		},
+		{1, []string{}, []string{"1.2.0=latest; dist-tag latest"}},
+		{2, []string{"1.1.0"}, []string{"1.0.0=dist-tag next", "1.2.0=latest; dist-tag latest"}},
+		{3, []string{}, []string{}},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			asked := 0
-			sel, h, _, err := e.judge(c.units, c.withheld, c.kept, func() (map[string][]Reason, error) {
-				asked++
-				return prot, nil
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if asked != c.asked {
-				t.Fatalf("the format was asked %d times, want %d", asked, c.asked)
-			}
-			if got := versions(sel); !slices.Equal(got, c.sel) {
-				t.Fatalf("selected %v, want %v", got, c.sel)
-			}
-			if got := held(h); !slices.Equal(got, c.held) {
-				t.Fatalf("held %v, want %v", got, c.held)
-			}
-		})
+		us := byPkg[c.id]
+		sel, h, _ := e.evaluate(us, nil, prot[us[0].Package], nil)
+		if got := versions(sel); !slices.Equal(got, c.sel) {
+			t.Errorf("%s: selected %v, want %v", us[0].Package, got, c.sel)
+		}
+		if got := held(h); !slices.Equal(got, c.held) {
+			t.Errorf("%s: held %v, want %v", us[0].Package, got, c.held)
+		}
 	}
-	t.Run("the format's error ends the evaluation", func(t *testing.T) {
-		if _, _, _, err := e.judge(pkg("1.0.0@60", "1.2.0@60"), nil, nil, func() (map[string][]Reason, error) {
-			return nil, fmt.Errorf("unreachable")
-		}); err == nil {
-			t.Fatal("no error")
+	t.Run("a page the rule matches nothing of asks nothing", func(t *testing.T) {
+		calls = nil
+		if _, err := e.protections(context.Background(), f, repository.Repository{}, []int64{3, 4}, byPkg, nil, nil); err != nil || len(calls) != 0 {
+			t.Fatalf("asked %v, %v", calls, err)
+		}
+	})
+	t.Run("a package whose only matched version is withheld or kept by a person is asked about", func(t *testing.T) {
+		calls = nil
+		if _, err := e.protections(context.Background(), f, repository.Repository{}, []int64{1}, map[int64][]Unit{1: named("w", 1, "1.0.0@60", "1.2.0@10")},
+			map[int64]bool{100: true}, nil); err != nil || len(calls) != 1 {
+			t.Fatalf("withheld: asked %v, %v", calls, err)
+		}
+		calls = nil
+		if _, err := e.protections(context.Background(), f, repository.Repository{}, []int64{1}, map[int64][]Unit{1: named("k", 1, "1.0.0@60", "1.2.0@10")},
+			nil, map[int64]bool{100: true}); err != nil || len(calls) != 1 {
+			t.Fatalf("kept: asked %v, %v", calls, err)
 		}
 	})
 }

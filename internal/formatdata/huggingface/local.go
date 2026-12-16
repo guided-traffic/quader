@@ -246,18 +246,21 @@ func (s *Store) LocalCommitViews(ctx context.Context, versionIDs []int64) (map[i
 }
 
 // LocalModelNames implements the port.
-func (s *Store) LocalModelNames(ctx context.Context, repoID int64, model string) ([]rows.LocalRef, error) {
+func (s *Store) LocalModelNames(ctx context.Context, repoID int64, models []string) (map[string][]rows.LocalRef, error) {
+	if len(models) == 0 {
+		return nil, nil
+	}
 	var found []q.HuggingFaceLocalModelNamesRow
 	err := s.inTx(ctx, func(qs *q.Queries) (err error) {
-		found, err = qs.HuggingFaceLocalModelNames(ctx, q.HuggingFaceLocalModelNamesParams{RepoID: repoID, Model: model, MaxRows: rows.MaxLocalRefs + 1})
+		found, err = qs.HuggingFaceLocalModelNames(ctx, q.HuggingFaceLocalModelNamesParams{Models: models, RepoID: repoID, MaxRows: rows.MaxLocalRefs + 1})
 		return err
 	})
 	if err != nil {
-		return nil, wrap(err, "the names of "+model)
+		return nil, wrap(err, fmt.Sprintf("the names of %d models", len(models)))
 	}
-	out := make([]rows.LocalRef, 0, len(found))
+	out := map[string][]rows.LocalRef{}
 	for _, r := range found {
-		out = append(out, rows.LocalRef{Name: r.Name, Kind: r.Kind, Commit: r.CommitID})
+		out[r.Model] = append(out[r.Model], rows.LocalRef{Name: r.Name, Kind: r.Kind, Commit: r.CommitID})
 	}
 	return out, nil
 }

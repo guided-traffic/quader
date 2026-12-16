@@ -359,6 +359,21 @@ func (s *Store) DistTags(ctx context.Context, repo int64, name string) (rows.Loc
 	return rows.LocalTags{RevSeq: doc.RevSeq, Tags: doc.Tags}, true, nil
 }
 
+// DistTagsOf returns the tags of the named packages that hold a version, by name.
+func (s *Store) DistTagsOf(ctx context.Context, repo int64, names []string) (map[string]map[string]string, error) {
+	out := map[string]map[string]string{}
+	for _, name := range names {
+		t, found, err := s.DistTags(ctx, repo, name)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			out[name] = t.Tags
+		}
+	}
+	return out, nil
+}
+
 // LiveVersions lists the versions of a package that its document holds.
 func (s *Store) LiveVersions(_ context.Context, _ formats.Tx, pkg int64) ([]rows.LiveVersion, error) {
 	s.mu.Lock()

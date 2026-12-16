@@ -94,13 +94,17 @@ func (s viewStore) Stored(ctx context.Context, repoID int64, pkg string, limit i
 	return out, err
 }
 
-// Listed reads what the repository lists of a package, per suite, component and architecture.
-func (s viewStore) Listed(ctx context.Context, repoID int64, pkg string) ([]rows.Listed, error) {
-	var out []rows.Listed
+// Listed reads what the repository lists of the named packages, by package, per suite, component and architecture.
+func (s viewStore) Listed(ctx context.Context, repoID int64, pkgs []string) (map[string][]rows.Listed, error) {
+	out := map[string][]rows.Listed{}
+	if len(pkgs) == 0 {
+		return out, nil
+	}
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
-		rs, err := qs.DebListedVersions(ctx, q.DebListedVersionsParams{RepoID: repoID, Package: pkg})
+		clear(out)
+		rs, err := qs.DebListedVersions(ctx, q.DebListedVersionsParams{RepoID: repoID, Packages: pkgs})
 		for _, r := range rs {
-			out = append(out, rows.Listed{Suite: r.Suite, Component: r.Component, Architecture: r.Architecture, Version: r.Version})
+			out[r.Package] = append(out[r.Package], rows.Listed{Suite: r.Suite, Component: r.Component, Architecture: r.Architecture, Version: r.Version})
 		}
 		return err
 	})

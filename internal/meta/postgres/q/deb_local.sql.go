@@ -586,31 +586,33 @@ func (q *Queries) DebInsertCoordinate(ctx context.Context, arg DebInsertCoordina
 }
 
 const debListedVersions = `-- name: DebListedVersions :many
-SELECT c.suite, c.component, b.architecture, b.version
+SELECT b.package, c.suite, c.component, b.architecture, b.version
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id
   JOIN deb_coordinates c ON c.item_id = b.item_id
- WHERE b.repo_id = $1::bigint AND b.package = $2::text AND i.trashed_at IS NULL
+ WHERE b.repo_id = $1::bigint AND b.package = ANY($2::text[]) AND i.trashed_at IS NULL
    AND NOT EXISTS (SELECT 1 FROM deb_tombstones t WHERE t.repo_id = b.repo_id AND t.path = i.path)
- ORDER BY c.suite, c.component, b.architecture, b.version
+ ORDER BY b.package, c.suite, c.component, b.architecture, b.version
 `
 
 type DebListedVersionsParams struct {
-	RepoID  int64
-	Package string
+	RepoID   int64
+	Packages []string
 }
 
 type DebListedVersionsRow struct {
+	Package      string
 	Suite        string
 	Component    string
 	Architecture string
 	Version      string
 }
 
-// The versions of a package a local repository lists, one row per suite, component and architecture of a live file that the replay did
-// not withhold: what an index generation lists of it. The newest of each is what a cleanup rule keeps (storage.md R-STOR-038).
+// The versions of the named packages a local repository lists, one row per package, suite, component and architecture of a live file
+// that the replay did not withhold: what an index generation lists of them. The newest of each is what a cleanup rule keeps (storage.md
+// R-STOR-038), read for a page of packages in one statement (Q-STOR-829).
 func (q *Queries) DebListedVersions(ctx context.Context, arg DebListedVersionsParams) ([]DebListedVersionsRow, error) {
-	rows, err := q.db.Query(ctx, debListedVersions, arg.RepoID, arg.Package)
+	rows, err := q.db.Query(ctx, debListedVersions, arg.RepoID, arg.Packages)
 	if err != nil {
 		return nil, err
 	}
@@ -619,6 +621,7 @@ func (q *Queries) DebListedVersions(ctx context.Context, arg DebListedVersionsPa
 	for rows.Next() {
 		var i DebListedVersionsRow
 		if err := rows.Scan(
+			&i.Package,
 			&i.Suite,
 			&i.Component,
 			&i.Architecture,

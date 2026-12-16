@@ -93,6 +93,9 @@ type Store interface {
 	// DistTags reads the dist-tags of a package with the revision they were read at;
 	// found is false when the package holds no version (R-NPM-016).
 	DistTags(ctx context.Context, repoID int64, name string) (rows.LocalTags, bool, error)
+	// DistTagsOf reads the dist-tags of the named packages in one statement, by package name: a cleanup run's protections of a page
+	// of packages (storage.md Q-STOR-829). A package that holds no version is absent.
+	DistTagsOf(ctx context.Context, repoID int64, names []string) (map[string]map[string]string, error)
 	// LiveVersions lists the versions of a package under its row lock that its
 	// document holds, in publish order. Unpublish and the tag writes decide on them.
 	LiveVersions(ctx context.Context, tx formats.Tx, packageID int64) ([]rows.LiveVersion, error)

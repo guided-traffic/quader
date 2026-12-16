@@ -238,8 +238,18 @@ func (m *memStore) LocalCommitViews(_ context.Context, versionIDs []int64) (map[
 	return out, nil
 }
 
-func (m *memStore) LocalModelNames(ctx context.Context, repoID int64, model string) ([]rows.LocalRef, error) {
-	return m.LocalRefs(ctx, repoID, model)
+func (m *memStore) LocalModelNames(ctx context.Context, repoID int64, models []string) (map[string][]rows.LocalRef, error) {
+	out := map[string][]rows.LocalRef{}
+	for _, model := range models {
+		refs, err := m.LocalRefs(ctx, repoID, model)
+		if err != nil {
+			return nil, err
+		}
+		if len(refs) > 0 {
+			out[model] = refs
+		}
+	}
+	return out, nil
 }
 
 func (m *memStore) LiveVersionFiles(_ context.Context, _ formats.Tx, versionID int64, max int) ([]string, error) {

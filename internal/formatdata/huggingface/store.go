@@ -165,32 +165,51 @@ func (s *Store) RepoDocuments(ctx context.Context, tx meta.Tx, repoID int64, pre
 	return s.documents(ctx, prefix, found, want)
 }
 
-// RefDocuments implements the port: the documents of model q that name its commits in the repository repoID and that want keeps, in a
-// transaction of its own (a cleanup rule's protection, R-HF-004), within the bounds of Documents.
-func (s *Store) RefDocuments(ctx context.Context, repoID int64, rq rows.RefsQuery, want func(path, variant string) bool) ([]rows.Document, error) {
+// RefDocuments implements the port: the documents of the models of rqs in the repository repoID that name their commits and that want
+// keeps, by model, in one statement in a transaction of its own (a cleanup run's protections, R-HF-004, Q-STOR-829), each model within
+// the bounds of Documents.
+func (s *Store) RefDocuments(ctx context.Context, repoID int64, rqs []rows.RefsQuery, want func(model, path, variant string) bool) (map[string][]rows.Document, error) {
 	if s.blobs == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: the data port reads no stored document")
 	}
-	var found []q.HuggingFaceStoredDocumentsRow
+	if len(rqs) == 0 {
+		return nil, nil
+	}
+	p := q.HuggingFaceRefDocumentsParams{RepoID: repoID, MaxRows: rows.MaxDocuments + 1}
+	for _, rq := range rqs {
+		p.Models, p.Infos, p.Refs = append(p.Models, rq.Model), append(p.Infos, rq.Info), append(p.Refs, rq.Refs)
+		p.Lowers, p.Uppers = append(p.Lowers, rq.Revisions), append(p.Uppers, rq.Revisions+string(utf8.MaxRune))
+	}
+	found := map[string][]q.HuggingFaceStoredDocumentsRow{}
 	err := s.db.InTx(ctx, func(tx meta.Tx) error {
+		clear(found)
 		qs, err := txQueries(tx)
 		if err != nil {
 			return err
 		}
-		got, err := qs.HuggingFaceRefDocuments(ctx, q.HuggingFaceRefDocumentsParams{
-			RepoID: repoID, Info: rq.Info, Refs: rq.Refs, Lower: rq.Revisions, Upper: rq.Revisions + string(utf8.MaxRune),
-			MaxRows: rows.MaxDocuments + 1,
-		})
-		found = found[:0]
+		got, err := qs.HuggingFaceRefDocuments(ctx, p)
 		for _, r := range got {
-			found = append(found, q.HuggingFaceStoredDocumentsRow(r))
+			found[r.Model] = append(found[r.Model], q.HuggingFaceStoredDocumentsRow{
+				Path: r.Path, Variant: r.Variant, ValidatedAt: r.ValidatedAt, BlobSha256: r.BlobSha256, Size: r.Size,
+			})
 		}
 		return err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("huggingface: the stored refs of %q: %w", rq.Info, err)
+		return nil, fmt.Errorf("huggingface: the stored refs of %d models: %w", len(rqs), err)
 	}
-	return s.documents(ctx, rq.Info, found, want)
+	out := make(map[string][]rows.Document, len(found))
+	for _, rq := range rqs {
+		if len(found[rq.Model]) == 0 {
+			continue
+		}
+		docs, err := s.documents(ctx, rq.Info, found[rq.Model], func(path, variant string) bool { return want(rq.Model, path, variant) })
+		if err != nil {
+			return nil, err
+		}
+		out[rq.Model] = docs
+	}
+	return out, nil
 }
 
 // VersionAttributes implements the port: the attributes of the given versions by their row id.

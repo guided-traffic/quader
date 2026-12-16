@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/npm/rows"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
 // TestVersionLineIsTheSemVerNumbers: npm's version line is SemVer's three numbers in one line, a pre-release in its release's numbers,
@@ -23,39 +23,48 @@ func TestVersionLineIsTheSemVerNumbers(t *testing.T) {
 	}
 }
 
-// tagsPort is the data port with the dist-tags of one package; every other method panics on the nil interface.
+// tagsPort is the data port with the dist-tags of its packages, by name; every other method panics on the nil interface.
 type tagsPort struct {
 	Store
-	tags map[string]string
+	tags map[string]map[string]string
 }
 
-func (p tagsPort) DistTags(context.Context, int64, string) (rows.LocalTags, bool, error) {
-	return rows.LocalTags{Tags: p.tags}, p.tags != nil, nil
+func (p tagsPort) DistTagsOf(_ context.Context, _ int64, names []string) (map[string]map[string]string, error) {
+	out := map[string]map[string]string{}
+	for _, n := range names {
+		if t, ok := p.tags[n]; ok {
+			out[n] = t
+		}
+	}
+	return out, nil
 }
 
 type portsOf struct{ data any }
 
 func (p portsOf) FormatData(formats.ID) any { return p.data }
 
-// TestCleanupProtectsEveryDistTagTarget: a cleanup rule keeps every version a dist-tag of a local package names, with the tag, and a
-// remote repository's cache protects nothing (R-NPM-016, storage.md R-STOR-038). Unit, milliseconds, no data.
+// TestCleanupProtectsEveryDistTagTarget: a cleanup rule keeps every version a dist-tag of a local package names, with the tag, read for
+// a page of packages at once and answering as each package alone (formattest.CheckCleanupProtector, storage.md Q-STOR-829); a package
+// without tags and a remote repository's cache protect nothing (R-NPM-016, storage.md R-STOR-038). Unit, milliseconds, no data.
 func TestCleanupProtectsEveryDistTagTarget(t *testing.T) {
-	ports := portsOf{tagsPort{tags: map[string]string{"latest": "2.0.0", "next": "3.0.0-rc.1", "stable": "2.0.0"}}}
-	got, err := New().CleanupProtected(context.Background(), ports, formats.RepoRef{ID: 7, Class: formats.Local}, "lodash")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := map[string][]formats.Protection{
-		"2.0.0":      {{Kind: formats.ProtectedDistTag, Detail: "latest"}, {Kind: formats.ProtectedDistTag, Detail: "stable"}},
-		"3.0.0-rc.1": {{Kind: formats.ProtectedDistTag, Detail: "next"}},
+	ports := portsOf{tagsPort{tags: map[string]map[string]string{
+		"lodash": {"latest": "2.0.0", "next": "3.0.0-rc.1", "stable": "2.0.0"},
+		"react":  {"latest": "19.0.0"},
+		"empty":  {},
+	}}}
+	local := formats.RepoRef{ID: 7, Class: formats.Local}
+	got := formattest.CheckCleanupProtector(t, New(), ports, local, []string{"lodash", "react", "empty"})
+	want := map[string]map[string][]formats.Protection{
+		"lodash": {
+			"2.0.0":      {{Kind: formats.ProtectedDistTag, Detail: "latest"}, {Kind: formats.ProtectedDistTag, Detail: "stable"}},
+			"3.0.0-rc.1": {{Kind: formats.ProtectedDistTag, Detail: "next"}},
+		},
+		"react": {"19.0.0": {{Kind: formats.ProtectedDistTag, Detail: "latest"}}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
-	if got, err := New().CleanupProtected(context.Background(), portsOf{tagsPort{}}, formats.RepoRef{ID: 7, Class: formats.Local}, "absent"); err != nil || len(got) != 0 {
-		t.Fatalf("a package without tags: %v, %v", got, err)
-	}
-	if got, err := New().CleanupProtected(context.Background(), ports, formats.RepoRef{ID: 7, Class: formats.Remote}, "lodash"); err != nil || len(got) != 0 {
+	if got, err := New().CleanupProtected(context.Background(), ports, formats.RepoRef{ID: 7, Class: formats.Remote}, []string{"lodash"}); err != nil || len(got) != 0 {
 		t.Fatalf("a remote: %v, %v", got, err)
 	}
 }

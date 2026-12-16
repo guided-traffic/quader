@@ -33,18 +33,21 @@ const NoVersionLine = "The versions of this format have no reliable major and mi
 
 // CleanupProtector is the optional interface of a [Format] some of whose stored versions a cleanup rule never removes, beyond what
 // the core keeps for every format (the package's newest release, a version the format withholds; storage.md R-STOR-038, ADR-331).
-// CleanupProtected names, of the versions of one package of a repository (by the normalized name), those the format protects, each
-// with why; a version absent from the answer is not protected by the format. It reads the format's own rows through its data port,
-// outside a transaction: the engine asks it before it selects and again after it has taken the package's row lock for a removal, when
-// every writer of the package that could change the answer has committed or waits (the order of Q-OCI-71). A package the repository
-// does not hold, and a class the format protects nothing in, is the empty answer, not an error. [CapabilitiesOf] finds it.
+// CleanupProtected names, of the versions of the given packages of a repository (by their normalized names), those the format
+// protects, by package and then by version, each with why; a package or version absent from the answer is not protected by the format.
+// The engine asks it once for a page of packages (storage.md Q-STOR-829), so an implementation reads every named package in one
+// statement, never one per package. It reads the format's own rows through its data port, outside a transaction: the engine asks it
+// before it selects and again, for one package, after it has taken the package's row lock for a removal, when every writer of the
+// package that could change the answer has committed or waits (the order of Q-OCI-71). A package the repository does not hold, and a
+// class the format protects nothing in, is the empty answer, not an error; the answer for several packages is the union of the answers
+// for each alone (formattest.CheckCleanupProtector). [CapabilitiesOf] finds it.
 //
 // npm protects every version a dist-tag names, Debian the newest version of a package that each suite, component and architecture
 // lists, Hugging Face every commit a branch, a tag or a revision of a remote's stored documents names. An OCI rule removes the tag a
 // version is, which is the only file linked to it: the manifest stays until the untagged retention removes it, so OCI needs no
 // protector.
 type CleanupProtector interface {
-	CleanupProtected(ctx context.Context, ports DataPorts, repo RepoRef, pkg string) (map[string][]Protection, error)
+	CleanupProtected(ctx context.Context, ports DataPorts, repo RepoRef, pkgs []string) (map[string]map[string][]Protection, error)
 }
 
 // Protection is why a [CleanupProtector] keeps a version: Kind names the rule ([ProtectedDistTag], [ProtectedSuiteNewest],

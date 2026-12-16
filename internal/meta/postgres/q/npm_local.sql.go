@@ -146,6 +146,50 @@ func (q *Queries) NPMDistTags(ctx context.Context, arg NPMDistTagsParams) ([]NPM
 	return items, nil
 }
 
+const nPMDistTagsOf = `-- name: NPMDistTagsOf :many
+SELECT p.name, n.dist_tags::text AS dist_tags
+  FROM packages p
+  JOIN npm_packages n ON n.package_id = p.id
+ WHERE p.repo_id = $1::bigint AND p.name = ANY($2::text[])
+   AND EXISTS (
+       SELECT 1 FROM package_versions pv
+        WHERE pv.package_id = p.id AND pv.trashed_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM npm_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.version = pv.version)
+   )
+`
+
+type NPMDistTagsOfParams struct {
+	RepoID int64
+	Names  []string
+}
+
+type NPMDistTagsOfRow struct {
+	Name     string
+	DistTags string
+}
+
+// The dist-tags of the named packages of a repository whose document holds a version, one row per such package: a cleanup run's
+// protections of a page of packages in one statement (storage.md Q-STOR-829).
+func (q *Queries) NPMDistTagsOf(ctx context.Context, arg NPMDistTagsOfParams) ([]NPMDistTagsOfRow, error) {
+	rows, err := q.db.Query(ctx, nPMDistTagsOf, arg.RepoID, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NPMDistTagsOfRow{}
+	for rows.Next() {
+		var i NPMDistTagsOfRow
+		if err := rows.Scan(&i.Name, &i.DistTags); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nPMInsertPackage = `-- name: NPMInsertPackage :execrows
 
 INSERT INTO npm_packages (package_id, repo_id, name_fold, modified_at)

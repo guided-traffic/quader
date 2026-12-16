@@ -28,7 +28,7 @@ func (semverLines) VersionLine(v string) (major, minor, patch, line string, ok b
 	return parts[0], parts[1], parts[2], variant, true
 }
 
-func (semverLines) Protected(context.Context, repository.Repository, string) (map[string][]Reason, error) {
+func (semverLines) Protected(context.Context, repository.Repository, []string) (map[string]map[string][]Reason, error) {
 	return nil, nil
 }
 func (semverLines) Withheld(context.Context, string) (map[int64]bool, error) { return nil, nil }

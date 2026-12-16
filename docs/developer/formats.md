@@ -124,7 +124,8 @@ without the class local).
 version as its major, minor and patch (decimal digits without a leading zero) and its line ("" for one line, an OCI tag's variant otherwise),
 for the conditions "not in the current major" and "older patch of an older minor"; a format without it (Debian, generic, ClamAV) refuses
 both with the one problem text `formats.NoVersionLine`, and `Validate` refuses it on a format without a view. `CleanupProtector.CleanupProtected`
-names the versions of one package a rule never removes beyond the core's protections, each with a `formats.Protection`.
+names, of the packages of a run's page, the versions a rule never removes beyond the core's protections, by package, each with a
+`formats.Protection`, read in one statement (storage.md Q-STOR-829).
 A format without package names may implement `ModuleLayouter` ([modulelayout.go](../../internal/formats/modulelayout.go), ADR-523): its
 `ModuleLayout(config)` returns the layout a repository's setting names, by which a repository's own rules name versions and the
 latest-version lookup ranks a module's (generic's `moduleLayout`, R-GENERIC-012); `Validate` refuses it on a format with a view.
@@ -1000,7 +1001,8 @@ and writes its row there.
    A format with a package view says whether its versions have a major and minor order: it implements `formats.VersionLiner` in its
    `cleanup.go` with a table test and names the `Lines` of its kit sample, or names `NoVersionLine` in its View fixture (kit check 11
    fails otherwise). Where some of its versions must outlive every cleanup rule (a tag clients resolve, the newest an index lists), it
-   implements `formats.CleanupProtector` with a unit test, and adds its row to the table of [The package view](#the-package-view) and to
+   implements `formats.CleanupProtector` (one statement for all the packages it is asked about) with a unit test that runs
+   `formattest.CheckCleanupProtector` on two packages or more, and adds its row to the table of [The package view](#the-package-view) and to
    the format's spec page ([storage.md](../spec/storage.md) R-STOR-038, ADR-331).
    A format with a package view says whether its versions name dependencies on its own packages: it implements
    `formats.DependencyRanges` in its `dependencies.go` with a table test (`RangeHolds` as its client reads a range when it resolves,
@@ -1022,7 +1024,7 @@ and writes its row there.
    `TestEveryFormatsProbeHintCodeIsInTheAPIEnum` (from the enum on, the TypeScript build fails without its sentence); `LINKED_DEPENDENCIES`
    by the web's build (step 9); kit checks 11, 18, 22 and 24; the unit tests of its probes by `TestR_REPO_065_EveryRemoteFormatTestsItsProbes`
    (a test of each name above, for the class `remote` and with `virtual`) and of a `CleanupProtector` by
-   `TestR_STOR_038_EveryCleanupProtectorHasItsUnitTest` (a test that calls `CleanupProtected`), both in
+   `TestR_STOR_038_EveryCleanupProtectorHasItsUnitTest` (a test that calls `formattest.CheckCleanupProtector`), both in
    [checklist_test.go](../../internal/formats/all/checklist_test.go), which hold that the test exists, not what it asserts.
    **Not held:** the tables of the documents (R-ARCH-003's tree, R-SIG-063's table, R-OPS-049's "The unit per format",
    [The package view](#the-package-view), the cleanup text of the spec page).

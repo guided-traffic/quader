@@ -133,30 +133,36 @@ func (f cleanupFormat) VersionLine(version string) (major, minor, patch, line st
 	return f.liner.VersionLine(version)
 }
 
-// Protected is every version the format names at least one protection of (a dist-tag, the newest of a suite, a ref), with the
-// protections as the run's reasons (Q-STOR-790), ordered by kind and detail so a report reads the same each run.
-func (f cleanupFormat) Protected(ctx context.Context, repo repository.Repository, name string) (map[string][]cleanup.Reason, error) {
-	if f.protector == nil || f.ports == nil {
+// Protected is, of the named packages, every version the format names at least one protection of (a dist-tag, the newest of a suite, a
+// ref), by package, with the protections as the run's reasons (Q-STOR-790), ordered by kind and detail so a report reads the same each
+// run; one call of the format for all of them (Q-STOR-829).
+func (f cleanupFormat) Protected(ctx context.Context, repo repository.Repository, names []string) (map[string]map[string][]cleanup.Reason, error) {
+	if f.protector == nil || f.ports == nil || len(names) == 0 {
 		return nil, nil
 	}
 	ref := formats.RepoRef{ID: repo.NumericID(), Name: repo.Name, Class: repo.Class, Format: formats.ID(repo.Format)}
-	got, err := f.protector.CleanupProtected(ctx, f.ports, ref, name)
+	got, err := f.protector.CleanupProtected(ctx, f.ports, ref, names)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string][]cleanup.Reason, len(got))
-	for v, ps := range got {
-		if len(ps) == 0 {
-			continue
+	out := make(map[string]map[string][]cleanup.Reason, len(got))
+	for name, versions := range got {
+		for v, ps := range versions {
+			if len(ps) == 0 {
+				continue
+			}
+			rs := make([]cleanup.Reason, len(ps))
+			for i, p := range ps {
+				rs[i] = cleanup.Reason{Kind: p.Kind, Detail: p.Detail}
+			}
+			slices.SortFunc(rs, func(a, b cleanup.Reason) int {
+				return cmp.Or(strings.Compare(a.Kind, b.Kind), strings.Compare(a.Detail, b.Detail))
+			})
+			if out[name] == nil {
+				out[name] = map[string][]cleanup.Reason{}
+			}
+			out[name][v] = slices.CompactFunc(rs, func(a, b cleanup.Reason) bool { return a == b })
 		}
-		rs := make([]cleanup.Reason, len(ps))
-		for i, p := range ps {
-			rs[i] = cleanup.Reason{Kind: p.Kind, Detail: p.Detail}
-		}
-		slices.SortFunc(rs, func(a, b cleanup.Reason) int {
-			return cmp.Or(strings.Compare(a.Kind, b.Kind), strings.Compare(a.Detail, b.Detail))
-		})
-		out[v] = slices.CompactFunc(rs, func(a, b cleanup.Reason) bool { return a == b })
 	}
 	return out, nil
 }

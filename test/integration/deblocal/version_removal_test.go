@@ -44,13 +44,13 @@ func TestR_DEB_013_TheRemovalOfAllArchitecturesOfAVersionWithoutARequestDeletesI
 	// A cleanup rule keeps the newest version each suite lists per component and architecture: the statement of the data port
 	// (DebListedVersions) and the format's order give 2.11-1 on both architectures and nothing for 2.10-3 (storage.md R-STOR-038).
 	repoID := e.st.Number(`SELECT id FROM repositories WHERE key = $1`, repo)
-	protected, err := deb.New().CleanupProtected(context.Background(), e.r.App.FormatHost(), formats.RepoRef{ID: repoID, Class: formats.Local}, "hello")
+	protected, err := deb.New().CleanupProtected(context.Background(), e.r.App.FormatHost(), formats.RepoRef{ID: repoID, Class: formats.Local}, []string{"hello", "absent"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantProtected := map[string][]formats.Protection{"2.11-1": {
+	wantProtected := map[string]map[string][]formats.Protection{"hello": {"2.11-1": {
 		{Kind: formats.ProtectedSuiteNewest, Detail: "stable/main/amd64"}, {Kind: formats.ProtectedSuiteNewest, Detail: "stable/main/arm64"},
-	}}
+	}}}
 	if !reflect.DeepEqual(protected, wantProtected) {
 		t.Fatalf("protected %v, want %v", protected, wantProtected)
 	}

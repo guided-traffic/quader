@@ -136,6 +136,34 @@ func (s *Store) DistTags(ctx context.Context, repoID int64, name string) (rows.L
 	return out, found, err
 }
 
+// DistTagsOf reads the dist-tags of the named packages that hold a version, by name, in one statement.
+func (s *Store) DistTagsOf(ctx context.Context, repoID int64, names []string) (map[string]map[string]string, error) {
+	out := map[string]map[string]string{}
+	if len(names) == 0 {
+		return out, nil
+	}
+	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		clear(out)
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		rs, err := qs.NPMDistTagsOf(ctx, q.NPMDistTagsOfParams{RepoID: repoID, Names: names})
+		if err != nil {
+			return err
+		}
+		for _, r := range rs {
+			tags, err := parseTags(r.DistTags)
+			if err != nil {
+				return err
+			}
+			out[r.Name] = tags
+		}
+		return nil
+	})
+	return out, err
+}
+
 // LiveVersions lists the versions of a locked package that its document holds.
 func (s *Store) LiveVersions(ctx context.Context, tx meta.Tx, packageID int64) ([]rows.LiveVersion, error) {
 	qs, err := queries(tx)

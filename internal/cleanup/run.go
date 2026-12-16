@@ -521,37 +521,31 @@ func (x *executor) versions(ctx context.Context, repo repository.Repository, f F
 }
 
 // selection evaluates one package of a page: its units without the withheld, what the rule selects of them and what it matched but
-// kept (Q-STOR-790, with the format's protections where the rule selects a version, Q-STOR-829), and for an execution the due marks it
-// no longer matches.
-func (x *executor) selection(ctx context.Context, repo repository.Repository, f Format, units []Unit, withheld map[int64]bool, st ruleState) (sel []Unit, held []Held, unmatched, live []Unit, err error) {
-	sel, held, live, err = x.ev.judge(units, withheld, st.kept, protector(ctx, repo, f, units))
-	if err != nil {
-		return nil, nil, nil, nil, err
-	}
+// kept with every reason, the format's protections prot of the package included (Q-STOR-790), and for an execution the due marks it no
+// longer matches.
+func (x *executor) selection(units []Unit, prot map[string][]Reason, withheld map[int64]bool, st ruleState) (sel []Unit, held []Held, unmatched, live []Unit) {
+	sel, held, live = x.ev.evaluate(units, withheld, prot, st.kept)
 	sel, held, unmatched = x.candidates(sel, held, live, st)
-	return sel, held, unmatched, live, nil
+	return sel, held, unmatched, live
 }
 
-// protector asks the format for the protections of the package of units (all of one package), when [eval.judge] needs them.
-func protector(ctx context.Context, repo repository.Repository, f Format, units []Unit) func() (map[string][]Reason, error) {
-	return func() (map[string][]Reason, error) { return f.Protected(ctx, repo, units[0].Package) }
-}
-
-// judge decides one package's units as [eval.evaluate] does, asking the format for its protections only where the core's own
-// evaluation selects a version (Q-STOR-829): a protection can only turn a selected version into a kept one, so a package the rule
-// selects nothing from costs no read of the format. A version the core keeps there (the latest, an exception, a withheld one) is named
-// with the core's reasons alone.
-func (e eval) judge(units []Unit, withheld, kept map[int64]bool, protected func() (map[string][]Reason, error)) (sel []Unit, held []Held, live []Unit, err error) {
-	sel, held, live = e.evaluate(units, withheld, nil, kept)
-	if len(sel) == 0 {
-		return sel, held, live, nil
+// protections reads the format's protections of the packages pkgs in one call (Q-STOR-829): of each package the rule matches a version
+// of, since a protection only changes what the rule matched. A page whose packages it matches nothing of asks nothing.
+func (e eval) protections(ctx context.Context, f Format, repo repository.Repository, pkgs []int64, byPkg map[int64][]Unit, withheld, kept map[int64]bool) (map[string]map[string][]Reason, error) {
+	var names []string
+	for _, id := range pkgs {
+		units := byPkg[id]
+		if len(units) == 0 {
+			continue
+		}
+		if sel, held, _ := e.evaluate(units, withheld, nil, kept); len(sel)+len(held) > 0 {
+			names = append(names, units[0].Package)
+		}
 	}
-	prot, err := protected()
-	if err != nil {
-		return nil, nil, nil, err
+	if len(names) == 0 {
+		return nil, nil
 	}
-	sel, held, live = e.evaluate(units, withheld, prot, kept)
-	return sel, held, live, nil
+	return f.Protected(ctx, repo, names)
 }
 
 // evaluate decides one package's units: the live ones (none withheld), what the rule selects of them, and what it matched but kept,
@@ -594,15 +588,20 @@ func (x *executor) versionPage(ctx context.Context, repo repository.Repository, 
 		x.fail(err)
 		return
 	}
+	prot, err := x.ev.protections(ctx, f, repo, pkgs, byPkg, withheld, st.kept)
+	if err != nil {
+		x.fail(err)
+		return
+	}
 	var picked, unselected []Unit
 	var held, keptOnly []Held
 	defer func() { x.keep(ctx, repo, keptOnly) }()
 	for _, id := range pkgs {
-		sel, h, um, live, err := x.selection(ctx, repo, f, byPkg[id], withheld, st)
-		if err != nil {
-			x.fail(err)
-			return
+		var p map[string][]Reason
+		if us := byPkg[id]; len(us) > 0 {
+			p = prot[us[0].Package]
 		}
+		sel, h, um, live := x.selection(byPkg[id], p, withheld, st)
 		x.c.Evaluated += int64(len(live))
 		if x.deletes() {
 			// A package with something to remove, or with due marks to drop, is decided again under its lock, which records what it
@@ -902,7 +901,7 @@ func (x *executor) failed(ctx context.Context, repo repository.Repository, us []
 }
 
 // removeIn is one attempt of a package's removal; only, when set, narrows it to those version ids. The format's protections are asked
-// again after the package's row is locked, where the rule still selects a version: a writer of the package (a dist-tag set, a push) waits for the lock, so what it committed
+// again after the package's row is locked: a writer of the package (a dist-tag set, a push) waits for the lock, so what it committed
 // before counts, and what it commits after cannot change the versions this transaction removes.
 func (x *executor) removeIn(ctx context.Context, repo repository.Repository, f Format, pkgID int64, withheld map[int64]bool, only map[int64]bool) error {
 	rm := x.s.o.Remover()
@@ -926,10 +925,11 @@ func (x *executor) removeIn(ctx context.Context, repo repository.Repository, f F
 		if err != nil {
 			return err
 		}
-		sel, held, live, err := x.ev.judge(units, withheld, st.kept, protector(ctx, repo, f, units))
+		prot, err := x.ev.protections(ctx, f, repo, []int64{pkgID}, byPkg, withheld, st.kept)
 		if err != nil {
 			return err
 		}
+		sel, held, live := x.ev.evaluate(units, withheld, prot[units[0].Package], st.kept)
 		sel, held, unmatched := x.candidates(sel, held, live, st)
 		if only != nil {
 			sel, held, unmatched = narrow(sel, only), narrowHeld(held, only), narrow(unmatched, only)

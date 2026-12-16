@@ -188,6 +188,19 @@ SELECT p.rev_seq,
   JOIN npm_packages n ON n.package_id = p.id
  WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text;
 
+-- name: NPMDistTagsOf :many
+-- The dist-tags of the named packages of a repository whose document holds a version, one row per such package: a cleanup run's
+-- protections of a page of packages in one statement (storage.md Q-STOR-829).
+SELECT p.name, n.dist_tags::text AS dist_tags
+  FROM packages p
+  JOIN npm_packages n ON n.package_id = p.id
+ WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = ANY(sqlc.arg(names)::text[])
+   AND EXISTS (
+       SELECT 1 FROM package_versions pv
+        WHERE pv.package_id = p.id AND pv.trashed_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM npm_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.version = pv.version)
+   );
+
 -- name: NPMLiveVersions :many
 -- The versions of a locked package that its document holds, in publish order: not
 -- trashed, not tombstoned. The unpublish and the tag writes decide on these.

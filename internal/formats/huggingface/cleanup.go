@@ -12,15 +12,24 @@ import (
 
 var _ formats.CleanupProtector = Format{}
 
-// CleanupProtected keeps every commit of the model that a branch, a tag or a named revision resolves to in the remote's stored documents
+// CleanupProtected keeps every commit of a model that a branch, a tag or a named revision resolves to in the remote's stored documents
 // (R-HF-004, Q-HF-82): the refs, the model info of the default branch (main) and the model info of a revision by name, each name at the
 // commit its newest document names, as the model's page shows it. A ref the remote read again at another commit protects that one; a ref
-// the upstream deleted protects its last commit while the remote keeps answering the name with it. The documents are read outside the
-// package's lock, so a ref the remote moves during a removal is learned only by the next run (H-3553). A document past the bounds of the
-// read fails the call rather than protecting nothing. A local repository's branches and tags protect the commits they name now
-// (R-HF-036).
-func (Format) CleanupProtected(ctx context.Context, ports formats.DataPorts, repo formats.RepoRef, pkg string) (map[string][]formats.Protection, error) {
-	if (repo.Class != formats.Remote && repo.Class != formats.Local) || !ValidID(pkg) {
+// the upstream deleted protects its last commit while the remote keeps answering the name with it. The documents of all the models are
+// one read, outside the packages' locks, so a ref the remote moves during a removal is learned only by the next run (H-3553). A document
+// past the bounds of the read fails the call rather than protecting nothing. A local repository's branches and tags protect the commits
+// they name now (R-HF-036), read for all the models at once.
+func (Format) CleanupProtected(ctx context.Context, ports formats.DataPorts, repo formats.RepoRef, pkgs []string) (map[string]map[string][]formats.Protection, error) {
+	if repo.Class != formats.Remote && repo.Class != formats.Local {
+		return nil, nil
+	}
+	var models []string
+	for _, p := range pkgs {
+		if ValidID(p) {
+			models = append(models, p)
+		}
+	}
+	if len(models) == 0 {
 		return nil, nil
 	}
 	st, err := storeOf(ports)
@@ -28,38 +37,54 @@ func (Format) CleanupProtected(ctx context.Context, ports formats.DataPorts, rep
 		return nil, err
 	}
 	if repo.Class == formats.Local {
-		return localProtected(ctx, st, repo.ID, pkg)
+		return localProtected(ctx, st, repo.ID, models)
 	}
-	docs, err := st.RefDocuments(ctx, repo.ID, rows.RefsQuery{
-		Info: ModelInfoPath(pkg), Refs: RefsPath(pkg), Revisions: RevisionInfoPath(pkg, ""),
-	}, namingDocument(pkg, false))
+	rqs := make([]rows.RefsQuery, len(models))
+	naming := make(map[string]func(p, variant string) bool, len(models))
+	for i, m := range models {
+		rqs[i] = rows.RefsQuery{Model: m, Info: ModelInfoPath(m), Refs: RefsPath(m), Revisions: RevisionInfoPath(m, "")}
+		naming[m] = namingDocument(m, false)
+	}
+	docs, err := st.RefDocuments(ctx, repo.ID, rqs, func(model, p, variant string) bool { return naming[model](p, variant) })
 	if err != nil {
 		return nil, err
 	}
-	refs := refsFrom(docs)
-	slices.SortFunc(refs, func(a, b screenRef) int { return cmp.Compare(a.name, b.name) })
-	out := map[string][]formats.Protection{}
-	for _, r := range refs {
-		if r.commit != "" {
-			out[r.commit] = append(out[r.commit], formats.Protection{Kind: formats.ProtectedRef, Detail: r.name})
+	out := map[string]map[string][]formats.Protection{}
+	for model, ds := range docs {
+		refs := refsFrom(ds)
+		slices.SortFunc(refs, func(a, b screenRef) int { return cmp.Compare(a.name, b.name) })
+		prot := map[string][]formats.Protection{}
+		for _, r := range refs {
+			if r.commit != "" {
+				prot[r.commit] = append(prot[r.commit], formats.Protection{Kind: formats.ProtectedRef, Detail: r.name})
+			}
+		}
+		if len(prot) > 0 {
+			out[model] = prot
 		}
 	}
 	return out, nil
 }
 
-// localProtected keeps every commit of a local model a branch or a tag names, each with its names; a model of more names than the routes
-// read fails the call rather than protecting some.
-func localProtected(ctx context.Context, st Store, repoID int64, pkg string) (map[string][]formats.Protection, error) {
-	names, err := st.LocalModelNames(ctx, repoID, pkg)
+// localProtected keeps every commit of a local model a branch or a tag names, each with its names, by model; a model of more names than
+// the routes read fails the call rather than protecting some.
+func localProtected(ctx context.Context, st Store, repoID int64, models []string) (map[string]map[string][]formats.Protection, error) {
+	namesOf, err := st.LocalModelNames(ctx, repoID, models)
 	if err != nil {
 		return nil, err
 	}
-	if len(names) > rows.MaxLocalRefs {
-		return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, "huggingface: a model has more branches and tags than a cleanup rule reads")
-	}
-	out := map[string][]formats.Protection{}
-	for _, r := range names {
-		out[r.Commit] = append(out[r.Commit], formats.Protection{Kind: formats.ProtectedRef, Detail: r.Name})
+	out := map[string]map[string][]formats.Protection{}
+	for model, names := range namesOf {
+		if len(names) > rows.MaxLocalRefs {
+			return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, "huggingface: a model has more branches and tags than a cleanup rule reads")
+		}
+		prot := map[string][]formats.Protection{}
+		for _, r := range names {
+			prot[r.Commit] = append(prot[r.Commit], formats.Protection{Kind: formats.ProtectedRef, Detail: r.Name})
+		}
+		if len(prot) > 0 {
+			out[model] = prot
+		}
 	}
 	return out, nil
 }

@@ -338,29 +338,36 @@ func (q *Queries) HuggingFaceLocalModelExists(ctx context.Context, arg HuggingFa
 }
 
 const huggingFaceLocalModelNames = `-- name: HuggingFaceLocalModelNames :many
-SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id
-  FROM huggingface_refs r
-  JOIN huggingface_commits c ON c.version_id = r.version_id
- WHERE r.repo_id = $1::bigint AND r.model = $2::text
- ORDER BY r.name
- LIMIT $3::int
+SELECT m.model::text AS model, n.name::text AS name, n.kind::text AS kind, n.commit_id::text AS commit_id
+  FROM (SELECT unnest($1::text[]) AS model) m
+ CROSS JOIN LATERAL (
+       SELECT r.name, r.kind, c.commit_id
+         FROM huggingface_refs r
+         JOIN huggingface_commits c ON c.version_id = r.version_id
+        WHERE r.repo_id = $2::bigint AND r.model = m.model
+        ORDER BY r.name
+        LIMIT $3::int
+       ) n
+ ORDER BY m.model, n.name
 `
 
 type HuggingFaceLocalModelNamesParams struct {
+	Models  []string
 	RepoID  int64
-	Model   string
 	MaxRows int32
 }
 
 type HuggingFaceLocalModelNamesRow struct {
+	Model    string
 	Name     string
 	Kind     string
 	CommitID string
 }
 
-// The commits a model's branches and tags name, by name, at most max_rows: a cleanup rule's protection (R-HF-004).
+// The commits the branches and tags of the given models name, by model and name, at most max_rows per model: a cleanup run's protections
+// of a page of models in one statement (R-HF-004, storage.md Q-STOR-829).
 func (q *Queries) HuggingFaceLocalModelNames(ctx context.Context, arg HuggingFaceLocalModelNamesParams) ([]HuggingFaceLocalModelNamesRow, error) {
-	rows, err := q.db.Query(ctx, huggingFaceLocalModelNames, arg.RepoID, arg.Model, arg.MaxRows)
+	rows, err := q.db.Query(ctx, huggingFaceLocalModelNames, arg.Models, arg.RepoID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -368,7 +375,12 @@ func (q *Queries) HuggingFaceLocalModelNames(ctx context.Context, arg HuggingFac
 	items := []HuggingFaceLocalModelNamesRow{}
 	for rows.Next() {
 		var i HuggingFaceLocalModelNamesRow
-		if err := rows.Scan(&i.Name, &i.Kind, &i.CommitID); err != nil {
+		if err := rows.Scan(
+			&i.Model,
+			&i.Name,
+			&i.Kind,
+			&i.CommitID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

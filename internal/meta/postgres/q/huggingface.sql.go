@@ -87,30 +87,33 @@ func (q *Queries) HuggingFaceLatestFacts(ctx context.Context, arg HuggingFaceLat
 }
 
 const huggingFaceRefDocuments = `-- name: HuggingFaceRefDocuments :many
-SELECT e.path::text AS path,
-       e.variant::text AS variant,
-       e.validated_at,
-       e.blob_sha256,
-       b.size
-  FROM remote_cache_entries e
-  JOIN blobs b ON b.sha256 = e.blob_sha256
- WHERE e.repo_id = $1::bigint AND e.kind = 'metadata' AND e.variant = ''
-   AND (e.path IN ($2::text, $3::text)
-        OR (e.path >= $4::text COLLATE "C" AND e.path < $5::text COLLATE "C"))
- ORDER BY e.path, e.variant
- LIMIT $6::int
+SELECT x.model::text AS model, d.path::text AS path, d.variant::text AS variant, d.validated_at, d.blob_sha256, d.size::bigint AS size
+  FROM (SELECT unnest($1::text[]) AS model, unnest($2::text[]) AS info, unnest($3::text[]) AS refs,
+               unnest($4::text[]) AS lower, unnest($5::text[]) AS upper) x
+ CROSS JOIN LATERAL (
+       SELECT e.path, e.variant, e.validated_at, e.blob_sha256, b.size
+         FROM remote_cache_entries e
+         JOIN blobs b ON b.sha256 = e.blob_sha256
+        WHERE e.repo_id = $6::bigint AND e.kind = 'metadata' AND e.variant = ''
+          AND (e.path IN (x.info, x.refs) OR (e.path >= x.lower COLLATE "C" AND e.path < x.upper COLLATE "C"))
+        ORDER BY e.path, e.variant
+        LIMIT $7::int
+       ) d
+ ORDER BY x.model, d.path, d.variant
 `
 
 type HuggingFaceRefDocumentsParams struct {
+	Models  []string
+	Infos   []string
+	Refs    []string
+	Lowers  []string
+	Uppers  []string
 	RepoID  int64
-	Info    string
-	Refs    string
-	Lower   string
-	Upper   string
 	MaxRows int32
 }
 
 type HuggingFaceRefDocumentsRow struct {
+	Model       string
 	Path        string
 	Variant     string
 	ValidatedAt pgtype.Timestamptz
@@ -118,16 +121,18 @@ type HuggingFaceRefDocumentsRow struct {
 	Size        int64
 }
 
-// The metadata documents of a model in the repository repo_id that name its commits (formats/huggingface.md R-HF-004): the model info
-// (info), the refs (refs) and the model infos at a revision, every path in [lower, upper); never the pages of a listing. A cleanup
-// rule's protection reads them, outside a transaction of the engine, as HuggingFaceStoredDocuments lists them, at most max_rows.
+// The metadata documents of the given models in the repository repo_id that name their commits (formats/huggingface.md R-HF-004): per
+// model the model info (infos), the refs (refs) and the model infos at a revision, every path in [lowers, uppers); never the pages of a
+// listing. A cleanup run's protections of a page of models read them in one statement (storage.md Q-STOR-829), outside a transaction of
+// the engine, as HuggingFaceStoredDocuments lists them, at most max_rows per model.
 func (q *Queries) HuggingFaceRefDocuments(ctx context.Context, arg HuggingFaceRefDocumentsParams) ([]HuggingFaceRefDocumentsRow, error) {
 	rows, err := q.db.Query(ctx, huggingFaceRefDocuments,
-		arg.RepoID,
-		arg.Info,
+		arg.Models,
+		arg.Infos,
 		arg.Refs,
-		arg.Lower,
-		arg.Upper,
+		arg.Lowers,
+		arg.Uppers,
+		arg.RepoID,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -138,6 +143,7 @@ func (q *Queries) HuggingFaceRefDocuments(ctx context.Context, arg HuggingFaceRe
 	for rows.Next() {
 		var i HuggingFaceRefDocumentsRow
 		if err := rows.Scan(
+			&i.Model,
 			&i.Path,
 			&i.Variant,
 			&i.ValidatedAt,

@@ -180,7 +180,8 @@ func TestR_HF_036_ACommitIsRemovedWholeAndNotWhileNamed(t *testing.T) {
 	if errs.KindOf(err) != errs.Conflict || !strings.Contains(err.Error(), "main") {
 		t.Errorf("the commit main names: %v, want 409 naming main", err)
 	}
-	prot, err := (Format{}).CleanupProtected(ctx, h, h.Ref(), testModel)
+	protOf, err := (Format{}).CleanupProtected(ctx, h, h.Ref(), []string{testModel})
+	prot := protOf[testModel]
 	if err != nil || len(prot[keptCommit]) != 1 || prot[keptCommit][0].Detail != "v1.0" || len(prot[refusedCommit]) != 1 || prot[refusedCommit][0].Detail != "main" {
 		t.Errorf("cleanup protection: %v %v", prot, err)
 	}

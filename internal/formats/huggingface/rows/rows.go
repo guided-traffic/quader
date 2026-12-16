@@ -35,10 +35,10 @@ type LatestFacts struct {
 }
 
 // RefsQuery names the paths of a model's stored documents that name its commits by a branch, a tag or a revision (formats/huggingface.md
-// R-HF-004): the model info (Info), the refs (Refs) and every model info at a revision, the paths below Revisions. A cleanup rule's
-// protection reads them; the pages of a commit's listing are not among them.
+// R-HF-004): the model (Model), its model info (Info), its refs (Refs) and every model info at a revision, the paths below Revisions. A
+// cleanup rule's protection reads them; the pages of a commit's listing are not among them.
 type RefsQuery struct {
-	Info, Refs, Revisions string
+	Model, Info, Refs, Revisions string
 }
 
 // The rows of a local repository (formats/huggingface.md R-HF-020, migration 00268): a commit on its version row, the files of its
