@@ -39,8 +39,15 @@ type env struct {
 
 func newEnv(t *testing.T, extra ...string) *env {
 	t.Helper()
+	return newEnvOn(t, false, extra...)
+}
+
+// newEnvOn is newEnv with the stack's Valkey when valkey is true, for a test of what the cluster limiters count there; without it a
+// replica runs degraded (R-HA-001) and its cluster limiters answer from the replica's share.
+func newEnvOn(t *testing.T, valkey bool, extra ...string) *env {
+	t.Helper()
 	stub := agentstub.New(t)
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "agent", SignIn: true, Env: append([]string{
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "agent", SignIn: true, Valkey: valkey, Env: append([]string{
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 	}, extra...)})
 	e := &env{t: t, st: st, stub: stub}

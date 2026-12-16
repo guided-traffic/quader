@@ -5,6 +5,7 @@ package agent
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,10 +19,11 @@ const publicRepo = "npm-open"
 
 // TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed: the switch and the lists of who may use the assistant,
 // checked at the admission before the model is called (R-AGENT-001); the anonymous visitors' turn with anonymous rights (R-AGENT-002);
-// each caller's prompt and completion tokens, read by an administrator (R-AGENT-009). One replica of the role web, one of the role api
-// for the usage read; each turn moves a few kilobytes to the stub.
+// each caller's prompt and completion tokens, read by an administrator (R-AGENT-009). One replica of the role web on the stack's
+// Valkey, which counts the visitors' bucket per address; one of the role api for the usage read; each turn moves a few kilobytes to
+// the stub.
 func TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed(t *testing.T) {
-	e := newEnv(t)
+	e := newEnvOn(t, true)
 	carl := e.st.User("carl", "helpers")
 	e.st.Repository(publicRepo, "local", "npm", `{}`)
 	e.want(e.do("PUT", "/api/v1/projects/"+testenv.DefaultProject+"/visibility", e.admin, map[string]any{"level": "public"}, "If-Match", "*"), 200, "")
@@ -104,6 +106,39 @@ func TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed(
 		if n := e.st.Number("SELECT turns FROM agent_usage WHERE principal_id = '00000000-0000-0000-0000-000000000001'::uuid"); n != 1 {
 			t.Fatalf("the anonymous row counts %d turns, want 1", n)
 		}
+
+		// The visitors' shared day: a turn the endpoint charges 1,000 tokens spends a budget of 1,000, and the next visitor is refused
+		// 429 agent_limit_reached until the next UTC midnight, before the model is called and without a count.
+		e.want(e.patch(map[string]any{"limits": map[string]any{"anonymous": map[string]any{"tokensPerDay": 1000, "turnsPerHour": 3600}}}), 200, "")
+		e.st.Exec("DELETE FROM agent_usage")
+		e.stub.Script(agentstub.Reply{Text: "Spent.", Usage: &agentstub.Usage{Prompt: 1000, Completion: 0}})
+		e.want(e.do("POST", "/api/v1/agent/turns", "", ask("spend the day")), 200, "")
+		now, calls := time.Now().UTC(), e.stub.Calls()
+		e.refused(calls, e.do("POST", "/api/v1/agent/turns", "", ask("one more")), time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC).Sub(now), 1)
+
+		// The address's bucket, counted by the cluster limiter in the stack's own Valkey keyspace: with 4 questions per hour, two of
+		// them taken by the turns above (the day's refusal gave its turn back), the address is answered twice more and then refused 429 agent_limit_reached with Retry-After
+		// within the hour, before the model is called and without a count.
+		e.want(e.patch(map[string]any{"limits": map[string]any{"anonymous": map[string]any{"tokensPerDay": 200000, "turnsPerHour": 4}}}), 200, "")
+		e.st.Exec("DELETE FROM agent_usage")
+		series := `quader_ratelimit_decisions_total{limiter="agent.anonymous_turns",mode="cluster",outcome="refused"}`
+		refusedBefore := max(0, testenv.MetricValue(e.r.Metrics(t), series))
+		var last testenv.Answer
+		answered := 0
+		for range 5 {
+			if calls, last = e.stub.Calls(), e.do("POST", "/api/v1/agent/turns", "", ask("again")); last.Status != http.StatusOK {
+				break
+			}
+			answered++
+		}
+		if answered != 2 {
+			t.Fatalf("the address was answered %d times before its refusal, want 2", answered)
+		}
+		e.refused(calls, last, time.Hour, int64(answered))
+		if got := testenv.MetricValue(e.r.Metrics(t), series); got != refusedBefore+1 {
+			t.Fatalf("the cluster limiter refused %v times, want %v: the refusal did not come from Valkey", got, refusedBefore+1)
+		}
+		e.want(e.patch(map[string]any{"limits": map[string]any{"anonymous": map[string]any{"turnsPerHour": 20}}}), 200, "")
 		e.want(e.patch(map[string]any{"access": map[string]any{"anonymous": false}}), 200, "")
 		e.want(e.do("POST", "/api/v1/agent/turns", "", ask("hello")), 403, "agent_not_allowed")
 	})
@@ -143,4 +178,21 @@ func TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed(
 		e.want(e.do("GET", "/api/v1/agent/usage", "", nil, e.st.BrowserSession(e.bob).Headers()...), 403, "")
 		e.want(e.do("GET", "/api/v1/agent/usage?period=7d&from=2026-01-01&to=2026-01-02", e.admin, nil), 400, "")
 	})
+}
+
+// refused checks a visitor's turn the admission refused: 429 agent_limit_reached with a Retry-After within bound, no call of the model
+// beyond the calls before it, and the visitors' row still at turns.
+func (e *env) refused(calls int, a testenv.Answer, bound time.Duration, turns int64) {
+	e.t.Helper()
+	e.want(a, 429, "agent_limit_reached")
+	retry, err := strconv.Atoi(a.Header.Get("Retry-After"))
+	if err != nil || retry <= 0 || time.Duration(retry)*time.Second > bound+time.Minute {
+		e.t.Fatalf("Retry-After %q, want within %s", a.Header.Get("Retry-After"), bound)
+	}
+	if e.stub.Calls() != calls {
+		e.t.Fatal("a refused turn called the model")
+	}
+	if n := e.st.Number("SELECT coalesce(sum(turns), 0) FROM agent_usage WHERE principal_id = '00000000-0000-0000-0000-000000000001'::uuid"); n != turns {
+		e.t.Fatalf("the visitors' row counts %d turns after the refusal, want %d", n, turns)
+	}
 }
