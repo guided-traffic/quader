@@ -1,4 +1,5 @@
-import { Component, computed, inject, input, resource, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, resource, signal } from '@angular/core';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../../api/problem';
 import { SignatureAnchor, SignaturesApi } from '../../api/signatures-api';
@@ -127,6 +128,11 @@ export class ProjectSignatureAnchors {
   protected readonly ownEmpty = $localize`:@@sig.project.empty:This project has no trust anchor of its own.`;
   protected readonly installationCaption = $localize`:@@sig.project.installation-caption:Trust anchors of the installation`;
   protected readonly installationEmpty = $localize`:@@sig.project.installation-empty:The installation has no trust anchor that applies.`;
+
+  constructor() {
+    // A removal is asked from the row of its anchor (R-AGENT-011).
+    inject(AgentForms).registerOpener('deleteProjectSignatureAnchor', () => rowConfirmation('trust anchor'), inject(DestroyRef));
+  }
 
   protected async add(): Promise<void> {
     const ref = this.dialog.open<AnchorDialog, AnchorDialogData, SignatureAnchor>(AnchorDialog, { data: { project: this.project() }, maxWidth: '44rem' });

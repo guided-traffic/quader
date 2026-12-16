@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, resource, signal } from '@angular/core';
+import { AgentForms, AgentMark, AgentMarks, FillOutcome } from '../../shared/agent-fill';
 import { PropertiesApi, PropertyDefinition } from '../../api/properties-api';
 import { ApiError } from '../../api/problem';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -45,7 +46,7 @@ const newId = (): number => nextRowId++;
 @Component({
   selector: 'quader-properties-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, Checkbox, DialogClose, DialogTitle, ErrorNotice, Loading],
+  imports: [AgentMark, Busy, Checkbox, DialogClose, DialogTitle, ErrorNotice, Loading],
   template: `
     <h2 quaderDialogTitle data-agent-form="patchItemProperties" i18n="@@props.dialog.title">Edit properties</h2>
     <div class="dialog-body">
@@ -137,6 +138,7 @@ const newId = (): number => nextRowId++;
               <p class="field-error">{{ e }}</p>
             }
           }
+          <quader-agent-mark [on]="marks.has(r.key)" />
           </div>
         }
       </div>
@@ -319,6 +321,50 @@ export class PropertiesDialog {
   protected readonly patch = computed(() => patchOf(this.data.own, this.rows()));
   protected readonly changed = computed(() => Object.keys(this.patch()).length > 0);
   protected readonly invalid = computed(() => this.rows().some((r) => this.keyProblemOf(r) !== null || r.values.some((v) => valueProblem(v) !== null)));
+
+  /** The keys the assistant set or removed (R-AGENT-014). */
+  protected readonly marks = new AgentMarks();
+
+  constructor() {
+    // The patch's members are the properties' keys: a fill sets a key's values or, with null, removes it (R-AGENT-011).
+    inject(AgentForms).register({ form: 'patchItemProperties', values: () => this.patch(), fill: (v) => this.agentFill(v) }, inject(DestroyRef));
+  }
+
+  private agentFill(values: Readonly<Record<string, unknown>>): FillOutcome {
+    const set: string[] = [];
+    const refused: { member: string; reason: string }[] = [];
+    for (const [key, value] of Object.entries(values)) {
+      const own = this.rows().find((r) => r.key === key);
+      const others = this.rows().filter((r) => r !== own).map((r) => r.key);
+      const problem = own?.stored ? null : keyProblem(key, this.data.reservedPrefixes, others);
+      if (problem !== null) {
+        refused.push({ member: key, reason: `The key ${key} is not allowed here (${problem}).` });
+        continue;
+      }
+      if (value === null) {
+        // The removed row is gone with its mark: the dialog's save names what it removes.
+        if (own) this.removeRow(own.id);
+        set.push(key);
+        continue;
+      }
+      const list = typeof value === 'string' ? [value] : value;
+      if (!Array.isArray(list) || list.length === 0 || !list.every((x) => typeof x === 'string' && valueProblem(x) === null)) {
+        refused.push({ member: key, reason: `${key} takes a list of values (texts without line breaks), or null to remove the property.` });
+        continue;
+      }
+      const definition = own?.definition ?? definitionOf(key, this.sets());
+      const allowed = definition?.allowedValues ?? [];
+      if (allowed.length > 0 && !list.every((x) => allowed.includes(x as string))) {
+        refused.push({ member: key, reason: `${key} takes values of its property set: ${allowed.join(', ')}.` });
+        continue;
+      }
+      if (own) this.setValues(own.id, list as string[]);
+      else this.update((rows) => [...rows, { id: newId(), key, values: [...(list as string[])], stored: false, definition }]);
+      this.marks.mark(key, () => this.rows().find((r) => r.key === key)?.values ?? null);
+      set.push(key);
+    }
+    return { set, refused };
+  }
 
   protected readonly keyLabel = $localize`:@@props.dialog.key:Key`;
   protected readonly recursiveName = $localize`:@@props.dialog.recursive:Also apply to everything below`;

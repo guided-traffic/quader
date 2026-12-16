@@ -1,4 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { AgentMark } from '../../../shared/agent-fill';
+import { agentFill, flag, oneOf, text, unless } from '../../../shared/agent-fill-map';
 import { DeliveryRequestAllow } from '../../../api/delivery-requests-api';
 import { TextField } from '../../../shared/access/fields';
 import { Checkbox } from '../../../shared/ui/checkbox';
@@ -17,7 +19,7 @@ export interface AskDialogData {
  */
 @Component({
   selector: 'quader-ask-dialog',
-  imports: [DialogClose, DialogTitle, TextField],
+  imports: [AgentMark, DialogClose, DialogTitle, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="askDeliveryRequest" i18n="@@upstream.ask.title">Request {{ data.subject }}</h2>
     <form data-agent-form="askDeliveryRequest" (submit)="submit($event)" novalidate>
@@ -39,6 +41,7 @@ export interface AskDialogData {
           i18n-hint="@@upstream.ask.note-hint"
           hint="Read by those who decide, and by you."
         />
+        <quader-agent-mark [on]="marks.has('note')" />
       </div>
       <div class="dialog-actions">
         <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@upstream.dialog.cancel">Cancel</button>
@@ -51,6 +54,12 @@ export class AskDialog {
   protected readonly data = inject<AskDialogData>(DIALOG_DATA);
   private readonly ref = inject<DialogRef<string, AskDialog>>(DialogRef);
   protected readonly note = signal('');
+  /** The assistant's fill of the note (R-AGENT-011); the request is for what the dialog opened for. */
+  protected readonly marks = agentFill(
+    'askDeliveryRequest',
+    { note: text(this.note, { max: 500 }) },
+    { missing: (m) => `The dialog requests ${this.data.subject}, which it opened for; it has no field for ${m}.` },
+  );
 
   protected submit(event: Event): void {
     event.preventDefault();
@@ -70,7 +79,7 @@ export interface AllowDialogData {
  */
 @Component({
   selector: 'quader-allow-dialog',
-  imports: [Checkbox, DialogClose, DialogTitle, TextField],
+  imports: [AgentMark, Checkbox, DialogClose, DialogTitle, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="allowDeliveryRequest" i18n="@@upstream.allow.title">Allow {{ subject() }}</h2>
     <form data-agent-form="allowDeliveryRequest" (submit)="submit($event)" novalidate>
@@ -88,6 +97,7 @@ export interface AllowDialogData {
               <span class="mode-title" i18n="@@upstream.allow.as-package">Every version</span>
               <span class="hint" i18n="@@upstream.allow.as-package-hint"><code translate="no">{{ data.name }}</code> is delivered with every version, future ones included.</span>
             </label>
+            <quader-agent-mark [on]="marks.has('as')" />
           </fieldset>
         } @else {
           <p i18n="@@upstream.allow.package-text"><code translate="no">{{ data.name }}</code> is delivered with every version, future ones included.</p>
@@ -95,6 +105,7 @@ export interface AllowDialogData {
         <quader-checkbox [checked]="every()" (checkedChange)="every.set($event)">
           <ng-container i18n="@@upstream.allow.download-every">Download every version into the cache now</ng-container>
         </quader-checkbox>
+        <quader-agent-mark [on]="marks.has('downloadEveryVersion')" />
         <p class="hint" i18n="@@upstream.allow.download-hint">Without it, what was examined is delivered at once and the version asked for is downloaded.</p>
         <quader-text-field
           width="full"
@@ -106,6 +117,7 @@ export interface AllowDialogData {
           i18n-hint="@@upstream.allow.note-hint"
           hint="Seen only by those who may read the rules."
         />
+        <quader-agent-mark [on]="marks.has('note')" />
       </div>
       <div class="dialog-actions">
         <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@upstream.dialog.cancel">Cancel</button>
@@ -160,6 +172,12 @@ export class AllowDialog {
   protected readonly every = signal(false);
   protected readonly note = signal('');
   protected readonly subject = computed(() => (this.data.version ? `${this.data.name} ${this.data.version}` : this.data.name));
+  /** The assistant's fill (R-AGENT-011): what is allowed, the download and the rule's note; the person allows. */
+  protected readonly marks = agentFill('allowDeliveryRequest', {
+    as: unless(() => (this.data.version ? null : 'A request for a package is allowed for every version.'), oneOf(this.scope, ['asked', 'package'])),
+    downloadEveryVersion: flag(this.every),
+    note: text(this.note, { max: 1000 }),
+  });
 
   protected submit(event: Event): void {
     event.preventDefault();
@@ -178,7 +196,7 @@ export interface DeclineDialogData {
  */
 @Component({
   selector: 'quader-decline-dialog',
-  imports: [Checkbox, DialogClose, DialogTitle, TextField],
+  imports: [AgentMark, Checkbox, DialogClose, DialogTitle, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="declineDeliveryRequest" i18n="@@upstream.decline.title">Decline {{ data.subject }}</h2>
     <form data-agent-form="declineDeliveryRequest" (submit)="submit($event)" novalidate>
@@ -195,9 +213,11 @@ export interface DeclineDialogData {
           i18n-hint="@@upstream.decline.reason-hint"
           hint="Those who asked read it."
         />
+        <quader-agent-mark [on]="marks.has('reason')" />
         <quader-checkbox [checked]="discard()" (checkedChange)="discard.set($event)">
           <ng-container i18n="@@upstream.decline.discard">Discard what was fetched for examination</ng-container>
         </quader-checkbox>
+        <quader-agent-mark [on]="marks.has('discard')" />
       </div>
       <div class="dialog-actions">
         <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@upstream.dialog.cancel">Cancel</button>
@@ -211,6 +231,8 @@ export class DeclineDialog {
   private readonly ref = inject<DialogRef<{ reason: string; discard: boolean }, DeclineDialog>>(DialogRef);
   protected readonly reason = signal('');
   protected readonly discard = signal(true);
+  /** The assistant's fill of the reason and the discard (R-AGENT-011); the person declines. */
+  protected readonly marks = agentFill('declineDeliveryRequest', { reason: text(this.reason, { max: 1000 }), discard: flag(this.discard) });
   protected readonly error = computed(() =>
     this.reason().trim() === '' ? $localize`:@@upstream.decline.reason-required:Say why, in a sentence.` : null,
   );

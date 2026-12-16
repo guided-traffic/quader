@@ -1,4 +1,5 @@
 import { Component, DestroyRef, Injector, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { AgentForms } from '../../shared/agent-fill';
 import { newIdempotencyKey } from '../../api/client';
 import { Job, JobReference, jobActive } from '../../api/jobs-api';
 import { NpmApi, npmReindexResultOf } from '../../api/npm-api';
@@ -181,6 +182,10 @@ export class PackageReindexPanel {
   });
 
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    // The reindex's confirmation, opened for the assistant as by its button (R-AGENT-011).
+    forms.registerOpener('reindexRepository', () => (this.running() ? 'A reindex of the repository runs already.' : void this.reindex()), destroyed);
     this.destroyed.onDestroy(() => this.generation++);
     effect(() => {
       this.format();

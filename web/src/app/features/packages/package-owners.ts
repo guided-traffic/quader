@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, resource, signal } from '@angular/core';
+import { AgentForms, AgentMark, rowConfirmation } from '../../shared/agent-fill';
+import { agentFill, principals } from '../../shared/agent-fill-map';
 import { RouterLink } from '@angular/router';
 import { newIdempotencyKey } from '../../api/client';
 import { EffectivePermissions, OwnershipApi, PackageOwner, PackageOwners } from '../../api/ownership-api';
@@ -43,7 +45,7 @@ export interface HeldOwners {
 @Component({
   selector: 'quader-package-owners-of',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, Disclosure, ErrorNotice, ExplainWhy, PrincipalField, PrincipalLine, PublishersTable, RouterLink],
+  imports: [AgentMark, Busy, Disclosure, ErrorNotice, ExplainWhy, PrincipalField, PrincipalLine, PublishersTable, RouterLink],
   template: `
     <div class="block" data-testid="package-owners" [attr.data-repository]="repository()">
       @if (several()) {
@@ -120,6 +122,7 @@ export interface HeldOwners {
           <button class="btn btn-default" type="submit" [disabled]="chosen().length === 0 || !!busy()" [quaderBusy]="busy() === 'add'" i18n="@@owners.add">
             Add owner
           </button>
+          <quader-agent-mark [on]="marks.has('owner')" />
         </form>
       }
       @if (mayList()) {
@@ -288,6 +291,17 @@ export class PackageOwnersOf {
   protected readonly busy = signal<string | null>(null);
   protected readonly failure = signal<ApiError | null>(null);
   private readonly addFailure = signal<ApiError | null>(null);
+  /** The assistant's fill of the owner to add, by its reference (R-AGENT-011); the person adds it. */
+  protected readonly marks = agentFill(
+    'addPackageOwner',
+    { owner: principals(this.chosen, () => this.picker.kinds(), { single: true }) },
+    { closed: () => (this.canChange() ? null : 'Only an owner of the name or a manager of the repository changes its owners.') },
+  );
+
+  constructor() {
+    // Removing an owner is asked from the owner's row (R-AGENT-011).
+    inject(AgentForms).registerOpener('removePackageOwner', () => rowConfirmation('owner'), inject(DestroyRef));
+  }
   protected readonly addError = computed(() => {
     const e = this.addFailure();
     if (!e) return null;
@@ -318,6 +332,7 @@ export class PackageOwnersOf {
     try {
       await this.api.addOwner(this.repository(), this.name(), owner, newIdempotencyKey());
       this.chosen.set([]);
+      this.marks.clear();
       this.notifier.status($localize`:@@owners.added:Owner added.`);
       await this.changed()();
     } catch (e) {

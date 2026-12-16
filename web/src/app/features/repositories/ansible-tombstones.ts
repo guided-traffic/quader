@@ -1,6 +1,7 @@
 import { personName } from '../../shared/person-name';
 import { TimePipe } from '../../shared/time-pipe';
-import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { AnsibleApi, AnsibleTombstone } from '../../api/ansible-api';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
@@ -115,6 +116,10 @@ export class AnsibleTombstones {
   ];
 
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    // The confirmation of a row is asked from that row's own button (R-AGENT-011).
+    forms.registerOpener('clearAnsibleTombstone', () => rowConfirmation('removed version'), destroyed);
     effect(() => {
       this.key();
       untracked(() => this.load());

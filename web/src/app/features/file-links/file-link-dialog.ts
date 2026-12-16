@@ -1,5 +1,6 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { AgentForms, noteFill, rowConfirmation } from '../../shared/agent-fill';
 import { FileLink, FileLinksApi, RevealedFileLink } from '../../api/file-links-api';
 import { ApiError } from '../../api/problem';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
@@ -253,6 +254,21 @@ export class FileLinkDialog {
   protected readonly person = personName;
 
   constructor() {
+    // A link is made for the dialog's file and has nothing to fill; a revoke is asked from the link's row (R-AGENT-011).
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.register(
+      {
+        form: 'createFileLink',
+        values: () => ({ path: this.data.path }),
+        fill: noteFill(
+          `The dialog makes links to the file it opened for, ${this.data.path}, and has nothing to fill: the user presses Create link.`,
+          'The dialog makes links to the file it opened for.',
+        ),
+      },
+      destroyed,
+    );
+    forms.registerOpener('revokeFileLink', () => rowConfirmation('link'), destroyed);
     void this.reload();
     // The downloads and the last use change by others' downloads while the dialog is open (R-UI-213).
     live({ reload: () => this.reload(true), every: () => LIVE_SLOW_MS });

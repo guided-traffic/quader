@@ -1,4 +1,5 @@
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../../api/problem';
 import { PROJECT_ROLES, ProjectMember, ProjectRole, ProjectsApi } from '../../api/projects-api';
@@ -202,6 +203,15 @@ export class ProjectMembers {
       this.project();
       untracked(() => void this.load());
     });
+    // The dialog of a new member opens for the assistant as by the button; a removal is asked from the member's row (R-AGENT-011).
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener(
+      'setProjectMember',
+      () => (this.canWrite() ? void this.openAdd() : 'Only an Owner of the project or an administrator adds a member.'),
+      destroyed,
+    );
+    forms.registerOpener('removeProjectMember', () => rowConfirmation('member'), destroyed);
   }
 
   protected isMe(m: ProjectMember): boolean {

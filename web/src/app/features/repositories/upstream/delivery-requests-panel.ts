@@ -1,5 +1,6 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { AgentForms, rowConfirmation } from '../../../shared/agent-fill';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { newIdempotencyKey } from '../../../api/client';
@@ -229,6 +230,11 @@ export class DeliveryRequestsPanel {
   protected readonly refusalText = examinationRefusalText;
 
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    // Allowing and declining are asked from the request's row (R-AGENT-011).
+    forms.registerOpener('allowDeliveryRequest', () => rowConfirmation('request'), destroyed);
+    forms.registerOpener('declineDeliveryRequest', () => rowConfirmation('request'), destroyed);
     effect(() => {
       const repository = this.actions.repository();
       const known = this.actions.known();

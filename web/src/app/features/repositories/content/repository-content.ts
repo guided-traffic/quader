@@ -3,7 +3,8 @@ import { cleanupMarkActs } from '../../packages/package-acts';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { VisibilityIcon, levelName } from '../../../shared/ui/visibility-level';
 import { DistributionMark } from '../../../shared/ui/distribution-mark';
-import { Component, WritableSignal, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, WritableSignal, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { AgentForms } from '../../../shared/agent-fill';
 import { Router, RouterLink } from '@angular/router';
 import { newIdempotencyKey } from '../../../api/client';
 import { FilesApi, Item, isFilesAddress } from '../../../api/files-api';
@@ -644,6 +645,17 @@ export class RepositoryContent {
   private readonly linkSlot = inject(FILE_LINK_ACT);
 
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    // The delete of the page's file or folder, opened for the assistant as by its button (R-AGENT-011).
+    forms.registerOpener(
+      'deleteItem',
+      () =>
+        this.permissions().delete && this.path() !== '' && this.item()
+          ? void this.remove()
+          : 'The delete opens on the page of a file or a folder the caller may delete: open that page first.',
+      destroyed,
+    );
     effect(() => (this.linkSlot.offered as WritableSignal<boolean>).set(this.linkable()));
     // The visit counts once the server answered with the repository; one in deletion, and one this page does not find, is no
     // place to go back to (R-UI-096, R-UI-167).

@@ -1,5 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, LOCALE_ID, booleanAttribute, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, booleanAttribute, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
+import { AgentForms, AgentMark } from '../../shared/agent-fill';
+import { agentFill, oneOf, text, unless } from '../../shared/agent-fill-map';
 import { firstValueFrom } from 'rxjs';
 import { newIdempotencyKey } from '../../api/client';
 import { Job, JobReference } from '../../api/jobs-api';
@@ -170,6 +172,13 @@ export class RemoteCacheSection {
   }
 
   /** Asks first, naming what goes and that it does not come back from here; then queues the job and follows it. */
+  constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    // Deleting the cache, opened for the assistant as by its button (R-AGENT-011).
+    forms.registerOpener('deleteRepositoryCache', () => (this.shown() && !this.job() ? void this.remove() : 'The cache of this repository cannot be deleted here now.'), destroyed);
+  }
+
   protected async remove(): Promise<void> {
     if (this.busy() || this.job()) return;
     const bytes = this.bytes();
@@ -224,7 +233,7 @@ export interface CacheInvalidateData {
  */
 @Component({
   selector: 'quader-cache-invalidate-dialog',
-  imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, SelectField, TextField],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, SelectField, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="invalidateRepositoryCache">{{ title }}</h2>
     <form data-agent-form="invalidateRepositoryCache" (submit)="submit($event)" novalidate>
@@ -246,6 +255,7 @@ export interface CacheInvalidateData {
             [(value)]="prefix"
             [error]="prefixError()"
           />
+          <quader-agent-mark [on]="marks.has('path')" />
           @if (!data.virtual) {
             <quader-select-field
               name="scope"
@@ -254,6 +264,7 @@ export interface CacheInvalidateData {
               [options]="scopes"
               [(value)]="scope"
             />
+            <quader-agent-mark [on]="marks.has('scope')" />
           }
         </quader-disclosure>
       </div>
@@ -295,6 +306,18 @@ export class CacheInvalidateDialog {
   protected readonly busy = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
   protected readonly prefixError = computed(() => fieldErrorAt(this.failure(), '/path'));
+  /** The prefix and the scope take a fill, under Advanced, which the fill opens (R-AGENT-011). */
+  protected readonly marks = agentFill(
+    'invalidateRepositoryCache',
+    {
+      path: text(this.prefix, { open: () => this.advanced.set(true) }),
+      scope: unless(
+        () => (this.data.virtual ? 'A virtual repository merges its metadata again whole: it has no scope to choose.' : null),
+        oneOf(this.scope, ['all', 'metadata', 'negative'], { open: () => this.advanced.set(true) }),
+      ),
+    },
+    { values: () => (this.data.virtual ? { path: this.prefix().trim() } : { path: this.prefix().trim(), scope: this.scope() }) },
+  );
 
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
@@ -436,6 +459,8 @@ export class RemoteCacheInvalidation {
   });
 
   constructor() {
+    // Invalidate cache opens its dialog for the assistant as by the button (R-AGENT-011).
+    inject(AgentForms).registerOpener('invalidateRepositoryCache', () => void this.open(), inject(DestroyRef));
     // The box follows what is stored, after the load and after a save.
     effect(() => {
       const stored = this.storeArtifacts();

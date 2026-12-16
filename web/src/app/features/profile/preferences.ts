@@ -1,4 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, flag, oneOf } from '../../shared/agent-fill-map';
 import { LoadedPreferences, PreferencesApi, PreferencesPatch } from '../../api/preferences-api';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
@@ -8,7 +10,7 @@ import { SelectField, SelectOption } from '../../shared/access/fields';
 import { ConflictFields, ConflictResolver } from '../../shared/conflict-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
-import { formatTime } from '../../shared/time-format';
+import { TIME_FORMATS, formatTime } from '../../shared/time-format';
 import { timeFormatOptions } from '../../shared/time-format-options';
 import { Busy } from '../../shared/ui/busy';
 import { Checkbox } from '../../shared/ui/checkbox';
@@ -30,7 +32,7 @@ interface ModeOption {
  */
 @Component({
   selector: 'quader-preferences',
-  imports: [Busy, Checkbox, ErrorNotice, Loading, PageHeader, SelectField],
+  imports: [AgentMark, Busy, Checkbox, ErrorNotice, Loading, PageHeader, SelectField],
   template: `
     <quader-page-header [heading]="heading" [description]="intro" />
 
@@ -50,8 +52,10 @@ interface ModeOption {
               </button>
             }
           </div>
+          <quader-agent-mark [on]="marks.has('theme')" />
         </div>
         <quader-select-field i18n-label="@@profile.pref.locale" label="Language" name="locale" [options]="localeOptions" [(value)]="locale" />
+        <quader-agent-mark [on]="marks.has('locale')" />
         <quader-select-field
           i18n-label="@@profile.pref.time-format"
           label="Time format"
@@ -59,9 +63,11 @@ interface ModeOption {
           [options]="timeFormatOptions()"
           [(value)]="timeFormat"
         />
+        <quader-agent-mark [on]="marks.has('timeFormat')" />
         <quader-checkbox [checked]="shortcuts()" (checkedChange)="shortcuts.set($event)">
           <ng-container i18n="@@profile.pref.shortcuts">Keyboard shortcuts with a single key, such as / for the search</ng-container>
         </quader-checkbox>
+        <quader-agent-mark [on]="marks.has('keyboardShortcuts')" />
         <div class="row-actions">
           <button class="btn btn-confirm" type="submit" [disabled]="saving()" [quaderBusy]="saving()" i18n="@@profile.pref.save">Save preferences</button>
         </div>
@@ -127,6 +133,14 @@ export class Preferences {
     ];
   });
 
+  /** The assistant's fill (R-AGENT-011): null for a member that follows the browser or the installation; the person saves. */
+  protected readonly marks = agentFill('updatePreferences', {
+    theme: oneOf(this.theme, ['light', 'dark', ''], { none: '' }),
+    locale: oneOf(this.locale, this.localeOptions.map((o) => o.value), { none: '' }),
+    timeFormat: oneOf(this.timeFormat, ['', ...TIME_FORMATS], { none: '' }),
+    keyboardShortcuts: flag(this.shortcuts),
+  });
+
   constructor() {
     void this.load();
   }
@@ -180,6 +194,7 @@ export class Preferences {
     const saved = await this.api.patch(this.patch(), etag);
     this.adopt(saved);
     this.store.adopt(saved);
+    this.marks.clear();
     this.notifier.status($localize`:@@profile.pref.saved:Preferences saved.`);
   }
 

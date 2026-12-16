@@ -1,4 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, text } from '../../shared/agent-fill-map';
 import { PackageYank, PackagesApi } from '../../api/packages-api';
 import { ApiError } from '../../api/problem';
 import { TextField } from '../../shared/access/fields';
@@ -27,7 +29,7 @@ export interface YankDialogData {
  */
 @Component({
   selector: 'quader-yank-dialog',
-  imports: [Busy, DialogTitle, DialogClose, ErrorNotice, TextField],
+  imports: [AgentMark, Busy, DialogTitle, DialogClose, ErrorNotice, TextField],
   template: `
     <!-- The package's name is the publisher's word: a token that breaks where it must, never translated (R-UI-171). -->
     <h2 quaderDialogTitle data-agent-form="setPackageYank">
@@ -63,6 +65,7 @@ export interface YankDialogData {
         [error]="tooLong() ? tooLongText : null"
         [(value)]="reason"
       />
+      <quader-agent-mark [on]="marks.has('reason')" />
       @if (failure(); as f) {
         <quader-error-notice [error]="f" />
       }
@@ -99,6 +102,15 @@ export class YankDialog {
   protected readonly reason = signal(this.data.current?.reason ?? '');
   protected readonly busy = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
+  /** The assistant's fill of the reason (R-AGENT-011); the version is the one the dialog opened for. */
+  protected readonly marks = agentFill(
+    'setPackageYank',
+    { reason: text(this.reason, { max: MAX_YANK_REASON }) },
+    {
+      values: () => ({ version: this.data.version, reason: this.reason().trim() }),
+      missing: (m) => (m === 'version' ? `The dialog yanks the version it opened for, ${this.data.version}.` : `The dialog has no field for ${m}.`),
+    },
+  );
 
   /** The reason counted as the server counts it, in characters, not UTF-16 units. */
   protected readonly tooLong = computed(() => [...this.reason().trim()].length > MAX_YANK_REASON);

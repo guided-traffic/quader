@@ -1,5 +1,6 @@
 import { TimePipe } from '../../shared/time-pipe';
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { AgentForms } from '../../shared/agent-fill';
 import { ApiError } from '../../api/problem';
 import { SessionsApi, UserSession } from '../../api/sessions-api';
 import { Notifier } from '../../core/notifier';
@@ -101,6 +102,12 @@ export class ProfileSessions {
 
   constructor() {
     void this.load();
+    // Ending the other sessions, opened for the assistant as by the header's button (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'endOwnSessions',
+      () => (this.others() > 0 ? void this.endOthers() : 'The user has no other session.'),
+      inject(DestroyRef),
+    );
   }
 
   protected others(): number {

@@ -5,6 +5,8 @@ import { Job } from '../../../api/jobs-api';
 import { ApiError } from '../../../api/problem';
 import { RepositoriesApi } from '../../../api/repositories-api';
 import { SessionStore } from '../../../core/session-store';
+import { AgentMark } from '../../../shared/agent-fill';
+import { agentFill } from '../../../shared/agent-fill-map';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { formatCount } from '../../../shared/format-count';
 import { JobProgress } from '../../../shared/job-progress';
@@ -66,7 +68,7 @@ export const BROWSE_FOLDERS = 8;
  */
 @Component({
   selector: 'quader-copy-dialog',
-  imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, JobProgress, Loading, TechnicalDetails],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, JobProgress, Loading, TechnicalDetails],
   template: `
     <!-- The title names the thing (CLAUDE.md): the file, the folder or the version, never a hash (R-UI-283). -->
     <h2 quaderDialogTitle data-agent-form="copyContent moveContent">
@@ -108,6 +110,7 @@ export const BROWSE_FOLDERS = 8;
             }
           </select>
         }
+        <quader-agent-mark [on]="marks.has('target.repository')" />
       </div>
 
       @if (chosen(); as t) {
@@ -125,6 +128,7 @@ export const BROWSE_FOLDERS = 8;
               [value]="folder()"
               (input)="folder.set(cleanFolder($any($event.target).value))"
             />
+            <quader-agent-mark [on]="marks.has('target.path')" />
             <!-- The folders of the chosen repository, one level at a time from its root (Q-UI-515): the path field reaches every other. -->
             <!-- Inert while a run is under way: the folder it was sent with stays the one its report names. -->
             <div class="browse" data-testid="copy-browse" [inert]="running()">
@@ -196,6 +200,7 @@ export const BROWSE_FOLDERS = 8;
                 <input type="checkbox" [disabled]="running()" [checked]="overwrite()" (change)="overwrite.set($any($event.target).checked)" />
                 <span i18n="@@copy.overwrite">Replace what the target holds with other content</span>
               </label>
+              <quader-agent-mark [on]="marks.has('overwrite')" />
             }
           </quader-disclosure>
         }
@@ -578,6 +583,72 @@ export class CopyDialog {
     const pending = !!this.job() && !this.job()?.dry;
     return { changed: this.took() || pending, pending, reported: this.ended(), target: this.chosen()?.ref ?? '', targetPath: this.targetPath() };
   });
+
+  /**
+   * The target takes a fill (R-AGENT-011): a repository the select offers, a folder where the target takes files, and the replacement
+   * where the caller may overwrite. What is copied is what the dialog opened for; the dry run and the copy are its buttons.
+   */
+  protected readonly marks = agentFill(
+    ['copyContent', 'moveContent'],
+    {
+      'target.repository': {
+        read: () => this.chosen()?.ref ?? null,
+        write: (v) => {
+          if (!this.targets.hasValue()) return 'The dialog is still reading the repositories the caller may copy to: fill the target once it shows them.';
+          const offered = this.groups().flatMap((g) => g.targets.map((t) => t.ref));
+          if (typeof v !== 'string' || !offered.includes(v)) return `one of the repositories the caller may copy to: ${offered.join(', ') || 'none'}`;
+          this.target.set(v);
+          return null;
+        },
+      },
+      'target.path': {
+        read: () => this.targetPath(),
+        write: (v) => {
+          const s = this.source;
+          if (s.kind !== 'path') return 'A version keeps its own paths.';
+          if (!this.chosen()?.files) return "A repository of this format takes whole versions at their own paths: the target's path is not chosen.";
+          const name = nameOf(s.path);
+          const path = typeof v === 'string' ? cleanFolder(v) : '';
+          if (path !== name && !path.endsWith(`/${name}`)) return `The copy keeps its name: the target path is a folder followed by /${name}.`;
+          this.folder.set(parentOf(path));
+          return null;
+        },
+      },
+      overwrite: {
+        read: () => this.mayOverwrite() && this.overwrite(),
+        write: (v) => {
+          if (typeof v !== 'boolean') return 'true or false';
+          if (!this.mayOverwrite()) return 'The caller may not replace what the target holds there.';
+          this.overwrite.set(v);
+          return null;
+        },
+      },
+    },
+    {
+      values: () => {
+        const s = this.source;
+        return s.kind === 'path'
+          ? {
+              source: { repository: s.repository, path: s.path },
+              target: { repository: this.chosen()?.ref ?? '', path: this.targetPath() },
+              overwrite: this.mayOverwrite() && this.overwrite(),
+            }
+          : {};
+      },
+      closed: () =>
+        this.source.kind !== 'path'
+          ? 'This dialog copies a version, which is not this operation: tell the user to choose the target in it.'
+          : this.running()
+            ? 'The dialog is running the copy: wait until it answers.'
+            : null,
+      missing: (m) =>
+        m.startsWith('source')
+          ? `The dialog ${this.move ? 'moves' : 'copies'} what it was opened for, ${this.source.kind === 'path' ? this.source.path : ''}.`
+          : m === 'dryRun'
+            ? 'The dry run is a button of the dialog: tell the user to press Dry run.'
+            : `The dialog has no field for ${m}: it sends what a person's copy does.`,
+    },
+  );
 
   protected readonly noTargetText = this.move
     ? $localize`:@@copy.no-target-move:There is no repository you may move this to.`

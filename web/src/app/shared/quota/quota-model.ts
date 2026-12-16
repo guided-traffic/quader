@@ -1,5 +1,7 @@
 import { formatSize } from '../../features/packages/format-size';
 import { Tone } from '../../features/settings/storage/storage-model';
+import type { WritableSignal } from '@angular/core';
+import type { FillField } from '../agent-fill-map';
 
 /**
  * Pure helpers of the storage quotas on the screens (storage.md R-STOR-029, R-STOR-049): the share a gross size takes of a quota, its
@@ -74,4 +76,25 @@ export function readSizeField(text: string, unit: SizeUnit): SizeRead {
     return { ok: false, error: $localize`:@@quota.field.invalid:Enter a size of at least 1\u00a0MiB, or leave the field empty for no quota.` };
   }
   return { ok: true, bytes };
+}
+
+/**
+ * The assistant's fill of a size field (R-AGENT-011): the quota in bytes, at least 1 MiB, shown in the largest unit that holds it
+ * exactly; `open` opens the section the field stands in.
+ */
+export function quotaFill(text: WritableSignal<string>, unit: WritableSignal<SizeUnit>, locale: string, open?: () => void): FillField {
+  return {
+    read: () => {
+      const r = readSizeField(text(), unit());
+      return r.ok ? r.bytes : null;
+    },
+    write: (v) => {
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < QUOTA_MIN_BYTES || v > Number.MAX_SAFE_INTEGER) return 'a whole number of bytes, at least 1 MiB (1048576)';
+      open?.();
+      const f = sizeFieldOf(v, locale);
+      text.set(f.text);
+      unit.set(f.unit);
+      return null;
+    },
+  };
 }

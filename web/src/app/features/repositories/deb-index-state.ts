@@ -1,5 +1,6 @@
 import { TimePipe } from '../../shared/time-pipe';
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { AgentForms } from '../../shared/agent-fill';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { RouterLink } from '@angular/router';
 import { newIdempotencyKey } from '../../api/client';
@@ -247,6 +248,10 @@ export class DebIndexStatePanel {
   private generation = 0;
 
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    // The rebuild's confirmation, opened for the assistant as by its button (R-AGENT-011).
+    forms.registerOpener('reindexRepository', () => (this.canManage() ? void this.reindex() : 'Only a manager of the repository rebuilds its indexes.'), destroyed);
     this.destroyed.onDestroy(() => this.stop());
     effect(() => {
       this.key();

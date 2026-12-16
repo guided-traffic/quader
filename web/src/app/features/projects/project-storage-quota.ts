@@ -4,7 +4,9 @@ import { LoadedProjectStorageQuota, StorageQuotaApi } from '../../api/storage-qu
 import { Notifier } from '../../core/notifier';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
-import { quotaFigure, readSizeField, sizeFieldOf, SizeUnit } from '../../shared/quota/quota-model';
+import { quotaFigure, quotaFill, readSizeField, sizeFieldOf, SizeUnit } from '../../shared/quota/quota-model';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill } from '../../shared/agent-fill-map';
 import { SizeField } from '../../shared/quota/size-field';
 import { Busy } from '../../shared/ui/busy';
 import { Disclosure } from '../../shared/ui/disclosure';
@@ -17,7 +19,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
  */
 @Component({
   selector: 'quader-project-storage-quota',
-  imports: [Busy, Disclosure, ErrorNotice, SizeField],
+  imports: [AgentMark, Busy, Disclosure, ErrorNotice, SizeField],
   template: `
     <quader-disclosure
       i18n-heading="@@project.quota.heading"
@@ -25,6 +27,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
       i18n-hint="@@project.quota.hint"
       hint="How much the project's repositories may hold together."
       [note]="note()"
+      [(expanded)]="open"
     >
       <form data-agent-form="setProjectStorageQuota" (submit)="save($event)" novalidate>
         @if (failure(); as e) {
@@ -41,6 +44,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
           [(unit)]="unit"
           [error]="attempted() ? fieldError() : null"
         />
+        <quader-agent-mark [on]="marks.has('quotaBytes')" />
         <div class="actions">
           <button class="btn btn-confirm" type="submit" [disabled]="busy() || !dirty()" [quaderBusy]="busy()">
             <ng-container i18n="@@project.save-changes">Save changes</ng-container>
@@ -77,6 +81,11 @@ export class ProjectStorageQuotaSection {
   protected readonly busy = signal(false);
   protected readonly attempted = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
+  protected readonly open = signal(false);
+  /** The assistant's fill of the quota (R-AGENT-011); the person saves it. */
+  protected readonly marks = agentFill('setProjectStorageQuota', {
+    quotaBytes: quotaFill(this.text, this.unit, this.locale, () => this.open.set(true)),
+  });
   protected readonly help = $localize`:@@project.quota.help:The gross size of every repository of the project counts. An upload that would cross it is refused; nothing is deleted.`;
 
   /** What the field shows for the stored quota. */
@@ -138,6 +147,7 @@ export class ProjectStorageQuotaSection {
         this.notifier.status($localize`:@@project.quota.saved:Storage quota saved.`);
       }
       this.attempted.set(false);
+      this.marks.clear();
     } catch (e) {
       const failure = asApiError(e);
       this.failure.set(failure);

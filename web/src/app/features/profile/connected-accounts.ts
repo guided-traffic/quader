@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CiAccountsApi, CiProviderChoice, ConnectedAccount } from '../../api/ci-accounts-api';
 import { ApiError } from '../../api/problem';
@@ -224,6 +225,11 @@ export class ConnectedAccounts {
   });
 
   constructor() {
+    // Connecting and disconnecting are asked from the provider's or the account's row (R-AGENT-011).
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener('connectOwnCiAccount', () => rowConfirmation('provider'), destroyed);
+    forms.registerOpener('disconnectOwnCiAccount', () => rowConfirmation('connected account'), destroyed);
     // The outcome is shown once: a reload of the page does not repeat it.
     if (this.query.has('connect')) void inject(Router).navigate([], { queryParams: {}, replaceUrl: true });
     void this.offer.load();

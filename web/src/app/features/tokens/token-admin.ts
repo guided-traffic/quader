@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { AgentForms, noteFill } from '../../shared/agent-fill';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { ApiError } from '../../api/problem';
 import { Token, TokenFilters, TokensApi } from '../../api/tokens-api';
@@ -101,6 +102,15 @@ export class TokenAdmin {
   ];
 
   constructor() {
+    // The token's value is a secret: the person pastes it, the assistant only says so (R-AGENT-005, R-AGENT-011).
+    inject(AgentForms).register(
+      {
+        form: 'revokeTokenByValue',
+        values: () => ({}),
+        fill: noteFill('The token\'s value is a secret: the user pastes it into the field Token value and revokes it; the assistant never sets it.'),
+      },
+      inject(DestroyRef),
+    );
     void this.apply();
   }
 

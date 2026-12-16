@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, input, resource } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, resource } from '@angular/core';
+import { AgentForms } from '../../shared/agent-fill';
 import { firstValueFrom } from 'rxjs';
 import { SessionStore } from '../../core/session-store';
 import { QuaderDialog } from '../../shared/ui/dialog';
@@ -62,6 +63,15 @@ export class SignatureAddAct {
       }
     },
   });
+
+  constructor() {
+    // The dialog opens for the assistant as by the button, where the button is drawn (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'addAnsibleVersionSignature',
+      () => (this.allowed.value() ? void this.open() : 'Only a caller who may deploy the package in the repository adds its signature.'),
+      inject(DestroyRef),
+    );
+  }
 
   protected async open(): Promise<void> {
     const data: SignatureAddData = { repository: this.repository(), format: this.format(), package: this.package(), version: this.version() };

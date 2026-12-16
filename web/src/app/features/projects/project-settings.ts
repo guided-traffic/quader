@@ -1,6 +1,6 @@
 import { formatNumber } from '@angular/common';
 import { TimePipe } from '../../shared/time-pipe';
-import { Component, LOCALE_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiError } from '../../api/problem';
 import { Project, ProjectsApi } from '../../api/projects-api';
@@ -8,6 +8,7 @@ import { RepositoriesApi, Versioned } from '../../api/repositories-api';
 import { collectAll } from '../../api/pagination';
 import { VisibilityApi, VisibilityChoices } from '../../api/visibility-api';
 import {
+  VISIBILITY_LEVELS,
   VisibilityLevel,
   VisibilityLevelControl,
   installationReasons,
@@ -40,6 +41,8 @@ import { StorageMeter } from '../settings/storage/storage-meter';
 import { ManagedByNote } from '../../shared/ui/managed-by-note';
 import { withManagedLine } from '../../shared/managed-by';
 import { ProjectStorageQuotaSection } from './project-storage-quota';
+import { AgentForms, AgentMark } from '../../shared/agent-fill';
+import { agentFill, oneOf } from '../../shared/agent-fill-map';
 
 /**
  * The settings of one project (R-UI-041, R-UI-054, Q-UI-129, Q-UI-215): the display name and the description edited in place by
@@ -52,6 +55,7 @@ import { ProjectStorageQuotaSection } from './project-storage-quota';
 @Component({
   selector: 'quader-project-settings',
   imports: [
+    AgentMark,
     Loading,
     Busy,
     PageHeader,
@@ -92,6 +96,7 @@ import { ProjectStorageQuotaSection } from './project-storage-quota';
               [readonly]="!canEdit()"
               [error]="displayNameError()"
             />
+            <quader-agent-mark [on]="marks.has('displayName')" />
             <quader-text-field width="name" i18n-label="@@project.key" label="Key" name="key" [value]="p.key" [readonly]="true" />
           </div>
           <quader-text-field
@@ -104,6 +109,7 @@ import { ProjectStorageQuotaSection } from './project-storage-quota';
             [readonly]="!canEdit()"
             [error]="serverError('/description')"
           />
+          <quader-agent-mark [on]="marks.has('description')" />
           @if (canEdit()) {
             <button class="btn btn-confirm" type="submit" [disabled]="busy() || !dirty()" [quaderBusy]="busy()" i18n="@@project.save-changes">Save changes</button>
           } @else {
@@ -115,6 +121,7 @@ import { ProjectStorageQuotaSection } from './project-storage-quota';
           i18n-heading="@@project.visibility"
           heading="Visibility"
           [hint]="visibilitySummary()"
+          [(expanded)]="visibilityOpen"
         >
           <form data-agent-form="setProjectVisibility" (submit)="saveVisibility($event)" novalidate>
             @if (choicesError(); as e) {
@@ -133,6 +140,7 @@ import { ProjectStorageQuotaSection } from './project-storage-quota';
               [notes]="levelNotes()"
               [disabled]="!canWrite()"
             />
+            <quader-agent-mark [on]="levelMarks.has('level')" />
             @if (canWrite()) {
               <button class="btn btn-confirm" type="submit" [disabled]="busy() || !visibilityDirty()" [quaderBusy]="busy()">
                 <ng-container i18n="@@project.save-changes">Save changes</ng-container>
@@ -372,10 +380,29 @@ export class ProjectSettings {
   });
   protected readonly actionError = signal<ApiError | null>(null);
   protected readonly busy = signal(false);
+  protected readonly visibilityOpen = signal(false);
 
   protected readonly canWrite = computed(() => this.session.has('projects:write'));
   /** Changing the display name and the description: `projects:write`, or the Owner role of the project (R-AUTHZ-026). */
   protected readonly canEdit = computed(() => this.canWrite() || this.session.isOwnerOf(this.project()));
+
+  /** The assistant's fill of the name and the description (R-AGENT-011); the key is fixed, and the person saves (R-AGENT-004). */
+  protected readonly marks = agentFill(
+    'replaceProject',
+    { displayName: this.displayName, description: this.description },
+    {
+      values: () => ({ key: this.project(), displayName: this.displayName().trim(), description: this.description().trim() }),
+      closed: () => (this.canEdit() ? null : 'Only an Owner of the project or an administrator changes its name and description.'),
+      missing: (member) =>
+        member === 'key' ? 'The key of a project is fixed.' : `The section of ${member} is elsewhere on this page, or on the project's screen.`,
+    },
+  );
+  /** The assistant's fill of the level; a lower level asks the person first, on the save (R-AGENT-011). */
+  protected readonly levelMarks = agentFill(
+    'setProjectVisibility',
+    { level: oneOf(this.level, VISIBILITY_LEVELS, { open: () => this.visibilityOpen.set(true) }) },
+    { closed: () => (this.canWrite() ? null : 'Only an administrator of Quader sets the visibility of a project.') },
+  );
   /** The section **Download limits**: for an Owner and the holders of `limits:read` (R-UI-180). */
   protected readonly limitsShown = computed(() => this.session.has('limits:read') || this.session.isOwnerOf(this.project()));
   protected readonly roleText = projectRoleLabel;
@@ -423,6 +450,16 @@ export class ProjectSettings {
     });
     // The size changes with every upload: the quota's figures are read again while the page is seen (R-UI-213).
     live({ reload: () => this.readQuota(), every: () => (this.quota() ? LIVE_IDLE_MS : null) });
+    // The delete's confirmation, opened for the assistant as by the section's button (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'deleteProject',
+      () => {
+        if (!this.canWrite()) return 'Only an administrator of Quader deletes a project.';
+        if (!this.empty()) return 'The project still holds repositories or service accounts: they are moved or deleted first.';
+        return void this.remove();
+      },
+      inject(DestroyRef),
+    );
   }
 
   /**
@@ -497,6 +534,7 @@ export class ProjectSettings {
       if (isMoreOpen(current.value.visibility, level) && !(await this.confirmLowering(current.value, level))) return;
       const result = await this.api.setVisibility(current.value.key, level, current.etag);
       this.show(result.project, true);
+      this.levelMarks.clear();
       void this.context.refresh();
       this.notifier.status(
         result.lowered.length === 0
@@ -584,6 +622,7 @@ export class ProjectSettings {
       this.show(result.current);
       if (result.outcome === 'reloaded') return;
       this.attempted.set(false);
+      this.marks.clear();
       void this.context.refresh();
       this.notifier.status($localize`:@@project.saved:Project saved.`);
     } catch (e) {

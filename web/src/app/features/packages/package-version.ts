@@ -1,5 +1,6 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, computed, inject, input, resource, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, resource, signal, viewChild } from '@angular/core';
+import { AgentForms } from '../../shared/agent-fill';
 import { firstValueFrom } from 'rxjs';
 import { PackageDeprecation, PackageSummary, PackageVersion, PackageYank, PackagesApi } from '../../api/packages-api';
 import { ApiError } from '../../api/problem';
@@ -232,6 +233,16 @@ export class PackageVersionPage {
   protected readonly actsLabel = $localize`:@@pkg.acts.label:More actions`;
   protected readonly actBusy = signal(false);
   protected readonly actFailure = signal<ApiError | null>(null);
+
+  constructor() {
+    // The dialogs of the version's menu, opened for the assistant as by the menu (R-AGENT-011).
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    const unable =
+      'Only a caller who may deploy in a local repository that holds the version changes it, and only where its format carries it.';
+    forms.registerOpener('setPackageDeprecation', () => (this.mayAct() && this.deprecates() ? void this.openDeprecation() : unable), destroyed);
+    forms.registerOpener('setPackageYank', () => (this.mayAct() && this.yanks() ? void this.openYank() : unable), destroyed);
+  }
 
   protected async openDeprecation(): Promise<void> {
     const d = this.detail();

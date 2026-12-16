@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { AgentForms, confirmationFill, noteFill } from '../../shared/agent-fill';
 import { CiAccountsApi, CiProviderChoice, ConnectedAccount } from '../../api/ci-accounts-api';
 import { ApiError } from '../../api/problem';
 import { TextField } from '../../shared/access/fields';
@@ -62,6 +63,21 @@ export class ConnectTokenDialog {
   protected readonly token = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
+
+  constructor() {
+    // The token is a secret the person pastes, and the provider is the one the dialog opened for (R-AGENT-005, R-AGENT-011).
+    inject(AgentForms).register(
+      {
+        form: 'connectOwnCiAccount',
+        values: () => ({ provider: this.provider.name }),
+        fill: noteFill(
+          `The dialog connects ${this.name}; its token is a secret: the user creates it at the provider and pastes it here.`,
+          'The dialog connects the provider it opened for, and the assistant never sets its token.',
+        ),
+      },
+      inject(DestroyRef),
+    );
+  }
   /** A token the provider refused is the field's error; any other failure stands above the form with all it carried (R-UI-216). */
   protected readonly tokenError = computed(() =>
     this.error()?.code === 'ci_provider_token_rejected'
@@ -153,6 +169,10 @@ export class DisconnectAccountDialog {
   protected readonly name = labelText(this.account.kind, this.account.webUrl) || this.account.provider;
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
+
+  constructor() {
+    inject(AgentForms).register({ form: 'disconnectOwnCiAccount', values: () => ({}), fill: confirmationFill }, inject(DestroyRef));
+  }
 
   protected revokesNow(): boolean {
     return this.account.how === 'app' && this.account.revocable && this.account.activeUntil !== null;

@@ -1,4 +1,5 @@
-import { Component, computed, inject, input, resource } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, resource } from '@angular/core';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { FileLinkDialog, FileLinkDialogData } from './file-link-dialog';
 import { FileLinkReach } from './file-link-reach';
@@ -57,6 +58,18 @@ export class FileLinkAct {
     const name = this.path().split('/').at(-1) ?? this.path();
     return $localize`:@@file-links.share-file:Share ${name}:name: by link`;
   });
+
+  constructor() {
+    // On a file's page the links' dialog opens for the assistant as by the button; in a list each file's row has its own (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'createFileLink',
+      () => {
+        if (this.size() !== 'page') return rowConfirmation('file');
+        return this.allowed.value() ? this.open() : 'Only a caller who may share the repository\'s files by link opens the dialog.';
+      },
+      inject(DestroyRef),
+    );
+  }
 
   protected open(): void {
     const data: FileLinkDialogData = { repository: this.repository(), path: this.path() };

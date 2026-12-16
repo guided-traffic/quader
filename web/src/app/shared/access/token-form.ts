@@ -1,4 +1,6 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { AgentMark } from '../agent-fill';
+import { FillField, agentFill, flag, texts, unless } from '../agent-fill-map';
 import { Checkbox } from '../ui/checkbox';
 import { ApiError } from '../../api/problem';
 import { Endpoint, EndpointsApi } from '../../api/endpoints-api';
@@ -91,7 +93,7 @@ export function ollamaKeyComment(line: string): string {
  */
 @Component({
   selector: 'quader-token-form',
-  imports: [Busy, Checkbox, ErrorNotice, SelectField, TextField],
+  imports: [AgentMark, Busy, Checkbox, ErrorNotice, SelectField, TextField],
   template: `
     <form data-agent-form="createToken createServiceAccountTechnicalToken createProjectServiceAccountTechnicalToken createRepositoryServiceAccountTechnicalToken" class="form" (submit)="submit($event)" novalidate>
       @if (mode() === 'technical') {
@@ -106,6 +108,7 @@ export function ollamaKeyComment(line: string): string {
           i18n-hint="@@token-form.name-hint"
           hint="The system that uses this token, for example nightly-mirror. It cannot be changed."
         />
+        <quader-agent-mark [on]="marks.has('name')" />
         <quader-text-field
           width="name"
           i18n-label="@@token-form.description-optional"
@@ -114,6 +117,7 @@ export function ollamaKeyComment(line: string): string {
           [(value)]="description"
           [error]="fieldError('/description', 'description')"
         />
+        <quader-agent-mark [on]="marks.has('description')" />
       } @else if (mode() === 'ollama') {
         <!-- The server's public key, then what it is for, filled with the key's comment (R-UI-284). Nothing of it is secret. -->
         <quader-text-field
@@ -150,6 +154,7 @@ export function ollamaKeyComment(line: string): string {
           i18n-hint="@@token-form.description-hint"
           hint="What the token is for, for example the machine or the job."
         />
+        <quader-agent-mark [on]="marks.has('description')" />
       }
       <quader-select-field
         i18n-label="@@token-form.lifetime"
@@ -159,6 +164,7 @@ export function ollamaKeyComment(line: string): string {
         [(value)]="lifetime"
         [error]="fieldError('/ttlSeconds', 'lifetime')"
       />
+      <quader-agent-mark [on]="marks.has('ttlSeconds')" />
       @if (lifetimeCapped()) {
         <p class="hint" i18n="@@token-form.life.capped">
           The installation caps the lifetime of service-account tokens. A longer lifetime is refused.
@@ -175,6 +181,7 @@ export function ollamaKeyComment(line: string): string {
           [required]="true"
           [error]="fieldError('/expiresAt', 'customDate')"
         />
+        <quader-agent-mark [on]="marks.any('expiresAt', 'ttlSeconds')" />
       }
 
       <fieldset class="scope">
@@ -193,6 +200,7 @@ export function ollamaKeyComment(line: string): string {
           <input type="radio" name="scope" [checked]="restricted()" (change)="scopeChoice.set('restricted')" />
           <span i18n="@@token-form.scope-restricted">Only the repositories and actions below</span>
         </label>
+        <quader-agent-mark [on]="marks.any('scope.admin', 'scope.inherit')" />
         @if (restricted()) {
           <quader-text-field
             width="full"
@@ -225,6 +233,7 @@ export function ollamaKeyComment(line: string): string {
               <p class="field-error">{{ text }}</p>
             }
           </fieldset>
+          <quader-agent-mark [on]="marks.has('scope.repositories')" />
         }
       </fieldset>
 
@@ -242,6 +251,7 @@ export function ollamaKeyComment(line: string): string {
           @for (e of endpointNames(); track e) {
             <quader-checkbox [checked]="endpoints().includes(e)" (checkedChange)="toggleEndpoint(e, $event)">{{ e }}</quader-checkbox>
           }
+          <quader-agent-mark [on]="marks.has('scope.endpoints')" />
         </fieldset>
       }
 
@@ -370,6 +380,105 @@ export class TokenForm {
     );
   }
   private readonly localErrors = signal<Readonly<Record<string, string>>>({});
+
+  /**
+   * The assistant's fill (R-AGENT-011), of whichever create the form's place submits: the scope first, which decides the fields that
+   * show, then the name, the description and the lifetime. The person creates the token; its value is shown to the person alone.
+   */
+  protected readonly marks = agentFill(
+    ['createToken', 'createServiceAccountTechnicalToken', 'createProjectServiceAccountTechnicalToken', 'createRepositoryServiceAccountTechnicalToken'],
+    {
+      'scope.admin': this.scopeFlag('admin'),
+      'scope.inherit': this.scopeFlag('inherit'),
+      'scope.repositories': this.grantField(),
+      'scope.endpoints': unless(
+        () => (this.endpointNames().length > 0 ? null : 'No endpoint the caller may read accepts this kind of token.'),
+        texts(this.endpoints),
+      ),
+      name: unless(() => (this.mode() === 'technical' ? null : 'Only a technical token has a name of its own.'), this.name),
+      description: unless(() => (this.mode() === 'secret' ? 'A new secret keeps the token\'s description.' : null), this.description),
+      ttlSeconds: this.lifetimeField(),
+      expiresAt: this.expiryField(),
+    },
+    {
+      values: () => ({ ...(this.mode() === 'technical' ? { name: this.name() } : {}), description: this.description() }),
+      missing: (m) =>
+        m === 'selfRotatable' ? 'The form creates tokens that do not rotate themselves.' : `The form has no field for ${m}.`,
+    },
+  );
+
+  /** `scope.admin` or `scope.inherit`: true chooses it, false the scope of the owner's repository permissions. */
+  private scopeFlag(choice: 'admin' | 'inherit'): FillField {
+    const f = flag(signal(false));
+    return {
+      read: () => this.scopeChoice() === choice || (choice === 'inherit' && this.scopeChoice() === 'admin'),
+      write: (v) => {
+        const refused = f.write(v);
+        if (refused !== null) return refused;
+        if (choice === 'admin' && v === true && !this.offerAdmin()) return 'Only an administrator gives a token the administrator\'s rights.';
+        if (v === true) this.scopeChoice.set(choice);
+        else if (this.scopeChoice() === choice) this.scopeChoice.set('inherit');
+        return null;
+      },
+    };
+  }
+
+  /** `scope.repositories`: one grant, its repositories, its package patterns and its actions. */
+  private grantField(): FillField {
+    return {
+      read: () => (this.restricted() ? [{ repositories: lines(this.repositories()), actions: [...this.actions()] }] : null),
+      write: (v) => {
+        const grant = Array.isArray(v) && v.length === 1 ? (v[0] as Record<string, unknown>) : null;
+        const repositories = grant?.['repositories'];
+        const actions = grant?.['actions'];
+        const include = (grant?.['packages'] as Record<string, unknown> | undefined)?.['include'] ?? [];
+        const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((e) => typeof e === 'string');
+        if (!strings(repositories) || !strings(actions) || !strings(include) || !actions.every((a) => TOKEN_ACTIONS.includes(a as TokenAction))) {
+          return `one grant: repositories (texts), packages.include (texts) and actions (of ${TOKEN_ACTIONS.join(', ')})`;
+        }
+        this.scopeChoice.set('restricted');
+        this.repositories.set(repositories.join('\n'));
+        this.packages.set(include.join('\n'));
+        this.actions.set(actions as TokenAction[]);
+        return null;
+      },
+    };
+  }
+
+  /** `ttlSeconds`: a preset where it is one, 0 for never where the owner may have that, otherwise the day it ends. */
+  private lifetimeField(): FillField {
+    return {
+      read: () => (this.lifetime() === 'never' ? 0 : (PRESET_SECONDS[this.lifetime()] ?? null)),
+      write: (v) => {
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return 'a whole number of seconds, 0 for a token that never expires';
+        if (v === 0) {
+          if (!this.allowNonExpiring()) return 'This token must expire: the owner may not have a token without an end.';
+          this.lifetime.set('never');
+          return null;
+        }
+        const preset = Object.entries(PRESET_SECONDS).find(([, seconds]) => seconds === v)?.[0];
+        if (preset) this.lifetime.set(preset);
+        else {
+          this.lifetime.set('custom');
+          this.customDate.set(new Date(Date.now() + v * 1000).toISOString().slice(0, 10));
+        }
+        return null;
+      },
+    };
+  }
+
+  /** `expiresAt`: the day of the custom date, which ends at 23:59:59 UTC. */
+  private expiryField(): FillField {
+    return {
+      read: () => (this.lifetime() === 'custom' && this.customDate() ? `${this.customDate()}T23:59:59Z` : null),
+      write: (v) => {
+        if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(v)) return 'a date-time such as 2027-06-30T23:59:59Z; the token ends at the end of that day (UTC)';
+        this.lifetime.set('custom');
+        this.customDate.set(v.slice(0, 10));
+        return null;
+      },
+    };
+  }
 
   protected readonly lifetimeOptions = computed<readonly SelectOption[]>(() => [
     { value: 'default', label: $localize`:@@token-form.life.default:Server default` },

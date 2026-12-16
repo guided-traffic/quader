@@ -1,4 +1,6 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { AgentMark } from '../../../shared/agent-fill';
+import { agentFill, oneOf, text } from '../../../shared/agent-fill-map';
 import { newIdempotencyKey } from '../../../api/client';
 import { DeliveryEffect, DeliveryRule, DeliveryRuleKind, DeliveryRulesApi } from '../../../api/delivery-rules-api';
 import { ApiError } from '../../../api/problem';
@@ -49,7 +51,7 @@ export function effectText(effect: DeliveryEffect): string {
  */
 @Component({
   selector: 'quader-delivery-rules-dialog',
-  imports: [Busy, DataTable, DialogClose, DialogTitle, ErrorNotice, TextField, TimeAgo],
+  imports: [AgentMark, Busy, DataTable, DialogClose, DialogTitle, ErrorNotice, TextField, TimeAgo],
   template: `
     <h2 quaderDialogTitle data-agent-form="putDeliveryRule" i18n="@@rules.title">Delivery rules</h2>
     <div class="dialog-body">
@@ -64,6 +66,7 @@ export function effectText(effect: DeliveryEffect): string {
             [error]="addError('/pattern')"
             [hint]="patternHint()"
           />
+          <quader-agent-mark [on]="marks.has('pattern')" />
           <!-- The effect as two pressed buttons, as the tab Downloads' states, and the rule's Add at the row's end. -->
           <div class="add-row">
             <div class="effect segmented" role="group" [attr.aria-label]="effectLabel">
@@ -72,6 +75,7 @@ export function effectText(effect: DeliveryEffect): string {
             </div>
             <button class="btn btn-confirm" type="submit" [disabled]="adding() || pattern().trim() === ''" i18n="@@rules.add.submit">Add rule</button>
           </div>
+          <quader-agent-mark [on]="marks.has('effect')" />
           @if (otherAddError(); as e) {
             <quader-error-notice [error]="e" />
           }
@@ -184,6 +188,25 @@ export class DeliveryRulesDialog {
   protected readonly q = signal('');
   protected readonly pattern = signal('');
   protected readonly effectChoice = signal<DeliveryEffect>('block');
+  /**
+   * The assistant's fill of a sub-section's rule (R-AGENT-011): its pattern and its effect. A rule of a package or a version is set
+   * from its row of the tab Upstream. The person adds it.
+   */
+  protected readonly marks = agentFill(
+    'putDeliveryRule',
+    {
+      kind: {
+        read: () => 'section',
+        write: (v) => (v === 'section' ? null : 'This dialog adds rules of a sub-section; a package\'s or a version\'s rule is switched in its row.'),
+      },
+      pattern: text(this.pattern),
+      effect: oneOf(this.effectChoice, ['allow', 'block']),
+    },
+    {
+      values: () => ({ kind: 'section', pattern: this.pattern().trim(), effect: this.effectChoice() }),
+      closed: () => (this.data.canChange ? null : 'Only a manager of the repository adds a rule.'),
+    },
+  );
   protected readonly adding = signal(false);
   protected readonly addFailure = signal<ApiError | null>(null);
   protected readonly removing = signal<ReadonlySet<string>>(new Set());

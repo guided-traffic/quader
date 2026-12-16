@@ -1,4 +1,5 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { AgentForms } from '../../shared/agent-fill';
 import { IdentityApi } from '../../api/identity-api';
 import { ApiError } from '../../api/problem';
 import { AvatarStore } from '../../core/avatar-store';
@@ -66,6 +67,15 @@ export class ProfileAvatar {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  constructor() {
+    // Removing the avatar, opened for the assistant as by its button (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'removeAvatar',
+      () => (this.hasAvatar() ? void this.remove() : 'The user has no avatar of their own to remove.'),
+      inject(DestroyRef),
+    );
   }
 
   protected async remove(): Promise<void> {

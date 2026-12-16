@@ -1,4 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, texts, unless } from '../../shared/agent-fill-map';
 import { PackageDeprecation, PackageDeprecationInput, PackagesApi } from '../../api/packages-api';
 import { ApiError } from '../../api/problem';
 import { TextField } from '../../shared/access/fields';
@@ -31,7 +33,7 @@ export interface DeprecationDialogData {
  */
 @Component({
   selector: 'quader-deprecation-dialog',
-  imports: [Busy, DialogTitle, DialogClose, ErrorNotice, TextField],
+  imports: [AgentMark, Busy, DialogTitle, DialogClose, ErrorNotice, TextField],
   template: `
     <!-- The package's name is the publisher's word: a token that breaks where it must, never translated (R-UI-171). -->
     <h2 quaderDialogTitle data-agent-form="setPackageDeprecation">
@@ -77,6 +79,7 @@ export interface DeprecationDialogData {
               <span>{{ reasonText(r) }}</span>
             </label>
           }
+          <quader-agent-mark [on]="marks.has('reasons')" />
         </fieldset>
       }
       @if (!helm) {
@@ -90,6 +93,7 @@ export interface DeprecationDialogData {
           [required]="npm"
           [(value)]="message"
         />
+        <quader-agent-mark [on]="marks.has('message')" />
       }
       @if (nuget) {
           <quader-text-field
@@ -101,6 +105,7 @@ export interface DeprecationDialogData {
             hint="The ID of the package to use in its place."
             [(value)]="alternate"
           />
+          <quader-agent-mark [on]="marks.has('alternatePackage.name')" />
           <quader-text-field
             width="bytes"
             name="range"
@@ -110,6 +115,7 @@ export interface DeprecationDialogData {
             hint="A NuGet range such as [3.0.0, ); empty for any."
             [(value)]="range"
           />
+          <quader-agent-mark [on]="marks.has('alternatePackage.range')" />
       }
       @if (failure(); as f) {
         <quader-error-notice [error]="f" />
@@ -169,6 +175,25 @@ export class DeprecationDialog {
   protected readonly busy = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
 
+  /** The assistant's fill (R-AGENT-011): the members the package's format carries; the version is the one the dialog opened for. */
+  protected readonly marks = agentFill(
+    'setPackageDeprecation',
+    {
+      reasons: unless(() => this.onlyNuget('reasons'), texts(this.chosen, { choices: NUGET_REASONS })),
+      message: unless(() => (this.helm ? 'Helm\'s index carries the deprecation alone, without a message.' : null), this.message),
+      'alternatePackage.name': unless(() => this.onlyNuget('alternatePackage'), this.alternate),
+      'alternatePackage.range': unless(() => this.onlyNuget('alternatePackage'), this.range),
+    },
+    {
+      values: () => this.input(),
+      missing: (m) => (m === 'version' ? `The dialog deprecates what it opened for, ${this.data.name} ${this.data.version}.` : `The dialog has no field for ${m}.`),
+    },
+  );
+
+  private onlyNuget(member: string): string | null {
+    return this.nuget ? null : `Only a NuGet package's deprecation carries ${member}.`;
+  }
+
   /** What the format needs before the dialog may send: npm a message, NuGet a reason. */
   protected readonly complete = computed(
     () => (!this.npm || this.message().trim() !== '') && (!this.nuget || this.chosen().length > 0) && this.repository() !== '',
@@ -198,14 +223,7 @@ export class DeprecationDialog {
 
   protected async save(): Promise<void> {
     if (this.busy() || !this.complete()) return;
-    const input: PackageDeprecationInput = {
-      ...(this.collection ? {} : { version: this.data.version }),
-      ...(!this.helm && this.message().trim() ? { message: this.message().trim() } : {}),
-      ...(this.nuget ? { reasons: [...this.chosen()] } : {}),
-      ...(this.nuget && this.alternate().trim()
-        ? { alternatePackage: { name: this.alternate().trim(), ...(this.range().trim() ? { range: this.range().trim() } : {}) } }
-        : {}),
-    };
+    const input = this.input();
     this.busy.set(true);
     this.failure.set(null);
     try {
@@ -215,5 +233,17 @@ export class DeprecationDialog {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** The body of the save as the dialog holds it. */
+  private input(): PackageDeprecationInput {
+    return {
+      ...(this.collection ? {} : { version: this.data.version }),
+      ...(!this.helm && this.message().trim() ? { message: this.message().trim() } : {}),
+      ...(this.nuget ? { reasons: [...this.chosen()] } : {}),
+      ...(this.nuget && this.alternate().trim()
+        ? { alternatePackage: { name: this.alternate().trim(), ...(this.range().trim() ? { range: this.range().trim() } : {}) } }
+        : {}),
+    };
   }
 }

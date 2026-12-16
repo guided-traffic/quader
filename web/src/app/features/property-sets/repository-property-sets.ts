@@ -11,6 +11,8 @@ import { Busy } from '../../shared/ui/busy';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Loading } from '../../shared/ui/loading';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill } from '../../shared/agent-fill-map';
 
 interface SetsRead {
   /** The sets assigned to the repository. */
@@ -30,7 +32,7 @@ interface SetsRead {
 @Component({
   selector: 'quader-repository-property-sets',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, Checkbox, Disclosure, ErrorNotice, Loading, RouterLink],
+  imports: [AgentMark, Busy, Checkbox, Disclosure, ErrorNotice, Loading, RouterLink],
   template: `
     <quader-disclosure
       i18n-heading="@@repo.propsets.heading"
@@ -38,6 +40,7 @@ interface SetsRead {
       i18n-hint="@@repo.propsets.hint"
       hint="The keys the editor of this repository's properties offers."
       [note]="note()"
+      [expanded]="open()"
       (expandedChange)="open.set($event)"
     >
       @if (failure(); as f) {
@@ -68,6 +71,7 @@ interface SetsRead {
                   </p>
                 </div>
               }
+              <quader-agent-mark [on]="marks.has('sets')" />
             </div>
             @if (!v.all) {
               <p class="hint" data-testid="repo-propsets-assigned-only" i18n="@@repo.propsets.assigned-only">
@@ -140,6 +144,25 @@ export class RepositoryPropertySets {
   });
   protected readonly busy = signal(false);
   protected readonly saveFailure = signal<ApiError | null>(null);
+  /** The assistant's fill of the sets the repository offers (R-AGENT-011): the section opens; the person saves. */
+  protected readonly marks = agentFill(
+    'setRepositoryPropertySets',
+    {
+      sets: {
+        read: () => [...this.chosen()].sort(),
+        write: (v) => {
+          if (!Array.isArray(v) || !v.every((n) => typeof n === 'string')) return 'a list of the names of property sets';
+          const offered = this.value()?.offered.map((s) => s.name);
+          const unknown = offered ? (v as string[]).filter((n) => !offered.includes(n)) : [];
+          if (unknown.length > 0) return `The repository is offered no property set named ${unknown.join(', ')}; the sets are ${offered!.join(', ')}.`;
+          this.open.set(true);
+          this.edited.set(new Set(v as string[]));
+          return null;
+        },
+      },
+    },
+    { closed: () => (this.canChange() ? null : 'Only a manager of the repository chooses its property sets.') },
+  );
 
   protected readonly headingText = $localize`:@@repo.propsets.heading:Property sets`;
   protected readonly groupLabel = $localize`:@@repo.propsets.heading:Property sets`;
@@ -176,6 +199,7 @@ export class RepositoryPropertySets {
       const p = this.params();
       if (p) await refreshResource(this.read, () => this.load(p));
       this.edited.set(null);
+      this.marks.clear();
       this.notifier.status($localize`:@@repo.propsets.saved:The property sets of the repository are saved.`);
     } catch (e) {
       this.saveFailure.set(asApiError(e));

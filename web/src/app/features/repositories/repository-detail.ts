@@ -3,7 +3,9 @@ import { TimePipe } from '../../shared/time-pipe';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { DocumentBlock } from '../../shared/document-block';
-import { Component, Injector, afterNextRender, computed, effect, inject, input, resource, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, input, resource, signal, untracked, viewChild } from '@angular/core';
+import { AgentForms, AgentMark, AgentMarks, FillOutcome } from '../../shared/agent-fill';
+import { agentFill } from '../../shared/agent-fill-map';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { newIdempotencyKey } from '../../api/client';
@@ -123,9 +125,30 @@ const AHEAD_ONLY: ReadonlySet<string> = new Set(['/huggingface/downloadFiles', '
  * unsaved edits (`rebaseForm`). **Advanced** disables or enables, moves and deletes. A caller without `repositories:read-config`
  * sees the reduced consumer view.
  */
+/** The section of the page's draft that saves a member of the operation (R-AGENT-011); the format's member is the section of its settings. */
+const SECTION_OF: Readonly<Record<string, SettingsSection>> = {
+  description: 'general',
+  adminNotes: 'notes',
+  includePatterns: 'access',
+  excludePatterns: 'access',
+  hideExistence: 'access',
+};
+
+/** The members another section of the page sets, by its name: the person sets them there. */
+const OTHER_SECTION: Readonly<Record<string, string>> = {
+  visibility: 'The section Visibility of the page sets the level; the user sets it there.',
+  malware: 'The section Malware scan of the page sets it; the user sets it there.',
+  vulnerabilities: 'The section Vulnerabilities of the page sets it; the user sets it there.',
+  virtual: 'The members of a virtual repository are chosen in its section Members; the user changes them there.',
+  disabled: 'Disabling a repository is an act of the section Advanced; the user does it there.',
+  key: 'The key of a repository is fixed.',
+  format: 'The format of a repository is fixed.',
+  class: 'The class of a repository is fixed.',
+};
+
 @Component({
   selector: 'quader-repository-detail',
-  imports: [Busy, Loading, 
+  imports: [AgentMark, Busy, Loading, 
     GrowArea,
     AnsibleImportTasks,
     ManagedByNote,
@@ -717,6 +740,136 @@ export class RepositoryDetail implements HasUnsavedChanges {
     }));
   }
 
+  /** The closed sections a fill opens, so that the person sees every value the assistant set (R-AGENT-014). */
+  protected readonly formatOpen = signal(false);
+  protected readonly accessOpen = signal(false);
+  protected readonly notesOpen = signal(false);
+  /** The fields the assistant set in the settings (R-AGENT-014); a section's save clears its own. */
+  protected readonly marks = new AgentMarks();
+
+  /** The labels of the marked members among `members`, for the line under a group of fields (R-AGENT-014). */
+  protected markedLabels(...members: string[]): string {
+    return members.filter((m) => this.marks.has(m)).map((m) => this.pointerLabel(`/${m.replace(/\./g, '/')}`)).join(', ');
+  }
+
+  /**
+   * The assistant's fill of the settings (R-AGENT-011): the members of the page's own draft, each in the section that saves it, which
+   * opens; a section the caller may not save refuses its members. A member of another section of the page (the level, the scans, the
+   * members of a virtual repository, the delivery) is refused with its section's name: the person sets it there. Nothing is saved.
+   */
+  private agentFill(values: Readonly<Record<string, unknown>>): FillOutcome {
+    const set: string[] = [];
+    const refused: { member: string; reason: string }[] = [];
+    const form = this.form();
+    const repo = this.stored();
+    if (!form || !repo) return { set, refused: [{ member: '', reason: 'The settings have not loaded yet.' }] };
+    const format = repo.format;
+    const done = (member: string, read: () => unknown): void => {
+      this.marks.mark(member, read);
+      set.push(member);
+    };
+    for (const [member, value] of Object.entries(values)) {
+      const section = SECTION_OF[member] ?? (member === format ? 'format' : member === 'remote' ? 'upstream' : null);
+      if (section === null) {
+        refused.push({ member, reason: OTHER_SECTION[member] ?? 'The settings page has no field for this member.' });
+        continue;
+      }
+      if (!this.canSave(section)) {
+        refused.push({ member, reason: `The caller may not change the section ${this.sectionLabel(section)} of this repository.` });
+        continue;
+      }
+      const problem = this.fillSetting(member, value, format, done);
+      if (problem) refused.push({ member, reason: problem });
+    }
+    return { set, refused };
+  }
+
+  /** The members a section's save takes the marks of. */
+  private markedOf(section: SettingsSection): string[] {
+    return [...this.marks.marked()].filter(
+      (m) => (SECTION_OF[m] ?? (m.startsWith('remote.') ? 'upstream' : m === this.stored()?.format ? 'format' : null)) === section,
+    );
+  }
+
+  /** The settings as the page's draft holds them, by the operation's members; the upstream's password is never among them. */
+  private agentValues(): Readonly<Record<string, unknown>> {
+    const f = this.form();
+    if (!f) return {};
+    const lines = (t: string): string[] => t.split('\n').map((l) => l.trim()).filter((l) => l !== '');
+    return {
+      description: f.description,
+      adminNotes: f.adminNotes,
+      ...(this.upstreamSection()
+        ? { remote: { url: f.upstream.url, username: f.upstream.username } }
+        : { includePatterns: lines(f.includePatterns), excludePatterns: lines(f.excludePatterns) }),
+      hideExistence: f.hideExistence,
+      ...(this.formatNodes().length > 0 ? { [this.stored()?.format ?? 'settings']: f.formatMember } : {}),
+    };
+  }
+
+  /** Sets one member of the settings' draft; the reason it was not set, or null. */
+  private fillSetting(member: string, value: unknown, format: string, done: (member: string, read: () => unknown) => void): string | null {
+    const text = typeof value === 'string' ? value : null;
+    const lines = Array.isArray(value) && value.every((v) => typeof v === 'string') ? (value as string[]) : null;
+    const update = (change: Partial<RepositoryForm>): void => this.form.update((f) => (f ? { ...f, ...change } : f));
+    switch (member) {
+      case 'description':
+        if (text === null) return 'The description is a text.';
+        if (this.worded()) return 'The description of this repository is the product\'s.';
+        this.setDescription(text);
+        done('description', () => this.form()?.description);
+        return null;
+      case 'adminNotes':
+        if (text === null) return 'The notes are a text.';
+        update({ adminNotes: text });
+        this.notesOpen.set(true);
+        done('adminNotes', () => this.form()?.adminNotes);
+        return null;
+      case 'includePatterns':
+      case 'excludePatterns':
+        if (this.upstreamSection()) return 'A remote repository has no include and exclude patterns: its delivery rules decide what it delivers.';
+        if (lines === null) return 'The patterns are a list of texts.';
+        update({ [member]: lines.join('\n') });
+        this.accessOpen.set(true);
+        done(member, () => this.form()?.[member]);
+        return null;
+      case 'hideExistence': {
+        const v = typeof value === 'boolean' ? String(value) : text;
+        if (v !== 'true' && v !== 'false' && v !== 'inherit') return 'hideExistence is true, false or inherit.';
+        if (this.managed()) return 'Hiding the existence of a well-known repository is the product\'s.';
+        update({ hideExistence: v });
+        this.accessOpen.set(true);
+        done('hideExistence', () => this.form()?.hideExistence);
+        return null;
+      }
+      case 'remote':
+        return this.fillUpstream(value, done);
+      default:
+        if (this.formatNodes().length === 0) return `This repository has no settings of ${format}.`;
+        if (typeof value !== 'object' || value === null || Array.isArray(value)) return `The settings of ${format} are an object.`;
+        this.setFormatMember({ ...(this.form()?.formatMember ?? {}), ...(value as JsonObject) });
+        this.formatOpen.set(true);
+        done(format, () => this.form()?.formatMember);
+        return null;
+    }
+  }
+
+  private fillUpstream(value: unknown, done: (member: string, read: () => unknown) => void): string | null {
+    if (!this.upstreamSection() || this.managed()) return 'Only the page of a remote repository of a project sets its upstream here.';
+    if (typeof value !== 'object' || value === null) return 'remote is an object.';
+    const other: string[] = [];
+    for (const [name, v] of Object.entries(value)) {
+      if (name === 'url' && typeof v === 'string') {
+        this.form.update((f) => (f ? { ...f, upstream: { ...f.upstream, url: v } } : f));
+        done('remote.url', () => this.form()?.upstream.url);
+      } else if (name === 'username' && typeof v === 'string') {
+        this.form.update((f) => (f ? { ...f, upstream: { ...f.upstream, username: v, authMode: f.upstream.authMode === 'none' ? 'basic' : f.upstream.authMode } } : f));
+        done('remote.username', () => this.form()?.upstream.username);
+      } else other.push(name);
+    }
+    return other.length > 0 ? `Of the upstream, the assistant fills the URL and the username; the user sets ${other.join(', ')}.` : null;
+  }
+
   /** The sections that open their content once (`LazySection`), and the open state of the section Mirror. */
   protected readonly opened = signal<ReadonlySet<LazySection>>(new Set());
   protected readonly mirrorOpen = signal(false);
@@ -745,6 +898,15 @@ export class RepositoryDetail implements HasUnsavedChanges {
   });
 
   constructor() {
+    // The settings take the assistant's fill; a move's target and the delete's confirmation open as by their controls (R-AGENT-011).
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.register({ form: 'updateRepository', values: () => this.agentValues(), fill: (v) => this.agentFill(v) }, destroyed);
+    forms.registerOpener(
+      'deleteRepository',
+      () => (this.canChange() && !this.managed() ? void this.remove() : 'Only a manager of the repository deletes it; a well-known repository is never deleted here.'),
+      destroyed,
+    );
     // Whether the section Malware scan is shown: an Owner holds no settings:read, so the side bar has not asked (Q-UI-874).
     void this.malwareSwitch.load();
     // The credential check is the replica's, and changes without the viewer's act: read again while the page is seen (R-UI-213).
@@ -918,6 +1080,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
     const saved = await this.shadowing.run((confirm) => this.api.patch(this.ref(), patch, etag, confirm));
     if (!saved) return;
     this.takeStored(saved.value, saved.etag, section);
+    this.marks.clear(...this.markedOf(section));
     this.warnings.set((saved.value.warnings ?? []).map((w) => repositoryWarningText(w)));
     this.notifier.status($localize`:@@repo.edit.saved:Repository saved.`);
   }
@@ -1653,6 +1816,27 @@ export class RepositoryDetail implements HasUnsavedChanges {
   );
   protected readonly moveTarget = signal('');
   protected readonly moving = signal(false);
+  /** The assistant's fill of the move's target (R-AGENT-011); the person moves, and confirms. */
+  protected readonly moveMarks = agentFill(
+    'moveRepository',
+    {
+      project: {
+        read: () => this.moveTarget() || null,
+        write: (v) => {
+          const targets = this.moveOptions().map((o) => o.value).filter((o) => o !== '');
+          if (typeof v !== 'string' || !targets.includes(v)) return `one of the projects the repository can move to: ${targets.join(', ')}`;
+          this.moveTarget.set(v);
+          return null;
+        },
+      },
+    },
+    {
+      closed: () =>
+        this.canChange() && !this.managed() && this.canMove() && this.moveOptions().length > 1
+          ? null
+          : 'The caller may not move this repository, or no other project takes it.',
+    },
+  );
 
   /** Moves the repository to another project: its address changes, its key stays (R-REPO-060). */
   protected async move(): Promise<void> {

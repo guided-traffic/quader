@@ -1,8 +1,10 @@
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import { Component, computed, inject, resource, signal, WritableSignal } from '@angular/core';
 import { newIdempotencyKey } from '../../../api/client';
 import { ApiError } from '../../../api/problem';
 import { RemoteDownloadPreview, RemoteDownloadRequest, RemoteDownloadsApi } from '../../../api/remote-downloads-api';
 import { UpstreamCatalogueApi } from '../../../api/upstream-catalogue-api';
+import { AgentMark } from '../../../shared/agent-fill';
+import { agentFill, FillField, text, unless } from '../../../shared/agent-fill-map';
 import { Checkbox } from '../../../shared/ui/checkbox';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { ErrorNotice } from '../../../shared/error-notice';
@@ -91,7 +93,7 @@ function count(n: number): string {
  */
 @Component({
   selector: 'quader-download-preview-dialog',
-  imports: [Loading, Checkbox, DialogClose, DialogTitle, ErrorNotice],
+  imports: [AgentMark, Loading, Checkbox, DialogClose, DialogTitle, ErrorNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="startRemoteDownload createRemoteDownloadSync">{{ data.title }}</h2>
     <form data-agent-form="startRemoteDownload createRemoteDownloadSync" (submit)="submit($event)" novalidate>
@@ -218,6 +220,7 @@ function count(n: number): string {
                 @if (fromError(); as text) {
                   <p id="preview-from-version-error" class="field-error">{{ text }}</p>
                 }
+                <quader-agent-mark [on]="marks.has('fromVersion')" />
               </div>
               <div class="bound-row">
                 <label class="field-label" for="preview-to-version" i18n="@@upstream.preview.to-version">Up to version</label>
@@ -249,6 +252,7 @@ function count(n: number): string {
                 @if (toError(); as text) {
                   <p id="preview-to-version-error" class="field-error">{{ text }}</p>
                 }
+                <quader-agent-mark [on]="marks.any('toVersion', 'toInclusive')" />
               </div>
               <datalist id="preview-versions">
                 @for (v of suggestions(); track v) {
@@ -274,6 +278,7 @@ function count(n: number): string {
                 [value]="maxVersions() ?? top.maxVersions"
                 (change)="setVersions($any($event.target).value)"
               />
+              <quader-agent-mark [on]="marks.has('maxVersions')" />
             </div>
             <div class="bound-row">
               <label class="field-label" for="preview-max-gib" i18n="@@upstream.preview.max-bytes">At most this many GiB</label>
@@ -287,10 +292,12 @@ function count(n: number): string {
                 [value]="gib(maxBytes() ?? top.maxBytes)"
                 (change)="setBytes($any($event.target).value)"
               />
+              <quader-agent-mark [on]="marks.has('maxBytes')" />
             </div>
             <quader-checkbox [checked]="prereleases() ?? top.includePrereleases" (checkedChange)="prereleases.set($event)">
               <ng-container i18n="@@upstream.preview.prereleases">Include pre-releases</ng-container>
             </quader-checkbox>
+            <quader-agent-mark [on]="marks.has('includePrereleases')" />
           </fieldset>
         }
         @if (startFailure(); as f) {
@@ -412,6 +419,33 @@ export class DownloadPreviewDialog {
   protected readonly starting = signal(false);
   protected readonly startFailure = signal<ApiError | null>(null);
 
+  /** Why a range is refused: only a package's download takes one. */
+  private readonly onlyPackage = (): string | null => (this.data.request.level === 'package' ? null : "Only a package's download takes a range of versions.");
+
+  /**
+   * The bounds take a fill; the fill's operation chooses once or kept in sync. What is downloaded is the one the dialog opened for, and
+   * a bound is lowered only, as by hand (R-AGENT-011).
+   */
+  protected readonly marks = agentFill(
+    ['startRemoteDownload', 'createRemoteDownloadSync'],
+    {
+      fromVersion: unless(this.onlyPackage, text(this.fromVersion, { max: 256 })),
+      toVersion: unless(this.onlyPackage, text(this.toVersion, { max: 256 })),
+      toInclusive: unless(this.onlyPackage, { read: () => this.toInclusive(), write: (v) => (typeof v === 'boolean' ? (this.toInclusive.set(v), null) : 'true or false') }),
+      maxVersions: this.bound('maxVersions', this.maxVersions, 'versions'),
+      maxBytes: this.bound('maxBytes', this.maxBytes, 'bytes'),
+      includePrereleases: {
+        read: () => this.prereleases() ?? this.ceilingBounds()?.includePrereleases ?? null,
+        write: (v) => (typeof v === 'boolean' ? (this.prereleases.set(v), null) : 'true or false'),
+      },
+    },
+    {
+      values: () => this.request(),
+      chosen: (form) => this.mode.set(form === 'createRemoteDownloadSync' ? 'sync' : 'once'),
+      missing: (m) => `The dialog downloads what it was opened for, ${this.data.title}; it has no field for ${m}.`,
+    },
+  );
+
   /** The request with the bounds the person set. */
   private readonly request = computed<RemoteDownloadRequest>(() => {
     const r: Record<string, unknown> = { ...this.data.request };
@@ -456,6 +490,21 @@ export class DownloadPreviewDialog {
   protected readonly suggestions = computed<readonly string[]>(() => valueOf(this.listed) ?? []);
 
   protected readonly number = count;
+
+  /** A bound the fill lowers: a whole number up to the installation's, which the preview answers first. */
+  private bound(member: 'maxVersions' | 'maxBytes', signal: WritableSignal<number | null>, what: string): FillField {
+    return {
+      read: () => signal() ?? this.ceilingBounds()?.[member] ?? null,
+      write: (v) => {
+        const top = this.ceiling?.[member];
+        if (top === undefined) return 'The preview has not answered yet: the bounds take a value once it shows them.';
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < 1) return `a whole number of ${what} of at least 1`;
+        if (v > top) return `The installation allows at most ${top} ${what}: a bound is only lowered.`;
+        signal.set(v < top ? v : null);
+        return null;
+      },
+    };
+  }
   protected readonly noteText = previewNoteText;
   protected readonly size = formatSize;
 

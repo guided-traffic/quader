@@ -1,4 +1,5 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { ApiError } from '../../api/problem';
 import { CreateOllamaKeyRequest, OllamaApi, OllamaKey } from '../../api/ollama-api';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
@@ -201,6 +202,7 @@ export class ProfileOllamaKeys {
   });
 
   constructor() {
+    inject(AgentForms).registerOpener('revokeOllamaKey', () => rowConfirmation('key'), inject(DestroyRef));
     effect(() => {
       this.showAll();
       untracked(() => void this.reload());

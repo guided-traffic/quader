@@ -73,21 +73,26 @@ export class AgentForms {
 /** A view's act that opens a dialog; a reason where it cannot. */
 export type Opener = () => string | void;
 
-/** The reason of a confirmation a row's own button opens, for the opener of a view with many rows. */
+/** The reason of a confirmation or a dialog a row's own button opens, for the opener of a view with many rows. */
 export function rowConfirmation(what: string): string {
-  return `Each ${what} has its own button in its row, which opens this confirmation for it: tell the user which row's button to press.`;
+  return `Each ${what} has its own button in its row, which opens this dialog for it: tell the user which row's button to press.`;
 }
 
 /**
  * The fill of a confirmation (R-AGENT-011): it acts on what it names and has nothing to fill; the person confirms it, by typing the
  * name where it asks for it. Every member is refused, and the note says so.
  */
-export function confirmationFill(values: Readonly<Record<string, unknown>>): FillOutcome {
-  return {
-    set: [],
-    refused: Object.keys(values).map((member) => ({ member, reason: `The confirmation has no field for ${member}: it acts on what it names.` })),
-    note: 'The confirmation is open and has nothing to fill: the user reads what it names and confirms it with its button, or cancels it.',
-  };
+export const confirmationFill = noteFill(
+  'The confirmation is open and has nothing to fill: the user reads what it names and confirms it with its button, or cancels it.',
+  'The confirmation has no field for this member: it acts on what it names.',
+);
+
+/**
+ * The fill of a form that has nothing the assistant may set (a confirmation, a form whose one field is a secret): every member is
+ * refused with `reason`, and the note tells the model what the person does.
+ */
+export function noteFill(note: string, reason = 'The form has no field the assistant fills.'): (values: Readonly<Record<string, unknown>>) => FillOutcome {
+  return (values) => ({ set: [], refused: Object.keys(values).map((member) => ({ member, reason })), note });
 }
 
 /**
@@ -132,9 +137,10 @@ export class AgentMarks {
     return members.some((m) => marked.has(m));
   }
 
-  /** The form was saved: every mark goes. */
-  clear(): void {
-    this.marks.set(new Map());
+  /** The form was saved: every mark goes; `members` alone where one form of a page saves a part of it (a section). */
+  clear(...members: string[]): void {
+    if (members.length === 0) this.marks.set(new Map());
+    else this.marks.update((m) => new Map([...m].filter(([member]) => !members.includes(member))));
   }
 }
 

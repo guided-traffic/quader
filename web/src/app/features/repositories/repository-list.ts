@@ -3,17 +3,8 @@ import { NgTemplateOutlet, formatNumber } from '@angular/common';
 import { VisibilityIcon, levelName } from '../../shared/ui/visibility-level';
 import { DistributionMark } from '../../shared/ui/distribution-mark';
 import { RowDescription } from '../../shared/ui/row-description';
-import {
-  Component,
-  LOCALE_ID,
-  computed,
-  effect,
-  inject,
-  input,
-  resource,
-  signal,
-  untracked,
-} from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { newIdempotencyKey } from '../../api/client';
@@ -379,6 +370,10 @@ export class RepositoryList {
   });
   protected readonly searchLabel = $localize`:@@repo.list.search:Filter repositories`;
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    // A delete is asked from the repository's row (R-AGENT-011).
+    forms.registerOpener('deleteRepository', () => rowConfirmation('repository'), destroyed);
     // A read beside the page's own that failed reads again by itself (R-UI-216).
     readAgainWhileFailed(this.formats);
     effect(() => {

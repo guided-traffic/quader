@@ -2,6 +2,8 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { newIdempotencyKey } from '../../../api/client';
 import { DeliveryRulesApi, DeliverySwitchResult } from '../../../api/delivery-rules-api';
 import { ApiError } from '../../../api/problem';
+import { AgentMark } from '../../../shared/agent-fill';
+import { agentFill, flag, text } from '../../../shared/agent-fill-map';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { asApiError } from '../../../shared/paged-resource';
 import { Busy } from '../../../shared/ui/busy';
@@ -35,7 +37,7 @@ const AT = '/range';
  */
 @Component({
   selector: 'quader-version-range-dialog',
-  imports: [Busy, DialogClose, DialogTitle, ErrorNotice],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, ErrorNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="switchDeliveryRule" i18n="@@upstream.range.title">Limit the versions of {{ data.name }}</h2>
     <form data-agent-form="switchDeliveryRule" (submit)="submit($event)" novalidate>
@@ -67,6 +69,7 @@ const AT = '/range';
           @if (fromError(); as text) {
             <p id="range-from-version-error" class="field-error">{{ text }}</p>
           }
+          <quader-agent-mark [on]="marks.has('range.fromVersion')" />
         </div>
         <div class="bound-row">
           <label class="field-label" for="range-to-version" i18n="@@upstream.preview.to-version">Up to version</label>
@@ -100,6 +103,7 @@ const AT = '/range';
           @if (toError(); as text) {
             <p id="range-to-version-error" class="field-error">{{ text }}</p>
           }
+          <quader-agent-mark [on]="marks.any('range.toVersion', 'range.toInclusive')" />
         </div>
         <datalist id="range-versions">
           @for (v of data.versions; track v) {
@@ -156,14 +160,33 @@ export class VersionRangeDialog {
   protected readonly saving = signal(false);
   /** The refused save, kept with the values until the next save (R-UI-216). */
   protected readonly failure = signal<ApiError | null>(null);
+  /** The range takes a fill; the package, its switch and its versions are the row's (R-AGENT-011). */
+  protected readonly marks = agentFill(
+    'switchDeliveryRule',
+    {
+      'range.fromVersion': text(this.fromVersion, { max: 256 }),
+      'range.toVersion': text(this.toVersion, { max: 256 }),
+      'range.toInclusive': flag(this.toInclusive),
+    },
+    {
+      values: () => ({ name: this.data.name, delivered: true, resetVersions: false, range: this.range() }),
+      missing: () => 'This dialog limits the versions of the package it was opened for; the package and its switch are set in its row.',
+    },
+  );
+
   protected readonly fromError = computed(() => rangeErrorText(this.failure(), '/fromVersion', AT));
   protected readonly toError = computed(() => rangeErrorText(this.failure(), '/toVersion', AT));
+
+  /** The range of the body: an empty side is no bound. */
+  private range(): { fromVersion?: string; toVersion?: string; toInclusive?: boolean } {
+    const from = this.fromVersion().trim();
+    const to = this.toVersion().trim();
+    return { ...(from ? { fromVersion: from } : {}), ...(to ? { toVersion: to, toInclusive: this.toInclusive() } : {}) };
+  }
 
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
     if (this.saving()) return;
-    const from = this.fromVersion().trim();
-    const to = this.toVersion().trim();
     this.saving.set(true);
     this.failure.set(null);
     try {
@@ -173,7 +196,7 @@ export class VersionRangeDialog {
           name: this.data.name,
           delivered: true,
           resetVersions: false,
-          range: { ...(from ? { fromVersion: from } : {}), ...(to ? { toVersion: to, toInclusive: this.toInclusive() } : {}) },
+          range: this.range(),
         },
         newIdempotencyKey(),
       );

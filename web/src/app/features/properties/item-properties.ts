@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, resource } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, resource } from '@angular/core';
+import { AgentForms } from '../../shared/agent-fill';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ItemProperties, PropertiesApi } from '../../api/properties-api';
@@ -231,6 +232,15 @@ export class ItemPropertiesBlock {
     every: () => LIVE_SLOW_MS,
     when: () => this.shown(),
   });
+
+  constructor() {
+    // The editor opens for the assistant as by its button (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'patchItemProperties',
+      () => (this.mayEdit() ? void this.edit() : 'Only a caller who may annotate the item edits its properties.'),
+      inject(DestroyRef),
+    );
+  }
 
   protected async edit(): Promise<void> {
     const v = this.value();

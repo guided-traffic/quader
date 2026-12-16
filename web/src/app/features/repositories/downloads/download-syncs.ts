@@ -1,5 +1,6 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { AgentForms, rowConfirmation } from '../../../shared/agent-fill';
 import { RouterLink } from '@angular/router';
 import { newIdempotencyKey } from '../../../api/client';
 import { MAX_PAGE_LIMIT } from '../../../api/pagination';
@@ -142,6 +143,10 @@ export class DownloadSyncs {
   protected readonly failure = failureSentence;
 
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    // The confirmation of a row is asked from that row's own button (R-AGENT-011).
+    forms.registerOpener('deleteRemoteDownloadSync', () => rowConfirmation('download sync'), destroyed);
     effect(() => {
       const repository = this.repository();
       untracked(() => void this.load(repository, true));

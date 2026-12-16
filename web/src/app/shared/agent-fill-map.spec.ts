@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DIALOG_DATA, DialogRef } from './ui/dialog';
 import { AgentForms, rowConfirmation } from './agent-fill';
 import { ConfirmData, ConfirmDialog } from './confirm-dialog';
-import { agentFill, oneOf, text, whole } from './agent-fill-map';
+import { agentFill, oneOf, principals, text, texts, unless, whole } from './agent-fill-map';
 
 /** A form of the API's createProject, held as the forms of the registry hold theirs: a signal per field. */
 @Component({ selector: 'quader-test-form', template: '' })
@@ -32,7 +32,56 @@ class QueryForm {
   readonly days2 = whole(this.days, 1, 365);
 }
 
+/** The fields the map treats specially: a nested member, a field a choice turns off, a choice with a none, principals, a form of two operations. */
+@Component({ selector: 'quader-test-special', template: '' })
+class SpecialForm {
+  readonly onlyNuget = signal(true);
+  readonly reasons = signal<readonly string[]>([]);
+  readonly alternate = signal('');
+  readonly theme = signal('');
+  readonly owner = signal<readonly string[]>([]);
+  readonly mode = signal('once');
+  readonly locked = signal<string | null>(null);
+  readonly deprecation = agentFill('setPackageDeprecation', {
+    reasons: unless(() => (this.onlyNuget() ? null : 'Only a NuGet package names reasons.'), texts(this.reasons, { choices: ['Legacy', 'Other'] })),
+    'alternatePackage.name': this.alternate,
+  });
+  readonly preferences = agentFill('updatePreferences', { theme: oneOf(this.theme, ['light', 'dark'], { none: '' }) });
+  readonly owners = agentFill('addPackageOwner', { owner: principals(this.owner, ['user', 'service_account'], { single: true }) }, { closed: () => this.locked() });
+  readonly download = agentFill(['startRemoteDownload', 'createRemoteDownloadSync'], {}, { chosen: (form) => this.mode.set(form) });
+}
+
 describe('A form takes the assistant\'s fill from a map of its signals (R-AGENT-011, R-AGENT-014)', () => {
+  it('R-AGENT-011 a nested member, a field turned off, a choice of none, a principal, a closed form and the operation a fill chooses', () => {
+    const fixture = TestBed.createComponent(SpecialForm);
+    const form = fixture.componentInstance;
+    const forms = TestBed.inject(AgentForms);
+    const deprecation = forms.target('setPackageDeprecation')!;
+    expect(deprecation.fill({ reasons: ['Legacy'], alternatePackage: { name: 'left-pad', range: '*' } })).toEqual({
+      set: ['reasons', 'alternatePackage.name'],
+      refused: [{ member: 'alternatePackage.range', reason: 'The form has no field for alternatePackage.range.' }],
+    });
+    expect(form.alternate()).toBe('left-pad');
+    form.onlyNuget.set(false);
+    expect(deprecation.fill({ reasons: ['Other'] }).refused).toEqual([{ member: 'reasons', reason: 'Only a NuGet package names reasons.' }]);
+
+    expect(forms.target('updatePreferences')!.fill({ theme: null }).set).toEqual(['theme']);
+    expect(form.theme()).toBe('');
+    expect(forms.target('updatePreferences')!.values()).toEqual({ theme: null });
+
+    const owners = forms.target('addPackageOwner')!;
+    expect(owners.fill({ owner: 'sa:ci-bot' }).set).toEqual(['owner']);
+    expect(form.owner()).toEqual(['sa:ci-bot']);
+    expect(owners.fill({ owner: 'group:web' }).refused[0]?.reason).toBe('owner takes one reference, user:<name> or sa:<name>.');
+    form.locked.set('Only a manager adds an owner.');
+    expect(owners.fill({ owner: 'user:alice' }).refused).toEqual([{ member: 'owner', reason: 'Only a manager adds an owner.' }]);
+
+    forms.target('createRemoteDownloadSync')!.fill({});
+    expect(form.mode()).toBe('createRemoteDownloadSync');
+    forms.target('startRemoteDownload')!.fill({});
+    expect(form.mode()).toBe('startRemoteDownload');
+  });
+
   it('R-AGENT-014 sets the members in the map\'s order, marks them, refuses a misfit, an unknown and a secret member with reasons', () => {
     const fixture = TestBed.createComponent(MappedForm);
     const form = fixture.componentInstance;

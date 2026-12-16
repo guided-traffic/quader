@@ -12,6 +12,8 @@ import {
 import { VisibilityApi, VisibilityChoices } from '../../api/visibility-api';
 import { Notifier } from '../../core/notifier';
 import { ServerAddress } from '../../core/server-address';
+import { AgentMark } from '../../shared/agent-fill';
+import { FillField, agentFill } from '../../shared/agent-fill-map';
 import { DocumentBlock } from '../../shared/document-block';
 import { ErrorNotice } from '../../shared/error-notice';
 import { ErrorSummary, SummaryItem, fieldMessage } from '../../shared/field-errors';
@@ -23,6 +25,7 @@ import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
 import {
   VisibilityLevel,
+  VISIBILITY_LEVELS,
   VisibilityLevelControl,
   aboveProjectReasons,
   firstReasons,
@@ -59,6 +62,7 @@ type Keys = Readonly<Record<SetPart, string>>;
 @Component({
   selector: 'quader-repository-set-create',
   imports: [
+    AgentMark,
     Busy,
     Disclosure,
     DocumentBlock,
@@ -266,6 +270,27 @@ export class RepositorySetCreate implements HasUnsavedChanges {
     };
   });
   protected readonly requestBody = computed(() => maskSecrets(this.body()));
+
+  /**
+   * The assistant's fill (R-AGENT-011): each part's key, which opens Advanced settings, the visibility of the three, and the remote's
+   * upstream URL and username. A part is set whole or not at all; nothing is submitted.
+   */
+  protected readonly marks = agentFill(
+    'quickSetupRepositories',
+    {
+      format: {
+        read: () => this.setFormat()?.name ?? null,
+        write: (v) => (v === this.setFormat()?.name ? null : `This is the set form of ${this.formatLabel()}: open the form of ${String(v)} instead.`),
+      },
+      local: this.partField('local'),
+      remote: this.partField('remote'),
+      virtual: this.partField('virtual'),
+    },
+    {
+      values: () => this.body() ?? {},
+      closed: () => (this.creating() ? 'The set is being created: wait for the answer.' : null),
+    },
+  );
   protected readonly curl = computed(() => {
     const path = `/api/v1/projects/${this.chosenProject() || '<project>'}/repositories/quick-setup`;
     const url = apiAddress(valueOf(this.baseUrl), path);
@@ -286,6 +311,52 @@ export class RepositorySetCreate implements HasUnsavedChanges {
         this.pristine.update((current) => ({ ...current, upstream }));
       });
     });
+  }
+
+  /** A part of the set as a fill names it: `key`, `visibility.artifacts`, and for the remote `url` and `username`. */
+  private partField(part: SetPart): FillField {
+    return {
+      read: () => this.body()?.[part] ?? null,
+      write: (v) => {
+        if (typeof v !== 'object' || v === null || Array.isArray(v)) return 'an object';
+        const given = v as Record<string, unknown>;
+        const takes = part === 'remote' ? ['key', 'visibility', 'url', 'username'] : ['key', 'visibility'];
+        const other = Object.keys(given).filter((m) => !takes.includes(m));
+        if (other.length > 0) {
+          return `Of the ${part} repository the set form takes ${takes.join(', ')}; the user sets ${other.join(', ')} on the repository once it exists.`;
+        }
+        const key = given['key'];
+        if (key !== undefined && typeof key !== 'string') return `The key of the ${part} repository is a text.`;
+        const level = (given['visibility'] as { artifacts?: unknown } | undefined)?.artifacts;
+        if (given['visibility'] !== undefined && !VISIBILITY_LEVELS.includes(level as VisibilityLevel)) {
+          return 'visibility.artifacts is private, internal or public: the three repositories start at the one level.';
+        }
+        for (const m of ['url', 'username']) {
+          if (given[m] !== undefined && typeof given[m] !== 'string') return `The upstream's ${m} is a text.`;
+        }
+        // Each field the part sets is marked where it stands, beside the part's own mark (R-AGENT-014).
+        if (typeof key === 'string') {
+          this.setKey(part, key);
+          this.advancedOpen.set(true);
+          this.marks.mark(`${part}.key`, () => this.keys()[part]);
+        }
+        if (level !== undefined) {
+          this.setArtifacts(level as VisibilityLevel);
+          this.marks.mark('visibility', () => this.artifacts());
+        }
+        const url = given['url'];
+        const username = given['username'];
+        if (typeof url === 'string') {
+          this.form.update((f) => ({ ...f, upstream: { ...f.upstream, url } }));
+          this.marks.mark('remote.url', () => this.form().upstream.url);
+        }
+        if (typeof username === 'string') {
+          this.form.update((f) => ({ ...f, upstream: { ...f.upstream, username, authMode: f.upstream.authMode === 'none' ? 'basic' : f.upstream.authMode } }));
+          this.marks.mark('remote.username', () => this.form().upstream.username);
+        }
+        return null;
+      },
+    };
   }
 
   hasUnsavedChanges(): boolean {

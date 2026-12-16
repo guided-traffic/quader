@@ -926,3 +926,9 @@ quader-agent-mark {
   border-inline-start: 3px solid var(--quader-accent);
   padding-inline-start: var(--quader-space-3);
 }
+
+// A mark that follows a field component as its sibling stands under that field, not halfway to the next one: it takes the room the
+// field leaves below itself (the component's `.field`, fields.ts) and leaves that room below the line instead.
+:is(quader-text-field, quader-select-field) + quader-agent-mark.on {
+  margin-block: calc(-1 * var(--quader-space-3)) var(--quader-space-3);
+}

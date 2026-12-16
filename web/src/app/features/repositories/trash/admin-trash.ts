@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { AgentForms } from '../../../shared/agent-fill';
 import { Job, JobReference, jobActive } from '../../../api/jobs-api';
 import { ApiError } from '../../../api/problem';
 import { TrashApi } from '../../../api/trash-api';
@@ -77,6 +78,13 @@ export class AdminTrash {
   protected readonly jobLabel = $localize`:@@trash.empty-all.job:Emptying the trash can`;
 
   /** Empties every repository's trash can after the administrator typed `empty`. */
+  constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    // Emptying the trash can, opened for the assistant as by its button (R-AGENT-011).
+    forms.registerOpener('purgeTrash', () => (this.isAdmin() ? void this.empty() : 'Only an administrator empties the trash can.'), destroyed);
+  }
+
   protected async empty(): Promise<void> {
     const answer = await this.confirm.ask({
       agentForm: 'purgeTrash',

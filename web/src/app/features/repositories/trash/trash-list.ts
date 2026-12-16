@@ -1,5 +1,6 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { AgentForms, rowConfirmation } from '../../../shared/agent-fill';
 import { RouterLink } from '@angular/router';
 import { Job, JobReference, jobActive } from '../../../api/jobs-api';
 import { Page } from '../../../api/pagination';
@@ -426,6 +427,10 @@ export class TrashList {
   ]);
 
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    // The confirmation of a row is asked from that row's own button (R-AGENT-011).
+    forms.registerOpener('deleteTrashItems', () => rowConfirmation('deletion'), destroyed);
     effect(() => {
       this.repository();
       this.path();

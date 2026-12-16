@@ -1,5 +1,6 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { AgentForms } from '../../../shared/agent-fill';
 import { firstValueFrom } from 'rxjs';
 import { Notifier } from '../../../core/notifier';
 import { isSystemRepositoryName } from '../../../core/upstream-project';
@@ -187,6 +188,15 @@ export class RepositoryFiles {
   protected readonly folderActionsLabel = $localize`:@@files.folder-actions:More actions for this folder`;
   /** The folder's menu: below the root, for a holder of `delete` or where it may be copied or moved. */
   protected readonly folderMenu = computed(() => this.path() !== '' && (this.permissions().delete || this.copyable() || this.movable()));
+
+  constructor() {
+    // New folder opens for the assistant as by its button, where the caller may deploy (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'deployContent',
+      () => (this.permissions().deploy ? void this.newFolder() : 'Only a caller who may deploy to the repository creates a folder in it.'),
+      inject(DestroyRef),
+    );
+  }
 
   protected async upload(): Promise<void> {
     const data: UploadDialogData = {

@@ -138,8 +138,8 @@ A form without one answers `form_fill` with the reason, and the model tells the 
 
 | File | What a form's hook uses of it |
 |---|---|
-| [agent-fill-map.ts](../../web/src/app/shared/agent-fill-map.ts) | `agentFill(form, map, options)`, the helper; the fields `text`, `whole`, `flag`, `oneOf`, `texts`, or a `FillField` of the form's own |
-| [agent-fill.ts](../../web/src/app/shared/agent-fill.ts) | `AgentForms` (`register`, `registerOpener`, `rowConfirmation`), `FillOutcome`, `AgentMarks`, `<quader-agent-mark>`, `confirmationFill` |
+| [agent-fill-map.ts](../../web/src/app/shared/agent-fill-map.ts) | `agentFill(form, map, options)`, the helper; the fields `text`, `whole`, `flag`, `oneOf`, `texts`, `principals`, `unless`, `refusedField`, or a `FillField` of the form's own |
+| [agent-fill.ts](../../web/src/app/shared/agent-fill.ts) | `AgentForms` (`register`, `registerOpener`, `rowConfirmation`), `FillOutcome`, `AgentMarks`, `<quader-agent-mark>`, `confirmationFill`, `noteFill` |
 | [agent-view.ts](../../web/src/app/features/agent/agent-view.ts) | Nothing to change: it finds the hook by the form's id, opens a dialog through its opener, and answers the model |
 | [ui.json](../../internal/agent/tools/ui.json) | The 220 forms of the registry with the files that hold them |
 | [forms-without-fill.txt](../../internal/agent/tools/testdata/forms-without-fill.txt) | The forms without a hook yet; a form's line goes in the change that gives it one |
@@ -155,12 +155,26 @@ protected readonly marks = agentFill('createProject', {
 }, { values: () => this.body() });
 ```
 
-The map's keys are typed by the operation's input (a key the API does not have fails the build). The helper registers the form,
-sets the given members in the map's order (a member that decides which fields show stands first), type-checks each, marks what it
-set, and refuses the rest with a reason the model reads: a misfit (`key takes a text of at most 32 characters.`), a member without a
-field, and a member with a secret's name, never set. `open` opens the disclosure a field stands in, `read` names what the form shows
-where it is not the signal. The template puts `<quader-agent-mark [on]="marks.has('key')" />` as the field's last child, and the
-save calls `marks.clear()`. A dialog a page opens gets `registerOpener(form, open, destroyRef)` on that page.
+The map's keys are typed by the operation's input (a key the API does not have fails the build); a nested member is dotted
+(`alternatePackage.name`). The helper registers the form, sets the given members in the map's order (a member that decides which
+fields show stands first), type-checks each, marks what it set, and refuses the rest with a reason the model reads: a misfit
+(`key takes a text of at most 32 characters.`), a member without a field, and a member with a secret's name, never set. `open`
+opens the disclosure a field stands in, `read` names what the form shows where it is not the signal. The template puts
+`<quader-agent-mark [on]="marks.has('key')" />` as the field's last child, and the save calls `marks.clear()`. A dialog a page opens
+gets `registerOpener(form, open, destroyRef)` on that page; an opener that cannot open returns the reason.
+
+| Field or option | For |
+|---|---|
+| `oneOf(signal, choices, { none })` | A choice whose empty value the operation names `null` (a preference left to the browser) |
+| `principals(signal, kinds, { single })` | People, groups or service accounts by their references (`user:alice`); the server refuses one that does not exist |
+| `unless(off, field)` | A field the form's format or state turns off: `off()` gives the reason |
+| `refusedField(reason)` | A member whose value the user picks (a file to upload) |
+| `values`, `closed`, `missing`, `note` | The body the form would send; why it takes no fill now; the reason for a member without a field; what the model tells the user |
+| `chosen` | A form of several operations the user chooses between (once or kept in sync): the fill's operation chooses |
+| an id list as `form` | One form that sends one of several operations by where it stands (a token's owner) |
+
+`noteFill(note)` is the fill of a form with nothing the assistant may set (only a file, only a secret, a name that is part of the
+address): it refuses each member and answers the note.
 
 **A confirmation** (`Confirm.ask` with an `agentForm`) takes the fill of `ConfirmDialog`, which sets nothing and answers a note that
 the person confirms. Its hook is the opener on its page, which opens it for the page's object; a confirmation of a row returns
@@ -171,10 +185,18 @@ the person confirms. Its hook is the opener on its page, which opens it for the 
 
 | Kind of form | Why the map does not fit | Examples |
 |---|---|---|
-| A form with a draft model | Its body is built from a draft whose members depend on each other (a class or mode first, a format's settings, a remote's sign-in) | the form of a new repository, a repository's settings |
+| A form with a draft model | Its body is built from a draft whose members depend on each other (a class or mode first, a format's settings, a remote's sign-in) | the form of a new repository, a repository's settings, an item's properties (its members are the keys) |
 | A settings form that sends a merge patch | Its body is the difference to the document it loaded; a fill sets the draft and leaves the save to the person | the admin area's settings pages |
 | A member that names another object | The value is found by a search before it is set (a repository, a member of a virtual repository); the hook refuses it with the reason where it cannot search | the member picker, a grant's principal |
 | A form with a secret member | The secret is refused at any depth; the map leaves it out | a token's or a remote's credentials |
+
+Who holds which kind, by the first source directory of a form in `ui.json`
+([Q-AGENT-47](../spec/agent.md#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)):
+
+| Directories | Helper | By hand | Confirmation or note alone |
+|---|---|---|---|
+| `features/repositories/`, `projects/`, `packages/`, `tokens/`, `profile/`, `file-links/`, `properties/`, `property-sets/`, `shared/access/` (65 forms) | 31 | 3 (`createProjectRepository`, `updateRepository`, `patchItemProperties`) | 31 (24 confirmations, 7 with a note alone) |
+| Every other directory | Open | Open | Open |
 
 **The checks.** `hooks_test.go` of `internal/agent/tools` reads the `.ts` files of `web/src/app`: a form has a hook when an
 `agentFill` or a `register` names it in a quoted literal, or, for a confirmation, an opener does. The forms without one must equal
@@ -195,8 +217,9 @@ a form on the helper needs none beyond a field the helper does not know.
 | Web | `agent-settings.spec.ts` (the service's name follows the endpoint until typed); `agent-registry.spec.ts` (the router walked once); `agent-trail.spec.ts` (order, a query stays on its view, last 10, once per turn) | about a second each | none |
 | Web, panel | `agent-panel.spec.ts` (with the button by allowed, the deny list, `403 agent_not_allowed`, the visitor's panel that stores nothing, the trail once per turn), `repository-create.agent.spec.ts`, the fill test of `project-dialog.spec.ts` | about 0.5 s | bytes |
 | Unit, hooks | `TestR_AGENT_011_EveryFormTakesAFillOrIsListed`, `TestR_AGENT_005_EveryFillMapNamesInputMembersAndNoSecret` of `tools/hooks_test.go` over the `.ts` files of `web/src/app` and the document | about a second together | the document, the sources read once each |
-| Web, helper | `agent-fill-map.spec.ts` (order, marks, the refusals, a query's form, a confirmation's note, a row's reason) | about 0.04 s | bytes |
-| Render | `admin-assistant`, `admin-assistant-read`, `admin-assistant-usage`; `new-npm-assistant` (the panel's six states, each turn answered in the browser) | seconds of a render leg | the seed's one setting, a dozen usage rows |
+| Web, helper | `agent-fill-map.spec.ts` (order, marks, the refusals, a query's form, a nested member, a field turned off, a choice of none, a principal, a closed form, the operation a fill chooses, a confirmation's note, a row's reason) | about 0.04 s | bytes |
+| Web, hooks | `repository-detail.agent.spec.ts` (sections opened, another section's member refused, a save clears its own marks), `properties-dialog.agent.spec.ts` (the block opens the editor, a key set, added, removed, a reserved key refused) | about 0.3 s together | bytes |
+| Render | `admin-assistant`, `admin-assistant-read`, `admin-assistant-usage`; `new-npm-assistant` (the panel's six states, each turn answered in the browser); `assistant-fill-deprecation` and `assistant-fill-settings` (a dialog filled by its map, a settings page by its hook) | seconds of a render leg | the seed's one setting, a dozen usage rows |
 
 No model runs in a test: the stub answers what each test scripts, and the docs tool's integration test stands an MCP server of its own
 in for `docs-search`.

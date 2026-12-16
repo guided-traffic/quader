@@ -1,4 +1,5 @@
-import { Component, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
+import { AgentForms, rowConfirmation } from '../../../shared/agent-fill';
 import { UpstreamPopularity } from './upstream-popularity';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -249,6 +250,16 @@ export class RemoteUpstream {
   ]);
 
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    // A package's or a version's acts are asked from its row; the rules open as by their button (R-AGENT-011).
+    const row = (): string => rowConfirmation('package or version');
+    forms.registerOpener('askDeliveryRequest', row, destroyed);
+    forms.registerOpener('discardExaminations', row, destroyed);
+    forms.registerOpener('switchDeliveryRule', row, destroyed);
+    forms.registerOpener('startRemoteDownload', row, destroyed);
+    forms.registerOpener('createRemoteDownloadSync', row, destroyed);
+    forms.registerOpener('putDeliveryRule', () => void this.openRules(), destroyed);
     effect(() => {
       this.actions.repository.set(this.repository());
       this.actions.fillAction.set(this.fillAction());

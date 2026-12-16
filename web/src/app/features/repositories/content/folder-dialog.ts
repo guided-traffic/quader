@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { AgentForms, noteFill } from '../../../shared/agent-fill';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
 import { FilesApi } from '../../../api/files-api';
 import { ApiError } from '../../../api/problem';
@@ -67,6 +68,21 @@ export class FolderDialog {
   protected readonly busy = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
   protected readonly parentLabel = this.data.parent === '' ? '/' : `/${this.data.parent}/`;
+
+  constructor() {
+    // The folder's name is its address, not a member of the operation's body: the dialog takes no fill of it (R-AGENT-011).
+    inject(AgentForms).register(
+      {
+        form: 'deployContent',
+        values: () => ({}),
+        fill: noteFill(
+          `The dialog is open and creates a folder in ${this.parentLabel}: the folder's name is part of its address, which the user types; the assistant fills nothing here.`,
+          'The new folder has only its name, which the user types.',
+        ),
+      },
+      inject(DestroyRef),
+    );
+  }
 
   protected async create(): Promise<void> {
     const name = this.name()

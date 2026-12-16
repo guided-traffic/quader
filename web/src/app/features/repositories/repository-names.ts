@@ -6,6 +6,8 @@ import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, principals } from '../../shared/agent-fill-map';
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { ErrorSummary, SummaryItem, fieldMessage } from '../../shared/field-errors';
@@ -70,7 +72,7 @@ export function ownerProblemText(problem: FieldProblem): string {
 @Component({
   selector: 'quader-repository-names',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, Disclosure, ErrorNotice, ErrorSummary, Loading, PrincipalField, SelectField, TextField],
+  imports: [AgentMark, Busy, Disclosure, ErrorNotice, ErrorSummary, Loading, PrincipalField, SelectField, TextField],
   template: `
     <quader-disclosure
       i18n-heading="@@repo.names.heading"
@@ -189,6 +191,7 @@ export function ownerProblemText(problem: FieldProblem): string {
               }
             </ul>
           }
+          <quader-agent-mark [on]="marks.has('claims')" />
           @if (editable()) {
             <p class="add">
               <button class="btn btn-default" type="button" (click)="add()" data-testid="names-add">
@@ -375,6 +378,55 @@ export class RepositoryNamesSection {
   }
 
   /** The first read, when the section is first opened; again by the notice's Retry, whose notice stays while it reads (R-UI-216). */
+  /** The manual claims take a fill as a whole, as the save writes them; the section opens for it (R-AGENT-011). */
+  protected readonly marks = agentFill(
+    'putRepositoryClaims',
+    { claims: { read: () => inputOf(this.rows()).claims, write: (v) => this.fillClaims(v) } },
+    {
+      values: () => inputOf(this.rows()),
+      closed: () =>
+        !this.canEdit()
+          ? 'Only a manager of the repository changes its names.'
+          : this.globalLocked()
+            ? 'A claim here applies in every virtual repository, so only an administrator changes the names of this repository.'
+            : null,
+      missing: (m) => (m === 'removeAuto' ? 'The section does not remove the names a first publish claimed.' : `The section has no field for ${m}.`),
+    },
+  );
+
+  /** The rows a fill names, checked as the fields check them; the rows the section shows are replaced only when every claim fits. */
+  private fillClaims(v: unknown): string | null {
+    if (this.claims() === null) {
+      this.expanded.set(true);
+      return 'The section Names reads the stored claims first: it opens now, fill the claims again once it shows them.';
+    }
+    if (!Array.isArray(v)) return 'a list of claims, each with pattern, scope and reservation';
+    const rows: NameRow[] = [];
+    for (const [i, c] of v.entries()) {
+      const claim = (c ?? {}) as { pattern?: unknown; scope?: unknown; reservation?: { owners?: unknown } | null };
+      const pattern = typeof claim.pattern === 'string' ? claim.pattern.trim() : '';
+      if (pattern === '') return `Claim ${i + 1} has no pattern: each claim names a name or a prefix.`;
+      const scope = claim.scope ?? 'members';
+      if (scope !== 'members' && scope !== 'global') return `The scope of claim ${i + 1} is members or global.`;
+      if (scope === 'global' && !this.canGlobal()) return 'Only an administrator makes a claim that applies in every virtual repository.';
+      const stored = this.base().find((r) => r.pattern === pattern);
+      const owners = signal<readonly string[]>([]);
+      const asked = claim.reservation?.owners;
+      if (asked !== undefined) {
+        if (this.ownership() === 'off' && Array.isArray(asked) && asked.length > 0) return 'A reservation needs package ownership; it is off in this repository.';
+        const wrong = principals(owners, () => this.ownerKinds()).write(asked);
+        if (wrong !== null) return `The owners of claim ${i + 1} are ${wrong}.`;
+        if (owners().length === 0 && !stored?.closed) return `Claim ${i + 1} reserves for nobody: an empty list keeps only a reservation already stored.`;
+      }
+      rows.push({ ...newRow(), pattern, scope, owners: owners(), closed: asked !== undefined && owners().length === 0 });
+    }
+    this.expanded.set(true);
+    this.rows.set(rows);
+    this.failure.set(null);
+    this.emptyPatterns.set(new Set());
+    return null;
+  }
+
   protected async load(): Promise<void> {
     this.loading.set(true);
     try {
@@ -507,6 +559,7 @@ export class RepositoryNamesSection {
       const saved = await this.write(rows);
       if (saved) {
         this.adopt(saved);
+        this.marks.clear();
         this.warnings.set((saved.value.warnings ?? []).map((w) => repositoryWarningText(w)));
         this.notifier.status($localize`:@@repo.names.saved:Names saved.`);
       }

@@ -1,4 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { AgentForms, AgentMark, rowConfirmation } from '../../shared/agent-fill';
+import { FillField, agentFill } from '../../shared/agent-fill-map';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { DialogClose, DialogRef, DialogTitle, QuaderDialog } from '../../shared/ui/dialog';
@@ -34,7 +36,7 @@ interface RotateChoice {
 /** Asks how long the old value of a rotated token stays valid (R-AUTH-030). */
 @Component({
   selector: 'quader-rotate-dialog',
-  imports: [DialogTitle, DialogClose, SelectField],
+  imports: [AgentMark, DialogTitle, DialogClose, SelectField],
   template: `
     <h2 quaderDialogTitle data-agent-form="rotateToken" i18n="@@rotate.title">Rotate this token?</h2>
     <div class="dialog-body">
@@ -47,6 +49,7 @@ interface RotateChoice {
         [options]="options"
         [(value)]="overlap"
       />
+      <quader-agent-mark [on]="marks.has('overlapSeconds')" />
     </div>
     <div class="dialog-actions">
       <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@rotate.cancel">Cancel</button>
@@ -62,6 +65,20 @@ export class RotateDialog {
     { value: '3600', label: $localize`:@@rotate.overlap.hour:One hour` },
     { value: '86400', label: $localize`:@@rotate.overlap.day:One day` },
   ];
+  /** The assistant's fill of the overlap, one of the dialog's choices (R-AGENT-011); the person rotates. */
+  protected readonly marks = agentFill('rotateToken', { overlapSeconds: this.overlapField() });
+
+  private overlapField(): FillField {
+    const choices = this.options.map((o) => Number(o.value));
+    return {
+      read: () => Number.parseInt(this.overlap(), 10),
+      write: (v) => {
+        if (typeof v !== 'number' || !choices.includes(v)) return `one of ${choices.join(', ')} seconds`;
+        this.overlap.set(String(v));
+        return null;
+      },
+    };
+  }
 
   protected confirm(): void {
     this.ref.close({ overlapSeconds: Number.parseInt(this.overlap(), 10) });
@@ -229,6 +246,15 @@ export class TokenManager {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.secret.set(null));
+    // The create form, revoking all and a rotation, opened for the assistant as by their buttons (R-AGENT-011).
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener('createToken', () => (this.canCreate() ? this.openForm() : 'Only the owner creates a personal token.'), destroyed);
+    const revokeAll = (): string | void =>
+      this.offersRevokeAll() ? void this.revokeAllTokens() : 'There is no token here that the caller may revoke.';
+    forms.registerOpener('revokeOwnTokens', () => (this.scope().kind === 'own' ? revokeAll() : 'These are another user\'s tokens.'), destroyed);
+    forms.registerOpener('revokeUserTokens', () => (this.scope().kind === 'user' ? revokeAll() : 'These are the caller\'s own tokens.'), destroyed);
+    forms.registerOpener('rotateToken', () => rowConfirmation('token'), destroyed);
     effect(() => {
       this.owner();
       this.showAll();

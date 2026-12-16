@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { AgentForms, AgentMark } from '../../shared/agent-fill';
+import { FillField, agentFill } from '../../shared/agent-fill-map';
 import { Router, RouterLink } from '@angular/router';
 import { PropertiesApi, PropertyValueType } from '../../api/properties-api';
 import { ApiError } from '../../api/problem';
@@ -35,7 +37,7 @@ const TYPES: readonly PropertyValueType[] = ['any', 'single', 'multi'];
 @Component({
   selector: 'quader-property-set-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, ErrorNotice, ErrorSummary, Help, Loading, PageHeader, RouterLink, TextField],
+  imports: [AgentMark, Busy, ErrorNotice, ErrorSummary, Help, Loading, PageHeader, RouterLink, TextField],
   template: `
     <quader-page-header [heading]="title()" [name]="!creating()">
       @if (!creating() && canWrite() && loaded()) {
@@ -70,6 +72,7 @@ const TYPES: readonly PropertyValueType[] = ['any', 'single', 'multi'];
                 (valueChange)="set({ name: $event })"
                 [error]="problemText('name')"
               />
+              <quader-agent-mark [on]="marks.has('name')" />
             </div>
           }
           <div id="propset-description">
@@ -84,6 +87,7 @@ const TYPES: readonly PropertyValueType[] = ['any', 'single', 'multi'];
               (valueChange)="set({ description: $event })"
               [error]="problemText('description')"
             />
+            <quader-agent-mark [on]="marks.has('description')" />
           </div>
 
           <fieldset class="editor-section" id="propset-properties">
@@ -177,6 +181,7 @@ const TYPES: readonly PropertyValueType[] = ['any', 'single', 'multi'];
                 <ng-container i18n="@@propset.add">Add property</ng-container>
               </button>
             }
+            <quader-agent-mark [on]="marks.has('properties')" />
           </fieldset>
 
           <fieldset class="editor-section" id="propset-repositories">
@@ -223,6 +228,7 @@ const TYPES: readonly PropertyValueType[] = ['any', 'single', 'multi'];
                 <button class="btn btn-default" type="button" [disabled]="!assignable()" (click)="assign()" i18n="@@propset.assign">Add repository</button>
               </div>
             }
+            <quader-agent-mark [on]="marks.has('repositories')" />
           </fieldset>
         </fieldset>
         @if (canWrite()) {
@@ -406,7 +412,53 @@ export class PropertySetEditor implements HasUnsavedChanges {
   protected readonly saveFailure = signal<ApiError | null>(null);
   protected readonly actFailure = signal<ApiError | null>(null);
 
+  /**
+   * The assistant's fill of the set (R-AGENT-011): its name while it is new, its description, its properties as a whole, and the
+   * repositories that offer it. The person saves.
+   */
+  protected readonly marks = agentFill(
+    ['createPropertySet', 'replacePropertySet'],
+    {
+      name: this.draftField(
+        (d) => d.name,
+        (v) => (this.creating() ? (typeof v === 'string' ? { name: v } : 'a text') : 'The name of a property set is fixed once it is created.'),
+      ),
+      description: this.draftField((d) => d.description, (v) => (typeof v === 'string' ? { description: v } : 'a text')),
+      properties: this.draftField((d) => inputOf(d).properties, (v) => definitionsOf(v)),
+      repositories: this.draftField(
+        (d) => d.repositories,
+        (v) =>
+          Array.isArray(v) && v.every((r) => typeof r === 'string' && /^[^/\s]+\/[^/\s]+$/.test(r))
+            ? { repositories: [...new Set(v as string[])].sort() }
+            : 'a list of repositories, each project/key, local or remote',
+      ),
+    },
+    {
+      values: () => inputOf(this.draft()),
+      closed: () => (this.canWrite() ? null : 'Only a holder of repositories:write-config changes a property set.'),
+    },
+  );
+
+  /** A member of the draft: what it reads, and the change a value makes or what the member takes. */
+  private draftField(read: (d: SetDraft) => unknown, change: (v: unknown) => Partial<SetDraft> | string): FillField {
+    return {
+      read: () => read(this.draft()),
+      write: (v) => {
+        const c = change(v);
+        if (typeof c === 'string') return c;
+        this.set(c);
+        return null;
+      },
+    };
+  }
+
   constructor() {
+    // Deleting the set, opened for the assistant as by its button (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'deletePropertySet',
+      () => (this.name() !== undefined && this.canWrite() ? void this.remove() : 'Only a stored set is deleted, by a holder of repositories:write-config.'),
+      inject(DestroyRef),
+    );
     effect(() => {
       const l = valueOf(this.load);
       if (!l) return;
@@ -556,6 +608,30 @@ export class PropertySetEditor implements HasUnsavedChanges {
       this.busy.set(false);
     }
   }
+}
+
+/** The properties of a fill, as the draft holds them; what they take where one does not fit. */
+function definitionsOf(v: unknown): Partial<SetDraft> | string {
+  const takes = 'a list of properties: property (a key), valueType (any, single or multi), allowedValues (texts) and defaultValue (a text or null)';
+  if (!Array.isArray(v)) return takes;
+  const definitions: DefinitionDraft[] = [];
+  for (const p of v as unknown[]) {
+    const o = (typeof p === 'object' && p !== null ? p : {}) as Record<string, unknown>;
+    const allowed = o['allowedValues'] ?? [];
+    const type = o['valueType'] ?? 'any';
+    const def = o['defaultValue'] ?? null;
+    if (
+      typeof o['property'] !== 'string' ||
+      !TYPES.includes(type as PropertyValueType) ||
+      !Array.isArray(allowed) ||
+      !allowed.every((a) => typeof a === 'string') ||
+      (def !== null && typeof def !== 'string')
+    ) {
+      return takes;
+    }
+    definitions.push({ id: newId(), property: o['property'], valueType: type as PropertyValueType, allowed: allowed.join('\n'), defaultValue: def ?? '' });
+  }
+  return { definitions };
 }
 
 function targetOf(field: string): string {

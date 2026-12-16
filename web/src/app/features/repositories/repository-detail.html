@@ -231,6 +231,7 @@
             [attr.aria-invalid]="errorsOf('general').has('/description') ? 'true' : null"
             (input)="setDescription($any($event.target).value)"
           ></textarea>
+          <quader-agent-mark [on]="marks.has('description')" />
         </div>
         <ng-container *ngTemplateOutlet="save; context: { $implicit: 'general', suffix: '' }" />
       </form>
@@ -349,6 +350,7 @@
               [edit]="true"
               [keepsNoCopy]="storeArtifacts() === false"
             />
+            <quader-agent-mark [on]="marks.any('remote.url', 'remote.username')" [fields]="markedLabels('remote.url', 'remote.username')" />
           </fieldset>
           <ng-container *ngTemplateOutlet="problems; context: { $implicit: 'upstream' }" />
           <ng-container *ngTemplateOutlet="save; context: { $implicit: 'upstream', suffix: sectionLabel('upstream') }" />
@@ -459,6 +461,7 @@
             i18n-hint="@@repo.settings.format-hint"
             hint="What the format does differently in this repository. The defaults suit most repositories."
             [note]="unsaved('format')"
+            [(expanded)]="formatOpen"
           >
             <form data-agent-form="updateRepository" (submit)="saveSection('format', $event)" novalidate>
               <fieldset class="plain" [disabled]="!canSave('format')">
@@ -470,6 +473,7 @@
                     (valueChange)="setFormatMember($event)"
                     [fieldErrors]="errorsOf('format')"
                   />
+                  <quader-agent-mark [on]="marks.has(repo.format)" />
                 }
                 <!-- A remote Debian repository's keys as keys, not as the armored text the remote verifies with (Q-UI-2064). -->
                 @if (debKeysNode(); as n) {
@@ -502,6 +506,7 @@
             heading="Access details"
             [hint]="accessHint()"
             [note]="unsaved('access')"
+            [(expanded)]="accessOpen"
           >
             <form data-agent-form="updateRepository" (submit)="saveSection('access', $event)" novalidate>
               @if (!upstreamSection()) {
@@ -511,6 +516,10 @@
               @if (!managed()) {
                 <quader-repository-fields section="access" [form]="current" (formChange)="setForm($event)" [readonly]="!canChange()" [fieldErrors]="errorsOf('access')" />
               }
+              <quader-agent-mark
+                [on]="marks.any('includePatterns', 'excludePatterns', 'hideExistence')"
+                [fields]="markedLabels('includePatterns', 'excludePatterns', 'hideExistence')"
+              />
               <ng-container *ngTemplateOutlet="problems; context: { $implicit: 'access' }" />
               <ng-container *ngTemplateOutlet="save; context: { $implicit: 'access', suffix: sectionLabel('access') }" />
             </form>
@@ -632,9 +641,11 @@
           i18n-hint="@@repo.settings.notes-hint"
           hint="Notes for the people who configure the repository."
           [note]="unsaved('notes')"
+          [(expanded)]="notesOpen"
         >
           <form data-agent-form="updateRepository" (submit)="saveSection('notes', $event)" novalidate>
             <quader-repository-fields section="notes" [form]="current" (formChange)="setForm($event)" [readonly]="!canSave('notes')" [fieldErrors]="errorsOf('notes')" />
+            <quader-agent-mark [on]="marks.has('adminNotes')" />
             <ng-container *ngTemplateOutlet="problems; context: { $implicit: 'notes' }" />
             <ng-container *ngTemplateOutlet="save; context: { $implicit: 'notes', suffix: sectionLabel('notes') }" />
           </form>
@@ -785,6 +796,7 @@
                     [options]="moveOptions()"
                     [(value)]="moveTarget"
                   />
+                  <quader-agent-mark [on]="moveMarks.has('project')" />
                   <button quaderBusy class="btn btn-default" type="button" [disabled]="!moveTarget() || moving()" (click)="move()" i18n="@@repo.move.action">
                     Move repository
                   </button>

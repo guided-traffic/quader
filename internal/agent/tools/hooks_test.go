@@ -161,7 +161,8 @@ func TestR_AGENT_011_EveryFormTakesAFillOrIsListed(t *testing.T) {
 }
 
 // TestR_AGENT_005_EveryFillMapNamesInputMembersAndNoSecret: each member of an agentFill map is a member of its operation's input
-// in api/openapi.yaml (a dotted name walks into an object) and no secret field, nor an object that holds one.
+// in api/openapi.yaml (a dotted name walks into an object), of one of them for a form of several operations, and in none of them a
+// secret field or an object that holds one.
 func TestR_AGENT_005_EveryFillMapNamesInputMembersAndNoSecret(t *testing.T) {
 	r, ops, _ := realRegistry(t)
 	forms := map[string]bool{}
@@ -179,17 +180,19 @@ func TestR_AGENT_005_EveryFillMapNamesInputMembersAndNoSecret(t *testing.T) {
 		if len(m.members) == 0 {
 			t.Errorf("%s: the map of agentFill(%v) names no member", m.file, m.forms)
 		}
-		for _, f := range m.forms {
-			o := ops[f]
-			for _, name := range m.members {
+		for _, name := range m.members {
+			found := false
+			for _, f := range m.forms {
+				o := ops[f]
 				for _, s := range o.Secrets {
 					if s == name || strings.HasPrefix(s, name+".") {
 						t.Errorf("%s: the map of %s names %s, which is or holds the secret field %s", m.file, f, name, s)
 					}
 				}
-				if !hasMember(o.full, o.full, strings.Split(name, ".")) {
-					t.Errorf("%s: the map of %s names %s, which its input in %s does not have", m.file, f, name, apiDocument)
-				}
+				found = found || hasMember(o.full, o.full, strings.Split(name, "."))
+			}
+			if len(m.forms) > 0 && !found {
+				t.Errorf("%s: the map of %v names %s, which no input of them in %s has", m.file, m.forms, name, apiDocument)
 			}
 		}
 	}

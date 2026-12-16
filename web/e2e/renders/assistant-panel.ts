@@ -10,7 +10,7 @@ import { holdCalls } from './routes';
  * events the server would stream. The form's fill is the browser's own: the walk answers the turn that asks for it and the one after.
  */
 
-const TURNS = '**/api/v1/agent/turns';
+export const TURNS = '**/api/v1/agent/turns';
 
 type Message = Schema<'AgentMessage'>;
 
@@ -21,16 +21,16 @@ type Event =
   | { readonly name: 'usage'; readonly data: { readonly promptTokens: number; readonly completionTokens: number; readonly estimated: boolean } }
   | { readonly name: 'done'; readonly data: { readonly awaiting?: 'actions'; readonly messages: readonly Message[] } };
 
-function stream(route: Route, events: readonly Event[]): Promise<void> {
+export function stream(route: Route, events: readonly Event[]): Promise<void> {
   const body = events.map((e) => `event: ${e.name}\ndata: ${JSON.stringify(e.data)}\n\n`).join('');
   // answer-untyped: a text/event-stream, whose events' data are typed above (Event, the API's AgentMessage).
   return route.fulfill({ status: 200, contentType: 'text/event-stream', body });
 }
 
-const usage: Event = { name: 'usage', data: { promptTokens: 1_812, completionTokens: 96, estimated: false } };
+export const usage: Event = { name: 'usage', data: { promptTokens: 1_812, completionTokens: 96, estimated: false } };
 
 /** An answer in text alone, in two pieces as it streams. */
-function textTurn(route: Route, text: string): Promise<void> {
+export function textTurn(route: Route, text: string): Promise<void> {
   const half = text.indexOf(' ', Math.floor(text.length / 2));
   return stream(route, [
     { name: 'text', data: { text: text.slice(0, half) } },
@@ -88,10 +88,14 @@ const fill = {
 
 /** The turn that fills the form: a sentence, then the action, and done awaiting its result. */
 function fillTurn(route: Route): Promise<void> {
-  const text = words.filling;
+  return formFillTurn(route, words.filling, fill);
+}
+
+/** A turn that fills `fill.form` with `fill.values`: the sentence, the action, and done awaiting the action's result. */
+export function formFillTurn(route: Route, text: string, call: { readonly form: string; readonly values: Record<string, unknown> }): Promise<void> {
   return stream(route, [
     { name: 'text', data: { text } },
-    { name: 'action', data: { id: 'call-fill', tool: 'form_fill', arguments: fill } },
+    { name: 'action', data: { id: 'call-fill', tool: 'form_fill', arguments: call } },
     usage,
     {
       name: 'done',
@@ -101,7 +105,7 @@ function fillTurn(route: Route): Promise<void> {
           {
             role: 'assistant',
             content: text,
-            tool_calls: [{ id: 'call-fill', type: 'function', function: { name: 'form_fill', arguments: JSON.stringify(fill) } }],
+            tool_calls: [{ id: 'call-fill', type: 'function', function: { name: 'form_fill', arguments: JSON.stringify(call) } }],
           },
         ],
       },
@@ -109,7 +113,7 @@ function fillTurn(route: Route): Promise<void> {
   ]);
 }
 
-async function ask(page: Page, question: string): Promise<void> {
+export async function ask(page: Page, question: string): Promise<void> {
   await page.locator('#agent-field').fill(question);
   await page.locator('[data-testid="agent-send"]').click();
 }

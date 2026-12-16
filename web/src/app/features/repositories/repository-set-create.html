@@ -43,6 +43,7 @@
         [submitted]="submitted()"
         [own]="ownPresets()"
       />
+      <quader-agent-mark [on]="marks.any('remote.url', 'remote.username')" />
     </div>
 
     @if (artifacts(); as level) {
@@ -59,6 +60,7 @@
         />
       </div>
       <p class="hint" i18n="@@repo.set.visibility-hint">The three repositories start at this level.</p>
+      <quader-agent-mark [on]="marks.has('visibility')" />
     }
 
     <quader-disclosure
@@ -89,6 +91,7 @@
         </div>
       }
       <p id="d-set-key" class="hint" i18n="@@repo.set.key-hint">Part of each repository's address. They cannot be changed later.</p>
+      <quader-agent-mark [on]="marks.any('local.key', 'remote.key', 'virtual.key')" />
     </quader-disclosure>
 
     <quader-disclosure class="api-request" i18n-heading="@@repo.review.api" heading="Show as API request">

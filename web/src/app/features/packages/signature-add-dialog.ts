@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { agentFill, refusedField } from '../../shared/agent-fill-map';
 import { AnsibleApi } from '../../api/ansible-api';
 import { ApiError } from '../../api/problem';
 import { asFailure } from '../../core/http/failure';
@@ -131,6 +132,12 @@ export class SignatureAddDialog {
   protected readonly busy = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
   protected readonly over = signal(false);
+  /** The assistant's fill (R-AGENT-011): the signature is a file the person chooses; the dialog takes nothing else. */
+  protected readonly marks = agentFill(
+    'addAnsibleVersionSignature',
+    { signature: refusedField('The signature is a file the user chooses or drops in this dialog: the assistant attaches no file.') },
+    { values: () => ({}) },
+  );
 
   protected size(bytes: number): string {
     return formatSize(bytes);
