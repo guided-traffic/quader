@@ -13512,7 +13512,7 @@ the options below; it stands until the owner objects. Built: `RefreshView` and `
 `refreshUpstream` of [packages_refresh.go](../../internal/api/v1/packages_refresh.go), `formats.ViewRefresher` of
 [view_refresh.go](../../internal/formats/view_refresh.go) ([ADR-691](../decisions.md#adr-691--the-format-contract-gains-the-pages-a-remotes-screens-renew)).
 Tests: `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`, one row per format),
-`TestR_REPO_027_AScreensRefreshIsBounded` (unit, the same), `TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage` (unit,
+`TestR_REPO_027_AScreensRefreshIsBounded`, `TestR_REPO_027_ARemoteThatDoesNotStoreItsDiscoveryDocumentRenewsNothing` (unit, the same), `TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage` (unit,
 `internal/proxy`), and the last subtest of `TestR_REPO_079_AVersionTheUpstreamDroppedCarriesTheFactUntilItIsListedAgain` (integration
 area `npm`, a replica of the role api, a browser's session: one upstream request, the mark read in place; about 1.4 s).
 
@@ -13537,7 +13537,12 @@ asks the upstream for nothing on its own.
   format's `ViewRefresher` names for the package, and on a version's screen for that version ([Q-REPO-627](#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)), that the remote stores and
   that is past its period, made stale by an invalidation, or whose object is
   lost (`proxy.Engine.PageState`). A page within its period, one the upstream deleted (served without asking, R-REPO-029) and one the
-  remote does not store start none. The version list, the package list and search start none.
+  remote does not store start none, and so does every page of a remote that does not store the discovery document its format's
+  addressing follows (Ansible, NuGet, Terraform), which a fill would resolve first. The version list, the package list and search start
+  none.
+- **What a refresh reads.** Only what the remote stores: the format reads through `PageRefresh.StoredUpstream`, the background upstream
+  restricted to the documents `PageState` finds stored; a document it does not store answers not found without a request (NuGet's
+  registration pages, Q-NUGET-215).
 - **Bounds.** One refresh of a page at a time on a replica; none of it again for 30 s after it ended, whatever its outcome, so a screen
   that reads every 3 s, a period of 0 or an upstream that fails costs a request per page and 30 s; at most 32 refreshes per replica, the
   read beyond starts none; none for a remote offline by its mode or the global switch (R-REPO-030, R-REPO-031); a disabled repository
@@ -13576,7 +13581,10 @@ objects. Built: `MayPopulateOnView` of [access.go](../../internal/api/edge/acces
 [packages_refresh.go](../../internal/api/v1/packages_refresh.go). Tests:
 `TestR_REPO_027_AScreensReadRenewsTheRemotesTheReaderMayMakeFill` (unit, `internal/api/v1`); the last subtest of
 `TestR_REPO_079_AVersionTheUpstreamDroppedCarriesTheFactUntilItIsListedAgain` (integration area `npm`): a read with a browser's session
-cookie renews the stored document past its period, and one whose document the remote does not store starts nothing and sends nothing.
+cookie renews the stored document past its period, and one whose document the remote does not store starts nothing and sends nothing;
+`TestR_REPO_027_ANuGetRenewalReadsOnlyTheRegistrationPagesTheRemoteStores` and
+`TestR_REPO_027_ARemoteThatDoesNotStoreItsDiscoveryDocumentRenewsNothing` (unit, `internal/formathost`): a page the renewed index links to
+and a discovery document the remote does not store are never read.
 
 Context: a screen's refresh makes the remote ask its upstream. Who may make a remote fill is the populate check of
 [authorization.md](authorization.md) R-AUTHZ-008: read, the action the remote's `cacheFillAction` names, the endpoint's `cache_fill`, no
@@ -13598,11 +13606,14 @@ What a request of another site that a person's browser sends with the session co
 
 - per page a format names for the package or the version, and only for a page the remote already stores past its period: one
   revalidation of it, conditional where the upstream gave the stored copy an `ETag` or `Last-Modified`, at most once per replica in each
-  pause of 30 s, and joined with a fetch of it already running (R-REPO-026);
-- for NuGet's registration index, also the registration pages its index does not inline whose bounds hold a version the remote holds:
-  the pages `nuget-remote-describe` reads after every cached package anyway ([formats/nuget.md](formats/nuget.md) Q-NUGET-215);
-- never a page the remote does not store, an artifact or a package the remote does not hold; nothing for a reader the remote's populate
-  check refuses (its `cacheFillAction`, the endpoint's `cache_fill`, an anonymous caller through a Bastion), nor for an offline remote.
+  pause of 30 s, and joined with a fetch of it already running (R-REPO-026); for NuGet's registration index also of the registration
+  pages it does not inline that hold a version the remote holds and that the remote stores (Q-NUGET-215);
+- never a page the remote does not store (also none the renewed page links to, nor a discovery document), an artifact or a package the
+  remote does not hold: no new fill; nothing for a reader the remote's populate check refuses (its `cacheFillAction`, the endpoint's
+  `cache_fill`, an anonymous caller through a Bastion), nor for an offline remote;
+- what the renewed page's fill queues as every fill of it does, by the jobs' own bounds: npm's fetch of the upstream's signing keys
+  (at most once per `signatures.remote.refresh_after`, R-SIG-026) and OCI's fetch of the signatures of a manifest a tag names that
+  was never fetched (a tag moved upstream).
 
 **Applied in the spec:** R-REPO-027, Q-REPO-625; [authorization.md](authorization.md) R-AUTHZ-008.
 
@@ -13611,7 +13622,9 @@ What a request of another site that a person's browser sends with the session co
 Status: **Decided by the development agent** on 2026-12-16 (package LO-63), applying the owner's "(b) Ansicht lädt nach" of 2026-12-15
 to the screens of every remote, not PyPI's alone — selected from the options below; it stands until the owner objects. Built: each
 format's `view_refresh.go` under [internal/formats](../../internal/formats); `ViewPages` gained the version of a version's screen.
-Tests: one row per format of `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`).
+Tests: one row per format of `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`; Terraform
+has a row for a module and one for a provider), `TestR_REPO_027_ANameNoRemoteHoldsNamesNoPage` (unit, the same: a Hugging Face dataset
+or Space, a Terraform provider without a hostname).
 
 Context: since R-REPO-079 every format with a `VersionLister` marks a version its upstream no longer offers, and several show states of
 their own. Each comes from stored documents that only the format can name; some name one version only (a tag's manifest, a version's
@@ -13629,15 +13642,15 @@ their own. Each comes from stored documents that only the format can name; some 
 |---|---|---|---|
 | PyPI | `simple/<project>` (the yank, the files offered) | — | — |
 | npm | the package document, variant `full` (the deprecation, the versions offered) | — | — |
-| NuGet | the registration index as `nuget-remote-describe` reads it, and `<id>/index.json` | — | the unlisting: a remote does not record it |
+| NuGet | the registration index as `nuget-remote-describe` reads it, of its pages only those the remote stores, and `<id>/index.json` | — | the unlisting: a remote does not record it |
 | Ansible | a collection's `collection.json` (the deprecation) and the first page of `versions.json` | the version's document | a role: none of its pages states a deprecation or an offered version |
 | Go | `@v/list` | the version's `.info` | retractions and the deprecation: the newest stored version's go.mod |
 | Helm | `index.yaml`, one for the remote | — | the deprecation: the Chart.yaml in the archive |
-| Hugging Face | the model info and the refs (a commit's refs, its mark) | the info at the commit | — |
+| Hugging Face | the model info and the refs (a commit's refs, its mark) | the info at the commit | — (a remote serves models only: no dataset or Space is a package of it) |
 | Maven | the artifact's `maven-metadata.xml` | — | the POM: relocation, licences |
 | OCI | the tag list | the tag's manifest | a manifest by digest |
 | Ollama | nothing: no registry answers a tag list | the tag's manifest | — |
-| Terraform | a module's or a provider's versions document | a module version's download answer | no deprecation or yank in the protocols |
+| Terraform | a module's or a provider's versions document, told apart by the address: a provider's first segment is a hostname with a `.` or `:`, which no module namespace holds | a module version's download answer | no deprecation or yank in the protocols |
 | Debian, generic | no `ViewRefresher`: their screens show no upstream state of a version a renewed document could change | — | — |
 
 **Applied in the spec:** R-REPO-027; [architecture.md](architecture.md) R-ARCH-008; the R-REPO-079 paragraph of

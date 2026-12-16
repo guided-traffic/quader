@@ -2972,7 +2972,7 @@ web site; no client command does. The general rule is [api-and-ui.md](../api-and
 | A client reads a registration index or page | the client's request fills it | the deprecation of every cached version the document inlines |
 | A restore caches a `.nupkg` | the job `nuget-remote-describe`, queued in the fill's transaction | the deprecation of every cached version of the ID |
 | A version is fetched again after an eviction | the same job | the same |
-| A person's package or version screen reads the ID while the stored index is past its period ([Q-NUGET-215](#q-nuget-215--a-remotes-screen-renews-the-registration-and-the-version-list-of-the-id)) | a background refresh, as the job reads it | the same, and the screen shows it in place |
+| A person's package or version screen reads the ID while the stored index is past its period ([Q-NUGET-215](#q-nuget-215--a-remotes-screen-renews-the-registration-and-the-version-list-of-the-id)) | a background refresh, as the job reads it, of the pages the remote stores | the same, and the screen shows it in place |
 
 - **Unlisted is not deprecated** ([Q-NUGET-142](#q-nuget-142--unlisted-and-deprecated-are-two-states-with-two-marks)): the screens mark each
   with its own word, and a version may be both.
@@ -6974,7 +6974,9 @@ Status: **Decided by the development agent** on 2026-12-16 (package LO-63), buil
 for every remote format whose screens show an upstream's state ([repositories-and-proxy.md](../repositories-and-proxy.md)
 [Q-REPO-625](../repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background)); it
 stands until the owner objects. **Built:** `ViewPages` and `RefreshPage` of [view_refresh.go](../../../internal/formats/nuget/view_refresh.go).
-Test: the NuGet row of `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`).
+Tests: the NuGet row of `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` and
+`TestR_REPO_027_ANuGetRenewalReadsOnlyTheRegistrationPagesTheRemoteStores` (unit, `internal/formathost`: a page cleanup removed is not
+read, the upstream counts 0 requests for it).
 
 Context: a remote's screens show two states of its upstream: a version's deprecation, which the fill of a registration index or page
 writes (R-NUGET-036), and the mark of a version the feed no longer offers, which the fill of the version list `{id}/index.json` sets
@@ -6982,12 +6984,14 @@ writes (R-NUGET-036), and the mark of a version the feed no longer offers, which
 
 | Option | For | Against |
 |---|---|---|
-| (a) The registration index read as `nuget-remote-describe` reads it (the index, and of the pages it does not inline those whose bounds hold a held version), and the version list (chosen) | Every held version's deprecation and the mark, by the fills the job and a restore already make | Up to the index, the pages with held versions and the list per ID and period, because a person looks |
+| (a) The registration index read as `nuget-remote-describe` reads it (the index, and of the pages it does not inline those whose bounds hold a held version), of those pages only the ones the remote stores, and the version list (chosen) | Every held version's deprecation and the mark, by the fills the job and a restore already make; a screen's read fills nothing new | Up to the index, the stored pages with held versions and the list per ID and period, because a person looks; a deprecation on a page cleanup removed waits for the job or a client |
 | (b) The registration index alone | One request | A deprecation on a page the index does not inline is never renewed |
 | (c) Queue `nuget-remote-describe` | The job's retries | The screen cannot tell when it ran, and the version list stays as it was |
 
 **Choice:** (a). **Rationale:** the screen renews what the remote's own fills write from, with the job's reading rule, so nothing reads a
-page the remote holds no version of. Whether a page past its period starts it is the index's state; the version list starts its own.
+page the remote holds no version of. A page the index does not inline is read through the upstream of what the remote stores
+(`formats.PageRefresh.StoredUpstream`): one cleanup removed is skipped, not fetched, so a screen's read, which another site can make a
+browser send (Q-REPO-626), never fills a page anew; the job `nuget-remote-describe` and a client's read still fetch it. Whether a page past its period starts it is the index's state; the version list starts its own.
 A remote does not record its upstream's unlisting (only the unlist and relist of R-NUGET-007 write a version's `listed`), so there is
 nothing of it to renew. **Applied in the spec:** R-NUGET-036.
 

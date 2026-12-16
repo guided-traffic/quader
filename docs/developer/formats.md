@@ -959,7 +959,8 @@ and writes its row there.
    Where a remote's screens show a state its fills write from an upstream's page (a yank, a deprecation), the remote adapter
    implements `formats.ViewRefresher` in its `view_refresh.go`: `ViewPages` names those pages of a package and, with a version, those of
    the version (a tag's manifest, a version's own document), and `RefreshPage` is
-   `formats.RefreshDocument` unless the page is read in more than one request (NuGet's registration); add the format's row to
+   `formats.RefreshDocument` unless the page is read in more than one request (NuGet's registration), which then reads every further
+   document through `PageRefresh.StoredUpstream`, never through `Up`, so a screen fills nothing the remote does not store; add the format's row to
    `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` and its row to the table of Q-REPO-627; a format whose screens
    show no such state implements none and says why on its spec page.
    A format with the class `remote` also declares its upstream catalogue (`Descriptor.Catalogue`) and its version canon

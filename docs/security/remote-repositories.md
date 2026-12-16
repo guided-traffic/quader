@@ -72,9 +72,13 @@ Around these steps:
   Q-REPO-627) that the remote already stores past its period, one revalidation, conditional where the stored copy has an `ETag` or
   `Last-Modified`, at most once per page on each replica in every pause of 30 s (so at most one per replica that serves such reads),
   joined with a fetch of the page already running, and at most 32 at once on a replica. For NuGet the registration index brings the
-  registration pages it does not inline that hold a version the remote holds, which `nuget-remote-describe` reads after every cached
-  package anyway. Never a page the remote does not store, an artifact, or a package it does not hold, and nothing for an offline remote:
-  no new fill. `cacheFillAction`, `cache_fill: false` and the Bastion's refusal of an anonymous caller still decide.
+  registration pages it does not inline that hold a version the remote holds, of those only the ones the remote stores. A refresh reads
+  through the background upstream restricted to what the remote stores (`PageRefresh.StoredUpstream` of
+  [view_refresh.go](../../internal/formats/view_refresh.go)), and a remote that does not store its format's discovery document renews
+  nothing: never a page the remote does not store, also none the renewed page links to, an artifact, or a package it does not hold, and
+  nothing for an offline remote: no new fill. The renewed page's fill queues what every fill of it queues, within those jobs' own bounds:
+  npm's fetch of the upstream's signing keys (once per `signatures.remote.refresh_after`) and OCI's fetch of the signatures of a manifest
+  a moved tag now names. `cacheFillAction`, `cache_fill: false` and the Bastion's refusal of an anonymous caller still decide.
 - A `HEAD` for an uncached artifact passes the same steps and then asks the upstream with `HEAD`, storing nothing (`head`).
 - A format whose addressing follows a discovery document (NuGet's service index) resolves that document as an ordinary metadata entry of the
   repository under the caller's populate check before the fetch; a caller who may not populate gets the stored one or the refusal

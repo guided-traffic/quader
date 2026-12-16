@@ -1110,7 +1110,9 @@ Acceptance criteria:
 mirror, names every version, so a held version it leaves out is marked and one it names again loses the mark; the registry's 404 or 410
 for a module's versions document marks every held version of the module, for its download document that version, and for a provider's
 versions document every held version of the provider. A person's screen of a module renews its versions document and, on a version's
-screen, the version's stored download answer, a provider's screen its versions document, each stored past its period, in the background
+screen, the version's stored download answer, a provider's screen its versions document, each stored past its period, in the background;
+which of the two a package is reads off its address, never a guess in an order: a remote's provider is `<hostname>/<ns>/<type>`, whose
+hostname holds a `.` or a `:`, which no module namespace holds, so no name is both
 ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)); the registry protocols carry no deprecation or yank.
 
 ### R-TF-018 · Upstreams: presets, terms and tokens

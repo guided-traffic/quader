@@ -2187,8 +2187,10 @@ type ListedPackage struct {
 // a deprecation, the mark of R-REPO-079) and renews one (repositories-and-proxy.md Q-REPO-625): when a person's screen reads a package a
 // remote holds, the core calls RefreshPage in the background once for each page ViewPages names that the remote stores past its period,
 // with the remote's upstream for background requests (PageRefresh.Up). version is "" for the package's screen and the version for a
-// version's screen, which adds that version's pages (a tag's manifest, a version's own document; Q-REPO-627). RefreshDocument is the
-// RefreshPage of a page that holds the whole state: it reads the page through Up.
+// version's screen, which adds that version's pages (a tag's manifest, a version's own document; Q-REPO-627). A refresh reads every
+// document through StoredUpstream, Up restricted to what the remote stores (PageRefresh.Stored): a document it does not store answers
+// not found without a request, and Get and Artifact are refused, so a screen's read renews and never fills anew (Q-REPO-626).
+// RefreshDocument is the RefreshPage of a page that holds the whole state: it reads the page through StoredUpstream.
 type ViewRefresher interface {
 	ViewPages(pkg, version string) []PageRef
 	RefreshPage(ctx context.Context, r PageRefresh) error
@@ -2201,15 +2203,17 @@ type PageRef struct {
 }
 
 // PageRefresh is one call of RefreshPage: the upstream, the format's bound data port, the remote's id, the package, the version ("" on
-// the package's screen) and the page.
+// the package's screen), the page, and whether the remote stores a document (whatever its period).
 type PageRefresh struct {
 	Up               discover.Upstream
 	Data             any
 	RepoID           int64
 	Package, Version string
 	Page             PageRef
+	Stored           func(ctx context.Context, path, variant string) (bool, error)
 }
 
+func (r PageRefresh) StoredUpstream() discover.Upstream
 func RefreshDocument(ctx context.Context, r PageRefresh) error
 
 // ProbeHinter reads the answer of the upstream test's probe (ProbeAnswer = catalog.ProbeAnswer: the address asked, the status, the media

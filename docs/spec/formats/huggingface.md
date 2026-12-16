@@ -289,6 +289,8 @@ revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBra
   404 or 410 marks: for a model's info every held commit, for the info at a commit that commit. A person's screen of the model renews
   the model info and the refs (the refs a commit shows) and, on a commit's screen, the info at that commit, each stored past its period,
   in the background ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)).
+  A remote serves models only (`datasets/…` and `spaces/…` answer 404, R-HF-008), so no dataset or Space is a package of it and none has
+  a page a screen renews.
 - **Refs** pass through with the metadata period; their `targetCommit` values are not rewritten. llama.cpp resolves `main` by them; the
   commit it then names reads by the rule above.
 - **Delivery rules** (R-CUR-003) decide per model and per commit: a refused model answers 403 `not_allowed_in_repository` on every route,
