@@ -1,5 +1,6 @@
 import { Page, Route, expect } from '@playwright/test';
 import { Schema } from './answer';
+import { afterFill } from './assistant-panel';
 import { edge, locale } from './paths';
 import { Api, expectStatus } from './seed';
 
@@ -66,7 +67,8 @@ async function fillThroughPanel(page: Page, form: string, values: Record<string,
   await page.locator('.assistant-toggle').click();
   await page.locator('#agent-field').fill(words.ask);
   await page.locator('[data-testid="agent-send"]').click();
-  await expect(page.locator('quader-agent-panel [data-testid="agent-answer"]')).toHaveCount(2);
+  // Beside the page the panel shows the answers; where it takes the whole width it closes after the fill (Q-AGENT-65).
+  await afterFill(page);
   await page.unroute(TURNS, turns);
 }
 
@@ -108,10 +110,6 @@ export async function* assistantSavesIssuer(page: Page): AsyncGenerator<string> 
   await fillThroughPanel(page, 'createCiIssuer', { kind: 'gitlab', ...issuer });
   // kind, name, issuer, description, enabled, validate, and the one line of More settings.
   await expect(page.locator('main quader-agent-mark.on')).toHaveCount(7);
-  // At a narrow width the panel stands over the whole page: the person closes it to check the marked fields, and the picture shows them.
-  if (await page.locator('quader-agent-panel').evaluate((p) => p.getBoundingClientRect().width >= window.innerWidth - 1)) {
-    await page.locator('[data-testid="agent-close"]').click();
-  }
   yield 'filled';
   // The person saves with the panel closed.
   if (await page.locator('[data-testid="agent-close"]').isVisible()) await page.locator('[data-testid="agent-close"]').click();
