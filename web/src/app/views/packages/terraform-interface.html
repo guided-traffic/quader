@@ -7,7 +7,7 @@
 <section class="tfiface-part" aria-labelledby="tfiface-inputs">
   <h2 class="tfiface-head" id="tfiface-inputs"><ng-container i18n="@@tfiface.inputs">Inputs</ng-container> <span class="badge">{{ i.inputs.length }}</span></h2>
   <quader-data-table [caption]="inputsCaption" [columns]="inputColumns" [empty]="i.inputs.length === 0" [emptyText]="noInputs" data-testid="tfiface-inputs">
-    @for (v of i.inputs; track v.name) {
+    @for (v of inputs(); track v.name) {
       <tr>
         <th scope="row">
           <code translate="no">{{ v.name }}</code>
@@ -23,14 +23,14 @@
         </th>
         <td>
           @if (v.type) {
-            <code class="tfiface-code" translate="no">{{ v.type }}</code>
+            <code class="tfiface-code" translate="no">@for (l of v.typeLines; track $index) {<span class="tfiface-line" [style.--tfiface-indent]="l.indent">{{ l.lead }}@for (w of l.words; track $index) {<span class="tfiface-word">{{ w.text }}</span><ng-container>{{ w.space }}</ng-container>}</span>}</code>
           } @else {
             <quader-no-value />
           }
         </td>
         <td>
           @if (v.default !== undefined) {
-            <code class="tfiface-code" translate="no">{{ v.default }}</code>
+            <code class="tfiface-code" translate="no">@for (l of v.defaultLines; track $index) {<span class="tfiface-line" [style.--tfiface-indent]="l.indent">{{ l.lead }}@for (w of l.words; track $index) {<span class="tfiface-word">{{ w.text }}</span><ng-container>{{ w.space }}</ng-container>}</span>}</code>
           } @else {
             <quader-no-value />
           }

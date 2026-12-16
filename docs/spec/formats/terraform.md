@@ -1315,7 +1315,9 @@ flowchart LR
   `GET /api/v1/packages/{id}/versions/{version}/module-views/{modules|examples}/{name}` a view's, rendered and sanitized as every README
   (R-UI-008). The version page shows the tab **README**, the tab **Inputs** with the inputs and the outputs, and the tabs **Submodules** and **Examples**
   with the path `//modules/<name>` a client writes after the module's source; a view opens at the query parameter `doc` with its README
-  and its tables. All of it is wiki content: a caller who may not
+  and its tables. An input's type and default stand line by line as the source writes them, less the indent of the block they stand in;
+  a line wider than its column wraps under its own text, two columns further in, and only at its spaces (a word wider than the column
+  breaks inside itself), so `"eu-central-1b"` never breaks at its hyphen and the column never scrolls (R-UI-215). All of it is wiki content: a caller who may not
   read the repository's wiki sees none (R-AUTHZ-034).
 - A version stored before gets its README and views from the reindex
   ([Q-TF-72](#q-tf-72--a-version-stored-before-gets-its-readme-from-the-reindex)).
@@ -1335,6 +1337,10 @@ Acceptance criteria:
 - The version page of a module with its README and with a submodule's renders in both schemes, wide and narrow (renders
   `package-version-terraform-readme`, `package-version-terraform-inputs`, `package-version-terraform-submodules`,
   `package-version-terraform-submodule`).
+- *Added on 2026-12-16 (LO-17):* a type over lines and a list default in their lines, each line's indent less the block's, each word a
+  box of its own, the cell's text the source's (web unit, `terraform-interface.spec.ts`); the inputs on the main installation and on a
+  Bastion, English and German, both schemes, at 1440, 1024 and 390 px (renders `package-version-terraform-inputs`,
+  `bastion-terraform-module-example`).
 
 - **Built** (TF-DOC): the leaf [moduledoc](../../../internal/formats/terraform/moduledoc/moduledoc.go) (the ranking, the bound, the
   readers of a tar.gz and a zip archive), used by [archive.go](../../../internal/formats/terraform/archive.go) in the publish's and the
@@ -1363,6 +1369,10 @@ Acceptance criteria:
   `TestR_TF_022_TheReadersBounds`, `FuzzReadHCL` (`hclread`), `TestR_TF_022_TheInterfaceOfAModuleAndItsViews` (`moduledoc`),
   `TestR_TF_022_TheExtractorReadsRequiredVersion` (`formatdata/terraform`); web: `R-TF-022` cases of `package-version.spec.ts`;
   integration: `TestR_TF_022_AModulesReadmeIsReadOnItsVersion` of `terraformlocal`, extended.
+- **Built** (LO-17): a type and a default line by line (`sourceLines` of
+  [terraform-interface.ts](../../../web/src/app/views/packages/terraform-interface.ts), the hanging indent and the word boxes of its
+  stylesheet), on the main installation and the Bastion alike, which shows the same component; web:
+  [terraform-interface.spec.ts](../../../web/src/app/views/packages/terraform-interface.spec.ts).
 
 ### R-TF-023 · A provider's documentation, published with it and shown as pages
 Priority: **P2** · Covers: quader-only

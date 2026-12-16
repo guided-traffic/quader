@@ -1,5 +1,5 @@
 // The inputs and outputs of a Terraform module's directory (R-TF-022): two tables that grow the page (R-UI-215); a long type or default
-// wraps in its cell.
+// wraps in its cell, line by line.
 
 :host {
   display: block;
@@ -25,9 +25,33 @@
   margin-inline-start: var(--quader-space-1);
 }
 
+// A type or a default as the source writes it, each of its lines a block (sourceLines of terraform-interface.ts). A line wider than the
+// column wraps under its own text: its rows after the first stand two columns right of where its text starts (a hanging indent), so a
+// wrapped row never reads as the next line, and its lead stays text for a copy. One block of `pre-wrap` text had put a wrapped row of
+// `    enabled   = bool` at the cell's left edge, below the line it belonged to. The value is a block as wide as its cell: as the box of
+// a value in running text (`code[translate='no']`, as wide as its widest word) a word's box measured its room against that width less
+// the indent, and `string` broke into `stri` / `ng`.
 .tfiface-code {
+  display: block;
   white-space: pre-wrap;
+  tab-size: 2;
+}
+
+.tfiface-line {
+  display: block;
+  min-block-size: 1lh;
+  padding-inline-start: calc((var(--tfiface-indent) + 2) * 1ch);
+  text-indent: calc((var(--tfiface-indent) + 2) * -1ch);
+}
+
+// A line wraps only at its spaces: a word moves to the next row whole while it fits on one, and breaks inside itself only where it is
+// wider than the column (as a value in running text does, Q-UI-1213), so it never runs out of the cell. `"eu-central-1b",` broke at
+// its hyphens into `"eu-` / `central-1b",`. The box's own first row starts where the box does.
+.tfiface-word {
+  display: inline-block;
+  max-inline-size: 100%;
   overflow-wrap: anywhere;
+  text-indent: 0;
 }
 
 .tfiface-about {

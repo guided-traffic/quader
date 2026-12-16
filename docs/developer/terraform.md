@@ -461,7 +461,9 @@ flowchart LR
   `hashicorp/go-version`, are one need of `terraform` and one of `opentofu`; `RuntimeSource` gives the same to the grade's rebuild
   (`runtimeSources` of [wire_remote_describe.go](../../internal/app/wire_remote_describe.go)).
 - **Shown.** `metadata.moduleDocs.interface` and the view's `interface`; the tab **Inputs** (inputs and outputs) and a view's tables are
-  [terraform-interface.ts](../../web/src/app/views/packages/terraform-interface.ts).
+  [terraform-interface.ts](../../web/src/app/views/packages/terraform-interface.ts), on the main installation and the Bastion. A type
+  and a default go through `sourceLines`: the source text is cut into lines, the block's indent taken off, each line into words; a line
+  is a block with a hanging indent and a word an inline box, so a line wraps only at its spaces.
 
 ## Tests
 
