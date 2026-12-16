@@ -37,9 +37,15 @@ flowchart TD
 |---|---|
 | npm | `@acme/*`, a scope |
 | NuGet | `Contoso.*`, an ID prefix |
-| OCI | `library/*`, an image namespace |
+| OCI, Ollama | `library/*`, a namespace |
 | Ansible Galaxy | `community.*`, a namespace |
 | Debian | `lib*` |
+| PyPI, Helm | `django-*`, `kube-*` |
+| Go | `golang.org/x/*`, a module path |
+| Maven | `org.apache.maven:*`, a group |
+| Terraform | `registry.terraform.io/hashicorp/*`, a namespace |
+| Hugging Face | `Qwen/*`, an organisation |
+| Generic | `nightly/**`, a folder |
 
 The rules apply before Quader fetches from the upstream, when it serves a stored file, and in the version lists a client resolves a
 range from, so a range resolves to the newest delivered version. A rule binds administrators too. Through a virtual repository a
@@ -70,7 +76,7 @@ Back to **Everything except what is blocked**, the allow rules stay.
 | An opened package | Its versions, newest first, 100 at a time: published, size, state, the deciding rule, the cache's state and the verdicts |
 | What the registry tells | For npm, NuGet and Ansible Galaxy before a version is stored: deprecation, licence, links, **README** and **Dependencies**, read live and not kept; NuGet and Galaxy switch to an older version's README with the button beside its heading |
 
-The address keeps the search. When the registry cannot be asked, the tab says why and until when.
+When the registry cannot be asked, the tab says why and until when.
 
 Where only allowed packages are delivered, other readers see those and a count; one they look up that is not allowed offers only
 **Request every version**. A search, level, lookup or request naming what a block protects (`acme` of `acme/*`) is not sent to the registry.
@@ -84,12 +90,12 @@ Terraform, Go, Maven, PyPI, Ollama, ghcr.io and GitLab answer no search, so the 
 | Part | What it does |
 |---|---|
 | **Search … on** *the registry's site* | Opens the registry's own search in a new tab, with your text, unless a block or claim protects a name here |
-| **How to find a package's name** | Closed by default: where the site shows the name and the forms the lookup takes, each with an example |
+| **How to find a package's name** | Where the site shows the name, and the forms the lookup takes with an example each |
 | "The upstream has no package named …" | The name is well formed, but the registry does not have it: check it on the site |
 | "The lookup does not read this name" | The name has none of the forms listed under it |
 
 Copy the name as the site shows it: a Terraform provider `gitlabhq/gitlab` or `registry.terraform.io/gitlabhq/gitlab`, a module
-`terraform-aws-modules/vpc/aws`, a Maven `groupId:artifactId` (a version after it is left out), a `docker pull` reference.
+`terraform-aws-modules/vpc/aws`, a Maven `groupId:artifactId` without a version, a `docker pull` reference.
 
 ### npm tags
 
@@ -102,8 +108,7 @@ tags** finds a version by it. An image's tags are its versions.
 2. Select **Request** for a version, or **Request every version**, and say why you need it.
 3. Follow the request under **Your requests**: **Waiting for a decision**, **Allowed** or **Declined** with the reason. **Withdraw** takes back an open one.
 
-Quader usually fetches it at once, charged to your download budget, and scans it for those who decide; you see it once it is
-allowed, and an allow checks that the upstream has it.
+Quader usually fetches and scans it at once, charged to your download budget; you see it once it is allowed.
 
 ## Allow and block
 
