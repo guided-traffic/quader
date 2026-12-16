@@ -64,7 +64,7 @@ lock or a rotation reaches every replica.
 - **Start** ([flow.go](../../internal/auth/oidc/flow.go), `StartFlow`; the route is `HandleStart` in [login.go](../../internal/api/login/login.go)): a known provider whose discovery succeeded;
   for `purpose=reauth` a live session; `state`, `nonce` and verifier from `crypto/rand`; `return_to` reduced to a `/ui/` path
   of at most 1,024 bytes ([service.go](../../internal/auth/oidc/service.go), `SafeReturnTo`); the flow sealed into its cookie.
-  Nothing is written, so no number of addresses fills anything another sign-in needs (H-211, closed by [Q-AUTH-611](../spec/identity-and-authentication.md#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser)).
+  Nothing is written, so no number of addresses fills anything another sign-in needs ([Q-AUTH-611](../spec/identity-and-authentication.md#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser)).
 - **Rate limits** ([service.go](../../internal/auth/oidc/service.go), `allow` and `allowCallback`): `GET /auth/oidc/{providerId}/start`,
   `POST /auth/local/challenge` and `POST /auth/local/login` each take one count of the limiter `auth.flow_starts` per client address
   (a sign-in with a security key takes two)

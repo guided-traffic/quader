@@ -108,7 +108,7 @@ The second penetration test of F-82 found that a pattern finer than a package's 
 `paths.exclude: ["hidden/-/hidden-2.0.0.tgz"]` the tarball answered 404 while every document listed 2.0.0 with its manifest and
 README, and a write removed or stored files the caller's grant excluded. The first answer (Q-AUTHZ-255 (a), 2026-11-08) decided a
 version on its file's path as well and filtered every local document per caller; remote and virtual documents and the other files
-of a hidden version through `/files/` stayed open (H-655, H-656). The owner reversed it on 2026-11-29 (Q-AUTHZ-255 (d)):
+of a hidden version through `/files/` stayed open. The owner reversed it on 2026-11-29 (Q-AUTHZ-255 (d)):
 
 - **A version is decided as its package.** A listing row, a document, the search, the package screens, the findings and an exposure
   view decide a version on the package document's path; only an exposure rule's versions dimension tells one version from another.
@@ -340,8 +340,7 @@ from the group and the identity provider's group sync all succeed whether an adm
 `TestR_AUTH_021_DormancyDisablesTheLastAdministrator`). An installation may run without an administrator. The way back is the
 local administrator (R-AUTH-014), which holds administration without a binding: the operator names its Secret in
 `secrets.breakGlass.existingSecret`, signs in, binds `admin` again, and removes the Secret. Who can do that is whoever can change the
-chart values and run the upgrade, the same party that decides the declared role holders below. The former gap H-212 (the group
-sync bypassed the guard) went with the guard; its number is not reused.
+chart values and run the upgrade, the same party that decides the declared role holders below.
 
 ## Role bindings from the configuration
 

@@ -214,8 +214,8 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   entries per repository; none for a name the search guard withholds.
 - Who sees it: whoever reads the repository sees a version a person downloaded ahead as not delivered, with its verdicts
   ([H-1729](#h-1729--a-reader-learns-what-is-being-examined)). What a request's examination stored, its rows and bulks and the entry's
-  examination are the deciders' alone until an allow delivers it or a decline discards it (R-CUR-015, Q-CUR-283; H-3700 closed on
-  2026-12-15), so an ask tells its asker no more of the upstream than a lookup:
+  examination are the deciders' alone until an allow delivers it or a decline discards it (R-CUR-015,
+  Q-CUR-283), so an ask tells its asker no more of the upstream than a lookup:
 
   ```mermaid
   flowchart LR

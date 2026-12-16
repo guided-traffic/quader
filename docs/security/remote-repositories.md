@@ -248,14 +248,14 @@ and `proxy.tls_untrusted`, at most once a minute per repository, kind and host (
   closed, opened at `failureThreshold` (5 by default) for `circuitOpenSeconds` (300 by default; 0 turns it off), and announced through the
   change area `upstream_state` ([state.go](../../internal/proxy/state.go)). It counts distinct paths: a path whose failure counted counts again
   only after a success, so a caller who repeats one failing path cannot open it for everyone; opening it takes `failureThreshold` distinct failing
-  paths in a row, or a `429` (H-583 closed on 2026-12-03, `TestCircuit`;
+  paths in a row, or a `429` (`TestCircuit`;
   [Q-REPO-498](../spec/repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own)).
   The row keeps at most 100 path keys. After the period the first request on each replica probes; the others answer as open until it ends. A
   mirror's background requests never count, reset or probe.
 - **Pass-through queries have a circuit of their own**, per replica in memory, with the same rules over distinct upstream URLs
   ([querycircuit.go](../../internal/proxy/querycircuit.go)). They read the repository's circuit and never move it, so a search host that fails
-  or rate-limits degrades search, which answers from the cache, and not the downloads (H-353 closed on 2026-12-03,
-  `TestR_ARCH_013_AFailingSearchHostOpensTheCircuitOfTheSearchesAlone`).
+  or rate-limits degrades search, which answers from the cache, and not the downloads
+  (`TestR_ARCH_013_AFailingSearchHostOpensTheCircuitOfTheSearchesAlone`).
 - **While it is open** an uncached path answers `503 upstream_assumed_offline` with `Retry-After`, and a stored document is served stale within
   `cache.maxStaleSeconds`.
 - **Offline.** With `availability.mode: offline` or the global offline mode, no request of the repository reaches its upstream, the format's
@@ -329,8 +329,8 @@ Every upstream request of a fetch, a `HEAD`, a probe or a pass-through query tak
 
 What one party can take: one caller who may populate can take a repository's whole share with requests for distinct uncached paths, since
 nothing counts per caller. That share is at most a quarter of the replica's slots, whoever set the budget, so a slow upstream behind one remote
-leaves three quarters of every replica to the others (H-582 closed on 2026-12-03,
-`TestR_REPO_040_ARepositorysShareIsCappedAtAQuarterOfTheReplicasLimit`); four remotes at their cap still hold every slot. Pass-through queries
+leaves three quarters of every replica to the others
+(`TestR_REPO_040_ARepositorysShareIsCappedAtAQuarterOfTheReplicasLimit`); four remotes at their cap still hold every slot. Pass-through queries
 hold at most a quarter of the repository's share (`queryLimit`, 16 with the defaults), so a stalling search host leaves the downloads the rest
 (`TestR_REPO_040_QueriesHoldAtMostAQuarterOfTheRepositorysShare`).
 

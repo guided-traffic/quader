@@ -171,9 +171,7 @@ included, is counted against the caller's budget at that place, in the Bastion's
 ## What this does not cover
 
 The gaps of a Bastion's budgets (W-34) are recorded on this page, each with the package whose mechanism has it: H-2286, H-2287
-and H-2369 (H-2288 and H-2368 are closed by [Q-BAS-551](../spec/bastion.md#q-bas-551--a-replicas-paced-transfers-hold-at-most-half-of-its-request-slots)
-and [Q-BAS-550](../spec/bastion.md#q-bas-550--a-bastions-lease-counts-against-the-counters-of-the-current-and-the-previous-hour), H-2284 by
-[Q-BAS-553](../spec/bastion.md#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once)); those of a Bastion's other mechanisms are on [bastion.md](bastion.md#what-this-does-not-cover).
+and H-2369; those of a Bastion's other mechanisms are on [bastion.md](bastion.md#what-this-does-not-cover).
 
 The gaps of the spec page whose mechanisms this page describes:
 

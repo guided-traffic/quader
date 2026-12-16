@@ -109,7 +109,7 @@ do, so what it issued stays external. A credential never reads wider than before
 | The level of a project | An administrator (`projects:write`), with recent authentication | At most `public`, subject to the line above; a restricted level only with `security-settings:write` |
 | The levels of a repository | Its project's Owner or `repositories:write-config`, with recent authentication to raise | Artifacts at most the project's level, wiki at most the artifacts' (422; the database refuses the state with `AI008` and a check constraint); a restricted level only with `security-settings:write` (403) |
 | The installation's default and its restricted levels | `security-settings:write`, with recent authentication | Decide only later writes; the default is never restricted (a check constraint) |
-| Whether a user is external | `identities:write`, with recent authentication: the user's own flag, and the switch `membersExternal` of any group | Who is a member of a marked group is the membership's source, the identity provider's group claim included; no claim or SCIM attribute sets the flag. H-882 closed on 2026-11-29: the window between a partner's first sign-in and an administrator's flag is gone where the identity provider carries the partners in a group, since the sign-in writes the membership in the transaction that creates the user, before its first request |
+| Whether a user is external | `identities:write`, with recent authentication: the user's own flag, and the switch `membersExternal` of any group | Who is a member of a marked group is the membership's source, the identity provider's group claim included; no claim or SCIM attribute sets the flag. There is no window between a partner's first sign-in and an administrator's flag (R-AUTH-044) where the identity provider carries the partners in a group, since the sign-in writes the membership in the transaction that creates the user, before its first request |
 
 No policy entry, role binding, project membership or owner record can name `anonymous` or `authenticated` (422
 `principal_not_allowed`, refused by the database with `AI009`, Q-AUTHZ-279), so no grant can open what the levels keep closed.
@@ -199,8 +199,7 @@ artifacts read; a match a format makes by wiki text (a Terraform resource's name
 caller may read that version's wiki in the repository whose row it is, and the hit names the package and nothing of the wiki (R-API-029,
 Q-API-568). A format's description search (`Find`) finds no version by a text only its wiki holds: kit check 15 holds its in-memory
 port, and `TestR_API_029_TheDescriptionSearchStatementsFindNoWikiText` the statements npm, NuGet and Ansible Galaxy run
-([Q-API-570](../spec/api-and-ui.md#q-api-570--the-description-search-is-held-to-the-artifacts-on-the-in-memory-port-and-on-the-statement),
-H-3656 closed on 2026-12-14).
+([Q-API-570](../spec/api-and-ui.md#q-api-570--the-description-search-is-held-to-the-artifacts-on-the-in-memory-port-and-on-the-statement)).
 
 ## How a change reaches every replica
 

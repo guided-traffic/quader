@@ -68,7 +68,7 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
 | Party | What it can make Quader show | What stops it |
 |---|---|---|
 | A holder of `deploy` on a repository | an attachment of any signature to content of that repository: a valid one by any signer (shown as its trust allows), an invalid one, an unreadable one; for a local Ansible Galaxy version through the management API, a signature whose hash prefix matches `MANIFEST.json` (one of other content is refused at once) | an invalid one never lowers a better badge ([Q-SIG-25](../spec/signatures.md#q-sig-25--an-artifacts-state-is-the-best-of-its-signatures-and-an-invalid-one-alone-shows-invalid)); at most 32 read per subject; it alarms ([H-1172](#h-1172--a-writer-can-attach-signatures-that-raise-alarms-and-fill-the-dashboard)) |
-| An upstream of a remote | the signatures its documents and referrers carry, for the remote's readers | the integrity check against the content Quader stored; trust only through anchors the installation chose; an npm provenance held to the repository the version's entry in the stored package document names (R-SIG-084, H-3318 closed on 2026-12-12), which an upstream that writes both can make agree, and none for an entry without one |
+| An upstream of a remote | the signatures its documents and referrers carry, for the remote's readers | the integrity check against the content Quader stored; trust only through anchors the installation chose; an npm provenance held to the repository the version's entry in the stored package document names (R-SIG-084), which an upstream that writes both can make agree, and none for an entry without one |
 | A project's Owner, while the administrator's switch is on | **Verified · internal** for signatures its anchors know, for every reader of the project's repositories and of what its virtual repositories serve | anchors only add: a project's roots and keys never reach the integrity check, whose verdict every project shares, and a project's key that refutes a signature leaves only that project's row untrusted (R-SIG-016); an own root whose log IDs its keys do not make is refused at save, so no root can claim the public log; the administrator lists and removes them; off again, they stop applying ([H-1167](#h-1167--a-project-owners-anchor-is-shown-to-every-reader-of-the-projects-repositories)) |
 | An administrator (`security-settings:write`) | trust for the whole installation: anchors, switching shipped ones off, blocks, the switch | audit events; removals and blocks carry the journal flag, so a restore does not bring back withdrawn trust |
 | The release | the shipped anchors: the public Sigstore root, npm's keys, Debian's and Ubuntu's keyrings, nuget.org's certificates and timestamping roots ([shipped/data](../../internal/signatures/shipped/data)) | each can be switched off; the public root and npm's keys are refreshed through TUF from the root sigstore-go embeds, a target the chain does not sign refused ([H-1170](#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)) |
@@ -91,15 +91,13 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
   stream that ends before the blob's recorded size, is a check that could not run (R-SIG-006, its attempts); only a damaged archive is
   `malformed`. So is an object a format names before it stores it, a signature manifest a referrers tag lists: the object's commit makes
   it due at once, and a signature file Quader holds whose content is gone is `malformed`
-  ([Q-SIG-496](../spec/signatures.md#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run); H-3393 closed on
-  2026-12-13).
+  ([Q-SIG-496](../spec/signatures.md#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run)).
 - **A verdict belongs to the scheme it was checked under.** A referrers tag names a listed referrer by its descriptor, which names no
   layer: a DSSE attestation is recorded as an attachment without a signature. The manifest's own commit names it by its layer and renames
   the object (a known scheme over `unknown`, `notation-cose` over `notation-jws`, never back), and the attestation is checked anew, its old
   verdict and trust rows gone; a check that read the old scheme writes nothing over the rename. No later record can lower a scheme, so no
   writer of a referrers tag turns a checked signature into one nobody verifies
-  ([Q-SIG-497](../spec/signatures.md#q-sig-497--a-record-that-names-an-objects-scheme-more-exactly-renames-it-and-checks-it-anew); H-3444
-  closed on 2026-12-13). A descriptor that names another known scheme than the layer holds keeps it, and that scheme's check fails closed.
+  ([Q-SIG-497](../spec/signatures.md#q-sig-497--a-record-that-names-an-objects-scheme-more-exactly-renames-it-and-checks-it-anew)). A descriptor that names another known scheme than the layer holds keeps it, and that scheme's check fails closed.
 
 ## Quader's own signature (stage 2)
 
@@ -234,8 +232,8 @@ not fetched yet make the request wait up to 25 s from its arrival while that wor
 served without a decision (R-SIG-067). A trust row older than a narrowing is narrowed at the gate by subtraction from the replica's snapshot,
 so the minutes of the recomputation never serve what a removed anchor or a block refuses (R-SIG-066,
 [H-1175](#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)); an anchor whose material changed, also by a refresh of the
-public root or by an upgrade whose snapshot of it took a log, an authority or a key away (Q-SIG-431, Q-SIG-433; H-2919 closed on
-2026-12-10), makes what only it passed wait for the recomputation (Q-SIG-432); a
+public root or by an upgrade whose snapshot of it took a log, an authority or a key away (Q-SIG-431,
+Q-SIG-433), makes what only it passed wait for the recomputation (Q-SIG-432); a
 widening waits for the recomputation and refuses until then. A remote's fill is held until its stored item is judged, and a body the remote engine would pass on unstored during an outage of the
 object store is answered pending (Q-SIG-140). PostgreSQL down fails the download; the object store takes no part.
 

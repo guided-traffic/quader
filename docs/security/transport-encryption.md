@@ -186,8 +186,7 @@ with `metrics.auth: static` it sends the bearer token of `secrets.metricsToken`.
 `http` of each role, attached to a platform Gateway or to the chart's own (`gateway.create`, [gateway.yaml](../../deploy/helm/quader/templates/gateway.yaml)), whose
 listeners and their Secrets are the operator's. On the chart's own it attaches to the `HTTPS` listeners by `sectionName`, to an `HTTP`
 listener only with `gateway.create.routeHTTPListeners` for TLS ended in front of the Gateway, so Quader is not served in plain text there
-([Q-HA-562](../spec/ha-and-helm.md#q-ha-562--the-route-attaches-to-the-https-listeners-of-the-charts-gateway-alone); H-3634 closed on
-2026-12-14). How the Gateway verifies that connection is the `BackendTLSPolicy`, rendered only with `tls.enabled` and
+([Q-HA-562](../spec/ha-and-helm.md#q-ha-562--the-route-attaches-to-the-https-listeners-of-the-charts-gateway-alone)). How the Gateway verifies that connection is the `BackendTLSPolicy`, rendered only with `tls.enabled` and
 `tls.backendTLSPolicy.enabled` ([backendtlspolicy.yaml](../../deploy/helm/quader/templates/backendtlspolicy.yaml)): one policy per Service
 the edge may route to, for the name of the Service's kind, with the CA from a ConfigMap (`tls.backendTLSPolicy.caConfigMapName`, which the
 render requires).

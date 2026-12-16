@@ -130,8 +130,8 @@ reporting one that does not authenticate as `digest_mismatch` ([verify.go](../..
 `TestR_BAK_031_VerifyDeepOfEncryptedPoolObjects`).
 
 Since the pod cannot authenticate an encrypted copy, a copy damaged at the provider before the scrub marks it (within the connection's
-`scrub_period`) can become a pool object that is listed as sound. Such an object is not inherited for good (H-1440 closed on 2026-12-03,
-R-BAK-032 item 8, Q-BAK-84):
+`scrub_period`) can become a pool object that is listed as sound. Such an object is not inherited for good (R-BAK-032
+item 8, Q-BAK-84):
 
 | Found by | Mark | The next backup |
 |---|---|---|

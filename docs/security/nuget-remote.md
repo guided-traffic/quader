@@ -55,8 +55,7 @@ the upstream's JSON-LD `@id` and `@type` at any depth (they name the upstream's 
 the `advisoryUrl` of an advisory is kept as a fourth web link for people when it is an absolute `http` or `https` address without user info, and dropped
 otherwise (Q-NUGET-85). A virtual repository with a remote member renders the same entries: its merge reads the member's stored index and pages with the
 remote's own reading and conversion, within the same bounds (Q-NUGET-82). A member whose page cannot be read, or that exceeds the bounds, is left out of
-the merge alone, which is then partial and not cached: the other members' versions and the versions the member holds stay served (H-348 closed on
-2026-12-03, Q-REPO-500).
+the merge alone, which is then partial and not cached: the other members' versions and the versions the member holds stay served (Q-REPO-500).
 
 ## The identity of a cached package
 
@@ -80,7 +79,7 @@ package is inspected after the digest check and before the item is committed, ou
   `upstream_package_mismatch`, nothing stored: the identity cannot be checked, and another reader may read the archive as a package
   ([remote_fill.go](../../internal/formats/nuget/remote_fill.go) `InspectFill`, `notAPackage`; Q-NUGET-84).
 - The reader's limits are the replica's `nuget.archive`, the push road's, so a remote caches what a push accepts and refuses what it refuses
-  (H-336 closed on 2026-12-03, Q-NUGET-171).
+  (Q-NUGET-171).
 - The `.nuspec` file of a remote is fetched from the upstream as its own cached artifact and is not checked (Q-NUGET-54).
 
 The rows of a cached package (`origin = 'cache'`) come from the package's own `.nuspec`, so search and the package view of a remote show what the package
@@ -134,8 +133,8 @@ request that ends stops the filter (Q-NUGET-90). The answer is kept as received 
 
 An upstream failure, an open circuit, a missing search resource and an answer that is no search document fall back to the cache-only search with 200 and are
 counted in `quader_nuget_search_forward_failures_total{repo}`. Searches have a circuit and a slot share of their own in the engine: failures of the search host
-open only the searches' circuit, and the searches hold at most a quarter of the remote's fetch slots, so the downloads of the remote are not affected (H-353
-closed on 2026-12-03, [Q-REPO-498](../spec/repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own)).
+open only the searches' circuit, and the searches hold at most a quarter of the remote's fetch slots, so the downloads of the remote are not affected
+([Q-REPO-498](../spec/repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own)).
 
 ## Symbol files
 

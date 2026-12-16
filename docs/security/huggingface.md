@@ -52,8 +52,7 @@ holds them.
   lift of Q-AUTHZ-163 is a read's alone), and a Xet write session belongs to the target.
 - The first create of a model ID that a remote member of a virtual repository serves needs `manage`: the shadowing check of R-REPO-048
   refuses a `deploy` holder with 403 `shadows_remote_package`, an undetermined check with 503 `shadow_check_unavailable`, and a `manage`
-  holder's create writes the security event `repository.remote_package_shadowed` in the commit's transaction (R-HF-022). H-3617 closed on
-  2026-12-14 with this check.
+  holder's create writes the security event `repository.remote_package_shadowed` in the commit's transaction (R-HF-022).
 - Every commit writes `package.published` with its files in the commit's transaction
   ([Q-HF-117](../spec/formats/huggingface.md#q-hf-117--every-commit-is-recorded-as-the-publish-of-a-version)); the first create of a model
   ID adds its claim and, where a `manage` holder created it on a check no remote could answer, `shadowCheck: undetermined`

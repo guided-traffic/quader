@@ -29,7 +29,7 @@ The address of an archive is the `download_url` of its version document, kept as
 document's own collection and version, and only on an address step 4 would let the fetch reach: the upstream's host at its effective port, or
 an `extraHosts` host at any port, and never `http` under an `https` upstream. A version document that names any other address is refused
 whole (502), and a documentation `href` outside the rule is not used
-([Q-ANS-164](../spec/formats/ansible.md#q-ans-164--an-archive-address-is-checked-by-the-rule-the-fetch-applies), H-2471 closed on 2026-12-15).
+([Q-ANS-164](../spec/formats/ansible.md#q-ans-164--an-archive-address-is-checked-by-the-rule-the-fetch-applies)).
 
 ## What is read of an upstream document
 

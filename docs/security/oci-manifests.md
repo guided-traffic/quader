@@ -87,7 +87,6 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 - A blob `GET` that meets the [conditions](../spec/storage.md#r-stor-070--the-conditions-of-one-download-in-the-order-of-the-serve-point)
   of the delivery by signed links is answered `307` to a link of the object store, and its bytes are then checked by the client against
   the digest in its path, not by Quader ([download-links.md](download-links.md)); every other blob download goes through a replica.
-  H-601 (every blob was streamed through a replica while the delivery by signed links was not built) is closed.
 
 ## Tests
 
@@ -118,8 +117,8 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
 - [H-604](../spec/formats/oci.md#h-604--the-shadowing-check-is-asked-once-per-push-until-the-name-has-a-tag): each child push of a fresh
   multi-platform image asks the shadowing check again until the first tag exists.
 - [H-3341](../spec/formats/oci.md#h-3341--the-exposure-of-a-digest-is-computed-over-a-bounded-part-of-a-names-references): on an endpoint
-  with rules, a digest beyond the first 100,000 rows of a name is not exposed. H-642 (a pull by digest escaped the rules that narrow by tag)
-  is closed by R-OCI-057.
+  with rules, a digest beyond the first 100,000 rows of a name is not exposed. A pull by digest is held to the rules that narrow by tag
+  (R-OCI-057).
 
 This page does not cover the uploads that put the blobs a manifest names ([oci-uploads.md](oci-uploads.md)), the removal and the sweep
 ([oci-content.md](oci-content.md)), or the fill of a remote and the resolution of a virtual repository, which serve manifests from other

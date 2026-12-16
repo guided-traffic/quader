@@ -111,8 +111,7 @@ repository, not who built them: that is H-2962 on the spec page. The publisher's
 `publisher/` and never served at the protocol's URLs (no route matches a path there); the signature layer detects that signature with
 the role `publisher` (signatures.md Q-SIG-440), so a repository's signature gate judges a provider zip by it: with `onlyVerified` a zip
 is served only when the publisher's signature over the `SHA256SUMS` that names it verifies against an anchor, and a module archive,
-which no signature can cover, is refused. That closed H-3006 on 2026-12-10, the gap of the modules-only format whose gate passed
-everything.
+which no signature can cover, is refused.
 
 ## The provider's documentation
 

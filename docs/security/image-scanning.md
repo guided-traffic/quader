@@ -154,7 +154,7 @@ from its own image into a volume the scanner mounts read-only (2026-11-21); the 
   ([R-VULN-048](../spec/vulnerability-scanning.md#r-vuln-048--the-detection-in-the-scanner-a-call-that-carries-the-stored-analysis)). The
   release image of Quader carries no analyser at all
   ([R-HA-070](../spec/ha-and-helm.md#r-ha-070--the-analyser-from-its-own-image-and-the-database-in-the-scanner-pod): the image holds the
-  binary of Quader alone, checked by listing the image's files). H-1038 (the detection ran the analyser in the worker) is closed.
+  binary of Quader alone, checked by listing the image's files).
 - **What judges the next image cannot be changed by this one.** The database lies in a volume that the container `database` writes and the
   container `quader`, which starts the analysers, mounts read-only; so does the analyser's binary, which the init container copied as the
   pod's user (measured: the copy belongs to user 65532, the user of every analyser, so only the read-only mount protects it)
