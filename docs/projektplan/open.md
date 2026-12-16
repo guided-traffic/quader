@@ -833,11 +833,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    Chain 47: LO-12 (the nightly sends a ping and a small file through the Gateway the chart creates itself), LO-100 (a Renovate
    update of Maven or Gradle for the test clients writes the new checksum itself) and LO-99 (the nightly's lane minutes and the
    tests' speed-ups measured on the runners, test-cost.md §49; the gate renders without a purge before them).
+   Chain 48: LO-96 with LO-144 (a request waits for Valkey no longer than `valkey.command_timeout`, also while a connection to it
+   is made again: every call ends at the timeout whatever the client library does, Q-HA-569, ADR-679; each replica reports up to
+   which epoch it applied every change area's changes; the kills of a restore wait at gates the test holds, the vulnerability tests
+   wait until every replica applied the changed settings, the end-to-end helpers send a first publish again that the shadowing check
+   could not decide).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
    beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): LO-16, LO-97 and LO-14 with
-   LO-59; LO-96 with LO-144 is built and lands next, then LO-10 with LO-142; LO-145 is built, LO-57's rows wait for the nightly. Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   LO-59 (built), LO-97, LO-60 with LO-58, LO-102 and LO-104; LO-10 with LO-142 and LO-16 is built and lands next; LO-145 is built,
+   LO-57's rows wait for the nightly. Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -1037,8 +1043,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   marker behind (Q-BAK-133); LO-143 fixed the test. The other legs were still running when chain 44 landed.
 - **Chain 44's run (49705847774, 0d1d533e0, 2026-12-16):** Semantic Release published v0.314.0. `integration (shard a)` failed
   `TestR_HA_057_SlowValkeyBoundsEachRequest` in the area `valkey`: one command waited 999 ms past `valkey.command_timeout` (500 ms)
-  while the primary paused all commands; the chain touched no Valkey code and the run before it passed, so it comes and goes.
-  LO-144 finds the cause in the client.
+  while the primary paused all commands; the chain touched no Valkey code and the run before it passed, so it comes and goes
+  (again in b81b73d07's run 49714786548). LO-144 found the cause in the client library: a command whose connection another caller's
+  timeout closed is sent again, and a command waits without a deadline for the connection another caller is making; since chain 48
+  every Valkey call ends at the timeout (Q-HA-569).
+- **Chain 48's gate (2026-12-16):** `TestEndpointFailover` (area `valkey`) failed once: the client did not meet the replica behind
+  the endpoint within 15 s, at a machine load of about 29. It passed 13 times alone and twice in the whole area on the same tree, and
+  10 times on the tree before the chain, so it is counted as load; a second failure is traced.
 - **Chain 45's run (49712154733, a44324b44, 2026-12-16):** `unit tests` failed `TestR_MAL_044_AWalkStopsWithItsCheck`: the walk ended
   with the deadline's error, as it should, but after 1.39 s against a ceiling of 1 s (0.06 s on a developer's machine, race detector
   included); the unit job's race and coverage run on a loaded runner. Semantic Release skipped. b81b73d07 holds the test to 5 s, well
