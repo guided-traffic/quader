@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { ApiError } from '../problem';
 import { Page, PageFetcher } from '../pagination';
 import {
@@ -77,6 +77,7 @@ function abortError(): DOMException {
   return new DOMException('The request was cancelled.', 'AbortError');
 }
 
+@Injectable()
 export class FakeSearchApi extends SearchApi {
   /** Every request, in order, with its signal. */
   readonly requests: SuggestRequest[] = [];

@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { Job, JobReference } from '../jobs-api';
 import { NpmApi, NpmPublished } from '../npm-api';
 import { ApiError } from '../problem';
@@ -32,6 +32,7 @@ export function npmReindexJob(id: string, state: Job['state'], done = 0, result:
  * The screens' upload of an npm package (R-NPM-036): `published` is what the next upload answers; `calls` records each upload. The
  * reindex (R-NPM-035): `reindexJob` is what the next request answers, `latest` what `GET …/reindex` answers.
  */
+@Injectable()
 export class FakeNpmApi extends NpmApi {
   published: NpmPublished | ApiError = { name: '@acme/ui-kit', version: '4.3.0', notice: null };
   readonly calls: { readonly ref: string; readonly tarball: number }[] = [];

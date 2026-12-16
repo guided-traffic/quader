@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { AuthSettingsApi, AuthSettingsPatch, AuthSettingsScim, LoadedAuthSettings, ScimTokenIssued } from '../auth-settings-api';
 import {
   LoadedPolicy,
@@ -195,6 +195,7 @@ export function sampleTechnicalToken(over: Partial<TechnicalToken> = {}): Techni
 
 export const SECRET_VALUE = 'qdr_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZ012345';
 
+@Injectable()
 export class FakeIdentityApi extends IdentityApi {
   readonly calls: string[] = [];
   /** The bodies of the user creates, in order. */
@@ -632,6 +633,7 @@ export class FakeIdentityApi extends IdentityApi {
   }
 }
 
+@Injectable()
 export class FakeTokensApi extends TokensApi {
   readonly calls: string[] = [];
   readonly keys: string[] = [];
@@ -748,6 +750,7 @@ export class FakeTokensApi extends TokensApi {
 }
 
 /** The technical tokens of the accounts (R-AUTH-045), keyed by the account's reference; every write is in `calls`. */
+@Injectable()
 export class FakeTechnicalTokensApi extends TechnicalTokensApi {
   readonly calls: string[] = [];
   readonly keys: string[] = [];
@@ -843,6 +846,7 @@ export class FakeTechnicalTokensApi extends TechnicalTokensApi {
   }
 }
 
+@Injectable()
 export class FakeSessionsApi extends SessionsApi {
   readonly calls: string[] = [];
   list: UserSession[] = [
@@ -970,6 +974,7 @@ export function authSettingsWithScim(scim: AuthSettingsScim): LoadedAuthSettings
   return { ...s, settings: { ...s.settings, status: { ...s.settings.status, scim } } };
 }
 
+@Injectable()
 export class FakeAuthSettingsApi extends AuthSettingsApi {
   stored = sampleAuthSettings();
   readonly patches: { patch: AuthSettingsPatch; etag: string }[] = [];
@@ -1055,6 +1060,7 @@ export function samplePolicy(over: Partial<PermissionPolicy> = {}): PermissionPo
   };
 }
 
+@Injectable()
 export class FakePolicyApi extends PolicyApi {
   readonly calls: string[] = [];
   readonly keys: string[] = [];
@@ -1154,6 +1160,7 @@ export const ROLES: readonly Role[] = [
   { name: 'webhook-admin', capabilities: ['webhooks:write'] },
 ];
 
+@Injectable()
 export class FakeRolesApi extends RolesApi {
   readonly calls: string[] = [];
   bindingList: RoleBinding[] = [

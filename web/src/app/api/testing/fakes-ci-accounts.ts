@@ -1,3 +1,4 @@
+import { Injectable } from '@angular/core';
 import {
   CiAccountsApi,
   CiBrowseBranch,
@@ -33,6 +34,7 @@ export function sampleAccount(over: Partial<ConnectedAccount> = {}): ConnectedAc
 }
 
 /** The connected accounts of the specs: one GitHub account; a GitHub app and a Forgejo connection to connect at. */
+@Injectable()
 export class FakeCiAccountsApi extends CiAccountsApi {
   readonly calls: string[] = [];
   accounts: ConnectedAccount[] = [sampleAccount()];

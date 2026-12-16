@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { Page, PageFetcher } from '../pagination';
 import {
   Project,
@@ -48,6 +48,7 @@ export function sampleProject(over: Partial<Project> = {}): Project {
   };
 }
 
+@Injectable()
 export class FakeProjectsApi extends ProjectsApi {
   /** Every mutating call, for assertions. */
   readonly calls: string[] = [];
@@ -304,6 +305,7 @@ function memberOf(project: string, principal: string, role: ProjectRole): Projec
   return { project, principal, kind, name: name ?? '', role };
 }
 
+@Injectable()
 export class FakeVisibilityApi extends VisibilityApi {
   stored: LoadedVisibilitySettings = {
     etag: '"1"',

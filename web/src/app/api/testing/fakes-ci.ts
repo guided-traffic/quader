@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import {
   CiApi,
   CiCondition,
@@ -443,6 +443,7 @@ export function sampleProfiles(): CiProfile[] {
   ];
 }
 
+@Injectable()
 export class FakeCiApi extends CiApi {
   /** Every mutating call, for assertions. */
   readonly calls: string[] = [];

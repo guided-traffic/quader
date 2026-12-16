@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { Guide, GuideSection, GuidesApi } from '../guides-api';
 import { ApiError } from '../problem';
 import { refOf } from '../repositories-api';
@@ -21,6 +21,7 @@ function section(id: string, topic: GuideSection['topic'], title: string, html: 
   return { id, topic, title, html };
 }
 
+@Injectable()
 export class FakeGuidesApi extends GuidesApi {
   calls: { repository?: string; format?: string; cls?: string; client: string }[] = [];
   failure: ApiError | null = null;

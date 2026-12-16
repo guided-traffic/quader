@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import {
   Bastion,
   BastionConfigurationPatch,
@@ -152,6 +152,7 @@ export function sampleBastionProject(over: Partial<BastionProject> = {}): Bastio
   };
 }
 
+@Injectable()
 export class FakeBastionsApi extends BastionsApi {
   readonly calls: string[] = [];
   /** The `If-Match` of every change, in order. */

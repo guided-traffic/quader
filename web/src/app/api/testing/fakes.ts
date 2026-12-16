@@ -10,7 +10,7 @@ import { provideAgentFakes } from './fakes-agent';
 import { provideClientCertificatesFakes } from './fakes-client-certificates';
 import { provideCopyFakes } from './fakes-copy';
 import { provideTrashFakes } from './fakes-trash';
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { provideViewReads } from '../providers';
 import { LegalApi, LegalPages } from '../legal-api';
 import { LocalChallenge, LoginApi, LoginOptions, SecurityKeyAssertion } from '../login-api';
@@ -136,6 +136,7 @@ export const ADMIN_CAPABILITIES: readonly string[] = [
   'ci:write',
 ];
 
+@Injectable()
 export class FakeSessionApi extends SessionApi {
   whoamiResult: Whoami | ApiError = {
     principal: { kind: 'user', name: 'alice', id: '00000000-0000-0000-0000-000000000001' },
@@ -178,6 +179,7 @@ export class FakeSessionApi extends SessionApi {
   }
 }
 
+@Injectable()
 export class FakeLoginApi extends LoginApi {
   optionsResult: LoginOptions = {
     providers: [
@@ -214,6 +216,7 @@ export class FakeLoginApi extends LoginApi {
 }
 
 /** The imprint and the privacy notice (R-UI-225): none by default, as an installation whose chart sets no text. */
+@Injectable()
 export class FakeLegalApi extends LegalApi {
   /** What every locale reads; `byLocale` overrides it per locale. */
   pagesResult: LegalPages | ApiError = { imprint: null, privacy: null };
@@ -227,6 +230,7 @@ export class FakeLegalApi extends LegalApi {
   }
 }
 
+@Injectable()
 export class FakePreferencesApi extends PreferencesApi {
   stored: Preferences = {
     locale: null,
@@ -256,6 +260,7 @@ export class FakePreferencesApi extends PreferencesApi {
   }
 }
 
+@Injectable()
 export class FakeEncryptionApi extends EncryptionApi {
   statusResult: EncryptionStatus | ApiError = {
     answeredBy: 'quader-api-0',
@@ -300,6 +305,7 @@ export function samplePause(over: Partial<DeletionPause> = {}): DeletionPause {
 }
 
 /** The deletion pause in memory: not paused by default; a resume ends it and is counted, or fails with `resumeFailure`. */
+@Injectable()
 export class FakeDeletionsApi extends DeletionsApi {
   current: DeletionPause | ApiError = { paused: false };
   resumeFailure: ApiError | null = null;
@@ -480,6 +486,7 @@ export function sampleInfo(over: Partial<SystemInfo> = {}): SystemInfo {
   };
 }
 
+@Injectable()
 export class FakeSystemApi extends SystemApi {
   infoResult: SystemInfo = sampleInfo();
   replicasResult: readonly Replica[] = [

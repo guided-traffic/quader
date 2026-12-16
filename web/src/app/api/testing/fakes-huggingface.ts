@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { HuggingFaceApi, ModelCommit, ModelUpload, ModelUploadOptions } from '../huggingface-api';
 import { ApiError } from '../problem';
 
@@ -7,6 +7,7 @@ import { ApiError } from '../problem';
  * upload with its model, its branch, its summary and its files' paths and sizes. `hashing`, when set, is awaited while the upload says it
  * hashes that file, so a test sees the dialog in the middle of a hash.
  */
+@Injectable()
 export class FakeHuggingFaceApi extends HuggingFaceApi {
   committed: ModelCommit | ApiError = { commit: '4f1c9e2ab37d05c8e6f1a2b3c4d5e6f708192a3b' };
   readonly calls: {

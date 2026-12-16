@@ -1,9 +1,10 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { GoApi, ModuleVersion } from '../go-api';
 import { ApiError } from '../problem';
 import { TransferOptions } from '../upload-transfer';
 
 /** The screens' upload of a Go module zip (R-GO-006): `published` is what the next upload answers; `calls` records each upload. */
+@Injectable()
 export class FakeGoApi extends GoApi {
   published: ModuleVersion | ApiError = { module: 'git.corp.example/payments/ledger', version: 'v1.4.0' };
   readonly calls: { readonly ref: string; readonly zip: number }[] = [];

@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { AnsibleApi, AnsibleImportTask, AnsibleSignature, AnsibleTombstone, ImportTaskFilter } from '../ansible-api';
 import { Page, PageFetcher } from '../pagination';
 import { ApiError } from '../problem';
@@ -42,6 +42,7 @@ export function ansibleProblem(status: number, code: string, detail: string): Ap
   return new ApiError(status, { code, detail }, null);
 }
 
+@Injectable()
 export class FakeAnsibleApi extends AnsibleApi {
   tasks: AnsibleImportTask[] = [importTask()];
   stones: AnsibleTombstone[] = [tombstone()];

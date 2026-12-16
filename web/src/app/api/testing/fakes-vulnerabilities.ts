@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { VULNERABILITY_DATABASE_READ } from '../../core/vulnerability-database';
 import { Page, PageFetcher } from '../pagination';
 import { ApiError } from '../problem';
@@ -210,6 +210,7 @@ function withoutEpss(f: VulnerabilityFinding): VulnerabilityFinding {
   return rest;
 }
 
+@Injectable()
 export class FakeVulnerabilitiesApi extends VulnerabilitiesApi {
   /** The calls of the screens, in order, for the specs. */
   readonly calls: string[] = [];

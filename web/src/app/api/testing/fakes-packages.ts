@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import {
   ContentsQuery,
   DocsQuery,
@@ -1120,6 +1120,7 @@ export function ansibleDocsFixture(fake: FakePackagesApi, fx: DocsFixture = comm
   return fx;
 }
 
+@Injectable()
 export class FakePackagesApi extends PackagesApi {
   packages: PackageSummary[] = [
     {
@@ -1611,6 +1612,7 @@ export function shellQuote(value: string): string {
   return /^[A-Za-z0-9@/._+:=-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
+@Injectable()
 export class FakeClientSetupReads extends ClientSetupReads {
   calls: { repository: string; query: ClientSetupQuery }[] = [];
   failure: ApiError | null = null;

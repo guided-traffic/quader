@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { JobReference } from '../jobs-api';
 import { ApiError } from '../problem';
 import { TerraformApi, TerraformSigningKey, TerraformSigningKeyCreate } from '../terraform-api';
@@ -31,6 +31,7 @@ export const TERRAFORM_NEXT = terraformKey('A55000000000000000000000000000000000
   unsignedVersions: 3,
 });
 
+@Injectable()
 export class FakeTerraformApi extends TerraformApi {
   keys: TerraformSigningKey[] = [TERRAFORM_PRIMARY];
   /** A failure the next read answers with, once. */

@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { applyMergePatch, JsonObject } from '../../shared/merge-patch';
 import { AuditApi, AuditEvent, AuditFilters, AuditGroup, AuditRow, AuditTimeline, ExportFormat } from '../audit-api';
 import { inNetwork } from '../../features/audit/audit-address';
@@ -746,6 +746,7 @@ export const HELM_FORMAT: FormatDescriptor = {
 /** A repository of the fake: the project is writable so that a test can move one. */
 export type FakeRepository = { -readonly [K in keyof Repository]: Repository[K] };
 
+@Injectable()
 export class FakeRepositoriesApi extends RepositoriesApi {
   formatsResult: readonly FormatDescriptor[] = [GENERIC_FORMAT, CLAMAV_DEFINITIONS_FORMAT];
   formatsError: ApiError | null = null;
@@ -1237,6 +1238,7 @@ export interface FakeNode {
   readonly cleanup?: Item['cleanup'];
 }
 
+@Injectable()
 export class FakeFilesApi extends FilesApi {
   /** Items by repository; folders are listed explicitly. */
   tree = new Map<string, FakeNode[]>([
@@ -1413,6 +1415,7 @@ export function sampleRule(over: Partial<ExposureRule> = {}): ExposureRule {
   };
 }
 
+@Injectable()
 export class FakeEndpointsApi extends EndpointsApi {
   endpoints: Endpoint[] = [
     {
@@ -1728,6 +1731,7 @@ export function auditRowsOf(events: readonly AuditEvent[]): AuditRow[] {
   return rows;
 }
 
+@Injectable()
 export class FakeAuditApi extends AuditApi {
   eventList: AuditEvent[] = [
     sampleEvent(),
@@ -1835,6 +1839,7 @@ export function sampleJob(over: Partial<Job> = {}): Job {
   };
 }
 
+@Injectable()
 export class FakeJobsApi extends JobsApi {
   jobList: Job[] = [
     sampleJob(),

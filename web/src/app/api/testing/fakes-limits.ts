@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import {
   CeilingFigures,
   Figures,
@@ -471,6 +471,7 @@ function placeKey(place: LimitPlace): string {
   }
 }
 
+@Injectable()
 export class FakeLimitsApi extends LimitsApi {
   calls: string[] = [];
   /** The bodies of the writes, in order. */

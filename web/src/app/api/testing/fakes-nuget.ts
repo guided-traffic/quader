@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { Job, JobReference } from '../jobs-api';
 import { NuGetApi, NuGetPublished, NuGetPublishOptions, SymbolsRefused } from '../nuget-api';
 import { ApiError } from '../problem';
@@ -31,6 +31,7 @@ export function nugetReindexJob(id: string, state: Job['state'], done = 0, resul
  * The screens' push of a NuGet package (R-NUGET-006): `published` is what the next push answers, a stored version or a refusal;
  * `symbolsRefusal` refuses the symbol package after the package was stored. `calls` records each push's repository and files.
  */
+@Injectable()
 export class FakeNuGetApi extends NuGetApi {
   published: NuGetPublished | ApiError = { id: 'Contoso.Logging', version: '2.4.0', symbols: 'none' };
   symbolsRefusal: ApiError | null = null;

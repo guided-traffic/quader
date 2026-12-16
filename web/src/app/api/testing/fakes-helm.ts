@@ -1,9 +1,10 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { HelmApi, HelmPublished } from '../helm-api';
 import { ApiError } from '../problem';
 import { TransferOptions } from '../upload-transfer';
 
 /** The screens' upload of a Helm chart (R-HELM-011): `published` is what the next upload answers; `calls` records each upload. */
+@Injectable()
 export class FakeHelmApi extends HelmApi {
   published: HelmPublished | ApiError = { name: 'gateway', version: '1.4.0', provenance: false };
   readonly calls: { readonly ref: string; readonly archive: number; readonly provenance: number | null }[] = [];

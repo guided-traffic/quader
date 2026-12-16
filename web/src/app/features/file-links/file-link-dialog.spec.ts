@@ -1,3 +1,4 @@
+import { Injectable } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { FileLink, FileLinksApi, RevealedFileLink } from '../../api/file-links-api';
@@ -23,6 +24,7 @@ function link(id: string, hint: string, state: FileLink['state'], createdByCalle
 }
 
 /** The links' API of one file: the caller's live link, another publisher's, and one whose creator can no longer publish. */
+@Injectable()
 class FakeLinks extends FileLinksApi {
   readonly reveals: string[] = [];
   /** The IDs of links revoked since the list was read: their reveal answers 404. */

@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { CreateOllamaKeyRequest, OllamaApi, OllamaKey, OllamaRemoteKey } from '../ollama-api';
 import { PageFetcher } from '../pagination';
 import { ApiError } from '../problem';
@@ -36,6 +36,7 @@ export function ollamaKey(n: number, over: Partial<OllamaKey> = {}): OllamaKey {
   };
 }
 
+@Injectable()
 export class FakeOllamaApi extends OllamaApi {
   readonly calls: string[] = [];
   keyList: OllamaKey[] = [ollamaKey(1)];

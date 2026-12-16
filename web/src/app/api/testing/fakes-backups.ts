@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import {
   BackupRun,
   BackupRunFilters,
@@ -132,6 +132,7 @@ export function sampleSummary(over: Partial<BackupSummary> = {}): BackupSummary 
   };
 }
 
+@Injectable()
 export class FakeBackupsApi extends BackupsApi {
   runList: BackupRun[] = [
     sampleRun(),

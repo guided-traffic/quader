@@ -1,4 +1,4 @@
-import { Provider } from '@angular/core';
+import { Injectable, Provider } from '@angular/core';
 import { DebApi, DebCoordinate, DebIndexState, DebPublished, DebSigningKey, DebSigningKeyCreate } from '../deb-api';
 import { JobReference } from '../jobs-api';
 import { ApiError } from '../problem';
@@ -33,6 +33,7 @@ function problem(status: number, code: string, detail: string): ApiError {
   return new ApiError(status, { code, detail }, null);
 }
 
+@Injectable()
 export class FakeDebApi extends DebApi {
   keys: DebSigningKey[] = [DEB_PRIMARY];
   index: DebIndexState = {
