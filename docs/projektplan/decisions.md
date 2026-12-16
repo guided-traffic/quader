@@ -5,18 +5,6 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
-## 2026-12-16 · The defaults of APT, OCI and Ollama: a hint in the virtual class's guide
-
-Asked after LO-123: the clients of APT, OCI and Ollama keep their own defaults in every class (the system's APT sources, an image or
-model named without a registry goes to Docker Hub or the Ollama library), and no guide routed them through Quader. The owner, about
-11:10, of the options (a) leave it, (b) a hint in the virtual class's guide, (c) the guide replaces the defaults: "(b) Hinweis im Guide
-der virtuellen Klasse".
-
-- The guide of the virtual class of `deb`, `oci` and `ollama` says, where it shows the setup, how a person sends the client's defaults
-  through Quader (APT: the system's sources replaced by the virtual repository; Docker: `registry-mirrors` for Docker Hub, and that it
-  covers Docker Hub only; Ollama: the host in the model's name). No system file is prescribed whole. Package LO-146 of
-  [leftover-plan.md](plans/leftover-plan.md).
-
 ## 2026-12-16 night · The tokens are reset; four builders again
 
 The owner, about 02:20: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit beginnen."
@@ -81,7 +69,6 @@ The questions, one at a time, each with its options and the recommendation:
 | H-3698: a remote's screens show a yank, deprecation or unlisting as last filled | "(b) Ansicht lädt nach" | LO-63: a view of a stale page refills it in the background and shows the new state in place |
 | Bytes passed through without being stored (generic `storeArtifacts: false`, the Go checksum database's relay) | "(a) Erlaubt" | as built |
 | After LO-110, his question "Wieso können wir das nicht supporten? Können wir ein über ssh ausgeliefertes module nicht über https ausliefern?": which module sources a Terraform remote fetches itself | "SSH + S3 + GCS (Empfohlen)", then "Wieso können wir keine hg:: oder http Links mit Zugangsdaten verarbeiten?" | LO-112 fetches all of them; only a local path, an hg server without archives and a failed fetch stay refused |
-| A version the upstream deleted, which Quader still holds (his own point, not a question) | "soll eine Pille bekommen … Die Info soll durch Quader aber nicht aktiv beschafft werden", only from what another trigger brings | open.md §1 item 9; not built |
 | Q-TF-101: whether a module version Quader never stored, whose source cannot be fetched, stays in the remote's version list | "(a) Zeigen wie Registry", after his question whether versions the upstream removed are offered (they are, once stored: Q-TF-99) | as built: the list is the registry's, the download answers `502` with the reason |
 
 ## 2026-12-14 · A restored copy keeps the source's tokens; the release job stays self-hosted; a Bastion's sizing for Hugging Face

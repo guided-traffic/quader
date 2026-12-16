@@ -878,11 +878,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    Ollama says how the client's own defaults come through Quader, Q-UI-2199; Docker's `registry-mirrors` on a host bound to a virtual
    repository and containerd's and Podman's path mirrors shown by their requests, the binaries not run: H-3923; the OCI guide's endpoint
    section only with exposure rules).
+   Chain 55: GONE-1 (a version its upstream no longer offers carries "No longer upstream" on its row and page, learned only from
+   requests Quader makes anyway, cleared when it is listed again, R-REPO-079).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
-   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next as
-   chain 55: GONE-1 (item 9); at work: LO-145 (the nightly's red legs: the queue of first publishes on a repository's row, gone in
+   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next: LO-63 (a remote's screen renews the stale upstream pages its marks and states come from, every
+   format; the cookie-carrying read fills nothing the remote does not store, Q-REPO-626); at work: LO-145 (the nightly's red legs: the queue of first publishes on a repository's row, gone in
    every measured run; its third round takes the journal replay's claims, narrower advisory keys, the Debian suite rows and the
    integration stack's pool), LO-63 (built on GONE-1) and the agent harness's AG-3 (the binary `docs-search` and the release's index)
    and AG-7 (the agent's server half). Next: AG-8 once AG-7 has landed (both own `internal/agent/`); LO-103 on a quiet host; LO-105
@@ -891,25 +893,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
    malware verdict), from LO-88's report by a planner, and LO-140 (links to the web interface's pages), from LO-43's report.
-9. **A version the upstream deleted carries a pill, from what Quader learns anyway** (the owner, 2026-12-15: "Eine für Quader bekannte
-   Version die im Remote gelöscht wurde, soll eine Pille bekommen die zeigt, dass die Version remote nicht mehr verfügbar ist. Die Info
-   soll durch Quader aber nicht aktiv beschafft werden. Vielmehr soll Quader diese Info dann bereitstellen, wenn er doch einen anderen
-   Trigger zufällig an diese Information gelangt."). A version a remote holds shows a pill that the upstream no longer offers it, on
-   the version's row and page, once Quader learned it from a request it made for another reason: the revalidation of a version list or
-   document after its TTL, an upstream's `404` or `410` to a client's read, a mirror pass, a background download, a fetch of
-   signatures. Quader never asks the upstream for this fact: no check, no job, no request of its own. What exists (read in the code on
-   2026-12-15): the proxy store records `GoneAt` when the upstream answers `404` or `410` for a stored document
-   (`internal/proxy/store.go`, `upstreamGoneAt` of a remote's cache entries, R-REPO-032), and a remote's version lists keep a held
-   version that a revalidated upstream document no longer names (Q-REPO-494). What does not exist: a fact per version that the
-   upstream dropped it, and any mark of it in the API or the UI. To settle in the build: where the fact is kept per version (from a
-   document's `GoneAt` and from a revalidated list that lacks a held version), that it clears when the upstream lists the version
-   again, and the pill's words. Built (GONE-1, R-REPO-079), landing as chain 55.
-
 ## 2 · Open work
 
-- **The defaults of APT, OCI and Ollama** (the owner, 2026-12-16: "(b) Hinweis im Guide der virtuellen Klasse",
-  [decisions.md](decisions.md#2026-12-16--the-defaults-of-apt-oci-and-ollama-a-hint-in-the-virtual-classs-guide)): the virtual class's
-  guide of `deb`, `oci` and `ollama` says how the client's defaults go through Quader; package LO-146, queued.
 - **What LO-89, LO-86, LO-44, LO-43 and LO-88 left** (their builders, 2026-12-15):
   - Not run: the go command against a streamed zip cut before its end (the cut is derived to be a failed download); a NuGet client
     reading the new `licenseUrl` (as H-1682); the copy dialog's new refusal `pypi_page_stale` has no render seed and was not rendered.
