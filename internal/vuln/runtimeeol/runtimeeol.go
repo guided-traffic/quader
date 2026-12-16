@@ -1,8 +1,9 @@
 // Package runtimeeol judges the runtimes package versions declare against the end-of-life data of the source eol (vulnerability-scanning.md
 // R-VULN-038, R-VULN-056, Q-VULN-304): a version is at its runtime's end of life when at least one release line of the runtime runs it and
-// none of those lines is supported today, so it cannot run on a supported release. The grade of such a version is C at best, as an image's
-// on an operating system at its end of life. A Debian repository's suite is judged the same way, by the release its codename names
-// ([SuiteVerdict], Q-VULN-340): a fact of the repository's index state, which never changes a grade.
+// none of those lines is supported today, or when it lies wholly below the runtime's oldest line (Q-VULN-378), so it cannot run on a
+// supported release. The grade of such a version is C at best, as an image's on an operating system at its end of life. A Debian
+// repository's suite is judged the same way, by the release its codename names ([SuiteVerdict], Q-VULN-340): a fact of the repository's
+// index state, which never changes a grade.
 //
 // The products are a table (products): the end-of-life data's name of each runtime, its name on a screen and the rule by which a version's
 // declaration admits a release line. A format declares its versions' runtimes by an extractor in internal/formatdata/<id> that writes
@@ -14,6 +15,7 @@
 package runtimeeol
 
 import (
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,10 +71,11 @@ type State string
 const (
 	// StateSupported: a line that runs the version is supported today.
 	StateSupported State = "supported"
-	// StateEndOfLife: every line that runs the version has ended.
+	// StateEndOfLife: every line that runs the version has ended, or the declaration lies wholly below the product's oldest line, whose
+	// older lines all ended or never existed (Q-VULN-378).
 	StateEndOfLife State = "end_of_life"
-	// StateUnknown: no line of the data runs the version (a range only a newer release admits, a declaration that does not parse, a
-	// product without data); never a cap.
+	// StateUnknown: no line of the data runs the version and the declaration does not lie below the oldest (a range only a newer release
+	// admits, a declaration that does not parse, a product without data); never a cap.
 	StateUnknown State = "unknown"
 )
 
@@ -80,7 +83,8 @@ const (
 type Verdict struct {
 	Product, Label, Declared string
 	State                    State
-	// Since is, for StateEndOfLife, the day the last line that runs the version ended; zero otherwise.
+	// Since is, for StateEndOfLife, the day the last line that runs the version ended; zero otherwise and for a declaration below the
+	// oldest line, whose day the data does not know.
 	Since time.Time
 	// TargetEndOfLife is, for a declaration that names one release line (a NuGet target framework, a Java line), the day that line ended, also when
 	// a newer supported line runs the version; zero for a range and for a line that has not ended.
@@ -106,6 +110,9 @@ type rule struct {
 	admits func(l Line) bool
 	// names reports whether the declaration names exactly this line (a target framework names one); nil for a range.
 	names func(l Line) bool
+	// below reports whether no version from a line's first version on meets the declaration; nil for a rule that cannot tell, whose
+	// declaration below the data stays unknown (H-3848).
+	below func(l Line) bool
 }
 
 type product struct {
@@ -165,24 +172,107 @@ func products() []product {
 		{ProductJava, "Java", targetRule(javaMinimum)},
 		// A Terraform module's required_version (formats/terraform.md Q-TF-16): a constraint both clients read with
 		// github.com/hashicorp/go-version against their own version, so the same text declares Terraform and OpenTofu.
-		{ProductTerraform, "Terraform", rangeRule(goVersionRange)},
-		{ProductOpenTofu, "OpenTofu", rangeRule(goVersionRange)},
+		{ProductTerraform, "Terraform", goVersionRule},
+		{ProductOpenTofu, "OpenTofu", goVersionRule},
 		// A Debian or an Ubuntu suite ("bookworm", "jammy-security"): the one line whose codename's first word is the suite's codename.
 		{ProductDebian, "Debian", suiteRule},
 		{ProductUbuntu, "Ubuntu", suiteRule},
 	}
 }
 
-// goVersionRange reads a constraint of Terraform's required_version as both clients do ("~> 1.6", ">= 1.5, < 2.0", "!= 1.7.0").
-func goVersionRange(s string) (func(string) bool, bool) {
-	c, err := goversion.NewConstraint(s)
+// goVersionRule reads a constraint of Terraform's required_version as both clients do ("~> 1.6", ">= 1.5, < 2.0", "!= 1.7.0"): a range,
+// which also tells whether it lies wholly below a line (Q-VULN-378: OpenTofu's oldest line is 1.6, so "~> 1.5.0" runs on no OpenTofu).
+func goVersionRule(declared string) (rule, bool) {
+	c, err := goversion.NewConstraint(declared)
 	if err != nil {
-		return nil, false
+		return rule{}, false
 	}
-	return func(v string) bool {
-		pv, err := goversion.NewVersion(v)
-		return err == nil && c.Check(pv)
-	}, true
+	r, _ := rangeRule(func(string) (func(string) bool, bool) {
+		return func(v string) bool {
+			pv, err := goversion.NewVersion(v)
+			return err == nil && c.Check(pv)
+		}, true
+	})(declared)
+	var caps []ceiling
+	for _, part := range strings.Split(declared, ",") {
+		if cp, ok := goVersionCeiling(part); ok {
+			caps = append(caps, cp)
+		}
+	}
+	r.below = func(l Line) bool {
+		first, ok := firstVersion(l.Line)
+		if !ok {
+			return false
+		}
+		fv, err := goversion.NewVersion(first)
+		if err != nil {
+			return false
+		}
+		return slices.ContainsFunc(caps, func(cp ceiling) bool { return cp.below(fv) })
+	}
+	return r, true
+}
+
+// ceiling is the bound above which a comparator admits nothing: no version from at on, or, inclusive, none above at.
+type ceiling struct {
+	at        *goversion.Version
+	inclusive bool
+}
+
+// below reports whether the comparator admits no version from v on.
+func (c ceiling) below(v *goversion.Version) bool {
+	if c.inclusive {
+		return c.at.LessThan(v)
+	}
+	return c.at.LessThanOrEqual(v)
+}
+
+var (
+	// goVersionComparator splits a comparator of go-version into its operator and its version, as go-version's own grammar does.
+	goVersionComparator = regexp.MustCompile(`^\s*(<=|>=|!=|~>|<|>|=|)\s*(\S+)\s*$`)
+	// writtenSegments is the numeric segments a version writes ("1.5" of "v1.5-beta").
+	writtenSegments = regexp.MustCompile(`^v?([0-9]+(?:\.[0-9]+)*)`)
+)
+
+// goVersionCeiling is the ceiling of one comparator of a go-version constraint (a part between its commas): "< 1.6" admits nothing from
+// 1.6 on, "<= 1.5.7" and "= 1.5.7" nothing above 1.5.7, "~> 1.5.0" nothing from 1.6.0 on and "~> 1.5" nothing from 2.0.0 on, as
+// go-version keeps every written segment of "~>" but the last. false for one without (">", ">=", "!=", "~> 1") and one it does not read.
+func goVersionCeiling(part string) (ceiling, bool) {
+	m := goVersionComparator.FindStringSubmatch(part)
+	if m == nil {
+		return ceiling{}, false
+	}
+	v, err := goversion.NewVersion(m[2])
+	if err != nil {
+		return ceiling{}, false
+	}
+	switch m[1] {
+	case "<":
+		return ceiling{at: v}, true
+	case "<=", "=", "":
+		return ceiling{at: v, inclusive: true}, true
+	case "~>":
+		w := writtenSegments.FindStringSubmatch(m[2])
+		if w == nil {
+			return ceiling{}, false
+		}
+		written := strings.Count(w[1], ".") + 1
+		if written < 2 {
+			return ceiling{}, false
+		}
+		up := slices.Clone(v.Segments()[:written-1])
+		up[len(up)-1]++
+		parts := make([]string, len(up))
+		for i, n := range up {
+			parts[i] = strconv.Itoa(n)
+		}
+		at, err := goversion.NewVersion(strings.Join(parts, "."))
+		if err != nil {
+			return ceiling{}, false
+		}
+		return ceiling{at: at}, true
+	}
+	return ceiling{}, false
 }
 
 // suiteRule is the rule of a suite: the line whose codename the suite names runs it, and no other.
@@ -506,6 +596,9 @@ func judge(n Need, lines []Line, today time.Time) Verdict {
 		}
 	}
 	switch {
+	case admitted == 0 && r.below != nil && len(lines) > 0 && r.below(oldest(lines)):
+		// Wholly below the oldest line: every older line of the product ended or never existed (Q-VULN-378), on a day the data does not know.
+		v.State = StateEndOfLife
 	case admitted == 0:
 	case supported:
 		v.State = StateSupported
@@ -513,4 +606,16 @@ func judge(n Need, lines []Line, today time.Time) Verdict {
 		v.State, v.Since = StateEndOfLife, since
 	}
 	return v
+}
+
+// oldest is the line of the lowest version; a line whose name is no version is never the oldest unless every line's is not.
+func oldest(lines []Line) Line {
+	low := lines[0]
+	lowV, lowOK := lineVersion(low.Line)
+	for _, l := range lines[1:] {
+		if v, ok := lineVersion(l.Line); ok && (!lowOK || compareSegments(v, lowV) < 0) {
+			low, lowV, lowOK = l, v, true
+		}
+	}
+	return low
 }

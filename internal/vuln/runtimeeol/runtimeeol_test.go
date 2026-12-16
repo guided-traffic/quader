@@ -85,8 +85,19 @@ func TestR_VULN_038_TheVerdictOnARuntime(t *testing.T) {
 		{Need{ProductTerraform, ">= 1.0"}, StateSupported, "", ""},
 		{Need{ProductTerraform, "~> 1.5.0"}, StateEndOfLife, "2024-01-17", ""},
 		{Need{ProductTerraform, ">= 1.0, < 1.6, != 1.5.0"}, StateEndOfLife, "2024-01-17", ""},
-		{Need{ProductOpenTofu, "~> 1.5.0"}, StateUnknown, "", ""}, // no OpenTofu line runs it: no verdict, so no cap (Q-VULN-304)
+		{Need{ProductOpenTofu, "~> 1.5.0"}, StateEndOfLife, "", ""}, // wholly below OpenTofu's oldest line, 1.6: no day (Q-VULN-378)
 		{Need{ProductOpenTofu, ">= 1.6, < 1.7"}, StateEndOfLife, "2025-01-09", ""},
+		{Need{ProductOpenTofu, "<= 1.6.0"}, StateEndOfLife, "2025-01-09", ""}, // 1.6.0 is OpenTofu's: not below
+		{Need{ProductOpenTofu, ">= 1.0, < 1.6"}, StateEndOfLife, "", ""},
+		{Need{ProductOpenTofu, "= 1.5.7"}, StateEndOfLife, "", ""},
+		{Need{ProductOpenTofu, "1.5.7"}, StateEndOfLife, "", ""},
+		{Need{ProductOpenTofu, "<1.6.0-0"}, StateEndOfLife, "", ""},
+		{Need{ProductOpenTofu, "~> 1.5"}, StateSupported, "", ""}, // 1.x
+		{Need{ProductOpenTofu, "~> 1"}, StateSupported, "", ""},
+		{Need{ProductOpenTofu, ">= 1.7, < 1.8"}, StateUnknown, "", ""}, // between the cut's lines, not below them
+		{Need{ProductTerraform, "~> 0.12.0"}, StateEndOfLife, "", ""},  // Terraform's data begins at 1.0; 0.12 ended
+		{Need{ProductTerraform, ">= 9.0"}, StateUnknown, "", ""},
+		{Need{ProductOpenTofu, "> 1.4, != 1.5.0"}, StateSupported, "", ""},
 		{Need{ProductTerraform, "1.x"}, StateUnknown, "", ""},
 		// A product the table does not know has no verdict.
 		{Need{"go", ">=1.21"}, StateUnknown, "", ""},
@@ -128,6 +139,56 @@ func TestR_VULN_038_AVersionIsAtItsEndOfLifeWhenNoNeedRuns(t *testing.T) {
 	// No data yet: every need is unknown, nothing is capped.
 	if j := Judge([]Need{{ProductNodeJS, "^14"}}, nil, today); j.EndOfLife || j.Verdicts[0].State != StateUnknown {
 		t.Fatalf("no data: %+v", j)
+	}
+}
+
+// TestR_VULN_038_AModuleThatOnlyEndedTerraformLinesRunIsAtItsEndOfLife: a module's required_version is a need of Terraform and one of
+// OpenTofu (Q-TF-16). A constraint wholly below a product's oldest line runs on no supported release of it, so it caps with the other
+// product's ended lines; one above the newest line stays unknown (Q-VULN-378). The lines of the measured file of 2026-12-16 as literals,
+// microseconds.
+func TestR_VULN_038_AModuleThatOnlyEndedTerraformLinesRunIsAtItsEndOfLife(t *testing.T) {
+	line := func(product, name, ended, latest string) Line {
+		l := Line{Product: product, Line: name, Latest: latest}
+		if ended != "" {
+			l.EOLFrom = on(ended)
+		}
+		return l
+	}
+	lines := map[string][]Line{
+		ProductTerraform: {
+			line(ProductTerraform, "1.17", "", "1.17.3"),
+			line(ProductTerraform, "1.15", "2026-10-21", "1.15.9"),
+			line(ProductTerraform, "1.6", "2024-04-10", "1.6.6"),
+			line(ProductTerraform, "1.5", "2024-01-17", "1.5.7"),
+			line(ProductTerraform, "1.0", "2022-05-18", "1.0.11"),
+		},
+		ProductOpenTofu: {
+			line(ProductOpenTofu, "1.13", "2027-08-01", "1.13.11"),
+			line(ProductOpenTofu, "1.7", "2025-06-24", "1.7.10"),
+			line(ProductOpenTofu, "1.6", "2025-01-09", "1.6.3"),
+		},
+	}
+	module := func(declared string) []Need {
+		return []Need{{ProductTerraform, declared}, {ProductOpenTofu, declared}}
+	}
+	for _, tc := range []struct {
+		declared            string
+		endOfLife           bool
+		since, names        string
+		terraform, opentofu State
+	}{
+		{"~> 1.5.0", true, "2024-01-17", "Terraform, OpenTofu", StateEndOfLife, StateEndOfLife},
+		{"~> 0.12.0", true, "", "Terraform, OpenTofu", StateEndOfLife, StateEndOfLife},
+		{">= 1.0, < 1.7", true, "2025-01-09", "Terraform, OpenTofu", StateEndOfLife, StateEndOfLife},
+		{">= 1.6", false, "", "", StateSupported, StateSupported},
+		{"~> 1.15", false, "", "", StateSupported, StateUnknown}, // above OpenTofu's newest line: unknown, never a cap
+		{">= 9.0", false, "", "", StateUnknown, StateUnknown},
+	} {
+		j := Judge(module(tc.declared), lines, today)
+		if j.EndOfLife != tc.endOfLife || fmtDay(j.Since) != tc.since || j.Names != tc.names || len(j.Verdicts) != 2 ||
+			j.Verdicts[0].State != tc.terraform || j.Verdicts[1].State != tc.opentofu {
+			t.Errorf("%s: %+v", tc.declared, j)
+		}
 	}
 }
 

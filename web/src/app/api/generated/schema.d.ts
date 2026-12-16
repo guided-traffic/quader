@@ -25706,20 +25706,20 @@ export interface components {
         };
         /** @description A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a Debian repository's suite names (Q-VULN-340). */
         VulnerabilityRuntime: {
-            /** @description The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin; debian or ubuntu for a suite. */
+            /** @description The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin, terraform, opentofu; debian or ubuntu for a suite. */
             product: string;
-            /** @description The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes, Python, Java; for a suite the release it names (Debian 12, Ubuntu 22.04). */
+            /** @description The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes, Python, Java, Terraform, OpenTofu; for a suite the release it names (Debian 12, Ubuntu 22.04). */
             name: string;
-            /** @description The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`, a Helm chart's kubeVersion `>=1.19.0-0`), a target framework (`net6.0`, `net462`) or a Java line (`21`); for a suite its name (`bookworm-security`). */
+            /** @description The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`, a Helm chart's kubeVersion `>=1.19.0-0`, a Terraform module's required_version `~> 1.5.0`), a target framework (`net6.0`, `net462`) or a Java line (`21`); for a suite its name (`bookworm-security`). */
             declared: string;
             /**
-             * @description `supported`: a release line that runs the version is supported today; `end_of_life`: every release line that runs it has ended; `unknown`: no line of the data runs it (a range only a release newer than the data admits, a declaration that does not parse, no data yet), never a cap.
+             * @description `supported`: a release line that runs the version is supported today; `end_of_life`: every release line that runs it has ended, or a Terraform constraint lies wholly below the product's oldest line (Q-VULN-378); `unknown`: no line of the data runs it otherwise (a range only a release newer than the data admits, a declaration that does not parse, no data yet), never a cap.
              * @enum {string}
              */
             state: "supported" | "end_of_life" | "unknown";
             /**
              * Format: date
-             * @description `end_of_life`: the day the last line that runs the version ended; null otherwise.
+             * @description `end_of_life`: the day the last line that runs the version ended; null for a constraint below the oldest line and otherwise.
              */
             since: string | null;
             /**

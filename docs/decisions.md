@@ -20165,10 +20165,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-244 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+245 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 244 questions</summary>
+<summary>Q-VULN: 245 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20416,6 +20416,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-373](spec/vulnerability-scanning.md#q-vuln-373--the-scores-carry-their-attribution-and-a-question-about-them-answers-400-while-the-source-is-off) | The scores carry their attribution, and a question about them answers 400 while the source is off | Decided by the development agent on 2026-12-15 in building package SW-17 | (a) `epssSource` (name, link, attribution, model, day) on the list and the detail while the source is on; `epssFrom` and the sort by `epss` answer `400` while it is off | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
 | [Q-VULN-374](spec/vulnerability-scanning.md#q-vuln-374--the-findings-lists-leave-out-what-a-requests-examination-keeps-from-a-reader) | The findings lists leave out what a request's examination keeps from a reader | Decided by the development agent on 2026-12-15 | (a) The report's scope carries the withheld versions and packages of the caller's remotes, and every findings statement leaves them out in SQL | — |
 | [Q-VULN-375](spec/vulnerability-scanning.md#q-vuln-375--a-malicious-finding-sorts-above-every-exploit-probability) | A malicious finding sorts above every exploit probability | Decided by the development agent on 2026-12-15 | (a). | — |
+| [Q-VULN-378](spec/vulnerability-scanning.md#q-vuln-378--a-terraform-constraint-below-a-products-oldest-line-is-at-its-end-of-life) | A Terraform constraint below a product's oldest line is at its end of life | Decided by the development agent on 2026-12-16 | (b). | — |
 
 </details>
 <!-- coverage-gen:end decisions -->
