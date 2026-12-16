@@ -22,7 +22,7 @@
 #   docs-search-model     the embedding model's files as internal/docssearch/granite/model.sums pins them, downloaded at its revision and
 #                         checked against their SHA-256
 #   docs-search-build     quader-docs-search for TARGETOS/TARGETARCH, GOEXPERIMENT=simd and the tag NODOWNLOAD (no hugot downloader)
-#   docs-search-indexer   quader-docs-search for the build platform, and the model's SPDX document (tools/model-spdx)
+#   docs-search-indexer   quader-docs-search for the build platform without commit and date, and the model's SPDX document
 #   docs-search           the image guidedtraffic/quader-docs-search (--target docs-search): the distroless base, the binary, the model
 #                         and its SPDX document, which the SBOM generator reads into the image's SBOM
 #   docs-search-index     the index build, once per build on the build platform: PostgreSQL with pgvector (DOCS_SEARCH_POSTGRES_IMAGE),
@@ -191,20 +191,19 @@ RUN GOEXPERIMENT=simd CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -
       -o /out/quader-docs-search ./cmd/quader-docs-search
 
 # quader-docs-search for the build platform, and the model's SPDX document dated with the build's commit time (tools/model-spdx; DATE
-# must be RFC 3339, as make and build.yml pass it), from the same build cache.
+# must be RFC 3339, as make and build.yml pass it), from the same build cache. The indexer carries the version and no commit or date:
+# nothing of either reaches the index (it records the version of --version), so a commit that changes neither the manual nor the
+# copied packages builds the same binary and keeps the index of docs-search-index cached. The binary is built before ARG COMMIT and
+# ARG DATE are declared, which would otherwise make every commit run it again.
 FROM docs-search-source AS docs-search-indexer
 ARG BUILDOS
 ARG BUILDARCH
 ARG VERSION=dev
-ARG COMMIT=unknown
-ARG DATE=unknown
 RUN GOEXPERIMENT=simd CGO_ENABLED=0 GOOS=$BUILDOS GOARCH=$BUILDARCH go build -trimpath -buildvcs=false -tags NODOWNLOAD \
-      -ldflags "-s -w \
-        -X github.com/guided-traffic/quader/internal/buildinfo.version=${VERSION} \
-        -X github.com/guided-traffic/quader/internal/buildinfo.commit=${COMMIT} \
-        -X github.com/guided-traffic/quader/internal/buildinfo.date=${DATE}" \
-      -o /out/quader-docs-search ./cmd/quader-docs-search && \
-    GOEXPERIMENT=simd CGO_ENABLED=0 go run -trimpath -buildvcs=false -tags NODOWNLOAD ./tools/model-spdx -created "$DATE" > /out/model.spdx.json
+      -ldflags "-s -w -X github.com/guided-traffic/quader/internal/buildinfo.version=${VERSION}" \
+      -o /out/quader-docs-search ./cmd/quader-docs-search
+ARG DATE=unknown
+RUN GOEXPERIMENT=simd CGO_ENABLED=0 go run -trimpath -buildvcs=false -tags NODOWNLOAD ./tools/model-spdx -created "$DATE" > /out/model.spdx.json
 
 # The docs search (R-AGENT-017): the binary and the model's files, 8443 with TLS, 8081 the probes; `serve` by default. model.spdx.json
 # names the model (repository, revision, licence, the files' SHA-256); the SBOM generator's syft reads it into the image's SBOM.

@@ -21,7 +21,8 @@ NODE_VERSION := $(shell tr -d '[:space:]' < web/.nvmrc)
 VERSION     ?= $(or $(shell git describe --tags --exact-match 2>/dev/null | sed -n 's/^v\(0\..*\)$$/\1/p'),dev)
 COMMIT      ?= $(shell git rev-parse --verify -q HEAD 2>/dev/null || echo unknown)
 # The build date is the commit's date, as build.yml sets it: the same commit builds the same binary, and an image
-# build's cache holds (make docs-search-index embeds the manual again only when the commit changes).
+# build's cache holds. The docs search's indexer carries no commit and no date, so make docs-search-index embeds the
+# manual again only when the manual or a package the indexer builds from changes, not on every commit.
 DATE        ?= $(or $(shell TZ=UTC0 git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ 2>/dev/null),$(shell date -u +%Y-%m-%dT%H:%M:%SZ))
 LDFLAGS     := -s -w \
 	-X $(MODULE)/internal/buildinfo.version=$(VERSION) \

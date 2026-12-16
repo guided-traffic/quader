@@ -18,8 +18,8 @@ import (
 // the nightly's evaluator.
 var docsSearchPrograms = []string{"./cmd/quader-docs-search", "./tools/model-spdx", "./hack/docs-search-eval"}
 
-// stageCopies are the build-context sources the COPY lines of one stage of the Containerfile name, from its FROM to the next.
-func stageCopies(t *testing.T, containerfile, stage string) []string {
+// stageLines are the lines of one stage of the Containerfile, from its FROM to the next.
+func stageLines(t *testing.T, containerfile, stage string) []string {
 	t.Helper()
 	var lines []string
 	in := false
@@ -37,7 +37,13 @@ func stageCopies(t *testing.T, containerfile, stage string) []string {
 	if len(lines) == 0 {
 		t.Fatalf("the Containerfile has no stage %s", stage)
 	}
-	return copySources(strings.Join(lines, "\n"))
+	return lines
+}
+
+// stageCopies are the build-context sources the COPY lines of one stage of the Containerfile name, from its FROM to the next.
+func stageCopies(t *testing.T, containerfile, stage string) []string {
+	t.Helper()
+	return copySources(strings.Join(stageLines(t, containerfile, stage), "\n"))
 }
 
 // moduleDeps are the directories, relative to the module, of the module's own packages the programs import for linux/arch with the
@@ -93,5 +99,29 @@ func TestR_AGENT_016_TheIndexSourceCopiesEveryPackageItBuilds(t *testing.T) {
 		if missing := notCopied(deps, slices.DeleteFunc(slices.Clone(copied), func(c string) bool { return c == "internal/panics" })); !slices.Equal(missing, []string{"internal/panics"}) {
 			t.Errorf("without internal/panics copied the check found %v", missing)
 		}
+	}
+}
+
+// The indexer the stage docs-search-index runs is built before the stage declares COMMIT or DATE and without either in its ldflags:
+// a declared build argument enters the cache key of every later RUN, so either would make each commit build another binary and embed
+// the whole manual again, though nothing of them reaches the index (R-AGENT-016).
+func TestR_AGENT_016_TheIndexerCarriesNoCommitAndNoDate(t *testing.T) {
+	lines := stageLines(t, readRepoFile(t, "Containerfile"), "docs-search-indexer")
+	build := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "RUN ") && strings.Contains(l, "go build") })
+	if build < 0 {
+		t.Fatal("the stage docs-search-indexer builds no binary")
+	}
+	end := build
+	for end < len(lines)-1 && strings.HasSuffix(strings.TrimSpace(lines[end]), "\\") {
+		end++
+	}
+	for _, l := range lines[:end+1] {
+		if strings.HasPrefix(l, "ARG COMMIT") || strings.HasPrefix(l, "ARG DATE") || strings.Contains(l, "buildinfo.commit") ||
+			strings.Contains(l, "buildinfo.date") {
+			t.Errorf("the indexer's build sees the commit or the date: %q", l)
+		}
+	}
+	if !strings.Contains(strings.Join(lines[build:end+1], "\n"), "-o /out/quader-docs-search ./cmd/quader-docs-search") {
+		t.Errorf("the first go build of docs-search-indexer is not quader-docs-search: %q", lines[build:end+1])
 	}
 }

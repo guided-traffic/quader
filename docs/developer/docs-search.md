@@ -129,14 +129,18 @@ nothing about the release's runner; the nightly measures that. The `amd64` datab
 the `arm64` build wrote and answered vector, phrase and join queries
 ([Q-AGENT-24](../spec/agent.md#q-agent-24--the-index-is-built-once-on-the-build-platform-for-both-platforms)).
 
-**The cache.** The build's date is the commit's (`DATE` of the Makefile, as build.yml sets it), and the stage `docs-search-source`
-copies only the packages the three programs build from (the binary, `tools/model-spdx`, `hack/docs-search-eval`), the manual among
-them, so `make docs-search-index` and `make docs-search-check` rebuild the index only when the commit, the manual or one of those
-packages changes. A package that joins their closure without a `COPY` fails `TestR_AGENT_016_TheIndexSourceCopiesEveryPackageItBuilds`
+**The cache.** The stage `docs-search-source` copies only the packages the three programs build from (the binary,
+`tools/model-spdx`, `hack/docs-search-eval`), the manual among them, and the indexer, the binary the stage `docs-search-index` runs,
+carries the version but no commit and no date (the index records the version of `--version` and nothing of either). So
+`make docs-search-index` and `make docs-search-check` rebuild the index only when the manual, one of those packages or the version
+changes, not on a new commit. A package that joins their closure without a `COPY` fails
+`TestR_AGENT_016_TheIndexSourceCopiesEveryPackageItBuilds`
 ([docssearchsource_test.go](../../internal/tools/ciworkflows/docssearchsource_test.go)). The index layer follows the indexer's binary
-by content: a change that leaves the binary byte for byte the same (a comment in a copied package) reruns the two Go builds, about
-20 s each, and keeps the index; a new commit changes the binary's commit and date and rebuilds it. The nightly's builder starts empty
-and exports no cache, so the nightly builds the index every night whatever changed.
+by content: a change that leaves the binary byte for byte the same (a comment in a copied package) reruns the Go builds, about 20 s
+each, and keeps the index. The image `docs-search` ships the binary of the stage `docs-search-build`, with the commit and the date.
+No CI build of these images reads or writes a build cache (no `cache-from` or `cache-to` in any workflow; `setup-buildx-action`
+starts an empty builder per job), so the release and the nightly build the index every time; the gain is local, where the lander's
+gate runs `make docs-search-check`.
 
 ## What is left for AG-4 and AG-5
 
