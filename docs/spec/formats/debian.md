@@ -4833,6 +4833,19 @@ unit tests, its cases of two replicas with one repository id and of a parse that
 `TestR_DEB_022_AFillLeavesAParseThatWaitsForItsRetryToItsBackoff` (five fills against a failing upstream queue the parse once and move
 its retry never); the statement in `TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified` (integration).
 
+**The cost of a replica each, measured on 2026-12-16.** One parse of Debian 12's `main/binary-amd64/Packages.xz` (63,440 packages,
+8.8 MB, 50 MB unpacked), on an Apple M1 Ultra with 20 cores at a load average of 13 to 22: the product's decompression and reading of
+the paragraphs 1.86 to 1.88 s of CPU (five runs of the parse loop of `replaceRows` in a test of the package, not kept); the insert of
+the rows 0.62 to 0.99 s of CPU of PostgreSQL's backend (six runs of `DebRemoteInsertEntries` and `DebRecordParsedCoordinates` against
+the integration stack in a transaction rolled back, read from the backend's `/proc/<pid>/stat`) and 0.2 to 0.35 s of the client's
+encoding: about 2.7 to 3.2 s a parse. Three replicas that each parsed it once a period would cost 8 to 10 s of CPU a period and scope,
+at or below the bound of 10 s, so nothing records a parse for the other replicas beyond what does already. Most parses are shared: the rows a parse writes are
+recorded with the index's hash (`deb_remote_indexes`), so another replica's gate finds no index without rows and queues nothing, and
+a job queued for an index whose rows have its hash ends without reading it (`parseIndex`). What each replica repeats once a period is a
+scope whose parse ended without rows: a release no key verifies or an index the release no longer lists, which ends before any index
+is read, and an index that fails for good while it is read (a paragraph that does not read, more than 1,000,000 paragraphs), which
+costs one parse.
+
 ### Q-DEB-164 · The housekeeping matches a by-hash copy of either algorithm by the SHA-256 of its bytes
 
 Status: **Decided by the development agent on 2026-12-14** (package FC-51) — selected from the options below; it stands until the owner
