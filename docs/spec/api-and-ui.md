@@ -4515,7 +4515,8 @@ Priority: **MVP** · Covers: UI-001, UI-004
   `permission-policies`), or where the whole list is in the browser (endpoints); a filter appears
   only where the API takes it. The panel opens by itself while a filter is applied. The packages
   list (R-UI-006) uses the same two components. Where its columns do not fit a list stacks its rows (R-UI-174), and its head is one row of
-  its sort buttons above them, so it sorts at every width ([Q-UI-391](#q-ui-391--a-stacked-list-keeps-its-sort-buttons-in-a-row-above-its-blocks)).
+  its sort buttons above them, so it sorts at every width ([Q-UI-391](#q-ui-391--a-stacked-list-keeps-its-sort-buttons-in-a-row-above-its-blocks));
+  a list with no sortable column shows no head row there ([Q-UI-2193](#q-ui-2193--a-stacked-list-without-a-sort-button-shows-no-head-row)).
 - User menu: **Settings** (the user settings of R-UI-029, where the mode, the language, the time format and the keyboard shortcuts
   are kept), the guides, quick repository setup (P1; only when repositories may be created), language, sign out.
 - The banner of `GET /api/v1/system/banner` above the content, and a notice when maintenance mode
@@ -21982,6 +21983,9 @@ on a wide screen are the ones on a narrow one. The development agent revisits a 
 on a phone. **Applied in the spec:** R-UI-002 (List screens). Code: [_list-screens.scss](../../web/src/styles/_list-screens.scss) (Stacked rows).
 The renders' screen `vulnerabilities-filtered` sorts the report by **Detected** at every width, at 390 px in its stacked rows, and
 fails where the button cannot be clicked.
+
+*Revised on 2026-12-16 by [Q-UI-2193](#q-ui-2193--a-stacked-list-without-a-sort-button-shows-no-head-row):* a head with no sort button
+shows no row; the row above the blocks stands only where it holds a button.
 
 ### Q-UI-392 · The report's identifier column takes 10 rem, so that a triager's list fits at 1280 px
 
@@ -41904,6 +41908,26 @@ shift of its end-aligned places (`MARGIN`, `placePanel`), and `overlay-out`, whi
 fault cannot come back unseen.
 
 **Applied in the spec:** R-UI-256, R-UI-173.
+
+### Q-UI-2193 · A stacked list without a sort button shows no head row
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-15) — selected from the options below; it stands until the owner
+objects. Revises [Q-UI-391](#q-ui-391--a-stacked-list-keeps-its-sort-buttons-in-a-row-above-its-blocks). Built: the stacked head of
+[_list-screens.scss](../../web/src/styles/_list-screens.scss).
+
+Context: Q-UI-391 kept a stacked list's head as a row of its sort buttons, with its padding and its rule. In a list that sorts nothing the
+row held nothing to see and stood as an empty band of 16 px with a rule under it: under a tab strip the search's results at 390 px showed
+two rules with nothing between them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A head without a sort button has no padding and no rule; the headers stay for assistive technology (chosen) | Nothing drawn for nothing; the row stays where it holds a button | The first block has no rule above it, as a list that is a table has its head's |
+| (b) Hide the row and draw a rule above the first block | A list keeps a top line | A second rule under a tab strip or a heading's, the defect again |
+| (c) Keep the row | Nothing to change | The empty band |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-UI-002 (List screens), Q-UI-391.
 
 ## What this does not cover
 

@@ -874,6 +874,13 @@ td.class-cell .material-icons {
         gap: var(--quader-space-1) var(--quader-space-4);
         padding-block: var(--quader-space-2);
         border-block-end: 1px solid var(--quader-border);
+
+        // A head without a sort button shows nothing: no row and no rule above the blocks. Kept, it stood as an empty band of 16 px
+        // between two rules under a tab strip (the search's results at 390 px, Q-UI-2193).
+        &:not(:has(> th[aria-sort])) {
+          padding-block: 0;
+          border-block-end-width: 0;
+        }
       }
 
       th {
