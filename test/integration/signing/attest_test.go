@@ -214,8 +214,8 @@ func (f *attestFixture) verdict(digest [32]byte, state, database string) {
 // and, at the bound of wait_for_checks, is made with pending; the verdict clean makes it again with clean and the database; a second
 // rescan with the same verdict changes nothing; the bundle verifies against the trusted root the API serves for the identity's URI; the
 // client setup shows the tab verify with the cosign command, and npm's client npm audit signatures before it; deleting the file removes
-// the attestation; a file overwritten in place gets the attestation of its new bytes (Q-SIG-508). Integration, about 7 s, files of 16
-// bytes.
+// the attestation; a file overwritten in place gets the attestation of its new bytes (Q-SIG-508); a file copied in the repository gets its
+// own attestation for the current identity from the copy's work (Q-SIG-507). Integration, about 8 s, files of 16 bytes.
 func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(t *testing.T) {
 	f := newAttestFixture(t, "attestfile")
 	body := []byte("a file of bytes.")
@@ -277,6 +277,17 @@ func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(
 	if pending() {
 		t.Error("a receipt that was made is still named as waiting")
 	}
+	// A copy writes its file's work in its transaction and wakes the job (Q-SIG-507): nothing else wakes it now, and discovery waits for the
+	// task's next run, minutes away, so only the copy's own work attests the copied file within the wait.
+	copied := f.call("POST", "/api/v1/content/copy", f.admin, map[string]any{
+		"source": map[string]string{"repository": testenv.DefaultProject + "/files", "path": "tools/a.bin"},
+		"target": map[string]string{"repository": testenv.DefaultProject + "/files", "path": "copied/a.bin"},
+	}, http.StatusOK)
+	if raw, p := f.await("the copied file's attestation", "files", "copied/a.bin", func(raw []byte, _ receipt) bool { return raw != nil }); p.Artifact.Name != "copied/a.bin" {
+		t.Errorf("the copied file's attestation names %q, want copied/a.bin (the copy answered %s)", p.Artifact.Name, copied.Body)
+	} else if err := f.verifies(raw, digest); err != nil {
+		t.Errorf("the copied file's attestation does not verify for the current identity: %v", err)
+	}
 
 	setup := f.call("GET", "/api/v1/projects/"+testenv.DefaultProject+"/repositories/files/client-setup?client=curl&credentials=none", f.admin, nil, http.StatusOK)
 	var cs struct {
@@ -311,7 +322,7 @@ func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(
 	if a := f.st.Do(f.web, "DELETE", path, f.admin, nil); a.Status/100 != 2 {
 		t.Fatalf("DELETE: %d %s", a.Status, a.Body)
 	}
-	if f.attestation("files", "tools/a.bin") != nil || f.st.Number(`SELECT count(*) FROM signing_attestations a JOIN items i ON i.id = a.item_id WHERE i.trashed_at IS NULL`) != 0 {
+	if f.attestation("files", "tools/a.bin") != nil || f.st.Number(`SELECT count(*) FROM signing_attestations a JOIN items i ON i.id = a.item_id WHERE i.trashed_at IS NULL AND i.path = 'tools/a.bin'`) != 0 {
 		// The file went to the trash can (R-STOR-022): its attestation stays with the trashed row for the restore, and the purge removes it.
 		t.Error("the attestation stayed with its file deleted")
 	}

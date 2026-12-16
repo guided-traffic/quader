@@ -2753,8 +2753,9 @@ Acceptance criteria:
   rescan with the same verdict changes nothing; deleting the file removes the attestation; in a repository without the scanning it is made
   at once with `not_scanned`. Built as `TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState` (about 6 s): the
   malware scanning is on without a scanner, so the attestation is made with `pending` at the bound of `wait_for_checks` (2 s), the test
-  writes the verdict as the malware store does (with its word to the job), and a second verdict of the same state changes nothing;
-  `not_scanned` is the unit tier's.
+  writes the verdict as the malware store does (with its word to the job), and a second verdict of the same state changes nothing; a file
+  copied in the repository while the identity is current gets an attestation of its own path for the current identity from the copy's work
+  alone, since nothing else wakes the job then and discovery waits for the task's next run (Q-SIG-507); `not_scanned` is the unit tier's.
 
 ### R-SIG-054 · Where attestations are kept and served
 Priority: **P1** · Covers: quader-only
