@@ -30,6 +30,8 @@ import (
 const (
 	pitrCluster   = "quader-db-pitr"
 	pitrBlobsRoot = "quader"
+	// pitrMarker is the marker of the connection default in the blob bucket (storage.md R-STOR-051).
+	pitrMarker = pitrBlobsRoot + "/_connection"
 )
 
 // pitrState is what the steps of the drill hand on.
@@ -43,6 +45,7 @@ type pitrState struct {
 	keyspace    string // system_state.keyspace_id of the source before the restore
 	tPG, tRFC   string // t as a PostgreSQL timestamp and as RFC 3339
 	postRestore string // the output of the post-restore Job
+	claimed     bool   // step 4 began: its post-restore may have written the new incarnation into the marker
 }
 
 type pitrFile struct {
@@ -215,8 +218,15 @@ func TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLa
 	adm := st.adm
 	_ = adminToken(t)
 
-	// Whatever the drill leaves, the main installation goes back to the cluster quader-db.
+	// Whatever the drill leaves, the main installation goes back to the cluster quader-db. Once step 4 began, the marker may name the
+	// incarnation of quader-db-pitr (backup-and-restore.md Q-BAK-133), and the start check refuses every replica on quader-db: the
+	// cleanup abandons the restore the way that refusal names, with the roles at zero, the marker deleted and a start that writes it anew.
 	t.Cleanup(func() {
+		if st.claimed {
+			pitrHelm(t, "pitr-cleanup-stop", pitrNoRoles()...)
+			waitFor(t, "every replica to be gone", 5*time.Minute, 3*time.Second, func() bool { return len(livePods(t, selQuader)) == 0 })
+			devS3Job(t, "pitr-marker", fmt.Sprintf(`s3api delete-object --bucket quader-blobs --key %q && echo "deleted %s"`, pitrMarker, pitrMarker))
+		}
 		pitrHelm(t, "pitr-cleanup")
 		script(t, "pitr.sh", "down")
 	})
@@ -317,6 +327,7 @@ func TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLa
 	})
 
 	step("R-HA-025 steps 3 and 4 and R-HA-054: the release points at the new cluster, the post-restore Job replays the revocation journal", func(t *testing.T) {
+		st.claimed = true
 		extra := append(pitrNoRoles(), pitrNewDatabase()...)
 		extra = append(extra,
 			"--set", "postRestore.enabled=true", "--set-string", "postRestore.restoredTo="+st.tRFC,
