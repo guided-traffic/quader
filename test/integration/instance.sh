@@ -1,7 +1,10 @@
 # shellcheck shell=bash
-# The names, ports and paths of one instance of the integration stack; sourced by up.sh, down.sh, rotate-cert.sh and locked.sh.
+# The names, ports and paths of one instance of the integration stack, and what it is started from; sourced by up.sh, down.sh,
+# rotate-cert.sh and locked.sh.
 #
 #   it_instance <n> <checkout>
+#   it_compose_env <checkout>                 after it_instance
+#   it_config <checkout>, it_definition <checkout> <config>
 #
 # Several instances run side by side on one machine, each with a lock of its own (locked.sh, run.sh). Instance 1 is the stack
 # the pipeline starts and the one every script defaulted to before instances existed: compose project and container prefix
@@ -42,4 +45,32 @@ it_instance() {
   IT_S3_PORT=$((18333 + off))
   export IT_INSTANCE IT_PROJECT IT_STATE IT_LOCK IT_PG_PORT IT_PGBOUNCER_PORT IT_VALKEY_PRIMARY_PORT IT_VALKEY_REPLICA_PORT \
     IT_SENTINEL_1_PORT IT_SENTINEL_2_PORT IT_SENTINEL_3_PORT IT_BASTION_VALKEY_PORT IT_S3_PORT
+}
+
+# it_compose_env <checkout> exports the variables compose.yaml reads besides the instance's: every pin of the checkout's
+# tools/versions.env, and the images and the certificate directory under the names the file uses.
+it_compose_env() {
+  set -a
+  # shellcheck disable=SC1091
+  . "$1/tools/versions.env"
+  set +a
+  export POSTGRES_IMAGE="$INTEGRATION_POSTGRES_IMAGE" PGBOUNCER_IMAGE="$INTEGRATION_PGBOUNCER_IMAGE" SEAWEEDFS_IMAGE \
+    TOOLS_IMAGE="$INTEGRATION_TOOLS_IMAGE" CERT_DIR="$IT_STATE/certs"
+}
+
+# it_config <checkout> prints the checkout's compose.yaml for the instance as docker compose resolves it with the checkout's pins:
+# every image with its digest, every setting, port and mount. It runs in a subshell, so the pins stay out of the caller's
+# environment; about 0.1 s.
+it_config() (
+  it_compose_env "$1"
+  docker compose -p "$IT_PROJECT" -f "$1/test/integration/compose.yaml" config
+)
+
+# it_definition <checkout> <config> prints the sha256 of what an instance is started from: the resolved compose.yaml (it_config)
+# and the files of conf/ that its containers mount. up.sh records it in $IT_STATE/definition; locked.sh compares the record with
+# the main checkout's before it runs a command on the instance.
+it_definition() {
+  local sum=sha256sum
+  command -v sha256sum >/dev/null || sum="shasum -a 256"
+  { printf '%s\n' "$2"; cat "$1"/test/integration/conf/*; } | $sum | cut -d' ' -f1
 }

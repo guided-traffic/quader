@@ -1173,10 +1173,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   "not in the dump: the common case of a publish": 9 in 10 of V-4's publishes are the first publish of a name a public advisory
   names, which writes a claimed-name match; the names have been in the dump since V-4 was built (`495ba1f6d`, 2026-11-03). Names
   from 300,000 on would measure the common case, the reads alone, and change what every recorded V-4 measured. Left to the owner.
-- **The local integration stack's instances 1 and 3 run PostgreSQL 18.6 and Valkey 9.1.3** (2026-12-16, `SHOW server_version` and the
-  containers' images) while `tools/versions.env` pins 18.7 and 9.2.2 since `c34806cec`; instance 2, rebuilt on 12-15, runs the pins.
-  They are recreated under their lock (`make integration-down INSTANCE=n && make integration-up INSTANCE=n`), which a builder's brief
-  does not allow.
 - **Chain 46's gate (2026-12-16):** the new `TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember`
   failed every run (its builder had reported the area green): the first read after the removal answered 502 for about 20 ms, while
   the serving replica still held the keys and the stored release was no longer marked verified (Q-REPO-606's window). The test now

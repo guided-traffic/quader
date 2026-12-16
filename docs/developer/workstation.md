@@ -84,7 +84,7 @@ the integration stacks: [build-and-test.md](build-and-test.md#integration-stack)
 
 | Entry | Written by |
 |---|---|
-| `integration/`, `integration-<n>/`, `integration*.lock` | `make integration-up [INSTANCE=<n>]` ([up.sh](../../test/integration/up.sh)); the locks by [locked.sh](../../test/integration/locked.sh) |
+| `integration/`, `integration-<n>/`, `integration*.lock` | `make integration-up [INSTANCE=<n>]` ([up.sh](../../test/integration/up.sh)), and again by [locked.sh](../../test/integration/locked.sh) when the instance's recorded `definition` is no longer the main checkout's ([build-and-test.md](build-and-test.md#an-instance-follows-the-pins-by-itself)); the locks by locked.sh |
 | `ui-dev/`, `ui-dev-<n>/` | `make ui-dev-up`, then `make ui-dev-backend` ([deploy/ui-dev/](../../deploy/ui-dev/)) |
 | `ui-dev-claims/`, `ui-dev-claims.lock` | a worktree's claim of a UI instance ([instance.sh](../../deploy/ui-dev/instance.sh)) |
 | `clamav-signatures/`, `clamav-signatures.lock` | `make ui-dev-backend` ([malware.sh](../../deploy/ui-dev/malware.sh) `signatures`, at most once a day) |

@@ -18,7 +18,10 @@
 # waiting, and when every one is taken it tries them all again every two seconds, so it takes whichever becomes free first. An
 # instance whose stack does not serve is skipped once its lock is held, with a line on stderr that names the containers: one of
 # its containers is gone, stopped or failing its health check (the env file outlives a restart of the container runtime, which
-# stops every container at once). A pinned instance, or the only candidate, that does not serve ends the script with exit 1. It
+# stops every container at once). A pinned instance, or the only candidate, that does not serve ends the script with exit 1.
+# An instance that serves but was started from another definition than the main checkout's (a pin of tools/versions.env,
+# compose.yaml or a file of conf/ changed since, or a container runs an image the definition does not name) is taken down and up
+# again by the main checkout's down.sh and up.sh while the lock is held, before the command runs (current, renew below). It
 # says on stderr which instance it took and how long it waited, then loads that instance's env file and runs the command in the
 # current directory. It exports QUADER_TEST_INSTANCE as the instance it took, so `make test-integration` reads that instance's env
 # file and rotate-cert.sh acts on that instance's containers.
@@ -141,6 +144,64 @@ serves() {
   return 1
 }
 
+# current <instance> succeeds when the instance runs what the main checkout defines: the definition up.sh recorded when it started
+# the instance ($IT_STATE/definition) is it_definition of the main checkout's compose.yaml, pins and conf/ now, and every container
+# runs an image that compose.yaml resolves to. Otherwise it sets WHY to what differs. It is asked with the lock held, after
+# serves; about 0.3 s (docker compose config, one docker ps, one docker inspect). A definition that docker compose cannot resolve
+# is said and counts as current: up.sh could not start the instance from it either.
+current() {
+  it_instance "$1" "$main"
+  WHY=""
+  command -v docker >/dev/null || return 0
+  local config want have ids running images img stale=""
+  if ! config="$(it_config "$main" 2>&1)"; then
+    say "instance $1: docker compose does not resolve $main/test/integration/compose.yaml (${config%%$'\n'*}); not compared"
+    return 0
+  fi
+  want="$(it_definition "$main" "$config")"
+  have="$(cat "$IT_STATE/definition" 2>/dev/null || true)"
+  images="$(printf '%s\n' "$config" | sed -nE 's/^ +image: //p' | sort -u)"
+  ids="$(docker ps -aq --filter "label=com.docker.compose.project=$IT_PROJECT")"
+  running=""
+  if [ -n "$ids" ]; then
+    # shellcheck disable=SC2086 # one argument per container
+    running="$(docker inspect -f '{{.Config.Image}}' $ids | sort -u)"
+  fi
+  while read -r img; do
+    if [ -n "$img" ] && ! grep -qxF "$img" <<<"$images"; then
+      img="${img#docker.io/}"
+      img="${img#library/}"
+      stale="$stale, ${img%%@*}"
+    fi
+  done <<<"$running"
+  if [ -n "$stale" ]; then
+    WHY="runs ${stale#, }, which the pins of $main/tools/versions.env no longer name"
+  elif [ -z "$have" ]; then
+    WHY="no definition is recorded (started by an up.sh that did not record one)"
+  elif [ "$have" != "$want" ]; then
+    WHY="compose.yaml, conf/ or a pin changed since it was started"
+  else
+    return 0
+  fi
+  return 1
+}
+
+# renew <instance> takes the instance down and up again with the main checkout's down.sh and up.sh, while this script holds its
+# lock, so no run is inside it; their output goes to stderr. It records the definition itself, for an up.sh that predates the
+# record. The containers' data is the tests' own (a tmpfs, throwaway volumes); the certificates are kept.
+renew() {
+  local began
+  began="$(date +%s)"
+  say "instance $1 ($IT_PROJECT) $WHY: taking it down and up again under its lock"
+  if ! { "$main/test/integration/down.sh" "$1" && "$main/test/integration/up.sh" "$1"; } >&2; then
+    WHY="its down.sh or up.sh failed (above)"
+    return 1
+  fi
+  it_instance "$1" "$main"
+  it_definition "$main" "$(it_config "$main")" >"$IT_STATE/definition"
+  say "instance $1 ($IT_PROJECT) recreated in $(($(date +%s) - began)) s"
+}
+
 # skip_line <instance>: what is said of an instance that does not serve, with what brings it back.
 skip_line() {
   echo "instance $1 ($IT_PROJECT) does not serve, its env file stands: $WHY; take it down and up again in $main" \
@@ -162,6 +223,11 @@ elif [ "$candidates" = "${candidates%% *}" ]; then
     say "$(skip_line "$candidates")"
     exit 1
   fi
+  if ! current "$candidates" && ! renew "$candidates"; then
+    exec 9>&-
+    say "instance $candidates ($IT_PROJECT) could not be recreated: $WHY"
+    exit 1
+  fi
   chosen="$candidates"
 else
   waiting=""
@@ -171,11 +237,16 @@ else
     for n in $live; do
       if take "$n" nowait; then
         if serves "$n"; then
-          chosen="$n"
-          break
+          if current "$n" || renew "$n"; then
+            chosen="$n"
+            break
+          fi
+          exec 9>&-
+          say "skipping instance $n ($IT_PROJECT), which could not be recreated: $WHY"
+        else
+          exec 9>&-
+          say "skipping $(skip_line "$n")"
         fi
-        exec 9>&-
-        say "skipping $(skip_line "$n")"
         live=" $live "
         live="${live/ $n / }"
         live="${live# }"

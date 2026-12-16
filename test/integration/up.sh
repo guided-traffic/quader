@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Starts an instance of the integration stack (TLS on every connection, verified from the host), waits until it is healthy,
-# creates the buckets and writes the instance's env file with the QUADER_TEST_* variables the tests read
-# (see test/integration/testenv). Safe to run again: running containers are kept.
+# creates the buckets, writes the instance's env file with the QUADER_TEST_* variables the tests read
+# (see test/integration/testenv) and records the definition it started the instance from ($IT_STATE/definition, it_definition
+# of instance.sh), which locked.sh compares with the main checkout's before every run. Safe to run again: running containers
+# are kept.
 #
 #   up.sh [instance]    instance 1 to 9, default $QUADER_TEST_INSTANCE or 1 (`make integration-up INSTANCE=2`)
 #
@@ -18,10 +20,7 @@ cd "$root"
 . test/integration/instance.sh
 it_instance "${1:-${QUADER_TEST_INSTANCE:-1}}" "$root"
 
-set -a
-# shellcheck disable=SC1091
-. tools/versions.env
-set +a
+it_compose_env "$root"
 
 line="$(printf '%s' "$VALKEY_IMAGE" | sed -nE 's|^[^:]+:([0-9]+\.[0-9]+)\..*|\1|p')"
 [ -n "$line" ] || { echo "VALKEY_IMAGE '$VALKEY_IMAGE' names no Valkey line in its tag" >&2; exit 2; }
@@ -29,12 +28,6 @@ line="$(printf '%s' "$VALKEY_IMAGE" | sed -nE 's|^[^:]+:([0-9]+\.[0-9]+)\..*|\1|
 state="$IT_STATE"
 mkdir -p "$state"
 certs_out="$(test/integration/certs.sh "$state/certs")"
-
-export POSTGRES_IMAGE="$INTEGRATION_POSTGRES_IMAGE"
-export PGBOUNCER_IMAGE="$INTEGRATION_PGBOUNCER_IMAGE"
-export SEAWEEDFS_IMAGE
-export TOOLS_IMAGE="$INTEGRATION_TOOLS_IMAGE"
-export CERT_DIR="$state/certs"
 
 # New certificates: containers that started with the old ones would fail the
 # tests' certificate verification, so start from scratch.
@@ -121,6 +114,9 @@ set -a
 . "$env_file"
 set +a
 go run ./test/integration/cmd/seed
+
+it_definition "$root" "$(it_config "$root")" > "$state/definition.tmp"
+mv "$state/definition.tmp" "$state/definition"
 
 echo
 echo "integration stack instance $IT_INSTANCE ($IT_PROJECT) is up (Valkey $line); environment: $env_file"

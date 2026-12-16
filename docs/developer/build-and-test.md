@@ -1152,7 +1152,9 @@ uses its own directory, names and ports, [Instances and their ports](#instances-
    and the compose service names; openssl runs from `OPENSSL_IMAGE`, the script needs only Docker);
 2. starts [test/integration/compose.yaml](../../test/integration/compose.yaml) with `docker compose up --wait`;
 3. creates the buckets (`go run ./test/integration/cmd/seed`);
-4. writes `.dev/integration/env`.
+4. writes `.dev/integration/env`;
+5. records the definition it started the instance from in `.dev/integration/definition`
+   ([An instance follows the pins by itself](#an-instance-follows-the-pins-by-itself)).
 
 **Several stacks, each under its own lock.** The stacks belong to the machine: they are started in the main checkout, and every
 worktree of the repository uses them. One stack takes one run at a time (see [Why one stack takes one run at a
@@ -1399,6 +1401,38 @@ Sentinel 7 MiB, PgBouncer 3 MiB, about 1.8 GiB in all, idle CPU near zero. The B
 MiB, ready 0.1 s after its container started, healthy for `docker compose up --wait` after 1.8 s (its first health check comes after the
 interval of 1 s); adding it to a running instance created that one container and recreated none. Docker Desktop's VM on the development machine has
 15.8 GiB, and the UI development profile and the kind clusters take their share of it.
+
+### An instance follows the pins by itself
+
+An instance lives as long as nobody takes it down, and a pin of [tools/versions.env](../../tools/versions.env) changes under it:
+on 2026-12-16 instances 1 and 3 still ran PostgreSQL 18.6 and Valkey 9.1.3, eight days after `c34806cec` pinned 18.7 and 9.2.2,
+and every run on them tested against the old servers. So `locked.sh`, once it holds the lock of an instance that serves, compares
+the instance with the main checkout before it runs the command (`current` in [locked.sh](../../test/integration/locked.sh)):
+
+- **the definition:** `up.sh` records in `.dev/integration[-<n>]/definition` the sha256 of what it started the instance from, the
+  main checkout's `compose.yaml` as `docker compose config` resolves it with the pins (every image with its digest, every setting,
+  port and mount) and the files of `conf/` (`it_config` and `it_definition` of [instance.sh](../../test/integration/instance.sh));
+  `locked.sh` computes the same sum now;
+- **the images:** the image of every container of the instance's compose project against the images that configuration names.
+
+An instance whose record differs or is missing, or a container of which runs an image the configuration does not name, is taken
+down and up again by the main checkout's `down.sh` and `up.sh` while the lock is held, so no run is inside it, and then the command
+runs on it. The containers hold only the tests' data (a tmpfs, throwaway volumes); the certificates are kept. A recreation that
+fails ends the script with exit 1 for a pinned or only instance and skips the instance otherwise, as for one that does not serve.
+
+```text
+locked.sh: 2026-12-16 09:44:39 instance 1 (quader-it) runs postgres:18.6, valkey/valkey:9.1.3-alpine3.24, which the pins of /Users/hfi/repos/quader/tools/versions.env no longer name: taking it down and up again under its lock
+locked.sh: 2026-12-16 09:45:09 instance 1 (quader-it) recreated in 30 s
+locked.sh: 2026-12-16 09:45:09 took instance 1 (quader-it) after waiting 120 s (pid 5488): true
+locked.sh: 2026-12-16 09:42:33 instance 2 (quader-it2) no definition is recorded (started by an up.sh that did not record one): taking it down and up again under its lock
+locked.sh: 2026-12-16 09:42:55 instance 2 (quader-it2) recreated in 22 s
+locked.sh: 2026-12-16 09:42:55 took instance 2 (quader-it2) after waiting 22 s (pid 4884): true
+```
+
+The comparison costs about 0.5 s a run: `QUADER_TEST_INSTANCE=2 locked.sh true` took 0.69 to 0.76 s against 0.18 to 0.20 s without it
+(three runs each, host load 28, 2026-12-16). A change of `compose.yaml`, `conf/` or a pin therefore recreates every instance once, at
+its first run after the change lands in the main checkout. The pipeline is not affected: it starts a stack per job and runs
+`make test-integration`, which takes no lock.
 
 ### Why one stack takes one run at a time
 
