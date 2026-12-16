@@ -68,7 +68,7 @@ import { widestRow } from './version-widths';
 import { gradeDetailsVersion, gradeDetailsVersions, javaArchivesVersion, javaArchivesVersions } from './grade-details';
 import { disabledHit, imageArrivals, versionArrivals } from './arrivals';
 import { controllerAtWork, controllerIdle, coverageCounted, scannersWithCalls } from './malware-controller';
-import { markedFile, markedFolder, markedList, markedNewest, markedVersion } from './malware-marks';
+import { markedFile, markedTechnical, markedFolder, markedList, markedNewest, markedVersion } from './malware-marks';
 import { malwareWaiting, scanFailedCard, scanStatesList, scanStatesPackage } from './scan-states';
 import { imageScannerDatabases } from './scanners';
 import { threeRoles } from './role-replicas';
@@ -4728,6 +4728,26 @@ async function* imagePlatformOpened(page: Page): AsyncGenerator<string> {
   yield 'two-platforms';
 }
 
+/**
+ * An index whose platform repeats, answered in the browser from the real one: two Windows images of the same `windows/amd64`, one per
+ * Windows Server release, as a Windows image's index names them (the platform's `os.version` tells them apart, which the platform's
+ * string does not carry). The server never lists an attestation (`unknown/unknown`) among the platforms (view.go). The rows read
+ * "windows/amd64" alike; assistive technology and the buttons tell them apart by their place ("windows/amd64 (2 of 2)"), never by
+ * the digest (R-UI-283).
+ */
+async function* imageRepeatedPlatform(page: Page): AsyncGenerator<string> {
+  await answerWith<'PackageVersion'>(page, `**/versions/${factsImages.tags[0]}`, (b) => {
+    const md = { ...(b['metadata'] as Record<string, unknown>) };
+    const platforms = (md['platforms'] as Record<string, unknown>[]) ?? [];
+    const windows = (n: string) => ({ platform: 'windows/amd64', digest: `sha256:${n.padEnd(64, '0')}`, stored: false });
+    md['platforms'] = [...platforms, windows('3a2022'), windows('3a2025')];
+    return { ...b, metadata: md };
+  });
+  const repeated = page.locator('main quader-data-table tbody th quader-hash-details button[aria-label$="(2 of 2)"], main quader-data-table tbody th quader-hash-details button[aria-label$="(2 von 2)"]');
+  await expect(repeated).toHaveCount(1);
+  yield '';
+}
+
 /** A single image's configuration, layers and history behind the section that opens them (R-OCI-040). */
 async function* imageDetailsOpened(page: Page): AsyncGenerator<string> {
   const fold = page.locator('main quader-disclosure.image-details-fold button.toggle');
@@ -5625,6 +5645,8 @@ export const screens: readonly Screen[] = [
   // opened; a reader who may not read the config; an image without any annotation; a Helm chart, which is no image.
   { id: 'package-version-oci-facts', path: ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0]), kinds: all, tables: 'quader-data-table.version-files', de: true },
   { id: 'package-version-oci-facts-open', path: `${ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0])}?tab=details`, kinds: ['plain'], walk: imagePlatformOpened, de: true },
+  // An index with two images of the platform windows/amd64: each told apart by its place, never by its digest (R-UI-283).
+  { id: 'package-version-oci-facts-repeated', path: `${ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0])}?tab=details`, kinds: ['plain'], walk: imageRepeatedPlatform, de: true },
   { id: 'package-version-oci-facts-hidden', path: `${ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0])}?tab=details`, kinds: ['plain'], walk: imageConfigHidden },
   { id: 'package-version-oci-bare', path: `${ver(P, { format: 'oci', name: factsImages.bare }, '1.0')}?tab=details`, kinds: ['plain'], walk: imageDetailsOpened, de: true },
   // A Helm chart (R-OCI-042): it opens on its README; its values, its facts; a deprecated chart without a README.
@@ -5950,6 +5972,8 @@ export const screens: readonly Screen[] = [
   { id: 'malware-marks-image-tags', path: pkg(P, ociPackage), kinds: ['plain'], walk: markedList(), de: true },
   { id: 'malware-marks-version', path: ver(P, malwarePackage, '2.2.0'), kinds: ['plain'], walk: markedVersion, de: true },
   { id: 'malware-marks-image', path: ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0]), kinds: ['plain'], walk: markedVersion, de: true },
+  // The image's mark with its Technical details opened: the deciding part, a layer known by its digest alone, is named by nothing (R-UI-283).
+  { id: 'malware-marks-image-technical', path: ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0]), kinds: ['plain'], walk: markedTechnical, de: true },
   {
     id: 'malware-marks-image-partial',
     path: ver(O, { format: 'oci', name: remoteImage.name }, remoteImage.partial),

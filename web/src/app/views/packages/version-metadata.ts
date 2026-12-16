@@ -65,8 +65,8 @@ export interface ImagePlatform {
   readonly stored: boolean;
   /**
    * The row's place among the children of the same platform ("2 of 3"), read by assistive technology only, when the platform alone does
-   * not tell the row from another: another child has the same one (a provenance attestation per platform is `unknown/unknown` every
-   * time, two children may have none); empty else. Never the digest, which is a detail (R-UI-283).
+   * not tell the row from another: another child has the same one (a Windows image's `windows/amd64` once per OS release, two children
+   * without one); empty else. Never the digest, which is a detail (R-UI-283).
    */
   readonly hint: string;
   /** The name of the copy button of the row. */

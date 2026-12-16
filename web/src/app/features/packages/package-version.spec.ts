@@ -1100,6 +1100,21 @@ describe('The page of a version (R-UI-111)', () => {
       await settle(r.fixture);
     });
 
+    it('R-OCI-039 R-UI-283 a fact of the package details that is a hash, an image\'s revision, is copied whole by its button; a fact that is none has no button', async () => {
+      const revision = '71e0b3a5c2d94f18a6b0e3c7d9f2a4b6c8e0f1a3';
+      const r = await image({ tab: 'details' }, (fake) => {
+        for (const v of fake.versionList) if (v.format === 'oci') v.metadata = { ...v.metadata, revision, vendor: 'Example Company' };
+      });
+      const facts = r.root.querySelector('[data-testid="image-facts"]')!;
+      const buttons = [...facts.querySelectorAll<HTMLButtonElement>('quader-copy-button button')];
+      expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Copy Revision']);
+      const written: string[] = [];
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void written.push(t) } });
+      buttons[0]!.click();
+      await settle(r.fixture);
+      expect(written).toEqual([revision]);
+    });
+
     it('R-OCI-031 members of the wrong type are skipped: a child without a digest is not listed, a size that is no number is a dash', async () => {
       const odd = await image({ tab: 'details' }, (fake) => {
         for (const v of fake.versionList) {

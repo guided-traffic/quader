@@ -768,6 +768,14 @@ export class PackageVersionView {
     return d?.format === 'terraform' ? terraformPlatforms(d.metadata) : [];
   });
   /** The test id of the section, by the format (an image's facts are its annotations' and labels'). */
+  /** A value of a hash's shape: a commit or a digest, with or without its algorithm, of hex with letters and digits. */
+  protected isHash(value: string): boolean {
+    return /^(?:[a-z0-9]+:)?(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{12,}$/.test(value);
+  }
+  /** The name of the copy button of a fact: "Copy Revision". */
+  protected copyFact(label: string): string {
+    return $localize`:@@pkg.meta.copy-fact:Copy ${label}:fact:`;
+  }
   protected readonly packageFactsId = computed(() => (this.format() === 'oci' ? 'image-facts' : `${this.format()}-facts`));
   /** The version runs a script of its own when it is installed (npm, R-NPM-007): said under the facts, where a person decides. */
   protected readonly installScript = computed(() => (this.metadata()['hasInstallScript'] === true ? installScriptText() : null));
@@ -1059,7 +1067,7 @@ export class PackageVersionView {
   protected platformDigest(p: ImagePlatform): HashFact {
     return { ...digestFact(p.digest), copyLabel: p.copyLabel };
   }
-  /** A platform as its buttons name it: with its place among the children of the same platform where it repeats ("unknown/unknown (2 of 3)"). */
+  /** A platform as its buttons name it: with its place among the children of the same platform where it repeats ("windows/amd64 (2 of 2)"). */
   protected platformName(p: ImagePlatform): string {
     return p.hint === '' ? p.platform : `${p.platform} (${p.hint})`;
   }

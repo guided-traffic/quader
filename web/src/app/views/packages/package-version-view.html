@@ -1276,7 +1276,8 @@
                   <dl class="facts" [attr.data-testid]="packageFactsId()">
                     @for (f of packageFacts(); track f[0]) {
                       <dt>{{ f[0] }}</dt>
-                      <dd translate="no">{{ f[1] }}</dd>
+                      <!-- A fact that is a hash (an image's revision, its base image's digest, a source commit) is copied whole (R-UI-283). -->
+                      <dd translate="no">{{ f[1] }}@if (isHash(f[1])) {<quader-copy-button class="on-line" [value]="f[1]" [label]="copyFact(f[0])" [quiet]="true" />}</dd>
                     }
                     <!-- NuGet's target frameworks as chips, the dependency groups' beside them where no folder names them (R-NUGET-038). -->
                     @if (frameworks().folders.length > 0) {
