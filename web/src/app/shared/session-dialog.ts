@@ -51,9 +51,7 @@ export const SIGN_IN = 'sign-in';
       } @else {
         <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@session.later">Not now</button>
       }
-      <button class="btn btn-confirm" type="button" (click)="signIn()" i18n="@@session.sign-in-again">
-        Sign in again
-      </button>
+      <button class="btn btn-confirm" type="button" (click)="signIn()" i18n="@@session.sign-in-again">Sign in again</button>
     </div>
   `,
 })

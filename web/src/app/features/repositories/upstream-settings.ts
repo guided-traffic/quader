@@ -644,9 +644,7 @@ export function upstreamAuthLabel(mode: string): string {
             </label>
             <!-- A remote that keeps no copy downloads nothing ahead (Q-REPO-596): one true sentence for the state (Q-UI-2114). -->
             @if (keepsNoCopy()) {
-              <p id="d-remote-downloadOnProbe" class="hint" data-testid="probe-no-copy" i18n="@@repo.no-copy.ahead">
-                While this repository keeps no copy of downloaded artifacts, nothing is downloaded ahead.
-              </p>
+              <p id="d-remote-downloadOnProbe" class="hint" data-testid="probe-no-copy" i18n="@@repo.no-copy.ahead">While this repository keeps no copy of downloaded artifacts, nothing is downloaded ahead.</p>
             } @else if (byPath()) {
               <p id="d-remote-downloadOnProbe" class="hint" i18n="@@upstream.download-on-probe.hint-files">
                 A client that asks for a file with HEAD, without downloading it, starts its download in the background while it is within

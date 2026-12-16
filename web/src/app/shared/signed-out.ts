@@ -12,9 +12,7 @@ import { Router } from '@angular/router';
   selector: 'quader-signed-out',
   template: `
     <p class="signed-out-text" role="status" i18n="@@session.signed-out">You are signed out.</p>
-    <button #signInButton class="btn btn-confirm" type="button" (click)="signIn()" i18n="@@session.sign-in-again">
-      Sign in again
-    </button>
+    <button #signInButton class="btn btn-confirm" type="button" (click)="signIn()" i18n="@@session.sign-in-again">Sign in again</button>
   `,
   styles: `
     :host {
