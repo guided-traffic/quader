@@ -28,7 +28,9 @@ const GIB = 1024 ** 3;
  * The closed section **Kept in sync** of a remote repository's settings (remote-curation.md R-CUR-018, R-CUR-020, R-CUR-027): details
  * on demand (R-UI-067). The interval of every sync of the repository in minutes, **Pause every sync** and the stored size at which
  * they start no run, saved on their own with the page's `ETag`; the address's fragment `#syncs` opens the section. The syncs themselves are set up and listed on the tab **Downloads**. A
- * caller who may not change the configuration reads the values.
+ * caller who may not change the configuration reads the values. While the remote passes its artifacts through (`keepsNoCopy`), a line says
+ * that the syncs download nothing; the values stay and act again once the repository keeps a copy (repositories-and-proxy.md Q-REPO-596,
+ * api-and-ui.md Q-UI-2114).
  */
 @Component({
   selector: 'quader-repository-syncs',
@@ -46,6 +48,11 @@ const GIB = 1024 ** 3;
       <form (submit)="submit($event)" novalidate>
         @if (failure(); as e) {
           <quader-error-notice [error]="e" />
+        }
+        @if (keepsNoCopy()) {
+          <p class="hint no-copy" data-testid="syncs-no-copy" i18n="@@syncs.settings.no-copy">
+            While this repository keeps no copy of downloaded artifacts, its syncs download nothing.
+          </p>
         }
         <fieldset class="plain syncs-fields" [disabled]="!canChange() || saving()">
           <div class="field">
@@ -125,6 +132,9 @@ const GIB = 1024 ** 3;
     .hint {
       margin: 0;
     }
+    .no-copy {
+      margin-block-end: var(--quader-space-3);
+    }
     #syncs-paused-hint {
       margin-block-end: var(--quader-space-3);
     }
@@ -151,6 +161,8 @@ export class RepositorySyncsSection {
   readonly canChange = input(false);
   readonly saving = input(false);
   readonly failure = input<ApiError | null>(null);
+  /** The stored remote passes its artifacts through (`remote.cache.storeArtifacts` false, R-REPO-044). */
+  readonly keepsNoCopy = input(false);
   readonly save = output<SyncSettings>();
 
   protected readonly minMinutes = MIN_MINUTES;

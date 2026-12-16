@@ -2428,29 +2428,53 @@ async function* malwareSection(page: Page): AsyncGenerator<string> {
 
 /**
  * **Keep a copy of every downloaded artifact** in the closed section Cache of a remote's settings (R-REPO-044, Q-UI-2114): as stored,
- * checked and free. With `doc`, the repository's read answered in the browser with the image gate of an OCI remote
- * (`vulnerabilities.onMissingData: block`, repositories-and-proxy.md Q-REPO-617), which holds the box checked and read-only, its reason
- * pinned by a tap; the seed's repository stays as it is.
+ * checked and free, and its help pinned, which names the format's own cost (Q-UI-2177); the section's sentence names what the format's
+ * cache holds (Q-UI-2098). With `gate`, the image gate of an OCI remote (`vulnerabilities.onMissingData: block`, repositories-and-proxy.md
+ * Q-REPO-617) holds the box checked and read-only, its reason pinned. Then the remote as it passes its artifacts through
+ * (`cache.storeArtifacts: false`): every section open, the choices that need a stored copy held with the reason, each reason pinned.
+ * The repository's read is answered in the browser, so the seed's repository stays as it is.
  */
-function keepCopySection(doc?: string): Screen['walk'] {
+function keepCopySection(doc: string, gate = false): Screen['walk'] {
   return async function* (page) {
     // The section by its component, not its heading: the German pass walks the page too (UI_RENDERS_LOCALE=de).
     await openSectionOf(page, 'quader-remote-cache-invalidation');
     yield '';
-    if (!doc) return;
-    await answerWith<'Repository'>(page, doc, (body) => ({
-      ...body,
-      vulnerabilities: { enabled: true, matchPublicAdvisories: 'auto', blockMalicious: true, onMissingData: 'block' },
-    }));
-    await openSectionOf(page, 'quader-remote-cache-invalidation');
-    const box = page.locator('main quader-remote-cache-invalidation .check-row input[aria-disabled="true"]');
-    await box.scrollIntoViewIfNeeded();
-    await box.click({ force: true });
-    await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
-    yield 'image-gate';
+    await pinned(page, page.locator('main quader-remote-cache-invalidation [data-testid="cache-store"] button.help-sign'));
+    yield 'help';
     await page.keyboard.press('Escape');
+    if (gate) {
+      await answerWith<'Repository'>(page, doc, (body) => ({
+        ...body,
+        vulnerabilities: { enabled: true, matchPublicAdvisories: 'auto', blockMalicious: true, onMissingData: 'block' },
+      }));
+      await openSectionOf(page, 'quader-remote-cache-invalidation');
+      await pinned(page, page.locator('main quader-remote-cache-invalidation .check-row input[aria-disabled="true"]'));
+      yield 'image-gate';
+      await page.keyboard.press('Escape');
+      await page.unroute(doc);
+    }
+    await answerWith<'Repository'>(page, doc, (body) => {
+      const remote = body.remote;
+      return remote?.cache ? { ...body, remote: { ...remote, cache: { ...remote.cache, storeArtifacts: false } } } : body;
+    });
+    for await (const step of allSections(page)) if (step === 'sections') yield 'passes-through';
+    for (const section of ['malware', 'vulnerabilities', 'signatures'] as const) {
+      const held = page.locator(`main quader-repository-${section} .check-row input[aria-disabled="true"]`);
+      if ((await held.count()) === 0) continue;
+      await pinned(page, held.first());
+      yield `no-copy-${section}`;
+      await page.keyboard.press('Escape');
+    }
     await page.unroute(doc);
   };
+}
+
+/** Taps a control whose tooltip pins on a tap (a help sign, an unavailable control) and waits for the bubble. */
+async function pinned(page: Page, control: Locator): Promise<void> {
+  await control.scrollIntoViewIfNeeded();
+  // A forced tap: the bubble of an unavailable control pins on its click, which the check of what is under the pointer can refuse.
+  await control.click({ force: true });
+  await expect(page.locator('.cdk-overlay-container quader-tooltip')).toBeVisible();
 }
 
 /**
@@ -4883,6 +4907,10 @@ const all: readonly Kind[] = ['plain', 'power', 'admin'];
 const noSession = [{ match: /^GET \/api\/v1\/auth\/whoami answered 401$/, why: 'an anonymous visitor has no session' }];
 const owners: readonly Kind[] = ['power', 'admin'];
 const admins: readonly Kind[] = ['admin'];
+/** The pinned bubbles of keepCopySection change nothing at 1,024 px that 1,440 and 390 do not show. */
+const keepCopyStates: Screen['states'] = Object.fromEntries(
+  ['help', 'image-gate', 'no-copy-malware', 'no-copy-vulnerabilities', 'no-copy-signatures'].map((s) => [s, { widths: [1440, 390] }]),
+);
 /** Who opens the security dashboard: the instance's administrator and its auditor (R-UI-158). */
 const auditors: readonly Kind[] = ['admin', 'auditor'];
 const P = `/ui/projects/${mainProject}`;
@@ -6256,16 +6284,24 @@ export const screens: readonly Screen[] = [
 
   // The administrator's area (Q-UI-127).
   { id: 'repository-settings-oci-remote', path: `${O}/repositories/docker-hub-remote/settings`, kinds: all, walk: remoteSections },
-  // Keep a copy of every downloaded artifact (R-REPO-044, Q-UI-2114): free on an OCI remote, then held by its image gate with the reason;
-  // free on a Hugging Face remote, which passes files through over HTTP alone (formats/huggingface.md Q-HF-134).
+  // Keep a copy of every downloaded artifact (R-REPO-044, Q-UI-2114): free with its help, on an OCI remote then held by its image gate;
+  // then each remote passing through, the choices that need a stored copy held (a Hugging Face remote serves over HTTP alone, Q-HF-134).
   {
     id: 'repository-settings-oci-remote-keep-copy',
     path: `${O}/repositories/docker-hub-remote/settings`,
     kinds: admins,
-    walk: keepCopySection(`**/api/v1/projects/${otherProject}/repositories/docker-hub-remote`),
+    walk: keepCopySection(`**/api/v1/projects/${otherProject}/repositories/docker-hub-remote`, true),
+    states: keepCopyStates,
     de: true,
   },
-  { id: 'repository-settings-huggingface-remote-keep-copy', path: `${O}/repositories/${hfModel.key}/settings`, kinds: admins, walk: keepCopySection(), de: true },
+  {
+    id: 'repository-settings-huggingface-remote-keep-copy',
+    path: `${O}/repositories/${hfModel.key}/settings`,
+    kinds: admins,
+    walk: keepCopySection(`**/api/v1/projects/${otherProject}/repositories/${hfModel.key}`),
+    states: keepCopyStates,
+    de: true,
+  },
   { id: 'repository-settings-oci-virtual', path: `${O}/repositories/containers/settings`, kinds: admins, walk: allSections },
   { id: 'repository-settings-deb', path: `${O}/repositories/${longDebKey}/settings`, kinds: admins, walk: allSections, de: true },
   { id: 'repository-settings-nuget-remote', path: `${O}/repositories/nuget-org/settings`, kinds: admins, walk: storedPasswordAddress, de: true },

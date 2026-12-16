@@ -67,7 +67,8 @@ export function anchorOptions(
  * security dashboard, and under it that the preview counts only what the caller may read (Q-SIG-506). A narrowing whose preview refuses anything asks first, with the numbers per reason and up to 20 examples. A writer
  * who may not weaken the gate (an Owner) sees what would weaken it read-only, and a narrowing stays open (the order of R-SIG-061). A
  * Debian repository says why it has no such setting; while the installation's checks are switched off the section says so. A remote
- * repository adds **Fetch the upstream's signatures** (R-SIG-026). One save writes the members that changed, with the page's `ETag`.
+ * repository adds **Fetch the upstream's signatures** (R-SIG-026). On a remote that passes its artifacts through the gate stays off and
+ * read-only with the reason (`keepsNoCopy`, Q-UI-2114). One save writes the members that changed, with the page's `ETag`.
  */
 @Component({
   selector: 'quader-repository-signatures',
@@ -97,7 +98,15 @@ export function anchorOptions(
               <span i18n="@@repo.gate.checks-off">Signature checks are switched off in this installation. This setting does not apply.</span>
             </p>
           }
-          <quader-checkbox [checked]="onlyVerified()" [disabled]="readOnly() || (storedOn() && !canWeaken())" [describedBy]="lockedOn() ? 'repo-gate-note' : null" [help]="gateHelp()" [about]="gateName" (checkedChange)="setOn($event)">
+          <quader-checkbox
+            [checked]="onlyVerified()"
+            [disabled]="readOnly() || (storedOn() && !canWeaken()) || heldOff()"
+            [unavailable]="heldOff() ? noCopyText : ''"
+            [describedBy]="lockedOn() ? 'repo-gate-note' : null"
+            [help]="gateHelp()"
+            [about]="gateName"
+            (checkedChange)="setOn($event)"
+          >
             <ng-container i18n="@@repo.gate.only-verified">Only artifacts with a verified signature can be downloaded from this repository</ng-container>
           </quader-checkbox>
           <!-- What the box does is its help (R-UI-267); who may loosen it stays visible, one line (Q-UI-1628). -->
@@ -305,6 +314,8 @@ export class RepositorySignaturesSection {
   readonly canChange = input(false);
   /** The caller may weaken the gate: `repositories:write-config` or `vulnerabilities:triage` (R-SIG-061). */
   readonly canWeaken = input(false);
+  /** The remote passes its artifacts through (`remote.cache.storeArtifacts` false): nothing is kept to verify. */
+  readonly keepsNoCopy = input(false);
   readonly saving = input(false);
   readonly failure = input<ApiError | null>(null);
   readonly save = output<SignatureSettingsChange>();
@@ -325,6 +336,12 @@ export class RepositorySignaturesSection {
   protected readonly readOnly = computed(() => !this.canChange() || this.saving() || this.deb());
   /** On, and the caller may not loosen it (R-SIG-061): a narrowing stays open. */
   protected readonly lockedOn = computed(() => this.storedOn() && this.canChange() && !this.canWeaken());
+  /**
+   * Off on a remote that keeps no copy to verify: switching the gate on would be refused (repositories-and-proxy.md Q-REPO-595), so the box
+   * stays unchecked and read-only and says why (Q-UI-2114). The fetch stays: its help says it asks for the signatures of what is stored.
+   */
+  protected readonly heldOff = computed(() => this.keepsNoCopy() && this.remote() && !this.storedOn());
+  protected readonly noCopyText = $localize`:@@repo.gate.no-copy:This repository keeps no copy of downloaded artifacts, and only a kept copy is verified.`;
   protected readonly unsavedNote = $localize`:@@repo.settings.unsaved:Unsaved changes`;
   protected readonly stateLine = previewStateLine;
   protected readonly hint = computed(() =>
@@ -345,9 +362,12 @@ export class RepositorySignaturesSection {
   /** Read again after a save: the state line follows what is stored. */
   private readonly previewStamp = signal(0);
 
-  /** The stored setting judged by the preview (R-SIG-072); `409 signatures_not_enabled` says that the checks are off. */
+  /**
+   * The stored setting judged by the preview (R-SIG-072); `409 signatures_not_enabled` says that the checks are off. Not read for a gate
+   * that cannot be switched on (`heldOff`): what it would let pass is no choice there.
+   */
   private readonly preview = resource({
-    params: () => (this.opened() && !this.deb() ? { repository: this.repository(), stamp: this.previewStamp() } : undefined),
+    params: () => (this.opened() && !this.deb() && !this.heldOff() ? { repository: this.repository(), stamp: this.previewStamp() } : undefined),
     loader: async ({ params }): Promise<{ readonly preview: SignatureGatePreview | null; readonly off: boolean }> => {
       try {
         return { preview: await this.api.preview(params.repository), off: false };

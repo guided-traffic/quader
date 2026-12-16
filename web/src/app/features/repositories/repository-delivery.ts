@@ -40,6 +40,9 @@ export function deliveryOf(stored: Partial<DeliverySettings> | undefined | null)
  * A remote of a format without package names (`byPath`, the generic format) decides a file by its path and examines no request
  * (Q-REPO-545): the section holds the mode alone and saves it alone, since the server answers `422` to a change of either examination
  * setting (formats/generic.md R-GENERIC-009).
+ *
+ * While the remote passes its artifacts through (`keepsNoCopy`), a line under the box says that nothing is fetched for examination; the
+ * box keeps its value and acts again once the repository keeps a copy (repositories-and-proxy.md Q-REPO-596, api-and-ui.md Q-UI-2114).
  */
 @Component({
   selector: 'quader-repository-delivery',
@@ -78,6 +81,11 @@ export function deliveryOf(stored: Partial<DeliverySettings> | undefined | null)
           </quader-checkbox>
           <!-- What the box does is its help (R-UI-267): a request downloads at once, so that it is scanned before anyone decides,
                and it is not delivered until allowed. -->
+          @if (keepsNoCopy()) {
+            <p class="hint" data-testid="delivery-no-copy" i18n="@@delivery.no-copy">
+              While this repository keeps no copy of downloaded artifacts, nothing is fetched for examination.
+            </p>
+          }
           <div class="days">
             <label class="field-label" for="delivery-days" i18n="@@delivery.days">Remove what was examined and not allowed after this many days</label>
             <input
@@ -191,6 +199,8 @@ export class RepositoryDeliverySection {
   readonly failure = input<ApiError | null>(null);
   /** A remote of a format without package names: the mode alone, decided on a file's path (Q-REPO-545). */
   readonly byPath = input(false);
+  /** The stored remote passes its artifacts through (`remote.cache.storeArtifacts` false, R-REPO-044). */
+  readonly keepsNoCopy = input(false);
   readonly save = output<DeliverySave>();
 
   protected readonly modes: readonly DeliveryMode[] = ['allExceptBlocked', 'onlyAllowed'];

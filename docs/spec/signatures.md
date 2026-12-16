@@ -3186,6 +3186,7 @@ The owner's decision ([Q-SIG-9](#q-sig-9--display-or-gate)): a detail setting pe
   `cache.storeArtifacts: false` at save with 422 `not_applicable`, and the member cannot be switched on while it passes through: the gate
   verifies a signature against a stored artifact
   ([Q-REPO-595](repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)).
+  The section shows the box read-only with the reason while the remote passes through ([api-and-ui.md](api-and-ui.md) Q-UI-2114).
 - **`anchors`** names anchors by scope and key ([Q-SIG-77](#q-sig-77--chosen-anchors-are-named-by-scope-and-key-and-the-anchors-own-restrictions-narrow)):
   `shipped/<key>`, `configuration/<key>`, `installation/<key>`, and `project/<key>` for an anchor of the repository's own project. On a
   write each reference must name an anchor that exists in the repository's scope (one of another project, or one that does not exist,

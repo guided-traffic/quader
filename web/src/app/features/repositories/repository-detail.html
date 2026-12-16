@@ -416,6 +416,7 @@
                   [upstreamUrl]="current.upstream.url"
                   [restricted]="mirrorRestricted()"
                   [defaults]="mirrorDefaults()"
+                  [keepsNoCopy]="storeArtifacts() === false"
                   [fieldErrors]="errorsOf('mirror')"
                 />
                 @if (current.remoteMode === 'mirror' && formatMirrorNodes().length > 0) {
@@ -447,6 +448,7 @@
             [saving]="deliverySaving()"
             [failure]="deliveryFailure()"
             [byPath]="byPath()"
+            [keepsNoCopy]="storeArtifacts() === false"
             (save)="saveDelivery($event)"
           />
           <!-- The interval, the pause and the byte bound of the downloads kept in sync (R-CUR-027): a closed section; the syncs are
@@ -457,6 +459,7 @@
               [canChange]="canChange()"
               [saving]="syncsSaving()"
               [failure]="syncsFailure()"
+              [keepsNoCopy]="storeArtifacts() === false"
               (save)="saveSyncs($event)"
             />
           }
@@ -548,6 +551,7 @@
             [virtual]="repo.class === 'virtual'"
             [canChange]="managed() ? canNarrow() : canChange()"
             [canWeaken]="canWeakenMalware()"
+            [keepsNoCopy]="storeArtifacts() === false"
             [saving]="malwareSaving()"
             [failure]="malwareFailure()"
             (save)="saveMalware($event)"
@@ -565,6 +569,7 @@
             [images]="repo.format === 'oci'"
             [canChange]="managed() ? canNarrow() : canChange()"
             [canWeaken]="canWeakenVulnerabilities()"
+            [keepsNoCopy]="storeArtifacts() === false"
             [saving]="vulnSaving()"
             [failure]="vulnFailure()"
             (save)="saveVulnerabilities($event)"
@@ -583,6 +588,7 @@
             [stored]="repo.signatures"
             [canChange]="managed() ? canNarrow() : canChange()"
             [canWeaken]="canWeakenSignatures()"
+            [keepsNoCopy]="storeArtifacts() === false"
             [saving]="signaturesSaving()"
             [failure]="signaturesFailure()"
             (save)="saveSignatures($event)"

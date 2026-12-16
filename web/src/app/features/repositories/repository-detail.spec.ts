@@ -433,6 +433,70 @@ describe('Repository edit form', () => {
       await openSection(free.fixture, free.root, 'Cache');
       expect(keep(free.root).getAttribute('aria-disabled')).toBeNull();
     }
+    // A remote that keeps a copy says nothing of a copy it lacks.
+    await openSection(gated.fixture, gated.root, 'Mirror');
+    await openSection(gated.fixture, gated.root, 'Delivery');
+    expect(gated.root.querySelector<HTMLInputElement>('quader-mirror-settings input[value="mirror"]')!.disabled).toBe(false);
+    expect(gated.root.querySelector('[data-testid="mirror-no-copy"], [data-testid="delivery-no-copy"]')).toBeNull();
+  });
+
+  it('R-REPO-044 a remote that passes its artifacts through holds the choices that need a stored copy read-only, each with the reason', async () => {
+    const remote = (key: string, format: string) => (fake: FakeRepositoriesApi) => {
+      fake.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, OCI_FORMAT];
+      fake.repositories.push({
+        key,
+        project: 'web',
+        class: 'remote',
+        format,
+        description: 'Passed through',
+        disabled: false,
+        remote: { url: 'https://registry.example/', mode: 'pullThrough', cache: { storeArtifacts: false } },
+      } as never);
+    };
+    const r = await open(remote('hub-pass', 'oci'), 'hub-pass');
+    const boxIn = (host: string, nth = 0) => r.root.querySelectorAll<HTMLInputElement>(`${host} .check-row input`)[nth]!;
+    await openSection(r.fixture, r.root, 'Malware scan');
+    expect(boxIn('quader-repository-malware').getAttribute('aria-disabled')).toBe('true');
+    expect(unavailableReason(boxIn('quader-repository-malware'))).toBe(
+      'This repository keeps no copy of downloaded artifacts, and only a kept copy is checked.',
+    );
+    await openSection(r.fixture, r.root, 'Vulnerability scanning');
+    // The third box of the section: Block versions that cannot be checked yet.
+    expect(unavailableReason(boxIn('quader-repository-vulnerabilities', 2))).toBe(
+      'This repository keeps no copy of downloaded images, and only a kept copy is scanned.',
+    );
+    await openSection(r.fixture, r.root, 'Signatures');
+    expect(unavailableReason(boxIn('quader-repository-signatures'))).toBe(
+      'This repository keeps no copy of downloaded artifacts, and only a kept copy is verified.',
+    );
+    // No count of what the gate would let pass: it cannot be switched on. The fetch stays: its help says it asks for the signatures of
+    // what the repository stores.
+    expect(r.root.querySelector('[data-testid="gate-state"]')).toBeNull();
+    expect(boxIn('quader-repository-signatures', 1).hasAttribute('aria-disabled')).toBe(false);
+    await openSection(r.fixture, r.root, 'Mirror');
+    expect(r.root.querySelector<HTMLInputElement>('quader-mirror-settings input[value="mirror"]')!.disabled).toBe(true);
+    expect(text(r.root.querySelector('[data-testid="mirror-no-copy"]')!)).toBe(
+      'A mirror keeps every package it discovers, and this repository keeps no copy of downloaded artifacts.',
+    );
+    expect(text(r.root.querySelector('quader-mirror-settings .mirror > p.hint')!)).toBe(
+      'This repository fetches what clients ask for and, as the section Cache sets, keeps no copy of it.',
+    );
+    // What the save accepts beside pass-through and that acts only through a stored copy keeps its value and says that it rests.
+    await openSection(r.fixture, r.root, 'Delivery');
+    expect(text(r.root.querySelector('[data-testid="delivery-no-copy"]')!)).toBe(
+      'While this repository keeps no copy of downloaded artifacts, nothing is fetched for examination.',
+    );
+    expect(r.root.querySelector<HTMLInputElement>('quader-repository-delivery .check-row input')!.checked).toBe(true);
+    await openSection(r.fixture, r.root, 'Kept in sync');
+    expect(text(r.root.querySelector('[data-testid="syncs-no-copy"]')!)).toBe(
+      'While this repository keeps no copy of downloaded artifacts, its syncs download nothing.',
+    );
+    await expectAccessible(r.root);
+
+    // A package format's scanning needs no stored copy to block what it cannot check yet (Q-REPO-617): that box stays free.
+    const npm = await open(remote('npm-pass', 'npm'), 'npm-pass');
+    await openSection(npm.fixture, npm.root, 'Vulnerability scanning');
+    expect(npm.root.querySelectorAll('quader-repository-vulnerabilities .check-row input')[2]!.hasAttribute('aria-disabled')).toBe(false);
   });
 
   describe('Debian', () => {

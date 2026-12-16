@@ -118,18 +118,25 @@ interface NumberMember {
  * R-REPO-050, Q-UI-104): the mode and the members of `remote.mirror`, in the creation form's Advanced settings
  * and in the settings page's section Mirror, which give it its heading. The members show in mode `mirror` only, each with its
  * default as its value (R-UI-084). A member equal to its default is not written (Q-UI-80). A project Owner (`restricted`) sees the section
- * read-only except **Pause** and **Turn off** (Q-REPO-142). Server field errors (`/remote/mode`,
- * `/remote/mirror/...`) appear at their controls.
+ * read-only except **Pause** and **Turn off** (Q-REPO-142). On a remote that passes its artifacts through the mode **Mirror** is disabled
+ * with the reason under the modes, and the intro and **Pull-through** say that nothing is stored (`keepsNoCopy`, Q-UI-2114). Server field errors (`/remote/mode`, `/remote/mirror/...`) appear at their
+ * controls.
  */
 @Component({
   selector: 'quader-mirror-settings',
   imports: [GrowArea],
   template: `
     <div class="mirror" [id]="sectionId" tabindex="-1">
-      <p class="hint" i18n="@@mirror.intro">
-        A remote repository fetches and stores what clients ask for. In mode mirror it also stores,
-        in background passes, what the upstream offers within the packages and bounds below.
-      </p>
+      @if (keepsNoCopy()) {
+        <p class="hint" i18n="@@mirror.intro-no-copy">
+          This repository fetches what clients ask for and, as the section Cache sets, keeps no copy of it.
+        </p>
+      } @else {
+        <p class="hint" i18n="@@mirror.intro">
+          A remote repository fetches and stores what clients ask for. In mode mirror it also stores,
+          in background passes, what the upstream offers within the packages and bounds below.
+        </p>
+      }
       @for (e of problems('/remote/mirror'); track $index) {
         <p class="field-error">{{ message(e) }}</p>
       }
@@ -158,9 +165,13 @@ interface NumberMember {
             (change)="setMode('pullThrough')"
           />
           <span class="mode-title" i18n="@@mirror.mode.pull-through">Pull-through</span>
-          <span class="hint" i18n="@@mirror.mode.pull-through.hint"
-            >Fetches and stores what clients ask for. This is the default.</span
-          >
+          @if (keepsNoCopy()) {
+            <span class="hint" i18n="@@mirror.mode.pull-through.no-copy-hint">Fetches what clients ask for. This is the default.</span>
+          } @else {
+            <span class="hint" i18n="@@mirror.mode.pull-through.hint"
+              >Fetches and stores what clients ask for. This is the default.</span
+            >
+          }
         </label>
         <label class="mode-option">
           <input
@@ -168,7 +179,8 @@ interface NumberMember {
             name="remote-mode"
             value="mirror"
             [checked]="mode() === 'mirror'"
-            [disabled]="restricted()"
+            [disabled]="restricted() || heldOff()"
+            [attr.aria-describedby]="heldOff() ? 'mirror-no-copy' : null"
             (change)="setMode('mirror')"
           />
           <span class="mode-title" i18n="@@mirror.mode.mirror">Mirror</span>
@@ -177,6 +189,11 @@ interface NumberMember {
             packages and the bounds admit.</span
           >
         </label>
+        @if (heldOff()) {
+          <p class="hint" id="mirror-no-copy" data-testid="mirror-no-copy" i18n="@@mirror.no-copy">
+            A mirror keeps every package it discovers, and this repository keeps no copy of downloaded artifacts.
+          </p>
+        }
         @for (e of problems('/remote/mode'); track $index) {
           <p class="field-error" id="e-remote-mode">
             <span class="material-icons inline" aria-hidden="true">error</span>
@@ -414,6 +431,8 @@ export class MirrorSettings {
   readonly restricted = input(false);
   /** The server's defaults of `remote.mirror` (R-REPO-063): the values of the fields that are not set. */
   readonly defaults = input<MirrorDefaults>(null);
+  /** The stored remote passes its artifacts through (`remote.cache.storeArtifacts` false, R-REPO-044); a creation form has none. */
+  readonly keepsNoCopy = input(false);
   /** A numeric field has the focus. */
   protected readonly numberFocused = signal(false);
   /** The defaults the numeric fields show: one that arrives while the person is in one of them waits until it is left (Q-UI-702). */
@@ -425,6 +444,11 @@ export class MirrorSettings {
   protected readonly discoveries = ['auto', 'feed', 'listing', 'names'] as const;
 
   protected readonly mode = computed<RemoteMode>(() => this.form().remoteMode);
+  /**
+   * Pull-through on a remote that keeps no copy: a mirror stores every package it discovers, so the save refuses the mode beside
+   * pass-through (repositories-and-proxy.md Q-REPO-595); the choice stays disabled and the line under the modes says why (Q-UI-2114).
+   */
+  protected readonly heldOff = computed(() => this.keepsNoCopy() && this.mode() !== 'mirror');
   protected readonly paused = computed(() => this.valueOf('paused') === true);
   protected readonly prereleases = computed(() => this.valueOf('includePrereleases') !== false);
   protected readonly discovery = computed(() => {

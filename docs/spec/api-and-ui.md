@@ -40999,9 +40999,18 @@ objects. Built: the hint `storage-outbound-proxies` of
 Status: **Decided by the development agent** on 2026-12-14 (RS-4) — selected from the options below; it stands until the owner
 objects. Built: the box of `RemoteCacheInvalidation` ([remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts)),
 `storeArtifacts`, `storeArtifactsFixedBy` and `saveStorage` of
-[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts). Rendered: `repository-settings-oci-remote-keep-copy`
-(free, then held by the image gate with its reason pinned) and `repository-settings-huggingface-remote-keep-copy`, both also in German
-(`keepCopySection` of [screens.ts](../../web/e2e/renders/screens.ts)).
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts); the reverse direction (amended below): `keepsNoCopy` of
+[repository-malware.ts](../../web/src/app/features/repositories/repository-malware.ts),
+[repository-signatures.ts](../../web/src/app/features/repositories/repository-signatures.ts),
+[repository-vulnerabilities.ts](../../web/src/app/features/repositories/repository-vulnerabilities.ts),
+[mirror-settings.ts](../../web/src/app/features/repositories/mirror-settings.ts),
+[repository-delivery.ts](../../web/src/app/features/repositories/repository-delivery.ts) and
+[repository-syncs.ts](../../web/src/app/features/repositories/repository-syncs.ts). Tests: the cases R-REPO-044 of
+[remote-cache.spec.ts](../../web/src/app/features/repositories/remote-cache.spec.ts) and
+[repository-detail.spec.ts](../../web/src/app/features/repositories/repository-detail.spec.ts) (web unit). Rendered:
+`repository-settings-oci-remote-keep-copy` (free with its help, held by the image gate with its reason pinned, then passing through with
+every section open and each held choice's reason pinned) and `repository-settings-huggingface-remote-keep-copy` (the same without the
+gate), both also in German (`keepCopySection` of [screens.ts](../../web/e2e/renders/screens.ts)).
 
 Context: pass-through ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044) is a setting only an expert needs; the product
 rule keeps it out of the creation flow and the main form. What it costs a plain user (every download asks the upstream, nothing is
@@ -41015,7 +41024,20 @@ scanned or counted) has to stand where it is set.
 
 **Choice:** (a). **Applied in the spec:** R-UI-011's table.
 
-*Amended on 2026-12-16 (package LO-10)*: the box's help names the format's own cost ([Q-UI-2177](#q-ui-2177--the-help-of-keep-a-copy-names-what-the-formats-clients-meet-without-a-copy)).
+*Amended on 2026-12-16 (package LO-10)*: the other direction holds too. While the remote passes its artifacts through, each choice the
+save would refuse beside it ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-595, Q-REPO-617) stands read-only with the
+reason as its tooltip: the malware scan's **Only checked artifacts can be downloaded from this repository** and the gate **Only artifacts
+with a verified signature can be downloaded from this repository** unchecked ("This repository keeps no copy of downloaded artifacts, and
+only a kept copy is checked." / "… is verified."), on an OCI remote **Block versions that cannot be checked yet** ("This repository keeps
+no copy of downloaded images, and only a kept copy is scanned."), and the mode **Mirror** disabled with the line under the modes ("A mirror
+keeps every package it discovers, and this repository keeps no copy of downloaded artifacts."); the section Mirror's intro and
+**Pull-through** then say that nothing is stored. The signature gate shows no count of what it would let pass. The choices the save
+accepts beside pass-through and that act only through a stored copy stay free and keep their values, since they act again once the box is
+checked: **Fetch the upstream's signatures** (its help says it asks for the signatures of what the repository stores, Q-REPO-616),
+**Fetch for examination when someone asks** and the syncs of **Kept in sync**. Neither of the last two downloads while the remote passes
+through ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-596), and a line in each section says so ("While this repository
+keeps no copy of downloaded artifacts, nothing is fetched for examination." / "…, its syncs download nothing."). The box's help names the format's own cost ([Q-UI-2177](#q-ui-2177--the-help-of-keep-a-copy-names-what-the-formats-clients-meet-without-a-copy)).
+**Applied in the spec:** [malware-scanning.md](malware-scanning.md) R-MAL-020, [signatures.md](signatures.md) R-SIG-061.
 
 ### Q-UI-2117 · The client certificate field offers the certificates that fit the upstream's host, with their hosts
 

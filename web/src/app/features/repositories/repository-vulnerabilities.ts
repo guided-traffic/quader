@@ -46,7 +46,8 @@ export function weakenedMembers(from: Required<VulnerabilitySettings>, to: Requi
  * cannot be checked yet, each set to its stored value or its default and saved on their own with the page's `ETag`. The address's
  * fragment `#vulnerabilities` (the report's reasons, Q-UI-1881) opens the section. A writer who may not weaken it (a project's Owner)
  * sees each loosening choice read-only with whom to ask, so the `403 vulnerability_weakening_refused` is not met by surprise; a refusal
- * the server answers anyway stands at the fields it names, a field's `422` at its field.
+ * the server answers anyway stands at the fields it names, a field's `422` at its field. On a remote of images that passes its artifacts
+ * through, the block of what cannot be checked yet stays read-only with the reason (`keepsNoCopy`, Q-UI-2114).
  */
 @Component({
   selector: 'quader-repository-vulnerabilities',
@@ -117,8 +118,8 @@ export function weakenedMembers(from: Required<VulnerabilitySettings>, to: Requi
           }
           <quader-checkbox
             [checked]="missingBlocks()"
-            [disabled]="readOnly() || !enabled() || locked().onMissingData"
-            [unavailable]="locked().onMissingData ? lockedText : ''"
+            [disabled]="readOnly() || !enabled() || locked().onMissingData || heldMissing()"
+            [unavailable]="locked().onMissingData ? lockedText : heldMissing() ? noCopyText : ''"
             [help]="missingHelp()"
             [about]="missingName"
             (checkedChange)="missingBlocks.set($event)"
@@ -209,6 +210,8 @@ export class RepositoryVulnerabilitiesSection {
   readonly remote = input(false);
   /** A repository of images: they are checked by what they hold, so only `never` stops the matching (R-VULN-010). */
   readonly images = input(false);
+  /** A remote that passes its artifacts through (`remote.cache.storeArtifacts` false): it keeps no image to scan. */
+  readonly keepsNoCopy = input(false);
   /** The caller may write the repository's settings, and the repository is not being deleted. */
   readonly canChange = input(false);
   /** The caller may weaken it: `repositories:write-config` or `vulnerabilities:triage` (R-VULN-002, Q-VULN-69). */
@@ -241,6 +244,12 @@ export class RepositoryVulnerabilitiesSection {
     const held = this.canChange() && !this.canWeaken();
     return { enabled: held && c.enabled, blockMalicious: held && c.blockMalicious, onMissingData: held && c.onMissingData === 'block' };
   });
+  /**
+   * A remote of images that keeps no copy, and the block is off: an image without a scan is never scanned there, so blocking it would refuse
+   * every image, and the save answers `422` (repositories-and-proxy.md Q-REPO-617). The box stays read-only and says why (Q-UI-2114).
+   */
+  protected readonly heldMissing = computed(() => this.keepsNoCopy() && this.images() && this.current().onMissingData !== 'block');
+  protected readonly noCopyText = $localize`:@@repo.vuln.no-copy:This repository keeps no copy of downloaded images, and only a kept copy is scanned.`;
   protected readonly dirty = computed(() => {
     const c = this.current();
     const e = this.edited();
