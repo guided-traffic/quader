@@ -16910,8 +16910,14 @@ limiters (`auth.credential_failures`, `auth.device_code_failures`, the Bastion's
 [build-and-test.md](../developer/build-and-test.md#the-in-process-harness). The fallback tests say so: `TestClusterWideRateLimit`
 (`api`), `TestE1_14_CustomerEndpoint` (`endpoints`), `TestR_CI_021_TheAddressBudgetIsOneAcrossReplicas` and
 `TestR_CI_029_AValkeyOutageChangesNoAnswerButThe429Budget` (`ci`), `TestR_LIM_019_WithValkeyStoppedTheReplicaDecidesOnItsShare`
-(`limits`). Tests: `TestFallbackRefusalsNamesWhatRefusedOnTheShare` (unit, under 0.1 s); the four tests above moved to Valkey, each red
-without it.
+(`limits`). Tests: `TestFallbackRefusalsNamesWhatRefusedOnTheShare` (unit, under 0.1 s, a metrics text of ten lines). Moved to Valkey,
+the probe tests of `ociremote` with them, and asserting the mode: the four tests named in the context; asserting the mode on Valkey:
+`TestR_AUTH_038_E1_8_ThrottleAcrossThreeReplicas` (`identity`, whose rejections now go to two replicas only, so a share would refuse
+before the budget is spent), `TestR_CI_021_TheAddressBudgetIsOneAcrossReplicas`, `TestR_CI_021_AnExemptAddressIsBoundedByTheSubjectBudget`
+and R-CI-008's `rate_limited` (`ci`), `TestClusterWideRateLimit` (`api`) and `TestE1_14_CustomerEndpoint` (`endpoints`). Each is red on
+a stack without Valkey (2026-12-16). Valkey added no time beyond the noise of a loaded host: the probe tests of `ociremote` took 37.1 s
+without it and 34.9 s with it, `TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses` 5.4 s and 6.1 s; the check adds about 2 ms per stop
+of a replica without Valkey.
 
 ## What this does not cover
 
