@@ -97,6 +97,22 @@ describe('Endpoint screen', () => {
     expect(root.querySelector('section.card')).toBeNull();
   });
 
+  it('R-EP-017 the configuration names the web interface the page links name, or none', async () => {
+    const value = (root: HTMLElement) => root.querySelector<HTMLInputElement>('input[name="uiBaseUrl"]')!.value;
+    const { root } = await renderScreen(EndpointDetail, { inputs: { endpoint: 'customers' } });
+    expect(value(root)).toBe('https://quader.example.net');
+    const sealed = await renderScreen(EndpointDetail, {
+      inputs: { endpoint: 'customers' },
+      setup: (get) => {
+        const fake = get(EndpointsApi) as FakeEndpointsApi;
+        fake.endpoints = fake.endpoints.map((e) =>
+          e.name === 'customers' ? { ...e, configuration: { ...e.configuration!, uiBaseUrl: null } } : e,
+        );
+      },
+    });
+    expect(value(sealed.root)).toBe('None: its answers name no page');
+  });
+
   it('R-EP-017 an endpoint in mode "all" shows a banner that its rules have no effect', async () => {
     const { root } = await renderScreen(EndpointDetail, { inputs: { endpoint: 'default' } });
     expect(text(root)).toContain('mode "all"');

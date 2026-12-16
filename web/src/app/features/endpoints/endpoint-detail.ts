@@ -138,6 +138,11 @@ export class EndpointDetail {
     return [...c.hosts, ...(c.wildcardHost ? [c.wildcardHost] : [])].join(', ');
   }
 
+  /** The web interface the endpoint's page links name, or that its answers name no page (Q-EP-114). */
+  protected uiLinksText(c: { uiBaseUrl: string | null }): string {
+    return c.uiBaseUrl ?? $localize`:@@ep.ui-base-url.none:None: its answers name no page`;
+  }
+
   protected credentialsText(c: { auth: { tokenTypes: readonly string[]; boundTokensOnly?: boolean; anonymous?: boolean } }): string {
     return `${c.auth.tokenTypes.join(', ')}${c.auth.boundTokensOnly ? ' (bound only)' : ''}${c.auth.anonymous ? ', anonymous' : ''}`;
   }

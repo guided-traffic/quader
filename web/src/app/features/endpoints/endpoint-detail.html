@@ -48,6 +48,7 @@
         hint="Read-only: from endpoints of the Helm configuration."
       >
         <quader-text-field width="full" i18n-label="@@ep.col.hosts" label="Hosts" name="hosts" [value]="hostsText(c)" [readonly]="true" />
+        <quader-text-field width="full" i18n-label="@@ep.col.ui-base-url" label="Links to the web interface" name="uiBaseUrl" [value]="uiLinksText(c)" [readonly]="true" />
         <div class="row">
           <quader-text-field width="number" i18n-label="@@ep.col.port" label="Port" name="port" [value]="c.port === null || c.port === undefined ? '–' : '' + c.port" [readonly]="true" />
           <quader-text-field width="name" i18n-label="@@ep.col.pool" label="Pool" name="pool" [value]="c.pool ?? '–'" [readonly]="true" />

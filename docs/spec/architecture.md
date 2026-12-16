@@ -6018,7 +6018,8 @@ schema is built and which data belongs in the file.
 - The schema is one Go struct tree in `internal/config`. Each key's tags give its YAML name
   (snake_case), default, validation and secret flag. The environment variable names, the JSON
   Schema and the redacted effective-configuration view are generated from that tree. No key exists
-  outside it.
+  outside it. The JSON Schema names the keys of a list's element and of a map's entry that is a struct, as closed objects
+  ([ADR-674](../decisions.md#adr-674--the-configurations-json-schema-names-the-keys-of-a-maps-entries)).
 - File or database: if a value is needed before the database is reachable, or is specific to a
   deployment, it goes in the file. That covers the process role, listeners, database, Valkey and
   object-store connections, OIDC provider connection, base URL, pools, caches, jobs, logging and

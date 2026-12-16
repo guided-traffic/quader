@@ -499,6 +499,151 @@
           "additionalProperties": false,
           "properties": {
             "providers": {
+              "additionalProperties": {
+                "additionalProperties": false,
+                "properties": {
+                  "allowed_signing_algs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "claims": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "email": {
+                        "type": "string"
+                      },
+                      "groups": {
+                        "type": "string"
+                      },
+                      "username": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "client_auth_method": {
+                    "type": "string"
+                  },
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "client_secret_env": {
+                    "type": "string"
+                  },
+                  "client_secret_file": {
+                    "type": "string",
+                    "x-quader-secret": "file-only"
+                  },
+                  "clock_skew": {
+                    "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+                    "type": "string",
+                    "x-quader-type": "duration"
+                  },
+                  "discovery_refresh": {
+                    "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+                    "type": "string",
+                    "x-quader-type": "duration"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "extra_auth_params": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "group_sync": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "create_groups": {
+                        "type": "boolean"
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "on_missing_claim": {
+                        "type": "string"
+                      },
+                      "rules": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "group": {
+                              "type": "string"
+                            },
+                            "match": {
+                              "type": "string"
+                            },
+                            "match_regex": {
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "issuer": {
+                    "type": "string"
+                  },
+                  "jit": {
+                    "type": "boolean"
+                  },
+                  "login_requires_groups": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "max_id_token_age": {
+                    "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
+                    "type": "string",
+                    "x-quader-type": "duration"
+                  },
+                  "order": {
+                    "type": "integer"
+                  },
+                  "public_issuer": {
+                    "type": "boolean"
+                  },
+                  "require_verified_email": {
+                    "type": "boolean"
+                  },
+                  "rp_initiated_logout": {
+                    "type": "boolean"
+                  },
+                  "scopes": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "sync_username": {
+                    "type": "boolean"
+                  },
+                  "trusted_audiences": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "use_user_info": {
+                    "type": "boolean"
+                  },
+                  "username_prefix": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
               "default": {},
               "description": "Login providers by ID; see R-AUTH-004. Keys of an entry that are left out take the defaults of R-AUTH-004, R-AUTH-007 and R-AUTH-008.",
               "type": "object",
@@ -1427,6 +1572,27 @@
           "type": "object"
         },
         "declared": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "egress": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "secret_name": {
+                "type": "string"
+              },
+              "token_file": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
           "default": {},
           "description": "Bastion registrations the configuration declares, keyed by the registration's name (R-BAS-127). Each entry names description, egress (the networks the Bastion connects from, CIDR or single addresses) and token_file, the absolute path of a file that holds the Bastion's token (qdr_bst_, 57 characters, the value the Bastion's chart reads from mainToken.existingSecret), and secret_name, the Kubernetes Secret the admin page names. quader migrate applies the map on every run, also on a fresh database: it creates a missing registration, makes its description, networks and token follow the entry, replaces the token when the file holds another value, and of a registration no longer declared revokes the token it had declared and keeps the rest. Only migrate reads the file; a value that is not a Bastion token stops migrate with the name. Limits, presets, switches and tokens issued on the screen stay an administrator's. In the chart, bastions.declared renders this map. As an environment variable the map is JSON, for example QUADER_BASTIONS_DECLARED='{\"partners\":{\"egress\":[\"198.51.100.0/28\"],\"token_file\":\"/run/secrets/partners/token\"}}'.",
           "type": "object",
@@ -3083,6 +3249,18 @@
       "additionalProperties": false,
       "properties": {
         "tasks": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "schedule": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
           "default": {
             "backup-check": {
               "Enabled": true,
@@ -4357,6 +4535,24 @@
           "x-quader-env": "QUADER_REPOSITORIES_MAX_VIRTUAL_MEMBERS"
         },
         "upstream_accounts": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "auth_mode": {
+                "type": "string"
+              },
+              "password_file": {
+                "type": "string"
+              },
+              "secret_name": {
+                "type": "string"
+              },
+              "username_file": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
           "default": {},
           "description": "Accounts of the repositories of the built-in project upstream (the presets and scanner-trivy), keyed by the repository's key (R-REPO-077). Each entry names auth_mode (basic, the default, or bearer), username_file (basic only) and password_file, absolute paths read at every use and never at load, and secret_name, the Kubernetes Secret the admin page names. quader migrate applies the map: it removes an account an administrator stored and records the change; the API and the UI show the account read-only. A missing, empty or unreadable file fails that repository's fetches with 502 upstream_secret_unavailable and stops no role. In the chart, secrets.upstreamAccounts renders this map. As an environment variable the map is JSON, for example QUADER_REPOSITORIES_UPSTREAM_ACCOUNTS='{\"docker-hub\":{\"username_file\":\"/run/secrets/docker-hub/username\",\"password_file\":\"/run/secrets/docker-hub/password\"}}'.",
           "type": "object",
@@ -4462,6 +4658,24 @@
           "x-quader-type": "duration"
         },
         "endpoint_rate_limits": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "burst": {
+                "description": "The requests allowed at once, at least 1.",
+                "type": "integer"
+              },
+              "key": {
+                "description": "principal or address: what one budget belongs to.",
+                "type": "string"
+              },
+              "requests_per_second": {
+                "description": "The sustained rate, above 0.",
+                "type": "number"
+              }
+            },
+            "type": "object"
+          },
           "default": {
             "external": {
               "requests_per_second": 50,
@@ -4474,6 +4688,142 @@
           "x-quader-env": "QUADER_SERVER_ENDPOINT_RATE_LIMITS"
         },
         "endpoints": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "auth": {
+                "additionalProperties": false,
+                "description": "The credentials the endpoint accepts (R-EP-010).",
+                "properties": {
+                  "anonymous": {
+                    "description": "Requests without a credential read public content. Further default false, default endpoint true.",
+                    "type": "boolean"
+                  },
+                  "bound_tokens_only": {
+                    "description": "Only tokens bound to this endpoint. Further default true, default endpoint false.",
+                    "type": "boolean"
+                  },
+                  "client_certificates": {
+                    "description": "A verified client certificate is a credential; needs tls.client_ca_file, not with anonymous, never on default. Default false.",
+                    "type": "boolean"
+                  },
+                  "token_types": {
+                    "description": "Token types accepted, of pat, sat, cit, lnk and olk. Further default [sat], default endpoint all five.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              },
+              "base_url": {
+                "description": "The origin of the URLs the endpoint writes, scheme, host and optional port; required on a further endpoint, refused on default (server.base_url) (R-EP-001).",
+                "type": "string"
+              },
+              "cache_fill": {
+                "description": "Whether a request may make a remote repository fetch from its upstream. Further default false, default endpoint true (R-EP-019).",
+                "type": "boolean"
+              },
+              "exposure": {
+                "description": "rules (only what its exposure rules admit) or all. Further default rules, default endpoint all (R-EP-012).",
+                "type": "string"
+              },
+              "host_roots": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "An exact host of the endpoint bound to one repository, \u003cprojectKey\u003e/\u003crepoKey\u003e (R-EP-006).",
+                "type": "object"
+              },
+              "hosts": {
+                "description": "The exact host names the endpoint answers besides the base URL's host; another host answers 421 (R-EP-003).",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "listen": {
+                "description": "The listener, host:port with a port of its own; required on a further endpoint, refused on default (server.listen) (R-EP-001).",
+                "type": "string"
+              },
+              "max_in_flight": {
+                "description": "Requests in flight per replica; 0 is 1024. Refused on default (server.max_in_flight) (R-EP-002).",
+                "type": "integer"
+              },
+              "pool": {
+                "description": "The pool of pods that serves the endpoint; empty is the main pods. Refused on default (R-EP-002).",
+                "type": "string"
+              },
+              "rate_limit_class": {
+                "description": "A class of server.endpoint_rate_limits; \"\" is none. Further default external, default endpoint none (R-EP-015).",
+                "type": "string"
+              },
+              "replica_header": {
+                "description": "authenticated, always or never: when answers carry X-Quader-Replica. Further default never, default endpoint server.replica_header (R-EP-009).",
+                "type": "string"
+              },
+              "surface": {
+                "description": "The route families served, of ui, api, ci_exchange, packages and files; ui on default only. Further default [packages], default endpoint all (R-EP-005).",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "tls": {
+                "additionalProperties": false,
+                "description": "The endpoint's certificate pairs and client CA; refused on default (server.tls) (R-EP-004).",
+                "properties": {
+                  "certificates": {
+                    "description": "Certificate pairs chosen by SNI; empty is the pair of server.tls.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "cert_file": {
+                          "description": "PEM certificate chain, leaf first.",
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "key_file": {
+                          "description": "PEM private key of the certificate; read again on every reload, never logged.",
+                          "minLength": 1,
+                          "type": "string",
+                          "x-quader-secret": "file-only"
+                        }
+                      },
+                      "required": [
+                        "cert_file",
+                        "key_file"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "client_ca_file": {
+                    "description": "PEM CA bundle; set, every connection needs a client certificate it verifies.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "trusted_proxies": {
+                "description": "The edge's addresses or CIDRs on this endpoint; empty is server.trusted_proxies. Refused on default (R-EP-003).",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "ui_base_url": {
+                "description": "The origin of the web interface the endpoint's links to a page name; it must reach the default endpoint. Unset is server.base_url; \"\" names no page and offers no browser login. Refused on default (Q-EP-112).",
+                "type": "string"
+              },
+              "wildcard_host": {
+                "description": "One host pattern *.\u003cdomain\u003e the endpoint answers besides its hosts (R-EP-003).",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
           "default": {},
           "description": "Further endpoints by name (R-EP-001): each needs listen and base_url. The entry default may set only hosts, wildcard_host, host_roots, surface, auth, exposure, cache_fill, rate_limit_class and replica_header.",
           "type": "object",
@@ -4754,6 +5104,108 @@
       "additionalProperties": false,
       "properties": {
         "anchors": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "ca": {
+                "additionalProperties": false,
+                "properties": {
+                  "certificates": {
+                    "type": "string"
+                  },
+                  "certificates_file": {
+                    "type": "string"
+                  },
+                  "subject": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "subject_alt_names": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "use": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "openpgp": {
+                "additionalProperties": false,
+                "properties": {
+                  "keys": {
+                    "type": "string"
+                  },
+                  "keys_file": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "public_key": {
+                "additionalProperties": false,
+                "properties": {
+                  "keys": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "expires": {
+                          "type": "string"
+                        },
+                        "keyid": {
+                          "type": "string"
+                        },
+                        "pem": {
+                          "type": "string"
+                        },
+                        "pem_file": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              },
+              "sigstore": {
+                "additionalProperties": false,
+                "properties": {
+                  "identity": {
+                    "type": "string"
+                  },
+                  "identity_pattern": {
+                    "type": "string"
+                  },
+                  "issuer": {
+                    "type": "string"
+                  },
+                  "trust_root": {
+                    "type": "string"
+                  },
+                  "trusted_root": {
+                    "type": "string"
+                  },
+                  "trusted_root_file": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
           "default": {},
           "description": "Trust anchors declared here, keyed by the anchor's key (R-SIG-018): quader migrate applies them with the scope configuration in one transaction, creates what is declared, removes what is no longer declared, and stops with the key and the reason when the material fails the checks of R-SIG-015. The API and the UI show them read-only. Each entry names title, kind and exactly the block of its kind (ca, openpgp, public_key, sigstore); material is given inline or as a file (certificates_file, keys_file, pem_file, trusted_root_file), never both. The material is public: no private key is accepted. In the chart, signatures.anchors renders this map. As an environment variable the map is JSON, for example QUADER_SIGNATURES_ANCHORS='{\"ci-signing-ca\":{\"title\":\"CI signing CA\",\"kind\":\"ca\",\"ca\":{\"certificates_file\":\"/etc/quader/signature-anchors/ci-signing-ca/certificates.pem\"}}}'.",
           "type": "object",

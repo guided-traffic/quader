@@ -14003,6 +14003,33 @@ fail the client's download).
 **Spec:** [formats/oci.md](spec/formats/oci.md) R-OCI-042, Q-OCI-348, Q-OCI-349; [formats/helm.md](spec/formats/helm.md) R-HELM-021,
 Q-HELM-42; [security/oci-image-facts.md](security/oci-image-facts.md#a-helm-chart).
 
+### ADR-674 · The configuration's JSON Schema names the keys of a map's entries
+
+**Status:** Decided by the development agent on 2026-12-16 while building LO-141 — it stands until the owner objects. Built:
+`schemaNode`, `elementSchema` and `fieldSchema` of [jsonschema.go](../internal/config/jsonschema.go), the `doc` tags of `Endpoint`,
+`EndpointTLS`, `EndpointAuth` and `EndpointRateLimit` in [endpoints.go](../internal/config/endpoints.go). Test:
+`TestR_ARCH_020_TheSchemaNamesTheKeysOfAnEndpoint` (unit).
+
+**Context.** A map whose entries are structs (`server.endpoints`, `server.endpoint_rate_limits`, `auth.oidc.providers`,
+`maintenance.tasks`, `signatures.anchors`, `bastions.declared`, `repositories.upstream_accounts`) was one key of type `object` in
+[schema.json](../internal/config/schema.json): no key of an entry was named, so an editor offered none and a schema check took
+`ui_base_uri` for `ui_base_url`. The loader decodes those entries strictly and refused the misspelling only at the start.
+
+**Decision.** A map whose value is a struct gets `additionalProperties`: the closed object of its fields, by the rules of a list's element,
+nested where a field is a struct, a list of structs or a map. A field's `doc` tag is its description; the endpoint's keys carry one each.
+A map of scalars or lists keeps its open `object` (the Bastion's tree has only such a map, so its schema and its chart do not change).
+
+**Consequences.** The schema refuses what the strict decoding refuses: an unknown key and a value of the wrong JSON type of an entry.
+It does not state the rules the sections' `Validate` checks (a further endpoint's required `listen`, the keys the entry `default` refuses,
+the allowed values of `exposure` or `surface`): those name them in the description and stop the start as before. The generated reference
+of the manual lists the map as one key; its entries' keys are in the schema and on the spec's page.
+
+**Alternatives considered.** Describing `server.endpoints` alone (hand-written, it would drift from the struct, and the other maps kept the
+gap); turning the map into a list of structs with a `name` (a breaking change of every endpoint configuration and of the chart, for the
+same schema).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-020; [endpoints.md](spec/endpoints.md) R-EP-001.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16189,10 +16216,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-67 questions on [spec/endpoints.md](spec/endpoints.md).
+68 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 67 questions</summary>
+<summary>Q-EP: 68 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16263,6 +16290,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-111](spec/endpoints.md#q-ep-111--every-link-to-a-screen-is-built-on-the-web-interfaces-origin-below-ui) | Every link to a screen is built on the web interface's origin, below `/ui/` | Decided by the development agent on 2026-12-15 (package LO-140) | (a) One builder, `qname.Page(<UIBaseURL>, <route>)`, reached through `LinkBuilder.Page` and `RequestInfo.Page` | [ADR-642](#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it) |
 | [Q-EP-112](spec/endpoints.md#q-ep-112--a-further-endpoints-ui_base_url-names-the-web-interface-its-links-name-or-none) | A further endpoint's `ui_base_url` names the web interface its links name, or none | Decided by the development agent on 2026-12-15 (package LO-140) | (a) `endpoints.<name>.ui_base_url`: unset is `server.base_url`, an origin is that address, `""` names none | [ADR-642](#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it) |
 | [Q-EP-113](spec/endpoints.md#q-ep-113--an-endpoint-that-names-no-page-answers-without-the-link-and-offers-no-browser-login) | An endpoint that names no page answers without the link and offers no browser login | Decided by the development agent on 2026-12-15 (package LO-140) | (a) Leave each link out; the logins whose approval is a page answer as where they are off | — |
+| [Q-EP-114](spec/endpoints.md#q-ep-114--the-list-of-endpoints-names-the-web-interface-an-endpoints-links-name) | The list of endpoints names the web interface an endpoint's links name | Decided by the development agent on 2026-12-16 (package LO-141) | (a) `uiBaseUrl`: the origin, or `null` where `ui_base_url` is `""`; the default endpoint its own base URL | — |
 
 </details>
 

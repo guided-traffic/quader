@@ -44,7 +44,8 @@ The security view is [security/endpoints-and-exposure.md](../security/endpoints-
 ## Configuration
 
 `server.endpoints` is one map key ([endpoints.go](../../internal/config/endpoints.go)); in the environment it is JSON
-(`QUADER_SERVER_ENDPOINTS`). `Endpoint` keeps "unset" apart from a legitimate zero (`*bool`, `*string`, `nil` lists),
+(`QUADER_SERVER_ENDPOINTS`). The JSON Schema names an entry's keys from `Endpoint`'s fields and their `doc` tags
+([ADR-674](../decisions.md#adr-674--the-configurations-json-schema-names-the-keys-of-a-maps-entries)). `Endpoint` keeps "unset" apart from a legitimate zero (`*bool`, `*string`, `nil` lists),
 because a further endpoint and the default endpoint have different defaults. `Server.ResolveEndpoints()` applies
 them and returns `[]ResolvedEndpoint` (default first, the rest by name); the loader's `Finalize` writes the same
 values back into the entries, so `quader admin config validate` prints them.
@@ -117,7 +118,7 @@ The effective TLS block of a further endpoint is `server.tls` with the endpoint'
 | [internal/api/edge/subject.go](../../internal/api/edge/subject.go) | `SubjectFrom`, `SubjectOf`: the one conversion that builds an `authz.Subject`, with the listener's endpoint; `ActorFrom` |
 | [internal/authz/exposure_service.go](../../internal/authz/exposure_service.go) | `ExposureService`: validation, create in the caller's transaction, replace, delete, get, list, counts, `Check` (a check that names a package and no versions asks the late-bound `StoredPackages`, set by `wirePackagesAPI`, outside its transaction; Q-EP-61); the `endpoint.exposure.*` events with their journal entries |
 | [internal/audit/events_endpoints.go](../../internal/audit/events_endpoints.go) | The three event types; updated and deleted carry the revocation-journal flag |
-| [internal/api/v1/endpoints_api.go](../../internal/api/v1/endpoints_api.go) | The nine operations of R-EP-016; `EndpointServices` |
+| [internal/api/v1/endpoints_api.go](../../internal/api/v1/endpoints_api.go) | The nine operations of R-EP-016; `EndpointServices`; `configurationOf`, an endpoint's configuration with `uiBaseUrl` (Q-EP-114) |
 | [internal/api/v1/endpoint_ratelimit.go](../../internal/api/v1/endpoint_ratelimit.go) | `NewEndpointRateLimit`, `EndpointLimiterName` (R-EP-015) |
 | [internal/meta/postgres/queries/endpoints.sql](../../internal/meta/postgres/queries/endpoints.sql) | The build query of the index, the rule reads and writes, the counts, the serving-replica count |
 | [internal/observability](../../internal/observability) | `WithEndpoint` (request log option), `WithEndpointNames` (metrics option), `MiddlewareFor` (span attribute), the `quader_endpoint_*` families, `EndpointCredentialsRefused` |

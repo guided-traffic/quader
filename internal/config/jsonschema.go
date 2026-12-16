@@ -102,6 +102,10 @@ func (k Key) schemaNode() map[string]any {
 			}
 		case reflect.Map:
 			n["type"] = "object"
+			if v := elementFieldType(t.Elem()); v.Kind() == reflect.Struct && v != durTyp {
+				// The entries of a map of structs are decoded strictly like a list's elements: the schema names their keys (ADR-674).
+				n["additionalProperties"] = elementSchema(v)
+			}
 		}
 	}
 	if k.HasDefault && k.Kind != KindSecretValue {
@@ -155,36 +159,18 @@ func applyBound(n map[string]any, t reflect.Type, r rule) {
 	}
 }
 
-// elementSchema describes the struct element of a list: a closed object of its
-// scalar fields, the ones tagged required listed as such.
+// elementSchema describes the struct element of a list or the value of a map's entry: a closed object of its fields, the ones tagged
+// required listed as such. A field that is a struct, a list of structs or a map is described by the same rules, nested.
 func elementSchema(t reflect.Type) map[string]any {
 	props := map[string]any{}
 	var required []string
 	for i := 0; i < t.NumField(); i++ {
 		f := t.Field(i)
 		name, _, _ := strings.Cut(f.Tag.Get("yaml"), ",")
-		p := map[string]any{}
-		ft := elementFieldType(f.Type)
-		switch {
-		case ft == durTyp: // the text forms, as a key of the tree has them (schemaNode)
-			p["type"] = "string"
-			p["pattern"] = `^[0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$`
-			p["x-quader-type"] = "duration"
-		case ft == sizeTyp:
-			p["type"] = []string{"string", "integer"}
-			p["x-quader-type"] = "bytes"
-		case ft.Kind() == reflect.String:
-			p["type"] = "string"
-		case ft.Kind() == reflect.Bool:
-			p["type"] = "boolean"
-		case ft.Kind() == reflect.Int, ft.Kind() == reflect.Int32, ft.Kind() == reflect.Int64:
-			p["type"] = "integer"
-		case ft.Kind() == reflect.Float64:
-			p["type"] = "number"
-		case ft.Kind() == reflect.Slice:
-			p["type"] = "array"
-			p["items"] = map[string]any{"type": "string"}
+		if !f.IsExported() || name == "" || name == "-" {
+			continue
 		}
+		p := fieldSchema(elementFieldType(f.Type))
 		if d := f.Tag.Get("doc"); d != "" {
 			p["description"] = d
 		}
@@ -202,4 +188,39 @@ func elementSchema(t reflect.Type) map[string]any {
 		out["required"] = required
 	}
 	return out
+}
+
+// fieldSchema is the type of one field of an element: the text forms of a duration and a size as a key of the tree has them
+// (schemaNode), a scalar, a nested struct, a list or a map.
+func fieldSchema(ft reflect.Type) map[string]any {
+	p := map[string]any{}
+	switch {
+	case ft == durTyp:
+		p["type"] = "string"
+		p["pattern"] = `^[0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$`
+		p["x-quader-type"] = "duration"
+	case ft == sizeTyp:
+		p["type"] = []string{"string", "integer"}
+		p["x-quader-type"] = "bytes"
+	case ft.Kind() == reflect.String:
+		p["type"] = "string"
+	case ft.Kind() == reflect.Bool:
+		p["type"] = "boolean"
+	case ft.Kind() == reflect.Int, ft.Kind() == reflect.Int32, ft.Kind() == reflect.Int64:
+		p["type"] = "integer"
+	case ft.Kind() == reflect.Float64:
+		p["type"] = "number"
+	case ft.Kind() == reflect.Struct:
+		return elementSchema(ft)
+	case ft.Kind() == reflect.Slice:
+		p["type"] = "array"
+		p["items"] = map[string]any{"type": "string"}
+		if e := elementFieldType(ft.Elem()); e.Kind() == reflect.Struct && e != durTyp {
+			p["items"] = elementSchema(e)
+		}
+	case ft.Kind() == reflect.Map:
+		p["type"] = "object"
+		p["additionalProperties"] = fieldSchema(elementFieldType(ft.Elem()))
+	}
+	return p
 }

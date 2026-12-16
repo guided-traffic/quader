@@ -58,51 +58,51 @@ func ValidEndpointName(s string) bool { return endpointNameRe.MatchString(s) }
 // endpoint and a further one (Q-EP-5, Q-EP-10); ResolveEndpoints applies them.
 // Pointers mark the keys whose zero value is a legitimate setting.
 type Endpoint struct {
-	Listen  string `yaml:"listen" json:"listen,omitempty"`
-	BaseURL string `yaml:"base_url" json:"base_url,omitempty"`
+	Listen  string `yaml:"listen" json:"listen,omitempty" doc:"The listener, host:port with a port of its own; required on a further endpoint, refused on default (server.listen) (R-EP-001)."`
+	BaseURL string `yaml:"base_url" json:"base_url,omitempty" doc:"The origin of the URLs the endpoint writes, scheme, host and optional port; required on a further endpoint, refused on default (server.base_url) (R-EP-001)."`
 	// UIBaseURL is the origin a further endpoint's links to a screen of the web interface name (endpoints.md Q-EP-112): unset is
 	// server.base_url, an origin is that address, and the empty string names no page at all.
-	UIBaseURL      *string           `yaml:"ui_base_url" json:"ui_base_url,omitempty"`
-	Hosts          []string          `yaml:"hosts" json:"hosts,omitempty"`
-	WildcardHost   string            `yaml:"wildcard_host" json:"wildcard_host,omitempty"`
-	HostRoots      map[string]string `yaml:"host_roots" json:"host_roots,omitempty"`
-	TrustedProxies []string          `yaml:"trusted_proxies" json:"trusted_proxies,omitempty"`
-	Pool           string            `yaml:"pool" json:"pool,omitempty"`
-	MaxInFlight    int               `yaml:"max_in_flight" json:"max_in_flight,omitempty"`
-	TLS            EndpointTLS       `yaml:"tls" json:"tls"`
-	Surface        []string          `yaml:"surface" json:"surface,omitempty"`
-	Auth           EndpointAuth      `yaml:"auth" json:"auth"`
-	Exposure       string            `yaml:"exposure" json:"exposure,omitempty"`
-	CacheFill      *bool             `yaml:"cache_fill" json:"cache_fill,omitempty"`
-	RateLimitClass *string           `yaml:"rate_limit_class" json:"rate_limit_class,omitempty"`
-	ReplicaHeader  string            `yaml:"replica_header" json:"replica_header,omitempty"`
+	UIBaseURL      *string           `yaml:"ui_base_url" json:"ui_base_url,omitempty" doc:"The origin of the web interface the endpoint's links to a page name; it must reach the default endpoint. Unset is server.base_url; \"\" names no page and offers no browser login. Refused on default (Q-EP-112)."`
+	Hosts          []string          `yaml:"hosts" json:"hosts,omitempty" doc:"The exact host names the endpoint answers besides the base URL's host; another host answers 421 (R-EP-003)."`
+	WildcardHost   string            `yaml:"wildcard_host" json:"wildcard_host,omitempty" doc:"One host pattern *.<domain> the endpoint answers besides its hosts (R-EP-003)."`
+	HostRoots      map[string]string `yaml:"host_roots" json:"host_roots,omitempty" doc:"An exact host of the endpoint bound to one repository, <projectKey>/<repoKey> (R-EP-006)."`
+	TrustedProxies []string          `yaml:"trusted_proxies" json:"trusted_proxies,omitempty" doc:"The edge's addresses or CIDRs on this endpoint; empty is server.trusted_proxies. Refused on default (R-EP-003)."`
+	Pool           string            `yaml:"pool" json:"pool,omitempty" doc:"The pool of pods that serves the endpoint; empty is the main pods. Refused on default (R-EP-002)."`
+	MaxInFlight    int               `yaml:"max_in_flight" json:"max_in_flight,omitempty" doc:"Requests in flight per replica; 0 is 1024. Refused on default (server.max_in_flight) (R-EP-002)."`
+	TLS            EndpointTLS       `yaml:"tls" json:"tls" doc:"The endpoint's certificate pairs and client CA; refused on default (server.tls) (R-EP-004)."`
+	Surface        []string          `yaml:"surface" json:"surface,omitempty" doc:"The route families served, of ui, api, ci_exchange, packages and files; ui on default only. Further default [packages], default endpoint all (R-EP-005)."`
+	Auth           EndpointAuth      `yaml:"auth" json:"auth" doc:"The credentials the endpoint accepts (R-EP-010)."`
+	Exposure       string            `yaml:"exposure" json:"exposure,omitempty" doc:"rules (only what its exposure rules admit) or all. Further default rules, default endpoint all (R-EP-012)."`
+	CacheFill      *bool             `yaml:"cache_fill" json:"cache_fill,omitempty" doc:"Whether a request may make a remote repository fetch from its upstream. Further default false, default endpoint true (R-EP-019)."`
+	RateLimitClass *string           `yaml:"rate_limit_class" json:"rate_limit_class,omitempty" doc:"A class of server.endpoint_rate_limits; \"\" is none. Further default external, default endpoint none (R-EP-015)."`
+	ReplicaHeader  string            `yaml:"replica_header" json:"replica_header,omitempty" doc:"authenticated, always or never: when answers carry X-Quader-Replica. Further default never, default endpoint server.replica_header (R-EP-009)."`
 }
 
 // EndpointTLS is the TLS block of a further endpoint. The minimum version and
 // the reload interval are server.tls's; client certificates are required when a
 // client_ca_file is set and never inherited (R-EP-004).
 type EndpointTLS struct {
-	Certificates []TLSCertificate `yaml:"certificates" json:"certificates,omitempty"`
-	ClientCAFile string           `yaml:"client_ca_file" json:"client_ca_file,omitempty"`
+	Certificates []TLSCertificate `yaml:"certificates" json:"certificates,omitempty" doc:"Certificate pairs chosen by SNI; empty is the pair of server.tls."`
+	ClientCAFile string           `yaml:"client_ca_file" json:"client_ca_file,omitempty" doc:"PEM CA bundle; set, every connection needs a client certificate it verifies."`
 }
 
 // EndpointAuth is the credential policy of an endpoint (R-EP-010), which the
 // authentication stage applies after it selected the credential.
 type EndpointAuth struct {
-	TokenTypes      []string `yaml:"token_types" json:"token_types,omitempty"`
-	BoundTokensOnly *bool    `yaml:"bound_tokens_only" json:"bound_tokens_only,omitempty"`
-	Anonymous       *bool    `yaml:"anonymous" json:"anonymous,omitempty"`
+	TokenTypes      []string `yaml:"token_types" json:"token_types,omitempty" doc:"Token types accepted, of pat, sat, cit, lnk and olk. Further default [sat], default endpoint all five."`
+	BoundTokensOnly *bool    `yaml:"bound_tokens_only" json:"bound_tokens_only,omitempty" doc:"Only tokens bound to this endpoint. Further default true, default endpoint false."`
+	Anonymous       *bool    `yaml:"anonymous" json:"anonymous,omitempty" doc:"Requests without a credential read public content. Further default false, default endpoint true."`
 	// ClientCertificates makes the certificate the listener verified against tls.client_ca_file a credential: a request
 	// without a token is the certificate subject (R-EP-010 item 5, formats/clamav.md R-CLAMAV-010). A further endpoint
 	// with tls.client_ca_file only; false by default.
-	ClientCertificates *bool `yaml:"client_certificates" json:"client_certificates,omitempty"`
+	ClientCertificates *bool `yaml:"client_certificates" json:"client_certificates,omitempty" doc:"A verified client certificate is a credential; needs tls.client_ca_file, not with anonymous, never on default. Default false."`
 }
 
 // EndpointRateLimit is a rate-limit class (R-EP-015).
 type EndpointRateLimit struct {
-	RequestsPerSecond float64 `yaml:"requests_per_second" json:"requests_per_second"`
-	Burst             int     `yaml:"burst" json:"burst"`
-	Key               string  `yaml:"key" json:"key"`
+	RequestsPerSecond float64 `yaml:"requests_per_second" json:"requests_per_second" doc:"The sustained rate, above 0."`
+	Burst             int     `yaml:"burst" json:"burst" doc:"The requests allowed at once, at least 1."`
+	Key               string  `yaml:"key" json:"key" doc:"principal or address: what one budget belongs to."`
 }
 
 // ResolvedEndpoint is an endpoint with every default applied.

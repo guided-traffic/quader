@@ -4,13 +4,13 @@ Open a further listener with its own hosts, certificates and credentials, and li
 
 ## What an endpoint is
 
-Every installation has the default endpoint: the client listener on port 8080 with the UI, the management API, the package clients and
-`/files/`. A further endpoint is another listener of the same `api` and `packages` processes, or of a pool of its own. A request belongs
-to the endpoint whose port it arrived on; no header, host or path moves it elsewhere.
+The default endpoint is the client listener on port 8080: the UI, the management API, the package clients and `/files/`. A further
+endpoint is another listener of the same processes, or of a pool of its own. A request belongs to the endpoint whose port it arrived on.
 
 | Property | Decides | A further endpoint by default |
 |---|---|---|
 | Port, base URL | Its listener; the origin of the URLs it writes, such as npm tarball links | Required |
+| UI base URL | The UI its answers link to | `config.server.base_url` |
 | Hosts | The exact hosts it answers, or one wildcard such as `*.packages.example.com`; any other answers `421 misdirected_request` | The base URL's host |
 | Certificates | Its own pairs, chosen by SNI | The pair of the pods that serve it |
 | Surface | The route families: `ui`, `api`, `ci_exchange`, `packages`, `files`; a path of another family answers `404` | `packages` (`ui` is refused) |
@@ -19,10 +19,12 @@ to the endpoint whose port it arrived on; no header, host or path moves it elsew
 | Cache fill | Whether a request may make a remote repository contact its upstream | Off |
 | Rate limit, replica header, concurrency | A class of `server.endpoint_rate_limits`, `X-Quader-Replica`, requests in flight | `external`, `never`, 1,024 |
 
-The default endpoint serves every family, accepts `pat`, `sat` and `cit` tokens unbound and anonymous reads, exposes `all` and fills
-caches; `endpoints.default` tunes it. Once a further endpoint exists, the chart makes the default endpoint answer only the hosts of
-`config.server.base_url` and `additional_base_urls`; add other names it is reached by, such as the in-cluster Service, to
-`endpoints.default.hosts`.
+The default endpoint serves every family, accepts every token type unbound and anonymous reads, exposes `all` and fills caches;
+`endpoints.default` tunes it. Once a further endpoint exists, the chart makes the default endpoint answer only the hosts of
+`config.server.base_url` and `additional_base_urls`; add other names, such as the in-cluster Service, to `endpoints.default.hosts`.
+
+A further endpoint's answers link people to pages of the UI (a refusal's reason, npm's browser login). Set `uiBaseUrl` to the UI's
+address its users reach, or `""` to keep the UI out of its answers: no page links, no browser login.
 
 ## Configure endpoints with the Helm chart
 
@@ -33,7 +35,7 @@ endpoints:
   customers:                            # example: the endpoint name
     port: 8443                          # example; required
     baseUrl: https://packages.example.com   # example; required
-    uiBaseUrl: https://quader.example.com   # default: config.server.base_url; "" = no links to the UI, no browser login
+    uiBaseUrl: https://quader.example.com   # default: config.server.base_url; "" = no page links
     surface: [packages]                 # default
     auth:
       tokenTypes: [sat]                 # default: pat | sat | cit | lnk | olk
@@ -56,7 +58,7 @@ endpoints:
 ```
 
 The chart renders the Service and NetworkPolicy `<fullname>-ep-<name>`, an Ingress with `ingress.enabled`, and with `pool.enabled` the
-Deployments `<fullname>-packages-ep-<name>` and `<fullname>-api-ep-<name>`. A pool keeps external load off the internal pods, but holds
+Deployments `<fullname>-packages-ep-<name>` and `<fullname>-api-ep-<name>`. A pool keeps external load off the internal pods but holds
 the same database, Valkey and object-store credentials. `hostRoots` binds a host to one repository, `<projectKey>/<repoKey>`: for an OCI
 repository that host's `/v2/` is then a Docker Engine mirror
 ([Container images](../formats/container-images.md#a-docker-engine-mirror-on-a-bound-host)). Every value:
@@ -64,7 +66,7 @@ repository that host's `/v2/` is then a Docker Engine mirror
 
 ## Client certificates for ClamAV installations
 
-The ClamAV installations of your company can fetch signatures from Quader with a client certificate instead of a token, while
+Your company's ClamAV installations can fetch signatures with a client certificate instead of a token while
 **ClamAV definition updates** is on at Internal or Public ([Upstream registries](../administer/upstream-registries.md#clamavs-definitions)).
 Quader checks the certificate itself, so TLS must end at Quader: an Ingress with passthrough, or a Service of its own.
 
@@ -87,26 +89,24 @@ endpoints:
 - Passthrough works with HAProxy Ingress and with ingress-nginx run with `--enable-ssl-passthrough`; Traefik is refused. Without an Ingress,
   `service.type: LoadBalancer` gives the endpoint an address of its own.
 - Every valid certificate of a CA in `clientCaSecret` is admitted until it expires: name only a CA that issues to the ClamAV hosts.
-- A certificate reads `upstream/clamav` and nothing else, and writes nothing. Its subject is the caller in the request log and the usage
-  store.
+- A certificate reads only `upstream/clamav` and writes nothing; its subject is the caller in the request log and the usage store.
 
 ## Accepted credentials
 
-A UI session counts only where the surface holds `ui`. An endpoint refuses a token of a type outside `tokenTypes`, a token bound to
-other endpoints, an unbound token under `boundTokensOnly`, and no credential without `anonymous`. The refusal is the `401` of an unknown
-token, audited as `token.rejected` with `endpoint_not_accepted`. Anonymous callers read only **Public** content; while the
-default endpoint refuses anonymous reads, nothing can be set **Public** ([Permissions](../administer/permissions.md)).
+An endpoint refuses a token of a type outside `tokenTypes`, a token bound to other endpoints, an unbound token under
+`boundTokensOnly`, and no credential without `anonymous`: the `401` of an unknown token, audited as `token.rejected`. Anonymous callers
+read only **Public** content; while the default endpoint refuses anonymous reads, nothing can be set **Public**
+([Permissions](../administer/permissions.md)).
 
 ### Bind a token to an endpoint
 
-A token's scope lists endpoint names; empty is unbound. The token screens do not offer the binding: create the token through the
-management API with `"scope": {"endpoints": ["customers"]}` or with `quader admin token create --scope-file`
-([Tokens](../administer/tokens.md)). A leaked customer token is then useless on the default endpoint.
+A token's scope lists endpoint names; empty is unbound. The token screens do not bind: create the token through the management API
+with `"scope": {"endpoints": ["customers"]}` or `quader admin token create --scope-file` ([Tokens](../administer/tokens.md)). A leaked
+customer token is then useless on the default endpoint.
 
 ## Exposure rules
 
-On an endpoint in mode `rules` the rules are a ceiling on what anyone may read there; they never grant. A caller still needs read
-permission.
+In mode `rules` the rules are a ceiling on what anyone may read on the endpoint; they never grant read permission.
 
 - **Everyone is bound**, administrators and the local administrator included.
 - **Hidden is missing:** unexposed content answers `404`, decided before the repository is looked up, audited as `deny.exposure`.
@@ -138,9 +138,9 @@ endpoint. A name no longer configured but holding rules is marked **Not configur
 4. Select **Create rule**, or **Review and save**, which shows the difference to the stored rule first.
 
 Patterns: `*` any characters but `/`, `**` any including `/`, `?` one character. A path pattern names a package or a folder, never a
-version or a file of one: `tool/-/tool-2.0.0.tgz` is refused, hide a version with **Versions**. A repository whose packages have no
-path (the ClamAV definitions) takes no path pattern: the editor offers none, and a rule exposes the repository whole. Versions are compared in their canonical
-form; a range takes the format's syntax (`>=2.0.0` for npm, `[2.0,4.0)` for NuGet and Maven).
+version or a file of one: `tool/-/tool-2.0.0.tgz` is refused, hide a version with **Versions**. A repository without paths (the ClamAV
+definitions) takes no path pattern; a rule exposes it whole. Versions are compared in their canonical form; a range takes the format's
+syntax (`>=2.0.0` for npm, `[2.0,4.0)` for NuGet and Maven).
 
 ## npm through a customer endpoint
 

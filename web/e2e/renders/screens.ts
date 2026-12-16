@@ -864,6 +864,27 @@ async function* goVerified(page: Page): AsyncGenerator<string> {
   await page.unroute(details);
 }
 
+/**
+ * An endpoint's page, then its Helm configuration open with an answer whose `ui_base_url` is `""` (endpoints.md Q-EP-114): the profile
+ * configures no further endpoint, so the endpoint's read is answered in the browser with `uiBaseUrl: null`. The configuration with an
+ * address is admin-endpoint-sections'.
+ */
+async function* endpointWithoutPageLinks(page: Page): AsyncGenerator<string> {
+  yield '';
+  const read = '**/api/v1/endpoints/default';
+  await page.route(read, (route) =>
+    amend<'Endpoint'>(route, (body) => ({ ...body, configuration: body.configuration && { ...body.configuration, uiBaseUrl: null } })),
+  );
+  await page.reload();
+  const toggle = page.locator('main quader-disclosure .toggle').first();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  await expect(page.locator('main input[name="uiBaseUrl"]')).toHaveValue(ui('ep.ui-base-url.none', locale));
+  yield 'no-page-links';
+  await page.unroute(read);
+}
+
 /** A detached armored signature as `gpg --armor --detach-sign` writes one: the walks answer its post, so its bytes are never checked. */
 const renderSignature = Buffer.from(
   '-----BEGIN PGP SIGNATURE-----\n\niHUEABYKAB0WIQQLXR86nC5Nb4obPF1+nwCitMbYDgUCaU1rAAAKCRB+nwCitMbYDgkA\n=Jt0x\n-----END PGP SIGNATURE-----\n',
@@ -6392,7 +6413,7 @@ export const screens: readonly Screen[] = [
   },
   { id: 'admin-endpoints', path: '/ui/admin/endpoints', kinds: admins },
   // The endpoint every installation has (R-EP-001).
-  { id: 'admin-endpoint', path: '/ui/admin/endpoints/default', kinds: admins },
+  { id: 'admin-endpoint', path: '/ui/admin/endpoints/default', kinds: admins, walk: endpointWithoutPageLinks },
   { id: 'admin-endpoint-menu', path: '/ui/admin/endpoints/default', kinds: ['admin'], walk: rowMenuOpen },
   { id: 'admin-endpoint-rule-new', path: '/ui/admin/endpoints/default/rules/new', kinds: admins },
   // With a change the server refuses: the summary of its problems above the form (states.ts).

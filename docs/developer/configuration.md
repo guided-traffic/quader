@@ -110,7 +110,8 @@ A new section is a new file next to the others and a field on `Config`.
 ## JSON Schema
 
 `go generate ./internal/config` writes [schema.json](../../internal/config/schema.json) (draft 2020-12):
-`additionalProperties: false` at every level, `required` for keys tagged `required`, `enum` for `oneof`,
+`additionalProperties: false` at every level, the entries of a map of structs included (`server.endpoints`, closed objects of
+their fields, [ADR-674](../decisions.md#adr-674--the-configurations-json-schema-names-the-keys-of-a-maps-entries)), `required` for keys tagged `required`, `enum` for `oneof`,
 `default`, `minimum`/`maximum` for numbers, and the extensions `x-quader-env` (the variable),
 `x-quader-secret` (`env-only`, `file` or `file-only`), `x-quader-type` (`duration`, `bytes`) and, for a duration or a
 size, `x-quader-minimum`/`x-quader-maximum` with the bound as written (no keyword bounds a text form). Durations

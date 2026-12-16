@@ -153,6 +153,7 @@ type endpointConfD struct {
 	Default       bool              `json:"default"`
 	Port          *int              `json:"port"`
 	BaseURL       string            `json:"baseUrl"`
+	UIBaseURL     *string           `json:"uiBaseUrl"`
 	Hosts         []string          `json:"hosts"`
 	WildcardHost  *string           `json:"wildcardHost"`
 	HostRoots     map[string]string `json:"hostRoots"`
@@ -197,6 +198,15 @@ func (s *Server) configurationOf(e config.ResolvedEndpoint) *endpointConfD {
 		Pool: optString(e.Pool), Surface: orEmpty(e.Surface),
 		Auth:     endpointAuthD{TokenTypes: orEmpty(e.TokenTypes), BoundTokensOnly: e.BoundTokensOnly, Anonymous: e.Anonymous},
 		Exposure: e.Exposure, CacheFill: e.CacheFill, ReplicaHeader: e.ReplicaHeader,
+	}
+	// The web interface the endpoint's page links name (Q-EP-114): a further endpoint's ui_base_url, null where it names none; the
+	// default endpoint serves the web interface itself, on its base URL.
+	switch ui := e.UIBaseURL; {
+	case e.Default:
+		ui = e.BaseURL
+		c.UIBaseURL = &ui
+	case e.PageLinks:
+		c.UIBaseURL = &ui
 	}
 	if c.HostRoots == nil {
 		c.HostRoots = map[string]string{}

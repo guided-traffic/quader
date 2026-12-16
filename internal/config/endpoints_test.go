@@ -1,9 +1,13 @@
 package config
 
 import (
+	"bytes"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 const customersYAML = `server:
@@ -368,4 +372,57 @@ func TestEndpoints(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestR_ARCH_020_TheSchemaNamesTheKeysOfAnEndpoint: schema.json describes an entry of server.endpoints as a closed object of the
+// endpoint's keys, ui_base_url and the nested auth and tls included, so an editor offers them and a schema check refuses a misspelt
+// key or a value of the wrong type, as the loader's strict decoding does (ADR-674, R-EP-001). Unit tier, the committed file and the
+// loader in memory, milliseconds.
+func TestR_ARCH_020_TheSchemaNamesTheKeysOfAnEndpoint(t *testing.T) {
+	raw, err := os.ReadFile("schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := jsonschema.NewCompiler()
+	if err := c.AddResource("schema.json", doc); err != nil {
+		t.Fatal(err)
+	}
+	sch, err := c.Compile("schema.json#/properties/server/properties/endpoints")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(entry string) error {
+		v, err := jsonschema.UnmarshalJSON(strings.NewReader(`{"customers":` + entry + `}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sch.Validate(v)
+	}
+	for _, ok := range []string{
+		`{"listen":":8443","base_url":"https://packages.example.com","ui_base_url":"https://quader.example.com"}`,
+		`{"listen":":8443","base_url":"https://packages.example.com","ui_base_url":"","auth":{"token_types":["sat"],"anonymous":false},"tls":{"client_ca_file":"/ca.pem"}}`,
+	} {
+		if err := check(ok); err != nil {
+			t.Errorf("%s refused: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{
+		`{"listen":":8443","ui_base_uri":"https://quader.example.com"}`,
+		`{"ui_base_url":true}`,
+		`{"auth":{"anonymus":true}}`,
+		`{"tls":{"certificates":[{"cert_file":"/c.pem"}]}}`,
+	} {
+		if check(bad) == nil {
+			t.Errorf("%s accepted", bad)
+		}
+	}
+	// The loader refuses what the schema refuses: a misspelt key of an entry stops the load.
+	_, err = loadEndpoints(t, customersYAML+"      ui_base_uri: https://quader.example.com\n")
+	if !hasIssue(err, "ui_base_uri") {
+		t.Errorf("the loader accepted a misspelt key: %v", err)
+	}
 }

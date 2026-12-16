@@ -22451,7 +22451,7 @@
     <unit id="ep.rule.new">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.html:7,10</note>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:75,77</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:76,78</note>
       </notes>
       <segment>
         <source>New rule</source>
@@ -22543,9 +22543,18 @@
         <target>Hosts</target>
       </segment>
     </unit>
+    <unit id="ep.col.ui-base-url">
+      <notes>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:51</note>
+      </notes>
+      <segment>
+        <source>Links to the web interface</source>
+        <target>Links zur Weboberfläche</target>
+      </segment>
+    </unit>
     <unit id="ep.col.port">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:52</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:53</note>
       </notes>
       <segment>
         <source>Port</source>
@@ -22554,7 +22563,7 @@
     </unit>
     <unit id="ep.col.pool">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:53</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:54</note>
         <note category="location">src/app/features/endpoints/endpoint-list.ts:112</note>
       </notes>
       <segment>
@@ -22564,7 +22573,7 @@
     </unit>
     <unit id="ep.col.credentials">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:55</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:56</note>
       </notes>
       <segment>
         <source>Accepted credentials</source>
@@ -22573,7 +22582,7 @@
     </unit>
     <unit id="ep.col.rate-limit">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:56</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:57</note>
       </notes>
       <segment>
         <source>Rate limit</source>
@@ -22582,7 +22591,7 @@
     </unit>
     <unit id="ep.rules.heading">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:62,63</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:63,64</note>
       </notes>
       <segment>
         <source>Exposure rules</source>
@@ -22591,7 +22600,7 @@
     </unit>
     <unit id="ep.rules.empty">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:73</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:74</note>
       </notes>
       <segment>
         <source>This endpoint has no exposure rule.</source>
@@ -22600,7 +22609,7 @@
     </unit>
     <unit id="ep.yes">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:109,110</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:110,111</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:607</note>
       </notes>
       <segment>
@@ -22610,7 +22619,7 @@
     </unit>
     <unit id="ep.no">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:111,112</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:112,113</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:612</note>
       </notes>
       <segment>
@@ -22620,7 +22629,7 @@
     </unit>
     <unit id="ep.state.enabled">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:126,127</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:127,128</note>
       </notes>
       <segment>
         <source>enabled</source>
@@ -22629,7 +22638,7 @@
     </unit>
     <unit id="ep.state.disabled">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:128,129</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:129,130</note>
       </notes>
       <segment>
         <source>disabled</source>
@@ -22638,7 +22647,7 @@
     </unit>
     <unit id="repo.action.edit">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:154,155</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:155,156</note>
       </notes>
       <segment>
         <source>Edit</source>
@@ -22647,7 +22656,7 @@
     </unit>
     <unit id="repo.action.copy-address">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:158,160</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:159,161</note>
       </notes>
       <segment>
         <source>Copy client address</source>
@@ -22656,7 +22665,7 @@
     </unit>
     <unit id="repo.action.delete">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:164,165</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:165,166</note>
         <note category="location">src/app/features/repositories/repository-list.html:264,265</note>
       </notes>
       <segment>
@@ -22666,7 +22675,7 @@
     </unit>
     <unit id="ep.rules.loading">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.html:175,177</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.html:176,178</note>
       </notes>
       <segment>
         <source>Loading the rules.</source>
@@ -22815,9 +22824,18 @@
         <target>Die Zwischenablage ist nicht verfügbar. Markieren Sie den Text und kopieren Sie ihn.</target>
       </segment>
     </unit>
+    <unit id="ep.ui-base-url.none">
+      <notes>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:143</note>
+      </notes>
+      <segment>
+        <source>None: its answers name no page</source>
+        <target>Keine: seine Antworten nennen keine Seite</target>
+      </segment>
+    </unit>
     <unit id="ep.rule.enabled">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:162</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:167</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="rule.name"/> enabled.</source>
@@ -22826,7 +22844,7 @@
     </unit>
     <unit id="ep.rule.disabled">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:163</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:168</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="rule.name"/> disabled.</source>
@@ -22835,8 +22853,8 @@
     </unit>
     <unit id="ep.rule.changed">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:170</note>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:199</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:175</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:204</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="rule.name"/> was changed by someone else. The table shows the current state.</source>
@@ -22845,7 +22863,7 @@
     </unit>
     <unit id="ep.rule.delete.title">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:184</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:189</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:480</note>
       </notes>
       <segment>
@@ -22855,7 +22873,7 @@
     </unit>
     <unit id="ep.rule.delete.text">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:186</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:191</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:482</note>
       </notes>
       <segment>
@@ -22865,7 +22883,7 @@
     </unit>
     <unit id="ep.rule.delete.confirm">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:188</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:193</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:484</note>
       </notes>
       <segment>
@@ -22875,7 +22893,7 @@
     </unit>
     <unit id="ep.rule.deleted">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:194</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:199</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:490</note>
       </notes>
       <segment>
@@ -22885,7 +22903,7 @@
     </unit>
     <unit id="ep.rule.toggle">
       <notes>
-        <note category="location">src/app/features/endpoints/endpoint-detail.ts:211</note>
+        <note category="location">src/app/features/endpoints/endpoint-detail.ts:216</note>
       </notes>
       <segment>
         <source>Enabled: <ph id="0" equiv="name" disp="name"/></source>

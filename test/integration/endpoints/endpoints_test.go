@@ -379,6 +379,10 @@ func TestR_EP_016_EndpointAndExposureAPI(t *testing.T) {
 		if !retired.Inert || retired.Configuration != nil || retired.RuleCount != 1 {
 			t.Fatalf("retired: %+v", retired)
 		}
+		// customers sets no ui_base_url: its page links name server.base_url, the default endpoint's own base URL (Q-EP-114).
+		if def := list.Items[0].Configuration; def["uiBaseUrl"] != def["baseUrl"] || cust.Configuration["uiBaseUrl"] != def["baseUrl"] {
+			t.Fatalf("uiBaseUrl: default %v, customers %v, want %v", def["uiBaseUrl"], cust.Configuration["uiBaseUrl"], def["baseUrl"])
+		}
 		if a := e.api("GET", "/api/v1/endpoints?limit=1", nil); a.Status != 200 || a.JSON(t)["nextCursor"] == nil {
 			t.Fatalf("a page of one: %d %s", a.Status, a.Body)
 		}

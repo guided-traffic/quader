@@ -20267,6 +20267,12 @@ export interface components {
             /** @description The port of the listener; `null` when it is chosen at start-up (port 0). */
             port: number | null;
             baseUrl: string;
+            /**
+             * @description The origin of the web interface the endpoint's links to a page name (`ui_base_url`, Q-EP-112): on a further endpoint
+             *     `server.base_url` unless set, on the default endpoint its own base URL. `null` where `ui_base_url` is empty: its answers
+             *     name no page and it offers no browser login (Q-EP-113, Q-EP-114).
+             */
+            uiBaseUrl: string | null;
             /** @description The exact hosts of the host set (R-EP-003). */
             hosts: string[];
             wildcardHost: string | null;
@@ -43170,6 +43176,7 @@ export interface operations {
                      *             "default": true,
                      *             "port": 8080,
                      *             "baseUrl": "https://quader.example.com",
+                     *             "uiBaseUrl": "https://quader.example.com",
                      *             "hosts": [
                      *               "quader.example.com"
                      *             ],
@@ -43209,6 +43216,7 @@ export interface operations {
                      *             "default": false,
                      *             "port": 8443,
                      *             "baseUrl": "https://packages.example.com",
+                     *             "uiBaseUrl": null,
                      *             "hosts": [
                      *               "packages.example.com"
                      *             ],

@@ -166,6 +166,7 @@ server:
   #   customers:                          # example: endpoint name
   #     listen: ":8443"                   # example; required; a port of its own
   #     base_url: https://packages.example.com   # example; required; an origin (R-OPS-005)
+  #     ui_base_url: https://quader.example.com  # default (proposed): server.base_url; "" names no page (R-EP-005, Q-EP-112)
   #     hosts: []                         # default (proposed): only the host of base_url (R-EP-003); example [packages.example.com, pkgs.example.org]
   #     wildcard_host: ""                 # default (proposed): none; example "*.packages.example.com" (R-EP-003)
   #     host_roots: {}                    # default (proposed); example {mirror.example.com: web/docker-hub} (R-EP-006)
@@ -202,7 +203,9 @@ server:
 
 The keys belong to the section `server` and are owned by this page
 ([operations-and-observability.md](operations-and-observability.md) R-OPS-028). Lists and maps
-arrive through the environment as JSON (`QUADER_SERVER_ENDPOINTS`), like every other list.
+arrive through the environment as JSON (`QUADER_SERVER_ENDPOINTS`), like every other list. The JSON Schema names every key of an
+entry with its type and description and refuses an unknown one, as the loader does
+([ADR-674](../decisions.md#adr-674--the-configurations-json-schema-names-the-keys-of-a-maps-entries)).
 
 Acceptance criteria:
 
@@ -1316,7 +1319,7 @@ Priority: **MVP** · Covers: quader-only
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/v1/endpoints` | The configured endpoints (name, port, base URL, hosts, wildcard host, host-root bindings, pool, surface, credential rules, exposure mode, cache-fill policy, rate-limit class) with their rule counts, plus the names of inert endpoints that still have rules | `endpoints:read` |
+| GET | `/api/v1/endpoints` | The configured endpoints (name, port, base URL, the web interface its page links name or none ([Q-EP-114](#q-ep-114--the-list-of-endpoints-names-the-web-interface-an-endpoints-links-name)), hosts, wildcard host, host-root bindings, pool, surface, credential rules, exposure mode, cache-fill policy, rate-limit class) with their rule counts, plus the names of inert endpoints that still have rules | `endpoints:read` |
 | GET | `/api/v1/endpoints/{endpoint}` | One endpoint | `endpoints:read` |
 | GET | `/api/v1/endpoints/{endpoint}/exposure-rules` | Rules; filters `repository` (a qualified name `<projectKey>/<repoKey>`), `project` (the rules of the project's repositories), `package` (rules whose patterns admit the name) and `enabled`; cursor paging (R-API-010) | `endpoints:read` |
 | POST | `/api/v1/endpoints/{endpoint}/exposure-rules` | Create a rule | `endpoints:write`; recent authentication (R-API-007) |
@@ -1383,7 +1386,8 @@ Priority: **MVP** · Covers: quader-only
 
 - **Routes** ([api-and-ui.md](api-and-ui.md) R-UI-003): `/admin/endpoints` (the list: name, base URL,
   hosts, surface, exposure mode, rule count, pool; inert names flagged), `/admin/endpoints/{endpoint}`
-  (the configuration read-only, marked as coming from the configuration file, and the rule list in the shared data table:
+  (the configuration read-only, marked as coming from the configuration file, its links to the web interface among the details
+  (Q-EP-114), and the rule list in the shared data table:
   rule (name and description), repository, packages and paths, versions, pre-releases, enabled, and the row's copy button and
   menu with edit and delete; versions and pre-releases give their room below 64 rem of the list, and the rows stack where the columns do not fit (R-UI-174),
   [Q-UI-331](api-and-ui.md#q-ui-331--an-endpoints-rules-are-the-shared-data-table-and-a-rules-client-address-is-the-rows-copy-button)),
@@ -3237,6 +3241,27 @@ owner objects.
 Tests: `TestR_EP_005_AnEndpointWithoutPageLinksNamesNoPage`, `TestR_AUTH_036_AnEndpointWithoutPageLinksOffersNoBrowserLogin` and a
 case each in the tests of npm's search, Hugging Face's redirect, the delivery rules', the gates' and the Ollama key's refusals (unit,
 microseconds); the endpoint `sealed` of `TestR_NPM_048_DocumentsOnAnEndpointWithRules` (integration, one request).
+
+### Q-EP-114 · The list of endpoints names the web interface an endpoint's links name
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-141) — selected from the options below; it stands until the
+owner objects. Built: `configurationOf` of [endpoints_api.go](../../internal/api/v1/endpoints_api.go), `EndpointConfiguration` of
+[openapi.yaml](../../api/openapi.yaml), the field **Links to the web interface** of the endpoint's page. Tests:
+`TestR_EP_016_AnEndpointsConfigurationNamesTheWebInterfaceItsLinksName` (unit, microseconds), the subtest
+`R-EP-016 the endpoints with their configuration …` of `TestR_EP_016_EndpointAndExposureAPI` (integration, no further request), and the screen's spec
+`the configuration names the web interface …`.
+
+Context: `GET /api/v1/endpoints` answers each endpoint's configuration after its defaults; `ui_base_url` (Q-EP-112) was missing, so an
+administrator could not see where a customer's answers send people, or that they send them nowhere.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `uiBaseUrl`: the origin, or `null` where `ui_base_url` is `""`; the default endpoint its own base URL (chosen) | One member as the key has one; `null` reads as "none" like `pool` and `rateLimit` | The default endpoint's links follow the request's base URL, of which the member names the canonical one |
+| (b) `uiBaseUrl` beside a boolean `pageLinks` | Off reads as off | Two members for one key, the combination Q-EP-112 set aside |
+| (c) The value as the file holds it (absent, `""` or an origin) | Literal | The list answers the configuration after its defaults everywhere else; `""` needs the reference to read |
+
+**Choice:** (a). The screen shows the value among the Helm configuration's details, "None" where it is `null`: an expert's setting
+(CLAUDE.md, details on demand), so the list's columns stay. **Applied in the spec:** R-EP-016, R-EP-017.
 
 ## What this does not cover
 

@@ -18888,7 +18888,12 @@ type EndpointConfiguration struct {
 	RateLimit     *EndpointRateLimit                 `json:"rateLimit"`
 	ReplicaHeader EndpointConfigurationReplicaHeader `json:"replicaHeader"`
 	Surface       []EndpointConfigurationSurface     `json:"surface"`
-	WildcardHost  *string                            `json:"wildcardHost"`
+
+	// UiBaseUrl The origin of the web interface the endpoint's links to a page name (`ui_base_url`, Q-EP-112): on a further endpoint
+	// `server.base_url` unless set, on the default endpoint its own base URL. `null` where `ui_base_url` is empty: its answers
+	// name no page and it offers no browser login (Q-EP-113, Q-EP-114).
+	UiBaseUrl    *string `json:"uiBaseUrl"`
+	WildcardHost *string `json:"wildcardHost"`
 }
 
 // EndpointConfigurationAuthTokenTypes defines model for EndpointConfiguration.Auth.TokenTypes.
