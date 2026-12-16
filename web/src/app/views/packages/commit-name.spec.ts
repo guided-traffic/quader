@@ -1,6 +1,6 @@
 import { PackageVersionSummary } from '../../api/packages-api';
 import { PageFetcher } from '../../api/pagination';
-import { commitName, latestName, newestCommitsFirst, refsOf, summaryOf } from './commit-name';
+import { commitName, commitParts, latestName, newestCommitsFirst, refsOf, summaryOf } from './commit-name';
 import { formatTime } from '../../shared/time-format';
 
 describe('A Hugging Face commit is named as a person knows it, never by its hash (R-UI-283)', () => {
@@ -38,6 +38,14 @@ describe('A Hugging Face commit is named as a person knows it, never by its hash
     expect(commitName([{ name: 'main', kind: 'branch' }], at, stored, 'Upload files')).toBe('main');
     expect(summaryOf({ summary: 'Upload files' })).toBe('Upload files');
     expect(summaryOf({ summary: 3 })).toBeNull();
+  });
+
+  it('R-HF-037 R-UI-283 a name in its parts holds its time apart, so a list keeps it whole after a long summary', () => {
+    const summary = 'Retrain the intent classifier on the support chats of the third quarter with the new labels for billing disputes';
+    expect(commitParts([], at, stored, summary)).toEqual({ before: `${summary}, `, time: formatTime(at, { part: 'stamp' }), at, after: '' });
+    expect(commitParts([], null, stored)).toEqual({ before: 'Commit stored ', time: formatTime(stored, { part: 'stamp' }), at: stored, after: '' });
+    expect(commitParts([{ name: 'main', kind: 'branch' }], at, stored, summary)).toEqual({ before: 'main', time: '', at: '', after: '' });
+    expect(commitName([], at, stored, summary)).toBe(`${summary}, ${formatTime(at, { part: 'stamp' })}`);
   });
 
   it("R-UI-283 the refs are read from a version's metadata", () => {

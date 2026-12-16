@@ -94,7 +94,7 @@ import { mirrorFilled } from './mirror';
 import { namesLong, namesNone, namesOff, namesOpened, namesReserved, namesSearch } from './names';
 import { namespacePublishers, ownersMany, ownersOne, ownersOpened, ownersPublishers, ownersReserved, ownersTwelve } from './owners';
 import { explainAnswers, fileAccess, holdersListed, holdersPath, noAccessKey, noAccessStates, ownVerdictCan, ownVerdictCannot, testerExplain, userExplainAccess } from './explain';
-import { badgeTip, cleanupTab, debRule, disableAllAsked, editorWalk, executeAsked, instanceRule, npmOnceRule, npmRule, ociRule } from './cleanup';
+import { badgeTip, cleanupTab, debRule, disableAllAsked, editorWalk, executeAsked, instanceRule, npmOnceRule, npmRule, ociRule, runKept } from './cleanup';
 import { markedFilePath, markedFolderPath } from './cleanup-files';
 import {
   buildSet,
@@ -795,6 +795,21 @@ async function* mirrorDelete(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-disclosure#mirror quader-mirror-settings')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'mirror-settings';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+/**
+ * A local model's commits with a long summary (formats/huggingface.md R-HF-037): the commit named by its summary carries a title of
+ * a hundred characters, answered in the browser, and its time stays whole after it (the row wraps the summary, never the time).
+ */
+async function* hfLongSummary(page: Page): AsyncGenerator<string> {
+  const summary = 'Retrain the intent classifier on the support chats of the third quarter, with the new labels for billing disputes';
+  await page.route('**/api/v1/packages/*/versions?*', (route) =>
+    amend<'PackageVersionList'>(route, (body) => ({ ...body, items: body.items.map((v) => (v.commitSummary ? { ...v, commitSummary: summary } : v)) })),
+  );
+  await page.reload();
+  await expect(page.locator(`main ${versionList} tbody .version-cell a time`).first()).toBeVisible();
+  yield '';
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
@@ -5490,6 +5505,8 @@ export const screens: readonly Screen[] = [
     de: true,
   },
   { id: 'cleanup-rule-preview', path: `${cleanupTab(mainProject, npmOnceRule.repository)}/${npmOnceRule.key}`, kinds: ['power'], de: true },
+  // A run's details with the versions it matched but kept unfolded (R-STOR-042, Q-UI-2136): one group of columns with the scheduled ones.
+  { id: 'cleanup-run-kept', path: `${cleanupTab(mainProject, npmRule.repository)}/${npmRule.key}`, kinds: ['power'], walk: runKept, de: true },
   { id: 'cleanup-rule-oci', path: `${cleanupTab(mainProject, ociRule.repository)}/${ociRule.key}`, kinds: ['power'] },
   // A remote Ollama repository's cached tags (R-STOR-039, formats/ollama.md Q-OLL-64, ollama-cleanup.ts): its tab, the rule that marked a
   // tag and the one-time rule's preview, each naming the model's tag and its bytes.
@@ -5533,6 +5550,8 @@ export const screens: readonly Screen[] = [
   // A local model (formats/huggingface.md R-HF-037, models.ts seedLocalModel): its three commits named by their branches and tags or by
   // their summary, and the commit opened by each kind of name.
   { id: 'package-huggingface-local', path: pkg(O, hfLocal), kinds: ['plain'], tables: versionList, walk: hfLocalCommits, de: true },
+  // A local commit whose summary is long: the summary wraps, its time stays whole at its end (R-HF-037, R-UI-283).
+  { id: 'package-huggingface-local-long', path: pkg(O, hfLocal), kinds: ['plain'], tables: versionList, walk: hfLongSummary, de: true },
   // An Ollama model's tags (formats/ollama.md R-OLL-018): the model's page opens on its sections (facts, template, system prompt, licence,
   // parameters), its Details hold the digest and the layers, its Files name the blobs by their role; a model list shows its children.
   { id: 'package-ollama-versions', path: pkg(O, ollamaModel), kinds: ['plain'], tables: versionList, de: true },

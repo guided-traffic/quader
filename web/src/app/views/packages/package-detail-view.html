@@ -112,9 +112,10 @@
             } @else {
               <span class="version-cell">
                 <!-- A model's commit by its name, never by its hash (R-UI-283): its refs, the ref it was stored through, or its date. -->
-                <a [routerLink]="versionLink(v.version)" translate="no">{{
-                  model() ? commitName(v.refs, v.committedAt, v.publishedAt, v.commitSummary) : v.version
-                }}</a>
+                <!-- Its time one <time>, which no line breaks inside: a long summary wraps before it and never pushes it out. -->
+                <a [routerLink]="versionLink(v.version)" translate="no"
+                  >@if (model()) {@let c = commitParts(v.refs, v.committedAt, v.publishedAt, v.commitSummary);{{ c.before }}@if (c.time) {<time [attr.datetime]="c.at">{{ c.time }}</time>}{{ c.after }}} @else {<ng-container>{{ v.version }}</ng-container>}</a
+                >
                 <quader-dist-tags [tags]="v.tags" [package]="name()" />
                 @if (v.prerelease) {
                   <span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>

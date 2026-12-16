@@ -243,7 +243,7 @@ export class CleanupRuns {
   selector: 'quader-cleanup-marks',
   imports: [DataTable, TimePipe, Busy],
   template: `
-    <quader-data-table group="cleanup-marks" [caption]="caption()" [columns]="columns()" [empty]="marks().length === 0" [emptyText]="emptyText()">
+    <quader-data-table group="cleanup-units" [caption]="caption()" [columns]="columns()" [empty]="marks().length === 0" [emptyText]="emptyText()">
       @for (m of marks(); track m.id) {
         <tr>
           <th scope="row" translate="no" class="wrap">{{ m.package || m.version }}</th>
@@ -323,7 +323,7 @@ export class CleanupMarks {
   selector: 'quader-cleanup-exceptions',
   imports: [DataTable, TimePipe, Busy],
   template: `
-    <quader-data-table group="cleanup-exceptions" [caption]="caption" [columns]="columns()" [empty]="exceptions().length === 0" [emptyText]="emptyText">
+    <quader-data-table group="cleanup-units" [caption]="caption" [columns]="columns()" [empty]="exceptions().length === 0" [emptyText]="emptyText">
       @for (e of exceptions(); track e.id) {
         <tr>
           <th scope="row" translate="no" class="wrap">{{ e.package || e.version }}</th>
@@ -366,7 +366,7 @@ export class CleanupExceptions {
   selector: 'quader-cleanup-kept',
   imports: [DataTable],
   template: `
-    <quader-data-table group="cleanup-kept" [caption]="caption" [columns]="columns()">
+    <quader-data-table group="cleanup-units" [caption]="caption" [columns]="columns()">
       @for (i of items(); track i.seq) {
         <tr>
           @if (showRepository()) {

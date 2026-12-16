@@ -94,12 +94,19 @@ function startsWithTime(cell: HTMLTableCellElement): boolean {
 }
 
 /**
- * A `<time>` that a cell's value starts with is a stamp (the `stamp` part, "Today 23:49" or "14.12.2026 23:49"): its column is a column
- * of stamps (Q-UI-2145). A time of another part is not.
+ * A `<time>` of a cell's value that is a stamp (the `stamp` part, "Today 23:49" or "14.12.2026 23:49") makes its column a column of
+ * stamps (Q-UI-2145), wherever it stands in the cell: a time never breaks, so a stamp after words ("Next 14.12.2026 23:49") sets the
+ * column's least width as one at its start does. A time of another part is not.
  */
 function isStampElement(time: HTMLTimeElement): boolean {
   // Read outside the label pass's effect: the form in force is a signal, and a change of it rewrites the cells, which labels them again.
   return untracked(() => isStamp(time.textContent?.trim() ?? '', time.dateTime));
+}
+
+/** The first `<time>` of a cell's own value: none of a list nested in the cell. */
+function cellTime(cell: HTMLTableCellElement): HTMLTimeElement | null {
+  const time = cell.querySelector('time');
+  return time && time.closest('td, th') === cell ? time : null;
 }
 
 /** The element a cell's value starts with: null where text comes first. */
@@ -338,7 +345,7 @@ export class DataTable {
         const columns = untracked(() => this.columns());
         const timed = new Set<number>();
         const stamps = new Map<number, HTMLTimeElement>();
-        // A column's times are of one part: its first cell that starts with a `<time>` decides whether it is a column of stamps.
+        // A column's times are of one part: its first cell that holds a `<time>` decides whether it is a column of stamps.
         const decided = new Set<number>();
         for (const row of Array.from(current?.rows ?? [])) {
           Array.from(row.cells).forEach((cell, i) => {
@@ -353,8 +360,8 @@ export class DataTable {
             else cell.removeAttribute('data-pair');
             cell.toggleAttribute('data-empty', cell.tagName === 'TD' && emptyCell(cell, text));
             if (!across && startsWithTime(cell)) timed.add(i);
-            const time = across || decided.has(i) ? null : firstElement(cell);
-            if (time instanceof HTMLTimeElement) {
+            const time = across || decided.has(i) ? null : cellTime(cell);
+            if (time) {
               decided.add(i);
               if (isStampElement(time)) stamps.set(i, time);
             }

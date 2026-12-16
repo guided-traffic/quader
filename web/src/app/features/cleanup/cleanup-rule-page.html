@@ -125,7 +125,8 @@
             </p>
           }
           @if (s.items.length > 0) {
-            <quader-data-table group="cleanup-sample" [caption]="sampleCaption()" [columns]="sampleColumns()">
+            <!-- One group with the kept versions, the scheduled ones and the exceptions below: they start with the same columns (R-UI-277). -->
+            <quader-data-table group="cleanup-units" [caption]="sampleCaption()" [columns]="sampleColumns()">
               @for (i of s.items; track i.seq) {
                 <tr>
                   @if (scope().kind === 'instance') {

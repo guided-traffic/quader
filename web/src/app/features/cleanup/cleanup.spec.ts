@@ -222,7 +222,7 @@ describe('A cleanup rule\'s page (R-STOR-041, R-STOR-042)', () => {
     await answerOf(fixture, () => button(root.querySelector('quader-cleanup-runs')!, 'Details').click());
     const detail = root.querySelector('[data-testid="cleanup-preview-result"]')!;
     expect(text(detail.querySelector('h2')!)).toBe('Scheduling');
-    expect(text(detail.querySelector('quader-data-table[group="cleanup-sample"]')!)).toContain('What the run scheduled for deletion');
+    expect(text(detail.querySelector('quader-data-table[group="cleanup-units"]')!)).toContain('What the run scheduled for deletion');
     // Details on demand: why stands behind the fold, which opens on the count.
     const fold = detail.querySelector('[data-testid="cleanup-kept"]')!;
     expect(text(fold.querySelector('button')!)).toContain('3 versions kept');
@@ -293,19 +293,21 @@ describe('The tab Cleanup and the admin area\'s page (R-STOR-037)', () => {
     expect(text(root)).toContain('New cleanup rule');
   });
 
-  it("R-UI-174 the tab's runs and scheduled versions hold the widest stamp in their columns of times, so midnight keeps their form", async () => {
-    // A run started today reads "Today 23:49", the same run after midnight "14.12.2026 23:49" (Q-UI-2145).
+  it("R-UI-174 the tab's rules, runs and scheduled versions hold the widest stamp in their columns of times, so midnight keeps their form", async () => {
+    // A run started today reads "Today 23:49", the same run after midnight "14.12.2026 23:49" (Q-UI-2145); a rule's When says its next
+    // run after its schedule, "Next Today 23:49" until midnight.
     const today = new Date().toISOString();
     const { root } = await renderScreen(RepositoryCleanup, {
       inputs: { project: 'web', key: 'npm-internal', format: 'npm' },
       setup: (g) => {
-        cleanup(g).stored = [cleanupRule({ marks: 1, lastRun: cleanupRun() })];
+        cleanup(g).stored = [cleanupRule({ marks: 1, lastRun: cleanupRun(), nextRunAt: today })];
         cleanup(g).runList = [cleanupRun({ queuedAt: today, startedAt: today }), cleanupRun({ id: 'b' })];
         cleanup(g).markList = [cleanupMark({ markedAt: today, executeAt: '2026-12-28T23:49:00Z' })];
       },
     });
     const columns = (table: string): string[] =>
       [...root.querySelectorAll(`${table} thead th`)].filter((th) => th.classList.contains('time-column')).map((th) => text(th));
+    expect(columns('quader-cleanup-rules')).toEqual(['When']);
     expect(columns('quader-cleanup-runs')).toEqual(['Started']);
     expect(columns('quader-cleanup-marks')).toEqual(['Scheduled on', expect.stringContaining('Deletion on')]);
   });

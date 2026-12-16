@@ -202,7 +202,7 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   a line). A column whose cells start with a relative time (`<quader-time-ago absolute="title">`) is at least as wide as the
   widest relative time of the language, which the table measures, so "now" and "59 minutes ago" give one layout
   ([Q-UI-1069](../spec/api-and-ui.md#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)); one whose
-  cells start with a stamp (`| time: 'stamp'`) is as wide as the widest stamp of the reader's form, so "Today 23:49" and
+  cells hold a stamp (`| time: 'stamp'`), first or after words, is as wide as the widest stamp of the reader's form, so "Today 23:49" and
   "14.12.2026 23:49" give one layout ([Q-UI-2145](../spec/api-and-ui.md#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
   The head of a stacked list is one row of its sort buttons above the blocks; a header that sorts nothing is for assistive
   technology only ([Q-UI-391](../spec/api-and-ui.md#q-ui-391--a-stacked-list-keeps-its-sort-buttons-in-a-row-above-its-blocks)).

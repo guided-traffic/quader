@@ -9173,9 +9173,9 @@ The walk of 2026-11-18 found three ways across lists: "4 minutes ago", "Nov 18, 
   build's language, "4 minutes ago", "yesterday", "in 4 weeks", with its date and time ("Nov 18, 2026, 8:17:21 AM") as the title of
   the `<time>` element: `<quader-time-ago absolute="title">`. A column whose cells start with such a time is at least as wide as the
   widest relative time of the language (`relativeTimeWords`), so the list's form does not change with the ages of its rows
-  ([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)); a column whose cells start
-  with a stamp ("Today 23:49", "14.12.2026 23:49") is at least as wide as the widest stamp of the reader's form, so it keeps its form
-  at midnight ([Q-UI-2145](#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
+  ([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)); a column whose cells hold
+  a stamp ("Today 23:49", "14.12.2026 23:49"), first or after words, is at least as wide as the widest stamp of the reader's form, so it
+  keeps its form at midnight ([Q-UI-2145](#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
 - **A card or a page's facts** write the relative time with the absolute time after a dot (Q-UI-378, Q-UI-1525):
   `<quader-time-ago>`, "3 hours ago · 26.11.2026 21:22:18 (Thu.)".
 - **A log** (the audit log, the issued CI tokens), where the moment is the content, writes the date and the time, `medium`.
@@ -10364,7 +10364,7 @@ renders, 2026-11-18).
   ([Q-UI-680](#q-ui-680--a-list-stacks-where-its-columns-at-their-least-widths-do-not-fit-measured-by-the-table-itself)).
   A column whose cells start with a relative time is at least as wide as the widest relative time of the build's language, so the
   list's form does not follow the ages of its rows
-  ([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)); one whose cells start with a
+  ([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)); one whose cells hold a
   stamp is as wide as the widest stamp of the reader's form, today's or a day's, so midnight does not change it
   ([Q-UI-2145](#q-ui-2145--a-column-of-stamps-holds-the-widest-stamp-of-the-readers-form)).
   A header longer than every value under it may wrap between its words and after a hyphen, its help sign after its last word, so the
@@ -14421,7 +14421,7 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
   and an image's environment and labels, layers and history per platform; an Ansible entry's parameters and return values; a version's
   vulnerabilities per repository; a package's versions opened in several rows; the items of the downloads opened in the audit log;
   the trust anchors of the installation and of the projects; a service account's active and ended technical tokens; the holders of each
-  system role.
+  system role; a cleanup rule's run sample, its kept versions, its scheduled versions and the versions kept against it (`cleanup-units`).
 - **Lists of facts too.** Lists of facts stacked in one section put their values at one x: the section is one `.fact-groups`
   (_catalog-screens.scss), its lists subgrids of it, and a block of it with its own lists (a signature with its facts) a subgrid too,
   so the term column is as wide as the section's widest term. A list in a nested fold with its own heading (a signature's Technical
@@ -14681,7 +14681,8 @@ Built: [features/cleanup](../../web/src/app/features/cleanup), [cleanup-badge.ts
 [untagged-images-section.ts](../../web/src/app/features/settings/storage/untagged-images-section.ts),
 [inherited-setting.ts](../../web/src/app/features/repositories/inherited-setting.ts). Tests: [cleanup.spec.ts](../../web/src/app/features/cleanup/cleanup.spec.ts),
 [cleanup-model.spec.ts](../../web/src/app/features/cleanup/cleanup-model.spec.ts). Rendered ([cleanup.ts](../../web/e2e/renders/cleanup.ts)):
-`cleanup-tab-*`, `cleanup-rule-*`, `cleanup-editor-*`, `cleanup-admin*`, `cleanup-badge-*`; the state `cleanup-run-kept`
+`cleanup-tab-*`, `cleanup-rule-*`, `cleanup-editor-*`, `cleanup-admin*`, `cleanup-badge-*`, and `cleanup-run-kept` (a rule's run opened
+with **Details**, its kept versions unfolded, `runKept`); the component state of that name
 ([cleanup.states.spec.ts](../../web/src/app/features/cleanup/cleanup.states.spec.ts)) holds a kept version of every reason kind; the
 states `cleanup-file`, `cleanup-folder` and `cleanup-version-repositories`
 ([cleanup-marks.states.spec.ts](../../web/src/app/features/repositories/content/cleanup-marks.states.spec.ts)) the marks outside a list;
@@ -14689,8 +14690,9 @@ states `cleanup-file`, `cleanup-folder` and `cleanup-version-repositories`
 
 Acceptance criteria:
 
-- Rendered: the tab of npm, OCI and Debian with rules, marks and runs; a rule with its preview; the editor of npm, Debian and a remote, and the
-  admin area's; the badge on npm, OCI and Debian; both languages.
+- Rendered: the tab of npm, OCI and Debian with rules, marks and runs; a rule with its preview; a run's details with its kept versions
+  open, whose first columns share their lines with the scheduled versions' (one group `cleanup-units`, R-UI-277); the editor of npm,
+  Debian and a remote, and the admin area's; the badge on npm, OCI and Debian; both languages.
 - A run's details name each kept version by its version and why; a model's commit by its refs, no hash (`cleanup.spec.ts`, the state
   `cleanup-run-kept`).
 
@@ -41262,8 +41264,8 @@ Built: `stampWords` and `isStamp` of [time-format.ts](../../web/src/app/shared/t
 [data-table.ts](../../web/src/app/shared/ui/data-table.ts), `th.time-column` of [_list-screens.scss](../../web/src/styles/_list-screens.scss).
 Tests "R-UI-174 the widest stamps of a form are today's and a day's, which a column of stamps holds, and a stamp of either form is known"
 ([time-format.spec.ts](../../web/src/app/shared/time-format.spec.ts)), "R-UI-174 a column of stamps holds the widest stamp of the
-reader's form, whether its rows read Today or a date" ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts)), "R-UI-174
-the tab's runs and scheduled versions hold the widest stamp in their columns of times, so midnight keeps their form"
+reader's form, whether its rows read Today or a date, the stamp first or after words" ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts)),
+"R-UI-174 the tab's rules, runs and scheduled versions hold the widest stamp in their columns of times, so midnight keeps their form"
 ([cleanup.spec.ts](../../web/src/app/features/cleanup/cleanup.spec.ts)).
 
 Context: the layout leg of Test and Release run 49418981656 rendered a repository's tab Cleanup at 00:00 UTC, a quarter of an hour after
@@ -41279,8 +41281,10 @@ installation: the tab reads its runs again while it is seen (R-UI-213), and it c
 | (c) **Started** wraps between its date and its time | The runs table stays a table at 1,024 px | Its least width still follows the day ("Today" 45 px, "15.12.2026" 80 px); the outcome a column of 100 px in five lines |
 | (d) A declared width per column | Simple | A guess for one language, one font and one form (Q-UI-1069 (d)) |
 
-**Choice:** (a). A cell whose value starts with a `<time>` written as a stamp makes its column one; the first such cell of a column
-decides, a stamp inside a sentence ("Once, at …", "Next …") makes none. The widest stamps are those of the 28th of each month of the year
+**Choice:** (a). A cell whose value holds a `<time>` written as a stamp makes its column one; the first cell of a column with a `<time>`
+decides. Revised on 2026-12-16: a stamp after words ("Once, at …", the rules' **When** with "Next …") made none at first, and the rules'
+**When** moved 20 px at midnight with 78 px to spare; a `<time>` never breaks, so a stamp sets its column's least width wherever it stands
+in the cell, and every one counts. The widest stamps are those of the 28th of each month of the year
 at 12:58 and 23:58, in both forms; a row's header is bold, so the width is measured per column in its cells' font and set as its
 header's own least. **Applied in the spec:** R-UI-103, R-UI-174.
 

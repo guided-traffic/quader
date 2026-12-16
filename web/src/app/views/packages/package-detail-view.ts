@@ -55,7 +55,7 @@ import { BadgeHolder } from './status-badges';
 import { versionCommandReads } from './version-command';
 import { MODEL_DOWNLOADING, PACKAGE_OWNERS_ACT, PackageOwnersActInputs } from '../acts';
 import { HeldSize, MODEL_FORMAT, committedColumn } from './model-commit';
-import { commitName, latestName } from './commit-name';
+import { commitParts, latestName } from './commit-name';
 import { HashDetails, checksumsOf, digestFact } from '../../shared/ui/hash-details';
 import { NoAccess, isNoAccess } from '../../shared/no-access';
 
@@ -182,7 +182,7 @@ export class PackageDetailView {
       ...(this.images() ? { group: 'content' as const } : {}),
     };
   }
-  protected readonly commitName = commitName;
+  protected readonly commitParts = commitParts;
   protected readonly checksumsOf = checksumsOf;
   protected readonly digestFact = digestFact;
   /**

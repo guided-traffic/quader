@@ -362,7 +362,7 @@
           </p>
         }
         @if (selected(p.items).length > 0) {
-          <quader-data-table group="cleanup-sample" [caption]="sampleCaption" [columns]="sampleColumns()">
+          <quader-data-table group="cleanup-units" [caption]="sampleCaption" [columns]="sampleColumns()">
             @for (i of selected(p.items); track i.seq) {
               <tr>
                 @if (scope().kind === 'instance') {

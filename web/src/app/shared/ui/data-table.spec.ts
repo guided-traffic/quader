@@ -628,7 +628,7 @@ describe('Data table', () => {
     }
   });
 
-  it("R-UI-174 a column of stamps holds the widest stamp of the reader's form, whether its rows read Today or a date", async () => {
+  it("R-UI-174 a column of stamps holds the widest stamp of the reader's form, whether its rows read Today or a date, the stamp first or after words", async () => {
     // A cleanup run of 23:49 reads "Today 23:49" until midnight and "14.12.2026 23:49" after it: the list keeps its form (Q-UI-2145).
     @Component({
       imports: [DataTable, TimePipe],
@@ -670,14 +670,15 @@ describe('Data table', () => {
       const root = fixture.nativeElement as HTMLElement;
       // The rows read today's form and a date's.
       expect([...root.querySelectorAll('tbody th time')].map((t) => t.textContent)).toEqual([expect.stringMatching(/^Today /), expect.stringMatching(/^\d\d\.\d\d\.\d{4} /)]);
-      // A column whose value starts with a stamp; a time of another part, and a stamp inside a sentence, make none.
+      // A column whose value holds a stamp, at its start or after words (a rule's "Next 14.12.2026 23:49"); a time of
+      // another part makes none.
       const heads = [...root.querySelectorAll<HTMLElement>('thead th')];
-      expect(heads.map((h) => h.classList.contains('time-column'))).toEqual([true, false, false]);
+      expect(heads.map((h) => h.classList.contains('time-column'))).toEqual([true, false, true]);
       // The widest stamps of the form, today's and a day's, hidden; their width is the column's own least.
       const words = [...root.querySelectorAll('quader-data-table > .stamp-widths span')].map((w) => w.textContent);
       expect(words).toEqual(expect.arrayContaining(['Today 23:58', expect.stringMatching(/^28\.12\.\d{4} 23:58$/)]));
       expect(root.querySelector('.stamp-widths')!.getAttribute('aria-hidden')).toBe('true');
-      expect(heads.map((h) => h.style.getPropertyValue('--quader-time-width'))).toEqual(['155px', '', '']);
+      expect(heads.map((h) => h.style.getPropertyValue('--quader-time-width'))).toEqual(['155px', '', '155px']);
     } finally {
       rect.mockRestore();
     }

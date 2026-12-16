@@ -263,3 +263,20 @@ export async function* disableAllAsked(page: Page): AsyncGenerator<string> {
   yield 'disable-all-done';
   await page.unroute('**/api/v1/cleanup-rules/disable-all');
 }
+
+/**
+ * A rule's run opened with **Details**, then its versions matched but kept unfolded (R-STOR-042, Q-UI-2136): what the run scheduled
+ * above, why each kept one was kept, and the scheduled versions below, their first columns on one set of lines (R-UI-277). By places:
+ * the German pass walks it.
+ */
+export async function* runKept(page: Page): AsyncGenerator<string> {
+  await page.locator('main quader-cleanup-runs tbody tr').first().locator('td.actions button').click();
+  const fold = page.locator('main [data-testid="cleanup-kept"] button.toggle');
+  await expect(fold).toBeVisible();
+  yield '';
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  await fold.scrollIntoViewIfNeeded();
+  yield 'kept';
+}

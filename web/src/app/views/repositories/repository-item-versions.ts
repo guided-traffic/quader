@@ -26,7 +26,7 @@ import { CleanupBadge } from '../packages/cleanup-badge';
 import { arrivalColumn, arrivalWord, ContentShape } from './content-shape';
 import { HashDetails, checksumsOf, digestFact } from '../../shared/ui/hash-details';
 import { HeldSize, MODEL_FORMAT, committedColumn } from '../packages/model-commit';
-import { commitName, newestCommitsFirst } from '../packages/commit-name';
+import { commitParts, newestCommitsFirst } from '../packages/commit-name';
 
 /**
  * How many versions an opened item lists: its newest, and a link to the package's page for all of them (R-UI-215, Q-UI-1111). The
@@ -84,7 +84,10 @@ export const OPENED_OTHER_TAGS = 4;
               />
               <quader-cleanup-badge [cleanup]="v.cleanup" [changed]="kept" [compact]="true" />
             } @else {
-              <a [routerLink]="versionLink(v.version)" translate="no">{{ model() ? commitName(v.refs, v.committedAt, v.publishedAt, v.commitSummary) : v.version }}</a>
+              <!-- A commit's time one <time>, which no line breaks inside: a long summary wraps before it and never pushes it out. -->
+              <a [routerLink]="versionLink(v.version)" translate="no"
+                >@if (model()) {@let c = commitParts(v.refs, v.committedAt, v.publishedAt, v.commitSummary);{{ c.before }}@if (c.time) {<time [attr.datetime]="c.at">{{ c.time }}</time>}{{ c.after }}} @else {<ng-container>{{ v.version }}</ng-container>}</a
+              >
               @if (v.prerelease) {
                 <span class="badge" i18n="@@repo.content.prerelease">Pre-release</span>
               }
@@ -242,7 +245,7 @@ export class RepositoryItemVersions {
   protected readonly caption = computed(() => `${this.shape().versionsLabel}: ${this.pkg().name}`);
   protected readonly checksumsOf = checksumsOf;
   protected readonly digest = digestFact;
-  protected readonly commitName = commitName;
+  protected readonly commitParts = commitParts;
   /** The item is a Hugging Face model: its commits are named by their branches and tags (R-UI-283, formats/huggingface.md R-HF-014). */
   protected readonly model = computed(() => this.pkg().format === MODEL_FORMAT);
   /** A commit shown carries the upstream's date: the column Committed (formats/huggingface.md Q-HF-55); the Bastion's carry none. */

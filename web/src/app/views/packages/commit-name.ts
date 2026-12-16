@@ -8,27 +8,64 @@ import { formatTime } from '../../shared/time-format';
  */
 
 /**
+ * A commit's name in its parts (R-UI-283, formats/huggingface.md R-HF-014): the words before its time, the time ("03.12.2026 10:00", ''
+ * where the name holds none) with the moment it writes (`at`), and the words after it. A list writes the time as one `<time>`, which no
+ * line breaks inside, so a long summary wraps before it and never pushes it out or splits it.
+ */
+export interface CommitName {
+  readonly before: string;
+  readonly time: string;
+  readonly at: string;
+  readonly after: string;
+}
+
+/** The mark of the time while a name is split: a character no translation and no summary holds. */
+const TIME = '\u0000';
+
+/** A name with its time at the mark of `sentence`. */
+function timed(sentence: string, time: string, at: string): CommitName {
+  const i = sentence.indexOf(TIME);
+  return i < 0 ? { before: sentence, time: '', at: '', after: '' } : { before: sentence.slice(0, i), time, at, after: sentence.slice(i + TIME.length) };
+}
+
+const plain = (name: string): CommitName => ({ before: name, time: '', at: '', after: '' });
+
+/**
  * A commit's name: the branches and tags that resolve to it now ("main, v1.0"); else the ref it was stored through, which names another
  * commit now ("formerly main"); else its summary and its date ("Upload files, 03.12.2026 10:00", a local commit, R-HF-037); else the
  * upstream's date of the commit ("Commit of 03.12.2026 10:00"); else when the remote stored it. A date is written in the reader's form of
  * a time, to the minute.
  */
+export function commitParts(
+  refs: readonly PackageVersionRef[] | null | undefined,
+  committedAt: string | null | undefined,
+  storedAt: string | null | undefined,
+  summary?: string | null,
+): CommitName {
+  const current = (refs ?? []).filter((r) => r.kind !== 'former').map((r) => r.name);
+  if (current.length > 0) return plain(current.join(', '));
+  const former = (refs ?? []).find((r) => r.kind === 'former');
+  if (former) return plain($localize`:@@pkg.commit.formerly:formerly ${former.name}:ref:`);
+  const committed = formatTime(committedAt, { part: 'stamp' });
+  const said = summary?.trim() ?? '';
+  // A sentence holds the mark where its time stands; `dated` and `stored` are the names a translation shows for it.
+  const dated = TIME;
+  if (said !== '') return committed !== '' ? timed($localize`:@@pkg.commit.summary:${said}:summary:, ${dated}:date:`, committed, committedAt!) : plain(said);
+  if (committed !== '') return timed($localize`:@@pkg.commit.of:Commit of ${dated}:date:`, committed, committedAt!);
+  const kept = formatTime(storedAt, { part: 'stamp' });
+  const stored = TIME;
+  return kept !== '' ? timed($localize`:@@pkg.commit.stored:Commit stored ${stored}:date:`, kept, storedAt!) : plain($localize`:@@pkg.commit.plain:Commit`);
+}
+
+/** A commit's name as one text (commitParts): a title, a cell of another list, a report. */
 export function commitName(
   refs: readonly PackageVersionRef[] | null | undefined,
   committedAt: string | null | undefined,
   storedAt: string | null | undefined,
   summary?: string | null,
 ): string {
-  const current = (refs ?? []).filter((r) => r.kind !== 'former').map((r) => r.name);
-  if (current.length > 0) return current.join(', ');
-  const former = (refs ?? []).find((r) => r.kind === 'former');
-  if (former) return $localize`:@@pkg.commit.formerly:formerly ${former.name}:ref:`;
-  const dated = formatTime(committedAt, { part: 'stamp' });
-  const said = summary?.trim() ?? '';
-  if (said !== '') return dated !== '' ? $localize`:@@pkg.commit.summary:${said}:summary:, ${dated}:date:` : said;
-  if (dated !== '') return $localize`:@@pkg.commit.of:Commit of ${dated}:date:`;
-  const stored = formatTime(storedAt, { part: 'stamp' });
-  return stored !== '' ? $localize`:@@pkg.commit.stored:Commit stored ${stored}:date:` : $localize`:@@pkg.commit.plain:Commit`;
+  const n = commitParts(refs, committedAt, storedAt, summary);
+  return n.before + n.time + n.after;
 }
 
 /**
