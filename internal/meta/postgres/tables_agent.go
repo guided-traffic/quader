@@ -5,7 +5,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
-// Registration of the tables of 00291_agent (agent.md R-AGENT-001, R-AGENT-009): the model endpoint is an administrator's decision,
+// Registration of the tables of 00292_agent (agent.md R-AGENT-001, R-AGENT-009): the model endpoint is an administrator's decision,
 // data a backup keeps; its key travels sealed, so a restore needs the key ring like every sealed column. The counters of a user's day
 // are transient: a restore starts every user's day afresh, and the claim of a running turn with it.
 func init() {

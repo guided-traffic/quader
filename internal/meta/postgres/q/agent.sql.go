@@ -173,7 +173,7 @@ type AgentSettingsRow struct {
 	UpdatedAt     pgtype.Timestamptz
 }
 
-// The assistant (agent.md R-AGENT-001, R-AGENT-009, 00291): the one row of the model endpoint, read by every turn and by the management
+// The assistant (agent.md R-AGENT-001, R-AGENT-009, 00292): the one row of the model endpoint, read by every turn and by the management
 // API and written by PATCH /api/v1/settings/agent under If-Match; the counters of a user's day, taken before a turn calls the model and
 // charged after each call. The package internal/agent is the one door.
 func (q *Queries) AgentSettings(ctx context.Context) (AgentSettingsRow, error) {
