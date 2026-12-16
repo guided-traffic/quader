@@ -14125,6 +14125,40 @@ whose connection setup waits on the context (a fork to keep, and the other paths
 
 **Spec:** [ha-and-helm.md](spec/ha-and-helm.md) R-HA-056, R-HA-057.
 
+### ADR-681 · A cleanup run reads the formats' protections of a page at once, and the format contract rises to 26
+
+**Status:** Decided by the development agent on 2026-12-16 while building LO-58
+([Q-STOR-829](spec/storage.md#q-stor-829--a-run-reads-the-formats-protections-once-per-page-of-packages)) — it stands until the owner
+objects. A method of the contract changes: `ContractVersion` rises to 26. Built: `protections` of
+[cleanup/run.go](../internal/cleanup/run.go), `CleanupProtected` of [npm](../internal/formats/npm/cleanup.go),
+[Debian](../internal/formats/deb/cleanup.go) and [Hugging Face](../internal/formats/huggingface/cleanup.go), the kit's case
+[formattest/cleanup.go](../internal/formats/formattest/cleanup.go). Tests: `TestR_STOR_042_TheFormatIsAskedOncePerPageForThePackagesTheRuleMatches`
+and each protector's unit test with `formattest.CheckCleanupProtector` (unit, milliseconds, no data).
+
+**Context.** A cleanup run asked the format's `CleanupProtector` once for every package its rule matched a version of (Q-STOR-790). On a
+seed of 5,000 packages × 20 versions those reads were nine tenths of a preview: 13.1 s on npm and 32.4 s on Debian for a rule that
+selects in 1 % of the packages, and asking only where the core selects (Q-STOR-829's option (a)) still cost 16.9 s and 14.8 s for a rule
+that selects in every package, and took the format's reasons from the versions kept in a package nothing was selected from.
+
+**Decision.** `CleanupProtector.CleanupProtected` takes the packages of a page of a run and answers by package. The engine asks it once
+per page (`cleanup.batch_size` packages) for the packages the rule matches a version of, and not for a page it matches nothing of; a
+removal reads its one package again under its row lock. npm (`NPMDistTagsOf`), Debian (`DebListedVersions`) and Hugging Face
+(`HuggingFaceRefDocuments`, `HuggingFaceLocalModelNames`) read a page in one statement. The per-package method goes.
+
+**Consequences.** Every format moves with the version (`formats.ContractVersion`); a format without protections still reads nothing.
+`internal/formats/testdata/contract.txt` records the new signature. The answer for several packages is the union of each one's answers
+alone, which `formattest.CheckCleanupProtector` holds and the format checklist requires of every protector's test. Every kept version
+names all its reasons again; selection, marks and removals are unchanged. Measured once on the same seed: 1.2 to 1.5 s for both rules on
+npm and Debian, 11 calls of the format.
+
+**Alternatives considered.** Asking the format only where the core selects (option (a)): a rule that selects in every package still reads
+once per package, and versions lose the format's reasons. Keeping one read per matched package (option (c)): the format's reads stay
+nine tenths of a run. A second, per-page method beside the per-package one: two methods of one answer, and no compatibility is kept
+before the first stable release.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-038, R-STOR-042, Q-STOR-790, Q-STOR-829; [architecture.md](spec/architecture.md)
+R-ARCH-008, R-ARCH-025.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19010,7 +19044,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-786](spec/storage.md#q-stor-786--the-operator-check-ends-a-connection-that-proves-unreachable) | The operator check ends a connection that proves unreachable | Decided by the development agent on 2026-12-14 (RS-27) | (a) End the connection's checks after three copies in a row whose every attempt found the store unreachable (refused, DNS, no route, a timeout); report it `unreachable` with the copies not checked, no error of the run, exit `75` | — |
 | [Q-STOR-787](spec/storage.md#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes) | A format's hook drops the rows of the documents the cache cleanup removes | Decided by the development agent on 2026-12-14 (RS-28) | (a) An optional interface of the remote adapter, called once per batch of at most 500 entries of one repository in the transaction that deletes them, keyed by canonical path and variant; `Descriptor.DocumentRows` states it and kit check 34 holds the two to each other | [ADR-551](#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
 | [Q-STOR-788](spec/storage.md#q-stor-788--what-a-format-keeps-of-a-removed-documents-rows) | What a format keeps of a removed document's rows | Decided by the development agent on 2026-12-14 (RS-28) | (a) for each. | [ADR-551](#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
-| [Q-STOR-790](spec/storage.md#q-stor-790--a-run-names-every-version-its-rule-matched-and-a-protection-kept-with-each-protection) | A run names every version its rule matched and a protection kept, with each protection | Decided by the development agent on 2026-12-14 (RS-40) | (a) A version is *matched* when every condition and pattern selects it (the newest N of `keepNewest` are not); a matched version a protection holds is a row `kept` with every reason, in every kind of run; a mark whose version is kept goes, as `kept` instead of `unmatched` or `unmarked` | [ADR-331](#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules), [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
+| [Q-STOR-790](spec/storage.md#q-stor-790--a-run-names-every-version-its-rule-matched-and-a-protection-kept-with-each-protection) | A run names every version its rule matched and a protection kept, with each protection | Decided by the development agent on 2026-12-14 (RS-40) | (a) A version is *matched* when every condition and pattern selects it (the newest N of `keepNewest` are not); a matched version a protection holds is a row `kept` with every reason, in every kind of run; a mark whose version is kept goes, as `kept` instead of `unmatched` or `unmarked` | [ADR-331](#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules), [ADR-499](#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule), [ADR-681](#adr-681--a-cleanup-run-reads-the-formats-protections-of-a-page-at-once-and-the-format-contract-rises-to-26) |
 | [Q-STOR-791](spec/storage.md#q-stor-791--a-withheld-version-is-matched-in-the-order-of-every-version-of-its-package) | A withheld version is matched in the order of every version of its package | Decided by the development agent on 2026-12-14 (RS-40) | (a) Match it in the order of every version, the withheld included; the live versions' selection stays the order of the live ones alone | — |
 | [Q-STOR-792](spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can) | The platform journals every format's removal and restore, and its replay goes through the trash can | Decided by the development agent on 2026-12-14 (package SW-3) | (a) The item store journals the files of a person's removal and restore on `artifact.deleted` and `artifact.restored`, the replay moves the live files with the digests into the trash through the format's hooks and lifts only what such an operation holds | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
 | [Q-STOR-795](spec/storage.md#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores) | A `/files/` read of a virtual repository serves the file a member stores | Decided by the development agent on 2026-12-14 (SW-2) | (a) The members' stored files, walked as `servingMember` walks them: a generated item of the virtual repository's own first, then the routing's members that take part, local before remote, the first whose file the caller may read as a read through the virtual repository (the coordinate's `Addressed`: the member's grants, nested gates, a token scope that names the virtual repository, the endpoint's exposure of it); the holder's checks decide, a refusal ends the walk | — |
@@ -19029,7 +19063,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-810](spec/storage.md#q-stor-810--a-copy-a-promotion-and-a-move-store-the-arrival-copy-a-restore-keeps-the-one-the-row-had) | A copy, a promotion and a move store the arrival copy; a restore keeps the one the row had | Decided by the development agent on 2026-12-15 (package LO-47) | (a) for the move; the rest of the table follows from what happened at the row's date. | — |
 | [Q-STOR-815](spec/storage.md#q-stor-815--a-file-carries-its-versions-mark-only-where-the-versions-removal-takes-it) | A file carries its version's mark only where the version's removal takes it | Decided by the development agent on 2026-12-15 (package LO-48) | (a) The join of Q-STOR-803 gives the candidates; a version's mark stays on a file only when the execution's own statement names the file for the version | — |
 | [Q-STOR-816](spec/storage.md#q-stor-816--a-run-lists-its-kept-versions-up-to-a-bound-of-their-own-and-counts-the-rest) | A run lists its kept versions up to a bound of their own and counts the rest | Decided by the development agent on 2026-12-15 (package LO-48) | (a) A key of its own, `cleanup.max_kept_items_per_run` (default 10,000): the rows stop there, `kept` counts every one and `keptUnlisted` the ones past it | — |
-| [Q-STOR-829](spec/storage.md#q-stor-829--a-run-reads-the-formats-protections-once-per-page-of-packages) | A run reads the format's protections once per page of packages | Decided by the development agent on 2026-12-16 (package LO-58) | (b) One read of the format's protections per page of packages, for every package the rule matches a version of | — |
+| [Q-STOR-829](spec/storage.md#q-stor-829--a-run-reads-the-formats-protections-once-per-page-of-packages) | A run reads the format's protections once per page of packages | Decided by the development agent on 2026-12-16 (package LO-58) | (b) One read of the format's protections per page of packages, for every package the rule matches a version of | [ADR-681](#adr-681--a-cleanup-run-reads-the-formats-protections-of-a-page-at-once-and-the-format-contract-rises-to-26) |
 
 </details>
 

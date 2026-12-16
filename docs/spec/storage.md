@@ -15193,7 +15193,8 @@ counted." when the run listed fewer than it kept.
 Status: **Decided by the development agent** on 2026-12-16 (package LO-58) — selected from the options below, by two measurements; it
 stands until the owner objects. Built: `protections` of [cleanup/run.go](../../internal/cleanup/run.go), `CleanupProtected` of npm,
 Debian and Hugging Face with the statements `NPMDistTagsOf`, `DebListedVersions`, `HuggingFaceRefDocuments` and
-`HuggingFaceLocalModelNames`, the format contract at version 26 ([architecture.md](architecture.md) R-ARCH-025); unit
+`HuggingFaceLocalModelNames`, the format contract at version 26 ([architecture.md](architecture.md) R-ARCH-025,
+[decisions.md](../decisions.md) ADR-681); unit
 `TestR_STOR_042_TheFormatIsAskedOncePerPageForThePackagesTheRuleMatches` and the kit's case `formattest.CheckCleanupProtector`, run by
 each protector's unit test (milliseconds, no data).
 
@@ -15223,7 +15224,8 @@ Options (a) and (b) ran back to back on one stack (load average 21 to 32). Under
 
 **Choice:** (b). The engine reads the units of a page (`cleanup.batch_size` packages), then asks the format once for the packages the rule
 matches a version of; a page it matches nothing of asks nothing. The answer for several packages is the union of each one's, which the
-kit's case holds for every protector. Selection, marks and removals are what they were. **Applied in the spec:** R-STOR-038, R-STOR-042;
+kit's case holds for every protector. Selection, marks and removals are what they were. The format contract's method changes
+([decisions.md](../decisions.md) ADR-681). **Applied in the spec:** R-STOR-038, R-STOR-042;
 [architecture.md](architecture.md) R-ARCH-008 (the contract's block).
 
 ## What this does not cover
