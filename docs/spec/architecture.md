@@ -5114,7 +5114,9 @@ Acceptance criteria:
   at the same PgBouncer starts and becomes ready.
 - A test over `internal/meta/postgres/queries/*.sql` and every Go source fails on any
   `pg_advisory*` or `pg_try_advisory*` call with one argument, or with a first argument that is not
-  a category constant of `internal/cluster/locks.go`, or with the retired category 2. It accepts
+  a category constant of `internal/cluster/locks.go`, or with the retired category 2, or with a
+  second argument that is not a placeholder, an integer or a column (a hash of a name), however
+  deeply the call's arguments nest. It accepts
   the shared form `pg_advisory_lock_shared(3, 0)` in the backup export code (`internal/backup/` and the database half of its
   snapshot, `internal/meta/postgres/backup_snapshot.go`, Q-BAK-23) and fails on a shared
   advisory-lock call anywhere else.
@@ -16855,7 +16857,7 @@ another transaction until that one commits. A second transaction that locks the 
 the unique index, as it would on the lock, and finds the row once the first commits; the diagnostics read the row in a transaction of
 their own and show the first lock of a name by its number.
 
-**Applied in the spec:** R-ARCH-017 (the categories 6 to 8, no hashed key), [operations-and-observability.md](operations-and-observability.md)
+**Applied in the spec:** R-ARCH-017 (the categories 6 to 8, no hashed key, the source test), [operations-and-observability.md](operations-and-observability.md)
 R-OPS-026 (the categories and the key), [ci-federation.md](ci-federation.md) R-CI-018 and Q-CI-13 (the claim of a `jti`). Code:
 `LockRepositoryKey` and `LockRepositoryName` of [locks.go](../../internal/cluster/locks.go), migration
 [00291_lock_names](../../internal/meta/postgres/migrations/00291_lock_names.sql), `ListAdvisoryLocks` of
@@ -16864,7 +16866,10 @@ R-OPS-026 (the categories and the key), [ci-federation.md](ci-federation.md) R-C
 (integration `repository`, under 1 s, a few rows): two transactions that lock one new name run one after the other, another name or the
 other category does not wait, one row per name and category, and the diagnostics name the holder and the waiter of a name's lock;
 `TestR_OPS_026_ALockIsNamedWithItsReplicaAndClass` (unit, the categories 6 to 8 and a name whose row is gone); `TestR_CI_018_SingleUse`
-(integration `ci`): a `jti` whose row another exchange holds is refused at once and stays unused when that one fails.
+(integration `ci`): a `jti` whose row another exchange holds is refused at once and stays unused when that one fails;
+`TestAdvisoryLockCategories` of [locks_scan_test.go](../../internal/cluster/locks_scan_test.go) (unit, about 0.3 s, the sources of the
+repository): a call is read to the parenthesis that closes it and a hashed or computed key fails (red on the sources before this change:
+the five hashed calls).
 
 ## What this does not cover
 

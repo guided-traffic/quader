@@ -11,70 +11,149 @@ import (
 	"testing"
 )
 
-// advisoryCall matches a call of an advisory-lock function and captures its
-// arguments. Arguments may contain one level of parentheses (casts, calls).
-var advisoryCall = regexp.MustCompile(`(?i)\bpg_(try_)?advisory_(xact_)?(lock|unlock)(_shared|_all)?\s*\(((?:[^()]|\([^()]*\))*)\)`)
+// advisoryName matches the name of an advisory-lock function and its opening parenthesis; advisoryCalls reads the arguments to the
+// parenthesis that closes it, however deeply they nest.
+var advisoryName = regexp.MustCompile(`(?i)\bpg_(try_)?advisory_(xact_)?(lock|unlock)(_shared|_all)?\s*\(`)
+
+// advisoryCall is one call: its text, the suffix of its name (_shared, _all or ""), and its arguments; closed is false when its
+// parenthesis does not close in the source.
+type advisoryCall struct {
+	text, suffix, args string
+	closed             bool
+}
+
+// advisoryCalls finds every call of an advisory-lock function in src. The arguments run to the parenthesis that closes the call's,
+// counting nested ones and skipping SQL string literals (a doubled quote inside one included), so a key built by a function of a function
+// (hashtextextended(… sqlc.arg(…) …)) is read whole.
+func advisoryCalls(src string) []advisoryCall {
+	var out []advisoryCall
+	for _, m := range advisoryName.FindAllStringSubmatchIndex(src, -1) {
+		var c advisoryCall
+		if m[8] >= 0 { // the group of _shared or _all took part
+			c.suffix = strings.ToLower(src[m[8]:m[9]])
+		}
+		end := closingParen(src, m[1])
+		if end < 0 {
+			c.text = src[m[0]:min(len(src), m[1]+80)]
+			out = append(out, c)
+			continue
+		}
+		c.text, c.args, c.closed = src[m[0]:end+1], src[m[1]:end], true
+		out = append(out, c)
+	}
+	return out
+}
+
+// closingParen returns the index of the parenthesis that closes the one before from, or -1.
+func closingParen(src string, from int) int {
+	depth := 1
+	for i := from; i < len(src); i++ {
+		switch src[i] {
+		case '\'':
+			for i++; i < len(src); i++ {
+				if src[i] == '\'' {
+					if i+1 < len(src) && src[i+1] == '\'' {
+						i++
+						continue
+					}
+					break
+				}
+			}
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+var (
+	// categoryLiteral and categoryBound are the first arguments R-ARCH-017 takes: a registered category's number, or a placeholder the
+	// caller binds to a constant of locks.go.
+	categoryLiteral = regexp.MustCompile(`^\d+$`)
+	categoryBound   = regexp.MustCompile(`^(\$\d+|%d|@\w+)(::\w+)?$`)
+	// plainKey is the second argument R-ARCH-017 takes: a placeholder, an integer or a column, with casts; never an expression that
+	// computes the key, such as a hash of a name.
+	plainKey = regexp.MustCompile(`(?i)^(\$\d+|%d|@\w+|sqlc\.n?arg\(\w+\)|\d+|[a-z_]\w*(\.[a-z_]\w*)?)(::\w+)*$`)
+)
 
 type lockViolation struct{ file, call, why string }
 
 // checkAdvisoryCalls implements the source test of R-ARCH-017: every advisory
 // lock takes the two-argument form, its first argument is a category constant
 // (a literal of a registered category or a placeholder bound to a constant of
-// locks.go), the retired category 2 is never used, and the shared form appears
-// only in the backup export code: internal/backup and the database half of its
-// snapshot, internal/meta/postgres/backup_snapshot.go (Q-BAK-23), and in the
-// transaction-scoped shared locks of locks.go, which the pre-commit step of a first
-// publish takes (LockConfigObjectShared, LockRepositories, Q-REPO-624).
+// locks.go), its second argument a placeholder, an integer or a column and never
+// an expression such as a hash, the retired category 2 is never used, and the
+// shared form appears only in the backup export code: internal/backup and the
+// database half of its snapshot, internal/meta/postgres/backup_snapshot.go
+// (Q-BAK-23), and in the transaction-scoped shared locks of locks.go, which the
+// pre-commit step of a first publish takes (LockConfigObjectShared,
+// LockRepositories, Q-REPO-624) and a Debian remote's fill takes
+// (LockRepositoryKey).
 func checkAdvisoryCalls(file string, src string) []lockViolation {
 	var out []lockViolation
-	for _, m := range advisoryCall.FindAllStringSubmatch(src, -1) {
-		call, shared, all, args := m[0], strings.EqualFold(m[4], "_shared"), strings.EqualFold(m[4], "_all"), m[5]
-		bad := func(why string) { out = append(out, lockViolation{file, strings.Join(strings.Fields(call), " "), why}) }
-		if all {
+	for _, c := range advisoryCalls(src) {
+		bad := func(why string) {
+			out = append(out, lockViolation{file, strings.Join(strings.Fields(c.text), " "), why})
+		}
+		if c.suffix == "_all" {
 			continue // pg_advisory_unlock_all() takes nothing and names no lock
 		}
-		parts := splitArgs(args)
+		if !c.closed {
+			bad("the call's parenthesis does not close, so its arguments cannot be checked")
+			continue
+		}
+		parts := splitArgs(c.args)
 		if len(parts) != 2 {
 			bad("the single-bigint form (or a wrong argument count); use the two-int4 form with a category")
 			continue
 		}
 		first := strings.TrimSpace(parts[0])
 		switch {
-		case regexp.MustCompile(`^\d+$`).MatchString(first):
+		case categoryLiteral.MatchString(first):
 			n, _ := strconv.Atoi(first)
 			switch int32(n) {
-			case LockLease, LockMigration, LockConfig, LockRepository:
+			case LockLease, LockMigration, LockConfig, LockRepository, LockDebRemoteCoordinates, LockDebRemoteDirectory, LockGoModuleFold:
 			case LockFetchRetired:
 				bad("category 2 is retired and never reused")
 			default:
 				bad("first argument is not a registered category")
 			}
-		case regexp.MustCompile(`^(\$\d+|%d|@\w+)(::\w+)?$`).MatchString(first):
+		case categoryBound.MatchString(first):
 			// bound to a category constant of locks.go by the caller
 		default:
 			bad("first argument must be a category constant of internal/cluster/locks.go")
 		}
-		if shared && !isBackupExportCode(filepath.ToSlash(file)) && !isSharedConfigLock(filepath.ToSlash(file), call) {
+		if !plainKey.MatchString(strings.TrimSpace(parts[1])) {
+			bad("second argument must be a placeholder, an integer or a column: no category hashes or computes its key")
+		}
+		if c.suffix == "_shared" && !isBackupExportCode(filepath.ToSlash(file)) && !isSharedConfigLock(filepath.ToSlash(file), c.text) {
 			bad("the shared form is only for the backup export code and the transaction-scoped shared locks of locks.go")
 		}
 	}
 	return out
 }
 
+// splitArgs splits a call's arguments at the commas outside parentheses and SQL string literals.
 func splitArgs(s string) []string {
 	var parts []string
-	depth, start := 0, 0
+	depth, start, quoted := 0, 0, false
 	for i, r := range s {
-		switch r {
-		case '(':
+		switch {
+		case r == '\'':
+			quoted = !quoted // '' inside a literal toggles twice
+		case quoted:
+		case r == '(':
 			depth++
-		case ')':
+		case r == ')':
 			depth--
-		case ',':
-			if depth == 0 {
-				parts = append(parts, s[start:i])
-				start = i + 1
-			}
+		case r == ',' && depth == 0:
+			parts = append(parts, s[start:i])
+			start = i + 1
 		}
 	}
 	return append(parts, s[start:])
@@ -90,7 +169,7 @@ func repoRoot(t *testing.T) string {
 }
 
 func TestAdvisoryLockCategories(t *testing.T) {
-	t.Run("R-ARCH-017 the checker rejects one-argument, retired and ad-hoc forms", func(t *testing.T) {
+	t.Run("R-ARCH-017 the checker rejects one-argument, retired, ad-hoc and hashed forms, however deep they nest", func(t *testing.T) {
 		bad := []string{
 			"SELECT pg_advisory_lock(42)",
 			"SELECT pg_try_advisory_lock(hashtext('x'))",
@@ -101,6 +180,16 @@ func TestAdvisoryLockCategories(t *testing.T) {
 			"SELECT pg_advisory_lock_shared(3, 0)",
 			"SELECT pg_advisory_unlock_shared(3, 0)",
 			"SELECT PG_TRY_ADVISORY_LOCK(5)",
+			// A key hashed from a name, nested two deep: the call is read to its closing parenthesis.
+			"SELECT pg_advisory_xact_lock(hashtextextended('deb_remote_dir:' || sqlc.arg(repo_id)::bigint::text || ':' || sqlc.arg(dir)::text, 0))",
+			"SELECT pg_try_advisory_xact_lock(hashtextextended('ci_jti:' || sqlc.arg(issuer_id)::text || ':' || sqlc.arg(jti)::text, 0))::boolean",
+			// The two-key form with a hashed or computed second key.
+			"SELECT pg_advisory_xact_lock(7, hashtextextended(sqlc.arg(dir)::text, 0)::int)",
+			"SELECT pg_advisory_xact_lock($1::int, hashtext($2))",
+			"SELECT pg_advisory_xact_lock(5, $1 + 1)",
+			"SELECT pg_advisory_xact_lock(5, 'a,b')",
+			// A parenthesis that does not close.
+			"SELECT pg_advisory_xact_lock(5, (",
 		}
 		for _, src := range bad {
 			if len(checkAdvisoryCalls("internal/x/x.go", src)) == 0 {
@@ -115,6 +204,9 @@ func TestAdvisoryLockCategories(t *testing.T) {
 			"SELECT pg_advisory_xact_lock(5, 17)",
 			"SELECT pg_advisory_xact_lock($1::int, $2::int)",
 			"SELECT pg_advisory_unlock_all()",
+			"SELECT pg_advisory_xact_lock($1::int, id)::text FROM lock_names WHERE name = 'it''s'",
+			"SELECT pg_advisory_xact_lock(6, sqlc.arg(repo_id)::int)",
+			"SELECT pg_advisory_xact_lock(8, l.id)",
 		}
 		for _, src := range good {
 			if v := checkAdvisoryCalls("internal/x/x.go", src); len(v) != 0 {
@@ -171,7 +263,7 @@ func TestAdvisoryLockCategories(t *testing.T) {
 				for _, v := range checkAdvisoryCalls(rel, string(b)) {
 					t.Errorf("%s: %s: %s", v.file, v.call, v.why)
 				}
-				seen += len(advisoryCall.FindAllString(string(b), -1))
+				seen += len(advisoryCalls(string(b)))
 				return nil
 			})
 		}

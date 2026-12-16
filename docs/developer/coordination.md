@@ -229,9 +229,10 @@ Leases are session-level advisory locks on a connection of the lease pool (`db.L
 | 8 | `cluster.LockGoModuleFold` | Transaction-scoped, exclusive, second key = the id of the fold's row of `lock_names`; `cluster.LockRepositoryName`: the commits of the module paths of one fold in a Go repository | `LockFolded` ([store.go](../../internal/formatdata/go/store.go)) from `OnCommit` and `OnItemsCopied` |
 
 [locks_scan_test.go](../../internal/cluster/locks_scan_test.go) scans every Go source and query under `internal/` and `cmd/` and fails on a
-one-argument form, an ad-hoc first argument, category 2, or the shared form outside `internal/backup/` and the transaction-scoped
-shared locks of `locks.go`. Its expression allows one level of nested parentheses in an argument, so a call whose argument nests deeper
-(`hashtextextended(… sqlc.arg(…) …)`) is not matched and not checked.
+one-argument form, an ad-hoc first argument, category 2, a second argument that is not a placeholder, an integer or a column (a hashed
+or computed key), or the shared form outside `internal/backup/` and the transaction-scoped shared locks of `locks.go`. It reads a call's
+arguments to the parenthesis that closes it, counting nested ones and skipping SQL string literals, so `hashtextextended(… sqlc.arg(…) …)`
+is read whole; a call whose parenthesis does not close in the source fails.
 
 No key is hashed. A lock whose subject is a name within a repository (a Debian remote's release directory, a Go module path's fold)
 takes `cluster.LockRepositoryName`: the name's row of `lock_names` (migration 00291, transient in a backup) gives the second key, and the
