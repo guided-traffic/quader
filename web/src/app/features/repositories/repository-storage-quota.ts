@@ -25,7 +25,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
       hint="How much this repository may hold."
       [note]="note()"
     >
-      <form (submit)="submit($event)" novalidate>
+      <form data-agent-form="updateRepository" (submit)="submit($event)" novalidate>
         @if (failure(); as e) {
           <quader-error-notice [error]="e" />
         }

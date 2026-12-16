@@ -1,0 +1,2512 @@
+{
+ "views": [
+  {
+   "route": "/",
+   "params": [],
+   "shows": "Start: the only project of the caller, else the list of projects",
+   "requirements": "R-UI-041"
+  },
+  {
+   "route": "/admin",
+   "params": [],
+   "shows": "The admin area starts at the dashboard for the holder of settings:read, else at its first screen the caller may use",
+   "requirements": "R-UI-038 (Q-OPS-175)"
+  },
+  {
+   "route": "/admin/advisory-sources",
+   "params": [],
+   "shows": "Advisory sources of the vulnerability data",
+   "requirements": "vulnerability-scanning.md R-VULN-022"
+  },
+  {
+   "route": "/admin/audit",
+   "params": [],
+   "shows": "Audit log: the search by person, token and address, the strip of the counts, the rows (the screen of /security/audit)",
+   "requirements": "R-UI-037"
+  },
+  {
+   "route": "/admin/bastions",
+   "params": [],
+   "shows": "Bastions: one page with a card per registration (bastion.md Q-BAS-95)",
+   "requirements": "bastion.md R-BAS-007"
+  },
+  {
+   "route": "/admin/bastions/{name}",
+   "params": [
+    "name"
+   ],
+   "shows": "No page: the trail's step of a registration's name, which leads to its card on /admin/bastions",
+   "requirements": "R-UI-241"
+  },
+  {
+   "route": "/admin/bastions/{name}/limits",
+   "params": [
+    "name"
+   ],
+   "shows": "A Bastion's download limits: the rules of its place and the blocks its replicas reported",
+   "requirements": "R-UI-241"
+  },
+  {
+   "route": "/admin/bastions/{name}/limits/blocks",
+   "params": [
+    "name"
+   ],
+   "shows": "A Bastion's download limits: the rules of its place and the blocks its replicas reported",
+   "requirements": "R-UI-241"
+  },
+  {
+   "route": "/admin/bastions/{name}/projects",
+   "params": [
+    "name"
+   ],
+   "shows": "Projects of a Bastion: every project it allows, with the filter, Allow a project and Remove",
+   "requirements": "R-UI-240"
+  },
+  {
+   "route": "/admin/ci",
+   "params": [],
+   "query": [
+    "tab"
+   ],
+   "shows": "CI identity: the CI view with the pipelines, the repositories, the issuers, the issuances and the provider connections, a new issuer, an issuer and its mappings (a delegation's with ?delegation=), the claim tester, the form of a delegation (Q-UI-99, Q-UI-1690, Q-UI-1861)",
+   "requirements": "R-UI-035, R-UI-036, R-UI-279"
+  },
+  {
+   "route": "/admin/ci/new",
+   "params": [],
+   "shows": "CI identity: the CI view with the pipelines, the repositories, the issuers, the issuances and the provider connections, a new issuer, an issuer and its mappings (a delegation's with ?delegation=), the claim tester, the form of a delegation (Q-UI-99, Q-UI-1690, Q-UI-1861)",
+   "requirements": "R-UI-035, R-UI-036, R-UI-279"
+  },
+  {
+   "route": "/admin/ci/provisioning",
+   "params": [],
+   "query": [
+    "choose",
+    "connect"
+   ],
+   "shows": "Provisioning pipelines: the pipelines whose CI token provisions the installation (Q-UI-1911)",
+   "requirements": "R-UI-035, ci-federation.md R-CI-040"
+  },
+  {
+   "route": "/admin/ci/{issuer}",
+   "params": [
+    "issuer"
+   ],
+   "shows": "CI identity: the CI view with the pipelines, the repositories, the issuers, the issuances and the provider connections, a new issuer, an issuer and its mappings (a delegation's with ?delegation=), the claim tester, the form of a delegation (Q-UI-99, Q-UI-1690, Q-UI-1861)",
+   "requirements": "R-UI-035, R-UI-036, R-UI-279"
+  },
+  {
+   "route": "/admin/ci/{issuer}/delegations/new",
+   "params": [
+    "issuer"
+   ],
+   "shows": "CI identity: the CI view with the pipelines, the repositories, the issuers, the issuances and the provider connections, a new issuer, an issuer and its mappings (a delegation's with ?delegation=), the claim tester, the form of a delegation (Q-UI-99, Q-UI-1690, Q-UI-1861)",
+   "requirements": "R-UI-035, R-UI-036, R-UI-279"
+  },
+  {
+   "route": "/admin/ci/{issuer}/delegations/{delegation}",
+   "params": [
+    "issuer",
+    "delegation"
+   ],
+   "shows": "CI identity: the CI view with the pipelines, the repositories, the issuers, the issuances and the provider connections, a new issuer, an issuer and its mappings (a delegation's with ?delegation=), the claim tester, the form of a delegation (Q-UI-99, Q-UI-1690, Q-UI-1861)",
+   "requirements": "R-UI-035, R-UI-036, R-UI-279"
+  },
+  {
+   "route": "/admin/ci/{issuer}/mappings/new",
+   "params": [
+    "issuer"
+   ],
+   "shows": "CI identity: the CI view with the pipelines, the repositories, the issuers, the issuances and the provider connections, a new issuer, an issuer and its mappings (a delegation's with ?delegation=), the claim tester, the form of a delegation (Q-UI-99, Q-UI-1690, Q-UI-1861)",
+   "requirements": "R-UI-035, R-UI-036, R-UI-279"
+  },
+  {
+   "route": "/admin/ci/{issuer}/mappings/{mapping}",
+   "params": [
+    "issuer",
+    "mapping"
+   ],
+   "shows": "CI identity: the CI view with the pipelines, the repositories, the issuers, the issuances and the provider connections, a new issuer, an issuer and its mappings (a delegation's with ?delegation=), the claim tester, the form of a delegation (Q-UI-99, Q-UI-1690, Q-UI-1861)",
+   "requirements": "R-UI-035, R-UI-036, R-UI-279"
+  },
+  {
+   "route": "/admin/ci/{issuer}/test",
+   "params": [
+    "issuer"
+   ],
+   "shows": "CI identity: the CI view with the pipelines, the repositories, the issuers, the issuances and the provider connections, a new issuer, an issuer and its mappings (a delegation's with ?delegation=), the claim tester, the form of a delegation (Q-UI-99, Q-UI-1690, Q-UI-1861)",
+   "requirements": "R-UI-035, R-UI-036, R-UI-279"
+  },
+  {
+   "route": "/admin/cleanup",
+   "params": [],
+   "shows": "Cleanup rules of the group Settings (the role admin): the instance-wide rules and every run, the editor, a rule's page",
+   "requirements": "R-UI-282"
+  },
+  {
+   "route": "/admin/cleanup/new",
+   "params": [],
+   "shows": "Cleanup rules of the group Settings (the role admin): the instance-wide rules and every run, the editor, a rule's page",
+   "requirements": "R-UI-282"
+  },
+  {
+   "route": "/admin/cleanup/{rule}",
+   "params": [
+    "rule"
+   ],
+   "shows": "Cleanup rules of the group Settings (the role admin): the instance-wide rules and every run, the editor, a rule's page",
+   "requirements": "R-UI-282"
+  },
+  {
+   "route": "/admin/cleanup/{rule}/edit",
+   "params": [
+    "rule"
+   ],
+   "shows": "Cleanup rules of the group Settings (the role admin): the instance-wide rules and every run, the editor, a rule's page",
+   "requirements": "R-UI-282"
+  },
+  {
+   "route": "/admin/dashboard",
+   "params": [],
+   "shows": "The admin area starts at the dashboard for the holder of settings:read, else at its first screen the caller may use",
+   "requirements": "R-UI-038 (Q-OPS-175)"
+  },
+  {
+   "route": "/admin/endpoints",
+   "params": [],
+   "shows": "Endpoints and exposure rules",
+   "requirements": "endpoints.md R-EP-017"
+  },
+  {
+   "route": "/admin/endpoints/{endpoint}",
+   "params": [
+    "endpoint"
+   ],
+   "shows": "Endpoints and exposure rules",
+   "requirements": "endpoints.md R-EP-017"
+  },
+  {
+   "route": "/admin/endpoints/{endpoint}/rules/new",
+   "params": [
+    "endpoint"
+   ],
+   "shows": "Endpoints and exposure rules",
+   "requirements": "endpoints.md R-EP-017"
+  },
+  {
+   "route": "/admin/endpoints/{endpoint}/rules/{name}",
+   "params": [
+    "endpoint",
+    "name"
+   ],
+   "shows": "Endpoints and exposure rules",
+   "requirements": "endpoints.md R-EP-017"
+  },
+  {
+   "route": "/admin/groups",
+   "params": [],
+   "shows": "Groups",
+   "requirements": "R-UI-025"
+  },
+  {
+   "route": "/admin/groups/{name}",
+   "params": [
+    "name"
+   ],
+   "shows": "Groups",
+   "requirements": "R-UI-025"
+  },
+  {
+   "route": "/admin/limits",
+   "params": [],
+   "shows": "Download limits: rules, profiles and a profile's editor, the projects' maxima, blocks",
+   "requirements": "R-UI-177, R-UI-178"
+  },
+  {
+   "route": "/admin/limits/blocks",
+   "params": [],
+   "shows": "Download limits: rules, profiles and a profile's editor, the projects' maxima, blocks",
+   "requirements": "R-UI-177, R-UI-178"
+  },
+  {
+   "route": "/admin/limits/profiles",
+   "params": [],
+   "shows": "Download limits: rules, profiles and a profile's editor, the projects' maxima, blocks",
+   "requirements": "R-UI-177, R-UI-178"
+  },
+  {
+   "route": "/admin/limits/profiles/new",
+   "params": [],
+   "shows": "Download limits: rules, profiles and a profile's editor, the projects' maxima, blocks",
+   "requirements": "R-UI-177, R-UI-178"
+  },
+  {
+   "route": "/admin/limits/profiles/{key}",
+   "params": [
+    "key"
+   ],
+   "shows": "Download limits: rules, profiles and a profile's editor, the projects' maxima, blocks",
+   "requirements": "R-UI-177, R-UI-178"
+  },
+  {
+   "route": "/admin/limits/projects",
+   "params": [],
+   "shows": "Download limits: rules, profiles and a profile's editor, the projects' maxima, blocks",
+   "requirements": "R-UI-177, R-UI-178"
+  },
+  {
+   "route": "/admin/permissions",
+   "params": [],
+   "shows": "Permission policies of every project, with a project column",
+   "requirements": "R-UI-027"
+  },
+  {
+   "route": "/admin/permissions/explain",
+   "params": [],
+   "query": [
+    "principal",
+    "token",
+    "action",
+    "repository",
+    "package",
+    "path",
+    "endpoint"
+   ],
+   "shows": "Explain access: why a principal or a token can or cannot act on a repository, and who has access to it (Q-UI-1810, Q-UI-1815)",
+   "requirements": "R-UI-028"
+  },
+  {
+   "route": "/admin/permissions/new",
+   "params": [],
+   "shows": "Permission policies of every project, with a project column",
+   "requirements": "R-UI-027"
+  },
+  {
+   "route": "/admin/permissions/{name}",
+   "params": [
+    "name"
+   ],
+   "shows": "Permission policies of every project, with a project column",
+   "requirements": "R-UI-027"
+  },
+  {
+   "route": "/admin/roles",
+   "params": [],
+   "shows": "System role bindings",
+   "requirements": "R-UI-024"
+  },
+  {
+   "route": "/admin/service-accounts",
+   "params": [],
+   "shows": "Service accounts of every project, with a project column",
+   "requirements": "R-UI-026"
+  },
+  {
+   "route": "/admin/service-accounts/{name}",
+   "params": [
+    "name"
+   ],
+   "shows": "Service accounts of every project, with a project column",
+   "requirements": "R-UI-026"
+  },
+  {
+   "route": "/admin/settings",
+   "params": [],
+   "shows": "The group Settings: General, Authentication with the sign-in protection of R-UI-032 (Q-UI-326, Q-UI-2105); Storage, the page of the stored content with its section Download links (R-UI-262, R-UI-200)",
+   "requirements": "R-UI-031 to R-UI-034, R-UI-200, R-UI-262"
+  },
+  {
+   "route": "/admin/settings/assistant",
+   "params": [],
+   "shows": "Assistant of the group Settings: the model endpoint, the model and the key, behind Advanced the docs search and the limits per user (agent.md R-AGENT-001)",
+   "requirements": "R-AGENT-001"
+  },
+  {
+   "route": "/admin/settings/auth",
+   "params": [],
+   "shows": "The group Settings: General, Authentication with the sign-in protection of R-UI-032 (Q-UI-326, Q-UI-2105); Storage, the page of the stored content with its section Download links (R-UI-262, R-UI-200)",
+   "requirements": "R-UI-031 to R-UI-034, R-UI-200, R-UI-262"
+  },
+  {
+   "route": "/admin/settings/client-certificates",
+   "params": [],
+   "shows": "Client certificates of the group Settings: the list by name and expiry date, the upload and a certificate's page (repositories-and-proxy.md R-REPO-034, Q-UI-2102, Q-UI-2103)",
+   "requirements": "R-REPO-034"
+  },
+  {
+   "route": "/admin/settings/client-certificates/new",
+   "params": [],
+   "shows": "Client certificates of the group Settings: the list by name and expiry date, the upload and a certificate's page (repositories-and-proxy.md R-REPO-034, Q-UI-2102, Q-UI-2103)",
+   "requirements": "R-REPO-034"
+  },
+  {
+   "route": "/admin/settings/client-certificates/{name}",
+   "params": [
+    "name"
+   ],
+   "shows": "Client certificates of the group Settings: the list by name and expiry date, the upload and a certificate's page (repositories-and-proxy.md R-REPO-034, Q-UI-2102, Q-UI-2103)",
+   "requirements": "R-REPO-034"
+  },
+  {
+   "route": "/admin/settings/general",
+   "params": [],
+   "shows": "The group Settings: General, Authentication with the sign-in protection of R-UI-032 (Q-UI-326, Q-UI-2105); Storage, the page of the stored content with its section Download links (R-UI-262, R-UI-200)",
+   "requirements": "R-UI-031 to R-UI-034, R-UI-200, R-UI-262"
+  },
+  {
+   "route": "/admin/settings/malware",
+   "params": [],
+   "shows": "The group Settings: Malware scanning, the switch Only checked artifacts can be downloaded, the backlog, the scanners and the signature database (malware-scanning.md R-MAL-023)",
+   "requirements": "R-MAL-023"
+  },
+  {
+   "route": "/admin/settings/outbound-proxies",
+   "params": [],
+   "shows": "Outbound proxies of the group Settings: the list and a proxy's page (repositories-and-proxy.md R-REPO-037, Q-UI-2080, Q-UI-2081)",
+   "requirements": "R-REPO-037"
+  },
+  {
+   "route": "/admin/settings/outbound-proxies/new",
+   "params": [],
+   "shows": "Outbound proxies of the group Settings: the list and a proxy's page (repositories-and-proxy.md R-REPO-037, Q-UI-2080, Q-UI-2081)",
+   "requirements": "R-REPO-037"
+  },
+  {
+   "route": "/admin/settings/outbound-proxies/{name}",
+   "params": [
+    "name"
+   ],
+   "shows": "Outbound proxies of the group Settings: the list and a proxy's page (repositories-and-proxy.md R-REPO-037, Q-UI-2080, Q-UI-2081)",
+   "requirements": "R-REPO-037"
+  },
+  {
+   "route": "/admin/settings/property-sets",
+   "params": [],
+   "shows": "Property sets of the group Settings: the list and a set's page (storage.md R-STOR-021, Q-UI-1842)",
+   "requirements": "R-STOR-021"
+  },
+  {
+   "route": "/admin/settings/property-sets/new",
+   "params": [],
+   "shows": "Property sets of the group Settings: the list and a set's page (storage.md R-STOR-021, Q-UI-1842)",
+   "requirements": "R-STOR-021"
+  },
+  {
+   "route": "/admin/settings/property-sets/{name}",
+   "params": [
+    "name"
+   ],
+   "shows": "Property sets of the group Settings: the list and a set's page (storage.md R-STOR-021, Q-UI-1842)",
+   "requirements": "R-STOR-021"
+  },
+  {
+   "route": "/admin/settings/signatures",
+   "params": [],
+   "shows": "The group Settings: Signatures, the trust anchors of the installation and of the projects, the blocked signers and the public Sigstore root (signatures.md R-SIG-036)",
+   "requirements": "R-SIG-036"
+  },
+  {
+   "route": "/admin/settings/storage",
+   "params": [],
+   "shows": "The group Settings: General, Authentication with the sign-in protection of R-UI-032 (Q-UI-326, Q-UI-2105); Storage, the page of the stored content with its section Download links (R-UI-262, R-UI-200)",
+   "requirements": "R-UI-031 to R-UI-034, R-UI-200, R-UI-262"
+  },
+  {
+   "route": "/admin/settings/vulnerabilities",
+   "params": [],
+   "shows": "The group Settings: Vulnerability scanning, beside Malware scanning and built as it: what blocks the image scanning, its counts and reasons, the last failure, the image scanners and the vulnerability database with Import now (vulnerability-scanning.md R-VULN-053)",
+   "requirements": "R-VULN-053"
+  },
+  {
+   "route": "/admin/system",
+   "params": [],
+   "shows": "System status and its tabs: jobs and backups (the tab Storage moved to Settings › Storage, ADR-316)",
+   "requirements": "R-UI-038, R-UI-048, R-UI-164"
+  },
+  {
+   "route": "/admin/system/backups",
+   "params": [],
+   "shows": "System status and its tabs: jobs and backups (the tab Storage moved to Settings › Storage, ADR-316)",
+   "requirements": "R-UI-038, R-UI-048, R-UI-164"
+  },
+  {
+   "route": "/admin/system/jobs",
+   "params": [],
+   "shows": "System status and its tabs: jobs and backups (the tab Storage moved to Settings › Storage, ADR-316)",
+   "requirements": "R-UI-038, R-UI-048, R-UI-164"
+  },
+  {
+   "route": "/admin/tokens",
+   "params": [],
+   "shows": "Tokens",
+   "requirements": "R-UI-030"
+  },
+  {
+   "route": "/admin/trash",
+   "params": [],
+   "shows": "Trash can of the installation, for administrators",
+   "requirements": "R-UI-014"
+  },
+  {
+   "route": "/admin/upstream",
+   "params": [],
+   "query": [
+    "q"
+   ],
+   "shows": "Upstream registries: the well-known repositories of the project upstream, switched on and off",
+   "requirements": "R-UI-187"
+  },
+  {
+   "route": "/admin/upstream/{key}",
+   "params": [
+    "key"
+   ],
+   "shows": "One well-known repository: its state, level, address and account",
+   "requirements": "R-UI-188"
+  },
+  {
+   "route": "/admin/usage",
+   "params": [],
+   "shows": "The usage of the instance and one caller's usage",
+   "requirements": "R-UI-183, R-UI-184"
+  },
+  {
+   "route": "/admin/usage/{kind}/{id}",
+   "params": [
+    "kind",
+    "id"
+   ],
+   "shows": "The usage of the instance and one caller's usage",
+   "requirements": "R-UI-183, R-UI-184"
+  },
+  {
+   "route": "/admin/users",
+   "params": [],
+   "shows": "Users",
+   "requirements": "R-UI-024"
+  },
+  {
+   "route": "/admin/users/{username}",
+   "params": [
+    "username"
+   ],
+   "shows": "Users",
+   "requirements": "R-UI-024"
+  },
+  {
+   "route": "/ci",
+   "params": [],
+   "shows": "CI mappings of a delegate: its delegations with their mappings, the mapping editor and the claim tester of a delegation's tier (Q-UI-1860)",
+   "requirements": "R-UI-035, ci-federation.md R-CI-023"
+  },
+  {
+   "route": "/ci/mappings/new",
+   "params": [],
+   "shows": "CI mappings of a delegate: its delegations with their mappings, the mapping editor and the claim tester of a delegation's tier (Q-UI-1860)",
+   "requirements": "R-UI-035, ci-federation.md R-CI-023"
+  },
+  {
+   "route": "/ci/mappings/{mapping}",
+   "params": [
+    "mapping"
+   ],
+   "query": [
+    "issuer",
+    "delegation"
+   ],
+   "shows": "CI mappings of a delegate: its delegations with their mappings, the mapping editor and the claim tester of a delegation's tier (Q-UI-1860)",
+   "requirements": "R-UI-035, ci-federation.md R-CI-023"
+  },
+  {
+   "route": "/ci/test",
+   "params": [],
+   "shows": "CI mappings of a delegate: its delegations with their mappings, the mapping editor and the claim tester of a delegation's tier (Q-UI-1860)",
+   "requirements": "R-UI-035, ci-federation.md R-CI-023"
+  },
+  {
+   "route": "/cli-login/{publicId}",
+   "params": [
+    "publicId"
+   ],
+   "shows": "The approval page of a command-line login: npm login's loginUrl, where /device leads after its code (R-AUTH-034, Q-UI-1790), and where Terraform's authorization endpoint sends the browser (R-AUTH-036)",
+   "requirements": "R-UI-004"
+  },
+  {
+   "route": "/device",
+   "params": [],
+   "query": [
+    "code"
+   ],
+   "shows": "The device page of the device grant: the code of another command-line tool, filled in from ?code= (R-AUTH-036, Q-UI-1791)",
+   "requirements": "R-UI-004"
+  },
+  {
+   "route": "/guides",
+   "params": [],
+   "shows": "Guides: the formats as tiles, the repositories of one format",
+   "requirements": "R-UI-124"
+  },
+  {
+   "route": "/guides/{format}",
+   "params": [
+    "format"
+   ],
+   "shows": "Guides: the formats as tiles, the repositories of one format",
+   "requirements": "R-UI-124"
+  },
+  {
+   "route": "/guides/{format}/{class}",
+   "params": [
+    "format",
+    "class"
+   ],
+   "query": [
+    "client"
+   ],
+   "shows": "The guide of a class without a repository",
+   "requirements": "R-UI-124"
+  },
+  {
+   "route": "/legal/imprint",
+   "params": [],
+   "shows": "The imprint and the privacy notice: no session needed; in the shell for a caller who runs the application, alone otherwise; Page not found while no language has a text",
+   "requirements": "R-UI-225"
+  },
+  {
+   "route": "/legal/privacy",
+   "params": [],
+   "shows": "The imprint and the privacy notice: no session needed; in the shell for a caller who runs the application, alone otherwise; Page not found while no language has a text",
+   "requirements": "R-UI-225"
+  },
+  {
+   "route": "/logged-out",
+   "params": [],
+   "shows": "Sign-in, signed out",
+   "requirements": "R-UI-004"
+  },
+  {
+   "route": "/login",
+   "params": [],
+   "query": [
+    "auto_sign_in"
+   ],
+   "shows": "Sign-in, signed out",
+   "requirements": "R-UI-004"
+  },
+  {
+   "route": "/login/security-key",
+   "params": [],
+   "shows": "Registration of the local administrator's security key, public",
+   "requirements": "R-UI-004, R-AUTH-048"
+  },
+  {
+   "route": "/namespaces/{format}/{name…}",
+   "params": [
+    "format",
+    "name"
+   ],
+   "shows": "The page of a name in every project",
+   "requirements": "R-UI-220"
+  },
+  {
+   "route": "/projects",
+   "params": [],
+   "shows": "The projects of the caller (start page)",
+   "requirements": "R-UI-041"
+  },
+  {
+   "route": "/projects/{project}",
+   "params": [
+    "project"
+   ],
+   "shows": "Answers with the repositories of the project (Q-UI-216)",
+   "requirements": "R-UI-041, R-UI-052"
+  },
+  {
+   "route": "/projects/{project}/ci",
+   "params": [
+    "project"
+   ],
+   "shows": "CI identity of the project",
+   "requirements": "R-UI-035, R-UI-036"
+  },
+  {
+   "route": "/projects/{project}/ci/mappings/new",
+   "params": [
+    "project"
+   ],
+   "shows": "CI identity of the project",
+   "requirements": "R-UI-035, R-UI-036"
+  },
+  {
+   "route": "/projects/{project}/ci/mappings/{mapping}",
+   "params": [
+    "project",
+    "mapping"
+   ],
+   "shows": "CI identity of the project",
+   "requirements": "R-UI-035, R-UI-036"
+  },
+  {
+   "route": "/projects/{project}/ci/test",
+   "params": [
+    "project"
+   ],
+   "shows": "CI identity of the project",
+   "requirements": "R-UI-035, R-UI-036"
+  },
+  {
+   "route": "/projects/{project}/members",
+   "params": [
+    "project"
+   ],
+   "shows": "Members and roles, settings of the project",
+   "requirements": "R-UI-041"
+  },
+  {
+   "route": "/projects/{project}/packages",
+   "params": [
+    "project"
+   ],
+   "shows": "Packages list",
+   "requirements": "R-UI-006"
+  },
+  {
+   "route": "/projects/{project}/packages/-/namespaces/{format}/{name…}",
+   "params": [
+    "project",
+    "format",
+    "name"
+   ],
+   "shows": "The page of a name in the project: an Ansible Galaxy namespace, an npm scope, an OCI path prefix, its packages and who may publish into it",
+   "requirements": "R-UI-220"
+  },
+  {
+   "route": "/projects/{project}/packages/{format}/{name…}",
+   "params": [
+    "project",
+    "format",
+    "name"
+   ],
+   "query": [
+    "q",
+    "sort",
+    "tab",
+    "severity",
+    "doc"
+   ],
+   "shows": "A package: its versions; for a format that leads with its documentation its newest version",
+   "requirements": "R-UI-007, R-UI-110, R-UI-218"
+  },
+  {
+   "route": "/projects/{project}/packages/{format}/{name…}/-/versions",
+   "params": [
+    "project",
+    "format",
+    "name"
+   ],
+   "query": [
+    "q",
+    "sort"
+   ],
+   "shows": "The versions of a package whose format leads with its documentation",
+   "requirements": "R-UI-110, R-UI-218"
+  },
+  {
+   "route": "/projects/{project}/packages/{format}/{name…}@{version}",
+   "params": [
+    "project",
+    "format",
+    "name",
+    "version"
+   ],
+   "query": [
+    "tab",
+    "severity",
+    "doc",
+    "q"
+   ],
+   "shows": "A version",
+   "requirements": "R-UI-111"
+  },
+  {
+   "route": "/projects/{project}/policies",
+   "params": [
+    "project"
+   ],
+   "shows": "Permission policies of the project",
+   "requirements": "R-UI-027"
+  },
+  {
+   "route": "/projects/{project}/policies/new",
+   "params": [
+    "project"
+   ],
+   "shows": "Permission policies of the project",
+   "requirements": "R-UI-027"
+  },
+  {
+   "route": "/projects/{project}/policies/{name}",
+   "params": [
+    "project",
+    "name"
+   ],
+   "shows": "Permission policies of the project",
+   "requirements": "R-UI-027"
+  },
+  {
+   "route": "/projects/{project}/repositories",
+   "params": [
+    "project"
+   ],
+   "shows": "Repositories of the project; a new repository: the format first, then the form of that format",
+   "requirements": "R-UI-020, R-UI-021, R-UI-080"
+  },
+  {
+   "route": "/projects/{project}/repositories/new",
+   "params": [
+    "project"
+   ],
+   "shows": "Repositories of the project; a new repository: the format first, then the form of that format",
+   "requirements": "R-UI-020, R-UI-021, R-UI-080"
+  },
+  {
+   "route": "/projects/{project}/repositories/new/{format}",
+   "params": [
+    "project",
+    "format"
+   ],
+   "shows": "Repositories of the project; a new repository: the format first, then the form of that format",
+   "requirements": "R-UI-020, R-UI-021, R-UI-080"
+  },
+  {
+   "route": "/projects/{project}/repositories/new/{format}/set",
+   "params": [
+    "project",
+    "format"
+   ],
+   "shows": "A new repository set of the format: a local, a remote and a virtual over both",
+   "requirements": "R-UI-023"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}",
+   "params": [
+    "project",
+    "key"
+   ],
+   "query": [
+    "q",
+    "sort"
+   ],
+   "shows": "Content of the repository; for a generic repository the root of its files",
+   "requirements": "R-UI-052"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}/cleanup",
+   "params": [
+    "project",
+    "key"
+   ],
+   "shows": "The tab Cleanup of a local or remote repository for a holder of manage (a repository without it for its reader leads to its content), the editor of a new rule, a rule's page and its editor",
+   "requirements": "R-UI-282"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}/cleanup/new",
+   "params": [
+    "project",
+    "key"
+   ],
+   "shows": "The tab Cleanup of a local or remote repository for a holder of manage (a repository without it for its reader leads to its content), the editor of a new rule, a rule's page and its editor",
+   "requirements": "R-UI-282"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}/cleanup/{rule}",
+   "params": [
+    "project",
+    "key",
+    "rule"
+   ],
+   "shows": "The tab Cleanup of a local or remote repository for a holder of manage (a repository without it for its reader leads to its content), the editor of a new rule, a rule's page and its editor",
+   "requirements": "R-UI-282"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}/cleanup/{rule}/edit",
+   "params": [
+    "project",
+    "key",
+    "rule"
+   ],
+   "shows": "The tab Cleanup of a local or remote repository for a holder of manage (a repository without it for its reader leads to its content), the editor of a new rule, a rule's page and its editor",
+   "requirements": "R-UI-282"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}/details",
+   "params": [
+    "project",
+    "key"
+   ],
+   "shows": "The tab Details of a repository, the last: its further addresses, the upstream it caches, the members it resolves from; a repository without details for its reader leads to its content",
+   "requirements": "R-UI-052, Q-UI-1067"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}/downloads",
+   "params": [
+    "project",
+    "key"
+   ],
+   "query": [
+    "state",
+    "failure",
+    "bulk"
+   ],
+   "shows": "The tab Downloads of a remote repository: its download queue; a local or virtual repository's address leads to its content",
+   "requirements": "remote-curation.md R-CUR-018"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}/files/{path…}",
+   "params": [
+    "project",
+    "key",
+    "path"
+   ],
+   "shows": "A folder or a file of the repository; …/files alone is the root",
+   "requirements": "R-UI-010"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}/service-accounts/{name}",
+   "params": [
+    "project",
+    "key",
+    "name"
+   ],
+   "shows": "A service account of the repository: the page of every service account, with the repository (identity-and-authentication.md R-AUTH-046)",
+   "requirements": "R-UI-181"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}/settings",
+   "params": [
+    "project",
+    "key"
+   ],
+   "shows": "Settings of the repository",
+   "requirements": "R-UI-020"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}/setup",
+   "params": [
+    "project",
+    "key"
+   ],
+   "query": [
+    "client",
+    "bastion"
+   ],
+   "shows": "Set up client: the snippets and the guide of the repository",
+   "requirements": "R-UI-120"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}/trash",
+   "params": [
+    "project",
+    "key"
+   ],
+   "shows": "Trash can of the repository",
+   "requirements": "R-UI-014"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}/trash/{operation}",
+   "params": [
+    "project",
+    "key",
+    "operation"
+   ],
+   "shows": "Every file of one deletion of the trash can (Q-UI-2091)",
+   "requirements": "R-UI-014"
+  },
+  {
+   "route": "/projects/{project}/repositories/{key}/upstream",
+   "params": [
+    "project",
+    "key"
+   ],
+   "query": [
+    "q",
+    "name",
+    "level",
+    "namesOnly"
+   ],
+   "shows": "The tab Upstream of a remote repository: the search, the levels and the packages of its upstream, the requests, the rules; a local or virtual repository's address leads to its content",
+   "requirements": "remote-curation.md R-CUR-018"
+  },
+  {
+   "route": "/projects/{project}/service-accounts",
+   "params": [
+    "project"
+   ],
+   "shows": "Service accounts of the project",
+   "requirements": "R-UI-026"
+  },
+  {
+   "route": "/projects/{project}/service-accounts/{name}",
+   "params": [
+    "project",
+    "name"
+   ],
+   "shows": "Service accounts of the project",
+   "requirements": "R-UI-026"
+  },
+  {
+   "route": "/projects/{project}/settings",
+   "params": [
+    "project"
+   ],
+   "shows": "Members and roles, settings of the project",
+   "requirements": "R-UI-041"
+  },
+  {
+   "route": "/projects/{project}/usage",
+   "params": [
+    "project"
+   ],
+   "shows": "The usage of the project and one caller's usage in it, for its Owner and the holder of usage:read",
+   "requirements": "R-UI-183, R-UI-184"
+  },
+  {
+   "route": "/projects/{project}/usage/{kind}/{id}",
+   "params": [
+    "project",
+    "kind",
+    "id"
+   ],
+   "shows": "The usage of the project and one caller's usage in it, for its Owner and the holder of usage:read",
+   "requirements": "R-UI-183, R-UI-184"
+  },
+  {
+   "route": "/projects/{project}/vulnerabilities",
+   "params": [
+    "project"
+   ],
+   "query": [
+    "repository",
+    "severity",
+    "status"
+   ],
+   "shows": "Vulnerability report of the project, finding, advisory (from M4b)",
+   "requirements": "vulnerability-scanning.md R-VULN-022"
+  },
+  {
+   "route": "/projects/{project}/vulnerabilities/advisories/{ecosystem}/{id}",
+   "params": [
+    "project",
+    "ecosystem",
+    "id"
+   ],
+   "shows": "Vulnerability report of the project, finding, advisory (from M4b)",
+   "requirements": "vulnerability-scanning.md R-VULN-022"
+  },
+  {
+   "route": "/projects/{project}/vulnerabilities/findings/{id}",
+   "params": [
+    "project",
+    "id"
+   ],
+   "shows": "Vulnerability report of the project, finding, advisory (from M4b)",
+   "requirements": "vulnerability-scanning.md R-VULN-022"
+  },
+  {
+   "route": "/repositories",
+   "params": [],
+   "query": [
+    "q",
+    "project",
+    "format",
+    "class",
+    "state"
+   ],
+   "shows": "The repositories the caller can see in every project, each row naming its project; an administrator sees every one (Q-UI-1040)",
+   "requirements": "R-UI-020"
+  },
+  {
+   "route": "/search",
+   "params": [],
+   "query": [
+    "q",
+    "kind"
+   ],
+   "shows": "Search results of the main area: repositories, packages, projects and the documentation of collections",
+   "requirements": "R-UI-098, R-ANS-058"
+  },
+  {
+   "route": "/security",
+   "params": [],
+   "query": [
+    "q",
+    "advisory",
+    "project",
+    "severity"
+   ],
+   "shows": "The security dashboard over every project, its finding and advisory; for the holder of content:metadata-read, else not found",
+   "requirements": "R-UI-158, R-UI-159, vulnerability-scanning.md R-VULN-022"
+  },
+  {
+   "route": "/security/advisories/{ecosystem}/{id}",
+   "params": [
+    "ecosystem",
+    "id"
+   ],
+   "shows": "The security dashboard over every project, its finding and advisory; for the holder of content:metadata-read, else not found",
+   "requirements": "R-UI-158, R-UI-159, vulnerability-scanning.md R-VULN-022"
+  },
+  {
+   "route": "/security/audit",
+   "params": [],
+   "shows": "Audit log under Security audit, for the holder of audit:read: the screen of /admin/audit under a second entry",
+   "requirements": "R-UI-037, R-UI-168"
+  },
+  {
+   "route": "/security/findings/{id}",
+   "params": [
+    "id"
+   ],
+   "shows": "The security dashboard over every project, its finding and advisory; for the holder of content:metadata-read, else not found",
+   "requirements": "R-UI-158, R-UI-159, vulnerability-scanning.md R-VULN-022"
+  },
+  {
+   "route": "/security/malware",
+   "params": [],
+   "shows": "Malware under Security audit: the blobs the malware scanning refuses, their repositories, the release (malware-scanning.md R-MAL-025, Q-UI-1005)",
+   "requirements": "R-MAL-025"
+  },
+  {
+   "route": "/security/signatures",
+   "params": [],
+   "shows": "Signatures under Security audit: the invalid signatures and those of blocked signers (signatures.md R-SIG-038, Q-UI-1005)",
+   "requirements": "R-UI-168, R-SIG-038"
+  },
+  {
+   "route": "/user-settings",
+   "params": [],
+   "shows": "The user settings: profile, personal tokens, Ollama keys, preferences, sessions, connected accounts at CI providers, the caller's own usage",
+   "requirements": "R-UI-029, R-UI-284, R-UI-280, R-UI-185"
+  },
+  {
+   "route": "/user-settings/connected-accounts",
+   "params": [],
+   "shows": "The user settings: profile, personal tokens, Ollama keys, preferences, sessions, connected accounts at CI providers, the caller's own usage",
+   "requirements": "R-UI-029, R-UI-284, R-UI-280, R-UI-185"
+  },
+  {
+   "route": "/user-settings/ollama-keys",
+   "params": [],
+   "shows": "The user settings: profile, personal tokens, Ollama keys, preferences, sessions, connected accounts at CI providers, the caller's own usage",
+   "requirements": "R-UI-029, R-UI-284, R-UI-280, R-UI-185"
+  },
+  {
+   "route": "/user-settings/preferences",
+   "params": [],
+   "shows": "The user settings: profile, personal tokens, Ollama keys, preferences, sessions, connected accounts at CI providers, the caller's own usage",
+   "requirements": "R-UI-029, R-UI-284, R-UI-280, R-UI-185"
+  },
+  {
+   "route": "/user-settings/profile",
+   "params": [],
+   "shows": "The user settings: profile, personal tokens, Ollama keys, preferences, sessions, connected accounts at CI providers, the caller's own usage",
+   "requirements": "R-UI-029, R-UI-284, R-UI-280, R-UI-185"
+  },
+  {
+   "route": "/user-settings/sessions",
+   "params": [],
+   "shows": "The user settings: profile, personal tokens, Ollama keys, preferences, sessions, connected accounts at CI providers, the caller's own usage",
+   "requirements": "R-UI-029, R-UI-284, R-UI-280, R-UI-185"
+  },
+  {
+   "route": "/user-settings/tokens",
+   "params": [],
+   "shows": "The user settings: profile, personal tokens, Ollama keys, preferences, sessions, connected accounts at CI providers, the caller's own usage",
+   "requirements": "R-UI-029, R-UI-284, R-UI-280, R-UI-185"
+  },
+  {
+   "route": "/user-settings/usage",
+   "params": [],
+   "shows": "The user settings: profile, personal tokens, Ollama keys, preferences, sessions, connected accounts at CI providers, the caller's own usage",
+   "requirements": "R-UI-029, R-UI-284, R-UI-280, R-UI-185"
+  }
+ ],
+ "forms": [
+  {
+   "id": "acknowledgeStorageFinding",
+   "sources": [
+    "web/src/app/features/settings/storage/acknowledge-dialog.ts"
+   ]
+  },
+  {
+   "id": "addAnsibleVersionSignature",
+   "sources": [
+    "web/src/app/features/packages/signature-add-dialog.ts"
+   ]
+  },
+  {
+   "id": "addPackageOwner",
+   "sources": [
+    "web/src/app/features/packages/package-owners.ts"
+   ]
+  },
+  {
+   "id": "allowBastionProject",
+   "sources": [
+    "web/src/app/features/bastions/bastion-projects.ts"
+   ]
+  },
+  {
+   "id": "allowDeliveryRequest",
+   "sources": [
+    "web/src/app/features/repositories/upstream/request-dialogs.ts"
+   ]
+  },
+  {
+   "id": "approveCliLogin",
+   "sources": [
+    "web/src/app/features/cli-login/cli-login.html"
+   ]
+  },
+  {
+   "id": "askDeliveryRequest",
+   "sources": [
+    "web/src/app/features/repositories/upstream/request-dialogs.ts"
+   ]
+  },
+  {
+   "id": "bindRole",
+   "sources": [
+    "web/src/app/features/roles/role-bindings.html"
+   ]
+  },
+  {
+   "id": "ciConditionFromPick",
+   "sources": [
+    "web/src/app/features/ci/pipeline-picker.ts"
+   ]
+  },
+  {
+   "id": "clearAnsibleTombstone",
+   "sources": [
+    "web/src/app/features/repositories/ansible-tombstones.ts"
+   ]
+  },
+  {
+   "id": "connectOwnCiAccount",
+   "sources": [
+    "web/src/app/features/profile/connected-accounts-dialogs.ts"
+   ]
+  },
+  {
+   "id": "copyContent",
+   "sources": [
+    "web/src/app/features/repositories/content/copy-dialog.ts"
+   ]
+  },
+  {
+   "id": "createBastion",
+   "sources": [
+    "web/src/app/features/bastions/bastion-dialogs.ts"
+   ]
+  },
+  {
+   "id": "createBastionLimitAssignment",
+   "sources": [
+    "web/src/app/features/limits/rule-dialog.ts"
+   ]
+  },
+  {
+   "id": "createBastionToken",
+   "sources": [
+    "web/src/app/features/bastions/bastion-dialogs.ts"
+   ]
+  },
+  {
+   "id": "createCiDelegation",
+   "sources": [
+    "web/src/app/features/ci/delegation-form.ts"
+   ]
+  },
+  {
+   "id": "createCiIssuer",
+   "sources": [
+    "web/src/app/features/ci/issuer-form.ts"
+   ]
+  },
+  {
+   "id": "createCiMapping",
+   "sources": [
+    "web/src/app/features/ci/ci-view-dialogs.ts",
+    "web/src/app/features/ci/mapping-editor.html"
+   ]
+  },
+  {
+   "id": "createCleanupRule",
+   "sources": [
+    "web/src/app/features/cleanup/cleanup-rule-editor.html"
+   ]
+  },
+  {
+   "id": "createClientCertificate",
+   "sources": [
+    "web/src/app/features/settings/client-certificates-editor.ts"
+   ]
+  },
+  {
+   "id": "createDebSigningKey",
+   "sources": [
+    "web/src/app/features/repositories/deb-signing-keys.ts"
+   ]
+  },
+  {
+   "id": "createExposureRule",
+   "sources": [
+    "web/src/app/features/endpoints/exposure-rule-editor.html"
+   ]
+  },
+  {
+   "id": "createFileLink",
+   "sources": [
+    "web/src/app/features/file-links/file-link-dialog.ts"
+   ]
+  },
+  {
+   "id": "createGroup",
+   "sources": [
+    "web/src/app/features/groups/group-create-dialog.ts"
+   ]
+  },
+  {
+   "id": "createInstanceLimitAssignment",
+   "sources": [
+    "web/src/app/features/limits/rule-dialog.ts"
+   ]
+  },
+  {
+   "id": "createLimitProfile",
+   "sources": [
+    "web/src/app/features/limits/profile-editor.ts"
+   ]
+  },
+  {
+   "id": "createMalwareRelease",
+   "sources": [
+    "web/src/app/features/vulnerabilities/malware-release-dialog.ts"
+   ]
+  },
+  {
+   "id": "createOutboundProxy",
+   "sources": [
+    "web/src/app/features/settings/outbound-proxy-editor.ts"
+   ]
+  },
+  {
+   "id": "createPermissionPolicy",
+   "sources": [
+    "web/src/app/features/permissions/policy-diff-dialog.ts",
+    "web/src/app/features/permissions/policy-editor.html"
+   ]
+  },
+  {
+   "id": "createProject",
+   "sources": [
+    "web/src/app/features/projects/project-dialog.ts"
+   ]
+  },
+  {
+   "id": "createProjectCiMapping",
+   "sources": [
+    "web/src/app/features/ci/ci-view-dialogs.ts",
+    "web/src/app/features/ci/mapping-editor.html"
+   ]
+  },
+  {
+   "id": "createProjectLimitAssignment",
+   "sources": [
+    "web/src/app/features/limits/rule-dialog.ts"
+   ]
+  },
+  {
+   "id": "createProjectPermissionPolicy",
+   "sources": [
+    "web/src/app/features/permissions/policy-diff-dialog.ts",
+    "web/src/app/features/permissions/policy-editor.html"
+   ]
+  },
+  {
+   "id": "createProjectRepository",
+   "sources": [
+    "web/src/app/features/repositories/repository-create.html"
+   ]
+  },
+  {
+   "id": "createProjectServiceAccount",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-list.ts"
+   ]
+  },
+  {
+   "id": "createProjectServiceAccountTechnicalToken",
+   "sources": [
+    "web/src/app/shared/access/token-form.ts"
+   ]
+  },
+  {
+   "id": "createProjectSignatureAnchor",
+   "sources": [
+    "web/src/app/shared/signatures/anchor-dialog.ts"
+   ]
+  },
+  {
+   "id": "createPropertySet",
+   "sources": [
+    "web/src/app/features/property-sets/property-set-editor.ts"
+   ]
+  },
+  {
+   "id": "createRemoteDownloadSync",
+   "sources": [
+    "web/src/app/features/repositories/upstream/download-preview-dialog.ts"
+   ]
+  },
+  {
+   "id": "createRepositoryCleanupRule",
+   "sources": [
+    "web/src/app/features/cleanup/cleanup-rule-editor.html"
+   ]
+  },
+  {
+   "id": "createRepositoryLimitAssignment",
+   "sources": [
+    "web/src/app/features/limits/rule-dialog.ts"
+   ]
+  },
+  {
+   "id": "createRepositoryServiceAccount",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-list.ts"
+   ]
+  },
+  {
+   "id": "createRepositoryServiceAccountTechnicalToken",
+   "sources": [
+    "web/src/app/shared/access/token-form.ts"
+   ]
+  },
+  {
+   "id": "createServiceAccount",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-list.ts"
+   ]
+  },
+  {
+   "id": "createServiceAccountTechnicalToken",
+   "sources": [
+    "web/src/app/shared/access/token-form.ts"
+   ]
+  },
+  {
+   "id": "createSignatureAnchor",
+   "sources": [
+    "web/src/app/shared/signatures/anchor-dialog.ts"
+   ]
+  },
+  {
+   "id": "createSignatureBlock",
+   "sources": [
+    "web/src/app/shared/signatures/block-dialog.ts"
+   ]
+  },
+  {
+   "id": "createSignatureRelease",
+   "sources": [
+    "web/src/app/shared/signatures/gate-release-dialog.ts"
+   ]
+  },
+  {
+   "id": "createSigningKey",
+   "sources": [
+    "web/src/app/features/settings/signing-dialogs.ts"
+   ]
+  },
+  {
+   "id": "createTerraformSigningKey",
+   "sources": [
+    "web/src/app/features/repositories/terraform-signing-keys.ts"
+   ]
+  },
+  {
+   "id": "createToken",
+   "sources": [
+    "web/src/app/shared/access/token-form.ts"
+   ]
+  },
+  {
+   "id": "createUser",
+   "sources": [
+    "web/src/app/features/users/user-create-dialog.ts"
+   ]
+  },
+  {
+   "id": "declineDeliveryRequest",
+   "sources": [
+    "web/src/app/features/repositories/upstream/request-dialogs.ts"
+   ]
+  },
+  {
+   "id": "deleteBastion",
+   "sources": [
+    "web/src/app/features/bastions/bastion-card.ts"
+   ]
+  },
+  {
+   "id": "deleteBastionLimitAssignment",
+   "sources": [
+    "web/src/app/features/limits/limit-rules.ts"
+   ]
+  },
+  {
+   "id": "deleteCiDelegation",
+   "sources": [
+    "web/src/app/features/ci/delegation-list.ts"
+   ]
+  },
+  {
+   "id": "deleteCiEveryJob",
+   "sources": [
+    "web/src/app/features/ci/every-job.ts"
+   ]
+  },
+  {
+   "id": "deleteCiIssuer",
+   "sources": [
+    "web/src/app/features/ci/issuer-detail.ts"
+   ]
+  },
+  {
+   "id": "deleteCiMapping",
+   "sources": [
+    "web/src/app/features/ci/mapping-list.ts",
+    "web/src/app/features/ci/pipeline-list.ts"
+   ]
+  },
+  {
+   "id": "deleteCiProvisioning",
+   "sources": [
+    "web/src/app/features/ci/provisioning-list.ts"
+   ]
+  },
+  {
+   "id": "deleteCleanupRule",
+   "sources": [
+    "web/src/app/features/cleanup/cleanup-rule-page.ts"
+   ]
+  },
+  {
+   "id": "deleteClientCertificate",
+   "sources": [
+    "web/src/app/features/settings/client-certificates-editor.ts"
+   ]
+  },
+  {
+   "id": "deleteExposureRule",
+   "sources": [
+    "web/src/app/features/endpoints/endpoint-detail.ts",
+    "web/src/app/features/endpoints/exposure-rule-editor.ts"
+   ]
+  },
+  {
+   "id": "deleteGroup",
+   "sources": [
+    "web/src/app/features/groups/group-detail.ts"
+   ]
+  },
+  {
+   "id": "deleteInstanceLimitAssignment",
+   "sources": [
+    "web/src/app/features/limits/limit-rules.ts",
+    "web/src/app/features/limits/technical-token-limit.ts"
+   ]
+  },
+  {
+   "id": "deleteItem",
+   "sources": [
+    "web/src/app/features/repositories/content/repository-content.ts"
+   ]
+  },
+  {
+   "id": "deleteLimitProfile",
+   "sources": [
+    "web/src/app/features/limits/limits-profiles-tab.ts"
+   ]
+  },
+  {
+   "id": "deleteLimitProjectMaximum",
+   "sources": [
+    "web/src/app/features/limits/limits-projects-tab.ts"
+   ]
+  },
+  {
+   "id": "deleteMalwareRelease",
+   "sources": [
+    "web/src/app/features/vulnerabilities/malware-finds.ts"
+   ]
+  },
+  {
+   "id": "deleteOutboundProxy",
+   "sources": [
+    "web/src/app/features/settings/outbound-proxy-editor.ts"
+   ]
+  },
+  {
+   "id": "deletePermissionPolicy",
+   "sources": [
+    "web/src/app/features/permissions/policy-editor.ts"
+   ]
+  },
+  {
+   "id": "deleteProject",
+   "sources": [
+    "web/src/app/features/projects/project-settings.ts"
+   ]
+  },
+  {
+   "id": "deleteProjectCiMapping",
+   "sources": [
+    "web/src/app/features/ci/mapping-list.ts",
+    "web/src/app/features/ci/pipeline-list.ts"
+   ]
+  },
+  {
+   "id": "deleteProjectCiProvisioning",
+   "sources": [
+    "web/src/app/features/ci/project-provisioning-list.ts"
+   ]
+  },
+  {
+   "id": "deleteProjectLimitAssignment",
+   "sources": [
+    "web/src/app/features/limits/limit-rules.ts",
+    "web/src/app/features/limits/technical-token-limit.ts"
+   ]
+  },
+  {
+   "id": "deleteProjectPermissionPolicy",
+   "sources": [
+    "web/src/app/features/permissions/policy-editor.ts"
+   ]
+  },
+  {
+   "id": "deleteProjectServiceAccount",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-detail.ts"
+   ]
+  },
+  {
+   "id": "deleteProjectServiceAccountTechnicalToken",
+   "sources": [
+    "web/src/app/features/service-accounts/technical-tokens.ts"
+   ]
+  },
+  {
+   "id": "deleteProjectSignatureAnchor",
+   "sources": [
+    "web/src/app/features/projects/project-signature-anchors.ts"
+   ]
+  },
+  {
+   "id": "deletePropertySet",
+   "sources": [
+    "web/src/app/features/property-sets/property-set-editor.ts"
+   ]
+  },
+  {
+   "id": "deleteRemoteDownloadSync",
+   "sources": [
+    "web/src/app/features/repositories/downloads/download-syncs.ts"
+   ]
+  },
+  {
+   "id": "deleteRepository",
+   "sources": [
+    "web/src/app/features/repositories/repository-detail.ts",
+    "web/src/app/features/repositories/repository-list.ts"
+   ]
+  },
+  {
+   "id": "deleteRepositoryCache",
+   "sources": [
+    "web/src/app/features/repositories/remote-cache.ts",
+    "web/src/app/features/upstream/upstream-registry.ts"
+   ]
+  },
+  {
+   "id": "deleteRepositoryCleanupRule",
+   "sources": [
+    "web/src/app/features/cleanup/cleanup-rule-page.ts"
+   ]
+  },
+  {
+   "id": "deleteRepositoryLimitAssignment",
+   "sources": [
+    "web/src/app/features/limits/limit-rules.ts",
+    "web/src/app/features/limits/technical-token-limit.ts"
+   ]
+  },
+  {
+   "id": "deleteRepositoryServiceAccount",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-detail.ts"
+   ]
+  },
+  {
+   "id": "deleteRepositoryServiceAccountTechnicalToken",
+   "sources": [
+    "web/src/app/features/service-accounts/technical-tokens.ts"
+   ]
+  },
+  {
+   "id": "deleteServiceAccount",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-detail.ts"
+   ]
+  },
+  {
+   "id": "deleteServiceAccountTechnicalToken",
+   "sources": [
+    "web/src/app/features/service-accounts/technical-tokens.ts"
+   ]
+  },
+  {
+   "id": "deleteSignatureAnchor",
+   "sources": [
+    "web/src/app/features/settings/signature-settings.ts"
+   ]
+  },
+  {
+   "id": "deleteSignatureBlock",
+   "sources": [
+    "web/src/app/features/settings/signature-settings.ts"
+   ]
+  },
+  {
+   "id": "deleteSignatureRelease",
+   "sources": [
+    "web/src/app/shared/signatures/gate-releases.ts"
+   ]
+  },
+  {
+   "id": "deleteTrashItems",
+   "sources": [
+    "web/src/app/features/repositories/trash/trash-list.ts"
+   ]
+  },
+  {
+   "id": "deleteUser",
+   "sources": [
+    "web/src/app/features/users/user-detail.ts"
+   ]
+  },
+  {
+   "id": "deployContent",
+   "sources": [
+    "web/src/app/features/repositories/content/folder-dialog.ts"
+   ]
+  },
+  {
+   "id": "disableAllCleanupRules",
+   "sources": [
+    "web/src/app/features/cleanup/cleanup-admin.ts"
+   ]
+  },
+  {
+   "id": "disableProjectServiceAccount",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-detail.ts"
+   ]
+  },
+  {
+   "id": "disableRepositoryServiceAccount",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-detail.ts"
+   ]
+  },
+  {
+   "id": "disableServiceAccount",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-detail.ts"
+   ]
+  },
+  {
+   "id": "disableUser",
+   "sources": [
+    "web/src/app/features/users/user-detail.ts"
+   ]
+  },
+  {
+   "id": "discardExaminations",
+   "sources": [
+    "web/src/app/features/repositories/upstream/upstream-actions.ts"
+   ]
+  },
+  {
+   "id": "discardSigningKey",
+   "sources": [
+    "web/src/app/features/settings/signing-identity.ts"
+   ]
+  },
+  {
+   "id": "disconnectOwnCiAccount",
+   "sources": [
+    "web/src/app/features/profile/connected-accounts-dialogs.ts"
+   ]
+  },
+  {
+   "id": "endOwnSessions",
+   "sources": [
+    "web/src/app/features/profile/profile-sessions.ts"
+   ]
+  },
+  {
+   "id": "endUserSessions",
+   "sources": [
+    "web/src/app/features/users/user-detail.ts"
+   ]
+  },
+  {
+   "id": "executeCleanupRule",
+   "sources": [
+    "web/src/app/features/cleanup/cleanup-acts.ts"
+   ]
+  },
+  {
+   "id": "executeRepositoryCleanupRule",
+   "sources": [
+    "web/src/app/features/cleanup/cleanup-acts.ts"
+   ]
+  },
+  {
+   "id": "explainLimits",
+   "sources": [
+    "web/src/app/features/usage/limit-explain.ts"
+   ]
+  },
+  {
+   "id": "explainPermissions",
+   "sources": [
+    "web/src/app/features/permissions/explain-page.ts",
+    "web/src/app/features/tokens/token-check-dialog.ts"
+   ]
+  },
+  {
+   "id": "importSigningIdentity",
+   "sources": [
+    "web/src/app/features/settings/signing-dialogs.ts"
+   ]
+  },
+  {
+   "id": "invalidateRepositoryCache",
+   "sources": [
+    "web/src/app/features/repositories/remote-cache.ts"
+   ]
+  },
+  {
+   "id": "issueScimToken",
+   "sources": [
+    "web/src/app/features/settings/scim-section.ts"
+   ]
+  },
+  {
+   "id": "liftLimitBlock",
+   "sources": [
+    "web/src/app/features/limits/limits-blocks-tab.ts",
+    "web/src/app/features/usage/usage-detail.ts"
+   ]
+  },
+  {
+   "id": "moveContent",
+   "sources": [
+    "web/src/app/features/repositories/content/copy-dialog.ts"
+   ]
+  },
+  {
+   "id": "moveRepository",
+   "sources": [
+    "web/src/app/features/repositories/repository-detail.ts"
+   ]
+  },
+  {
+   "id": "patchGroupMembers",
+   "sources": [
+    "web/src/app/features/groups/group-detail.html"
+   ]
+  },
+  {
+   "id": "patchItemProperties",
+   "sources": [
+    "web/src/app/features/properties/properties-dialog.ts"
+   ]
+  },
+  {
+   "id": "patchUserGroups",
+   "sources": [
+    "web/src/app/features/users/user-detail.html"
+   ]
+  },
+  {
+   "id": "projectCiConditionFromPick",
+   "sources": [
+    "web/src/app/features/ci/pipeline-picker.ts"
+   ]
+  },
+  {
+   "id": "promoteDebSigningKey",
+   "sources": [
+    "web/src/app/features/repositories/deb-signing-keys.ts"
+   ]
+  },
+  {
+   "id": "promoteTerraformSigningKey",
+   "sources": [
+    "web/src/app/features/repositories/terraform-signing-keys.ts"
+   ]
+  },
+  {
+   "id": "purgeTrash",
+   "sources": [
+    "web/src/app/features/repositories/trash/admin-trash.ts"
+   ]
+  },
+  {
+   "id": "putCiEveryJob",
+   "sources": [
+    "web/src/app/features/ci/every-job.ts"
+   ]
+  },
+  {
+   "id": "putCiProvisioning",
+   "sources": [
+    "web/src/app/features/ci/provisioning-dialog.ts"
+   ]
+  },
+  {
+   "id": "putDeliveryRule",
+   "sources": [
+    "web/src/app/features/repositories/upstream/delivery-rules-dialog.ts"
+   ]
+  },
+  {
+   "id": "putOciSettings",
+   "sources": [
+    "web/src/app/features/settings/storage/untagged-images-section.ts"
+   ]
+  },
+  {
+   "id": "putProjectCiProvisioning",
+   "sources": [
+    "web/src/app/features/ci/provisioning-dialog.ts"
+   ]
+  },
+  {
+   "id": "putProxyOffline",
+   "sources": [
+    "web/src/app/features/settings/storage/offline-section.ts"
+   ]
+  },
+  {
+   "id": "putRepositoryClaims",
+   "sources": [
+    "web/src/app/features/repositories/repository-names.ts"
+   ]
+  },
+  {
+   "id": "putStorageSettings",
+   "sources": [
+    "web/src/app/features/settings/storage/capacity-section.ts",
+    "web/src/app/features/settings/storage/trash-section.ts"
+   ]
+  },
+  {
+   "id": "putSystemBanner",
+   "sources": [
+    "web/src/app/features/settings/general-settings.html"
+   ]
+  },
+  {
+   "id": "putSystemMaintenance",
+   "sources": [
+    "web/src/app/features/settings/general-settings.html",
+    "web/src/app/features/settings/general-settings.ts"
+   ]
+  },
+  {
+   "id": "putSystemTimeFormat",
+   "sources": [
+    "web/src/app/features/settings/general-settings.html"
+   ]
+  },
+  {
+   "id": "quickSetupRepositories",
+   "sources": [
+    "web/src/app/features/repositories/repository-set-create.html"
+   ]
+  },
+  {
+   "id": "reindexRepository",
+   "sources": [
+    "web/src/app/features/repositories/deb-index-state.ts",
+    "web/src/app/features/repositories/package-reindex.ts"
+   ]
+  },
+  {
+   "id": "removeAvatar",
+   "sources": [
+    "web/src/app/features/profile/profile-avatar.ts"
+   ]
+  },
+  {
+   "id": "removeBastionProject",
+   "sources": [
+    "web/src/app/features/bastions/bastion-projects.ts"
+   ]
+  },
+  {
+   "id": "removePackageOwner",
+   "sources": [
+    "web/src/app/features/packages/package-owners.ts"
+   ]
+  },
+  {
+   "id": "removeProjectMember",
+   "sources": [
+    "web/src/app/features/projects/project-members.ts"
+   ]
+  },
+  {
+   "id": "removeSigningIdentity",
+   "sources": [
+    "web/src/app/features/settings/signing-identity.ts"
+   ]
+  },
+  {
+   "id": "removeUpstreamRepositoryAccount",
+   "sources": [
+    "web/src/app/features/upstream/upstream-registry.ts"
+   ]
+  },
+  {
+   "id": "removeUserAvatar",
+   "sources": [
+    "web/src/app/features/users/user-detail.ts"
+   ]
+  },
+  {
+   "id": "replaceBastionLimitAssignment",
+   "sources": [
+    "web/src/app/features/limits/rule-dialog.ts"
+   ]
+  },
+  {
+   "id": "replaceCiDelegation",
+   "sources": [
+    "web/src/app/features/ci/delegation-form.ts"
+   ]
+  },
+  {
+   "id": "replaceCiIssuer",
+   "sources": [
+    "web/src/app/features/ci/issuer-form.ts"
+   ]
+  },
+  {
+   "id": "replaceCiMapping",
+   "sources": [
+    "web/src/app/features/ci/ci-view-dialogs.ts",
+    "web/src/app/features/ci/mapping-editor.html",
+    "web/src/app/features/ci/mapping-editor.ts",
+    "web/src/app/features/ci/pipeline-list.ts"
+   ]
+  },
+  {
+   "id": "replaceCleanupRule",
+   "sources": [
+    "web/src/app/features/cleanup/cleanup-rule-editor.html",
+    "web/src/app/features/cleanup/cleanup-rule-page.ts"
+   ]
+  },
+  {
+   "id": "replaceExposureRule",
+   "sources": [
+    "web/src/app/features/endpoints/exposure-rule-editor.html"
+   ]
+  },
+  {
+   "id": "replaceInstanceLimitAssignment",
+   "sources": [
+    "web/src/app/features/limits/rule-dialog.ts"
+   ]
+  },
+  {
+   "id": "replaceLimitCeilings",
+   "sources": [
+    "web/src/app/features/limits/repository-limits-section.ts"
+   ]
+  },
+  {
+   "id": "replaceLimitProfile",
+   "sources": [
+    "web/src/app/features/limits/profile-editor.ts"
+   ]
+  },
+  {
+   "id": "replacePermissionPolicy",
+   "sources": [
+    "web/src/app/features/permissions/policy-diff-dialog.ts",
+    "web/src/app/features/permissions/policy-editor.html"
+   ]
+  },
+  {
+   "id": "replaceProject",
+   "sources": [
+    "web/src/app/features/projects/project-settings.ts"
+   ]
+  },
+  {
+   "id": "replaceProjectCiMapping",
+   "sources": [
+    "web/src/app/features/ci/ci-view-dialogs.ts",
+    "web/src/app/features/ci/mapping-editor.html",
+    "web/src/app/features/ci/mapping-editor.ts",
+    "web/src/app/features/ci/pipeline-list.ts"
+   ]
+  },
+  {
+   "id": "replaceProjectLimitAssignment",
+   "sources": [
+    "web/src/app/features/limits/rule-dialog.ts"
+   ]
+  },
+  {
+   "id": "replaceProjectPermissionPolicy",
+   "sources": [
+    "web/src/app/features/permissions/policy-diff-dialog.ts",
+    "web/src/app/features/permissions/policy-editor.html"
+   ]
+  },
+  {
+   "id": "replacePropertySet",
+   "sources": [
+    "web/src/app/features/property-sets/property-set-editor.ts"
+   ]
+  },
+  {
+   "id": "replaceRepositoryCleanupRule",
+   "sources": [
+    "web/src/app/features/cleanup/cleanup-rule-editor.html",
+    "web/src/app/features/cleanup/cleanup-rule-page.ts"
+   ]
+  },
+  {
+   "id": "replaceRepositoryLimitAssignment",
+   "sources": [
+    "web/src/app/features/limits/rule-dialog.ts"
+   ]
+  },
+  {
+   "id": "rescanMalware",
+   "sources": [
+    "web/src/app/features/settings/malware-settings.ts"
+   ]
+  },
+  {
+   "id": "resetUpstreamRepositoryAddress",
+   "sources": [
+    "web/src/app/features/upstream/upstream-registry.ts"
+   ]
+  },
+  {
+   "id": "resumeDeletions",
+   "sources": [
+    "web/src/app/features/settings/storage/resume-deletions-dialog.ts"
+   ]
+  },
+  {
+   "id": "retireDebSigningKey",
+   "sources": [
+    "web/src/app/features/repositories/deb-signing-keys.ts"
+   ]
+  },
+  {
+   "id": "retireSigningIdentity",
+   "sources": [
+    "web/src/app/features/settings/signing-identity.ts"
+   ]
+  },
+  {
+   "id": "retireTerraformSigningKey",
+   "sources": [
+    "web/src/app/features/repositories/terraform-signing-keys.ts"
+   ]
+  },
+  {
+   "id": "revokeBastionToken",
+   "sources": [
+    "web/src/app/features/bastions/bastion-card.ts"
+   ]
+  },
+  {
+   "id": "revokeCiIssuances",
+   "sources": [
+    "web/src/app/features/ci/issuance-list.ts"
+   ]
+  },
+  {
+   "id": "revokeFileLink",
+   "sources": [
+    "web/src/app/features/file-links/file-link-dialog.ts"
+   ]
+  },
+  {
+   "id": "revokeOllamaKey",
+   "sources": [
+    "web/src/app/features/profile/profile-ollama-keys.ts"
+   ]
+  },
+  {
+   "id": "revokeOwnTokens",
+   "sources": [
+    "web/src/app/features/tokens/token-manager.ts"
+   ]
+  },
+  {
+   "id": "revokeProjectServiceAccountTokens",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-detail.ts"
+   ]
+  },
+  {
+   "id": "revokeServiceAccountTokens",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-detail.ts"
+   ]
+  },
+  {
+   "id": "revokeToken",
+   "sources": [
+    "web/src/app/features/service-accounts/technical-tokens.ts",
+    "web/src/app/features/tokens/token-admin.ts",
+    "web/src/app/features/tokens/token-manager.ts"
+   ]
+  },
+  {
+   "id": "revokeTokenByValue",
+   "sources": [
+    "web/src/app/features/tokens/token-admin.html"
+   ]
+  },
+  {
+   "id": "revokeUserTokens",
+   "sources": [
+    "web/src/app/features/tokens/token-manager.ts"
+   ]
+  },
+  {
+   "id": "rotateToken",
+   "sources": [
+    "web/src/app/features/tokens/token-manager.ts"
+   ]
+  },
+  {
+   "id": "runCleanupRule",
+   "sources": [
+    "web/src/app/features/cleanup/cleanup-acts.ts"
+   ]
+  },
+  {
+   "id": "runRepositoryCleanupRule",
+   "sources": [
+    "web/src/app/features/cleanup/cleanup-acts.ts"
+   ]
+  },
+  {
+   "id": "setAllUpstreamRepositoriesVisibility",
+   "sources": [
+    "web/src/app/features/upstream/upstream-actions.ts"
+   ]
+  },
+  {
+   "id": "setLimitProjectMaximum",
+   "sources": [
+    "web/src/app/features/limits/maximum-dialog.ts"
+   ]
+  },
+  {
+   "id": "setPackageDeprecation",
+   "sources": [
+    "web/src/app/features/packages/deprecation-dialog.ts"
+   ]
+  },
+  {
+   "id": "setPackageYank",
+   "sources": [
+    "web/src/app/features/packages/yank-dialog.ts"
+   ]
+  },
+  {
+   "id": "setProjectMember",
+   "sources": [
+    "web/src/app/features/projects/project-member-dialog.ts",
+    "web/src/app/features/projects/project-members.ts"
+   ]
+  },
+  {
+   "id": "setProjectStorageQuota",
+   "sources": [
+    "web/src/app/features/projects/project-storage-quota.ts"
+   ]
+  },
+  {
+   "id": "setProjectVisibility",
+   "sources": [
+    "web/src/app/features/projects/project-settings.ts"
+   ]
+  },
+  {
+   "id": "setRegistryPresets",
+   "sources": [
+    "web/src/app/features/upstream/registry-preset-dialog.ts",
+    "web/src/app/features/upstream/registry-presets.ts"
+   ]
+  },
+  {
+   "id": "setRepositoryPropertySets",
+   "sources": [
+    "web/src/app/features/property-sets/repository-property-sets.ts"
+   ]
+  },
+  {
+   "id": "setUpstreamRepositoryAccount",
+   "sources": [
+    "web/src/app/features/upstream/account-again-dialog.ts",
+    "web/src/app/features/upstream/upstream-registry.html"
+   ]
+  },
+  {
+   "id": "setUpstreamRepositoryAddress",
+   "sources": [
+    "web/src/app/features/upstream/upstream-registry.html"
+   ]
+  },
+  {
+   "id": "setUpstreamRepositoryClients",
+   "sources": [
+    "web/src/app/features/upstream/upstream-actions.ts"
+   ]
+  },
+  {
+   "id": "setUpstreamRepositoryState",
+   "sources": [
+    "web/src/app/features/upstream/upstream-actions.ts"
+   ]
+  },
+  {
+   "id": "setUpstreamRepositoryVisibility",
+   "sources": [
+    "web/src/app/features/upstream/upstream-actions.ts"
+   ]
+  },
+  {
+   "id": "setVulnerabilityFindingsStatus",
+   "sources": [
+    "web/src/app/features/vulnerabilities/triage-dialog.ts"
+   ]
+  },
+  {
+   "id": "startRemoteDownload",
+   "sources": [
+    "web/src/app/features/repositories/upstream/download-preview-dialog.ts"
+   ]
+  },
+  {
+   "id": "switchDeliveryRule",
+   "sources": [
+    "web/src/app/features/repositories/upstream/upstream-actions.ts",
+    "web/src/app/features/repositories/upstream/version-range-dialog.ts"
+   ]
+  },
+  {
+   "id": "switchOnAllUpstreamRepositories",
+   "sources": [
+    "web/src/app/features/upstream/upstream-actions.ts"
+   ]
+  },
+  {
+   "id": "unbindRole",
+   "sources": [
+    "web/src/app/features/roles/role-bindings.ts",
+    "web/src/app/shared/access/principal-roles.ts"
+   ]
+  },
+  {
+   "id": "updateAgentSettings",
+   "sources": [
+    "web/src/app/features/settings/agent-settings.ts"
+   ]
+  },
+  {
+   "id": "updateAuthSettings",
+   "sources": [
+    "web/src/app/features/settings/auth-settings.html"
+   ]
+  },
+  {
+   "id": "updateBastion",
+   "sources": [
+    "web/src/app/features/bastions/bastion-card.ts",
+    "web/src/app/features/bastions/bastion-disable-dialog.ts",
+    "web/src/app/features/bastions/bastion-limit-details.ts",
+    "web/src/app/features/bastions/bastion-limits.ts",
+    "web/src/app/features/bastions/bastion-preset-dialog.ts"
+   ]
+  },
+  {
+   "id": "updateDownloadLinkSettings",
+   "sources": [
+    "web/src/app/features/settings/storage/download-links-section.html"
+   ]
+  },
+  {
+   "id": "updateGroup",
+   "sources": [
+    "web/src/app/features/groups/group-detail.html"
+   ]
+  },
+  {
+   "id": "updateLimitSettings",
+   "sources": [
+    "web/src/app/features/limits/limit-mode.ts",
+    "web/src/app/features/limits/limits-rules-tab.ts"
+   ]
+  },
+  {
+   "id": "updateMalwareSettings",
+   "sources": [
+    "web/src/app/features/settings/malware-rescans.ts",
+    "web/src/app/features/settings/malware-settings.html",
+    "web/src/app/features/settings/malware-settings.ts"
+   ]
+  },
+  {
+   "id": "updateOutboundProxy",
+   "sources": [
+    "web/src/app/features/settings/outbound-proxy-editor.ts"
+   ]
+  },
+  {
+   "id": "updatePreferences",
+   "sources": [
+    "web/src/app/features/profile/preferences.ts"
+   ]
+  },
+  {
+   "id": "updateProjectServiceAccount",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-detail.ts"
+   ]
+  },
+  {
+   "id": "updateProjectServiceAccountTechnicalToken",
+   "sources": [
+    "web/src/app/features/service-accounts/technical-token-description-dialog.ts"
+   ]
+  },
+  {
+   "id": "updateRepository",
+   "sources": [
+    "web/src/app/features/repositories/delivery-mode-dialog.ts",
+    "web/src/app/features/repositories/remote-cache.ts",
+    "web/src/app/features/repositories/repository-delivery.ts",
+    "web/src/app/features/repositories/repository-detail.html",
+    "web/src/app/features/repositories/repository-detail.ts",
+    "web/src/app/features/repositories/repository-download-links.ts",
+    "web/src/app/features/repositories/repository-malware.ts",
+    "web/src/app/features/repositories/repository-signatures.ts",
+    "web/src/app/features/repositories/repository-storage-quota.ts",
+    "web/src/app/features/repositories/repository-syncs.ts",
+    "web/src/app/features/repositories/repository-visibility.ts",
+    "web/src/app/features/repositories/repository-vulnerabilities.ts",
+    "web/src/app/features/repositories/shadowing-dialog.ts",
+    "web/src/app/features/repositories/virtual-members.html"
+   ]
+  },
+  {
+   "id": "updateRepositoryServiceAccount",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-detail.ts"
+   ]
+  },
+  {
+   "id": "updateRepositoryServiceAccountTechnicalToken",
+   "sources": [
+    "web/src/app/features/service-accounts/technical-token-description-dialog.ts"
+   ]
+  },
+  {
+   "id": "updateServiceAccount",
+   "sources": [
+    "web/src/app/features/service-accounts/service-account-detail.ts"
+   ]
+  },
+  {
+   "id": "updateServiceAccountTechnicalToken",
+   "sources": [
+    "web/src/app/features/service-accounts/technical-token-description-dialog.ts"
+   ]
+  },
+  {
+   "id": "updateSignatureAnchor",
+   "sources": [
+    "web/src/app/features/settings/signature-settings.ts"
+   ]
+  },
+  {
+   "id": "updateSignatureSettings",
+   "sources": [
+    "web/src/app/features/settings/signature-settings.html",
+    "web/src/app/features/settings/signature-settings.ts"
+   ]
+  },
+  {
+   "id": "updateUser",
+   "sources": [
+    "web/src/app/features/users/user-detail.html"
+   ]
+  },
+  {
+   "id": "updateVisibilitySettings",
+   "sources": [
+    "web/src/app/features/settings/general-settings.html"
+   ]
+  },
+  {
+   "id": "updateVulnerabilityFinding",
+   "sources": [
+    "web/src/app/features/vulnerabilities/triage-dialog.ts"
+   ]
+  },
+  {
+   "id": "uploadSigningCertificate",
+   "sources": [
+    "web/src/app/features/settings/signing-dialogs.ts"
+   ]
+  },
+  {
+   "id": "verifyDeviceCode",
+   "sources": [
+    "web/src/app/features/cli-login/device-code.ts"
+   ]
+  }
+ ]
+}

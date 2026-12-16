@@ -195,7 +195,7 @@ export function keyErrorText(error: ApiError): string | null {
             </div>
             @if (importing()) {
               <div class="collapse-animated" animate.enter="collapse-in" animate.leave="collapse-out">
-              <form class="import" (submit)="$event.preventDefault(); doImport()" data-testid="deb-import">
+              <form data-agent-form="createDebSigningKey" class="import" (submit)="$event.preventDefault(); doImport()" data-testid="deb-import">
                 <div class="field">
                   <label class="field-label" for="deb-import-key" i18n="@@deb.keys.import.key">Armored secret key</label>
                   <textarea
@@ -406,6 +406,7 @@ export class DebSigningKeys {
 
   protected async promote(k: DebSigningKey): Promise<void> {
     const answer = await this.confirm.ask({
+      agentForm: 'promoteDebSigningKey',
       title: $localize`:@@deb.keys.promote.title:Promote the next key`,
       lines: [
         $localize`:@@deb.keys.promote.line1:The next key, created ${keyDate(k)}:date:, becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.`,
@@ -424,6 +425,7 @@ export class DebSigningKeys {
   protected async retire(k: DebSigningKey): Promise<void> {
     const withheld = k.state === 'withheld';
     const answer = await this.confirm.ask({
+      agentForm: 'retireDebSigningKey',
       title: withheld
         ? $localize`:@@deb.keys.confirm.title:Confirm the retirement of the key`
         : $localize`:@@deb.keys.remove.title:Remove the next key`,

@@ -64,7 +64,7 @@ export function hostsOf(text: string): string[] {
       }
     </quader-page-header>
     @if (creating()) {
-      <form class="clientcert-editor" (submit)="save($event)" novalidate>
+      <form data-agent-form="createClientCertificate" class="clientcert-editor" (submit)="save($event)" novalidate>
         <quader-error-summary [items]="summary()" [error]="saveFailure()" />
         @if (saveFailure(); as f) {
           @if (f.fieldErrors.size === 0) {
@@ -393,6 +393,7 @@ export class ClientCertificatesEditor implements HasUnsavedChanges {
     const name = this.name();
     if (name === undefined) return;
     const ok = await this.confirm.ask({
+      agentForm: 'deleteClientCertificate',
       title: $localize`:@@clientcert.delete.title:Delete the client certificate ${name}:name:?`,
       lines: [$localize`:@@clientcert.delete.text:Its private key is removed for good. Store it again to use it once more.`],
       confirmLabel: $localize`:@@clientcert.delete.action:Delete client certificate`,

@@ -40,7 +40,7 @@
 <quader-ci-warnings [warnings]="warnings()" />
 
 @if (!loadError() && (isNew() || loaded())) {
-  <form (submit)="save($event)" novalidate>
+  <form data-agent-form="createCiMapping replaceCiMapping createProjectCiMapping replaceProjectCiMapping" (submit)="save($event)" novalidate>
     <fieldset class="plain" [disabled]="!writable()">
       <legend class="visually-hidden" i18n="@@ci.editor.legend">Mapping</legend>
 

@@ -20,11 +20,13 @@ export async function mayDiscard(confirm: Confirm, editor: HasUnsavedChanges, wh
   const answer = await confirm.ask(
     where === 'page'
       ? {
+          agentForm: 'none',
           title: $localize`:@@unsaved.title:Discard unsaved changes?`,
           lines: [$localize`:@@unsaved.text:You have changes that are not saved. If you leave this page, they are lost.`],
           confirmLabel: $localize`:@@unsaved.discard:Discard and leave`,
         }
       : {
+          agentForm: 'none',
           title: $localize`:@@unsaved.title:Discard unsaved changes?`,
           lines: [$localize`:@@unsaved.dialog-text:You have changes that are not saved. If you close this dialog, they are lost.`],
           confirmLabel: $localize`:@@unsaved.discard-dialog:Discard and close`,

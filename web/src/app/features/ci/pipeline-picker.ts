@@ -56,8 +56,8 @@ const icons: Record<string, string> = { organization: 'corporate_fare', group: '
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Busy, DialogClose, DialogTitle, ErrorNotice, PickField, UnconfirmedNote],
   template: `
-    <h2 quaderDialogTitle i18n="@@ci.picker.title">Pick from {{ name }}</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="ciConditionFromPick projectCiConditionFromPick" i18n="@@ci.picker.title">Pick from {{ name }}</h2>
+    <form data-agent-form="ciConditionFromPick projectCiConditionFromPick" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <p class="lead">
           <ng-container i18n="@@ci.picker.as">Search as</ng-container>&ngsp;<strong translate="no">{{ data.account.login }}</strong>

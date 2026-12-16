@@ -477,6 +477,7 @@ export class ExposureRuleEditor implements HasUnsavedChanges {
     const rule = this.stored();
     if (!rule) return;
     const answer = await this.confirm.ask({
+      agentForm: 'deleteExposureRule',
       title: $localize`:@@ep.rule.delete.title:Delete rule ${rule.name}:name:?`,
       lines: [
         $localize`:@@ep.rule.delete.text:Content that only this rule exposes stops being retrievable on this endpoint.`,

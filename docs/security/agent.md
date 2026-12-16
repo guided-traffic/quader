@@ -1,7 +1,8 @@
 # The agent
 
 Status: specified on 2026-12-16 ([spec/agent.md](../spec/agent.md)); the server half of the chat is built (package AG-7: the
-setting, the turn endpoint, the loop, the limits, the docs client), the tool registry, the panel and the manual's search are not. This
+setting, the turn endpoint, the loop, the limits, the docs client) and so is the tool registry (AG-8); the panel and the manual's
+search are not. This
 page says whom the assistant and the manual's search trust with what, what each party sees, and what a text the agent reads can make it
 do. Each gap below says whether it is live or dormant until the requirement it names is built.
 
@@ -25,7 +26,7 @@ do. Each gap below says whether it is live or dormant until the requirement it n
 |---|---|---|---|
 | The user in the browser | the history, the view's state, the click that saves | the answers, what the read tools return for them | ask; forge the history, which gains nothing: every tool runs with this user's rights at the time of the turn (R-AGENT-006) |
 | The installation (role `api`) | the endpoint's key, sealed with the key ring and never returned (R-AGENT-001) | the turn while it runs; it stores no message and logs no content (R-AGENT-007) | call the model, run read tools in process with the user's rights, send actions |
-| The model endpoint | the user's messages and the tools' results for this user | package and repository names, settings, the view's form values; no secret field: a `SecretField`, `writeOnly` or `x-quader-secret` member is neither filled nor returned (R-AGENT-005) | answer, and ask for tools; a tool runs with the user's rights, and no tool writes (R-AGENT-004) |
+| The model endpoint | the user's messages and the tools' results for this user | package and repository names, settings, the view's form values; no secret field: a member the API document marks secret (`SecretField`, `writeOnly`, `x-quader-secret`, `format: password`) is neither filled nor returned (R-AGENT-005, H-3936) | answer, and ask for tools; a tool runs with the user's rights, and no tool writes (R-AGENT-004) |
 | The docs-search pod | the release's manual, which is public anyway | a query and a client address | answer from the index; its PostgreSQL listens on no TCP port and its role may only `SELECT` (R-AGENT-019) |
 | An anonymous caller of the public endpoint | nothing | the manual | two tools, within the limits of R-AGENT-022 |
 
@@ -81,11 +82,13 @@ model, and can carry instructions.
 - **It can make the agent prepare, never save.** No tool writes, and `form_fill` sets fields without submitting (R-AGENT-004); a form
   or a delete dialog is submitted only by the user's click, as an ordinary request of that user. Every field the agent set is marked
   until the user changes it or the form is saved (R-AGENT-014).
-- **It can make the agent read only what the user may read.** The read tools are `GET` operations run through the user's own
-  authorization; hidden existence stays hidden (R-AGENT-006).
+- **It can make the agent read only what the user may read.** The one read tool `api_read` runs the `GET` operations of `/api/v1` that
+  answer JSON, each through the user's own authorization; hidden existence stays hidden (R-AGENT-006, R-AGENT-012).
 - **It cannot make the browser fetch an address.** The answer renders without raw HTML and images; a link to another origin shows its
   address and opens only on a click (R-AGENT-015).
-- **It cannot reach a credential.** No secret field is ever an input or an output of a tool (R-AGENT-005).
+- **It cannot reach a credential.** No secret field is ever an input or an output of a tool: the registry drops each member the API
+  document marks secret from a read's answer and from the view's form values, withholds an answer it cannot read whole, and refuses a
+  fill that sets one at any depth (R-AGENT-005, [secret.go](../../internal/agent/tools/secret.go)).
 - **It is bounded.** A turn makes at most 10 calls of the model in 120 s, each user has a budget of turns and tokens a day, and a
   user's turns run one at a time on every replica, so a day ends at most one call beyond the token budget (R-AGENT-003, R-AGENT-009,
   [Q-AGENT-33](../spec/agent.md#q-agent-33--a-users-turns-run-one-at-a-time-on-every-replica)).
@@ -112,7 +115,10 @@ pod logs method, path, status, duration and bytes, never an address, a forwarded
 
 Component: the loop of R-AGENT-003. Subject: every user who chats. Live since AG-7 built R-AGENT-001 and R-AGENT-003, on every
 installation whose administrator enters an endpoint. The operator of that endpoint (a hosted provider, or whoever runs the server) receives each user's
-messages and every result of a read tool: names of projects, repositories and packages, settings, the form values the user sees. No
+messages and every result of a read: names of projects, repositories and packages, settings, the form values the user sees. A read
+reaches every `GET` of `/api/v1` that answers JSON and that the user may call
+([Q-AGENT-34](../spec/agent.md#q-agent-34--one-read-tool-for-every-json-get-and-a-catalog-to-find-it)), the audit log for an auditor
+included. No
 token value goes there, but the picture of what the user may read does, and what the operator keeps or trains on is the operator's
 policy. The panel does not name the endpoint, so a user does not see where the data goes; an administrator who repoints it receives
 every later turn.
@@ -138,7 +144,7 @@ pod's CPU, not the callers' share of it; the edge's own limits are the next boun
 ### H-3904 · A text a tool read can prepare a form the user saves without reading it
 
 Component: `form_fill` and `ui_navigate` of R-AGENT-011. Subject: the user who chats, and what that user may change. Dormant until
-R-AGENT-011 and R-AGENT-014 are built. An instruction in a README or a package description can make the agent fill a remote's upstream
+the panel of R-AGENT-013 carries the actions out and R-AGENT-014 marks them (AG-9); the server sends them since AG-8. An instruction in a README or a package description can make the agent fill a remote's upstream
 address, a member's role or a delete dialog's target; the marks of R-AGENT-014 show what the agent set, and nothing stops a user who
 clicks without reading.
 
@@ -166,3 +172,13 @@ Component: the docs search of R-AGENT-020. Subject: the questions the agent turn
 where an administrator enters the central endpoint's URL (nothing leaves an installation by default). The operator
 of `quader-docs.guided-traffic.com` and its edge see the installation's address and each query, which may name its projects or
 packages; the pod logs no query, but the edge and its operator are outside Quader.
+
+### H-3936 · A secret the API document does not mark reaches the model
+
+Component: the filter of R-AGENT-005 in [secret.go](../../internal/agent/tools/secret.go). Subject: every user who chats, and the
+holders of a secret the installation stores. Live since AG-8, and real only for a member that holds a secret value without a mark of
+the document (`SecretField`, `writeOnly`, `x-quader-secret`, `format: password`): a member under `additionalProperties` or a free
+object, or a new operation whose secret goes unmarked. The filter goes by the schema, not by the value. Today no read's answer holds
+a stored secret's value at all: a stored secret reads back as `{"set": true}` (R-REPO-033). The same holds for the view's form
+values: `ui_state` drops a member the form's input does not name at its top level, and a member nested under a known one passes when
+the document does not mark it.

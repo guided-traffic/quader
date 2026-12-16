@@ -118,6 +118,7 @@ export class ScimSection {
   protected async issue(): Promise<void> {
     if (this.scim().token) {
       const answer = await this.confirmer.ask({
+        agentForm: 'issueScimToken',
         title: $localize`:@@scim.replace-title:Issue a new SCIM token?`,
         lines: [
           $localize`:@@scim.replace-text:The current token stops working at once: provisioning fails until the identity provider has the new one.`,

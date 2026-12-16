@@ -42,9 +42,9 @@ export const SHOWN_NAMES = 6;
   imports: [Loading, Checkbox, DialogClose, DialogTitle, ErrorNotice],
   template: `
     @if (data.to === 'onlyAllowed') {
-      <h2 quaderDialogTitle i18n="@@delivery.change.only-title">Deliver only what is allowed?</h2>
+      <h2 quaderDialogTitle data-agent-form="updateRepository" i18n="@@delivery.change.only-title">Deliver only what is allowed?</h2>
     } @else {
-      <h2 quaderDialogTitle i18n="@@delivery.change.all-title">Deliver everything except what is blocked?</h2>
+      <h2 quaderDialogTitle data-agent-form="updateRepository" i18n="@@delivery.change.all-title">Deliver everything except what is blocked?</h2>
     }
     <div class="dialog-body" data-testid="delivery-mode-dialog">
       @if (data.paths) {

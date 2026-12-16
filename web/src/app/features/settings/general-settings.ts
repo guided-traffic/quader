@@ -401,6 +401,7 @@ export class GeneralSettings {
 
   private async confirmSwitchOn(): Promise<boolean> {
     const answer = await this.confirm.ask({
+      agentForm: 'putSystemMaintenance',
       title: $localize`:@@general.mode.confirm-title:Switch to read-only maintenance mode?`,
       lines: [
         $localize`:@@general.mode.confirm-1:Every user's writes are refused with 503 until you switch the mode off again: publishing, pushing, deleting and every change of the configuration.`,

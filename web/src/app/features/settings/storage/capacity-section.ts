@@ -70,7 +70,7 @@ import { capacityTone, percentOf, shownConnections } from './storage-model';
               }
             </dl>
           }
-          <form (submit)="save($event)" novalidate>
+          <form data-agent-form="putStorageSettings" (submit)="save($event)" novalidate>
             @if (saveFailure(); as e) {
               @if (!warnError() && !limitError()) {
                 <quader-error-notice [error]="e" />

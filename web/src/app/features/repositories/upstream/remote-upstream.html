@@ -39,7 +39,7 @@
 } @else if (caps(); as c) {
   <!-- The search where the upstream answers one, or over the index Quader holds (Debian, with Names only); the lookup by exact name
        always, and alone where the upstream has no search, with the sentence that says why (R-CUR-007, R-CUR-018). -->
-  <form class="search" role="search" (submit)="search($event)" novalidate>
+  <form data-agent-form="none" class="search" role="search" (submit)="search($event)" novalidate>
     <label class="field-label" for="upstream-text">{{ fieldLabel() }}</label>
     <div class="field-action-row">
       <input
@@ -156,7 +156,7 @@
           </ul>
         }
         @if (level().length === 0 && p.levels.length === 0 && p.hits.length === 0) {
-          <form class="enter-level" (submit)="enterLevel($event)" novalidate>
+          <form data-agent-form="none" class="enter-level" (submit)="enterLevel($event)" novalidate>
             <label class="field-label" for="upstream-level">{{ kindText(kindAt(0)) }}</label>
             <div class="field-action-row">
               <input id="upstream-level" class="text-input field-w-name" type="text" autocomplete="off" spellcheck="false" [value]="levelText()" (input)="levelText.set($any($event.target).value)" />

@@ -2984,7 +2984,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-AGENT-009 | Per-user limits of turns and tokens | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-010 | Every view and every form has an entry of the registry | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-011 | The UI tools: `ui_state`, `ui_navigate`, `form_fill` | P1 | [agent.md](../spec/agent.md) |
-| R-AGENT-012 | The read tools are the `GET` operations the views read | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-012 | The read operations are the `GET` operations of the API that answer JSON | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-013 | The chat panel | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-014 | A form marks what the agent filled until the user changes or saves it | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-015 | The answer renders without HTML, images or hidden link targets | P1 | [agent.md](../spec/agent.md) |

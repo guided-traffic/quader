@@ -150,6 +150,7 @@ export class TokenAdmin {
   protected async revokeOne(token: Token): Promise<void> {
     const description = tokenName(token);
     const answer = await this.confirmer.ask({
+      agentForm: 'revokeToken',
       title: $localize`:@@tokens-admin.revoke-title:Revoke this token?`,
       lines: [$localize`:@@tokens-admin.revoke-text:“${description}:description:” of ${token.owner.name}:owner: stops working at once on every replica.`],
       confirmLabel: $localize`:@@tokens-admin.revoke-confirm:Revoke`,
@@ -161,6 +162,7 @@ export class TokenAdmin {
     const ids = this.selected();
     if (ids.length === 0) return;
     const answer = await this.confirmer.ask({
+      agentForm: 'revokeToken',
       title: $localize`:@@tokens-admin.revoke-selected-title:Revoke the selected tokens?`,
       lines: [$localize`:@@tokens-admin.revoke-selected-text:The selected tokens (${ids.length}:count:) stop working at once on every replica. This cannot be undone.`],
       confirmLabel: $localize`:@@tokens-admin.revoke-confirm:Revoke`,

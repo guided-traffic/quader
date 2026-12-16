@@ -52,7 +52,7 @@ const TYPES: readonly PropertyValueType[] = ['any', 'single', 'multi'];
       <quader-loading size="page" i18n="@@propset.loading">Loading the property set.</quader-loading>
     } @else {
       @let d = draft();
-      <form class="propset-editor" (submit)="save($event)" novalidate>
+      <form data-agent-form="createPropertySet replacePropertySet" class="propset-editor" (submit)="save($event)" novalidate>
         <quader-error-summary [items]="summary()" [error]="saveFailure()" />
         @if (actFailure(); as f) {
           <quader-error-notice [error]="f" />
@@ -537,6 +537,7 @@ export class PropertySetEditor implements HasUnsavedChanges {
     const name = this.name();
     if (name === undefined) return;
     const ok = await this.confirm.ask({
+      agentForm: 'deletePropertySet',
       title: $localize`:@@propset.delete.title:Delete the property set ${name}:name:?`,
       lines: [$localize`:@@propset.delete.text:The keys already set on files keep their values; editors no longer offer the set.`],
       confirmLabel: $localize`:@@propset.delete.action:Delete property set`,

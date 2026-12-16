@@ -16,8 +16,8 @@ import { Busy } from '../../shared/ui/busy';
   selector: 'quader-group-create-dialog',
   imports: [Busy, Checkbox, DialogTitle, DialogClose, ErrorNotice, TextField],
   template: `
-    <h2 quaderDialogTitle i18n="@@group-create.title">New group</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="createGroup" i18n="@@group-create.title">New group</h2>
+    <form data-agent-form="createGroup" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (error(); as e) {
           <quader-error-notice [error]="e" />

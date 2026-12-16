@@ -211,7 +211,7 @@
       }
 
       <!-- The most used settings, open at the top without a title (the style guide's settings pages). -->
-      <form class="top" (submit)="saveSection('general', $event)" novalidate>
+      <form data-agent-form="updateRepository" class="top" (submit)="saveSection('general', $event)" novalidate>
         <ng-container *ngTemplateOutlet="problems; context: { $implicit: 'general' }" />
         <div class="field">
           <label class="field-label" for="f-key" i18n="@@repo.field.key">Key</label>
@@ -302,7 +302,7 @@
       @if (upstreamSection() && managed()) {
         <!-- A well-known repository's upstream: the address and the account are the administrator's of the admin area, read-only here;
              Offline narrows what it serves and is saved here (R-REPO-069). -->
-        <form class="open-section managed" aria-labelledby="repo-upstream-managed" (submit)="saveSection('upstream', $event)" novalidate>
+        <form data-agent-form="updateRepository" class="open-section managed" aria-labelledby="repo-upstream-managed" (submit)="saveSection('upstream', $event)" novalidate>
           <h2 id="repo-upstream-managed" i18n="@@upstream.heading">Upstream</h2>
           <ng-container *ngTemplateOutlet="managedLine" />
           <div class="field">
@@ -338,7 +338,7 @@
       }
 
       @if (upstreamSection() && !managed() && format(); as upstreamFormat) {
-        <form class="open-section" (submit)="saveSection('upstream', $event)" novalidate>
+        <form data-agent-form="updateRepository" class="open-section" (submit)="saveSection('upstream', $event)" novalidate>
           <fieldset class="plain" [disabled]="!canChange()">
             <quader-upstream-settings
               [project]="project()"
@@ -394,7 +394,7 @@
             } @else if (current.remoteMode === 'mirror' && !mirrorStatusShown()) {
               <p class="hint" role="note" i18n="@@mirror.status.unsaved">The status appears once the repository is saved in mode mirror.</p>
             }
-            <form (submit)="saveSection('mirror', $event)" novalidate>
+            <form data-agent-form="updateRepository" (submit)="saveSection('mirror', $event)" novalidate>
               <fieldset class="plain" [disabled]="!canWrite() || repo.lifecycle === 'deleting'">
                 <quader-mirror-settings
                   [form]="current"
@@ -460,7 +460,7 @@
             hint="What the format does differently in this repository. The defaults suit most repositories."
             [note]="unsaved('format')"
           >
-            <form (submit)="saveSection('format', $event)" novalidate>
+            <form data-agent-form="updateRepository" (submit)="saveSection('format', $event)" novalidate>
               <fieldset class="plain" [disabled]="!canSave('format')">
                 @if (formatFormFields()) {
                   <quader-format-settings
@@ -503,7 +503,7 @@
             [hint]="accessHint()"
             [note]="unsaved('access')"
           >
-            <form (submit)="saveSection('access', $event)" novalidate>
+            <form data-agent-form="updateRepository" (submit)="saveSection('access', $event)" novalidate>
               @if (!upstreamSection()) {
                 <quader-repository-fields section="paths" [form]="current" (formChange)="setForm($event)" [readonly]="!canSave('access')" [fieldErrors]="errorsOf('access')" />
               }
@@ -633,7 +633,7 @@
           hint="Notes for the people who configure the repository."
           [note]="unsaved('notes')"
         >
-          <form (submit)="saveSection('notes', $event)" novalidate>
+          <form data-agent-form="updateRepository" (submit)="saveSection('notes', $event)" novalidate>
             <quader-repository-fields section="notes" [form]="current" (formChange)="setForm($event)" [readonly]="!canSave('notes')" [fieldErrors]="errorsOf('notes')" />
             <ng-container *ngTemplateOutlet="problems; context: { $implicit: 'notes' }" />
             <ng-container *ngTemplateOutlet="save; context: { $implicit: 'notes', suffix: sectionLabel('notes') }" />

@@ -34,7 +34,7 @@
     @if (editError(); as e) {
       <quader-error-notice [error]="e" />
     }
-    <form (submit)="save($event)" novalidate>
+    <form data-agent-form="updateGroup" (submit)="save($event)" novalidate>
       <div class="row">
         <quader-text-field width="name" i18n-label="@@group.name" label="Name" name="name" [(value)]="newName" [readonly]="readOnly() || !canWrite()" [unavailable]="nameReason()" [error]="fieldError('/name')" />
         <quader-text-field width="name" i18n-label="@@group.origin" label="Origin" name="origin" [value]="originLabel(g.origin)" [readonly]="true" />
@@ -51,7 +51,7 @@
 
     <!-- The switch of R-AUTH-044 has a save of its own, on every group whatever its origin: a group the identity provider fills or SCIM
          owns is marked here as well (Q-AUTH-230). What it does is its help (R-UI-267). -->
-    <form (submit)="saveExternal($event)" novalidate>
+    <form data-agent-form="updateGroup" (submit)="saveExternal($event)" novalidate>
       @if (externalError(); as e) {
         <quader-error-notice [error]="e" />
       }
@@ -147,7 +147,7 @@
       }
     }
     @if (canWrite() && !readOnly()) {
-      <form class="toolbar" (submit)="addMember($event)">
+      <form data-agent-form="patchGroupMembers" class="toolbar" (submit)="addMember($event)">
         <quader-principal-field
           i18n-label="@@group.add-member"
           label="Add a member"

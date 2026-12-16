@@ -1,0 +1,183 @@
+openapi: 3.1.0
+info:
+  title: The registry's fixture
+  version: 1.0.0
+  summary: A few operations of the management API, as the unit tests of the registry and the loop read them.
+paths:
+  /api/v1/projects:
+    get:
+      operationId: listProjects
+      summary: List the projects the caller may read
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        "200":
+          description: The projects.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {type: object, properties: {key: {type: string}}}}
+  /api/v1/projects/{projectKey}/repositories:
+    parameters:
+      - {name: projectKey, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: listProjectRepositories
+      summary: List the repositories of a project
+      parameters:
+        - {name: format, in: query, schema: {type: string}}
+        - {name: class, in: query, schema: {type: array, items: {type: string}}}
+      responses:
+        "200":
+          description: The repositories.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: "#/components/schemas/Repository"}}
+    post:
+      operationId: createProjectRepository
+      summary: Create a repository
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/Repository"}
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Repository"}
+  /api/v1/projects/{projectKey}/repositories/{repoKey}:
+    parameters:
+      - {name: projectKey, in: path, required: true, schema: {type: string}}
+      - {name: repoKey, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: getRepository
+      summary: Read a repository
+      responses:
+        "200":
+          description: The repository.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Repository"}
+    patch:
+      operationId: updateRepository
+      summary: Update a repository configuration
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Repository"}
+    delete:
+      operationId: deleteRepository
+      summary: Delete a repository
+      parameters:
+        - {name: detach, in: query, schema: {type: boolean}}
+      responses:
+        "204": {description: Deleted.}
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/archive:
+    parameters:
+      - {name: projectKey, in: path, required: true, schema: {type: string}}
+      - {name: repoKey, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: getRepositoryArchive
+      summary: Download a repository as an archive
+      responses:
+        "200":
+          description: The archive.
+          content:
+            application/gzip:
+              schema: {type: string, format: binary}
+  /api/v1/tokens:
+    get:
+      operationId: listTokens
+      summary: List the caller's tokens
+      responses:
+        "200":
+          description: The tokens.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: {type: string}
+                        secret: {type: string, x-quader-secret: true}
+    post:
+      operationId: createToken
+      summary: Create a personal access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, maxLength: 64}
+                expiresAt: {type: string, format: date-time}
+                id: {type: string, readOnly: true}
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: {type: object}
+  /files/{projectKey}/{repoKey}/{path}:
+    get:
+      operationId: getFile
+      summary: Download a file
+      parameters:
+        - {name: projectKey, in: path, required: true, schema: {type: string}}
+        - {name: repoKey, in: path, required: true, schema: {type: string}}
+        - {name: path, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The file.
+          content:
+            application/json:
+              schema: {type: object}
+components:
+  schemas:
+    Repository:
+      type: object
+      additionalProperties: false
+      required: [key, format, class]
+      properties:
+        key: {type: string, minLength: 1, maxLength: 64, description: The repository's key within the project.}
+        format: {type: string, enum: [npm, maven, oci]}
+        class: {type: string, enum: [local, remote, virtual]}
+        description: {type: string, maxLength: 512}
+        createdAt: {type: string, readOnly: true}
+        remote: {$ref: "#/components/schemas/RemoteSettings"}
+    RemoteSettings:
+      type: object
+      additionalProperties: false
+      properties:
+        url: {type: string, maxLength: 2048}
+        username: {type: string}
+        password:
+          oneOf:
+            - $ref: "#/components/schemas/SecretField"
+            - type: "null"
+    SecretField:
+      type: object
+      additionalProperties: false
+      properties:
+        value: {type: string, writeOnly: true, minLength: 1}
+        set: {type: boolean, enum: [true]}

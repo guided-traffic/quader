@@ -68,7 +68,7 @@ export const BROWSE_FOLDERS = 8;
   imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, JobProgress, Loading, TechnicalDetails],
   template: `
     <!-- The title names the thing (CLAUDE.md): the file, the folder or the version, never a hash (R-UI-283). -->
-    <h2 quaderDialogTitle>
+    <h2 quaderDialogTitle data-agent-form="copyContent moveContent">
       @if (source.kind === 'version') {
         <ng-container i18n="@@copy.title.version">Copy <span translate="no">{{ source.name }} {{ source.version }}</span></ng-container>
       } @else if (move) {

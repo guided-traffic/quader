@@ -323,7 +323,7 @@ func (k *agentSink) Event(name string, data any) error {
 }
 
 // agentReader serves a read tool's GET through this server's router with the turn's context, so the operation's authorization
-// decides as for an API request of the turn's session (R-AGENT-006). The answer is kept up to twice what the model reads.
+// decides as for an API request of the turn's session (R-AGENT-006). The answer is kept up to agent.MaxReadAnswer bytes.
 type agentReader struct {
 	h    http.Handler
 	turn *http.Request
@@ -339,7 +339,7 @@ func (a agentReader) Read(ctx context.Context, path string) (int, []byte) {
 	}
 	req.Host, req.RemoteAddr, req.Proto = a.turn.Host, a.turn.RemoteAddr, a.turn.Proto
 	req.Header.Set("Accept", "application/json")
-	rec := &boundedRecorder{header: http.Header{}, limit: 2 * agent.MaxToolResult}
+	rec := &boundedRecorder{header: http.Header{}, limit: agent.MaxReadAnswer}
 	a.h.ServeHTTP(rec, req)
 	if rec.status == 0 {
 		rec.status = http.StatusOK

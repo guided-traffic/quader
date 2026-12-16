@@ -14,7 +14,7 @@ import { DIALOG_DATA, DialogClose, DialogTitle, QuaderDialog } from './ui/dialog
   selector: 'quader-failure-dialog',
   imports: [DialogTitle, DialogClose, ErrorNotice],
   template: `
-    <h2 quaderDialogTitle i18n="@@failure.dialog.title">What failed</h2>
+    <h2 quaderDialogTitle data-agent-form="none" i18n="@@failure.dialog.title">What failed</h2>
     <div class="dialog-body">
       <quader-error-notice [error]="error" />
     </div>

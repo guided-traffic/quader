@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/agent/tools"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/observability"
@@ -17,7 +19,8 @@ import (
 )
 
 // The loop's tests run against the stub of an OpenAI-compatible endpoint (test/agentstub) on a loopback port, through the outbound
-// factory's client of the purpose agent_model. No model runs; each test takes milliseconds and moves a few kilobytes.
+// factory's client of the purpose agent_model, with the registry over the small API document of tools/testdata. No model runs; each
+// test takes milliseconds and moves a few kilobytes.
 
 type event struct {
 	name string
@@ -140,8 +143,16 @@ func newHarness(t *testing.T) *harness {
 		AddressPolicy: config.OutboundAddressPolicy{AllowCIDRs: []string{"127.0.0.0/8"}},
 	})
 	h := &harness{stub: agentstub.New(t), budget: &budget{}, docs: &docs{}}
+	spec, err := os.ReadFile("tools/testdata/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, err := tools.ForAPI(func() []byte { return spec })
+	if err != nil {
+		t.Fatal(err)
+	}
 	r, err := NewRunner(RunnerOptions{
-		Usage: h.budget, Client: f.Client(outbound.PurposeAgentModel, outbound.WithRedirectCheck(NoRedirect)), Docs: h.docs,
+		Usage: h.budget, Client: f.Client(outbound.PurposeAgentModel, outbound.WithRedirectCheck(NoRedirect)), Docs: h.docs, Tools: reg,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -166,7 +177,7 @@ func (h *harness) turnTo(s *sink, rd Reader, msgs ...Message) *sink {
 func TestR_AGENT_003_AReadToolThenTextIsOneTurnOfTwoCalls(t *testing.T) {
 	h := newHarness(t)
 	h.stub.Script(
-		agentstub.Reply{Calls: []agentstub.Call{{ID: "c1", Name: "getRepository", Arguments: `{"projectKey":"web","repoKey":"npm local"}`}}},
+		agentstub.Reply{Calls: []agentstub.Call{{ID: "c1", Name: "api_read", Arguments: `{"operation":"getRepository","params":{"projectKey":"web","repoKey":"npm local"}}`}}},
 		agentstub.Reply{Text: "The repository npm local holds npm packages.", Usage: &agentstub.Usage{Prompt: 120, Completion: 12}},
 	)
 	rd := &reader{status: 200, body: `{"key":"npm local","format":"npm","marker":"READ-RESULT-1"}`}
@@ -183,7 +194,7 @@ func TestR_AGENT_003_AReadToolThenTextIsOneTurnOfTwoCalls(t *testing.T) {
 	if first := string(h.stub.Bodies()[0]); !strings.Contains(first, `"role":"system"`) || !strings.Contains(first, `"stream":true`) {
 		t.Errorf("the first call lacks the server's instructions or the stream: %s", first)
 	}
-	if got := s.names(); got[len(got)-1] != "done" || !strings.Contains(s.all(), `tool {"name":"getRepository","outcome":"ok"}`) {
+	if got := s.names(); got[len(got)-1] != "done" || !strings.Contains(s.all(), `tool {"name":"api_read","outcome":"ok"}`) {
 		t.Errorf("events:\n%s", s.all())
 	}
 	if done := s.last("done"); !strings.Contains(done, "npm local holds npm packages") || strings.Contains(done, "awaiting") {
@@ -197,7 +208,7 @@ func TestR_AGENT_003_AReadToolThenTextIsOneTurnOfTwoCalls(t *testing.T) {
 func TestR_AGENT_003_FormFillEndsTheTurnWithAnAction(t *testing.T) {
 	h := newHarness(t)
 	h.stub.Script(agentstub.Reply{Text: "I prepared the form.", Calls: []agentstub.Call{
-		{ID: "a1", Name: "form_fill", Arguments: `{"form":"repository-create","values":{"key":"npm-local"}}`},
+		{ID: "a1", Name: "form_fill", Arguments: `{"form":"createProjectRepository","values":{"key":"npm-local"}}`},
 		{ID: "v1", Name: "ui_state", Arguments: `{}`},
 	}})
 	h.stub.Repeat(agentstub.Reply{Text: "a second call must not happen"})
@@ -226,7 +237,7 @@ func TestR_AGENT_003_FormFillEndsTheTurnWithAnAction(t *testing.T) {
 func TestR_AGENT_011_FormFillWithRefusedValuesIsAToolErrorAndNoAction(t *testing.T) {
 	h := newHarness(t)
 	h.stub.Script(
-		agentstub.Reply{Calls: []agentstub.Call{{ID: "a1", Name: "form_fill", Arguments: `{"form":"repository-create"}`}}},
+		agentstub.Reply{Calls: []agentstub.Call{{ID: "a1", Name: "form_fill", Arguments: `{"form":"createProjectRepository"}`}}},
 		agentstub.Reply{Text: "The form needs values."},
 	)
 	s := h.turn(&reader{})
@@ -280,7 +291,7 @@ func TestR_AGENT_003_ReasoningContentIsNeverShown(t *testing.T) {
 func TestR_AGENT_003_AToolResultIsCutAt32KiB(t *testing.T) {
 	h := newHarness(t)
 	h.stub.Script(
-		agentstub.Reply{Calls: []agentstub.Call{{ID: "c1", Name: "listTokens", Arguments: `{}`}}},
+		agentstub.Reply{Calls: []agentstub.Call{{ID: "c1", Name: "api_read", Arguments: `{"operation":"listProjects"}`}}},
 		agentstub.Reply{Text: "Many tokens."},
 	)
 	h.turn(&reader{status: 200, body: strings.Repeat("x", 3*MaxToolResult)})
@@ -450,18 +461,48 @@ func TestR_AGENT_002_TheHistoryHoldsUserAssistantAndToolMessagesOnly(t *testing.
 	}
 }
 
-func TestR_AGENT_006_AReadToolsPathEscapesItsArguments(t *testing.T) {
-	p, err := operationPath("/api/v1/projects/{projectKey}/repositories/{repoKey}", map[string]any{
-		"projectKey": "../admin", "repoKey": "a/b", "q": "x y",
-	})
-	if err != nil || p != "/api/v1/projects/..%2Fadmin/repositories/a%2Fb?q=x+y" {
-		t.Fatalf("%q, %v", p, err)
+// TestR_AGENT_005_SecretMembersReachNoCallOfTheModel: a read's answer and the view's form values reach the model without their
+// secret members (the tools' own tests cover the cases; this one shows the dispatch point applies them).
+func TestR_AGENT_005_SecretMembersReachNoCallOfTheModel(t *testing.T) {
+	h := newHarness(t)
+	h.stub.Script(
+		agentstub.Reply{Calls: []agentstub.Call{
+			{ID: "c1", Name: "api_read", Arguments: `{"operation":"listTokens"}`},
+			{ID: "c2", Name: "ui_state", Arguments: `{}`},
+		}},
+		agentstub.Reply{Text: "One token."},
+	)
+	token := "qdr_" + strings.Repeat("s", 24)
+	password := "pw-" + strings.Repeat("p", 12)
+	rd := &reader{status: 200, body: `{"items":[{"name":"ci","secret":"` + token + `"}]}`}
+	view := `{"route":"/projects/{project}/repositories/new/{format}","form":{"id":"createProjectRepository","values":` +
+		`{"key":"npm-remote","remote":{"url":"https://registry.example","password":{"value":"` + password + `"}}}}}`
+	s := &sink{}
+	h.runner.Run(context.Background(), h.conn, Turn{
+		Principal: "p1", Messages: []Message{{Role: "user", Content: "q"}},
+		View: json.RawMessage(view), Reader: rd,
+	}, s)
+	if h.stub.Received(token) || h.stub.Received(password) {
+		t.Fatalf("a secret reached the model; events:\n%s", s.all())
 	}
-	if _, err := operationPath("/api/v1/projects/{projectKey}", map[string]any{}); err == nil {
-		t.Fatal("a missing path argument was accepted")
+	second := string(h.stub.Bodies()[1])
+	if !strings.Contains(second, `\"name\":\"ci\"`) || !strings.Contains(second, "npm-remote") {
+		t.Errorf("the rest of the answer or the view is missing: %s", second)
 	}
-	if _, err := operationPath("/api/v1/tokens", map[string]any{"x": []any{1}}); err == nil {
-		t.Fatal("an array argument was accepted")
+}
+
+func TestR_AGENT_011_UICatalogAnswersFromTheRegistry(t *testing.T) {
+	h := newHarness(t)
+	h.stub.Script(
+		agentstub.Reply{Calls: []agentstub.Call{{ID: "c1", Name: "ui_catalog", Arguments: `{"form":"createToken"}`}}},
+		agentstub.Reply{Text: "ok"},
+	)
+	s := h.turn(&reader{})
+	if second := string(h.stub.Bodies()[1]); !strings.Contains(second, "POST /api/v1/tokens") || !strings.Contains(second, "expiresAt") {
+		t.Fatalf("the catalog's answer did not reach the model: %s", second)
+	}
+	if !strings.Contains(s.all(), `tool {"name":"ui_catalog","outcome":"ok"}`) {
+		t.Errorf("events:\n%s", s.all())
 	}
 }
 

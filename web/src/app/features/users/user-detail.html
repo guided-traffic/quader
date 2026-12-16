@@ -22,7 +22,7 @@
       <span class="material-icons inline" aria-hidden="true">lock</span>&ngsp;<ng-container i18n="@@user.scim-note">This user is managed by SCIM: the identity provider sets its name, display name and email. You can still disable and delete it here.</ng-container>
     </p>
   }
-  <form (submit)="saveAttributes($event)" novalidate>
+  <form data-agent-form="updateUser" (submit)="saveAttributes($event)" novalidate>
     @if (editError(); as e) {
       <quader-error-notice [error]="e" />
     }
@@ -46,7 +46,7 @@
     }
   </form>
 
-  <form (submit)="saveExternal($event)" novalidate>
+  <form data-agent-form="updateUser" (submit)="saveExternal($event)" novalidate>
     @if (externalError(); as e) {
       <quader-error-notice [error]="e" />
     }
@@ -79,7 +79,7 @@
     }
   </form>
 
-  <form novalidate>
+  <form data-agent-form="none" novalidate>
     <div class="row ids">
       <quader-text-field width="name" i18n-label="@@user.id" label="ID" name="id" [value]="u.id" [readonly]="true" />
       <quader-text-field width="name" i18n-label="@@user.origin" label="Origin" name="origin" [value]="originLabel(u.origin)" [readonly]="true" />
@@ -210,7 +210,7 @@
       </table>
     }
     @if (canWrite() && editable()) {
-      <form class="toolbar" (submit)="addGroup($event)">
+      <form data-agent-form="patchUserGroups" class="toolbar" (submit)="addGroup($event)">
         <quader-principal-field
           i18n-label="@@user.add-group"
           label="Add to group"

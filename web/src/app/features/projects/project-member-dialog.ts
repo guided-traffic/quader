@@ -25,8 +25,8 @@ export interface ProjectMemberChoice {
   selector: 'quader-project-member-dialog',
   imports: [DialogTitle, DialogClose, PrincipalField, SelectField],
   template: `
-    <h2 quaderDialogTitle i18n="@@project-members.add">Add member</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="setProjectMember" i18n="@@project-members.add">Add member</h2>
+    <form data-agent-form="setProjectMember" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <quader-principal-field
           i18n-label="@@project-members.find"

@@ -261,6 +261,7 @@ export class ProfileOllamaKeys {
   protected async revoke(k: OllamaKey): Promise<void> {
     const description = k.description;
     const answer = await this.confirmer.ask({
+      agentForm: 'revokeOllamaKey',
       title: $localize`:@@ollama-key.revoke-title:Revoke this Ollama key?`,
       lines: [
         $localize`:@@ollama-key.revoke-text:The Ollama server of “${description}:description:” can no longer pull or push as you. This cannot be undone; the key can be added again.`,

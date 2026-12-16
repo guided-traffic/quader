@@ -13,7 +13,7 @@ export interface DiffData extends ConflictData {
   selector: 'quader-diff-dialog',
   imports: [DialogTitle, DialogClose, CompareField, CompareValue],
   template: `
-    <h2 quaderDialogTitle>{{ data.title }}</h2>
+    <h2 quaderDialogTitle data-agent-form="none">{{ data.title }}</h2>
     <div class="dialog-body">
       @if (rows.length === 0) {
         <p i18n="@@diff.none">Nothing differs from the stored version.</p>

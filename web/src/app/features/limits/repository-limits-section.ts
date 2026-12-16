@@ -57,7 +57,7 @@ function textsOf(c: CeilingFigures | undefined): CeilingTexts {
             <quader-error-notice [error]="e" (retry)="loadCeilings()" />
           }
           @for (c of stored() ? classes : []; track c) {
-            <form class="ceiling" (submit)="saveCeiling(c, $event)" novalidate>
+            <form data-agent-form="replaceLimitCeilings" class="ceiling" (submit)="saveCeiling(c, $event)" novalidate>
               <h4 [id]="'ceiling-' + c">{{ classLabel(c) }}</h4>
               <div class="fields">
                 <div class="field">

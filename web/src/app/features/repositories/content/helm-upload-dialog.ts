@@ -29,7 +29,7 @@ type Phase = 'choose' | 'sending' | 'done' | 'refused';
   selector: 'quader-helm-upload-dialog',
   imports: [DialogTitle, RouterLink, Busy, ErrorNotice],
   template: `
-    <h2 quaderDialogTitle i18n="@@helm.upload.title">Upload chart</h2>
+    <h2 quaderDialogTitle data-agent-form="none" i18n="@@helm.upload.title">Upload chart</h2>
     <div class="dialog-body">
       <div class="field">
         <span class="field-label" i18n="@@helm.upload.repository">Repository</span>

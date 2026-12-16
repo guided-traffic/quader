@@ -53,7 +53,7 @@ function nextName(keys: readonly RegisteredKey[]): string {
         ><quader-help [text]="hostHelp" [about]="hostAbout" />
       </p>
 
-      <form class="register" novalidate (submit)="register($event)">
+      <form data-agent-form="none" class="register" novalidate (submit)="register($event)">
         <quader-text-field
           width="name"
           name="key-name"

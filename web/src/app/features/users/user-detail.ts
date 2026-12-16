@@ -271,6 +271,7 @@ export class UserDetail {
 
   protected async disable(): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: 'disableUser',
       title: $localize`:@@user.disable-title:Disable this user?`,
       lines: [$localize`:@@user.disable-text:${this.username()}:user: can no longer sign in, and their sessions end.`],
       confirmLabel: $localize`:@@user.disable-confirm:Disable`,
@@ -295,6 +296,7 @@ export class UserDetail {
   /** Moderation (R-UI-051, R-API-055): the user's avatar is replaced by the generated one; the user can upload another. */
   protected async removeAvatar(): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: 'removeUserAvatar',
       title: $localize`:@@user.remove-avatar-title:Remove the avatar of this user?`,
       lines: [
         $localize`:@@user.remove-avatar-text:The avatar of ${this.username()}:user: is removed and replaced by the generated one. The user can upload a new one.`,
@@ -307,6 +309,7 @@ export class UserDetail {
 
   protected async remove(): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: 'deleteUser',
       title: $localize`:@@user.delete-title:Delete this user?`,
       lines: [$localize`:@@user.delete-text:${this.username()}:user: and their tokens and sessions are removed. This cannot be undone.`],
       confirmLabel: $localize`:@@user.delete-confirm:Delete`,
@@ -347,6 +350,7 @@ export class UserDetail {
 
   protected async endSessions(): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: 'endUserSessions',
       title: $localize`:@@user.end-sessions-title:End all sessions of this user?`,
       lines: [$localize`:@@user.end-sessions-text:${this.username()}:user: is signed out of every browser at once.`],
       confirmLabel: $localize`:@@user.end-sessions-confirm:End sessions`,

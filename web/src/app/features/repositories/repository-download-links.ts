@@ -27,7 +27,7 @@ import { Busy } from '../../shared/ui/busy';
       hint="Whether large downloads of this repository may go directly from the object store."
       [note]="dirty() ? unsavedNote : ''"
     >
-      <form (submit)="submit($event)" novalidate>
+      <form data-agent-form="updateRepository" (submit)="submit($event)" novalidate>
         @if (failure(); as e) {
           <quader-error-notice [error]="e" />
         }

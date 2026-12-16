@@ -203,6 +203,7 @@ export class LimitsProjectsTab {
 
   protected async remove(r: ProjectLimitsRow): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: 'deleteLimitProjectMaximum',
       title: $localize`:@@limits.projects.remove-title:Remove the maximum of ${r.project}:project:?`,
       lines: [
         $localize`:@@limits.projects.remove-text:The project's Owners can then set limits up to the instance's values only. Their rules above that are lowered from the next request on.`,

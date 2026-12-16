@@ -50,7 +50,7 @@
     }
   }
   @case ('views') {
-    <form class="save-view" (submit)="$event.preventDefault(); saveView()">
+    <form data-agent-form="none" class="save-view" (submit)="$event.preventDefault(); saveView()">
       <label class="field">
         <span class="field-label" i18n="@@pkg.views.name">Name of the view</span>
         <input

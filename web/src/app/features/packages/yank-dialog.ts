@@ -30,7 +30,7 @@ export interface YankDialogData {
   imports: [Busy, DialogTitle, DialogClose, ErrorNotice, TextField],
   template: `
     <!-- The package's name is the publisher's word: a token that breaks where it must, never translated (R-UI-171). -->
-    <h2 quaderDialogTitle>
+    <h2 quaderDialogTitle data-agent-form="setPackageYank">
       @if (data.current) {
         <ng-container i18n="@@pkg.yank.title-change">Change the reason of the yank of <span translate="no">{{ data.name }} {{ data.version }}</span></ng-container>
       } @else {

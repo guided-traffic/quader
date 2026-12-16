@@ -69,7 +69,7 @@ export const MAX_REASON = 500;
             </p>
           }
           @if (canWrite() && !s.fromConfiguration) {
-            <form (submit)="save($event)" novalidate>
+            <form data-agent-form="putProxyOffline" (submit)="save($event)" novalidate>
               @if (saveFailure(); as e) {
                 @if (!reasonError()) {
                   <quader-error-notice [error]="e" />
@@ -184,6 +184,7 @@ export class OfflineSection {
 
   private async confirmSwitchOn(): Promise<boolean> {
     const answer = await this.confirm.ask({
+      agentForm: 'putProxyOffline',
       title: $localize`:@@storage.offline.confirm-title:Stop every remote repository?`,
       lines: [
         $localize`:@@storage.offline.confirm-1:Every remote repository stops fetching from its upstream: clients get what is cached, and everything else is not found until you switch this off again.`,

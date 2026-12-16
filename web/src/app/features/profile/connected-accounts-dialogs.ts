@@ -17,8 +17,8 @@ import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/u
   selector: 'quader-connect-token-dialog',
   imports: [Busy, DialogClose, DialogTitle, ErrorNotice, TextField],
   template: `
-    <h2 quaderDialogTitle i18n="@@ci-accounts.paste.title">Connect {{ label }}</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="connectOwnCiAccount" i18n="@@ci-accounts.paste.title">Connect {{ label }}</h2>
+    <form data-agent-form="connectOwnCiAccount" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (error(); as e) {
           <quader-error-notice [error]="e" />
@@ -107,7 +107,7 @@ export interface DisconnectData {
   selector: 'quader-disconnect-account-dialog',
   imports: [Busy, DialogClose, DialogTitle, ErrorNotice],
   template: `
-    <h2 quaderDialogTitle i18n="@@ci-accounts.disconnect.title">Disconnect {{ account.login }} at {{ name }}?</h2>
+    <h2 quaderDialogTitle data-agent-form="disconnectOwnCiAccount" i18n="@@ci-accounts.disconnect.title">Disconnect {{ account.login }} at {{ name }}?</h2>
     <div class="dialog-body">
       @if (error(); as e) {
         <quader-error-notice [error]="e" />

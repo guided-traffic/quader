@@ -56,7 +56,7 @@ import {
       <quader-loading size="page" i18n="@@proxy.loading">Loading the outbound proxy.</quader-loading>
     } @else {
       @let d = draft();
-      <form class="proxy-editor" (submit)="save($event)" novalidate>
+      <form data-agent-form="createOutboundProxy updateOutboundProxy" class="proxy-editor" (submit)="save($event)" novalidate>
         <quader-error-summary [items]="summary()" [error]="saveFailure()" />
         @if (saveFailure(); as f) {
           @if (f.fieldErrors.size === 0) {
@@ -425,6 +425,7 @@ export class OutboundProxyEditor implements HasUnsavedChanges {
     const name = this.name();
     if (name === undefined) return;
     const ok = await this.confirm.ask({
+      agentForm: 'deleteOutboundProxy',
       title: $localize`:@@proxy.delete.title:Delete the outbound proxy ${name}:name:?`,
       lines: [$localize`:@@proxy.delete.text:What used it as its default connects directly, or through the proxy of the environment where one is configured.`],
       confirmLabel: $localize`:@@proxy.delete.action:Delete outbound proxy`,

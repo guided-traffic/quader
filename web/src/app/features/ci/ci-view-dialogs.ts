@@ -45,7 +45,7 @@ export interface MappingEditorData {
   selector: 'quader-ci-mapping-editor-dialog',
   imports: [DialogTitle, MappingEditor],
   template: `
-    <h2 quaderDialogTitle>
+    <h2 quaderDialogTitle data-agent-form="createCiMapping replaceCiMapping createProjectCiMapping replaceProjectCiMapping">
       <span translate="no">{{ title }}</span>
     </h2>
     <div class="dialog-body" tabindex="0">
@@ -110,7 +110,7 @@ export interface InlineActionsData {
   selector: 'quader-ci-inline-actions-dialog',
   imports: [Busy, Checkbox, DialogTitle, DialogClose, ErrorNotice, ValueTextView],
   template: `
-    <h2 quaderDialogTitle i18n="@@ci.view.actions-title">Actions of inline grant {{ number }}</h2>
+    <h2 quaderDialogTitle data-agent-form="replaceCiMapping replaceProjectCiMapping" i18n="@@ci.view.actions-title">Actions of inline grant {{ number }}</h2>
     <div class="dialog-body" tabindex="0">
       <p class="muted" translate="no">{{ data.mapping.issuer }}/{{ data.mapping.name }} · {{ data.grant.selectors.join(', ') }}</p>
       @if (error(); as e) {

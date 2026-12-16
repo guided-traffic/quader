@@ -40,8 +40,8 @@ export interface ServiceAccountCreateData {
   selector: 'quader-service-account-create-dialog',
   imports: [Busy, AccountRights, DialogTitle, DialogClose, ErrorNotice, TextField],
   template: `
-    <h2 quaderDialogTitle i18n="@@sa-create.title">New service account</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="createServiceAccount createProjectServiceAccount createRepositoryServiceAccount" i18n="@@sa-create.title">New service account</h2>
+    <form data-agent-form="createServiceAccount createProjectServiceAccount createRepositoryServiceAccount" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (error(); as e) {
           <quader-error-notice [error]="e" />

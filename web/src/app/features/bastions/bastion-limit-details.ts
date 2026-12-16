@@ -129,7 +129,7 @@ function setAt(target: Record<string, unknown>, key: string, value: unknown): vo
   imports: [Busy, ErrorNotice, Help, TextField],
   template: `
     @if (canWrite()) {
-      <form (submit)="save($event)" novalidate>
+      <form data-agent-form="updateBastion" (submit)="save($event)" novalidate>
         <h4 i18n="@@bastion.details.flood">Flood protection per address</h4>
         @for (g of floodGroups; track g) {
           <fieldset>

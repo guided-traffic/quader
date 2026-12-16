@@ -27,7 +27,7 @@ export interface PresetDialogData {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Busy, DialogClose, DialogTitle, ErrorNotice, Loading],
   template: `
-    <h2 quaderDialogTitle i18n="@@bastion.preset.dialog-title">Apply the preset {{ label }}?</h2>
+    <h2 quaderDialogTitle data-agent-form="updateBastion" i18n="@@bastion.preset.dialog-title">Apply the preset {{ label }}?</h2>
     <div class="dialog-body">
       <p class="subject" translate="no">{{ data.bastion.name }}</p>
       @if (failure(); as e) {

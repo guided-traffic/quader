@@ -47,7 +47,7 @@ const newId = (): number => nextRowId++;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Busy, Checkbox, DialogClose, DialogTitle, ErrorNotice, Loading],
   template: `
-    <h2 quaderDialogTitle i18n="@@props.dialog.title">Edit properties</h2>
+    <h2 quaderDialogTitle data-agent-form="patchItemProperties" i18n="@@props.dialog.title">Edit properties</h2>
     <div class="dialog-body">
       <p class="props-of">
         <span class="material-icons" aria-hidden="true">{{ data.folder ? 'folder' : 'description' }}</span><code translate="no">{{ name }}</code>

@@ -703,6 +703,7 @@ export class PolicyEditor {
     const l = this.loaded();
     if (!l) return;
     const answer = await this.confirmer.ask({
+      agentForm: ['deletePermissionPolicy', 'deleteProjectPermissionPolicy'],
       title: $localize`:@@policy.delete-title:Delete this policy?`,
       lines: withManagedLine([$localize`:@@policy.delete-text:${l.policy.name}:policy: stops granting access at once on every replica.`], l.policy.managedBy),
       confirmLabel: $localize`:@@policy.delete-confirm:Delete`,

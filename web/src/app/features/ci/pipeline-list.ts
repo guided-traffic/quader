@@ -601,6 +601,7 @@ export class PipelineList {
     // Switching off a mapping a pipeline manages asks first (Q-TFP-12): its next run switches it on again.
     if (!enabled && m.mapping.managedBy) {
       const answer = await this.confirmer.ask({
+        agentForm: ['replaceCiMapping', 'replaceProjectCiMapping'],
         title: $localize`:@@ci.view.disable-managed-title:Disable mapping ${m.mapping.name}:name:?`,
         lines: [managedConfirmLine(m.mapping.managedBy)],
         confirmLabel: $localize`:@@ci.view.disable-managed-confirm:Disable mapping`,
@@ -615,6 +616,7 @@ export class PipelineList {
 
   protected async remove(m: CiViewMapping): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: ['deleteCiMapping', 'deleteProjectCiMapping'],
       title: $localize`:@@ci.mappings.delete-title:Delete mapping ${m.mapping.name}:name:?`,
       lines: withManagedLine(
         [
@@ -646,6 +648,7 @@ export class PipelineList {
 
   protected async removeSelector(m: CiViewMapping, g: CiViewGrant, selector: string): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: ['replaceCiMapping', 'replaceProjectCiMapping'],
       title: $localize`:@@ci.view.remove-repository-title:Remove ${selector}:repository: from inline grant ${(g.ordinal ?? 0) + 1}:number:?`,
       lines: withManagedLine([$localize`:@@ci.view.remove-text:The tokens the mapping gave lose what it no longer gives.`], m.mapping.managedBy),
       confirmLabel: $localize`:@@ci.view.remove-confirm:Remove`,
@@ -656,6 +659,7 @@ export class PipelineList {
 
   protected async removeGrant(m: CiViewMapping, g: CiViewGrant): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: ['replaceCiMapping', 'replaceProjectCiMapping'],
       title: $localize`:@@ci.view.remove-grant-title:Remove ${grantSource(g)}:grant: from ${m.mapping.name}:mapping:?`,
       lines: withManagedLine([$localize`:@@ci.view.remove-text:The tokens the mapping gave lose what it no longer gives.`], m.mapping.managedBy),
       confirmLabel: $localize`:@@ci.view.remove-confirm:Remove`,

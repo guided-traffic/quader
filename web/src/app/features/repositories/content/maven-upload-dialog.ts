@@ -42,7 +42,7 @@ type Phase = 'choose' | 'ready' | 'sending' | 'done' | 'refused';
   selector: 'quader-maven-upload-dialog',
   imports: [DialogTitle, RouterLink, Busy],
   template: `
-    <h2 quaderDialogTitle i18n="@@npm.upload.title">Upload package</h2>
+    <h2 quaderDialogTitle data-agent-form="none" i18n="@@npm.upload.title">Upload package</h2>
     <div class="dialog-body">
       <div class="field">
         <span class="field-label" i18n="@@npm.upload.repository">Repository</span>

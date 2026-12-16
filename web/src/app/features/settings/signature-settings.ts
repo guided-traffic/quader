@@ -210,6 +210,7 @@ export class SignatureSettingsPage {
     if (!on) {
       const title = anchor.title;
       const go = await this.gate.askImpact({ anchor: anchor.id, change: 'disable' }, null, {
+        agentForm: 'updateSignatureAnchor',
         title: $localize`:@@sig.anchor.off-title:Switch off the trust anchor ${title}:title:?`,
         confirmLabel: $localize`:@@sig.anchor.off-confirm:Switch off`,
       });
@@ -239,13 +240,14 @@ export class SignatureSettingsPage {
     const go = await this.gate.askImpact(
       { anchor: anchor.id, change: 'remove' },
       {
+        agentForm: 'deleteSignatureAnchor',
         title: $localize`:@@sig.anchor.remove-title:Remove the trust anchor ${title}:title:?`,
         lines: [
           $localize`:@@sig.anchor.remove-text:The signatures it knows read "Signed · signer not trusted" unless another anchor knows their signer.`,
         ],
         confirmLabel: $localize`:@@sig.anchor.remove-confirm:Remove trust anchor`,
       },
-      { title: '', confirmLabel: '' },
+      { agentForm: 'deleteSignatureAnchor', title: '', confirmLabel: '' },
     );
     if (!go) return;
     this.mark(anchor.id, true);
@@ -272,6 +274,7 @@ export class SignatureSettingsPage {
       // Switching project anchors off narrows the gates of their projects (R-SIG-071): the impact joins the question.
       const n = this.projectAnchorList().length;
       const off = {
+        agentForm: 'updateSignatureSettings' as const,
         title: $localize`:@@sig.switch.off-title:Switch project trust anchors off?`,
         confirmLabel: $localize`:@@sig.switch.off-confirm:Switch off`,
       };
@@ -343,6 +346,7 @@ export class SignatureSettingsPage {
 
   protected async lift(block: SignatureBlock): Promise<void> {
     const answer = await this.confirm.ask({
+      agentForm: 'deleteSignatureBlock',
       title: $localize`:@@sig.block.lift-title:Lift this block?`,
       lines: [$localize`:@@sig.block.lift-text:The signer's signatures are judged by the trust anchors again.`],
       confirmLabel: $localize`:@@sig.block.lift-confirm:Lift block`,

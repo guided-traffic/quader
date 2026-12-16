@@ -93,7 +93,7 @@ export function ollamaKeyComment(line: string): string {
   selector: 'quader-token-form',
   imports: [Busy, Checkbox, ErrorNotice, SelectField, TextField],
   template: `
-    <form class="form" (submit)="submit($event)" novalidate>
+    <form data-agent-form="createToken createServiceAccountTechnicalToken createProjectServiceAccountTechnicalToken createRepositoryServiceAccountTechnicalToken" class="form" (submit)="submit($event)" novalidate>
       @if (mode() === 'technical') {
         <quader-text-field
           width="name"

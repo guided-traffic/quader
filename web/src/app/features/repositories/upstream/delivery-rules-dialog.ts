@@ -51,11 +51,11 @@ export function effectText(effect: DeliveryEffect): string {
   selector: 'quader-delivery-rules-dialog',
   imports: [Busy, DataTable, DialogClose, DialogTitle, ErrorNotice, TextField, TimeAgo],
   template: `
-    <h2 quaderDialogTitle i18n="@@rules.title">Delivery rules</h2>
+    <h2 quaderDialogTitle data-agent-form="putDeliveryRule" i18n="@@rules.title">Delivery rules</h2>
     <div class="dialog-body">
       <p class="hint" i18n="@@rules.decides">The narrowest rule decides; at equal width a block wins. Without a rule, the mode decides.</p>
       @if (data.canChange) {
-        <form class="add" (submit)="add($event)" novalidate>
+        <form data-agent-form="putDeliveryRule" class="add" (submit)="add($event)" novalidate>
           <quader-text-field
             width="name"
             [label]="patternLabel"

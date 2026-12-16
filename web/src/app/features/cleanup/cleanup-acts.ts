@@ -58,6 +58,7 @@ export class CleanupActs {
     const size = formatSize(run.bytes);
     const freed = formatSize(run.bytesFreed);
     const answer = await this.confirm.ask({
+      agentForm: ['runCleanupRule', 'runRepositoryCleanupRule'],
       title: $localize`:@@cleanup.confirm-delete.title:Delete ${n}:units:?`,
       lines: [
         $localize`:@@cleanup.confirm-delete.text:The rule deletes ${n}:units: of ${where}:where: now: ${size}:size:, of which ${freed}:freed: are freed once nothing else holds the content.`,
@@ -73,6 +74,7 @@ export class CleanupActs {
     const n = units(rule.marks, unit);
     const key = rule.key;
     const answer = await this.confirm.ask({
+      agentForm: ['executeCleanupRule', 'executeRepositoryCleanupRule'],
       title: $localize`:@@cleanup.confirm-execute.title:Delete ${n}:units: now?`,
       lines: [
         executeCheckText(key, n, unit),

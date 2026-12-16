@@ -211,6 +211,7 @@ export class DelegationList {
     }
     const name = this.nameOf(d);
     const answer = await this.confirmer.ask({
+      agentForm: 'deleteCiDelegation',
       title: $localize`:@@ci.delegations.delete-title:Delete the delegation to ${name}:name:?`,
       lines:
         names.length === 0

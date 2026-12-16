@@ -283,6 +283,7 @@ export class DownloadSyncs {
 
   protected async remove(s: RemoteDownloadSync): Promise<void> {
     const answer = await this.confirm.ask({
+      agentForm: 'deleteRemoteDownloadSync',
       title: $localize`:@@syncs.remove.title:Stop keeping ${s.subject}:subject: in sync?`,
       lines: [
         $localize`:@@syncs.remove.text:Quader stops downloading what is new of it. What it stored stays, and a run in progress ends as a bulk download.`,

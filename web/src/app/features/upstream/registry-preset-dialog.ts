@@ -33,13 +33,13 @@ interface HostRow {
   selector: 'quader-registry-preset-dialog',
   imports: [Busy, DialogClose, DialogTitle, ErrorNotice, SelectField, TextField],
   template: `
-    <h2 quaderDialogTitle>{{ title }}</h2>
+    <h2 quaderDialogTitle data-agent-form="setRegistryPresets">{{ title }}</h2>
     <div class="dialog-body">
       <!-- At the top, where the eye is after Save: at the form's end it stood out of sight at 390 px (Q-UI-1149). -->
       @if (other(); as e) {
         <quader-error-notice [error]="e" />
       }
-      <form id="registry-preset" (submit)="submit($event)" novalidate>
+      <form data-agent-form="setRegistryPresets" id="registry-preset" (submit)="submit($event)" novalidate>
         <quader-select-field
           i18n-label="@@presets.field.format"
           label="Format"

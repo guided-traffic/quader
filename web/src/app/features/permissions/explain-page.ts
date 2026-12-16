@@ -45,7 +45,7 @@ const MAPPING_KINDS: readonly PrincipalKind[] = ['ci_mapping'];
   template: `
     <quader-page-header [heading]="heading" [description]="intro" />
 
-    <form class="question" (submit)="submit($event)" novalidate data-testid="explain-question">
+    <form data-agent-form="explainPermissions" class="question" (submit)="submit($event)" novalidate data-testid="explain-question">
       <div class="fields">
         <quader-select-field i18n-label="@@explain-page.who" label="Who" name="who" [options]="whoOptions" [value]="who()" (valueChange)="setWho($event)" />
         @switch (who()) {

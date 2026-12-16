@@ -535,6 +535,7 @@ export class TrashList {
     if (this.rowState(op.id).busy) return;
     const name = deletionName(op);
     const answer = await this.confirm.ask({
+      agentForm: 'deleteTrashItems',
       title: $localize`:@@trash.remove.title:Delete ${name}:name: permanently?`,
       lines: [
         op.items === 1

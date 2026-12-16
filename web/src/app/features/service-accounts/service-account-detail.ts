@@ -64,7 +64,7 @@ import { Loading } from '../../shared/ui/loading';
 
     @if (account(); as a) {
       <div class="settings">
-        <form (submit)="save($event)" novalidate>
+        <form data-agent-form="updateServiceAccount updateProjectServiceAccount updateRepositoryServiceAccount" (submit)="save($event)" novalidate>
           <div class="row">
             <quader-text-field width="name" i18n-label="@@sa.description" label="Description" name="description" [(value)]="description" [readonly]="!canWrite()" [error]="fieldError('/description')" />
             <quader-text-field width="name" i18n-label="@@sa.id" label="ID" name="id" [value]="a.id" [readonly]="true" />
@@ -329,6 +329,7 @@ export class ServiceAccountDetail {
 
   protected async disable(): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: ['disableServiceAccount', 'disableProjectServiceAccount', 'disableRepositoryServiceAccount'],
       title: $localize`:@@sa.disable-title:Disable this service account?`,
       lines: [$localize`:@@sa.disable-text:${this.name()}:account: can no longer authenticate.`],
       confirmLabel: $localize`:@@sa.disable-confirm:Disable`,
@@ -351,6 +352,7 @@ export class ServiceAccountDetail {
 
   protected async remove(): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: ['deleteServiceAccount', 'deleteProjectServiceAccount', 'deleteRepositoryServiceAccount'],
       title: $localize`:@@sa.delete-title:Delete this service account?`,
       lines: [$localize`:@@sa.delete-text:${this.name()}:account: and its tokens are removed. This cannot be undone.`],
       confirmLabel: $localize`:@@sa.delete-confirm:Delete`,
@@ -377,6 +379,7 @@ export class ServiceAccountDetail {
   /** Revokes every token of the account at once (R-AUTH-029); the technical tokens stay, listed as revoked. */
   protected async revokeAll(): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: ['revokeServiceAccountTokens', 'revokeProjectServiceAccountTokens'],
       title: $localize`:@@tokens.revoke-all-title:Revoke all tokens?`,
       lines: [$localize`:@@tokens.revoke-all-text:Every token of this owner stops working at once. This cannot be undone.`],
       confirmLabel: $localize`:@@tokens.revoke-all-confirm:Revoke all`,

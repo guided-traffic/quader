@@ -23,7 +23,7 @@
       hint="In days; fractions are allowed, at least 60&nbsp;seconds."
       [(expanded)]="tokensOpen"
     >
-      <form (submit)="save($event)" novalidate>
+      <form data-agent-form="updateAuthSettings" (submit)="save($event)" novalidate>
         <div class="form-grid">
           <h3 i18n="@@auth-settings.pat">Personal tokens</h3>
           <quader-text-field

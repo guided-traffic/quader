@@ -589,6 +589,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
     if (!this.stored() || this.debKeysRemoving() || keys.length === 0) return;
     const unnamed = $localize`:@@archive-keys.no-user-id:Key without a user ID`;
     const answer = await this.confirm.ask({
+      agentForm: 'updateRepository',
       title: $localize`:@@deb.upstream-keys.remove-title:Remove the upstream keys of ${this.ref()}:key:?`,
       lines: [
         $localize`:@@deb.upstream-keys.remove-text:The remote then stores what its upstream sends without checking its signature, and apt verifies it with the keys of each machine. A remote without keys cannot be a mirror or a member of a virtual repository.`,
@@ -1067,6 +1068,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
       (next.wiki !== undefined && visibilityLowered(now.wiki, next.wiki));
     if (!lowered) return true;
     const answer = await this.confirm.ask({
+      agentForm: 'updateRepository',
       title: $localize`:@@repo.visibility.lower-managed-title:Lower the visibility of ${stored.key}:repository:?`,
       lines: [managedConfirmLine(by)],
       confirmLabel: $localize`:@@repo.visibility.lower-managed-confirm:Lower the visibility`,
@@ -1541,6 +1543,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
     const answer = await this.confirm.ask(
       disable
         ? {
+            agentForm: 'updateRepository',
             title: $localize`:@@repo.disable.title:Disable repository ${this.ref()}:key:?`,
             lines: [
               $localize`:@@repo.disable.text:Clients can no longer download from it or publish to it, and virtual repositories skip it, until it is enabled again. Its content stays.`,
@@ -1548,6 +1551,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
             confirmLabel: $localize`:@@repo.disable.confirm:Disable repository`,
           }
         : {
+            agentForm: 'updateRepository',
             title: $localize`:@@repo.enable.title:Enable repository ${this.ref()}:key:?`,
             lines: [$localize`:@@repo.enable.text:Clients can download from it and publish to it again.`],
             confirmLabel: $localize`:@@repo.enable.confirm:Enable repository`,
@@ -1592,6 +1596,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
 
   protected async remove(): Promise<void> {
     const answer = await this.confirm.ask({
+      agentForm: 'deleteRepository',
       title: $localize`:@@repo.delete.title:Delete repository ${this.ref()}:key:?`,
       lines: [
         $localize`:@@repo.delete.text:The repository and everything in it are deleted for good. Deletion runs as a background job; the key stays taken until it has finished.`,
@@ -1654,6 +1659,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
     const target = this.moveTarget();
     if (!target) return;
     const answer = await this.confirm.ask({
+      agentForm: 'moveRepository',
       title: $localize`:@@repo.move.title:Move repository ${this.ref()}:key: to project ${target}:project:?`,
       lines: [
         $localize`:@@repo.move.text:The repository gets a new address; clients must switch to it. Policies, pins, virtual memberships and CI mappings that name it in this project stop applying, and the move is refused while any of them exists.`,

@@ -17,7 +17,7 @@ export interface FolderDialogData {
   selector: 'quader-folder-dialog',
   imports: [Busy, DialogTitle, DialogClose, ErrorNotice],
   template: `
-    <h2 quaderDialogTitle i18n="@@folder.title">New folder</h2>
+    <h2 quaderDialogTitle data-agent-form="deployContent" i18n="@@folder.title">New folder</h2>
     <div class="dialog-body">
       <div class="field">
         <label class="field-label" for="folder-name" i18n="@@folder.name">Folder name</label>

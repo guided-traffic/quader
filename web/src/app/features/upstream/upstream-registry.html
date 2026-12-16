@@ -245,7 +245,7 @@
       <!-- clamav is a local repository: no address and no account to set (R-REPO-075, Q-REPO-412). -->
       @if (!noAddress()) {
         <!-- 2 · Address, open (Q-UI-831): the product's unless an administrator set another. -->
-        <form class="open-section" aria-labelledby="wk-address" (submit)="saveAddress($event)" novalidate>
+        <form data-agent-form="setUpstreamRepositoryAddress" class="open-section" aria-labelledby="wk-address" (submit)="saveAddress($event)" novalidate>
           <h2 id="wk-address" i18n="@@wellknown.address.heading">Address</h2>
           @if (r.address.overridden) {
             <div class="differs">
@@ -350,7 +350,7 @@
         </form>
 
         <!-- 3 · Account, open: a credential every reader pulls with (data-and-secret-flow.md). -->
-        <form class="open-section" aria-labelledby="wk-account" (submit)="saveAccount($event)" novalidate>
+        <form data-agent-form="setUpstreamRepositoryAccount" class="open-section" aria-labelledby="wk-account" (submit)="saveAccount($event)" novalidate>
           <h2 id="wk-account" i18n="@@wellknown.account.heading">Account</h2>
           <p class="hint" i18n="@@wellknown.account.hint">An account counts the pulls of every project against this account's allowance, and whoever can read this registry pulls with it.</p>
           @if (r.account.removedByUpdateAt; as at) {

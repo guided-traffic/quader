@@ -150,7 +150,7 @@
             </p>
           </div>
         } @else {
-          <form class="decision" (submit)="$event.preventDefault(); approve()" novalidate>
+          <form data-agent-form="approveCliLogin" class="decision" (submit)="$event.preventDefault(); approve()" novalidate>
             <h2 class="token-heading" i18n="@@cli-login.token.heading">The token</h2>
             @if (npm()) {
               <fieldset class="access">

@@ -1,8 +1,8 @@
 # The assistant's server half
 
 The setting of the model endpoint, the turn endpoint, the loop on openai-go and its one dispatch point, the daily limits and the client
-of the manual's search ([spec/agent.md](../spec/agent.md) R-AGENT-001 to R-AGENT-009, R-AGENT-020; the trust boundaries in
-[security/agent.md](../security/agent.md)). The tool registry is a seam AG-8 fills; the panel in the browser is AG-9's.
+of the manual's search, and the tool registry ([spec/agent.md](../spec/agent.md) R-AGENT-001 to R-AGENT-012, R-AGENT-020; the trust
+boundaries in [security/agent.md](../security/agent.md)). The panel in the browser is AG-9's.
 
 ## A turn
 
@@ -22,11 +22,11 @@ sequenceDiagram
     M-->>R: text pieces, tool calls
     R-->>B: text, usage
     R->>R: dispatch each tool call
-    alt read tool
+    alt api_read
       R->>A: GET with the turn's request context
-      A-->>R: the answer this session gets, cut at 32 KiB
-    else ui_state
-      R->>R: answer from the turn's view
+      A-->>R: the answer this session gets, its secret members removed, cut at 32 KiB
+    else ui_state, ui_catalog
+      R->>R: answer from the turn's view, or from the registry
     else docs tool
       R->>R: MCP call at the docs address
     else ui_navigate, form_fill
@@ -49,9 +49,14 @@ sequenceDiagram
 | [internal/agent/events.go](../../internal/agent/events.go) | `Sink` and the server-sent events writer |
 | [internal/agent/metrics.go](../../internal/agent/metrics.go) | `quader_agent_turns_total`, `quader_agent_tokens_total`, `quader_agent_tool_calls_total` |
 | [internal/agent/reseal.go](../../internal/agent/reseal.go) | The key's part of `secrets-reencrypt` |
-| [internal/agent/tools/tools.go](../../internal/agent/tools/tools.go) | The registry seam: `Read`, `View`, `Action`, `Docs` tools with compiled schemas; `Default()` holds the UI tools and two read tools |
+| [internal/agent/tools/tools.go](../../internal/agent/tools/tools.go) | The registry: `ForAPI` (the five tools over the generated UI half and the API document), `Arguments` (schema, then the check of a route, a form's values, an operation's parameters), `Request` and `Answer` of a read, `State` of `ui_state` |
+| [internal/agent/tools/api.go](../../internal/agent/tools/api.go) | The API half, built once at the first turn that needs it: every operation below `/api/v1/` with its parameters and its form input as JSON schema, the read operations |
+| [internal/agent/tools/secret.go](../../internal/agent/tools/secret.go) | What a secret field is, its removal from a form's input, an answer and the view's values, the lenient check of a fill (Q-AGENT-36) |
+| [internal/agent/tools/catalog.go](../../internal/agent/tools/catalog.go) | `ui_catalog`'s answer |
+| [internal/agent/tools/uigen/main.go](../../internal/agent/tools/uigen/main.go) | The generator of the UI half (`go generate ./internal/agent/tools`, part of `make generate`): the views from the route table of R-UI-003, the forms from the markers; writes [ui.json](../../internal/agent/tools/ui.json) and `web/src/app/core/agent-registry.generated.ts` |
+| [web/src/app/core/agent-registry.ts](../../web/src/app/core/agent-registry.ts) | The browser's half: `viewOf` and `pathOf` between a router path and a registry route, `formsOn` of a page, the type `AgentFormMarker` of a confirmation's `agentForm` |
 | [internal/api/v1/agent_api.go](../../internal/api/v1/agent_api.go) | The five operations; `agentReader`, which serves a read tool's `GET` through the router; `agentSink`, which renders an error event as the request's problem |
-| [internal/app/wire_agent.go](../../internal/app/wire_agent.go) | The store, the usage, the runner; `agentClients`: the `agent_model` and `docs_search` clients of the outbound factory, and with `agent.docs_search_ca_file` a `docs_search` client of its own on a trust store of that bundle alone (`TrustStore`, `WithRootCAs`) |
+| [internal/app/wire_agent.go](../../internal/app/wire_agent.go) | The store, the usage, the registry over the embedded API document, the runner; `agentClients`: the `agent_model` and `docs_search` clients of the outbound factory, and with `agent.docs_search_ca_file` a `docs_search` client of its own on a trust store of that bundle alone (`TrustStore`, `WithRootCAs`) |
 | [web/src/app/features/settings/agent-settings.ts](../../web/src/app/features/settings/agent-settings.ts) | **Admin area › Settings › Assistant**, its draft in `agent-settings-model.ts` |
 | [test/agentstub/stub.go](../../test/agentstub/stub.go) | An OpenAI-compatible server for tests: scripted replies, streamed in pieces, tool calls split across chunks, `reasoning_content`, usage or none, an error status |
 
@@ -70,17 +75,32 @@ sequenceDiagram
 - **The docs search's CA is its address's alone** (Q-AGENT-45). `agent.docs_search_ca_file` goes into one trust store, built in
   `agentClients` and handed to one client, which `MCPDocs.ClientFor` uses for exactly `agent.docs_search_url`. Never add the bundle to
   `proxy.outbound.tls.ca_files` or give its store to another client: every outbound connection would then trust the cluster's issuer.
-- **Read tools are API requests.** `agentReader` builds a `GET` from the tool's path with each path argument escaped as one segment and
-  the rest as the query, and serves it with the turn's context, so `x-quader-permission` decides for the session.
+- **Reads are API requests.** `Registry.Request` builds the `GET` of the operation `api_read` names with each path argument escaped as
+  one segment and the rest as the query; `agentReader` serves it with the turn's context, so `x-quader-permission` decides for the
+  session, and keeps up to `MaxReadAnswer` (1 MiB) so `Registry.Answer` reads it whole before the cut to 32 KiB.
+
+## Adding a form or a dialog
+
+Every `<form>` and every dialog title (`quaderDialogTitle`) names the operation it submits, and every confirmation its `agentForm`
+(Q-AGENT-35); `make generate` fails on one without, with its file and line.
+
+| Where | Marker |
+|---|---|
+| A `<form>` or a dialog's `<h2 quaderDialogTitle>` | `data-agent-form="createProjectRepository"`; several when it submits one of them (`"createCiIssuer replaceCiIssuer"`); `"none"` when it submits nothing to the API |
+| A confirmation (`ConfirmData`) | `agentForm: 'deleteRepository'`, an array of operationIds, or `'none'`; the type allows operationIds of the API only |
+
+Then run `make generate` and commit `ui.json` and `agent-registry.generated.ts`. A new route needs no step of its own: its row in the
+route table of R-UI-003, which `app.route-table.spec.ts` already demands, is its entry.
 
 ## Tests
 
 | Tier | Where | Run time | Data |
 |---|---|---|---|
-| Unit | `go test ./internal/agent/...` against the stub | about 0.6 s | bytes to 40 KiB (the cut test) |
+| Unit | `go test ./internal/agent/...` against the stub and the small document of `tools/testdata` | about 0.6 s | bytes to 40 KiB (the cut test) |
 | Unit | `TestR_AGENT_020_TheDocsSearchCA*` of `internal/app` (two CAs, two TLS servers of the test, every purpose's client) and `internal/config` | about 0.05 s | bytes |
+| Unit, registry | `TestR_AGENT_005_NoFormInputHoldsASecretField`, `TestR_AGENT_010_*`, `TestR_AGENT_012_EveryJSONGetOfTheAPIIsARead` over `api/openapi.yaml` and the templates of `web/src/app` | about 1.5 s | the document (2.4 MB) read twice, 839 files of `web/src/app` read |
 | Integration `agent` | `test/integration/run.sh ./test/integration/agent/` | about 8 s (one stack, one replica, and a pool of the test's own that stands in for a second replica) | kilobytes |
-| Web | `agent-settings.spec.ts` | under a second | none |
+| Web | `agent-settings.spec.ts`; `agent-registry.spec.ts` (the router walked once) | about a second each | none |
 | Render | `admin-assistant`, `admin-assistant-read` | seconds of a render leg | the seed's one setting |
 
 No model runs in a test: the stub answers what each test scripts, and the docs tool's integration test stands an MCP server of its own

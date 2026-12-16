@@ -174,6 +174,7 @@ export class RemoteCacheSection {
     if (this.busy() || this.job()) return;
     const bytes = this.bytes();
     const answer = await this.confirm.ask({
+      agentForm: 'deleteRepositoryCache',
       title: $localize`:@@repo.cache.title:Delete the cache of ${this.ref()}:key:?`,
       lines: [this.question(bytes)],
       confirmLabel: $localize`:@@repo.cache.confirm:Delete cache`,
@@ -225,8 +226,8 @@ export interface CacheInvalidateData {
   selector: 'quader-cache-invalidate-dialog',
   imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, SelectField, TextField],
   template: `
-    <h2 quaderDialogTitle>{{ title }}</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="invalidateRepositoryCache">{{ title }}</h2>
+    <form data-agent-form="invalidateRepositoryCache" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <p>{{ line }}</p>
         @if (failure(); as f) {
@@ -334,7 +335,7 @@ export class CacheInvalidateDialog {
   template: `
     <quader-disclosure i18n-heading="@@repo.cache.invalidate.heading" heading="Cache" [hint]="hint()" [note]="dirty() ? unsavedNote : ''">
       @if (storeArtifacts() !== null) {
-        <form class="storage" (submit)="submit($event)" novalidate data-testid="cache-store">
+        <form data-agent-form="updateRepository" class="storage" (submit)="submit($event)" novalidate data-testid="cache-store">
           @if (failure(); as e) {
             <quader-error-notice [error]="e" />
           }

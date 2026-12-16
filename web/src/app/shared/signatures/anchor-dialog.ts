@@ -39,8 +39,8 @@ export function keyOf(title: string): string {
   selector: 'quader-anchor-dialog',
   imports: [Busy, Checkbox, DialogClose, DialogTitle, Disclosure, ErrorNotice, SelectField, TextField],
   template: `
-    <h2 quaderDialogTitle>{{ heading }}</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="createSignatureAnchor createProjectSignatureAnchor">{{ heading }}</h2>
+    <form data-agent-form="createSignatureAnchor createProjectSignatureAnchor" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (otherError(); as e) {
           <quader-error-notice [error]="e" />

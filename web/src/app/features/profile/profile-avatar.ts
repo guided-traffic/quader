@@ -70,6 +70,7 @@ export class ProfileAvatar {
 
   protected async remove(): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: 'removeAvatar',
       title: $localize`:@@avatar.remove-title:Remove your avatar?`,
       lines: [$localize`:@@avatar.remove-text:Your avatar is replaced by the generated one.`],
       confirmLabel: $localize`:@@avatar.remove-confirm:Remove avatar`,

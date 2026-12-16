@@ -230,6 +230,7 @@ export class PackageReindexPanel {
   protected async reindex(): Promise<void> {
     if (this.requesting() || this.running()) return;
     const answer = await this.confirm.ask({
+      agentForm: 'reindexRepository',
       title: $localize`:@@reindex.confirm-title:Read all packages again`,
       lines: [
         this.format() === 'npm'

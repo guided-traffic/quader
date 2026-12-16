@@ -56,7 +56,7 @@ export interface IssuanceDetailData {
   selector: 'quader-ci-issuance-detail',
   imports: [TimePipe, DialogTitle, DialogClose, ErrorNotice, NoValue],
   template: `
-    <h2 quaderDialogTitle i18n="@@ci.issuance.title">Issued token</h2>
+    <h2 quaderDialogTitle data-agent-form="none" i18n="@@ci.issuance.title">Issued token</h2>
     <div class="dialog-body" tabindex="0">
       @if (error(); as e) {
         <quader-error-notice [error]="e" (retry)="readUsage()" />
@@ -554,6 +554,7 @@ export class IssuanceList {
       const answer = await this.confirmer.ask(
         count === 1
           ? {
+              agentForm: 'revokeCiIssuances',
               title: $localize`:@@ci.issuances.revoke-title-one:Revoke 1\u00a0token?`,
               lines: [
                 $localize`:@@ci.issuances.revoke-text-one:The active token that matches the applied filters stops working at once on every replica. A running job that uses it fails. This cannot be undone.`,
@@ -561,6 +562,7 @@ export class IssuanceList {
               confirmLabel: $localize`:@@ci.issuances.revoke-confirm-one:Revoke 1\u00a0token`,
             }
           : {
+              agentForm: 'revokeCiIssuances',
               title: $localize`:@@ci.issuances.revoke-title:Revoke ${count}:count:\u00a0tokens?`,
               lines: [
                 $localize`:@@ci.issuances.revoke-text:The ${count}:count:\u00a0active tokens that match the applied filters stop working at once on every replica. Running jobs that use them fail. This cannot be undone.`,

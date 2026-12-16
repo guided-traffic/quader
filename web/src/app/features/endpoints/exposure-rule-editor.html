@@ -43,7 +43,7 @@
   }
 
   <div class="editor">
-    <form class="form" (submit)="$event.preventDefault(); save()">
+    <form data-agent-form="createExposureRule replaceExposureRule" class="form" (submit)="$event.preventDefault(); save()">
       <div class="form-grid">
         <div class="field">
           <label class="field-label" for="f-name" i18n="@@ep.field.name">Name</label>

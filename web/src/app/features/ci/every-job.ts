@@ -122,7 +122,7 @@ function lines(text: string): string[] {
       } @else if (!loaded()) {
         <quader-loading i18n="@@ci.every-job.loading">Loading what every job reads.</quader-loading>
       } @else if (editing()) {
-        <form class="editor" (submit)="$event.preventDefault(); save()" novalidate>
+        <form data-agent-form="putCiEveryJob" class="editor" (submit)="$event.preventDefault(); save()" novalidate>
           <p class="muted" i18n="@@ci.every-job.editor-lead">Every valid job of this issuer receives a token that reads these repositories and what these policies grant.</p>
           <quader-text-field
             width="full"
@@ -343,6 +343,7 @@ export class EveryJob {
   protected async remove(): Promise<void> {
     const name = this.issuer().name;
     const answer = await this.confirmer.ask({
+      agentForm: 'deleteCiEveryJob',
       title: $localize`:@@ci.every-job.stop-title:Stop letting every job of ${name}:name: read?`,
       lines: [
         $localize`:@@ci.every-job.stop-text:The tokens already issued lose what it gave them at once. From then on only jobs that a mapping matches receive a token.`,

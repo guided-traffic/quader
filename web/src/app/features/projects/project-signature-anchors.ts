@@ -140,11 +140,12 @@ export class ProjectSignatureAnchors {
     const go = await this.gate.askImpact(
       { anchor: anchor.id, change: 'remove' },
       {
+        agentForm: 'deleteProjectSignatureAnchor',
         title: $localize`:@@sig.anchor.remove-title:Remove the trust anchor ${title}:title:?`,
         lines: [$localize`:@@sig.anchor.remove-text:The signatures it knows read "Signed · signer not trusted" unless another anchor knows their signer.`],
         confirmLabel: $localize`:@@sig.anchor.remove-confirm:Remove trust anchor`,
       },
-      { title: '', confirmLabel: '' },
+      { agentForm: 'deleteProjectSignatureAnchor', title: '', confirmLabel: '' },
     );
     if (!go) return;
     this.busy.set(new Set([anchor.id]));

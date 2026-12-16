@@ -343,6 +343,7 @@ export class MappingList {
 
   protected async remove(m: CiMapping): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: ['deleteCiMapping', 'deleteProjectCiMapping'],
       title: $localize`:@@ci.mappings.delete-title:Delete mapping ${m.name}:name:?`,
       lines: withManagedLine(
         [

@@ -28,7 +28,7 @@ import { Loading } from '../../../shared/ui/loading';
       @if (failure(); as f) {
         <quader-error-notice [error]="f" (retry)="failure.retry()" />
       } @else if (settings(); as s) {
-        <form (submit)="save($event)" novalidate>
+        <form data-agent-form="putOciSettings" (submit)="save($event)" novalidate>
           @if (saveFailure(); as e) {
             @if (!fieldError()) {
               <quader-error-notice [error]="e" />

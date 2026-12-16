@@ -32,8 +32,8 @@ import { Busy } from '../../shared/ui/busy';
   selector: 'quader-project-dialog',
   imports: [Busy, DialogTitle, DialogClose, ErrorNotice, PrincipalField, TextField, VisibilityLevelControl],
   template: `
-    <h2 quaderDialogTitle i18n="@@project-dialog.title-new">New project</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="createProject" i18n="@@project-dialog.title-new">New project</h2>
+    <form data-agent-form="createProject" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (error(); as e) {
           <quader-error-notice [error]="e" />

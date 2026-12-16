@@ -47,9 +47,9 @@ export interface ModeDialogData {
   imports: [Busy, Loading, DialogClose, DialogTitle, ErrorNotice, RouterLink],
   template: `
     @if (data.to === 'enforce') {
-      <h2 quaderDialogTitle i18n="@@limits.mode.to-enforce-title">Switch to Enforce</h2>
+      <h2 quaderDialogTitle data-agent-form="updateLimitSettings" i18n="@@limits.mode.to-enforce-title">Switch to Enforce</h2>
     } @else {
-      <h2 quaderDialogTitle i18n="@@limits.mode.to-audit-title">Switch to Audit</h2>
+      <h2 quaderDialogTitle data-agent-form="updateLimitSettings" i18n="@@limits.mode.to-audit-title">Switch to Audit</h2>
     }
     <div class="dialog-body">
       @if (data.bastion; as b) {

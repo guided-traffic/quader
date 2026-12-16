@@ -62,7 +62,7 @@ export function stepText(step: ExplainStep, subjectName: string | null): string 
     </button>
     <div id="explain-panel" class="collapse-region" [class.open]="open()">
       <div>
-        <form class="field-action-row" (submit)="ask($event)" novalidate>
+        <form data-agent-form="explainLimits" class="field-action-row" (submit)="ask($event)" novalidate>
           <div class="field">
             <label class="field-label" for="explain-repository" i18n="@@explain.repository">Repository</label>
             <input

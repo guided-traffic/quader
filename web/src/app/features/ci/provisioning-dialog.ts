@@ -63,7 +63,7 @@ function entries(text: string): string[] {
   selector: 'quader-ci-provisioning-dialog',
   imports: [Busy, CiWarnings, DialogClose, DialogTitle, Disclosure, ErrorNotice, Loading, RouterLink, SelectField, TextField],
   template: `
-    <h2 quaderDialogTitle i18n="@@ci.provisioning.dialog.title">Choose a provisioning pipeline</h2>
+    <h2 quaderDialogTitle data-agent-form="putCiProvisioning putProjectCiProvisioning" i18n="@@ci.provisioning.dialog.title">Choose a provisioning pipeline</h2>
     @if (saved(); as s) {
       <div class="dialog-body">
         <p data-testid="provisioning-saved">{{ savedText(s.words) }}</p>
@@ -73,7 +73,7 @@ function entries(text: string): string[] {
         <button class="btn btn-confirm" type="button" (click)="close(true)" i18n="@@ci.provisioning.dialog.done">Done</button>
       </div>
     } @else {
-      <form (submit)="save($event)" novalidate>
+      <form data-agent-form="putCiProvisioning putProjectCiProvisioning" (submit)="save($event)" novalidate>
         <div class="dialog-body">
           @if (otherError(); as e) {
             <quader-error-notice [error]="e" />

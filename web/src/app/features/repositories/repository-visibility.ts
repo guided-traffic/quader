@@ -71,7 +71,7 @@ export interface VisibilityChange {
       <ng-container [ngTemplateOutlet]="body" />
     }
     <ng-template #body>
-      <form (submit)="submit($event)" novalidate>
+      <form data-agent-form="updateRepository" (submit)="submit($event)" novalidate>
         @if (levelsShown()) {
           <quader-visibility-level
             i18n-label="@@repo.visibility.level"

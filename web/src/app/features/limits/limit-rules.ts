@@ -234,6 +234,7 @@ export class LimitRules {
   protected async remove(r: LimitRule): Promise<void> {
     const name = this.view(r).primary;
     const answer = await this.confirmer.ask({
+      agentForm: ['deleteInstanceLimitAssignment', 'deleteBastionLimitAssignment', 'deleteProjectLimitAssignment', 'deleteRepositoryLimitAssignment'],
       title: $localize`:@@limits.rules.delete-title:Delete the rule for ${name}:name:?`,
       lines: [$localize`:@@limits.rules.delete-text:The caller gets the limits of the next place or of its kind from the next request on.`],
       confirmLabel: $localize`:@@limits.rules.delete-confirm:Delete rule`,

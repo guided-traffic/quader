@@ -401,6 +401,7 @@ export class ProvisioningList {
     const facts = factsOf(this.profiles(), this.issuers().find((i) => i.name === m.issuer) ?? null);
     const name = choiceWords(m, facts).pipeline;
     const answer = await this.confirmer.ask({
+      agentForm: 'deleteCiProvisioning',
       title: $localize`:@@ci.provisioning.remove-title:Stop ${name}:pipeline: provisioning this installation?`,
       lines: [
         $localize`:@@ci.provisioning.remove-text:Its tokens end at once, also the token of a job that runs now. From then on its exchange that asks for admin is refused.`,

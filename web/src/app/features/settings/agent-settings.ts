@@ -60,7 +60,7 @@ import {
         The assistant answers in the user interface with a model you run or rent. Quader sends it the conversation and what the user
         may read, and keeps neither.
       </p>
-      <form class="agent-settings" (submit)="save($event)" novalidate>
+      <form data-agent-form="updateAgentSettings" class="agent-settings" (submit)="save($event)" novalidate>
         <quader-error-summary [items]="summary()" [error]="saveFailure()" />
         @if (saveFailure(); as f) {
           @if (f.fieldErrors.size === 0) {

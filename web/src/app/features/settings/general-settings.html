@@ -25,7 +25,7 @@
       [hint]="visibilitySummary()"
       [(expanded)]="visibilityOpen"
     >
-      <form (submit)="saveVisibility($event)" novalidate>
+      <form data-agent-form="updateVisibilitySettings" (submit)="saveVisibility($event)" novalidate>
         @if (visibilityError(); as e) {
           <quader-error-notice [error]="e" />
         }
@@ -97,7 +97,7 @@
   @if (storedTimeFormat()) {
     <!-- The form of a time for every reader who chose none and for a visitor without a session (R-UI-251). -->
     <quader-disclosure i18n-heading="@@general.time-format" heading="Time format" [hint]="timeFormatSummary()">
-      <form (submit)="saveTimeFormat($event)" novalidate>
+      <form data-agent-form="putSystemTimeFormat" (submit)="saveTimeFormat($event)" novalidate>
         @if (timeFormatError(); as e) {
           <quader-error-notice [error]="e" />
         }
@@ -134,7 +134,7 @@
       i18n-hint="@@general.banner.intro"
       hint="Shown at the top of every screen for every user, including the sign-in page, within a minute after you save."
     >
-      <form (submit)="saveBanner($event)" novalidate>
+      <form data-agent-form="putSystemBanner" (submit)="saveBanner($event)" novalidate>
         @if (bannerError(); as e) {
           @if (bannerFieldError('/message') === null && bannerFieldError('/title') === null && bannerFieldError('/severity') === null) {
             <quader-error-notice [error]="e" />
@@ -229,7 +229,7 @@
           </span>
         }
       </p>
-      <form (submit)="saveMode($event)" novalidate>
+      <form data-agent-form="putSystemMaintenance" (submit)="saveMode($event)" novalidate>
         @if (modeError(); as e) {
           @if (modeFieldError('/message') === null && modeFieldError('/retryAfterSeconds') === null) {
             <quader-error-notice [error]="e" />

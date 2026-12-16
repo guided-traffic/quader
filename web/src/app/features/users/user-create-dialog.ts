@@ -24,8 +24,8 @@ import { Disclosure } from '../../shared/ui/disclosure';
   selector: 'quader-user-create-dialog',
   imports: [Busy, DialogTitle, DialogClose, Checkbox, Disclosure, ErrorNotice, SelectField, TextField],
   template: `
-    <h2 quaderDialogTitle i18n="@@user-create.title">New user</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="createUser" i18n="@@user-create.title">New user</h2>
+    <form data-agent-form="createUser" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (error(); as e) {
           <quader-error-notice [error]="e" />

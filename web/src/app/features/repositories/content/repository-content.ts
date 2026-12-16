@@ -753,6 +753,7 @@ export class RepositoryContent {
       );
     }
     const answer = await this.confirm.ask({
+      agentForm: 'deleteItem',
       title: $localize`:@@files.delete.title:Delete ${path}:path:?`,
       lines,
       confirmLabel: $localize`:@@files.delete.confirm:Delete`,

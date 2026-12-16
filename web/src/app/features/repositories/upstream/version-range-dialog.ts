@@ -37,8 +37,8 @@ const AT = '/range';
   selector: 'quader-version-range-dialog',
   imports: [Busy, DialogClose, DialogTitle, ErrorNotice],
   template: `
-    <h2 quaderDialogTitle i18n="@@upstream.range.title">Limit the versions of {{ data.name }}</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="switchDeliveryRule" i18n="@@upstream.range.title">Limit the versions of {{ data.name }}</h2>
+    <form data-agent-form="switchDeliveryRule" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <p class="lead" i18n="@@upstream.range.lead">The package is delivered with the versions in the range; a version outside it is not, unless its own switch is on. Leave both fields empty to deliver every version.</p>
         @if (!data.delivered) {

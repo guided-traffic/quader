@@ -388,6 +388,7 @@ export class CleanupRulePage {
     if (!r.enabled && r.lifetime === 'once' && (!r.runAt || Date.parse(r.runAt) <= Date.now())) {
       const key = r.key;
       const ok = await this.confirm.ask({
+        agentForm: ['replaceCleanupRule', 'replaceRepositoryCleanupRule'],
         title: $localize`:@@cleanup.enable-once.title:Enable and run ${key}:rule:?`,
         lines: [$localize`:@@cleanup.enable-once.text:A one-time rule runs when it is enabled. Use Preview first to see what it selects.`],
         confirmLabel: $localize`:@@cleanup.enable-once.action:Enable and run`,
@@ -402,6 +403,7 @@ export class CleanupRulePage {
     if (!d) return;
     const key = d.rule.key;
     const ok = await this.confirm.ask({
+      agentForm: ['deleteCleanupRule', 'deleteRepositoryCleanupRule'],
       title: $localize`:@@cleanup.delete.title:Delete the rule ${key}:rule:?`,
       lines: [$localize`:@@cleanup.delete.text:Its scheduled deletions and its kept versions go with it; no version is deleted. Its runs stay in the history.`],
       confirmLabel: $localize`:@@cleanup.delete.action:Delete rule`,

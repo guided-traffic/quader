@@ -60,8 +60,8 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
   selector: 'quader-signing-key-dialog',
   imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, SelectField, TextField],
   template: `
-    <h2 quaderDialogTitle>{{ heading }}</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="createSigningKey">{{ heading }}</h2>
+    <form data-agent-form="createSigningKey" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <p class="lead" i18n="@@signing.key.lead">
           Quader makes the key and keeps it sealed; it never leaves Quader. You get a certificate request for your CA.
@@ -238,8 +238,8 @@ export interface SigningCertificateDialogData {
   selector: 'quader-signing-certificate-dialog',
   imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, TextField],
   template: `
-    <h2 quaderDialogTitle i18n="@@signing.cert.heading">Upload certificate</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="uploadSigningCertificate" i18n="@@signing.cert.heading">Upload certificate</h2>
+    <form data-agent-form="uploadSigningCertificate" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <p class="lead" i18n="@@signing.cert.lead">
           The certificate your CA issued for the request, with its chain: the certificate first, then its intermediates, the root last.
@@ -324,8 +324,8 @@ export class SigningCertificateDialog {
   selector: 'quader-signing-import-dialog',
   imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, TextField],
   template: `
-    <h2 quaderDialogTitle i18n="@@signing.import.heading">Import key and certificate</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="importSigningIdentity" i18n="@@signing.import.heading">Import key and certificate</h2>
+    <form data-agent-form="importSigningIdentity" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <p class="lead" i18n="@@signing.import.lead">
           For a CA that hands out the key and the certificate together, or a key moved from another installation. The key is sent once and

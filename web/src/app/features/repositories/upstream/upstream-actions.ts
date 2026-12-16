@@ -233,6 +233,7 @@ export class UpstreamActions {
     const own = (versionRules?.allow ?? 0) + (versionRules?.block ?? 0);
     if (own > 0) {
       const answer = await this.confirm.ask({
+        agentForm: 'switchDeliveryRule',
         title: on
           ? $localize`:@@upstream.switch.package-on-title:Allow every version of ${name}:name:?`
           : $localize`:@@upstream.switch.package-off-title:Block every version of ${name}:name:?`,
@@ -290,6 +291,7 @@ export class UpstreamActions {
   /** **Discard** what was fetched for examination of a subject the rules do not deliver (R-CUR-016), after a confirmation. */
   async discard(s: Subject): Promise<void> {
     const answer = await this.confirm.ask({
+      agentForm: 'discardExaminations',
       title: $localize`:@@upstream.discard.title:Discard ${subjectText(s)}:subject:?`,
       lines: [$localize`:@@upstream.discard.text:The files fetched for examination are removed from the cache. A version the rules deliver is never discarded.`],
       confirmLabel: $localize`:@@upstream.discard.confirm:Discard`,

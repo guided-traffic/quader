@@ -79,8 +79,8 @@ export const ADDRESS_PATTERN = /^(?:(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|[0-9a-
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Busy, CallerCell, DialogClose, DialogTitle, Disclosure, ErrorNotice, FigureFields, PrincipalField, SelectField, TextField],
   template: `
-    <h2 quaderDialogTitle>{{ title }}</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="createInstanceLimitAssignment replaceInstanceLimitAssignment createBastionLimitAssignment replaceBastionLimitAssignment createProjectLimitAssignment replaceProjectLimitAssignment createRepositoryLimitAssignment replaceRepositoryLimitAssignment">{{ title }}</h2>
+    <form data-agent-form="createInstanceLimitAssignment replaceInstanceLimitAssignment createBastionLimitAssignment replaceBastionLimitAssignment createProjectLimitAssignment replaceProjectLimitAssignment createRepositoryLimitAssignment replaceRepositoryLimitAssignment" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (failure(); as e) {
           <quader-error-notice [error]="e" />

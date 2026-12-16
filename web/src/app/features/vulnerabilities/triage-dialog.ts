@@ -89,7 +89,7 @@ export function dismissalEnd(term: DismissalTerm, day: string, now: number = Dat
   selector: 'quader-triage-dialog',
   imports: [Busy, DialogTitle, DialogClose, ErrorNotice, SelectField, TextField],
   template: `
-    <h2 quaderDialogTitle>{{ title() }}</h2>
+    <h2 quaderDialogTitle data-agent-form="updateVulnerabilityFinding setVulnerabilityFindingsStatus">{{ title() }}</h2>
     @if (results(); as r) {
       <div class="dialog-body">
         <p role="status">{{ summary() }}</p>
@@ -131,7 +131,7 @@ export function dismissalEnd(term: DismissalTerm, day: string, now: number = Dat
         <button class="btn btn-confirm" type="button" (click)="finish()" i18n="@@vuln.triage.close">Close</button>
       </div>
     } @else {
-      <form (submit)="submit($event)" novalidate>
+      <form data-agent-form="updateVulnerabilityFinding setVulnerabilityFindingsStatus" (submit)="submit($event)" novalidate>
         <div class="dialog-body">
           @if (error(); as e) {
             <quader-error-notice [error]="e" />

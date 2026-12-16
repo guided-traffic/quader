@@ -19,7 +19,7 @@ import { pauseOrphans, pauseReason } from './storage-model';
   selector: 'quader-resume-deletions-dialog',
   imports: [Busy, DialogClose, DialogTitle, ErrorNotice, TimePipe],
   template: `
-    <h2 quaderDialogTitle i18n="@@storage.resume.title">Resume deletions?</h2>
+    <h2 quaderDialogTitle data-agent-form="resumeDeletions" i18n="@@storage.resume.title">Resume deletions?</h2>
     <div class="dialog-body">
       @if (error(); as e) {
         <quader-error-notice [error]="e" />

@@ -156,6 +156,7 @@ export class PrincipalRoles {
 
   protected async unbind(b: RoleBinding): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: 'unbindRole',
       title: $localize`:@@principal-roles.unbind-title:Unbind this role?`,
       lines: [$localize`:@@principal-roles.unbind-text:${b.role}:role: will no longer apply to ${b.principal}:principal:.`],
       confirmLabel: $localize`:@@principal-roles.unbind:Unbind`,

@@ -81,7 +81,7 @@ export function anchorOptions(
       [note]="dirty() ? unsavedNote : ''"
       (expandedChange)="opened.set(opened() || $event)"
     >
-      <form (submit)="submit($event)" novalidate data-testid="repo-signatures">
+      <form data-agent-form="updateRepository" (submit)="submit($event)" novalidate data-testid="repo-signatures">
         @if (failure(); as e) {
           <quader-error-notice [error]="e" />
         }
@@ -477,6 +477,7 @@ export class RepositorySignaturesSection {
       }
       if (previewRefused(p) === 0) return true;
       const answer = await this.confirm.ask({
+        agentForm: 'updateRepository',
         title: $localize`:@@repo.gate.ask-title:Refuse downloads of artifacts without an accepted signature?`,
         lines: [previewQuestion(p), ...previewReasonLines(p), ...(p.examples.length > 0 ? [examplesLine(p.examples.length)] : [])],
         items: p.examples.map((x) => exampleLine(x.package, x.version, x.path, gateReasonWord(x.reason))),

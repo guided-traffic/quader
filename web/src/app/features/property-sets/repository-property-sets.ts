@@ -51,7 +51,7 @@ interface SetsRead {
             }
           </p>
         } @else {
-          <form (submit)="save($event)" novalidate>
+          <form data-agent-form="setRepositoryPropertySets" (submit)="save($event)" novalidate>
             <div class="sets" role="group" [attr.aria-label]="groupLabel">
               @for (s of v.offered; track s.name) {
                 <div class="set">

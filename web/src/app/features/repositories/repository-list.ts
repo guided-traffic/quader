@@ -553,6 +553,7 @@ export class RepositoryList {
     let offerDetach = false;
     for (;;) {
       const answer = await this.confirm.ask({
+        agentForm: 'deleteRepository',
         title: $localize`:@@repo.delete.title:Delete repository ${row.key}:key:?`,
         lines: [
           $localize`:@@repo.delete.text:The repository and everything in it are deleted for good. Deletion runs as a background job; the key stays taken until it has finished.`,

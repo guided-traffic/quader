@@ -20,7 +20,7 @@ export interface TechnicalTokenDescriptionData {
   selector: 'quader-technical-token-description-dialog',
   imports: [Busy, DialogTitle, DialogClose, ErrorNotice],
   template: `
-    <h2 quaderDialogTitle i18n="@@tt-desc.title">Edit description</h2>
+    <h2 quaderDialogTitle data-agent-form="updateServiceAccountTechnicalToken updateProjectServiceAccountTechnicalToken updateRepositoryServiceAccountTechnicalToken" i18n="@@tt-desc.title">Edit description</h2>
     <div class="dialog-body">
       <p class="hint">
         <span i18n="@@tt-desc.of">Of the technical token</span>&ngsp;<span class="with-stop"><code translate="no">{{ data.token.name }}</code>.</span>

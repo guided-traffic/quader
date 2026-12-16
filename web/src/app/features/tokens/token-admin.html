@@ -75,7 +75,7 @@
     @if (valueError(); as e) {
       <quader-error-notice [error]="e" />
     }
-    <form class="form-grid" (submit)="revokeByValue($event)">
+    <form data-agent-form="revokeTokenByValue" class="form-grid" (submit)="revokeByValue($event)">
       <quader-text-field
         width="full"
         i18n-label="@@tokens-admin.value"

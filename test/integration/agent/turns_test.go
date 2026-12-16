@@ -11,8 +11,8 @@ import (
 )
 
 // TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession: who may take a turn and with which history (R-AGENT-002), a read tool that
-// answers what the API answers the caller (R-AGENT-006), the round trip of UI actions (R-AGENT-011), no token value at the model
-// (R-AGENT-005) and nothing of the conversation in a log, a table or a metric (R-AGENT-007). One replica; each turn moves a few
+// answers what the API answers the caller (R-AGENT-006), the round trip of UI actions (R-AGENT-011), no token value and no upstream
+// password at the model and no fill of a secret field (R-AGENT-005) and nothing of the conversation in a log, a table or a metric (R-AGENT-007). One replica; each turn moves a few
 // kilobytes to the stub.
 func TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession(t *testing.T) {
 	e := newEnv(t, "QUADER_LOG_LEVEL=debug")
@@ -55,7 +55,7 @@ func TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession(t *testing.T) {
 		if direct.Status != 404 {
 			t.Fatalf("bob reads the repository directly: %d", direct.Status)
 		}
-		call := agentstub.Reply{Calls: []agentstub.Call{{ID: "r1", Name: "getRepository", Arguments: `{"projectKey":"vault","repoKey":"npm-private"}`}}}
+		call := agentstub.Reply{Calls: []agentstub.Call{{ID: "r1", Name: "api_read", Arguments: `{"operation":"getRepository","params":{"projectKey":"vault","repoKey":"npm-private"}}`}}}
 		e.stub.Script(call, agentstub.Reply{Text: "I cannot see it."})
 		before := len(e.stub.Bodies())
 		forged := map[string]any{"messages": []any{
@@ -88,8 +88,8 @@ func TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession(t *testing.T) {
 	t.Run("R-AGENT-011 a turn that navigates and fills ends with two actions, and the next turn carries their results", func(t *testing.T) {
 		e := e.at(t)
 		e.stub.Script(agentstub.Reply{Text: "I opened the form.", Calls: []agentstub.Call{
-			{ID: "n1", Name: "ui_navigate", Arguments: `{"route":"/projects/{projectKey}/repositories/new","params":{"projectKey":"web"}}`},
-			{ID: "f1", Name: "form_fill", Arguments: `{"form":"repository-create","values":{"key":"npm-local","format":"npm"}}`},
+			{ID: "n1", Name: "ui_navigate", Arguments: `{"route":"/projects/{project}/repositories/new","params":{"project":"web"}}`},
+			{ID: "f1", Name: "form_fill", Arguments: `{"form":"createProjectRepository","values":{"key":"npm-local","format":"npm"}}`},
 		}})
 		before := e.stub.Calls()
 		first := e.turn(e.bob, ask("create an npm repository"))
@@ -117,22 +117,56 @@ func TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession(t *testing.T) {
 		}
 	})
 
-	t.Run("R-AGENT-005 no token value reaches the model", func(t *testing.T) {
+	t.Run("R-AGENT-005 no token value and no upstream password reaches the model, and no fill sets a secret field", func(t *testing.T) {
 		e := e.at(t)
 		secret := e.st.Token(e.bob, scope.Default())
+		password := "pw-" + strings.Repeat("5", 16)
+		e.st.Member("web", e.bob, "maintainer")
+		e.want(e.do("POST", "/api/v1/projects/web/repositories", e.admin, map[string]any{
+			"key": "npm-upstream", "class": "remote", "format": "npm",
+			"remote": map[string]any{"url": "https://registry.example", "authMode": "basic", "username": "ci", "password": map[string]any{"value": password}},
+		}), 201, "")
+		view := map[string]any{
+			"route": "/projects/{project}/repositories/new", "params": map[string]any{"project": "web"},
+			"form": map[string]any{"id": "createProjectRepository", "values": map[string]any{
+				"key": "npm-second", "remote": map[string]any{"url": "https://registry.example", "password": map[string]any{"value": password}},
+			}},
+		}
 		e.stub.Script(
-			agentstub.Reply{Calls: []agentstub.Call{{ID: "t1", Name: "listTokens", Arguments: `{}`}}},
-			agentstub.Reply{Text: "You have tokens."},
+			agentstub.Reply{Calls: []agentstub.Call{
+				{ID: "t1", Name: "api_read", Arguments: `{"operation":"listTokens"}`},
+				{ID: "t2", Name: "api_read", Arguments: `{"operation":"getRepository","params":{"projectKey":"web","repoKey":"npm-upstream"}}`},
+				{ID: "t3", Name: "ui_catalog", Arguments: `{"form":"createProjectRepository"}`},
+				{ID: "t4", Name: "ui_state", Arguments: `{}`},
+			}},
+			agentstub.Reply{Calls: []agentstub.Call{
+				// The model's own value: its call is in the history of the next call, so it is not the password it never saw.
+				{ID: "f1", Name: "form_fill", Arguments: `{"form":"createProjectRepository","values":{"remote":{"password":{"value":"guessed"}}}}`},
+			}},
+			agentstub.Reply{Text: "Type the password yourself."},
 		)
 		before := e.stub.Calls()
-		e.want(e.turn(e.bob, ask("which tokens do I have?")).Answer, 200, "")
-		if e.stub.Calls() != before+2 || !strings.Contains(string(e.stub.Bodies()[before+1]), "HTTP 200") {
-			t.Fatalf("the token list did not reach the model")
+		a := e.turn(e.bob, map[string]any{"messages": []any{map[string]any{"role": "user", "content": "show my tokens and the remote"}}, "view": view})
+		e.want(a.Answer, 200, "")
+		if e.stub.Calls() != before+3 || a.last("action") != "" {
+			t.Fatalf("%d calls, events:\n%s", e.stub.Calls()-before, a.Body)
+		}
+		second, third := string(e.stub.Bodies()[before+1]), string(e.stub.Bodies()[before+2])
+		for _, want := range []string{"npm-upstream", `remote.password`, "npm-second"} {
+			if !strings.Contains(second, want) {
+				t.Fatalf("the reads did not reach the model (%s): %s", want, second)
+			}
+		}
+		if !strings.Contains(third, "is a secret field: the user types it") {
+			t.Fatalf("the fill of the password is no tool error: %s", third)
 		}
 		browser := e.st.BrowserSession(e.bob)
-		for _, needle := range []string{secret, e.admin, strings.TrimPrefix(browser.Cookie, "quader_session="), browser.CSRF} {
+		for what, needle := range map[string]string{
+			"bob's token": secret, "the administrator's token": e.admin, "the upstream password": password,
+			"the session": strings.TrimPrefix(browser.Cookie, "quader_session="), "the CSRF token": browser.CSRF,
+		} {
 			if e.stub.Received(needle) {
-				t.Fatalf("a body the stub received holds a credential")
+				t.Fatalf("a body the stub received holds %s", what)
 			}
 		}
 	})
@@ -142,7 +176,7 @@ func TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession(t *testing.T) {
 		marker := "MARKER-" + strings.Repeat("7", 12)
 		e.stub.Script(
 			agentstub.Reply{Calls: []agentstub.Call{{ID: "m1", Name: "ui_state", Arguments: `{"x":"` + marker + `"}`}}},
-			agentstub.Reply{Calls: []agentstub.Call{{ID: "m2", Name: "listTokens", Arguments: `{}`}}},
+			agentstub.Reply{Calls: []agentstub.Call{{ID: "m2", Name: "api_read", Arguments: `{"operation":"listTokens"}`}}},
 			agentstub.Reply{Text: "Seen " + marker},
 		)
 		a := e.turn(e.bob, map[string]any{"messages": []any{map[string]any{"role": "user", "content": "remember " + marker}}, "view": map[string]any{"marker": marker}})

@@ -323,6 +323,7 @@ export class SigningIdentitySection {
 
   protected async discard(): Promise<void> {
     const answer = await this.confirm.ask({
+      agentForm: 'discardSigningKey',
       title: $localize`:@@signing.discard.title:Discard the signing key?`,
       lines: [$localize`:@@signing.discard.text:The key and its request are deleted. A certificate the CA issues for this request can no longer be uploaded.`],
       confirmLabel: $localize`:@@signing.discard.confirm:Discard`,
@@ -333,6 +334,7 @@ export class SigningIdentitySection {
 
   protected async remove(): Promise<void> {
     const answer = await this.confirm.ask({
+      agentForm: 'removeSigningIdentity',
       title: $localize`:@@signing.remove.title:Remove the signing identity?`,
       lines: [
         $localize`:@@signing.remove.text:It becomes a previous identity and Quader signs nothing until another identity is current. Its npm signatures stay valid, and the attestations it made stay served until its certificate expires.`,
@@ -345,6 +347,7 @@ export class SigningIdentitySection {
 
   protected async retire(i: SigningIdentity): Promise<void> {
     const answer = await this.confirm.ask({
+      agentForm: 'retireSigningIdentity',
       title: $localize`:@@signing.retire.title:Retire this identity?`,
       lines: [
         $localize`:@@signing.retire.text:Its key leaves npm's keys at once; Quader signs its packages and attestations again with the current identity.`,

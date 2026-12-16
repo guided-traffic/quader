@@ -45,7 +45,7 @@ const GIB = 1024 ** 3;
       [note]="dirty() ? unsavedNote : ''"
       [(expanded)]="open"
     >
-      <form (submit)="submit($event)" novalidate>
+      <form data-agent-form="updateRepository" (submit)="submit($event)" novalidate>
         @if (failure(); as e) {
           <quader-error-notice [error]="e" />
         }

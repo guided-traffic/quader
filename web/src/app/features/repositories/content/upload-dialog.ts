@@ -37,7 +37,7 @@ interface Entry {
   selector: 'quader-upload-dialog',
   imports: [DialogTitle],
   template: `
-    <h2 quaderDialogTitle i18n="@@upload.title">Upload files</h2>
+    <h2 quaderDialogTitle data-agent-form="none" i18n="@@upload.title">Upload files</h2>
     <div class="dialog-body">
       <div class="field">
         <label class="field-label" for="upload-folder" i18n="@@upload.folder">Target folder</label>

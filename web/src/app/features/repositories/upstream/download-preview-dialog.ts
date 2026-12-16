@@ -93,8 +93,8 @@ function count(n: number): string {
   selector: 'quader-download-preview-dialog',
   imports: [Loading, Checkbox, DialogClose, DialogTitle, ErrorNotice],
   template: `
-    <h2 quaderDialogTitle>{{ data.title }}</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="startRemoteDownload createRemoteDownloadSync">{{ data.title }}</h2>
+    <form data-agent-form="startRemoteDownload createRemoteDownloadSync" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <fieldset class="plain modes" [disabled]="starting()">
           <legend class="field-label" i18n="@@upstream.preview.mode">How often</legend>

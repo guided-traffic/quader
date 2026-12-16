@@ -58,7 +58,7 @@ export function distributedNote(repositories: number): string {
     <ng-template #body>
       @if (canWrite()) {
         <!-- The administrator's act: a project chosen from the matches, never a typed key (R-UI-150). -->
-        <form class="allow field-action-row" (submit)="allow($event)" novalidate data-testid="bastion-projects-allow">
+        <form data-agent-form="allowBastionProject" class="allow field-action-row" (submit)="allow($event)" novalidate data-testid="bastion-projects-allow">
           <quader-principal-field
             [label]="allowLabel"
             name="project"
@@ -362,6 +362,7 @@ export class BastionProjects {
           ? $localize`:@@bastion.projects.remove-text-one:Its distributed repository is no longer served there, within seconds. Its owner's choice goes with it: allowing the project again distributes nothing until they choose again.`
           : $localize`:@@bastion.projects.remove-text:Its ${n}:count:\u00a0distributed repositories are no longer served there, within seconds. Their owners' choices go with it: allowing the project again distributes nothing until they choose again.`;
     const answer = await this.confirmer.ask({
+      agentForm: 'removeBastionProject',
       title: $localize`:@@bastion.projects.remove-title:Remove ${project}:project: from ${name}:name:?`,
       lines: [line],
       confirmLabel: $localize`:@@bastion.projects.remove:Remove`,

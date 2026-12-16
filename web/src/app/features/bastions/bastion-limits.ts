@@ -109,7 +109,7 @@ const MB = 1e6;
       data-testid="bastion-throughput-row"
     >
       @if (canLimits()) {
-        <form class="throughput-form" (submit)="saveThroughput($event)" novalidate>
+        <form data-agent-form="updateBastion" class="throughput-form" (submit)="saveThroughput($event)" novalidate>
           <input
             class="text-input field-w-number"
             type="text"

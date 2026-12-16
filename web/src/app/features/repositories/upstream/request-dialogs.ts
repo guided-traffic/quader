@@ -19,8 +19,8 @@ export interface AskDialogData {
   selector: 'quader-ask-dialog',
   imports: [DialogClose, DialogTitle, TextField],
   template: `
-    <h2 quaderDialogTitle i18n="@@upstream.ask.title">Request {{ data.subject }}</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="askDeliveryRequest" i18n="@@upstream.ask.title">Request {{ data.subject }}</h2>
+    <form data-agent-form="askDeliveryRequest" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <p>
           @if (data.version) {
@@ -72,8 +72,8 @@ export interface AllowDialogData {
   selector: 'quader-allow-dialog',
   imports: [Checkbox, DialogClose, DialogTitle, TextField],
   template: `
-    <h2 quaderDialogTitle i18n="@@upstream.allow.title">Allow {{ subject() }}</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="allowDeliveryRequest" i18n="@@upstream.allow.title">Allow {{ subject() }}</h2>
+    <form data-agent-form="allowDeliveryRequest" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (data.version) {
           <fieldset class="plain choice">
@@ -180,8 +180,8 @@ export interface DeclineDialogData {
   selector: 'quader-decline-dialog',
   imports: [Checkbox, DialogClose, DialogTitle, TextField],
   template: `
-    <h2 quaderDialogTitle i18n="@@upstream.decline.title">Decline {{ data.subject }}</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="declineDeliveryRequest" i18n="@@upstream.decline.title">Decline {{ data.subject }}</h2>
+    <form data-agent-form="declineDeliveryRequest" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <quader-text-field
           width="full"

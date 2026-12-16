@@ -53,7 +53,7 @@
         </dl>
       }
 
-      <form (submit)="save($event)" novalidate>
+      <form data-agent-form="updateDownloadLinkSettings" (submit)="save($event)" novalidate>
         @if (formError(); as e) {
           <quader-error-notice [error]="e" />
         }

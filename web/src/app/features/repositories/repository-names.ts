@@ -80,7 +80,7 @@ export function ownerProblemText(problem: FieldProblem): string {
       [note]="dirty() ? unsavedNote : ''"
       [(expanded)]="expanded"
     >
-      <form (submit)="save($event)" novalidate data-testid="repo-names">
+      <form data-agent-form="putRepositoryClaims" (submit)="save($event)" novalidate data-testid="repo-names">
         @if (loadFailure(); as e) {
           <quader-error-notice [error]="e" (retry)="load()" />
         } @else if (claims() === null) {

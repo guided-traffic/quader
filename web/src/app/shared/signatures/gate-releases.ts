@@ -45,6 +45,7 @@ export class GateActions {
   /** Asks, then withdraws; resolves true when the release is gone, false when the question was cancelled. A refusal rejects. */
   async withdraw(repository: string, sha256: string, artifact: string): Promise<boolean> {
     const answer = await this.confirm.ask({
+      agentForm: 'deleteSignatureRelease',
       title: $localize`:@@sig.withdraw.title:Withdraw the release of ${artifact}:artifact:?`,
       lines: [
         $localize`:@@sig.withdraw.text:${repository}:repository: refuses it again from the next download, unless a signature it accepts arrives.`,

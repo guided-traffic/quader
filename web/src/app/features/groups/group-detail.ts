@@ -307,6 +307,7 @@ export class GroupDetail {
 
   protected async remove(): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: 'deleteGroup',
       title: $localize`:@@group.delete-title:Delete this group?`,
       lines: [$localize`:@@group.delete-text:${this.name()}:group: and its memberships are removed. Policies and roles that name it stop applying.`],
       confirmLabel: $localize`:@@group.delete-confirm:Delete`,

@@ -23,7 +23,7 @@
     <quader-error-notice [error]="f" (retry)="candidatesFailure.retry()" />
   }
 
-  <form (submit)="submit($event)" novalidate>
+  <form data-agent-form="updateRepository" (submit)="submit($event)" novalidate>
     <quader-member-picker
       [pool]="pool()"
       [formats]="pickerFormats()"
@@ -97,7 +97,7 @@
     </ol>
   }
 
-  <form class="explain" (submit)="explain($event)" novalidate>
+  <form data-agent-form="none" class="explain" (submit)="explain($event)" novalidate>
     <quader-text-field
       width="full"
       i18n-label="@@virtual.explain-path"

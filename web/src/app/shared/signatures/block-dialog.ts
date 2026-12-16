@@ -30,8 +30,8 @@ export const BLOCK_RELEASES_SHOWN = 5;
   selector: 'quader-block-dialog',
   imports: [Busy, Checkbox, DialogClose, DialogTitle, ErrorNotice, RouterLink, SelectField, TextField, TimeAgo],
   template: `
-    <h2 quaderDialogTitle i18n="@@sig.block.heading">Block signer</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="createSignatureBlock" i18n="@@sig.block.heading">Block signer</h2>
+    <form data-agent-form="createSignatureBlock" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (otherError(); as e) {
           <quader-error-notice [error]="e" />

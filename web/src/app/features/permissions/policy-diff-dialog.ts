@@ -19,7 +19,7 @@ export interface PolicyDiffData {
   selector: 'quader-policy-diff-dialog',
   imports: [DialogTitle, DialogClose, ValueTextView],
   template: `
-    <h2 quaderDialogTitle i18n="@@policy-diff.title">Save these changes?</h2>
+    <h2 quaderDialogTitle data-agent-form="createPermissionPolicy replacePermissionPolicy createProjectPermissionPolicy replaceProjectPermissionPolicy" i18n="@@policy-diff.title">Save these changes?</h2>
     <div class="dialog-body">
       @if (data.lines.length === 0) {
         <p i18n="@@policy-diff.none">Nothing differs from the stored policy.</p>

@@ -26,10 +26,10 @@ export interface AccountAgainAnswer {
   selector: 'quader-account-again-dialog',
   imports: [DialogClose, DialogTitle, SelectField, TextField, ValueList],
   template: `
-    <h2 quaderDialogTitle i18n="@@wellknown.again.title">Enter the account again</h2>
+    <h2 quaderDialogTitle data-agent-form="setUpstreamRepositoryAccount" i18n="@@wellknown.again.title">Enter the account again</h2>
     <div class="dialog-body">
       <p i18n="@@wellknown.again.text">The account goes to <quader-value-list [values]="data.hosts" /> only. Enter it again for the new address, or remove it.</p>
-      <form id="account-again" (submit)="save($event)" novalidate>
+      <form data-agent-form="setUpstreamRepositoryAccount" id="account-again" (submit)="save($event)" novalidate>
         <quader-select-field
           i18n-label="@@upstream.auth"
           label="Authentication"

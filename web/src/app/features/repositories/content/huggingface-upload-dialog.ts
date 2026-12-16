@@ -36,7 +36,7 @@ const LISTED = 8;
   selector: 'quader-huggingface-upload-dialog',
   imports: [DialogTitle, FormsModule, RouterLink, Busy, ErrorNotice],
   template: `
-    <h2 quaderDialogTitle i18n="@@hf.upload.title">Upload files</h2>
+    <h2 quaderDialogTitle data-agent-form="none" i18n="@@hf.upload.title">Upload files</h2>
     <div class="dialog-body">
       <div class="field">
         <span class="field-label" i18n="@@hf.upload.repository">Repository</span>

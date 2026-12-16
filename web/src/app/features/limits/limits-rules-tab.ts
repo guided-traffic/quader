@@ -37,7 +37,7 @@ export function minutesText(seconds: number, locale: string): string {
     @if (state.settings(); as s) {
       <div class="block-time">
         @if (editing()) {
-          <form class="field-action-row" (submit)="saveBlockTime($event)" novalidate>
+          <form data-agent-form="updateLimitSettings" class="field-action-row" (submit)="saveBlockTime($event)" novalidate>
             <div class="field">
               <label class="field-label" for="block-minutes" i18n="@@limits.block-time.label">Block time in minutes (1 to 1,440)</label>
               <input

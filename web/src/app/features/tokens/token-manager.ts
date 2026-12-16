@@ -36,7 +36,7 @@ interface RotateChoice {
   selector: 'quader-rotate-dialog',
   imports: [DialogTitle, DialogClose, SelectField],
   template: `
-    <h2 quaderDialogTitle i18n="@@rotate.title">Rotate this token?</h2>
+    <h2 quaderDialogTitle data-agent-form="rotateToken" i18n="@@rotate.title">Rotate this token?</h2>
     <div class="dialog-body">
       <p i18n="@@rotate.text">
         A new token with the same scope is created and shown once. Everything that uses the old token must switch to it.
@@ -313,6 +313,7 @@ export class TokenManager {
   protected async revoke(token: Token): Promise<void> {
     const description = tokenName(token);
     const answer = await this.confirmer.ask({
+      agentForm: 'revokeToken',
       title: $localize`:@@tokens.revoke-title:Revoke this token?`,
       lines: [$localize`:@@tokens.revoke-text:“${description}:description:” stops working at once on every replica. This cannot be undone.`],
       confirmLabel: $localize`:@@tokens.revoke-confirm:Revoke`,
@@ -326,6 +327,7 @@ export class TokenManager {
 
   async revokeAllTokens(): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: ['revokeOwnTokens', 'revokeUserTokens'],
       title: $localize`:@@tokens.revoke-all-title:Revoke all tokens?`,
       lines: [$localize`:@@tokens.revoke-all-text:Every token of this owner stops working at once. This cannot be undone.`],
       confirmLabel: $localize`:@@tokens.revoke-all-confirm:Revoke all`,

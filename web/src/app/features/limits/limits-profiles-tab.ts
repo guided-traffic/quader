@@ -176,6 +176,7 @@ export class LimitsProfilesTab {
 
   protected async remove(p: LimitProfile): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: 'deleteLimitProfile',
       title: $localize`:@@limits.profiles.delete-title:Delete profile ${p.name}:name:?`,
       lines: [$localize`:@@limits.profiles.delete-text:Nothing uses the profile. It is deleted for good.`],
       confirmLabel: $localize`:@@limits.profiles.delete-confirm:Delete profile`,

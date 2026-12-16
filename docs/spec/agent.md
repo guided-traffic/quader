@@ -1,10 +1,11 @@
 # The agent: a chat that prepares, and the manual's search
 
 Status: specified on 2026-12-16. The server half of the chat is built (package AG-7: R-AGENT-001, R-AGENT-002, R-AGENT-003,
-R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020, and R-AGENT-005 in part); the packages AG-3 to AG-9 of the plan
+R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020), and so is the tool registry (package AG-8: R-AGENT-004, R-AGENT-005,
+R-AGENT-010 to R-AGENT-012); the packages AG-3 to AG-9 of the plan
 ([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
 are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-21, Q-AGENT-27 to
-Q-AGENT-33 and Q-AGENT-45 are the development agent's.
+Q-AGENT-36 and Q-AGENT-45 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
 
 The owner, 2026-12-14: "Ich möchte für quader und quader-docs eine Agent Harness aufbauen, darüber soll der Nutzer Informationen über
@@ -20,8 +21,8 @@ This page specifies:
 
 - **the chat**: a signed-in user asks in a panel of Quader's UI; the agent answers, reads with the user's rights and prepares views
   and forms; the user's click saves (R-AGENT-001 to R-AGENT-009);
-- **the tool registry**: every view and every form of the UI as a tool, the read operations the views use, nothing that writes
-  (R-AGENT-010 to R-AGENT-012);
+- **the tool registry**: every view and every form of the UI, the API's read operations, nothing that writes (R-AGENT-010 to
+  R-AGENT-012);
 - **the panel** in the UI (R-AGENT-013 to R-AGENT-015);
 - **the manual's search**: the binary `docs-search` over a read-only PostgreSQL with pgvector that each release fills, hybrid search,
   the pod an installation starts on request (R-AGENT-016 to R-AGENT-020);
@@ -154,8 +155,8 @@ Acceptance criteria:
 ### R-AGENT-003 · The loop: one dispatch point, read tools on the server, UI tools end the turn
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-7): `Runner` and its one `dispatch` in [loop.go](../../internal/agent/loop.go), on the registry seam of
-[tools.go](../../internal/agent/tools/tools.go) that AG-8 fills. Tests: the unit tests of `internal/agent` against the stub of
+Built (package AG-7): `Runner` and its one `dispatch` in [loop.go](../../internal/agent/loop.go), on the registry of
+[internal/agent/tools](../../internal/agent/tools/tools.go) (R-AGENT-010). Tests: the unit tests of `internal/agent` against the stub of
 [test/agentstub](../../test/agentstub/stub.go), `TestR_AGENT_003_*` of `internal/agent` (a read tool then text, `form_fill`, an unknown
 tool, eleven tool calls, `reasoning_content`, the cut at 32 KiB, a failing endpoint).
 
@@ -184,31 +185,37 @@ Acceptance criteria:
 ### R-AGENT-004 · The agent reads and prepares; the user's click saves
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-8).
+Built (package AG-8): the tools of [tools.go](../../internal/agent/tools/tools.go); `api_read` runs only the read operations of
+R-AGENT-012, and no tool has an argument that submits. Test: `TestR_AGENT_004_NoToolWrites` of `internal/agent/tools`.
 
-- No tool writes ([Q-AGENT-2](#q-agent-2--the-agent-reads-and-prepares-the-user-clicks)): the registry holds no operation with a method
-  other than `GET`, and `form_fill` fills a form without submitting it. A form or a dialog (the delete dialogs included) is submitted
+- No tool writes ([Q-AGENT-2](#q-agent-2--the-agent-reads-and-prepares-the-user-clicks)): no tool runs an operation with a method
+  other than `GET`, and `form_fill` fills a form without submitting it; the registry knows the operations the forms submit only to
+  check a fill against their input. A form or a dialog (the delete dialogs included) is submitted
   only by the user's click, as an ordinary request of that user.
 - What a tool reads (a README, a package's description, a repository's settings) can make the agent prepare a view or a form; it can
   never save one.
 
 Acceptance criteria:
 
-- A unit test over the generated registry finds no tool whose operation's method is not `GET`, and no tool that submits.
+- A unit test over the registry finds no tool that runs an operation whose method is not `GET`, and no tool that submits.
 
 ### R-AGENT-005 · No token value reaches the model
 Priority: **P1** · Covers: quader-only
 
-Built in part (package AG-7): a read tool is an API `GET` of the turn's session, whose answers hold no token's or secret's value
-(R-REPO-033), and the session's cookie, its CSRF token and the endpoint's key never enter a message; the subtest
-`R-AGENT-005 no token value reaches the model` of the integration area `agent` reads the token list and finds no credential in any body
-the stub received. Not built (package AG-8): the removal of secret members by schema, from read answers and from `form_fill`'s input,
-and the upstream password of the acceptance criteria.
+Built (packages AG-7 and AG-8): a read is an API `GET` of the turn's session, whose answers hold no token's or secret's value
+(R-REPO-033), and the session's cookie, its CSRF token and the endpoint's key never enter a message; the registry removes secret
+members by schema ([secret.go](../../internal/agent/tools/secret.go),
+[Q-AGENT-36](#q-agent-36--a-fill-is-checked-leniently-a-reads-answer-strictly)). Tests: the subtest
+`R-AGENT-005 no token value and no upstream password reaches the model, and no fill sets a secret field` of the integration area
+`agent`; `TestR_AGENT_005_*` of `internal/agent/tools` and of `internal/agent`.
 
-- A secret field is a member whose schema in `api/openapi.yaml` is a `SecretField`, `writeOnly: true` or `x-quader-secret: true`.
-- `form_fill` never fills one: such a member is absent from the tool's input schema, and a value for it is refused as a tool error.
-- A read tool's answer loses every secret member before it reaches the model; the browser's `view` sends a form's values without
-  them.
+- A secret field is a member whose schema in `api/openapi.yaml` is a `SecretField`, `writeOnly: true`, `x-quader-secret: true` or
+  `format: password`, or a composite with such a branch.
+- `form_fill` never fills one: such a member is absent from the form's input `ui_catalog` shows (which names it by its path under
+  `secretFields`), and a value for it is refused as a tool error, however deep it is nested.
+- A read's answer loses every secret member its schema names before it reaches the model; an answer that cannot be read whole as JSON
+  is not passed on. The browser's `view` sends a form's values without them, and `ui_state` drops a secret member and a member the
+  form's input does not name all the same.
 
 Acceptance criteria:
 
@@ -302,29 +309,40 @@ Acceptance criteria:
 ### R-AGENT-010 · Every view and every form has an entry of the registry
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-8).
+Built (package AG-8): the generator [uigen](../../internal/agent/tools/uigen/main.go), run by `make generate`, writes
+[ui.json](../../internal/agent/tools/ui.json) for the server and `web/src/app/core/agent-registry.generated.ts` for the browser; the
+API half is read from the embedded `api/openapi.yaml` with kin-openapi at the first turn that needs it
+([api.go](../../internal/agent/tools/api.go)). Tests: `TestR_AGENT_010_*` of `internal/agent/tools` and its `uigen`; the web unit test
+`agent-registry.spec.ts`.
 
 - The registry holds every route of the UI's router (its path, its parameters and what the view shows) and every form and dialog that
   submits to the API (its id, the operation it submits, and its input schema from that operation's request body in `api/openapi.yaml`,
   read with kin-openapi) ([Q-AGENT-7](#q-agent-7--everything-the-ui-can-do-is-a-tool-the-users-click-saves)).
-- The tools are generated from it; the entries of a format's forms come from `api/openapi.yaml`, so a new format adds no entry by hand.
+- The views are the built rows of the route table of R-UI-003, which the web test holds equal to the router; a form or dialog names
+  the operation it submits where it is written, in a marker, and its id is that operationId
+  ([Q-AGENT-35](#q-agent-35--the-registry-is-generated-from-the-route-table-and-from-a-marker-on-each-form)). The entries of a format's
+  forms come from `api/openapi.yaml`, so a new format adds no entry by hand.
 - A test fails a route, form or dialog without an entry, and an entry whose route or form no longer exists.
 
 Acceptance criteria:
 
 - A web unit test adds a route to a copy of the router's table and fails with its path.
 - A Go unit test fails an entry whose operation is not in `api/openapi.yaml`.
+- A Go unit test fails a `<form>` or a dialog title without a marker, with its file and line.
 
 ### R-AGENT-011 · The UI tools: `ui_state`, `ui_navigate`, `form_fill`
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-8).
+Built (package AG-8): the server half, in [tools.go](../../internal/agent/tools/tools.go) and
+[catalog.go](../../internal/agent/tools/catalog.go); the browser carries the actions out with the panel (AG-9). Tests:
+`TestR_AGENT_011_*` of `internal/agent/tools` and of `internal/agent`; the subtest `R-AGENT-011` of the integration area `agent`.
 
 | Tool | Input | What happens |
 |---|---|---|
-| `ui_state` | none | the turn's `view`: route, parameters, open dialog, open form with its values (no secret field) |
-| `ui_navigate` | a registry route and its parameters, optionally a dialog of that view | the browser navigates and opens the dialog; nothing is submitted |
-| `form_fill` | a form's id and values | the server checks the values against the form's input schema; the browser opens the form if it is not open, sets the fields and marks them (R-AGENT-014) |
+| `ui_state` | none | the turn's `view`: `route` and `params` as the registry writes them, `query`, the open `dialog`, the ids of the `forms` on the page, and the open `form` with its id and `values` (no secret field, no member its input does not name) |
+| `ui_navigate` | a registry route, its parameters, optionally its query and a form of the registry that opens in a dialog | the server checks the route and its parameters; the browser navigates and opens the dialog; nothing is submitted |
+| `form_fill` | a form's id and values, any subset of its input | the server checks the values ([Q-AGENT-36](#q-agent-36--a-fill-is-checked-leniently-a-reads-answer-strictly)); the browser opens the form if it is not open, sets the fields and marks them (R-AGENT-014) |
+| `ui_catalog` | none, words, or a route, a form or a read operation | the registry itself: every route; the views, forms and read operations whose words match; one entry in full (a form's input, an operation's parameters) ([Q-AGENT-34](#q-agent-34--one-read-tool-for-every-json-get-and-a-catalog-to-find-it)) |
 
 - An action's result, sent back by the browser, says what was done or why not (a route the user may not open, a form that is not on
   the view, a field the form refused).
@@ -335,18 +353,21 @@ Acceptance criteria:
 - In the integration area `agent`, a turn that navigates and fills, and the next turn with the browser's results, round-trip against
   the stub.
 
-### R-AGENT-012 · The read tools are the `GET` operations the views read
+### R-AGENT-012 · The read operations are the `GET` operations of the API that answer JSON
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-8).
+Built (package AG-8): `api_read` of [tools.go](../../internal/agent/tools/tools.go) over the operations of
+[api.go](../../internal/agent/tools/api.go). Tests: `TestR_AGENT_012_*` of `internal/agent/tools`.
 
-- Every `GET` operation of `/api/v1` that a view of the registry reads is a read tool named by its `operationId`, with its parameters as
-  the input schema.
+- Every `GET` operation of `/api/v1` whose success answer is JSON is a read operation, named by its `operationId`, with its path and
+  query parameters as its input schema; a download, a stream or a text is none. The one tool `api_read` runs them
+  ([Q-AGENT-34](#q-agent-34--one-read-tool-for-every-json-get-and-a-catalog-to-find-it)).
 - The answer passes R-AGENT-005's filter and R-AGENT-003's bound.
 
 Acceptance criteria:
 
-- The unit test of the registry finds a read tool for each `GET` operation a registry view names, and none for any other method.
+- The unit test of the registry finds a read operation for each `GET` operation of `/api/v1` with a JSON answer, and none for any
+  other method.
 
 ### R-AGENT-013 · The chat panel
 Priority: **P1** · Covers: quader-only
@@ -572,7 +593,7 @@ runs against the stub.
 
 | Tier | What | Run time, data |
 |---|---|---|
-| Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes |
+| Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes; the registry's tests over `api/openapi.yaml` and the templates about 1.5 s, the web's about 1 s (built) |
 | Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool | about 8 s, kilobytes (built: three tests, one replica, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
 | Integration `docssearch` | a ten-page manual indexed, searched, through MCP, a refused burst, a refused write | a few seconds, kilobytes |
 | Chart | `quader-docs-search`, `docsSearch.enabled`, the path rule of `quader-docs` | under a second |
@@ -584,7 +605,7 @@ The release gains the index build; AG-1 measures it.
 
 The owner decided Q-AGENT-1 to Q-AGENT-13 in the interview of 2026-12-14; each question from Q-AGENT-15 on was decided by the
 development agent from the listed options, and the choices stand until the owner objects. Q-AGENT-27 to Q-AGENT-33 and Q-AGENT-45 were
-decided while AG-7 was built.
+decided while AG-7 was built, Q-AGENT-34 to Q-AGENT-36 while AG-8 was built.
 
 ### Q-AGENT-1 · A chat in Quader's UI on the administrator's model endpoint; quader-docs gets no chat
 
@@ -1001,6 +1022,71 @@ R-AGENT-009's "a turn that crosses the token budget ends after its current call"
 users asked for parallel conversations: then (b) with `n = 2`.
 
 **Applied in the spec:** R-AGENT-009.
+
+### Q-AGENT-34 · One read tool for every JSON GET, and a catalog to find it
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+R-AGENT-012 made each `GET` a view reads a tool of its own. The route table names no operation (a view's reads are in its
+component's code), and `api/openapi.yaml` holds 285 `GET` operations below `/api/v1` with a JSON answer (counted on 2026-12-16).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One tool `api_read` (an operation's id and its parameters) over every JSON `GET` of `/api/v1`, and `ui_catalog`, which finds views, forms and read operations by words and shows one in full (chosen) | Five tools of fixed size in every call of the model; a new operation is reachable without a change; the server checks the parameters against the operation's | The model looks an operation up before it reads it, a call more |
+| (b) A tool per `GET` a view reads | The model sees each schema up front | The reads are in TypeScript, so the set is a hand-kept list or a guess from the code |
+| (c) A tool per `GET` of the API | No lookup | 285 tools, more than the 128 OpenAI's chat completions API accepts in one request, and all their schemas in every call's prompt |
+
+**Choice:** (a). The user's rights bound what a read returns (R-AGENT-006), not the list.
+
+**Rationale:** the authorization of each operation decides what the user may read, so a narrower list protects nothing the rights do
+not, and a list of what views read would go stale. The development agent would revisit this if models answer worse with the lookup:
+then (b) for the most used reads beside `api_read`.
+
+**Applied in the spec:** R-AGENT-011, R-AGENT-012; H-3900 of [security/agent.md](../security/agent.md).
+
+### Q-AGENT-35 · The registry is generated from the route table and from a marker on each form
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+R-AGENT-010 asks for every route and every form and dialog that submits, generated, never a hand-kept list. The router is code with
+lazy areas and matchers, and nothing in a template tied a form to the operation it submits.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The views from the built rows of the route table of R-UI-003, which a web test holds equal to the router; the forms from a marker where each is written: `data-agent-form` on every `<form>` and every dialog title, the typed member `agentForm` of every confirmation; its value the operationIds the form submits, or `none`; a generator writes both halves (chosen) | A form without a marker fails `make generate` and a test with its file and line; the id says what a save runs; the input comes from the operation, so a format's forms add nothing | Every form and dialog carries a marker (186 in templates, about 100 confirmations on 2026-12-16) |
+| (b) Infer the operation from the Angular code that submits | No marker | The call sits behind services and helpers; an inference misses or guesses |
+| (c) A hand-kept table | Simple | Goes stale, which R-AGENT-010 rules out |
+
+**Choice:** (a). A form that submits to one of several operations (create or replace, the instance's or a project's) names each; a
+form that submits nothing to the API (a search, a filter, the sign-in, a message) is `none`. The parameters are the route table's
+names (`{project}`, `{key}`), and the browser maps a path to its route (`viewOf`, `pathOf` of `web/src/app/core/agent-registry.ts`).
+
+**Rationale:** the marker sits beside the form, so whoever adds a form names its operation in the same change; one source feeds the
+server and the browser. The development agent would revisit this if Angular could carry typed metadata of a form that the generator
+reads instead.
+
+**Applied in the spec:** R-AGENT-010, R-AGENT-011.
+
+### Q-AGENT-36 · A fill is checked leniently, a read's answer strictly
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+R-AGENT-011 checks a fill against the form's input schema and R-AGENT-005 removes secret members; neither said what a partial fill,
+a merge-patch form (whose body schema is a free object), a dialog without a body or a cut answer are.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A fill is checked with every member optional and `oneOf` read as `anyOf`, a secret or read-only member refused; a merge-patch form takes the `200` answer of the `GET` of its path as its input; an operation without a JSON body takes its query parameters; a read's answer is filtered by its schema and withheld whole when it cannot be read as JSON (more than 1 MiB, or cut) (chosen) | A partial fill passes and a wrong value or an unknown member fails; a secret is refused at any depth; a cut answer never passes a secret by accident | An input over 24 KiB is shown without its descriptions, so `ui_catalog`'s answer fits a tool result |
+| (b) The input as the document has it | Exact | A fill that leaves a required field to the user is refused; similar branches of a `oneOf` refuse a valid fill |
+| (c) No check; the browser's form validates | Less code | The model learns of a mistake a turn later; R-AGENT-011 asks for a tool error |
+
+**Choice:** (a). The API document is read at the first turn that needs it (about 0.35 s and 10 MB of heap, measured on 2026-12-16),
+not at the start.
+
+**Rationale:** a fill prepares; the user's save runs the operation's full validation. The development agent would revisit this if
+models fill the wrong branch of a `oneOf` often.
+
+**Applied in the spec:** R-AGENT-005, R-AGENT-011.
 
 ### Q-AGENT-45 · The docs-search pod's CA is trusted for its address alone
 

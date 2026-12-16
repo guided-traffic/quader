@@ -151,7 +151,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
     }
 
     @if (!loadError() && (isNew() || loaded())) {
-      <form (submit)="save($event)" novalidate>
+      <form data-agent-form="createCiDelegation replaceCiDelegation" (submit)="save($event)" novalidate>
         <fieldset class="plain" [disabled]="!writable()">
           <legend class="visually-hidden" i18n="@@ci.delegation.legend">Delegation</legend>
 

@@ -902,6 +902,7 @@ export class MappingEditor implements HasUnsavedChanges {
   private async confirmManaged(stored: CiMapping, patch: Readonly<Record<string, unknown>>): Promise<boolean> {
     if (!stored.managedBy || !mappingRestricted(stored, { ...stored, ...patch })) return true;
     const answer = await this.confirmer.ask({
+      agentForm: ['replaceCiMapping', 'replaceProjectCiMapping'],
       title: $localize`:@@ci.editor.managed-title:Save the changes to ${stored.name}:name:?`,
       lines: [managedConfirmLine(stored.managedBy)],
       confirmLabel: $localize`:@@ci.editor.managed-confirm:Save mapping`,

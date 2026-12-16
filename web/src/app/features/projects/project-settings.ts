@@ -80,7 +80,7 @@ import { ProjectStorageQuotaSection } from './project-storage-quota';
 
     @if (record(); as p) {
       <div class="settings">
-        <form (submit)="save($event)" novalidate>
+        <form data-agent-form="replaceProject" (submit)="save($event)" novalidate>
           <div class="row">
             <quader-text-field
               width="name"
@@ -116,7 +116,7 @@ import { ProjectStorageQuotaSection } from './project-storage-quota';
           heading="Visibility"
           [hint]="visibilitySummary()"
         >
-          <form (submit)="saveVisibility($event)" novalidate>
+          <form data-agent-form="setProjectVisibility" (submit)="saveVisibility($event)" novalidate>
             @if (choicesError(); as e) {
               <quader-error-notice [error]="e" (retry)="readChoices()" />
             }
@@ -517,6 +517,7 @@ export class ProjectSettings {
     const all = await collectAll(this.repositories.list({ project: project.key }));
     const lowered = all.filter((r) => isMoreOpen(r.visibility.artifacts, level) || isMoreOpen(r.visibility.wiki, level));
     const answer = await this.confirmer.ask({
+      agentForm: 'setProjectVisibility',
       title: $localize`:@@project.lower-title:Lower project ${project.key}:key: to ${levelName(level)}:level:?`,
       lines: withManagedLine(
         [
@@ -598,6 +599,7 @@ export class ProjectSettings {
     const p = this.record();
     if (!p) return;
     const answer = await this.confirmer.ask({
+      agentForm: 'deleteProject',
       title: $localize`:@@project.delete-title:Delete project ${p.key}:key:?`,
       lines: [
         $localize`:@@project.delete-text:The project, its permission policies and its member entries are deleted. The policies stop granting at once on every replica. This cannot be undone.`,

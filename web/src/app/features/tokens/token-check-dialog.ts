@@ -24,8 +24,8 @@ export interface TokenCheckData {
   selector: 'quader-token-check-dialog',
   imports: [Busy, DialogClose, DialogTitle, ErrorNotice, Explanation, SelectField, TextField],
   template: `
-    <h2 quaderDialogTitle i18n="@@token-check.title">Check the token's access</h2>
-    <form (submit)="ask($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="explainPermissions" i18n="@@token-check.title">Check the token's access</h2>
+    <form data-agent-form="explainPermissions" (submit)="ask($event)" novalidate>
       <div class="dialog-body">
         <p class="subject" translate="no">{{ data.name }}</p>
         <div class="row">

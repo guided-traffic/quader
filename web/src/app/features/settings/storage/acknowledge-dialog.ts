@@ -25,8 +25,8 @@ export const ACKNOWLEDGE_NOTE_MAX = 500;
   selector: 'quader-storage-acknowledge-dialog',
   imports: [Busy, DialogClose, DialogTitle, ErrorNotice, HashDetails, TextField, TimePipe],
   template: `
-    <h2 quaderDialogTitle i18n="@@storage.ack.title">Acknowledge the damaged copy?</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="acknowledgeStorageFinding" i18n="@@storage.ack.title">Acknowledge the damaged copy?</h2>
+    <form data-agent-form="acknowledgeStorageFinding" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (error(); as e) {
           @if (noteError() === null) {

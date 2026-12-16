@@ -38,7 +38,7 @@ interface ModeOption {
       <quader-error-notice [error]="e" (retry)="load()" />
     }
     @if (loaded()) {
-      <form class="form-grid" (submit)="save($event)">
+      <form data-agent-form="updatePreferences" class="form-grid" (submit)="save($event)">
         <!-- The mode as the reference's three buttons (its segmented control, Q-UI-1663): the chosen one pressed. -->
         <div class="field mode-field">
           <span class="field-label" id="preferences-mode" i18n="@@profile.pref.mode">Mode</span>

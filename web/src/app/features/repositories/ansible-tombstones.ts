@@ -128,6 +128,7 @@ export class AnsibleTombstones {
   protected async clear(t: AnsibleTombstone): Promise<void> {
     if (this.busy()) return;
     const answer = await this.confirm.ask({
+      agentForm: 'clearAnsibleTombstone',
       title: $localize`:@@ansible.tombstones.clear.title:Clear the tombstone of ${t.name}:collection: ${t.version}:version:`,
       lines: [
         $localize`:@@ansible.tombstones.clear.line:The number can then be published again with other bytes. Clients and caches that have seen the deleted version may still hold the old archive.`,

@@ -63,7 +63,7 @@ export function weakenedMembers(from: Required<VulnerabilitySettings>, to: Requi
       [note]="dirty() ? unsavedNote : ''"
       [(expanded)]="open"
     >
-      <form (submit)="submit($event)" novalidate>
+      <form data-agent-form="updateRepository" (submit)="submit($event)" novalidate>
         @if (otherError(); as e) {
           <quader-error-notice [error]="e" />
         }

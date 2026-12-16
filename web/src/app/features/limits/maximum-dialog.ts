@@ -31,11 +31,11 @@ export interface MaximumDialogData {
   imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, FigureFields, SelectField],
   template: `
     @if (data.maximum) {
-      <h2 quaderDialogTitle i18n="@@limits.maximum.change-title">Change maximum</h2>
+      <h2 quaderDialogTitle data-agent-form="setLimitProjectMaximum" i18n="@@limits.maximum.change-title">Change maximum</h2>
     } @else {
-      <h2 quaderDialogTitle i18n="@@limits.maximum.set-title">Set maximum</h2>
+      <h2 quaderDialogTitle data-agent-form="setLimitProjectMaximum" i18n="@@limits.maximum.set-title">Set maximum</h2>
     }
-    <form (submit)="submit($event)" novalidate>
+    <form data-agent-form="setLimitProjectMaximum" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (failure(); as e) {
           <quader-error-notice [error]="e" />

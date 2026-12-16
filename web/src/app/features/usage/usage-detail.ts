@@ -281,6 +281,7 @@ export class UsageDetailPage {
     if (!b || !d) return;
     const name = subjectView(d.subject).primary;
     const answer = await this.confirmer.ask({
+      agentForm: 'liftLimitBlock',
       title: $localize`:@@limits.blocks.lift-title:Lift the block of ${name}:name:?`,
       lines: [$localize`:@@limits.blocks.lift-text:The caller's requests are admitted again at once, and its refused requests count from zero.`],
       confirmLabel: $localize`:@@limits.blocks.lift-confirm:Lift block`,

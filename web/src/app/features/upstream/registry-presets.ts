@@ -254,6 +254,7 @@ export class RegistryPresets {
     const current = list[index];
     if (!current) return;
     const answer = await this.confirm.ask({
+      agentForm: 'setRegistryPresets',
       title: $localize`:@@presets.remove.title:Remove ${current.displayName}:name:?`,
       lines: [$localize`:@@presets.remove.text:Remote repositories created from it keep their address and hosts.`],
       confirmLabel: $localize`:@@presets.remove:Remove`,

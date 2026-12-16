@@ -65,7 +65,7 @@
       @if (switchError(); as e) {
         <quader-error-notice [error]="e" />
       }
-      <form (submit)="saveSwitch($event)" novalidate>
+      <form data-agent-form="updateSignatureSettings" (submit)="saveSwitch($event)" novalidate>
         @if (canWrite()) {
           <quader-checkbox [checked]="projectAnchors()" [help]="switchHelp" [about]="switchName" (checkedChange)="projectAnchors.set($event)">
             <ng-container i18n="@@sig.settings.switch">Project owners may add trust anchors for their project</ng-container>

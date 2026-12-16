@@ -36,7 +36,7 @@ export interface FileLinkDialogData {
   selector: 'quader-file-link-dialog',
   imports: [AddressField, Busy, CdkMenu, CdkMenuItem, CdkMenuTrigger, DialogClose, DialogTitle, ErrorNotice, Loading, TimeAgo],
   template: `
-    <h2 quaderDialogTitle>
+    <h2 quaderDialogTitle data-agent-form="createFileLink">
       <ng-container i18n="@@file-links.title">Share <span translate="no">{{ name }}</span> by link</ng-container>
     </h2>
     <div class="dialog-body">
@@ -316,6 +316,7 @@ export class FileLinkDialog {
   protected async revoke(l: FileLink): Promise<void> {
     if (this.busy()) return;
     const ok = await this.confirm.ask({
+      agentForm: 'revokeFileLink',
       title: $localize`:@@file-links.revoke.title:Revoke the link ${l.hint}:hint:…?`,
       lines: [
         $localize`:@@file-links.revoke.line:Whoever holds the link can no longer download ${this.name}:name:, here and through every Bastion within seconds. A revoked link cannot be used again; create a new one to share the file again.`,

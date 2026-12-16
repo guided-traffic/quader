@@ -186,6 +186,7 @@ export class EndpointDetail {
 
   protected async remove(rule: ExposureRule): Promise<void> {
     const answer = await this.confirm.ask({
+      agentForm: 'deleteExposureRule',
       title: $localize`:@@ep.rule.delete.title:Delete rule ${rule.name}:name:?`,
       lines: [
         $localize`:@@ep.rule.delete.text:Content that only this rule exposes stops being retrievable on this endpoint.`,

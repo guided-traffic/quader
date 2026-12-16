@@ -9,7 +9,7 @@
   @if (remote()) {
     <quader-cleanup-remote-note [repository]="repositoryRef()" [mirror]="mirror()" />
   }
-  <form class="cleanup-editor" (submit)="save($event)" novalidate>
+  <form data-agent-form="createCleanupRule replaceCleanupRule createRepositoryCleanupRule replaceRepositoryCleanupRule" class="cleanup-editor" (submit)="save($event)" novalidate>
     <quader-error-summary [items]="summary()" [error]="saveFailure()" />
     @if (notice(); as f) {
       <quader-error-notice [error]="f" />

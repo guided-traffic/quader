@@ -205,7 +205,7 @@ export class CompareField {
   selector: 'quader-conflict-dialog',
   imports: [DialogTitle, DialogClose, CompareField, CompareValue],
   template: `
-    <h2 quaderDialogTitle i18n="@@conflict.title">Changed by someone else since you opened it</h2>
+    <h2 quaderDialogTitle data-agent-form="none" i18n="@@conflict.title">Changed by someone else since you opened it</h2>
     <div class="dialog-body">
       @if (rows.length === 0) {
         <p i18n="@@conflict.same">The stored version already equals yours.</p>

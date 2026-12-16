@@ -46,6 +46,7 @@ var FileWritesAllowed = map[string]string{
 	"cmd/quader":                "the result of an import at the path the operator's flag names",
 
 	"internal/tfprovider/blockgen": "a generator of the repository's own files, run by go generate",
+	"internal/agent/tools/uigen":   "a generator of the repository's own files, run by go generate",
 }
 
 // CheckFileWrites finds every package of the binary (test doubles, whose last path element ends in "test", are none) that calls a

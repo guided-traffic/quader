@@ -34,7 +34,7 @@ interface SetAllData {
   selector: 'quader-upstream-set-all-dialog',
   imports: [DialogClose, DialogTitle, VisibilityLevelControl],
   template: `
-    <h2 quaderDialogTitle i18n="@@wellknown.set-all.title">Set the visibility of every registry</h2>
+    <h2 quaderDialogTitle data-agent-form="setAllUpstreamRepositoriesVisibility" i18n="@@wellknown.set-all.title">Set the visibility of every registry</h2>
     <div class="dialog-body">
       <p i18n="@@wellknown.set-all.text">Every registry that Quader offers takes this level, whether it is on or off.</p>
       <quader-visibility-level
@@ -98,6 +98,7 @@ export class UpstreamActions {
       const n = r.listedBy;
       const projects = r.listedByProjects;
       const answer = await this.confirm.ask({
+        agentForm: 'setUpstreamRepositoryState',
         title: $localize`:@@wellknown.off.title:Switch off ${r.displayName}:name:?`,
         lines: [
           n === 1
@@ -129,6 +130,7 @@ export class UpstreamActions {
     const answer = await this.confirm.ask(
       on
         ? {
+            agentForm: 'setUpstreamRepositoryClients',
             title: $localize`:@@clamav.on.title:Offer the ClamAV definitions to your ClamAV installations?`,
             lines: [
               valueText((a) => $localize`:@@clamav.on.address:They update from ${a}:address:.`, address),
@@ -139,6 +141,7 @@ export class UpstreamActions {
             confirmLabel: $localize`:@@clamav.on.confirm:Switch on`,
           }
         : {
+            agentForm: 'setUpstreamRepositoryClients',
             title: $localize`:@@clamav.off.title:Stop serving the ClamAV definitions?`,
             lines: [
               $localize`:@@clamav.off.text:ClamAV installations that update from Quader get 404 until they are on again. Quader's own malware scan is not affected.`,
@@ -157,6 +160,7 @@ export class UpstreamActions {
   async setLevel(r: UpstreamRepository, level: UpstreamVisibilityLevel): Promise<UpstreamRepository | null> {
     if (level === 'public' && r.visibility !== 'public') {
       const answer = await this.confirm.ask({
+        agentForm: 'setUpstreamRepositoryVisibility',
         title: $localize`:@@wellknown.public.title:Make ${r.displayName}:name: public?`,
         lines: [publicSentence()],
         confirmLabel: $localize`:@@wellknown.public.confirm:Make public`,
@@ -172,6 +176,7 @@ export class UpstreamActions {
   async switchAllOn(off: readonly UpstreamRepository[]): Promise<UpstreamRepositoryBulkResult | null> {
     const n = off.length;
     const answer = await this.confirm.ask({
+      agentForm: 'switchOnAllUpstreamRepositories',
       title:
         n === 1
           ? $localize`:@@wellknown.all-on.title-one:Switch on 1\u00a0registry?`
@@ -208,6 +213,7 @@ export class UpstreamActions {
     if (!level) return null;
     if (level === 'public') {
       const answer = await this.confirm.ask({
+        agentForm: 'setAllUpstreamRepositoriesVisibility',
         title: $localize`:@@wellknown.public.all-title:Make every registry public?`,
         lines: [publicSentence()],
         confirmLabel: $localize`:@@wellknown.public.confirm:Make public`,

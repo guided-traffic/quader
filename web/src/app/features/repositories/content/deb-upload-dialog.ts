@@ -58,7 +58,7 @@ export function latestSuite(suites: readonly DebSuiteState[]): string {
   selector: 'quader-deb-upload-dialog',
   imports: [DialogTitle, RouterLink, Busy, ErrorNotice, Loading],
   template: `
-    <h2 quaderDialogTitle i18n="@@deb.upload.title">Upload package</h2>
+    <h2 quaderDialogTitle data-agent-form="none" i18n="@@deb.upload.title">Upload package</h2>
     <div class="dialog-body">
       <div class="field">
         <span class="field-label" i18n="@@deb.upload.repository">Repository</span>

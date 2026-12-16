@@ -91,7 +91,7 @@ export class FilterCategory {
         (click)="clearAll.emit()"
         i18n="@@filters.clear-all"
       >Clear all</button>
-      <form class="filter-form" role="search" [attr.aria-label]="heading" (submit)="submit($event)">
+      <form data-agent-form="none" class="filter-form" role="search" [attr.aria-label]="heading" (submit)="submit($event)">
         <div class="filter-body">
           <ng-content />
         </div>

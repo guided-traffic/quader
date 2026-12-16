@@ -17,7 +17,7 @@ export interface BastionDisableDialogData {
   selector: 'quader-bastion-disable-dialog',
   imports: [DialogTitle, DialogClose],
   template: `
-    <h2 quaderDialogTitle i18n="@@bastion.disable-title">Disable <span translate="no">{{ data.name }}</span>?</h2>
+    <h2 quaderDialogTitle data-agent-form="updateBastion" i18n="@@bastion.disable-title">Disable <span translate="no">{{ data.name }}</span>?</h2>
     <div class="dialog-body">
       <fieldset class="ways">
         <legend class="visually-hidden" i18n="@@bastion.disable.way">How to disable it</legend>

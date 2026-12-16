@@ -54,7 +54,7 @@ export function keyFromName(name: string): string {
     @if (loadFailure(); as e) {
       <quader-error-notice [error]="e" (retry)="load()" />
     } @else if (isNew() || stored()) {
-      <form class="settings" (submit)="save($event)" novalidate>
+      <form data-agent-form="createLimitProfile replaceLimitProfile" class="settings" (submit)="save($event)" novalidate>
         @if (failure(); as e) {
           <quader-error-notice [error]="e" />
         }

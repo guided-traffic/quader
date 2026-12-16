@@ -158,7 +158,7 @@ function unsignedText(n: number): string {
               </div>
               @if (importing()) {
                 <div class="collapse-animated" animate.enter="collapse-in" animate.leave="collapse-out">
-                  <form class="import" (submit)="$event.preventDefault(); doImport()" data-testid="terraform-import">
+                  <form data-agent-form="createTerraformSigningKey" class="import" (submit)="$event.preventDefault(); doImport()" data-testid="terraform-import">
                     <div class="field">
                       <label class="field-label" for="terraform-import-key" i18n="@@terraform.keys.import.key">Armored secret key</label>
                       <textarea
@@ -380,6 +380,7 @@ export class TerraformSigningKeys {
 
   protected async promote(k: TerraformSigningKey): Promise<void> {
     const answer = await this.confirm.ask({
+      agentForm: 'promoteTerraformSigningKey',
       title: $localize`:@@terraform.keys.promote.title:Promote the next key`,
       lines: [
         $localize`:@@terraform.keys.promote.line1:The next key, created ${keyDate(k)}:date:, becomes the primary key: every download answer names it from then on. The old primary key is retired and its private key is erased.`,
@@ -398,6 +399,7 @@ export class TerraformSigningKeys {
 
   protected async retire(k: TerraformSigningKey): Promise<void> {
     const answer = await this.confirm.ask({
+      agentForm: 'retireTerraformSigningKey',
       title: $localize`:@@terraform.keys.remove.title:Remove the next key`,
       lines: [
         $localize`:@@terraform.keys.remove.line1:The next key, created ${keyDate(k)}:date:, stops signing and leaves the key file clients fetch. Its private key and its signatures are erased, and the key cannot be imported again.`,

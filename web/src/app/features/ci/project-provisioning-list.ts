@@ -401,6 +401,7 @@ export class ProjectProvisioningList {
     const name = choiceWords(m, facts).pipeline;
     const project = this.project();
     const answer = await this.confirmer.ask({
+      agentForm: 'deleteProjectCiProvisioning',
       title: $localize`:@@ci.project-provisioning.remove-title:Stop ${name}:pipeline: administering ${project}:project:?`,
       lines: [
         $localize`:@@ci.project-provisioning.remove-text:Its tokens end at once, also the token of a job that runs now. What it changed in the project stays.`,

@@ -26,7 +26,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
       hint="How much the project's repositories may hold together."
       [note]="note()"
     >
-      <form (submit)="save($event)" novalidate>
+      <form data-agent-form="setProjectStorageQuota" (submit)="save($event)" novalidate>
         @if (failure(); as e) {
           <quader-error-notice [error]="e" />
         }

@@ -48,11 +48,11 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
   imports: [DialogClose, DialogTitle],
   template: `
     @if (switchOn) {
-      <h2 quaderDialogTitle>{{ switchOnTitle() }}</h2>
+      <h2 quaderDialogTitle data-agent-form="updateRepository">{{ switchOnTitle() }}</h2>
     } @else if (data.action === 'delete') {
-      <h2 quaderDialogTitle i18n="@@shadowing.delete.title">Let other members answer for these names?</h2>
+      <h2 quaderDialogTitle data-agent-form="updateRepository" i18n="@@shadowing.delete.title">Let other members answer for these names?</h2>
     } @else {
-      <h2 quaderDialogTitle i18n="@@shadowing.title">Replace packages in the virtual repository?</h2>
+      <h2 quaderDialogTitle data-agent-form="updateRepository" i18n="@@shadowing.title">Replace packages in the virtual repository?</h2>
     }
     <div class="dialog-body" data-testid="shadowing-dialog">
       @if (data.changed) {

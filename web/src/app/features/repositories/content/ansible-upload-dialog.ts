@@ -41,7 +41,7 @@ type Signed = { readonly added: true } | { readonly added: false; readonly failu
   selector: 'quader-ansible-upload-dialog',
   imports: [DialogTitle, RouterLink, Busy, ErrorNotice, AnsibleImportTaskView],
   template: `
-    <h2 quaderDialogTitle i18n="@@ansible.upload.title">Upload collection</h2>
+    <h2 quaderDialogTitle data-agent-form="none" i18n="@@ansible.upload.title">Upload collection</h2>
     <div class="dialog-body">
       <div class="field">
         @if (data.repositories.length > 1) {

@@ -22,8 +22,8 @@ import { Loading } from '../../shared/ui/loading';
   selector: 'quader-bastion-create-dialog',
   imports: [Busy, DialogTitle, DialogClose, ErrorNotice, TextField],
   template: `
-    <h2 quaderDialogTitle i18n="@@bastion-create.title">New Bastion</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="createBastion" i18n="@@bastion-create.title">New Bastion</h2>
+    <form data-agent-form="createBastion" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (error(); as e) {
           <quader-error-notice [error]="e" />
@@ -131,11 +131,11 @@ export interface BastionTokenDialogData {
   imports: [Busy, DialogTitle, DialogClose, ErrorNotice, Loading, TextField],
   template: `
     @if (data.rotate) {
-      <h2 quaderDialogTitle i18n="@@bastion.token.rotate-title">Rotate the token of <span translate="no">{{ data.name }}</span></h2>
+      <h2 quaderDialogTitle data-agent-form="createBastionToken" i18n="@@bastion.token.rotate-title">Rotate the token of <span translate="no">{{ data.name }}</span></h2>
     } @else {
-      <h2 quaderDialogTitle i18n="@@bastion-token.title">Issue a token for the Bastion</h2>
+      <h2 quaderDialogTitle data-agent-form="createBastionToken" i18n="@@bastion-token.title">Issue a token for the Bastion</h2>
     }
-    <form (submit)="submit($event)" novalidate>
+    <form data-agent-form="createBastionToken" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (data.rotate) {
           <p i18n="@@bastion.token.rotate-text">

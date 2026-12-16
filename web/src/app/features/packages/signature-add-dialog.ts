@@ -33,7 +33,7 @@ export function takesDetachedSignature(format: string): boolean {
   selector: 'quader-signature-add-dialog',
   imports: [DialogTitle, Busy, ErrorNotice],
   template: `
-    <h2 quaderDialogTitle i18n="@@sig.add.title">Add signature</h2>
+    <h2 quaderDialogTitle data-agent-form="addAnsibleVersionSignature" i18n="@@sig.add.title">Add signature</h2>
     <div class="dialog-body">
       <p class="lead" i18n="@@sig.add.lead">
         The signature of <span class="subject" translate="no">{{ data.package }} {{ data.version }}</span> in

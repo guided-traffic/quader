@@ -3,9 +3,16 @@ import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from '
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ValueText, ValueTextView, valueText } from './value-list';
+import { AgentFormMarker, OperationId } from '../core/agent-registry';
 
 export interface ConfirmData {
   readonly title: string;
+  /**
+   * The operation the confirmation leads to (one of several where the place decides, a project's or the instance's), or `none` for a
+   * question that submits nothing: the id of its form in the assistant's registry (R-AGENT-010), read by internal/agent/tools/uigen
+   * from the literal and set on the dialog's title as `data-agent-form`.
+   */
+  readonly agentForm: AgentFormMarker | readonly OperationId[];
   /** Paragraphs of explanation; a ValueText holds marked values (Q-UI-1213). */
   readonly lines: readonly (string | ValueText)[];
   /** A list under the paragraphs, for what the action affects. */
@@ -42,7 +49,7 @@ export interface ConfirmResult {
   selector: 'quader-confirm-dialog',
   imports: [DialogTitle, DialogClose, RouterLink, ValueTextView],
   template: `
-    <h2 quaderDialogTitle>{{ data.title }}</h2>
+    <h2 quaderDialogTitle [attr.data-agent-form]="marker">{{ data.title }}</h2>
     <div class="dialog-body">
       @for (line of data.lines; track $index) {
         <p><quader-value-text [text]="asText(line)" /></p>
@@ -120,6 +127,9 @@ export class ConfirmDialog {
 
   protected readonly data = inject<ConfirmData>(DIALOG_DATA);
   private readonly ref = inject<DialogRef<ConfirmResult, ConfirmDialog>>(DialogRef);
+
+  /** The value of the title's `data-agent-form`: the operations, separated by spaces, as a form's marker names them. */
+  protected readonly marker = typeof this.data.agentForm === 'string' ? this.data.agentForm : this.data.agentForm.join(' ');
 
   protected readonly typed = signal('');
   protected readonly checked = signal(this.data.choiceChecked ?? false);

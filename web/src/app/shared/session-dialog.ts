@@ -28,12 +28,12 @@ export const SIGN_IN = 'sign-in';
   imports: [DialogTitle, DialogClose],
   template: `
     @if (data.kind === 'ended') {
-      <h2 quaderDialogTitle i18n="@@session.ended.title">Your session has ended</h2>
+      <h2 quaderDialogTitle data-agent-form="none" i18n="@@session.ended.title">Your session has ended</h2>
       <div class="dialog-body" i18n="@@session.ended.text">
         You were signed out. Sign in again to continue where you left off.
       </div>
     } @else {
-      <h2 quaderDialogTitle i18n="@@session.reauth.title">Confirm it is you</h2>
+      <h2 quaderDialogTitle data-agent-form="none" i18n="@@session.reauth.title">Confirm it is you</h2>
       <div class="dialog-body" i18n="@@session.reauth.text">
         This action needs a recent sign-in. Sign in again, then repeat the action.
       </div>

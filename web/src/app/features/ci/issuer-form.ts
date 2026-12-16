@@ -145,7 +145,7 @@ export function audiencesOf(base: string): readonly string[] {
       @if (error(); as e) {
         <quader-error-notice [error]="e" />
       }
-      <form class="form-grid" (submit)="submit($event)" novalidate>
+      <form data-agent-form="createCiIssuer replaceCiIssuer" class="form-grid" (submit)="submit($event)" novalidate>
         @if (isNew()) {
           <div class="field" role="group" aria-labelledby="ci-form-system-label">
             <span id="ci-form-system-label" class="field-label" i18n="@@ci.form.system">CI system</span>

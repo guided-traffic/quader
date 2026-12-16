@@ -79,6 +79,7 @@ export class AdminTrash {
   /** Empties every repository's trash can after the administrator typed `empty`. */
   protected async empty(): Promise<void> {
     const answer = await this.confirm.ask({
+      agentForm: 'purgeTrash',
       title: $localize`:@@trash.empty-all.title:Empty the trash can of every repository?`,
       lines: [
         $localize`:@@trash.empty-all.line:Every deletion in it is removed for good and cannot be restored.`,

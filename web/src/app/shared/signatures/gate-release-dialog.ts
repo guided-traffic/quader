@@ -34,8 +34,8 @@ export interface GateReleaseData {
   selector: 'quader-gate-release-dialog',
   imports: [Busy, DialogTitle, DialogClose, ErrorNotice, HashDetails, TextField],
   template: `
-    <h2 quaderDialogTitle>{{ title() }}</h2>
-    <form (submit)="submit($event)" novalidate>
+    <h2 quaderDialogTitle data-agent-form="createSignatureRelease">{{ title() }}</h2>
+    <form data-agent-form="createSignatureRelease" (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         @if (conflict(); as text) {
           <p class="banner-warning" role="alert" data-testid="release-conflict">

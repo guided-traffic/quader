@@ -126,6 +126,7 @@ export class ProfileSessions {
 
   protected async endOthers(): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: 'endOwnSessions',
       title: $localize`:@@profile.sessions.end-others-title:End all other sessions?`,
       lines: [$localize`:@@profile.sessions.end-others-text:Every other browser is signed out at once. This session stays.`],
       confirmLabel: $localize`:@@profile.sessions.end-others-confirm:End other sessions`,

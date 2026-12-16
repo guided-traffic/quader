@@ -201,6 +201,7 @@ export class IssuerDetail {
     if (!i) return;
     const count = i.mappingCount ?? 0;
     const answer = await this.confirmer.ask({
+      agentForm: 'deleteCiIssuer',
       title: $localize`:@@ci.issuer.delete-title:Delete issuer ${i.name}:name:?`,
       lines: [
         $localize`:@@ci.issuer.delete-text:The tokens issued through this issuer are revoked at once and no job of the instance can exchange a token any more.`,

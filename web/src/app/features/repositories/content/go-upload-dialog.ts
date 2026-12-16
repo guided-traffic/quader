@@ -29,7 +29,7 @@ type Phase = 'choose' | 'sending' | 'done' | 'refused';
   selector: 'quader-go-upload-dialog',
   imports: [DialogTitle, RouterLink, Busy, ErrorNotice],
   template: `
-    <h2 quaderDialogTitle i18n="@@go.upload.title">Upload module</h2>
+    <h2 quaderDialogTitle data-agent-form="none" i18n="@@go.upload.title">Upload module</h2>
     <div class="dialog-body">
       <div class="field">
         <span class="field-label" i18n="@@go.upload.repository">Repository</span>

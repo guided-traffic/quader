@@ -298,6 +298,7 @@ export class TechnicalTokens {
   /** Revokes the token's live secrets; the technical token stays, listed as revoked, and can get a new secret (R-AUTH-045). */
   protected async revoke(t: TechnicalToken): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: 'revokeToken',
       title: $localize`:@@tt.revoke-title:Revoke this technical token?`,
       lines: [
         $localize`:@@tt.revoke-text:${t.name}:name: stops working at once on every replica. It keeps its name and its limit, and can get a new secret later.`,
@@ -325,6 +326,7 @@ export class TechnicalTokens {
   /** **Delete** of the row's menu (G5-51): revokes the token's live secrets and deletes it, after the question every removal asks. */
   protected async remove(t: TechnicalToken): Promise<void> {
     const answer = await this.confirmer.ask({
+      agentForm: ['deleteServiceAccountTechnicalToken', 'deleteProjectServiceAccountTechnicalToken', 'deleteRepositoryServiceAccountTechnicalToken'],
       title: $localize`:@@tt.delete-title:Delete this technical token?`,
       lines: [valueText((name) => $localize`:@@tt.delete-text:${name}:name: and its secrets are removed: it stops working at once on every replica. This cannot be undone.`, t.name)],
       confirmLabel: $localize`:@@tt.delete-confirm:Delete`,

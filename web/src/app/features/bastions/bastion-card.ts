@@ -914,6 +914,7 @@ export class BastionCard {
     const name = this.bastion().name;
     const running = this.bastion().running;
     const answer = await this.confirmer.ask({
+      agentForm: 'updateBastion',
       title: $localize`:@@bastion.disable-hard-title:Disable ${name}:name: hard?`,
       lines: [
         running === 1
@@ -941,6 +942,7 @@ export class BastionCard {
   protected async remove(): Promise<void> {
     const name = this.bastion().name;
     const answer = await this.confirmer.ask({
+      agentForm: 'deleteBastion',
       title: $localize`:@@bastion.delete-title:Delete this Bastion?`,
       lines: [$localize`:@@bastion.delete-text:${name}:name: and its tokens are removed; the tokens stop working at once. This cannot be undone.`],
       confirmLabel: $localize`:@@bastion.delete-confirm:Delete`,
@@ -957,6 +959,7 @@ export class BastionCard {
       $localize`:@@bastion.invalidate-text:“${description}:description:” stops working at once on every replica, for good. A replica that still uses it can no longer reach the main installation.`,
     ];
     const answer = await this.confirmer.ask({
+      agentForm: 'revokeBastionToken',
       title: $localize`:@@bastion.invalidate-title:Invalidate this token?`,
       lines,
       confirmLabel: $localize`:@@bastion.invalidate-confirm:Invalidate`,

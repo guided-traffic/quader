@@ -67,7 +67,7 @@ import { KeyFailure, KeyFailureNotice } from './key-failure';
           }
 
           @if (showLocal()) {
-            <form
+            <form data-agent-form="none"
               class="local"
               i18n-aria-label="@@login.local.heading"
               aria-label="Local administrator"

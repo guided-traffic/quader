@@ -103,7 +103,7 @@ export interface HeldOwners {
         </div>
       }
       @if (canChange()) {
-        <form class="add" (submit)="add($event)" novalidate data-testid="owner-add">
+        <form data-agent-form="addPackageOwner" class="add" (submit)="add($event)" novalidate data-testid="owner-add">
           <quader-principal-field
             i18n-label="@@owners.add-label"
             label="Add an owner"
@@ -336,6 +336,7 @@ export class PackageOwnersOf {
     const release = this.last();
     if (release) {
       const answer = await this.confirm.ask({
+        agentForm: 'removePackageOwner',
         title: $localize`:@@owners.release.title:Release ${this.name()}:name:?`,
         lines: [
           $localize`:@@owners.release.line:${this.nameOf(o)}:owner: is its last owner in ${this.repository()}:repository:. Released, the name has no owner: its next version needs someone who manages the repository, whose publish makes them its owners.`,

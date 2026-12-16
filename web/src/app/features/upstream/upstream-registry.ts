@@ -459,6 +459,7 @@ export class UpstreamRegistry {
     const r = this.item();
     if (!r || this.busy() || this.cacheJob()) return;
     const answer = await this.confirm.ask({
+      agentForm: 'deleteRepositoryCache',
       title: $localize`:@@wellknown.cache.title:Delete the cache of ${r.displayName}:name:?`,
       lines: [cacheDeleteSentence(r, this.locale)],
       confirmLabel: $localize`:@@wellknown.cache.confirm:Delete cache`,
@@ -656,6 +657,7 @@ export class UpstreamRegistry {
         credentialHostsOf(r.address.url, r.address.extraHosts.map(row)),
       );
       const answer = await this.confirm.ask({
+        agentForm: ['resetUpstreamRepositoryAddress', 'removeUpstreamRepositoryAccount'],
         title: $localize`:@@wellknown.reset.title:Reset the address and remove the account?`,
         lines: [$localize`:@@wellknown.reset.text:The account goes to ${hosts}:hosts: only, and Quader's address uses other hosts. The reset removes it; enter it again afterwards if Quader's address needs one.`],
         confirmLabel: $localize`:@@wellknown.reset.confirm:Reset and remove the account`,

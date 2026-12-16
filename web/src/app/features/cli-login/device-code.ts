@@ -38,7 +38,7 @@ import { PageHeader } from '../../shared/ui/page-header';
           </p>
         </div>
       } @else {
-        <form class="code-form" (submit)="$event.preventDefault(); verify()" novalidate>
+        <form data-agent-form="verifyDeviceCode" class="code-form" (submit)="$event.preventDefault(); verify()" novalidate>
           <quader-text-field
             label="Code"
             i18n-label="@@device.code"

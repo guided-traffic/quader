@@ -37,7 +37,7 @@
 }
 
 @if (isNew() || loaded()) {
-  <form class="editor" (submit)="save($event)" novalidate>
+  <form data-agent-form="createPermissionPolicy replacePermissionPolicy createProjectPermissionPolicy replaceProjectPermissionPolicy" class="editor" (submit)="save($event)" novalidate>
     <nav class="toc" i18n-aria-label="@@policy.toc" aria-label="Sections of this policy">
       <ul>
         <li><button type="button" class="link" (click)="jump('sec-general')" i18n="@@policy.toc.general">General</button></li>

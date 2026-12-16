@@ -316,6 +316,7 @@ export class DebIndexStatePanel {
   protected async reindex(): Promise<void> {
     if (this.requesting()) return;
     const answer = await this.confirm.ask({
+      agentForm: 'reindexRepository',
       title: $localize`:@@deb.index.reindex.title:Rebuild all indexes`,
       lines: [
         $localize`:@@deb.index.reindex.line:Every suite is built again from the stored packages. Suites without packages are dropped. Clients keep reading the published indexes until the new ones are ready.`,

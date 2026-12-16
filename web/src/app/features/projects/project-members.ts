@@ -276,11 +276,13 @@ export class ProjectMembers {
     const answer = await this.confirmer.ask(
       lowerTo === null
         ? {
+            agentForm: 'removeProjectMember',
             title: $localize`:@@project-members.remove-managed-title:Remove ${who}:member:?`,
             lines: [managedConfirmLine(by)],
             confirmLabel: $localize`:@@project-members.remove-managed-confirm:Remove member`,
           }
         : {
+            agentForm: 'setProjectMember',
             title: $localize`:@@project-members.lower-managed-title:Lower the role of ${who}:member: to ${projectRoleLabel(lowerTo)}:role:?`,
             lines: [managedConfirmLine(by)],
             confirmLabel: $localize`:@@project-members.lower-managed-confirm:Lower the role`,

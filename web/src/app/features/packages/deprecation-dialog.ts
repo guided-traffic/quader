@@ -34,7 +34,7 @@ export interface DeprecationDialogData {
   imports: [Busy, DialogTitle, DialogClose, ErrorNotice, TextField],
   template: `
     <!-- The package's name is the publisher's word: a token that breaks where it must, never translated (R-UI-171). -->
-    <h2 quaderDialogTitle>
+    <h2 quaderDialogTitle data-agent-form="setPackageDeprecation">
       @if (data.current) {
         @if (collection) {
           <ng-container i18n="@@pkg.deprecate.title-change-collection"

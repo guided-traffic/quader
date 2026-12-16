@@ -165,6 +165,7 @@ export class TechnicalTokenLimits {
   async remove(place: LimitPlace, token: TechnicalToken): Promise<boolean> {
     if (!token.limit) return false;
     const answer = await this.confirmer.ask({
+      agentForm: ['deleteInstanceLimitAssignment', 'deleteProjectLimitAssignment', 'deleteRepositoryLimitAssignment'],
       title: $localize`:@@limits.token.remove-title:Remove the limit of ${token.name}:name:?`,
       lines: [$localize`:@@limits.token.remove-text:The token gets the default limit of technical tokens from the next request on.`],
       confirmLabel: $localize`:@@limits.token.remove-confirm:Remove limit`,
