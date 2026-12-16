@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"runtime"
+	"runtime/debug"
 	"testing"
 	"time"
 )
@@ -184,6 +185,10 @@ func TestR_OPS_003_ProcessMeasurements(t *testing.T) {
 		}
 	}
 
+	// The memory the runtime holds counts free heap it has not yet returned to the system: a 64 MiB block freed before (the run before
+	// with -count, another test of the package) would be reused without growing it. Return what is free first, so the allocation must
+	// take new memory.
+	debug.FreeOSMemory()
 	mem := runtimeMemoryBytes()
 	b := make([]byte, 64<<20)
 	for i := 0; i < len(b); i += 4096 {
