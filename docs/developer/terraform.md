@@ -463,7 +463,12 @@ flowchart LR
 - **Shown.** `metadata.moduleDocs.interface` and the view's `interface`; the tab **Inputs** (inputs and outputs) and a view's tables are
   [terraform-interface.ts](../../web/src/app/views/packages/terraform-interface.ts), on the main installation and the Bastion. A type
   and a default go through `sourceLines`: the source text is cut into lines, the block's indent taken off, each line into words; a line
-  is a block with a hanging indent and a word an inline box, so a line wraps only at its spaces.
+  is a block with a hanging indent and a word an inline box, so a line wraps only at its spaces. `codeWidth` gives the columns **Type**
+  and **Default** the width of their longest line and half a character, `max(10rem, min(<n>rem, 30cqi - 2 * var(--quader-space-4)))`
+  with `<n>` at most 20 (`cqi` is the list's width: the data table's `.table-frame` is the container `table`). The width is written in
+  rem, since the header cell that carries it is set in the text's font: `CODE_CHAR_REM` = 0.527 rem a character, Menlo's 0.602 em of the
+  cells' 0.875 rem (8.43 px), measured once on 2026-12-16 in the renders' Chromium 156, where `ui-monospace` is Menlo; the generic
+  `monospace` measured 0.600 em. A change of the cells' code font or size measures it again.
 
 ## Tests
 

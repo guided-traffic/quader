@@ -26,12 +26,12 @@ export class TerraformInterface {
   protected readonly noInputs = $localize`:@@tfiface.inputs.none:The module declares no input.`;
   protected readonly noOutputs = $localize`:@@tfiface.outputs.none:The module declares no output.`;
   // An input's description stands under its name, which takes the row's room: three columns of code and a fourth of prose left the prose
-  // a strip at 1024 px. The type and the default keep a declared width and wrap in it, line by line (sourceLines).
-  protected readonly inputColumns: readonly TableColumn[] = [
+  // a strip at 1024 px. The type and the default are as wide as their longest line up to a cap (codeWidth) and wrap in it, line by line.
+  protected readonly inputColumns = computed((): readonly TableColumn[] => [
     { id: 'name', label: $localize`:@@tfiface.col.name:Name`, prefer: true },
-    { id: 'type', label: $localize`:@@tfiface.col.type:Type`, width: '10rem' },
-    { id: 'default', label: $localize`:@@tfiface.col.default:Default`, width: '12rem' },
-  ];
+    { id: 'type', label: $localize`:@@tfiface.col.type:Type`, width: codeWidth(this.inputs().map((v) => v.typeLines)) },
+    { id: 'default', label: $localize`:@@tfiface.col.default:Default`, width: codeWidth(this.inputs().map((v) => v.defaultLines)) },
+  ]);
   // A name with its badge keeps the room of one line beside the description.
   protected readonly outputColumns: readonly TableColumn[] = [
     { id: 'name', label: $localize`:@@tfiface.col.name:Name`, width: '16rem' },
@@ -59,6 +59,30 @@ export interface SourceLine {
 }
 
 const LEAD = /^[ \t]*/;
+
+/**
+ * The width of one character of a cell's code, in rem: 0.602 em of the cells' 0.875 rem, 8.43 px, measured once on 2026-12-16 in the
+ * renders' Chromium 156, where `ui-monospace` is Menlo (the generic `monospace` measured 0.600 em). The header cell that carries a
+ * column's width is set in the text's font, so the width cannot be written in the code's `ch`.
+ */
+export const CODE_CHAR_REM = 0.527;
+
+/** A line's width in characters: its lead and its words with the white space between them, the white space after the last left out. */
+const lineColumns = (l: SourceLine): number =>
+  l.words.reduce((n, w, i) => n + w.text.length + (i < l.words.length - 1 ? w.space.length : 0), l.indent);
+
+/**
+ * The width of a column of code (Type, Default; R-TF-022), a field as wide as its expected input: the column's longest line and half a
+ * character, from 10 rem, which holds the header in either language, up to 20 rem and never past 30 % of the list less the cell's padding
+ * of 16 px on each side, so the name and the description keep at least 40 % of the list beside two full columns. A short value keeps
+ * 10 rem; a line longer than the column wraps in it (sourceLines).
+ */
+export function codeWidth(values: readonly (readonly SourceLine[])[]): string {
+  const longest = values.reduce((n, lines) => lines.reduce((m, l) => Math.max(m, lineColumns(l)), n), 0);
+  const rem = Math.ceil((longest + 0.5) * CODE_CHAR_REM * 100) / 100;
+  if (rem <= 10) return '10rem';
+  return `max(10rem, min(${Math.min(rem, 20)}rem, 30cqi - 2 * var(--quader-space-4)))`;
+}
 
 const columns = (lead: string): number => [...lead].reduce((n, c) => n + (c === '\t' ? 2 : 1), 0);
 

@@ -1,6 +1,6 @@
 import { TerraformModuleInterface } from '../../api/packages-api';
 import { expectAccessible, renderScreen } from '../../testing/screen';
-import { TerraformInterface, sourceLines } from './terraform-interface';
+import { CODE_CHAR_REM, TerraformInterface, codeWidth, sourceLines } from './terraform-interface';
 
 /** An object type over lines and a list default, as hclread keeps them: from the expression's first character, the block's indent after. */
 const flowLogs = 'object({\n    enabled   = bool\n    retention = number\n  })';
@@ -52,6 +52,20 @@ describe("A Terraform module's inputs show a type and a default line by line", (
     const [line, ...more] = sourceLines(azs);
     expect(more).toEqual([]);
     expect(line!.words.map((w) => w.text)).toEqual(['["eu-central-1a",', '"eu-central-1b",', '"eu-central-1c"]']);
+  });
+
+  it('R-TF-022 a column of code is as wide as its longest line: a short value keeps 10 rem, a longer one grows, a long one stops at the cap', () => {
+    const cap = '30cqi - 2 * var(--quader-space-4)';
+    // "list(string)" and "bool": 12 characters and a half are 6.59 rem.
+    expect(codeWidth([sourceLines('list(string)'), sourceLines('bool'), []])).toBe('10rem');
+    expect(codeWidth([])).toBe('10rem');
+    // The object type's longest line, "  retention = number", is 20 characters with its lead: 10.81 rem.
+    expect(codeWidth([sourceLines(flowLogs), sourceLines('string')])).toBe(`max(10rem, min(10.81rem, ${cap}))`);
+    // "{ enabled = false, retention = 30 }": 35 characters, 18.71 rem.
+    expect(codeWidth([sourceLines('{ enabled = false, retention = 30 }')])).toBe(`max(10rem, min(18.71rem, ${cap}))`);
+    // The list default, 52 characters on one line, would need 27.67 rem: the cap.
+    expect(codeWidth([sourceLines(azs), sourceLines('null')])).toBe(`max(10rem, min(20rem, ${cap}))`);
+    expect(CODE_CHAR_REM * 16).toBeCloseTo(8.43, 2);
   });
 
   it('R-TF-022 R-UI-215 each line of a type is a block with its indent, each word a box of its own, and the text reads as the source', async () => {

@@ -1317,7 +1317,9 @@ flowchart LR
   with the path `//modules/<name>` a client writes after the module's source; a view opens at the query parameter `doc` with its README
   and its tables. An input's type and default stand line by line as the source writes them, less the indent of the block they stand in;
   a line wider than its column wraps under its own text, two columns further in, and only at its spaces (a word wider than the column
-  breaks inside itself), so `"eu-central-1b"` never breaks at its hyphen and the column never scrolls (R-UI-215). All of it is wiki content: a caller who may not
+  breaks inside itself), so `"eu-central-1b"` never breaks at its hyphen and the column never scrolls (R-UI-215). The columns **Type** and
+  **Default** are each as wide as the longest line they hold, from 10 rem up to 20 rem and at most 30 % of the list, so the name and the
+  description keep the rest; stacked rows are not affected. All of it is wiki content: a caller who may not
   read the repository's wiki sees none (R-AUTHZ-034).
 - A version stored before gets its README and views from the reindex
   ([Q-TF-72](#q-tf-72--a-version-stored-before-gets-its-readme-from-the-reindex)).
@@ -1338,7 +1340,8 @@ Acceptance criteria:
   `package-version-terraform-readme`, `package-version-terraform-inputs`, `package-version-terraform-submodules`,
   `package-version-terraform-submodule`).
 - *Added on 2026-12-16 (LO-17):* a type over lines and a list default in their lines, each line's indent less the block's, each word a
-  box of its own, the cell's text the source's (web unit, `terraform-interface.spec.ts`); the inputs on the main installation and on a
+  box of its own, the cell's text the source's, and a column's width from its longest line: 10 rem for a short value, growing, the cap
+  for a long one (web unit, `terraform-interface.spec.ts`); the inputs on the main installation and on a
   Bastion, English and German, both schemes, at 1440, 1024 and 390 px (renders `package-version-terraform-inputs`,
   `bastion-terraform-module-example`).
 
@@ -1371,7 +1374,8 @@ Acceptance criteria:
   integration: `TestR_TF_022_AModulesReadmeIsReadOnItsVersion` of `terraformlocal`, extended.
 - **Built** (LO-17): a type and a default line by line (`sourceLines` of
   [terraform-interface.ts](../../../web/src/app/views/packages/terraform-interface.ts), the hanging indent and the word boxes of its
-  stylesheet), on the main installation and the Bastion alike, which shows the same component; web:
+  stylesheet) in columns as wide as their longest line (`codeWidth`), on the main installation and the Bastion alike, which shows the
+  same component; web:
   [terraform-interface.spec.ts](../../../web/src/app/views/packages/terraform-interface.spec.ts).
 
 ### R-TF-023 · A provider's documentation, published with it and shown as pages

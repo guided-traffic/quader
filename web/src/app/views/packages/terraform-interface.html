@@ -6,7 +6,7 @@
 }
 <section class="tfiface-part" aria-labelledby="tfiface-inputs">
   <h2 class="tfiface-head" id="tfiface-inputs"><ng-container i18n="@@tfiface.inputs">Inputs</ng-container> <span class="badge">{{ i.inputs.length }}</span></h2>
-  <quader-data-table [caption]="inputsCaption" [columns]="inputColumns" [empty]="i.inputs.length === 0" [emptyText]="noInputs" data-testid="tfiface-inputs">
+  <quader-data-table [caption]="inputsCaption" [columns]="inputColumns()" [empty]="i.inputs.length === 0" [emptyText]="noInputs" data-testid="tfiface-inputs">
     @for (v of inputs(); track v.name) {
       <tr>
         <th scope="row">
