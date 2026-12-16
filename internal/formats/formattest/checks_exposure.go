@@ -25,6 +25,25 @@ type ExposureFixture struct {
 	// too. The check reads a body for it as text, so it is chosen not to occur in the documents otherwise (no other version or digest
 	// contains it).
 	Hidden string
+	// Remote is check 35's own case of the remote class, for a document whose text names the Delivery fixture's Refused version where it
+	// names no version (a registration page's address names its bounds): nil serves the Delivery fixture's documents alone.
+	Remote *ExposedRemote
+}
+
+// ExposedRemote is a remote repository of check 35 beside the Delivery fixture's: its upstream, the package's versions there, the
+// documents of the package check 35 serves, and the version the endpoint's rule hides, chosen so that no document names it otherwise.
+type ExposedRemote struct {
+	// Upstream is the remote repository's remote.url; Remote returns its fake upstream, a new one for every request.
+	Upstream string
+	Remote   func() *MemRemote
+	// Seed stores what the remote holds before a request, nil for nothing.
+	Seed func(h *Host) error
+	// Package is the normalized name, Versions every version the upstream lists of it.
+	Package  string
+	Versions []string
+	// Documents are the escaped request paths of the package's documents; Hidden is the version of Versions the rule hides.
+	Documents []string
+	Hidden    string
 }
 
 // ExposureRange is one range of check 29 and versions of the format inside and outside it.

@@ -229,12 +229,13 @@ format fails the check with its filter taken out and passes it as built:
 | Go | `@v/list`, `@latest` | `readable` of [filter.go](../../internal/formats/go/filter.go) |
 | OCI | the tags list, which walks its members ([R-OCI-057](../spec/formats/oci.md#r-oci-057--the-exposure-rules-of-the-format)) | `exposedMask` and the ceiling of the members' and its own reads |
 
-Subject: the versions of an exposed package that a version list the fixtures do not name lists: NuGet's registration page on the remote
-class, whose address names its bounds while the `Delivery` fixture's refused version is the upper one, so the text check cannot read it
-(the local and the virtual page are served; the remote page is filtered by the request's `documentFilter`, the one check 35 holds on
-the remote index and version list, [handlers_remote.go](../../internal/formats/nuget/handlers_remote.go)); and a document
-route a format adds later without an entry in its `Exposure`, `Delivery` or `Merge` fixture, which check 35 cannot find by itself, since
-nothing in a route says that its document lists versions. What makes it real: such a route without the call. The checklist in
+NuGet's registration page, whose address names its bounds, is served on the local and the virtual class with a version between them
+hidden, and on the remote class by the `Exposure` fixture's own remote case (`ExposureFixture.Remote`, Q-ARCH-1307), since the
+`Delivery` fixture's refused version is the page's upper bound; taking the filter out of the remote page fails it.
+
+Subject: what remains is a document route a format adds later without an entry in its `Exposure`, `Delivery` or `Merge` fixture, which
+check 35 cannot find by itself, since nothing in a route says that its document lists versions. Every version list the five formats
+serve today is in a fixture. What makes it real: such a route without the call. The checklist in
 [developer/endpoints.md](../developer/endpoints.md#extension-checklists) asks for the fixture entry, and the check fails a narrowing
 format with no virtual case and no local document at all.
 

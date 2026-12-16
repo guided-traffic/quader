@@ -254,6 +254,21 @@ func conformance(f *Format) formattest.Fixture {
 				"v3/registration-semver2/view.sample/page/1.0.0/2.0.0.json",
 			},
 			Hidden: "1.10.0",
+			// Check 35's remote case beside the Delivery fixture's, whose refused 2.0.0 is the upper bound a registration page's
+			// address names: an upstream with 1.5.0 between the bounds, hidden.
+			Remote: &formattest.ExposedRemote{
+				Upstream: upstreamHost,
+				Remote: func() *formattest.MemRemote {
+					docs := registrationUpstream([]string{"1.0.0", "1.5.0", "2.0.0"}, 64, true)
+					docs[PackageDocumentPath("acme.widgets")] = []byte(`{"versions":["1.0.0","1.5.0","2.0.0"]}`)
+					return &formattest.MemRemote{Docs: docs}
+				},
+				Package: "acme.widgets", Versions: []string{"1.0.0", "1.5.0", "2.0.0"}, Hidden: "1.5.0",
+				Documents: []string{
+					"v3/registration/acme.widgets/page/1.0.0/2.0.0.json", "v3/registration-gz/acme.widgets/page/1.0.0/2.0.0.json",
+					"v3/registration-semver2/acme.widgets/page/1.0.0/2.0.0.json",
+				},
+			},
 		},
 		View: &formattest.ViewFixture{
 			Versions:    []string{"1.0.0", "1.10.0", "1.2.0", "2.0.0-beta.1", "2.0.0"},

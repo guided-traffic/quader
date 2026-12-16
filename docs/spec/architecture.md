@@ -4147,6 +4147,7 @@ Check 35 is specified with the documents of an endpoint with exposure rules ([en
     |---|---|---|---|
     | local | `Fixture.Exposure.Documents` | the `View` fixture's | `Fixture.Exposure.Hidden` |
     | remote | the `Delivery` fixture's `Documents` and `Listings` | the `Delivery` fixture's upstream and seed | its `Refused` |
+    | remote | `Fixture.Exposure.Remote`'s `Documents`, for a document that names `Refused` where it names no version | its upstream, seed and `Versions` | its `Hidden` |
     | virtual | each `Merge` case's merged document and its `Documents`, made from the same merge | the case's parts, as the merge the resolver answers and as the members it plans; the case's `Seed` for a read that walks its members itself | the case's `Hidden`, in every package |
 
     A format with the class virtual names a hidden version on one `Merge` case at least, chosen in the fixture and not picked from the
@@ -4237,7 +4238,8 @@ Acceptance criteria:
   catalog's versioning calls no version fails kit check 29, and so does a fixture missing for an adapter that narrows versions or given for a
   format without one (`TestR_EP_018_KitCheck29`).
 - A test format whose package document and merged virtual document forget the endpoint's view (`IgnoresExposure`) fails kit check 35
-  and no other check, on the local, the remote and the virtual class; so do a fixture without documents, a `Merge` fixture without a
+  and no other check, on the local, the remote and the virtual class; so do a fixture without documents, a remote case without a hidden
+  version, a `Merge` fixture without a
   hidden version, a hidden version that is no version of the `View` fixture or of the merge case's parts or is part of another, and
   documents or a merge case's hidden version given for a format whose adapter narrows no versions (`TestR_EP_018_KitCheck35`).
 - A test format whose missing tarball says why it is missing (`SaysWhyMissing`) fails kit check 30 and no other check, and so does a
@@ -16581,8 +16583,31 @@ its own reads), and none failed it as built.
 **Applied:** `MergeCase.Hidden` and `Seed` ([kit.go](../../internal/formats/formattest/kit.go)), `exposedVirtual` and `plannedMerge`
 ([checks_exposed.go](../../internal/formats/formattest/checks_exposed.go)); the test format filters its merged document
 (`exposedMerge`) and `IgnoresExposure` fails the virtual class (`TestR_EP_018_KitCheck35`); the merge fixtures of npm, NuGet, Maven, Go
-and OCI. H-295 is narrowed to a version list no fixture names (NuGet's remote registration page, a document route added without a
-fixture entry).
+and OCI. H-295 is narrowed to a version list no fixture names (a document route added without a fixture entry; NuGet's remote
+registration page followed with Q-ARCH-1307).
+
+### Q-ARCH-1307 · Check 35 has a remote case of its own beside the Delivery fixture
+
+Status: **Decided by the development agent on 2026-12-16**, building package LO-98 — selected from the options below; it stands until
+the owner objects.
+
+Context: check 35 serves the remote class over the `Delivery` fixture, whose hidden version is its `Refused`. NuGet's registration page
+names its bounds in its address, and the `Delivery` fixture's refused `2.0.0` is the upper bound, so the text check could not read the
+remote page. Checks 23 and 24 read the same fixture.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `ExposureFixture.Remote`: an upstream, a seed, the package's versions, documents and a hidden version of check 35's own (chosen) | One optional field, set where a document names `Refused` outside a version | Checks 23 and 24 keep their fixture; the hidden version is chosen between the bounds | A second upstream in the fixture of a format that needs it |
+| (b) A hidden version per remote document | One field per document | Small | The `Delivery` upstream holds two versions, so no version lies between a page's bounds |
+| (c) A third version in the `Delivery` fixture | No new field | One upstream | Changes what checks 23, 24 and 28 read and refuse for one document of one format |
+
+**Choice:** (a). **Rationale:** the case is local to check 35 and to the format that has such a document; the shared fixture stays as
+checks 23, 24 and 28 need it.
+
+**Applied:** `ExposureFixture.Remote` and `ExposedRemote` ([checks_exposure.go](../../internal/formats/formattest/checks_exposure.go)),
+`exposedOwnRemote` ([checks_exposed.go](../../internal/formats/formattest/checks_exposed.go)); NuGet's remote case serves the page of
+every hive with `1.5.0` hidden between `1.0.0` and `2.0.0`, and fails with the page's filter taken out; the test format's remote case
+(`TestR_EP_018_KitCheck35`).
 
 ## What this does not cover
 

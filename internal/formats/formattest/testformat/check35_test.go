@@ -64,6 +64,19 @@ func exposedFixture() formattest.Fixture {
 		Refused:   []string{"", "2", "<=2"},
 		Documents: []string{"left-pad"},
 		Hidden:    "2.0.0",
+		// check 35's own remote case: three versions, the middle one hidden.
+		Remote: &formattest.ExposedRemote{
+			Remote: fx.Delivery.Remote, Package: "left-pad", Versions: []string{"1.0.0", "2.0.0", "3.0.0"}, Hidden: "2.0.0",
+			Documents: []string{"left-pad"},
+			Seed: func(h *formattest.Host) error {
+				for _, v := range []string{"1.0.0", "2.0.0", "3.0.0"} {
+					if err := testformat.Publish(context.Background(), h, "left-pad", v); err != nil {
+						return err
+					}
+				}
+				return nil
+			},
+		},
 	}
 	m := *fx.Merge
 	m.Cases = slices.Clone(m.Cases)
@@ -75,10 +88,11 @@ func exposedFixture() formattest.Fixture {
 // TestR_EP_018_KitCheck35: a format whose exposure adapter narrows versions serves its local, remote and virtual documents on an
 // endpoint whose rule hides a version without naming it (endpoints.md R-EP-018, H-295). The test format, which filters its package
 // document and a virtual repository's merged document by the endpoint's view, passes check 35; with IgnoresExposure, a handler that
-// forgets the filter, it fails check 35 and no other check, on the three classes. A fixture without documents, with a hidden version that
-// is no version of the View fixture or of the merge case or is part of another, a Merge fixture that names no hidden version, and a
-// format without an adapter that is given documents or a merge case's hidden version fail it too. That npm, NuGet, Maven, Go and OCI pass it is each format's conformance
-// test. Unit, the kit's in-memory host, tarballs of a few hundred bytes; milliseconds.
+// forgets the filter, it fails check 35 and no other check, on the three classes and on the fixture's own remote case. A fixture without
+// documents, a remote case without a hidden version, with a hidden version that is no version of the View fixture or of the merge case
+// or is part of another, a Merge fixture that names no hidden version, and a format without an adapter that is given documents or a
+// merge case's hidden version fail it too. That npm, NuGet, Maven, Go and OCI pass it is each format's conformance test. Unit, the kit's
+// in-memory host, tarballs of a few hundred bytes; milliseconds.
 func TestR_EP_018_KitCheck35(t *testing.T) {
 	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })
 	check := func(f formats.Format, fx formattest.Fixture) formattest.Result {
@@ -117,6 +131,11 @@ func TestR_EP_018_KitCheck35(t *testing.T) {
 		{"a hidden version that is part of another", exposed{testformat.Searching(testformat.New())}, func(fx *formattest.Fixture) {
 			fx.View.Versions, fx.Exposure.Hidden = []string{"1.0.0", "2.0.0", "12.0.0"}, "2.0.0"
 		}, "is part of the version"},
+		{"a remote case without a hidden version", exposed{testformat.Searching(testformat.New())}, func(fx *formattest.Fixture) {
+			r := *fx.Exposure.Remote
+			r.Hidden = ""
+			fx.Exposure.Remote = &r
+		}, "remote case names no Remote, Package, Documents or Hidden version"},
 		{"a Merge fixture without a hidden version", exposed{testformat.Searching(testformat.New())}, func(fx *formattest.Fixture) {
 			fx.Merge.Cases[0].Hidden = ""
 		}, "no case of the Merge fixture names a Hidden version"},

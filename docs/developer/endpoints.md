@@ -430,7 +430,8 @@ addressed repository into `Coordinate.Addressed` when deciding a member of a vir
    member in a header or a body where `rq.Endpoint.Rules` is set.
 5. Give the kit's `Exposure` fixture the local documents and the version they hide (`Documents`, `Hidden`), and one `Merge` case a
    hidden version (`MergeCase.Hidden`, the further documents of the same merge in `MergeCase.Documents`, a `Seed` for a read that walks
-   its members): kit check 35 serves them, and the `Delivery` fixture's remote documents, on an endpoint with a rule. Every document
+   its members): kit check 35 serves them, and the `Delivery` fixture's remote documents, on an endpoint with a rule; a remote document
+   that names `Delivery.Refused` where it names no version (a page's bounds) goes into `Exposure.Remote`. Every document
    that lists versions goes into one of these fixtures; one that does not is H-295.
    Test it on the R-EP-012 fixture in its integration area ([npm's](../../test/integration/npm/exposure_test.go) is the model).
    Still open for every format: listing a package's stored versions in the dry run (R-EP-016).

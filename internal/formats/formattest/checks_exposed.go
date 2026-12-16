@@ -12,15 +12,16 @@ import (
 )
 
 // CheckExposedDocuments is check 35 (endpoints.md R-EP-018, H-295): a format whose exposure adapter narrows versions filters every
-// document a client reads to learn a package's versions by the endpoint's view, on the local, the remote and the virtual class. The
-// core calls no filter (Q-ARCH-257): a document handler that forgets the format's own filter names a version the endpoint hides. The check serves each
-// document on an endpoint whose one rule hides one version of the package (HostOptions.Endpoint), whose view the Host also applies as the
-// decision point's ceiling (Host.ceiling), and once on an endpoint without rules: with the rule, the answer is 200 and names no hidden
-// version, and every other version it named without the rule it still names. The local documents are the Exposure fixture's
-// (ExposureFixture.Documents) over the View fixture's seed, the remote ones the Delivery fixture's documents and listings over its
-// upstream, the version Refused hidden, and the virtual ones the merged documents of the Merge fixture's cases that name a Hidden version,
-// on a virtual repository whose resolver answers the case's merge and whose members are the case's (H-295). A format whose adapter
-// narrows no versions passes with no documents, as check 29 passes it with no fixture. In process, bytes, milliseconds.
+// document a client reads to learn a package's versions by the endpoint's view, on the local, the remote and the virtual class. The core
+// calls no filter (Q-ARCH-257): a document handler that forgets the format's own filter names a version the endpoint hides. The check
+// serves each document on an endpoint whose one rule hides one version of the package (HostOptions.Endpoint), whose view the Host also
+// applies as the decision point's ceiling (Host.ceiling), and once on an endpoint without rules: with the rule, the answer is 200 and
+// names no hidden version, and every other version it named without the rule it still names. The local documents are the Exposure
+// fixture's (ExposureFixture.Documents) over the View fixture's seed, the remote ones the Delivery fixture's documents and listings over
+// its upstream, the version Refused hidden, besides the Exposure fixture's own remote case (ExposureFixture.Remote), and the virtual
+// ones the merged documents of the Merge fixture's cases that name a Hidden version, on a virtual repository whose resolver answers the
+// case's merge and whose members are the case's (H-295). A format whose adapter narrows no versions passes with no documents, as check
+// 29 passes it with no fixture. In process, bytes, milliseconds.
 const CheckExposedDocuments Check = 35
 
 // exposedEndpoint is the name of the kit's endpoint with rules, and its fingerprint.
@@ -54,7 +55,7 @@ func (v hidingView) Version(name, version string) bool {
 func (r *run) exposedDocuments() {
 	x := r.f.Exposure()
 	if x == nil || !x.Dimensions().Versions {
-		if fx := r.fx.Exposure; fx != nil && (len(fx.Documents) > 0 || fx.Hidden != "") {
+		if fx := r.fx.Exposure; fx != nil && (len(fx.Documents) > 0 || fx.Hidden != "" || fx.Remote != nil) {
 			r.failf("the Exposure fixture names documents and the format's exposure adapter narrows no versions: drop them, or declare Versions")
 		}
 		if m := r.fx.Merge; m != nil && slices.ContainsFunc(m.Cases, func(c MergeCase) bool { return c.Hidden != "" }) {
@@ -114,8 +115,10 @@ func (r *run) exposedLocal() {
 }
 
 // exposedRemote is check 35 over the remote class: the Delivery fixture's upstream, its documents and listings served with the version
-// Refused hidden. A format whose documents the fixture says it has none of (NoLists) has nothing to hold.
+// Refused hidden, and the Exposure fixture's own remote case. A format whose documents the fixture says it has none of (NoLists) has
+// nothing to hold.
 func (r *run) exposedRemote() {
+	r.exposedOwnRemote()
 	fx := r.fx.Delivery
 	if r.f.Remote() == nil || fx == nil || fx.Remote == nil || fx.Package == "" || fx.Refused == "" {
 		return // a format with the class remote and no such fixture fails check 23
@@ -129,6 +132,31 @@ func (r *run) exposedRemote() {
 		edit: func(o *HostOptions) { o.RemoteURL, o.Remote = fx.Upstream, fx.Remote() },
 	}
 	r.exposedSet(set, docs)
+}
+
+// exposedOwnRemote is the Exposure fixture's remote case of check 35: its documents over its upstream, with its Hidden version hidden.
+func (r *run) exposedOwnRemote() {
+	if r.fx.Exposure == nil || r.fx.Exposure.Remote == nil {
+		return
+	}
+	x := r.fx.Exposure.Remote
+	switch {
+	case r.f.Remote() == nil:
+		r.failf("the Exposure fixture names a remote case and the format has no remote adapter")
+		return
+	case x.Remote == nil || x.Package == "" || len(x.Documents) == 0 || x.Hidden == "":
+		r.failf("the Exposure fixture's remote case names no Remote, Package, Documents or Hidden version")
+		return
+	}
+	others, ok := r.exposedOthers("the Exposure fixture's remote case", x.Versions, x.Hidden)
+	if !ok {
+		return
+	}
+	set := exposedSet{
+		class: formats.Remote, pkg: x.Package, hidden: x.Hidden, others: others, seed: x.Seed,
+		edit: func(o *HostOptions) { o.RemoteURL, o.Remote = x.Upstream, x.Remote() },
+	}
+	r.exposedSet(set, x.Documents)
 }
 
 // exposedVirtual is check 35 over the virtual class: each case of the Merge fixture that names a Hidden version, its merged document and
