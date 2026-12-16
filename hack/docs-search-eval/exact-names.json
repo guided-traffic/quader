@@ -1,0 +1,16 @@
+{
+  "questions": [
+    {"id": "x01", "lang": "en", "topic": "error code", "q": "What does the error code managed_by_config mean?", "expect": ["reference/error-codes"]},
+    {"id": "x02", "lang": "de", "topic": "error code", "q": "Was bedeutet der Fehler upload_too_large?", "expect": ["reference/error-codes"]},
+    {"id": "x03", "lang": "en", "topic": "audit event", "q": "Which audit event is written when a repository is deleted, repository.deleted?", "expect": ["reference/audit-events"]},
+    {"id": "x04", "lang": "en", "topic": "metric", "q": "What does quader_http_requests_total count?", "expect": ["operate/monitor"]},
+    {"id": "x05", "lang": "de", "topic": "header", "q": "Was macht der Header X-Quader-Replica?", "expect": ["operate/endpoints"]},
+    {"id": "x06", "lang": "en", "topic": "configuration key", "q": "How do I set QUADER_DATABASE_POOL_MAX_CONNS?", "expect": ["reference/configuration"]},
+    {"id": "x07", "lang": "de", "topic": "chart value", "q": "Wofür ist highAvailability.enforce im Helm-Chart?", "expect": ["reference/helm-values", "operate/installation", "operate/maintenance"]},
+    {"id": "x08", "lang": "en", "topic": "CLI flag", "q": "When do I need the --key-ring flag?", "expect": ["operate/backup-and-restore", "operate/limitations"]},
+    {"id": "x09", "lang": "en", "topic": "CLI flag", "q": "What does --skip-duplicate do when pushing a package?", "expect": ["operate/troubleshooting"]},
+    {"id": "x10", "lang": "de", "topic": "error code", "q": "Wann tritt checksum_mismatch auf?", "expect": ["formats/files", "reference/error-codes"]},
+    {"id": "x11", "lang": "en", "topic": "CLI flag", "q": "What is the --scope-file option for?", "expect": ["administer/tokens", "operate/installation", "operate/endpoints"]},
+    {"id": "x12", "lang": "de", "topic": "audit event", "q": "Was steht im Audit-Ereignis token.created?", "expect": ["reference/audit-events", "administer/tokens"]}
+  ]
+}

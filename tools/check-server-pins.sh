@@ -9,6 +9,7 @@
 # - SeaweedFS is one pin, SEAWEEDFS_IMAGE.
 # - PostgreSQL has two images, the project's (INTEGRATION_POSTGRES_IMAGE: integration stack, UI profile, Docker Compose setup) and
 #   CloudNativePG's (DEV_CNPG_POSTGRES_IMAGE: dev profile); their tags must name the same <major>.<minor>, and no third pin exists.
+#   The docs search's pgvector image (DOCS_SEARCH_POSTGRES_IMAGE) names only the major in its tag; that major is the project's.
 # - A chart of the dev profile and the images the profile gives it are one release: each image's tag is the chart's appVersion, which
 #   is the chart's version, with a leading v for HAProxy Ingress (chart 0.16.3, appVersion v0.16.3).
 set -euo pipefail
@@ -41,6 +42,11 @@ pg="$(pin INTEGRATION_POSTGRES_IMAGE | sed -nE 's|^[^:]+:([0-9]+\.[0-9]+)@.*|\1|
 cnpg="$(pin DEV_CNPG_POSTGRES_IMAGE | sed -nE 's|^[^:]+:([0-9]+\.[0-9]+)-.*|\1|p')"
 if [ -z "$pg" ] || [ "$pg" != "$cnpg" ]; then
   echo "postgres: INTEGRATION_POSTGRES_IMAGE runs '$pg', DEV_CNPG_POSTGRES_IMAGE '$cnpg': one PostgreSQL version in every tier"
+  fail=1
+fi
+pgvector="$(pin DOCS_SEARCH_POSTGRES_IMAGE | sed -nE 's|^[^:]+:[^@]*-pg([0-9]+)-[^@]*@.*|\1|p')"
+if [ -z "$pgvector" ] || [ "$pgvector" != "${pg%%.*}" ]; then
+  echo "postgres: DOCS_SEARCH_POSTGRES_IMAGE runs the major '$pgvector', INTEGRATION_POSTGRES_IMAGE '${pg%%.*}': one PostgreSQL line in every image"
   fail=1
 fi
 # release WHAT CHART_PIN PREFIX IMAGE_PIN...: the tag of every IMAGE_PIN is PREFIX followed by the version of CHART_PIN.

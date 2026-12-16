@@ -1,11 +1,10 @@
 # The agent: a chat that prepares, and the manual's search
 
-Status: specified on 2026-12-16. The server half of the chat is built (package AG-7: R-AGENT-001, R-AGENT-002, R-AGENT-003,
-R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020), and so is the tool registry (package AG-8: R-AGENT-004, R-AGENT-005,
-R-AGENT-010 to R-AGENT-012); the packages AG-3 to AG-9 of the plan
-([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
-are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-21, Q-AGENT-27 to
-Q-AGENT-36 and Q-AGENT-45 are the development agent's.
+Status: specified on 2026-12-16. Built: the manual's index and search (AG-3: R-AGENT-016 to R-AGENT-018), the server half of the chat
+(AG-7: R-AGENT-001 to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020) and the tool registry (AG-8: R-AGENT-004,
+R-AGENT-005, R-AGENT-010 to R-AGENT-012); the packages AG-3 to AG-9 of the plan ([agent-plan.md](../projektplan/plans/agent-plan.md))
+build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13 are the owner's decisions of 2026-12-14, Q-AGENT-14 is
+decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-25, Q-AGENT-27 to Q-AGENT-36 and Q-AGENT-45 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
 
 The owner, 2026-12-14: "Ich möchte für quader und quader-docs eine Agent Harness aufbauen, darüber soll der Nutzer Informationen über
@@ -420,60 +419,109 @@ Acceptance criteria:
 ### R-AGENT-016 · Each release builds the manual's index
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-3).
+**Built** (AG-3): `Split` of [chunk.go](../../internal/docssearch/chunk.go), `Build` of [store.go](../../internal/docssearch/store.go),
+the mode `index` of [cmd/quader-docs-search](../../cmd/quader-docs-search/index.go), the Containerfile's stages `docs-search-index` and
+`docs-search-postgres`, `make docs-search-index`, the job `docs-search` of [build.yml](../../.github/workflows/build.yml); the
+developer page [docs-search.md](../developer/docs-search.md).
 
-- The release splits its manual, as `internal/manual` renders it (the generated reference included), at the headings of level 2 and 3
-  with goldmark: one chunk per section, carrying the page, its title, the heading's path and anchor and the release's version; a
-  section longer than the model's input is split at paragraphs.
-- Each chunk is embedded with the release's embedding model (R-AGENT-017) and written with a `tsvector` of its heading and text into
-  PostgreSQL with pgvector.
+- The release splits its manual, the pages `internal/manual` loads from `docs/manual` (85 pages at 0.320.0), with goldmark: a page's
+  summary is one chunk, then one chunk per section at the headings of levels 1 to 3, carrying the page, its title, the heading's path
+  (`Title › Heading › Subheading`) and anchor. A section over 200 words is split between its blocks, a block over 200 words between its
+  lines. Mermaid sources and raw HTML are left out; a table's cells are joined by ` | `.
+- Each chunk is embedded with the release's embedding model (R-AGENT-017), its text being its heading path, a blank line and its body,
+  and written into PostgreSQL with pgvector: the vector as `halfvec(384)`, and a generated `tsvector` of the `'english'` configuration
+  with the title and heading path weighted A and the body B. Beside the chunks the index holds each page's Markdown and each heading's
+  byte range for `read_page`, and one record of the model, its dimensions and the release's version. The build runs in one
+  transaction, creates the reader role `quader_docs_search` (a login without a password that may `SELECT` the four tables and nothing
+  else; `CREATE` on the schema `public` is revoked from everyone), then `VACUUM (FREEZE, ANALYZE)`.
 - The release publishes two images per version ([Q-AGENT-6](#q-agent-6--images-per-release-on-the-registry-one-pod-of-two-containers)):
-  `guidedtraffic/quader-docs-search` (the binary and the model's files) and `guidedtraffic/quader-docs-search-postgres` (PostgreSQL,
-  pgvector and the index). The index is built once per release, never per push.
+  `guidedtraffic/quader-docs-search` (the binary and the model's files) and `guidedtraffic/quader-docs-search-postgres` (PostgreSQL of
+  `DOCS_SEARCH_POSTGRES_IMAGE`, pgvector and the index's data directory at `/usr/share/quader-docs-search/pgdata`). The index is built
+  once per release, never per push, on the build platform; both platforms' database images take that one data directory
+  ([Q-AGENT-24](#q-agent-24--the-index-is-built-once-on-the-build-platform-for-both-platforms)). The data directory listens on no TCP
+  port, runs every transaction read-only, and its `pg_hba.conf` admits the reader role over the Unix socket and nothing else.
+- `make docs-search-index` builds the database image locally as the release does. On the development machine (darwin/arm64 host,
+  Docker's Linux VM of 20 CPUs, under a load of about 20) three index builds took 3 min 37 s, 4 min 12 s and 5 min 30 s of wall time,
+  42.7, 43.4 and 46.1 CPU-minutes, for 85 pages and 1,176 chunks; the database is 14.1 MB, the index's tables with their indexes 5.7 MB. The same build
+  natively on macOS took 59 s and 7.1 CPU-minutes.
 
 Acceptance criteria:
 
-- A unit test splits a page with three sections into three chunks with their anchors.
-- In the integration area `docssearch`, a ten-page manual is indexed and every chunk has its vector and its `tsvector`.
+- A unit test splits a page with three sections into three chunks with their anchors, and the release's manual without a Mermaid source
+  in any chunk ([chunk_test.go](../../internal/docssearch/chunk_test.go)).
+- In the integration area `docssearch`, a ten-page manual is indexed and every chunk has its vector and its `tsvector`; the reader role
+  reads the index and can neither write nor create
+  ([docssearch_test.go](../../test/integration/docssearch/docssearch_test.go)).
 
 ### R-AGENT-017 · The embedding model the release ships
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-3).
+**Built** (AG-3): [granite.go](../../internal/docssearch/granite/granite.go) with its pins
+[model.sums](../../internal/docssearch/granite/model.sums), `Open` of [search.go](../../internal/docssearch/search.go), the
+Containerfile's stages `docs-search-model`, `docs-search-build` and `docs-search`, the checks `CheckDocsSearchImports` and
+`CheckDocsSearchStatic` of [internal/archtest](../../internal/archtest/docssearch.go), `make versions-check`
+([check-docs-search-pins.sh](../../tools/check-docs-search-pins.sh)). Not built: the model's name in the manual (the docs search's
+administration page comes with AG-4).
 
-- One model embeds the manual at release time and each query at search time, in the binary `docs-search`; the model's files and the
-  vectors are pinned together per release ([Q-AGENT-5](#q-agent-5--the-query-embedding-runs-in-the-docs-search-pod-never-inside-another-workload),
+- One model embeds the manual at release time and each query at search time, in the binary `quader-docs-search` (the container
+  `docs-search` of R-AGENT-019); the model's files and the vectors are pinned together per release
+  ([Q-AGENT-5](#q-agent-5--the-query-embedding-runs-in-the-docs-search-pod-never-inside-another-workload),
   [Q-AGENT-11](#q-agent-11--the-vectorizer-is-quaders-own-go-binary-docs-search-on-hugot-measured-first)).
-- The model is `ibm-granite/granite-embedding-97m-multilingual-r2` (Apache-2.0, 384 dimensions), pinned by its Hub revision, on hugot's
-  pure Go backend built with `GOEXPERIMENT=simd`; a text's vector is its first token's state (the model's card pools by CLS, which
-  hugot's pipeline does not), as the measurement AG-1 chose ([Q-AGENT-14](#q-agent-14--the-embedding-model-and-its-runtime)). The ONNX
-  graph and its `model.onnx_data` sit at the root of the model's directory, where hugot looks for them.
+- The model is `ibm-granite/granite-embedding-97m-multilingual-r2` (Apache-2.0, 384 dimensions), pinned by its Hub revision and the
+  SHA-256 of each of its files in `model.sums`: the graph `onnx/model.onnx` (one file, no external data), the tokenizer's three files,
+  `config.json` and the licence. It runs on hugot's pure Go backend built with `GOEXPERIMENT=simd`; a text's vector is its first token's
+  state (the model's card pools by CLS, which hugot's pipeline does not), L2-normalised, as the measurement AG-1 chose
+  ([Q-AGENT-14](#q-agent-14--the-embedding-model-and-its-runtime)). A text is cut at 512 tokens.
+- The image build downloads each file at the pinned revision and checks its SHA-256; the binary checks every file again before it
+  reads any, and before it indexes or serves it embeds the model card's similarity example and refuses to go on when a similarity lies
+  more than 0.002 from the card's.
+- `quader-docs-search` is a static binary on the distroless base of the release (`RUNTIME_BASE_IMAGE`). It builds hugot's pipeline from
+  hugot's packages `backends` and `pipelines`; the package `hugot` itself, which links a CUDA backend and with it the C library, is not
+  linked ([Q-AGENT-23](#q-agent-23--the-docs-search-is-a-static-binary-without-hugots-session)).
+- hugot, GoMLX and the model's revision are pinned once: the product's `go.mod` and the measurement's `hack/docs-search-measure/go.mod`
+  require the same versions, and the measurement downloads the revision of `model.sums` (`make versions-check`).
 - The model, its version and its licence are named in the release's notices and the manual, as any dependency (rule 1 as narrowed by
-  [Q-AGENT-8](#q-agent-8--rule-1-is-narrowed-to-attribution)).
+  [Q-AGENT-8](#q-agent-8--rule-1-is-narrowed-to-attribution)); the image carries the licence beside the model's files.
 
 Acceptance criteria:
 
-- `docs-search` refuses to start against an index whose recorded model or dimension differs from its own, naming both.
+- `quader-docs-search` refuses to start against an index whose recorded model or dimension differs from its own, naming both
+  (integration area `docssearch`).
+- A unit test reads the pins: the repository, a revision of 40 hex digits, a SHA-256 for the graph, the tokenizer and the licence; a
+  file that differs is named. With `QUADER_DOCS_SEARCH_MODEL` set to a directory of the model's files, a unit test loads the real model
+  and checks the card's example ([granite_test.go](../../internal/docssearch/granite/granite_test.go)); CI has no model and skips it.
+- The architecture test: no package but the binary, `hack/` and `test/` imports `internal/docssearch`, and the binary's closure holds
+  neither the package `hugot` nor a native library loader.
 
-### R-AGENT-018 · The search: lexical and vector ranks fused, `search_docs` and `read_page`
+### R-AGENT-018 · The search: vector and exact-name ranks fused, `search_docs` and `read_page`
 Priority: **P1** · Covers: quader-only
 
-Not built (package AG-3).
+**Built** (AG-3): [search.go](../../internal/docssearch/search.go), [fuse.go](../../internal/docssearch/fuse.go),
+[tools.go](../../internal/docssearch/tools.go); the measurement [hack/docs-search-eval](../../hack/docs-search-eval/README.md). The MCP
+endpoint that offers the two tools is R-AGENT-021 (AG-5); `serve` leaves the route for it.
 
-- A query is ranked twice: by `websearch_to_tsquery` against the `tsvector`, and by the cosine distance of its embedding; the two
-  lists are fused by reciprocal rank (`1 / (60 + rank)` summed per chunk) ([Q-AGENT-4](#q-agent-4--a-separate-read-only-postgresql-with-pgvector-released-per-release)).
-  The measurement AG-1 found this even fusion below the vectors alone on its 30 questions (MRR 0.72 against 0.79, mostly in German,
-  where the English text search adds noise; [Q-AGENT-14](#q-agent-14--the-embedding-model-and-its-runtime)): AG-3 sets the two lists'
-  weights by those questions and by questions with exact names (configuration keys, error codes), and writes them here.
+- A query is ranked twice ([Q-AGENT-22](#q-agent-22--the-search-fuses-the-vector-ranking-with-a-ranking-of-exact-names)): by the
+  cosine distance of its embedding to every chunk's (an exact scan, the top 50), and by the exact names it holds. A name is a word of the
+  query that is a flag (`--key-ring`), a key or code with a dot or an underscore between its parts (`highAvailability.enforce`,
+  `managed_by_config`) or an `X-` header, at most 8; each is searched as `phraseto_tsquery('english', name)` against the `tsvector`,
+  the phrases joined by OR and ranked by `ts_rank_cd` (the top 50). A query without a name is ranked by its vector alone.
+- The two lists are fused by weighted reciprocal rank, `w / (60 + rank)` summed per chunk, with the **vector ranking at weight 1 and
+  the name ranking at weight 2**; a tie goes to the lower chunk. On the 30 questions of AG-1 and 12 that ask for an exact name this
+  gave MRR 0.835 (hit@1 0.74, hit@5 1.00), against 0.740 for the vectors alone and 0.744 for AG-1's even fusion with
+  `websearch_to_tsquery`; the 30 keep the vectors' 0.786, the 12 rise from 0.626 to 0.958.
 - `search_docs` `{query (1 to 512 characters), limit (1 to 10, 5 by default)}` answers hits with `page`, `title`, `heading`, `anchor`,
-  `snippet` (at most 600 characters), `version` and `url` (from the binary's configured site address, when set).
+  `snippet` (at most 600 characters, cut at a word with `…`), `version` and `url` (from the binary's configured site address, when set);
+  hits are distinct by page and anchor.
 - `read_page` `{page, anchor?}` answers the page's Markdown, or the section of the anchor, with `version` and `url`; at most 64 KiB, cut
-  at a heading with a line that names what was left out.
-- An unknown page answers a tool error, not an empty page.
+  at the last heading that fits with a line that names the sections left out and says that `read_page` with an anchor reads one, or, in
+  a section without a heading that fits, at a blank line with a line that names the bytes left out.
+- An unknown page or anchor answers a tool error (`ErrUnknownPage`), not an empty page; a malformed argument `ErrInvalidArgument`.
+- The search runs as the reader role through a pool whose every transaction is read-only; one query is embedded at a time.
 
 Acceptance criteria:
 
-- A unit test fuses two ranked lists and gets the expected order.
+- A unit test fuses two ranked lists and gets the expected order; unit tests of the names, the arguments' bounds, the snippet and the
+  cut ([search_test.go](../../internal/docssearch/search_test.go)).
 - In the integration area `docssearch`, a query that only the lexical rank finds and one that only the vector rank finds each return
   their page first.
 
@@ -597,13 +645,17 @@ runs against the stub.
 
 | Tier | What | Run time, data |
 |---|---|---|
-| Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes; the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built) |
+| Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes; the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built); the splitter's test of the release's manual about 0.3 s |
 | Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool | about 8 s, kilobytes (built: three tests, one replica, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
-| Integration `docssearch` | a ten-page manual indexed, searched, through MCP, a refused burst, a refused write | a few seconds, kilobytes |
+| Integration `docssearch` | a ten-page manual indexed with a stub embedder of 8 dimensions and searched, a refused write, a refused model; later through MCP and a refused burst | 1.8 to 2.9 s of a throwaway pgvector container (its image 174 MB compressed, pulled once per runner), kilobytes |
 | Chart | `quader-docs-search`, `docsSearch.enabled`, the path rule of `quader-docs` | under a second |
 | Render | the panel's four states, both schemes, wide and narrow; the settings page `admin-assistant` (built) | about 30 s of a render leg |
 
-The release gains the index build; AG-1 measures it.
+No model runs in CI. The real model is checked where it runs: the release's index build and every start of `serve` embed the model
+card's example and stop when it differs (R-AGENT-017), and `QUADER_DOCS_SEARCH_MODEL` runs the same check as a unit test on a machine that
+has the model's files (1.2 to 6 s). Each push compiles the binary for both platforms and checks that it is static (seconds of the job
+`build-no-node`). The release gains the job `docs-search`, beside the image job and holding none of it back; its index build took 3.6 to
+5.5 minutes of wall time on the development machine's Docker (R-AGENT-016), and the runner's time is not measured.
 
 ## Decisions
 
@@ -885,6 +937,85 @@ Status: **Decided by the development agent on 2026-12-16** — it stands until t
 development agent would revisit this if answers need pictures from the installation itself.
 
 **Applied in the spec:** R-AGENT-015.
+
+### Q-AGENT-22 · The search fuses the vector ranking with a ranking of exact names
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+Measured by [hack/docs-search-eval](../../hack/docs-search-eval/README.md) on the 30 questions of AG-1 and 12 that ask for an exact name
+(MRR by page).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Vectors at 1, the full text of the question (`websearch_to_tsquery`) at 1 | the plan's even fusion | MRR 0.744; the 30 fall from 0.786 to 0.759, German most |
+| (b) Vectors alone | one list; the 30 at 0.786 | an exact name the vectors miss stays missed: the 12 at 0.626 (`--skip-duplicate` at rank 16, `--scope-file` at 20) |
+| (c) Vectors at 1, the question's lexemes joined by OR at 0.1 | the best full-text weight: the 30 at 0.824 | 5 questions up and 3 down, within what 30 questions can separate; the 12 stay at 0.632 |
+| (d) Vectors at 1, exact names at 2 (chosen) | MRR 0.835, hit@5 1.00; the 12 at 0.958; a question without a name keeps its vector ranking | the name rule was written after a first run had shown the 12 questions' failures; a name of another shape is no name to it |
+
+**Choice:** (d). Weight 4 gave the same order as 2; weight 1 left two names at rank 2.
+
+**Rationale:** an exact name is what the vectors miss and what the full text of a question finds only among the noise of its other
+words; a phrase per name finds the page that names it. The development agent would revisit this when users' questions show names of
+another shape, or when a full-text list gains more than noise on a larger set of questions.
+
+**Applied in the spec:** R-AGENT-018.
+
+### Q-AGENT-23 · The docs search is a static binary without hugot's Session
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+hugot's package `hugot` imports its CUDA backend (`gomlx/compute-cuda`), whose loader (`purego`) links the binary dynamically against the
+C library even with `CGO_ENABLED=0`. The release's distroless base `static-debian13` has no C library, and a binary built on Alpine asks
+for musl's loader: the first index build failed with `quader-docs-search: not found`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) hugot's packages `backends` and `pipelines`, as `NewGoSession` and `NewPipeline` use them (chosen) | a static binary on the release's one base; no CUDA code in the image | 30 lines that follow hugot's session code, checked by the archtest and the card's example |
+| (b) A base with the C library (`distroless/base-debian13`) | hugot's API as documented | a second runtime base to pin and scan; a CUDA loader in a pod that has no GPU; the builder's C library must match the base's |
+| (c) A build tag in hugot that leaves CUDA out | upstream | not there in v0.9.1 |
+
+**Choice:** (a), held by `CheckDocsSearchStatic` and by the static check of the job `build-no-node`.
+
+**Rationale:** one base for every image of the release, and nothing loaded at run time. The development agent would revisit this when
+hugot offers its session without CUDA, or when the docs search should use a GPU.
+
+**Applied in the spec:** R-AGENT-017.
+
+### Q-AGENT-24 · The index is built once on the build platform for both platforms
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Once on the build platform; both platforms' images take its data directory (chosen) | one embedding run per release; no emulation | a data directory crosses architectures; both are little-endian 64-bit with the same alignment, and the build sets the C locale. Verified once: the `linux/amd64` image (under emulation) opened the directory an `arm64` build wrote and answered a vector, a phrase and a join query |
+| (b) Once per platform, the other under emulation | each directory written by its own architecture | the embedding under QEMU, many times the CPU of (a) |
+| (c) In the pod at its start | no data directory in an image | every pod embeds the manual for minutes and needs the model's CPU before it is ready |
+
+**Choice:** (a), with `initdb --locale=C`, so no text ordering depends on the C library of either architecture.
+
+**Rationale:** the index is a pure function of the release, and the embedding is its one costly step. The development agent would
+revisit this if an architecture's PostgreSQL refused the other's directory.
+
+**Applied in the spec:** R-AGENT-016.
+
+### Q-AGENT-25 · The integration area runs its own pgvector container
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+The integration stack's PostgreSQL (`INTEGRATION_POSTGRES_IMAGE`, `library/postgres`) has no pgvector.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A throwaway container of `DOCS_SEARCH_POSTGRES_IMAGE` in the area, with the stack's certificates and `pg_hba.conf` (chosen) | the release's own base, tested as it ships; the stack, the UI profile and the Compose setup stay as they are | a second to start it per run, and a pull of 174 MB (the amd64 image, compressed) on a runner that does not hold it |
+| (b) The stack's PostgreSQL on the pgvector image | one server | every tier and the Compose setup on another image for one area; the stack restarted |
+| (c) pgvector built into the stack's image | the same image name | an image of our own to build and pin |
+
+**Choice:** (a), the pattern of the Valkey area's throwaway server.
+
+**Rationale:** the smallest change: one area needs pgvector, and the other areas run what they ran. The development agent would revisit
+this if another area needs pgvector.
+
+**Applied in the spec:** R-AGENT-016.
 
 ### Q-AGENT-27 · A turn is one answer, and done carries what the history appends
 

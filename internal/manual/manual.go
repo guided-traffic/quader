@@ -227,6 +227,13 @@ func (m *Manual) build(fsys fs.FS, tree nav) []error {
 	return problems
 }
 
+// Body is a page's Markdown below its title and summary, the text whose headings Page.Anchors names in order; raw is the page's
+// file. internal/docssearch splits it at its headings.
+func Body(key, raw string) (string, error) {
+	_, _, body, err := parse(key, raw)
+	return body, err
+}
+
 // parse splits a page into its title, its summary and the body below the summary.
 func parse(key, raw string) (title, summary, body string, err error) {
 	text := strings.ReplaceAll(raw, "\r\n", "\n")

@@ -2990,7 +2990,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-AGENT-015 | The answer renders without HTML, images or hidden link targets | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-016 | Each release builds the manual's index | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-017 | The embedding model the release ships | P1 | [agent.md](../spec/agent.md) |
-| R-AGENT-018 | The search: lexical and vector ranks fused, `search_docs` and `read_page` | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-018 | The search: vector and exact-name ranks fused, `search_docs` and `read_page` | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-019 | The docs-search pod: its own Deployment, two containers, read-only | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-020 | An installation's agent searches its own pod or the URL its administrator enters | P1 | [agent.md](../spec/agent.md) |
 | R-AGENT-021 | The public endpoint: MCP over streamable HTTP, stateless, anonymous | P1 | [agent.md](../spec/agent.md) |

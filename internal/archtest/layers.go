@@ -299,6 +299,9 @@ func layerTable() []layerRule {
 		{"internal/packages", layerDomain},
 		{"internal/uploads", layerDomain}, // the multi-request upload sessions (R-STOR-011)
 		{"internal/manual", layerDomain},  // the embedded manual of the help area (R-API-054)
+		// The docs search over the manual (R-AGENT-016 to R-AGENT-018): its own index database and its embedding model, linked by
+		// cmd/quader-docs-search alone (CheckDocsSearchImports).
+		{"internal/docssearch", layerDomain},
 		// The Bastion's legal pages, rendered at start from its own configuration (R-BAS-100).
 		{"internal/bastion/legal", layerDomain},
 		{"internal/avatar", layerDomain}, // the user avatar: processing of the upload and the store (R-API-055)

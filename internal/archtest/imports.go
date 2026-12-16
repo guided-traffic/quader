@@ -19,8 +19,8 @@ func importBans() []importBan {
 		{
 			rule:      "R-ARCH-002",
 			forbidden: []string{"github.com/jackc/pgx", "github.com/jackc/pgconn", "github.com/jackc/pgtype", "github.com/jackc/puddle"},
-			allowedIn: []string{"internal/meta/postgres", "internal/cluster"},
-			why:       "only internal/meta/postgres and internal/cluster import pgx",
+			allowedIn: []string{"internal/meta/postgres", "internal/cluster", "internal/docssearch"},
+			why:       "only internal/meta/postgres, internal/cluster and the docs search (its own index database, R-AGENT-016) import pgx",
 		},
 		{
 			rule:      "R-ARCH-002",

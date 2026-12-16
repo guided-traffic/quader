@@ -1,7 +1,9 @@
 # Release Docker & Helm: runs on every published release (semantic-release publishes it on main, see
 # release.yml). The release's tag is the version: the images guidedtraffic/quader, guidedtraffic/quader-docs (the public
 # documentation site, R-ARCH-039; the Containerfile's target docs) and guidedtraffic/quader-bastion (the Bastion, R-BAS-001; the
-# target bastion) on Docker Hub for linux/amd64 and linux/arm64, built from the Containerfile, and the Helm charts quader, quader-bastion and quader-docs in the gh-pages branch (the chart repository
+# target bastion) on Docker Hub for linux/amd64 and linux/arm64, built from the Containerfile; the docs search's two images
+# guidedtraffic/quader-docs-search and guidedtraffic/quader-docs-search-postgres with the index of the release's manual (R-AGENT-016,
+# the job docs-search); and the Helm charts quader, quader-bastion and quader-docs in the gh-pages branch (the chart repository
 # https://guided-traffic.github.io/quader/) with the release's assets; and Quader's Terraform provider of the same version, attached
 # to the release and uploaded to the Terraform repository of the owner's installation (R-TFP-002).
 # docs/developer/releasing.md (The release pipeline) describes the jobs and the secrets.
@@ -417,6 +419,269 @@ jobs:
           command: cves
           image: guidedtraffic/quader-bastion:${{ steps.version.outputs.version }}
           sarif-file: scout-report-bastion.sarif
+          summary: true
+          dockerhub-user: guidedtraffic
+          dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
+
+  # The docs search of this release (R-AGENT-016, R-AGENT-017): guidedtraffic/quader-docs-search (the binary and the pinned model) and
+  # guidedtraffic/quader-docs-search-postgres (PostgreSQL with pgvector and the index of this release's manual). The index is built
+  # here, once per release and never per push: the Containerfile's stage docs-search-index runs the real model over the whole manual on
+  # the build platform, after the model card's check, and both platforms of the database image take the one data directory it wrote.
+  # A job of its own beside build, on the large runner: the index build is the release's one CPU-bound step (about 7 CPU-minutes on
+  # arm64 natively, docs/developer/docs-search.md), and no other image waits for it. Built, asserted, tagged and scanned as the
+  # product's image is in build.
+  docs-search:
+    name: Build the docs search images
+    # Publishes: release events only.
+    runs-on: large
+    # contents: write for the release assets (the SPDX files).
+    permissions:
+      contents: write
+    # The digests of the two image indexes this job pushed, asserted and tagged: the docs search's chart takes them.
+    outputs:
+      search_digest: ${{ steps.build_search.outputs.digest }}
+      postgres_digest: ${{ steps.build_postgres.outputs.digest }}
+    env:
+      QUADER_SBOM_RUN: ${{ github.run_id }}-${{ github.run_attempt }}-docs-search
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Load the tool pins
+        uses: ./.github/actions/load-pins
+
+      - name: Check the release tag
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the release tag is not vX.Y.Z"; exit 1; }
+
+      - name: Install jq
+        run: |
+          command -v jq >/dev/null && { echo "jq is on the runner"; exit 0; }
+          .github/scripts/apt-install.sh jq
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: guidedtraffic
+          password: ${{ secrets.DOCKERHUB_PAT }}
+
+      - name: Start the registry of the SBOM generator
+        id: sbom_net
+        run: |
+          set -euo pipefail
+          host="$(tools/sbom-generator/registry.sh start)"
+          echo "host=${host}" >> "$GITHUB_OUTPUT"
+
+      - name: Install the pinned Docker Buildx
+        timeout-minutes: 16
+        uses: ./.github/actions/install-buildx
+        with:
+          version: ${{ env.BUILDX_VERSION }}
+          job-token: 'false'
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          cache-binary: false
+          buildkitd-config-inline: |
+            [registry."${{ steps.sbom_net.outputs.host }}"]
+              http = true
+
+      - name: Name the toolchain pins of the build
+        id: pins
+        run: |
+          set -euo pipefail
+          echo "go=$(awk '$1=="go"{print $2}' go.mod)" >> "$GITHUB_OUTPUT"
+          echo "node=$(tr -d '[:space:]' < web/.nvmrc)" >> "$GITHUB_OUTPUT"
+
+      - name: Extract version without v prefix
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Get the commit date
+        id: time
+        run: echo "date=$(date -u -d "@$(git log -1 --format=%ct HEAD)" +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the SBOM generator at the syft pin
+        id: sbom_generator
+        run: |
+          set -euo pipefail
+          image="$(tools/sbom-generator/registry.sh up)"
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
+
+      - name: Docker meta of the docs search image
+        id: tag_names_search
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            guidedtraffic/quader-docs-search
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha
+          labels: |
+            org.opencontainers.image.title=quader-docs-search
+            org.opencontainers.image.description=The search over the manual of a Quader release, with its embedding model
+            org.opencontainers.image.vendor=Guided Traffic
+            org.opencontainers.image.licenses=Apache-2.0
+            org.opencontainers.image.documentation=https://github.com/guided-traffic/quader
+            org.opencontainers.image.source=https://github.com/guided-traffic/quader
+
+      # NODE_VERSION is only read because BuildKit parses every stage's base; no docs search stage builds the web.
+      - name: Build and push the docs search image
+        uses: docker/build-push-action@v7
+        id: build_search
+        with:
+          file: Containerfile
+          context: .
+          target: docs-search
+          build-args: |
+            NODE_VERSION=${{ steps.pins.outputs.node }}
+            GO_VERSION=${{ steps.pins.outputs.go }}
+            RUNTIME_BASE_IMAGE=${{ env.RUNTIME_BASE_IMAGE }}
+            VERSION=${{ steps.version.outputs.version }}
+            COMMIT=${{ github.sha }}
+            DATE=${{ steps.time.outputs.date }}
+          platforms: linux/amd64,linux/arm64
+          labels: ${{ steps.tag_names_search.outputs.labels }}
+          provenance: true
+          sbom: generator=${{ steps.sbom_generator.outputs.image }}
+          outputs: type=image,name=guidedtraffic/quader-docs-search,push-by-digest=true,name-canonical=true,push=true,annotation-index.org.opencontainers.image.description=Quader docs search
+
+      - name: Docker meta of the docs search database image
+        id: tag_names_postgres
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            guidedtraffic/quader-docs-search-postgres
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha
+          labels: |
+            org.opencontainers.image.title=quader-docs-search-postgres
+            org.opencontainers.image.description=PostgreSQL with pgvector and the index of the manual of a Quader release
+            org.opencontainers.image.vendor=Guided Traffic
+            org.opencontainers.image.licenses=Apache-2.0
+            org.opencontainers.image.documentation=https://github.com/guided-traffic/quader
+            org.opencontainers.image.source=https://github.com/guided-traffic/quader
+
+      # The index build: the same builder, so the model and the sources come from the build above; the indexer and the index run once
+      # on the build platform for both platforms.
+      - name: Build the index and push the docs search database image
+        uses: docker/build-push-action@v7
+        id: build_postgres
+        with:
+          file: Containerfile
+          context: .
+          target: docs-search-postgres
+          build-args: |
+            NODE_VERSION=${{ steps.pins.outputs.node }}
+            GO_VERSION=${{ steps.pins.outputs.go }}
+            RUNTIME_BASE_IMAGE=${{ env.RUNTIME_BASE_IMAGE }}
+            DOCS_SEARCH_POSTGRES_IMAGE=${{ env.DOCS_SEARCH_POSTGRES_IMAGE }}
+            VERSION=${{ steps.version.outputs.version }}
+            COMMIT=${{ github.sha }}
+            DATE=${{ steps.time.outputs.date }}
+          platforms: linux/amd64,linux/arm64
+          labels: ${{ steps.tag_names_postgres.outputs.labels }}
+          provenance: true
+          sbom: generator=${{ steps.sbom_generator.outputs.image }}
+          outputs: type=image,name=guidedtraffic/quader-docs-search-postgres,push-by-digest=true,name-canonical=true,push=true,annotation-index.org.opencontainers.image.description=Quader docs search index
+
+      - name: Remove the SBOM generator registry
+        if: always()
+        run: tools/sbom-generator/registry.sh down
+
+      # As in build: both images were pushed by digest without a tag; each is asserted, then tagged.
+      - name: The SBOM attestations of both images name the pinned syft
+        env:
+          SEARCH_DIGEST: ${{ steps.build_search.outputs.digest }}
+          POSTGRES_DIGEST: ${{ steps.build_postgres.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for d in "$SEARCH_DIGEST" "$POSTGRES_DIGEST"; do
+            [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::a docs search build wrote no image digest"; exit 1; }
+          done
+          tools/sbom-generator/creators.sh image "guidedtraffic/quader-docs-search@${SEARCH_DIGEST}"
+          tools/sbom-generator/creators.sh image "guidedtraffic/quader-docs-search-postgres@${POSTGRES_DIGEST}"
+
+      - name: Tag both asserted images
+        env:
+          SEARCH_DIGEST: ${{ steps.build_search.outputs.digest }}
+          SEARCH_TAGS: ${{ steps.tag_names_search.outputs.tags }}
+          POSTGRES_DIGEST: ${{ steps.build_postgres.outputs.digest }}
+          POSTGRES_TAGS: ${{ steps.tag_names_postgres.outputs.tags }}
+        run: |
+          set -euo pipefail
+          tag() {
+            local image="$1" digest="$2" tags="$3" args=() t
+            while IFS= read -r t; do
+              [ -z "$t" ] || args+=(-t "$t")
+            done <<< "$tags"
+            [ "${#args[@]}" -gt 0 ] || { echo "::error::docker/metadata-action wrote no tag for $image"; exit 1; }
+            docker buildx imagetools create "${args[@]}" "${image}@${digest}"
+            docker buildx imagetools inspect "${image}:${GITHUB_REF_NAME#v}" --format '{{ json .Manifest }}' | jq -e --arg d "$digest" '.digest == $d' >/dev/null \
+              || { echo "::error::the version tag of $image does not resolve to the asserted digest"; exit 1; }
+          }
+          tag guidedtraffic/quader-docs-search "$SEARCH_DIGEST" "$SEARCH_TAGS"
+          tag guidedtraffic/quader-docs-search-postgres "$POSTGRES_DIGEST" "$POSTGRES_TAGS"
+
+      - name: Generate the SPDX SBOMs at the syft pin
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          SYFT_REGISTRY_AUTH_AUTHORITY: index.docker.io
+          SYFT_REGISTRY_AUTH_USERNAME: guidedtraffic
+          SYFT_REGISTRY_AUTH_PASSWORD: ${{ secrets.DOCKERHUB_PAT }}
+        run: |
+          set -euo pipefail
+          search="${GITHUB_WORKSPACE}/guidedtraffic-quader-docs-search_${VERSION}.spdx.json"
+          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-docs-search:${VERSION}" -o spdx-json > "$search"
+          test -s "$search"
+          postgres="${GITHUB_WORKSPACE}/guidedtraffic-quader-docs-search-postgres_${VERSION}.spdx.json"
+          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-docs-search-postgres:${VERSION}" -o spdx-json > "$postgres"
+          test -s "$postgres"
+
+      - name: Upload the SPDX SBOMs as workflow artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: guidedtraffic-quader-docs-search_${{ steps.version.outputs.version }}.spdx
+          path: |
+            ${{ github.workspace }}/guidedtraffic-quader-docs-search_${{ steps.version.outputs.version }}.spdx.json
+            ${{ github.workspace }}/guidedtraffic-quader-docs-search-postgres_${{ steps.version.outputs.version }}.spdx.json
+          if-no-files-found: error
+
+      - name: Upload the SPDX SBOMs to the release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            ${{ github.workspace }}/guidedtraffic-quader-docs-search_*.spdx.json
+            ${{ github.workspace }}/guidedtraffic-quader-docs-search-postgres_*.spdx.json
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker Scout scan of the docs search image
+        uses: docker/scout-action@v1
+        with:
+          command: cves
+          image: guidedtraffic/quader-docs-search:${{ steps.version.outputs.version }}
+          sarif-file: scout-report-docs-search.sarif
+          summary: true
+          dockerhub-user: guidedtraffic
+          dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
+
+      - name: Docker Scout scan of the docs search database image
+        uses: docker/scout-action@v1
+        with:
+          command: cves
+          image: guidedtraffic/quader-docs-search-postgres:${{ steps.version.outputs.version }}
+          sarif-file: scout-report-docs-search-postgres.sarif
           summary: true
           dockerhub-user: guidedtraffic
           dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}

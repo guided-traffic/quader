@@ -16,6 +16,19 @@
 #   final       the distroless base of RUNTIME_BASE_IMAGE (tools/versions.env), the binary, quader-grype and nothing else; the default
 #               target
 #
+# The docs search (R-AGENT-016, R-AGENT-017; docs/developer/docs-search.md) has stages of its own, none of which needs the web build:
+#
+#   docs-search-source    the module and the sources on the Go of go.mod
+#   docs-search-model     the embedding model's files as internal/docssearch/granite/model.sums pins them, downloaded at its revision and
+#                         checked against their SHA-256
+#   docs-search-build     quader-docs-search for TARGETOS/TARGETARCH, GOEXPERIMENT=simd and the tag NODOWNLOAD (no hugot downloader)
+#   docs-search           the image guidedtraffic/quader-docs-search (--target docs-search): the distroless base, the binary, the model
+#   docs-search-indexer   quader-docs-search for the build platform
+#   docs-search-index     the index build, once per build on the build platform: PostgreSQL with pgvector (DOCS_SEARCH_POSTGRES_IMAGE),
+#                         `quader-docs-search index` over the manual the binary embeds, the data directory frozen and read-only
+#   docs-search-postgres  the image guidedtraffic/quader-docs-search-postgres (--target docs-search-postgres): that PostgreSQL and the
+#                         index's data directory; both platforms take the one directory the build platform wrote
+#
 # Grype, the default tool of the image scanning, is in this image as quader-grype, which the scanner pods of vuln-scanner-grype run
 # (ADR-373). Trivy is not: the scanner pods of vuln-scanner-trivy copy it from its own image, TRIVY_IMAGE of tools/versions.env, with an
 # init container of the chart (R-HA-070, ADR-229).
@@ -32,6 +45,10 @@
 ARG NODE_VERSION
 ARG GO_VERSION
 ARG RUNTIME_BASE_IMAGE
+# The docs search's database base (tools/versions.env), read by the stages docs-search-index and docs-search-postgres alone. BuildKit
+# refuses a blank base in any stage of the file, so its default is a name no registry serves: the other targets build without it, and
+# a docs search build without the pin fails on that name instead of picking a second copy of it.
+ARG DOCS_SEARCH_POSTGRES_IMAGE=docs-search-postgres-image-is-a-build-argument
 
 FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS web
 ARG UI_BUNDLE_MARK=
@@ -123,6 +140,91 @@ COPY --from=bastion-build /out/quader-bastion /usr/local/bin/quader-bastion
 USER 65532:65532
 EXPOSE 8443 8081
 ENTRYPOINT ["/usr/local/bin/quader-bastion"]
+
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS docs-search-source
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN for _ in 1 2 3; do go mod download && exit 0; sleep 10; done; exit 1
+COPY . .
+
+# The model's files at the pinned revision, each tried three times, then every one checked against its SHA-256; a file the pin does not
+# name is never fetched. Nothing of them runs here: the binary reads them as data.
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS docs-search-model
+COPY internal/docssearch/granite/model.sums /model.sums
+RUN set -eu; \
+    repo="$(sed -n 's/^repository //p' /model.sums)"; rev="$(sed -n 's/^revision //p' /model.sums)"; \
+    grep -E '^[0-9a-f]{64}  [A-Za-z0-9_./-]+$' /model.sums > /tmp/sums; \
+    while read -r _ path; do \
+      mkdir -p "/model/$(dirname "$path")"; \
+      ok=""; for _ in 1 2 3; do wget -q -O "/model/$path" "https://huggingface.co/$repo/resolve/$rev/$path" && ok=1 && break; sleep 10; done; \
+      [ -n "$ok" ] || { echo "the model's file $path could not be downloaded" >&2; exit 1; }; \
+    done < /tmp/sums; \
+    cd /model && sha256sum -c /tmp/sums
+
+FROM docs-search-source AS docs-search-build
+ARG TARGETOS
+ARG TARGETARCH
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG DATE=unknown
+RUN GOEXPERIMENT=simd CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false -tags NODOWNLOAD \
+      -ldflags "-s -w \
+        -X github.com/guided-traffic/quader/internal/buildinfo.version=${VERSION} \
+        -X github.com/guided-traffic/quader/internal/buildinfo.commit=${COMMIT} \
+        -X github.com/guided-traffic/quader/internal/buildinfo.date=${DATE}" \
+      -o /out/quader-docs-search ./cmd/quader-docs-search
+
+# The docs search (R-AGENT-017): the binary and the model's files, 8443 with TLS, 8081 the probes; `serve` by default.
+FROM ${RUNTIME_BASE_IMAGE} AS docs-search
+COPY --from=docs-search-build /out/quader-docs-search /usr/local/bin/quader-docs-search
+COPY --from=docs-search-model /model /usr/share/quader-docs-search/model
+USER 65532:65532
+EXPOSE 8443 8081
+ENTRYPOINT ["/usr/local/bin/quader-docs-search"]
+CMD ["serve"]
+
+FROM docs-search-source AS docs-search-indexer
+ARG BUILDOS
+ARG BUILDARCH
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG DATE=unknown
+RUN GOEXPERIMENT=simd CGO_ENABLED=0 GOOS=$BUILDOS GOARCH=$BUILDARCH go build -trimpath -buildvcs=false -tags NODOWNLOAD \
+      -ldflags "-s -w \
+        -X github.com/guided-traffic/quader/internal/buildinfo.version=${VERSION} \
+        -X github.com/guided-traffic/quader/internal/buildinfo.commit=${COMMIT} \
+        -X github.com/guided-traffic/quader/internal/buildinfo.date=${DATE}" \
+      -o /out/quader-docs-search ./cmd/quader-docs-search
+
+# The index build (R-AGENT-016), on the build platform once for every platform: a cluster of the C locale (its text ordering is the
+# same on every architecture), the index written by `quader-docs-search index` after the model's card check, every row frozen, and the
+# settings of a read-only pod: no TCP listener, every transaction read-only, the role quader_docs_search alone over the socket.
+FROM --platform=$BUILDPLATFORM ${DOCS_SEARCH_POSTGRES_IMAGE} AS docs-search-index
+ARG VERSION=dev
+COPY --from=docs-search-indexer /out/quader-docs-search /usr/local/bin/quader-docs-search
+COPY --from=docs-search-model /model /usr/share/quader-docs-search/model
+RUN install -d -o postgres -g postgres -m 0700 /index
+USER postgres
+RUN set -eu; \
+    initdb -D /index/pgdata --encoding=UTF8 --locale=C --auth-local=trust --auth-host=reject >/dev/null; \
+    pg_ctl -D /index/pgdata -o "-c listen_addresses='' -c unix_socket_directories=/tmp" -w start >/dev/null; \
+    createdb -h /tmp quader_docs; \
+    quader-docs-search index --database "host=/tmp dbname=quader_docs" --version "$VERSION"; \
+    psql -h /tmp -d quader_docs -q -c "VACUUM (FREEZE, ANALYZE)" -c "ALTER SYSTEM SET listen_addresses = ''" \
+      -c "ALTER SYSTEM SET default_transaction_read_only = on"; \
+    pg_ctl -D /index/pgdata -m fast -w stop >/dev/null; \
+    printf '%s\n' '# The docs search: its reader role over the Unix socket, nothing else (R-AGENT-019).' \
+      'local quader_docs quader_docs_search trust' 'local all all reject' > /index/pgdata/pg_hba.conf
+
+# The docs search's database (R-AGENT-016): PostgreSQL with pgvector and the index's data directory, run as it stands by `postgres`;
+# a pod with a read-only root copies the directory into a volume of its own first (R-AGENT-019).
+FROM ${DOCS_SEARCH_POSTGRES_IMAGE} AS docs-search-postgres
+COPY --from=docs-search-index --chown=postgres:postgres /index/pgdata /usr/share/quader-docs-search/pgdata
+# COPY creates the directory itself with 0755; PostgreSQL starts only on a data directory of 0700 or 0750.
+RUN chmod 0700 /usr/share/quader-docs-search/pgdata
+ENV PGDATA=/usr/share/quader-docs-search/pgdata
+USER postgres
+ENTRYPOINT ["postgres"]
 
 FROM ${RUNTIME_BASE_IMAGE}
 COPY --from=build /out/quader /usr/local/bin/quader

@@ -477,7 +477,8 @@ Normative rules:
 
   No lower layer imports a higher one. Format packages reach storage only through the host interface
   (R-ARCH-009), so the diagram has no arrow from `formats` to `blob`.
-- Only `meta/postgres` and `cluster` import pgx. Only `cluster` imports the Valkey client
+- Only `meta/postgres` and `cluster` import pgx, and `docssearch`, which reads its own index database and never the product's
+  ([agent.md](agent.md) R-AGENT-016). Only `cluster` imports the Valkey client
   (R-ARCH-031). Only `blob/s3` imports the S3 SDK. Format packages import none of them
   (R-ARCH-008).
 - `backup` follows the same rules: it reaches PostgreSQL through an export and load API of
@@ -733,6 +734,7 @@ pin CI reads. Code generators are pinned once, and local builds and CI read the 
 quader/
 ├── cmd/quader/main.go          # subcommands serve, migrate, backup, admin; flag parsing only
 ├── cmd/quader-docs/main.go     # the public documentation site's server, an image of its own (R-ARCH-039)
+├── cmd/quader-docs-search/     # the docs search: index (the release's index build) and serve, an image of its own (agent.md R-AGENT-016)
 ├── cmd/terraform-provider-quader/main.go   # the Terraform provider quader, a client of the management API (R-TFP-001)
 ├── api/openapi.yaml             # OpenAPI 3.1 source of truth, served as /api/v1/openapi.json (INV-6)
 ├── internal/
@@ -852,6 +854,7 @@ quader/
 │   ├── manual/                  # the documentation site: tree, rendering, layout, link check; manual/dist embeds its styles (R-API-054)
 │   ├── docserver/               # the handler of the documentation site under /docs/ (R-API-054)
 │   ├── docsite/                 # the public site of a release: the export and its handler, for cmd/quader-docs only (R-ARCH-039)
+│   ├── docssearch/              # the docs search: the manual split, the index in its own PostgreSQL, the fused ranking, search_docs and read_page; granite/ the pinned embedding model, for cmd/quader-docs-search only (domain layer, agent.md R-AGENT-016 to R-AGENT-018)
 │   ├── legaltext/               # the imprint and the privacy notice: the choice of a locale's text, standard library only (R-UI-225)
 │   ├── tfprovider/              # the Terraform provider: provider block, client wrapper, shared rules, resources; no server package (R-TFP-001)
 │   │   └── gen/                 # oapi-codegen output: models and client of the operations it calls (generated, committed)

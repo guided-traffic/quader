@@ -688,6 +688,8 @@ func TestRealTree(t *testing.T) {
 		all = append(all, CheckProductHoldsNoBastion(module, pkgs)...)
 		all = append(all, CheckBastionGUIImports(module, pkgs)...)
 		all = append(all, CheckDocsSiteImports(module, pkgs)...)
+		all = append(all, CheckDocsSearchImports(module, pkgs)...)
+		all = append(all, CheckDocsSearchStatic(module, realGraphOf(t))...)
 		wantClean(t, all)
 	})
 	t.Run("R-ARCH-002 no HTTP client or dial outside internal/outbound", func(t *testing.T) {

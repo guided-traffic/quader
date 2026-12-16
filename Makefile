@@ -84,6 +84,10 @@ IMAGE_MARKED ?= guidedtraffic/quader:$(DEV_TAG)-marked
 IMAGE_DOCS  ?= guidedtraffic/quader-docs:$(DEV_TAG)
 # The Bastion's image of the working tree (make image-bastion, R-BAS-001): what deploy/dev/bastion.sh runs in the chart quader-bastion.
 IMAGE_BASTION ?= guidedtraffic/quader-bastion:$(DEV_TAG)
+# The docs search's two images of the working tree (make image-docs-search, make docs-search-index, R-AGENT-016): the binary with the
+# model's files, and PostgreSQL with the index of the manual.
+IMAGE_DOCS_SEARCH ?= guidedtraffic/quader-docs-search:$(DEV_TAG)
+IMAGE_DOCS_SEARCH_POSTGRES ?= guidedtraffic/quader-docs-search-postgres:$(DEV_TAG)
 UI_BUNDLE_MARK ?=
 IMAGE_ARCH  ?= $(shell go env GOARCH)
 # Runs one fetch with a wall-clock bound per attempt and three attempts, and names it when the last fails
@@ -306,6 +310,33 @@ image-bastion: ## Build the Bastion's image (IMAGE_BASTION, VERSION, IMAGE_ARCH)
 		--build-arg DATE=$(DATE) \
 		--label $(IMAGE_BUILD_LABEL) \
 		-f Containerfile -t $(IMAGE_BASTION) .
+	-docker image prune --force --filter dangling=true --filter label=$(IMAGE_BUILD_LABEL)
+
+.PHONY: image-docs-search
+image-docs-search: ## Build the docs search's image (IMAGE_DOCS_SEARCH, VERSION, IMAGE_ARCH) with the Containerfile's target docs-search: quader-docs-search and the pinned model's files, downloaded and checked once (R-AGENT-017)
+	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target docs-search \
+		--build-arg NODE_VERSION=$(NODE_VERSION) \
+		--build-arg GO_VERSION=$(GO_MOD_GO) \
+		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
+		--build-arg VERSION=$(VERSION) \
+		--build-arg COMMIT=$(COMMIT) \
+		--build-arg DATE=$(DATE) \
+		--label $(IMAGE_BUILD_LABEL) \
+		-f Containerfile -t $(IMAGE_DOCS_SEARCH) .
+	-docker image prune --force --filter dangling=true --filter label=$(IMAGE_BUILD_LABEL)
+
+.PHONY: docs-search-index
+docs-search-index: ## Build the index of the manual as the release does: the Containerfile's target docs-search-postgres (IMAGE_DOCS_SEARCH_POSTGRES, VERSION, IMAGE_ARCH) embeds the whole manual with the real model on this machine (about 45 CPU-minutes in Docker on an M1 Ultra) after the model card's check, and loads PostgreSQL with the index (R-AGENT-016)
+	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target docs-search-postgres --progress=plain \
+		--build-arg NODE_VERSION=$(NODE_VERSION) \
+		--build-arg GO_VERSION=$(GO_MOD_GO) \
+		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
+		--build-arg DOCS_SEARCH_POSTGRES_IMAGE=$(DOCS_SEARCH_POSTGRES_IMAGE) \
+		--build-arg VERSION=$(VERSION) \
+		--build-arg COMMIT=$(COMMIT) \
+		--build-arg DATE=$(DATE) \
+		--label $(IMAGE_BUILD_LABEL) \
+		-f Containerfile -t $(IMAGE_DOCS_SEARCH_POSTGRES) .
 	-docker image prune --force --filter dangling=true --filter label=$(IMAGE_BUILD_LABEL)
 
 .PHONY: image-e2e
@@ -550,7 +581,7 @@ pins-test: ## Unit tests of the pin scripts under hack/pins (node --test, no net
 # One version per tool (E0.2): every pin of a tool that is installed on PATH is compared with the
 # pin, so a copy of another version can never be the one a check ran with.
 .PHONY: versions-check
-versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, the linters, the CI tools, the npm and NuGet client pins against their pins, one Valkey, SeaweedFS and PostgreSQL version, each dev-profile chart and its images on one release (tools/check-server-pins.sh)
+versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, the linters, the CI tools, the npm and NuGet client pins against their pins, one Valkey, SeaweedFS and PostgreSQL version, each dev-profile chart and its images on one release (tools/check-server-pins.sh), the docs search's hugot, GoMLX and model revision in the product and the measurement (tools/check-docs-search-pins.sh)
 	@set -e; fail=0; \
 	have="$$(go env GOVERSION | sed 's/^go//')"; \
 	if [ "$$have" != "$(GO_MOD_GO)" ]; then echo "go: running $$have, go.mod pins $(GO_MOD_GO)"; fail=1; fi; \
@@ -596,6 +627,7 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	  if [ "$$have" != "$(BUILDX_VERSION)" ]; then echo "docker buildx: installed $$have, pin is $(BUILDX_VERSION)"; fail=1; fi; fi; \
 	tools/sbom-generator/check-pins.sh || fail=1; \
 	tools/check-server-pins.sh || fail=1; \
+	tools/check-docs-search-pins.sh || fail=1; \
 	node test/e2e/clients/check-pins.mjs "$(NODE_VERSION)" "$(E2E_CLIENTS_NODE_IMAGE)" "$(E2E_CLIENTS_CURL_VERSION)" "$(E2E_CLIENTS_JQ_VERSION)" || fail=1; \
 	node test/e2e/nugetclients/check-pins.mjs "$(E2E_NUGETCLIENTS_SDK_IMAGE)" "$(NUGETVECTORS_SDK_IMAGE)" "$(E2E_NUGETCLIENTS_MONO_VERSION)" "$(E2E_NUGETCLIENTS_NUGET_EXE_VERSION)" "$(E2E_NUGETCLIENTS_NUGET_EXE_SHA256)" "$(E2E_NUGETCLIENTS_JQ_VERSION)" "$(E2E_NUGETCLIENTS_SDK8_IMAGE)" "$(E2E_NUGETCLIENTS_SDK9_IMAGE)" "$(E2E_NUGETCLIENTS_DOTNET_SYMBOL_VERSION)" "$(E2E_NUGETCLIENTS_DOTNET_SYMBOL_SHA256)" || fail=1; \
 	node test/e2e/ociclients/check-pins.mjs "$(E2E_OCICLIENTS_DOCKER_IMAGE)" "$(E2E_OCICLIENTS_PODMAN_IMAGE)" "$(E2E_OCICLIENTS_COSIGN_IMAGE)" "$(E2E_OCICLIENTS_DMR_VERSION)" "$(E2E_OCICLIENTS_DMR_SUM)" || fail=1; \

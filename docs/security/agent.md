@@ -1,10 +1,10 @@
 # The agent
 
-Status: specified on 2026-12-16 ([spec/agent.md](../spec/agent.md)); the server half of the chat is built (package AG-7: the
-setting, the turn endpoint, the loop, the limits, the docs client) and so is the tool registry (AG-8); the panel and the manual's
-search are not. This
-page says whom the assistant and the manual's search trust with what, what each party sees, and what a text the agent reads can make it
-do. Each gap below says whether it is live or dormant until the requirement it names is built.
+Status: specified on 2026-12-16 ([spec/agent.md](../spec/agent.md)); built are the manual's index, its model and its search
+(R-AGENT-016 to R-AGENT-018) and the server half of the chat (AG-7: the setting, the turn endpoint, the loop, the limits, the docs
+client) and the tool registry (AG-8); the panel is not. This page says whom the assistant and the manual's search trust with what,
+what each party sees, and what a text the agent reads can make it do. Every gap below says whether it is live or dormant until the
+requirement it names is built.
 
 ## Trust boundaries
 
@@ -94,6 +94,27 @@ model, and can carry instructions.
   user's turns run one at a time on every replica, so a day ends at most one call beyond the token budget (R-AGENT-003, R-AGENT-009,
   [Q-AGENT-33](../spec/agent.md#q-agent-33--a-users-turns-run-one-at-a-time-on-every-replica)).
 
+## The index and the model
+
+The docs search's two images come from the release alone; nothing an installation or a caller sends reaches the index or the model's
+files ([developer/docs-search.md](../developer/docs-search.md)).
+
+```mermaid
+flowchart LR
+  HF["Hugging Face Hub<br/>the pinned revision"] -- "HTTPS, each file's SHA-256<br/>checked on download" --> IMG["the image's model files"]
+  IMG -- "SHA-256 checked again,<br/>the card's example embedded" --> BIN["quader-docs-search"]
+  BIN -- "index: once per release,<br/>as the cluster's owner" --> DIR[("data directory<br/>in the image")]
+  BIN -- "serve: role quader_docs_search,<br/>Unix socket, read-only" --> DIR
+```
+
+| Mechanism | What it holds against |
+|---|---|
+| The model's files are pinned by revision and SHA-256 ([model.sums](../../internal/docssearch/granite/model.sums)), checked when the image is built and again before the binary reads any | a changed file at the Hub, a changed revision, a damaged image layer |
+| The files are data: an ONNX graph run by GoMLX's Go backend and the tokenizer's JSON; nothing of them is executed, unpickled or loaded as a library, and the binary links no native loader (`CheckDocsSearchStatic`) | code in a model download |
+| The card's example is embedded before `index` and `serve` and must match the card to 0.002 | a graph, tokenizer or pooling that gives other vectors than the model's |
+| The index records its model; `serve` refuses an index of another model | vectors of one model searched with another's queries |
+| The data directory's `pg_hba.conf` admits `quader_docs_search` over the Unix socket and nothing else; no TCP listener; `default_transaction_read_only`; the role may `SELECT` the four tables and nothing more, `CREATE` on `public` is revoked from everyone | a write through the search's connection, a login as the cluster's owner (R-AGENT-019) |
+
 ## The public endpoint
 
 `docs-search` serves `search_docs` and `read_page` over MCP to anyone, without a credential (R-AGENT-021, R-AGENT-022):
@@ -174,6 +195,14 @@ where an administrator enters the central endpoint's URL (nothing leaves an inst
 of `quader-docs.guided-traffic.com` and its edge see the installation's address and each query, which may name its projects or
 packages; the pod logs no query, but the edge and its operator are outside Quader.
 
+### H-3925 · The images' SBOM does not name the embedding model
+
+Component: the images `guidedtraffic/quader-docs-search` and `guidedtraffic/quader-docs-search-postgres` of the job `docs-search` in
+build.yml. Subject: the model's files, `ibm-granite/granite-embedding-97m-multilingual-r2` at its pinned revision. Live with the first
+release that builds them. The SBOM attestation and the SPDX file list the Go modules and the base image's packages: the pinned syft
+(`SYFT_IMAGE`) found 40 Go modules and 6 Debian packages in a local build of `quader-docs-search` and nothing of the model. Who reads the SBOM
+does not learn which model and revision the image carries; `model.sums` in the source and the licence file beside the model are where
+it stands.
 ### H-3936 · A secret under a name that says nothing, in the free content of an answer
 
 Component: the filter of R-AGENT-005 in [secret.go](../../internal/agent/tools/secret.go). Subject: every user who chats. Live as a

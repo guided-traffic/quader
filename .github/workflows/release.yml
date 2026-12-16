@@ -520,6 +520,22 @@ jobs:
             exit 1
           fi
 
+      # The docs search's binary (R-AGENT-017) as the release's job docs-search builds it, for both architectures: GOEXPERIMENT=simd takes
+      # the Go backend's SIMD kernels of each, and the binary stays static for its distroless base. Its index is never built per push
+      # (R-AGENT-016); the release builds it once.
+      - name: Build the docs search for both architectures and check that it is static
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            GOEXPERIMENT=simd CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -tags NODOWNLOAD -o "bin/quader-docs-search-$arch" ./cmd/quader-docs-search
+            desc="$(file "bin/quader-docs-search-$arch")"
+            echo "$desc"
+            case "$desc" in
+              *"statically linked"*) ;;
+              *) echo "::error::quader-docs-search for $arch is not statically linked"; exit 1 ;;
+            esac
+          done
+
       # The conformance kit's time bounds (R-ARCH-028) without the race detector, with the build's flags: it takes the packages the step
       # above compiled. The unit job runs the kit under the race detector, which stretches the bounds (Q-ARCH-1278).
       - name: make test-kit-bounds
