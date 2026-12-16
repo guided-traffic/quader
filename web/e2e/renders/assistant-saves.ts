@@ -96,9 +96,13 @@ export async function* assistantSavesIssuer(page: Page): AsyncGenerator<string> 
   await fillThroughPanel(page, 'createCiIssuer', { kind: 'gitlab', ...issuer });
   // kind, name, issuer, description, enabled, validate, and the one line of More settings.
   await expect(page.locator('main quader-agent-mark.on')).toHaveCount(7);
+  // At a narrow width the panel stands over the whole page: the person closes it to check the marked fields, and the picture shows them.
+  if (await page.locator('quader-agent-panel').evaluate((p) => p.getBoundingClientRect().width >= window.innerWidth - 1)) {
+    await page.locator('[data-testid="agent-close"]').click();
+  }
   yield 'filled';
-  // The person saves: at a narrow width the panel stands over the page, so it is closed first.
-  await page.locator('[data-testid="agent-close"]').click();
+  // The person saves with the panel closed.
+  if (await page.locator('[data-testid="agent-close"]').isVisible()) await page.locator('[data-testid="agent-close"]').click();
   await page.locator('main form[data-agent-form~="createCiIssuer"] button[type="submit"]').click();
   await page.waitForURL(/\/ui\/admin\/ci\/live-fill-gitlab/);
   const stored = await api.get(`/api/v1/ci/issuers/${issuer.name}`);
