@@ -227,10 +227,24 @@ none, and a decision is cited in a comment. `go test ./internal/tools/coverage/`
 
 A helper that stops a test stops the test it was handed. `testing`'s `FailNow` (behind `Fatal`) ends the goroutine it runs on and
 marks the test it is called on, so a subtest that calls a helper bound to its parent's `t` ends with "subtest may have called
-FailNow on a parent test" and its message stands under the parent. A `testenv.Stack` reports to the test that created it; a
-subtest takes its own view with `st.For(t)`, which shares the installation and reports to `t`
-([stack.go](../../test/integration/testenv/stack.go)), and an area's env that keeps a `t` does the same (`e.at(t)` of the area
-`agent`). A goroutine that is no test's sends its request itself and hands the result back.
+FailNow on a parent test" and its message stands under the parent. A subtest therefore takes its own view of every helper that keeps
+a test before it calls one ([Q-ARCH-1327](../spec/architecture.md#q-arch-1327--a-subtest-takes-its-own-view-of-every-helper-that-keeps-a-test-and-a-check-names-a-call-on-the-parents)):
+
+```go
+t.Run("R-API-055 a replacement gets a new URL", func(t *testing.T) {
+	e := e.at(t)    // an area's env: a copy with t and the views of the helpers it holds
+	st := st.For(t) // testenv.Stack; also stack.Env, stack.Replica, stack.Cluster and ollamaclient.Client
+	…
+})
+```
+
+| A helper type | Its view | What the views share |
+|---|---|---|
+| of another package | `For(t)`, exported | the state behind a pointer (`testenv.Stack`'s `stackState`) |
+| an area's env, fixture or replica | `at(t *testing.T)`: a copy, `t` rebound, the helpers it holds rebound | what a helper changes after the env is made (a counter, a turn, a lock, the lists a cleanup reads), behind a pointer |
+
+`TestSubtestHelpersReportAgainstTheSubtest` of `internal/archtest` names a call of a parent-bound helper inside a subtest. A
+goroutine that is no test's sends its request itself and hands the result back.
 
 A latency target in microseconds is not a per-change assertion on a shared machine: the per-change run asserts the
 allocations, and the median where the race detector is off (`make test` runs with it, so there only the allocations), and the p99 is enforced with `QUADER_PERF_GATE=1` by `make test-performance` (for example
@@ -1143,6 +1157,7 @@ synthetic violation and asserts that the offending edge is named.
 | `cmd/quader` links of `internal/bastion/**` only `iface` and `cataloguebounds`, with no exception (the Bastion runs only from its own image); nothing else imports `internal/bastion/server` | R-BAS-001 | `CheckProductHoldsNoBastion` |
 | The Bastion's web interface reaches neither the main installation's client, nor the handover, nor the engine | R-BAS-116 | `CheckBastionGUIImports` |
 | The documentation site's binary `cmd/quader-docs` links only `docsSiteAllowed`, and no product package imports it | R-ARCH-039 | `CheckDocsSiteImports` ([docsite.go](../../internal/archtest/docsite.go)) |
+| Inside `t.Run`'s function, no method that reaches a test its receiver keeps is called on a value from outside that function; the subtest takes its view first. It reads the test files of `test/` and `perf/` with the tag `integration` (`LoadTests`, the bodies of every other file dropped: about 2 s) | Q-ARCH-1327 | `CheckSubtestHelpers` ([subtests.go](../../internal/archtest/subtests.go)) |
 | A statement of `internal/meta/postgres/queries` that holds a cursor (`after…`, `cursor…`) compares it, strictly, with exactly the terms of the ORDER BY of its page, in their order and directions; `keysetExempt` names a statement whose keyset the check cannot read (an expanded OR, a CASE order) with its reason, and an exemption that names nothing fails. That the last term is unique is read in review | R-API-010 | `CheckKeysetOrders` ([keyset.go](../../internal/archtest/keyset.go)) |
 
 The checks that need types share one typed load of the tree per test process (`realTyped`). `LoadTyped` type-checks the

@@ -16921,6 +16921,42 @@ a stack without Valkey (2026-12-16). Valkey added no time beyond the noise of a 
 without it and 34.9 s with it, `TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses` 5.4 s and 6.1 s; the check adds about 2 ms per stop
 of a replica without Valkey.
 
+### Q-ARCH-1327 · A subtest takes its own view of every helper that keeps a test, and a check names a call on the parent's
+
+Status: **Decided by the development agent on 2026-12-16**, building package LO-147 — selected from the options below; it stands until
+the owner objects.
+
+Context: `testing`'s `FailNow` (behind `Fatal`) ends the goroutine it runs on and marks the test it is called on. A helper that keeps
+its test (`testenv.Stack`, an area's env with a `t` field) and is called inside `t.Run(…, func(t *testing.T) {…})` reports against the
+parent: its `Fatal` ends the subtest's goroutine, the subtest ends with "subtest may have called FailNow on a parent test" and the
+message stands under the parent's name. The inventory of 2026-12-16 found 6,900 such calls in 2,377 subtests of 80 areas and
+measurements.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every helper type that keeps a test has a view per test, and a subtest takes it first (`st := st.For(t)`, `e := e.at(t)`); a source check names a call of a parent-bound helper inside a subtest (chosen) | One line at the top of a subtest; a method per type | The calls stay as they read; a new call on the parent's helper fails `go test ./internal/archtest/` | A view is a copy: state a view's helper changes must sit behind a pointer the views share |
+| (b) Every helper takes the test as a parameter (`e.do(t, …)`) | No helper keeps a test | Nothing to forget | Every one of the 6,900 calls and every helper's signature changes, and a parameter can still be the parent's `t` |
+| (c) The convention alone, in the developer documentation | Nothing to build | No code | The next subtest forgets it, as 2,377 did |
+
+**Choice:** (a). The harness's types have exported views for the areas that use them (`testenv.Stack.For`, `stack.Env.For`,
+`stack.Replica.For`, `stack.Cluster.For`, `ollamaclient.Client.For`); an area's own type has `at(t *testing.T)`, a copy with the test
+rebound and the views of the helpers it holds. What the views share and a helper changes (a counter of scratch repositories or blob
+names, a round-robin turn, the tokens and answers a cleanup reads, a stub's switches) sits behind a pointer, so a view's change is the
+parent's. A helper is parent-bound when its method reads a field of type `testing.TB`, `*testing.T` or `*testing.B` through its
+receiver or calls such a method through it; a call is named when its receiver starts at a variable declared outside the subtest's
+function, through selections and method results. The harness's TLS client configuration is built when the stack is made, so a
+request reads no test at all (`Stack.client`).
+**Rationale:** the line at the top of a subtest is the whole cost for the test's author, and the check makes it the rule for the next
+one.
+
+**Applied:** [subtests.go](../../internal/archtest/subtests.go) (`CheckSubtestHelpers`, `LoadTests`),
+[stack.go](../../test/integration/testenv/stack.go) (`For`, `clientTLS`), the harness of [stack](../../test/integration/stack/stack.go)
+and every area's env; [build-and-test.md](../developer/build-and-test.md#the-in-process-harness). Tests:
+`TestSubtestHelpersReportAgainstTheSubtest` (unit; the fixture's four forms of the call and what passes; the current tree: every
+integration area and measurement loaded with its test files, the bodies outside `test/` and `perf/` dropped, about 2 s of loading).
+The check does not see a helper reached through a plain function that is handed the parent's env, nor a helper a view holds and does
+not rebind (a list of replicas of the parent's env).
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
