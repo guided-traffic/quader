@@ -43,8 +43,10 @@ backup (R-BAK-020).
 {{- $out = append $out (dict "name" "trusted-ca" "configMap" $ca.existingConfigMap "path" "/etc/quader/ca" "items" $caItems) -}}
 {{- end -}}
 {{- end -}}
-{{- /* The docs search's CA (agent.md R-AGENT-019, Q-AGENT-40) reaches every pod that reads the shared configuration file, as the bundle above: one public certificate of the search's TLS Secret, never its key. */ -}}
+{{- /* The docs search's CA (agent.md R-AGENT-019, Q-AGENT-40) reaches the replicas, which build the assistant's clients: one public certificate of the search's TLS Secret, never its key. No Job reads it, and the migration Job, a pre-install hook, runs before the search's Certificate has written that Secret: a mount there would hold the first install forever. */ -}}
+{{- if eq .scope "runtime" -}}
 {{- $out = concat $out (include "quader.docsSearchCAMounts" .root | fromYamlArray) -}}
+{{- end -}}
 {{- if $s.databaseClientCert.existingSecret -}}
 {{- $out = append $out (dict "name" "database-client" "secret" $s.databaseClientCert.existingSecret "path" "/var/run/secrets/quader/database-client" "items" (list (dict "key" $s.databaseClientCert.certKey "path" "tls.crt") (dict "key" $s.databaseClientCert.keyKey "path" "tls.key"))) -}}
 {{- end -}}

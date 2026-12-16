@@ -403,7 +403,7 @@ The analysis of container images for the worker's image scanning with Trivy, \<f
 <details>
 <summary>The docs search: the subchart quader-docs-search, started on request · 4 values</summary>
 
-docsSearch.enabled renders the chart quader-docs-search of this release as a Deployment of its own, \<release\>-docs-search (one pod of the search with the embedding model and its read-only PostgreSQL with the release's manual), and sets config.agent.docs\_search\_url to its Service, https://\<release\>-docs-search.\<namespace\>.svc:8443/mcp. Every key below enabled is a value of that chart (Helm values › Chart quader-docs-search); its network policy admits the api pods of this release. Quader verifies the pod's certificate with the CA in docsSearch.tls.caKey (ca.crt) of the pod's TLS Secret alone, mounted into every pod that reads the configuration and set as config.agent.docs\_search\_ca\_file; trustedCA is not involved.
+docsSearch.enabled renders the chart quader-docs-search of this release as a Deployment of its own, \<release\>-docs-search (one pod of the search with the embedding model and its read-only PostgreSQL with the release's manual), and sets config.agent.docs\_search\_url to its Service, https://\<release\>-docs-search.\<namespace\>.svc:8443/mcp. Every key below enabled is a value of that chart (Helm values › Chart quader-docs-search); its network policy admits the api pods of this release. Quader verifies the pod's certificate with the CA in docsSearch.tls.caKey (ca.crt) of the pod's TLS Secret alone, mounted into Quader's replicas (no Job) and set as config.agent.docs\_search\_ca\_file; trustedCA is not involved.
 
 | Value | Default and description |
 |---|---|

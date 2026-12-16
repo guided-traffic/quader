@@ -1,5 +1,5 @@
 # The docs search started as Quader's subchart (R-AGENT-019): the pod <release>-docs-search beside Quader's, its address in
-# agent.docs_search_url and the ca.crt of its TLS Secret mounted as agent.docs_search_ca_file in every pod that reads the configuration
+# agent.docs_search_url and the ca.crt of its TLS Secret mounted as agent.docs_search_ca_file in every replica
 # (R-AGENT-020, Q-AGENT-40). The rest is ci/required-only.yaml. Each value set's configuration passes the binary, this one's with both keys.
 docsSearch:
   enabled: true

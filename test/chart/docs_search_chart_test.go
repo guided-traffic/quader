@@ -345,7 +345,7 @@ func TestR_AGENT_019_QuaderStartsTheDocsSearchOnRequest(t *testing.T) {
 			}
 		}
 	})
-	t.Run("the search's CA alone, one key of its TLS Secret, in every pod that reads the configuration", func(t *testing.T) {
+	t.Run("the search's CA alone, one key of its TLS Secret, in every replica and in no Job", func(t *testing.T) {
 		t.Parallel()
 		const file = "/var/run/secrets/quader/docs-search-ca/ca.crt"
 		_, docs := render(t, required(), quaderWithDocsSearch...)
@@ -355,10 +355,25 @@ func TestR_AGENT_019_QuaderStartsTheDocsSearchOnRequest(t *testing.T) {
 		if at(configOf(t, docs), "proxy", "outbound", "tls", "ca_files") != nil {
 			t.Error("the docs search's CA reaches the outbound trust of every connection")
 		}
+		// The migration Job is a pre-install hook: it runs before the search's Certificate has written the Secret, and a mount of it
+		// would hold the first install forever (found on a kind install, 2026-12-16). No Job reads the file.
 		pods := trustedCAPods(t, quaderWithDocsSearch...)
 		delete(pods, "quader-docs-search")
-		if len(pods) < 7 {
-			t.Fatalf("only %d pods checked: %v", len(pods), keysOf(pods))
+		for _, job := range []string{"quader-migrate", "quader-backup", "post-restore"} {
+			if pods[job] == nil {
+				t.Fatalf("no pod %s among %v", job, keysOf(pods))
+			}
+		}
+		for name, pod := range pods {
+			if name == "quader-migrate" || name == "quader-backup" || name == "post-restore" || strings.HasPrefix(name, "quader-restore") {
+				if volumeNamed(pod, "secret-docs-search-ca") != nil {
+					t.Errorf("the Job %s mounts the docs search's CA", name)
+				}
+				delete(pods, name)
+			}
+		}
+		if len(pods) < 3 {
+			t.Fatalf("only %d replicas checked: %v", len(pods), keysOf(pods))
 		}
 		for name, pod := range pods {
 			v := volumeNamed(pod, "secret-docs-search-ca")

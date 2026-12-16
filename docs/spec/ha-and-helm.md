@@ -5088,7 +5088,7 @@ malwareUpdaterFreshclam:
 # of the search with the embedding model and its read-only PostgreSQL with the release's manual), and sets config.agent.docs_search_url
 # to its Service, https://<release>-docs-search.<namespace>.svc:8443/mcp. Every key below enabled is a value of that chart (Helm values ›
 # Chart quader-docs-search); its network policy admits the api pods of this release. Quader verifies the pod's certificate with the
-# CA in docsSearch.tls.caKey (ca.crt) of the pod's TLS Secret alone, mounted into every pod that reads the configuration and set as
+# CA in docsSearch.tls.caKey (ca.crt) of the pod's TLS Secret alone, mounted into Quader's replicas (no Job) and set as
 # config.agent.docs_search_ca_file (Q-AGENT-40); trustedCA is not involved.
 docsSearch:
   enabled: false                        # true: the assistant searches the manual of this release in its own pod

@@ -37,8 +37,9 @@ file names its Service for Quader's configuration and checks what the subchart c
 
 {{/*
 The mount of the docs search's CA, in the shape of quader.secretMounts: the one key caKey of the search's TLS Secret (the
-Certificate's <fullname>-tls, or docsSearch.tls.existingSecret), never its tls.key. Every pod that reads the shared configuration
-file gets it, as the trusted CA bundle, since agent.docs_search_ca_file is a path in that file. Argument: the root context.
+Certificate's <fullname>-tls, or docsSearch.tls.existingSecret), never its tls.key. The replicas get it (quader.secretMounts, scope
+runtime): each that serves a listener reads agent.docs_search_ca_file at its start. No Job does, and the migration Job runs before the
+Certificate has written the Secret. Argument: the root context.
 */}}
 {{- define "quader.docsSearchCAMounts" -}}
 {{- $out := list -}}

@@ -595,7 +595,8 @@ key R-AGENT-020 reads.
   `<release>-docs-search`, and puts `https://<release>-docs-search.<namespace>.svc:8443/mcp` into Quader's configuration (R-AGENT-020).
   The chart is Quader's one subchart ([Q-AGENT-39](#q-agent-39--quaders-chart-carries-the-docs-search-as-its-one-subchart)); Quader
   verifies the pod's certificate with the CA of the pod's own TLS Secret alone: the key `docsSearch.tls.caKey` (`ca.crt` `# default`),
-  mounted into every pod that reads the configuration and named by `agent.docs_search_ca_file`, never `trustedCA`
+  mounted into Quader's replicas and named by `agent.docs_search_ca_file`, never `trustedCA`; no Job mounts it, since the migration
+  Job runs before the Certificate has written the Secret
   ([Q-AGENT-40](#q-agent-40--quader-verifies-the-docs-search-with-the-ca-of-its-own-secret-never-with-trustedca)).
 - The release publishes the chart beside Quader's, with the digests of both images written into its values; `release-helm-gh` waits for
   the job `docs-search` and its digest check fails when a digest is missing or another.
