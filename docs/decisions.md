@@ -14159,6 +14159,36 @@ before the first stable release.
 **Spec:** [storage.md](spec/storage.md) R-STOR-038, R-STOR-042, Q-STOR-790, Q-STOR-829; [architecture.md](spec/architecture.md)
 R-ARCH-008, R-ARCH-025.
 
+### ADR-682 · The guide data names the virtual repository a local repository's guide points to for everything else
+
+**Status:** Decided by the development agent on 2026-12-16 while building LO-123
+([Q-UI-2194](spec/api-and-ui.md#q-ui-2194--a-local-guide-names-the-projects-virtual-repository-for-everything-else)) — it stands until the
+owner objects. An addition to the format contract frozen by [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1): no method
+changes its meaning and no member leaves, so `ContractVersion` stays 26 (R-ARCH-025). Built: `GuideData.ProjectVirtual` of
+[guide.go](../internal/formats/guide.go), `projectVirtuals` and `readableVirtual` of [guide_api.go](../internal/api/v1/guide_api.go), the
+kit's variant in [formattest/guide.go](../internal/formats/formattest/guide.go). Tests:
+`TestR_UI_049_ALocalGuideNamesTheOneAddressForEverythingElse`, `TestR_API_053_ALocalGuideNamesAVirtualRepositoryTheReaderMayRead` (unit,
+milliseconds).
+
+**Context.** The owner decided on 2026-12-15 ("(a') Lassen + Hinweis") that a local repository's setup keeps the client's default sources
+and that its guide names the project's virtual repository as the one address for everything else. A guide's template sees
+`formats.GuideData` alone, which named no other repository.
+
+**Decision.** `GuideData` gains `ProjectVirtual`: the qualified name of a virtual repository of the local repository's project and format,
+enabled and not being deleted, that the caller may read (`Access.Readable`), one whose effective members hold the local repository before
+the others, then by key. It is empty for a repository of another class, in the guide of a format and while the project has none the caller
+may read; the guide then names the virtual class and its guide. The kit runs every local guide over one more variant with the field set.
+
+**Consequences.** One field more in `internal/formats/testdata/contract.txt`. The guide of a local repository costs one read of the
+project's repositories from the snapshot and one read decision over its virtual repositories. A format whose local setup leaves the
+client's defaults in place uses the field as it is.
+
+**Alternatives considered.** The class and its guide alone (the reader still has to find the repository); a link into the virtual
+repository's setup page (the guide's HTML keeps no relative link, R-UI-008); every readable virtual repository of the project (a list where
+the rule asks for one address).
+
+**Spec:** [api-and-ui.md](spec/api-and-ui.md) R-UI-049, R-API-053, Q-UI-2194; [architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -19223,10 +19253,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1085 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1086 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1085 questions</summary>
+<summary>Q-UI: 1086 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20315,7 +20345,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2182](spec/api-and-ui.md#q-ui-2182--a-class-guides-xml-file-shows-the-placeholders-of-its-address-as-written) | A class guide's XML file shows the placeholders of its address as written | Decided by the development agent on 2026-12-16 (LO-104) | (a) The placeholders stand as written; the API marks `<project>/<repository>` as one part | — |
 | [Q-UI-2184](spec/api-and-ui.md#q-ui-2184--a-module-fetched-without-encryption-is-marked-under-its-facts-with-a-warning-pill-and-its-sentence) | A module fetched without encryption is marked under its facts with a warning pill and its sentence | Decided by the development agent on 2026-12-16 (LO-128) | (a) Under the facts, as the note of an install script stands (Q-UI-1363): the warning badge "Fetched unencrypted" and the sentence of what it means with the repositories whose copy it is; the server marks each repository's entry of the version's details (`repositories[].marks`) | — |
 | [Q-UI-2188](spec/api-and-ui.md#q-ui-2188--the-approval-page-names-a-login-started-over-the-other-address-family) | The approval page names a login started over the other address family | Decided by the owner on 2026-12-15 | (c) The page names the case | — |
-| [Q-UI-2194](spec/api-and-ui.md#q-ui-2194--a-local-guide-names-the-projects-virtual-repository-for-everything-else) | A local guide names the project's virtual repository for everything else | Decided by the owner on 2026-12-15 ("(a') Lassen + Hinweis") as to keeping the defaults and saying so | (a) The guide data names one virtual repository of the project and format the reader may read, one whose members hold the local repository first, then by key; without one, the sentence names the virtual class and its guide | — |
+| [Q-UI-2194](spec/api-and-ui.md#q-ui-2194--a-local-guide-names-the-projects-virtual-repository-for-everything-else) | A local guide names the project's virtual repository for everything else | Decided by the owner on 2026-12-15 ("(a') Lassen + Hinweis") as to keeping the defaults and saying so | (a) The guide data names one virtual repository of the project and format the reader may read, one whose members hold the local repository first, then by key; without one, the sentence names the virtual class and its guide | [ADR-682](#adr-682--the-guide-data-names-the-virtual-repository-a-local-repositorys-guide-points-to-for-everything-else) |
 
 </details>
 

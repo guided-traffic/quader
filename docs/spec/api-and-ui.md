@@ -41806,7 +41806,9 @@ H-2760 closed, its rest is H-3888.
 ### Q-UI-2194 · A local guide names the project's virtual repository for everything else
 
 Status: **Decided by the owner** on 2026-12-15 ("(a') Lassen + Hinweis") as to keeping the defaults and saying so; how the guide names
-the virtual repository by the development agent (LO-123), under his rule. Built: `GuideData.ProjectVirtual` of
+the virtual repository by the development agent (LO-123), under his rule
+([ADR-682](../decisions.md#adr-682--the-guide-data-names-the-virtual-repository-a-local-repositorys-guide-points-to-for-everything-else)).
+Built: `GuideData.ProjectVirtual` of
 [guide.go](../../internal/formats/guide.go), `projectVirtuals` and `readableVirtual` of [guide_api.go](../../internal/api/v1/guide_api.go);
 the guides' `configure.md` of [maven](../../internal/formats/maven/guide/configure.md),
 [terraform](../../internal/formats/terraform/guide/configure.md) and [npm](../../internal/formats/npm/guide/configure.md) (its
