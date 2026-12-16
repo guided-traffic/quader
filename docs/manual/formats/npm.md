@@ -27,7 +27,7 @@ npmAlwaysAuth: true            # only when the repository is not public
 npmAuthToken: "${QUADER_TOKEN}"
 ```
 
-The credential line names the registry without its scheme, so the token goes to this repository only. For a private repository the snippets add Yarn's `npmAlwaysAuth: true` (Classic: `always-auth=true`): it sends the token for every package. One scope from Quader is `@your-scope:registry=<address>` instead of `registry=` (Yarn Berry: `npmScopes`); for the other packages a local repository's guide names the project's virtual repository.
+The credential line names the registry without its scheme: the token goes to this repository only. For a private repository the snippets add Yarn's `npmAlwaysAuth: true` (Classic: `always-auth=true`): it sends the token for every package. One scope from Quader is `@your-scope:registry=<address>` instead of `registry=` (Yarn Berry: `npmScopes`); for the rest, a local repository's guide names the project's virtual repository.
 
 Or let the client log in ([From a command-line tool](../use/access-tokens.md#from-a-command-line-tool-through-the-browser)):
 
