@@ -6,7 +6,8 @@ import { REPOSITORIES_SHOWN } from '../../core/repositories-shown';
 import { AddressField } from '../../shared/address-field';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { TabGroup, TabPage } from '../../shared/ui/tabs';
-import { MARGIN, POSITIONS, placePanel } from './client-command-menu';
+import { POSITIONS, placePanel } from './client-command-menu';
+import { OVERLAY_GUTTER } from '../../shared/ui/overlay-gutters';
 import { DESTINATIONS } from './destinations';
 import { BADGE_CHECKS, BadgeCheck, BadgeHolder, BadgeHost, BadgeTarget, SnippetForm, badgeHosts, badgeSnippet, previewAddress } from './status-badges';
 
@@ -204,7 +205,7 @@ export class StatusBadgeMenu {
   readonly repositories = input.required<readonly BadgeHolder[]>();
 
   protected readonly positions = POSITIONS;
-  protected readonly margin = MARGIN;
+  protected readonly margin = OVERLAY_GUTTER;
   protected readonly panelId = `status-badges-${nextId++}`;
   protected readonly open = signal(false);
   protected readonly checks = BADGE_CHECKS;
@@ -266,8 +267,6 @@ export class StatusBadgeMenu {
   private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly overlay = viewChild(CdkConnectedOverlay);
-  private readonly originRef = viewChild(CdkOverlayOrigin);
-  private shift = 0;
   private resized: ResizeObserver | null = null;
 
   constructor() {
@@ -335,18 +334,17 @@ export class StatusBadgeMenu {
     queueMicrotask(() => {
       const panel = this.panel()?.nativeElement ?? document.getElementById(this.panelId);
       panel?.focus({ preventScroll: true });
-      this.place(panel);
+      this.place();
       if (panel && typeof ResizeObserver !== 'undefined') {
         this.resized?.disconnect();
-        this.resized = new ResizeObserver(() => this.place(panel));
+        this.resized = new ResizeObserver(() => this.place());
         this.resized.observe(panel);
       }
     });
   }
 
-  private place(panel: HTMLElement | null): void {
-    const origin = this.originRef()?.elementRef.nativeElement;
-    if (origin) this.shift = placePanel(this.overlay()?.overlayRef, origin, panel, this.shift);
+  private place(): void {
+    placePanel(this.overlay()?.overlayRef);
   }
 
   /** Closes the panel; the focus goes back to the button when it was in the panel or nowhere. */

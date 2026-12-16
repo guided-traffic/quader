@@ -1721,6 +1721,26 @@ export function layoutFindings(): LayoutFinding[] {
       );
     }
   }
+  // A card or a panel hung from a control (a detail card, a client's commands, the status badges) keeps the window's gutter of 16 px at
+  // its sides (OVERLAY_GUTTER of overlay-gutters.ts, Q-UI-2192): the CDK's own push left a card as wide as the window less its gutters at
+  // 0 px, inside the window and so not past it.
+  const GUTTER = 16;
+  for (const box of Array.from(document.querySelectorAll('.cdk-overlay-pane.client-command-pane, .cdk-overlay-pane:has(> quader-detail-popover-panel)'))) {
+    if (!shown(box) || !holds(box)) continue;
+    const r = box.getBoundingClientRect();
+    const near = [
+      ['left', GUTTER - r.left],
+      ['right', r.right - (winWidth - GUTTER)],
+    ].filter(([, px]) => (px as number) > 1 && (px as number) <= GUTTER + 1) as [string, number][];
+    if (near.length > 0) {
+      add(
+        'overlay-out',
+        box,
+        textOf(box),
+        `${near.map(([side, px]) => `${Math.round(px)} px into the window's ${side} gutter of ${GUTTER} px`).join(', ')} (the window ${winWidth} x ${winHeight} px)`,
+      );
+    }
+  }
   const over = (el: Element): boolean =>
     overBoxes.has(el) || getComputedStyle(el).position === 'fixed';
   const panes = Array.from(document.querySelectorAll(OVERLAY)).filter(

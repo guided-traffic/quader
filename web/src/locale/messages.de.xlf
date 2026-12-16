@@ -24978,9 +24978,9 @@
         <note category="location">src/app/features/packages/package-list.html:2,5</note>
         <note category="location">src/app/features/repositories/content/repository-content.html:41,43</note>
         <note category="location">src/app/features/repositories/repository-list.html:221,222</note>
-        <note category="location">src/app/views/packages/client-command-menu.ts:192,193</note>
-        <note category="location">src/app/views/packages/client-command-menu.ts:253,254</note>
-        <note category="location">src/app/views/packages/client-command-menu.ts:269,270</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:178,179</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:239,240</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:255,256</note>
         <note category="location">src/app/views/packages/package-version-view.html:87,89</note>
       </notes>
       <segment>
@@ -94293,8 +94293,8 @@
       <notes>
         <note category="location">src/app/views/files/file-view.ts:65,66</note>
         <note category="location">src/app/views/files/file-view.ts:308</note>
-        <note category="location">src/app/views/packages/client-command-menu.ts:245,246</note>
-        <note category="location">src/app/views/packages/client-command-menu.ts:641</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:231,232</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:627</note>
       </notes>
       <segment>
         <source>Download address</source>
@@ -94491,7 +94491,7 @@
     <unit id="files.copy-download-address">
       <notes>
         <note category="location">src/app/views/files/file-view.ts:309</note>
-        <note category="location">src/app/views/packages/client-command-menu.ts:642</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:628</note>
       </notes>
       <segment>
         <source>Copy download address</source>
@@ -95739,7 +95739,7 @@
     </unit>
     <unit id="pkg.command-menu.loading-from">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:211,213</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:197,199</note>
       </notes>
       <segment>
         <source>Loading where the commands install from.</source>
@@ -95748,8 +95748,8 @@
     </unit>
     <unit id="pkg.install.repository">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:219,220</note>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:67,68</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:205,206</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:68,69</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -95758,7 +95758,7 @@
     </unit>
     <unit id="pkg.command-menu.from">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:231,232</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:217,218</note>
       </notes>
       <segment>
         <source>From</source>
@@ -95767,7 +95767,7 @@
     </unit>
     <unit id="pkg.command-menu.by-digest">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:297,299</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:283,285</note>
       </notes>
       <segment>
         <source>By digest</source>
@@ -95776,7 +95776,7 @@
     </unit>
     <unit id="pkg.command-menu.checksum">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:313,315</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:299,301</note>
       </notes>
       <segment>
         <source>Check the download</source>
@@ -95785,7 +95785,7 @@
     </unit>
     <unit id="pkg.command-menu.label-file">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:634</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:620</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="verb" disp="this.verb()"/> <ph id="1" equiv="name" disp="this.name()"/></source>
@@ -95794,7 +95794,7 @@
     </unit>
     <unit id="pkg.command-menu.label">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:635</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:621</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="verb" disp="this.verb()"/> <ph id="1" equiv="name" disp="this.name()"/> <ph id="2" equiv="version" disp="this.version()"/></source>
@@ -95803,7 +95803,7 @@
     </unit>
     <unit id="pkg.command-menu.split">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:640</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:626</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="verb" disp="this.verb()"/> with a client</source>
@@ -95812,7 +95812,7 @@
     </unit>
     <unit id="pkg.command-menu.field">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:701</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:684</note>
       </notes>
       <segment>
         <source>Command for <ph id="0" equiv="client" disp="c.label"/></source>
@@ -95821,7 +95821,7 @@
     </unit>
     <unit id="pkg.command-menu.copy">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:705</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:688</note>
       </notes>
       <segment>
         <source>Copy the command for <ph id="0" equiv="client" disp="c.label"/></source>
@@ -95830,7 +95830,7 @@
     </unit>
     <unit id="pkg.command-menu.digest-field">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:709</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:692</note>
       </notes>
       <segment>
         <source>Command for <ph id="0" equiv="client" disp="c.label"/> by digest</source>
@@ -95839,7 +95839,7 @@
     </unit>
     <unit id="pkg.command-menu.digest-copy">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:713</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:696</note>
       </notes>
       <segment>
         <source>Copy the command for <ph id="0" equiv="client" disp="c.label"/> by digest</source>
@@ -95848,7 +95848,7 @@
     </unit>
     <unit id="pkg.command-menu.check-field">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:717</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:700</note>
       </notes>
       <segment>
         <source>Check of the download for <ph id="0" equiv="client" disp="c.label"/></source>
@@ -95857,7 +95857,7 @@
     </unit>
     <unit id="pkg.command-menu.check-copy">
       <notes>
-        <note category="location">src/app/views/packages/client-command-menu.ts:721</note>
+        <note category="location">src/app/views/packages/client-command-menu.ts:704</note>
       </notes>
       <segment>
         <source>Copy the check of the download for <ph id="0" equiv="client" disp="c.label"/></source>
@@ -100558,7 +100558,7 @@
     </unit>
     <unit id="pkg.status-badges.button">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:44,45</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:45,46</note>
       </notes>
       <segment>
         <source>Badge</source>
@@ -100567,7 +100567,7 @@
     </unit>
     <unit id="pkg.status-badges.host">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:78,79</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:79,80</note>
       </notes>
       <segment>
         <source>Host</source>
@@ -100576,7 +100576,7 @@
     </unit>
     <unit id="pkg.status-badges.loading">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:105,106</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:106,107</note>
       </notes>
       <segment>
         <source>Loading the snippets.</source>
@@ -100585,7 +100585,7 @@
     </unit>
     <unit id="pkg.status-badges.label">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:264</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:265</note>
       </notes>
       <segment>
         <source>Status badges of <ph id="0" equiv="name" disp="this.name()"/></source>
@@ -100594,7 +100594,7 @@
     </unit>
     <unit id="pkg.status-badges.check.vulnerabilities">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:301</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:300</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -100603,7 +100603,7 @@
     </unit>
     <unit id="pkg.status-badges.check.malware">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:303</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:302</note>
       </notes>
       <segment>
         <source>Malware scan</source>
@@ -100612,7 +100612,7 @@
     </unit>
     <unit id="pkg.status-badges.check.signature">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:305</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:304</note>
       </notes>
       <segment>
         <source>Signature</source>
@@ -100621,7 +100621,7 @@
     </unit>
     <unit id="pkg.status-badges.field">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:310</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:309</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="form" disp="form"/> of the badge <ph id="1" equiv="check" disp="this.checkLabel(check)"/></source>
@@ -100630,7 +100630,7 @@
     </unit>
     <unit id="pkg.status-badges.copy">
       <notes>
-        <note category="location">src/app/views/packages/status-badge-menu.ts:314</note>
+        <note category="location">src/app/views/packages/status-badge-menu.ts:313</note>
       </notes>
       <segment>
         <source>Copy the <ph id="0" equiv="form" disp="form"/> of the badge <ph id="1" equiv="check" disp="this.checkLabel(check)"/></source>

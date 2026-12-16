@@ -3264,7 +3264,8 @@ async function* mavenRemoteForm(page: Page): AsyncGenerator<string> {
 
 /**
  * A Maven snapshot version's files (formats/maven.md R-MVN-009, R-MVN-021): the newest build's files, then Earlier builds with ten rows;
- * Show all grows the page by the rest.
+ * Show all grows the page by the rest; then the first build's card, as wide as a phone's window less its gutters at 390 px, which the
+ * CDK's push left at 0 px (Q-UI-2192).
  */
 async function* mavenEarlierBuilds(page: Page): AsyncGenerator<string> {
   const all = page.locator('[data-testid="maven-builds-all"]');
@@ -3273,6 +3274,9 @@ async function* mavenEarlierBuilds(page: Page): AsyncGenerator<string> {
   await all.click();
   await expect(page.locator('[data-testid="maven-builds"] tbody tr')).toHaveCount(11);
   yield 'all';
+  await page.locator('main [data-testid="maven-builds"] tbody tr').first().locator('button.details-button').click();
+  await expect(page.locator('quader-detail-popover-panel .build-facts')).toBeVisible();
+  yield 'card';
 }
 
 /**

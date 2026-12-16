@@ -2,6 +2,7 @@ import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, Directive, ElementRef, OnDestroy, TemplateRef, inject, input, signal } from '@angular/core';
+import { OVERLAY_GUTTER, keepInsideGutters } from './overlay-gutters';
 
 /** How long the pointer rests on the button before the details open (R-UI-256): a pointer that passes over a list opens nothing. */
 export const DETAIL_POPOVER_DELAY_MS = 300;
@@ -146,16 +147,16 @@ export class DetailPopover implements OnDestroy {
   show(): void {
     clearTimeout(this.timer);
     if (this.ref) return;
-    const position = this.overlay
-      .position()
-      .flexibleConnectedTo(this.host)
+    // The CDK's push keeps a card off the window's start only by the margin and off its end by twice it, and a card as wide as the
+    // window less its gutters stood at 0 px (keepInsideGutters).
+    const position = keepInsideGutters(this.overlay.position().flexibleConnectedTo(this.host))
       .withPositions([
         { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
         { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 },
         { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
         { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
       ])
-      .withViewportMargin(16)
+      .withViewportMargin(OVERLAY_GUTTER)
       .withPush(true);
     const ref = this.overlay.create({ positionStrategy: position, scrollStrategy: this.overlay.scrollStrategies.reposition() });
     this.ref = ref;

@@ -18,12 +18,13 @@ import { CommandReads } from './command-reads';
 import { DESTINATIONS, Destination, destinationLabel, mainDestinationLabel, onDestination, sameDestination } from './destinations';
 import { VersionCommandFacts, clamavInstallNote } from './version-command';
 import { ValueTextView } from '../../shared/value-list';
+import { OVERLAY_GUTTER, keepInsideGutters } from '../../shared/ui/overlay-gutters';
 
 let nextId = 0;
 
 /**
  * Below the button, its end on the button's end, as GitLab's **Code** menu opens; above it where the window has no room below; and
- * from the button's start where its end leaves no room on the left. The window's margin keeps it 16 px from every edge.
+ * from the button's start where its end leaves no room on the left. The window's margin keeps it 16 px from every edge (`placePanel`).
  */
 export const POSITIONS: ConnectedPosition[] = [
   { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
@@ -68,35 +69,20 @@ export const POSITIONS: ConnectedPosition[] = [
  * is still read when it opens stands as a skeleton bar of its size (`<quader-skeleton>`): a command's field, the line of the selects.
  */
 /**
- * 16 px from the window's edges. No margin at the end: the CDK pushes a panel that overflows at the end back to the end of the window
- * narrowed by both margins measured from 0, so a panel as wide as the window less 32 px stood at 0 px from the start (the head of a
- * version's page at 390 px); with the end's margin left out it stands 16 px from either edge, and the panel's own width rule keeps it
- * 16 px from the end.
+ * Places a panel hung from a button (`POSITIONS`) again, inside the window less its gutters on every side (`keepInsideGutters`: the
+ * CDK of itself let a panel of 358 px hung from a row's button that ends 357 px into a window of 390 px stand at 0 px, R-UI-269). Called
+ * when the panel opens and when its size changes.
  */
-export const MARGIN = { start: 16, end: 0, top: 16, bottom: 16 };
-
-/**
- * Places a panel hung from a button again (`POSITIONS`), its end on the button's end and never nearer than 16 px to the window's start,
- * and answers the shift it applied, which the caller passes in again. The CDK counts a panel as inside the window from 0 px, not from the
- * margin: a row's button that ends 357 px into a window of 390 px (a stacked list's row) hung a panel of 358 px at 0 px (R-UI-269). The
- * end-aligned positions are shifted towards the end by what is missing.
- */
-export function placePanel(ref: OverlayRef | undefined, origin: HTMLElement, panel: HTMLElement | null, shift: number): number {
-  if (!ref || !panel) return shift;
-  const end = origin.getBoundingClientRect().right;
-  // Only where the CDK keeps the end-aligned place (it starts at 0 px or later) but nearer than the margin; a panel that would start
-  // before 0 px is pushed by the CDK itself (the head of a NuGet version, whose button stands mid-line at 390 px).
-  const start = end - panel.offsetWidth;
-  const next = start > -1.5 && start < MARGIN.start ? Math.ceil(MARGIN.start - start) : 0;
-  if (next !== shift) {
-    const strategy = ref.getConfig().positionStrategy;
-    if (strategy instanceof FlexibleConnectedPositionStrategy) {
-      strategy.withPositions(POSITIONS.map((p) => (p.originX === 'end' ? { ...p, offsetX: next } : p)));
-    }
+export function placePanel(ref: OverlayRef | undefined): void {
+  const strategy = ref?.getConfig().positionStrategy;
+  if (!ref || !(strategy instanceof FlexibleConnectedPositionStrategy)) return;
+  if (!kept.has(strategy)) {
+    keepInsideGutters(strategy);
+    kept.add(strategy);
   }
   ref.updatePosition();
-  return next;
 }
+const kept = new WeakSet<FlexibleConnectedPositionStrategy>();
 
 @Component({
   selector: 'quader-client-command-menu',
@@ -517,7 +503,7 @@ export class ClientCommandMenu {
   readonly icon = input(false);
 
   protected readonly positions = POSITIONS;
-  protected readonly margin = MARGIN;
+  protected readonly margin = OVERLAY_GUTTER;
   protected readonly panelId = `client-command-${nextId++}`;
   protected readonly open = signal(false);
   /**
@@ -671,9 +657,6 @@ export class ClientCommandMenu {
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly overlay = viewChild(CdkConnectedOverlay);
-  private readonly origin = viewChild.required(CdkOverlayOrigin);
-  /** How far the end-aligned positions are shifted towards the end, so that the panel keeps 16 px from the window's start. */
-  private shift = 0;
   private resized: ResizeObserver | null = null;
 
   constructor() {
@@ -772,18 +755,18 @@ export class ClientCommandMenu {
     queueMicrotask(() => {
       const panel = this.panel()?.nativeElement ?? document.getElementById(this.panelId);
       panel?.focus({ preventScroll: true });
-      this.place(panel);
+      this.place();
       if (panel && typeof ResizeObserver !== 'undefined') {
         this.resized?.disconnect();
-        this.resized = new ResizeObserver(() => this.place(panel));
+        this.resized = new ResizeObserver(() => this.place());
         this.resized.observe(panel);
       }
     });
   }
 
-  /** Places the panel again, its end on the button's end and never nearer than 16 px to the window's start (`placePanel`). */
-  private place(panel: HTMLElement | null): void {
-    this.shift = placePanel(this.overlay()?.overlayRef, this.origin().elementRef.nativeElement, panel, this.shift);
+  /** Places the panel again, inside the window's gutters (`placePanel`). */
+  private place(): void {
+    placePanel(this.overlay()?.overlayRef);
   }
 
   /**

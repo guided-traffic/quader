@@ -13341,7 +13341,9 @@ The owner's "als Hover über einem Button oder Text" for every reader: with a mo
   it until the next; Escape closes it and gives the focus back, and so do a tap outside it and the focus leaving both. The button says
   `aria-expanded` and, while open, `aria-controls` with the card's id.
 - **The card** is the menu's surface, at most 28 rem wide and never wider or taller than the window less its gutters (a card that would
-  be taller scrolls in itself, the one case of a second scrollbar); it is placed again when it grows; its content is a template
+  be taller scrolls in itself, the one case of a second scrollbar), and it stands inside those gutters, 16 px from each edge of the
+  window ([Q-UI-2192](#q-ui-2192--an-overlay-hung-from-a-control-keeps-16-px-from-each-edge-of-the-window-whatever-the-cdks-push-does));
+  it is placed again when it grows; its content is a template
   of the button's host, so its facts come with the host's data, it needs no request and shows no spinner (R-UI-217 does not apply).
 - `quaderTooltip` stays for a sentence of plain text; the details of a mark are lines of facts, a disclosure and a target the keyboard
   reaches.
@@ -13356,6 +13358,11 @@ Acceptance criteria:
   pause and not before, the card keeps it open and leaving both closes it, with `aria-expanded` and `aria-controls`; the keyboard's
   focus opens it at once and Escape closes it with the focus back; a pointer's focus does not open it, its tap does and keeps it after
   the pointer leaves, a press inside the card keeps it, a second tap and a tap outside close it; the focus moving elsewhere closes it.
+- Vitest ([overlay-gutters.spec.ts](../../web/src/app/shared/ui/overlay-gutters.spec.ts), three cases): a card as wide as the window
+  less its gutters keeps 16 px on both sides, where the CDK's own push put it at 0 px; a card that overflows at an end is pushed to
+  16 px from it; a place counts as inside the window only between the gutters. The layout fixture `R-UI-173 a detail card of 358 px at
+  0 px in a window of 390 px is found inside the window's gutter; at 16 px it passes` (`make ui-layout-test`); the renders open a Maven
+  build's card at 390 px (`package-version-maven-snapshot`, state `card`).
 - Not verified locally: a tap on a real phone; the renders emulate it with a click.
 
 ### R-UI-267 · Help behind an info sign
@@ -41871,6 +41878,32 @@ per picture; on a page of 200 rows at 390 px the walk took the same time with it
 scroll, is now found.
 
 **Applied in the spec:** R-UI-173, R-UI-174.
+
+### Q-UI-2192 · An overlay hung from a control keeps 16 px from each edge of the window, whatever the CDK's push does
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-15) — selected from the options below; it stands until the owner
+objects. Built: `keepInsideGutters` and `OVERLAY_GUTTER` of [overlay-gutters.ts](../../web/src/app/shared/ui/overlay-gutters.ts), used by
+[detail-popover.ts](../../web/src/app/shared/ui/detail-popover.ts) and by `placePanel` of
+[client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts) (a client's commands, the status badges); the gutter of
+`overlay-out` in [layout.ts](../../web/e2e/renders/layout.ts); the state `card` of `package-version-maven-snapshot`.
+
+Context: a Maven build's card, 358 px wide in a window of 390 px, stood at 0 px instead of 16. In @angular/cdk 22.2.5 and 22.3.4
+`FlexibleConnectedPositionStrategy` measures a place's fit from 0 px to the width of the window less both margins
+(`_getOverlayFit`), and `_pushOverlayOnScreen` pushes an overlay that overflows at the end back to that width: the room it counts is the
+narrowed window moved to the start. The client command panel had met the same fault and worked around it with no margin at its end and a
+shift of its end-aligned places (`MARGIN`, `placePanel`), and `overlay-out`, which looks for an overlay past the window, passed both.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One function corrects the two private methods on the strategy it is given: the fit and the push measure against the narrowed window where it stands; every overlay of Quader with a margin uses it (chosen) | 16 px on both sides at every width; one fix for the card and the menus, whose own workaround goes; a unit test calls the CDK's push as it is and fails when the CDK is corrected | Reaches into private members of the CDK: a version that renames them fails the unit test |
+| (b) No margin at the end, as the menus had it | Public API only | A start-aligned card that fits up to the window's edge keeps no gutter at the end |
+| (c) Cap a card at the window less three gutters | Public API only | A card narrower than the page's text column; the 32 px at the end stay |
+| (d) Place the card in the page's own code after the CDK | Public API only | Two placements per open, and a moved card the CDK places again on scroll |
+
+**Choice:** (a). `overlay-out` names a pane of a detail card or of a client's commands nearer than 16 px to a side of the window, so the
+fault cannot come back unseen.
+
+**Applied in the spec:** R-UI-256, R-UI-173.
 
 ## What this does not cover
 

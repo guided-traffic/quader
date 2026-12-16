@@ -2261,6 +2261,26 @@ test.describe('an overlay inside the window, and its content inside the overlay 
     expect(only(flipped, 'overlay-out'), describe(flipped)).toEqual([]);
   });
 
+  /** A detail card of 358 px at x `left` in a phone's window, as the CDK placed an earlier build's. */
+  const card = (left: number): string =>
+    overlay(
+      `top: 200px; left: ${left}px; inline-size: 358px; padding: 12px 16px`,
+      '<quader-detail-popover-panel style="display: block">Build stamp 20261121.093050-11</quader-detail-popover-panel>',
+    );
+
+  test("R-UI-173 a detail card of 358 px at 0 px in a window of 390 px is found inside the window's gutter; at 16 px it passes", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const flush = only(await check(page, card(0)), 'overlay-out');
+    expect(
+      flush.map((f) => f.detail),
+      describe(flush),
+    ).toEqual([expect.stringMatching(/^16 px into the window's left gutter of 16 px \(the window 390 x 844 px\)$/)]);
+    const kept = await check(page, card(16));
+    expect(only(kept, 'overlay-out'), describe(kept)).toEqual([]);
+  });
+
   /** A dialog of 36 rem whose body scrolls and holds `body`. */
   const dialog = (body: string): string =>
     overlay(
