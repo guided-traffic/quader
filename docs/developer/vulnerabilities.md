@@ -205,7 +205,10 @@ A version is shown as a grade, S to E or N/A, as the owner's cogpit grades an im
 Tests: `TestR_VULN_038_*`, `TestR_VULN_039_*` in [grade_test.go](../../internal/vuln/report/grade_test.go) (every boundary, the order, an
 image's end of life and OS); `TestR_VULN_020_R_VULN_039_PackageViews` in `test/integration/vulnapi` (the three operations with a
 covered and a not-covered repository); `TestR_VULN_038_AnImageAtTheEndOfLifeOfItsOSGradesCAtBest` and the grade D of
-`TestR_VULN_034_*` in `test/integration/vulnimage`; the UI's `grade-words.spec.ts` and `grade-components.spec.ts`.
+`TestR_VULN_034_*` in `test/integration/vulnimage`; the UI's `grade-words.spec.ts` and `grade-components.spec.ts`. The waker of
+`vuln-grade`: `TestR_UI_094_AWriteWakesTheGradeJobOncePerCommitAndReplica` of
+[wire_vuln_grades_test.go](../../internal/app/wire_vuln_grades_test.go) (unit: one wake-up per committed transaction, none after a rollback,
+one enqueue per replica within 5 s, a retry after a failed enqueue).
 
 ### The end of life of a runtime (R-VULN-038, R-VULN-056)
 

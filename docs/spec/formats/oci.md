@@ -2675,9 +2675,13 @@ Acceptance criteria: integration (area `files`, in process, about 1 s, where the
 of two platforms with a Cosign signature by referrer and by `.sig` tag, copied from `oci-local` to `oci-release` as `app:1.0`: a pull
 through the target returns the same digest; both signatures are listed, with their attachments; the object store counts no request; a dry
 run without `deploy` on the target lists `forbidden` per item and changes nothing
-(`TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures` of [oci_copy_test.go](../../../test/integration/files/oci_copy_test.go)). The
-closure, the remote's refusals and the target's rows are unit tests of [copy_test.go](../../../internal/formats/oci/copy_test.go); check 31
-of the format contract's kit copies the view fixture's newest tag.
+(`TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures` of [oci_copy_test.go](../../../test/integration/files/oci_copy_test.go)). Out
+of a remote (area `ociremote`, about 2 s): an image pulled whole is promoted under another name and tag and pulls with the remote's digest,
+an index whose second platform no client pulled is refused with `oci_not_cached` naming that platform and stores nothing, and the
+promotion wakes `vuln-grade` (`TestR_OCI_059_ARemoteCopiesWhatItCachedAndRefusesWhatNoClientPulled` of
+[copy_test.go](../../../test/integration/ociremote/copy_test.go)). The closure, the remote's refusals and the target's rows are unit
+tests of [copy_test.go](../../../internal/formats/oci/copy_test.go); check 31 of the format contract's kit copies the view fixture's
+newest tag.
 
 ### R-OCI-060 · A Helm chart's images and provenance, and Helm's case
 Priority: **P1** · Covers: PKG-OCI-018
