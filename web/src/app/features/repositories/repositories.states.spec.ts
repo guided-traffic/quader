@@ -3,7 +3,7 @@ import { DeliveryRulesApi, DeliveryRulesSummary } from '../../api/delivery-rules
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeDeliveryRulesApi } from '../../api/testing/fakes-upstream-catalogue';
-import { ConfirmDialog } from '../../shared/confirm-dialog';
+import { ConfirmData, ConfirmDialog } from '../../shared/confirm-dialog';
 import { DeliveryModeData, DeliveryModeDialog } from './delivery-mode-dialog';
 import { ShadowingDialog } from './shadowing-dialog';
 import { FilesApi } from '../../api/files-api';
@@ -234,12 +234,13 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
       openDialog(ConfirmDialog, {
         maxWidth: '40rem',
         data: {
+          agentForm: 'switchDeliveryRule',
           title: 'Allow every version of @platform-engineering/kubernetes-infrastructure-operators?',
           lines: ['3 versions have settings of their own: 1 allowed, 2 blocked. They are kept unless you reset them.'],
           choice: 'Reset them: every version follows the package',
           choiceChecked: false,
           confirmLabel: 'Allow',
-        },
+        } satisfies ConfirmData,
       }),
     );
   });
