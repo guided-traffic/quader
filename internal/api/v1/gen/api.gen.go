@@ -23927,8 +23927,11 @@ type PolicyValidation struct {
 	Errors []PolicyProblem `json:"errors"`
 
 	// Valid True when `errors` is empty.
-	Valid    bool     `json:"valid"`
-	Warnings []string `json:"warnings"`
+	Valid bool `json:"valid"`
+
+	// VirtualOnly True when every selector names only virtual repositories (a key of a virtual repository, or `@any-virtual`). Their content is decided on their members, so the policy takes no package or path pattern (`virtual_patterns_not_applicable`, Q-AUTHZ-452). Known while the policy has other problems too; false while no selector names a repository.
+	VirtualOnly bool     `json:"virtualOnly"`
+	Warnings    []string `json:"warnings"`
 }
 
 // PoolFacts defines model for PoolFacts.

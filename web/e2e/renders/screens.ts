@@ -234,6 +234,7 @@ import {
   openedAndSections,
   ownerMenus,
   policyStates,
+  virtualOnlyPolicy,
   delegateStates,
   managerNamed,
   ruleRefused,
@@ -6318,6 +6319,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-new-system-only', path: `${P}/repositories/new/clamav`, kinds: ['power', 'admin'], de: ['admin'] },
   { id: 'policies', path: `${P}/policies`, kinds: owners },
   { id: 'policy-new', path: `${P}/policies/new`, kinds: owners },
+  // A policy of the virtual repository alone is offered no patterns (Q-AUTHZ-452, renders/states.ts virtualOnlyPolicy).
+  { id: 'policy-new-virtual-only', path: `${P}/policies/new`, kinds: ['power'], walk: virtualOnlyPolicy, de: true },
   { id: 'project-service-accounts', path: `${P}/service-accounts`, kinds: owners },
   { id: 'project-service-account', path: `${P}/service-accounts/${projectServiceAccount}`, kinds: owners, de: ['admin'], walk: technicalTokens },
   // The project's Owner as an external user issues no technical token and reads why (Q-AUTHZ-428, renders/external-owner.ts).

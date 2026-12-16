@@ -135,6 +135,9 @@ func TestR_AUTHZ_021_PolicyValidation(t *testing.T) {
 		{"R-AUTHZ-004 a glob never crosses the slash", bare("*npm-internal"), errs.CodeInvalidPattern, "/resources/repositories/0"},
 		{"R-AUTHZ-005 an invalid package pattern", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-internal")}, Packages: PatternLists{Include: []string{`x\`}}}}, errs.CodeInvalidPattern, "/resources/packages/include/0"},
 		{"R-AUTHZ-005 an invalid path pattern", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-internal")}, Paths: PatternLists{Exclude: []string{"a//b"}}}}, errs.CodeInvalidPattern, "/resources/paths/exclude/0"},
+		{"R-AUTHZ-004 package patterns on a policy of a virtual repository alone narrow nothing", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-all")}, Packages: PatternLists{Include: []string{"@acme/*"}}}}, errs.CodeVirtualPatternsNotApplicable, "/resources/packages/include"},
+		{"R-AUTHZ-004 path patterns on a policy of the class virtual alone narrow nothing", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{"@any-virtual:npm"}, Paths: PatternLists{Exclude: []string{"private/**"}}}}, errs.CodeVirtualPatternsNotApplicable, "/resources/paths/exclude"},
+		{"R-AUTHZ-004 patterns on a policy of a virtual repository and its member narrow the member", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-all"), inst("npm-internal")}, Packages: PatternLists{Include: []string{"@acme/*"}}}}, "", ""},
 		{"R-AUTHZ-005 too many patterns", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-internal")}, Packages: PatternLists{Include: make([]string, 257)}}}, errs.CodeInvalidPattern, "/resources/packages/include"},
 		{"R-AUTHZ-002 an unknown principal", input("npm-internal", Entry{"user:nobody", []string{"read"}}), errs.CodeUnknownPrincipal, "/entries/0/principal"},
 		{"R-AUTHZ-002 a malformed reference", input("npm-internal", Entry{"alice", []string{"read"}}), errs.CodeUnknownPrincipal, "/entries/0/principal"},
@@ -155,6 +158,26 @@ func TestR_AUTHZ_021_PolicyValidation(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("R-AUTHZ-004 the validation says when the selectors name only virtual repositories, also while the policy is refused", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			in   PolicyInput
+			want bool
+		}{
+			{"a key of a virtual repository", input("npm-all"), true},
+			{"the class virtual", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{"@any-virtual:npm"}}}, true},
+			{"with refused patterns", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-all")}, Paths: PatternLists{Include: []string{"pub/**"}}}}, true},
+			{"a virtual repository and its member", PolicyInput{Name: "p", Resources: Resources{Repositories: []string{inst("npm-all"), inst("npm-internal")}}}, false},
+			{"a pattern selector", bare("it/npm-*"), false},
+			{"no selector", PolicyInput{Name: "p"}, false},
+		} {
+			rep, err := s.Validate(t.Context(), tc.in)
+			if err != nil || rep.VirtualOnly != tc.want {
+				t.Fatalf("%s: VirtualOnly = %v (err %v, errors %+v), want %v", tc.name, rep.VirtualOnly, err, rep.Errors, tc.want)
+			}
+		}
+	})
 
 	t.Run("R-AUTHZ-021 R-API-009 the answer is 422 validation_failed and every problem keeps its code in errors[]", func(t *testing.T) {
 		err := problemError([]ProblemField{field("/entries/0/actions", errs.CodeInvalidAction, "x"), field("/name", "invalid_name", "y")})

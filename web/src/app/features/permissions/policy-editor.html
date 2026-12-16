@@ -187,43 +187,50 @@
             A project policy covers the repositories of its project only; its selectors are bare keys, never project/key.
           </p>
         }
+        @if (!offersPatterns()) {
+          <p class="muted virtual-only" i18n="@@policy.virtual-only">
+            These selectors name only virtual repositories. A virtual repository serves what its members allow, so limit package names or paths in a policy of the members.
+          </p>
+        }
 
       </quader-disclosure>
       <!-- Package names and paths are an expert's limit of a policy: closed until one of them holds a value (details on demand). -->
-      <quader-disclosure
-        class="limits"
-        i18n-heading="@@policy.limits"
-        heading="Limit to package names or paths"
-        i18n-hint="@@policy.limits-hint"
-        hint="Patterns that narrow the entries to some package names or paths, and a tester for them."
-        [(expanded)]="limitsOpen"
-      >
-        <h3 i18n="@@policy.packages">Package names</h3>
-        <p class="muted" i18n="@@policy.patterns-help">
-          One pattern per line. * is any run of characters except /, ** includes /, ? is one character, \ makes the next character literal. An empty include list is unrestricted; exclude always wins within this policy.
-        </p>
-        <div class="two">
-          <quader-text-field width="full" i18n-label="@@policy.packages-include" label="Include" name="packagesInclude" type="textarea" [(value)]="packagesInclude" [readonly]="!canWrite()" [error]="problems('/resources/packages/include')[0] ?? null" />
-          <quader-text-field width="full" i18n-label="@@policy.packages-exclude" label="Exclude" name="packagesExclude" type="textarea" [(value)]="packagesExclude" [readonly]="!canWrite()" [error]="problems('/resources/packages/exclude')[0] ?? null" />
-        </div>
-        <h3><span class="help-anchor" i18n="@@policy.paths">Paths</span><quader-help [text]="pathsHelp" [about]="pathsName" /></h3>
-        <div class="two">
-          <quader-text-field width="full" i18n-label="@@policy.paths-include" label="Include" name="pathsInclude" type="textarea" [(value)]="pathsInclude" [readonly]="!canWrite()" [error]="problems('/resources/paths/include')[0] ?? null" />
-          <quader-text-field width="full" i18n-label="@@policy.paths-exclude" label="Exclude" name="pathsExclude" type="textarea" [(value)]="pathsExclude" [readonly]="!canWrite()" [error]="problems('/resources/paths/exclude')[0] ?? null" />
-        </div>
-
-        <h3 i18n="@@policy.tester">Pattern tester</h3>
-        <div class="tester">
-          <quader-select-field i18n-label="@@policy.tester-kind" label="Test against" name="testDimension" [options]="dimensionOptions" [(value)]="testDimension" />
-          <quader-text-field width="name" i18n-label="@@policy.tester-value" label="Does this match?" name="testValue" [(value)]="testValue" />
-        </div>
-        @if (testVerdict(); as v) {
-          <p role="status" [class]="verdictOk(v) ? 'ok' : 'bad'">
-            <span class="material-icons" aria-hidden="true">{{ verdictOk(v) ? 'check_circle' : 'cancel' }}</span>
-            {{ verdictText(v) }}
+      @if (offersPatterns()) {
+        <quader-disclosure
+          class="limits"
+          i18n-heading="@@policy.limits"
+          heading="Limit to package names or paths"
+          i18n-hint="@@policy.limits-hint"
+          hint="Patterns that narrow the entries to some package names or paths, and a tester for them."
+          [(expanded)]="limitsOpen"
+        >
+          <h3 i18n="@@policy.packages">Package names</h3>
+          <p class="muted" i18n="@@policy.patterns-help">
+            One pattern per line. * is any run of characters except /, ** includes /, ? is one character, \ makes the next character literal. An empty include list is unrestricted; exclude always wins within this policy.
           </p>
-        }
-      </quader-disclosure>
+          <div class="two">
+            <quader-text-field width="full" i18n-label="@@policy.packages-include" label="Include" name="packagesInclude" type="textarea" [(value)]="packagesInclude" [readonly]="!canWrite()" [error]="problems('/resources/packages/include')[0] ?? null" />
+            <quader-text-field width="full" i18n-label="@@policy.packages-exclude" label="Exclude" name="packagesExclude" type="textarea" [(value)]="packagesExclude" [readonly]="!canWrite()" [error]="problems('/resources/packages/exclude')[0] ?? null" />
+          </div>
+          <h3><span class="help-anchor" i18n="@@policy.paths">Paths</span><quader-help [text]="pathsHelp" [about]="pathsName" /></h3>
+          <div class="two">
+            <quader-text-field width="full" i18n-label="@@policy.paths-include" label="Include" name="pathsInclude" type="textarea" [(value)]="pathsInclude" [readonly]="!canWrite()" [error]="problems('/resources/paths/include')[0] ?? null" />
+            <quader-text-field width="full" i18n-label="@@policy.paths-exclude" label="Exclude" name="pathsExclude" type="textarea" [(value)]="pathsExclude" [readonly]="!canWrite()" [error]="problems('/resources/paths/exclude')[0] ?? null" />
+          </div>
+
+          <h3 i18n="@@policy.tester">Pattern tester</h3>
+          <div class="tester">
+            <quader-select-field i18n-label="@@policy.tester-kind" label="Test against" name="testDimension" [options]="dimensionOptions" [(value)]="testDimension" />
+            <quader-text-field width="name" i18n-label="@@policy.tester-value" label="Does this match?" name="testValue" [(value)]="testValue" />
+          </div>
+          @if (testVerdict(); as v) {
+            <p role="status" [class]="verdictOk(v) ? 'ok' : 'bad'">
+              <span class="material-icons" aria-hidden="true">{{ verdictOk(v) ? 'check_circle' : 'cancel' }}</span>
+              {{ verdictText(v) }}
+            </p>
+          }
+        </quader-disclosure>
+      }
       </div>
 
       @if (!isNew() && canWrite()) {

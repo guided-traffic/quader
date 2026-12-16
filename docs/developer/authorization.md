@@ -256,6 +256,7 @@ Validation answers 422 with the code of the **first** problem and every problem 
 | `principal_not_allowed` (top-level 422) | a policy entry, a role binding or an owner record that names `bastion:<name>`: `ParseRef` parses the kind and each write path refuses it with `principal.BastionNotAllowed`; the filters answer an empty list (R-BAS-004, Q-BAS-60) |
 | `action_not_allowed` | a CI mapping never holds `manage` (R-AUTHZ-014) |
 | `virtual_action_not_applicable` | a key selector of a virtual repository accepts `read` and `manage` only |
+| `virtual_patterns_not_applicable` | a policy whose every selector names only virtual repositories takes no package or path pattern (`virtualPatternFields`, Q-AUTHZ-452); `Validate` reports `VirtualOnly` also while the policy has problems, from the partial resolution `resolve` returns with them |
 | `role_not_allowed`, `unknown_role` | R-AUTHZ-010 |
 
 Warnings (`path_patterns_on_package_format`, `selector_matches_nothing`, `anonymous_populates_remote`) are computed from the

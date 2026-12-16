@@ -90,6 +90,8 @@ export function describeAccessProblem(code: string | null): string | null {
       return $localize`:@@problem.action_not_allowed:This principal cannot hold this action.`;
     case 'virtual_action_not_applicable':
       return $localize`:@@problem.virtual_action_not_applicable:A virtual repository accepts only read and manage.`;
+    case 'virtual_patterns_not_applicable':
+      return $localize`:@@problem.virtual_patterns_not_applicable:A virtual repository's content is decided on its members, so these patterns narrow nothing. Put them on a policy of the members.`;
     case 'repository_outside_project':
       return $localize`:@@problem.repository_outside_project:A repository named here does not belong to this project, or does not exist.`;
     case 'unknown_project':

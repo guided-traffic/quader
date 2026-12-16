@@ -797,7 +797,11 @@ of CI mappings (R-CI-013), the members and the deployment target of a virtual re
 - Virtual repositories can be selected; R-AUTHZ-009 defines what a grant on one means. A key
   selector that names a virtual repository accepts only `read` and `manage`; other actions are
   rejected with 422 `virtual_action_not_applicable`. When a pattern or class selector covers
-  virtual repositories, actions other than `read` and `manage` have no effect on them.
+  virtual repositories, actions other than `read` and `manage` have no effect on them. A policy whose every selector names
+  only virtual repositories (a key of one, or `@any-virtual`) takes no package or path pattern: each list that holds one is
+  rejected with 422 `virtual_patterns_not_applicable`, because the content of a virtual repository is decided on its members
+  (R-AUTHZ-009, [Q-AUTHZ-452](#q-authz-452--a-policy-of-virtual-repositories-alone-takes-no-package-or-path-pattern)). A policy
+  that names another repository as well keeps its patterns: they narrow that one.
 - The same selector strings are used in token scopes (R-AUTHZ-013) and CI inline grants (R-CI-013),
   where templating may produce keys and patterns but never class selectors, and a rendered value never
   inserts a `/` (R-CI-014).
@@ -1316,7 +1320,10 @@ selector (`@any-virtual:npm` covers all npm virtual repositories). A virtual rep
 its own project and of the built-in project `upstream` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-017,
 R-REPO-071), so a gate and its members are decided within one project, or across the line to `upstream` and nowhere else.
 Because content is always decided on the member, rearranging the members of a virtual repository never exposes content to
-someone who could not read it directly, a member of `upstream` included. Q-AUTHZ-1 records the decision;
+someone who could not read it directly, a member of `upstream` included. The gate of rule 1 is decided on the virtual repository
+with no package and no path, so a package or path pattern narrows nothing on a policy that names only virtual repositories: such a
+policy is refused (R-AUTHZ-004), and a limit to some packages or paths belongs on a policy of the members
+([Q-AUTHZ-452](#q-authz-452--a-policy-of-virtual-repositories-alone-takes-no-package-or-path-pattern)). Q-AUTHZ-1 records the decision;
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-019 step 1 applies the gate.
 
 Acceptance criteria:
@@ -2444,7 +2451,7 @@ Representation:
 - Malformed JSON answers 400. Semantic validation answers 422 with one of: `unknown_principal`,
   `unknown_repository`, `unknown_format`, `invalid_pattern`, `invalid_action`,
   `duplicate_principal`, `principal_not_allowed` (an entry for `anonymous` or `authenticated`, Q-AUTHZ-279),
-  `virtual_action_not_applicable`, `action_not_allowed`; `invalid_pattern` also for a
+  `virtual_action_not_applicable`, `virtual_patterns_not_applicable` (Q-AUTHZ-452), `action_not_allowed`; `invalid_pattern` also for a
   bare key in a global policy and for a selector with a `/` in a project policy (R-AUTHZ-004), and for a path pattern
   with an upper-case letter in a policy that covers a repository of a format with lower-case paths (NuGet, Q-AUTHZ-253),
   and for a path pattern the format of a covered repository places inside a package (Q-AUTHZ-255), and for every path pattern
@@ -2467,7 +2474,7 @@ Representation:
 | `GET /api/v1/projects/{projectKey}/policies` | List the project's policies. Filters: `principal=<ref>`, `repository=<repoKey>`; cursor paging | 200; 404 | `policies:read` or an Owner of the project (R-AUTHZ-026); a delegated manager of one of its policies is answered the policies it manages (R-AUTHZ-025) |
 | `POST /api/v1/projects/{projectKey}/policies` | Create a policy of the project | 201 with `Location`; 400; 404; 409 name exists in the project; 422 | `policies:write` or an Owner of the project |
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/projects/{projectKey}/policies/{name}` | Read, replace, merge patch and delete a policy of the project, as for a global policy | as for a global policy | as for the project's list (read) and create (writes); a delegated manager of the policy reads, replaces and patches it, never deletes it (R-AUTHZ-025) |
-| `POST /api/v1/authz/validate-policy` | Validate without storing; returns errors, warnings and the repositories the selectors currently cover; a policy of a project names it in `project` | 200 | `policies:read`; an Owner of the named project for a policy of it; a delegated manager of the named policy, whose draft is validated with the description, the resource type and the resources as they are stored (R-AUTHZ-025) |
+| `POST /api/v1/authz/validate-policy` | Validate without storing; returns errors, warnings, the repositories the selectors currently cover and `virtualOnly`, whether every selector names only virtual repositories (Q-AUTHZ-452), also while the policy has errors; a policy of a project names it in `project` | 200 | `policies:read`; an Owner of the named project for a policy of it; a delegated manager of the named policy, whose draft is validated with the description, the resource type and the resources as they are stored (R-AUTHZ-025) |
 
 Acceptance criteria:
 
@@ -8775,6 +8782,30 @@ members external (R-AUTH-044) reported that the level `internal` reads for a mem
 **Choice:** (a). A member's own explanation (`user:<name>`) is unchanged. **Applied in the spec:** Q-AUTHZ-400 (the row "A group").
 Code: `Who.subject` of [explain_service.go](../../internal/authz/explain_service.go), `ExplainResolver.who` of
 [explain_subject.go](../../internal/auth/explain_subject.go).
+
+### Q-AUTHZ-452 · A policy of virtual repositories alone takes no package or path pattern
+
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner objects.
+The read of a virtual repository is the gate of R-AUTHZ-009 rule 1, decided on the virtual repository without a package or a path;
+what it serves is decided on the member that holds it. A policy whose every selector names only virtual repositories (a key of one, or
+`@any-virtual`) with `read` and the package include `@acme/*` therefore opened every package of the virtual repository's members that the
+reader could read there: the pattern narrowed nothing, and the stored policy said otherwise to whoever read it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Refuse: 422 `virtual_patterns_not_applicable` at each pattern list (chosen) | The write names where the patterns belong | The stored policy means what it says; the editor stops offering the patterns | A policy written as a shortcut for "these packages through this endpoint" has to be split in two |
+| (b) Warn and store | A warning like `path_patterns_on_package_format` | No write fails | A warning is read once; the stored policy keeps saying it narrows |
+| (c) Make them narrow: the gate decides with the coordinate | The gate takes the package and the path of the request | The policy does what it says | A gate decided per coordinate is a second content decision beside the member's, a nested virtual repository's chain (Q-REPO-588) needs it at each level, and a merged document is built for a reader by two decisions |
+
+**Choice:** (a). A policy that names a virtual repository and another repository keeps its patterns, which narrow the other one; a
+pattern selector (`web/npm-*`) is never counted as virtual, since it may match a repository of any class. `POST
+/api/v1/authz/validate-policy` says `virtualOnly` also while the policy has errors, so the policy editor (R-UI-027) offers no patterns for
+such selectors and keeps a pattern already in the form, with its refusal, until it is removed. A policy stored before the rule still
+loads and decides as before (loading does not validate, and its patterns narrowed nothing); its listing and `GET` carry no warnings, as
+for any stored policy that no longer validates, and its next update has to drop the patterns; a delegated manager (R-AUTHZ-025), who
+changes the entries only, cannot save it until a writer of the policy has. Pre-alpha, so no migration.
+Code: `virtualPatternFields` and `resolvedPolicy.virtualOnly` of [validate.go](../../internal/authz/validate.go), `offersPatterns` of
+[policy-editor.ts](../../web/src/app/features/permissions/policy-editor.ts); the render `policy-new-virtual-only`.
 
 ## What this does not cover
 

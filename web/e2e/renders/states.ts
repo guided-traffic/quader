@@ -749,6 +749,19 @@ export async function* delegateStates(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * A new project policy whose one selector is the project's virtual npm repository (R-AUTHZ-004, Q-AUTHZ-452): the server's validation
+ * says the selectors name only virtual repositories, so the editor offers no package names or paths and says where they belong.
+ * Nothing is saved.
+ */
+export async function* virtualOnlyPolicy(page: Page): AsyncGenerator<string> {
+  const main = page.locator('main');
+  await openEverySection(page, main);
+  await main.locator('textarea[name="repositories"]').fill('npm');
+  await expect(main.locator('.virtual-only')).toBeVisible();
+  yield 'virtual-only';
+}
+
+/**
  * The Owner names a manager (R-AUTHZ-025): manage ticked in the entry of the plain user, with the help of the actions above the entries
  * that says manage in a project's policy also manages who is in it. Nothing is saved.
  */

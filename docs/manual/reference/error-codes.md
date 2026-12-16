@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>127 codes</summary>
+<summary>128 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -136,6 +136,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `validation_failed` | **Validation failed.** The request parsed but one or more fields are invalid; see errors. |
 | `version_policy` | **Version kind not taken.** The repository takes releases only or snapshots only, and the file is of the other kind. Deploy it to a repository that takes it. |
 | `virtual_action_not_applicable` | **Action not applicable to a virtual repository.** A key selector that names a virtual repository accepts only read and manage. |
+| `virtual_patterns_not_applicable` | **Patterns not applicable to a virtual repository.** A virtual repository's content is decided on its members, so package and path patterns narrow nothing on a policy that names only virtual repositories; put them on a policy of the members. |
 | `visibility_above_project` | **Level above the project.** The artifacts level of a repository is never above its project's level. |
 | `visibility_wiki_above_artifacts` | **Wiki above the artifacts.** The wiki level of a repository is never above its artifacts level. |
 

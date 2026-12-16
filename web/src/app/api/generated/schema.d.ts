@@ -3414,7 +3414,8 @@ export interface paths {
          *     already_exists`. The answer carries the epoch the write produced in `Quader-Authz-Epoch` and the policy's `ETag`.
          *     Warnings do not block saving; a rule that fails answers `422` with the code of the first problem and every problem in
          *     `errors` (`unknown_principal`, `unknown_repository`, `unknown_format`, `invalid_pattern`, `invalid_action`,
-         *     `duplicate_principal`, `virtual_action_not_applicable`, `action_not_allowed`, `principal_outside_project`). An entry
+         *     `duplicate_principal`, `virtual_action_not_applicable`, `virtual_patterns_not_applicable`, `action_not_allowed`,
+         *     `principal_outside_project`). An entry
          *     for `anonymous` or `authenticated` answers `422 principal_not_allowed`: a visibility level opens content to everyone
          *     or to every internal subject (R-AUTHZ-003, R-AUTHZ-033). A policy of a project is created
          *     under `/api/v1/projects/{projectKey}/policies`.
@@ -18571,6 +18572,8 @@ export interface components {
             warnings: string[];
             /** @description The keys of the repositories the selectors currently cover, sorted. Empty while the policy has errors. */
             covers: string[];
+            /** @description True when every selector names only virtual repositories (a key of a virtual repository, or `@any-virtual`). Their content is decided on their members, so the policy takes no package or path pattern (`virtual_patterns_not_applicable`, Q-AUTHZ-452). Known while the policy has other problems too; false while no selector names a repository. */
+            virtualOnly: boolean;
         };
         PolicyProblem: {
             /** @description A JSON pointer into the policy. */
@@ -37331,7 +37334,8 @@ export interface operations {
                      *       ],
                      *       "covers": [
                      *         "npm-internal"
-                     *       ]
+                     *       ],
+                     *       "virtualOnly": false
                      *     }
                      */
                     "application/json": components["schemas"]["PolicyValidation"];

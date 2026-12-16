@@ -6337,8 +6337,10 @@ Priority: **MVP** · Covers: UI-039, UI-040
   and classes of the project for a project's policy ([authorization.md](authorization.md) R-AUTHZ-004,
   [Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)); include and exclude
   patterns of package names and paths with syntax help and a tester field ("Does `@team-a/ui` match?") in a closed section
-  **Limit to package names or paths**, open when one of them holds a value (details on demand); actions with a one-line
-  explanation each. Every section is the quiet disclosure of Q-UI-322.
+  **Limit to package names or paths**, open when one of them holds a value (details on demand), and absent while every selector names
+  only virtual repositories and no pattern is set, where a sentence says that package names and paths are limited in a policy of the
+  members ([Q-AUTHZ-452](authorization.md#q-authz-452--a-policy-of-virtual-repositories-alone-takes-no-package-or-path-pattern));
+  actions with a one-line explanation each. Every section is the quiet disclosure of Q-UI-322.
 - Preview panel fed by `POST /api/v1/authz/validate-policy` (debounced 500 ms): covered repositories,
   errors, warnings. An error of a field shows once the field holds a value or a save was tried, as next to the field, and names
   the field by its label ("Name: …"), never its JSON pointer. "Try it" answers from the draft alone; its **Explain** is a

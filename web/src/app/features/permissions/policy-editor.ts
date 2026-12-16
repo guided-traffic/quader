@@ -225,6 +225,17 @@ export class PolicyEditor {
     return [...live, ...fromSave.filter((p) => !seen.has(`${p.pointer}|${p.code}`))];
   });
 
+  /**
+   * Whether the form offers package and path patterns (Q-AUTHZ-452): not while the selectors name only virtual repositories, whose
+   * content is decided on their members, so a pattern would narrow nothing and the server refuses it. A pattern already in the form
+   * stays offered, with its refusal at the field, so that it can be removed.
+   */
+  protected readonly offersPatterns = computed(
+    () =>
+      this.validation()?.virtualOnly !== true ||
+      [this.packagesInclude(), this.packagesExclude(), this.pathsInclude(), this.pathsExclude()].some((v) => v.trim() !== ''),
+  );
+
   // Pattern tester.
   protected readonly testDimension = signal('packages');
   protected readonly testValue = signal('');

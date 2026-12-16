@@ -234,7 +234,7 @@ func (s *Service) Validate(ctx context.Context, in PolicyInput, opts ...WriteOpt
 	}
 	r := Report{Errors: problems}
 	if rp != nil {
-		r.Warnings, r.Covers = rp.warnings, rp.covers
+		r.Warnings, r.Covers, r.VirtualOnly = rp.warnings, rp.covers, rp.virtualOnly()
 	}
 	return r, nil
 }
@@ -409,6 +409,8 @@ func (s *Service) resolve(ctx context.Context, in PolicyInput, opts ...WriteOpti
 		}
 	}
 
+	ps = append(ps, virtualPatternFields(rp)...)
+
 	seen := map[string]bool{}
 	for i, e := range in.Entries {
 		ptr := "/entries/" + strconv.Itoa(i)
@@ -460,7 +462,9 @@ func (s *Service) resolve(ctx context.Context, in PolicyInput, opts ...WriteOpti
 		rp.entries = append(rp.entries, resolvedEntry{ref: ref, id: id, actions: acts, pointer: ptr, fromInput: e})
 	}
 	if len(ps) > 0 {
-		return nil, ps, nil
+		// The partial resolution goes back with the problems: Validate reads from it whether the selectors name only virtual
+		// repositories, which the editor needs while the policy is still invalid. Every other caller reads rp only without problems.
+		return rp, ps, nil
 	}
 
 	all, err := listRepos()
@@ -654,6 +658,48 @@ func (s *Service) resolveSelectors(ctx context.Context, rp *resolvedPolicy) []Pr
 		rp.selectors = append(rp.selectors, sel)
 	}
 	return ps
+}
+
+// virtualPatternFields refuses the package and path patterns of a policy whose every selector names only virtual repositories (a key of
+// one, or the class virtual): the read of a virtual repository is the gate of R-AUTHZ-009 rule 1, decided without a package or a path, and
+// its content is decided on the members, so the patterns would narrow nothing (Q-AUTHZ-452). A policy that names another repository as
+// well keeps them: they narrow that one.
+func virtualPatternFields(rp *resolvedPolicy) []ProblemField {
+	if !rp.virtualOnly() {
+		return nil
+	}
+	r := rp.in.Resources
+	var ps []ProblemField
+	for _, l := range []struct {
+		pointer string
+		list    []string
+	}{
+		{"/resources/packages/include", r.Packages.Include},
+		{"/resources/packages/exclude", r.Packages.Exclude},
+		{"/resources/paths/include", r.Paths.Include},
+		{"/resources/paths/exclude", r.Paths.Exclude},
+	} {
+		if len(l.list) > 0 {
+			ps = append(ps, field(l.pointer, errs.CodeVirtualPatternsNotApplicable,
+				"The policy names only virtual repositories, whose content is decided on their members: these patterns narrow nothing here. Put them on a policy of the members."))
+		}
+	}
+	return ps
+}
+
+// virtualOnly tells whether the policy has selectors and each names only virtual repositories: a key of a virtual repository, or the
+// class virtual. A pattern selector may match a repository of any class, and a key that names no repository has no class, so neither
+// counts.
+func (rp *resolvedPolicy) virtualOnly() bool {
+	if len(rp.selectors) == 0 {
+		return false
+	}
+	for _, sel := range rp.selectors {
+		if (sel.kind != selKey && sel.kind != selClass) || sel.class != string(repository.Virtual) {
+			return false
+		}
+	}
+	return true
 }
 
 // entryRules applies the per-principal rules of R-AUTHZ-003, R-AUTHZ-004,

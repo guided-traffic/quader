@@ -207,6 +207,10 @@ const (
 	CodeFormatSystemOnly           = "format_system_only"
 	CodeDuplicatePrincipal         = "duplicate_principal"
 	CodeVirtualActionNotApplicable = "virtual_action_not_applicable"
+	// CodeVirtualPatternsNotApplicable is the field code at /resources/packages or /resources/paths of a policy whose every selector
+	// names only virtual repositories (authorization.md Q-AUTHZ-452): their read is a gate and their content is decided on the members,
+	// so the patterns would narrow nothing.
+	CodeVirtualPatternsNotApplicable = "virtual_patterns_not_applicable"
 )
 
 // CodeRoleBindingManagedByConfiguration refuses to remove a role binding that
@@ -1331,6 +1335,7 @@ var registry = []CodeInfo{
 	{CodeUnknownRepository, Invalid, "Unknown repository", "A key selector names a repository that does not exist."},
 	{CodeDuplicatePrincipal, Invalid, "Duplicate principal", "A policy holds at most one entry per principal."},
 	{CodeVirtualActionNotApplicable, Invalid, "Action not applicable to a virtual repository", "A key selector that names a virtual repository accepts only read and manage."},
+	{CodeVirtualPatternsNotApplicable, Invalid, "Patterns not applicable to a virtual repository", "A virtual repository's content is decided on its members, so package and path patterns narrow nothing on a policy that names only virtual repositories; put them on a policy of the members."},
 	{CodeRoleBindingManagedByConfiguration, Conflict, "Role binding managed by the Helm configuration", "The binding is declared in config.authz.role_bindings of the Helm configuration and is applied by quader migrate; remove it there."},
 	{CodeExternalCannotIssue, Forbidden, "External users issue no credentials", "An external user issues no technical token, no new secret of one and no CI mapping: what it issued could read every internal repository, which the user does not read. An Owner or an administrator who is not external issues it."},
 	// <<< M1 authz

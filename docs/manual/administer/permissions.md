@@ -31,7 +31,8 @@ flowchart TD
   S -- yes --> OK
 ```
 
-A virtual repository needs `read` on itself; its content is decided on the serving member, a write on its deployment target. An
+A virtual repository needs `read` on itself; its members decide content and its deployment target a write, so patterns go
+on the members' policies. An
 owned package name is changed only by its owners and `manage` holders ([Repositories](repositories.md)).
 
 | Refused | Answer |
@@ -70,9 +71,9 @@ A **global policy** names repositories with their project; a **project policy** 
 | Class | `@any-local`, `@any-remote`, `@any-virtual`, `@any` | the same | Every repository of the class, in every project or in the project |
 | Format | `web/npm-*:npm`, `@any-local:npm` | `npm-*:npm` | A pattern or class of one format |
 
-`*` and `?` never cross the `/`. **Package names** and **Paths** each take **Include** and **Exclude** patterns; an empty include list
-is unrestricted, an exclude always wins. In package names `**` also crosses `/`. A path pattern names a package or a folder, never a
-version or a file: `hidden/-/hidden-2.0.0.tgz` is refused.
+`*` and `?` never cross the `/`. **Package names** and **Paths** each take **Include** and **Exclude** patterns; an empty include
+is unrestricted, an exclude always wins. In package names `**` also crosses `/`. A path pattern names a package or folder, never a
+version or file: `hidden/-/hidden-2.0.0.tgz` is refused.
 
 | Format | Narrow it by |
 |---|---|

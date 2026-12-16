@@ -15248,10 +15248,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-183 questions on [spec/authorization.md](spec/authorization.md).
+184 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 183 questions</summary>
+<summary>Q-AUTHZ: 184 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15438,6 +15438,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-449](spec/authorization.md#q-authz-449--the-job-on-an-event-is-what-the-tokens-bundle-recorded-without-a-run-url) | The job on an event is what the token's bundle recorded, without a run URL | Decided by the development agent on 2026-12-10 in building Q-AUTHZ-447 | (a) `actor.ci`: `issuer`, `repositoryId`, `repositoryPath`, `ref`, `environment`, `pipelineId`, `jobId`, `triggeredBy` from the bundle, no run URL | — |
 | [Q-AUTHZ-450](spec/authorization.md#q-authz-450--a-narrowed-choice-is-bound-at-the-gate-by-the-project-an-operation-names) | A narrowed choice is bound at the gate by the project an operation names | Decided by the development agent on 2026-12-10 in building Q-AUTHZ-445 | (a) The gate reads the path's `projectKey`; an operation without one answers 403 but `getVersion`, `getJob` and `createProject`; `createProject` and `moveRepository` check the project their body names | [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
 | [Q-AUTHZ-451](spec/authorization.md#q-authz-451--a-group-is-explained-for-an-external-member-where-it-marks-its-members-external) | A group is explained for an external member where it marks its members external | Decided by the development agent on 2026-12-14 | (a) The resolver reads the group's switch and the subject is external where it is on | — |
+| [Q-AUTHZ-452](spec/authorization.md#q-authz-452--a-policy-of-virtual-repositories-alone-takes-no-package-or-path-pattern) | A policy of virtual repositories alone takes no package or path pattern | Decided by the development agent on 2026-12-16 | (a) Refuse: 422 `virtual_patterns_not_applicable` at each pattern list | — |
 
 </details>
 

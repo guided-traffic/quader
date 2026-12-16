@@ -105737,5 +105737,23 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="problem.virtual_patterns_not_applicable">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-access.ts:94</note>
+      </notes>
+      <segment>
+        <source>A virtual repository&apos;s content is decided on its members, so these patterns narrow nothing. Put them on a policy of the members.</source>
+        <target>Über den Inhalt eines virtuellen Repositorys entscheiden seine Mitglieder, daher schränken diese Muster nichts ein. Legen Sie sie in einer Richtlinie der Mitglieder fest.</target>
+      </segment>
+    </unit>
+    <unit id="policy.virtual-only">
+      <notes>
+        <note category="location">src/app/features/permissions/policy-editor.html:192,194</note>
+      </notes>
+      <segment>
+        <source> These selectors name only virtual repositories. A virtual repository serves what its members allow, so limit package names or paths in a policy of the members. </source>
+        <target> Diese Selektoren nennen nur virtuelle Repositories. Ein virtuelles Repository liefert, was seine Mitglieder erlauben; schränken Sie Paketnamen oder Pfade daher in einer Richtlinie der Mitglieder ein. </target>
+      </segment>
+    </unit>
   </file>
 </xliff>

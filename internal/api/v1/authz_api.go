@@ -369,6 +369,8 @@ type policyValidation struct {
 	Errors   []policyProblem `json:"errors"`
 	Warnings []string        `json:"warnings"`
 	Covers   []string        `json:"covers"`
+	// VirtualOnly tells the editor that the selectors name only virtual repositories, so it offers no patterns (Q-AUTHZ-452).
+	VirtualOnly bool `json:"virtualOnly"`
 }
 
 type policyProblem struct {
@@ -409,7 +411,7 @@ func (s *Server) ValidatePermissionPolicy(w http.ResponseWriter, r *http.Request
 		httpserver.Problem(w, r, err)
 		return
 	}
-	out := policyValidation{Valid: len(rep.Errors) == 0, Errors: []policyProblem{}, Warnings: nonNil(rep.Warnings), Covers: nonNil(rep.Covers)}
+	out := policyValidation{Valid: len(rep.Errors) == 0, Errors: []policyProblem{}, Warnings: nonNil(rep.Warnings), Covers: nonNil(rep.Covers), VirtualOnly: rep.VirtualOnly}
 	for _, p := range rep.Errors {
 		out.Errors = append(out.Errors, policyProblem{Pointer: p.Pointer, Code: p.Code, Detail: p.Detail, Repository: p.Repository})
 	}

@@ -106,6 +106,9 @@ type Report struct {
 	Errors   []ProblemField
 	Warnings []string
 	Covers   []string
+	// VirtualOnly is true when every selector names only virtual repositories, whose content is decided on their members: the
+	// policy takes no package or path pattern then (Q-AUTHZ-452). It is known while the policy has other problems too.
+	VirtualOnly bool
 }
 
 // ProblemField is one validation error with the code of R-AUTHZ-021.

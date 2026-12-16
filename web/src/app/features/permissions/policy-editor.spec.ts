@@ -109,6 +109,7 @@ describe('Policy editor (R-UI-027)', () => {
           errors: [{ pointer: '/name', code: 'invalid_name', detail: 'The name matches ^[a-z0-9][a-z0-9._-]{0,127}$.' }],
           warnings: [],
           covers: [],
+          virtualOnly: false,
         });
       },
     });
@@ -151,6 +152,7 @@ describe('Policy editor (R-UI-027)', () => {
           ],
           warnings: [],
           covers: [],
+          virtualOnly: false,
         });
       },
     });
@@ -172,6 +174,50 @@ describe('Policy editor (R-UI-027)', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
+  it('R-UI-027 R-AUTHZ-004 a policy of virtual repositories alone is offered no patterns, and a stored one keeps its refused patterns until removed', async () => {
+    const { fixture, root } = await renderValidated({
+      inputs: { name: 'team-web-publish' },
+      setup: (api) => {
+        const fake = api(PolicyApi) as FakePolicyApi;
+        fake.policies = [samplePolicy({ resources: { repositories: ['npm-all'], packages: { include: ['@team-web/*'], exclude: [] }, paths: { include: [], exclude: [] } } })];
+        fake.validation = (input) => {
+          const refused = (input.resources?.packages?.include ?? []).length > 0;
+          return {
+            valid: !refused,
+            errors: refused
+              ? [{ pointer: '/resources/packages/include', code: 'virtual_patterns_not_applicable', detail: 'The policy names only virtual repositories.' }]
+              : [],
+            warnings: [],
+            covers: refused ? [] : ['npm-all'],
+            virtualOnly: true,
+          };
+        };
+      },
+    });
+    // The stored pattern stays in the form, and the preview says the refusal in the screen's words: it can be removed there.
+    const include = root.querySelector<HTMLTextAreaElement>('textarea[name="packagesInclude"]')!;
+    expect(include.value).toBe('@team-web/*');
+    expect(text(root.querySelector('.preview .problems li')!)).toBe(
+      "Package names: A virtual repository's content is decided on its members, so these patterns narrow nothing. Put them on a policy of the members.",
+    );
+    expect(root.querySelector('.virtual-only')).toBeNull();
+    await answerOf(
+      fixture,
+      () => {
+        type(include, '');
+        include.dispatchEvent(new FocusEvent('blur'));
+      },
+      PREVIEW_DEBOUNCE_MS,
+    );
+    // Without a pattern the form stops offering them and says where they belong.
+    expect(root.querySelector('quader-disclosure.limits')).toBeNull();
+    expect(root.querySelector('textarea[name="packagesInclude"]')).toBeNull();
+    expect(text(root.querySelector('.virtual-only')!)).toBe(
+      'These selectors name only virtual repositories. A virtual repository serves what its members allow, so limit package names or paths in a policy of the members.',
+    );
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
   it('R-UI-027 shows validation problems next to the field and refuses to save before the API does', async () => {
     const { fixture, root, get } = await renderScreen(PolicyEditor, {
       setup: (api) => {
@@ -180,6 +226,7 @@ describe('Policy editor (R-UI-027)', () => {
           errors: [{ pointer: '/entries/0/principal', code: 'unknown_principal', detail: 'no such group' }],
           warnings: ['selector_matches_nothing'],
           covers: [],
+          virtualOnly: false,
         });
       },
     });

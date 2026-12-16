@@ -1066,6 +1066,7 @@ export class FakePolicyApi extends PolicyApi {
     errors: [],
     warnings: [],
     covers: ['npm-internal'],
+    virtualOnly: false,
   });
   failure: ApiError | null = null;
 
