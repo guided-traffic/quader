@@ -46,7 +46,8 @@ const (
 //     connection whose status line is out.
 //   - An error the handler returns before the status line is rendered by
 //     [Format.WriteError], in the protocol's own shape. One it returns after the
-//     status line cannot be reported any more and aborts the connection.
+//     status line cannot be reported any more and aborts the connection; it is
+//     logged as a failure of the route unless it is the cancel of a client that left.
 //   - On an endpoint with exposure rules no answer carries Cache-Status, whoever
 //     set it (the format, the remote or the virtual engine, an error's headers):
 //     it tells whether the addressed repository proxies an upstream and whether
@@ -89,7 +90,13 @@ func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool) {
 		return
 	}
 	if tw.wrote {
-		log.Error("a format route failed after its status line", "format", rq.Repo.Format, "route", rq.Route.Name, "error", err)
+		if errors.Is(err, context.Canceled) && rq.Context().Err() != nil {
+			// The client left: nothing of Quader's failed, and a fill it started goes on (R-REPO-026). A Bastion whose caller left after
+			// the whole body ends its request so while the handler still waits for the fill's commit (measured on 2026-12-16).
+			log.Info("the client went away after the status line", "format", rq.Repo.Format, "route", rq.Route.Name)
+		} else {
+			log.Error("a format route failed after its status line", "format", rq.Repo.Format, "route", rq.Route.Name, "error", err)
+		}
 		panic(http.ErrAbortHandler)
 	}
 	// A refusal of the delivery rules that reaches the client is recorded once, wherever it was decided (R-CUR-004): a member's

@@ -19,6 +19,17 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
+// recordHandler keeps every record it is given.
+type recordHandler struct{ got *[]slog.Record }
+
+func (recordHandler) Enabled(context.Context, slog.Level) bool { return true }
+func (h recordHandler) Handle(_ context.Context, r slog.Record) error {
+	*h.got = append(*h.got, r)
+	return nil
+}
+func (h recordHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
+func (h recordHandler) WithGroup(string) slog.Handler      { return h }
+
 // shaped is a format whose error shape is visible in a test.
 type shaped struct{ fake }
 
@@ -157,6 +168,47 @@ func TestR_ARCH_023_ServeRouteRendersErrorsInTheFormatsShape(t *testing.T) {
 			return errors.New("the object store failed")
 		}, false)
 		t.Fatal("no abort")
+	})
+	t.Run("R-REPO-026 a client that left after the status line is no failure of the route", func(t *testing.T) {
+		for _, c := range []struct {
+			name   string
+			gone   bool
+			err    error
+			level  slog.Level
+			prefix string
+		}{
+			{"the client left", true, context.Canceled, slog.LevelInfo, "the client went away"},
+			{"a cancel of Quader's own while the client waits", false, context.Canceled, slog.LevelError, "a format route failed"},
+			{"another failure", true, errors.New("the object store failed"), slog.LevelError, "a format route failed"},
+		} {
+			ctx, cancel := context.WithCancel(context.Background())
+			if c.gone {
+				cancel()
+			}
+			var logged []slog.Record
+			rq := &Request{
+				Request: httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/probe/key/left-pad/-/left-pad-1.0.0.tgz", nil),
+				Repo:    &repository.Repository{Name: qr("key"), Format: "probe"},
+				Route: &Route{Name: "probe.get", Kind: Download, Handler: func(_ context.Context, _ *Request, w http.ResponseWriter) error {
+					_, _ = io.WriteString(w, "partial")
+					return c.err
+				}},
+				Path: Path{Path: "left-pad/-/left-pad-1.0.0.tgz"},
+				Log:  slog.New(recordHandler{&logged}),
+			}
+			func() {
+				defer func() {
+					if err, _ := recover().(error); !errors.Is(err, http.ErrAbortHandler) {
+						t.Fatalf("%s: recovered %v, want http.ErrAbortHandler", c.name, err)
+					}
+				}()
+				ServeRoute(shaped{fake{d: valid("probe")}}, httptest.NewRecorder(), rq, false)
+			}()
+			cancel()
+			if len(logged) != 1 || logged[0].Level != c.level || !strings.HasPrefix(logged[0].Message, c.prefix) {
+				t.Fatalf("%s: logged %+v, want one %s line %q", c.name, logged, c.level, c.prefix)
+			}
+		}
 	})
 	t.Run("a panic after the status line aborts the connection", func(t *testing.T) {
 		defer func() {

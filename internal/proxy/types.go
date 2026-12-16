@@ -222,7 +222,8 @@ type Request struct {
 	// Headers sets, on the answer the engine streams to the leader's own client while the
 	// artifact is fetched, the headers of a stored answer that do not depend on the body
 	// (Accept-Ranges, Cache-Control), so that the first answer and the later ones differ only
-	// in the validators the whole body decides (ETag, Last-Modified, Repr-Digest). The host
+	// in the validators the whole body decides (Last-Modified, Repr-Digest, and the ETag unless an
+	// announced SHA-256 binds the fill, which the engine sets itself: streamedETag). The host
 	// supplies it, as it supplies Serve; nil sets none.
 	Headers func(h http.Header)
 	// Streamed runs once the leader's own client received the whole body the engine gave it from the transfer: a download, like a

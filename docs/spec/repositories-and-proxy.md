@@ -3548,7 +3548,8 @@ PostgreSQL advisory lock. The protocol:
     write the security event `proxy.upstream_digest_changed`.
   - No client completes a download whose bytes differ from the stored artifact.
 - **Detached fetch.** The leader's fetch runs detached from its initiating client: a client that
-  disconnects does not abort a fetch others wait for. The leader's own client MAY receive the body
+  disconnects does not abort a fetch others wait for, and a client that left after the status line is logged at `INFO` ("the client went
+  away after the status line"), not as a failure of the route (`ServeRoute` of [serve.go](../../internal/formats/serve.go)). The leader's own client MAY receive the body
   while it is fetched, under the withheld-tail rule of R-REPO-041; followers and waiters are served
   from the stored entry. Until the fetch holds its slot of R-REPO-040, it is given up when the last request that waits for it
   has lost its client: it sends nothing, gives its upstream request back (R-LIM-022), and a request that joins it after that
@@ -4703,7 +4704,9 @@ Priority: **MVP** · Covers: RMT-022
   whose announced length fits in the withheld tail is not streamed: the stored entry answers the
   leader like a waiter, with every header of a stored answer; a streamed answer carries the headers
   of a stored answer that do not depend on the body (`Accept-Ranges`, `Cache-Control`), not its
-  validators ([formats/nuget.md](formats/nuget.md) Q-NUGET-86). Nothing is stored;
+  validators ([formats/nuget.md](formats/nuget.md) Q-NUGET-86), except the `ETag` of a SHA-256 the upstream announced and the policy
+  binds: only a body of that digest completes, and a Bastion keeps the answer by it
+  ([bastion.md](bastion.md#q-bas-588--the-first-answer-of-a-miss-carries-the-content-address-its-verification-binds) Q-BAS-588). Nothing is stored;
   collapsed followers get 502 `upstream_integrity_mismatch`; a security event is logged; nothing is
   negatively cached. A format's fill check that refuses an artifact as `upstream_integrity_mismatch` (its
   bytes are not those its own record names: a Go version against its checksum database, a Hugging Face file

@@ -364,7 +364,15 @@ request to the upstream (HF-5).
 - **`GET`** serves the stored file at `models/{org}/{name}/{commit}/{path}` with `X-Repo-Commit` and the headers of a stored answer
   (R-STOR-012: `ETag` is the SHA-256, `Range` and `If-Range` honoured). On a miss the remote fetches `{upstream}/{org}/{name}/resolve/{commit}/{path}`,
   follows the redirect to the CDN without the credential (R-REPO-039) and verifies the body (R-HF-007). Revision and path come from the
-  request, the commit from R-HF-004: the upstream is always asked by commit.
+  request, the commit from R-HF-004: the upstream is always asked by commit. The first answer of a miss of an LFS file carries its
+  SHA-256 as `ETag` already, so a Bastion keeps it ([bastion.md](../bastion.md#q-bas-588--the-first-answer-of-a-miss-carries-the-content-address-its-verification-binds)
+  Q-BAS-588); a git file's first answer above 64 KiB has none, and a Bastion keeps it from its second read on.
+- *Measured on 2026-12-16 through a Bastion* of the local profile: `hf download` of huggingface_hub 2.7.0 (Python 3.12.13) through
+  `https://<bastion>/api/huggingface/<project>/<remote>`, from a remote of huggingface.co the main installation had not filled.
+  `prajjwal1/bert-tiny` (5 files, 17,989,091 bytes): 2.02 s cold, 0.73 s again; every file equal to the Hub's SHA-256 of its LFS object
+  or git blob SHA-1 of its file. The cold read left `pytorch_model.bin` unkept at the Bastion, which Q-BAS-588 fixed:
+  `google/bert_uncased_L-2_H-128_A-2` (`model.safetensors`, `vocab.txt`, `README.md`, `.gitattributes`: 17,975,714 bytes) 2.23 s cold,
+  0.41 s again with `model.safetensors` a hit. No file carried a Xet signal (the default threshold, R-HF-033).
 - The `ETag` of a `GET` of a git file is its SHA-256, not the `oid` the `HEAD` named. `huggingface_hub` keys its cache by the
   `HEAD`'s value [V-code]; llama.cpp fetches GGUF files, which the Hub keeps in LFS, so for them the two agree [I].
 - **Signed links** are never used: the route declares no `ClientDigest`, because neither client checks a digest (R-STOR-071; R-STOR-070

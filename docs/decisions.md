@@ -15411,10 +15411,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-490 questions on [spec/bastion.md](spec/bastion.md).
+491 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 490 questions</summary>
+<summary>Q-BAS: 491 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15908,6 +15908,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-585](spec/bastion.md#q-bas-585--the-package-search-at-a-bastion-finds-a-provider-by-a-resources-name-in-its-newest-versions-index) | The package search at a Bastion finds a provider by a resource's name in its newest version's index | Decided by the development agent on 2026-12-15, building package LO-51 | (a) The names of the newest version's index, whole and in lower case, while docs is on and the index's repository has a public wiki, ranked below every other match | — |
 | [Q-BAS-586](spec/bastion.md#q-bas-586--a-terraform-versions-documentation-is-a-unit-of-its-own) | A Terraform version's documentation is a unit of its own | Decided by the development agent on 2026-12-15, building package LO-51 | (a) A unit per Terraform version's documentation, `tfdocs/<package>/<version>`, by its own fingerprint | — |
 | [Q-BAS-587](spec/bastion.md#q-bas-587--a-synthetic-cursor-names-the-newest-event-it-returned-behind-it) | A synthetic cursor names the newest event it returned behind it | Decided by the development agent on 2026-12-16, building package LO-97 | (a) With a synthetic request cursor and no event after it, the answer's cursor names the newest event returned behind it, unless that event is older than the last restore | — |
+| [Q-BAS-588](spec/bastion.md#q-bas-588--the-first-answer-of-a-miss-carries-the-content-address-its-verification-binds) | The first answer of a miss carries the content address its verification binds | Decided by the development agent on 2026-12-16, building package LO-61 | (a) The engine sets `ETag: "<sha256 hex>"` on the streamed answer when the upstream announced the SHA-256 and the remote's policy binds it | — |
 
 </details>
 

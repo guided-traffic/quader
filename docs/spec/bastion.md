@@ -1455,8 +1455,11 @@ and the Bastion keeps what may be kept (owner, Q-BAS-7):
   the answer is awaited ends the request, and nothing is kept (*amended on 2026-12-14 by RS-37,*
   [Q-BAS-573](#q-bas-573--the-request-to-the-main-installation-is-the-fills-from-the-moment-its-answer-is-in); unit
   `TestR_BAS_021_R_BAS_025_AClientThatLeavesWhileTheAnswerIsHandledLeavesTheFill`). A spool that
-  cannot take the bytes cuts the transfer; the bytes are never passed on unverified. A document is kept once it has arrived whole. An artifact without `Content-Length`
-  or above `bastion.cache.max_object_bytes` is passed through and not kept. A document above 64 MiB is spooled like an artifact
+  cannot take the bytes cuts the transfer; the bytes are never passed on unverified. A document is kept once it has arrived whole. An artifact without `Content-Length`,
+  without a content address in its `ETag` or above `bastion.cache.max_object_bytes` is passed through and not kept; the main installation's
+  first answer of a remote's miss carries the content address when the upstream announced the SHA-256 and the remote's policy binds it, or
+  when the stored entry answers it (a body within the withheld tail, R-REPO-041), so such an artifact is kept from its first read on and any
+  other from its second ([Q-BAS-588](#q-bas-588--the-first-answer-of-a-miss-carries-the-content-address-its-verification-binds)). A document above 64 MiB is spooled like an artifact
   when its strong `ETag` is a content address and it is within `max_object_bytes` and `documents_max_bytes`, and passed through otherwise
   ([Q-BAS-173](#q-bas-173--a-shared-answer-above-the-memory-bound-is-spooled-by-its-content-address); *superseded in place on
   2026-11-22: every document above 64 MiB was passed through*). A caller's `Range` on a miss is served from the growing spool, and a
@@ -18851,6 +18854,27 @@ keeps from repeating at most once, and re-applying an entry only makes answers u
 restore resets every replica once anyway, and naming an event before it made
 `TestR_BAS_015_R_BAS_026_ARestoreMakesABastionBeforeItStartAgain` reset twice in the first version of this change. **Applied in the spec:** R-BAS-015; code: `Feed.read` of
 [feed.go](../../internal/bastionmain/feed.go).
+
+### Q-BAS-588 · The first answer of a miss carries the content address its verification binds
+
+Status: **Decided by the development agent** on 2026-12-16, building package LO-61 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-021 keeps an artifact only under the content address of its `ETag`. A remote's first answer of a miss, which the engine
+streams while it fetches, carried no `ETag` (R-REPO-041: the validators the whole body decides), so a Bastion passed it through unkept and
+the next reader's request cost the main installation the transfer again. Measured with `hf download` of `prajjwal1/bert-tiny` through the
+local profile's Bastion: the 17,756,393 bytes of `pytorch_model.bin` were fetched from the main installation twice.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The engine sets `ETag: "<sha256 hex>"` on the streamed answer when the upstream announced the SHA-256 and the remote's policy binds it (chosen) | `streamedETag` in `fetcher.begin` | The withheld tail waits for the verification, so only a body of that digest completes; the validator equals the stored answer's; every format, one place | A file whose SHA-256 is not announced (a Hugging Face file in git, npm's SHA-512) is still kept from its second read on |
+| (b) The Bastion keeps a body without a content address under the SHA-256 it computes | The Bastion's fill hashes and keys by itself | Also the files with no announced SHA-256 | The Bastion keeps bytes it cannot hold to a digest the main installation named (R-BAS-021); a changed body under one URL is not told apart |
+| (c) As before | — | — | Every first read through a Bastion costs two transfers of the file |
+
+**Choice:** (a). A pass-through remote (`storeArtifacts` false, R-REPO-044) keeps its answers without one: the main installation stores
+nothing of it, and a Bastion keeps nothing either. **Applied in the spec:** R-BAS-021, [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-041, [formats/huggingface.md](formats/huggingface.md) R-HF-006. Code: `streamedETag` of [artifact.go](../../internal/proxy/artifact.go);
+unit `TestR_REPO_041_TheStreamedFirstAnswerCarriesTheContentAddressItsVerificationBinds`.
 
 ## What this does not cover
 

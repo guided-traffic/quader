@@ -3,6 +3,7 @@ package proxy
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -667,12 +668,34 @@ func (f *fetcher) replay(sp *items.Spooled, resp *http.Response) *stream {
 }
 
 // begin fixes the headers of the answer streamed to the leader's own client: the upstream's
-// media type and length, the Cache-Status, and the headers of a stored answer the host names
-// that do not depend on the body (Request.Headers, Q-NUGET-86).
+// media type and length, the Cache-Status, the headers of a stored answer the host names
+// that do not depend on the body (Request.Headers, Q-NUGET-86), and the strong ETag of an
+// announced SHA-256 that binds the fill (streamedETag).
 func (f *fetcher) begin(resp *http.Response) *stream {
 	tee := f.st.stream
-	tee.begin(resp.Header.Get("Content-Type"), resp.ContentLength, CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode, Stored: true}.Header(), f.rq.Headers)
+	more := f.rq.Headers
+	if etag := streamedETag(f.rq); etag != "" {
+		host := f.rq.Headers
+		more = func(h http.Header) {
+			if host != nil {
+				host(h)
+			}
+			h.Set("ETag", etag)
+		}
+	}
+	tee.begin(resp.Header.Get("Content-Type"), resp.ContentLength, CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode, Stored: true}.Header(), more)
 	return tee
+}
+
+// streamedETag is the ETag of the answer the leader's own client gets while the artifact is fetched: the content address of a
+// stored answer (R-STOR-012, `"<sha256 hex>"`) when the upstream announced the SHA-256 and the remote's policy binds it (R-REPO-041).
+// Only a body of that digest reaches its last byte, since the withheld tail waits for the verification, so the validator is known from
+// the status line on, and a Bastion keeps the first answer of a miss (bastion.md R-BAS-021, Q-BAS-588). Empty without such a digest.
+func streamedETag(rq Request) string {
+	if len(rq.Expected.SHA256) != sha256.Size || !binding(rq.Remote.Settings.Integrity.ChecksumPolicy, rq.AlwaysVerify) {
+		return ""
+	}
+	return `"` + hex.EncodeToString(rq.Expected.SHA256) + `"`
 }
 
 // teeWriter returns the stream as an io.Writer, nil when there is none (a nil
