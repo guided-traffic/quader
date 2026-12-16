@@ -27,7 +27,7 @@ debkeys 23
 deblocal 150
 debremote 77
 debvirtual 137
-docssearch 9
+docssearch 9 # not from that run, which predates the package: 8.3 s of one local run, until weights.sh next reads CI
 endpoints 27
 files 109
 genericremote 27

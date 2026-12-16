@@ -1929,6 +1929,8 @@ jobs:
           set -euo pipefail
           out=.out/e2e-prebuild
           mkdir -p "$out"
+          # $1 is the inner bash's argument, the directory: the single quotes keep it from this shell.
+          # shellcheck disable=SC2016
           nohup bash -c 'CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$1/driver-linux-amd64" ./test/e2e/cmd/driver \
             && go test -c -tags e2e -o /dev/null ./test/e2e; echo $? > "$1/status.tmp" && mv "$1/status.tmp" "$1/status"' _ "$out" \
             >"$out/log" 2>&1 </dev/null &
