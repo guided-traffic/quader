@@ -5,6 +5,18 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-16 · The defaults of APT, OCI and Ollama: a hint in the virtual class's guide
+
+Asked after LO-123: the clients of APT, OCI and Ollama keep their own defaults in every class (the system's APT sources, an image or
+model named without a registry goes to Docker Hub or the Ollama library), and no guide routed them through Quader. The owner, about
+11:10, of the options (a) leave it, (b) a hint in the virtual class's guide, (c) the guide replaces the defaults: "(b) Hinweis im Guide
+der virtuellen Klasse".
+
+- The guide of the virtual class of `deb`, `oci` and `ollama` says, where it shows the setup, how a person sends the client's defaults
+  through Quader (APT: the system's sources replaced by the virtual repository; Docker: `registry-mirrors` for Docker Hub, and that it
+  covers Docker Hub only; Ollama: the host in the model's name). No system file is prescribed whole. Package LO-146 of
+  [leftover-plan.md](plans/leftover-plan.md).
+
 ## 2026-12-16 night · The tokens are reset; four builders again
 
 The owner, about 02:20: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit beginnen."

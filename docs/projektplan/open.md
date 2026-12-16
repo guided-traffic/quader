@@ -890,11 +890,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 2 · Open work
 
-- **A question for the owner, to ask when he writes** (from LO-123, 2026-12-16): the clients of APT, OCI and Ollama keep their own
-  defaults in every class (the system's APT sources, an image or model named without a registry goes to Docker Hub or the Ollama
-  library), and no guide, the virtual class's included, routes them through Quader. Should the virtual class's guide of these formats
-  say how (APT sources replaced, Docker's `registry-mirrors` for Docker Hub, Ollama names with the host), as LO-123 did for the local
-  guides of Maven, Gradle, Terraform and npm? Nothing is built until he answers.
+- **The defaults of APT, OCI and Ollama** (the owner, 2026-12-16: "(b) Hinweis im Guide der virtuellen Klasse",
+  [decisions.md](decisions.md#2026-12-16--the-defaults-of-apt-oci-and-ollama-a-hint-in-the-virtual-classs-guide)): the virtual class's
+  guide of `deb`, `oci` and `ollama` says how the client's defaults go through Quader; package LO-146, queued.
 - **What LO-89, LO-86, LO-44, LO-43 and LO-88 left** (their builders, 2026-12-15):
   - Not run: the go command against a streamed zip cut before its end (the cut is derived to be a failed download); a NuGet client
     reading the new `licenseUrl` (as H-1682); the copy dialog's new refusal `pypi_page_stale` has no render seed and was not rendered.
