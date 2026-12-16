@@ -222,6 +222,8 @@ aggregate with `max`, not `sum`.
 `log.request.ops_listener`), `WithRemoteAddr(func)`, `WithRequestScrubber`, `WithRequestWindow(w)` (also counts the
 request in the runtime snapshot's window, [below](#runtime-snapshot-of-the-replica-registry-q-ops-175)). Absent values are JSON `null`,
 an unknown request length is `-1`.
+A handler that panics (`http.ErrAbortHandler` included) is recorded and counted before the panic travels on to the
+chain's recover stage: `msg` "request aborted", the status sent, or `500` when nothing was.
 
 The fields that come from the client are bounded (R-OPS-010): `user_agent` at 512 bytes
 (`observability.MaxUserAgent`), `path` at 2 KiB (`MaxPath`), `method` at 32 bytes. A cut field ends in

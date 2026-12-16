@@ -170,6 +170,51 @@ func TestRequestLog(t *testing.T) {
 		}
 	})
 
+	t.Run("R-OPS-010 a handler that panics still gets its record and its count, and the panic travels on", func(t *testing.T) {
+		cases := []struct {
+			name       string
+			handler    http.HandlerFunc
+			value      any
+			wantStatus int
+			wantBytes  int
+		}{
+			{"aborted after the status line (a client that left, an upstream that broke)", func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte("partial"))
+				panic(http.ErrAbortHandler)
+			}, http.ErrAbortHandler, http.StatusOK, 7},
+			{"a panic before anything was written, which the recover stage answers 500", func(http.ResponseWriter, *http.Request) {
+				panic("boom")
+			}, "boom", http.StatusInternalServerError, 0},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				var buf bytes.Buffer
+				h, m := newStack(t, &buf, tc.handler)
+				func() {
+					defer func() {
+						if got := recover(); got != tc.value {
+							t.Errorf("panic value = %#v, want %#v", got, tc.value)
+						}
+					}()
+					serve(t, h, httptest.NewRequest(http.MethodGet, "/x", nil))
+				}()
+				ls := lines(&buf)
+				if len(ls) != 1 {
+					t.Fatalf("want 1 record, got %d: %v", len(ls), ls)
+				}
+				rec := decode(t, ls[0])
+				if rec["msg"] != "request aborted" || rec["log"] != "request" || rec["status"] != float64(tc.wantStatus) ||
+					rec["response_bytes"] != float64(tc.wantBytes) {
+					t.Errorf("record: %v", rec)
+				}
+				want := fmt.Sprintf(`quader_http_requests_total{code="%d",endpoint="default",handler="unmatched",listener="client",method="GET"} 1`, tc.wantStatus)
+				if !strings.Contains(scrapeBody(t, m, ""), want) {
+					t.Errorf("request not counted as %s", want)
+				}
+			})
+		}
+	})
+
 	t.Run("R-OPS-018 a request ID is made up when no tracer ran", func(t *testing.T) {
 		var buf bytes.Buffer
 		var inner string

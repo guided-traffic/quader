@@ -138,78 +138,105 @@ func RequestLog(log *slog.Logger, m *Metrics, opts ...RequestOption) func(http.H
 			o.window.enter()
 			defer o.window.leave()
 
+			// A handler that panics, http.ErrAbortHandler among it (a client that left mid-body, an upstream that broke
+			// after the status line), still gets its record and its count before the panic travels on: the outer
+			// recover stage answers 500 when nothing was written, and otherwise the connection breaks.
+			completed := false
+			defer func() {
+				if completed {
+					return
+				}
+				p := recover()
+				if p == nil {
+					return // runtime.Goexit: no answer leaves, so there is nothing to record
+				}
+				status := rec.status
+				if status == 0 {
+					status = http.StatusInternalServerError
+				}
+				o.record(ctx, rlog, m, r, rec, body, ri, start, status, "request aborted")
+				panic(p)
+			}()
 			next.ServeHTTP(rec, r.WithContext(ctx))
-
-			dur := time.Since(start)
-			status := rec.statusOrOK()
-			facts := ri.get()
-			recv := requestBytes(r, body)
-			m.observeRequest(o.listener, o.endpoint, facts.handler, r.Method, status, dur, recv, rec.bytes, RequestID(ctx), Sampled(ctx))
-			o.window.observe(status, dur)
-			if !o.records {
-				return
-			}
-			handler := facts.handler
-			if handler == "" {
-				handler = "unmatched"
-			}
-			remote := facts.remoteAddr
-			if remote == "" && o.remoteAddr != nil {
-				remote = o.remoteAddr(r)
-			}
-			peer := peerHost(r.RemoteAddr)
-			if remote == "" {
-				remote = peer
-			}
-			principal, ptype, auth := facts.principal, facts.principalType, facts.authMethod
-			if principal == "" {
-				principal = "anonymous"
-			}
-			if ptype == "" {
-				ptype = "anonymous"
-			}
-			if auth == "" {
-				auth = "none"
-			}
-			attrs := []slog.Attr{
-				slog.String("trace_id", RequestID(ctx)),
-				nullable("span_id", SpanID(ctx)),
-				slog.String("listener", o.listener),
-				endpointAttr(o),
-				nullable("host", clipField(facts.host, MaxHost, nil)),
-				slog.String("remote_addr", remote),
-				slog.String("peer_addr", peer),
-				slog.String("method", clipField(r.Method, maxMethod, nil)),
-				slog.String("path", clipField(r.URL.RequestURI(), MaxPath, o.scrub)),
-				slog.String("handler", handler),
-				slog.Int("status", status),
-				slog.Int64("request_bytes", recv),
-				slog.Int64("response_bytes", rec.bytes),
-				slog.Float64("duration_ms", float64(dur.Microseconds())/1000),
-				slog.String("user_agent", clipField(r.UserAgent(), MaxUserAgent, o.scrub)),
-				slog.String("principal", clipField(principal, MaxCertName, nil)),
-				slog.String("principal_type", ptype),
-				nullable("principal_id", facts.principalID),
-				nullable("token_id", facts.tokenID),
-				slog.String("auth_method", auth),
-				nullable("client_cert_serial", clipField(facts.certSerial, MaxCertName, nil)),
-				nullable("client_cert_issuer", clipField(facts.certIssuer, MaxCertName, nil)),
-				nullable("project", projectOf(facts.repo)),
-				nullable("repo", facts.repo),
-				nullable("format", facts.format),
-				nullable("cache", facts.cache),
-				nullable("deny_reason", facts.denyReason),
-				nullable("limiter", facts.limiter),
-				nullable("limit_mode", facts.limitMode),
-				nullable("delivery", facts.delivery),
-			}
-			attrs = append(attrs, limitsAttrs(facts.limits)...)
-			for _, f := range facts.extra {
-				attrs = append(attrs, nullable(f.name, clipField(f.value, MaxExtraField, o.scrub)))
-			}
-			rlog.LogAttrs(ctx, slog.LevelInfo, "request completed", attrs...)
+			completed = true
+			o.record(ctx, rlog, m, r, rec, body, ri, start, rec.statusOrOK(), "request completed")
 		})
 	}
+}
+
+// record counts the request in m and writes its log=request record (R-OPS-010) under msg: "request completed" for a
+// handler that returned, "request aborted" for one that panicked.
+func (o requestOptions) record(
+	ctx context.Context, rlog *slog.Logger, m *Metrics, r *http.Request, rec *recorder,
+	body *countingBody, ri *RequestInfo, start time.Time, status int, msg string,
+) {
+	dur := time.Since(start)
+	facts := ri.get()
+	recv := requestBytes(r, body)
+	m.observeRequest(o.listener, o.endpoint, facts.handler, r.Method, status, dur, recv, rec.bytes, RequestID(ctx), Sampled(ctx))
+	o.window.observe(status, dur)
+	if !o.records {
+		return
+	}
+	handler := facts.handler
+	if handler == "" {
+		handler = "unmatched"
+	}
+	remote := facts.remoteAddr
+	if remote == "" && o.remoteAddr != nil {
+		remote = o.remoteAddr(r)
+	}
+	peer := peerHost(r.RemoteAddr)
+	if remote == "" {
+		remote = peer
+	}
+	principal, ptype, auth := facts.principal, facts.principalType, facts.authMethod
+	if principal == "" {
+		principal = "anonymous"
+	}
+	if ptype == "" {
+		ptype = "anonymous"
+	}
+	if auth == "" {
+		auth = "none"
+	}
+	attrs := []slog.Attr{
+		slog.String("trace_id", RequestID(ctx)),
+		nullable("span_id", SpanID(ctx)),
+		slog.String("listener", o.listener),
+		endpointAttr(o),
+		nullable("host", clipField(facts.host, MaxHost, nil)),
+		slog.String("remote_addr", remote),
+		slog.String("peer_addr", peer),
+		slog.String("method", clipField(r.Method, maxMethod, nil)),
+		slog.String("path", clipField(r.URL.RequestURI(), MaxPath, o.scrub)),
+		slog.String("handler", handler),
+		slog.Int("status", status),
+		slog.Int64("request_bytes", recv),
+		slog.Int64("response_bytes", rec.bytes),
+		slog.Float64("duration_ms", float64(dur.Microseconds())/1000),
+		slog.String("user_agent", clipField(r.UserAgent(), MaxUserAgent, o.scrub)),
+		slog.String("principal", clipField(principal, MaxCertName, nil)),
+		slog.String("principal_type", ptype),
+		nullable("principal_id", facts.principalID),
+		nullable("token_id", facts.tokenID),
+		slog.String("auth_method", auth),
+		nullable("client_cert_serial", clipField(facts.certSerial, MaxCertName, nil)),
+		nullable("client_cert_issuer", clipField(facts.certIssuer, MaxCertName, nil)),
+		nullable("project", projectOf(facts.repo)),
+		nullable("repo", facts.repo),
+		nullable("format", facts.format),
+		nullable("cache", facts.cache),
+		nullable("deny_reason", facts.denyReason),
+		nullable("limiter", facts.limiter),
+		nullable("limit_mode", facts.limitMode),
+		nullable("delivery", facts.delivery),
+	}
+	attrs = append(attrs, limitsAttrs(facts.limits)...)
+	for _, f := range facts.extra {
+		attrs = append(attrs, nullable(f.name, clipField(f.value, MaxExtraField, o.scrub)))
+	}
+	rlog.LogAttrs(ctx, slog.LevelInfo, msg, attrs...)
 }
 
 // projectOf is the project key of a repository's qualified name <projectKey>/<repoKey>.

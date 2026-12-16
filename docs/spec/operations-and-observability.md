@@ -1961,7 +1961,10 @@ Priority: **MVP** · Covers: OPS-019
 
 Every completed request on the client listener MUST produce one `log: request` record at `INFO`.
 The field set is fixed. A field that does not apply is `null`, and an unknown length is `-1`, so
-consumers can rely on every key being present.
+consumers can rely on every key being present. A request whose answer was cut, because its client left or its upstream broke
+after the status line, or whose handler panicked, gets the same record with the message `request aborted`, the status that was
+sent (`500` when none was) and the bytes that left, and is counted in `quader_http_requests_total` like any other (measured on
+2026-12-16: a download a client abandoned through a Bastion had left no record at the Bastion nor at the main installation).
 
 <details>
 <summary>Fields of the request log record (34)</summary>
