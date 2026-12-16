@@ -420,12 +420,12 @@ func unsafeMethod(m string) bool {
 
 // send performs a request; body is nil, []byte, string, io.Reader or a value that is sent as JSON. h holds
 // header name and value pairs. A path starting with https:// is used as it is.
-// send sends a request. A write of a repository's configuration that the server answers 409 shadowing_unconfirmed is sent once
+// A write of a repository's configuration that the server answers 409 shadowing_unconfirmed is sent once
 // more with the answer's confirmation (R-REPO-048, Q-REPO-502): a test that sets up a virtual repository over a local repository
 // holding names beside a remote one means that shadowing, as a person confirms the dialog. Nothing in the suite tests the refusal
-// itself; the integration area virtual does.
+// itself; the integration area virtual does. A first publish the shadowing check could not decide is sent again (sendDecided).
 func (a *api) send(method, path string, body any, h ...string) (reply, error) {
-	r, err := a.sendPaced(method, path, body, h...)
+	r, err := a.sendDecided(method, path, body, h...)
 	if err != nil || r.Status != http.StatusConflict || !strings.Contains(path, "/repositories") {
 		return r, err
 	}
@@ -445,6 +445,27 @@ func (a *api) send(method, path string, body any, h ...string) (reply, error) {
 	}
 	a.t.Logf("%s %s: confirming the shadowing the change makes", method, path)
 	return a.sendPaced(method, path+sep+"confirmShadowing="+url.QueryEscape(p.Confirmation), body, h...)
+}
+
+// shadowRetries is how often sendDecided sends a write again: npm's fetch layer retries a 503 twice (fetch-retries 2), and the
+// npm client tests publish through it.
+const shadowRetries = 2
+
+// sendDecided is sendPaced for a first publish that the server answers 503 shadow_check_unavailable (R-REPO-048): nothing was
+// stored, and a later attempt is decided once the upstream answers or the replica holds a virtual repository's new members. The write
+// is sent again after the answer's Retry-After, at most 10 s, twice at most, as npm retries it; a streamed body is sent once.
+func (a *api) sendDecided(method, path string, body any, h ...string) (reply, error) {
+	_, stream := body.(io.Reader)
+	for attempt := 0; ; attempt++ {
+		r, err := a.sendPaced(method, path, body, h...)
+		if err != nil || stream || attempt == shadowRetries || r.Status != http.StatusServiceUnavailable || r.Code() != "shadow_check_unavailable" {
+			return r, err
+		}
+		wait, _ := strconv.Atoi(r.Header.Get("Retry-After"))
+		wait = min(max(wait, 1), 10)
+		a.t.Logf("%s %s: the shadowing check could not decide (503 shadow_check_unavailable), sent again in %d s", method, path, wait)
+		time.Sleep(time.Duration(wait) * time.Second)
+	}
 }
 
 func (a *api) sendPaced(method, path string, body any, h ...string) (reply, error) {
