@@ -73,7 +73,7 @@ func helmValuesPage(charts []chart) ([]byte, error) {
 		}
 	}
 	return d.done("`deploy/helm/quader/values.yaml`, `deploy/helm/quader-bastion/values.yaml`, `deploy/helm/quader-docs/values.yaml` and " +
-		"`deploy/helm/quader-docs-search/values.yaml`"), nil
+		"`deploy/helm/quader/charts/quader-docs-search/values.yaml`"), nil
 }
 
 // helmGroups reads values.yaml: a leaf (a scalar, a list, an empty map) is a value; a map is walked, and is a value of its own only

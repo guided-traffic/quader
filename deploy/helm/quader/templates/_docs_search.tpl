@@ -28,18 +28,42 @@ file names its Service for Quader's configuration and checks what the subchart c
 {{- printf "https://%s.%s.svc:%v/mcp" (include "quader.docsSearchFullname" .) .Release.Namespace (dig "service" "port" 8443 .Values.docsSearch) -}}
 {{- end -}}
 
+{{/* The key of the docs search's TLS Secret that holds its CA (docsSearch.tls.caKey), empty when the system roots verify it. */}}
+{{- define "quader.docsSearchCAKey" -}}
+{{- if include "quader.docsSearchOn" . -}}
+{{- dig "tls" "caKey" "ca.crt" .Values.docsSearch -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The mount of the docs search's CA, in the shape of quader.secretMounts: the one key caKey of the search's TLS Secret (the
+Certificate's <fullname>-tls, or docsSearch.tls.existingSecret), never its tls.key. Every pod that reads the shared configuration
+file gets it, as the trusted CA bundle, since agent.docs_search_ca_file is a path in that file. Argument: the root context.
+*/}}
+{{- define "quader.docsSearchCAMounts" -}}
+{{- $out := list -}}
+{{- with include "quader.docsSearchCAKey" . -}}
+{{- $secret := dig "tls" "existingSecret" "" $.Values.docsSearch | default (printf "%s-tls" (include "quader.docsSearchFullname" $)) -}}
+{{- $out = append $out (dict "name" "docs-search-ca" "secret" $secret "path" "/var/run/secrets/quader/docs-search-ca" "items" (list (dict "key" . "path" "ca.crt"))) -}}
+{{- end -}}
+{{- toYaml $out -}}
+{{- end -}}
+
 {{/* The key of the configuration file the chart manages for the docs search, set on the dict "managed" of quader.config. Argument: dict "root" . "managed" <the managed dict>. */}}
 {{- define "quader.docsSearchManagedConfig" -}}
 {{- if include "quader.docsSearchOn" .root -}}
 {{- $agent := get .managed "agent" | default (dict) -}}
 {{- $_ := set $agent "docs_search_url" (include "quader.docsSearchURL" .root) -}}
+{{- if include "quader.docsSearchCAKey" .root -}}
+{{- $_ := set $agent "docs_search_ca_file" "/var/run/secrets/quader/docs-search-ca/ca.crt" -}}
+{{- end -}}
 {{- $_ := set .managed "agent" $agent -}}
 {{- end -}}
 {{- end -}}
 
 {{/*
-The checks of docsSearch.enabled: the address is https (Q-AGENT-29: a query says what a user works on), Quader can verify the pod's
-certificate (Q-AGENT-40: the outbound client trusts the system roots and trustedCA), and config.agent.docs_search_url is the chart's.
+The checks of docsSearch.enabled: the address is https (a query says what a user works on), and the address and the CA file are the
+chart's. Quader verifies the pod with the CA of docsSearch.tls.caKey alone (Q-AGENT-40), or with the system roots when it is empty.
 */}}
 {{- define "quader.validateDocsSearch" -}}
 {{- if include "quader.docsSearchOn" . -}}
@@ -47,11 +71,10 @@ certificate (Q-AGENT-40: the outbound client trusts the system roots and trusted
 {{- if not (dig "tls" "enabled" true $v.docsSearch) -}}
 {{- fail "quader: docsSearch.tls.enabled is false: Quader reaches the docs search over https only (Q-AGENT-29); keep it true" -}}
 {{- end -}}
-{{- if not (or $v.trustedCA.existingSecret $v.trustedCA.existingConfigMap) -}}
-{{- fail "quader: docsSearch.enabled needs trustedCA: Quader verifies the docs search's certificate with the system roots and trustedCA, so trustedCA.existingSecret or trustedCA.existingConfigMap must hold the CA of docsSearch.tls.certManager.issuerRef (example: the ConfigMap a trust-manager Bundle writes)" -}}
+{{- range $k := list "docs_search_url" "docs_search_ca_file" -}}
+{{- if hasKey ($v.config.agent | default dict) $k -}}
+{{- fail (printf "quader: config.agent.%s is managed by the chart while docsSearch.enabled: the docs search's Service and the CA of its Secret" $k) -}}
 {{- end -}}
-{{- if hasKey ($v.config.agent | default dict) "docs_search_url" -}}
-{{- fail "quader: config.agent.docs_search_url is managed by the chart while docsSearch.enabled: it is the docs search's Service" -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

@@ -403,13 +403,13 @@ The analysis of container images for the worker's image scanning with Trivy, \<f
 <details>
 <summary>The docs search: the subchart quader-docs-search, started on request · 4 values</summary>
 
-docsSearch.enabled renders the chart quader-docs-search of this release as a Deployment of its own, \<release\>-docs-search (one pod of the search with the embedding model and its read-only PostgreSQL with the release's manual), and sets config.agent.docs\_search\_url to its Service, https://\<release\>-docs-search.\<namespace\>.svc:8443/mcp. Every key below enabled is a value of that chart (Helm values › Chart quader-docs-search); its network policy admits the api pods of this release. Quader verifies the pod's certificate with the system roots and trustedCA, which must hold the CA of docsSearch.tls.certManager.issuerRef.
+docsSearch.enabled renders the chart quader-docs-search of this release as a Deployment of its own, \<release\>-docs-search (one pod of the search with the embedding model and its read-only PostgreSQL with the release's manual), and sets config.agent.docs\_search\_url to its Service, https://\<release\>-docs-search.\<namespace\>.svc:8443/mcp. Every key below enabled is a value of that chart (Helm values › Chart quader-docs-search); its network policy admits the api pods of this release. Quader verifies the pod's certificate with the CA in docsSearch.tls.caKey (ca.crt) of the pod's TLS Secret alone, mounted into every pod that reads the configuration and set as config.agent.docs\_search\_ca\_file; trustedCA is not involved.
 
 | Value | Default and description |
 |---|---|
 | `docsSearch.enabled` | `false`; true: the assistant searches the manual of this release in its own pod |
 | `docsSearch.nameOverride` | `docs-search`; the objects are \<release\>-docs-search |
-| `docsSearch.tls.certManager.issuerRef.name` | `""`; required with enabled; example: cluster-ca (the issuer of tls.certManager.issuerRef, whose CA trustedCA holds) |
+| `docsSearch.tls.certManager.issuerRef.name` | `""`; required with enabled; example: cluster-ca, a CA issuer, which writes ca.crt into the pod's TLS Secret |
 | `docsSearch.networkPolicy.ingress.search.from` | `[{podSelector: {matchLabels: {app.kubernetes.io/instance: "{{ .Release.Name }}", app.kubernetes.io/component: api}}}]`; the api pods of this release, which run the assistant |
 
 </details>
@@ -1784,7 +1784,7 @@ A native sidecar of the image guidedtraffic/quader-docs-search-postgres: it star
 </details>
 
 <details>
-<summary>TLS of the pod's listeners · 12 values</summary>
+<summary>TLS of the pod's listeners · 13 values</summary>
 
 The search and the ops listener serve this pair and read it again every reloadInterval: a renewed certificate serves new handshakes without a restart. Quader verifies it (: the docs search is https, or http to loopback).
 
@@ -1792,6 +1792,7 @@ The search and the ops listener serve this pair and read it again every reloadIn
 |---|---|
 | `tls.enabled` | `true`; false serves plain HTTP (--plain-http): a local run only; the chart quader refuses it |
 | `tls.existingSecret` | `""`; a kubernetes.io/tls Secret with tls.crt and tls.key; empty = the Certificate below |
+| `tls.caKey` | `ca.crt`; The key of that Secret that holds the CA a client verifies the pod with: the chart quader mounts it into its pods as agent.docs\_search\_ca\_file. cert-manager writes ca.crt for a CA or Vault issuer; empty = clients verify with their system roots (a public issuer such as ACME writes no ca.crt). |
 | `tls.reloadInterval` | `10s` |
 | `tls.certManager.enabled` | `true` |
 | `tls.certManager.issuerRef.kind` | `ClusterIssuer` |
@@ -1817,4 +1818,4 @@ The search and the ops listener serve this pair and read it again every reloadIn
 
 </details>
 
-This page is generated from `deploy/helm/quader/values.yaml`, `deploy/helm/quader-bastion/values.yaml`, `deploy/helm/quader-docs/values.yaml` and `deploy/helm/quader-docs-search/values.yaml` by `go generate ./internal/manual`; change the source, not the page.
+This page is generated from `deploy/helm/quader/values.yaml`, `deploy/helm/quader-bastion/values.yaml`, `deploy/helm/quader-docs/values.yaml` and `deploy/helm/quader/charts/quader-docs-search/values.yaml` by `go generate ./internal/manual`; change the source, not the page.

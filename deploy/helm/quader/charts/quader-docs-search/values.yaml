@@ -141,6 +141,10 @@ postgres:
 tls:
   enabled: true                         # false serves plain HTTP (--plain-http): a local run only; the chart quader refuses it
   existingSecret: ""                    # a kubernetes.io/tls Secret with tls.crt and tls.key; empty = the Certificate below
+  # The key of that Secret that holds the CA a client verifies the pod with: the chart quader mounts it into its pods as
+  # agent.docs_search_ca_file. cert-manager writes ca.crt for a CA or Vault issuer; empty = clients verify with their system roots
+  # (a public issuer such as ACME writes no ca.crt).
+  caKey: ca.crt
   reloadInterval: 10s
   certManager:
     enabled: true

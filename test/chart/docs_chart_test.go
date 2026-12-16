@@ -268,8 +268,8 @@ func TestR_ARCH_039_TheReleaseBuildsThePublicDocumentation(t *testing.T) {
 		`tools/sbom-generator/creators.sh image "guidedtraffic/quader-docs@${DIGEST}"`,
 		`"registry:guidedtraffic/quader-docs:${VERSION}" --select-catalogers +sbom-cataloger -o spdx-json`,
 		"image: guidedtraffic/quader-docs:${{ steps.version.outputs.version }}",
-		"for chart in quader quader-bastion quader-docs quader-docs-search; do",
-		"helm package quader/ quader-bastion/ quader-docs/ quader-docs-search/",
+		"for chart in quader quader-bastion quader-docs quader/charts/quader-docs-search; do",
+		"helm package quader/ quader-bastion/ quader-docs/ quader/charts/quader-docs-search/",
 		"quader-docs-${{ steps.version.outputs.version }}.tgz",
 	} {
 		if !strings.Contains(string(raw), want) {

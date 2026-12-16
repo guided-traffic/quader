@@ -1,6 +1,6 @@
 //go:build chart
 
-// The render assertions of the chart deploy/helm/quader-docs-search (agent.md R-AGENT-019): one pod of the search and its read-only
+// The render assertions of the chart deploy/helm/quader/charts/quader-docs-search (agent.md R-AGENT-019): one pod of the search and its read-only
 // PostgreSQL, TLS on the search's listeners, a network policy with ingress rules only, the chart quader's subchart docsSearch, and the
 // release pipeline that publishes the chart with the digests of its two images. They share the helpers of chart_test.go and need helm
 // at the pinned version, no cluster.
@@ -8,6 +8,7 @@ package chart_test
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -18,7 +19,7 @@ import (
 const docsSearchRelease = "quader-docs-search"
 
 func docsSearchChartDir() string {
-	return filepath.Join(repoRoot, "deploy", "helm", "quader-docs-search")
+	return filepath.Join(chartDir, "charts", "quader-docs-search")
 }
 
 func docsSearchSet(name string) string {
@@ -71,7 +72,7 @@ func stringsOf(v []any) []string {
 
 // quaderWithDocsSearch are the --set pairs that start the docs search beside Quader's required values.
 var quaderWithDocsSearch = []string{
-	"docsSearch.enabled=true", "docsSearch.tls.certManager.issuerRef.name=cluster-ca", "trustedCA.existingConfigMap=cluster-ca-bundle",
+	"docsSearch.enabled=true", "docsSearch.tls.certManager.issuerRef.name=cluster-ca",
 }
 
 func TestR_AGENT_019_TheDocsSearchChartRendersOnePodOfTwoContainers(t *testing.T) {
@@ -344,6 +345,41 @@ func TestR_AGENT_019_QuaderStartsTheDocsSearchOnRequest(t *testing.T) {
 			}
 		}
 	})
+	t.Run("the search's CA alone, one key of its TLS Secret, in every pod that reads the configuration", func(t *testing.T) {
+		t.Parallel()
+		const file = "/var/run/secrets/quader/docs-search-ca/ca.crt"
+		_, docs := render(t, required(), quaderWithDocsSearch...)
+		if got := at(configOf(t, docs), "agent", "docs_search_ca_file"); got != file {
+			t.Errorf("agent.docs_search_ca_file is %v", got)
+		}
+		if at(configOf(t, docs), "proxy", "outbound", "tls", "ca_files") != nil {
+			t.Error("the docs search's CA reaches the outbound trust of every connection")
+		}
+		pods := trustedCAPods(t, quaderWithDocsSearch...)
+		delete(pods, "quader-docs-search")
+		if len(pods) < 7 {
+			t.Fatalf("only %d pods checked: %v", len(pods), keysOf(pods))
+		}
+		for name, pod := range pods {
+			v := volumeNamed(pod, "secret-docs-search-ca")
+			if str(v, "secret", "secretName") != "quader-docs-search-tls" || len(list(v, "secret", "items")) != 1 ||
+				str(v, "secret", "items", "0", "key") != "ca.crt" || str(v, "secret", "items", "0", "path") != "ca.crt" {
+				t.Errorf("%s: the CA volume %v", name, v)
+			}
+			if volumeNamed(pod, "secret-trusted-ca") != nil {
+				t.Errorf("%s mounts trustedCA, which the docs search does not need", name)
+			}
+		}
+		// An existing pair names its Secret; a public issuer writes no CA, and the system roots verify the pod.
+		_, own := render(t, required(), append(slices.Clone(quaderWithDocsSearch), "docsSearch.tls.existingSecret=docs-pair", "docsSearch.tls.certManager.enabled=false")...)
+		if str(volumeNamed(podSpecs(own)["quader-api"], "secret-docs-search-ca"), "secret", "secretName") != "docs-pair" {
+			t.Error("the CA of an existing pair is not read from it")
+		}
+		_, public := render(t, required(), append(slices.Clone(quaderWithDocsSearch), "docsSearch.tls.caKey=")...)
+		if at(configOf(t, public), "agent", "docs_search_ca_file") != nil || volumeNamed(podSpecs(public)["quader-api"], "secret-docs-search-ca") != nil {
+			t.Error("caKey empty: a CA file is still set or mounted")
+		}
+	})
 	t.Run("the address follows the release's name", func(t *testing.T) {
 		t.Parallel()
 		_, docs := renderRelease(t, "prod", required(), quaderWithDocsSearch...)
@@ -356,10 +392,10 @@ func TestR_AGENT_019_QuaderStartsTheDocsSearchOnRequest(t *testing.T) {
 		sets []string
 		want string
 	}{
-		"no trusted CA":      {[]string{"docsSearch.enabled=true", "docsSearch.tls.certManager.issuerRef.name=cluster-ca"}, "docsSearch.enabled needs trustedCA"},
+		"a CA file of mine":  {append(slices.Clone(quaderWithDocsSearch), "config.agent.docs_search_ca_file=/etc/mine/ca.crt"), "config.agent.docs_search_ca_file is managed by the chart"},
 		"plain HTTP":         {append(slices.Clone(quaderWithDocsSearch), "docsSearch.tls.enabled=false"), "docsSearch.tls.enabled is false"},
 		"an address of mine": {append(slices.Clone(quaderWithDocsSearch), "config.agent.docs_search_url=https://docs.example.com/mcp"), "config.agent.docs_search_url is managed by the chart"},
-		"no issuer":          {[]string{"docsSearch.enabled=true", "trustedCA.existingConfigMap=cluster-ca-bundle"}, "tls.certManager.issuerRef.name is required"},
+		"no issuer":          {[]string{"docsSearch.enabled=true"}, "tls.certManager.issuerRef.name is required"},
 	} {
 		t.Run("refused: "+name, func(t *testing.T) {
 			t.Parallel()
@@ -369,7 +405,7 @@ func TestR_AGENT_019_QuaderStartsTheDocsSearchOnRequest(t *testing.T) {
 }
 
 // TestR_AGENT_019_TheReleasePublishesTheDocsSearchChart: release-helm-gh waits for both jobs that push images, writes the digests of
-// the docs search's two images into its chart, packages it beside the others (and inside quader, the subchart's link), checks that
+// the docs search's two images into its chart, packages it beside the others (and inside quader, the subchart's directory), checks that
 // every package pulls by those digests, and attaches it.
 func TestR_AGENT_019_TheReleasePublishesTheDocsSearchChart(t *testing.T) {
 	t.Parallel()
@@ -393,9 +429,9 @@ func TestR_AGENT_019_TheReleasePublishesTheDocsSearchChart(t *testing.T) {
 			}
 			for _, want := range []string{
 				`for d in "$IMAGE_DIGEST" "$DOCS_DIGEST" "$BASTION_DIGEST" "$SEARCH_DIGEST" "$POSTGRES_DIGEST"; do`,
-				"for chart in quader quader-bastion quader-docs quader-docs-search; do",
-				`sed -i "s/^  digest:.*$/  digest: \"${SEARCH_DIGEST}\"/" deploy/helm/quader-docs-search/values.yaml`,
-				`sed -i "s/^    digest:.*$/    digest: \"${POSTGRES_DIGEST}\"/" deploy/helm/quader-docs-search/values.yaml`,
+				"for chart in quader quader-bastion quader-docs quader/charts/quader-docs-search; do",
+				`sed -i "s/^  digest:.*$/  digest: \"${SEARCH_DIGEST}\"/" deploy/helm/quader/charts/quader-docs-search/values.yaml`,
+				`sed -i "s/^    digest:.*$/    digest: \"${POSTGRES_DIGEST}\"/" deploy/helm/quader/charts/quader-docs-search/values.yaml`,
 			} {
 				if !strings.Contains(s.Run, want) {
 					t.Errorf("the step version does not run %s", want)
@@ -408,7 +444,7 @@ func TestR_AGENT_019_TheReleasePublishesTheDocsSearchChart(t *testing.T) {
 				t.Errorf("the digest check does not take the docs search's digests: %q %v", s.Run, s.Env)
 			}
 		case strings.Contains(s.Run, "helm package"):
-			if !strings.Contains(s.Run, "helm package quader/ quader-bastion/ quader-docs/ quader-docs-search/") {
+			if !strings.Contains(s.Run, "helm package quader/ quader-bastion/ quader-docs/ quader/charts/quader-docs-search/") {
 				t.Errorf("the packages %q", s.Run)
 			}
 		case s.With["files"] != "" && strings.Contains(s.With["files"], "index.yaml"):
@@ -433,12 +469,68 @@ func TestR_AGENT_019_TheReleasePublishesTheDocsSearchChart(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`check quader-docs-search guidedtraffic/quader-docs-search "$search" "  "`,
-		`check quader-docs-search guidedtraffic/quader-docs-search-postgres "$postgres" "    "`,
+		`check quader-docs-search quader/charts/quader-docs-search guidedtraffic/quader-docs-search "$search" "  "`,
+		`check quader-docs-search quader/charts/quader-docs-search guidedtraffic/quader-docs-search-postgres "$postgres" "    "`,
 		"--set docsSearch.enabled=true",
 	} {
 		if !strings.Contains(string(script), want) {
 			t.Errorf("chart-digests.sh lacks %s", want)
 		}
 	}
+	t.Run("the digest check passes the packages the release makes and fails on a digest of another image", func(t *testing.T) {
+		t.Parallel()
+		digests := chartDigestPackages(t)
+		args := append([]string{filepath.Join(repoRoot, ".github", "scripts", "chart-digests.sh"), filepath.Join(digests.dir, "repo"), "9.9.9"}, digests.all...)
+		if out, err := exec.Command("bash", args...).CombinedOutput(); err != nil {
+			t.Fatalf("chart-digests.sh refuses the release's packages: %v\n%s", err, out)
+		}
+		args[len(args)-1] = "sha256:" + strings.Repeat("f", 64)
+		if out, err := exec.Command("bash", args...).CombinedOutput(); err == nil || !strings.Contains(string(out), "quader-docs-search-postgres") {
+			t.Errorf("chart-digests.sh passes a postgres digest the package does not carry: %v\n%s", err, out)
+		}
+	})
+}
+
+// chartDigestPackages packages a copy of deploy/helm as build.yml's step "Update Chart Versions" leaves it (version 9.9.9, a digest per
+// image) and returns the directory and the digests in the order chart-digests.sh takes them.
+func chartDigestPackages(t *testing.T) (p struct {
+	dir string
+	all []string
+},
+) {
+	t.Helper()
+	p.dir = t.TempDir()
+	helmDir := filepath.Join(p.dir, "helm")
+	copyDir(t, filepath.Join(repoRoot, "deploy", "helm"), helmDir)
+	digest := func(c string) string { return "sha256:" + strings.Repeat(c, 64) }
+	p.all = []string{digest("1"), digest("2"), digest("3"), digest("4"), digest("5")} // quader, quader-docs, quader-bastion, the search, its postgres
+	rewrite := func(file string, pairs ...string) {
+		b, err := os.ReadFile(filepath.Join(helmDir, file)) //nolint:gosec // a copy of the repository's charts
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < len(pairs); i += 2 {
+			b = regexp.MustCompile(pairs[i]).ReplaceAll(b, []byte(pairs[i+1]))
+		}
+		if err := os.WriteFile(filepath.Join(helmDir, file), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	charts := []string{"quader", "quader-bastion", "quader-docs", "quader/charts/quader-docs-search"}
+	for _, c := range charts {
+		rewrite(c+"/Chart.yaml", `(?m)^version:.*$`, "version: 9.9.9", `(?m)^appVersion:.*$`, `appVersion: "9.9.9"`)
+	}
+	rewrite("quader/values.yaml", `(?m)^  digest:.*$`, `  digest: "`+p.all[0]+`"`)
+	rewrite("quader-docs/values.yaml", `(?m)^  digest:.*$`, `  digest: "`+p.all[1]+`"`)
+	rewrite("quader-bastion/values.yaml", `(?m)^  digest:.*$`, `  digest: "`+p.all[2]+`"`)
+	rewrite("quader/charts/quader-docs-search/values.yaml", `(?m)^  digest:.*$`, `  digest: "`+p.all[3]+`"`, `(?m)^    digest:.*$`, `    digest: "`+p.all[4]+`"`)
+	cmd := exec.Command("helm", append(append([]string{"package"}, charts...), "-d", "repo")...)
+	cmd.Dir = helmDir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("helm package: %v\n%s", err, out)
+	}
+	if err := os.Rename(filepath.Join(helmDir, "repo"), filepath.Join(p.dir, "repo")); err != nil {
+		t.Fatal(err)
+	}
+	return p
 }

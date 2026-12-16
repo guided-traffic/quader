@@ -566,8 +566,8 @@ Acceptance criteria:
 ### R-AGENT-019 · The docs-search pod: its own Deployment, two containers, read-only
 Priority: **P1** · Covers: quader-only
 
-**Built** (AG-4): the chart [deploy/helm/quader-docs-search](../../deploy/helm/quader-docs-search/Chart.yaml) with its
-[values.schema.json](../../deploy/helm/quader-docs-search/values.schema.json), Quader's chart through the subchart `docsSearch`
+**Built** (AG-4): the chart [deploy/helm/quader/charts/quader-docs-search](../../deploy/helm/quader/charts/quader-docs-search/Chart.yaml) with its
+[values.schema.json](../../deploy/helm/quader/charts/quader-docs-search/values.schema.json), Quader's chart through the subchart `docsSearch`
 ([_docs_search.tpl](../../deploy/helm/quader/templates/_docs_search.tpl)), `PoolConfig` of
 [search.go](../../internal/docssearch/search.go), the release's job `release-helm-gh` and
 [chart-digests.sh](../../.github/scripts/chart-digests.sh). The address reaches Quader's configuration as `agent.docs_search_url`, the
@@ -594,8 +594,9 @@ key R-AGENT-020 reads.
 - Quader's chart starts it on request: `docsSearch.enabled: true` (`false` `# default`) renders it as a Deployment of its own,
   `<release>-docs-search`, and puts `https://<release>-docs-search.<namespace>.svc:8443/mcp` into Quader's configuration (R-AGENT-020).
   The chart is Quader's one subchart ([Q-AGENT-39](#q-agent-39--quaders-chart-carries-the-docs-search-as-its-one-subchart)); Quader
-  verifies the pod's certificate with the CA bundle of `trustedCA`, which the chart requires then
-  ([Q-AGENT-40](#q-agent-40--quader-verifies-the-docs-search-with-the-ca-bundle-of-trustedca)).
+  verifies the pod's certificate with the CA of the pod's own TLS Secret alone: the key `docsSearch.tls.caKey` (`ca.crt` `# default`),
+  mounted into every pod that reads the configuration and named by `agent.docs_search_ca_file`, never `trustedCA`
+  ([Q-AGENT-40](#q-agent-40--quader-verifies-the-docs-search-with-the-ca-of-its-own-secret-never-with-trustedca)).
 - The release publishes the chart beside Quader's, with the digests of both images written into its values; `release-helm-gh` waits for
   the job `docs-search` and its digest check fails when a digest is missing or another.
 
@@ -1125,7 +1126,8 @@ Status: **Decided by the development agent on 2026-12-16** — it stands until t
 
 | Option | For | Against |
 |---|---|---|
-| (a) A subchart: a link `charts/quader-docs-search` to the chart, a dependency with the alias `docsSearch` and the condition `docsSearch.enabled` (chosen) | one set of templates for both ways to install it; `helm package` stores the files, so the released chart holds them; Quader's values reach it under `docsSearch` | R-HA-028's "no subcharts" gains an exception; Helm logs a line about the link on each render in the repository |
+| (a) A subchart: the chart's directory is `charts/quader-docs-search` of Quader's chart, a dependency with the alias `docsSearch` and the condition `docsSearch.enabled` (chosen) | one set of templates for both ways to install it; `helm package` of Quader's chart carries it with no build step and no stale copy, and the release packages the same directory alone; Quader's values reach it under `docsSearch` | R-HA-028's "no subcharts" gains an exception; the standalone chart's path lies inside another chart |
+| (a′) The same subchart from its own directory `deploy/helm/quader-docs-search`, by a link in `charts/` or a `file://` dependency | the chart beside the other three | a link makes Helm log a line on every render; a `file://` dependency needs `helm dependency build` before every render (tests, the dev profile, e2e, the release after its `sed`), and a forgotten build renders a stale copy |
 | (b) Templates of its own in Quader's chart | no dependency | the same Deployment, policy and certificate twice, kept in step by hand |
 | (c) Two releases the operator installs, the address entered by hand | Quader's chart unchanged | not "started on request": the operator copies an address and a CA, and an upgrade of one forgets the other |
 
@@ -1136,7 +1138,7 @@ carried the same way.
 
 **Applied in the spec:** R-AGENT-019; [ha-and-helm.md](ha-and-helm.md) R-HA-028.
 
-### Q-AGENT-40 · Quader verifies the docs search with the CA bundle of trustedCA
+### Q-AGENT-40 · Quader verifies the docs search with the CA of its own Secret, never with trustedCA
 
 Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
 
@@ -1145,14 +1147,17 @@ Quader's outbound client does not trust by itself.
 
 | Option | For | Against |
 |---|---|---|
-| (a) `docsSearch.enabled` requires `trustedCA`; the operator puts the issuer's CA into that bundle (chosen) | no code: Quader's outbound client trusts the bundle already | the bundle is trusted by every outbound client of Quader, so a cluster CA that is only meant for the docs search is trusted for upstreams and webhooks as well (security/agent.md H-3940) |
-| (b) A CA of its own for the docs search, `agent.docs_search_ca_file`, mounted from the issuer's Secret | trust limited to this one address | a key and its client in the agent's code (AG-7), not in this package |
-| (c) Plain HTTP inside the cluster | nothing to trust | the search's queries carry what a user asks, readable on the node's network; the agent's rule for the address (AG-7) allows HTTP only to loopback |
+| (a) The key `ca.crt` of the pod's own TLS Secret (`docsSearch.tls.caKey`), mounted into Quader's pods and named by `agent.docs_search_ca_file`, which only the docs search's client reads (chosen) | trust limited to this one address; cert-manager writes `ca.crt` beside the pair for a CA or Vault issuer, so nothing is copied and a renewed CA arrives by itself; the pod mounts the one key, never `tls.key` | the key is read by the agent's client (AG-7); an issuer that writes no `ca.crt` needs `caKey` empty and a certificate the system roots verify |
+| (b) `docsSearch.enabled` requires `trustedCA`, which the operator fills with the issuer's CA | no code | `trustedCA` is trusted by every outbound TLS connection (upstreams, OIDC issuers, GitLab, webhooks; R-HA-043), so a cluster CA meant for the docs search would vouch for an upstream as well |
+| (c) The issuer's own CA Secret | the CA at its source | for a `ClusterIssuer` it lies in cert-manager's namespace, out of reach of the release, and it holds the CA's private key |
+| (d) Plain HTTP inside the cluster | nothing to trust | the search's queries carry what a user asks, readable on the node's network; the agent's rule for the address (AG-7) allows HTTP only to loopback |
 
-**Choice:** (a), with the render refusing `docsSearch.enabled` without `trustedCA` and with `docsSearch.tls.enabled: false`.
+**Choice:** (a). The render refuses `docsSearch.tls.enabled: false` and a `config.agent.docs_search_url` or
+`config.agent.docs_search_ca_file` of the operator's own while `docsSearch.enabled`.
 
-**Rationale:** it works with the code that exists, and an installation with a public issuer (Let's Encrypt through an ingress) trusts
-nothing more than before. The development agent would revisit this when the agent's client (AG-7) can take a CA of its own.
+**Rationale:** the CA the pod's certificate chains to is beside the certificate already, and trusting it for one address costs one
+mount. (b) was the first choice of this package; the agent's client taking a CA of its own removed its reason. The development agent
+would revisit this if an issuer in use writes no `ca.crt` and its certificate is not publicly trusted.
 
 **Applied in the spec:** R-AGENT-019.
 
@@ -1396,7 +1401,7 @@ CI providers, the model endpoint (R-REPO-035, R-HA-043). Whoever can have that i
 | (a) `agent.docs_search_ca_file`, a PEM bundle that verifies `agent.docs_search_url` instead of the system roots and `proxy.outbound.tls.ca_files` (chosen) | A private in-cluster address needs only its own CA; neither a public CA nor a CA of `trustedCA` can stand in for the pod; no other client gains a CA | A pod behind a public certificate needs no key, so an operator who sets one for such an address must name that CA too |
 | (b) The same key, beside the system roots and `proxy.outbound.tls.ca_files` | A wrongly set bundle still connects to a publicly certified address | Every public CA and `trustedCA` can stand in for the pod, which only sees the users' questions; the bundle adds trust and takes none |
 | (c) The same key, beside the system roots only | The issuer's CA stays out of `trustedCA` | A public CA can still stand in for an in-cluster name it should never certify |
-| (d) The issuer's CA in `trustedCA` (as it was) | No key | Every outbound connection trusts a cluster's issuer (H-3940 of AG-4) |
+| (d) The issuer's CA in `trustedCA` (as it was) | No key | Every outbound connection trusts a cluster's issuer (AG-4's gap H-3940, which this key and Q-AGENT-40 closed) |
 | (e) The key also for the administrator's `docsSearchUrl` | One trust for both addresses | The key is the operator's configuration, the setting the administrator's: the setting would gain a CA the operator chose for another address |
 
 **Choice:** (a). The bundle is loaded where the client is built: unreadable, or without a PEM certificate, it refuses the start, as

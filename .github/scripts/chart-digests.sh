@@ -36,9 +36,10 @@ pulls() {
   fi
   return "$bad"
 }
-# check <chart> <repo> <digest> <indent>: the package's values carry the digest on the line <indent>digest:, and its render pulls by it.
+# check <chart> <source> <repo> <digest> <indent>: the package's values carry the digest on the line <indent>digest:, and its render with
+# the required-only values of the chart's source directory (under deploy/helm) pulls by it.
 check() {
-  local chart="$1" repo="$2" digest="$3" indent="$4" pkg out bad=0
+  local chart="$1" src="$2" repo="$3" digest="$4" indent="$5" pkg out bad=0
   pkg="${dir}/${chart}-${version}.tgz"
   [ -f "$pkg" ] || { echo "::error::no package ${pkg}"; failed=1; return; }
   out="$(helm show values "$pkg")"
@@ -46,24 +47,23 @@ check() {
     echo "::error::${chart}-${version}.tgz: values.yaml does not carry the digest ${digest} of ${repo}"
     bad=1
   fi
-  out="$(helm template "$chart" "$pkg" --namespace default -f "${root}/deploy/helm/${chart}/ci/required-only.yaml")"
+  out="$(helm template "$chart" "$pkg" --namespace default -f "${root}/deploy/helm/${src}/ci/required-only.yaml")"
   pulls "${chart}-${version}.tgz" "$out" "$repo" "$digest" || bad=1
   if [ "$bad" -ne 0 ]; then failed=1; return; fi
   echo "ok    ${chart}-${version}.tgz pulls docker.io/${repo}@${digest}"
 }
 
-check quader guidedtraffic/quader "$image" "  "
-check quader-bastion guidedtraffic/quader-bastion "$bastion" "  "
-check quader-docs guidedtraffic/quader-docs "$docs" "  "
-check quader-docs-search guidedtraffic/quader-docs-search "$search" "  "
-check quader-docs-search guidedtraffic/quader-docs-search-postgres "$postgres" "    "
+check quader quader guidedtraffic/quader "$image" "  "
+check quader-bastion quader-bastion guidedtraffic/quader-bastion "$bastion" "  "
+check quader-docs quader-docs guidedtraffic/quader-docs "$docs" "  "
+check quader-docs-search quader/charts/quader-docs-search guidedtraffic/quader-docs-search "$search" "  "
+check quader-docs-search quader/charts/quader-docs-search guidedtraffic/quader-docs-search-postgres "$postgres" "    "
 
 # The subchart inside the package quader: the docs search started, both its images by this release's digests.
 pkg="${dir}/quader-${version}.tgz"
 if [ -f "$pkg" ]; then
   out="$(helm template quader "$pkg" --namespace default -f "${root}/deploy/helm/quader/ci/required-only.yaml" \
-    --set docsSearch.enabled=true --set docsSearch.tls.certManager.issuerRef.name=cluster-ca \
-    --set trustedCA.existingConfigMap=cluster-ca-bundle)"
+    --set docsSearch.enabled=true --set docsSearch.tls.certManager.issuerRef.name=cluster-ca)"
   sub=0
   pulls "quader-${version}.tgz with docsSearch.enabled" "$out" guidedtraffic/quader-docs-search "$search" || sub=1
   pulls "quader-${version}.tgz with docsSearch.enabled" "$out" guidedtraffic/quader-docs-search-postgres "$postgres" || sub=1

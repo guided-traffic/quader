@@ -361,7 +361,7 @@ func TestR_UI_050_TheReferenceNamesEverythingOfItsSources(t *testing.T) {
 	var values []string
 	charts := []string{
 		"deploy/helm/quader/values.yaml", "deploy/helm/quader-bastion/values.yaml", "deploy/helm/quader-docs/values.yaml",
-		"deploy/helm/quader-docs-search/values.yaml",
+		"deploy/helm/quader/charts/quader-docs-search/values.yaml",
 	}
 	for _, f := range charts {
 		groups, err := helmGroups([]byte(read(f)))

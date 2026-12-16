@@ -728,7 +728,7 @@ jobs:
       # guidedtraffic/quader-bastion, quader-docs guidedtraffic/quader-docs, quader-docs-search guidedtraffic/quader-docs-search and,
       # in postgres.image.digest (the only line that starts with four spaces and "digest:"), guidedtraffic/quader-docs-search-postgres,
       # so an installation pulls by digest and a moved tag reaches no one (R-HA-047). The other charts keep image.tag empty, which
-      # means their appVersion. The chart quader carries quader-docs-search through the link charts/quader-docs-search, so it is
+      # means their appVersion. The chart quader-docs-search is the directory charts/quader-docs-search of the chart quader, so it is
       # packaged with these values too.
       - name: Update Chart Versions
         id: version
@@ -750,7 +750,7 @@ jobs:
           VERSION=${GITHUB_REF_NAME#v}
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           # Update the chart version and the app version of the four charts
-          for chart in quader quader-bastion quader-docs quader-docs-search; do
+          for chart in quader quader-bastion quader-docs quader/charts/quader-docs-search; do
             sed -i "s/^version:.*$/version: ${VERSION}/" "deploy/helm/${chart}/Chart.yaml"
             sed -i "s/^appVersion:.*$/appVersion: \"${VERSION}\"/" "deploy/helm/${chart}/Chart.yaml"
           done
@@ -760,13 +760,13 @@ jobs:
           sed -i "s/^  digest:.*$/  digest: \"${IMAGE_DIGEST}\"/" deploy/helm/quader/values.yaml
           sed -i "s/^  digest:.*$/  digest: \"${BASTION_DIGEST}\"/" deploy/helm/quader-bastion/values.yaml
           sed -i "s/^  digest:.*$/  digest: \"${DOCS_DIGEST}\"/" deploy/helm/quader-docs/values.yaml
-          sed -i "s/^  digest:.*$/  digest: \"${SEARCH_DIGEST}\"/" deploy/helm/quader-docs-search/values.yaml
-          sed -i "s/^    digest:.*$/    digest: \"${POSTGRES_DIGEST}\"/" deploy/helm/quader-docs-search/values.yaml
+          sed -i "s/^  digest:.*$/  digest: \"${SEARCH_DIGEST}\"/" deploy/helm/quader/charts/quader-docs-search/values.yaml
+          sed -i "s/^    digest:.*$/    digest: \"${POSTGRES_DIGEST}\"/" deploy/helm/quader/charts/quader-docs-search/values.yaml
 
       - name: Create Helm Packages
         run: |
           cd deploy/helm
-          helm package quader/ quader-bastion/ quader-docs/ quader-docs-search/
+          helm package quader/ quader-bastion/ quader-docs/ quader/charts/quader-docs-search/
           mkdir -p repo
           mv ./*.tgz repo/
           # Create a temporary index for the new charts

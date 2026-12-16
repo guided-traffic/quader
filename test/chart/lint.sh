@@ -3,7 +3,7 @@
 # the dev profile's values: deploy/dev/values-dev.yaml, also with values-pooler.yaml and with values-upstream-accounts.yaml layered on
 # it, and the sizing profiles of deploy/helm/quader/profiles on test/chart/testdata/operator-minimum.yaml; the minimum with its subchart
 # docsSearch started), of the chart quader-bastion (deploy/helm/quader-bastion/ci/*.yaml), of the chart quader-docs
-# (deploy/helm/quader-docs/ci/*.yaml) and of the chart quader-docs-search (deploy/helm/quader-docs-search/ci/*.yaml). Needs only helm at the
+# (deploy/helm/quader-docs/ci/*.yaml) and of the chart quader-docs-search (deploy/helm/quader/charts/quader-docs-search/ci/*.yaml). Needs only helm at the
 # version pinned in tools/versions.env, no cluster.
 #
 # The render assertions (what the output must and must not contain) are in chart_test.go and run
@@ -14,7 +14,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CHART="$ROOT/deploy/helm/quader"
 BASTION_CHART="$ROOT/deploy/helm/quader-bastion"
 DOCS_CHART="$ROOT/deploy/helm/quader-docs"
-DOCS_SEARCH_CHART="$ROOT/deploy/helm/quader-docs-search"
+DOCS_SEARCH_CHART="$ROOT/deploy/helm/quader/charts/quader-docs-search"
 # shellcheck source=/dev/null
 . "$ROOT/tools/versions.env"
 
@@ -64,7 +64,7 @@ run "deploy/dev/values-dev.yaml + values-pooler.yaml" -f "$ROOT/deploy/dev/value
 run "deploy/dev/values-dev.yaml + values-upstream-accounts.yaml" -f "$ROOT/deploy/dev/values-dev.yaml" -f "$ROOT/deploy/dev/values-upstream-accounts.yaml"
 # The subchart docsSearch (R-AGENT-019) started: no value set of ci/ starts it, because each set's configuration must pass the binary.
 run "ci/required-only.yaml + docsSearch.enabled" -f "$CHART/ci/required-only.yaml" --set docsSearch.enabled=true \
-  --set docsSearch.tls.certManager.issuerRef.name=cluster-ca --set trustedCA.existingConfigMap=cluster-ca-bundle
+  --set docsSearch.tls.certManager.issuerRef.name=cluster-ca
 
 for f in "$BASTION_CHART"/ci/*.yaml; do
   run_chart "$BASTION_CHART" quader-bastion "quader-bastion ci/$(basename "$f")" -f "$f"

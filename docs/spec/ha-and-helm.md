@@ -4579,6 +4579,7 @@ R-AUTH-014: a replica that still holds a rotated local administrator password re
 | `secrets.encryption` | `secrets.encryption.keys` | `/var/run/secrets/quader/encryption/` | `secrets.encryption_key_files` (ordered) and `secrets.active_key_id` (the first entry) |
 | `secrets.metricsToken` | `token` | `/var/run/secrets/quader/metrics/` | `metrics.bearer_token_file` (R-OPS-006) |
 | `trustedCA.*` (Secret or ConfigMap) | listed keys | `/etc/quader/ca/` | `proxy.outbound.tls.ca_files` (R-REPO-035); optionally the `ca_file` of the connections it names |
+| the docs search's TLS Secret (`docsSearch.enabled`, [agent.md](agent.md) R-AGENT-019) | `docsSearch.tls.caKey` (`ca.crt`) | `/var/run/secrets/quader/docs-search-ca/` | `agent.docs_search_ca_file`, read by the docs search's client alone |
 | `bootstrap.existingConfigMap` (P1) | any | `/etc/quader/bootstrap/` | configuration documents of [operations-and-observability.md](operations-and-observability.md) |
 
 - **External database (HA-033).** Only an external PostgreSQL is supported. The host goes in
@@ -5087,14 +5088,15 @@ malwareUpdaterFreshclam:
 # of the search with the embedding model and its read-only PostgreSQL with the release's manual), and sets config.agent.docs_search_url
 # to its Service, https://<release>-docs-search.<namespace>.svc:8443/mcp. Every key below enabled is a value of that chart (Helm values ›
 # Chart quader-docs-search); its network policy admits the api pods of this release. Quader verifies the pod's certificate with the
-# system roots and trustedCA, which must hold the CA of docsSearch.tls.certManager.issuerRef (Q-AGENT-40).
+# CA in docsSearch.tls.caKey (ca.crt) of the pod's TLS Secret alone, mounted into every pod that reads the configuration and set as
+# config.agent.docs_search_ca_file (Q-AGENT-40); trustedCA is not involved.
 docsSearch:
   enabled: false                        # true: the assistant searches the manual of this release in its own pod
   nameOverride: docs-search             # the objects are <release>-docs-search
   tls:
     certManager:
       issuerRef:
-        name: ""                        # required with enabled; example: cluster-ca (the issuer of tls.certManager.issuerRef, whose CA trustedCA holds)
+        name: ""                        # required with enabled; example: cluster-ca, a CA issuer, which writes ca.crt into the pod's TLS Secret
   networkPolicy:
     ingress:
       search:

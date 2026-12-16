@@ -5,8 +5,8 @@ Run the search over this release's manual in a pod of your installation, so the 
 ```mermaid
 flowchart LR
   accTitle: How the assistant reaches the documentation search
-  accDescr: Quader's api pods call the docs-search container over HTTPS and check its certificate with trustedCA; it turns the question into a vector with the model and reads the manual's index from PostgreSQL over a socket inside the pod.
-  A["Quader · api pods"] -->|"HTTPS, checked with trustedCA"| D["docs-search · the model"]
+  accDescr: Quader's api pods call the docs-search container over HTTPS and check its certificate with the CA of the pod's own TLS Secret; it turns the question into a vector with the model and reads the manual's index from PostgreSQL over a socket inside the pod.
+  A["Quader · api pods"] -->|"HTTPS, checked with the pod's CA"| D["docs-search · the model"]
   D -->|"socket in the pod, read-only"| P["postgres · the manual's index"]
 ```
 
@@ -27,15 +27,15 @@ docsSearch:
   tls:
     certManager:
       issuerRef:
-        name: cluster-ca              # example: the issuer of tls.certManager.issuerRef
-trustedCA:
-  existingConfigMap: cluster-ca-bundle   # example: holds the CA of that issuer
+        name: cluster-ca              # example: a CA issuer of cert-manager
 ```
 
 The chart then runs `<release>-docs-search` and sets the configuration key `agent.docs_search_url` to
-`https://<release>-docs-search.<namespace>.svc:8443/mcp`; the setting **Admin area › Settings › Assistant › Advanced › Documentation
-search** shows that address and cannot be changed. Quader reaches the pod over HTTPS only and checks its certificate against
-`trustedCA`, so the render fails without it. Only the `api` pods of the release may connect. Every value, with its default:
+`https://<release>-docs-search.<namespace>.svc:8443/mcp`. In **Admin area › Settings › Assistant**, under **Advanced**, the field
+**Documentation search** shows that address, read-only. Quader reaches the pod over HTTPS only and checks its certificate against the
+CA in `ca.crt` of the pod's TLS Secret, which cert-manager writes for a CA issuer; that CA is trusted for this address alone, not for
+upstreams. For an issuer that writes no `ca.crt` and whose certificates your system roots trust, set `docsSearch.tls.caKey: ""`. Only
+the `api` pods of the release may connect. Every value, with its default:
 [Helm values › Chart quader-docs-search](../reference/helm-values.md#chart-quader-docs-search), set under `docsSearch`.
 
 Installed on its own behind the [public documentation](public-documentation.md), the chart needs two values more: the ingress

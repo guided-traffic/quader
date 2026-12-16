@@ -119,7 +119,7 @@ flowchart LR
 
 ## The pod
 
-The chart [quader-docs-search](../../deploy/helm/quader-docs-search/Chart.yaml) runs both images in one pod, alone or as the subchart
+The chart [quader-docs-search](../../deploy/helm/quader/charts/quader-docs-search/Chart.yaml) runs both images in one pod, alone or as the subchart
 `docsSearch` of Quader's chart ([developer/helm-chart.md](../developer/helm-chart.md#the-docs-search-chart)).
 
 | Mechanism | What it holds against |
@@ -129,7 +129,7 @@ The chart [quader-docs-search](../../deploy/helm/quader-docs-search/Chart.yaml) 
 | `docs-search` serves TLS on 8443 and on its operations port 8081, from a cert-manager certificate or an existing Secret; plain HTTP is a value for a local run, and Quader's chart refuses it | a query read or changed on the node's network |
 | A network policy admits 8443 from the peers in `networkPolicy.ingress.search.from` (Quader's chart: its own `api` pods) and 8081 from `ops.from` and `probeCIDRs`; the render fails without a peer, as an empty `from` would admit everyone | another workload of the cluster that searches or scrapes the pod |
 | The search believes `X-Forwarded-For` only from the addresses of `search.trustedProxies`, none by default; the schema and the binary refuse a prefix of length 0 | a caller that forges the header to take another address's bucket |
-| Quader verifies the pod's certificate against the bundle of `trustedCA`, which `docsSearch.enabled` requires (Q-AGENT-40) | a pod or a man in the middle that answers in place of the search |
+| Quader verifies the pod's certificate with the CA of the pod's own TLS Secret alone (`ca.crt`, mounted as `agent.docs_search_ca_file`, which only the docs search's client reads); `trustedCA` is not involved, so that CA vouches for no upstream, webhook or issuer (Q-AGENT-40) | a pod or a man in the middle that answers in place of the search; a cluster CA trusted beyond the one address |
 
 ## The public endpoint
 
@@ -210,15 +210,6 @@ Component: the docs search of R-AGENT-020. Subject: the questions the agent turn
 where an administrator enters the central endpoint's URL (nothing leaves an installation by default). The operator
 of `quader-docs.guided-traffic.com` and its edge see the installation's address and each query, which may name its projects or
 packages; the pod logs no query, but the edge and its operator are outside Quader.
-
-### H-3940 · The docs search's CA is trusted by every outbound client of Quader
-
-Component: Quader's chart with `docsSearch.enabled` ([_docs_search.tpl](../../deploy/helm/quader/templates/_docs_search.tpl)).
-Subject: the CA of the issuer that signs the pod's certificate. Live wherever `docsSearch.enabled` is set with an issuer whose CA Quader
-did not trust before, such as a cluster's own CA. Quader verifies the pod with the bundle of `trustedCA`, and that bundle is trusted by
-every outbound TLS connection of the installation (upstreams of remote repositories, OIDC issuers, GitLab, webhooks; R-HA-043), so anyone who can have that
-CA sign a certificate can also answer in place of an upstream. A CA of its own for the docs search's address would limit the trust to
-that address; it needs a key in the agent's client (Q-AGENT-40).
 ### H-3936 · A secret under a name that says nothing, in the free content of an answer
 
 Component: the filter of R-AGENT-005 in [secret.go](../../internal/agent/tools/secret.go). Subject: every user who chats. Live as a

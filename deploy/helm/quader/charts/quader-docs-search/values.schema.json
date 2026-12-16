@@ -83,6 +83,7 @@
       "properties": {
         "enabled": {"type": "boolean"},
         "existingSecret": {"type": "string"},
+        "caKey": {"type": "string", "pattern": "^(|[-._a-zA-Z0-9]+)$"},
         "reloadInterval": {"type": "string", "pattern": "^[0-9]+(s|m|h)$"},
         "certManager": {
           "type": "object",

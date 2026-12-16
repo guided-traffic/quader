@@ -271,6 +271,7 @@ never as an environment variable, not even a provisioner's bucket, region and en
 | `secrets.oidc[]` (`providerId`, `existingSecret`, `key`) | `client-secret` (the entry's `key`) | `/var/run/secrets/quader/oidc-<providerId>/` | `auth.oidc.providers.<providerId>.client_secret_file` (refused inside `config` for a listed provider) | `api` pods only (R-AUTH-004, R-AUTH-042, Q-HA-79) |
 | `secrets.metricsToken` (`config.metrics.auth: static`) | `token` | `/var/run/secrets/quader/metrics/` | `metrics.bearer_token_file` | every Deployment |
 | `trustedCA` (`existingSecret` or `existingConfigMap`, `keys`) | the names in `trustedCA.keys` (default `ca-bundle.crt`) | `/etc/quader/ca/` | appended to `proxy.outbound.tls.ca_files` after the operator's own; with `useForObjectStore` the one file is the `ca_file` of every connection whose entry has no `ca` | every pod of the release: the Deployments and all Jobs ([Q-HA-272](../spec/ha-and-helm.md#q-ha-272--the-trusted-ca-bundle-is-mounted-in-every-pod-of-the-release-its-files-are-appended-to-ca_files-and-one-file-can-be-the-object-stores-ca)); the entry of `quader.secretMounts` named `trusted-ca` has `configMap` instead of `secret` for a ConfigMap source |
+| `<release>-docs-search-tls` or `docsSearch.tls.existingSecret` (with `docsSearch.enabled`) | the one key `docsSearch.tls.caKey` (`ca.crt`), never `tls.key`; none when `caKey` is empty | `/var/run/secrets/quader/docs-search-ca/` | `agent.docs_search_ca_file`, the docs search's client alone ([Q-AGENT-40](../spec/agent.md#q-agent-40--quader-verifies-the-docs-search-with-the-ca-of-its-own-secret-never-with-trustedca)) | every pod that reads the configuration, as `trustedCA` |
 | `<fullname>-tls-<kind>` (the chart's Certificate) or `tls.existingSecrets.<kind>` | `tls.crt`, `tls.key`; `ca.crt` where a link verifies | `/var/run/secrets/quader/tls/` | `server.tls.certificates[0]`; `server.internal_tls.ca_file` | the pods of that kind only, see [Mounts follow the kinds](#mounts-follow-the-kinds); never a Job |
 | `tls.clientCA.secretName` | `ca.crt` | `/var/run/secrets/quader/tls-client-ca/` | `server.tls.client_ca_file`, `server.tls.client_auth` | the pods that open :8080 (`api`, `packages`, their path pools), not an endpoint pool |
 | `endpoints.<name>.tls.existingSecret`, each of `extraSecrets` | `tls.crt`, `tls.key` | `/var/run/secrets/quader/endpoints/<name>/<n>/` (`n` = position in `tls.certificates`) | `server.endpoints.<name>.tls.certificates` | the pods that serve the endpoint (the main Deployments of the roles its surface holds, or its pools) |
@@ -1133,7 +1134,7 @@ The values have a schema ([values.schema.json](../../deploy/helm/quader-docs/val
 
 ## The docs search chart
 
-[deploy/helm/quader-docs-search](../../deploy/helm/quader-docs-search/values.yaml) runs the search over the release's manual
+[deploy/helm/quader/charts/quader-docs-search](../../deploy/helm/quader/charts/quader-docs-search/values.yaml) runs the search over the release's manual
 ([R-AGENT-019](../spec/agent.md#r-agent-019--the-docs-search-pod-its-own-deployment-two-containers-read-only)), standalone (the
 central endpoint) or as the subchart `docsSearch` of the chart `quader`
 ([Q-AGENT-39](../spec/agent.md#q-agent-39--quaders-chart-carries-the-docs-search-as-its-one-subchart)). Its helpers are
@@ -1156,16 +1157,17 @@ flowchart LR
 | `service.yaml`, `certificate.yaml` | the search's port only (`https` 8443); the cert-manager Certificate of the Service's names |
 | `networkpolicy.yaml`, `pdb.yaml` | ingress rules for 8443 from `networkPolicy.ingress.search.from` (required, each entry a template: Quader's api pods, and for the public endpoint the ingress controller that the chart `quader-docs` routes `/mcp` through) and 8081 from the probe peers only; the PDB |
 
-In the chart `quader`, `charts/quader-docs-search` is a link to this directory and `Chart.yaml` names it under the alias `docsSearch`
-with the condition `docsSearch.enabled`; [_docs_search.tpl](../../deploy/helm/quader/templates/_docs_search.tpl) builds the subchart's
-`<fullname>` for `agent.docs_search_url` and refuses `docsSearch.tls.enabled: false`, a release without `trustedCA` and a
-`config.agent.docs_search_url` of its own. The chart `quader-docs` reaches the public endpoint by this chart's names: its `mcp.service` is
+The chart lives in the chart `quader`'s `charts/` directory, so `helm package` of `quader` carries it without a build step or a link, and
+the release packages the directory alone as well; `Chart.yaml` of `quader` names it under the alias `docsSearch` with the condition
+`docsSearch.enabled` and no repository. [_docs_search.tpl](../../deploy/helm/quader/templates/_docs_search.tpl) builds the subchart's
+`<fullname>` for `agent.docs_search_url`, mounts the key `tls.caKey` (`ca.crt`) of the search's TLS Secret at
+`/var/run/secrets/quader/docs-search-ca/ca.crt` in every pod that reads the configuration and sets `agent.docs_search_ca_file` to it,
+and refuses `docsSearch.tls.enabled: false` and a `config.agent.docs_search_url` or `config.agent.docs_search_ca_file` of its own. The chart `quader-docs` reaches the public endpoint by this chart's names: its `mcp.service` is
 `<fullname>`, and `mcp.caSecret` defaults to `<fullname>-tls`, the Secret of this chart's Certificate (with `tls.existingSecret` set,
-name that Secret there). Helm reads the link at every render and logs it once at the level INFO; `helm package` stores
-the files. The tests are [docs_search_chart_test.go](../../test/chart/docs_search_chart_test.go) (`TestR_AGENT_019_*`); the sets
+name that Secret there). The tests are [docs_search_chart_test.go](../../test/chart/docs_search_chart_test.go) (`TestR_AGENT_019_*`); the sets
 `ci/required-only.yaml`, `ci/public.yaml` and `ci/plaintext.yaml`, and the chart `quader` with `docsSearch.enabled`, are linted by
 `make chart-lint`. No value set of `quader/ci` starts the docs search: each set's configuration passes the binary, and
-`agent.docs_search_url` is a key of package AG-7.
+`agent.docs_search_url` and `agent.docs_search_ca_file` are keys of package AG-7.
 
 ## Notes beside the values reference
 

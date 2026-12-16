@@ -4,7 +4,8 @@ description: The search over the manual of a quader release, its embedding model
 type: application
 # version and appVersion are rewritten to the release version by the release pipeline (build.yml, job release-helm-gh):
 # appVersion = quader's version, the tag of the images guidedtraffic/quader-docs-search and guidedtraffic/quader-docs-search-postgres.
-# The chart quader carries this chart as its subchart docsSearch (charts/quader-docs-search, a link to this directory; Q-AGENT-39).
+# This directory is charts/quader-docs-search of the chart quader, which carries it as its subchart docsSearch (Q-AGENT-39); the
+# release also packages it alone.
 version: 0.0.0-dev
 appVersion: 0.0.0-dev
 # R-HA-049: the floor of the main chart; postgres runs as a native sidecar (an init container with restartPolicy Always), on by default

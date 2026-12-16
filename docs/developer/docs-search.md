@@ -36,7 +36,7 @@ What to have in your head first:
 | [tools/sbom-generator/package.sh](../../tools/sbom-generator/package.sh) | fails when an image's SBOM attestation or SPDX file does not name a package URL, or, with a CPE given, gives that package another CPE; build.yml asserts the model with it |
 | [tools/sbom-generator/model-refs.sh](../../tools/sbom-generator/model-refs.sh) | the model's package URL and CPE from `model.sums`, for the release job, which has no Go; a unit test holds them equal to `PURL` and `CPE` |
 | [cmd/quader-docs-search/](../../cmd/quader-docs-search/main.go) | the modes `index` (the release's index build) and `serve` (the ops listener and the search listener, whose mux is empty until AG-5) |
-| [deploy/helm/quader-docs-search/](../../deploy/helm/quader-docs-search/values.yaml) | the pod: the search, PostgreSQL as a native sidecar on a copy of the image's data directory, TLS, the network policy; the chart `quader`'s subchart `docsSearch` ([helm-chart.md](helm-chart.md#the-docs-search-chart)) |
+| [deploy/helm/quader/charts/quader-docs-search/](../../deploy/helm/quader/charts/quader-docs-search/values.yaml) | the pod: the search, PostgreSQL as a native sidecar on a copy of the image's data directory, TLS, the network policy; the chart `quader`'s subchart `docsSearch` ([helm-chart.md](helm-chart.md#the-docs-search-chart)) |
 | [hack/docs-search-eval/](../../hack/docs-search-eval/README.md) | the fusion's measurement; with `--check` the nightly's check of the card and the hit@5 floors |
 | [test/integration/docssearch/](../../test/integration/docssearch/docssearch_test.go) | the integration area: a ten-page manual against a throwaway pgvector container |
 | [internal/archtest/docssearch.go](../../internal/archtest/docssearch.go) | who may import the search, what the binary may hold, and no native library loader in it |
@@ -57,7 +57,7 @@ flowchart LR
   subgraph nightly["the nightly's job docs-search-index (large, amd64)"]
     I -. "the same stages" .-> E["docs-search-eval<br/>card, product's ranking,<br/>hit@5 floors"]
   end
-  subgraph pod["the pod (deploy/helm/quader-docs-search)"]
+  subgraph pod["the pod (deploy/helm/quader/charts/quader-docs-search)"]
     D["quader-docs-search serve"] -- "Unix socket, reader role,<br/>read-only transactions" --> PG[("postgres")]
   end
   S -. image .-> D

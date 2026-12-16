@@ -535,8 +535,7 @@ func TestEndpoints(t *testing.T) {
 	})
 }
 
-// copyDir copies a directory tree; a link to a directory (the chart quader's charts/quader-docs-search) is copied as the tree it
-// points at, as helm package does.
+// copyDir copies a directory tree.
 func copyDir(t *testing.T, src, dst string) {
 	t.Helper()
 	err := filepath.Walk(src, func(p string, info os.FileInfo, err error) error {
@@ -545,14 +544,6 @@ func copyDir(t *testing.T, src, dst string) {
 		}
 		rel, _ := filepath.Rel(src, p)
 		target := filepath.Join(dst, rel)
-		if info.Mode()&os.ModeSymlink != 0 {
-			if resolved, err := filepath.EvalSymlinks(p); err == nil {
-				if st, err := os.Stat(resolved); err == nil && st.IsDir() {
-					copyDir(t, resolved, target)
-					return nil
-				}
-			}
-		}
 		if info.IsDir() {
 			return os.MkdirAll(target, 0o750)
 		}
