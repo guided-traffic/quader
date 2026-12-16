@@ -55,8 +55,8 @@ type env struct {
 type options struct {
 	// Env is further environment of the replicas.
 	Env []string
-	// Filler is the number of synthetic records per ecosystem the source holds besides the fixture, so that percentages of
-	// records are exact.
+	// Filler is the number of synthetic records per synced ecosystem the source holds besides the fixture, so that percentages
+	// of records are exact.
 	Filler int
 	// Valkey: the replicas use the stack's Valkey; false is "Valkey stopped".
 	Valkey bool
@@ -67,12 +67,20 @@ type options struct {
 	DefaultEcosystems bool
 }
 
-// syncedEcosystems is the configuration of the ecosystems the tests sync unless DefaultEcosystems is set.
-const syncedEcosystems = `QUADER_VULNERABILITIES_SOURCES_OSV_ECOSYSTEMS=["npm","NuGet"]`
+// fillerEcosystems are the ecosystems the tests sync unless DefaultEcosystems is set, and syncedEcosystems their
+// configuration. The source builds Filler records for these alone, so no test builds filler it never imports.
+var (
+	fillerEcosystems = []string{"npm", "NuGet"}
+	syncedEcosystems = `QUADER_VULNERABILITIES_SOURCES_OSV_ECOSYSTEMS=["` + strings.Join(fillerEcosystems, `","`) + `"]`
+)
 
 func newEnv(t *testing.T, o options) *env {
 	t.Helper()
-	stub := osvstub.New(osvstub.Config{Filler: o.Filler})
+	cfg := osvstub.Config{Filler: o.Filler}
+	if !o.DefaultEcosystems {
+		cfg.FillerEcosystems = fillerEcosystems
+	}
+	stub := osvstub.New(cfg)
 	ss, err := osvstub.NewSelfSigned("localhost", "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
