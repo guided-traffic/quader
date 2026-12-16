@@ -63,8 +63,8 @@
           "type": "object"
         },
         "handler_timeout": {
-          "default": "30s",
-          "description": "Longest a synchronous /api/v1/ handler may take before its answer starts; a longer one is cut off with 503 handler_timeout. Event streams and transfers whose length decides their time are exempt (R-API-017). On a role that serves /api/v1/ at most server.shutdown_timeout, set or derived from the grace period, so a drain never cuts a request its bound still lets run.",
+          "default": "25s",
+          "description": "Longest a synchronous /api/v1/ handler may take before its answer starts; a longer one is cut off with 503 handler_timeout. Event streams and transfers whose length decides their time are exempt (R-API-017). On a role that serves /api/v1/ at most server.shutdown_timeout, set, derived from the grace period or its 25 s default, so a drain never cuts a request its bound still lets run.",
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_API_HANDLER_TIMEOUT",

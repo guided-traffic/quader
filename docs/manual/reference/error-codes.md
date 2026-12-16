@@ -616,7 +616,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `database_timeout` | **Database timeout.** A statement exceeded its time limit (statement\_timeout or lock\_timeout); retry after the Retry-After period. |
 | `database_unavailable` | **Database unavailable.** PostgreSQL cannot be reached; retry after the Retry-After period. |
 | `fetch_queue_timeout` | **Fetch queue timeout.** All upstream fetch slots (proxy.max\_concurrent\_fetches, limits.maxConcurrentFetches) stayed busy for proxy.queue\_timeout\_seconds. Retry-After is 5 s. |
-| `handler_timeout` | **Handler timeout.** The request did not finish within api.handler\_timeout (30 seconds by default) and was cut off; what it had changed by then may have been kept or rolled back. Work that can take longer runs as a job. |
+| `handler_timeout` | **Handler timeout.** The request did not finish within api.handler\_timeout (25 seconds by default) and was cut off; what it had changed by then may have been kept or rolled back. Work that can take longer runs as a job. |
 | `malware_check_pending` | **Malware check pending.** Only checked artifacts can be downloaded here, and the bytes are being scanned; retry after the Retry-After period. The response is never cached. |
 | `not_ready` | **Not ready.** A Bastion's web interface has nothing to show yet: the replica started without a kept state and has not read one. Retry after the Retry-After. |
 | `object_store_unavailable` | **Object store unavailable.** The S3-compatible object store cannot be reached. |

@@ -1042,15 +1042,15 @@ Priority: **MVP** · Covers: quader-only
   | Key material | the material's own bound: a CA bundle 64 KiB, a client certificate's bundle with its key 64 KiB (Q-API-556), OpenPGP certificates 256 KiB, one PEM key 16 KiB, a CI subject token 64 KiB |
 
   `TestR_API_017_every_request_string_is_bounded` walks every request body of the document and fails on a string member without one.
-- A synchronous `/api/v1/` handler MUST start its answer within `api.handler_timeout` (30 s); work that can take longer is a job
+- A synchronous `/api/v1/` handler MUST start its answer within `api.handler_timeout` (25 s); work that can take longer is a job
   (R-API-015). A handler that has not answered by then is cut off: `503 handler_timeout`, its context cancelled, whatever it writes
   later dropped; an answer whose status line left in time is not cut (Q-API-561). A handler with a wait of its own reads the time of
   its cut from its context and ends the wait before it, so it answers what it has (the index state read of R-DEB-014,
   [Q-DEB-167](formats/debian.md#q-deb-167--an-index-state-reads-wait-ends-before-the-handlers-bound)). Server-wide timeouts are owned
-  by [architecture.md](architecture.md). A role that serves `/api/v1/` refuses to start with a bound above `server.shutdown_timeout`, set
-  or derived from the grace period (110 s with the chart's defaults, R-HA-011 in [ha-and-helm.md](ha-and-helm.md)), naming both keys,
-  so a node drain never cuts a management request that keeps its bound (Q-API-565); the chart refuses the same values at render time,
-  for every Deployment of the role `api`. An operation whose data decides its time declares
+  by [architecture.md](architecture.md). A role that serves `/api/v1/` refuses to start with a bound above `server.shutdown_timeout`, set,
+  derived from the grace period (110 s with the chart's defaults, R-HA-011 in [ha-and-helm.md](ha-and-helm.md)) or 25 s where no grace
+  period is announced, naming both keys, so a node drain never cuts a management request that keeps its bound (Q-API-565, Q-API-581);
+  the chart refuses the same values at render time, for every Deployment of the role `api`. An operation whose data decides its time declares
   `x-quader-duration` in the document and is exempt (Q-API-562); R-API-051 states how each kind survives a drain:
 
   | `x-quader-duration` | Operations | A drain |
@@ -1089,7 +1089,7 @@ Configuration:
 api:
   max_request_body_bytes: 1048576          # default (proposed), 1 MiB
   max_configuration_body_bytes: 4194304    # default (proposed), 4 MiB
-  handler_timeout: 30s                     # default
+  handler_timeout: 25s                     # default, the shutdown timeout without a grace period (Q-API-581)
 ```
 
 Acceptance criteria:
@@ -23783,7 +23783,8 @@ shapes.
 ### Q-API-565 · The handler timeout may not exceed the shutdown timeout it has to fit in
 
 Status: **Decided by the development agent** on 2026-12-14 (RS-6) — selected from the options below; it stands until the owner
-objects. Built: `validateHandlerTimeout` of [finalize.go](../../internal/config/finalize.go), and at the chart's render
+objects. **Superseded in part by [Q-API-581](#q-api-581--the-handler-timeout-defaults-to-25-s-and-is-held-on-every-start)**: the
+25 s guess is held too, and the bound's default is 25 s. Built: `validateHandlerTimeout` of [finalize.go](../../internal/config/finalize.go), and at the chart's render
 [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl) (`TestR_API_017_TheChartRefusesAHandlerTimeoutTheAPIRoleWouldRefuse`). R-API-017.
 
 Context: at a drain, a request that started before the listeners stopped gets `server.shutdown_timeout` to end; its own bound,
@@ -23798,6 +23799,26 @@ announced.
 | (c) Cut the bound to the timeout silently | Nothing refused | The operator's 30 s is not what runs, and nothing says so |
 
 **Choice:** (a). **Applied in the spec:** R-API-017.
+
+### Q-API-581 · The handler timeout defaults to 25 s and is held on every start
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-7) — selected from the options below; it stands until the owner
+objects. Built: `validateHandlerTimeout` of [finalize.go](../../internal/config/finalize.go), the default of `api.handler_timeout` in
+[m1.go](../../internal/config/m1.go) and the chart's [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl). Test:
+`TestR_API_017_TheHandlerTimeoutFitsTheShutdownTimeout` (unit).
+
+Context: Q-API-565 held the bound only to a timeout set or derived from an announced grace period. A start without one (a bare
+`quader serve`, a container runtime that announces nothing) took a shutdown timeout of 25 s and a bound of 30 s, so a drain there could
+cut a request its own bound still let run.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The bound's default is 25 s, the default shutdown timeout, and the 25 s is held like a set or derived one (chosen) | Every start is checked; the defaults fit each other; a 30 s bound needs one set key (a grace period or a shutdown timeout) | A management request of 25 to 30 s answers 503 where it used to finish |
+| (b) Hold the 25 s against the 30 s default | One rule | The defaults refuse themselves wherever no grace period is announced |
+| (c) Keep Q-API-565's exception | Nothing changes | The bare start, the one without an orchestrator's drain, is the one left unchecked |
+
+**Choice:** (a). The chart and compose announce a grace period (110 s and 50 s of shutdown time), so their bound can be raised without
+another key. **Applied in the spec:** R-API-017.
 
 ### Q-API-566 · Terraform's login has two endpoints of its own below /api/v1/auth/code
 

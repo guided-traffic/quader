@@ -73,9 +73,9 @@ func TestShutdownBudget(t *testing.T) {
 }
 
 // TestR_API_017_TheHandlerTimeoutFitsTheShutdownTimeout: a role that serves /api/v1/ refuses an api.handler_timeout the drain's wait
-// for in-flight requests cannot wait out, naming both keys, whether server.shutdown_timeout is set or derived from the grace period; an
-// equal bound fits, a role without the management API and an unknown grace period without a timeout are not held (Q-API-565). Unit
-// tier, the loader in memory.
+// for in-flight requests cannot wait out, naming both keys, whether server.shutdown_timeout is set, derived from the grace period or
+// its 25 s default where no grace period is announced; an equal bound fits to the millisecond, a role without the management API is not
+// held (Q-API-581). Unit tier, the loader in memory.
 func TestR_API_017_TheHandlerTimeoutFitsTheShutdownTimeout(t *testing.T) {
 	refused := func(t *testing.T, err error) {
 		t.Helper()
@@ -85,19 +85,42 @@ func TestR_API_017_TheHandlerTimeoutFitsTheShutdownTimeout(t *testing.T) {
 	}
 	t.Run("an explicit shutdown timeout below the handler timeout is refused, an equal one fits", func(t *testing.T) {
 		refused(t, func() error { _, err := loadWith(t, "QUADER_SERVER_SHUTDOWN_TIMEOUT=20s"); return err }())
-		if _, err := loadWith(t, "QUADER_SERVER_SHUTDOWN_TIMEOUT=30s"); err != nil {
+		if _, err := loadWith(t, "QUADER_SERVER_SHUTDOWN_TIMEOUT=25s"); err != nil {
 			t.Fatalf("an equal bound refused: %v", err)
 		}
 	})
 	t.Run("a grace period that derives a shorter shutdown timeout is refused", func(t *testing.T) {
-		// 40 s - 5 s drain - 5 s margin = 30 s fits the default 30 s; 39 s leaves 29 s.
-		if _, err := loadWith(t, "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD=40s"); err != nil {
+		// 35 s - 5 s drain - 5 s margin = 25 s fits the default 25 s; 34 s leaves 24 s.
+		if _, err := loadWith(t, "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD=35s"); err != nil {
 			t.Fatalf("an exact fit refused: %v", err)
 		}
-		_, err := loadWith(t, "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD=39s")
+		_, err := loadWith(t, "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD=34s")
 		refused(t, err)
 		if !hasIssue(err, "runtime.termination_grace_period") {
 			t.Fatalf("the derived timeout does not name its source: %v", err)
+		}
+	})
+	t.Run("compose's 60 s grace period leaves room for a longer bound", func(t *testing.T) {
+		// deploy/compose/compose.yaml: 60 s - 5 s - 5 s = 50 s.
+		if _, err := loadWith(t, "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD=60s", "QUADER_API_HANDLER_TIMEOUT=50s"); err != nil {
+			t.Fatalf("compose's grace period refused a 50 s bound: %v", err)
+		}
+		refused(t, func() error {
+			_, err := loadWith(t, "QUADER_RUNTIME_TERMINATION_GRACE_PERIOD=60s", "QUADER_API_HANDLER_TIMEOUT=50001ms")
+			return err
+		}())
+	})
+	t.Run("without an announced grace period the 25 s default shutdown timeout holds the bound", func(t *testing.T) {
+		if _, err := loadWith(t); err != nil {
+			t.Fatalf("the defaults without a grace period: %v", err)
+		}
+		if _, err := loadWith(t, "QUADER_API_HANDLER_TIMEOUT=25000ms"); err != nil {
+			t.Fatalf("an equal bound in milliseconds refused: %v", err)
+		}
+		_, err := loadWith(t, "QUADER_API_HANDLER_TIMEOUT=25001ms")
+		refused(t, err)
+		if !hasIssue(err, "runtime.termination_grace_period") {
+			t.Fatalf("the default timeout does not name the missing grace period: %v", err)
 		}
 	})
 	t.Run("a lower handler timeout fits a short shutdown timeout", func(t *testing.T) {
@@ -105,14 +128,15 @@ func TestR_API_017_TheHandlerTimeoutFitsTheShutdownTimeout(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	t.Run("a role without the management API and an unknown grace period are not held", func(t *testing.T) {
+	t.Run("a role without the management API is not held", func(t *testing.T) {
 		if err := loadRole(t, "packages", "QUADER_SERVER_SHUTDOWN_TIMEOUT=5s"); err != nil {
 			t.Fatalf("packages: %v", err)
 		}
-		refused(t, loadRole(t, "api", "QUADER_SERVER_SHUTDOWN_TIMEOUT=5s"))
-		if _, err := loadWith(t); err != nil {
-			t.Fatalf("the defaults without a grace period: %v", err)
+		if err := loadRole(t, "packages", "QUADER_API_HANDLER_TIMEOUT=60s"); err != nil {
+			t.Fatalf("packages without a grace period: %v", err)
 		}
+		refused(t, loadRole(t, "api", "QUADER_SERVER_SHUTDOWN_TIMEOUT=5s"))
+		refused(t, loadRole(t, "api", "QUADER_API_HANDLER_TIMEOUT=60s"))
 	})
 }
 

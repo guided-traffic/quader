@@ -11,7 +11,7 @@ root context.
 
 {{- $drain := include "quader.seconds" (dig "health" "shutdown_drain_delay" "5s" $cfg) | int64 -}}
 {{- $preStop := include "quader.preStopSleep" . | int64 -}}
-{{- $handlerTimeout := dig "api" "handler_timeout" "30s" $cfg -}}
+{{- $handlerTimeout := dig "api" "handler_timeout" "25s" $cfg -}}
 {{- $handlerMs := include "quader.durationMs" (dict "key" "config.api.handler_timeout" "value" $handlerTimeout) | int64 -}}
 {{- $shutdownTimeout := dig "server" "shutdown_timeout" "0s" $cfg -}}
 {{- $shutdownMs := include "quader.durationMs" (dict "key" "config.server.shutdown_timeout" "value" $shutdownTimeout) | int64 -}}
@@ -52,7 +52,7 @@ root context.
 {{- else if lt (int64 $r.terminationGracePeriodSeconds) (add $drain 15) -}}
 {{- fail (printf "quader: %s.terminationGracePeriodSeconds (%v) must be at least config.health.shutdown_drain_delay + 15 s (%d s)" $u.key $r.terminationGracePeriodSeconds (add $drain 15)) -}}
 {{- end -}}
-{{- /* The check of quader serve on a role that serves /api/v1/ (R-API-017, Q-API-565), at render time: the handler timeout fits in the
+{{- /* The check of quader serve on a role that serves /api/v1/ (R-API-017, Q-API-581), at render time: the handler timeout fits in the
 shutdown timeout, set or derived from the grace period less the preStop sleep, the drain delay and the 5 s margin (R-HA-011). */ -}}
 {{- if eq $u.role "api" -}}
 {{- $derivedMs := mul (sub (sub (sub (int64 $r.terminationGracePeriodSeconds) $preStop) $drain) 5) 1000 -}}

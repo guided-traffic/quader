@@ -46,12 +46,12 @@ func TestAPISection(t *testing.T) {
 		}
 		containsAll(t, msgs, "api.cors.allowed_origins")
 	})
-	t.Run("R-API-017 handler_timeout is 30 s by default and at least a second", func(t *testing.T) {
+	t.Run("R-API-017 handler_timeout is 25 s by default and at least a second", func(t *testing.T) {
 		l, err := load()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if d := l.Config.API.HandlerTimeout; d.Seconds() != 30 {
+		if d := l.Config.API.HandlerTimeout; d.Seconds() != 25 {
 			t.Fatalf("handler_timeout %s", d)
 		}
 		_, err = load("QUADER_API_HANDLER_TIMEOUT=500ms")

@@ -1222,7 +1222,7 @@ var registry = []CodeInfo{
 	{CodeShuttingDown, Unavailable, "Shutting down", "The replica is draining; retry on another replica."},
 	{CodeServerBusy, Unavailable, "Server busy", "The replica is at server.max_in_flight or another concurrency bound; retry after the Retry-After period, the request can succeed on another replica."},
 	{CodeDatabaseTimeout, Unavailable, "Database timeout", "A statement exceeded its time limit (statement_timeout or lock_timeout); retry after the Retry-After period."},
-	{CodeHandlerTimeout, Unavailable, "Handler timeout", "The request did not finish within api.handler_timeout (30 seconds by default) and was cut off; what it had changed by then may have been kept or rolled back. Work that can take longer runs as a job (R-API-015)."},
+	{CodeHandlerTimeout, Unavailable, "Handler timeout", "The request did not finish within api.handler_timeout (25 seconds by default) and was cut off; what it had changed by then may have been kept or rolled back. Work that can take longer runs as a job (R-API-015)."},
 	{CodeMisdirectedRequest, Misdirected, "Misdirected request", "The host of the request is not one this endpoint answers for. Send the request to the endpoint that serves the host, on a new connection."},
 
 	// >>> M1 audit

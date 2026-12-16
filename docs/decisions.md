@@ -14161,10 +14161,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-236 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+237 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 236 questions</summary>
+<summary>Q-API: 237 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14404,6 +14404,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-576](spec/api-and-ui.md#q-api-576--the-list-and-the-read-of-links-answer-a-schema-without-the-link) | The list and the read of links answer a schema without the link | Decided by the development agent on 2026-12-15 (sweep package LO-6) | (a) `FileLink` without `url` and `address` for the list and the read; `RevealedFileLink`, its members written out with `url` and `address` as strings, for the creation and the reveal; both `additionalProperties: false` | — |
 | [Q-API-577](spec/api-and-ui.md#q-api-577--the-reveal-of-a-link-that-ended-answers-404) | The reveal of a link that ended answers 404 | Decided by the development agent on 2026-12-15 (sweep package LO-6) | (a) `404 not_found`, as the revoke of such a link answers | — |
 | [Q-API-580](spec/api-and-ui.md#q-api-580--a-reindex-refuses-a-body-that-asks-for-anything) | A reindex refuses a body that asks for anything | Decided by the development agent on 2026-12-15 (package LO-46) | (a). | — |
+| [Q-API-581](spec/api-and-ui.md#q-api-581--the-handler-timeout-defaults-to-25-s-and-is-held-on-every-start) | The handler timeout defaults to 25 s and is held on every start | Decided by the development agent on 2026-12-16 (package LO-7) | (a) The bound's default is 25 s, the default shutdown timeout, and the 25 s is held like a set or derived one | — |
 
 </details>
 

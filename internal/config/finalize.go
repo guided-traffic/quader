@@ -83,9 +83,9 @@ func (c *Config) validateShutdownBudget(r *Report) {
 }
 
 // validateHandlerTimeout holds api.handler_timeout to the drain's wait for in-flight requests, server.shutdown_timeout, on a role
-// that serves /api/v1/ and in `config validate` (R-API-017, Q-API-565): a request that started before the listeners stopped is
-// answered or cut off by its own bound before the drain gives up on it. The timeout is the explicit one or the one derived from a
-// known grace period; the 25 s taken where neither is known is a guess for a pod whose grace period nobody announced and is not held.
+// that serves /api/v1/ and in `config validate` (R-API-017, Q-API-581): a request that started before the listeners stopped is
+// answered or cut off by its own bound before the drain gives up on it. The timeout is the explicit one, the one derived from a known
+// grace period, or DefaultShutdownTimeout where neither is known: Validate runs before Finalize fills it in.
 func (c *Config) validateHandlerTimeout(r *Report) {
 	if role := r.Role(); role != "" && !slices.Contains(RoleFamilies(role), SurfaceAPI) {
 		return
@@ -98,6 +98,9 @@ func (c *Config) validateHandlerTimeout(r *Report) {
 	case t == 0 && grace > 0 && h > grace-c.Health.ShutdownDrainDelay-ShutdownMargin:
 		r.Add("api.handler_timeout", "%s exceeds server.shutdown_timeout (%s, derived from runtime.termination_grace_period %s minus health.shutdown_drain_delay %s and the %s margin): a drain would cut a management request that its own bound still lets run; lower api.handler_timeout or raise the grace period",
 			h, grace-c.Health.ShutdownDrainDelay-ShutdownMargin, grace, c.Health.ShutdownDrainDelay, ShutdownMargin)
+	case t == 0 && grace <= 0 && h > DefaultShutdownTimeout:
+		r.Add("api.handler_timeout", "%s exceeds server.shutdown_timeout (%s, the default where runtime.termination_grace_period is not announced): a drain would cut a management request that its own bound still lets run; lower api.handler_timeout, set server.shutdown_timeout or announce the grace period",
+			h, DefaultShutdownTimeout)
 	}
 }
 

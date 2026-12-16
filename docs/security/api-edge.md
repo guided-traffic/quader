@@ -84,7 +84,7 @@ BREACH class), so an answer that carries a secret is never compressed:
 
 ## The bound of a synchronous handler
 
-A handler of `/api/v1/` that has not answered within `api.handler_timeout` (30 s) is cut off with `503 handler_timeout`; its context
+A handler of `/api/v1/` that has not answered within `api.handler_timeout` (25 s) is cut off with `503 handler_timeout`; its context
 is cancelled and its later writes and reads of the body are refused ([bound.go](../../internal/httpserver/bound.go), Q-API-561).
 The exports and the UI's content routes are exempt by `x-quader-duration` (Q-API-562); they keep the stall bound of the listener.
 

@@ -65,7 +65,7 @@ type API struct {
 	IdempotencyRetention      time.Duration `yaml:"idempotency_retention" default:"24h" validate:"min=1m" doc:"How long the outcome of an Idempotency-Key is replayed (R-API-014)."`
 	MaxRequestBodyBytes       ByteSize      `yaml:"max_request_body_bytes" default:"1MiB" validate:"min=1KiB" doc:"Largest JSON request body of /api/v1/; larger answers 413 (R-API-017)."`
 	MaxConfigurationBodyBytes ByteSize      `yaml:"max_configuration_body_bytes" default:"4MiB" validate:"min=1KiB" doc:"Largest YAML configuration body (R-API-017)."`
-	HandlerTimeout            time.Duration `yaml:"handler_timeout" default:"30s" validate:"min=1s" doc:"Longest a synchronous /api/v1/ handler may take before its answer starts; a longer one is cut off with 503 handler_timeout. Event streams and transfers whose length decides their time are exempt (R-API-017). On a role that serves /api/v1/ at most server.shutdown_timeout, set or derived from the grace period, so a drain never cuts a request its bound still lets run."`
+	HandlerTimeout            time.Duration `yaml:"handler_timeout" default:"25s" validate:"min=1s" doc:"Longest a synchronous /api/v1/ handler may take before its answer starts; a longer one is cut off with 503 handler_timeout. Event streams and transfers whose length decides their time are exempt (R-API-017). On a role that serves /api/v1/ at most server.shutdown_timeout, set, derived from the grace period or its 25 s default, so a drain never cuts a request its bound still lets run."`
 	CORS                      APICORS       `yaml:"cors"`
 	RateLimits                APIRateLimits `yaml:"rate_limits"`
 	// <<< M1 api
