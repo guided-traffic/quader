@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 925 specified, 1,314 open. 1,713 spec requirements:
-980 cover catalog features, 733 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 925 specified, 1,314 open. 1,736 spec requirements:
+980 cover catalog features, 756 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2969,10 +2969,33 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>733 requirements</summary>
+<summary>756 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
+| R-AGENT-001 | The model endpoint is an instance setting, and without one the assistant is off | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-002 | A turn is one streamed request of a UI session | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-003 | The loop: one dispatch point, read tools on the server, UI tools end the turn | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-004 | The agent reads and prepares; the user's click saves | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-005 | No token value reaches the model | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-006 | Every tool runs with the caller's rights; a forged history gains nothing | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-007 | The server keeps nothing of a conversation and logs no content | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-008 | The history lives in the browser, per user and instance, until sign-out | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-009 | Per-user limits of turns and tokens | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-010 | Every view and every form has an entry of the registry | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-011 | The UI tools: `ui_state`, `ui_navigate`, `form_fill` | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-012 | The read tools are the `GET` operations the views read | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-013 | The chat panel | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-014 | A form marks what the agent filled until the user changes or saves it | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-015 | The answer renders without HTML, images or hidden link targets | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-016 | Each release builds the manual's index | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-017 | The embedding model the release ships | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-018 | The search: lexical and vector ranks fused, `search_docs` and `read_page` | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-019 | The docs-search pod: its own Deployment, two containers, read-only | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-020 | An installation's agent searches its own pod or the URL its administrator enters | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-021 | The public endpoint: MCP over streamable HTTP, stateless, anonymous | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-022 | The public endpoint's limits, and what it keeps of a caller | P1 | [agent.md](../spec/agent.md) |
+| R-AGENT-023 | `llms.txt` at the site's root | P1 | [agent.md](../spec/agent.md) |
 | R-API-006 | CSRF protection on the management API | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-007 | Recent authentication for sensitive actions | MVP | [api-and-ui.md](../spec/api-and-ui.md) |
 | R-API-012 | Optimistic concurrency with ETag and If-Match | MVP | [api-and-ui.md](../spec/api-and-ui.md) |

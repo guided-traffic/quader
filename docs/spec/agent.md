@@ -1,0 +1,795 @@
+# The agent: a chat that prepares, and the manual's search
+
+Status: specified on 2026-12-16, nothing of it built. The packages AG-3 to AG-9 of the plan
+([agent-plan.md](../projektplan/plans/agent-plan.md)) build it; each requirement names its package. Q-AGENT-1 to Q-AGENT-13 are the
+owner's decisions of 2026-12-14, Q-AGENT-14 waits for the measurement AG-1, Q-AGENT-15 to Q-AGENT-21 are the development agent's.
+The trust boundaries are [security/agent.md](../security/agent.md).
+
+The owner, 2026-12-14: "Ich möchte für quader und quader-docs eine Agent Harness aufbauen, darüber soll der Nutzer Informationen über
+die Konfiguration seiner Clients passend zu den verfügbaren Projekten, wie man Projekte aufbaut um bestimmte Inhalte abzubilden, eben
+alles Infos und Aktionen rund um quader. Die UI von Quader und quader-docs sollen dazu auch einen MCP Endpunkt bekommen über den der
+View von einem Agent auf relevante Inhalte umgestellt werden kann. Der Agent soll also in der Lage sein, beim erzeugen von Projekten zu
+helfen, so dass der User dann ggf nur auf Create klicken muss weil der Agent beim ausfüllen der relevanten Felder maßgeblich
+unterstützt hat. Aus den quader-docs soll ein RAG erzeugt werden, wenn nichts dagegen spricht gerne über eine postgres Instanz. Cool,
+wäre es aber such wenn wir einen zentralen RAG auch für fremde Agent Clients anbieten könnten, der über das Internet erreichbar wäre und
+trotzdem über rate limits geschützt ist. […] Die Agent Harness kann bei Cogpit als Referenz / Startpunkt bezogen werden."
+
+This page specifies:
+
+- **the chat**: a signed-in user asks in a panel of Quader's UI; the agent answers, reads with the user's rights and prepares views
+  and forms; the user's click saves (R-AGENT-001 to R-AGENT-009);
+- **the tool registry**: every view and every form of the UI as a tool, the read operations the views use, nothing that writes
+  (R-AGENT-010 to R-AGENT-012);
+- **the panel** in the UI (R-AGENT-013 to R-AGENT-015);
+- **the manual's search**: the binary `docs-search` over a read-only PostgreSQL with pgvector that each release fills, hybrid search,
+  the pod an installation starts on request (R-AGENT-016 to R-AGENT-020);
+- **the central endpoint**: the same search as a public MCP server with abuse limits, and `llms.txt` (R-AGENT-021 to R-AGENT-023).
+
+| Topic | Owner |
+|---|---|
+| The management API's conventions, CSRF, the settings index | [api-and-ui.md](api-and-ui.md) R-API-006, R-API-037 |
+| Stored secrets sealed with the key ring | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-033 |
+| The outbound clients and their address policy | [security/egress.md](../security/egress.md) |
+| The public documentation site `quader-docs` | [architecture.md](architecture.md) R-ARCH-039 |
+| Secrets in the browser; the spinner; simple by default | [api-and-ui.md](api-and-ui.md) R-UI-043, R-UI-217, R-UI-067 |
+
+## The shape
+
+```mermaid
+flowchart LR
+  subgraph browser["The user's browser (signed in)"]
+    PANEL["chat panel<br/>history in local storage"]
+    VIEWS["Quader's views and forms<br/>(navigated and filled, never saved)"]
+  end
+  subgraph inst["A Quader installation (role api)"]
+    API["POST /api/v1/agent/turns<br/>the loop on openai-go v4"]
+    TOOLS["one dispatch point: UI tools,<br/>read tools with the user's rights"]
+  end
+  MODEL["the model endpoint the instance<br/>administrator enters (OpenAI-compatible)"]
+  subgraph ds["docs-search pod (own Deployment)"]
+    BIN["docs-search: embeddings,<br/>hybrid search, MCP"]
+    PG[("PostgreSQL + pgvector<br/>the release's manual, read-only")]
+  end
+  CENTRAL["quader-docs.guided-traffic.com/mcp<br/>the same chart, rate-limited, anonymous"]
+  EXT["other agent clients"]
+  PANEL -- "turn: history + view state" --> API
+  API <--> MODEL
+  API --> TOOLS
+  TOOLS -- "actions, carried out by the browser" --> VIEWS
+  TOOLS -- "MCP: search_docs, read_page" --> BIN
+  BIN --> PG
+  EXT -- "MCP" --> CENTRAL
+```
+
+A turn that fills a form:
+
+```mermaid
+sequenceDiagram
+  participant B as Browser (panel)
+  participant A as Quader (role api)
+  participant M as Model endpoint
+  participant D as docs-search
+  B->>A: POST /api/v1/agent/turns: history, view state
+  A->>M: chat completion, streamed, with the tools
+  M-->>A: tool call search_docs
+  A->>D: MCP tools/call search_docs
+  D-->>A: hits with page, anchor, version
+  A->>M: tool result
+  M-->>A: text, tool call form_fill
+  A-->>B: events text, action form_fill, done (awaiting actions)
+  B->>B: fills the form, marks the fields
+  B->>A: POST /api/v1/agent/turns: history with the actions' results
+  A-->>B: events text, done
+  Note over B: the user reads the form and clicks Create: an ordinary API call
+```
+
+## Requirements
+
+### R-AGENT-001 · The model endpoint is an instance setting, and without one the assistant is off
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-7).
+
+- `GET`, `PATCH /api/v1/settings/agent` (instance administrator) hold the model endpoint: `endpointUrl` (an OpenAI-compatible base
+  URL), `model` (the name the endpoint takes), `apiKey` (a `SecretField`: sealed with the key ring, answered as `{"set": true}`,
+  never returned), the docs search of R-AGENT-020 and the limits of R-AGENT-009. A change is audited as `settings.agent.changed`
+  without the key.
+- `endpointUrl` is `https`, or `http` to a loopback address; any other is refused `400 agent_endpoint_insecure`, with a key or without
+  ([Q-AGENT-16](#q-agent-16--the-model-endpoint-speaks-https-or-http-to-loopback-with-a-key-or-without)).
+- Without `endpointUrl` and `model` the assistant is off: `GET /api/v1/agent` answers `{"available": false}`, the UI shows no button,
+  and `POST /api/v1/agent/turns` answers `409 agent_off`.
+- The connection to the endpoint is a client of the outbound factory with the purpose `agent_model`, the address policy on.
+- The admin area's settings page holds the four fields; a button tests the endpoint with one request that lists the models before
+  the setting is saved.
+
+Acceptance criteria:
+
+- `PATCH` with `endpointUrl: http://10.0.0.5:8000/v1` answers `400 agent_endpoint_insecure`; with `http://127.0.0.1:8000/v1` it is saved.
+- A `GET` after setting `apiKey` answers `{"set": true}`, and no answer of the API holds the key's value.
+- With no endpoint set, a turn answers `409 agent_off`.
+
+### R-AGENT-002 · A turn is one streamed request of a UI session
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-7).
+
+- `POST /api/v1/agent/turns` takes `{"messages": [...], "view": {...}}` and answers `text/event-stream` with the events `text` (a
+  piece of the answer), `tool` (a tool's name and its outcome, no arguments), `action` (a UI action for the browser, R-AGENT-011),
+  `usage` (the turn's tokens), `error` (a problem body) and `done` (`{"awaiting": "actions"}` or `{}`).
+- `messages` is the conversation in the chat completion form: roles `user`, `assistant` and `tool` only. A `system` message is refused
+  `400 invalid_request`: the instructions are the server's.
+- `view` is what the browser shows: the registry's route with its parameters, the open dialog, and the open form's id with its values
+  without secret fields (R-AGENT-005).
+- Only a UI session takes a turn; a request with a token is refused `403 session_required`. CSRF is checked as on every unsafe
+  method of `/api/v1` (R-API-006)
+  ([Q-AGENT-15](#q-agent-15--a-turn-is-taken-only-in-a-ui-session-and-streams-server-sent-events)).
+- An anonymous caller gets `401`; the chat is for signed-in users only.
+
+Acceptance criteria:
+
+- A turn with a session answers `200 text/event-stream` and ends with `done`.
+- The same body with a personal access token answers `403 session_required`; with a `system` message, `400`.
+
+### R-AGENT-003 · The loop: one dispatch point, read tools on the server, UI tools end the turn
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-7).
+
+- The loop runs on `github.com/openai/openai-go/v4` with the endpoint's base URL
+  ([Q-AGENT-10](#q-agent-10--the-chat-client-is-openai-go-v4-and-the-loop-is-written-in-quader)): it streams the completion, assembles
+  the tool calls of the stream, and hands every tool call to one dispatch point, which looks the tool up in the registry (R-AGENT-010)
+  and runs it ([Q-AGENT-9](#q-agent-9--written-new-on-libraries-cogpits-design-is-the-reference)).
+- A read tool (R-AGENT-012) and a docs tool (R-AGENT-020) run on the server, and their results go back to the model in the same turn.
+  `ui_state` answers from the turn's `view` (R-AGENT-011,
+  [Q-AGENT-20](#q-agent-20--the-view-state-travels-with-each-turn-so-ui_state-ends-no-turn)).
+- A UI action (`ui_navigate`, `form_fill`) ends the turn: the server sends it as an `action` event and `done` with
+  `{"awaiting": "actions"}`; the browser carries the actions out and sends their results as `tool` messages with the next turn.
+- A tool the registry does not hold, or arguments its schema refuses, give the model a tool error, and the turn goes on.
+- A non-standard member of the stream (`reasoning_content`) is ignored, never shown and never stored.
+- A turn is bounded ([Q-AGENT-17](#q-agent-17--the-bounds-of-a-turn-and-the-daily-limits-per-user)): at most 10 calls of the model, 120 s,
+  a request body of 1 MiB, a tool result of 32 KiB to the model (cut, with a line that says so).
+
+Acceptance criteria:
+
+- Against the stub of an OpenAI-compatible server (under `test/`), a scripted stream with a read tool call, then text, gives one
+  turn with two calls of the model and the tool's result in the second.
+- A scripted stream that calls `form_fill` ends the turn with an `action` event and `done` `{"awaiting": "actions"}`, and the stub
+  receives no second call.
+- A stream that calls tools eleven times ends the turn after the tenth call of the model with `error` `agent_turn_bounded`.
+
+### R-AGENT-004 · The agent reads and prepares; the user's click saves
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-8).
+
+- No tool writes ([Q-AGENT-2](#q-agent-2--the-agent-reads-and-prepares-the-user-clicks)): the registry holds no operation with a method
+  other than `GET`, and `form_fill` fills a form without submitting it. A form or a dialog (the delete dialogs included) is submitted
+  only by the user's click, as an ordinary request of that user.
+- What a tool reads (a README, a package's description, a repository's settings) can make the agent prepare a view or a form; it can
+  never save one.
+
+Acceptance criteria:
+
+- A unit test over the generated registry finds no tool whose operation's method is not `GET`, and no tool that submits.
+
+### R-AGENT-005 · No token value reaches the model
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-8).
+
+- A secret field is a member whose schema in `api/openapi.yaml` is a `SecretField`, `writeOnly: true` or `x-quader-secret: true`.
+- `form_fill` never fills one: such a member is absent from the tool's input schema, and a value for it is refused as a tool error.
+- A read tool's answer loses every secret member before it reaches the model; the browser's `view` sends a form's values without
+  them.
+
+Acceptance criteria:
+
+- In the integration area `agent`, a user who holds a token and an upstream password in the installation runs turns that read the
+  token list, a remote's settings and its creation form; no body the stub received contains either value.
+- The unit test of the registry finds no form input that is a secret field.
+
+### R-AGENT-006 · Every tool runs with the caller's rights; a forged history gains nothing
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-7).
+
+- A read tool calls its operation in process, through the same authorization as an API request of the turn's session, at the time
+  of the turn: what the user may not read, the tool does not return, and hidden existence stays hidden.
+- The history is the browser's and is untrusted: a forged `assistant` or `tool` message changes what the model reads, never what a
+  tool may do.
+
+Acceptance criteria:
+
+- In the integration area `agent`, a turn of a user without read on a repository whose stub stream calls the repository's read tool
+  gets the same answer the API gives that user, and the stub receives nothing of the repository.
+- A history with a forged `tool` message that claims a repository's settings changes no answer of a later read tool.
+
+### R-AGENT-007 · The server keeps nothing of a conversation and logs no content
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-7).
+
+- The server stores no message, tool argument or tool result
+  ([Q-AGENT-12](#q-agent-12--conversations-live-in-the-browser-only)). It keeps per user and day what R-AGENT-009 counts: turns,
+  tokens, tool calls.
+- The request log line of a turn is that of every API request; no log line, audit event, span attribute or metric label holds a
+  message, a tool's arguments or a tool's result. A turn writes no audit event.
+- Metrics: `quader_agent_turns_total{outcome}`, `quader_agent_tokens_total{kind}` (`prompt`, `completion`),
+  `quader_agent_tool_calls_total{tool,outcome}`; no user label.
+
+Acceptance criteria:
+
+- In the integration area `agent`, a turn whose message holds a marker string at log level `debug` leaves the marker in no log line,
+  no table and no metric.
+
+### R-AGENT-008 · The history lives in the browser, per user and instance, until sign-out
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-9).
+
+- The panel keeps the conversation in local storage through `BrowserStorage` (`web/src/app/core/storage.ts`) under a key that names
+  the user and the installation, and sends the whole history with each turn.
+- Sign-out, and a sign-out in another tab, remove the key. Another user in the same browser sees nothing of it.
+- Blocked storage keeps the conversation in memory for the page's life.
+- A **New conversation** action clears it.
+
+Acceptance criteria:
+
+- A web unit test: after sign-out the key is gone; a second user's panel starts empty.
+
+### R-AGENT-009 · Per-user limits of turns and tokens
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-7).
+
+- Each user has a budget per UTC day: `limits.turnsPerDay` (200 `# default (proposed)`) and `limits.tokensPerDay` (2,000,000
+  `# default (proposed)`) of the setting of R-AGENT-001. Every turn counts, a turn that carries the browser's action results too.
+  Tokens are the prompt and completion tokens the endpoint reports for each call; an endpoint that reports none is charged a quarter of
+  the bytes sent and received.
+- The counters are rows in PostgreSQL per user and day, so every replica of the role `api` sees the same figure.
+- A turn over either budget is refused before the model is called: `429 agent_limit_reached` with `Retry-After` at the next UTC
+  midnight. A turn that crosses the token budget ends after its current call.
+
+Acceptance criteria:
+
+- In the integration area `agent`, with `turnsPerDay: 2`, the third turn of a user answers `429 agent_limit_reached`, and another
+  user's turn passes.
+
+### R-AGENT-010 · Every view and every form has an entry of the registry
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-8).
+
+- The registry holds every route of the UI's router (its path, its parameters and what the view shows) and every form and dialog that
+  submits to the API (its id, the operation it submits, and its input schema from that operation's request body in `api/openapi.yaml`,
+  read with kin-openapi) ([Q-AGENT-7](#q-agent-7--everything-the-ui-can-do-is-a-tool-the-users-click-saves)).
+- The tools are generated from it; the entries of a format's forms come from `api/openapi.yaml`, so a new format adds no entry by hand.
+- A test fails a route, form or dialog without an entry, and an entry whose route or form no longer exists.
+
+Acceptance criteria:
+
+- A web unit test adds a route to a copy of the router's table and fails with its path.
+- A Go unit test fails an entry whose operation is not in `api/openapi.yaml`.
+
+### R-AGENT-011 · The UI tools: `ui_state`, `ui_navigate`, `form_fill`
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-8).
+
+| Tool | Input | What happens |
+|---|---|---|
+| `ui_state` | none | the turn's `view`: route, parameters, open dialog, open form with its values (no secret field) |
+| `ui_navigate` | a registry route and its parameters, optionally a dialog of that view | the browser navigates and opens the dialog; nothing is submitted |
+| `form_fill` | a form's id and values | the server checks the values against the form's input schema; the browser opens the form if it is not open, sets the fields and marks them (R-AGENT-014) |
+
+- An action's result, sent back by the browser, says what was done or why not (a route the user may not open, a form that is not on
+  the view, a field the form refused).
+
+Acceptance criteria:
+
+- `form_fill` with a value its schema refuses gives the model a tool error and sends no action.
+- In the integration area `agent`, a turn that navigates and fills, and the next turn with the browser's results, round-trip against
+  the stub.
+
+### R-AGENT-012 · The read tools are the `GET` operations the views read
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-8).
+
+- Every `GET` operation of `/api/v1` that a view of the registry reads is a read tool named by its `operationId`, with its parameters as
+  the input schema.
+- The answer passes R-AGENT-005's filter and R-AGENT-003's bound.
+
+Acceptance criteria:
+
+- The unit test of the registry finds a read tool for each `GET` operation a registry view names, and none for any other method.
+
+### R-AGENT-013 · The chat panel
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-9).
+
+- While the assistant is available (R-AGENT-001), one button in the top bar opens a side panel beside the view; the view stays usable.
+- The answer streams in as it comes; every wait shows `<quader-loading>` with the sentence of what it waits for (R-UI-217).
+- Simple by default (R-UI-067): a field, the conversation and **New conversation**; no settings in the panel. A refusal of R-AGENT-009
+  says when the budget returns.
+- Both schemes, wide and narrow, German and English.
+
+Acceptance criteria:
+
+- Render states: the panel empty, streaming, after a filled creation form, at the limit; both schemes, wide and narrow.
+
+### R-AGENT-014 · A form marks what the agent filled until the user changes or saves it
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-9).
+
+- A field `form_fill` set carries a mark and a line that the assistant filled it; the mark goes when the user changes the field or
+  the form is saved or closed.
+- The form's submit button is never pressed by the agent and is not moved into focus by a fill.
+
+Acceptance criteria:
+
+- A web unit test: after a fill the fields carry the mark; after a change of one field its mark is gone and the others' stay.
+
+### R-AGENT-015 · The answer renders without HTML, images or hidden link targets
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-9).
+
+- The model's text is rendered as Markdown without raw HTML and without images
+  ([Q-AGENT-21](#q-agent-21--the-answer-is-markdown-without-html-and-images-and-a-foreign-link-shows-its-address)): an image becomes its
+  alternative text, so no answer makes the browser fetch an address.
+- A link within the installation opens in place; a link to another origin shows its whole address, opens a new tab with
+  `noopener noreferrer`, and only on the user's click.
+
+Acceptance criteria:
+
+- A web unit test renders an answer with `![x](https://example.com/?q=data)`, a `<script>` and a link to another origin: no `img`, no
+  `script`, and the link's text is its address.
+
+### R-AGENT-016 · Each release builds the manual's index
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-3).
+
+- The release splits its manual, as `internal/manual` renders it (the generated reference included), at the headings of level 2 and 3
+  with goldmark: one chunk per section, carrying the page, its title, the heading's path and anchor and the release's version; a
+  section longer than the model's input is split at paragraphs.
+- Each chunk is embedded with the release's embedding model (R-AGENT-017) and written with a `tsvector` of its heading and text into
+  PostgreSQL with pgvector.
+- The release publishes two images per version ([Q-AGENT-6](#q-agent-6--images-per-release-on-the-registry-one-pod-of-two-containers)):
+  `guidedtraffic/quader-docs-search` (the binary and the model's files) and `guidedtraffic/quader-docs-search-postgres` (PostgreSQL,
+  pgvector and the index). The index is built once per release, never per push.
+
+Acceptance criteria:
+
+- A unit test splits a page with three sections into three chunks with their anchors.
+- In the integration area `docssearch`, a ten-page manual is indexed and every chunk has its vector and its `tsvector`.
+
+### R-AGENT-017 · The embedding model the release ships
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-3).
+
+- One model embeds the manual at release time and each query at search time, in the binary `docs-search`; the model's files and the
+  vectors are pinned together per release ([Q-AGENT-5](#q-agent-5--the-query-embedding-runs-in-the-docs-search-pod-never-inside-another-workload),
+  [Q-AGENT-11](#q-agent-11--the-vectorizer-is-quaders-own-go-binary-docs-search-on-hugot-measured-first)).
+- Which model and runtime is decided by the measurement AG-1 ([Q-AGENT-14](#q-agent-14--the-embedding-model-and-its-runtime)):
+  `ibm-granite/granite-embedding-97m-multilingual-r2` or `Qwen/Qwen3-Embedding-0.6B` on hugot's pure Go backend, and the TEI fallback if
+  that backend fails.
+- The model, its version and its licence are named in the release's notices and the manual, as any dependency (rule 1 as narrowed by
+  [Q-AGENT-8](#q-agent-8--rule-1-is-narrowed-to-attribution)).
+
+Acceptance criteria:
+
+- `docs-search` refuses to start against an index whose recorded model or dimension differs from its own, naming both.
+
+### R-AGENT-018 · The search: lexical and vector ranks fused, `search_docs` and `read_page`
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-3).
+
+- A query is ranked twice: by `websearch_to_tsquery` against the `tsvector`, and by the cosine distance of its embedding; the two
+  lists are fused by reciprocal rank (`1 / (60 + rank)` summed per chunk) ([Q-AGENT-4](#q-agent-4--a-separate-read-only-postgresql-with-pgvector-released-per-release)).
+- `search_docs` `{query (1 to 512 characters), limit (1 to 10, 5 by default)}` answers hits with `page`, `title`, `heading`, `anchor`,
+  `snippet` (at most 600 characters), `version` and `url` (from the binary's configured site address, when set).
+- `read_page` `{page, anchor?}` answers the page's Markdown, or the section of the anchor, with `version` and `url`; at most 64 KiB, cut
+  at a heading with a line that names what was left out.
+- An unknown page answers a tool error, not an empty page.
+
+Acceptance criteria:
+
+- A unit test fuses two ranked lists and gets the expected order.
+- In the integration area `docssearch`, a query that only the lexical rank finds and one that only the vector rank finds each return
+  their page first.
+
+### R-AGENT-019 · The docs-search pod: its own Deployment, two containers, read-only
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-4).
+
+- The chart `quader-docs-search` renders one Deployment whose pod runs two containers: `docs-search` and `postgres`
+  ([Q-AGENT-6](#q-agent-6--images-per-release-on-the-registry-one-pod-of-two-containers)). It never runs inside another workload, and it
+  has its own resources, so its CPU is counted apart
+  ([Q-AGENT-5](#q-agent-5--the-query-embedding-runs-in-the-docs-search-pod-never-inside-another-workload)).
+- PostgreSQL holds only the release's index ([Q-AGENT-4](#q-agent-4--a-separate-read-only-postgresql-with-pgvector-released-per-release)),
+  never an installation's operational data. It listens on no TCP port: `docs-search` reaches it on a Unix socket in a volume of the pod,
+  with a role that may only `SELECT`, and the server runs with `default_transaction_read_only`. Its data directory is the image's,
+  copied into the pod's own volume at start, so nothing outlives the pod.
+- Both containers run with a read-only root file system and no privileges; `docs-search` serves TLS as every listener; a network policy
+  admits its port from the peers the values name (Quader's role `api`, an ingress controller) and nothing else.
+- Quader's chart starts it on request: `docsSearch.enabled: true` (`false` `# default`) renders it as a Deployment of its own and puts
+  its Service's address into Quader's configuration (R-AGENT-020).
+
+Acceptance criteria:
+
+- Chart cases: the Deployment, its two containers with read-only roots, the network policy; Quader's chart with `docsSearch.enabled`
+  renders the Deployment beside Quader's and sets the address.
+- In the integration area `docssearch`, an `INSERT` through the binary's connection is refused.
+
+### R-AGENT-020 · An installation's agent searches its own pod or the URL its administrator enters
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-7).
+
+- The agent is an MCP client of `docs-search` and offers the model its two tools, `search_docs` and `read_page`
+  ([Q-AGENT-18](#q-agent-18--the-installations-agent-is-an-mcp-client-of-docs-search)).
+- The address is the chart's own pod when `docsSearch.enabled` sets it (configuration `agent.docs_search_url`, which then leads:
+  `409 managed_by_config`), else `docsSearchUrl` of the setting (the central endpoint, for example), else none: the agent then has no
+  docs tools. Nothing leaves an installation by default.
+- The connection is a client of the outbound factory with the purpose `docs_search`, the address policy on.
+
+Acceptance criteria:
+
+- Without an address, the tools sent to the stub hold neither docs tool.
+- In the integration area `agent`, a turn whose stub stream calls `search_docs` gets the hits of a `docs-search` with the ten-page
+  manual.
+
+### R-AGENT-021 · The public endpoint: MCP over streamable HTTP, stateless, anonymous
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-5).
+
+- `docs-search` serves MCP over streamable HTTP at `/mcp` in the stateless mode of `modelcontextprotocol/go-sdk`, with the tools
+  `search_docs` and `read_page` and nothing else ([Q-AGENT-3](#q-agent-3--no-view-control-from-outside-the-manuals-search-may-be-public)).
+  No credential is asked for or read.
+- A query travels only in a `POST` body; `GET` and `DELETE` answer `405`, and no URL carries a query
+  ([Q-AGENT-13](#q-agent-13--the-central-endpoint-and-llmstxt)).
+- The chart `quader-docs` routes `/mcp` of its host to the Service of `quader-docs-search` by an ingress path rule
+  (`mcp.service` of its values, off by default).
+- The central endpoint at `quader-docs.guided-traffic.com/mcp` runs the newest release's chart, and every hit names its version.
+
+Acceptance criteria:
+
+- In the integration area `docssearch`, the go-sdk's client lists the two tools and searches; a `GET /mcp` answers `405`.
+- A chart case of `quader-docs` with `mcp.service` set renders the path rule.
+
+### R-AGENT-022 · The public endpoint's limits, and what it keeps of a caller
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-5).
+
+- **Per address:** a token bucket per client address, an IPv6 client's `/64` as one ([Q-AGENT-19](#q-agent-19--the-public-endpoints-limits)):
+  0.5 requests a second, a burst of 20 `# default (proposed)`. The address is the TCP peer, or, when the peer lies in
+  `--trusted-proxies`, the right-most address of `X-Forwarded-For` that is not a trusted proxy (as R-ARCH-006); no other header is
+  read. A refusal answers `429` with `Retry-After`.
+- **Its memory:** the buckets live in the pod's memory, at most 100,000 `# default (proposed)`; a bucket that has refilled is dropped,
+  and beyond the bound new addresses share one bucket.
+- **All callers:** at most 16 requests at once per pod `# default (proposed)`; one more answers `503` with `Retry-After: 1`.
+- **Sizes:** a request body of at most 16 KiB (`413` beyond); answers bounded by R-AGENT-018.
+- **What it keeps:** nothing. The request log line holds method, path, status, duration and bytes, never an address, a forwarded
+  header or a query; no metric label holds either. Metrics: `quader_docs_search_requests_total{tool,outcome}`,
+  `quader_docs_search_refused_total{reason}`.
+
+Acceptance criteria:
+
+- A unit test of the limiter: the 21st request of an address within a second is refused, another address passes; a peer outside
+  `--trusted-proxies` is keyed by itself whatever `X-Forwarded-For` says.
+- In the integration area `docssearch`, a burst from one address is refused with `429`, and the log holds neither the address nor the
+  query.
+
+### R-AGENT-023 · `llms.txt` at the site's root
+Priority: **P1** · Covers: quader-only
+
+Not built (package AG-5).
+
+- `quader-docs` serves `llms.txt` at the root of its base path (`/llms.txt` with the default `/`), built with the manual: the site's
+  title, one paragraph of what Quader is, the MCP endpoint's address when `mcp.service` is set, and every page of the manual by section
+  with its title and address. `text/plain; charset=utf-8`, the headers of every answer of the site.
+
+Acceptance criteria:
+
+- A unit test of `internal/docsite`: `llms.txt` lists every page of the manual's navigation once.
+
+## Tests and what they cost
+
+No format adds anything: a format's forms come from `api/openapi.yaml`, held by one unit test for all. No model runs in CI: the loop
+runs against the stub.
+
+| Tier | What | Run time, data |
+|---|---|---|
+| Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes |
+| Integration `agent` | rights, secrets, history, limit, the round trip, the docs tool | a few seconds, bytes |
+| Integration `docssearch` | a ten-page manual indexed, searched, through MCP, a refused burst, a refused write | a few seconds, kilobytes |
+| Chart | `quader-docs-search`, `docsSearch.enabled`, the path rule of `quader-docs` | under a second |
+| Render | the panel's four states, both schemes, wide and narrow | about 30 s of a render leg |
+
+The release gains the index build; AG-1 measures it.
+
+## Decisions
+
+The owner decided Q-AGENT-1 to Q-AGENT-13 in the interview of 2026-12-14; each question from Q-AGENT-15 on was decided by the
+development agent from the listed options, and the choices stand until the owner objects.
+
+### Q-AGENT-1 · A chat in Quader's UI on the administrator's model endpoint; quader-docs gets no chat
+
+Status: **Decided by the owner on 2026-12-14**: "Option A".
+
+**Choice:** a chat built into Quader's UI, on the OpenAI-compatible endpoint the instance administrator enters; without one the
+feature is off. The public site `quader-docs` gets no chat.
+
+**Applied in the spec:** R-AGENT-001, R-AGENT-013.
+
+### Q-AGENT-2 · The agent reads and prepares; the user clicks
+
+Status: **Decided by the owner on 2026-12-14**: "Agent liest und bereitet vor, Nutzer klickt".
+
+**Choice:** every write is the user's click; no tool writes.
+
+**Applied in the spec:** R-AGENT-004, R-AGENT-011, R-AGENT-014.
+
+### Q-AGENT-3 · No view control from outside; the manual's search may be public
+
+Status: **Decided by the owner on 2026-12-14**: "Option C, ich habe es mir überlegt. Der MCP steht nur dem eingebetteten Agent zur
+Verfügung."
+
+**Choice:** the tools are the embedded agent's only, called in process: Quader has no MCP endpoint, and the UI of `quader-docs` nothing
+agentic. Only the manual's search is offered to other agents.
+
+**Applied in the spec:** R-AGENT-003, R-AGENT-021.
+
+### Q-AGENT-4 · A separate read-only PostgreSQL with pgvector, released per release
+
+Status: **Decided by the owner on 2026-12-14**: "bei RAG denke ich an eine seperate ReadOnly Postgres bei der wir nur den Inhalt
+releasen und die auf Wunsch mitgestartet wird. Das wird nicht zu den Bewegungsdaten einer Installation gelegt".
+
+**Choice:** the index lives in a PostgreSQL of its own with pgvector, whose content each release ships, started on request, never in
+an installation's operational database; the search is hybrid, a `tsvector` beside the vectors. An installation's database keeps needing
+`pg_trgm` only (migration 00214); pgvector is no contrib module and lives in the pod's own image.
+
+**Applied in the spec:** R-AGENT-016, R-AGENT-018, R-AGENT-019.
+
+### Q-AGENT-5 · The query embedding runs in the docs-search pod, never inside another workload
+
+Status: **Decided by the owner on 2026-12-14**: "Auf keinen Fall startet dieser Pod "irgendwo mit". Er läuft separat, seine cpu Zeit
+wird damit separat erfassbar".
+
+**Choice:** the model runs in the `docs-search` pod, pinned per release with the vectors; the pod is its own Deployment.
+
+**Applied in the spec:** R-AGENT-017, R-AGENT-019.
+
+### Q-AGENT-6 · Images per release on the registry; one pod of two containers
+
+Status: **Decided by the owner on 2026-12-14**: "Ja gerne als separates Image. Der vectorisierer & die postgres dürfen aber wieder als
+ein Pod zusammengefasst werden."
+
+**Choice:** images per release on the registry, not GitHub Pages (offline installations, digest and rollback, the owner's reduction of
+GitHub of 2026-11-29); the vectorizer and PostgreSQL form one pod of two containers.
+
+**Applied in the spec:** R-AGENT-016, R-AGENT-019.
+
+### Q-AGENT-7 · Everything the UI can do is a tool; the user's click saves
+
+Status: **Decided by the owner on 2026-12-14**: "Option C mein bester".
+
+**Choice:** every view navigable and every form fillable, details and delete dialogs included; a registry (views: route and state;
+forms: id and the schema from `api/openapi.yaml`) generates the tools, and a test fails a view or form without an entry; token values
+never reach the model.
+
+**Applied in the spec:** R-AGENT-005, R-AGENT-010 to R-AGENT-012.
+
+### Q-AGENT-8 · Rule 1 is narrowed to attribution
+
+Status: **Decided by the owner on 2026-12-14**: "Option a".
+
+**Choice:** the agent feature names its model API and the embedding model it ships, with its licence, as any dependency
+([rules.md](../projektplan/rules.md#2--hard-rules) rule 1 says so since 2026-12-14).
+
+**Applied in the spec:** R-AGENT-017.
+
+### Q-AGENT-9 · Written new on libraries; Cogpit's design is the reference
+
+Status: **Decided by the owner on 2026-12-14**: "Option c, du sollst dich dazu aber erstmal umschauen welche Libs wir anbinden
+könnten."
+
+**Choice:** the code is written new on libraries, not copied from Cogpit; Cogpit's design is the reference: one dispatch point for
+every tool call, and the UI's state as the engine's state (`ui_state`, `ui_navigate`).
+
+**Applied in the spec:** R-AGENT-003, R-AGENT-011.
+
+### Q-AGENT-10 · The chat client is openai-go v4, and the loop is written in Quader
+
+Status: **Decided by the owner on 2026-12-14**: "openai-go v4 direkt, Schleife selbst schreiben".
+
+| Option | Against |
+|---|---|
+| (a) `github.com/openai/openai-go/v4`, the loop in Quader (chosen) | |
+| (b) Genkit Go | its OpenAI-compatible plugin sits on `openai-go` v1, its MCP on another library, its Agents API is a preview |
+| (c) Eino | before 1.0, a graph framework for a loop that needs none |
+| (d) LangChainGo, `go-openai` | maintenance disputed, unofficial |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-AGENT-003.
+
+### Q-AGENT-11 · The vectorizer is Quader's own Go binary docs-search on hugot, measured first
+
+Status: **Decided by the owner on 2026-12-14**: "Eigenes Go-Binary mit hugot, Messung als erster Schritt".
+
+**Choice:** the binary `docs-search` with hugot's pure Go backend embeds the queries, serves the search and the public endpoint, and
+embeds the manual at release time: one code and one model for index and query. The measurement AG-1 comes first; if hugot fails, the
+TEI CPU image (`docs-embedder-tei`) and a Go API container take its place, three containers in the pod.
+
+**Applied in the spec:** R-AGENT-016, R-AGENT-017, Q-AGENT-14.
+
+### Q-AGENT-12 · Conversations live in the browser only
+
+Status: **Decided by the owner on 2026-12-14**: "Verlauf nur im Browser".
+
+**Choice:** local storage per user and instance, cleared at sign-out; each turn sends the history; the server keeps nothing and logs no
+content, only usage (tokens, tool calls) for a per-user limit. A forged history gains nothing: every tool runs with the user's rights.
+
+**Applied in the spec:** R-AGENT-006 to R-AGENT-009.
+
+### Q-AGENT-13 · The central endpoint and llms.txt
+
+Status: **Decided by the owner on 2026-12-14**: "A".
+
+**Choice:** `quader-docs.guided-traffic.com/mcp`, an ingress path rule to the docs-search pod, and `/llms.txt` at the site's root,
+served by the docs server; queries only in `POST` bodies, never in a URL. The defaults stated in the interview stand: the chat only for
+signed-in users; the public endpoint's limits are a token bucket per client address (from `X-Forwarded-For` of the trusted edge only,
+in memory, never logged), a global cap on concurrent requests and caps on request and answer size; one chart, `quader-docs-search`,
+serves an installation and the central deployment.
+
+**Applied in the spec:** R-AGENT-002, R-AGENT-021 to R-AGENT-023.
+
+### Q-AGENT-14 · The embedding model and its runtime
+
+Status: **Open until the measurement AG-1** — the owner's Q-AGENT-11 decides that a measurement chooses; its numbers are written in
+`hack/docs-search-measure/` and this block's choice names the model then.
+
+The facts from the models' cards, as the plan records them:
+
+| Option | What it is | Measured by AG-1 |
+|---|---|---|
+| (a) `ibm-granite/granite-embedding-97m-multilingual-r2` on hugot's pure Go backend | Apache-2.0, ModernBERT, 384 dimensions, 32,768 tokens, German among its 52 enhanced languages, ONNX files shipped | whether the backend runs its graph; one query's latency on one CPU, with and without `GOEXPERIMENT=simd`; the time to embed the manual; hits on about 30 questions in German and English against lexical search alone |
+| (b) `Qwen/Qwen3-Embedding-0.6B` on hugot's pure Go backend | Apache-2.0, 0.6B parameters, 32 to 1,024 dimensions, 32k tokens; a query needs an instruction prefix | the same |
+| (c) Either model on `huggingface/text-embeddings-inference` `cpu-1.10` (`docs-embedder-tei`) | the fallback of Q-AGENT-11 if (a) and (b) fail on hugot | only if they do |
+
+**Choice:** left to the measurement AG-1.
+
+**Applied in the spec:** R-AGENT-017 names the model "the embedding model the release ships" until then.
+
+### Q-AGENT-15 · A turn is taken only in a UI session and streams server-sent events
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A UI session only; one `POST` that answers `text/event-stream` (chosen) | The chat is the panel's; the endpoint's budget is not a general model proxy for scripts with a token; one request per turn, through the edge as any response | A script cannot drive the assistant |
+| (b) Sessions and tokens | Automation | Any token holder spends the administrator's model budget on anything |
+| (c) A WebSocket | Both directions | A second transport through the edge for what one stream carries |
+
+**Choice:** (a), with `403 session_required` for a token.
+
+**Rationale:** the actions go to the browser and come back as the next turn, so the server never waits on the browser. The development
+agent would revisit this if the owner wants the assistant from a command line.
+
+**Applied in the spec:** R-AGENT-002.
+
+### Q-AGENT-16 · The model endpoint speaks https, or http to loopback, with a key or without
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `https`, or `http` to loopback, always (chosen) | What the tools return is the user's data; it never crosses a network in plain text; the same rule as openai-go's credential transport and Q-TFP-17 | A model server in the cluster needs TLS |
+| (b) As openai-go: plain `http` only without a key | A plain in-cluster model server works | Package names, settings and questions in plain text on the network |
+
+**Choice:** (a).
+
+**Rationale:** the rule is Quader's own check at the setting, so it holds whatever the library does. The development agent would revisit
+this if the owner wants a plain in-cluster endpoint behind an explicit switch.
+
+**Applied in the spec:** R-AGENT-001.
+
+### Q-AGENT-17 · The bounds of a turn and the daily limits per user
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Per user and UTC day, turns and tokens, rows in PostgreSQL; per turn 10 model calls, 120 s, 1 MiB in, 32 KiB per tool result (chosen) | The same figure on every replica; a day is what a person reads; a turn that loops on tools ends | A row write per turn |
+| (b) Buckets in Valkey (R-ARCH-034) | No table | A rate, not a budget a person can read; lost with Valkey |
+| (c) No turn bound | | A model that calls tools in a loop spends the day's budget in one turn |
+
+**Choice:** (a), with 200 turns and 2,000,000 tokens a day as the proposed defaults.
+
+**Rationale:** the history is sent with each turn, so tokens grow with a conversation's length; 2,000,000 holds about a hundred turns of
+a long conversation. The development agent would revisit the numbers with the first installation's usage.
+
+**Applied in the spec:** R-AGENT-003, R-AGENT-009.
+
+### Q-AGENT-18 · The installation's agent is an MCP client of docs-search
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) MCP, the same endpoint the public serves (chosen) | The installation's own pod and the central endpoint are one client and one URL setting; one protocol to test | MCP's framing for two calls |
+| (b) A plain JSON API beside MCP | Smaller | Two surfaces of one search; the central endpoint would need both |
+
+**Choice:** (a).
+
+**Rationale:** the owner's default that an installation may use the central endpoint by URL needs the public protocol. The development
+agent would revisit this if MCP's cost per call shows in AG-1's latency.
+
+**Applied in the spec:** R-AGENT-020.
+
+### Q-AGENT-19 · The public endpoint's limits
+
+Status: **Decided by the development agent on 2026-12-16**, within the owner's shape of Q-AGENT-13 — the numbers stand until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 0.5 per second and a burst of 20 per address, an IPv6 `/64` as one; 100,000 buckets; 16 at once; 16 KiB in (chosen) | An agent's few searches for one question pass; a loop is slowed within seconds; memory stays bounded | Callers behind one address share a bucket |
+| (b) A bucket per full IPv6 address | | One client with a `/64` gets 2^64 buckets |
+| (c) Buckets in Valkey | One budget across replicas | A Valkey for a stateless public pod |
+
+**Choice:** (a).
+
+**Rationale:** the cap of 16 at once bounds the embedding's CPU per pod; AG-1's latency per query sets it if one CPU serves fewer. The
+development agent would revisit the numbers after the central endpoint's first month.
+
+**Applied in the spec:** R-AGENT-022.
+
+### Q-AGENT-20 · The view state travels with each turn, so ui_state ends no turn
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `view` in each turn's body; `ui_state` answers from it (chosen) | A question about what the user sees costs no round trip | The body carries the view each time (a few hundred bytes) |
+| (b) `ui_state` as an action the browser answers | | Every such question ends the turn and costs a second one |
+
+**Choice:** (a).
+
+**Rationale:** the view is the browser's anyway and secret-free by R-AGENT-005. The development agent would revisit this if a view's
+state outgrows the body.
+
+**Applied in the spec:** R-AGENT-002, R-AGENT-011.
+
+### Q-AGENT-21 · The answer is Markdown without HTML and images, and a foreign link shows its address
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Markdown without raw HTML and images; a foreign link shows its address and opens on a click (chosen) | Text a tool read cannot make the browser fetch an address with data in it; the user sees where a link goes | No pictures in answers |
+| (b) Plain text | Nothing to sanitize | Lists, code and links unreadable |
+| (c) The README sanitizer as it is | One renderer | It allows images |
+
+**Choice:** (a).
+
+**Rationale:** an image in an answer would be fetched without a click, the shortest way for an injected text to send data out. The
+development agent would revisit this if answers need pictures from the installation itself.
+
+**Applied in the spec:** R-AGENT-015.
+
+## What this does not cover
+
+- A tool that writes, an MCP endpoint on Quader, and a chat on `quader-docs` (Q-AGENT-2, Q-AGENT-3, Q-AGENT-1).
+- A model run by Quader: the model endpoint is the administrator's.
+- The security gaps of these mechanisms are on [security/agent.md](../security/agent.md#what-this-does-not-cover).

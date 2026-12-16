@@ -14205,6 +14205,39 @@ row no longer matches its block. A question is added, changed or revisited on it
 row. A conflict between two branches in the generated part is resolved by running the generator on the merged tree.
 
 <!-- coverage-gen:begin decisions -->
+### Q-AGENT
+
+21 questions on [spec/agent.md](spec/agent.md).
+
+<details>
+<summary>Q-AGENT: 21 questions</summary>
+
+| ID | Question | Status | Choice | ADR |
+|---|---|---|---|---|
+| [Q-AGENT-1](spec/agent.md#q-agent-1--a-chat-in-quaders-ui-on-the-administrators-model-endpoint-quader-docs-gets-no-chat) | A chat in Quader's UI on the administrator's model endpoint; quader-docs gets no chat | Decided by the owner on 2026-12-14 | a chat built into Quader's UI, on the OpenAI-compatible endpoint the instance administrator enters; without one the feature is off. | — |
+| [Q-AGENT-2](spec/agent.md#q-agent-2--the-agent-reads-and-prepares-the-user-clicks) | The agent reads and prepares; the user clicks | Decided by the owner on 2026-12-14 | every write is the user's click; no tool writes. | — |
+| [Q-AGENT-3](spec/agent.md#q-agent-3--no-view-control-from-outside-the-manuals-search-may-be-public) | No view control from outside; the manual's search may be public | Decided by the owner on 2026-12-14 | the tools are the embedded agent's only, called in process: Quader has no MCP endpoint, and the UI of `quader-docs` nothing agentic. | — |
+| [Q-AGENT-4](spec/agent.md#q-agent-4--a-separate-read-only-postgresql-with-pgvector-released-per-release) | A separate read-only PostgreSQL with pgvector, released per release | Decided by the owner on 2026-12-14 | the index lives in a PostgreSQL of its own with pgvector, whose content each release ships, started on request, never in an installation's operational database; the search is hybrid, a `tsvector` beside the vectors. | — |
+| [Q-AGENT-5](spec/agent.md#q-agent-5--the-query-embedding-runs-in-the-docs-search-pod-never-inside-another-workload) | The query embedding runs in the docs-search pod, never inside another workload | Decided by the owner on 2026-12-14 | the model runs in the `docs-search` pod, pinned per release with the vectors; the pod is its own Deployment. | — |
+| [Q-AGENT-6](spec/agent.md#q-agent-6--images-per-release-on-the-registry-one-pod-of-two-containers) | Images per release on the registry; one pod of two containers | Decided by the owner on 2026-12-14 | images per release on the registry, not GitHub Pages (offline installations, digest and rollback, the owner's reduction of GitHub of 2026-11-29); the vectorizer and PostgreSQL form one pod of two containers. | — |
+| [Q-AGENT-7](spec/agent.md#q-agent-7--everything-the-ui-can-do-is-a-tool-the-users-click-saves) | Everything the UI can do is a tool; the user's click saves | Decided by the owner on 2026-12-14 | every view navigable and every form fillable, details and delete dialogs included; a registry (views: route and state; forms: id and the schema from `api/openapi.yaml`) generates the tools, and a test fails a view or form without an entry; token values never reach the model. | — |
+| [Q-AGENT-8](spec/agent.md#q-agent-8--rule-1-is-narrowed-to-attribution) | Rule 1 is narrowed to attribution | Decided by the owner on 2026-12-14 | the agent feature names its model API and the embedding model it ships, with its licence, as any dependency ([rules.md](projektplan/rules.md#2--hard-rules) rule 1 says so since 2026-12-14). | — |
+| [Q-AGENT-9](spec/agent.md#q-agent-9--written-new-on-libraries-cogpits-design-is-the-reference) | Written new on libraries; Cogpit's design is the reference | Decided by the owner on 2026-12-14 | the code is written new on libraries, not copied from Cogpit; Cogpit's design is the reference: one dispatch point for every tool call, and the UI's state as the engine's state (`ui_state`, `ui_navigate`). | — |
+| [Q-AGENT-10](spec/agent.md#q-agent-10--the-chat-client-is-openai-go-v4-and-the-loop-is-written-in-quader) | The chat client is openai-go v4, and the loop is written in Quader | Decided by the owner on 2026-12-14 | (a) `github.com/openai/openai-go/v4`, the loop in Quader | — |
+| [Q-AGENT-11](spec/agent.md#q-agent-11--the-vectorizer-is-quaders-own-go-binary-docs-search-on-hugot-measured-first) | The vectorizer is Quader's own Go binary docs-search on hugot, measured first | Decided by the owner on 2026-12-14 | the binary `docs-search` with hugot's pure Go backend embeds the queries, serves the search and the public endpoint, and embeds the manual at release time: one code and one model for index and query. | — |
+| [Q-AGENT-12](spec/agent.md#q-agent-12--conversations-live-in-the-browser-only) | Conversations live in the browser only | Decided by the owner on 2026-12-14 | local storage per user and instance, cleared at sign-out; each turn sends the history; the server keeps nothing and logs no content, only usage (tokens, tool calls) for a per-user limit. | — |
+| [Q-AGENT-13](spec/agent.md#q-agent-13--the-central-endpoint-and-llmstxt) | The central endpoint and llms.txt | Decided by the owner on 2026-12-14 | `quader-docs.guided-traffic.com/mcp`, an ingress path rule to the docs-search pod, and `/llms.txt` at the site's root, served by the docs server; queries only in `POST` bodies, never in a URL. | — |
+| [Q-AGENT-14](spec/agent.md#q-agent-14--the-embedding-model-and-its-runtime) | The embedding model and its runtime | Open until the measurement AG-1 | left to the measurement AG-1. | — |
+| [Q-AGENT-15](spec/agent.md#q-agent-15--a-turn-is-taken-only-in-a-ui-session-and-streams-server-sent-events) | A turn is taken only in a UI session and streams server-sent events | Decided by the development agent on 2026-12-16 | (a), with `403 session_required` for a token. | — |
+| [Q-AGENT-16](spec/agent.md#q-agent-16--the-model-endpoint-speaks-https-or-http-to-loopback-with-a-key-or-without) | The model endpoint speaks https, or http to loopback, with a key or without | Decided by the development agent on 2026-12-16 | (a) `https`, or `http` to loopback, always | — |
+| [Q-AGENT-17](spec/agent.md#q-agent-17--the-bounds-of-a-turn-and-the-daily-limits-per-user) | The bounds of a turn and the daily limits per user | Decided by the development agent on 2026-12-16 | (a), with 200 turns and 2,000,000 tokens a day as the proposed defaults. | — |
+| [Q-AGENT-18](spec/agent.md#q-agent-18--the-installations-agent-is-an-mcp-client-of-docs-search) | The installation's agent is an MCP client of docs-search | Decided by the development agent on 2026-12-16 | (a) MCP, the same endpoint the public serves | — |
+| [Q-AGENT-19](spec/agent.md#q-agent-19--the-public-endpoints-limits) | The public endpoint's limits | Decided by the development agent on 2026-12-16 | (a) 0.5 per second and a burst of 20 per address, an IPv6 `/64` as one; 100,000 buckets; 16 at once; 16 KiB in | — |
+| [Q-AGENT-20](spec/agent.md#q-agent-20--the-view-state-travels-with-each-turn-so-ui_state-ends-no-turn) | The view state travels with each turn, so ui_state ends no turn | Decided by the development agent on 2026-12-16 | (a) `view` in each turn's body; `ui_state` answers from it | — |
+| [Q-AGENT-21](spec/agent.md#q-agent-21--the-answer-is-markdown-without-html-and-images-and-a-foreign-link-shows-its-address) | The answer is Markdown without HTML and images, and a foreign link shows its address | Decided by the development agent on 2026-12-16 | (a) Markdown without raw HTML and images; a foreign link shows its address and opens on a click | — |
+
+</details>
+
 ### Q-ANS
 
 128 questions on [spec/formats/ansible.md](spec/formats/ansible.md).

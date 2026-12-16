@@ -3750,6 +3750,7 @@ settings screens (R-UI-031 to R-UI-034) call:
 | Outbound proxies, client certificates | `/api/v1/system/outbound-proxies…`, `/api/v1/system/client-certificates…` | [repositories-and-proxy.md](repositories-and-proxy.md) |
 | Banner | `GET`, `PUT /api/v1/system/banner` | [operations-and-observability.md](operations-and-observability.md) |
 | Maintenance (read-only) mode | `GET`, `PUT /api/v1/system/maintenance` | [operations-and-observability.md](operations-and-observability.md) |
+| The assistant: its model endpoint, its docs search, its limits per user (not built) | `GET`, `PATCH /api/v1/settings/agent` | [agent.md](agent.md) R-AGENT-001, R-AGENT-009, R-AGENT-020 |
 
 Rule for all settings documents: a value set in YAML or its environment override (INV-15) is shown
 with its source and cannot be changed through the API (409 `managed_by_config`, Q-API-19), so operators who manage settings
