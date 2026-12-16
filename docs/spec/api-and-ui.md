@@ -5373,8 +5373,8 @@ Priority: **P1** · Covers: UI-013
   progress, uploads go through an XHR-based `HttpClient` instance (`withXhr()`) to show progress.
   This is the only XHR use for content, and it writes; the UI never reads package content with
   `fetch` or XHR (R-UI-001).
-- Files up to 256 MiB are hashed in the browser (Web Crypto SHA-256) and sent with `Repr-Digest`;
-  larger files rely on the server's own digest.
+- Every file is hashed in the browser in slices of 64 MiB ([formats/huggingface.md](formats/huggingface.md#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own)
+  Q-HF-135) and sent with `Repr-Digest`; one that cannot be read for hashing is sent without it and the server's own digest stands.
 - Several files upload one after another with per-file status; "Cancel" aborts the current one. Closing the dialog after an upload
   reloads the folder's list.
 - An upload cut without an answer (a drain that reaches the shutdown deadline, R-API-051, Q-ARCH-18
@@ -15777,7 +15777,7 @@ Status: **Decided by the development agent** — selected from the options below
 | Hashing | Never; always; up to 256 MiB | Up to 256 MiB the browser computes SHA-256 and sends `Repr-Digest` (R-UI-012). A file that cannot be read for hashing is still sent |
 | A cut upload | Fail; retry once | One retry from the start with the `File` in hand after a request that got no answer. If the retry answers `412` (the first attempt did commit), the dialog reads the item and counts the upload as done when the stored SHA-256 equals the one it computed |
 
-**Choice:** a second `HttpClient` on XHR for the progress, `If-None-Match: *` unless the caller ticks "Replace files that already exist", SHA-256 in `Repr-Digest` up to 256 MiB, and one retry of a cut upload.
+**Choice:** a second `HttpClient` on XHR for the progress, `If-None-Match: *` unless the caller ticks "Replace files that already exist", SHA-256 in `Repr-Digest` up to 256 MiB, and one retry of a cut upload. *Amended on 2026-12-16 (LO-16): every file is hashed, in slices, so the bound of 256 MiB is gone ([formats/huggingface.md](formats/huggingface.md#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own) Q-HF-135).*
 
 **Rationale:** Each choice is the literal reading of R-UI-012 and R-ARCH-014; the create-only default makes an accidental overwrite impossible without the permission and the switch. The development agent would revisit the second client when `fetch` upload streaming reports progress in all supported browsers.
 

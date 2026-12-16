@@ -16863,10 +16863,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-93 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+94 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 93 questions</summary>
+<summary>Q-HF: 94 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16963,6 +16963,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-129](spec/formats/huggingface.md#q-hf-129--a-models-and-a-commits-url-redirect-to-the-page-on-the-web-interfaces-origin) | A model's and a commit's URL redirect to the page on the web interface's origin | Decided by the development agent on 2026-12-15 | (a) `LinkBuilder.Page("projects/<project>/packages/huggingface/<org>/<name>[@<commit>]")` | — |
 | [Q-HF-132](spec/formats/huggingface.md#q-hf-132--a-files-get-carries-the-xet-signals-of-its-head) | A file's GET carries the Xet signals of its HEAD | Decided by the development agent on 2026-12-15 | (a) The `GET`'s `200` carries both signals by the `HEAD`'s rule, and the format's Bastion facts replay `Link` | — |
 | [Q-HF-134](spec/formats/huggingface.md#q-hf-134--a-remote-that-passes-files-through-serves-them-over-http-only) | A remote that passes files through serves them over HTTP only | Decided by the development agent on 2026-12-16 | (a) Declare pass-through; such a remote names no Xet signal, and a reconstruction or a link of a file it does not store answers `422 not_applicable` | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
+| [Q-HF-135](spec/formats/huggingface.md#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own) | The screen hashes a file in slices with a SHA-256 of its own | Decided by the development agent on 2026-12-16 | (a) An incremental SHA-256 in TypeScript over slices of 64 MiB, on the page, yielding to the browser every 4 MiB | — |
 
 </details>
 

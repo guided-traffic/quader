@@ -27,8 +27,8 @@ interface Entry {
 
 /**
  * Deploy dialog (R-UI-012): target folder, files chosen with a button or dropped, one after
- * another with progress and per-file status; "Cancel" aborts the current one. Files up to 256 MiB
- * are hashed in the browser and sent with `Repr-Digest`; larger ones rely on the server's digest.
+ * another with progress and per-file status; "Cancel" aborts the current one. Each file is hashed
+ * in the browser in slices (`shared/sha256-stream.ts`) and sent with `Repr-Digest`.
  * The size limit is checked before anything is sent. An upload cut without an answer stored
  * nothing; it is sent once more from the start from the `File` in hand, and a retry that is told
  * the path exists counts as done when the stored SHA-256 equals the one computed here.

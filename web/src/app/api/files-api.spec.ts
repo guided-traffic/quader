@@ -4,7 +4,6 @@ import { SessionStore } from '../core/session-store';
 import { ApiError } from './problem';
 import {
   HttpFilesApi,
-  HASH_LIMIT_BYTES,
   contentPath,
   encodePath,
   hexOfReprDigest,
@@ -19,12 +18,6 @@ describe('files API helpers', () => {
     expect(hexOfReprDigest(digest!)).toBe(
       '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824',
     );
-  });
-
-  it('R-UI-012 a file above the hashing limit is not hashed in the browser', async () => {
-    const big = new Blob(['x']);
-    Object.defineProperty(big, 'size', { value: HASH_LIMIT_BYTES + 1 });
-    expect(await reprDigestOf(big)).toBeUndefined();
   });
 
   it('R-GENERIC-002 every path segment is percent-encoded and the slashes stay', () => {

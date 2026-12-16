@@ -1,7 +1,7 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { DEFAULT_SUMMARY, HuggingFaceApi, ModelFile, SCREEN_LFS_LIMIT_BYTES } from '../../../api/huggingface-api';
+import { DEFAULT_SUMMARY, HuggingFaceApi, ModelFile } from '../../../api/huggingface-api';
 import { ApiError } from '../../../api/problem';
 import { splitRef } from '../../../api/repositories-api';
 import { asFailure } from '../../../core/http/failure';
@@ -150,10 +150,6 @@ const LISTED = 8;
         </div>
         @if (running()) {
           <progress [attr.aria-label]="progressLabel" [value]="loaded()" [max]="total()"></progress>
-        } @else if (tooLarge(); as big) {
-          <p class="hint refused" data-testid="hf-upload-too-large" i18n="@@hf.upload.too-large"
-            >{{ big }} is larger than 1&nbsp;GB: upload it with hf upload, which the setup of this repository shows.</p
-          >
         } @else {
           <p class="hint" i18n="@@hf.upload.hint"
             >One commit of the files. A file above 10&nbsp;MB goes by LFS; a file at a path the branch holds is replaced.</p
@@ -236,9 +232,6 @@ const LISTED = 8;
     .hint {
       margin-block: 0 var(--quader-space-3);
     }
-    .refused {
-      color: var(--quader-status-bad);
-    }
     .outcome {
       margin-block: 0 var(--quader-space-3);
       overflow-wrap: anywhere;
@@ -270,10 +263,8 @@ export class HuggingFaceUploadDialog {
   protected readonly unlisted = computed(() => Math.max(this.files().length - LISTED, 0));
   /** A model's ID typed that is no `<org>/<name>`. */
   protected readonly modelInvalid = computed(() => this.model().trim() !== '' && !MODEL_ID.test(this.model().trim()));
-  /** The path of a chosen file the screen does not send (Q-HF-113): above the bound of a file the browser hashes. */
-  protected readonly tooLarge = computed(() => this.files().find((f) => f.file.size > SCREEN_LFS_LIMIT_BYTES)?.path ?? null);
   protected readonly ready = computed(
-    () => !this.running() && this.files().length > 0 && MODEL_ID.test(this.model().trim()) && this.branch().trim() !== '' && this.tooLarge() === null,
+    () => !this.running() && this.files().length > 0 && MODEL_ID.test(this.model().trim()) && this.branch().trim() !== '',
   );
   protected readonly progressLabel = $localize`:@@hf.upload.progress:Upload progress`;
   private committed = false;

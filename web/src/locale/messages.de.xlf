@@ -40801,18 +40801,9 @@
         <target>Dateien wählen</target>
       </segment>
     </unit>
-    <unit id="hf.upload.too-large">
-      <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:155,156</note>
-      </notes>
-      <segment>
-        <source><ph id="0" equiv="INTERPOLATION" disp="{{ big }}"/> is larger than 1 GB: upload it with hf upload, which the setup of this repository shows.</source>
-        <target><ph id="0" equiv="INTERPOLATION" disp="{{ big }}"/> ist größer als 1 GB: Laden Sie die Datei mit hf upload hoch, das die Einrichtung dieses Repositorys zeigt.</target>
-      </segment>
-    </unit>
     <unit id="hf.upload.hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:159,161</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:155,157</note>
       </notes>
       <segment>
         <source>One commit of the files. A file above 10 MB goes by LFS; a file at a path the branch holds is replaced.</source>
@@ -40821,7 +40812,7 @@
     </unit>
     <unit id="hf.upload.close">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:170,171</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:166,167</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -40830,7 +40821,7 @@
     </unit>
     <unit id="hf.upload.open">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:171,173</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:167,169</note>
       </notes>
       <segment>
         <source>Open commit</source>
@@ -40839,7 +40830,7 @@
     </unit>
     <unit id="hf.upload.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:174,176</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:170,172</note>
       </notes>
       <segment>
         <source>Cancel upload</source>
@@ -40848,7 +40839,7 @@
     </unit>
     <unit id="hf.upload.cancel-dialog">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:176,178</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:172,174</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -40857,7 +40848,7 @@
     </unit>
     <unit id="hf.upload.start">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:179,181</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:175,177</note>
       </notes>
       <segment>
         <source> Upload </source>
@@ -40866,7 +40857,7 @@
     </unit>
     <unit id="hf.upload.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:278</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:269</note>
       </notes>
       <segment>
         <source>Upload progress</source>
@@ -40875,7 +40866,7 @@
     </unit>
     <unit id="hf.upload.announce.completed">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:345</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:336</note>
       </notes>
       <segment>
         <source>The files are committed to <ph id="0" equiv="model" disp="this.model().trim()"/>.</source>
@@ -40884,7 +40875,7 @@
     </unit>
     <unit id="hf.upload.announce.refused">
       <notes>
-        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:353</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:344</note>
       </notes>
       <segment>
         <source>The upload was refused.</source>

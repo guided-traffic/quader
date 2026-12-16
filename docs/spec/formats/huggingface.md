@@ -1557,7 +1557,9 @@ Status: **Built** (FC-19). The creation form offers the three classes from the d
 carries `commitSummary`; `commitName` in [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) names it. **Upload files**:
 [huggingface-upload-dialog.ts](../../../web/src/app/features/repositories/content/huggingface-upload-dialog.ts) over
 [huggingface-api.ts](../../../web/src/app/api/huggingface-api.ts)
-([Q-HF-113](#q-hf-113--the-screens-upload-files-drives-the-formats-own-write-routes-with-an-upload-token)). The snippet `hf.publish` and
+([Q-HF-113](#q-hf-113--the-screens-upload-files-drives-the-formats-own-write-routes-with-an-upload-token)), a file by LFS hashed in slices
+by [sha256-stream.ts](../../../web/src/app/shared/sha256-stream.ts) (LO-16, [Q-HF-135](#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own), web unit
+`sha256-stream.spec.ts`). The snippet `hf.publish` and
 the guide's section `publish` in [setup.go](../../../internal/formats/huggingface/setup.go); the redirects in
 [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go). Unit `TestR_HF_037_TheUploadSnippetOfALocalAndAVirtualRepository`,
 `TestR_HF_037_TheModelsAndTheCommitsURLRedirectToTheirPages`, `TestR_HF_037_R_UI_283_ALocalCommitIsNamedByItsNamesElseItsSummary`; web
@@ -1585,7 +1587,9 @@ By the owner's product rules ("simple by default, details on demand", R-UI-067):
   ([endpoints.md](../endpoints.md) Q-EP-113).
 - The guide names both ways a file travels and that Xet needs nothing set.
 - **Upload files** asks the model's ID, the branch (`main` in the field) and the summary (`Upload files` in the field), takes files or a
-  folder, whose files keep their paths below it, and makes one commit; a file above 1 GB is left to `hf upload` (Q-HF-113).
+  folder, whose files keep their paths below it, and makes one commit of files of any size: the browser holds a slice of 64 MiB of a file,
+  never the whole ([Q-HF-135](#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own)). The server's bounds stand: a file by LFS up to `storage.uploads.max_size`
+  and the repository's `storage.maxUploadSize` (150 GiB by default, R-HF-038), refused with `413` by the batch before a byte is sent.
 - A stored file's download URL in the API (`downloadUrl`, R-API-029) and a Bastion's `contentUrl` are its `resolve` URL by commit
   ([Q-HF-116](#q-hf-116--a-stored-files-download-url-is-its-resolve-url-by-commit)).
 
@@ -2915,7 +2919,8 @@ with the caller's upload token of five minutes (Q-ANS-140); a Hugging Face repos
 | (b) A management API route that takes the files and commits on the server | One request | Any size, streamed | A second write path whose checks, audit and claims must stay the commit's |
 | (c) The Xet upload from the browser | — | The client's default way | Needs FC-15's routes and a Xet client in the browser |
 
-**Choice:** (a). **Applied in the spec:** R-HF-037.
+**Choice:** (a). **Applied in the spec:** R-HF-037. *The bound of 1 GB ended on 2026-12-16 (LO-16): the browser hashes a file in slices
+([Q-HF-135](#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own)).*
 
 ### Q-HF-114 · A file above the Xet threshold stays out of a Bastion's reach until the Bastion serves Xet
 
@@ -3220,6 +3225,25 @@ nothing and starts no download (Q-REPO-596), so its links would answer 503 until
 
 **Choice:** (a). **Applied in the spec:** R-HF-033, R-HF-034, the table of facts; `passesThrough` and `errXetPassThrough` of
 [xet_read.go](../../../internal/formats/huggingface/xet_read.go).
+
+### Q-HF-135 · The screen hashes a file in slices with a SHA-256 of its own
+
+Status: **Decided by the development agent on 2026-12-16** (package LO-16) — selected from the options below; it stands until the owner
+objects.
+
+Context: R-HF-037, Q-HF-113. WebCrypto's `digest` takes the whole input at once, so the screen read a file by LFS whole into memory and left
+one above 1 GB to `hf upload`; a model's weights are usually larger (the owner, 2026-12-13: "Alle angefangenen Formate sollen vollständig
+umgesetzt werden"). The deploy dialog of R-UI-012 hashed up to 256 MiB for the same reason.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An incremental SHA-256 in TypeScript over slices of 64 MiB, on the page, yielding to the browser every 4 MiB (chosen) | [sha256-stream.ts](../../../web/src/app/shared/sha256-stream.ts), used by both uploads | No dependency, no build change; one slice in memory; the progress and **Cancel** stay live | Slower than native: 250 MB/s measured in Node 26 on the development machine, so about 40 s for 10 GB (derived) |
+| (b) The same in a Web Worker | — | The page's thread stays free | The web build has no worker set up, and the UI's `require-trusted-types-for 'script'` asks a policy for a worker's address; the yields already keep the page responsive |
+| (c) A WebAssembly hash from a dependency | — | Faster | A new dependency, and the UI's `script-src 'self'` (`internal/webui/csp.go`) refuses to compile WebAssembly |
+| (d) Keep the bounds | — | Nothing to build | Most model files only by `hf upload` |
+
+**Choice:** (a). The progress counts a file by LFS twice, once hashed and once sent; **Cancel** stops the hash between two steps. **Applied
+in the spec:** R-HF-037; [api-and-ui.md](../api-and-ui.md) R-UI-012 and Q-UI-16 (every file of the deploy dialog is hashed).
 
 ## What this does not cover
 

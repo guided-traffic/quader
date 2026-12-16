@@ -1,4 +1,5 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
+import { bytesOf, sha256Of } from '../shared/sha256-stream';
 import { ApiError } from './problem';
 import { ScreenPublish, TransferOptions, UploadTransfer } from './upload-transfer';
 
@@ -28,26 +29,20 @@ export interface ModelCommit {
   readonly commit: string;
 }
 
-/**
- * The largest file the screen hashes for LFS (Q-HF-113): the browser hashes a file whole in memory, so a larger file goes by `hf upload`,
- * which streams it.
- */
-export const SCREEN_LFS_LIMIT_BYTES = 1024 * 1024 * 1024;
 /** How many files one preupload asks about (the server takes 1,000). */
 const PREUPLOAD_CHUNK = 256;
 const SAMPLE_BYTES = 512;
 const MEDIA_LFS = 'application/vnd.git-lfs+json';
 /** The commit's summary when none is given. */
 export const DEFAULT_SUMMARY = 'Upload files';
-/** The message of the `RangeError` for a file above `SCREEN_LFS_LIMIT_BYTES`. */
-export const LFS_TOO_LARGE = 'lfs-too-large';
 
 @Injectable({ providedIn: 'root', useClass: forwardRef(() => HttpHuggingFaceApi) })
 export abstract class HuggingFaceApi {
   /**
    * One commit of the files on the branch (R-HF-037): `POST …/upload-tokens` issues the caller's token for this repository; the model is
    * created (an existing one is kept), a branch other than `main` is created from `main` (an existing one is kept), preupload names how
-   * each file travels, a file by LFS is hashed, sent and verified, and the commit names every file. The token is revoked once the upload
+   * each file travels, a file by LFS is hashed in slices, sent and verified, and the commit names every file. The progress counts a file by
+   * LFS twice, once hashed and once sent; nothing holds a whole file in memory but one of the commit's own, at most 10 MB. The token is revoked once the upload
    * answered, failed or was cancelled, and is never shown, logged, stored or put into an address. A refusal rejects with its `ApiError`.
    */
   abstract upload(ref: string, upload: ModelUpload, options?: TransferOptions): Promise<ModelCommit>;
@@ -76,7 +71,7 @@ export class HttpHuggingFaceApi extends HuggingFaceApi {
         for (const f of answer?.files ?? []) if (!f.shouldIgnore) modes.set(f.path, f.uploadMode);
       }
 
-      const total = upload.files.reduce((n, f) => n + f.file.size, 0);
+      const total = upload.files.reduce((n, f) => n + f.file.size * (modes.get(f.path) === 'lfs' ? 2 : 1), 0);
       let sent = 0;
       const onProgress = (loaded: number): void => options.onProgress?.(Math.min(sent + loaded, total), total);
       const lines: string[] = [JSON.stringify({ key: 'header', value: { summary: upload.summary?.trim() || DEFAULT_SUMMARY, description: '' } })];
@@ -86,6 +81,7 @@ export class HttpHuggingFaceApi extends HuggingFaceApi {
         if (mode === 'lfs') {
           const oid = await call.lfs(model, f.file, onProgress);
           lines.push(JSON.stringify({ key: 'lfsFile', value: { path: f.path, algo: 'sha256', oid, size: f.file.size } }));
+          sent += f.file.size;
         } else {
           lines.push(JSON.stringify({ key: 'file', value: { path: f.path, content: base64Of(await bytesOf(f.file)), encoding: 'base64' } }));
         }
@@ -121,12 +117,12 @@ class Calls {
   }
 
   /**
-   * Sends one file by LFS (R-HF-028): the batch names where, the bytes go there whole or in its parts with the upload grant, a completion
-   * assembles the parts, and verify confirms the object. Answers the file's SHA-256.
+   * Sends one file by LFS (R-HF-028): it is hashed in slices, the batch names where, the bytes go there whole or in its parts with the
+   * upload grant, each a slice of the file, a completion assembles the parts, and verify confirms the object. `onProgress` counts the bytes
+   * hashed, then the file's size and the bytes sent. Answers the file's SHA-256.
    */
   async lfs(model: string, file: Blob, onProgress: (loaded: number) => void): Promise<string> {
-    if (file.size > SCREEN_LFS_LIMIT_BYTES) throw new RangeError(LFS_TOO_LARGE);
-    const oid = hexOf(new Uint8Array(await crypto.subtle.digest('SHA-256', await bytesOf(file))));
+    const oid = hexOf(await sha256Of(file, { signal: this.signal, onProgress }));
     const object = `${model}.git/info/lfs/objects/${oid}/${file.size}`;
     const ask = { operation: 'upload', transfers: ['basic', 'multipart'], hash_algo: 'sha256', objects: [{ oid, size: file.size }] };
     const answer = (await this.json(`${model}.git/info/lfs/objects/batch`, ask, MEDIA_LFS)) as BatchAnswer | null;
@@ -140,13 +136,13 @@ class Calls {
         for (let n = 1, offset = 0; offset < file.size; n++, offset += chunk) {
           const at = offset;
           const href = pathOf(upload.header?.[String(n).padStart(5, '0')] ?? '');
-          const headers = await this.transfer.sendForHeaders('PUT', href, file.slice(at, at + chunk), {}, { signal: this.signal, onProgress: (l) => onProgress(at + l) });
+          const headers = await this.transfer.sendForHeaders('PUT', href, file.slice(at, at + chunk), {}, { signal: this.signal, onProgress: (l) => onProgress(file.size + at + l) });
           parts.push({ partNumber: n, etag: headers.get('ETag') ?? '' });
         }
         const completion = new Blob([JSON.stringify({ oid, parts })]);
         await this.transfer.sendForAnswer('POST', pathOf(upload.href), completion, { 'Content-Type': MEDIA_LFS, Accept: MEDIA_LFS }, { signal: this.signal });
       } else {
-        await this.transfer.sendForHeaders('PUT', pathOf(upload.href), file, { 'Content-Type': 'application/octet-stream' }, { signal: this.signal, onProgress });
+        await this.transfer.sendForHeaders('PUT', pathOf(upload.href), file, { 'Content-Type': 'application/octet-stream' }, { signal: this.signal, onProgress: (l) => onProgress(file.size + l) });
       }
     }
     if (entry?.actions?.verify) await this.json(`${object}/verify`, { oid, size: file.size }, MEDIA_LFS);
@@ -191,14 +187,4 @@ export function base64Of(bytes: ArrayBuffer): string {
 
 function hexOf(bytes: Uint8Array): string {
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function bytesOf(blob: Blob): Promise<ArrayBuffer> {
-  if (typeof blob.arrayBuffer === 'function') return blob.arrayBuffer();
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsArrayBuffer(blob);
-  });
 }

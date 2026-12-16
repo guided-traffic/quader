@@ -78,7 +78,7 @@ A text file of up to 10 MB travels inside the commit, a larger or binary one by 
 | **Branch** | `main` # default |
 | **Summary** | `Upload files` # default |
 
-A file above 1 GB is left to `hf upload`.
+A file of any size goes; it is hashed in the browser before it is sent, and the progress counts both. A file by LFS above the repository's upload limit, 150 GiB by default, is refused before a byte is sent.
 
 ## Through a virtual repository
 

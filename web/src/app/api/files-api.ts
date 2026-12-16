@@ -1,4 +1,5 @@
 import { Injectable, forwardRef, inject } from '@angular/core';
+import { sha256Of } from '../shared/sha256-stream';
 import { ApiClient } from './client';
 import { Child, FileReads, Item } from './file-reads';
 import { PageFetcher } from './pagination';
@@ -9,9 +10,6 @@ import { TransferOptions, UploadTransfer } from './upload-transfer';
 
 export type { Child, Item } from './file-reads';
 export type ItemStats = Schema<'ItemStats'>;
-
-/** A file larger than this is not hashed in the browser; the server's own digest is used (R-UI-012). */
-export const HASH_LIMIT_BYTES = 256 * 1024 * 1024;
 
 /**
  * `ui.deploy.max_upload_bytes` (R-UI-012, default 100 MiB). The UI cannot read the configuration
@@ -35,28 +33,16 @@ export interface UploadRequest {
 
 export { contentPath, encodePath, isFilesAddress, repositoryOfContent } from './refs';
 
-/** SHA-256 of the file as the `Repr-Digest` value of RFC 9530, or undefined above the limit. */
+/** SHA-256 of the file as the `Repr-Digest` value of RFC 9530, hashed in slices whatever its size (R-UI-012). */
 export async function reprDigestOf(file: Blob): Promise<string | undefined> {
-  if (file.size > HASH_LIMIT_BYTES || !crypto.subtle) return undefined;
   try {
-    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await bytesOf(file)));
     let binary = '';
-    for (const byte of digest) binary += String.fromCharCode(byte);
+    for (const byte of await sha256Of(file)) binary += String.fromCharCode(byte);
     return `sha-256=:${btoa(binary)}:`;
   } catch {
     // A file that cannot be read for hashing is still sent; the server computes its own digest.
     return undefined;
   }
-}
-
-function bytesOf(blob: Blob): Promise<ArrayBuffer> {
-  if (typeof blob.arrayBuffer === 'function') return blob.arrayBuffer();
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsArrayBuffer(blob);
-  });
 }
 
 /** The hex SHA-256 behind a `Repr-Digest` value, for the comparison after a retried upload. */

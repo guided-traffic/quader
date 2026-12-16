@@ -65,7 +65,7 @@ describe("The screens' upload of files to a Hugging Face model (R-HF-037)", () =
     expect(t.del).toHaveBeenCalledWith(`/api/v1/tokens/${issued.id}`);
   });
 
-  it('R-HF-037 keeps an existing model and branch, and sends a file by LFS in its parts to the grants, then verifies it', async () => {
+  it('R-HF-037 keeps an existing model and branch, hashes a file by LFS and sends it in its parts to the grants, then verifies it', async () => {
     const exists = new ApiError(409, { code: 'conflict', status: 409 }, 'r-1');
     const t = api((url, body) => {
       if (url.endsWith('api/repos/create') || url.includes('/branch/')) throw exists;
@@ -81,8 +81,18 @@ describe("The screens' upload of files to a Hugging Face model (R-HF-037)", () =
       return url.includes('/commit/') ? { commitOid: commit } : {};
     });
     const bin = new Blob([new Uint8Array([0, 1, 2, 3, 4, 5])]);
-    const r = await t.api.upload('acme/hf-local', { model: 'acme/tiny', branch: 'feature/x', files: [{ path: 'model.bin', file: bin }] });
+    const seen: [number, number][] = [];
+    const r = await t.api.upload(
+      'acme/hf-local',
+      { model: 'acme/tiny', branch: 'feature/x', files: [{ path: 'model.bin', file: bin }] },
+      { onProgress: (loaded, total) => seen.push([loaded, total]) },
+    );
     expect(r).toEqual({ commit });
+    // A file by LFS counts twice in the progress: hashed in slices, then sent.
+    expect(seen).toEqual([
+      [6, 12],
+      [12, 12],
+    ]);
     const oid = '17e88db187afd62c16e5debf3e6527cd006bc012bc90b51a810cd80c2d511f43';
     const object = `${base}acme/tiny.git/info/lfs/objects/${oid}/6`;
     expect(t.calls.map((c) => `${c.method} ${c.url}`)).toEqual([
