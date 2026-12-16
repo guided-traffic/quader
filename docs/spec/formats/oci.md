@@ -1266,7 +1266,9 @@ Priority: **P1** · Covers: PKG-DOCKER-011, PKG-DOCKER-013, PKG-DOCKER-015, PKG-
   installation's Set up client with a Bastion chosen ([Q-OCI-277](#q-oci-277--a-bastions-set-up-of-a-public-image-repository-has-no-login)).
   A repository a reader needs a token for keeps the login that sends it.
 - The guide (R-UI-049) covers every class and every client with the required topics (kit check 8): what each class is, login,
-  pull, push and multi-platform push, the Kubernetes secret, the Docker Engine mirror of a bound host, Docker Hub rate limits
+  pull, push and multi-platform push, the Kubernetes secret, a host bound to the repository and, for Docker and a remote or virtual
+  repository, its Docker Engine mirror (in the section "Pull an image": the section `oci.endpoint` says only what an endpoint with
+  exposure rules does not serve, and is left out on every other endpoint, R-API-053), Docker Hub rate limits
   and why a remote of Docker Hub should be authenticated, and troubleshooting (`x509` without the CA, `denied` for a moved tag
   without `overwrite`). Helm's sections speak of charts and Helm's commands alone: the login to the host and Helm's own credential
   file, the CA by `--ca-file`, pull and install by `oci://` with `--version`, and the push whose reference names no chart

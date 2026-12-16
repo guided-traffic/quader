@@ -2334,6 +2334,8 @@ Acceptance criteria:
 - On an endpoint with exposure rules the guide carries the `endpoint` section and the endpoint's own addresses; on the
   default endpoint it does not (`TestR_API_053_TheGuideOnAnEndpointWithRules`).
 - No answer, for any class, client and caller, matches `qdr_(pat|sat|cit)_` or `hf_qdr(pat|sat|cit)`.
+- Every registered format's `endpoint` section renders to nothing without exposure rules and to text with them, for every class and
+  client (`TestR_API_053_AnEndpointSectionSaysNothingWithoutExposureRules`, unit, milliseconds).
 - The guide of a local npm repository names the virtual repository of its project the caller may read, one holding it first, and the
   class while the caller may read none; a remote's guide names none (`TestR_API_053_ALocalGuideNamesAVirtualRepositoryTheReaderMayRead`,
   milliseconds).

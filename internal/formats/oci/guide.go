@@ -15,7 +15,7 @@ var guideFiles embed.FS
 // the Docker CLI and Podman sign in, pull, push (a multi-platform image too), delete, how Helm signs in, pulls and pushes a chart
 // (R-OCI-042), how the four clients of models do (R-OCI-050), how Buildx keeps a build cache (R-OCI-053), how wkg signs in, pulls and pushes
 // WebAssembly (R-OCI-054), how a client copies an image to another repository (R-OCI-059) and sets a tag back to an earlier image
-// (R-OCI-058), and what the Kubernetes image pull secret is, what the Docker Engine mirror of a bound host changes, why a Docker Hub remote
+// (R-OCI-058), and what the Kubernetes image pull secret is, what a host bound to the repository and its Docker Engine mirror change, what an endpoint with exposure rules does not serve, why a Docker Hub remote
 // should be authenticated, and what each answer of the registry means. Every statement describes quader as the requirements define it;
 // guide_test.go holds each client's sections to its own commands.
 func (f *Format) Guide() []formats.GuideSection {

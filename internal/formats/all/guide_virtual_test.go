@@ -52,7 +52,8 @@ func TestR_UI_049_ALocalGuideNamesTheOneAddressForEverythingElse(t *testing.T) {
 // TestR_UI_049_AVirtualGuideSaysHowTheClientsDefaultsComeThroughIt: where a client keeps defaults of its own in every class (the
 // distribution's APT sources, an image or a model named without a registry), the guide of a virtual repository says, beside its setup, how
 // those defaults come through it, and names the repository's own address and key; a local's and a remote's guide say nothing of it
-// (api-and-ui.md Q-UI-2199). With a repository and in the guide of the class, which names none. Milliseconds, the templates only.
+// (api-and-ui.md Q-UI-2199). With a repository and in the guide of the class, which names none. The Docker Engine's mirror is Docker's
+// alone, for a remote or a virtual repository on a bound host. Milliseconds, the templates only.
 func TestR_UI_049_AVirtualGuideSaysHowTheClientsDefaultsComeThroughIt(t *testing.T) {
 	const base = "https://quader.example.com/api/"
 	cases := []struct {
@@ -106,12 +107,19 @@ func TestR_UI_049_AVirtualGuideSaysHowTheClientsDefaultsComeThroughIt(t *testing
 			}
 		}
 	}
-	// Docker alone has a mirror for Docker Hub's short names, and only on a host bound to the repository.
+	// Docker alone has a mirror for Docker Hub's images, on a host bound to a remote or a virtual repository; every image client reads
+	// what such a host is.
 	oci, _ := formats.Lookup("oci")
-	for client, want := range map[string]bool{"docker": true, "podman": false} {
-		text := guideSectionText(t, oci, "oci.install", formats.GuideData{SetupData: cases[1].data, Class: formats.Virtual, Client: client})
-		if got := strings.Contains(text, "`registry-mirrors`") && strings.Contains(text, "`endpoints.<name>.hostRoots`"); got != want {
-			t.Errorf("%s: the virtual guide names the Docker Engine's mirror on a bound host: %v, want %v", client, got, want)
+	for _, client := range []string{"docker", "podman"} {
+		for _, class := range []formats.Class{formats.Local, formats.Remote, formats.Virtual} {
+			text := guideSectionText(t, oci, "oci.install", formats.GuideData{SetupData: cases[1].data, Class: class, Client: client})
+			want := client == "docker" && class != formats.Local
+			if got := strings.Contains(text, "\"registry-mirrors\": [\"https://<host>\"]"); got != want {
+				t.Errorf("%s %s: the guide names the Docker Engine's mirror: %v, want %v", client, class, got, want)
+			}
+			if !strings.Contains(text, "### A host bound to the repository") || !strings.Contains(text, "`endpoints.<name>.hostRoots`") {
+				t.Errorf("%s %s: the guide does not say what a host bound to the repository is:\n%s", client, class, text)
+			}
 		}
 	}
 }
