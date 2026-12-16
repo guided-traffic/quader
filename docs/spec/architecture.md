@@ -4807,7 +4807,11 @@ Normative rules:
     moves to that time (never later), and when the enqueue carries a merge of arguments (`MergeArgs`),
     the waiting job's arguments become the merged ones. The result says `moved` and `merged`. A running
     job is never touched. `exclusive` is unchanged: its conflicting enqueue returns the existing job as
-    it is.
+    it is. An enqueue without a merge of arguments is one statement that inserts the waiting job or
+    takes its row `FOR KEY SHARE`; only one that moves the job updates the row, so enqueuers of one key
+    do not wait for each other's commit, and the claim (`FOR UPDATE SKIP LOCKED`) passes the job by
+    until each has committed
+    ([Q-ARCH-1310](#q-arch-1310--a-coalesced-enqueue-that-moves-and-merges-nothing-shares-the-waiting-jobs-row)).
   - A manual reindex ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016) is a
     `coalesce` enqueue of the same kind and key as the automatic rebuild, `index:<repository id>`,
     with arguments that mark it a full reindex. A reindex while an automatic rebuild waits upgrades
@@ -5483,7 +5487,8 @@ Priority: **MVP** · Covers: HA-062
     returns `meta.ErrConcurrentChange`: a decision made without a lock that a concurrent commit overtook.
   - **A row that every publish into a repository, or every publish of the instance, writes is taken in the pre-commit step**
     (`tx.Before`), so it is held for the commit only, not across the rest of the transaction: the claims version of the
-    repository's row, a Debian suite's `change_seq`, the waiting row of a coalesced job (`index:<repository id>`, `malware-scan`),
+    repository's row, a Debian suite's `change_seq`, the waiting row of a coalesced job (`index:<repository id>`, `malware-scan`;
+    shared unless the enqueue moves or merges it, [Q-ARCH-1310](#q-arch-1310--a-coalesced-enqueue-that-moves-and-merges-nothing-shares-the-waiting-jobs-row)),
     the change log's epoch. A decision the step must keep is made in the body without the lock and checked again under it
     ([Q-ARCH-1118](#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)).
     Such a row is taken in a stage after the work of every step (`tx.BeforeAt`): the repository's rows, then the instance's, then
@@ -16702,6 +16707,62 @@ every hive with `1.5.0` hidden between `1.0.0` and `2.0.0`, and fails with the p
 (`TestR_EP_018_KitCheck35`).
 
 ## What this does not cover
+
+### Q-ARCH-1310 · A coalesced enqueue that moves and merges nothing shares the waiting job's row
+
+Status: **Decided by the development agent on 2026-12-16**, building package LO-145 — selected from the options below; it stands until
+the owner objects.
+
+Context: an enqueue of the `coalesce` mode ([Q-ARCH-384](#q-arch-384--a-coalesce-enqueue-adjusts-the-waiting-job-an-earlier-run-time-moves-it-a-merge-of-arguments-upgrades-it))
+took three statements when the key had a waiting job: the insert, which met the unique index `job_one_waiting`; the lookup of the
+waiting job; and its row `FOR UPDATE`, held to the commit, to compare the run time and move it. Every upload into one Debian
+repository enqueues the repository's index job (`index:<repository id>`) and every publish of a scannable item the instance's
+`malware-scan` job, so the uploads into one repository, and with malware scanning every publish of the instance, waited for each
+other's commit on that row, also when the enqueue moved nothing. Measured before the change (2026-12-16, the delay load of R-DEB-010,
+lock samples every 0.3 s, [Q-REPO-624](repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)):
+the longest waits of the three last runs were on the suites' rows and on the waiting index job, 0.04 to 1.7 s. The row lock carries one
+guarantee: the claim takes a job `FOR UPDATE SKIP LOCKED`, so it passes the job by while an enqueuer's transaction is open, and the run
+reads what the enqueuer committed.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `INSERT … ON CONFLICT (dedup_key) WHERE state = 'queued' DO UPDATE SET run_at = LEAST(run_at, …)` | One statement | One round trip | `DO UPDATE` writes the row on every conflict and holds it as `FOR UPDATE` does: the enqueuers still wait for each other's commit, and every enqueue writes a row version |
+| (b) One statement that inserts the waiting job or takes its row `FOR KEY SHARE` and reports whether the enqueue asks for an earlier run time; only such an enqueue updates the row (chosen) | A CTE: the insert `ON CONFLICT DO NOTHING`, else the waiting job `FOR KEY SHARE` | Enqueuers that move nothing share the row and wait for no other's commit; the claim still passes the job by until each has committed (`FOR KEY SHARE` conflicts with `FOR UPDATE`); one round trip for the common case | A second path beside the one of `MergeArgs`; an enqueue that moves the job still updates it under its row lock |
+| (c) No lock on the waiting job | The insert alone | No wait | The claim may run the job before the enqueuer commits, and the run misses the change it was enqueued for |
+| (d) As it was | Three statements, `FOR UPDATE` | — | The queue measured above |
+
+**Choice:** (b), for an enqueue of the `coalesce` mode without `MergeArgs`. **Rationale:** the guarantee is the claim's, and it needs a
+lock that conflicts with `FOR UPDATE`, not one that conflicts with the other enqueuers: `FOR KEY SHARE` is the weakest such lock. An
+enqueue that asks for an earlier run time (a key change of R-DEB-017, a delay shorter than the waiting job's) still updates the row
+(`AdjustWaitingJob`), and so does one with `MergeArgs` (the reindex of R-REPO-016), whose merge reads the arguments it replaces. While
+enqueuers keep the row locked without a gap the claim passes the job by, as it did behind a queue of `FOR UPDATE` holders: only a gap
+between the enqueuers ends that wait, nothing bounds it (measured below). What the change does not remove: the build's `DebApplyGeneration` writes the suites' rows,
+which every upload into the suite raises in the stage of the repository's rows (`DebRaiseSuites`), so the build still waits for the uploads
+that hold them at that moment, and they for it.
+
+**Measured** (2026-12-16, integration stack, the delay load of R-DEB-010 with the product's pool, base `f4de6c0c4` against the change,
+lock samples every 0.3 s, the deb-index job's row every 0.3 s; with [Q-REPO-624](repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)'s
+repository locks, which the measurement does not separate): seven runs each, five in turns, one pair side by side and two alone, at a
+host load of 21 to 112 that the other work on the host set. The waits on the waiting index job (`LockWaitingJobByKey`, `InsertJob`,
+`AdjustWaitingJob`) were in six of the base's seven runs (3 to 178 samples, the longest 0.04 to 3.5 s) and in none of the change's but
+two samples (0.17 and 0.32 s). The uploads did not stop queuing: they still waited on the suites' rows (`DebRaiseSuites`) up to
+`database.lock_timeout` (5 s) and were lost as 503 `database_timeout`, in the change behind holders that wait for the repository's row
+to raise the claims version (`RaiseClaimsVersion`) and then write the audit events, the outbox and the change log. Uploads lost of 900:
+base 53, 72, 0, 0, 164, 334 and 52 (675 in all), change 0, 122, 22, 7, 72, 0 and 0 (223); side by side at a load of 62 to 71 the base
+lost 334 and the change 72, and at the lowest loads the base lost 52 (21 to 32) where the change lost none and held the bound (29 to
+36, p99 2.0 s). The bound held in two of the base's runs (p99 2.3 and 3.0 s) and in one of the change's; two more of the change's lost
+nothing and missed only the p99 (8.8 and 8.9 s at 57 to 94 and 63 to 36). The build's `DebApplyGeneration` still waited for the suites'
+rows (base up to 29.4 s, change up to 10.5 s). A due index job with no run of its key stayed unclaimed for up to 65 s in the base and
+106 s in the change, at loads of 38 to 72; the two runs that also sampled the row's locks (`pgrowlocks`, one per arm, at 21 to 36)
+saw no such wait above 1.2 s and none on a row an enqueuer held, so for the long ones the samples do not say whether the claim passed
+the job by or no replica claimed (a replica that fails its readiness claims nothing, and the logs of such a run show readiness checks
+timing out).
+
+**Applied in the spec:** R-ARCH-016 (the enqueue modes), R-ARCH-019 (the rows taken in the pre-commit step). Code: `insertJob` and
+`enqueueCoalesced` of [queue.go](../../internal/jobs/queue.go), query `EnqueueCoalesced` of
+[jobs.sql](../../internal/meta/postgres/queries/jobs.sql). Tests: `TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob` (integration
+`coordination`, about 3.5 s, one job row): two enqueues that coalesce into the waiting job without moving it do not wait for each other
+(red with `FOR UPDATE`), and the claim passes the waiting job by while an enqueue that coalesced into it is open (red without the lock).
 
 ### H-1 · Format code runs in-process without isolation
 

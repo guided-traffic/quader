@@ -7,6 +7,7 @@ package q
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -353,6 +354,149 @@ func (q *Queries) EndJobCancelled(ctx context.Context, arg EndJobCancelledParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const enqueueCoalesced = `-- name: EnqueueCoalesced :many
+WITH ins AS (
+    INSERT INTO job (id, kind, queue, args, priority, run_at, max_attempts, dedup_key, dedup_mode,
+                     task, scheduled_for, target_kind, target_key, created_by, traceparent)
+    VALUES ($1::text::uuid, $2::text, $3::text, $4::text::jsonb,
+            $5::smallint,
+            now() + make_interval(secs => $6::float8),
+            $7::int,
+            $8::text, 'coalesce', NULL, NULL,
+            NULLIF($9::text, ''), NULLIF($10::text, ''),
+            NULLIF($11::text, '')::uuid, NULLIF($12::text, ''))
+    ON CONFLICT DO NOTHING
+    RETURNING id, kind, queue, args, state, priority, run_at, attempt, max_attempts, dedup_key, dedup_mode, task, scheduled_for, target_kind, target_key, locked_by, locked_until, progress_done, progress_total, progress_unit, checkpoint, result, error, created_by, traceparent, created_at, started_at, finished_at, ran_by
+), waiting AS (
+    SELECT j.id, j.kind, j.queue, j.args, j.state, j.priority, j.run_at, j.attempt, j.max_attempts, j.dedup_key, j.dedup_mode, j.task, j.scheduled_for, j.target_kind, j.target_key, j.locked_by, j.locked_until, j.progress_done, j.progress_total, j.progress_unit, j.checkpoint, j.result, j.error, j.created_by, j.traceparent, j.created_at, j.started_at, j.finished_at, j.ran_by FROM job j
+     WHERE j.dedup_key = $8::text AND j.state = 'queued' AND NOT EXISTS (SELECT 1 FROM ins)
+     LIMIT 1
+       FOR KEY SHARE
+)
+SELECT ins.id, ins.kind, ins.queue, ins.args, ins.state, ins.priority, ins.run_at, ins.attempt, ins.max_attempts, ins.dedup_key, ins.dedup_mode, ins.task, ins.scheduled_for, ins.target_kind, ins.target_key, ins.locked_by, ins.locked_until, ins.progress_done, ins.progress_total, ins.progress_unit, ins.checkpoint, ins.result, ins.error, ins.created_by, ins.traceparent, ins.created_at, ins.started_at, ins.finished_at, ins.ran_by, true AS created, false AS earlier FROM ins
+UNION ALL
+SELECT waiting.id, waiting.kind, waiting.queue, waiting.args, waiting.state, waiting.priority, waiting.run_at, waiting.attempt, waiting.max_attempts, waiting.dedup_key, waiting.dedup_mode, waiting.task, waiting.scheduled_for, waiting.target_kind, waiting.target_key, waiting.locked_by, waiting.locked_until, waiting.progress_done, waiting.progress_total, waiting.progress_unit, waiting.checkpoint, waiting.result, waiting.error, waiting.created_by, waiting.traceparent, waiting.created_at, waiting.started_at, waiting.finished_at, waiting.ran_by, false AS created, waiting.run_at > now() + make_interval(secs => $6::float8) AS earlier FROM waiting
+`
+
+type EnqueueCoalescedParams struct {
+	ID          string
+	Kind        string
+	Queue       string
+	Args        string
+	Priority    int16
+	DelaySecs   float64
+	MaxAttempts int32
+	DedupKey    string
+	TargetKind  string
+	TargetKey   string
+	CreatedBy   string
+	Traceparent string
+}
+
+type EnqueueCoalescedRow struct {
+	ID            pgtype.UUID
+	Kind          string
+	Queue         string
+	Args          json.RawMessage
+	State         string
+	Priority      int16
+	RunAt         pgtype.Timestamptz
+	Attempt       int32
+	MaxAttempts   int32
+	DedupKey      pgtype.Text
+	DedupMode     pgtype.Text
+	Task          pgtype.Text
+	ScheduledFor  pgtype.Timestamptz
+	TargetKind    pgtype.Text
+	TargetKey     pgtype.Text
+	LockedBy      pgtype.UUID
+	LockedUntil   pgtype.Timestamptz
+	ProgressDone  pgtype.Int8
+	ProgressTotal pgtype.Int8
+	ProgressUnit  pgtype.Text
+	Checkpoint    json.RawMessage
+	Result        json.RawMessage
+	Error         json.RawMessage
+	CreatedBy     pgtype.UUID
+	Traceparent   pgtype.Text
+	CreatedAt     pgtype.Timestamptz
+	StartedAt     pgtype.Timestamptz
+	FinishedAt    pgtype.Timestamptz
+	RanBy         pgtype.UUID
+	Created       bool
+	Earlier       bool
+}
+
+// The enqueue of a coalesce kind that merges no arguments, in one statement (Q-ARCH-384, Q-ARCH-1310): the insert of the key's waiting
+// job, or, when the key has one, that job FOR KEY SHARE with whether the enqueue asks for an earlier run time. The claim takes a job
+// FOR UPDATE SKIP LOCKED, so it passes the job by until the enqueuer commits and the run reads the enqueuer's change; enqueuers that
+// share the row do not wait for each other, and only one that moves the job updates it (AdjustWaitingJob). No row comes back when the
+// insert met a waiting job that this statement's snapshot does not hold yet; the caller runs it again.
+func (q *Queries) EnqueueCoalesced(ctx context.Context, arg EnqueueCoalescedParams) ([]EnqueueCoalescedRow, error) {
+	rows, err := q.db.Query(ctx, enqueueCoalesced,
+		arg.ID,
+		arg.Kind,
+		arg.Queue,
+		arg.Args,
+		arg.Priority,
+		arg.DelaySecs,
+		arg.MaxAttempts,
+		arg.DedupKey,
+		arg.TargetKind,
+		arg.TargetKey,
+		arg.CreatedBy,
+		arg.Traceparent,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EnqueueCoalescedRow{}
+	for rows.Next() {
+		var i EnqueueCoalescedRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Queue,
+			&i.Args,
+			&i.State,
+			&i.Priority,
+			&i.RunAt,
+			&i.Attempt,
+			&i.MaxAttempts,
+			&i.DedupKey,
+			&i.DedupMode,
+			&i.Task,
+			&i.ScheduledFor,
+			&i.TargetKind,
+			&i.TargetKey,
+			&i.LockedBy,
+			&i.LockedUntil,
+			&i.ProgressDone,
+			&i.ProgressTotal,
+			&i.ProgressUnit,
+			&i.Checkpoint,
+			&i.Result,
+			&i.Error,
+			&i.CreatedBy,
+			&i.Traceparent,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.RanBy,
+			&i.Created,
+			&i.Earlier,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const failOrRetryJob = `-- name: FailOrRetryJob :many

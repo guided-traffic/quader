@@ -191,7 +191,11 @@ now() + delay)`, the arguments replaced when `EnqueueSpec.MergeArgs` returned a 
 move, wakes the workers; with `EnqueueSpec.KeepRetry` (the Debian gate's parse and the shadowing check's fetches of Debian and Helm remotes, Q-DEB-163,
 Q-DEB-41, Q-HELM-20) a job that waits for its retry (`attempt > 0`)
 keeps its run time. Nothing moves later; a running job is never touched (the enqueue waits as the one job behind it); `exclusive` returns
-the existing job as before; a kind that is not `coalesce` refuses `MergeArgs`. `Queue.Running(ctx, tx, key)` reads the running job of a key, for
+the existing job as before; a kind that is not `coalesce` refuses `MergeArgs`. An enqueue without `MergeArgs` is one statement,
+`EnqueueCoalesced` (`enqueueCoalesced`, Q-ARCH-1310): it inserts the waiting job, or takes its row `FOR KEY SHARE` and says whether the
+enqueue asks for an earlier run time; only then does it run `AdjustWaitingJob` under the row lock. Enqueuers of one key that move nothing
+share the row and wait for no other's commit, and the claim (`FOR UPDATE SKIP LOCKED`) passes the job by until each has committed, so
+enqueuers that keep the row locked without a gap hold the run back, as a queue of `FOR UPDATE` holders did before. `Queue.Running(ctx, tx, key)` reads the running job of a key, for
 a caller that must tell it from the waiting one (the Debian reindex).
 
 Liveness: the loops are watched as `jobs.claim`, `jobs.reaper`, `jobs.scheduler` (while the lease is held), `cluster.leases`, `cluster.changes`,

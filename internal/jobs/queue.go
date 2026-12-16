@@ -240,9 +240,13 @@ func (qu *Queue) EnqueueNow(ctx context.Context, e EnqueueSpec) (Result, error) 
 // A conflict in the Exclusive mode returns the active job unchanged. A conflict in the Coalesce mode finds the waiting job, locked,
 // and adjusts it (Q-ARCH-384): an enqueue that asks for an earlier run time moves the job there, and an enqueue with MergeArgs
 // replaces the job's arguments with the merged ones. Nothing is ever moved later, and a job that is running is never touched: the
-// work that arrives during a run waits as the one job behind it.
+// work that arrives during a run waits as the one job behind it. An enqueue of the Coalesce mode without MergeArgs is one statement
+// that shares the waiting job's row (enqueueCoalesced, Q-ARCH-1310).
 func insertJob(ctx context.Context, qs *q.Queries, p q.InsertJobParams, e EnqueueSpec) (Result, error) {
 	mode := DedupMode(p.DedupMode)
+	if mode == Coalesce && e.MergeArgs == nil && p.DedupKey != "" {
+		return enqueueCoalesced(ctx, qs, p, e)
+	}
 	for range 3 {
 		rows, err := qs.InsertJob(ctx, p)
 		if err != nil {
@@ -271,6 +275,48 @@ func insertJob(ctx context.Context, qs *q.Queries, p q.InsertJobParams, e Enqueu
 		}
 	}
 	return Result{}, errors.New("jobs: the dedup key kept conflicting with a job that kept ending")
+}
+
+// enqueueCoalesced is the enqueue of a coalesce kind that merges no arguments (Q-ARCH-1310): it inserts the waiting job, or takes the
+// waiting job's row FOR KEY SHARE and returns it. The claim (FOR UPDATE SKIP LOCKED) passes the job by until this transaction ends, so
+// the run reads what the enqueuer committed, as under the row lock of Q-ARCH-384; enqueuers of one key share the row and wait for no
+// other's commit, which every upload into one Debian repository did for the repository's index job and every upload on the instance
+// for the malware scan's. Only an enqueue that asks for an earlier run time updates the row, which a second such enqueue waits for.
+func enqueueCoalesced(ctx context.Context, qs *q.Queries, p q.InsertJobParams, e EnqueueSpec) (Result, error) {
+	for range 3 {
+		rows, err := qs.EnqueueCoalesced(ctx, q.EnqueueCoalescedParams{
+			ID: p.ID, Kind: p.Kind, Queue: p.Queue, Args: p.Args, Priority: p.Priority, DelaySecs: p.DelaySecs, MaxAttempts: p.MaxAttempts,
+			DedupKey: p.DedupKey, TargetKind: p.TargetKind, TargetKey: p.TargetKey, CreatedBy: p.CreatedBy, Traceparent: p.Traceparent,
+		})
+		if err != nil {
+			return Result{}, err
+		}
+		if len(rows) == 0 {
+			continue // the insert met a waiting job this statement's snapshot does not hold, or one that ended meanwhile
+		}
+		r := rows[0]
+		job := jobOfCoalesced(r)
+		if r.Created {
+			return Result{Job: fromRow(job), Created: true}, nil
+		}
+		if !r.Earlier {
+			return Result{Job: fromRow(job)}, nil
+		}
+		return adjustWaiting(ctx, qs, job, p, e)
+	}
+	return Result{}, errors.New("jobs: the dedup key kept conflicting with a job that kept ending")
+}
+
+// jobOfCoalesced is the job row of EnqueueCoalesced.
+func jobOfCoalesced(r q.EnqueueCoalescedRow) q.Job {
+	return q.Job{
+		ID: r.ID, Kind: r.Kind, Queue: r.Queue, Args: r.Args, State: r.State, Priority: r.Priority, RunAt: r.RunAt, Attempt: r.Attempt,
+		MaxAttempts: r.MaxAttempts, DedupKey: r.DedupKey, DedupMode: r.DedupMode, Task: r.Task, ScheduledFor: r.ScheduledFor,
+		TargetKind: r.TargetKind, TargetKey: r.TargetKey, LockedBy: r.LockedBy, LockedUntil: r.LockedUntil, ProgressDone: r.ProgressDone,
+		ProgressTotal: r.ProgressTotal, ProgressUnit: r.ProgressUnit, Checkpoint: r.Checkpoint, Result: r.Result, Error: r.Error,
+		CreatedBy: r.CreatedBy, Traceparent: r.Traceparent, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
+		RanBy: r.RanBy,
+	}
 }
 
 // adjustWaiting moves the waiting job of a coalesce key to the run time of the enqueue when that is earlier, unless KeepRetry asks to

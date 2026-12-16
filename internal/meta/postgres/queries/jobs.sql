@@ -20,6 +20,34 @@ VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(kind)::text, sqlc.arg(queue)::text, s
 ON CONFLICT DO NOTHING
 RETURNING *;
 
+-- name: EnqueueCoalesced :many
+-- The enqueue of a coalesce kind that merges no arguments, in one statement (Q-ARCH-384, Q-ARCH-1310): the insert of the key's waiting
+-- job, or, when the key has one, that job FOR KEY SHARE with whether the enqueue asks for an earlier run time. The claim takes a job
+-- FOR UPDATE SKIP LOCKED, so it passes the job by until the enqueuer commits and the run reads the enqueuer's change; enqueuers that
+-- share the row do not wait for each other, and only one that moves the job updates it (AdjustWaitingJob). No row comes back when the
+-- insert met a waiting job that this statement's snapshot does not hold yet; the caller runs it again.
+WITH ins AS (
+    INSERT INTO job (id, kind, queue, args, priority, run_at, max_attempts, dedup_key, dedup_mode,
+                     task, scheduled_for, target_kind, target_key, created_by, traceparent)
+    VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(kind)::text, sqlc.arg(queue)::text, sqlc.arg(args)::text::jsonb,
+            sqlc.arg(priority)::smallint,
+            now() + make_interval(secs => sqlc.arg(delay_secs)::float8),
+            sqlc.arg(max_attempts)::int,
+            sqlc.arg(dedup_key)::text, 'coalesce', NULL, NULL,
+            NULLIF(sqlc.arg(target_kind)::text, ''), NULLIF(sqlc.arg(target_key)::text, ''),
+            NULLIF(sqlc.arg(created_by)::text, '')::uuid, NULLIF(sqlc.arg(traceparent)::text, ''))
+    ON CONFLICT DO NOTHING
+    RETURNING *
+), waiting AS (
+    SELECT j.* FROM job j
+     WHERE j.dedup_key = sqlc.arg(dedup_key)::text AND j.state = 'queued' AND NOT EXISTS (SELECT 1 FROM ins)
+     LIMIT 1
+       FOR KEY SHARE
+)
+SELECT ins.*, true AS created, false AS earlier FROM ins
+UNION ALL
+SELECT waiting.*, false AS created, waiting.run_at > now() + make_interval(secs => sqlc.arg(delay_secs)::float8) AS earlier FROM waiting;
+
 -- name: FindActiveJobByKey :many
 SELECT * FROM job
  WHERE dedup_key = sqlc.arg(dedup_key)::text AND state IN ('queued', 'running', 'cancelling')

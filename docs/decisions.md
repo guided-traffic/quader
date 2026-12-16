@@ -14699,10 +14699,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-354 questions on [spec/architecture.md](spec/architecture.md).
+355 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 354 questions</summary>
+<summary>Q-ARCH: 355 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15060,6 +15060,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1305](spec/architecture.md#q-arch-1305--the-kits-virtual-host-has-the-members-the-merge-cases-parts-name) | The kit's virtual host has the members the merge case's parts name | Decided by the development agent on 2026-12-16 | (a) The kit gives the virtual host the repositories the case's parts name (`MemberDocument.Member`), active and of their class, and fails a case whose handler asked for the merge and did not answer `200` | — |
 | [Q-ARCH-1306](spec/architecture.md#q-arch-1306--check-35-holds-the-virtual-class-with-a-hidden-version-per-merge-case) | Check 35 holds the virtual class with a hidden version per merge case | Decided by the development agent on 2026-12-16 | (a) `MergeCase.Hidden`, named by the fixture; the case's merged document served on a virtual host whose resolver answers the case's merge and plans its parts as the members (`plannedMerge`), and `MergeCase.Seed` for a read that walks its members itself | — |
 | [Q-ARCH-1307](spec/architecture.md#q-arch-1307--check-35-has-a-remote-case-of-its-own-beside-the-delivery-fixture) | Check 35 has a remote case of its own beside the Delivery fixture | Decided by the development agent on 2026-12-16 | (a) `ExposureFixture.Remote`: an upstream, a seed, the package's versions, documents and a hidden version of check 35's own | — |
+| [Q-ARCH-1310](spec/architecture.md#q-arch-1310--a-coalesced-enqueue-that-moves-and-merges-nothing-shares-the-waiting-jobs-row) | A coalesced enqueue that moves and merges nothing shares the waiting job's row | Decided by the development agent on 2026-12-16 | (b), for an enqueue of the `coalesce` mode without `MergeArgs`. | — |
 
 </details>
 
