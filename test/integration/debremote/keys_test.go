@@ -190,9 +190,11 @@ func TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtua
 	if n != 1 {
 		t.Errorf("journal entries of the removal = %d, want 1", n)
 	}
-	if a := e.get("kn-pull", suitePath+"InRelease"); a.Status != http.StatusOK {
-		t.Errorf("the release of a remote without keys: %d %s, want it served for the client to verify", a.Status, a.Body)
-	}
+	// The replica that serves the read applies the removal at its change note or its next poll (Q-REPO-606); until then it holds
+	// the keys while the stored release is no longer marked verified, and refuses the release with 502 for a few milliseconds.
+	eventually(t, 5*time.Second, "the release of a remote without keys served for the client to verify", func() bool {
+		return e.get("kn-pull", suitePath+"InRelease").Status == http.StatusOK
+	})
 
 	// A mirror, and a remote a Debian virtual repository merges, keep their keys.
 	if st, _, raw := e.api(http.MethodPost, reposPath, map[string]any{
