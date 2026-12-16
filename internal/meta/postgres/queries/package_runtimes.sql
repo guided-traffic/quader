@@ -55,9 +55,9 @@ SELECT i.version_id::bigint AS version_id, a.requires_ansible
 
 -- name: RuntimeEOLLines :many
 -- The release lines of the products (R-VULN-056), in the order of product and line; the days as YYYY-MM-DD, '' for none; the codename
--- '' for none (00218).
+-- '' for none (00218); ended for a line the data marks ended without its day (00288).
 SELECT product, line, COALESCE(to_char(release_date, 'YYYY-MM-DD'), '')::text AS release_date,
-       COALESCE(to_char(eol_from, 'YYYY-MM-DD'), '')::text AS eol_from, latest, codename
+       COALESCE(to_char(eol_from, 'YYYY-MM-DD'), '')::text AS eol_from, ended, latest, codename
   FROM runtime_eol_line
  WHERE product = ANY(sqlc.arg(products)::text[])
  ORDER BY product, line;
@@ -73,11 +73,12 @@ DELETE FROM runtime_eol_line;
 
 -- name: RuntimeEOLPut :exec
 -- The lines of an import, the lists side by side; a date '' is NULL.
-INSERT INTO runtime_eol_line (product, line, release_date, eol_from, latest, codename)
-SELECT u.product, u.line, NULLIF(u.release_date, '')::date, NULLIF(u.eol_from, '')::date, u.latest, u.codename
+INSERT INTO runtime_eol_line (product, line, release_date, eol_from, ended, latest, codename)
+SELECT u.product, u.line, NULLIF(u.release_date, '')::date, NULLIF(u.eol_from, '')::date, u.ended, u.latest, u.codename
   FROM (SELECT unnest(sqlc.arg(products)::text[]) AS product, unnest(sqlc.arg(lines)::text[]) AS line,
                unnest(sqlc.arg(release_dates)::text[]) AS release_date, unnest(sqlc.arg(eol_froms)::text[]) AS eol_from,
-               unnest(sqlc.arg(latests)::text[]) AS latest, unnest(sqlc.arg(codenames)::text[]) AS codename) u;
+               unnest(sqlc.arg(endeds)::boolean[]) AS ended, unnest(sqlc.arg(latests)::text[]) AS latest,
+               unnest(sqlc.arg(codenames)::text[]) AS codename) u;
 
 -- name: RuntimeEOLEndedDigest :one
 -- The digest of the lines that had ended on the day of the source eol's last comparison; NULL before one (00209).

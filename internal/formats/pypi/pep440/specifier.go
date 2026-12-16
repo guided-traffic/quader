@@ -3,6 +3,7 @@ package pep440
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -257,4 +258,56 @@ func sameBase(a, b Version) bool {
 func publicOf(v Version) Version {
 	v.local = nil
 	return v
+}
+
+// Below reports whether no version from v on matches the set: a clause admits nothing from v on ("<w" with w at or below v; "<=w", "==w"
+// and "===w" with w below v; "==w.*" and "~=w" when the release after their prefix is at or below v). It reads the bounds alone, so a
+// pre-release from v on is outside too; the empty set is below nothing. The end of life of a runtime reads it: a Requires-Python wholly
+// below the oldest release line of the data (vulnerability-scanning.md Q-VULN-378).
+func (s SpecifierSet) Below(v Version) bool {
+	for _, sp := range s {
+		if sp.below(v) {
+			return true
+		}
+	}
+	return false
+}
+
+func (sp Specifier) below(v Version) bool {
+	switch sp.Op {
+	case OpLess:
+		return Compare(sp.v, v) <= 0
+	case OpLessEq:
+		return Compare(publicOf(sp.v), v) < 0
+	case OpEqual:
+		if sp.Prefix {
+			return afterPrefix(sp.v, len(sp.v.release), v)
+		}
+		return Compare(publicOf(sp.v), v) < 0
+	case OpArbitrary:
+		w, err := Parse(sp.Text)
+		return err == nil && Compare(w, v) < 0
+	case OpCompatible:
+		return afterPrefix(sp.v, len(sp.v.release)-1, v)
+	}
+	return false
+}
+
+// afterPrefix reports whether the release after spec's first n release segments (the last of them one higher) is at or below v: then no
+// version with that prefix reaches v.
+func afterPrefix(spec Version, n int, v Version) bool {
+	if n < 1 {
+		return false
+	}
+	segs := make([]string, n)
+	for i := range n {
+		segs[i] = segment(spec.release, i)
+	}
+	last, err := strconv.ParseUint(segs[n-1], 10, 63)
+	if err != nil {
+		return false
+	}
+	segs[n-1] = strconv.FormatUint(last+1, 10)
+	next, err := Parse(spec.epoch + "!" + strings.Join(segs, "."))
+	return err == nil && Compare(next, v) <= 0
 }

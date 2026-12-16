@@ -1916,7 +1916,7 @@ the inputs and outputs table needed the parser anyway, so option (b) costs the c
 constraint go-version does not read declares none. A module is at its end of life when no supported release of Terraform nor of
 OpenTofu meets it (Q-VULN-304: every need at its end of life); a constraint wholly below a product's oldest line is at that product's end
 of life without a day, so `~> 1.5.0`, which no OpenTofu release meets, is capped by Terraform 1.5's end
-([Q-VULN-378](../vulnerability-scanning.md#q-vuln-378--a-terraform-constraint-below-a-products-oldest-line-is-at-its-end-of-life)). The
+([Q-VULN-378](../vulnerability-scanning.md#q-vuln-378--a-range-below-its-runtimes-oldest-line-is-at-its-end-of-life)). The
 format is not scanned (Q-TF-17): the end of life stands beside N/A.
 
 **Applied in the spec:** R-TF-004, R-TF-022; vulnerability-scanning.md R-VULN-038 (FC-29).

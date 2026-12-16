@@ -2244,6 +2244,7 @@ type RuntimeEolLine struct {
 	EolFrom     pgtype.Date
 	Latest      string
 	Codename    string
+	Ended       bool
 }
 
 type ScannerReplica struct {

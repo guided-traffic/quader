@@ -191,6 +191,7 @@ func (s *Service) applyEOL(ctx context.Context, p Params, st store.SyncState, li
 			put.Lines = append(put.Lines, l.Line)
 			put.ReleaseDates = append(put.ReleaseDates, dayText(l.ReleaseDate))
 			put.EolFroms = append(put.EolFroms, dayText(l.EOLFrom))
+			put.Endeds = append(put.Endeds, l.Ended)
 			put.Latests = append(put.Latests, l.Latest)
 			put.Codenames = append(put.Codenames, l.Codename)
 		}

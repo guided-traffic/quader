@@ -215,3 +215,53 @@ func hasPrefix(v, p []int) bool {
 	}
 	return true
 }
+
+// Below reports whether no release from v on is in the set: a clause admits nothing from v on ("<w" with w at or below v; "<=w", "==w" and
+// "===w" with w below v; "==w.*" and "~=w" when the release after their prefix is at or below v). The end of life of a runtime reads it:
+// a requires_ansible wholly below the oldest release line of the data (vulnerability-scanning.md Q-VULN-378). Text that is no version is
+// below nothing.
+func (s Specifier) Below(v string) bool {
+	release, suffix, ok := pep440Release(v)
+	if !ok {
+		return false
+	}
+	for _, c := range s.clauses {
+		if c.below(release, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c clause) below(v []int, vSuffix int) bool {
+	cmp := func(release []int, suffix int) int {
+		if r := compareRelease(release, v); r != 0 {
+			return r
+		}
+		return compareSuffix(suffix, vSuffix)
+	}
+	switch c.op {
+	case "<":
+		return cmp(c.release, c.suffix) <= 0
+	case "<=":
+		return cmp(c.release, c.suffix) < 0
+	case "==":
+		if c.prefix {
+			return cmp(nextPrefix(c.release, len(c.release)), 0) <= 0
+		}
+		return cmp(c.release, c.suffix) < 0
+	case "===":
+		release, suffix, ok := pep440Release(c.literal)
+		return ok && cmp(release, suffix) < 0
+	case "~=":
+		return cmp(nextPrefix(c.release, len(c.release)-1), 0) <= 0
+	}
+	return false
+}
+
+// nextPrefix is the release after the first n segments of r: those segments with the last one higher ("2.9" of 2.8.*).
+func nextPrefix(r []int, n int) []int {
+	out := append([]int(nil), r[:n]...)
+	out[n-1]++
+	return out
+}

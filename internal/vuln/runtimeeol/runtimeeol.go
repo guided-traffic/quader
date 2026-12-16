@@ -54,12 +54,14 @@ type Need struct {
 }
 
 // Line is a release line of a product as the end-of-life data lists it: its name ("24", "3.1", "4.6.2", "3.5-sp1"), the day it was
-// released, the day its support ended or ends (zero for none announced), its newest version ("24.11.1", "" for none) and its codename as
-// the data writes it ("Bookworm", "Noble Numbat", "" for none), by which a Debian or an Ubuntu suite names it.
+// released, the day its support ended or ends (zero for none announced), whether the data marks it ended without that day (Node.js 1 to
+// 3, io.js: Q-VULN-379), its newest version ("24.11.1", "" for none) and its codename as the data writes it ("Bookworm", "Noble Numbat",
+// "" for none), by which a Debian or an Ubuntu suite names it.
 type Line struct {
 	Product, Line string
 	ReleaseDate   time.Time
 	EOLFrom       time.Time
+	Ended         bool
 	Latest        string
 	Codename      string
 }
@@ -110,8 +112,8 @@ type rule struct {
 	admits func(l Line) bool
 	// names reports whether the declaration names exactly this line (a target framework names one); nil for a range.
 	names func(l Line) bool
-	// below reports whether no version from a line's first version on meets the declaration; nil for a rule that cannot tell, whose
-	// declaration below the data stays unknown (H-3848).
+	// below reports whether no version from a line's first version on meets the declaration (a range's ceiling); nil for a target
+	// framework, a Java line and a suite, which every newer line runs or which name their line.
 	below func(l Line) bool
 }
 
@@ -125,92 +127,86 @@ type product struct {
 func products() []product {
 	return []product{
 		// npm's engines.node, a node-semver range in loose mode, as npm reads it.
-		{ProductNodeJS, "Node.js", rangeRule(func(s string) (func(string) bool, bool) {
-			r, err := semver.ParseRange(s, semver.Options{Loose: true})
-			if err != nil {
-				return nil, false
-			}
-			return r.SatisfiesString, true
-		})},
+		{ProductNodeJS, "Node.js", rangeRule(func(s string) (reader, bool) { return semverReader(s) })},
 		// A NuGet target framework of .NET (netX.Y, netX.Y-<platform>, netcoreappX.Y): the platform runs a target of an older line, so
 		// every line from X.Y on runs it.
 		{ProductDotNet, ".NET", targetRule(dotNetMinimum)},
 		// A NuGet target framework of .NET Framework (netXY, netXYZ): every line from X.Y[.Z] on runs it.
 		{ProductDotNetFx, ".NET Framework", targetRule(dotNetFxMinimum)},
 		// An Ansible collection's requires_ansible, a PEP 440 specifier set over ansible-core's releases.
-		{ProductAnsibleCore, "ansible-core", rangeRule(func(s string) (func(string) bool, bool) {
+		{ProductAnsibleCore, "ansible-core", rangeRule(func(s string) (reader, bool) {
 			sp, err := ansibleversion.ParseSpecifier(s)
 			if err != nil {
-				return nil, false
+				return reader{}, false
 			}
-			return sp.Contains, true
+			return reader{contains: sp.Contains, below: sp.Below}, true
 		})},
 		// A Helm chart's kubeVersion, a constraint of the semantic versions Helm reads: commas and spaces join comparators, "||"
 		// separates alternatives. Read in node-semver's loose mode once the commas are spaces, which reads the forms charts write
 		// (">=1.19.0-0", ">= 1.21.0-0 < 1.30.0-0", "^1.20", "~1.22", ">=v1.19") as Helm does (Q-VULN-340).
-		{ProductKubernetes, "Kubernetes", rangeRule(func(s string) (func(string) bool, bool) {
-			r, err := semver.ParseRange(strings.ReplaceAll(s, ",", " "), semver.Options{Loose: true})
-			if err != nil {
-				return nil, false
-			}
-			return r.SatisfiesString, true
-		})},
+		{ProductKubernetes, "Kubernetes", rangeRule(func(s string) (reader, bool) { return semverReader(strings.ReplaceAll(s, ",", " ")) })},
 		// A PyPI version's Requires-Python, a PEP 440 specifier set over Python's releases. pip judges it with pre-releases admitted
 		// (a Python 3.14.0rc1 runs a version that requires >=3.9), so a clause is matched as written, without PEP 440's pre-release rule.
-		{ProductPython, "Python", rangeRule(func(s string) (func(string) bool, bool) {
+		{ProductPython, "Python", rangeRule(func(s string) (reader, bool) {
 			set, err := pep440.ParseSpecifiers(s)
 			if err != nil {
-				return nil, false
+				return reader{}, false
 			}
-			return func(v string) bool {
-				pv, err := pep440.Parse(v)
-				return err == nil && set.Match(pv)
-			}, true
+			read := func(judge func(pep440.Version) bool) func(string) bool {
+				return func(v string) bool {
+					pv, err := pep440.Parse(v)
+					return err == nil && judge(pv)
+				}
+			}
+			return reader{contains: read(set.Match), below: read(set.Below)}, true
 		})},
 		// A Java line, the number a Maven version's class files name (major_version − 44: 52 is 8, 65 is 21): every line from it on
 		// runs it, as a newer .NET runs an older target. endoflife.date's eclipse-temurin names its lines by that number.
 		{ProductJava, "Java", targetRule(javaMinimum)},
 		// A Terraform module's required_version (formats/terraform.md Q-TF-16): a constraint both clients read with
 		// github.com/hashicorp/go-version against their own version, so the same text declares Terraform and OpenTofu.
-		{ProductTerraform, "Terraform", goVersionRule},
-		{ProductOpenTofu, "OpenTofu", goVersionRule},
+		{ProductTerraform, "Terraform", rangeRule(goVersionReader)},
+		{ProductOpenTofu, "OpenTofu", rangeRule(goVersionReader)},
 		// A Debian or an Ubuntu suite ("bookworm", "jammy-security"): the one line whose codename's first word is the suite's codename.
 		{ProductDebian, "Debian", suiteRule},
 		{ProductUbuntu, "Ubuntu", suiteRule},
 	}
 }
 
-// goVersionRule reads a constraint of Terraform's required_version as both clients do ("~> 1.6", ">= 1.5, < 2.0", "!= 1.7.0"): a range,
-// which also tells whether it lies wholly below a line (Q-VULN-378: OpenTofu's oldest line is 1.6, so "~> 1.5.0" runs on no OpenTofu).
-func goVersionRule(declared string) (rule, bool) {
+// semverReader reads a node-semver range in loose mode, as npm reads engines.node.
+func semverReader(s string) (reader, bool) {
+	r, err := semver.ParseRange(s, semver.Options{Loose: true})
+	if err != nil {
+		return reader{}, false
+	}
+	return reader{contains: r.SatisfiesString, below: func(v string) bool {
+		pv, err := semver.ParseNode(v, true)
+		return err == nil && r.Below(pv)
+	}}, true
+}
+
+// goVersionReader reads a constraint of Terraform's required_version as both clients do ("~> 1.6", ">= 1.5, < 2.0", "!= 1.7.0"); its
+// ceilings are read here, since go-version keeps a comparator's operator to itself.
+func goVersionReader(declared string) (reader, bool) {
 	c, err := goversion.NewConstraint(declared)
 	if err != nil {
-		return rule{}, false
+		return reader{}, false
 	}
-	r, _ := rangeRule(func(string) (func(string) bool, bool) {
-		return func(v string) bool {
-			pv, err := goversion.NewVersion(v)
-			return err == nil && c.Check(pv)
-		}, true
-	})(declared)
 	var caps []ceiling
 	for _, part := range strings.Split(declared, ",") {
 		if cp, ok := goVersionCeiling(part); ok {
 			caps = append(caps, cp)
 		}
 	}
-	r.below = func(l Line) bool {
-		first, ok := firstVersion(l.Line)
-		if !ok {
-			return false
+	read := func(judge func(*goversion.Version) bool) func(string) bool {
+		return func(v string) bool {
+			pv, err := goversion.NewVersion(v)
+			return err == nil && judge(pv)
 		}
-		fv, err := goversion.NewVersion(first)
-		if err != nil {
-			return false
-		}
-		return slices.ContainsFunc(caps, func(cp ceiling) bool { return cp.below(fv) })
 	}
-	return r, true
+	return reader{contains: read(c.Check), below: read(func(v *goversion.Version) bool {
+		return slices.ContainsFunc(caps, func(cp ceiling) bool { return cp.below(v) })
+	})}, true
 }
 
 // ceiling is the bound above which a comparator admits nothing: no version from at on, or, inclusive, none above at.
@@ -357,17 +353,28 @@ func productOf(name string) (product, bool) {
 }
 
 // rangeRule is the rule of a range: a line runs the version when its first version (<line>.0) or its newest version is in the range.
-func rangeRule(parse func(string) (func(string) bool, bool)) func(string) (rule, bool) {
+func rangeRule(parse func(string) (reader, bool)) func(string) (rule, bool) {
 	return func(declared string) (rule, bool) {
-		contains, ok := parse(declared)
+		rd, ok := parse(declared)
 		if !ok {
 			return rule{}, false
 		}
-		return rule{admits: func(l Line) bool {
-			first, ok := firstVersion(l.Line)
-			return ok && contains(first) || l.Latest != "" && contains(l.Latest)
-		}}, true
+		return rule{
+			admits: func(l Line) bool {
+				first, ok := firstVersion(l.Line)
+				return ok && rd.contains(first) || l.Latest != "" && rd.contains(l.Latest)
+			},
+			below: func(l Line) bool {
+				first, ok := firstVersion(l.Line)
+				return ok && rd.below(first)
+			},
+		}, true
 	}
+}
+
+// reader is a range's reader: whether a version is in the range, and whether no version from it on is (its ceiling, Q-VULN-378).
+type reader struct {
+	contains, below func(v string) bool
 }
 
 // targetRule is the rule of a target framework or a Java line: the lines from its minimum on run it, and the line equal to its minimum is the one it
@@ -532,9 +539,9 @@ func Day(t time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
-// Supported reports whether a line is supported on the day today: no end announced, or an end after today.
+// Supported reports whether a line is supported on the day today: not marked ended, and no end announced or an end after today.
 func (l Line) Supported(today time.Time) bool {
-	return l.EOLFrom.IsZero() || l.EOLFrom.After(Day(today))
+	return !l.Ended && (l.EOLFrom.IsZero() || l.EOLFrom.After(Day(today)))
 }
 
 // Judge judges a version's needs against the lines of their products on the day today (lines by product).

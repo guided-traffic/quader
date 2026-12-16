@@ -207,7 +207,7 @@ func (q *Queries) RuntimeEOLEndedDigest(ctx context.Context) ([]byte, error) {
 
 const runtimeEOLLines = `-- name: RuntimeEOLLines :many
 SELECT product, line, COALESCE(to_char(release_date, 'YYYY-MM-DD'), '')::text AS release_date,
-       COALESCE(to_char(eol_from, 'YYYY-MM-DD'), '')::text AS eol_from, latest, codename
+       COALESCE(to_char(eol_from, 'YYYY-MM-DD'), '')::text AS eol_from, ended, latest, codename
   FROM runtime_eol_line
  WHERE product = ANY($1::text[])
  ORDER BY product, line
@@ -218,12 +218,13 @@ type RuntimeEOLLinesRow struct {
 	Line        string
 	ReleaseDate string
 	EolFrom     string
+	Ended       bool
 	Latest      string
 	Codename    string
 }
 
 // The release lines of the products (R-VULN-056), in the order of product and line; the days as YYYY-MM-DD, ” for none; the codename
-// ” for none (00218).
+// ” for none (00218); ended for a line the data marks ended without its day (00288).
 func (q *Queries) RuntimeEOLLines(ctx context.Context, products []string) ([]RuntimeEOLLinesRow, error) {
 	rows, err := q.db.Query(ctx, runtimeEOLLines, products)
 	if err != nil {
@@ -238,6 +239,7 @@ func (q *Queries) RuntimeEOLLines(ctx context.Context, products []string) ([]Run
 			&i.Line,
 			&i.ReleaseDate,
 			&i.EolFrom,
+			&i.Ended,
 			&i.Latest,
 			&i.Codename,
 		); err != nil {
@@ -252,11 +254,12 @@ func (q *Queries) RuntimeEOLLines(ctx context.Context, products []string) ([]Run
 }
 
 const runtimeEOLPut = `-- name: RuntimeEOLPut :exec
-INSERT INTO runtime_eol_line (product, line, release_date, eol_from, latest, codename)
-SELECT u.product, u.line, NULLIF(u.release_date, '')::date, NULLIF(u.eol_from, '')::date, u.latest, u.codename
+INSERT INTO runtime_eol_line (product, line, release_date, eol_from, ended, latest, codename)
+SELECT u.product, u.line, NULLIF(u.release_date, '')::date, NULLIF(u.eol_from, '')::date, u.ended, u.latest, u.codename
   FROM (SELECT unnest($1::text[]) AS product, unnest($2::text[]) AS line,
                unnest($3::text[]) AS release_date, unnest($4::text[]) AS eol_from,
-               unnest($5::text[]) AS latest, unnest($6::text[]) AS codename) u
+               unnest($5::boolean[]) AS ended, unnest($6::text[]) AS latest,
+               unnest($7::text[]) AS codename) u
 `
 
 type RuntimeEOLPutParams struct {
@@ -264,6 +267,7 @@ type RuntimeEOLPutParams struct {
 	Lines        []string
 	ReleaseDates []string
 	EolFroms     []string
+	Endeds       []bool
 	Latests      []string
 	Codenames    []string
 }
@@ -275,6 +279,7 @@ func (q *Queries) RuntimeEOLPut(ctx context.Context, arg RuntimeEOLPutParams) er
 		arg.Lines,
 		arg.ReleaseDates,
 		arg.EolFroms,
+		arg.Endeds,
 		arg.Latests,
 		arg.Codenames,
 	)

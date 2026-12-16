@@ -171,3 +171,38 @@ func TestR_PYPI_004_SpecifiersAreChecked(t *testing.T) {
 		t.Errorf("the prefix clause: %+v", set[2])
 	}
 }
+
+// TestR_VULN_038_ASpecifierSetBelowAVersion: Below tells a set that matches nothing from a version on, the ceiling the end of life of a
+// runtime reads (vulnerability-scanning.md Q-VULN-378). Literals, microseconds.
+func TestR_VULN_038_ASpecifierSetBelowAVersion(t *testing.T) {
+	for _, tc := range []struct {
+		set, at string
+		below   bool
+	}{
+		{"<2.1", "2.1.0", true},
+		{"<2.1.0rc1", "2.1.0", true},
+		{"<2.2", "2.1.0", false},
+		{"<=2.0.1", "2.1.0", true},
+		{"<=2.1", "2.1.0", false},
+		{"==2.0.*", "2.1.0", true},
+		{"==2.*", "2.1.0", false},
+		{"==1.*", "2.1.0", true},
+		{"==2.0.1", "2.1.0", true},
+		{"===2.0.1", "2.1.0", true},
+		{"===foo", "2.1.0", false},
+		{"~=2.0.1", "2.1.0", true},
+		{"~=2.0", "2.1.0", false},
+		{">=1.5,<2.1", "2.1.0", true},
+		{">=1.5", "2.1.0", false},
+		{"!=2.0", "2.1.0", false},
+		{"", "2.1.0", false},
+	} {
+		set, err := ParseSpecifiers(tc.set)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.set, err)
+		}
+		if got := set.Below(MustParse(tc.at)); got != tc.below {
+			t.Errorf("%q below %s: %v, want %v", tc.set, tc.at, got, tc.below)
+		}
+	}
+}

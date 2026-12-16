@@ -31205,17 +31205,17 @@ type VulnerabilityRuntime struct {
 	// Product The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin, terraform, opentofu; debian or ubuntu for a suite.
 	Product string `json:"product"`
 
-	// Since `end_of_life`: the day the last line that runs the version ended; null for a constraint below the oldest line and otherwise.
+	// Since `end_of_life`: the day the last line that runs the version ended; null when the data names no such day (a range below the oldest line, lines ended without a day) and otherwise.
 	Since *openapi_types.Date `json:"since"`
 
-	// State `supported`: a release line that runs the version is supported today; `end_of_life`: every release line that runs it has ended, or a Terraform constraint lies wholly below the product's oldest line (Q-VULN-378); `unknown`: no line of the data runs it otherwise (a range only a release newer than the data admits, a declaration that does not parse, no data yet), never a cap.
+	// State `supported`: a release line that runs the version is supported today; `end_of_life`: every release line that runs it has ended (a line the data marks ended without a day included, Q-VULN-379), or a range lies wholly below the product's oldest line (Q-VULN-378); `unknown`: no line of the data runs it otherwise (a range only a release newer than the data admits, a declaration that does not parse, no data yet), never a cap.
 	State VulnerabilityRuntimeState `json:"state"`
 
 	// TargetEndOfLife A declaration that names one release line (NuGet's `net6.0`, a Java line): the day that line ended, also when a newer supported release runs the version (state `supported`). Absent for a range and for a line that has not ended.
 	TargetEndOfLife *openapi_types.Date `json:"targetEndOfLife,omitempty"`
 }
 
-// VulnerabilityRuntimeState `supported`: a release line that runs the version is supported today; `end_of_life`: every release line that runs it has ended, or a Terraform constraint lies wholly below the product's oldest line (Q-VULN-378); `unknown`: no line of the data runs it otherwise (a range only a release newer than the data admits, a declaration that does not parse, no data yet), never a cap.
+// VulnerabilityRuntimeState `supported`: a release line that runs the version is supported today; `end_of_life`: every release line that runs it has ended (a line the data marks ended without a day included, Q-VULN-379), or a range lies wholly below the product's oldest line (Q-VULN-378); `unknown`: no line of the data runs it otherwise (a range only a release newer than the data admits, a declaration that does not parse, no data yet), never a cap.
 type VulnerabilityRuntimeState string
 
 // VulnerabilitySetStatusRequest defines model for VulnerabilitySetStatusRequest.

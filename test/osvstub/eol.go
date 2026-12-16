@@ -8,10 +8,14 @@ import (
 // EOLPath is the path of the end-of-life data of the runtimes (endoflife.date's /api/v1/products/full, R-VULN-056).
 const EOLPath = "/api/v1/products/full"
 
-// EOLRelease is a release line of the end-of-life data, in the document's shape; EOLFrom, Latest and Codename "" are null.
+// EOLRelease is a release line of the end-of-life data, in the document's shape; EOLFrom, Latest and Codename "" are null, and EOLFrom
+// [EOLEnded] is a line the data marks ended without its day (isEol true, eolFrom null: Node.js 1 to 3).
 type EOLRelease struct {
 	Name, ReleaseDate, EOLFrom, Latest, Codename string
 }
+
+// EOLEnded is the EOLFrom of a line that has ended on a day the data does not name (vulnerability-scanning.md Q-VULN-379).
+const EOLEnded = "ended"
 
 // DefaultEOL is the stub's end-of-life data: the products the formats and Debian's suites name with a few lines each, dated as
 // endoflife.date dated them on 2026-12-06 (eclipse-temurin on 2026-12-13, terraform and opentofu on 2026-12-14), and one product nobody keeps. Node.js 14, ansible-core 2.9 and 2.10, Kubernetes 1.19 and Debian
@@ -68,7 +72,11 @@ func eolBody(products map[string][]EOLRelease, at time.Time) []byte {
 		p := product{Name: name, Releases: []release{}}
 		for _, r := range rs {
 			out := release{Name: r.Name, ReleaseDate: r.ReleaseDate}
-			if r.EOLFrom != "" {
+			switch r.EOLFrom {
+			case "":
+			case EOLEnded:
+				out.IsEOL = true
+			default:
 				eol := r.EOLFrom
 				out.EOLFrom = &eol
 				out.IsEOL = eol <= at.Format(time.DateOnly)

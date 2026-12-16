@@ -368,3 +368,40 @@ func FuzzRange(f *testing.F) {
 		}
 	})
 }
+
+// TestR_VULN_038_ARangeBelowAVersion: Below tells a range that admits nothing from a version on, the ceiling the end of life of a runtime
+// reads (vulnerability-scanning.md Q-VULN-378). Literals, microseconds.
+func TestR_VULN_038_ARangeBelowAVersion(t *testing.T) {
+	for _, tc := range []struct {
+		rng, at string
+		below   bool
+	}{
+		{"0.10.x", "1.0.0", true},
+		{"~0.10.0", "1.0.0", true},
+		{"^0.10", "1.0.0", true},
+		{"<1.16.0-0", "1.16.0", true},
+		{">=1.10.0-0 <1.16.0-0", "1.16.0", true},
+		{"<=0.12.18", "1.0.0", true},
+		{"0.12.18", "1.0.0", true},
+		{"<1.0.0", "1.0.0", true},
+		{"<=1.0.0", "1.0.0", false},
+		{"1.0.0", "1.0.0", false},
+		{">=0.10", "1.0.0", false},
+		{"*", "1.0.0", false},
+		{"0.10.x || >=4", "1.0.0", false},
+		{"0.10.x || 0.12.x", "1.0.0", true},
+		{"^1.20", "1.16.0", false},
+	} {
+		r, err := ParseRange(tc.rng, Options{Loose: true})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.rng, err)
+		}
+		v, err := ParseNode(tc.at, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := r.Below(v); got != tc.below {
+			t.Errorf("%q below %s: %v, want %v", tc.rng, tc.at, got, tc.below)
+		}
+	}
+}

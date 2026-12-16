@@ -47,3 +47,38 @@ func TestR_VULN_038_ASpecifierOfRequiresAnsible(t *testing.T) {
 		t.Error("a word is in a set")
 	}
 }
+
+// TestR_VULN_038_ASpecifierBelowARelease: Below tells a requires_ansible that admits nothing from a release on, the ceiling the end of
+// life of a runtime reads (vulnerability-scanning.md Q-VULN-378). Literals, microseconds.
+func TestR_VULN_038_ASpecifierBelowARelease(t *testing.T) {
+	for _, tc := range []struct {
+		spec, at string
+		below    bool
+	}{
+		{"<2.9", "2.9.0", true},
+		{"<2.9.0rc1", "2.9.0", true},
+		{"<2.10", "2.9.0", false},
+		{"<=2.8.20", "2.9.0", true},
+		{"<=2.9", "2.9.0", false},
+		{"==2.8.*", "2.9.0", true},
+		{"==2.*", "2.9.0", false},
+		{"==2.8.3", "2.9.0", true},
+		{"===2.8.3", "2.9.0", true},
+		{"~=2.8.1", "2.9.0", true},
+		{"~=2.8", "2.9.0", false},
+		{">=2.5,<2.9", "2.9.0", true},
+		{">=2.5", "2.9.0", false},
+		{"!=2.8.*", "2.9.0", false},
+	} {
+		s, err := ParseSpecifier(tc.spec)
+		if err != nil {
+			t.Fatalf("%q: %v", tc.spec, err)
+		}
+		if got := s.Below(tc.at); got != tc.below {
+			t.Errorf("%q below %s: %v, want %v", tc.spec, tc.at, got, tc.below)
+		}
+	}
+	if s, _ := ParseSpecifier("<2.9"); s.Below("not a version") {
+		t.Error("below text that is no version")
+	}
+}

@@ -42,6 +42,7 @@ type wireRelease struct {
 	Name        string  `json:"name"`
 	ReleaseDate *string `json:"releaseDate"`
 	EOLFrom     *string `json:"eolFrom"`
+	IsEOL       *bool   `json:"isEol"`
 	Latest      *struct {
 		Name string `json:"name"`
 	} `json:"latest"`
@@ -111,6 +112,8 @@ func decodeReleases(product string, raw json.RawMessage) ([]Line, error) {
 		if l.EOLFrom, err = day(r.EOLFrom); err != nil {
 			return nil, fmt.Errorf("release %s of %s: eolFrom %w", r.Name, product, err)
 		}
+		// A line the data marks ended without its day (Q-VULN-379); with a day, the day decides.
+		l.Ended = r.EOLFrom == nil && r.IsEOL != nil && *r.IsEOL
 		if r.Latest != nil {
 			if r.Latest.Name == "" || len(r.Latest.Name) > maxText || !utf8.ValidString(r.Latest.Name) {
 				return nil, fmt.Errorf("release %s of %s: latest.name %q is no version", r.Name, product, clip(r.Latest.Name))

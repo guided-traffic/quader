@@ -161,6 +161,29 @@ func (r *Range) SatisfiesString(s string) bool {
 	return err == nil && r.Satisfies(v)
 }
 
+// Below reports whether no version from v on lies in the range: every set holds a comparator whose bound admits nothing from v on ("<w"
+// with w at or below v, "<=w" or "=w" with w below v). It reads the bounds alone, so a pre-release from v on is outside too. The end of
+// life of a runtime reads it: a range wholly below the oldest release line of the data (vulnerability-scanning.md Q-VULN-378).
+func (r *Range) Below(v Version) bool {
+	for _, set := range r.sets {
+		capped := false
+		for _, c := range set {
+			if c.any {
+				continue
+			}
+			cmp := Compare(c.ver, v)
+			if c.op == "<" && cmp <= 0 || (c.op == "<=" || c.op == "") && cmp < 0 {
+				capped = true
+				break
+			}
+		}
+		if !capped {
+			return false
+		}
+	}
+	return true
+}
+
 func (r *Range) testSet(set []comparator, v Version) bool {
 	for _, c := range set {
 		if !c.test(v) {

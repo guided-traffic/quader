@@ -7,8 +7,9 @@ import (
 	"time"
 )
 
-// fixture reads testdata/products-full.json: a cut of endoflife.date's document of 2026-12-06, of eclipse-temurin's of 2026-12-13 and of
-// terraform's and opentofu's of 2026-12-14 (6 KB), with go as a product nobody keeps.
+// fixture reads testdata/products-full.json: a cut of endoflife.date's document of 2026-12-06, of eclipse-temurin's of 2026-12-13, of
+// terraform's and opentofu's of 2026-12-14 and of Node.js 2 and 3 of 2026-12-16, ended without a day (6 KB), with go as a product nobody
+// keeps.
 func fixture(t *testing.T) map[string][]Line {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/products-full.json")
@@ -49,6 +50,12 @@ func TestR_VULN_038_TheVerdictOnARuntime(t *testing.T) {
 		{Need{ProductNodeJS, ">=14 <21"}, StateEndOfLife, "2026-04-30", ""},
 		{Need{ProductNodeJS, "^20 || ^22"}, StateSupported, "", ""},
 		{Need{ProductNodeJS, ">=40"}, StateUnknown, "", ""}, // only a line newer than the data admits it
+		// Node.js 2 and 3 (io.js) are ended without a day (Q-VULN-379); 0.10 lies below the oldest line, 2 (Q-VULN-378).
+		{Need{ProductNodeJS, "^2"}, StateEndOfLife, "", ""},
+		{Need{ProductNodeJS, ">=2 <4"}, StateEndOfLife, "", ""},
+		{Need{ProductNodeJS, ">=0.10 <12"}, StateEndOfLife, "2021-04-30", ""},
+		{Need{ProductNodeJS, "0.10.x"}, StateEndOfLife, "", ""},
+		{Need{ProductNodeJS, "0.10.x || >=24"}, StateSupported, "", ""},
 		{Need{ProductNodeJS, "not a range ~~"}, StateUnknown, "", ""},
 		// NuGet target frameworks: a newer line runs an older target (Q-VULN-304: Newtonsoft.Json's net6.0 runs on .NET 10).
 		{Need{ProductDotNet, "net6.0"}, StateSupported, "", "2024-11-12"},
@@ -68,6 +75,8 @@ func TestR_VULN_038_TheVerdictOnARuntime(t *testing.T) {
 		{Need{ProductAnsibleCore, ">=2.9,<2.11"}, StateEndOfLife, "2022-05-23", ""},
 		{Need{ProductAnsibleCore, ">=2.15.0"}, StateSupported, "", ""},
 		{Need{ProductAnsibleCore, ">=3.0"}, StateUnknown, "", ""},
+		{Need{ProductAnsibleCore, "<2.9"}, StateEndOfLife, "", ""}, // below the oldest line, 2.9
+		{Need{ProductAnsibleCore, ">=2.5,<2.9"}, StateEndOfLife, "", ""},
 		// A Helm chart's kubeVersion (Q-VULN-340): commas join comparators, as Helm reads them.
 		{Need{ProductKubernetes, ">=1.19.0-0"}, StateSupported, "", ""},
 		{Need{ProductKubernetes, "<1.20.0-0"}, StateEndOfLife, "2021-10-28", ""},
@@ -75,11 +84,15 @@ func TestR_VULN_038_TheVerdictOnARuntime(t *testing.T) {
 		{Need{ProductKubernetes, ">= 1.21.0-0 < 1.35.0-0"}, StateEndOfLife, "2026-10-27", ""},
 		{Need{ProductKubernetes, "^1.20"}, StateSupported, "", ""},
 		{Need{ProductKubernetes, ">=v1.40"}, StateUnknown, "", ""},
+		{Need{ProductKubernetes, "<1.16.0-0"}, StateEndOfLife, "", ""}, // below the oldest line, 1.19
+		{Need{ProductKubernetes, ">=1.10.0-0, <1.19.0-0"}, StateEndOfLife, "", ""},
 		// PyPI Requires-Python (PEP 440, R-PYPI-023): 3.14 is supported, 3.1 and 2.7 ended (the cut's lines).
 		{Need{ProductPython, ">=3.9"}, StateSupported, "", ""},
 		{Need{ProductPython, "<3.9"}, StateEndOfLife, "2020-01-01", ""},
 		{Need{ProductPython, "!=3.9.*"}, StateSupported, "", ""},
 		{Need{ProductPython, ">=4"}, StateUnknown, "", ""},
+		{Need{ProductPython, "<2.7"}, StateEndOfLife, "", ""}, // below the oldest line, 2.7
+		{Need{ProductPython, "==2.6.*"}, StateEndOfLife, "", ""},
 		// A Terraform module's required_version (go-version, Q-TF-16): the cut's Terraform lines are 1.17 and 1.16 (supported), 1.5 and
 		// 1.0; OpenTofu's 1.13 (supported) and 1.6.
 		{Need{ProductTerraform, ">= 1.0"}, StateSupported, "", ""},
@@ -202,6 +215,11 @@ func TestR_VULN_038_ADayPassesWithoutANewDownload(t *testing.T) {
 	if j := Judge(need, lines, on("2028-04-30")); !j.EndOfLife || fmtDay(j.Since) != "2028-04-30" {
 		t.Fatalf("on its day: %+v", j)
 	}
+	// A line the data marks ended without a day has ended on every day (Q-VULN-379).
+	ended := map[string][]Line{ProductNodeJS: {{Product: ProductNodeJS, Line: "3", Ended: true, Latest: "3.3.1"}}}
+	if j := Judge([]Need{{ProductNodeJS, "^3"}}, ended, on("2015-09-01")); !j.EndOfLife || !j.Since.IsZero() {
+		t.Fatalf("a line ended without a day: %+v", j)
+	}
 }
 
 // TestR_VULN_038_TheTargetFrameworksOfNuGet: which target frameworks need which runtime; .NET Standard needs none. Microseconds.
@@ -225,7 +243,7 @@ func TestR_VULN_038_TheTargetFrameworksOfNuGet(t *testing.T) {
 // refuse the document as a whole; a product nobody keeps is not read. The fixture and a few hundred bytes, milliseconds.
 func TestR_VULN_056_TheDocumentIsReadWithinItsBounds(t *testing.T) {
 	lines := fixture(t)
-	if len(lines) != 11 || len(lines[ProductNodeJS]) != 9 || len(lines[ProductPython]) != 3 || len(lines[ProductJava]) != 3 || len(lines[ProductTerraform]) != 4 ||
+	if len(lines) != 11 || len(lines[ProductNodeJS]) != 11 || len(lines[ProductPython]) != 3 || len(lines[ProductJava]) != 3 || len(lines[ProductTerraform]) != 4 ||
 		len(lines[ProductOpenTofu]) != 2 || lines["go"] != nil {
 		t.Fatalf("the products: %d, nodejs %d", len(lines), len(lines[ProductNodeJS]))
 	}
@@ -235,6 +253,9 @@ func TestR_VULN_056_TheDocumentIsReadWithinItsBounds(t *testing.T) {
 	n24 := lines[ProductNodeJS][1]
 	if n24.Line != "24" || fmtDay(n24.EOLFrom) != "2028-04-30" || fmtDay(n24.ReleaseDate) != "2025-05-06" || n24.Latest == "" {
 		t.Fatalf("node 24: %+v", n24)
+	}
+	if n3, n14 := lines[ProductNodeJS][9], lines[ProductNodeJS][4]; n3.Line != "3" || !n3.Ended || !n3.EOLFrom.IsZero() || n14.Ended {
+		t.Fatalf("a line ended without a day: %+v, %+v", n3, n14)
 	}
 	fx := lines[ProductDotNetFx][0]
 	if fx.Line != "4.8.1" || !fx.EOLFrom.IsZero() || fx.Latest != "" {
@@ -264,6 +285,7 @@ func TestR_VULN_056_TheDocumentIsReadWithinItsBounds(t *testing.T) {
 		"a line twice":       doc(`[{"name":"24","releaseDate":"2025-05-06","eolFrom":null},{"name":"24","releaseDate":"2025-05-06","eolFrom":null}]`),
 		"no release":         doc(`[]`),
 		"an empty latest":    doc(`[{"name":"24","releaseDate":"2025-05-06","eolFrom":null,"latest":{"name":""}}]`),
+		"an isEol":           doc(`[{"name":"24","releaseDate":"2025-05-06","eolFrom":null,"isEol":"yes"}]`),
 		"too many releases":  doc("[" + strings.Repeat(`{"name":"x"},`, MaxReleases) + `{"name":"x"}]`),
 		"not JSON":           []byte(`{"result":[`),
 		"beyond the bytes":   make([]byte, MaxDumpBytes+1),

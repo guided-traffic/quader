@@ -79,7 +79,7 @@ func LinesOf(rows []q.RuntimeEOLLinesRow) map[string][]runtimeeol.Line {
 	out := map[string][]runtimeeol.Line{}
 	for _, r := range rows {
 		out[r.Product] = append(out[r.Product], runtimeeol.Line{
-			Product: r.Product, Line: r.Line, ReleaseDate: dayOf(r.ReleaseDate), EOLFrom: dayOf(r.EolFrom), Latest: r.Latest,
+			Product: r.Product, Line: r.Line, ReleaseDate: dayOf(r.ReleaseDate), EOLFrom: dayOf(r.EolFrom), Ended: r.Ended, Latest: r.Latest,
 			Codename: r.Codename,
 		})
 	}

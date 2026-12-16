@@ -15,8 +15,8 @@ const eolLines = 26
 // TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses: vuln-sync-eol imports the lines of the products the source keeps and
 // leaves the others; the next run asks with If-None-Match and changes nothing; a line whose day has come (the stored date moved to today,
 // as the clock would move past it) makes the graded formats' packages due on the next run, a 304 included; a document that lacks a product
-// is refused and the stored lines stay; a stored set that lacks a kept product is read again whole (Q-VULN-340). The stub's data of
-// 3 KB, about 4 s with the stack.
+// is refused and the stored lines stay; a stored set that lacks a kept product is read again whole (Q-VULN-340); a line the data marks
+// ended without a day is stored as ended (Q-VULN-379). The stub's data of 3 KB, about 5 s with the stack.
 func TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses(t *testing.T) {
 	e := newEnv(t, options{})
 	e.st.Repository("npm-local", "local", "npm", "{}")
@@ -73,6 +73,22 @@ func TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses(t *testing.T) {
 	if got := e.text(`SELECT codename FROM runtime_eol_line WHERE product = 'ubuntu' AND line = '24.04'`); got != "Noble Numbat" {
 		t.Errorf("the codename of Ubuntu 24.04: %q", got)
 	}
+
+	// A line the data marks ended without its day is stored as ended, its day NULL, and the set of ended lines changed (Q-VULN-379).
+	withIOJS := osvstub.DefaultEOL()
+	withIOJS["nodejs"] = append(withIOJS["nodejs"], osvstub.EOLRelease{Name: "3", ReleaseDate: "2015-08-04", EOLFrom: osvstub.EOLEnded, Latest: "3.3.1"})
+	e.stub.SetEOL(withIOJS)
+	if j = e.mustSucceed(taskEOL, nil); !strings.Contains(j.Result, `"gradesDue":true`) {
+		t.Errorf("a line ended without a day made nothing due: %s", j.Result)
+	}
+	if got := e.text(`SELECT ended::text || ' ' || COALESCE(eol_from::text, 'null') FROM runtime_eol_line WHERE product = 'nodejs' AND line = '3'`); got != "true null" {
+		t.Errorf("Node.js 3: %q", got)
+	}
+	if got := e.number(`SELECT count(*) FROM runtime_eol_line WHERE ended`); got != 1 {
+		t.Errorf("%d lines ended without a day, want 1", got)
+	}
+	e.stub.SetEOL(nil)
+	e.mustSucceed(taskEOL, nil)
 
 	// A document without the other products is refused; the stored lines stay.
 	e.stub.SetEOL(map[string][]osvstub.EOLRelease{"nodejs": {{Name: "24", ReleaseDate: "2025-05-06"}}})
