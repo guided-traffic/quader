@@ -650,6 +650,7 @@ the profile's Bastion (`bastion.sh`) build and start one after the other, and it
    | `nuget-org`'s tab Upstream: its capabilities, nuget.org's service index, as it opens | `readmeTab('nuget')` as `answers` |
    | An image's dry-run copy into `base-images`, which shares `containers` with the Docker Hub remote (R-REPO-048) | the walk copies into `image-source` |
    | The teardown's run of `vuln-sync-grype-db` | skipped for a backend the run started |
+   | `npmjs`'s package `gitlab-ai-provider`, read again by the tab's refresh in the moment a walk had removed its answers and not yet added the next ones (nightly run 49678236850) | `replaceRoutes` of [routes.ts](../../web/e2e/renders/routes.ts) in `answerNpm` and the README walks' `answer`: the new answers first, then the old ones go; a walk that ends on an upstream's answer leaves the page first (`leaveRoutes`), [Q-UI-2176](../spec/api-and-ui.md#q-ui-2176--a-walk-replaces-its-answers-with-no-moment-without-them) |
 
 5. **The layout checks** ([renders/layout.ts](../../web/e2e/renders/layout.ts), R-UI-170 to R-UI-176,
    [Q-UI-682](../spec/api-and-ui.md#q-ui-682--the-render-run-measures-the-layout-in-the-page-and-a-finding-fails-the-screen)) measure each

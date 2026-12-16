@@ -15,6 +15,9 @@ interface Registration {
 /** How long `unroute` waits for a call in flight; one that takes longer is left to Playwright as before. */
 const IN_FLIGHT_MS = 15_000;
 
+/** A page's `replaceRoutes`, set by {@link awaitAnswersOnUnroute}. */
+const replacers = new WeakMap<Page, (register: () => Promise<void>) => Promise<void>>();
+
 /**
  * Makes the page's `unroute` wait for the walk's answers in flight before it takes their handlers away (R-UI-213).
  *
@@ -67,6 +70,46 @@ export function awaitAnswersOnUnroute(page: Page): void {
     registrations = [];
     return unrouteAll(options);
   };
+
+  replacers.set(page, async (register) => {
+    const old = registrations;
+    registrations = [];
+    try {
+      await register();
+    } catch (e) {
+      registrations = [...old, ...registrations];
+      throw e;
+    }
+    for (const r of old) r.stopped = true;
+    await settled(old.flatMap((r) => [...r.calls]));
+    for (const r of old) await unroute(r.url, r.wrapped).catch(() => undefined);
+  });
+}
+
+/**
+ * Puts the routes `register` adds in the place of every route the walk holds, with no moment between in which the page has none.
+ *
+ * `unrouteAll` followed by new routes leaves a gap of a few milliseconds per route added: a view that reads itself again (`live()`,
+ * every 3 s while something on it runs) can send its read inside it, and the read goes on to the server, which asks the remote's real
+ * upstream (the nightly's part 1 of 6, run 49678236850: `repository-npm-remote-upstream` asked registry.npmjs.org for
+ * `gitlab-ai-provider`). Here the new routes are added first, which Playwright asks before the older ones; then the older ones are
+ * stopped, their calls in flight are waited for, and they are removed. Without {@link awaitAnswersOnUnroute} the page is a plain one:
+ * its routes are removed first, as before.
+ */
+export async function replaceRoutes(page: Page, register: () => Promise<void>): Promise<void> {
+  const replace = replacers.get(page);
+  if (replace) return replace(register);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await register();
+}
+
+/**
+ * Ends a walk whose last state shows what an upstream answered: the page leaves the screen before its routes are removed, so no read of
+ * the screen's own goes to the server, and through it to the upstream, between the walk's end and the next width's load.
+ */
+export async function leaveRoutes(page: Page): Promise<void> {
+  await page.goto('about:blank');
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
 /** Playwright's own test of two route patterns (`urlMatchesEqual`): a regular expression by its source and flags, else the same value. */

@@ -1,10 +1,10 @@
 import { EventEmitter } from 'node:events';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { AddressInfo, Socket } from 'node:net';
-import { BrowserContext, Page } from '@playwright/test';
+import { BrowserContext, Page, Route } from '@playwright/test';
 import { expect, test } from './fixture-page';
 import { DOCUMENT_HEADER, callsBegun, openCalls, trackRequests, watchCalls } from './requests';
-import { holdCalls, isHeld } from './routes';
+import { awaitAnswersOnUnroute, holdCalls, isHeld, replaceRoutes } from './routes';
 import { resizeAndSettle, settle, settleAct, settleLoad } from './settle';
 
 /**
@@ -436,4 +436,38 @@ test('a load on a page that does not watch its calls waits as settle does', asyn
   await page.goto(`${base}/load/slow`);
   expect(await settleLoad(page)).toBe('calls');
   await expect(page.locator('#out')).toHaveText('call-answer', { timeout: 1 });
+});
+
+// A walk that changes its answers in the browser puts the new ones in place of the old ones with no moment between (replaceRoutes of
+// routes.ts, Q-UI-2176): a read of the npm remote's tab inside such a moment went on to the server, which asked registry.npmjs.org
+// (the nightly's part 1 of 6, run 49678236850). Here the context's route stands for the server, and the page reads while the walk adds
+// its routes: the read the view's refresh would send in that moment.
+test('R-UI-213 answers replaced in the browser leave no moment in which a read of the page goes on to the server', async ({ context }) => {
+  const page = await context.newPage();
+  awaitAnswersOnUnroute(page);
+  const url = 'http://poll.test/api/poll';
+  // answer-untyped: plain text of the test's own, no call of the API.
+  const text = (r: Route, body: string): Promise<void> => r.fulfill({ body });
+  // The document and the server are the context's: nothing leaves the browser.
+  // answer-untyped: the test's own page of HTML, no call of the API.
+  await context.route('http://poll.test/', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>poll</title>' }));
+  await context.route(url, (r) => text(r, 'server'));
+  await page.goto('http://poll.test/');
+  const read = (): Promise<string> => page.evaluate((u) => fetch(u).then((r) => r.text()), url);
+  const seen: string[] = [];
+  const walk = (n: number) => async (): Promise<void> => {
+    seen.push(await read());
+    await page.route(url, (r) => text(r, `walk-${n}`));
+    seen.push(await read());
+  };
+  await page.route(url, (r) => text(r, 'walk-0'));
+  await replaceRoutes(page, walk(1));
+  seen.push(await read());
+  expect(seen).toEqual(['walk-0', 'walk-1', 'walk-1']);
+  // The way the walks took before: every route removed, then the new ones added. The read in between reaches the server.
+  seen.length = 0;
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await walk(2)();
+  expect(seen).toEqual(['server', 'walk-2']);
+  await page.close();
 });

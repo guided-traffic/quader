@@ -1,5 +1,6 @@
 import { Page, Route, expect } from '@playwright/test';
 import { Schema, answer, problem } from './answer';
+import { leaveRoutes, replaceRoutes } from './routes';
 
 /**
  * The tab Upstream of a remote repository (remote-curation.md R-CUR-018) and its states. No render reaches an upstream of the
@@ -324,23 +325,25 @@ function previewOf(body: { readonly fromVersion?: string | null; readonly toVers
 
 /** Every call of the tab answered as an npm remote in mode `onlyAllowed` answers it; `over` changes one call's answer. */
 export async function answerNpm(p: Page, over: { caps?: (r: Route) => Promise<void>; search?: (r: Route) => Promise<void>; pkg?: (r: Route) => Promise<void> } = {}): Promise<void> {
-  await p.unrouteAll({ behavior: 'ignoreErrors' });
-  await p.route(capsUrl, over.caps ?? ((r) => answer<'UpstreamCatalogue'>(r, npmCaps())));
-  await p.route(searchUrl, over.search ?? ((r) => {
-    const q = new URL(r.request().url()).searchParams.get('q') ?? '';
-    if (q === 'zzqx') return answer<'UpstreamSearchPage'>(r, { hits: [], total: 0, nextCursor: null, done: true, truncated: false, note: null, withheld: null });
-    return answer<'UpstreamSearchPage'>(r, { hits: npmHits(), total: 11235, nextCursor: 'bW9yZQ', done: false, truncated: true, note: null, withheld: null });
-  }));
-  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, { levels: [], unread: [], packages: [], total: null, nextCursor: null, done: true, note: null, withheld: null, unknown: null }));
-  await p.route(packageUrl, over.pkg ?? ((r) => answer<'UpstreamPackage'>(r, packageOf(new URL(r.request().url()).searchParams.get('name') ?? 'gitlab-ai-provider'))));
-  await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, verdicts(r.request().postDataJSON())));
-  await p.route(requestsUrl, (r) => {
-    if (r.request().method() !== 'GET') return r.fallback();
-    const mine = new URL(r.request().url()).searchParams.get('mine') === 'true';
-    return answer<'DeliveryRequestPage'>(r, { items: mine ? myRequests() : openRequests(), nextCursor: null });
+  // The new answers in place of the old ones with no moment between (Q-UI-2176): a read of the tab in that moment went to npmjs.org.
+  await replaceRoutes(p, async () => {
+    await p.route(capsUrl, over.caps ?? ((r) => answer<'UpstreamCatalogue'>(r, npmCaps())));
+    await p.route(searchUrl, over.search ?? ((r) => {
+      const q = new URL(r.request().url()).searchParams.get('q') ?? '';
+      if (q === 'zzqx') return answer<'UpstreamSearchPage'>(r, { hits: [], total: 0, nextCursor: null, done: true, truncated: false, note: null, withheld: null });
+      return answer<'UpstreamSearchPage'>(r, { hits: npmHits(), total: 11235, nextCursor: 'bW9yZQ', done: false, truncated: true, note: null, withheld: null });
+    }));
+    await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, { levels: [], unread: [], packages: [], total: null, nextCursor: null, done: true, note: null, withheld: null, unknown: null }));
+    await p.route(packageUrl, over.pkg ?? ((r) => answer<'UpstreamPackage'>(r, packageOf(new URL(r.request().url()).searchParams.get('name') ?? 'gitlab-ai-provider'))));
+    await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, verdicts(r.request().postDataJSON())));
+    await p.route(requestsUrl, (r) => {
+      if (r.request().method() !== 'GET') return r.fallback();
+      const mine = new URL(r.request().url()).searchParams.get('mine') === 'true';
+      return answer<'DeliveryRequestPage'>(r, { items: mine ? myRequests() : openRequests(), nextCursor: null });
+    });
+    await p.route(rulesUrl, (r) => (r.request().method() === 'GET' ? answer<'DeliveryRulePage'>(r, { items: rules(), nextCursor: null }) : r.fallback()));
+    await p.route(previewUrl, (r) => answer<'RemoteDownloadPreview'>(r, previewOf(r.request().postDataJSON())));
   });
-  await p.route(rulesUrl, (r) => (r.request().method() === 'GET' ? answer<'DeliveryRulePage'>(r, { items: rules(), nextCursor: null }) : r.fallback()));
-  await p.route(previewUrl, (r) => answer<'RemoteDownloadPreview'>(r, previewOf(r.request().postDataJSON())));
 }
 
 /**
@@ -520,7 +523,7 @@ export async function* upstreamTabWalk(p: Page): AsyncGenerator<string> {
   await open(p, '?name=%40acme%2Fbilling-client');
   await expect(p.locator(`${tab} [data-testid="upstream-package-note"]`)).toBeVisible();
   yield 'guarded-lookup';
-  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await leaveRoutes(p);
 }
 
 /** A reader's lookup of a package mode onlyAllowed does not deliver: its name and state, no version, nothing asked of the upstream. */
@@ -652,7 +655,7 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   await p.reload();
   await expect(p.locator(`${tab} [data-testid="upstream-package-state"]`)).toBeVisible();
   yield 'offline';
-  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await leaveRoutes(p);
 }
 
 // ---- OCI: a namespace Docker Hub does not have ----
@@ -693,7 +696,7 @@ export async function* upstreamUnknownLevelWalk(p: Page): AsyncGenerator<string>
   await open(p, '?level=guidedtraffik');
   await expect(p.locator(`${tab} quader-empty-state`)).toBeVisible();
   yield 'unknown';
-  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await leaveRoutes(p);
 }
 
 // ---- Debian: suites and the index search ----
@@ -811,7 +814,7 @@ export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
   await p.locator(`${tab} button[aria-controls="up-libssl3t64"]`).click();
   await expect(p.locator(`${tab} quader-upstream-package tbody tr`).first()).toBeVisible();
   yield 'search';
-  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await leaveRoutes(p);
 }
 
 const downloadsUrl = apiOf('downloads');
@@ -968,7 +971,7 @@ export async function* upstreamTerraformGuideWalk(p: Page): AsyncGenerator<strin
   await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
   await expect.poll(() => new URL(p.url()).searchParams.get('name')).toBe('registry.terraform.io/gitlabhq/gitlab');
   yield 'lookup';
-  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await leaveRoutes(p);
 }
 
 /** A remote of another format without a search: the site's link beside the sentence, then the guide opened. */
@@ -982,7 +985,7 @@ function guideWalk(caps: Schema<'UpstreamCatalogue'>): (p: Page) => AsyncGenerat
     yield '';
     await openGuide(p);
     yield 'guide';
-    await p.unrouteAll({ behavior: 'ignoreErrors' });
+    await leaveRoutes(p);
   };
 }
 

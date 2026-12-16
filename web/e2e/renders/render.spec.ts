@@ -78,6 +78,8 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
       // Every width shows the screen as a first visit: the Details a walk opened at the width before are not reopened from the
       // browser's memory (Q-UI-967), unless the walk asks to keep them for its next load (KEEP_OPEN).
       await page.addInitScript((keep) => {
+        // The blank page a walk leaves to (leaveRoutes of routes.ts) has no storage to read.
+        if (location.protocol === 'about:') return;
         if (sessionStorage.getItem(keep) === null) {
           for (const key of Object.keys(localStorage)) if (key.startsWith('quader.open.')) localStorage.removeItem(key);
         }

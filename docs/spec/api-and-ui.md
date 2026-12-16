@@ -41653,6 +41653,31 @@ never carried.
 
 **Applied in the spec:** R-UI-255 (Q-UI-1708's table), R-VULN-039's words (Q-UI-1120).
 
+### Q-UI-2176 · A walk replaces its answers with no moment without them
+
+Status: **Decided by the development agent** on 2026-12-16 (LO-142) — selected from the options below; it stands until the owner objects.
+Built: `replaceRoutes` and `leaveRoutes` of [routes.ts](../../web/e2e/renders/routes.ts), used by `answerNpm` and the walks' ends of
+[upstream.ts](../../web/e2e/renders/upstream.ts) and by `answer` of [upstream-docs.ts](../../web/e2e/renders/upstream-docs.ts); the
+case "answers replaced in the browser leave no moment in which a read of the page goes on to the server" of
+[requests.spec.ts](../../web/e2e/renders/requests.spec.ts) (`make ui-layout-test`, three engines, about 1 s each, no stack).
+
+Context: the nightly's part 1 of 6 (run 49678236850) failed the egress check of
+[Q-UI-2149](#q-ui-2149--no-render-reaches-the-internet-and-a-pass-whose-quader-asked-a-host-outside-the-machine-fails): the remote
+`web-frontend/npmjs` asked registry.npmjs.org for `gitlab-ai-provider`, by `GET …/upstream/package?name=gitlab-ai-provider&limit=100`.
+The screen was `repository-npm-remote-upstream`. Its walk changes the tab's answers with `answerNpm`, which removed every route and then
+added nine; the package view reads itself every 3 s while a version waits (`live()`), and a read in that moment went to the server, which
+asked the upstream. The walk's last `unrouteAll` left the same moment before the next width's load.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The new routes are added first, which Playwright asks before the older ones; the older ones are then stopped, their calls in flight waited for, and removed; a walk that ends on an upstream's answer leaves the page (`about:blank`) before its routes go (chosen) | No moment without an answer, whatever the view reads and when; one function the walks call; the fixture shows the moment and its absence | Two helpers more in routes.ts |
+| (b) A delay or a pause of the view's refresh during the walk | Small | A race made rarer, not closed; the app's timers are the app's |
+| (c) Keep the public remotes offline for the walks | No upstream asked | A view of an offline remote is another screen; Q-UI-2149 (c) |
+
+**Choice:** (a). A walk that starts on a fresh load keeps its `unrouteAll`: the page holds no answers of a walk then.
+
+**Applied in the spec:** none (development tooling); amends Q-UI-2149's list of what asked the internet.
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search

@@ -30,6 +30,8 @@ for (const shot of docsShots) {
     awaitAnswersOnUnroute(page);
     // As the renders: a walk's Details are not reopened from the browser's memory.
     await page.addInitScript((keep) => {
+      // The blank page a walk leaves to (leaveRoutes of routes.ts) has no storage to read.
+      if (location.protocol === 'about:') return;
       if (sessionStorage.getItem(keep) === null) {
         for (const key of Object.keys(localStorage)) if (key.startsWith('quader.open.')) localStorage.removeItem(key);
       }

@@ -1,5 +1,6 @@
 import { Page, Route, expect } from '@playwright/test';
 import { Schema, answer as respond, problem } from './answer';
+import { leaveRoutes, replaceRoutes } from './routes';
 import { capsUrl, emptyLevel, levelsUrl, open, packageUrl, searchUrl, tab } from './upstream';
 
 /*
@@ -109,57 +110,59 @@ export function readmeTab(format: Answers['format']): (p: Page) => Promise<void>
 }
 
 async function answer(p: Page, a: Answers): Promise<void> {
-  await p.unrouteAll({ behavior: 'ignoreErrors' });
-  await readmeTab(a.format)(p);
-  await p.route(verdictsUrl, (r) => respond<'UpstreamVulnerabilities'>(r, { notCovered: a.format !== 'npm', versions: [] }));
-  await p.route(searchUrl, (r) =>
-    respond<'UpstreamSearchPage'>(r, {
-      hits: [
-        {
-          name: a.name,
-          description: a.description,
-          latest: a.list[0] ?? null,
-          updated: null,
-          flags: [],
-          ...(a.keywords ? { keywords: [...a.keywords] } : {}),
-          delivery: all,
-          stored: 'partial',
-          request: null,
-          level: all,
-          inherited: all,
-          versionRules: { allow: 0, block: 0 },
-        },
-      ],
-      total: 1,
-      nextCursor: null,
-      done: true,
-      truncated: false,
-      note: null,
-      withheld: null,
-    }),
-  );
-  await p.route(packageUrl, (r) =>
-    respond<'UpstreamPackage'>(r, {
-      name: a.name,
-      description: a.description,
-      tags: a.tags ?? {},
-      ...(a.keywords ? { keywords: [...a.keywords] } : {}),
-      delivery: all,
-      stored: 'partial',
-      request: null,
-      level: all,
-      inherited: all,
-      versionRules: { allow: 0, block: 0 },
-      versions: versions(a.list),
-      total: a.list.length,
-      nextCursor: null,
-      done: true,
-      about: a.about,
-      readme: a.readme,
-      note: null,
-    }),
-  );
-  await p.route(readmeUrl, a.answer);
+  // The new answers in place of the old ones with no moment between (Q-UI-2176).
+  await replaceRoutes(p, async () => {
+    await readmeTab(a.format)(p);
+    await p.route(verdictsUrl, (r) => respond<'UpstreamVulnerabilities'>(r, { notCovered: a.format !== 'npm', versions: [] }));
+    await p.route(searchUrl, (r) =>
+      respond<'UpstreamSearchPage'>(r, {
+        hits: [
+          {
+            name: a.name,
+            description: a.description,
+            latest: a.list[0] ?? null,
+            updated: null,
+            flags: [],
+            ...(a.keywords ? { keywords: [...a.keywords] } : {}),
+            delivery: all,
+            stored: 'partial',
+            request: null,
+            level: all,
+            inherited: all,
+            versionRules: { allow: 0, block: 0 },
+          },
+        ],
+        total: 1,
+        nextCursor: null,
+        done: true,
+        truncated: false,
+        note: null,
+        withheld: null,
+      }),
+    );
+    await p.route(packageUrl, (r) =>
+      respond<'UpstreamPackage'>(r, {
+        name: a.name,
+        description: a.description,
+        tags: a.tags ?? {},
+        ...(a.keywords ? { keywords: [...a.keywords] } : {}),
+        delivery: all,
+        stored: 'partial',
+        request: null,
+        level: all,
+        inherited: all,
+        versionRules: { allow: 0, block: 0 },
+        versions: versions(a.list),
+        total: a.list.length,
+        nextCursor: null,
+        done: true,
+        about: a.about,
+        readme: a.readme,
+        note: null,
+      }),
+    );
+    await p.route(readmeUrl, a.answer);
+  });
 }
 
 const available = (version: string, html: string, contentType: Schema<'PackageReadme'>['contentType'] = 'text/markdown') => (r: Route) =>
@@ -235,7 +238,7 @@ export async function* upstreamReadmeNpmWalk(p: Page): AsyncGenerator<string> {
   await open(p, '?name=lodash');
   await expect(p.locator(`${tab} [data-testid="upstream-readme-limited"]`)).toBeVisible();
   yield 'readme-limited';
-  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await leaveRoutes(p);
 }
 
 /**
@@ -289,7 +292,7 @@ export async function* upstreamReadmeNuGetWalk(p: Page): AsyncGenerator<string> 
   await open(p, '?name=acme.platform.options');
   await expect(p.locator(`${tab} [data-testid="upstream-no-readme"]`)).toBeVisible();
   yield 'readme-none';
-  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await leaveRoutes(p);
 }
 
 /** An Ansible Galaxy remote: a collection looked up by name with the README of its highest version's docs-blob, its links and the collections it depends on. */
@@ -317,7 +320,7 @@ export async function* upstreamReadmeGalaxyWalk(p: Page): AsyncGenerator<string>
   await open(p, '?name=community.docker');
   await expect(p.locator(`${tab} [data-testid="upstream-readme"] quader-package-readme .readme`)).toBeVisible();
   yield 'readme';
-  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await leaveRoutes(p);
 }
 
 /** The answers of the README walks that are its states, not failures. */
