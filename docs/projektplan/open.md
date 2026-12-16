@@ -899,20 +899,28 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    manual's repository pages below their budget, and every closed gap's citation in comments and test names renamed to the decision
    that closed it), and a coalesced enqueue's test compares its run with the moment its commit began (it had failed chain 58's shard c
    by 0.27 ms).
+   Chain 61: LO-148 (the signature gate's untested paths: a virtual repository's preview asks its own gate, Q-SIG-509; a policy that
+   names only virtual repositories refuses package and path patterns; the copy dialog offers no copy after a dry run that refused all of
+   it), LO-149 (every integration test of a cluster limiter runs against Valkey, and one that only proved the fallback fails) and LO-152
+   (the docs search drops a refilled bucket on a timer every minute, so an address is held at most its refill plus a minute, 100 s with
+   the defaults, Q-AGENT-63); the render seed queues a repository's cleanup runs in its own order (a long-lived instance had shown
+   them swapped).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
    beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next, one
-   chain each after the previous release: LO-148 (the signature gate's untested paths; it found Q-SIG-509), LO-149 (every integration
-   test of a cluster limiter runs against Valkey), AG-10 (who may use the assistant and what each used, the owner's points of 2026-12-16,
+   chain each after the previous release: AG-10 (who may use the assistant and what each used, the owner's points of 2026-12-16,
    [decisions.md](decisions.md#2026-12-16--the-assistant-usage-per-user-who-may-use-it-anonymous-users-the-view-it-answers-in)) with
    AG-9 (the chat panel; the side bar opens only the current page's group, Q-UI-2228) and AG-11 (the view the assistant answers in, the
-   panel for visitors, the model service named), landed from AG-11's branch, which resolves the three. At work: LO-151 (the postgres
-   area's privilege tests, red on shard c since chain 58), LO-150 (V-4: fewer round trips in the publish evaluation) and LO-152 (the docs
-   search forgets its client addresses on a schedule). Next: AG-12 (every form takes a fill) once AG-10 and LO-148 have landed;
-   LO-147 (test tooling) once LO-151 no longer owns the integration helpers; LO-103 on a quiet host. AG-6 runs the manual's search
-   for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16 (the owner's flux repository 83d5794; its privacy notice says
-   "at the latest at the next restart" until LO-152 ships the timed sweep).
+   panel for visitors, the model service named), landed from AG-11's branch, which resolves the three; LO-150 (V-4: one database round
+   trip instead of two in a publish's evaluation); LO-151 (the harness's migrated template always carries the runtime role's grants:
+   on CI's fresh server it was built before `quader_app` existed, which turned shard c red since chain 58); LO-103a (Maven and Gradle
+   retry a `503 malware_check_pending` by themselves, measured against a stack: 190 s and 78 s at the 25 s wait). At work: AG-12a,
+   AG-12b and AG-12c (every form of the registry takes a fill: the helper over a form's signals, then the plain path, the admin area,
+   and CI, service accounts, permissions and signatures) and LO-147 (every subtest's helpers report against the subtest). Next:
+   LO-103's measurements on a quiet host. AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since
+   2026-12-16 (the owner's flux repository 83d5794; its privacy notice says "at the latest at the next restart" until LO-152's
+   release, then "at the latest two minutes after its last request").
    Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
