@@ -1152,7 +1152,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   until `BumpClaimsVersion` hit the 5 s statement timeout. It and `CountUpstreamListedBy` are rewritten, and
   `TestNoStatementIsCompiledOnAnEmptyInstallation` (area `postgres`) fails on the next statement costed past `jit_above_cost`. On the
   integration stack after it, both modes held at a host load of 11 to 22; above 22 the host still misses, with the row's holder idle
-  in its transaction waiting for its replica. The next nightly's `Latency` row says whether the runner holds the bound.
+  in its transaction waiting for its replica. The next nightly's `Latency` row says whether the runner holds the bound. One run after
+  the fix (instance 2, load 22 to 24) lost only its first upload, `load0001` (503 `database_timeout` after 6.77 s, `BumpClaimsVersion`
+  cancelled at the 5 s statement timeout, 899 of 900 published). Ten runs of the with-Valkey case alone under the gate (2026-12-16,
+  instances 1 and 2, host load 19 to 96 at their starts and ends, some beside this package's own measurements) did not lose the first
+  upload alone again: one lost a single upload the same way (`load0211`, load 20 to 28), one passed (p99 3.58 s), one missed the p99
+  only (7.57 s), two lost only index waits (503 `handler_timeout`), four whose host load had risen to 39 to 96 by their end lost 35 to
+  68 uploads from `load0681` on, and one at 51 to 57 lost 581 from `load0002` on. The lock samples (every 0.3 s) of the single loss show no long holder: the
+  repository's row passed from one first publish's pre-commit step to the next every 0.5 to 1 s, the holder idle in its transaction
+  between its statements (last seen `InsertAutoClaim`, `InsertJob`, `LockWaitingJobByKey`, `AdjustWaitingJob`, `InsertAuditEvents`,
+  `InsertRevocationOutbox`, `MembershipsOfMember`), with 3 to 12 uploads waiting on `BumpClaimsVersion`, and the last in the queue
+  passed 5 s. `writeAutoClaim` ([routing.go](../../internal/repository/routing.go)) takes the row first by design and holds it to the
+  commit, so the queue's wait is its depth times the hold, which a loaded host lengthens (derived, not measured per load). Not
+  changed: raising the version last would change the order R-REPO-048's check relies on and needs a design of its own.
 - **V-4 of R-VULN-028 missed in the nightlies of 2026-12-15 and 12-16** (5.29 and 6.72 ms against 5 ms; LO-145): it was met on 12-06 to
   12-09 (2.82 to 3.63 ms, median 0.94 to 1.32 ms) with 0 to 2 kind legs and 0 to 7 jobs beside the job, and missed with 3 kind legs and
   5 jobs (median 1.65 ms) and with 6 kind legs and 35 jobs (median 2.10 ms); 12-10 to 12-14 measured nothing. The evaluation's work per
