@@ -6,9 +6,9 @@ Point a remote repository at its upstream, test the connection, tune its cache, 
 
 A remote repository serves its cache and fetches the rest from its upstream when a client first asks; background work prefills it.
 
-**What the upstream deletes stays served.** A version or package the upstream removes keeps being served and listed from the cache, so
-builds that pinned it keep working; what was never cached answers `404`. A Debian remote keeps the upstream's signed indexes, so a
-dropped package stays downloadable but is listed only through a virtual repository over the remote ([who signs, what is listed](../formats/apt-packages.md#remote-or-virtual-who-signs-what-is-listed)). Malicious content is stopped by the malware scan, the
+**What the upstream deletes stays served.** What the upstream removes is still served and listed from the cache, so
+builds that pinned it keep working; what was never cached answers `404`. A Debian remote lists it only through a virtual
+repository over the remote ([who signs, what is listed](../formats/apt-packages.md#remote-or-virtual-who-signs-what-is-listed)). Malicious content is stopped by the malware scan, the
 vulnerability block and the delivery rules. An npm remote can turn this off with **Serve removed versions**.
 
 ```mermaid
@@ -27,7 +27,6 @@ flowchart TD
 ## The upstream of a remote repository
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
-**Formats:** npm, NuGet, OCI, Debian, Ansible Galaxy
 
 The group **Upstream** of the creation form, and the open section of the settings page:
 
@@ -37,7 +36,7 @@ The group **Upstream** of the creation form, and the open section of the setting
 | Registries of this installation | The organization's own registries an administrator keeps ([Upstream registries](upstream-registries.md#registries-of-this-installation)); in the creation form only |
 | **Upstream URL** | `http` or `https`, without user information or a query; plain `http` is saved with a warning |
 | **Authentication** | **None**, **Username and password** or **Bearer token**; the line under the password names every host that receives it |
-| **Upstream details** | **Further hosts**, each with **Receives the credential**; **Metadata cache period in seconds** and **Negative cache period in seconds**; **Start the download when a version is asked for** ([Downloads into a remote's cache](remote-downloads.md#downloads-a-client-only-asked-about)); on the settings page **Offline** |
+| **Upstream details** | **Further hosts**, each with **Receives the credential**; **Metadata cache period in seconds**, **Negative cache period in seconds** and **Largest file in bytes**; **Start the download when a version is asked for** ([Downloads into a remote's cache](remote-downloads.md#downloads-a-client-only-asked-about)); **Outbound proxy** ([Outbound proxies](outbound-proxies.md)); on the settings page **Offline** |
 | **Offline** | The upstream is not contacted; stored content is served, anything else answers `404 not_cached_offline` |
 
 A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). The
@@ -45,15 +44,14 @@ cache periods start at the format's values, which the format pages name.
 
 **The password is write-only.** It is sealed when saved and never shown again: leave the field empty to keep it, type one to replace
 it, or tick **Remove the stored password**. A new URL or receiving host needs it typed again; for a new URL the field's hint says so.
-A change of the URL, the hosts or the credential discards the cached metadata and the remembered misses; stored files stay.
+A change of the URL, the hosts or the credential discards the cached metadata and remembered misses; stored files stay.
 **Invalidate cache** (section **Cache**, `manage`) does this by hand, narrowed in **Advanced** to a path prefix, metadata or misses.
 
 **A password from a mounted file.** Through the API, a holder of `repositories:write-config` may name a file the operator mounted,
-`{"secretRef": {"file": "partner.example/token"}}` *(example)*, instead of a value ([Configure](../operate/configuration.md#mounted-secrets-of-remote-repositories)).
-It goes only to `partner.example` and the hosts below it: an upstream or a further host receiving the credential outside it is refused
-when saved, and a redirect there fails with `502 upstream_secret_unavailable`. Each replica reads the file every 10 s after it starts.
-A file it cannot use is a warning above the repository's settings with the replica and the reason, a log line and
-`quader_remote_secret_unresolved{repo} = 1`, before a client meets the 502.
+`{"secretRef": {"file": "partner.example/token"}}` *(example)*, instead of a value. It goes only to `partner.example` and the hosts
+below it ([Configure](../operate/configuration.md#mounted-secrets-of-remote-repositories)); a redirect elsewhere fails with
+`502 upstream_secret_unavailable`. A file a replica cannot use is a warning above the repository's settings with the replica and the
+reason, a log line and `quader_remote_secret_unresolved{repo} = 1`, before a client meets the 502.
 
 ## Test connection
 
@@ -76,8 +74,9 @@ self-managed GitLab, the test offers **Allow** for that host. Allow it only when
 
 ## Mirror
 
-Every remote has the closed section **Mirror**. **Pull-through**, the default, stores what clients ask for;
-**Mirror** also stores, in background passes, every package the delivery rules and these bounds admit:
+A remote has the closed section **Mirror** unless its format cannot mirror (generic, Terraform, Hugging Face, Ollama).
+**Pull-through**, the default, stores what clients ask for; **Mirror** also stores, in background passes, every package the delivery
+rules and these bounds admit:
 
 | Setting | Default | Range |
 |---|---|---|
@@ -111,8 +110,8 @@ A mirror of a well-known registry's address needs a bound: patterns that each st
 
 Under it stand the pass in progress, the last complete pass, the next pass, the last error with its code, the rate-limit waits and the
 bound. With `repositories:write-config` or as the project's Owner, **Pause**, **Resume** and **Run a pass now** act at once; its
-arrow offers **Run a full pass**. A holder of manage on the repository, a Maintainer among them, gets **Run a pass now** without **Pause**;
-one who may not read the configuration finds the status under the repository's facts on its settings page. Anyone without
+arrow offers **Run a full pass**. A holder of manage, such as a Maintainer, gets **Run a pass now** without **Pause**, and without
+the right to read the configuration finds the status under the repository's facts on its settings page. Anyone without
 `repositories:write-config` may ask 10 minutes after the last pass ended (`mirror_pass_too_soon`). The pass is a job of kind
 `mirror-pass` ([Monitor](../operate/monitor.md#jobs)).
 

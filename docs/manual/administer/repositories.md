@@ -24,8 +24,8 @@ Classes, keys and addresses: [Repositories](../use/repositories.md). A remote's 
 **Repository set**, the first choice, adds a remote and a virtual repository over the local one (`<format>-local`, `-remote`,
 `-virtual`).
 
-Everything else waits in the closed **Advanced settings**, defaults filled in. A key is unique in its project and stays
-taken until a deleted repository is gone; `batch-create`, `batch-update`, `batch-get`, `batch-delete` and `quick-setup`
+Everything else waits in the closed **Advanced settings**, defaults filled in. A key is unique in its project until a deleted
+repository is gone; `batch-create`, `batch-update`, `batch-get`, `batch-delete` and `quick-setup`
 are reserved.
 
 ## Settings every repository has
@@ -55,7 +55,7 @@ Where the format has a README or documentation, **Wiki visibility** gives it a l
 
 Each format's settings: [npm](../formats/npm.md#settings), [NuGet](../formats/nuget.md#settings),
 [OCI](../formats/container-images.md#settings), [Debian](../formats/apt-packages.md#settings),
-[Ansible](../formats/ansible-collections.md#settings). Generic has none.
+[Ansible](../formats/ansible-collections.md#settings), [Generic](../formats/files.md#settings).
 
 ## Members of a virtual repository
 
@@ -89,7 +89,7 @@ In a virtual repository with a local and a remote member, a public package could
 A virtual repository with local and remote members, no pin rule, no claim and the first-publish claim switched off carries the
 warning `dependency_confusion_unprotected`.
 
-Client audits through the claimant, or a virtual repository holding it, omit the name's public advisories; audits elsewhere report them.
+Client audits through the claimant, or a virtual repository holding it, omit the name's public advisories.
 
 ## Settings that are set through the API
 
@@ -105,8 +105,7 @@ Pin rules, package ownership and these members have no field. The closed section
 | `remote.connectTimeoutMs`, `readTimeoutMs` | Timeouts of upstream requests |
 | `remote.cacheFillAction` | What filling the cache needs besides `read`: nothing, or `deploy` |
 | `remote.cache.maxStaleSeconds`, `availability.failureThreshold`, `circuitOpenSeconds` | Expired metadata served while the upstream fails; when it counts as down |
-| `remote.integrity`, `remote.limits`, `remote.sourceNetwork`, `remote.outboundProxy` | Checksum and content-type policy, size and concurrency bounds, the source address, the proxy |
-| `remote.privateAddresses` | Whether a generic remote reaches private addresses; an administrator's |
+| `remote.integrity`, `remote.limits`, `remote.sourceNetwork` | Checksum and content-type policy, size (but the largest file) and concurrency bounds, the source address |
 
 ## After a restore
 
@@ -122,13 +121,14 @@ Each section of the settings page has its own **Save changes**. If someone saved
 opened it** offers **Copy my changes**, **Reload (discard mine)** and **Overwrite**.
 
 **Advanced**, last, holds **Disable repository**, **Move to another project** ([Projects](projects.md)) and **Delete repository**.
-A disabled remote repository keeps its cache: **Delete cache** there empties it in a background job and needs `delete`
-([Permissions](permissions.md#actions)); without the right to change the settings, **Advanced** shows it alone, as it does on a well-known registry.
-Deleting asks for the key and a recent sign-in, and is final. A repository still a member or target of a virtual repository is
-refused; **Delete** in the list's row menu then offers **Also remove it from the virtual repositories that include it**. A local or
-remote repository's content goes in a background job; the key is free again when it ends.
+A disabled remote keeps its cache: **Delete cache** there empties it in a background job and needs `delete`
+([Permissions](permissions.md#actions)); without the right to change the settings, **Advanced** shows it alone, as on a well-known registry.
+Deleting asks for the key and a recent sign-in, and is final. A member or target of a virtual repository is refused; **Delete** in
+the list's row menu then offers **Also remove it from the virtual repositories that include it**. A local or remote repository's
+content goes in a background job; the key is free again when it ends.
 
 ## File operations
 
-The repository's page uploads generic files ([Generic files](../formats/files.md)) and npm, NuGet, Debian and Ansible packages; OCI images are pushed. Only an administrator removes items outside the include patterns or in a disabled repository (`DELETE …/items`,
-[Management API](../reference/api.md#items)).
+The repository's page uploads generic files ([Generic files](../formats/files.md)) and the packages of npm, NuGet, Debian,
+Ansible, PyPI, Helm, Go, Maven and Hugging Face; the other formats publish with their clients. Only an administrator removes items outside the
+include patterns or in a disabled repository (`DELETE …/items`, [Management API](../reference/api.md#items)).
