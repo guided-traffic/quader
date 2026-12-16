@@ -3780,7 +3780,7 @@ Priority: **MVP** · Covers: DIST-025
   step 1). Trusting the unverified bit can only lower what is read, because a client can always send no credential. A payload that does
   not decode is a registry token like any other. The reading is `iface.RegistryTokenAnonymous`: the member `a` true in the claims of
   payload version 3 (Q-BAS-185).
-- *Revised on 2026-11-26 ([Q-BAS-339](#q-bas-339--a-registry-token-reads-only-its-anonymity-its-expiry-and-its-grant)), and on
+- *Revised on 2026-11-26 ([Q-BAS-339](#q-bas-339--a-registry-token-seals-the-claims-that-name-the-main-installation-and-keeps-readable-those-a-bastion-reads)), and on
   2026-12-09 ([formats/oci.md](formats/oci.md) Q-OCI-283, interface version 25):* the three readers (`RegistryTokenAnonymous`,
   `RegistryTokenExpiry`, `RegistryTokenGrant`) read payload version 3 alone, the one the main installation issues, whose only readable
   claims are `a`, `exp` and `g`; another version reads as outside the form. An anonymous caller of a Bastion receives the Bastion's own
@@ -6563,7 +6563,7 @@ A signed-in caller's token request below `/v2/` is forwarded, and the main insta
 (R-BAS-052). Read in the code on 2026-11-26: the token's payload was readable JSON that named the endpoint `e`, the principal's kind and ID,
 the Quader token's ID, type and hash, the issue time, the catalog entry and the ring's key ID; it named no host (the realm and the
 `service` a client is told are the response base URL's, R-BAS-099 row 9). The main installation issues payload version 3 alone
-([formats/oci.md](formats/oci.md) R-OCI-005, [Q-BAS-339](#q-bas-339--a-registry-token-reads-only-its-anonymity-its-expiry-and-its-grant)):
+([formats/oci.md](formats/oci.md) R-OCI-005, [Q-BAS-339](#q-bas-339--a-registry-token-seals-the-claims-that-name-the-main-installation-and-keeps-readable-those-a-bastion-reads)):
 
 - readable: `a`, `exp` and `g`, the three claims a Bastion reads without a key (R-BAS-052), on a Xet token `x`, which the Bastion reads
   since interface version 27 (Q-BAS-570), and on a token of a system subject `s`, which no forward carries ([Q-BAS-389](#q-bas-389--a-system-tokens-subject-stays-readable-and-version-1-is-read-until-its-tokens-expire));
@@ -14635,7 +14635,7 @@ texts are [Q-BAS-321](#q-bas-321--the-bastions-own-codes-are-named-by-their-stat
 **Applied in the spec:** R-BAS-017, R-BAS-029, R-BAS-099;
 [ADR-300](../decisions.md#adr-300--a-bastion-is-a-place-of-the-download-limits-configured-from-the-main-installation-and-names-nothing-of-it).
 
-### Q-BAS-339 · A registry token reads only its anonymity, its expiry and its grant
+### Q-BAS-339 · A registry token seals the claims that name the main installation and keeps readable those a Bastion reads
 
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
@@ -18500,7 +18500,7 @@ Q-HF-114, H-3626; [architecture.md](architecture.md) R-ARCH-007, R-ARCH-010 chec
 ### Q-BAS-571 · A Xet upload through a Bastion is refused at its first request, the write token's
 
 Status: **Decided by the development agent** on 2026-12-14, building package FC-45 — selected from the options below; it stands until the
-owner objects. It narrows [formats/huggingface.md](formats/huggingface.md) H-3635.
+owner objects. It closes [formats/huggingface.md](formats/huggingface.md) H-3635: what stays is this refusal, by design.
 
 Context: hf_xet asks for its write token by a `GET` of `api/models/{id}/xet-write-token/{rev}` and uploads to `api/xet/write/…`. The
 Bastion refuses a write by its method (R-BAS-095), so the `GET` reached the main installation, which issued a push token through a
@@ -18514,7 +18514,7 @@ read-only address; the upload then failed at its first CAS request.
 
 **Choice:** (b). Three routes are such a `GET` today: Hugging Face's write token and `api/xet/write` `GET`, and OCI's upload session
 status. The refusal's detail is `errs.ReadOnlyDetail` and names no main installation (R-BAS-099). **Applied in the spec:** R-BAS-095;
-[formats/huggingface.md](formats/huggingface.md) H-3635. Code: `writingKind` and `Matched` of [mark.go](../../internal/api/bastionmark/mark.go).
+[security/huggingface.md](../security/huggingface.md#xet-downloads). Code: `writingKind` and `Matched` of [mark.go](../../internal/api/bastionmark/mark.go).
 
 ### Q-BAS-572 · A xorb leaves the Bastion unverified and without a withheld tail
 

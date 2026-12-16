@@ -269,7 +269,7 @@ where no other registry token is; below `/v2/` it is refused ([formats/huggingfa
   other claim (the endpoint, the principal, the underlying token's ID, type and hash, the issue time) is sealed: a random nonce of 12
   bytes and the AES-256-GCM ciphertext, with the payload before it as additional data, so a caller, and a Bastion it passes through,
   reads nothing of the main installation beyond its own grant and expiry ([bastion.md](../bastion.md)
-  [Q-BAS-339](../bastion.md#q-bas-339--a-registry-token-reads-only-its-anonymity-its-expiry-and-its-grant),
+  [Q-BAS-339](../bastion.md#q-bas-339--a-registry-token-seals-the-claims-that-name-the-main-installation-and-keeps-readable-those-a-bastion-reads),
   [Q-BAS-388](../bastion.md#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference)). The
   opaque key ID is the first 8 bytes, in hexadecimal, of an HMAC of the ring key's ID under its MAC key. A grant that does not fit in
   4 KiB is refused with 400 `invalid_request`, never cut. The token is not a reference token (R-AUTH-022): it is never stored,

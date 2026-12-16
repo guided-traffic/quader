@@ -163,7 +163,6 @@ each after a conditional request that verifies that xorb's grant (Q-HF-118). A `
 - [H-3649](bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb): a Xet-read file above a Bastion's largest object is read from the main installation for every xorb.
 - [H-3523](../spec/formats/huggingface.md#h-3523--a-local-models-gross-size-counts-an-unchanged-file-once-per-commit): the gross size counts an unchanged file once per commit.
 - [H-3524](../spec/formats/huggingface.md#h-3524--parallel-lfs-parts-are-taken-one-at-a-time): parallel LFS parts are taken one at a time.
-- [H-3635](../spec/formats/huggingface.md#h-3635--a-xet-upload-through-a-bastion-is-refused-at-its-first-cas-request): a Xet upload through a Bastion is refused, at its write token's request.
 - [H-3636](../spec/formats/huggingface.md#h-3636--a-later-shard-of-a-xet-upload-cannot-read-a-xorb-an-earlier-shard-read): a later shard cannot read a xorb an earlier one read.
 - [H-3637](../spec/formats/huggingface.md#h-3637--a-shard-whose-files-return-to-many-xorbs-in-turn-is-refused): a shard whose files return to many xorbs in turn is refused.
 - [H-3646](#h-3646--a-xet-upload-token-works-for-whoever-holds-it-until-it-expires): a Xet upload's token works for whoever holds it for up to 900 s.

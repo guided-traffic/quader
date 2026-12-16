@@ -42424,14 +42424,3 @@ Stage: R-UI-282, [storage.md](storage.md) Q-STOR-798. A rule of a format with ve
 files' page and folder of an npm tarball, a NuGet package or a Debian file show no badge, though the execution deletes the file with its
 version. Live for every format with versions whose files a reader browses under **Files**; the file's fact **Version** links the version
 page, which shows the mark. What makes it real: a reader who browses raw files and never opens the version.
-
-### H-3488 · The fixture of `tall-page` does not reproduce the closed fold that lengthened Chromium's page
-
-Stage: R-UI-215, the render check `tall-page` ([tall-page.ts](../../web/e2e/renders/tall-page.ts)). The renders saw a Debian remote's
-settings page scroll 38,000 px past its content in Chromium while the keyring's text area stood in a closed `.collapse-region`, until the
-closed region got `contain: paint` (_controls.scss). The fixtures of [tall-page.spec.ts](../../web/e2e/renders/tall-page.spec.ts) build
-that fold with the app's stylesheet inside `quader-root`: without the containment the panel was not longer, in none of the three engines,
-with a text area sized by style or grown to 1,170 lines, closed from the start or after it was open (measured 2026-12-13). So the case that
-fails holds the check to a closed region that neither clips nor contains its content, not to the containment alone. Live on no screen
-today: a Debian remote's keys are a list (Q-UI-2064), and the render of every screen measures the page as Chromium lays it out, so the
-effect is found there if it returns. What makes it real: a Chromium condition of the shell or the form that the fixture does not have.

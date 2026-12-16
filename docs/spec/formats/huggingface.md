@@ -2952,7 +2952,8 @@ HTTP is the simplest correct answer.
 
 **Choice:** (c), with (b) the recommendation for a package of its own. **Applied in the spec:** H-3626. *Option (b) built on 2026-12-14 by
 FC-45 ([bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570), without the Bastion's own credential kind and grants of the "Against": the main installation answers
-the token and the reconstruction and verifies every xorb's grant; H-3626 is closed.*
+the token and the reconstruction and verifies every xorb's grant; H-3626 is closed. What remains is the Bastion's
+([security/bastion.md](../../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb) H-3649).*
 
 ### Q-HF-115 · A model's and a commit's URL answer 302 to its page and read nothing
 
@@ -3287,8 +3288,8 @@ Closed on 2026-12-14 by R-HF-033 and R-HF-034 (packages FC-16 and FC-17) for bot
 default (Q-HF-68). What remains: a file above that limit, which the operator reaches by raising `storage.uploads.part_size` and
 `max_size`; [H-3517](#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs),
 [H-3522](#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries),
-[H-3625](#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off) and
-[H-3626](#h-3626--a-file-above-the-xet-threshold-cannot-be-read-through-a-bastion) (both closed on 2026-12-14).
+[H-3625](#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off) (closed on 2026-12-14); a Bastion
+serves a Xet read since 2026-12-14 ([bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570).
 
 ### H-2923 · A branch that moves between a client's `HEAD` and its `GET` serves the new commit's file
 
@@ -3367,24 +3368,6 @@ ADR-578): the reconstruction and its links start the download as a download, whi
 remains for a remote that stores its files; one that passes them through serves them over HTTP only
 ([H-3844](#h-3844--a-file-above-50-gb-cannot-be-downloaded-with-huggingface_hub-through-a-remote-that-passes-files-through)).
 
-### H-3626 · A file above the Xet threshold cannot be read through a Bastion
-
-Stage: R-HF-033, R-HF-034, [bastion.md](../bastion.md) R-BAS-019 and R-BAS-052. A Bastion reads a registry token as a credential only
-below `/v2/`, so it refuses the Xet token of a reconstruction as a token of unknown prefix. A `HEAD` it forwards signals Xet, one it
-answers from what it keeps carries neither signal (a Bastion replays no undeclared header), and `huggingface_hub` reads a file above the
-threshold by Xet alone. Live since FC-16 and FC-17, for files above
-`huggingface.xet_read_threshold` (50 GB by default); every file at or below it reads through a Bastion as before. What makes it real: a
-model file above 50 GB read through a Bastion; the client reads it from the main installation. Plain HTTP at the Bastion is no answer:
-the client refuses a plain download above 50,000,000,000 bytes [V-code]
-([Q-HF-114](#q-hf-114--a-file-above-the-xet-threshold-stays-out-of-a-bastions-reach-until-the-bastion-serves-xet)). What would end it: the
-Bastion serving Xet itself, Q-HF-114's option (b).
-
-Closed on 2026-12-14 by FC-45 ([bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570): a Bastion takes the Xet token on the Xet read paths, forwards the token route and
-the reconstructions, replays `X-Xet-Hash` (a declared header of the format), and synthesizes the xorbs from the file it keeps. What
-remains is the Bastion's: a file above its `bastion.cache.max_object_bytes` (2 GiB by default, so every file above the default threshold) is
-read from the main installation for every xorb (a `HEAD` the Bastion answers from a file it kept by a plain `GET` carries both signals since
-Q-HF-132) ([security/bastion.md](../../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb) H-3649).
-
 ### H-3523 · A local model's gross size counts an unchanged file once per commit
 
 Stage: R-HF-020, R-STOR-029 ([Q-HF-78](#q-hf-78--a-local-commits-files-are-items-of-the-commit) (a), the owner's choice). 20 commits
@@ -3414,19 +3397,6 @@ the upstream deleted, which a client had resolved by its model info, stays answe
 frees that commit. Live for a Hugging Face remote with a rule. What makes it real: a model whose branches the upstream rotates (a
 `preview` per week) read through the remote; the commits stay until a person deletes their files (R-STOR-018) or the remote's cache is
 emptied.
-
-### H-3635 · A Xet upload through a Bastion is refused at its first CAS request
-
-Stage: R-HF-029, R-HF-030 ([Q-HF-69](#q-hf-69--the-xet-access-token-is-a-registry-token-of-its-own-kind)). A Bastion takes a registry token
-below `/v2/` alone and reads it as an unknown prefix on every other family ([credential.go](../../../internal/bastion/engine/credential.go)), so hf_xet's
-CAS requests with the Xet token are refused there. Not verified: whether a Bastion passes the write token's request and the LFS path at all.
-Live for an uploader whose `HF_ENDPOINT` names a Bastion. What makes it real: uploads through a Bastion; `HF_HUB_DISABLE_XET=1` sends the
-files by LFS.
-
-Narrowed on 2026-12-14 by FC-45 ([bastion.md](../bastion.md#q-bas-571--a-xet-upload-through-a-bastion-is-refused-at-its-first-request-the-write-tokens)
-Q-BAS-571): the first request, the write token's `GET`, is refused `403` with the read-only text, so no write token is issued through a
-Bastion and the client stops at once. A Bastion is read-only by the owner's rule (bastion.md R-BAS-095); an upload goes to the main
-installation. What stays: the refusal, by design, and the LFS path is refused at its `POST` by the Bastion as every write.
 
 ### H-3636 · A later shard of a Xet upload cannot read a xorb an earlier shard read
 
