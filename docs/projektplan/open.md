@@ -882,16 +882,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    requests Quader makes anyway, cleared when it is listed again, R-REPO-079).
    Chain 56: LO-63 (a remote's package and version screens renew the stale upstream pages their marks and states come from, every
    format; the cookie-carrying read fills nothing the remote does not store, Q-REPO-626).
+   Chain 57: LO-145 with LO-57 (the nightly's red legs: first publishes into one repository share their pre-commit checks and raise the
+   claims version last, a coalesced enqueue shares the waiting job's row and a waiting job stays claimable, no advisory lock hashes a
+   name into its key (`lock_names`, Q-ARCH-1314), a delete that changes a virtual repository takes the locks of its save, the drain
+   legs held to the larger of the warm-up's and the post-drain window's p99 (Q-HA-572); the local stack: a failover test puts the
+   Valkey roles back and `locked.sh` recreates an instance left swapped, the postgres area clones the template).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
-   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next:
-   LO-145's first part (the nightly's red legs: the queue of first publishes on a repository's row, gone in every measured run; the
-   journal replay's claims, the Debian suite rows and the integration stack's pool); then AG-7 (the agent's server half, on LO-145's
-   migration), AG-3 (the binary `docs-search` and the release's index) and LO-105 (the plan, the spec and the manual say what is
-   built). At work: LO-145's rest (narrower advisory keys, a virtual repository's delete, the claim's liveness, and a Valkey failover
-   test that leaves the local stack's roles swapped), AG-3's pinned shellcheck, AG-7's last round and AG-8 (the tool registry, on
-   AG-7's branch: AG-7 owns the loop and the endpoint, AG-8 the registry below `internal/agent/tools/`). Next: LO-103 on a quiet host.
+   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next, one
+   chain each after the previous release: AG-7 with AG-8 (the agent's server half and its tool registry), the docs search line (AG-3
+   the binary and the release's index, AG-4 its chart, AG-5 the public MCP endpoint), LO-105 (the plan, the spec and the manual say what
+   is built). At work: AG-INT (the trial landing of AG-7, AG-8 and the docs search line on chain 57, and their end-to-end proof on a
+   cluster), AG-9 (the chat panel), AG-10 (who may use the assistant and what each used, the owner's points of 2026-12-16,
+   [decisions.md](decisions.md#2026-12-16--the-assistant-usage-per-user-who-may-use-it-anonymous-users-the-view-it-answers-in)) and
+   LO-148 (the signature gate's untested paths; it found Q-SIG-509). Next: AG-11 (the view the assistant answers in) after AG-9 and
+   AG-10; LO-147 (test tooling) once AG-7 and LO-105 have landed; AG-6 after the docs search's first release; LO-103 on a quiet host.
    Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
@@ -1193,10 +1199,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **The scheduled HA and Performance run of 2026-12-15 (49655900158, on v0.312.0)** ended green in 31 minutes because every leg's
   step "Select the leg" skipped it: on the schedule a leg runs only without a recent full run. It tested nothing; the nightly is
   dispatched by hand once chains 42 and 43 are released.
-- **The local integration stack's instance 2 (2026-12-15):** `quader-it2-valkey-replica` had been unhealthy for three days: it ran
-  as the primary after a failover, so the runner's lock skipped the instance. A restart did not help; the instance was rebuilt
-  (`make integration-down INSTANCE=2 && make integration-up INSTANCE=2` under its lock) and is healthy. Which test leaves the two
-  Valkey roles swapped was not found: to watch, a second time is a finding of the failover tests' cleanup.
 - **Not run at the session's close (2026-12-15):** the nightly after the last release. The next nightly shows the fixes of
   `e2e (backup)` (the point-in-time drill empties the trash can, 95fd69969) and of the drain sets' R-STOR-046 (the drain's collection
   run, 6f27fced4), and whether the quota notice of `UI layout checks (every screen, part 6 of 6)` fails again.
