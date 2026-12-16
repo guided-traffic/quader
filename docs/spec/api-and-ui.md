@@ -9384,7 +9384,8 @@ The owner chose the design on 2026-11-20 (W-27, [Q-UI-800](#q-ui-800--set-up-cli
   highlighter. The parts the server names as the reader's (`marks`, R-API-030) are marked: where the token goes as a chip, what
   the reader replaces tinted, dashed underneath and in italics, each with a title. A long line wraps with an indent of two
   characters under itself (Q-UI-486) and never inside a flag, a mark or a token's reference (up to 32 characters each); an address
-  breaks after its slashes. Nothing in a window scrolls sideways at 390 px. The copy button copies the text exactly; the numbers
+  breaks after its slashes, in an XML element's text too, and an XML line may break after an opening tag before the element's text,
+  so a long `<url>` never leaves its first row empty. Nothing in a window scrolls sideways at 390 px. The copy button copies the text exactly; the numbers
   and the prompts are no part of it. A window shows no window controls and no name or logo of an editor or a terminal product.
 - The pictures (the flow, a window's tab line) may take the format's accent
   ([Q-UI-803](#q-ui-803--a-format-adds-one-accent-pair-for-its-pictures-a-format-without-one-takes-the-neutral-pair)); the
@@ -9402,7 +9403,8 @@ Acceptance criteria:
   terminal window without **Download**; the pull secret of OCI is a closed fold **For a Kubernetes cluster**.
 - Unit tests (`code-window.spec.ts`, `code-syntax.spec.ts`): the window's text is the snippet's exactly and the copy button copies
   it; the marks are laid over the colours wherever their text stands; a terminal prompts a command once; the wrap rule keeps a
-  flag, a mark and a token's reference whole and breaks an address after its slashes; `clients.spec.ts`: every snippet id the API
+  flag, a mark and a token's reference whole and breaks an address after its slashes, and an XML element's text after its tag;
+  `clients.spec.ts`: every snippet id the API
   renders is known to the page, no sentence is longer than 20 words, every fold's label (a second way and **More options**) has at
   most 32 characters in English and in German, and every fold the page shows is one of them (Q-UI-810).
 - Renders (rule 11): the screens `setup-*` at 1440, 1024 and 390 px, light and dark, as each kind of user, with no layout finding

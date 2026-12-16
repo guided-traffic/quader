@@ -497,7 +497,8 @@ the owner's choice of [Q-UI-800](../spec/api-and-ui.md#q-ui-800--set-up-client-t
   the line over the tab is the format's accent where the page sets `--quader-art-accent`, the neutral one elsewhere. No window
   dots, no name or logo of an editor or a terminal product.
 - **Wrapping.** A long line wraps with an indent of two characters under itself and never inside a flag, a mark or a token's
-  reference; an address breaks after its slashes. Nothing in a window scrolls sideways, at 390 px either. The tab and the buttons
+  reference; an address breaks after its slashes, in XML text too, and an XML element's text may start a row after its tag, so no
+  line leaves its first row empty. Nothing in a window scrolls sideways, at 390 px either. The tab and the buttons
   stand centred in the bar, so a button's middle is the middle of the tab's line (R-UI-175).
 - **Words.** At most one sentence over a window, only what the window does not say; a file name, a setting or a command in it is
   code (in a sentence of `clients.ts`, between backticks).

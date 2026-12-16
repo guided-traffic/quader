@@ -72,6 +72,26 @@ describe('code syntax (R-UI-121)', () => {
     ]);
   });
 
+  it('R-UI-125 an XML element\'s text may start a new row after its tag, and an address in it breaks after its slashes', () => {
+    const breaks = (l: { segments: readonly { text: string; breakBefore?: true; pieces: readonly string[] }[] }) =>
+      l.segments.filter((s) => s.breakBefore).map((s) => s.pieces);
+    const [url, profile, nested] = highlight(
+      '      <url>https://q/api/maven/web/maven-local/</url>\n    <activeProfile>quader</activeProfile>\n<snapshots><enabled>true</enabled></snapshots>\n',
+      'xml',
+    );
+    expect(breaks(url!)).toEqual([['https:/', '/', 'q/', 'api/', 'maven/', 'web/', 'maven-local/']]);
+    expect(url!.segments.find((s) => s.breakBefore)?.kind).toBe('url');
+    expect(breaks(profile!)).toEqual([['quader']]);
+    expect(breaks(nested!)).toEqual([['true']]);
+    // The indentation, the tags and an attribute's value keep their breaks; a mark keeps its place and the break before the address.
+    const [config] = highlight('    <add key="quader" value="https://q/api/nuget/<project>/<repository>/v3/index.json" />\n', 'xml');
+    expect(config!.segments.some((s) => s.breakBefore)).toBe(false);
+    const [guide] = highlight('<url>https://q/api/maven/<project>/<repository>/</url>\n', 'xml', [{ text: '<project>/<repository>', kind: 'value' }]);
+    expect(guide!.segments.filter((s) => s.text.trim() !== '').map((s) => `${s.breakBefore ? '|' : ''}${s.kind}:${s.text}`)).toEqual([
+      'punct:<', 'command:url', 'punct:>', '|url:https://q/api/maven/', 'value:<project>/<repository>', '|plain:/', 'punct:</', 'command:url', 'punct:>',
+    ]);
+  });
+
   it('R-UI-121 a terminal prompts a command once: not on a continued line, a here-document, a block or a comment', () => {
     const prompts = (content: string, language: 'shell' | 'powershell' | 'cmd') => commandLines(content.split('\n'), language).map((l) => l.prompt);
     expect(prompts('a \\\n  --b\nc', 'shell')).toEqual(['$', '', '$']);

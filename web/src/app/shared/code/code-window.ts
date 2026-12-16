@@ -41,7 +41,7 @@ const TERMINAL_TITLES: Readonly<Record<string, string>> = { shell: 'shell', powe
           <quader-copy-button [value]="content()" [label]="copyLabel()" [quiet]="true" />
         </span>
       </div>
-      <pre class="code" translate="no" tabindex="0" [attr.data-snippet]="snippetId()" [style.--lines]="shownLines()">@for (line of lines(); track $index) {<span class="line" [attr.data-prompt]="line.prompt || null">@for (s of line.segments; track $index) {<span [class]="'k-' + s.kind" [class.keep]="s.keep" [attr.title]="markTitle(s.kind)">@for (p of s.pieces; track $index) {@if (s.pieces.length > 1 && p.length <= keepMax) {<span class="keep">{{ p }}</span>} @else {{{ p }}}@if (!$last) {<wbr />}}</span>}</span>{{ $last ? ending() : newline }}}</pre>
+      <pre class="code" translate="no" tabindex="0" [attr.data-snippet]="snippetId()" [style.--lines]="shownLines()">@for (line of lines(); track $index) {<span class="line" [attr.data-prompt]="line.prompt || null">@for (s of line.segments; track $index) {@if (s.breakBefore) {<wbr />}<span [class]="'k-' + s.kind" [class.keep]="s.keep" [attr.title]="markTitle(s.kind)">@for (p of s.pieces; track $index) {@if (s.pieces.length > 1 && p.length <= keepMax) {<span class="keep">{{ p }}</span>} @else {{{ p }}}@if (!$last) {<wbr />}}</span>}</span>{{ $last ? ending() : newline }}}</pre>
     </figure>
   `,
   styleUrl: './code-window.scss',

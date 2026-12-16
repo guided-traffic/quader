@@ -21,12 +21,16 @@ export type SegmentKind =
   /** Where the token goes: the reference to the variable, the placeholder, or the token the page wrote in. */
   | 'token';
 
-/** A piece of a line. `keep` holds it on one line; `pieces` are where a long one may break (an address after its slashes). */
+/**
+ * A piece of a line. `keep` holds it on one line; `pieces` are where a long one may break (an address after its slashes); `breakBefore`
+ * lets the line break right before it (an XML element's text after its opening tag).
+ */
 export interface Segment {
   readonly text: string;
   readonly kind: SegmentKind;
   readonly keep: boolean;
   readonly pieces: readonly string[];
+  readonly breakBefore?: true;
 }
 
 /** One line of a snippet, and for a command the prompt before it: none on a line that continues the line before. */
@@ -76,8 +80,9 @@ export function breakPieces(kind: SegmentKind, text: string): readonly string[] 
   return out.length > 0 ? out : [text];
 }
 
-function seg(text: string, kind: SegmentKind): Segment {
-  return { text, kind, keep: keepsTogether(kind, text), pieces: breakPieces(kind, text) };
+function seg(text: string, kind: SegmentKind, breakBefore = false): Segment {
+  const s: Segment = { text, kind, keep: keepsTogether(kind, text), pieces: breakPieces(kind, text) };
+  return breakBefore ? { ...s, breakBefore: true } : s;
 }
 
 /** An address or a path: a scheme, a host with a port or a path, or a path that starts with `/`, `./` or `~/`. */
@@ -116,7 +121,7 @@ export function overlay(segments: readonly Segment[], marks: readonly CodeMark[]
   const out: Segment[] = [];
   let pos = 0;
   const pushPart = (s: Segment, from: number, to: number, start: number) => {
-    if (to > from) out.push(seg(s.text.slice(from - start, to - start), s.kind));
+    if (to > from) out.push(seg(s.text.slice(from - start, to - start), s.kind, from === start && s.breakBefore === true));
   };
   let ri = 0;
   for (const s of segments) {
@@ -333,7 +338,10 @@ function yamlValue(value: string): Segment[] {
 
 /**
  * An XML line: comments, tags and the text between them. A tag ends at the first `>` outside its quoted values, so a placeholder in a
- * value (`Include="<package>"`, a class guide's `value=".../<project>/<repository>/..."`, Q-UI-2182) stays part of the value.
+ * value (`Include="<package>"`, a class guide's `value=".../<project>/<repository>/..."`, Q-UI-2182) stays part of the value. An
+ * element's text may start a new row after its opening tag, and an address in it breaks after its slashes (`url`), so a long
+ * `<url>…</url>` or `<activeProfile>…</activeProfile>` wraps after its tag and not after the line's indentation, which left the first
+ * row empty.
  */
 function xmlLine(line: string): Segment[] {
   const out: Segment[] = [];
@@ -341,7 +349,8 @@ function xmlLine(line: string): Segment[] {
     const part = m[0];
     if (part.startsWith('<!--')) out.push(seg(part, 'comment'));
     else if (part.startsWith('<')) out.push(...xmlTag(part));
-    else out.push(seg(part, 'plain'));
+    else if (out.length === 0 || part.trim() === '') out.push(seg(part, 'plain'));
+    else out.push(seg(part, valueKind(part), true));
   }
   return out;
 }
