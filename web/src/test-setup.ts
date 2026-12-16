@@ -1,4 +1,5 @@
 import { afterAll, vi } from 'vitest';
+import { failOnAngularWarnings } from './app/testing/angular-warnings';
 
 // The accessibility check renders and audits a whole screen in jsdom (R-UI-044). For the large
 // editors that takes several seconds on a shared CI runner, above vitest's default of 5 s, which is
@@ -55,6 +56,9 @@ function framesOnTheHostsClock(): void {
 }
 
 framesOnTheHostsClock();
+
+// A warning of Angular's development mode that marks a fault fails the test it came in (Q-UI-2242).
+failOnAngularWarnings();
 
 // A spec file that leaves the test's clock on fails here, not the spec file after it, whose timers and frames would never come.
 afterAll(() => {

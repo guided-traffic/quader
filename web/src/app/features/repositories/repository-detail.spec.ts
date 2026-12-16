@@ -427,17 +427,17 @@ describe('Repository edit form', () => {
       'Only images scanned for vulnerabilities can be downloaded from this repository, and only a kept copy is scanned.',
     );
     await expectAccessible(gated.root);
+    // A remote that keeps a copy says nothing of a copy it lacks. Asked before the next screen opens, which ends this one's.
+    await openSection(gated.fixture, gated.root, 'Mirror');
+    await openSection(gated.fixture, gated.root, 'Delivery');
+    expect(gated.root.querySelector<HTMLInputElement>('quader-mirror-settings input[value="mirror"]')!.disabled).toBe(false);
+    expect(gated.root.querySelector('[data-testid="mirror-no-copy"], [data-testid="delivery-no-copy"]')).toBeNull();
 
     for (const [key, format, onMissingData] of [['hub-allow', 'oci', 'allow'], ['npm-remote', 'npm', 'block']] as const) {
       const free = await open(remote(key, format, onMissingData), key);
       await openSection(free.fixture, free.root, 'Cache');
       expect(keep(free.root).getAttribute('aria-disabled')).toBeNull();
     }
-    // A remote that keeps a copy says nothing of a copy it lacks.
-    await openSection(gated.fixture, gated.root, 'Mirror');
-    await openSection(gated.fixture, gated.root, 'Delivery');
-    expect(gated.root.querySelector<HTMLInputElement>('quader-mirror-settings input[value="mirror"]')!.disabled).toBe(false);
-    expect(gated.root.querySelector('[data-testid="mirror-no-copy"], [data-testid="delivery-no-copy"]')).toBeNull();
   });
 
   it('R-REPO-044 a remote that passes its artifacts through holds the choices that need a stored copy read-only, each with the reason', async () => {

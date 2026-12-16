@@ -12,6 +12,7 @@ import { malwareStatus } from '../../api/testing/fakes-malware';
 import { vi } from 'vitest';
 import { VulnerabilitiesApi } from '../../api/vulnerabilities-api';
 import { ApiError } from '../../api/problem';
+import { allowSanitizerWarnings } from '../../testing/angular-warnings';
 import { spokenText } from '../../testing/axe';
 import { expectAccessible, inProject, renderScreen, settle, steppedClock, text } from '../../testing/screen';
 import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/list-head';
@@ -1503,6 +1504,8 @@ describe('The page of a version (R-UI-111)', () => {
     });
 
     it('R-TF-023 a page has its own address and shows its kind, subcategory and rendered body', async () => {
+      // A page's heading carries the server's anchor, which the sanitizer strips and package-readme.ts puts back (R-UI-008).
+      allowSanitizerWarnings();
       const r = await open(
         { format: 'terraform', version: '0.3.0', tab: 'documentation', doc: 'resources/item' },
         (fake) => terraformProviderDocsFixture(fake),

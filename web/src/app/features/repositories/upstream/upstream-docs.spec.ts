@@ -10,6 +10,7 @@ import {
   upstreamPackage,
   upstreamReadme,
 } from '../../../api/testing/fakes-upstream-catalogue';
+import { allowSanitizerWarnings } from '../../../testing/angular-warnings';
 import { expectAccessible, renderScreen, settle, text } from '../../../testing/screen';
 import { contentShapeOf } from '../../../views/repositories/content-shape';
 import { RemoteUpstream } from './remote-upstream';
@@ -31,10 +32,13 @@ async function open(url: string, fake: (c: FakeUpstreamCatalogueApi) => void, fo
 }
 
 const LOOKUP = '/projects/web/repositories/npmjs/upstream?name=lodash';
+// As the server renders it: Angular's sanitizer strips the heading's anchor, with a warning a test of it allows
+// (allowSanitizerWarnings), and package-readme.ts puts it back (R-UI-008).
 const README = '<h1 id="user-content-lodash">lodash</h1><p>The modern build of lodash.</p>';
 
 describe('An upstream package before a version is stored (R-CUR-028)', () => {
   it('R-CUR-028 the lookup shows the facts of the newest version, its README read through and its dependencies folded', async () => {
+    allowSanitizerWarnings();
     const { root, catalogue } = await open(LOOKUP, (c) => {
       c.packages['lodash'] = upstreamPackage({
         keywords: ['util', 'functional'],
@@ -70,6 +74,7 @@ describe('An upstream package before a version is stored (R-CUR-028)', () => {
   });
 
   it('R-CUR-028 a NuGet package switches back through the versions\' READMEs, the newest first; npm keeps the latest\'s only', async () => {
+    allowSanitizerWarnings();
     const { root, fixture, catalogue } = await open(
       LOOKUP,
       (c) => {
@@ -100,6 +105,7 @@ describe('An upstream package before a version is stored (R-CUR-028)', () => {
   });
 
   it('R-CUR-028 the README is asked once for a package and a version, not with every read of its versions', async () => {
+    allowSanitizerWarnings();
     const { fixture, catalogue } = await open(LOOKUP, (c) => {
       c.packages['lodash'] = upstreamPackage({ readme: true, about: upstreamAbout() });
       c.readmes['lodash'] = upstreamReadme(README);
@@ -161,6 +167,7 @@ describe('An upstream package before a version is stored (R-CUR-028)', () => {
   });
 
   it('R-CUR-028 opened in a row of the search, the README is folded and read when the row opens', async () => {
+    allowSanitizerWarnings();
     const { root, fixture, catalogue } = await open('/projects/web/repositories/npmjs/upstream?q=lodash', (c) => {
       c.hits = [upstreamHit()];
       c.packages['lodash'] = upstreamPackage({ readme: true, about: upstreamAbout() });
