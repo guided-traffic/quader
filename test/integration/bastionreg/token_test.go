@@ -65,6 +65,7 @@ func TestR_BAS_005_ABastionTokenIsNoCredentialOnAnyOtherRoute(t *testing.T) {
 	}
 
 	t.Run("control: a personal token on the same routes is looked up", func(t *testing.T) {
+		r := r.at(t)
 		before := r.counted.calls()
 		want(t, r.call("GET", "/api/v1/tokens", c.admin, nil), http.StatusOK, "")
 		if r.counted.calls() == before {
@@ -72,6 +73,7 @@ func TestR_BAS_005_ABastionTokenIsNoCredentialOnAnyOtherRoute(t *testing.T) {
 		}
 	})
 	t.Run("a Bastion token on a route that admits every authenticated caller is refused too", func(t *testing.T) {
+		r := r.at(t)
 		rp := r.call("GET", "/api/v1/tokens", bst, nil)
 		want(t, rp, http.StatusUnauthorized, "invalid_token")
 	})
@@ -121,6 +123,8 @@ func TestR_BAS_005_TheAuthenticatorValidatesAgainstTheDatabase(t *testing.T) {
 		}
 	})
 	t.Run("lastUsedAt follows the use, as for other tokens", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		if _, err := b.auth.Authenticate(ctx, secret); err != nil {
 			t.Fatal(err)
 		}
@@ -137,6 +141,7 @@ func TestR_BAS_005_TheAuthenticatorValidatesAgainstTheDatabase(t *testing.T) {
 		}
 	})
 	t.Run("a revocation reaches the other replica within the revocation bound", func(t *testing.T) {
+		a := a.at(t)
 		if _, err := b.auth.Authenticate(ctx, secret); err != nil {
 			t.Fatalf("not cached or not valid on the second replica: %v", err)
 		}
@@ -148,6 +153,9 @@ func TestR_BAS_005_TheAuthenticatorValidatesAgainstTheDatabase(t *testing.T) {
 		t.Logf("revoked token refused after %v", took)
 	})
 	t.Run("a revoked token logs token.rejected once an hour, with its hint and no value", func(t *testing.T) {
+		a := a.at(t)
+		b := b.at(t)
+		e := e.at(t)
 		for range 3 {
 			_, _ = a.auth.Authenticate(ctx, secret)
 		}

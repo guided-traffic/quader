@@ -56,6 +56,7 @@ func TestR_CI_001_DeclaredIssuersAreReadOnlyAndFollowTheConfiguration(t *testing
 	}
 
 	t.Run("R-CI-001 after quader migrate the issuer is read with source configuration", func(t *testing.T) {
+		e := e.at(t)
 		// The migration's change message reaches the replica with its next change-log poll.
 		pollAll(t, a)
 		if _, ok, err := a.App.CIIssuers().Resolve(t.Context(), d.stub.Issuer()); !ok || err != nil {
@@ -77,6 +78,7 @@ func TestR_CI_001_DeclaredIssuersAreReadOnlyAndFollowTheConfiguration(t *testing
 	})
 
 	t.Run("R-CI-001 the API refuses to change or delete it", func(t *testing.T) {
+		e := e.at(t)
 		body := e.do(a, "GET", issuersPath+"/gitlab-main", nil).JSON(t)
 		body["description"] = "edited"
 		wantStatus(t, e.do(a, "PUT", issuersPath+"/gitlab-main", body, "If-Match", "*"), 409, "issuer_managed_by_configuration")
@@ -88,6 +90,7 @@ func TestR_CI_001_DeclaredIssuersAreReadOnlyAndFollowTheConfiguration(t *testing
 	})
 
 	t.Run("R-CI-001 applying the same declaration again writes nothing; a change replaces by name", func(t *testing.T) {
+		e := e.at(t)
 		events, epoch := e.number("SELECT count(*) FROM audit_event WHERE action LIKE 'ci.issuer.%'"), e.epoch("ci_mappings")
 		if err := e.declare(declared(d, "gitlab-main")); err != nil {
 			t.Fatal(err)
@@ -111,6 +114,7 @@ func TestR_CI_001_DeclaredIssuersAreReadOnlyAndFollowTheConfiguration(t *testing
 	})
 
 	t.Run("R-CI-001 R-HA-054 a disable the journal replays after a restore is undone by the next migrate: the values win", func(t *testing.T) {
+		e := e.at(t)
 		id := e.text("SELECT id::text FROM ci_issuers WHERE name = 'gitlab-main'")
 		if res := e.stack.Replay("ci.issuer.disabled", `{"issuerId":"`+id+`","name":"gitlab-main"}`); res.Outcome != journal.Applied {
 			t.Fatalf("replay = %+v", res)
@@ -130,6 +134,7 @@ func TestR_CI_001_DeclaredIssuersAreReadOnlyAndFollowTheConfiguration(t *testing
 	})
 
 	t.Run("R-CI-001 removed from ci.issuers the next migrate disables it, and only then may it be deleted", func(t *testing.T) {
+		e := e.at(t)
 		if err := e.declare(); err != nil {
 			t.Fatal(err)
 		}
@@ -204,6 +209,7 @@ func TestR_CI_001_ADeclaredIssuerKeepsItsIssuerURL(t *testing.T) {
 		t.Errorf("the issuer URL became %s", got)
 	}
 	t.Run("R-CI-001 the new instance under a new name is applied and the old name is disabled", func(t *testing.T) {
+		e := e.at(t)
 		if err := e.declare(declared(other, "gitlab-next")); err != nil {
 			t.Fatal(err)
 		}

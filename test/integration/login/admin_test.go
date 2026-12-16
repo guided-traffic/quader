@@ -82,6 +82,7 @@ func TestR_AUTH_015_IdentityCommands(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-015 user disable ends the user's sessions on every replica", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		if code, _ := b.whoami(); code != http.StatusOK {

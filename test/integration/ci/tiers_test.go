@@ -23,6 +23,13 @@ type tierEnv struct {
 	epoch string
 }
 
+// at is the tierEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *tierEnv) at(t *testing.T) *tierEnv {
+	c := *e
+	c.xenv = e.xenv.at(t)
+	return &c
+}
+
 func newTierEnv(t *testing.T) *tierEnv {
 	t.Helper()
 	// ci.token.min_ttl of 1 s lets a project mapping save the maxTtlSeconds 1 of the audit's finding.
@@ -116,6 +123,7 @@ func TestR_CI_009_AProjectTierDoesNotChangeWhatAnotherTierGives(t *testing.T) {
 
 	g := wantToken(t, e.exchange(a, e.mint(noEnvironment)))
 	t.Run("R-CI-016 a project mapping's maxTtlSeconds of 1 s bounds its own contribution, not the token", func(t *testing.T) {
+		e := e.at(t)
 		if g.ExpiresIn < 890 || g.ExpiresIn > 900 {
 			t.Fatalf("expires_in %d: the system tier's lifetime (ci.token.default_ttl) is the token's", g.ExpiresIn)
 		}
@@ -142,6 +150,7 @@ func TestR_CI_009_AProjectTierDoesNotChangeWhatAnotherTierGives(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-009 a project tier whose grants do not render drops only its own contribution", func(t *testing.T) {
+		e := e.at(t)
 		if want := []string{"acme-release-publish", "data/data-short", "web/web-reader"}; !slices.Equal(g.Mappings, want) {
 			t.Fatalf("mappings %v, want %v", g.Mappings, want)
 		}
@@ -150,6 +159,7 @@ func TestR_CI_009_AProjectTierDoesNotChangeWhatAnotherTierGives(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-017 disabling a project mapping leaves the system tier's token alive and ends the contribution within 2 s", func(t *testing.T) {
+		e := e.at(t)
 		start := time.Now()
 		e.putEnabled("web", "web-reader", false)
 		e.endedWithin(t, start, g.Token, "web/web-npm")
@@ -165,6 +175,7 @@ func TestR_CI_009_AProjectTierDoesNotChangeWhatAnotherTierGives(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-017 deleting a project mapping leaves the system tier's token alive and ends the contribution", func(t *testing.T) {
+		e := e.at(t)
 		e.setEnabled("web", "web-reader", true)
 		g2 := wantToken(t, e.exchange(a, e.mint(noEnvironment)))
 		if !e.reads(b, g2.Token, "web/web-npm") {

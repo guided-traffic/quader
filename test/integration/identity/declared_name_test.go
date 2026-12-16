@@ -69,6 +69,7 @@ func TestR_AUTHZ_010_ADeclaredUsersRoleStaysWithThePrincipalItBound(t *testing.T
 		}
 	})
 	t.Run("a name that moved anyway is no reason to move the role", func(t *testing.T) {
+		e := e.at(t)
 		// A rename around the sign-in, as no code path of the product writes it.
 		e.exec(`UPDATE principal SET name = 'alice2' WHERE id = $1::uuid`, alice.ID)
 		mallory, err := a.provisioner.SignIn(ctx, claims("alice", "sub-mallory"))

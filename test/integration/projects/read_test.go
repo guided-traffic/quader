@@ -21,6 +21,7 @@ func TestR_AUTHZ_026_ReadIgnoresIfNoneMatch(t *testing.T) {
 	}
 
 	t.Run("R-AUTHZ-026 an Owner added after the read is in the answer to a read with its tag", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.member(t, "web", "group:web-leads", "owner"), 201, "")
 		r := f.do(f.admin, "GET", base+"/web", nil, "If-None-Match", tag)
 		wantStatus(t, r, 200, "")
@@ -32,6 +33,7 @@ func TestR_AUTHZ_026_ReadIgnoresIfNoneMatch(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 the tag still guards the PUT", func(t *testing.T) {
+		f := f.at(t)
 		body := map[string]any{"displayName": "Web"}
 		wantStatus(t, f.do(f.admin, "PUT", base+"/web", body, "If-Match", `"99"`), 412, "precondition_failed")
 		wantStatus(t, f.do(f.admin, "PUT", base+"/web", body, "If-Match", tag), 200, "")

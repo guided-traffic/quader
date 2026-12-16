@@ -39,6 +39,7 @@ func TestR_BAS_021_R_BAS_022_R_BAS_023_ColdAndWarmCache(t *testing.T) {
 
 	for _, v := range variants() {
 		t.Run(v.name, func(t *testing.T) {
+			w := w.at(t)
 			o := v.o
 			// The period is the default minute and the Bastion's clock moves past it (b.clk): with 3 s of the real clock, a
 			// starved host took longer than the period between the cold and the warm run, and the warm run revalidated a

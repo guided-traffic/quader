@@ -40,6 +40,7 @@ func TestR_CI_002_TheIssuerLifecycle(t *testing.T) {
 	var created time.Time // when the create was answered: the issuer row is committed
 
 	t.Run("R-CI-002 create answers 201 with Location and ETag, the defaults filled in and the keys fetched", func(t *testing.T) {
+		e := e.at(t)
 		before := e.epoch("ci_mappings")
 		r := e.do(a, "POST", issuersPath, d.body("gitlab-main", map[string]any{"description": "the instance"}))
 		created = time.Now()
@@ -90,6 +91,7 @@ func TestR_CI_002_TheIssuerLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-CI-002 a create of the same name or the same issuer URL is 409", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.do(a, "POST", issuersPath, d.body("gitlab-main")), 409, "already_exists")
 		other := d.body("gitlab-twin")
 		wantStatus(t, e.do(a, "POST", issuersPath, other), 409, "already_exists")
@@ -99,6 +101,7 @@ func TestR_CI_002_TheIssuerLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-CI-002 a read carries the ETag, mapping count and key summary; If-None-Match answers 304", func(t *testing.T) {
+		e := e.at(t)
 		r := e.do(b, "GET", issuersPath+"/gitlab-main", nil)
 		wantStatus(t, r, 200, "")
 		got := r.JSON(t)
@@ -118,6 +121,7 @@ func TestR_CI_002_TheIssuerLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-CI-002 a PUT without If-Match is 428 and leaves the version; with the tag of a GET it answers the next ETag", func(t *testing.T) {
+		e := e.at(t)
 		cur := e.do(a, "GET", issuersPath+"/gitlab-main", nil)
 		body := cur.JSON(t)
 		wantStatus(t, e.do(a, "PUT", issuersPath+"/gitlab-main", body), 428, "precondition_required")
@@ -133,6 +137,7 @@ func TestR_CI_002_TheIssuerLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-CI-002 a stale If-Match is 412 with currentEtag; * is the deliberate blind write", func(t *testing.T) {
+		e := e.at(t)
 		body := e.do(a, "GET", issuersPath+"/gitlab-main", nil).JSON(t) // version 2
 		r := e.do(a, "PUT", issuersPath+"/gitlab-main", body, "If-Match", `"1"`)
 		wantStatus(t, r, 412, "precondition_failed")
@@ -147,6 +152,7 @@ func TestR_CI_002_TheIssuerLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-CI-002 name, issuer and kind are immutable; the read-only members of a GET body are ignored", func(t *testing.T) {
+		e := e.at(t)
 		body := e.do(a, "GET", issuersPath+"/gitlab-main", nil).JSON(t)
 		changed := map[string]any{}
 		for k, v := range body {
@@ -165,6 +171,7 @@ func TestR_CI_002_TheIssuerLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-CI-002 a PUT is one event chosen by enabled, with the record before and after and the journal entry", func(t *testing.T) {
+		e := e.at(t)
 		body := e.do(a, "GET", issuersPath+"/gitlab-main", nil).JSON(t)
 		upd, dis, ena := e.events("ci.issuer.updated"), e.events("ci.issuer.disabled"), e.events("ci.issuer.enabled")
 		epoch := e.epoch("ci_mappings")
@@ -195,6 +202,7 @@ func TestR_CI_002_TheIssuerLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-CI-002 a delete is refused while mappings exist and goes through without them", func(t *testing.T) {
+		e := e.at(t)
 		e.seedMapping("gitlab-main", "publish")
 		r := e.do(a, "DELETE", issuersPath+"/gitlab-main", nil)
 		wantStatus(t, r, 409, "conflict")
@@ -304,6 +312,7 @@ func TestR_CI_002_TheCreateRefusals(t *testing.T) {
 	}
 
 	t.Run("R-CI-002 validation: discovery, issuer, keys and algorithms, nothing stored on failure", func(t *testing.T) {
+		e := e.at(t)
 		before := e.epoch("ci_mappings")
 		for _, tc := range []struct {
 			name  string
@@ -347,6 +356,7 @@ func TestR_CI_002_TheCreateRefusals(t *testing.T) {
 	})
 
 	t.Run("R-CI-002 the key set is empty of keys until a fetch has stored one", func(t *testing.T) {
+		e := e.at(t)
 		// The criterion of the restore (R-CI-003): ci_issuer_keys is transient, so a restored installation
 		// has issuers and no key rows. The row of "lazy" does not exist; the first fetch creates it.
 		if n := e.number("SELECT count(*) FROM ci_issuer_keys k JOIN ci_issuers i ON i.id = k.issuer_id WHERE i.name = 'lazy'"); n != 0 {

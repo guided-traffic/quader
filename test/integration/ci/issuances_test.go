@@ -47,6 +47,7 @@ func TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke(t *testing.T) {
 	mustStatus(t, "publish", e.publish(a, "npm-internal", publisher.secret, "@acme/frontend", "1.0.0"), 201)
 
 	t.Run("R-CI-020 GET ?jobId= returns the job's record, and the publish's audit entry carries its token_id", func(t *testing.T) {
+		e := e.at(t)
 		r := e.do(a, "GET", issuancesPath+"?jobId=9001", nil)
 		wantStatus(t, r, 200, "")
 		got := items(t, r.JSON(t))
@@ -58,6 +59,7 @@ func TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-020 the list is newest first and pages by cursor", func(t *testing.T) {
+		e := e.at(t)
 		r := e.do(a, "GET", issuancesPath+"?limit=2", nil)
 		wantStatus(t, r, 200, "")
 		page := r.JSON(t)
@@ -72,6 +74,7 @@ func TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-020 the filters", func(t *testing.T) {
+		e := e.at(t)
 		for query, want := range map[string]int{
 			"issuer=" + ciIssuerName: 3, "issuer=gitlab-other": 0, "repositoryId=4711": 2, "repositoryPath=acme/mobile/app": 1,
 			"runId=700": 2, "mapping=acme-read": 2, "active=true": 3, "active=false": 0,
@@ -87,6 +90,7 @@ func TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke(t *testing.T) {
 		wantStatus(t, e.do(a, "GET", issuancesPath+"?active=maybe", nil), 400, "")
 	})
 	t.Run("R-CI-020 one record with its usage summary from the audit store", func(t *testing.T) {
+		e := e.at(t)
 		// A file the token deployed through /files/: artifact.deployed with a path and no package, as the commit writes it.
 		e.exec(`INSERT INTO audit_event (id, occurred_at, action, category, outcome, actor_type, token_id, repository, details)
 			VALUES (gen_random_uuid(), now(), 'artifact.deployed', 'content', 'success', 'service_account', $1::uuid, 'it/raw-files',
@@ -107,12 +111,14 @@ func TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke(t *testing.T) {
 		wantStatus(t, e.do(a, "GET", issuancesPath+"/0190a4c2-0000-7000-8000-00000000ffff", nil), 404, "")
 	})
 	t.Run("R-AUTHZ-011 the auditor reads the records, a user without tokens:read and a CI token are refused", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.as(a, auditorTok, "GET", issuancesPath, nil), 200, "")
 		wantStatus(t, e.as(a, auditorTok, "POST", issuancesPath+"/revoke", map[string]any{"issuer": ciIssuerName, "jobId": "9002"}), 403, "")
 		wantStatus(t, e.as(a, e.alicePAT, "GET", issuancesPath, nil), 403, "")
 		wantStatus(t, e.as(a, publisher.secret, "GET", issuancesPath, nil), 403, "ci_token_restricted")
 	})
 	t.Run("R-CI-020 the bulk revoke needs an issuer and a filter and answers the number revoked", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.do(a, "POST", issuancesPath+"/revoke", map[string]any{"issuer": ciIssuerName}), 422, "")
 		wantStatus(t, e.do(a, "POST", issuancesPath+"/revoke", map[string]any{"repositoryId": "4711"}), 422, "")
 		wantStatus(t, e.do(a, "POST", issuancesPath+"/revoke", map[string]any{"issuer": "gitlab-other", "repositoryId": "4711"}), 404, "")

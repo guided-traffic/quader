@@ -37,6 +37,7 @@ func TestR_CI_035_AnOwnerReferencesOnlyIssuersAvailableToProjects(t *testing.T) 
 		"availableToProjects": true, "enabled": false,
 	}), 201, "")
 	t.Run("R-CI-035 an Owner is offered the enabled issuers available to projects only", func(t *testing.T) {
+		p := p.at(t)
 		r := p.bob(a, "GET", "/api/v1/projects/web/ci/issuers", nil)
 		wantStatus(t, r, 200, "")
 		var got []string
@@ -51,6 +52,7 @@ func TestR_CI_035_AnOwnerReferencesOnlyIssuersAvailableToProjects(t *testing.T) 
 		}
 	})
 	t.Run("R-CI-035 a project's write on an issuer not available answers 422 issuer_not_available", func(t *testing.T) {
+		p := p.at(t)
 		body := mapping("other-reader", 10, all(eq("project_id", "4242")), grants(inline("web-npm", []string{"*"}, "read")),
 			map[string]any{"issuer": "gitlab-other"})
 		wantStatus(t, p.bob(a, "POST", projectMappings("web"), body), 422, "issuer_not_available")
@@ -80,6 +82,7 @@ func TestR_CI_035_WithdrawingAnIssuerSuspendsItsProjectMappingsUntilItIsAvailabl
 	start := time.Now()
 	e.setAvailable(t, a, xIssuer, false)
 	t.Run("R-CI-035 withdrawn, the project's contribution ends within the bound and the token it owned is revoked", func(t *testing.T) {
+		e := e.at(t)
 		// The bound is measured on one token; the other is read after it, so its wait would add the first one's polls.
 		e.endedWithin(t, start, both.Token, "web/web-npm")
 		for _, r := range []*testenv.Replica{a, b} {
@@ -95,6 +98,7 @@ func TestR_CI_035_WithdrawingAnIssuerSuspendsItsProjectMappingsUntilItIsAvailabl
 		}
 	})
 	t.Run("R-CI-035 the mapping stays, marked suspended, matches no job and takes no edit; a delete stays open", func(t *testing.T) {
+		e := e.at(t)
 		m := e.bob("GET", path, nil)
 		wantStatus(t, m, 200, "")
 		if m.JSON(t)["suspended"] != true {
@@ -106,6 +110,7 @@ func TestR_CI_035_WithdrawingAnIssuerSuspendsItsProjectMappingsUntilItIsAvailabl
 		wantStatus(t, e.bob("PUT", path, body, "If-Match", etag(m)), 422, "issuer_not_available")
 	})
 	t.Run("R-CI-035 available again, the same mapping contributes", func(t *testing.T) {
+		e := e.at(t)
 		e.setAvailable(t, a, xIssuer, true)
 		e.settled()
 		if m := e.bob("GET", path, nil).JSON(t); m["suspended"] != nil {

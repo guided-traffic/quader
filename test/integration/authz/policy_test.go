@@ -65,6 +65,7 @@ func TestR_AUTHZ_021_PolicyLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Run("R-AUTHZ-021 create answers the new epoch and stores expanded actions", func(t *testing.T) {
+		e := e.at(t)
 		if epoch1 != before+1 || e.authzEpoch() != epoch1 {
 			t.Errorf("epoch %d -> %d, row %d", before, epoch1, e.authzEpoch())
 		}
@@ -78,6 +79,7 @@ func TestR_AUTHZ_021_PolicyLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-021 a name that exists answers 409 and stores nothing", func(t *testing.T) {
+		e := e.at(t)
 		n := e.authzEpoch()
 		_, _, err := a.svc.Create(ctx, admin, in)
 		problem(t, err, 409, errs.CodeAlreadyExists)
@@ -97,6 +99,7 @@ func TestR_AUTHZ_021_PolicyLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-021 update needs the current version and replaces the policy as a whole", func(t *testing.T) {
+		e := e.at(t)
 		upd := in
 		upd.Entries = []authz.Entry{{Principal: "group:team-web", Actions: []string{"read"}}}
 		_, _, err := a.svc.Update(ctx, admin, "team-web-publish", 7, upd)
@@ -119,6 +122,7 @@ func TestR_AUTHZ_021_PolicyLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-021 validation errors answer 422 with the code and store nothing", func(t *testing.T) {
+		e := e.at(t)
 		n := e.authzEpoch()
 		bad := in
 		bad.Name = "bad"
@@ -138,6 +142,7 @@ func TestR_AUTHZ_021_PolicyLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-021 delete honours the version and answers 404 afterwards", func(t *testing.T) {
+		e := e.at(t)
 		_, err := a.svc.Delete(ctx, admin, "team-web-publish", 1)
 		problem(t, err, 412, errs.CodePreconditionFailed)
 		epoch, err := a.svc.Delete(ctx, admin, "team-web-publish", 3)
@@ -284,6 +289,7 @@ func TestR_AUTHZ_022_RoleBindings(t *testing.T) {
 	ctx := t.Context()
 
 	t.Run("R-AUTHZ-022 bind is idempotent: 201 first, 200 afterwards, and only the first advances the epoch", func(t *testing.T) {
+		e := e.at(t)
 		n := e.authzEpoch()
 		created, epoch, err := a.svc.BindRole(ctx, actor, authz.RoleAdmin, "group:platform-admins")
 		if err != nil || !created || epoch != n+1 {
@@ -319,6 +325,7 @@ func TestR_AUTHZ_022_RoleBindings(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-022 the last admin binding is removed while the break-glass administrator is disabled", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := a.svc.UnbindRole(ctx, actor, authz.RoleAdmin, "group:platform-admins"); err != nil {
 			t.Fatalf("the last admin binding: %v", err)
 		}

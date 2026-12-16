@@ -103,6 +103,7 @@ func TestR_AUTH_028_ANarrowedTokenSeesItselfAndItsDerivedTokensOnly(t *testing.T
 	all := []minted{narrow, inherit, sibling, child, grandchild}
 
 	t.Run("R-AUTH-028 a narrowed token lists itself and the tokens derived from it", func(t *testing.T) {
+		e := e.at(t)
 		for _, query := range []string{"", "&owner=me", "&owner=kim", "&state=all"} {
 			got := e.listed(r, query, narrow.value)
 			if len(got) != 3 || !got[narrow.id] || !got[child.id] || !got[grandchild.id] {
@@ -115,6 +116,7 @@ func TestR_AUTH_028_ANarrowedTokenSeesItselfAndItsDerivedTokensOnly(t *testing.T
 	})
 
 	t.Run("R-AUTH-028 a narrowed token reads its line and gets 404 for any other token of its owner", func(t *testing.T) {
+		e := e.at(t)
 		for _, m := range []minted{narrow, child, grandchild} {
 			if got := e.stack.Do(r, "GET", "/api/v1/tokens/"+m.id, narrow.value, nil); got.Status != http.StatusOK {
 				t.Errorf("%s: %d %s", m.id, got.Status, got.Body)
@@ -127,6 +129,7 @@ func TestR_AUTH_028_ANarrowedTokenSeesItselfAndItsDerivedTokensOnly(t *testing.T
 	})
 
 	t.Run("R-AUTH-028 an inheriting token and a session see every token of the owner", func(t *testing.T) {
+		e := e.at(t)
 		for name, got := range map[string]map[string]bool{"the inheriting token": e.listed(r, "", inherit.value), "the session": e.listed(r, "", "", browser...)} {
 			for _, m := range all {
 				if !got[m.id] {
@@ -140,6 +143,7 @@ func TestR_AUTH_028_ANarrowedTokenSeesItselfAndItsDerivedTokensOnly(t *testing.T
 	})
 
 	t.Run("R-AUTH-028 a narrowed token that holds tokens:read sees as any holder", func(t *testing.T) {
+		e := e.at(t)
 		reader := e.held(r, e.stack.Token(lena, scope.Scope{System: []string{"tokens:read"}}))
 		got := e.listed(r, "&owner=kim", reader.value)
 		for _, m := range all {
@@ -153,6 +157,7 @@ func TestR_AUTH_028_ANarrowedTokenSeesItselfAndItsDerivedTokensOnly(t *testing.T
 	})
 
 	t.Run("R-AUTH-028 a token rotated through an inheriting token leaves the line", func(t *testing.T) {
+		e := e.at(t)
 		c := e.derive(r, narrow.value, 3600)
 		got := e.stack.Do(r, "POST", "/api/v1/tokens/"+c.id+"/rotate", inherit.value, map[string]any{"overlapSeconds": 3600})
 		succ, _ := got.JSON(t)["id"].(string)
@@ -169,6 +174,7 @@ func TestR_AUTH_028_ANarrowedTokenSeesItselfAndItsDerivedTokensOnly(t *testing.T
 	})
 
 	t.Run("R-AUTH-028 a token of the line rotated through a session stays in the line", func(t *testing.T) {
+		e := e.at(t)
 		c := e.derive(r, narrow.value, 3600)
 		got := e.stack.Do(r, "POST", "/api/v1/tokens/"+c.id+"/rotate", "", map[string]any{"overlapSeconds": 3600}, browser...)
 		succ, _ := got.JSON(t)["id"].(string)
@@ -185,6 +191,7 @@ func TestR_AUTH_028_ANarrowedTokenSeesItselfAndItsDerivedTokensOnly(t *testing.T
 	})
 
 	t.Run("R-AUTH-028 a line the retention task cut ends there: the token beyond it is a 404", func(t *testing.T) {
+		e := e.at(t)
 		mid := e.derive(r, narrow.value, 3600)
 		leaf := e.derive(r, mid.value, 1800)
 		e.exec("DELETE FROM quader.api_token WHERE id = $1::uuid", mid.id)
@@ -211,6 +218,7 @@ func TestR_AUTH_029_ANarrowedTokenRevokesItselfAndItsDerivedTokensOnly(t *testin
 	}
 
 	t.Run("R-AUTH-029 a narrowed token revokes its child and its grandchild", func(t *testing.T) {
+		e := e.at(t)
 		child := e.derive(r, narrow.value, 3600)
 		grandchild := e.derive(r, child.value, 1800)
 		if got := revoke(narrow.value, grandchild); got.Status != http.StatusNoContent {
@@ -223,6 +231,7 @@ func TestR_AUTH_029_ANarrowedTokenRevokesItselfAndItsDerivedTokensOnly(t *testin
 	})
 
 	t.Run("R-AUTH-029 a narrowed token does not revoke a sibling, its parent or an inheriting token of its owner: 404", func(t *testing.T) {
+		e := e.at(t)
 		child := e.derive(r, narrow.value, 3600)
 		hidden(t, "a sibling", revoke(narrow.value, sibling))
 		hidden(t, "an inheriting token", revoke(narrow.value, inherit))
@@ -236,6 +245,7 @@ func TestR_AUTH_029_ANarrowedTokenRevokesItselfAndItsDerivedTokensOnly(t *testin
 	})
 
 	t.Run("R-AUTH-029 a narrowed token of a service account does not revoke a sibling of the account", func(t *testing.T) {
+		e := e.at(t)
 		own, other := e.held(r, e.stack.Token(bot, narrowScopes["one repository"])), e.held(r, e.stack.Token(bot, narrowScopes["one repository"]))
 		hidden(t, "the sibling", revoke(own.value, other))
 		if !e.works(r, other.value) {
@@ -247,6 +257,7 @@ func TestR_AUTH_029_ANarrowedTokenRevokesItselfAndItsDerivedTokensOnly(t *testin
 	})
 
 	t.Run("R-AUTH-029 a narrowed token that holds tokens:revoke revokes as any holder", func(t *testing.T) {
+		e := e.at(t)
 		holder := e.held(r, e.stack.Token(ivy, scope.Scope{System: []string{"tokens:revoke"}}))
 		other := e.held(r, e.stack.Token(ivy, scope.Default()))
 		if got := revoke(holder.value, other); got.Status != http.StatusNoContent {
@@ -255,6 +266,7 @@ func TestR_AUTH_029_ANarrowedTokenRevokesItselfAndItsDerivedTokensOnly(t *testin
 	})
 
 	t.Run("R-AUTH-029 an inheriting token and a session revoke any token of the owner", func(t *testing.T) {
+		e := e.at(t)
 		second := e.held(r, e.stack.Token(hank, narrowScopes["one repository"]))
 		if got := revoke(inherit.value, sibling); got.Status != http.StatusNoContent {
 			t.Fatalf("the inheriting token: %d %s", got.Status, got.Body)
@@ -265,6 +277,7 @@ func TestR_AUTH_029_ANarrowedTokenRevokesItselfAndItsDerivedTokensOnly(t *testin
 	})
 
 	t.Run("R-AUTH-029 a narrowed token revokes itself, and its derived tokens go with it", func(t *testing.T) {
+		e := e.at(t)
 		child := e.derive(r, narrow.value, 3600)
 		if got := revoke(narrow.value, narrow); got.Status != http.StatusNoContent {
 			t.Fatalf("%d %s", got.Status, got.Body)
@@ -292,6 +305,7 @@ func TestR_AUTH_030_ANarrowedTokenRotatesItselfAndItsDerivedTokensOnly(t *testin
 	}
 
 	t.Run("R-AUTH-030 a narrowed token does not rotate a sibling: 404", func(t *testing.T) {
+		e := e.at(t)
 		hidden(t, "the sibling", rotate(narrow.value, sibling))
 		if !e.works(r, sibling.value) {
 			t.Fatal("the sibling no longer authenticates")
@@ -302,6 +316,7 @@ func TestR_AUTH_030_ANarrowedTokenRotatesItselfAndItsDerivedTokensOnly(t *testin
 	})
 
 	t.Run("R-AUTH-030 a narrowed token rotates its child, and the successor is derived from it", func(t *testing.T) {
+		e := e.at(t)
 		child := e.derive(r, narrow.value, 3600)
 		got := rotate(narrow.value, child)
 		if got.Status != http.StatusCreated {
@@ -314,6 +329,7 @@ func TestR_AUTH_030_ANarrowedTokenRotatesItselfAndItsDerivedTokensOnly(t *testin
 	})
 
 	t.Run("R-AUTH-030 a narrowed token of a service account does not rotate a sibling of the account", func(t *testing.T) {
+		e := e.at(t)
 		own, other := e.held(r, e.stack.Token(bot, narrowScopes["one repository"])), e.held(r, e.stack.Token(bot, narrowScopes["one repository"]))
 		hidden(t, "the sibling", rotate(own.value, other))
 		if !e.works(r, other.value) {
@@ -322,6 +338,7 @@ func TestR_AUTH_030_ANarrowedTokenRotatesItselfAndItsDerivedTokensOnly(t *testin
 	})
 
 	t.Run("R-AUTH-030 a narrowed token that sees a sibling through tokens:read does not rotate it: 403", func(t *testing.T) {
+		e := e.at(t)
 		// The watcher's scope covers the sibling's, so the derivation rule alone would let it rotate the sibling.
 		sc := narrowScopes["one repository"]
 		sc.System = []string{"tokens:read"}
@@ -337,6 +354,7 @@ func TestR_AUTH_030_ANarrowedTokenRotatesItselfAndItsDerivedTokensOnly(t *testin
 	})
 
 	t.Run("R-AUTH-030 a narrowed token of a service account that sees a sibling through tokens:read does not rotate it: 403", func(t *testing.T) {
+		e := e.at(t)
 		sc := narrowScopes["one repository"]
 		sc.System = []string{"tokens:read"}
 		watcher := e.held(r, e.stack.Token(watcherBot, sc))
@@ -351,6 +369,7 @@ func TestR_AUTH_030_ANarrowedTokenRotatesItselfAndItsDerivedTokensOnly(t *testin
 	})
 
 	t.Run("R-AUTH-030 an administrator account's narrowed admin token rotates a sibling as an administrator", func(t *testing.T) {
+		e := e.at(t)
 		admin := e.held(r, e.stack.Token(adminBot, scope.Scope{Admin: true}))
 		other := e.held(r, e.stack.Token(adminBot, narrowScopes["one repository"]))
 		got := rotate(admin.value, other)
@@ -365,6 +384,7 @@ func TestR_AUTH_030_ANarrowedTokenRotatesItselfAndItsDerivedTokensOnly(t *testin
 	})
 
 	t.Run("R-AUTH-030 a rotated narrowed token keeps the line of its predecessor", func(t *testing.T) {
+		e := e.at(t)
 		_, browser := e.browserSession(jack)
 		created := e.stack.Do(r, "POST", "/api/v1/tokens", "", map[string]any{
 			"description": "renews itself", "ttlSeconds": 7200, "scope": narrowWire, "selfRotatable": true,

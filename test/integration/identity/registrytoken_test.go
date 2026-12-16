@@ -165,6 +165,7 @@ func TestRegistryTokensAgainstTheRealStores(t *testing.T) {
 				}
 			})
 			t.Run("a forged, tampered, expired or foreign registry token causes no database query", func(t *testing.T) {
+				e := e.at(t)
 				foreign := issueFor(t, registryStage(t, a, keyRing(t, t.TempDir(), "k1", "k1")), keyRing(t, t.TempDir(), "k1", "k1"),
 					basicPresented(pat.Secret), registryRules)
 				flipped := rgt[:30] + string(rgt[30]^1) + rgt[31:]

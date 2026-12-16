@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -84,7 +85,15 @@ type world struct {
 	full, part, none who
 	bst              string // $BST, the Bastion token of `partners`
 	bstID            string
-	seq              int
+	seq              *atomic.Int64 // numbers the readers and the restarted main replicas; every view shares it
+}
+
+// at is the world as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (w *world) at(t *testing.T) *world {
+	c := *w
+	c.t = t
+	c.st = w.st.For(t)
+	return &c
 }
 
 // worldOptions are the settings a test changes at the main installation.
@@ -119,7 +128,7 @@ type worldOptions struct {
 func newWorld(t *testing.T, o worldOptions) *world {
 	t.Helper()
 	dir := t.TempDir()
-	w := &world{t: t, dir: dir}
+	w := &world{t: t, dir: dir, seq: new(atomic.Int64)}
 
 	// The two test upstreams (counting, TLS) the remote repositories point at.
 	nstub, err := npmstub.New(npmstub.Config{})
@@ -364,8 +373,7 @@ func (w *world) issueBastionToken(name string) who {
 // grant index and the audit trail see it as they would in production).
 func (w *world) newReader(repos ...string) who {
 	w.t.Helper()
-	w.seq++
-	name := fmt.Sprintf("reader-%d-%s", w.seq, testenv.RandHex(2))
+	name := fmt.Sprintf("reader-%d-%s", w.seq.Add(1), testenv.RandHex(2))
 	w.mustAPI("POST", "/api/v1/service-accounts", 201, map[string]any{"name": name})
 	w.mustAPI("POST", "/api/v1/permission-policies", 201, map[string]any{
 		"name": "p-" + name, "resources": map[string]any{"repositories": repos},
@@ -479,7 +487,6 @@ func (w *world) restartMain(endpoints string) {
 	if err := w.main.Stop(); err != nil {
 		w.t.Fatal(err)
 	}
-	w.seq++
-	w.main = w.st.Start(w.t, testenv.ReplicaOptions{Name: fmt.Sprintf("web-%d", w.seq+1), Endpoints: endpoints})
+	w.main = w.st.Start(w.t, testenv.ReplicaOptions{Name: fmt.Sprintf("web-%d", w.seq.Add(1)+1), Endpoints: endpoints})
 	w.front.SetTarget(w.main.Addr("default"))
 }

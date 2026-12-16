@@ -56,6 +56,7 @@ func TestR_AUTH_014_BreakGlass(t *testing.T) {
 	e, _, _ := breakGlassEnv(t, 3, nil)
 
 	t.Run("R-AUTH-014 the local form signs in with 204 and the session cookies; the session is break-glass on every replica", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		resp, body := b.localLogin("admin", bgPassword)
 		if resp.StatusCode != http.StatusNoContent || b.cookie(session.CookieSession) == "" || b.cookie(session.CookieCSRF) == "" {
@@ -74,6 +75,7 @@ func TestR_AUTH_014_BreakGlass(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-014 R-AUTH-012 a local login from another origin is refused", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		body, _ := json.Marshal(map[string]string{"username": "admin", "password": bgPassword})
 		resp, _ := b.post("/auth/local/login", string(body), map[string]string{"Origin": "https://evil.test"})
@@ -83,6 +85,7 @@ func TestR_AUTH_014_BreakGlass(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-020 a service account name with its token as password gets 401 invalid_credentials", func(t *testing.T) {
+		e := e.at(t)
 		resp, body := e.browser().localLogin("sa:ci-bot", "qdr_sat_0000000000000000000000000000000000000000000000000")
 		if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, "invalid_credentials") {
 			t.Fatalf("%d %s", resp.StatusCode, body)
@@ -90,6 +93,7 @@ func TestR_AUTH_014_BreakGlass(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-038 five wrong passwords across replicas lock the account on all; the right one then gets 429", func(t *testing.T) {
+		e := e.at(t)
 		// The failure above counts too.
 		for i := range 4 {
 			resp, body := e.browser().localLogin("admin", "wrong-password-"+strconv.Itoa(i))
@@ -124,6 +128,7 @@ func TestR_AUTH_014_BreakGlass(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-015 quader admin break-glass unlock clears the lock at once on every replica", func(t *testing.T) {
+		e := e.at(t)
 		if code, out, errOut := runQuader(t, bin, cfgEnv, "admin", "break-glass", "unlock"); code != 0 || !strings.Contains(out, "unlocked") {
 			t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
 		}
@@ -135,6 +140,7 @@ func TestR_AUTH_014_BreakGlass(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-015 break-glass end-sessions ends every break-glass session on every replica", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		if resp, _ := b.localLogin("admin", bgPassword); resp.StatusCode != http.StatusNoContent {
 			t.Fatal("login")
@@ -160,6 +166,7 @@ func TestR_AUTH_014_BreakGlass(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-015 sessions end --all ends every session in batches", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		if code, out, errOut := runQuader(t, bin, cfgEnv, "admin", "sessions", "end", "--all"); code != 0 || !strings.Contains(out, "sessions ended") {
@@ -197,6 +204,8 @@ func TestR_AUTH_014_ARotationARunningReplicaNotices(t *testing.T) {
 	}
 
 	t.Run("R-AUTH-014 the replica that notices the rotation signs in with the new password at once and the earlier session ends on every replica", func(t *testing.T) {
+		fresh := fresh.at(t)
+		open := open.at(t)
 		time.Sleep(10 * time.Millisecond)
 		writeFile(t, pwFile, bgRotated+"\n")
 		if err := a.login.BreakGlass().CheckRotation(context.Background()); err != nil {
@@ -220,6 +229,7 @@ func TestR_AUTH_014_ARotationARunningReplicaNotices(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-014 R-AUTH-040 the replica that has not looked at its file refuses with Retry-After check_interval and says superseded until it has; then only the new password works", func(t *testing.T) {
+		e := e.at(t)
 		if s0, s1 := passwordStatus(0), passwordStatus(1); s0 != "ok" || s1 != "superseded" {
 			t.Fatalf("passwordStatus: replica with the new file %q, replica with the old file %q; want ok and superseded", s0, s1)
 		}
@@ -263,6 +273,7 @@ func TestR_AUTH_014_ARotationNoRunningReplicaNotices(t *testing.T) {
 	e.addReplica("web-rotated", rotated) // the second replica; the first never looks at its file again (check_interval 1 h)
 
 	t.Run("R-AUTH-014 the replica that starts with the new file ends the session of the old password on every replica", func(t *testing.T) {
+		old := old.at(t)
 		if !eventually(t, 2*time.Second, func() bool {
 			for i := range 2 {
 				e.next.Store(uint64(i))
@@ -282,6 +293,7 @@ func TestR_AUTH_014_ARotationNoRunningReplicaNotices(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-014 the replica with the old file refuses the local login with 503 break_glass_rotating", func(t *testing.T) {
+		e := e.at(t)
 		for _, pw := range []string{bgPassword, bgRotated} {
 			e.next.Store(0)
 			resp, body := e.browser().localLogin("admin", pw)
@@ -293,6 +305,8 @@ func TestR_AUTH_014_ARotationNoRunningReplicaNotices(t *testing.T) {
 
 	fresh := e.browser()
 	t.Run("R-AUTH-014 the replica with the new file signs in with the new password only", func(t *testing.T) {
+		e := e.at(t)
+		fresh := fresh.at(t)
 		e.next.Store(1)
 		if resp, body := fresh.localLogin("admin", bgRotated); resp.StatusCode != http.StatusNoContent {
 			t.Fatalf("new password: %d %s", resp.StatusCode, body)
@@ -304,6 +318,8 @@ func TestR_AUTH_014_ARotationNoRunningReplicaNotices(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-014 a replica that starts later with the old file refuses too and ends nothing; the new session holds on every replica", func(t *testing.T) {
+		e := e.at(t)
+		fresh := fresh.at(t)
 		e.addReplica("web-late", auth) // the third replica, on a node whose kubelet still delivers the old Secret
 		e.next.Store(2)
 		if resp, body := e.browser().localLogin("admin", bgPassword); resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, "break_glass_rotating") {
@@ -329,6 +345,8 @@ func TestR_AUTH_014_DisabledAccount(t *testing.T) {
 		t.Fatalf("login: %d %s", resp.StatusCode, body)
 	}
 	t.Run("R-AUTH-014 a replica with the account disabled rejects a break-glass session another replica opened and ends it", func(t *testing.T) {
+		e := e.at(t)
+		b := b.at(t)
 		disabled := auth
 		disabled.BreakGlass.Enabled = false
 		// A replica of the rollout of enabled: false; its start ends the remaining sessions.
@@ -344,6 +362,7 @@ func TestR_AUTH_014_DisabledAccount(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-014 a session a still-enabled replica opens during the rollout is ended on its next request to an updated one", func(t *testing.T) {
+		e := e.at(t)
 		late := e.browser()
 		e.next.Store(0) // the enabled replica answers the login
 		if resp, body := late.localLogin("admin", bgPassword); resp.StatusCode != http.StatusNoContent {
@@ -360,6 +379,7 @@ func TestR_AUTH_014_DisabledAccount(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-014 the local login of a disabled replica answers 403 local_login_disabled", func(t *testing.T) {
+		e := e.at(t)
 		e.next.Store(1) // the disabled replica is the second
 		resp, body := e.browser().localLogin("admin", bgPassword)
 		if resp.StatusCode != http.StatusForbidden || !strings.Contains(body, "local_login_disabled") {

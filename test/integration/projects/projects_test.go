@@ -33,6 +33,7 @@ func TestR_AUTHZ_026_ProjectLifecycleOverHTTP(t *testing.T) {
 		t.Errorf("a project has no switches (Q-AUTHZ-208): %v", body)
 	}
 	t.Run("R-AUTHZ-032 a create answers the epoch it produced and records it in the event", func(t *testing.T) {
+		f := f.at(t)
 		if created.Epoch() != f.epoch() || created.Epoch() <= before {
 			t.Fatalf("header %d, database %d, before %d", created.Epoch(), f.epoch(), before)
 		}
@@ -47,6 +48,7 @@ func TestR_AUTHZ_026_ProjectLifecycleOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 a read answers the ETag, and a conditional read still answers the body", func(t *testing.T) {
+		f := f.at(t)
 		for range 2 { // both replicas
 			g := f.do(f.admin, "GET", base+"/web", nil)
 			wantStatus(t, g, 200, "")
@@ -58,6 +60,7 @@ func TestR_AUTHZ_026_ProjectLifecycleOverHTTP(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "GET", base+"/nothing", nil), 404, "")
 	})
 	t.Run("R-AUTHZ-026 a key that exists answers 409 already_exists and changes nothing", func(t *testing.T) {
+		f := f.at(t)
 		epoch := f.epoch()
 		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": "web", "displayName": "Again"}), 409, "already_exists")
 		if f.epoch() != epoch || f.events("authz.project.created") != 1 {
@@ -65,6 +68,7 @@ func TestR_AUTHZ_026_ProjectLifecycleOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 a replace with the current If-Match changes the display name and the description and moves the version", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(f.admin, "PUT", base+"/web", map[string]any{"displayName": "Web", "description": ""}, "If-Match", `"1"`)
 		wantStatus(t, r, 200, "")
 		m := r.JSON(t)
@@ -80,6 +84,7 @@ func TestR_AUTHZ_026_ProjectLifecycleOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 the list pages by key, filters by q and sorts both ways", func(t *testing.T) {
+		f := f.at(t)
 		for _, key := range []string{"docs", "ops"} {
 			f.create(t, key)
 		}
@@ -128,6 +133,7 @@ func TestR_AUTHZ_026_AReplaceNeedsTheCurrentIfMatch(t *testing.T) {
 	staleTag := f.do(f.admin, "GET", base+"/web", nil).Header.Get("ETag")
 
 	t.Run("R-AUTHZ-026 without If-Match the answer is 428 and nothing changes", func(t *testing.T) {
+		f := f.at(t)
 		epoch := f.epoch()
 		wantStatus(t, f.do(f.admin, "PUT", base+"/web", put), 428, "precondition_required")
 		if f.epoch() != epoch || f.do(f.admin, "GET", base+"/web", nil).JSON(t)["displayName"] != "Project web" {
@@ -135,9 +141,11 @@ func TestR_AUTHZ_026_AReplaceNeedsTheCurrentIfMatch(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 another administrator replaces it meanwhile", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.second, "PUT", base+"/web", map[string]any{"displayName": "Web", "description": "x"}, "If-Match", staleTag), 200, "")
 	})
 	t.Run("R-AUTHZ-026 the ETag read before that PUT answers 412 with the current tag", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(f.admin, "PUT", base+"/web", put, "If-Match", staleTag)
 		wantStatus(t, r, 412, "precondition_failed")
 		if r.JSON(t)["currentEtag"] != `"2"` {
@@ -148,6 +156,7 @@ func TestR_AUTHZ_026_AReplaceNeedsTheCurrentIfMatch(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 If-Match: * is the deliberate blind write", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(f.admin, "PUT", base+"/web", put, "If-Match", "*")
 		wantStatus(t, r, 200, "")
 		if r.Header.Get("ETag") != `"3"` || r.JSON(t)["displayName"] != "Web platform" {
@@ -155,6 +164,7 @@ func TestR_AUTHZ_026_AReplaceNeedsTheCurrentIfMatch(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 the auditor reads every project and is refused the writes", func(t *testing.T) {
+		f := f.at(t)
 		list := f.do(f.auditor, "GET", base, nil)
 		wantStatus(t, list, 200, "")
 		if keys(list, t) != "upstream,web" { // the built-in project upstream, read by projects:read (R-AUTHZ-041)
@@ -174,10 +184,12 @@ func TestR_AUTHZ_026_KeyValidationAndImmutability(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": key, "displayName": "X"}), 422, "invalid_key")
 	}
 	t.Run("R-AUTHZ-026 the longest key of 32 characters and the shortest of 2 are accepted", func(t *testing.T) {
+		f := f.at(t)
 		f.create(t, "a"+strings.Repeat("b", 31))
 		f.create(t, "zz")
 	})
 	t.Run("R-AUTHZ-026 the fields are checked", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"displayName": "No key"}), 422, "required")
 		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": "ok", "displayName": ""}), 422, "invalid_display_name")
 		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": "ok"}), 422, "invalid_display_name")
@@ -189,6 +201,7 @@ func TestR_AUTHZ_026_KeyValidationAndImmutability(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 the key cannot change: a different key in a replace is 422", func(t *testing.T) {
+		f := f.at(t)
 		put := map[string]any{"key": "other", "displayName": "X"}
 		wantStatus(t, f.do(f.admin, "PUT", base+"/web", put, "If-Match", `"1"`), 422, "immutable")
 		put["key"] = "web" // the body of a GET goes back unchanged
@@ -274,6 +287,7 @@ func TestR_AUTHZ_032_EveryProjectWriteRaisesTheEpochAndAnswersIt(t *testing.T) {
 	step("delete", r)
 
 	t.Run("R-AUTHZ-029 each write is one audit event in its own transaction", func(t *testing.T) {
+		f := f.at(t)
 		for action, want := range map[string]int64{
 			"authz.project.created": 2, "authz.project.updated": 1, "authz.project.member_added": 1, "authz.project.member_changed": 1,
 			"repository.moved": 2, "authz.project.member_removed": 1, "authz.project.deleted": 1,
@@ -284,6 +298,7 @@ func TestR_AUTHZ_032_EveryProjectWriteRaisesTheEpochAndAnswersIt(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-031 the narrowings are journaled, the grants and the name are not", func(t *testing.T) {
+		f := f.at(t)
 		for event, want := range map[string]int64{
 			"authz.project.created": 0, "authz.project.member_added": 0, "authz.project.updated": 0,
 			"authz.project.member_changed": 1, "authz.project.member_removed": 1, "repository.moved": 2, "authz.project.deleted": 1,
@@ -317,6 +332,7 @@ func TestR_AUTHZ_026_AMemberSeesItsOwnProjectsOnly(t *testing.T) {
 	// The decision point of each replica takes the epoch of the write (R-AUTHZ-032).
 	epoch := fmt.Sprint(last.Epoch())
 	t.Run("R-AUTHZ-026 the list holds the projects of the memberships with the role, and no other", func(t *testing.T) {
+		f := f.at(t)
 		for range 2 { // both replicas
 			r := f.do(f.alice, "GET", base, nil, authz.HeaderMinEpoch, epoch)
 			wantStatus(t, r, 200, "")
@@ -331,6 +347,7 @@ func TestR_AUTHZ_026_AMemberSeesItsOwnProjectsOnly(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 the read of a project of a membership is 200, of another 404 as of an unknown one", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.alice, "GET", base+"/web", nil, authz.HeaderMinEpoch, epoch), 200, "")
 		wantStatus(t, f.do(f.alice, "GET", base+"/lab", nil, authz.HeaderMinEpoch, epoch), 200, "")
 		shop := f.do(f.alice, "GET", base+"/shop", nil, authz.HeaderMinEpoch, epoch)
@@ -342,6 +359,7 @@ func TestR_AUTHZ_026_AMemberSeesItsOwnProjectsOnly(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 a caller that holds neither projects:read nor a membership lists the projects its level admits, here none, and reads nothing else", func(t *testing.T) {
+		f := f.at(t)
 		// Every project of this test is private: the list is empty (R-AUTHZ-035 rule 8; the levels are tested in visibility_test.go).
 		list := f.do(f.bob, "GET", base, nil, authz.HeaderMinEpoch, epoch)
 		wantStatus(t, list, 200, "")
@@ -351,6 +369,7 @@ func TestR_AUTHZ_026_AMemberSeesItsOwnProjectsOnly(t *testing.T) {
 		wantStatus(t, f.do(f.bob, "GET", base+"/web", nil, authz.HeaderMinEpoch, epoch), 404, "")
 	})
 	t.Run("R-REPO-012 the repositories of a project the caller cannot see answer 404, as an unknown project's", func(t *testing.T) {
+		f := f.at(t)
 		// listProjectRepositories is decided like hideProject (R-AUTHZ-016): a member, a holder of projects:read or
 		// repositories:read-config, and a caller that reads a repository of the project see it; to anyone else a
 		// project that exists and one that does not answer alike.
@@ -389,11 +408,13 @@ func TestR_AUTHZ_026_AMemberSeesItsOwnProjectsOnly(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 a Reader reads the project and is refused its administration", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.alice, "GET", base+"/lab/members", nil, authz.HeaderMinEpoch, epoch), 200, "")
 		wantStatus(t, f.do(f.alice, "PUT", base+"/lab", map[string]any{"displayName": "Lab"}, authz.HeaderMinEpoch, epoch, "If-Match", "*"), 403, "")
 		wantStatus(t, f.do(f.alice, "PUT", base+"/lab/members/user:bob", map[string]any{"role": "reader"}, authz.HeaderMinEpoch, epoch), 403, "")
 	})
 	t.Run("R-AUTHZ-026 an Owner changes the display name and the description", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.alice, "PUT", base+"/web", map[string]any{"displayName": "Web", "description": "d"}, authz.HeaderMinEpoch, epoch, "If-Match", "*"), 200, "")
 		wantStatus(t, f.do(f.alice, "DELETE", base+"/web", nil, authz.HeaderMinEpoch, epoch), 403, "")
 	})

@@ -53,16 +53,19 @@ func TestR_CI_041_AnOwnersChoiceAdministersTheProjectWhileTheOwnerIsOne(t *testi
 
 	tok := wantToken(t, x.exchange(a, x.mint(oidcstub.MintOptions{}), "scope", "admin")).Token
 	t.Run("the job administers the Owner's project", func(t *testing.T) {
+		x := x.at(t)
 		wantStatus(t, x.as(m, tok, "PUT", "/api/v1/projects/web/members/user:devon", map[string]any{"role": "developer"}), 201, "")
 		wantStatus(t, x.as(m, tok, "GET", "/api/v1/projects/web/ci/provisioning", nil), 200, "")
 	})
 	t.Run("the job writes nothing in another project, nor its own choices", func(t *testing.T) {
+		x := x.at(t)
 		wantStatus(t, x.as(m, tok, "PUT", "/api/v1/projects/shop/members/user:devon", map[string]any{"role": "developer"}), 403, "ci_token_restricted")
 		wantStatus(t, x.as(m, tok, "PUT", projectChoiceOf("web", "provision"), body), 403, "ci_token_restricted")
 		wantStatus(t, x.as(m, tok, "POST", "/api/v1/projects", map[string]any{"key": "by-job", "displayName": "by-job"}), 403, "forbidden")
 	})
 
 	t.Run("the choice stops working once its writer is no Owner", func(t *testing.T) {
+		x := x.at(t)
 		x.exec(`UPDATE project_member SET role = 'maintainer' WHERE principal_id = $1::uuid AND project_id = (SELECT id FROM project WHERE key = 'web')`, carol.ID)
 		x.bump("authz", nil)
 		x.settled()

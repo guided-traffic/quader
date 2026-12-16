@@ -60,6 +60,7 @@ func TestR_CI_007_AReplicaWithALaggingCopyIssuesWhatIsCommitted(t *testing.T) {
 	}
 
 	t.Run("R-CI-019 a mapping created on A at priority 10 governs the next exchange on B: the merge request pipeline gets the read-only grants", func(t *testing.T) {
+		x := x.at(t)
 		before := stale()
 		wantStatus(t, x.do(a, "POST", mappingsOf(xIssuer), mrReadOnly("acme-mr-readonly", 10)), 201, "")
 		g := wantToken(t, x.exchange(b, x.mint(oidcstub.MintOptions{Claims: mrClaims()})))
@@ -72,6 +73,7 @@ func TestR_CI_007_AReplicaWithALaggingCopyIssuesWhatIsCommitted(t *testing.T) {
 	})
 
 	t.Run("R-CI-007 a mapping disabled on A issues no token with its grants on B", func(t *testing.T) {
+		x := x.at(t)
 		g := x.do(a, "GET", mappingsOf(xIssuer)+"/acme-release-publish", nil)
 		body := g.JSON(t)
 		body["enabled"] = false
@@ -129,6 +131,7 @@ func TestR_CI_009_AMergeRequestPipelineOfAProtectedBranchCannotPublish(t *testin
 	x.addMapping(a, mrReadOnly("p10", 10))
 	x.addMapping(a, protectedPublish("p20", 20))
 	t.Run("R-CI-009 a push on a protected tag gets p20's grants and publishes", func(t *testing.T) {
+		x := x.at(t)
 		g := wantToken(t, x.exchange(a, x.mint(oidcstub.MintOptions{})))
 		if g.Mappings[0] != "p20" {
 			t.Fatalf("mappings %v", g.Mappings)
@@ -139,6 +142,7 @@ func TestR_CI_009_AMergeRequestPipelineOfAProtectedBranchCannotPublish(t *testin
 		}
 	})
 	t.Run("R-CI-009 a merge request pipeline whose source branch is protected matches both and gets only p10's: its publish is 403", func(t *testing.T) {
+		x := x.at(t)
 		g := wantToken(t, x.exchange(a, x.mint(oidcstub.MintOptions{Claims: mrClaims()})))
 		if len(g.Mappings) != 1 || g.Mappings[0] != "p10" || g.Scope != "read:it/npm-internal" {
 			t.Fatalf("mappings %v, scope %q", g.Mappings, g.Scope)
@@ -193,10 +197,12 @@ func TestR_CI_012_ForkPipelines(t *testing.T) {
 	x.addMapping(a, releaseMapping("acme-release-publish", 100))
 
 	t.Run("R-CI-012 a synthetic token with project_id 900 and job_project_id 42 is fork_pipeline_refused", func(t *testing.T) {
+		x := x.at(t)
 		wantOAuth(t, x.exchange(a, x.mint(oidcstub.MintOptions{Claims: map[string]any{"project_id": "900", "job_project_id": "42"}})),
 			400, "invalid_request", "fork_pipeline_refused")
 	})
 	t.Run("R-CI-012 the recorded fork merge request pipeline run in the parent cannot publish to npm-internal", func(t *testing.T) {
+		x := x.at(t)
 		// The parent's mapping pins the project the job runs in, the parent (job_project_id 1), and would publish.
 		x.addMapping(a, mapping("parent-publish", 20, all(eq("job_project_id", "1"), eq("ref_protected", false)),
 			grants(inline("it/npm-internal", []string{"*"}, "read", "deploy")), map[string]any{"options": map[string]any{"allowUnprotectedRefs": true}}))
@@ -314,6 +320,7 @@ func TestR_CI_020_TheIssuanceRecordOfAnExchange(t *testing.T) {
 	g := wantToken(t, x.exchangeFrom(a, "198.51.100.30", x.mint(oidcstub.MintOptions{}), "scope", "read:it/npm-internal deploy:it/npm-internal"))
 
 	t.Run("R-CI-020 GET /ci/issuances?job_id= returns the record with the verified job identity and the allowlisted snapshot", func(t *testing.T) {
+		x := x.at(t)
 		r := x.do(a, "GET", "/api/v1/ci/issuances?issuer="+xIssuer+"&jobId=123456", nil)
 		wantStatus(t, r, 200, "")
 		items, _ := r.JSON(t)["items"].([]any)
@@ -332,6 +339,7 @@ func TestR_CI_020_TheIssuanceRecordOfAnExchange(t *testing.T) {
 	})
 
 	t.Run("R-CI-020 the record's expiry is the token row's, its grants the token's bundle", func(t *testing.T) {
+		x := x.at(t)
 		if n := x.number(`SELECT count(*) FROM ci_token_issuances i JOIN api_token t ON t.id = i.token_id WHERE i.expires_at = t.expires_at AND i.grants = t.ci_context`); n != 1 {
 			t.Errorf("%d records agree with their token row", n)
 		}
@@ -343,6 +351,7 @@ func TestR_CI_020_TheIssuanceRecordOfAnExchange(t *testing.T) {
 	})
 
 	t.Run("R-CI-020 ci.exchange.succeeded records the token, the mappings, the snapshot, the scope and the TTL in the transaction", func(t *testing.T) {
+		x := x.at(t)
 		d := x.eventDetails("ci.exchange.succeeded")
 		if d["issuer"] != xIssuer || d["grantedScope"] != g.Scope || d["ttlSeconds"] != float64(g.ExpiresIn) || d["tokenId"] == nil {
 			t.Errorf("ci.exchange.succeeded records %v", d)

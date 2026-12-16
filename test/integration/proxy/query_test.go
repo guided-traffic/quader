@@ -246,6 +246,7 @@ func TestR_ARCH_013_QueryContactsTheUpstreamOnlyWhereAFetchMay(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-008 a caller who may not fill is served a copy and sends nothing for a miss", func(t *testing.T) {
+		r := r.at(t)
 		readOnly := func(q *proxy.QueryRequest) { q.Populate = &proxytest.Populate{Name: "mirror", Fills: false} }
 		if got, err := r.query(rem, "search", url.Values{"q": {"warm"}}, time.Minute, readOnly); err != nil || !got.Cached {
 			t.Fatalf("%+v %v", got, err)
@@ -264,6 +265,7 @@ func TestR_ARCH_013_QueryContactsTheUpstreamOnlyWhereAFetchMay(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-030 an offline repository sends nothing", func(t *testing.T) {
+		e := e.at(t)
 		off := e.remote("q-off", up, func(st *repository.RemoteSettings) { st.Availability.Mode = repository.AvailabilityOffline })
 		if _, err := r.query(off, "search", url.Values{"q": {"warm"}}, time.Minute); !errors.Is(err, proxy.ErrOffline) {
 			t.Fatalf("err = %v", err)
@@ -273,6 +275,7 @@ func TestR_ARCH_013_QueryContactsTheUpstreamOnlyWhereAFetchMay(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-031 proxy.global_offline sends nothing", func(t *testing.T) {
+		e := e.at(t)
 		g := e.newReplica("g", replicaOpts{valkey: vkUnreachable, proxy: func(p *config.Proxy) { p.GlobalOffline = true }})
 		if _, err := g.query(rem, "search", url.Values{"q": {"warm"}}, time.Minute); !errors.Is(err, proxy.ErrOffline) {
 			t.Fatalf("err = %v", err)
@@ -308,6 +311,7 @@ func TestR_ARCH_013_QueryMeetsTheCircuitAndClassifiesLikeAFetch(t *testing.T) {
 	}
 
 	t.Run("R-REPO-029 a 404 is a missing resource that counts for nothing and leaves no negative entry", func(t *testing.T) {
+		e := e.at(t)
 		for range 3 {
 			if _, err := r.query(rem, "gone", nil, time.Minute); errs.KindOf(err) != errs.NotFound {
 				t.Fatalf("err = %v", err)
@@ -349,6 +353,8 @@ func TestR_ARCH_013_QueryMeetsTheCircuitAndClassifiesLikeAFetch(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-029 failures of distinct queries open the queries' circuit; then no query leaves, a current copy is still served, and the repository's circuit stays closed", func(t *testing.T) {
+		e := e.at(t)
+		r := r.at(t)
 		up.Set("/broken-too", proxytest.Route{Status: http.StatusInternalServerError})
 		for i, p := range []string{"broken", "broken", "broken-too"} { // one URL counts once (Q-REPO-498)
 			if _, err := r.query(rem, p, nil, time.Minute); codeOf(err) != errs.CodeUpstreamError {
@@ -429,6 +435,7 @@ func TestR_REPO_033_QueryNeverSendsTheCredentialToAHostTheRemoteDoesNotSendItTo(
 	}
 
 	t.Run("the upstream of the repository gets the credential", func(t *testing.T) {
+		e := e.at(t)
 		rem := e.remote("q-cred", up, bearer)
 		if _, err := r.query(rem, "search", url.Values{"q": {"x"}}, 0); err != nil {
 			t.Fatal(err)
@@ -438,6 +445,7 @@ func TestR_REPO_033_QueryNeverSendsTheCredentialToAHostTheRemoteDoesNotSendItTo(
 		}
 	})
 	t.Run("R-REPO-043 a host that is neither the upstream nor in extraHosts is refused without a request", func(t *testing.T) {
+		e := e.at(t)
 		rem := e.remote("q-foreign", up, bearer)
 		if _, err := r.query(rem, "search", nil, 0, towards(other)); codeOf(err) != errs.CodeForeignHostDenied {
 			t.Fatalf("err = %v", err)
@@ -447,6 +455,7 @@ func TestR_REPO_033_QueryNeverSendsTheCredentialToAHostTheRemoteDoesNotSendItTo(
 		}
 	})
 	t.Run("R-REPO-033 a host of extraHosts without sendCredentials gets the request and no credential", func(t *testing.T) {
+		e := e.at(t)
 		rem := e.remote("q-extra", up, bearer, func(st *repository.RemoteSettings) {
 			st.ExtraHosts = []repository.ExtraHost{{Pattern: "127.0.0.1"}}
 		})
@@ -458,6 +467,7 @@ func TestR_REPO_033_QueryNeverSendsTheCredentialToAHostTheRemoteDoesNotSendItTo(
 		}
 	})
 	t.Run("R-REPO-033 a host of extraHosts with sendCredentials gets it", func(t *testing.T) {
+		e := e.at(t)
 		other.Reset()
 		rem := e.remote("q-extra-cred", up, bearer, func(st *repository.RemoteSettings) {
 			st.ExtraHosts = []repository.ExtraHost{{Pattern: "127.0.0.1", SendCredentials: true}}
@@ -470,6 +480,7 @@ func TestR_REPO_033_QueryNeverSendsTheCredentialToAHostTheRemoteDoesNotSendItTo(
 		}
 	})
 	t.Run("the credential of a caller never reaches the upstream", func(t *testing.T) {
+		e := e.at(t)
 		rem := e.remote("q-caller", up)
 		set := func(q *proxy.QueryRequest) {
 			build := q.Build
@@ -595,6 +606,7 @@ func TestR_ARCH_013_ACopyOfTheCurrentConfigurationOutlivesTheChange(t *testing.T
 
 	var next proxy.Remote
 	t.Run("the poll's second application of the creation keeps the copy fetched after the first", func(t *testing.T) {
+		e := e.at(t)
 		// The e2e run of TestNuGetSearchClaimTiming: a search cached within one poll interval of the
 		// remote's creation, and the claim's search afterwards asked the upstream again.
 		created := e.lookup("q-outlive")

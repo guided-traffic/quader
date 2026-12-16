@@ -22,6 +22,7 @@ func TestR_AUTH_042_BrowserLoginAcrossReplicas(t *testing.T) {
 	e.start(3, e.defaultAuth())
 
 	t.Run("R-AUTH-005 R-AUTH-042 consecutive logins succeed with start and callback on different replicas, Valkey absent", func(t *testing.T) {
+		e := e.at(t)
 		for i := range 12 {
 			b := e.browser()
 			b.mustLogin("corp")
@@ -40,6 +41,7 @@ func TestR_AUTH_042_BrowserLoginAcrossReplicas(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-005 the authorization request carries S256, 43-character challenge, state and nonce, and the binding cookie's attributes", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		resp, _ := b.get(e.baseURL + "/auth/oidc/corp/start?return_to=/ui/")
 		u, _ := url.Parse(resp.Header.Get("Location"))
@@ -71,6 +73,7 @@ func TestR_AUTH_042_BrowserLoginAcrossReplicas(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-003 the redirect URI comes from the base URL, never from the Host header", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		req, _ := http.NewRequest(http.MethodGet, e.baseURL+"/auth/oidc/corp/start", nil)
 		req.Host = "evil.test"
@@ -82,6 +85,7 @@ func TestR_AUTH_042_BrowserLoginAcrossReplicas(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-005 return_to outside /ui/ ends the login at /ui/", func(t *testing.T) {
+		e := e.at(t)
 		for _, rt := range []string{"https://evil.test/", "//evil.test"} {
 			b := e.browser()
 			cb := b.authorize(b.startLogin("corp", "?return_to="+url.QueryEscape(rt)))
@@ -93,6 +97,7 @@ func TestR_AUTH_042_BrowserLoginAcrossReplicas(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-006 replaying a callback URL that already succeeded gives 400 flow_expired", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		cb := b.authorize(b.startLogin("corp", ""))
 		if resp, _ := b.get(cb); resp.StatusCode != http.StatusFound {
@@ -105,6 +110,7 @@ func TestR_AUTH_042_BrowserLoginAcrossReplicas(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-006 a callback opened in a second browser that holds the flow cookie without the binding cookie gives 400 browser_mismatch", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		cb := b.authorize(b.startLogin("corp", ""))
 		// The second browser holds the first one's flow cookie, as a sibling subdomain could plant it, but not its binding.
@@ -158,6 +164,7 @@ func TestR_AUTH_006_ProviderMisbehaviour(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run("R-AUTH-006 "+c.name, func(t *testing.T) {
+			e := e.at(t)
 			before := len(e.audit.events(audit.EventAuthLoginFailed))
 			e.idp.set(c.set)
 			defer e.idp.set(func(f *fakeIDP) {
@@ -179,12 +186,14 @@ func TestR_AUTH_006_ProviderMisbehaviour(t *testing.T) {
 	}
 
 	t.Run("R-AUTH-006 a JWKS rotation is picked up by one refetch inside the callback", func(t *testing.T) {
-		e.idp.rotate()
+		e := e.at(t)
+		e.idp.rotate(t)
 		b := e.browser()
 		b.mustLogin("corp")
 	})
 
 	t.Run("R-AUTH-004 a rewritten client secret file is used by the next token request without a restart", func(t *testing.T) {
+		e := e.at(t)
 		// A different size or modification time makes the provider read the file again.
 		time.Sleep(10 * time.Millisecond)
 		writeFile(t, e.secretFile, "s3cret-two-rotated\n")
@@ -196,6 +205,7 @@ func TestR_AUTH_006_ProviderMisbehaviour(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-006 R-ARCH-019 no quader connection is idle in transaction while the token endpoint is slow", func(t *testing.T) {
+		e := e.at(t)
 		e.idp.set(func(f *fakeIDP) { f.tokenDelay = 2 * time.Second })
 		defer e.idp.set(func(f *fakeIDP) { f.tokenDelay = 0 })
 		b := e.browser()
@@ -236,6 +246,7 @@ func TestR_AUTH_006_ProviderMixUp(t *testing.T) {
 	e.start(2, auth)
 
 	t.Run("R-AUTH-006 feeding provider A's callback a state created for provider B finds no flow there", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		cb := b.authorize(b.startLogin("second", ""))
 		u, _ := url.Parse(cb)
@@ -247,6 +258,7 @@ func TestR_AUTH_006_ProviderMixUp(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-003 each provider has its own redirect URI", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		a, s := b.startLogin("corp", ""), b.startLogin("second", "")
 		if a.Query().Get("redirect_uri") == s.Query().Get("redirect_uri") {

@@ -99,6 +99,13 @@ type env struct {
 	vcfg  config.Valkey
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	return &c
+}
+
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	st := getStack(t)
@@ -309,7 +316,14 @@ type replica struct {
 	stage       *auth.Stage
 	tokenCfg    config.AuthTokens
 
-	stopOnce sync.Once
+	stopOnce *sync.Once
+}
+
+// at is the replica as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *replica) at(t *testing.T) *replica {
+	c := *r
+	c.t = t
+	return &c
 }
 
 func defaultAuthTokens() config.AuthTokens {
@@ -328,7 +342,7 @@ const revocationBound = 2 * time.Second
 func (e *env) newReplica(name string, o replicaOpts) *replica {
 	t := e.t
 	t.Helper()
-	r := &replica{t: t, name: name, reg: prometheus.NewRegistry(), rec: &capture{}, tokenCfg: defaultAuthTokens()}
+	r := &replica{stopOnce: new(sync.Once), t: t, name: name, reg: prometheus.NewRegistry(), rec: &capture{}, tokenCfg: defaultAuthTokens()}
 	if o.tokens != nil {
 		o.tokens(&r.tokenCfg)
 	}

@@ -89,6 +89,7 @@ func TestR_AUTH_029_RotationKeepsTheLineage(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-027 only a token that may rotate itself derives one that may", func(t *testing.T) {
+		a := a.at(t)
 		plain := a.pat(alice, func(r *token.CreateRequest) { r.TTL.Seconds = &secs })
 		info, err := a.tokens.Validate(ctx, plain.Secret)
 		if err != nil {
@@ -134,6 +135,7 @@ func TestR_AUTH_030_RotationLimits(t *testing.T) {
 	}
 
 	t.Run("R-AUTH-026 overlapping rotations cannot exceed the limit of active tokens", func(t *testing.T) {
+		a := a.at(t)
 		p1 := a.pat(bob)
 		a.pat(bob)
 		p1b, err := a.tokens.Rotate(ctx, token.RotateRequest{Caller: admin, ID: p1.Record.ID, OverlapSeconds: 3600})
@@ -145,6 +147,7 @@ func TestR_AUTH_030_RotationLimits(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-030 a token that was rotated cannot be rotated again", func(t *testing.T) {
+		a := a.at(t)
 		if _, err := a.tokens.RevokeAll(ctx, admin, bob.ID, token.ReasonAdmin); err != nil {
 			t.Fatal(err)
 		}
@@ -157,6 +160,7 @@ func TestR_AUTH_030_RotationLimits(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-017 a rotation of a personal token applies the group restriction", func(t *testing.T) {
+		a := a.at(t)
 		if _, err := a.tokens.RevokeAll(ctx, admin, bob.ID, token.ReasonAdmin); err != nil {
 			t.Fatal(err)
 		}
@@ -210,6 +214,8 @@ func TestR_AUTH_029_ARevocationAndADerivationAtTheSameTime(t *testing.T) {
 	secs := int64(7200)
 
 	t.Run("R-AUTH-027 a create waits for a revocation of its parent and then refuses", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		parent := a.pat(alice, func(r *token.CreateRequest) { r.TTL.Seconds = &secs })
 		info, err := a.tokens.Validate(ctx, parent.Secret)
 		if err != nil {
@@ -248,6 +254,8 @@ func TestR_AUTH_029_ARevocationAndADerivationAtTheSameTime(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-029 a revocation waits for a child being created and revokes it", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		parent := a.pat(alice, func(r *token.CreateRequest) { r.TTL.Seconds = &secs })
 		// A derivation that holds its parent's lock and has not committed yet.
 		tx, err := e.conn().Begin(ctx)
@@ -288,6 +296,8 @@ func TestR_AUTH_029_ARevocationAndADerivationAtTheSameTime(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-030 a rotation waits for a revocation of the rotated token and then refuses", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		p := a.pat(alice, func(r *token.CreateRequest) { r.TTL.Seconds = &secs })
 		tx, err := e.conn().Begin(ctx)
 		if err != nil {

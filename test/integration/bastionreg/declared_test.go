@@ -77,6 +77,7 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("R-BAS-127 the registration and its token exist after migrate on a fresh database", func(t *testing.T) {
+		e := e.at(t)
 		tok, err := r.auth.Authenticate(ctx, first)
 		if err != nil {
 			t.Fatalf("the declared token is refused: %v", err)
@@ -96,6 +97,7 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 	})
 
 	t.Run("R-BAS-127 a second run writes nothing", func(t *testing.T) {
+		e := e.at(t)
 		before := e.number(`SELECT count(*) FROM audit_event`)
 		rev := e.number(`SELECT revision FROM principal WHERE kind = 'bastion' AND name = 'partners'`)
 		if err := e.declare(map[string]config.DeclaredBastion{"partners": entry}); err != nil {
@@ -110,6 +112,7 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 	})
 
 	t.Run("R-BAS-127 the card's API marks it declared and keeps the declared members", func(t *testing.T) {
+		r := r.at(t)
 		g := r.call("GET", bastions+"/partners", c.admin, nil)
 		want(t, g, http.StatusOK, "")
 		doc := g.json(t)
@@ -139,6 +142,7 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 	})
 
 	t.Run("R-BAS-127 R-HA-054 a network the journal removes after a restore is declared again by the next migrate: the values win", func(t *testing.T) {
+		e := e.at(t)
 		bid := e.text(`SELECT id::text FROM principal WHERE kind = 'bastion' AND name = 'partners'`)
 		res, err := testenv.ReplayEntry(e.cfg, audit.EventBastionUpdated, `{"principalId":"`+bid+`","name":"partners","removed":["10.252.0.0/16"]}`)
 		if err != nil || res.Outcome != journal.Applied {
@@ -157,6 +161,7 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 
 	second, _ := token.Generate(token.TypeBST)
 	t.Run("R-BAS-127 a new value in the file replaces the declared token", func(t *testing.T) {
+		e := e.at(t)
 		entry.TokenFile = tokenFile(t, dir, "second", second)
 		if err := e.declare(map[string]config.DeclaredBastion{"partners": entry}); err != nil {
 			t.Fatal(err)
@@ -200,6 +205,7 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 	var kept token.Created
 	var declaredValue string
 	t.Run("R-BAS-127 a value issued on the screen before the declaration becomes the declared token", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := r.regs.CreateToken(ctx, systemCaller, "partners", bastionmain.TokenRequest{Via: "admin-cli"}); err == nil ||
 			!strings.Contains(err.Error(), "bastions.declared") {
 			t.Fatalf("a token issued beside the declared one: %v, want 409 managed_by_config (R-BAS-133)", err)
@@ -228,6 +234,8 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 	})
 
 	t.Run("R-BAS-133 the declared token is not invalidated on the API, by ID or by value: the values file rules it", func(t *testing.T) {
+		e := e.at(t)
+		r := r.at(t)
 		id := e.text(`SELECT coalesce(declared_token::text, '') FROM bastion b JOIN principal p ON p.id = b.principal_id WHERE p.name = 'partners'`)
 		want(t, r.call("DELETE", bastions+"/partners/tokens/"+id, c.admin, nil), http.StatusConflict, "managed_by_config")
 		want(t, r.call("DELETE", bastions+"/partners/tokens/"+id, c.revokeOnly, nil), http.StatusConflict, "managed_by_config")
@@ -247,6 +255,8 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 	})
 
 	t.Run("R-BAS-127 a run without the declaration releases the registration and keeps it", func(t *testing.T) {
+		e := e.at(t)
+		r := r.at(t)
 		if err := e.declare(nil); err != nil {
 			t.Fatal(err)
 		}

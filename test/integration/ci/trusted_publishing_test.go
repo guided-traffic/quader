@@ -68,6 +68,7 @@ func TestR_NPM_022_TrustedPublishingThroughBothExchangeRoutes(t *testing.T) {
 
 	for route, base := range routes {
 		t.Run(route+": the token publishes its package and nothing else", func(t *testing.T) {
+			x := x.at(t)
 			before := x.events(audit.EventNPMTrustedExchange)
 			tok := tpToken(t, x.tpPost(serving[route], base+tpOp+"@acme-billing%2fui", idToken("npm:quader.test")))
 			// The host root's token publishes to the local repository, the registry URL's through the virtual one, as the clients do.
@@ -82,9 +83,11 @@ func TestR_NPM_022_TrustedPublishingThroughBothExchangeRoutes(t *testing.T) {
 			}
 		})
 		t.Run(route+": the base URL is an audience as well", func(t *testing.T) {
+			x := x.at(t)
 			tpToken(t, x.tpPost(serving[route], base+tpOp+"@acme-billing/ui", idToken(quaderAudience)))
 		})
 		t.Run(route+": a package the mappings do not grant deploy of answers 403 and issues no token", func(t *testing.T) {
+			x := x.at(t)
 			before := issued()
 			for _, n := range []string{"left-pad", "@acme-shipping%2fui"} {
 				if a := x.tpPost(serving[route], base+tpOp+n, idToken("npm:quader.test")); a.Status != 403 {
@@ -96,6 +99,7 @@ func TestR_NPM_022_TrustedPublishingThroughBothExchangeRoutes(t *testing.T) {
 			}
 		})
 		t.Run(route+": @acme%2F* answers 400 and issues no token", func(t *testing.T) {
+			x := x.at(t)
 			before := issued()
 			if a := x.tpPost(serving[route], base+tpOp+"@acme-billing%2F*", idToken("npm:quader.test")); a.Status != 400 {
 				t.Fatalf("answered %d\n%s", a.Status, a.Body)
@@ -105,6 +109,7 @@ func TestR_NPM_022_TrustedPublishingThroughBothExchangeRoutes(t *testing.T) {
 			}
 		})
 		t.Run(route+": an ID token for another audience answers 401, and so does none", func(t *testing.T) {
+			x := x.at(t)
 			if a := x.tpPost(serving[route], base+tpOp+"@acme-billing%2fui", idToken("https://other.example.com")); a.Status != 401 {
 				t.Fatalf("answered %d\n%s", a.Status, a.Body)
 			}
@@ -114,6 +119,7 @@ func TestR_NPM_022_TrustedPublishingThroughBothExchangeRoutes(t *testing.T) {
 		})
 	}
 	t.Run("the other role has no exchange: the ID token is an unknown credential or the path has no route, and nothing is issued", func(t *testing.T) {
+		x := x.at(t)
 		other := map[string]*testenv.Replica{"host root": pkgs, "registry URL": api}
 		before := issued()
 		for route, base := range routes {
@@ -126,6 +132,7 @@ func TestR_NPM_022_TrustedPublishingThroughBothExchangeRoutes(t *testing.T) {
 		}
 	})
 	t.Run("a web replica serves both routes too", func(t *testing.T) {
+		x := x.at(t)
 		for route, base := range routes {
 			if a := x.tpPost(web, base+tpOp+"@acme-billing%2fui", idToken("npm:quader.test")); a.Status != 201 {
 				t.Fatalf("%s answered %d\n%s", route, a.Status, a.Body)

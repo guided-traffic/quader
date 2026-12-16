@@ -62,6 +62,8 @@ func TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles(t *testing.T) {
 	s := a.serve(e, nil)
 
 	t.Run("R-AUTHZ-011 a security administrator cannot join a group that carries a role", func(t *testing.T) {
+		s := s.at(t)
+		e := e.at(t)
 		rp := s.call(patch, "/api/v1/groups/platform-admins/members", secPAT, map[string]any{"add": []string{"sec"}})
 		wantGuard(t, rp)
 		rp = s.call(patch, "/api/v1/users/sec/groups", secPAT, map[string]any{"add": []string{"platform-admins"}})
@@ -71,6 +73,8 @@ func TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-011 R-AUTHZ-013 a token scoped to identities:write cannot either", func(t *testing.T) {
+		s := s.at(t)
+		e := e.at(t)
 		rp := s.call(patch, "/api/v1/groups/platform-admins/members", narrow.Secret, map[string]any{"add": []string{"mallory"}})
 		wantGuard(t, rp)
 		if n := e.scalar(`SELECT count(*) FROM group_membership WHERE member_id = $1::uuid`, mallory.ID); n != 0 {
@@ -78,6 +82,8 @@ func TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-011 an identity link on a user that holds a role is refused", func(t *testing.T) {
+		s := s.at(t)
+		e := e.at(t)
 		rp := s.call(patch, "/api/v1/users/root", secPAT, map[string]any{"identities": []any{map[string]any{"provider": "corp", "subject": nil}}}, "If-Match", "*")
 		wantGuard(t, rp)
 		if n := e.scalar(`SELECT count(*) FROM user_identity WHERE user_id = $1::uuid`, fx.admin.ID); n != 0 {
@@ -85,18 +91,21 @@ func TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-011 renaming, deleting or disabling a role holder is refused", func(t *testing.T) {
+		s := s.at(t)
 		wantGuard(t, s.call(patch, "/api/v1/groups/platform-admins", secPAT, map[string]any{"name": "team-sec"}, "If-Match", "*"))
 		wantGuard(t, s.call(del, "/api/v1/groups/platform-admins", secPAT, nil))
 		wantGuard(t, s.call(post, "/api/v1/users/root/disable", secPAT, map[string]any{}))
 		wantGuard(t, s.call(del, "/api/v1/users/root", secPAT, nil))
 	})
 	t.Run("R-AUTHZ-011 principals without a role stay the security administrator's to manage", func(t *testing.T) {
+		s := s.at(t)
 		rp := s.call(patch, "/api/v1/groups/team-web/members", secPAT, map[string]any{"add": []string{"mallory"}})
 		want(t, rp, 200, "")
 		rp = s.call(patch, "/api/v1/users/mallory", secPAT, map[string]any{"displayName": "Mallory"}, "If-Match", "*")
 		want(t, rp, 200, "")
 	})
 	t.Run("R-AUTHZ-011 the administrator changes a role holder", func(t *testing.T) {
+		s := s.at(t)
 		rp := s.call(patch, "/api/v1/groups/platform-admins/members", fx.adminToken, map[string]any{"add": []string{"mallory"}})
 		want(t, rp, 200, "")
 	})
@@ -136,6 +145,7 @@ func TestR_AUTHZ_022_TheLastAdministratorGoesLikeAnyOther(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-022 removing the last holder from its group, deleting it and its group succeed", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := a.manager.PatchMembers(ctx, admin, "admins", "manual", nil, []string{"u1"}); err != nil {
 			t.Fatalf("removing the member: %v", err)
 		}
@@ -150,6 +160,8 @@ func TestR_AUTHZ_022_TheLastAdministratorGoesLikeAnyOther(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-022 a service account that is the last holder is disabled and deleted", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		sa := a.serviceAccount("robot")
 		e.bindRole("admin", sa.ID)
 		if err := a.manager.DisableServiceAccount(ctx, admin, "robot", false); err != nil {

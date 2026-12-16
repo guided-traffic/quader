@@ -56,7 +56,14 @@ type env struct {
 	t     *testing.T
 	cfg   config.Database
 	admin *pgx.Conn
-	mu    sync.Mutex // the admin connection is not safe for concurrent use
+	mu    *sync.Mutex // the admin connection is not safe for concurrent use
+}
+
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	return &c
 }
 
 func newEnv(t *testing.T) *env {
@@ -113,7 +120,7 @@ func newEnv(t *testing.T) *env {
 	if testenv.PgPooled(t) {
 		cfg = testenv.ThroughPgBouncer(t, cfg, user, maint)
 	}
-	return &env{t: t, cfg: cfg, admin: connect(name)}
+	return &env{mu: new(sync.Mutex), t: t, cfg: cfg, admin: connect(name)}
 }
 
 // exec runs a statement as the superuser.

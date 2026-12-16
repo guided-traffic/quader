@@ -56,6 +56,7 @@ func TestR_AUTH_033_TheAPIKeyOnARunningReplica(t *testing.T) {
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			e := e.at(t)
 			a, who := e.send(r, c.method, c.path, c.hdr...)
 			if a.Status != c.status {
 				t.Fatalf("%d %s, want %d", a.Status, a.Body, c.status)
@@ -73,6 +74,7 @@ func TestR_AUTH_033_TheAPIKeyOnARunningReplica(t *testing.T) {
 	}
 
 	t.Run("E3.5 a revoked token as API key gets 401 although valid Basic credentials come with it", func(t *testing.T) {
+		e := e.at(t)
 		if a, who := e.send(r, "PUT", push, apiKey, e.doomPAT); a.Status != 201 || who.Name != "alice" {
 			t.Fatalf("before the revocation: %d %s", a.Status, a.Body)
 		}
@@ -90,6 +92,7 @@ func TestR_AUTH_033_TheAPIKeyOnARunningReplica(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-041 the audit names the API key's owner and the method", func(t *testing.T) {
+		e := e.at(t)
 		// bob may only read: his push is refused by the decision point, which records every
 		// refused write with the actor (R-AUTHZ-029). The Basic credentials of alice, who
 		// may push, change nothing: the API key decides.

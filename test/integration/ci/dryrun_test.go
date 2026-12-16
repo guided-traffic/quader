@@ -184,6 +184,7 @@ func TestR_CI_019_TheDryRunOfTheExampleClaimSet(t *testing.T) {
 	})
 
 	t.Run("it issues nothing and records no jti and no event", func(t *testing.T) {
+		e := e.at(t)
 		before := e.number("SELECT count(*) FROM audit_event WHERE action LIKE 'ci.%'")
 		evaluate(map[string]any{"claims": exampleClaims()})
 		evaluate(map[string]any{"claims": exampleClaims()})
@@ -197,6 +198,7 @@ func TestR_CI_019_TheDryRunOfTheExampleClaimSet(t *testing.T) {
 	})
 
 	t.Run("the request takes claims, never a token, and a claim set is a JSON object", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.do(a, "POST", evaluatePath, map[string]any{}), 422, "")
 		wantStatus(t, e.do(a, "POST", evaluatePath, map[string]any{"claims": "eyJhbGciOiJSUzI1NiJ9.e30.sig"}), 422, "")
 		wantStatus(t, e.do(a, "POST", evaluatePath, map[string]any{"claims": exampleClaims(), "subjectKind": "job_token"}), 400, "")

@@ -177,6 +177,7 @@ func TestR_CI_008_EveryReasonOfTheErrorTable(t *testing.T) {
 	}
 
 	t.Run("R-CI-008 issuer_disabled: the issuer of the token is disabled", func(t *testing.T) {
+		x := x.at(t)
 		g := x.do(a, "GET", issuersPath+"/gitlab-other", nil)
 		body := g.JSON(t)
 		body["enabled"] = false
@@ -189,6 +190,7 @@ func TestR_CI_008_EveryReasonOfTheErrorTable(t *testing.T) {
 	})
 
 	t.Run("R-CI-008 rate_limited: the per-address budget is spent, with Retry-After", func(t *testing.T) {
+		x := x.at(t)
 		cluster := x.stack.ExpectClusterLimiter(t, "ci_exchange_address")
 		var last testenv.Answer
 		for i := 0; i < 130 && last.Status != 429; i++ {
@@ -202,6 +204,7 @@ func TestR_CI_008_EveryReasonOfTheErrorTable(t *testing.T) {
 	})
 
 	t.Run("R-CI-008 signing_keys_unavailable: the stored key set is older than max_stale and the issuer is unreachable", func(t *testing.T) {
+		x := x.at(t)
 		if err := stale.stub.SetFault(oidcstub.Fault{Unreachable: true}); err != nil {
 			t.Fatal(err)
 		}
@@ -217,6 +220,7 @@ func TestR_CI_008_EveryReasonOfTheErrorTable(t *testing.T) {
 	})
 
 	t.Run("R-CI-008 database_unavailable: the issuer row stays locked beyond the lock timeout", func(t *testing.T) {
+		x := x.at(t)
 		tok := good()
 		wantToken(t, x.exchange(a, tok)) // the copies are filled, the next exchange reads only in its transaction
 		c := x.conn(t)
@@ -238,6 +242,7 @@ func TestR_CI_008_EveryReasonOfTheErrorTable(t *testing.T) {
 	})
 
 	t.Run("R-CI-008 database_unavailable: another exchange holds the jti's row beyond the lock timeout", func(t *testing.T) {
+		x := x.at(t)
 		// Without single use the exchange waits in the jti's upsert for the other's outcome (R-CI-018); past the bound that wait
 		// is the database not answering in time, never server_error.
 		jti := "jti-held"
@@ -261,11 +266,13 @@ func TestR_CI_008_EveryReasonOfTheErrorTable(t *testing.T) {
 	})
 
 	t.Run("R-CI-008 internal: a stored mapping that does not decode", func(t *testing.T) {
+		x := x.at(t)
 		x.exec(`UPDATE ci_mappings SET match = '{"claim": 5}'::jsonb WHERE issuer_id = (SELECT id FROM ci_issuers WHERE name = 'gitlab-broken')`)
 		wantOAuth(t, x.exchange(a, mintOf(broken, oidcstub.MintOptions{})), 500, "server_error", "internal")
 	})
 
 	t.Run("R-CI-008 a refusal writes ci.exchange.denied with its reason; before the signature only iss and kid", func(t *testing.T) {
+		x := x.at(t)
 		// A forged token with a 10 kB project_path from an address of its own, so its denial is the first of its
 		// address and reason in this minute (R-CI-020, R-CI-021).
 		forged := x.mint(oidcstub.MintOptions{ForeignSignature: true, Claims: map[string]any{"project_path": strings.Repeat("p", 10240)}})

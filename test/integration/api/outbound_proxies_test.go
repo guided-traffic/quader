@@ -36,6 +36,7 @@ func TestR_REPO_037_TheOutboundProxyOperations(t *testing.T) {
 	password := "proxy-" + "pw-" + uuidV4()[:8]
 
 	t.Run("R-REPO-037 a create seals the password and never answers it", func(t *testing.T) {
+		e := e.at(t)
 		a := send(t, c, "POST", base, map[string]any{
 			"name": "corp", "proxyUrl": "http://egress.corp.example:3128", "username": "quader",
 			"password": map[string]any{"value": password}, "bypassHosts": []string{"*.Corp.Example"}, "defaultScopes": []string{"system", "repositories"},
@@ -72,6 +73,7 @@ func TestR_REPO_037_TheOutboundProxyOperations(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-037 a proxy a remote names is not deleted", func(t *testing.T) {
+		e := e.at(t)
 		e.exec(`INSERT INTO repositories (key, format, class, config, project_id)
 		        SELECT 'via-corp', 'npm', 'remote', '{"remote":{"url":"https://registry.example/","outboundProxy":{"mode":"named","name":"corp"}}}', id
 		          FROM project WHERE key = 'it'`)

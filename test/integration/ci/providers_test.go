@@ -57,6 +57,7 @@ func TestR_CI_025_GitHubActionsExchanges(t *testing.T) {
 	base := fixtureOf(t, "github")
 
 	t.Run("R-CI-025 a mapping pinned on the repository ID exchanges, and the record carries the normalised identity", func(t *testing.T) {
+		x := x.at(t)
 		wantStatus(t, x.do(a, "POST", mappingsOf("github-it"), mapping("gh-read", 10, all(eq("repository_id", "74")), readInline("it/npm-internal"))), 201, "")
 		x.settled()
 		g := wantToken(t, x.exchange(a, x.providerMint(d, oidcstub.MintOptions{Base: base})))
@@ -70,11 +71,13 @@ func TestR_CI_025_GitHubActionsExchanges(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-025 a second exchange of the same ID token is subject_token_replayed", func(t *testing.T) {
+		x := x.at(t)
 		tok := x.providerMint(d, oidcstub.MintOptions{Base: base})
 		wantToken(t, x.exchange(a, tok))
 		wantOAuth(t, x.exchange(a, tok), 400, "invalid_request", "subject_token_replayed")
 	})
 	t.Run("R-CI-025 a mapping without a repository or owner pin is pin_required", func(t *testing.T) {
+		x := x.at(t)
 		wantStatus(t, x.do(a, "POST", mappingsOf("github-it"), mapping("gh-loose", 20, all(eq("repository", "octo-org/octo-repo")), readInline("it/npm-internal"))), 422, "pin_required")
 	})
 }
@@ -90,10 +93,12 @@ func TestR_CI_033_BitbucketPipelinesExchanges(t *testing.T) {
 	x.settled()
 
 	t.Run("R-CI-033 R-CI-031 the workspace audience beside Quader's exchanges; alone it is audience_invalid", func(t *testing.T) {
+		x := x.at(t)
 		wantToken(t, x.exchange(a, x.providerMint(d, oidcstub.MintOptions{Base: base, Claims: map[string]any{"aud": []string{ari, quaderAudience}}})))
 		wantOAuth(t, x.exchange(a, x.providerMint(d, oidcstub.MintOptions{Base: base, Claims: map[string]any{"aud": []string{ari}}})), 400, "invalid_request", "audience_invalid")
 	})
 	t.Run("R-CI-032 a write pinned on the workspace alone is unconfirmed_write_unpinned; on repository and branch it saves with the note", func(t *testing.T) {
+		x := x.at(t)
 		write := map[string]any{"inline": []any{inline("it/npm-internal", []string{"*"}, "read", "deploy")}}
 		wantStatus(t, x.do(a, "POST", mappingsOf("bitbucket-it"), mapping("bb-ws", 20, all(eq("workspaceUuid", "{w}")), write)), 422, "unconfirmed_write_unpinned")
 		saved := x.do(a, "POST", mappingsOf("bitbucket-it"), mapping("bb-publish", 30, all(eq("repositoryUuid", repo), eq("branchName", "main")), write))
@@ -112,6 +117,7 @@ func TestR_CI_034_AGenericIssuerFromARecipe(t *testing.T) {
 	a := x.web("web-a")
 
 	t.Run("R-CI-034 a Buildkite token exchanges against an issuer made from the recipe and a mapping on its pin claim", func(t *testing.T) {
+		x := x.at(t)
 		d := x.providerIssuer(a, "buildkite-it", oidcstub.Config{}, map[string]any{"kind": "generic", "recipe": "buildkite"})
 		issuer := x.do(a, "GET", issuersPath+"/buildkite-it", nil).JSON(t)
 		if issuer["recipe"] != "buildkite" || issuer["unconfirmedProtection"] != "branch" || issuer["singleUseSubjectTokens"] != true {
@@ -122,6 +128,7 @@ func TestR_CI_034_AGenericIssuerFromARecipe(t *testing.T) {
 		wantToken(t, x.exchange(a, x.providerMint(d, oidcstub.MintOptions{Base: fixtureOf(t, "buildkite")})))
 	})
 	t.Run("R-CI-032 a Kubernetes write saves only with the namespace and the service account pinned, and names its note", func(t *testing.T) {
+		x := x.at(t)
 		x.providerIssuer(a, "kubernetes-it", oidcstub.Config{}, map[string]any{"kind": "generic", "recipe": "kubernetes", "publicIssuer": false})
 		write := map[string]any{"inline": []any{map[string]any{
 			"repositories": []string{"it/npm-internal"}, "packages": map[string]any{"include": []string{"*"}}, "actions": []string{"read", "deploy"}, "ownership": "bind_project",

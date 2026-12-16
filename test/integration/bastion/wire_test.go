@@ -88,6 +88,7 @@ func TestR_BAS_013_TheMarkingContractAtTheWire(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			w := w.at(t)
 			status, h, _ := w.asBastion("GET", c.path, c.tok, w.bst)
 			m := markOf(h)
 			if status != c.status || m.class != c.class || m.read != c.read {
@@ -106,6 +107,7 @@ func TestR_BAS_013_TheMarkingContractAtTheWire(t *testing.T) {
 	}
 
 	t.Run("a hidden name answers as a missing one", func(t *testing.T) {
+		w := w.at(t)
 		_, _, hidden := w.asBastion("GET", "/api/npm/"+npmLocal+"/plain-lib", w.part.token, w.bst)
 		_, _, missing := w.asBastion("GET", "/api/npm/"+npmLocal+"/no-such-package", w.part.token, w.bst)
 		if !bytes.Equal(normalizeInstance(hidden), normalizeInstance(missing)) {
@@ -113,12 +115,14 @@ func TestR_BAS_013_TheMarkingContractAtTheWire(t *testing.T) {
 		}
 	})
 	t.Run("an invalid credential is subject invalid", func(t *testing.T) {
+		w := w.at(t)
 		status, h, _ := w.asBastion("GET", tgz, "qdr_pat_"+strings.Repeat("0", 40), w.bst)
 		if status != http.StatusUnauthorized || h.Get(iface.HeaderSubject) != "invalid" {
 			t.Fatalf("%d, subject %q", status, h.Get(iface.HeaderSubject))
 		}
 	})
 	t.Run("without a valid Bastion token nothing is marked", func(t *testing.T) {
+		w := w.at(t)
 		// A valid token of another type in the Bastion's header: served as an ordinary request.
 		status, h, _ := w.asBastion("GET", tgz, w.full.token, w.full.token)
 		if status != http.StatusOK {

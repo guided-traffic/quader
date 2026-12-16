@@ -60,6 +60,7 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("R-AUTHZ-010 quader migrate creates the declared group as a local group and binds it", func(t *testing.T) {
+		f := f.at(t)
 		before := f.e.AuthzEpoch()
 		if err := testenv.DeclareRoleBindings(f.e.Cfg, declared("admin", "group", "gh-ops"), declared("auditor", "user", "bob")); err != nil {
 			t.Fatal(err)
@@ -93,6 +94,7 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-010 applying the same declaration again changes nothing", func(t *testing.T) {
+		f := f.at(t)
 		epoch, events := f.e.AuthzEpoch(), f.e.Number("SELECT count(*) FROM audit_event")
 		if err := testenv.DeclareRoleBindings(f.e.Cfg, declared("admin", "group", "gh-ops"), declared("auditor", "user", "bob")); err != nil {
 			t.Fatal(err)
@@ -103,6 +105,7 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-010 DELETE of a configuration binding answers 409 and the binding stays", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.cl.Do(me, "DELETE", roleBindings+"/admin/group%3Agh-ops", nil, f.current()...), 409, "role_binding_managed_by_configuration")
 		wantStatus(t, f.cl.Do(me, "DELETE", roleBindings+"/auditor/user%3Abob", nil, f.current()...), 409, "role_binding_managed_by_configuration")
 		if got := bindingsBy(t, f); got["admin/group:gh-ops"] != "configuration" || got["auditor/user:bob"] != "configuration" {
@@ -141,6 +144,7 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-022 PUT of a configuration binding answers 200 and leaves it to the configuration", func(t *testing.T) {
+		f := f.at(t)
 		r := f.cl.Do(me, "PUT", roleBindings+"/admin/group%3Agh-ops", nil, f.current()...)
 		wantStatus(t, r, 200, "")
 		if r.JSON(t)["source"] != "configuration" {
@@ -149,6 +153,7 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-008 R-AUTHZ-010 a member the login provider syncs into the declared group administers quader", func(t *testing.T) {
+		f := f.at(t)
 		prov := principal.NewProvisioner(principal.ProvisionerOptions{DB: f.a.DB, Notifier: f.a.Changes, Recorder: f.a.Audit, BreakGlassName: "admin"})
 		// The provider's rules map the IdP group to gh-ops; create_groups is off, so
 		// the sync needs the group quader migrate created.
@@ -173,6 +178,7 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-022 a binding the API made is taken over when it is declared", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.cl.Do(me, "PUT", roleBindings+"/auditor/sa%3Aci-bot", nil, f.current()...), 201, "")
 		if err := testenv.DeclareRoleBindings(f.e.Cfg, declared("admin", "group", "gh-ops"), declared("auditor", "user", "bob"),
 			declared("auditor", "service_account", "ci-bot")); err != nil {
@@ -195,6 +201,7 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-010 R-AUTHZ-032 an entry removed from the declaration is unbound at the next run", func(t *testing.T) {
+		f := f.at(t)
 		unbound := f.configurationEvents("authz.role.unbound")
 		if err := testenv.DeclareRoleBindings(f.e.Cfg, declared("auditor", "service_account", "ci-bot")); err != nil {
 			t.Fatal(err)
@@ -223,6 +230,7 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-010 a declared user or service account that does not exist stops quader migrate, naming each, and nothing is applied", func(t *testing.T) {
+		f := f.at(t)
 		epoch := f.e.AuthzEpoch()
 		err := testenv.DeclareRoleBindings(f.e.Cfg, declared("admin", "group", "new-ops"), declared("auditor", "user", "nobody"),
 			declared("auditor", "service_account", "ghost-bot"))
@@ -239,6 +247,7 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-022 a declared auto-join group stops quader migrate", func(t *testing.T) {
+		f := f.at(t)
 		auto := f.e.Group("everyone")
 		f.e.Exec("UPDATE user_group SET auto_join = true WHERE principal_id = $1::uuid", auto.ID)
 		err := testenv.DeclareRoleBindings(f.e.Cfg, declared("auditor", "group", "everyone"))

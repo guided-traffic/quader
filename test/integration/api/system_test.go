@@ -293,6 +293,7 @@ func TestJobAccessAndPaging(t *testing.T) {
 	})
 
 	t.Run("R-API-015 an administrator or the caller who started the job may cancel it", func(t *testing.T) {
+		e := e.at(t)
 		if other := send(t, c, "POST", "/api/v1/system/jobs/"+all[1]+"/cancel", nil, asAlice...); other.Status != 404 {
 			t.Fatalf("alice cancels bob's job: %d", other.Status)
 		}
@@ -370,6 +371,7 @@ func TestTaskList(t *testing.T) {
 	}
 
 	t.Run("R-OPS-019 the last run and the running state appear", func(t *testing.T) {
+		e := e.at(t)
 		e.newNode("worker-1", nodeOpts{role: "worker"})
 		admin := e.admin.header()
 		run := send(t, c, "POST", "/api/v1/system/tasks/gc/run", nil, admin...)

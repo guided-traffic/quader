@@ -118,6 +118,7 @@ func TestR_BAS_032_CorruptCacheContentAndForgedEntries(t *testing.T) {
 
 	for _, v := range []variant{{"volume", bastionOptions{Backend: "volume"}}, {"bucket", bastionOptions{Backend: "bucket", Valkey: true}}} {
 		t.Run(v.name, func(t *testing.T) {
+			w := w.at(t)
 			b := w.newBastion(t, v.o).wait()
 			r := b.reps[0]
 			st := cacheStore{b}

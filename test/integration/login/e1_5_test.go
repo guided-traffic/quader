@@ -222,6 +222,7 @@ func TestE1_5_EveryProducerIsAuditedAndLogged(t *testing.T) {
 		{"a denied deploy", "authz.denied"},
 	} {
 		t.Run("E1.5 "+tc.what+" is found through the audit API and in the log stream", func(t *testing.T) {
+			b := b.at(t)
 			var ids []string
 			ok := eventually(t, 10*time.Second, func() bool {
 				resp, body := b.get(e.baseURL + "/api/v1/audit/events?action=" + url.QueryEscape(tc.action) + "&limit=100")
@@ -250,6 +251,7 @@ func TestE1_5_EveryProducerIsAuditedAndLogged(t *testing.T) {
 		})
 	}
 	t.Run("E1.5 the denied deploy names the action, the repository and the caller", func(t *testing.T) {
+		b := b.at(t)
 		_, body := b.get(e.baseURL + "/api/v1/audit/events?action=authz.denied&repository=it%2Fgeneric-local&limit=10")
 		items, _ := jsonOf(t, body)["items"].([]any)
 		if len(items) == 0 {

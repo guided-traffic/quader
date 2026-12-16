@@ -81,7 +81,15 @@ func randHex(n int) string {
 
 // env is one test's database, object-store prefix and Valkey keyspace.
 type env struct {
-	t     *testing.T
+	t *testing.T
+	*envState
+}
+
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env { return &env{t: t, envState: e.envState} }
+
+// envState is what every view of an env shares.
+type envState struct {
 	db    string
 	cfg   config.Database
 	admin *pgx.Conn
@@ -150,7 +158,7 @@ func newEnv(t *testing.T) *env {
 	if testenv.PgPooled(t) {
 		cfg = testenv.ThroughPgBouncer(t, cfg, user, maint)
 	}
-	e := &env{t: t, db: name, cfg: cfg, admin: connect(name), ks: randHex(8), prefix: "quader:itp" + randHex(3) + ":"}
+	e := &env{t: t, envState: &envState{db: name, cfg: cfg, admin: connect(name), ks: randHex(8), prefix: "quader:itp" + randHex(3) + ":"}}
 	e.exec("INSERT INTO project (id, key, display_name) VALUES (gen_random_uuid(), 'it', 'it')")
 	e.s3, e.obj = newS3(t)
 	return e
@@ -457,6 +465,14 @@ type replica struct {
 	signals *cluster.Signals
 	rec     *recorder
 	uploads *uploads.Service
+}
+
+// at is the replica as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *replica) at(t *testing.T) *replica {
+	c := *r
+	c.t = t
+	c.e = r.e.at(t)
+	return &c
 }
 
 func (e *env) newReplica(name string, o replicaOpts) *replica {

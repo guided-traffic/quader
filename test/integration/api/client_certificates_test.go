@@ -36,6 +36,7 @@ func TestR_REPO_034_TheClientCertificateOperations(t *testing.T) {
 	key := bundle[strings.Index(bundle, "-----BEGIN PRIVATE KEY-----"):]
 
 	t.Run("R-REPO-034 a create seals the key and answers the leaf's facts", func(t *testing.T) {
+		e := e.at(t)
 		a := send(t, c, "POST", base, map[string]any{"name": "partner", "pem": map[string]any{"value": bundle}, "hosts": []string{"Registry.Partner.Example"}}, admin...)
 		if a.Status != 201 || !strings.HasSuffix(a.Header.Get("Location"), base+"/partner") {
 			t.Fatalf("%d %v %s", a.Status, a.Header, a.Body)
@@ -63,6 +64,7 @@ func TestR_REPO_034_TheClientCertificateOperations(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-034 a certificate a remote names is not deleted", func(t *testing.T) {
+		e := e.at(t)
 		e.exec(`INSERT INTO repositories (key, format, class, config, project_id)
 		        SELECT 'via-partner', 'npm', 'remote', '{"remote":{"url":"https://registry.example/","clientCertificate":"partner"}}', id
 		          FROM project WHERE key = 'it'`)

@@ -166,6 +166,7 @@ func TestR_AUTH_047_TheAccessIsSealedToTheSession(t *testing.T) {
 	})
 
 	t.Run("the session's own cookie opens it", func(t *testing.T) {
+		e := e.at(t)
 		a, err := e.svc().Open(ctx, e.callerOf(alice), accountID)
 		if err != nil || a.Token.Reveal() != access[0] {
 			t.Fatalf("open = %v", err)
@@ -196,6 +197,7 @@ func TestR_AUTH_047_TheAccessIsSealedToTheSession(t *testing.T) {
 	})
 
 	t.Run("a second session of the same user opens nothing and is sent through the connect flow", func(t *testing.T) {
+		e := e.at(t)
 		other := e.browser()
 		other.mustLogin("corp")
 		if _, err := e.svc().Open(ctx, e.callerOf(other), accountID); !errors.Is(err, account.ErrNoAccess) {
@@ -207,6 +209,7 @@ func TestR_AUTH_047_TheAccessIsSealedToTheSession(t *testing.T) {
 	})
 
 	t.Run("another user's session opens nothing and cannot disconnect it", func(t *testing.T) {
+		e := e.at(t)
 		e.idp.set(func(f *fakeIDP) {
 			f.user = idpUser{sub: "sub-bob", username: "bob", email: "bob@example.com", name: "Bob"}
 		})
@@ -224,6 +227,7 @@ func TestR_AUTH_047_TheAccessIsSealedToTheSession(t *testing.T) {
 	})
 
 	t.Run("a personal access token and a service account's token are refused with session_required", func(t *testing.T) {
+		e := e.at(t)
 		p := e.components[0]
 		caller := principal.Caller{Actor: audit.Actor{Kind: "admin-cli", Name: "test"}}
 		u, err := p.manager.GetUser(ctx, "alice")
@@ -263,6 +267,7 @@ func TestR_AUTH_047_TheAccessIsSealedToTheSession(t *testing.T) {
 	})
 
 	t.Run("logout deletes the access and revokes it at the provider", func(t *testing.T) {
+		alice := alice.at(t)
 		if resp, body := alice.post("/auth/logout", "", nil); resp.StatusCode != http.StatusOK {
 			t.Fatalf("logout: %d %s", resp.StatusCode, body)
 		}
@@ -325,6 +330,7 @@ func TestR_AUTH_047_TheAccessEndsWithTheSession(t *testing.T) {
 	})
 
 	t.Run("the session's absolute end deletes the access", func(t *testing.T) {
+		b := b.at(t)
 		time.Sleep(time.Until(started.Add(life + 500*time.Millisecond)))
 		if code, _ := b.whoami(); code != http.StatusUnauthorized {
 			t.Fatalf("whoami after the end: %d", code)
@@ -338,6 +344,7 @@ func TestR_AUTH_047_TheAccessEndsWithTheSession(t *testing.T) {
 	})
 
 	t.Run("session-cleanup deletes an access whose time ran out", func(t *testing.T) {
+		e := e.at(t)
 		b2 := e.browser()
 		b2.mustLogin("corp")
 		if got := b2.connect("gl"); got.Query().Get("connect") != account.OutcomeConnected {
@@ -353,6 +360,7 @@ func TestR_AUTH_047_TheAccessEndsWithTheSession(t *testing.T) {
 	})
 
 	t.Run("a failed revocation does not fail the logout", func(t *testing.T) {
+		e := e.at(t)
 		b3 := e.browser()
 		b3.mustLogin("corp")
 		if got := b3.connect("gl"); got.Query().Get("connect") != account.OutcomeConnected {
@@ -393,6 +401,7 @@ func TestR_AUTH_047_DisconnectPasteAndRemoval(t *testing.T) {
 	access, _ := stub.Issued()
 
 	t.Run("a pasted token is checked at the provider and sealed for this sign-in", func(t *testing.T) {
+		alice := alice.at(t)
 		stub.AddToken(cistub.Forgejo, "forge-token-of-alice", cistub.User{ID: "9", Login: "alice-fj"})
 		if resp, body := alice.send(http.MethodPost, "/api/v1/users/me/ci-accounts", `{"provider":"forge","token":"wrong"}`, nil); resp.StatusCode != http.StatusUnprocessableEntity ||
 			!strings.Contains(body, "ci_provider_token_rejected") {
@@ -422,6 +431,7 @@ func TestR_AUTH_047_DisconnectPasteAndRemoval(t *testing.T) {
 	}
 
 	t.Run("an administrator sees the metadata and never a token", func(t *testing.T) {
+		e := e.at(t)
 		code, body := e.bearer(root, http.MethodGet, "/api/v1/users/alice/ci-accounts", "")
 		if code != http.StatusOK || !strings.Contains(body, "octo-alice") || strings.Contains(body, access[0]) || strings.Contains(body, "sealed") ||
 			strings.Contains(body, `"activeUntil":"`) {
@@ -430,6 +440,7 @@ func TestR_AUTH_047_DisconnectPasteAndRemoval(t *testing.T) {
 	})
 
 	t.Run("the user's disconnect forgets the account and revokes the access at the provider", func(t *testing.T) {
+		alice := alice.at(t)
 		if resp, body := alice.send(http.MethodDelete, "/api/v1/users/me/ci-accounts/"+ghID, "", nil); resp.StatusCode != http.StatusNoContent {
 			t.Fatalf("disconnect: %d %s", resp.StatusCode, body)
 		}
@@ -442,6 +453,8 @@ func TestR_AUTH_047_DisconnectPasteAndRemoval(t *testing.T) {
 	})
 
 	t.Run("an administrator's disconnect forgets the account and calls no provider", func(t *testing.T) {
+		e := e.at(t)
+		alice := alice.at(t)
 		before := len(stub.Calls())
 		if code, body := e.bearer(root, http.MethodDelete, "/api/v1/users/alice/ci-accounts/"+forgeID, ""); code != http.StatusNoContent {
 			t.Fatalf("admin disconnect: %d %s", code, body)
@@ -452,6 +465,8 @@ func TestR_AUTH_047_DisconnectPasteAndRemoval(t *testing.T) {
 	})
 
 	t.Run("a connection removed from the values deletes its accounts", func(t *testing.T) {
+		alice := alice.at(t)
+		e := e.at(t)
 		if got := alice.connect("gl"); got.Query().Get("connect") != account.OutcomeConnected {
 			t.Fatalf("connect ended at %s", got)
 		}
@@ -477,6 +492,7 @@ func TestR_AUTH_047_DisconnectPasteAndRemoval(t *testing.T) {
 	})
 
 	t.Run("a connect at a connection the values do not declare returns failed", func(t *testing.T) {
+		alice := alice.at(t)
 		if got := alice.connect("nope"); got.Query().Get("connect") != account.OutcomeFailed {
 			t.Fatalf("an unknown connection ended at %s", got)
 		}

@@ -70,6 +70,7 @@ func TestR_AUTHZ_033_TheLevelOfAProject(t *testing.T) {
 	}
 
 	t.Run("R-API-057 lowering to internal lowers the public repository, with its levels before, and nothing else", func(t *testing.T) {
+		f := f.at(t)
 		versions := f.configVersion(f.repoID("web", "npm-open"))
 		team := f.configVersion(f.repoID("web", "npm-team"))
 		epoch, repoEpoch := f.epoch(), f.repoEpoch()
@@ -109,6 +110,7 @@ func TestR_AUTHZ_033_TheLevelOfAProject(t *testing.T) {
 		}
 	})
 	t.Run("R-API-057 the level the project has changes and records nothing", func(t *testing.T) {
+		f := f.at(t)
 		events, epoch := f.events("authz.project.visibility_changed"), f.epoch()
 		r := put(f.admin, "web", "internal", "If-Match", "*")
 		wantStatus(t, r, 200, "")
@@ -117,12 +119,14 @@ func TestR_AUTHZ_033_TheLevelOfAProject(t *testing.T) {
 		}
 	})
 	t.Run("R-API-057 raising a project raises none of its repositories", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, put(f.admin, "web", "public", "If-Match", "*"), 200, "")
 		if f.level("web") != "public" || f.levels("web", "npm-open") != "internal/internal" {
 			t.Errorf("project %s, npm-open %s", f.level("web"), f.levels("web", "npm-open"))
 		}
 	})
 	t.Run("R-API-057 a stale If-Match is 412 and a missing one 428", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, put(f.admin, "web", "private", "If-Match", `"999"`), 412, "precondition_failed")
 		wantStatus(t, f.do(f.admin, "PUT", base+"/web/visibility", map[string]any{"level": "private"}), 428, "")
 		if f.level("web") != "public" {
@@ -134,6 +138,7 @@ func TestR_AUTHZ_033_TheLevelOfAProject(t *testing.T) {
 		wantStatus(t, put(f.admin, "nothing", "private", "If-Match", "*"), 404, "")
 	})
 	t.Run("R-API-057 an Owner without projects:write is 403, and the level is the administrator's decision", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.member(t, "web", "user:alice", "owner"), 201, "")
 		wantStatus(t, put(f.alice, "web", "private", "If-Match", "*"), 403, "")
 		if f.level("web") != "public" {
@@ -141,6 +146,7 @@ func TestR_AUTHZ_033_TheLevelOfAProject(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-033 the database refuses a repository above its project at commit (AI008)", func(t *testing.T) {
+		f := f.at(t)
 		if err := f.e.TryExec("UPDATE project SET visibility = 'private' WHERE key = 'web'"); err == nil {
 			t.Error("a project was lowered below its repositories without the cascade")
 		}
@@ -155,6 +161,7 @@ func TestR_AUTHZ_033_TheLevelsOfARepository(t *testing.T) {
 	f.create(t, "mobile", map[string]any{"visibility": "private"})
 
 	t.Run("R-AUTHZ-033 an absent member takes the lower of the installation's default and the project's level", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.repo("web", "npm-a", "", ""), 201, "")
 		if got := f.levels("web", "npm-a"); got != "private/private" {
 			t.Errorf("default private: %s", got)
@@ -169,12 +176,14 @@ func TestR_AUTHZ_033_TheLevelsOfARepository(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-033 the artifacts level above the project and the wiki above the artifacts are 422 at their members", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.repo("mobile", "npm-c", "internal", ""), 422, "visibility_above_project")
 		wantStatus(t, f.repo("web", "npm-d", "internal", ""), 201, "")
 		wantStatus(t, f.repo("web", "npm-e", "private", "internal"), 422, "visibility_wiki_above_artifacts")
 		wantStatus(t, f.repo("web", "npm-e", "secret", ""), 422, "")
 	})
 	t.Run("R-API-057 a merge patch of one part leaves the other", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.repo("web", "npm-f", "internal", "private"), 201, "")
 		r := f.do(f.admin, "GET", base+"/web/repositories/npm-f", nil)
 		wantStatus(t, r, 200, "")
@@ -198,6 +207,7 @@ func TestR_AUTHZ_033_TheLevelsOfARepository(t *testing.T) {
 		}
 	})
 	t.Run("R-API-057 a PUT without the member keeps the stored levels", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(f.admin, "GET", base+"/web/repositories/npm-d", nil)
 		doc := r.JSON(t)
 		delete(doc, "visibility")
@@ -208,6 +218,7 @@ func TestR_AUTHZ_033_TheLevelsOfARepository(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-033 a move into a project of a lower level lowers the repository, cause move", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.repo("web", "npm-g", "internal", "internal"), 201, "")
 		before := f.events("authz.settings.changed")
 		r := f.do(f.admin, "POST", base+"/web/repositories/npm-g/move", map[string]any{"project": "mobile"})
@@ -235,6 +246,7 @@ func TestR_API_056_TheInstallationsVisibilitySettings(t *testing.T) {
 	}
 	etag := get.Header.Get("ETag")
 	t.Run("R-API-056 a PATCH with the tag of the GET changes the default, and a project created afterwards takes it", func(t *testing.T) {
+		f := f.at(t)
 		f.create(t, "old")
 		r := patch(f.admin, map[string]any{"defaultLevel": "internal"}, "If-Match", etag)
 		wantStatus(t, r, 200, "")
@@ -250,6 +262,7 @@ func TestR_API_056_TheInstallationsVisibilitySettings(t *testing.T) {
 		}
 	})
 	t.Run("R-API-056 the stale tag is 412 and the read-only members of a GET body are ignored", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, patch(f.admin, map[string]any{"defaultLevel": "private"}, "If-Match", etag), 412, "precondition_failed")
 		cur := f.do(f.admin, "GET", settingsPath, nil)
 		sent := cur.JSON(t)
@@ -257,6 +270,7 @@ func TestR_API_056_TheInstallationsVisibilitySettings(t *testing.T) {
 		wantStatus(t, patch(f.admin, sent, "If-Match", cur.Header.Get("ETag")), 200, "")
 	})
 	t.Run("R-API-056 publicObjects lists the public projects and repositories", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "PUT", base+"/new/visibility", map[string]any{"level": "public"}, "If-Match", "*"), 200, "")
 		wantStatus(t, f.repo("new", "npm-pub", "public", "public"), 201, "")
 		r := f.do(f.admin, "GET", settingsPath, nil)
@@ -266,10 +280,12 @@ func TestR_API_056_TheInstallationsVisibilitySettings(t *testing.T) {
 		}
 	})
 	t.Run("R-API-056 the auditor reads the settings and gets 403 on the PATCH", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.auditor, "GET", settingsPath, nil), 200, "")
 		wantStatus(t, patch(f.auditor, map[string]any{"defaultLevel": "internal"}, "If-Match", "*"), 403, "")
 	})
 	t.Run("R-API-056 a user without the permission gets 403", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.bob, "GET", settingsPath, nil), 403, "")
 	})
 }
@@ -312,6 +328,7 @@ func TestR_AUTHZ_035_TheProjectsAnInternalUserSees(t *testing.T) {
 		return fmt.Sprint(out)
 	}
 	t.Run("R-AUTHZ-035 an internal user lists its memberships with a role and the internal and public projects without", func(t *testing.T) {
+		f := f.at(t)
 		if got := keys(f.do(f.bob, "GET", base, nil, min, epoch)); got != "[inner:<nil> open:<nil> shut:reader]" {
 			t.Errorf("bob sees %s", got)
 		}
@@ -320,6 +337,7 @@ func TestR_AUTHZ_035_TheProjectsAnInternalUserSees(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-035 an anonymous caller lists the public projects", func(t *testing.T) {
+		f := f.at(t)
 		r := f.cl.Do("", "GET", base, nil)
 		wantStatus(t, r, 200, "")
 		if got := keys(r); got != "[open:<nil>]" {
@@ -329,6 +347,7 @@ func TestR_AUTHZ_035_TheProjectsAnInternalUserSees(t *testing.T) {
 		wantStatus(t, f.cl.Do("", "GET", base+"/open", nil), 200, "")
 	})
 	t.Run("R-AUTHZ-035 the auditor lists every project, and the members of a visible project stay hidden", func(t *testing.T) {
+		f := f.at(t)
 		if got := keys(f.do(f.auditor, "GET", base, nil)); got != "[upstream:<nil> inner:<nil> open:<nil> shut:<nil>]" { // R-AUTHZ-041, first in the list (Q-UI-837)
 			t.Errorf("auditor sees %s", got)
 		}
@@ -337,6 +356,7 @@ func TestR_AUTHZ_035_TheProjectsAnInternalUserSees(t *testing.T) {
 		wantStatus(t, f.do(f.bob, "GET", base+"/shut", nil, min, epoch), 200, "")
 	})
 	t.Run("R-AUTHZ-035 an external user is not admitted by internal", func(t *testing.T) {
+		f := f.at(t)
 		f.e.Exec("UPDATE app_user SET external = true WHERE principal_id = $1::uuid", f.bob.ID)
 		wantStatus(t, f.do(f.bob, "GET", base+"/inner", nil), 404, "")
 		wantStatus(t, f.do(f.bob, "GET", base+"/open", nil), 200, "")
@@ -376,6 +396,7 @@ func TestR_AUTHZ_037_RestrictedLevels(t *testing.T) {
 	wantStatus(t, f.repo("web", "npm-open", "public", "public"), 201, "")
 
 	t.Run("R-API-075 the restricted levels are set beside the default, audited with both sets", func(t *testing.T) {
+		f := f.at(t)
 		r := patchSettings(map[string]any{"restrictedLevels": []string{"public", "public"}})
 		wantStatus(t, r, 200, "")
 		if got := fmt.Sprint(r.JSON(t)["restrictedLevels"]); got != "[public]" {
@@ -388,6 +409,7 @@ func TestR_AUTHZ_037_RestrictedLevels(t *testing.T) {
 		}
 	})
 	t.Run("the default is never restricted, and a restricted level never becomes the default", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, patchSettings(map[string]any{"restrictedLevels": []string{"private"}}), 422, "default_level_restricted")
 		wantStatus(t, patchSettings(map[string]any{"defaultLevel": "public"}), 422, "default_level_restricted")
 		if err := f.e.TryExec("UPDATE visibility_settings SET restricted_levels = '{private}'"); err == nil {
@@ -395,6 +417,7 @@ func TestR_AUTHZ_037_RestrictedLevels(t *testing.T) {
 		}
 	})
 	t.Run("R-API-076 every signed-in caller reads its choices", func(t *testing.T) {
+		f := f.at(t)
 		mine := f.do(f.alice, "GET", "/api/v1/visibility-choices", nil)
 		wantStatus(t, mine, 200, "")
 		if got := fmt.Sprint(mine.JSON(t)); got != "map[defaultLevel:private mayChooseRestricted:false publicAvailable:true restrictedLevels:[public]]" {
@@ -413,6 +436,7 @@ func TestR_AUTHZ_037_RestrictedLevels(t *testing.T) {
 		wantStatus(t, repoPatch(f.admin, "npm-owner", map[string]any{"artifacts": "public"}), 200, "")
 	})
 	t.Run("an existing object keeps a restricted level and is lowered, but not raised to it again", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.alice, "PATCH", base+"/web/repositories/npm-open", map[string]any{"description": "kept public"}, "If-Match", "*", "Content-Type", "application/merge-patch+json"), 200, "")
 		wantStatus(t, repoPatch(f.alice, "npm-open", map[string]any{"artifacts": "public", "wiki": "internal"}), 200, "")
 		if got := f.levels("web", "npm-open"); got != "public/internal" {
@@ -423,6 +447,7 @@ func TestR_AUTHZ_037_RestrictedLevels(t *testing.T) {
 		wantProblem(t, repoPatch(f.alice, "npm-open", map[string]any{"artifacts": "public"}), 403, "visibility_level_restricted")
 	})
 	t.Run("an absent level takes the highest level the Owner may choose, and none left is refused", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, patchSettings(map[string]any{"defaultLevel": "public", "restrictedLevels": []string{"internal"}}), 200, "")
 		wantStatus(t, f.do(f.admin, "PUT", base+"/web/visibility", map[string]any{"level": "internal"}, "If-Match", "*"), 200, "")
 		wantStatus(t, create(f.alice, "npm-absent", ""), 201, "")
@@ -437,6 +462,7 @@ func TestR_AUTHZ_037_RestrictedLevels(t *testing.T) {
 		wantProblem(t, create(f.alice, "npm-none", ""), 403, "visibility_level_restricted")
 	})
 	t.Run("R-AUTHZ-037 an administrator sets a restricted level of a project", func(t *testing.T) {
+		f := f.at(t)
 		// The default is public since the subtest before: both move in one patch, the result is checked (Q-AUTHZ-284).
 		wantStatus(t, patchSettings(map[string]any{"defaultLevel": "private", "restrictedLevels": []string{"public"}}), 200, "")
 		wantStatus(t, f.do(f.admin, "PUT", base+"/web/visibility", map[string]any{"level": "public"}, "If-Match", "*"), 200, "")

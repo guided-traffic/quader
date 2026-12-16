@@ -80,6 +80,7 @@ func TestCircuit(t *testing.T) {
 		}
 
 		t.Run("R-REPO-029 a failed probe reopens the circuit, also on a path that failed before", func(t *testing.T) {
+			e := e.at(t)
 			waitFor(t, "the open period to pass", 5*time.Second, func() bool {
 				return a.metadata(rem, "pkg/cached").cacheStatus() != "quader; hit; detail=served-stale"
 			})
@@ -92,6 +93,8 @@ func TestCircuit(t *testing.T) {
 		})
 
 		t.Run("R-REPO-029 after the open period the first request probes, and a 200 closes the circuit for both", func(t *testing.T) {
+			b := b.at(t)
+			e := e.at(t)
 			up.Set("/pkg/cached", proxytest.Route{Body: []byte(`{"name":"cached","v":2}`), Type: "application/json", ETag: `"c2"`})
 			waitFor(t, "the open period to pass", 5*time.Second, func() bool {
 				return a.metadata(rem, "pkg/cached").cacheStatus() != "quader; hit; detail=served-stale"
@@ -217,6 +220,7 @@ func TestGonePackages(t *testing.T) {
 	asked := up.Count("GET", "/pkg/gone/-/gone-1.0.0.tgz")
 
 	t.Run("R-REPO-029 the upstream's 404 marks the stored document gone, writes proxy.upstream_gone once and the stored copy answers", func(t *testing.T) {
+		e := e.at(t)
 		s := a.metadata(rem, "pkg/gone")
 		if s.status != 200 || !bytes.Equal(s.body, doc) || s.cacheStatus() != "quader; fwd=stale; fwd-status=404; detail=upstream-gone" {
 			t.Fatalf("%d %q", s.status, s.cacheStatus())
@@ -280,6 +284,7 @@ func TestGonePackages(t *testing.T) {
 	})
 
 	t.Run("R-REPO-025 R-REPO-029 a request for an uncached artifact alone heals the mark when the package comes back", func(t *testing.T) {
+		e := e.at(t)
 		up.Set("/pkg/gone", proxytest.Route{Body: doc, Type: "application/json"})
 		time.Sleep(2200 * time.Millisecond) // the negative entry of the document expires
 		before := up.Count("GET", "/pkg/gone")

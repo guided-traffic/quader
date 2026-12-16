@@ -19,6 +19,7 @@ func TestR_OPS_047_CacheFlushOnTheRoleAPI(t *testing.T) {
 	remotes := e.scalar(`SELECT count(*) FROM repositories WHERE class = 'remote' AND lifecycle = 'active'`)
 
 	t.Run("R-OPS-047 only an administrator flushes", func(t *testing.T) {
+		e := e.at(t)
 		if a := send(t, c, "POST", path, nil); a.Status != 401 {
 			t.Errorf("anonymous: %d %s", a.Status, a.Body)
 		}
@@ -38,6 +39,7 @@ func TestR_OPS_047_CacheFlushOnTheRoleAPI(t *testing.T) {
 	})
 
 	t.Run("R-OPS-047 a flush invalidates the misses of every remote repository and is audited", func(t *testing.T) {
+		e := e.at(t)
 		before := e.scalar(`SELECT count(*) FROM remote_cache_invalidations WHERE scope = 'negative' AND prefix = ''`)
 		a := send(t, c, "POST", path, nil, e.admin.header()...)
 		if a.Status != 200 || a.JSON(t)["inProcess"] != true || a.JSON(t)["negativeRepositories"] != float64(remotes) || remotes < 1 {

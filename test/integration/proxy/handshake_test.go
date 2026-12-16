@@ -93,6 +93,7 @@ func TestHandshake(t *testing.T) {
 	}
 
 	t.Run("R-REPO-033 the realm on a credential host gets the repository's credential, the registry the token after its 401", func(t *testing.T) {
+		e := e.at(t)
 		reset()
 		use(proxytest.NewTokens(300))
 		challenge("/pkg/cred", doc)
@@ -114,6 +115,7 @@ func TestHandshake(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 the realm on an extraHosts entry without sendCredentials is asked anonymously", func(t *testing.T) {
+		e := e.at(t)
 		reset()
 		use(proxytest.NewTokens(300))
 		challenge("/pkg/anon", doc)
@@ -127,6 +129,7 @@ func TestHandshake(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 a realm on a host the repository does not name is refused and nothing is sent to it", func(t *testing.T) {
+		e := e.at(t)
 		reset()
 		challenge("/pkg/foreign", doc)
 		rem := e.remote("hs-foreign", registry, basic)
@@ -143,6 +146,7 @@ func TestHandshake(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 a repository without a credential sends none to any host", func(t *testing.T) {
+		e := e.at(t)
 		reset()
 		use(proxytest.NewTokens(300))
 		challenge("/pkg/none", doc)
@@ -159,6 +163,7 @@ func TestHandshake(t *testing.T) {
 	})
 
 	t.Run("R-REPO-077 a declared account read from its files goes to the realm on a credential host, the registry gets the token", func(t *testing.T) {
+		e := e.at(t)
 		reset()
 		use(proxytest.NewTokens(300))
 		challenge("/pkg/declared", doc)
@@ -178,6 +183,7 @@ func TestHandshake(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 the token goes to the registry only, not to the host it redirects to", func(t *testing.T) {
+		e := e.at(t)
 		reset()
 		use(proxytest.NewTokens(300))
 		cdn.Set("/blob", proxytest.Route{Body: []byte(`{"blob":true}`), Type: "application/json"})
@@ -194,6 +200,7 @@ func TestHandshake(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 a token serves another request of its scope on the replica; another replica asks for its own", func(t *testing.T) {
+		e := e.at(t)
 		reset()
 		use(proxytest.NewTokens(300))
 		a := handshakeAdapter(false)
@@ -219,6 +226,7 @@ func TestHandshake(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 a new configuration version asks for a new token", func(t *testing.T) {
+		e := e.at(t)
 		reset()
 		use(proxytest.NewTokens(300))
 		a := handshakeAdapter(false)
@@ -239,6 +247,7 @@ func TestHandshake(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 concurrent requests of one scope share one token request", func(t *testing.T) {
+		e := e.at(t)
 		reset()
 		toks := proxytest.NewTokens(300)
 		toks.Delay = 300 * time.Millisecond
@@ -264,6 +273,7 @@ func TestHandshake(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 a second 401 stands as the upstream's refusal", func(t *testing.T) {
+		e := e.at(t)
 		reset()
 		use(proxytest.NewTokens(300))
 		registry.Challenge("/pkg/refused", realmBase+"/token", func(string) bool { return false }, doc)
@@ -278,6 +288,7 @@ func TestHandshake(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 an artifact is fetched through the handshake", func(t *testing.T) {
+		e := e.at(t)
 		reset()
 		use(proxytest.NewTokens(300))
 		body := proxytest.Body("blob", 4096)
@@ -306,6 +317,7 @@ func TestR_REPO_027_HeadRevalidation(t *testing.T) {
 	short := func(st *repository.RemoteSettings) { st.Cache.MetadataTTLSeconds = 1 }
 
 	t.Run("an unchanged document costs one HEAD and no GET, and is fresh again", func(t *testing.T) {
+		e := e.at(t)
 		a := &proxytest.Adapter{HeadRevalidation: true}
 		serve("/pkg/same", []byte(`{"v":1}`))
 		rem := e.remote("rv-same", registry, short)
@@ -329,6 +341,7 @@ func TestR_REPO_027_HeadRevalidation(t *testing.T) {
 	})
 
 	t.Run("a changed document costs a HEAD and a GET and replaces the stored one", func(t *testing.T) {
+		e := e.at(t)
 		a := &proxytest.Adapter{HeadRevalidation: true}
 		serve("/pkg/moved", []byte(`{"v":1}`))
 		rem := e.remote("rv-moved", registry, short)
@@ -345,6 +358,7 @@ func TestR_REPO_027_HeadRevalidation(t *testing.T) {
 	})
 
 	t.Run("an answer without the digest header fetches the document", func(t *testing.T) {
+		e := e.at(t)
 		a := &proxytest.Adapter{HeadRevalidation: true}
 		registry.Set("/pkg/nohdr", proxytest.Route{Body: []byte(`{"v":1}`), Type: "application/json"})
 		rem := e.remote("rv-nohdr", registry, short)
@@ -359,6 +373,7 @@ func TestR_REPO_027_HeadRevalidation(t *testing.T) {
 	})
 
 	t.Run("a HEAD answered 404 is the upstream's gone: the document is marked and its stored copy served (R-REPO-029)", func(t *testing.T) {
+		e := e.at(t)
 		a := &proxytest.Adapter{HeadRevalidation: true}
 		serve("/pkg/gone", []byte(`{"v":1}`))
 		rem := e.remote("rv-gone", registry, short)
@@ -375,6 +390,7 @@ func TestR_REPO_027_HeadRevalidation(t *testing.T) {
 	})
 
 	t.Run("a HEAD answered 503 serves the stored copy as a failed conditional GET does", func(t *testing.T) {
+		e := e.at(t)
 		a := &proxytest.Adapter{HeadRevalidation: true}
 		serve("/pkg/down", []byte(`{"v":1}`))
 		rem := e.remote("rv-down", registry, short)
@@ -388,6 +404,7 @@ func TestR_REPO_027_HeadRevalidation(t *testing.T) {
 	})
 
 	t.Run("without a revalidation request the conditional GET stays", func(t *testing.T) {
+		e := e.at(t)
 		a := &proxytest.Adapter{}
 		registry.Set("/pkg/plain", proxytest.Route{Body: []byte(`{"v":1}`), Type: "application/json", ETag: `"p1"`})
 		rem := e.remote("rv-plain", registry, short)

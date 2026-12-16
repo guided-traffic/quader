@@ -160,6 +160,7 @@ func TestR_CI_003_AFetchHoldsNoTransactionOpenAndAnUnchangedSetLeavesTheEpoch(t 
 	wantStatus(t, e.do(a, "POST", issuersPath, d.body("gitlab-main")), 201, "")
 
 	t.Run("R-CI-003 no connection is idle in transaction while the key response is delayed 4 s", func(t *testing.T) {
+		e := e.at(t)
 		if err := d.stub.SetFault(oidcstub.Fault{Delay: oidcstub.Duration(4 * time.Second), Target: oidcstub.TargetJWKS}); err != nil {
 			t.Fatal(err)
 		}
@@ -200,6 +201,7 @@ func TestR_CI_003_AFetchHoldsNoTransactionOpenAndAnUnchangedSetLeavesTheEpoch(t 
 	})
 
 	t.Run("R-CI-003 two replicas that fetch an unchanged set leave the epoch of ci_issuer_keys", func(t *testing.T) {
+		e := e.at(t)
 		before := e.epoch("ci_issuer_keys")
 		var wg sync.WaitGroup
 		for _, r := range []int{0, 1} {
@@ -232,6 +234,7 @@ func TestR_CI_003_AFetchHoldsNoTransactionOpenAndAnUnchangedSetLeavesTheEpoch(t 
 	})
 
 	t.Run("R-CI-003 a key store held open 2 s delays no exchange, and a store does not wait for an exchange", func(t *testing.T) {
+		e := e.at(t)
 		id := e.text("SELECT id::text FROM ci_issuers WHERE name = 'gitlab-main'")
 		hold := func(sql string) (release func()) {
 			conn := e.conn(t)
@@ -298,6 +301,7 @@ func TestR_CI_003_StaleAndUnreachable(t *testing.T) {
 	}
 
 	t.Run("R-CI-003 a refresh that stores an unchanged set keeps every replica succeeding past max_stale", func(t *testing.T) {
+		e := e.at(t)
 		// The copies are filled two seconds short of max_stale: the room the lookups and the refresh below have.
 		fetched := age(maxStale - 2*time.Second)
 		if keyLookup(t, a, isA, tok) != nil || keyLookup(t, b, isB, tok) != nil {
@@ -324,6 +328,7 @@ func TestR_CI_003_StaleAndUnreachable(t *testing.T) {
 	})
 
 	t.Run("R-CI-003 with the issuer unreachable, cached keys work until max_stale and then signing_keys_unavailable", func(t *testing.T) {
+		e := e.at(t)
 		if err := d.stub.SetFault(oidcstub.Fault{Unreachable: true}); err != nil {
 			t.Fatal(err)
 		}
@@ -408,6 +413,7 @@ func TestR_CI_003_TheFailureIsRecordedWithoutABody(t *testing.T) {
 	wantStatus(t, e.do(a, "POST", issuersPath, d.body("gitlab-main", map[string]any{"validate": false})), 201, "")
 
 	t.Run("R-CI-003 a key URL at the metadata address gets no connection and last_error has the class", func(t *testing.T) {
+		e := e.at(t)
 		if err := d.stub.SetFault(oidcstub.Fault{JWKSURI: "https://169.254.169.254/keys"}); err != nil {
 			t.Fatal(err)
 		}
@@ -426,6 +432,7 @@ func TestR_CI_003_TheFailureIsRecordedWithoutABody(t *testing.T) {
 	})
 
 	t.Run("R-CI-003 a key URL that answers 200 with a non-JSON body leaves no byte of it anywhere", func(t *testing.T) {
+		e := e.at(t)
 		if err := d.stub.SetFault(oidcstub.Fault{NotJSON: true, Target: oidcstub.TargetJWKS}); err != nil {
 			t.Fatal(err)
 		}

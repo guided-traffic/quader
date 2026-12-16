@@ -49,6 +49,7 @@ func TestR_BAS_071_TheSwitchIsPerRegistration(t *testing.T) {
 	waitFor(t, "the snapshot of the switch-on", 5*time.Second, func() bool { return switches.On(bid) })
 
 	t.Run("a null switches nothing", func(t *testing.T) {
+		r := r.at(t)
 		want(t, r.call("PATCH", bastions+"/partners", c.admin, `{"switches": {"handover": null}}`, "If-Match", "*"), http.StatusOK, "")
 		if got := r.call("GET", bastions+"/partners", c.admin, nil).json(t); switchOf(t, got, "handover") != true || got["disabled"] != nil {
 			t.Fatalf("after the nulls: %v", got)
@@ -69,6 +70,7 @@ func TestR_BAS_071_TheSwitchIsPerRegistration(t *testing.T) {
 	waitFor(t, "the snapshot of the switch-off", 5*time.Second, func() bool { return !switches.On(bid) })
 
 	t.Run("the replay switches the member off after a restore to a point before the switch-off", func(t *testing.T) {
+		e := e.at(t)
 		e.exec(`UPDATE bastion SET handover = true WHERE principal_id = $1::uuid`, bid) // the restored row
 		h, ok := journal.HandlerFor(audit.EventBastionHandoverDisabled)
 		if !ok {

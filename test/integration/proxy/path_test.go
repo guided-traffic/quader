@@ -51,6 +51,7 @@ func TestFirstAndSecondRequest(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-025 an artifact miss is fetched, stored as an item and served", func(t *testing.T) {
+		e := e.at(t)
 		got := r.artifact(rem, "pkg/lodash/-/lodash-4.17.21.tgz")
 		if got.status != 200 || !bytes.Equal(got.body, tarball) {
 			t.Fatalf("%d, %d bytes", got.status, len(got.body))
@@ -126,6 +127,8 @@ func TestRequestOrder(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-025 step 9: a caller who may read but not fill gets 403 populate_not_permitted for an uncached path", func(t *testing.T) {
+		e := e.at(t)
+		r := r.at(t)
 		before := up.Total()
 		pop := proxytest.Refused()
 		got := r.artifactWith(rem, http.MethodGet, "pkg/never/-/never-1.tgz", nil, func(rq *proxy.Request) { rq.Populate = pop })

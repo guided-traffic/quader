@@ -88,6 +88,7 @@ func TestR_BAS_095_WritesAreRefusedAtTheBastion(t *testing.T) {
 		}
 	})
 	t.Run("the main installation was asked nothing and recorded no publish", func(t *testing.T) {
+		w := w.at(t)
 		if c := w.front.Cost(m); c != 0 {
 			t.Fatalf("the writes cost the main installation %d requests: %+v", c, w.front.Since(m))
 		}
@@ -96,6 +97,7 @@ func TestR_BAS_095_WritesAreRefusedAtTheBastion(t *testing.T) {
 		}
 	})
 	t.Run("a read route with a body", func(t *testing.T) {
+		w := w.at(t)
 		path := "/api/npm/" + npmAll + "/-/npm/v1/security/advisories/bulk"
 		body := []byte(`{"@acme/sdk":["1.0.0"],"plain-lib":["1.0.0"]}`)
 		m := w.front.Mark()

@@ -42,6 +42,7 @@ func TestSizeLimit(t *testing.T) {
 	r := e.newReplica("a", replicaOpts{})
 
 	t.Run("R-REPO-040 a 2 MiB tarball over a 1 MiB limit answers 502 upstream_item_too_large and leaves no item", func(t *testing.T) {
+		e := e.at(t)
 		s := r.artifact(small, "pkg/huge/-/huge-1.tgz")
 		if s.status != 502 || !strings.Contains(string(s.body), "upstream_item_too_large") {
 			t.Fatalf("%d %s", s.status, s.body)
@@ -51,6 +52,7 @@ func TestSizeLimit(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-040 a body that is longer than announced, or announces no length, is cut at the limit", func(t *testing.T) {
+		e := e.at(t)
 		s := r.artifact(small, "pkg/chunked/-/chunked-1.tgz")
 		if s.status != 502 || !strings.Contains(string(s.body), "upstream_item_too_large") {
 			t.Fatalf("%d %s", s.status, s.body)

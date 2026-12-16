@@ -66,6 +66,7 @@ func TestR_BAS_134_TheDistributionIsStoredAndNarrowsInOneTransaction(t *testing.
 	}
 
 	t.Run("a new Bastion allows nothing, and a choice of it is refused", func(t *testing.T) {
+		r := r.at(t)
 		list := r.call("GET", bastions+"/partners/projects", c.auditor, nil).json(t)
 		if items, _ := list["items"].([]any); len(items) != 0 {
 			t.Fatalf("%v", list)
@@ -78,6 +79,8 @@ func TestR_BAS_134_TheDistributionIsStoredAndNarrowsInOneTransaction(t *testing.
 	})
 
 	t.Run("an administrator allows the project; an auditor reads it and is refused the write", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		want(t, r.call("PUT", bastions+"/partners/projects/platform", c.auditor, nil), http.StatusForbidden, "")
 		want(t, r.call("PUT", bastions+"/partners/projects/platform", c.admin, nil), http.StatusNoContent, "")
 		want(t, r.call("PUT", bastions+"/partners/projects/platform", c.admin, nil), http.StatusNoContent, "")
@@ -88,6 +91,8 @@ func TestR_BAS_134_TheDistributionIsStoredAndNarrowsInOneTransaction(t *testing.
 	})
 
 	t.Run("the Owner chooses the Bastion; the database refuses a choice around the API", func(t *testing.T) {
+		e := e.at(t)
+		r := r.at(t)
 		st, err := choose(`["partners"]`)
 		if err != nil || len(st.Document.Bastions) != 1 || st.Document.Bastions[0].Name != "partners" {
 			t.Fatalf("%+v %v", st.Document.Bastions, err)
@@ -122,6 +127,8 @@ func TestR_BAS_134_TheDistributionIsStoredAndNarrowsInOneTransaction(t *testing.
 	})
 
 	t.Run("taking the project off deletes its choices and journals it; allowing it again brings none back", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		want(t, r.call("DELETE", bastions+"/partners/projects/platform", c.admin, nil), http.StatusNoContent, "")
 		want(t, r.call("DELETE", bastions+"/partners/projects/platform", c.admin, nil), http.StatusNotFound, "")
 		if n := choices(); n != 0 {
@@ -149,6 +156,8 @@ func TestR_BAS_134_TheDistributionIsStoredAndNarrowsInOneTransaction(t *testing.
 	})
 
 	t.Run("a move deletes the choices with repository.bastion.removed; its replay deletes a restored one", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		want(t, r.call("PUT", bastions+"/partners/projects/platform", c.admin, nil), http.StatusNoContent, "")
 		if _, err := choose(`["partners"]`); err != nil {
 			t.Fatal(err)

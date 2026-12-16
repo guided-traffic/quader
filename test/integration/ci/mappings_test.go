@@ -60,6 +60,7 @@ func TestR_CI_009_TheMappingLifecycle(t *testing.T) {
 	}
 
 	t.Run("R-CI-009 a name that exists is 409 and nothing is written", func(t *testing.T) {
+		e := e.at(t)
 		before := e.epoch("ci_mappings")
 		wantStatus(t, e.do(b, "POST", path, publishMapping("publish", 200, "it/npm-internal")), 409, "already_exists")
 		if e.epoch("ci_mappings") != before || e.number("SELECT count(*) FROM principal WHERE kind = 'ci_mapping'") != 1 {
@@ -68,6 +69,7 @@ func TestR_CI_009_TheMappingLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-CI-019 the list is in evaluation order and a read answers its ETag", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.do(a, "POST", path, readOnlyMapping("readers", 900, all(eq("project_id", "4242")), "it/npm-internal")), 201, "")
 		wantStatus(t, e.do(a, "POST", path, readOnlyMapping("urgent", 10, all(eq("project_id", "4242")), "it/npm-internal")), 201, "")
 		l := e.do(b, "GET", path, nil)
@@ -85,6 +87,7 @@ func TestR_CI_009_TheMappingLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-CI-019 a PUT needs If-Match, a stale one is 412 with currentEtag, name is immutable", func(t *testing.T) {
+		e := e.at(t)
 		body := e.do(a, "GET", path+"/publish", nil).JSON(t)
 		body["description"] = "publishes"
 		wantStatus(t, e.do(a, "PUT", path+"/publish", body), 428, "precondition_required")
@@ -117,6 +120,7 @@ func TestR_CI_009_TheMappingLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-CI-009 delete removes the mapping and its principal in one transaction", func(t *testing.T) {
+		e := e.at(t)
 		before := e.number("SELECT mappings_version FROM ci_issuers WHERE name = 'gitlab-main'")
 		wantStatus(t, e.do(a, "DELETE", path+"/readers", nil, "If-Match", `"9"`), 412, "precondition_failed")
 		wantStatus(t, e.do(b, "DELETE", path+"/readers", nil), 204, "")

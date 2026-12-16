@@ -70,6 +70,7 @@ func TestR_AUTHZ_039_ARepositoryAccountHoldsItsActionsAndIsNamedByNoPolicy(t *te
 		}
 	})
 	t.Run("the actions follow the index when they are narrowed", func(t *testing.T) {
+		p := p.at(t)
 		p.exec(`UPDATE service_account_repository_grant SET actions = ARRAY['read'] WHERE service_account_id = $1::uuid`, acct.ID)
 		p.changed()
 		waitFor(t, "the narrowing is built", 5*time.Second, func() bool { return !p.may(p.b, release, "web/web-npm", authz.Deploy) })

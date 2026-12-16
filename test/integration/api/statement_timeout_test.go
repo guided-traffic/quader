@@ -37,6 +37,7 @@ func TestR_ARCH_019_ARequestsStatementEndsAtTheRequestBound(t *testing.T) {
 		{"a transaction", "item_properties", "/api/v1/projects/" + testenv.DefaultProject + "/repositories/files-bound/properties?path=a.txt"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			e := e.at(t)
 			get := func() (int, string, time.Duration) {
 				start := time.Now()
 				a := e.stack.Do(n.Replica, "GET", tc.path, e.admin.token, nil)

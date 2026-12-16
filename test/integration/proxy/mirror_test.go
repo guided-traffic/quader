@@ -93,6 +93,7 @@ func TestR_REPO_055_AClientFetchPreemptsABackgroundFetchOnOneReplica(t *testing.
 	ceiling := proxy.BackgroundShare(2, 4)
 
 	t.Run("R-REPO-055 the second client fetch pre-empts the background fetch, waits less than 50 ms for its slot and nothing of the pre-empted fetch is stored", func(t *testing.T) {
+		e := e.at(t)
 		if ceiling != 1 {
 			t.Fatalf("B = %d, want 1", ceiling)
 		}
@@ -129,6 +130,7 @@ func TestR_REPO_055_AClientFetchPreemptsABackgroundFetchOnOneReplica(t *testing.
 	})
 
 	t.Run("R-REPO-055 the pre-empted item is fetched again later and stored once", func(t *testing.T) {
+		e := e.at(t)
 		waitFor(t, "the first client fetch to end", 6*time.Second, func() bool { return h.cur.Load() == 0 })
 		up.Set("/pkg/bg/-/bg-1.tgz", proxytest.Route{Body: []byte("bg-body"), Type: "application/octet-stream"})
 		out, err := r.fill(rem, "pkg/bg/-/bg-1.tgz", ceiling)
@@ -275,6 +277,7 @@ func TestR_REPO_054_ABackgroundRequestNeitherMovesNorResetsTheCircuit(t *testing
 	})
 
 	t.Run("R-REPO-029 R-REPO-054 a client's 429 and a client's 503 with SlowDown keep the classification of the circuit: upstream_error counts", func(t *testing.T) {
+		e := e.at(t)
 		s := r.artifact(rem, "pkg/slow/-/s-1.tgz")
 		if s.status != 502 || !strings.Contains(string(s.body), errs.CodeUpstreamError) {
 			t.Fatalf("a client's 503 SlowDown: %d %s", s.status, s.body)
@@ -312,6 +315,7 @@ func TestR_REPO_054_ABackgroundRequestNeitherMovesNorResetsTheCircuit(t *testing
 	})
 
 	t.Run("R-REPO-054 a background success after the open period does not reset the circuit; a client's does", func(t *testing.T) {
+		e := e.at(t)
 		waitFor(t, "the open period to pass", 5*time.Second, func() bool {
 			pk, _ := r.engine.Peek(context.Background(), rem, "pkg/fine/-/f-1.tgz", "")
 			return pk.CircuitOpenFor == 0
@@ -418,6 +422,7 @@ func TestR_REPO_051_AMirrorsDiscoveryRequestsKeepToTheHostsAFormatMayReachAndNev
 	}
 
 	t.Run("the upstream of the repository gets the credential and the request counts as the pass's", func(t *testing.T) {
+		e := e.at(t)
 		rem := e.remote("g-origin", up, bearer)
 		got, err := get(rem, up, "/-/names")
 		if err != nil || got.Status != 200 || !strings.Contains(string(got.Body), "upstream") {
@@ -428,6 +433,7 @@ func TestR_REPO_051_AMirrorsDiscoveryRequestsKeepToTheHostsAFormatMayReachAndNev
 		}
 	})
 	t.Run("R-REPO-043 a host that is neither the upstream, an extraHosts entry nor a discovery host is refused and nothing is sent", func(t *testing.T) {
+		e := e.at(t)
 		rem := e.remote("g-foreign", up, bearer)
 		if _, err := get(rem, other, "/-/names"); codeOf(err) != errs.CodeForeignHostDenied {
 			t.Fatalf("err = %v", err)
@@ -440,6 +446,7 @@ func TestR_REPO_051_AMirrorsDiscoveryRequestsKeepToTheHostsAFormatMayReachAndNev
 		}
 	})
 	t.Run("a discovery host gets the request and no credential, also where an extraHosts entry with sendCredentials matches it", func(t *testing.T) {
+		e := e.at(t)
 		rem := e.remote("g-mirror", up, bearer, func(st *repository.RemoteSettings) {
 			st.ExtraHosts = []repository.ExtraHost{{Pattern: "127.0.0.1", SendCredentials: true}}
 		})
@@ -460,6 +467,7 @@ func TestR_REPO_051_AMirrorsDiscoveryRequestsKeepToTheHostsAFormatMayReachAndNev
 		}
 	})
 	t.Run("R-REPO-054 a rate-limit answer is an error discover.AsRateLimited finds, another status a result, and a body is bounded", func(t *testing.T) {
+		e := e.at(t)
 		rem := e.remote("g-answers", up, bearer)
 		_, err := get(rem, other, "/limited", "127.0.0.1")
 		rl, ok := discover.AsRateLimited(err)

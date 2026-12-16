@@ -124,6 +124,7 @@ func TestR_REPO_057_AFillOfTheMirrorWritesThePopulateEventWithTheSystemAsActorAn
 	ctx := context.Background()
 
 	t.Run("R-REPO-057 a fill stores the artifact and the populate event names the system and the reason mirror", func(t *testing.T) {
+		e := e.at(t)
 		res, err := mh.Fill(ctx, rem.Repo, pass, discover.Item{Path: "pkg/a/-/a-1.tgz", Version: "1"})
 		if err != nil || res.Present || res.Bytes != int64(len("tarball-a")) {
 			t.Fatalf("%+v %v", res, err)

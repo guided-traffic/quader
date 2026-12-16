@@ -127,6 +127,8 @@ func TestR_API_014_ConcurrentCreatesWithOneKeyMakeOneObject(t *testing.T) {
 		"service account": {"/api/v1/service-accounts", map[string]any{"name": "bot-one"}, `SELECT count(*) FROM principal WHERE kind = 'service_account' AND name = 'bot-one'`},
 	} {
 		t.Run(name, func(t *testing.T) {
+			nodes := servedAt(t, nodes)
+			e := e.at(t)
 			var wg sync.WaitGroup
 			statuses := make([]int, 6)
 			for i := range statuses {

@@ -68,6 +68,14 @@ type env struct {
 	bobPAT   string // a user who becomes a project Owner (admin scope, no role)
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.stack = e.stack.For(t)
+	return &c
+}
+
 const (
 	// defaultKIDInterval is ci.signing_keys.unknown_kid_refresh_interval of an environment that names none.
 	defaultKIDInterval = time.Second

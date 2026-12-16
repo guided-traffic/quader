@@ -36,6 +36,14 @@ type cliEnv struct {
 	aliceB testenv.Browser
 }
 
+// at is the cliEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *cliEnv) at(t *testing.T) *cliEnv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 func newCLIEnv(t *testing.T) *cliEnv {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "clilogin", SignIn: true, Valkey: true, Env: []string{
@@ -97,6 +105,7 @@ func TestR_AUTH_034_NpmWebLoginOnTwoReplicas(t *testing.T) {
 		t.Fatalf("a second decision: %d %s", a.Status, a.Body)
 	}
 	t.Run("R-AUTH-034 a poll from another network is refused once per address and consumes nothing", func(t *testing.T) {
+		e := e.at(t)
 		for range 2 {
 			if a := e.st.Do(e.a, "GET", done, "", nil, e.from("203.0.113.7")...); a.Status != 404 {
 				t.Fatalf("a poll from 203.0.113.7: %d %s", a.Status, a.Body)
@@ -111,6 +120,7 @@ func TestR_AUTH_034_NpmWebLoginOnTwoReplicas(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-034 two polls of one approval on two replicas mint one token", func(t *testing.T) {
+		e := e.at(t)
 		var wg sync.WaitGroup
 		answers := make([]testenv.Answer, 2)
 		for i, r := range []*testenv.Replica{e.a, e.b} {
@@ -145,6 +155,7 @@ func TestR_AUTH_034_NpmWebLoginOnTwoReplicas(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-034 a denied login answers 403", func(t *testing.T) {
+		e := e.at(t)
 		pub, done := e.startNpm()
 		if a := e.st.Do(e.b, "POST", "/api/v1/auth/cli-logins/"+pub+"/deny", "", nil, e.aliceB.Headers()...); a.Status != 204 {
 			t.Fatalf("deny: %d %s", a.Status, a.Body)
@@ -154,6 +165,7 @@ func TestR_AUTH_034_NpmWebLoginOnTwoReplicas(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-034 the approver narrows the token to the registry and a shorter lifetime", func(t *testing.T) {
+		e := e.at(t)
 		pub, done := e.startNpm()
 		body := `{"ttlSeconds":3600,"scope":{"inherit":false,"repositories":[{"repositories":["it/npm-local"],"actions":["read","deploy"]}]}}`
 		if a := e.approve(e.a, pub, body); a.Status != 200 {
@@ -248,6 +260,7 @@ func TestR_AUTH_036_DeviceGrantWithAStandardClient(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-036 wrong user codes on alternating replicas: the sixth is refused with 429", func(t *testing.T) {
+		e := e.at(t)
 		bob := e.st.User("bob")
 		bobB := e.st.BrowserSession(bob)
 		// The sixth is refused from Valkey's count: the share of a replica, 5/2, would refuse the third on a replica (Q-ARCH-1321).
@@ -379,6 +392,7 @@ func TestR_AUTH_036_TerraformLoginWithAStandardClient(t *testing.T) {
 		t.Fatalf("%d terraform-login tokens", n)
 	}
 	t.Run("R-AUTH-036 a wrong verifier spends the code", func(t *testing.T) {
+		e := e.at(t)
 		v := oauth2.GenerateVerifier()
 		code := approve(start(v, "s2"), "s2")
 		if _, err := conf.Exchange(ctx, code, oauth2.VerifierOption(oauth2.GenerateVerifier())); !invalidGrant(err) {
@@ -392,12 +406,14 @@ func TestR_AUTH_036_TerraformLoginWithAStandardClient(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-036 a denied login sends nothing to the loopback", func(t *testing.T) {
+		e := e.at(t)
 		pub := start(oauth2.GenerateVerifier(), "s3")
 		if a := e.st.Do(e.a, "POST", "/api/v1/auth/cli-logins/"+pub+"/deny", "", nil, e.aliceB.Headers()...); a.Status != 204 {
 			t.Fatalf("deny: %d %s", a.Status, a.Body)
 		}
 	})
 	t.Run("R-AUTH-036 the authorization request is refused in the browser, never redirected", func(t *testing.T) {
+		e := e.at(t)
 		challenge := oauth2.S256ChallengeFromVerifier(verifier)
 		base := url.Values{
 			"response_type": {"code"}, "client_id": {"terraform-cli"}, "redirect_uri": {"http://localhost:10003/login"},

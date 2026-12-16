@@ -52,7 +52,7 @@ type env struct {
 	val   *apitest.Validator
 
 	reps []*replica
-	next atomic.Int64
+	next *atomic.Int64
 
 	// Seeded principals and tokens.
 	opsPAT        string // a user with the admin role, admin scope, unbound: the management API
@@ -63,6 +63,14 @@ type env struct {
 	acmeUnbound2  string // a second unbound one, never used before the lock test
 	botAdminSAT   string // ops-bot holds admin; its admin token is bound to customers
 	acmeID, botID string
+}
+
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.stack = e.stack.For(t)
+	return &c
 }
 
 // newEnv creates the installation quader_ep_<random>, migrates it and seeds it.
@@ -78,7 +86,7 @@ func newEnvWith(t *testing.T, o testenv.StackOptions) *env {
 	t.Helper()
 	o.Name = "ep"
 	s := testenv.NewStack(t, o)
-	e := &env{t: t, name: s.Database(), stack: s, val: s.Validator()}
+	e := &env{next: new(atomic.Int64), t: t, name: s.Database(), stack: s, val: s.Validator()}
 	e.seed()
 	return e
 }

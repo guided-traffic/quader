@@ -58,6 +58,7 @@ func TestR_BAS_007_ClientSetupForABastionThroughTheStack(t *testing.T) {
 	const path = "/api/v1/projects/it/repositories/npm-local/client-setup?client=npm&credentials=env"
 
 	t.Run("the snippets are on the reported address", func(t *testing.T) {
+		st := st.For(t)
 		a := st.Do(r, "GET", path+"&bastion=partners", tok, nil)
 		if a.Status != 200 {
 			t.Fatalf("%d %s", a.Status, a.Body)
@@ -84,6 +85,7 @@ func TestR_BAS_007_ClientSetupForABastionThroughTheStack(t *testing.T) {
 		}
 	})
 	t.Run("the setup of the installation itself is unchanged", func(t *testing.T) {
+		st := st.For(t)
 		a := st.Do(r, "GET", path, tok, nil)
 		v := a.JSON(t)
 		if a.Status != 200 || v["registryUrl"] != "http://quader.test/api/npm/it/npm-local/" || v["publishTarget"] != "it/npm-local" {
@@ -91,6 +93,7 @@ func TestR_BAS_007_ClientSetupForABastionThroughTheStack(t *testing.T) {
 		}
 	})
 	t.Run("an address that is not listed, or not reported yet, answers 409", func(t *testing.T) {
+		st := st.For(t)
 		for _, name := range []string{"stray", "fresh"} {
 			a := st.Do(r, "GET", path+"&bastion="+name, tok, nil)
 			if a.Status != 409 || a.Code(t) != "bastion_base_url_unknown" {
@@ -99,11 +102,13 @@ func TestR_BAS_007_ClientSetupForABastionThroughTheStack(t *testing.T) {
 		}
 	})
 	t.Run("a repository the Bastion does not distribute answers 409", func(t *testing.T) {
+		st := st.For(t)
 		if a := st.Do(r, "GET", path+"&bastion=elsewhere", tok, nil); a.Status != 409 || a.Code(t) != "repository_not_distributed" {
 			t.Errorf("%d %s", a.Status, a.Body)
 		}
 	})
 	t.Run("a name that is no registration answers 404", func(t *testing.T) {
+		st := st.For(t)
 		if a := st.Do(r, "GET", path+"&bastion=nobody", tok, nil); a.Status != 404 {
 			t.Errorf("%d %s", a.Status, a.Body)
 		}

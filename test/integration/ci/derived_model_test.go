@@ -52,6 +52,7 @@ func TestR_CI_024_TheMappingServiceStoresServiceAccountsAndChecksLoginProviders(
 		refusedWith(t, err, errs.CodeUnknownServiceAccount, "/grants/serviceAccounts/1")
 	})
 	t.Run("R-CI-024 a service account is stored by its ID, read by its name and drops out when deleted", func(t *testing.T) {
+		e := e.at(t)
 		res, err := svc.Create(t.Context(), caller, "gitlab-main", in("accounts", 1, claims.Spec{ServiceAccounts: []string{"deploy-bot"}}))
 		if err != nil {
 			t.Fatal(err)

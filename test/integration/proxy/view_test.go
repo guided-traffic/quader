@@ -85,6 +85,7 @@ func TestViewReadsWhatTheEngineStored(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-001 the view sees the circuit the engine opened and the offline mode of the settings", func(t *testing.T) {
+		r := r.at(t)
 		_ = r.metadata(rem, "pkg/busy2") // a second path: one path counts once (Q-REPO-498)
 		_ = r.metadata(rem, "pkg/busy")
 		waitFor(t, "the circuit to open", 2*time.Second, func() bool { return r.metric("quader_remote_upstream_up", "repo", "view") == 0 })

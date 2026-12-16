@@ -98,6 +98,7 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 	reference := map[string]any{"url": upstream, "authMode": "bearer", "password": map[string]any{"secretRef": map[string]any{"file": "example.test/partner"}}}
 
 	t.Run("R-REPO-033 an Owner creates a remote with a secret as a value, never with a reference of the installation", func(t *testing.T) {
+		f := f.at(t)
 		value := map[string]any{"url": upstream, "authMode": "bearer", "password": map[string]any{"value": "mine"}}
 		wantStatus(t, f.do(f.alice, "POST", repos, remote("owner-value", value, nil)), 201, "")
 		wantProblem(t, f.do(f.alice, "POST", repos, remote("owner-ref", reference, nil)), 422, "secret_value_required")
@@ -106,16 +107,19 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 		}
 	})
 	t.Run("R-REPO-024 R-REPO-037 an Owner chooses no outbound path of its own", func(t *testing.T) {
+		f := f.at(t)
 		wantProblem(t, f.do(f.alice, "POST", repos,
 			remote("owner-net", map[string]any{"url": upstream, "sourceNetwork": "10.99.0.0/24"}, nil)), 422, "outbound_path_restricted")
 		wantProblem(t, f.do(f.alice, "POST", repos,
 			remote("owner-direct", map[string]any{"url": upstream, "outboundProxy": map[string]any{"mode": "direct"}}, nil)), 422, "outbound_path_restricted")
 	})
 	t.Run("R-REPO-050 an Owner does not make a remote a mirror", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.alice, "POST", repos,
 			remote("owner-mirror", map[string]any{"url": upstream, "mode": "mirror"}, nil)), 422, "mirror_restricted")
 	})
 	t.Run("R-REPO-033 the unsaved upstream test of an Owner has the rules of a create", func(t *testing.T) {
+		f := f.at(t)
 		probe := base + "/web/upstream-tests"
 		wantProblem(t, f.do(f.alice, "POST", probe, map[string]any{"format": "npm", "remote": reference}), 422, "secret_value_required")
 		wantProblem(t, f.do(f.alice, "POST", probe,
@@ -124,6 +128,7 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 		wantStatus(t, f.do(f.admin, "POST", probe, map[string]any{"format": "npm", "remote": reference}), 200, "")
 	})
 	t.Run("R-REPO-024 R-REPO-037 an administrator creates the same repositories", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "POST", repos, remote("admin-ref", reference, nil)), 201, "")
 		routed := map[string]any{"url": upstream, "sourceNetwork": "10.99.0.0/24", "outboundProxy": map[string]any{"mode": "direct"}}
 		wantStatus(t, f.do(f.admin, "POST", repos, remote("admin-net", routed, nil)), 201, "")
@@ -148,6 +153,7 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 		wantStatus(t, patch(f.admin, "owner-value", map[string]any{"vulnerabilities": map[string]any{"blockMalicious": false}}), 200, "")
 	})
 	t.Run("R-VULN-002 an Owner creates no repository whose member vulnerabilities is weaker than the defaults", func(t *testing.T) {
+		f := f.at(t)
 		// A create is a write against the defaults: without this, deleting and re-creating a repository lifts a block.
 		section := map[string]any{"url": upstream}
 		for i, member := range []map[string]any{{"enabled": false}, {"blockMalicious": false}, {"matchPublicAdvisories": "never"}} {

@@ -51,6 +51,7 @@ func TestURLMap(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-043 with the host in extraHosts the artifact is fetched from there and served under the quader path", func(t *testing.T) {
+		e := e.at(t)
 		allowed := rem
 		allowed.Repo.Version++ // a new configuration version is a new client
 		allowed.Settings.ExtraHosts = []repository.ExtraHost{{Pattern: "127.0.0.1"}}
@@ -66,6 +67,7 @@ func TestURLMap(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-043 a document records mappings for its own package only", func(t *testing.T) {
+		e := e.at(t)
 		if s := r.metadata(rem, "pkg/evil"); s.status != 200 {
 			t.Fatalf("%d", s.status)
 		}
@@ -77,6 +79,7 @@ func TestURLMap(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-043 the URL the format derives anyway records nothing", func(t *testing.T) {
+		e := e.at(t)
 		if s := r.metadata(rem, "pkg/plain"); s.status != 200 {
 			t.Fatalf("%d", s.status)
 		}
@@ -168,6 +171,7 @@ func TestOfflineAndCacheView(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-031 the global offline switch behaves like the repository's mode", func(t *testing.T) {
+		e := e.at(t)
 		g := e.newReplica("g", replicaOpts{proxy: func(p *config.Proxy) { p.GlobalOffline = true }})
 		if s := g.artifact(rem, "pkg/other/-/other-1.tgz"); s.status != 404 || !strings.Contains(string(s.body), "not_cached_offline") {
 			t.Fatalf("%d %s", s.status, s.body)
@@ -224,6 +228,7 @@ func TestHeadAndObjectStore(t *testing.T) {
 	r := e.newReplica("a", replicaOpts{})
 
 	t.Run("R-REPO-025 HEAD of an uncached artifact returns the upstream's headers and leaves no entry", func(t *testing.T) {
+		e := e.at(t)
 		s := r.artifactWith(rem, http.MethodHead, "pkg/h/-/h-1.tgz", nil)
 		if s.status != 200 || s.header.Get("ETag") != `"hh"` || s.header.Get("Content-Length") != "300000" || len(s.body) != 0 {
 			t.Fatalf("%d %v", s.status, s.header)
@@ -244,6 +249,7 @@ func TestHeadAndObjectStore(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-025 with the object store down an uncached artifact is streamed, verified, and no entry is written", func(t *testing.T) {
+		e := e.at(t)
 		r.obj.down.Store(true)
 		defer r.obj.down.Store(false)
 		s := r.artifact(rem, "pkg/s/-/s-1.tgz")
@@ -260,6 +266,7 @@ func TestHeadAndObjectStore(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-025 with the object store down a refreshed document is served and not stored", func(t *testing.T) {
+		e := e.at(t)
 		r.obj.down.Store(true)
 		defer r.obj.down.Store(false)
 		s := r.metadata(rem, "pkg/d")
@@ -290,6 +297,7 @@ func TestProbe(t *testing.T) {
 		return res
 	}
 	t.Run("R-REPO-048 2xx is served, 404 is not served, and the probe stores nothing", func(t *testing.T) {
+		e := e.at(t)
 		if got := probe("pkg/there").Outcome; got != proxy.Served {
 			t.Fatalf("served: %v", got)
 		}
@@ -307,6 +315,7 @@ func TestProbe(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-048 a failure is undetermined, counts toward the circuit, and an open circuit asks nothing", func(t *testing.T) {
+		r := r.at(t)
 		if got := probe("pkg/busy").Outcome; got != proxy.Undetermined {
 			t.Fatalf("%v", got)
 		}
@@ -429,6 +438,7 @@ func TestObservability(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-047 the metrics of the engine count lookups, upstream requests and the circuit", func(t *testing.T) {
+		r := r.at(t)
 		for _, tc := range []struct {
 			name   string
 			labels []string
@@ -510,6 +520,8 @@ func TestPopulateAtTheEngine(t *testing.T) {
 		}
 	})
 	t.Run("R-EP-019 an uncached path on an endpoint without cache_fill is 403, asks nothing, writes no negative entry and is counted", func(t *testing.T) {
+		e := e.at(t)
+		r := r.at(t)
 		s := r.artifactWith(rem, "GET", "pkg/pop/-/pop-2.tgz", nil, func(rq *proxy.Request) { rq.Populate = customers })
 		if s.status != 403 || !strings.Contains(string(s.body), "populate_not_permitted") {
 			t.Fatalf("%d %s", s.status, s.body)

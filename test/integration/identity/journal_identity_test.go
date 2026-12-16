@@ -73,6 +73,7 @@ func TestR_AUTH_016_ARemovedPendingLinkIsJournaledInItsTransaction(t *testing.T)
 	}
 
 	t.Run("a stale revision writes no entry and removes no link", func(t *testing.T) {
+		e := e.at(t)
 		keep := []principal.PendingIdentity{{Provider: "corp"}}
 		if _, err := a.manager.UpdateUser(ctx, admin, "alice", principal.UserPatch{Identities: &keep, Expected: 987654}); err == nil {
 			t.Fatal("a stale revision was accepted")
@@ -85,6 +86,7 @@ func TestR_AUTH_016_ARemovedPendingLinkIsJournaledInItsTransaction(t *testing.T)
 		}
 	})
 	t.Run("a removed link is part of the entry", func(t *testing.T) {
+		e := e.at(t)
 		keep := []principal.PendingIdentity{{Provider: "corp"}}
 		if _, err := a.manager.UpdateUser(ctx, admin, "alice", principal.UserPatch{Identities: &keep, Expected: errs.AnyRevision}); err != nil {
 			t.Fatal(err)
@@ -95,6 +97,7 @@ func TestR_AUTH_016_ARemovedPendingLinkIsJournaledInItsTransaction(t *testing.T)
 		}
 	})
 	t.Run("a profile-only update writes an empty list", func(t *testing.T) {
+		e := e.at(t)
 		dn := "Alice A."
 		if _, err := a.manager.UpdateUser(ctx, admin, "alice", principal.UserPatch{DisplayName: &dn, Expected: errs.AnyRevision}); err != nil {
 			t.Fatal(err)
@@ -108,6 +111,7 @@ func TestR_AUTH_016_ARemovedPendingLinkIsJournaledInItsTransaction(t *testing.T)
 		}
 	})
 	t.Run("a link that is already linked is not removed and not named", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := a.provisioner.SignIn(ctx, claims("alice", "sub-alice")); err != nil {
 			t.Fatal(err)
 		}

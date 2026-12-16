@@ -67,6 +67,7 @@ func TestR_CI_005_AnIssuerChangeThatUnpinsMappingsIsRefused(t *testing.T) {
 		grants(map[string]any{"repositories": []string{"it/npm-internal"}, "packages": map[string]any{"include": []string{"@a/*"}}, "actions": []string{"deploy"}, "ownership": "none"}))), 201, "")
 
 	t.Run("R-CI-005 public_issuer true with an unpinned mapping", func(t *testing.T) {
+		e := e.at(t)
 		r := e.replaceIssuer(a, "gitlab-main", map[string]any{"publicIssuer": true})
 		wantStatus(t, r, 409, "mappings_unpinned")
 		if body := string(r.Body); !strings.Contains(body, "path-read") || strings.Contains(body, "ns-write") {
@@ -74,6 +75,7 @@ func TestR_CI_005_AnIssuerChangeThatUnpinsMappingsIsRefused(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-010 pin_claims without namespace_id unpins a writing mapping of a private issuer", func(t *testing.T) {
+		e := e.at(t)
 		r := e.replaceIssuer(a, "gitlab-main", map[string]any{"pinClaims": []string{"project_id"}})
 		wantStatus(t, r, 409, "mappings_unpinned")
 		if body := string(r.Body); !strings.Contains(body, "ns-write") || strings.Contains(body, "path-read") {
@@ -81,6 +83,7 @@ func TestR_CI_005_AnIssuerChangeThatUnpinsMappingsIsRefused(t *testing.T) {
 		}
 	})
 	t.Run("a change that unpins nothing is applied", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.replaceIssuer(a, "gitlab-main", map[string]any{"pinClaims": []string{"namespace_id", "project_id"}}), 200, "")
 		wantStatus(t, e.replaceIssuer(a, "gitlab-main", map[string]any{"description": "the internal instance"}), 200, "")
 	})
@@ -117,6 +120,7 @@ func TestR_CI_003_ALaggingReplicaLearnsANewIssuerWithinThePollInterval(t *testin
 	}
 
 	t.Run("R-CI-002 a re-enabled issuer is served on B within the interval", func(t *testing.T) {
+		x := x.at(t)
 		wantStatus(t, x.replaceIssuer(a, xIssuer, map[string]any{"enabled": false}), 200, "")
 		// B's copy still holds the issuer enabled; the exchange's own read of the issuer row refuses it (R-CI-007).
 		wantOAuth(t, onB(), 400, "invalid_request", "issuer_disabled")

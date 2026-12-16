@@ -55,6 +55,7 @@ func TestE1_14_CustomerEndpoint(t *testing.T) {
 			file := "/files/it/generic-local/releases/1.0/app.zip"
 
 			t.Run("R-EP-010 a PAT on customers is 401 invalid_token without a token-table query", func(t *testing.T) {
+				e := e.at(t)
 				// The query counter is a lock: while api_token is locked exclusively,
 				// a lookup would wait for it, so an answer that arrives at once made
 				// none. The unbound SAT, never used before, does wait: its refusal
@@ -92,6 +93,7 @@ func TestE1_14_CustomerEndpoint(t *testing.T) {
 			})
 
 			t.Run("R-EP-011 a SAT bound to customers reaches the endpoint and is 401 on the default endpoint", func(t *testing.T) {
+				e := e.at(t)
 				for _, r := range e.reps {
 					// No rule yet: the bound token is authenticated and the ceiling
 					// hides the file (404), where a refused credential is 401.
@@ -124,6 +126,7 @@ func TestE1_14_CustomerEndpoint(t *testing.T) {
 			})
 
 			t.Run("R-EP-005 with a bound SAT, a path outside the surface and an unknown path answer the same 404", func(t *testing.T) {
+				e := e.at(t)
 				r := e.pick()
 				want := e.onCustomers(r, "/does-not-exist", e.acmeSAT)
 				if want.Status != 404 {
@@ -144,6 +147,7 @@ func TestE1_14_CustomerEndpoint(t *testing.T) {
 
 			var epoch string
 			t.Run("R-EP-012 R-EP-016 a rule created through the API takes effect on every replica within the bound, at once with the epoch", func(t *testing.T) {
+				e := e.at(t)
 				a := e.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(releasesRule), "Idempotency-Key", "releases-rule-create")
 				if a.Status != 201 || a.Header.Get("ETag") != `"1"` || a.Header.Get("Location") != "http://quader.test/api/v1/endpoints/customers/exposure-rules/releases" {
 					t.Fatalf("%d %v %s", a.Status, a.Header, a.Body)
@@ -168,6 +172,7 @@ func TestE1_14_CustomerEndpoint(t *testing.T) {
 			})
 
 			t.Run("R-EP-014 R-EP-013 a file outside the rule answers the 404 of a missing file", func(t *testing.T) {
+				e := e.at(t)
 				r := e.pick()
 				hidden := e.onCustomers(r, "/files/it/generic-local/internal/x.bin", e.acmeSAT)
 				if hidden.Status != 404 {
@@ -190,6 +195,7 @@ func TestE1_14_CustomerEndpoint(t *testing.T) {
 			})
 
 			t.Run("R-EP-013 an administrator token bound to customers sees no more than the rules expose", func(t *testing.T) {
+				e := e.at(t)
 				for _, r := range e.reps {
 					if a := e.onCustomers(r, file, e.botAdminSAT); a.Status != 200 {
 						t.Fatalf("%s exposed: %d %s", r.name, a.Status, a.Body)
@@ -229,6 +235,7 @@ func TestE1_14_CustomerEndpoint(t *testing.T) {
 			})
 
 			t.Run("R-EP-016 a narrowed rule hides the rest on every replica within the bound", func(t *testing.T) {
+				e := e.at(t)
 				g := e.api("GET", "/api/v1/endpoints/customers/exposure-rules/releases", nil)
 				doc := g.JSON(t)
 				doc["paths"] = map[string]any{"include": []string{"releases/1.0/**"}, "exclude": []string{}}
@@ -247,6 +254,7 @@ func TestE1_14_CustomerEndpoint(t *testing.T) {
 			})
 
 			t.Run("R-EP-016 a deleted rule exposes nothing on every replica within the bound", func(t *testing.T) {
+				e := e.at(t)
 				g := e.api("GET", "/api/v1/endpoints/customers/exposure-rules/releases", nil)
 				a := e.api("DELETE", "/api/v1/endpoints/customers/exposure-rules/releases", nil, "If-Match", g.Header.Get("ETag"))
 				if a.Status != 204 || a.Header.Get("Quader-Authz-Epoch") == "" {
@@ -258,6 +266,7 @@ func TestE1_14_CustomerEndpoint(t *testing.T) {
 			})
 
 			t.Run("R-EP-016 R-EP-020 every change is an audit event; the narrowing ones carry the journal", func(t *testing.T) {
+				e := e.at(t)
 				for _, ev := range []string{"endpoint.exposure.created", "endpoint.exposure.updated", "endpoint.exposure.deleted"} {
 					if n := e.number(`SELECT count(*) FROM audit_event WHERE action = $1 AND details->>'endpoint' = 'customers' AND details->>'name' = 'releases'`, ev); n != 1 {
 						t.Errorf("%s: %d events", ev, n)
@@ -272,6 +281,7 @@ func TestE1_14_CustomerEndpoint(t *testing.T) {
 			})
 
 			t.Run("R-EP-015 1,000 requests of one token within 2 s are admitted at most 300 times; another token and another endpoint are not slowed", func(t *testing.T) {
+				e := e.at(t)
 				// Wait until every replica counts the others serving its pool, which
 				// the fallback share divides by.
 				time.Sleep(1500 * time.Millisecond)
@@ -358,6 +368,7 @@ func TestR_EP_016_EndpointAndExposureAPI(t *testing.T) {
 	})
 
 	t.Run("R-EP-016 the endpoints with their configuration, rule counts and the inert names", func(t *testing.T) {
+		e := e.at(t)
 		a := e.api("GET", "/api/v1/endpoints", nil)
 		var list struct {
 			Items []struct {
@@ -402,6 +413,7 @@ func TestR_EP_016_EndpointAndExposureAPI(t *testing.T) {
 	})
 
 	t.Run("R-EP-016 filters of the rule list", func(t *testing.T) {
+		e := e.at(t)
 		for _, b := range []string{
 			`{"name":"f-one","repository":"it/generic-local","paths":{"include":["f/**"]}}`,
 			`{"name":"f-two","repository":"it/generic-other","enabled":false}`,
@@ -438,6 +450,7 @@ func TestR_EP_016_EndpointAndExposureAPI(t *testing.T) {
 	})
 
 	t.Run("R-EP-012 validation answers 422 with the code of the first problem and every field", func(t *testing.T) {
+		e := e.at(t)
 		for _, c := range []struct {
 			body, code, pointer string
 		}{
@@ -470,6 +483,7 @@ func TestR_EP_016_EndpointAndExposureAPI(t *testing.T) {
 	})
 
 	t.Run("R-EP-016 R-EP-017 check-exposure reports the admitting rule or the reason, also for a draft", func(t *testing.T) {
+		e := e.at(t)
 		check := func(body string) answer {
 			return e.api("POST", "/api/v1/endpoints/customers/check-exposure", []byte(body))
 		}
@@ -510,6 +524,7 @@ func TestR_EP_016_EndpointAndExposureAPI(t *testing.T) {
 	})
 
 	t.Run("R-EP-016 an auditor reads and gets 403 on writes; an inert endpoint's rules are read and deleted", func(t *testing.T) {
+		e := e.at(t)
 		r := e.pick()
 		if a := e.send(r.def, "quader.test", "GET", "/api/v1/endpoints/customers/exposure-rules", auditorPAT, nil); a.Status != 200 {
 			t.Fatalf("auditor read: %d %s", a.Status, a.Body)

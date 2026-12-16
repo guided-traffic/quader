@@ -125,12 +125,14 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 	r := e.start("a")
 
 	t.Run("R-EP-018 the format is served on the default endpoint", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.send(r.def, "quader.test", "GET", "/api/opaque/it/opaque-local/left-pad", e.opsPAT, nil); a.Status != http.StatusOK {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}
 	})
 	var epoch string
 	t.Run("R-EP-018 R-EP-012 a rule for a repository of a format without the adapter is 422 format_not_exposable", func(t *testing.T) {
+		e := e.at(t)
 		a := e.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(`{"name":"opaque","repository":"it/opaque-local"}`))
 		if a.Status != http.StatusUnprocessableEntity || fieldCode(t, a, "/repository") != errs.CodeFormatNotExposable {
 			t.Fatalf("%d %s", a.Status, a.Body)
@@ -144,6 +146,7 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 		epoch = ok.Header.Get("Quader-Authz-Epoch")
 	})
 	t.Run("R-EP-018 every read route answers 404 on customers, byte-identical to a missing repository, for every subject", func(t *testing.T) {
+		e := e.at(t)
 		for _, tok := range []string{e.acmeSAT, e.botAdminSAT} {
 			hidden := e.send(r.cust, customersHost, "GET", "/api/opaque/it/opaque-local/left-pad", tok, nil, "Quader-Authz-Min-Epoch", epoch)
 			missing := e.send(r.cust, customersHost, "GET", "/api/opaque/it/no-such-repo/left-pad", tok, nil, "Quader-Authz-Min-Epoch", epoch)
@@ -153,12 +156,14 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 		}
 	})
 	t.Run("R-EP-018 R-EP-013 a write is the read-only refusal of every write on the endpoint", func(t *testing.T) {
+		e := e.at(t)
 		a := e.send(r.cust, customersHost, "PUT", "/api/opaque/it/opaque-local/left-pad", e.botAdminSAT, []byte("{}"), "Quader-Authz-Min-Epoch", epoch)
 		if a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), errs.CodeEndpointReadOnly) {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}
 	})
 	t.Run("R-EP-012 R-NPM-048 npm is exposable: its rules are accepted and its ranges checked strictly", func(t *testing.T) {
+		e := e.at(t)
 		bad := e.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(`{"name":"bad","repository":"it/npm-customers","versions":{"range":">=2.0.0 <"}}`))
 		if bad.Status != http.StatusUnprocessableEntity || fieldCode(t, bad, "/versions/range") != errs.CodeInvalidVersionRange {
 			t.Fatalf("%d %s", bad.Status, bad.Body)
@@ -170,6 +175,7 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 		}
 	})
 	t.Run("R-EP-016 R-NPM-048 the dry run judges npm versions with npm's syntax", func(t *testing.T) {
+		e := e.at(t)
 		a := e.api("POST", "/api/v1/endpoints/customers/check-exposure",
 			[]byte(`{"repository":"it/npm-customers","package":"@acme/sdk","versions":["1.9.0","2.0.0","2.0.1","2.1.0-rc.1","2.1.0"]}`))
 		var res struct {
@@ -191,6 +197,7 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 		}
 	})
 	t.Run("R-EP-016 a check without versions judges the stored versions, with their dist-tags", func(t *testing.T) {
+		e := e.at(t)
 		const repo = `(SELECT id FROM repositories WHERE key = 'npm-customers')`
 		e.stack.Exec(`INSERT INTO packages (repo_id, name, display_name) VALUES (` + repo + `, '@acme/sdk', '@acme/sdk')`)
 		pkg := `(SELECT id FROM packages WHERE repo_id = ` + repo + ` AND name = '@acme/sdk')`
@@ -273,6 +280,7 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 		}
 	})
 	t.Run("R-EP-016 a check lists the stored versions and tags only of packages the caller may read", func(t *testing.T) {
+		e := e.at(t)
 		const repo = `(SELECT id FROM repositories WHERE key = 'npm-customers')`
 		e.stack.Exec(`INSERT INTO packages (repo_id, name, display_name) VALUES (` + repo + `, '@platform/sdk', '@platform/sdk')`)
 		pkg := `(SELECT id FROM packages WHERE repo_id = ` + repo + ` AND name = '@platform/sdk')`

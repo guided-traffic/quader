@@ -130,6 +130,9 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 	tok := scimToken(t, sa, fx.adminToken, http.StatusCreated)
 
 	t.Run("R-AUTH-039 the SCIM routes admit the connector's token alone", func(t *testing.T) {
+		sb := sb.at(t)
+		a := a.at(t)
+		e := e.at(t)
 		rp := sb.scimCall(http.MethodGet, "/Users", "", "")
 		m := scimWant(t, rp, 401, "")
 		if rp.Header.Get("WWW-Authenticate") == "" || m["status"] != "401" {
@@ -154,6 +157,9 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 
 	var bobID, webID string
 	t.Run("R-AUTH-039 acceptance: create bob, add him to team-web, deactivate him", func(t *testing.T) {
+		sa := sa.at(t)
+		sb := sb.at(t)
+		a := a.at(t)
 		u := scimWant(t, sa.scimCall(post, "/Users", tok, `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],
 			"externalId":"e-bob","userName":"Bob","active":true,"displayName":"Bob Builder",
 			"emails":[{"primary":true,"type":"work","value":"bob@corp.example"}],"name":{"givenName":"Bob","familyName":"Builder"}}`), 201, "")
@@ -197,6 +203,10 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-039 a user of another origin is adopted at the first write", func(t *testing.T) {
+		a := a.at(t)
+		sb := sb.at(t)
+		e := e.at(t)
+		sa := sa.at(t)
 		dora := a.user("dora")
 		l := scimWant(t, sb.scimCall(http.MethodGet, "/Users?filter="+url.QueryEscape(`userName eq "dora"`), tok, ""), 200, "")
 		if l["totalResults"] != float64(1) {
@@ -222,6 +232,7 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-039 SCIM never sees a group of another origin, nor the local administrator", func(t *testing.T) {
+		sb := sb.at(t)
 		ops, err := a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: "ops"})
 		if err != nil {
 			t.Fatal(err)
@@ -238,6 +249,10 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-039 under D2 the provider fills a role-bound group and disables an administrator", func(t *testing.T) {
+		e := e.at(t)
+		sa := sa.at(t)
+		sb := sb.at(t)
+		a := a.at(t)
 		e.exec(`INSERT INTO authz_role_binding (role, principal_id) VALUES ('admin', $1::uuid)`, webID)
 		carol := scimWant(t, sa.scimCall(post, "/Users", tok, `{"userName":"carol","externalId":"e-carol"}`), 201, "")
 		carolID, _ := carol["id"].(string)
@@ -255,6 +270,9 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-039 an administrator disables and deletes a SCIM user, never edits it, and enables only its own disable", func(t *testing.T) {
+		sa := sa.at(t)
+		e := e.at(t)
+		sb := sb.at(t)
 		want(t, sa.call(http.MethodPatch, "/api/v1/users/carol", fx.adminToken, map[string]any{"displayName": "C"}, "If-Match", "*"), 409, "managed_by_scim")
 		want(t, sa.call(post, "/api/v1/users/bob/enable", fx.adminToken, nil), 409, "managed_by_scim")
 		if rp := sa.call(post, "/api/v1/users/carol/disable", fx.adminToken, nil); rp.Status != http.StatusNoContent && rp.Status != http.StatusOK {
@@ -274,6 +292,7 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-039 with link_by external_id_claim the first login claims the link by the claim, never by the name", func(t *testing.T) {
+		sa := sa.at(t)
 		u := scimWant(t, sa.scimCall(post, "/Users", tok, `{"userName":"frank","externalId":"oid-frank"}`), 201, "")
 		frankID, _ := u["id"].(string)
 		byClaim := func(c *principal.LoginClaims) { c.JIT, c.SCIMByClaim = false, true }
@@ -290,6 +309,9 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-039 a second issue replaces the token; a declared one rules it", func(t *testing.T) {
+		sa := sa.at(t)
+		e := e.at(t)
+		sb := sb.at(t)
 		second := scimToken(t, sb, fx.adminToken, http.StatusCreated)
 		waitFor(t, "the first token refused", revocationBound+time.Second, func() bool {
 			return sa.scimCall(http.MethodGet, "/Schemas", tok, "").Status == http.StatusUnauthorized

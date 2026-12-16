@@ -25,6 +25,7 @@ func TestR_AUTH_013_Logout(t *testing.T) {
 	e.start(3, e.defaultAuth())
 
 	t.Run("R-AUTH-013 logout ends the session, clears both cookies and redirects to the provider's end_session_endpoint", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		old := b.cookie(session.CookieSession)
@@ -70,6 +71,7 @@ func TestR_AUTH_013_Logout(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-013 logout is idempotent: an ended session answers 200 and /ui/logged-out", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		old, csrf := b.cookie(session.CookieSession), b.cookie(session.CookieCSRF)
@@ -84,6 +86,7 @@ func TestR_AUTH_013_Logout(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-012 a logout without the CSRF header gets 403 csrf_failed and ends nothing", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		resp, body := b.post("/auth/logout", "", map[string]string{session.HeaderCSRF: ""})
@@ -100,6 +103,7 @@ func TestR_AUTH_013_Logout(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-012 an unsafe cookie request without the header is refused, a fetch from the UI succeeds", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		resp, body := b.post("/api/v1/tokens", "{}", map[string]string{session.HeaderCSRF: ""})
@@ -112,6 +116,7 @@ func TestR_AUTH_013_Logout(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-013 GET /auth/logout does not log out", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		// The test mux, like the router, has only the POST route.
@@ -132,6 +137,7 @@ func TestR_AUTH_010_Sessions(t *testing.T) {
 	e.start(3, auth)
 
 	t.Run("R-AUTH-010 the database holds only the SHA-256 of the session secret", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		secret := b.cookie(session.CookieSession)
@@ -145,6 +151,7 @@ func TestR_AUTH_010_Sessions(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-010 R-AUTH-042 concurrent logins of one user over three replicas leave exactly max_per_user live sessions", func(t *testing.T) {
+		e := e.at(t)
 		var wg sync.WaitGroup
 		for range 9 {
 			wg.Go(func() {
@@ -166,6 +173,7 @@ func TestR_AUTH_010_Sessions(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-023 a session ended through one replica fails on every other within the revocation bound, no Valkey", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		for range 3 {
@@ -208,6 +216,7 @@ func TestR_AUTH_011_Reauthentication(t *testing.T) {
 	e.start(2, auth)
 
 	t.Run("R-AUTH-011 a stale authenticated_at gets 401 reauthentication_required; the round trip replaces the session", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		old := b.cookie(session.CookieSession)
@@ -235,6 +244,7 @@ func TestR_AUTH_011_Reauthentication(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-011 a re-authentication as another identity gives reauth_user_mismatch and leaves the session unchanged", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		e.idp.set(func(f *fakeIDP) {
@@ -254,6 +264,7 @@ func TestR_AUTH_011_Reauthentication(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-011 purpose=reauth needs a live session", func(t *testing.T) {
+		e := e.at(t)
 		resp, body := e.browser().get(e.baseURL + "/auth/oidc/corp/start?purpose=reauth")
 		if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, "session_expired") {
 			t.Fatalf("%d %s", resp.StatusCode, body)
@@ -284,6 +295,7 @@ func TestR_AUTH_010_IdleTimeoutAcrossReplicas(t *testing.T) {
 	e.start(3, auth)
 
 	t.Run("R-AUTH-010 after idle_timeout without a request every replica answers 401 session_expired and the row ends idle", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		for range 3 {
@@ -306,6 +318,7 @@ func TestR_AUTH_010_IdleTimeoutAcrossReplicas(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-010 a replica that has not seen the session does not end it while the row's deadline lies ahead", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		// Push the row's last_seen_at forward, as touches through other replicas
@@ -328,6 +341,7 @@ func TestR_AUTH_007_008_Provisioning(t *testing.T) {
 	e.start(2, e.defaultAuth())
 
 	t.Run("R-AUTH-007 R-AUTH-008 the provisioner receives the identity key, the mapped username and the mapped groups", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		c := e.prov.last()
@@ -338,6 +352,7 @@ func TestR_AUTH_007_008_Provisioning(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-008 an omitted group claim reaches the provisioner as clear with reason absent", func(t *testing.T) {
+		e := e.at(t)
 		e.idp.set(func(f *fakeIDP) { f.user.groups = nil })
 		defer e.idp.set(func(f *fakeIDP) { f.user.groups = []string{"quader-team-web", "unrelated"} })
 		e.browser().mustLogin("corp")
@@ -348,6 +363,7 @@ func TestR_AUTH_007_008_Provisioning(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-008 an overage marker reaches the provisioner with reason overage", func(t *testing.T) {
+		e := e.at(t)
 		e.idp.set(func(f *fakeIDP) { f.user.groups = nil; f.user.overage = true })
 		defer e.idp.set(func(f *fakeIDP) { f.user.groups = []string{"quader-team-web", "unrelated"}; f.user.overage = false })
 		e.browser().mustLogin("corp")
@@ -357,6 +373,7 @@ func TestR_AUTH_007_008_Provisioning(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-007 a username taken by another identity fails with username_taken", func(t *testing.T) {
+		e := e.at(t)
 		e.idp.set(func(f *fakeIDP) { f.user.sub = "sub-other" })
 		defer e.idp.set(func(f *fakeIDP) { f.user.sub = "sub-alice" })
 		resp, body := e.browser().login("corp")
@@ -366,6 +383,7 @@ func TestR_AUTH_007_008_Provisioning(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-016 a disabled user's open session fails on every replica after the disable commits", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		if _, err := e.admin.Exec(context.Background(), `UPDATE principal SET status = 'disabled' WHERE name = 'alice'`); err != nil {

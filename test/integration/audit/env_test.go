@@ -94,6 +94,13 @@ type env struct {
 	admin *pgx.Conn
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	return &c
+}
+
 // newEnv creates a database quader_audit_<random>, a clone of the test process's migrated template (its retention is the
 // default configuration's), and drops it when the test ends. Migrating a new database took about 3 s of each of the area's
 // environments, the clone takes tens of milliseconds.

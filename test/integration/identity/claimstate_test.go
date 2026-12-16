@@ -66,6 +66,7 @@ func TestR_AUTH_008_TheGroupClaimStateIsRecordedWhenItChanges(t *testing.T) {
 	}
 
 	t.Run("R-AUTH-008 the first sign-in without the claim, by group sync creating the user, records one warning in the transaction of the state", func(t *testing.T) {
+		e := e.at(t)
 		signIn(t, a, claims("kim", "sub-kim", absent))
 		evs := of("kim", a.rec, audit.EventUserGroupsClaimMiss)
 		if len(evs) != 1 || evs[0].Outcome != audit.Warning || evs[0].Reason != "absent" {
@@ -171,6 +172,7 @@ func TestR_AUTH_008_TheGroupClaimStateIsRecordedWhenItChanges(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-008 with group sync off a sign-in without the claim stores no state and records nothing", func(t *testing.T) {
+		e := e.at(t)
 		before := claimMissingCount(t, a.reg, "corp", "absent")
 		off := func(c *principal.LoginClaims) { c.GroupSync = false; c.ClaimState = principal.ClaimAbsent }
 		signIn(t, a, claims("ora", "sub-ora", off))
@@ -186,6 +188,7 @@ func TestR_AUTH_008_TheGroupClaimStateIsRecordedWhenItChanges(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-008 the state is per identity: a user with two providers has one for each", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := a.manager.CreateUser(ctx, admin, principal.NewUser{Name: "lou", Identities: []principal.PendingIdentity{
 			{Provider: "corp", Issuer: "https://idp.example.com"}, {Provider: "lab", Issuer: "https://lab.example.com"},
 		}}); err != nil {
@@ -231,6 +234,7 @@ func TestR_AUTH_008_TheGroupClaimStateIsRecordedWhenItChanges(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-008 a rule result that is no group name is stored with the identity and recorded once, as a warning, also from a second replica", func(t *testing.T) {
+		e := e.at(t)
 		bad := func(c *principal.LoginClaims) { c.SkippedGroups = []string{"Team A"} }
 		signIn(t, a, claims("pia", "sub-pia", bad))
 		signIn(t, b, claims("pia", "sub-pia", bad))

@@ -46,6 +46,17 @@ type apiFx struct {
 	val            *apitest.Validator
 }
 
+// at is the apiFx as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (f *apiFx) at(t *testing.T) *apiFx {
+	c := *f
+	c.e = f.e.For(t)
+	c.a = f.a.For(t)
+	c.b = f.b.For(t)
+	c.c = f.c.For(t)
+	c.cl = f.cl.For(t)
+	return &c
+}
+
 func newAPIFx(t *testing.T, o itstack.Options) *apiFx {
 	t.Helper()
 	e := itstack.New(t)
@@ -132,6 +143,7 @@ func TestE1_5_PolicyChangesAndDeniedDeploysAreFoundAndLogged(t *testing.T) {
 	want(t, f.a.Do(me, "DELETE", "/api/v1/role-bindings/webhook-admin/user:bob", nil, "Quader-Authz-Min-Epoch", fmt.Sprint(f.e.AuthzEpoch())), 204, "")
 
 	t.Run("R-OPS-017 every policy and role change is found, newest first, and is in the log stream", func(t *testing.T) {
+		f := f.at(t)
 		items := f.find(t, "action=authz.*&limit=100", 5)
 		got := map[string]int{}
 		for _, ev := range items {
@@ -168,6 +180,7 @@ func TestE1_5_PolicyChangesAndDeniedDeploysAreFoundAndLogged(t *testing.T) {
 		}
 	})
 	t.Run("E1.5 a denied deploy is found by actor, action and outcome and is in the log stream", func(t *testing.T) {
+		f := f.at(t)
 		d := f.b.Engine.Decide(context.Background(), subject(f.bob), deploy("npm-internal", "a/b.zip"))
 		if d.Outcome != authz.DenyVisible {
 			t.Fatalf("%+v", d)
@@ -184,6 +197,7 @@ func TestE1_5_PolicyChangesAndDeniedDeploysAreFoundAndLogged(t *testing.T) {
 		f.find(t, "actor="+f.bob.ID+"&repository=it/npm-internal&category=authz", 1)
 	})
 	t.Run("E1.5 R-OPS-017 a refused management operation is found by the trace ID the client received", func(t *testing.T) {
+		f := f.at(t)
 		r := f.b.Do(f.bob.Name, "POST", policiesPath, policy("nope"))
 		want(t, r, 403, "forbidden")
 		trace := r.Header.Get("X-Request-Id")
@@ -208,6 +222,7 @@ func TestR_OPS_017_PermissionAndFilters(t *testing.T) {
 	from, to := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339), time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
 
 	t.Run("R-OPS-017 a caller without audit:read is refused on every audit operation", func(t *testing.T) {
+		f := f.at(t)
 		// The rows of the screen and a download's events are read under the same permission as the events (R-OPS-055).
 		for _, p := range []string{events, events + "/" + id, events + "/export?from=" + from + "&to=" + to, rowsPath, rowsPath + "/" + id + "/events", timelinePath} {
 			want(t, f.cl.Do(f.bob.Name, "GET", p, nil), 403, "forbidden")
@@ -221,6 +236,7 @@ func TestR_OPS_017_PermissionAndFilters(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-055 an event that begins no download is a row of its own and no download", func(t *testing.T) {
+		f := f.at(t)
 		rows := f.cl.Do(f.auditor.Name, "GET", rowsPath+"?action=authz.policy.created", nil).Items(t)
 		if len(rows) != 1 || rows[0]["group"] != nil || rows[0]["event"].(map[string]any)["id"] != id {
 			t.Fatalf("rows %v", rows)
@@ -229,12 +245,14 @@ func TestR_OPS_017_PermissionAndFilters(t *testing.T) {
 		want(t, f.cl.Do(f.auditor.Name, "GET", rowsPath+"?limit=1&cursor=bm90LWEtY3Vyc29y", nil), 400, "invalid_cursor")
 	})
 	t.Run("R-OPS-017 a refusal is itself an event of the refused caller", func(t *testing.T) {
+		f := f.at(t)
 		items := f.find(t, "action=authz.denied&actor=bob", 1)
 		if detail(items[0], "permission") != "audit:read" {
 			t.Fatalf("%v", items[0])
 		}
 	})
 	t.Run("R-OPS-017 the filters are validated", func(t *testing.T) {
+		f := f.at(t)
 		for _, q := range []string{"category=nope", "outcome=nope", "from=yesterday", "to=tomorrow", "limit=0", "limit=x", "unknown=1", "action=a&action=b"} {
 			want(t, f.cl.Do(f.auditor.Name, "GET", events+"?"+q, nil), 400, "")
 		}
@@ -260,6 +278,7 @@ func TestR_OPS_017_PermissionAndFilters(t *testing.T) {
 		want(t, f.cl.Do(f.auditor.Name, "GET", events+"/01933b1e-7c2a-7f4e-9d1b-6a2f0c9e8b11", nil), 404, "not_found")
 	})
 	t.Run("R-OPS-017 the prefix of an action matches whole segments", func(t *testing.T) {
+		f := f.at(t)
 		if n := len(f.cl.Do(f.auditor.Name, "GET", events+"?action=authz.policy.*", nil).Items(t)); n != 1 {
 			t.Fatalf("authz.policy.*: %d", n)
 		}
@@ -341,6 +360,7 @@ func TestR_OPS_017_DenialSummariesStayCorrect(t *testing.T) {
 	f.a.Engine.Decide(ctx, bob, authz.Coordinate{Repository: qr("npm-internal"), Path: "x.zip", Kind: authz.KindWrite, Actions: []authz.Action{authz.Delete}})
 
 	t.Run("R-OPS-015 five refusals of one key are one event and one summary of four", func(t *testing.T) {
+		f := f.at(t)
 		// first events of four keys, then the summary of the first one
 		items := f.find(t, "action=authz.denied&actor=bob&limit=100", 5)
 		var first, summary map[string]any
@@ -373,6 +393,7 @@ func TestR_OPS_017_DenialSummariesStayCorrect(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-029 anonymous refusals are keyed by client address, not by operation", func(t *testing.T) {
+		f := f.at(t)
 		for _, p := range []string{policiesPath, "/api/v1/role-bindings", events} {
 			want(t, f.a.Do("", "GET", p, nil), 401, "")
 		}
@@ -417,6 +438,7 @@ func TestR_OPS_017_Export(t *testing.T) {
 	exportURL := events + "/export?from=" + from + "&to=" + to
 
 	t.Run("R-OPS-017 the JSON Lines export holds each event once, oldest first, over several batches", func(t *testing.T) {
+		f := f.at(t)
 		r := f.a.Do(f.auditor.Name, "GET", exportURL+"&action=bulk.generated", nil)
 		want(t, r, 200, "")
 		if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(ct, "application/x-ndjson") {
@@ -445,6 +467,7 @@ func TestR_OPS_017_Export(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-017 every export is recorded as audit.exported before it streams", func(t *testing.T) {
+		f := f.at(t)
 		n := f.e.Number("SELECT count(*) FROM audit_event WHERE action = 'audit.exported'")
 		if n != 1 {
 			t.Fatalf("%d audit.exported events after one export", n)
@@ -459,6 +482,7 @@ func TestR_OPS_017_Export(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-017 the CSV export has the header, defuses a formula cell and quotes", func(t *testing.T) {
+		f := f.at(t)
 		r := f.b.Do(f.auditor.Name, "GET", exportURL+"&action=bulk.generated&format=csv", nil)
 		want(t, r, 200, "")
 		rows, err := csv.NewReader(bytes.NewReader(r.Body)).ReadAll()
@@ -482,6 +506,7 @@ func TestR_OPS_017_Export(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-017 a slow reader holds no transaction and no connection between batches", func(t *testing.T) {
+		f := f.at(t)
 		req, err := itstack.NewRequest("GET", f.a.Server.URL+exportURL+"&action=bulk.generated", f.auditor.Name, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -505,6 +530,7 @@ func TestR_OPS_017_Export(t *testing.T) {
 		_, _ = io.Copy(io.Discard, br)
 	})
 	t.Run("R-OPS-017 a missing, reversed or oversized range is 400 invalid_audit_range", func(t *testing.T) {
+		f := f.at(t)
 		for _, q := range []string{
 			"", "?from=" + from, "?to=" + to, "?from=" + to + "&to=" + from,
 			"?from=2024-01-01T00:00:00Z&to=2026-01-01T00:00:00Z",
@@ -518,6 +544,7 @@ func TestR_OPS_017_Export(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-017 an export that cannot be recorded does not stream", func(t *testing.T) {
+		f := f.at(t)
 		f.e.Exec("ALTER TABLE audit_event RENAME TO audit_event_away")
 		defer f.e.Exec("ALTER TABLE audit_event_away RENAME TO audit_event")
 		r := f.cl.Do(me, "GET", exportURL, nil)

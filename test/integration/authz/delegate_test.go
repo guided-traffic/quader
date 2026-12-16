@@ -35,6 +35,7 @@ func TestR_AUTHZ_025_ADelegateWritesThroughTheAPI(t *testing.T) {
 	own := []map[string]any{entry("group:web-pub", "annotate", "deploy", "read"), entry("user:lead-web", "deploy", "manage", "read")}
 
 	t.Run("R-AUTHZ-025 the list answers the delegate the policies it manages, and /authz/me names them", func(t *testing.T) {
+		f := f.at(t)
 		list := f.cl.Do(lead.Name, "GET", web, nil)
 		wantStatus(t, list, 200, "")
 		if got := listNames(t, list); !slices.Equal(got, []string{"team-web-publish"}) {
@@ -46,6 +47,7 @@ func TestR_AUTHZ_025_ADelegateWritesThroughTheAPI(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-025 the delegate adds dave with deploy and read", func(t *testing.T) {
+		f := f.at(t)
 		r := f.cl.Do(lead.Name, "PUT", policy, body(append(slices.Clone(own), entry("user:dave", "deploy", "read"))...), "If-Match", g.Header.Get("ETag"))
 		wantStatus(t, r, 200, "")
 		g = r
@@ -68,14 +70,17 @@ func TestR_AUTHZ_025_ADelegateWritesThroughTheAPI(t *testing.T) {
 		}(), "delegate_policy_fixed"},
 	} {
 		t.Run("R-AUTHZ-025 the delegate is refused "+tc.name, func(t *testing.T) {
+			f := f.at(t)
 			wantStatus(t, f.cl.Do(lead.Name, "PUT", policy, tc.body, "If-Match", g.Header.Get("ETag")), 403, tc.code)
 		})
 	}
 	t.Run("R-AUTHZ-025 anonymous stays a level, never an entry", func(t *testing.T) {
+		f := f.at(t)
 		r := f.cl.Do(lead.Name, "PUT", policy, body(append(slices.Clone(own), entry("user:dave", "deploy", "read"), entry("anonymous", "read"))...), "If-Match", g.Header.Get("ETag"))
 		wantProblem(t, r, 422, "principal_not_allowed")
 	})
 	t.Run("R-AUTHZ-025 the delegate validates its draft and finds people, but deletes, creates and reads no other policy", func(t *testing.T) {
+		f := f.at(t)
 		v := body(append(slices.Clone(own), entry("user:carol", "read"))...)
 		v["project"] = "web"
 		wantStatus(t, f.cl.Do(lead.Name, "POST", "/api/v1/authz/validate-policy", v), 200, "")
@@ -85,6 +90,7 @@ func TestR_AUTHZ_025_ADelegateWritesThroughTheAPI(t *testing.T) {
 		wantStatus(t, f.cl.Do(lead.Name, "GET", web+"/other", nil), 404, "")
 	})
 	t.Run("R-AUTHZ-025 an instance-wide policy has no delegate", func(t *testing.T) {
+		f := f.at(t)
 		global := policyBody("global-pub", entry("user:lead-web", "manage", "read"))
 		wantStatus(t, f.cl.Do(f.admin.Name, "POST", policies, global), 201, "")
 		gg := f.cl.Do(f.admin.Name, "GET", policies+"/global-pub", nil)
@@ -92,6 +98,7 @@ func TestR_AUTHZ_025_ADelegateWritesThroughTheAPI(t *testing.T) {
 			"If-Match", gg.Header.Get("ETag")), 403, "forbidden")
 	})
 	t.Run("R-AUTHZ-025 the Owner is no delegate: it changes the repositories", func(t *testing.T) {
+		f := f.at(t)
 		g := f.cl.Do(alice, "GET", policy, nil, f.current()...)
 		b := body(append(slices.Clone(own), entry("user:dave", "deploy", "read"))...)
 		b["resources"] = map[string]any{"repositories": []string{"npm", "extra"}}

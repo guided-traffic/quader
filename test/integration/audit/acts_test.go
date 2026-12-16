@@ -41,6 +41,14 @@ type actsWorld struct {
 	browser []string
 }
 
+// at is the actsWorld as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (w *actsWorld) at(t *testing.T) *actsWorld {
+	c := *w
+	c.t = t
+	c.st = w.st.For(t)
+	return &c
+}
+
 const (
 	actsOCI, actsNPM, actsNuGet, actsDeb, actsAnsible, actsGeneric = "docker-local", "npm-local", "nuget-local", "deb-local", "ansible-local", "generic-local"
 )
@@ -353,6 +361,7 @@ func TestR_OPS_056_APushAndADeleteAreOneRowInEveryFormat(t *testing.T) {
 	beforeCounts := map[string]map[string]int{}
 	for _, s := range steps {
 		t.Run(s.name, func(t *testing.T) {
+			w := w.at(t)
 			if _, ok := before[s.repo]; !ok {
 				beforeCounts[s.repo], before[s.repo], _ = w.actsRows(s.repo)
 			}
@@ -386,6 +395,7 @@ func TestR_OPS_056_APushAndADeleteAreOneRowInEveryFormat(t *testing.T) {
 	}
 
 	t.Run("R-OPS-056 a row's events are every event of its act, and the rows are read under audit:read alone", func(t *testing.T) {
+		w := w.at(t)
 		q := "?limit=1000&repository=" + url.QueryEscape(testenv.DefaultProject+"/"+actsOCI)
 		rows := w.st.Do(w.api, "GET", "/api/v1/audit/rows"+q, w.admin, nil).JSON(t)["items"].([]any)
 		for _, it := range rows {

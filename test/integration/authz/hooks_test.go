@@ -88,6 +88,7 @@ func TestR_AUTHZ_028_IdentityAndRepositoryWritesAdvanceTheEpoch(t *testing.T) {
 		}
 	}
 	t.Run("a principal no policy and no binding names moves nothing", func(t *testing.T) {
+		e := e.at(t)
 		e.user("dave")
 		epoch := e.authzEpoch()
 		if err := manager.DeleteUser(ctx, caller, "dave"); err != nil {

@@ -28,7 +28,6 @@ import (
 // server.trusted_proxies lists the front's address, so the forwarded-for entry is resolved to the caller's
 // address) and sets the Host of the main endpoint, as the ingress rule of a deployment does.
 type front struct {
-	t      *testing.T
 	srv    *httptest.Server
 	ca     *tlstest.CA
 	caFile string
@@ -63,7 +62,7 @@ type rec struct {
 
 func newFront(t *testing.T, dir, target string) *front {
 	t.Helper()
-	f := &front{t: t}
+	f := &front{}
 	f.ca = tlstest.NewCA(t, "bastion-it-front")
 	f.caFile = f.ca.WriteCA(t, dir, "front-ca.pem")
 	leaf := f.ca.Issue(t, tlstest.Options{DNSNames: []string{"localhost"}, IPs: []net.IP{net.IPv4(127, 0, 0, 1)}, NotAfter: time.Now().Add(6 * time.Hour)})

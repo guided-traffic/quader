@@ -68,6 +68,14 @@ type env struct {
 	admin, reader, alice, bob, carol person
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.stack = e.stack.For(t)
+	return &c
+}
+
 // newEnv creates the installation quader_api_<random>. valkey false points every
 // replica at a Sentinel that never answers.
 func newEnv(t *testing.T, valkey bool, envs ...string) *env {

@@ -71,11 +71,13 @@ func TestR_AUTHZ_026_PrincipalLookupBounds(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 a prefix of one character answers 422", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=a", nil), 422, "prefix_too_short")
 		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals?q=", nil), 422, "prefix_too_short")
 		wantStatus(t, f.do(f.admin, "GET", base+"/web/principals", nil), 400, "")
 	})
 	t.Run("R-AUTHZ-026 limit and kind narrow the answer, a limit above 20 is refused", func(t *testing.T) {
+		f := f.at(t)
 		if got := lookup("q=al&limit=3"); len(got) != 3 {
 			t.Errorf("limit=3: %d", len(got))
 		}
@@ -109,6 +111,7 @@ func TestR_AUTHZ_026_PrincipalLookupBounds(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 an unknown project is 404, as is one the caller is no member of; an Owner looks up, a Reader not", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "GET", base+"/nothing/principals?q=al", nil), 404, "")
 		wantStatus(t, f.do(f.alice, "GET", base+"/web/principals?q=al", nil), 404, "")
 		wantStatus(t, f.do(f.auditor, "GET", base+"/web/principals?q=al", nil), 200, "") // the auditor holds identities:read

@@ -70,6 +70,7 @@ func TestR_AUTH_007_JustInTimeProvisioning(t *testing.T) {
 		}
 	})
 	t.Run("a different identity with a taken username fails with username_taken and changes nothing", func(t *testing.T) {
+		e := e.at(t)
 		_, err := a.provisioner.SignIn(ctx, claims("alice", "sub-other", func(c *principal.LoginClaims) { c.Issuer = "https://other.example.com" }))
 		if !errors.Is(err, principal.ErrUsernameTaken) {
 			t.Fatalf("err = %v", err)
@@ -115,6 +116,7 @@ func TestR_AUTH_007_JustInTimeProvisioning(t *testing.T) {
 		}
 	})
 	t.Run("a changed mapped username renames the user and its tokens keep working", func(t *testing.T) {
+		a := a.at(t)
 		p, _ := a.provisioner.SignIn(ctx, claims("carol", "sub-carol"))
 		u, _ := a.manager.GetUser(ctx, "carol")
 		pat := a.pat(u)
@@ -152,6 +154,7 @@ func TestR_AUTH_007_JustInTimeProvisioning(t *testing.T) {
 		}
 	})
 	t.Run("a disabled user is refused, a dormant one is re-enabled", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := a.provisioner.SignIn(ctx, claims("frank", "sub-frank")); err != nil {
 			t.Fatal(err)
 		}
@@ -305,6 +308,7 @@ func TestR_AUTH_008_GroupSynchronization(t *testing.T) {
 		}
 	})
 	t.Run("without create_groups an unknown target group is skipped", func(t *testing.T) {
+		e := e.at(t)
 		d, _ := a.provisioner.SignIn(ctx, claims("dee", "sub-dee", func(c *principal.LoginClaims) { c.Groups = []string{"nowhere"} }))
 		if got := groupNames(t, a, d.ID); len(got) != 0 {
 			t.Fatalf("%v", got)
@@ -314,6 +318,7 @@ func TestR_AUTH_008_GroupSynchronization(t *testing.T) {
 		}
 	})
 	t.Run("two replicas creating the same missing group at the same moment end with one group", func(t *testing.T) {
+		e := e.at(t)
 		var wg sync.WaitGroup
 		for i := 0; i < 6; i++ {
 			wg.Add(1)
@@ -382,6 +387,7 @@ func TestR_AUTH_018_GroupsAndMemberships(t *testing.T) {
 		}
 	})
 	t.Run("removing a member removes only the manual membership and shows what remains", func(t *testing.T) {
+		e := e.at(t)
 		// Give alice an oidc membership of the same group by a direct row.
 		e.exec(`INSERT INTO group_membership (group_id, member_id, source) SELECT g.id, $1::uuid, 'oidc:corp' FROM principal g WHERE g.name = 'team-web'`, alice.ID)
 		res, err := a.manager.PatchMembers(ctx, admin, "team-web", "", nil, []string{"alice"})
@@ -402,6 +408,7 @@ func TestR_AUTH_018_GroupsAndMemberships(t *testing.T) {
 		}
 	})
 	t.Run("a membership change reaches the other replica's token within the bound", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := a.bearer(pat.Secret, "/x"); err != nil {
 			t.Fatal(err)
 		}
@@ -418,6 +425,8 @@ func TestR_AUTH_018_GroupsAndMemberships(t *testing.T) {
 		})
 	})
 	t.Run("groups are flat records with origin and auto-join", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		g, err := a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: "everyone", AutoJoin: true})
 		if err != nil || !g.AutoJoin || g.Origin != "admin" {
 			t.Fatalf("%+v %v", g, err)
@@ -441,6 +450,7 @@ func TestR_AUTH_018_GroupsAndMemberships(t *testing.T) {
 		wantCode(t, err, 409, errs.CodeAutoJoinAdminConflict)
 	})
 	t.Run("a group with origin scim answers 409 managed_by_scim", func(t *testing.T) {
+		e := e.at(t)
 		e.exec(`WITH g AS (INSERT INTO principal (id, kind, name) VALUES (gen_random_uuid(), 'group', 'scim-group') RETURNING id) INSERT INTO user_group (principal_id, origin) SELECT id, 'scim' FROM g`)
 		_, err := a.manager.PatchMembers(ctx, admin, "scim-group", "", []string{"alice"}, nil)
 		wantCode(t, err, 409, errs.CodeManagedBySCIM)
@@ -458,6 +468,7 @@ func TestR_AUTH_018_GroupsAndMemberships(t *testing.T) {
 		}
 	})
 	t.Run("deleting a group removes its memberships and journals the deletion", func(t *testing.T) {
+		e := e.at(t)
 		if err := a.manager.DeleteGroup(ctx, admin, "web-team"); err != nil {
 			t.Fatal(err)
 		}
@@ -482,6 +493,8 @@ func TestR_AUTH_016_DisableEnableDelete(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("disable ends sessions and makes tokens fail with principal_disabled, on every replica", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		u := a.user("alice")
 		pat := a.pat(u)
 		e.exec(`INSERT INTO ui_session (id, secret_sha256, csrf_sha256, principal_id, auth_method, provider_id, authenticated_at, idle_timeout, absolute_expires_at)
@@ -515,6 +528,7 @@ func TestR_AUTH_016_DisableEnableDelete(t *testing.T) {
 		})
 	})
 	t.Run("disable with revokeTokens revokes, and enabling does not resurrect", func(t *testing.T) {
+		a := a.at(t)
 		u := a.user("bob")
 		pat := a.pat(u)
 		if err := a.manager.DisableUser(ctx, admin, "bob", principal.DisableOptions{RevokeTokens: true}); err != nil {
@@ -533,6 +547,7 @@ func TestR_AUTH_016_DisableEnableDelete(t *testing.T) {
 		}
 	})
 	t.Run("delete removes the user with tokens and memberships; a new login gets a new id", func(t *testing.T) {
+		a := a.at(t)
 		p1, _ := a.provisioner.SignIn(ctx, claims("carol", "sub-carol"))
 		u, _ := a.manager.GetUser(ctx, "carol")
 		pat := a.pat(u)
@@ -558,6 +573,8 @@ func TestR_AUTH_016_DisableEnableDelete(t *testing.T) {
 		}
 	})
 	t.Run("the break-glass account can be neither disabled nor deleted", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		bg := a.user("rescue")
 		e.exec(`UPDATE app_user SET is_break_glass = true WHERE principal_id = $1::uuid`, bg.ID)
 		if err := a.manager.DisableUser(ctx, admin, "rescue", principal.DisableOptions{}); !errors.Is(err, principal.ErrBreakGlass) {
@@ -572,6 +589,7 @@ func TestR_AUTH_016_DisableEnableDelete(t *testing.T) {
 		}
 	})
 	t.Run("create: duplicate 409, reserved 422 reserved_name, invalid 422, user edits", func(t *testing.T) {
+		a := a.at(t)
 		u := a.user("dave")
 		_, err := a.manager.CreateUser(ctx, admin, principal.NewUser{Name: "dave"})
 		wantCode(t, err, 409, errs.CodeAlreadyExists)
@@ -685,6 +703,7 @@ func TestR_AUTH_020_ServiceAccounts(t *testing.T) {
 		}
 	})
 	t.Run("a service account is not a user", func(t *testing.T) {
+		a := a.at(t)
 		a.serviceAccount("other-bot")
 		if _, err := a.principals.ByName(ctx, principal.KindUser, "other-bot"); !errors.Is(err, principal.ErrNotFound) {
 			t.Fatal("a service account resolves as a user")

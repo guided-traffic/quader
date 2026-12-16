@@ -41,6 +41,7 @@ func TestR_REPO_063_TheDefaultsOfANewRepository(t *testing.T) {
 	repos := f.e.Number("SELECT count(*) FROM repositories")
 
 	t.Run("R-REPO-063 an Owner without settings:read reads the level, the preset and the periods of an OCI remote", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(f.alice, "GET", defaults("oci", "remote"), nil)
 		wantStatus(t, r, 200, "")
 		body := r.JSON(t)
@@ -62,6 +63,7 @@ func TestR_REPO_063_TheDefaultsOfANewRepository(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-063 the suggestion skips a key the project holds", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "POST", base+"/web/repositories", map[string]any{"key": "npm-local", "class": "local", "format": "npm"}), 201, "")
 		repos++
 		r := f.do(f.alice, "GET", defaults("npm", "local"), nil)
@@ -78,11 +80,13 @@ func TestR_REPO_063_TheDefaultsOfANewRepository(t *testing.T) {
 	// A class the format lacks is the unit test's (TestR_REPO_063_TheDefaultsRefuseAnUnknownFormatAndAMissingClassLikeACreate): every
 	// format a repository is created of has every class.
 	t.Run("R-REPO-063 a reader of the project gets 403, an unknown project 404, an unknown format 422", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.bob, "GET", defaults("oci", "remote"), nil, authz.HeaderMinEpoch, readerEpoch), 403, "")
 		wantStatus(t, f.do(f.admin, "GET", base+"/nope/repository-defaults?format=oci&class=remote", nil), 404, "")
 		wantStatus(t, f.do(f.admin, "GET", defaults("cobol", "local"), nil), 422, "unknown_format")
 	})
 	t.Run("R-REPO-063 the defaults write nothing", func(t *testing.T) {
+		f := f.at(t)
 		if got := f.e.Number("SELECT count(*) FROM repositories"); got != repos {
 			t.Errorf("%d repositories, want %d", got, repos)
 		}

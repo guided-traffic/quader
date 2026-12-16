@@ -48,12 +48,15 @@ func TestR_AUTH_001_StageAgainstTheRealStores(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-001 an expired PAT on a repository anonymous may read is 401, not the anonymous response", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		short := a.pat(alice, func(r *token.CreateRequest) { s := int64(60); r.TTL.Seconds = &s })
 		e.exec(`UPDATE api_token SET expires_at = now() - interval '1 second', created_at = now() - interval '2 minutes' WHERE id = $1::uuid`, short.Record.ID)
 		_, err := a.bearer(short.Secret, "/api/npm/npm-all/lodash")
 		wantCode(t, err, 401, errs.CodeInvalidToken)
 	})
 	t.Run("R-AUTH-002 a valid token of a disabled owner is 401 principal_disabled", func(t *testing.T) {
+		a := a.at(t)
 		u := a.user("bob")
 		p := a.pat(u)
 		_ = a.manager.DisableUser(ctx, admin, "bob", principal.DisableOptions{})
@@ -61,6 +64,7 @@ func TestR_AUTH_001_StageAgainstTheRealStores(t *testing.T) {
 		wantCode(t, err, 401, errs.CodePrincipalDisabled)
 	})
 	t.Run("R-EP-011 tokens bound to endpoints", func(t *testing.T) {
+		a := a.at(t)
 		bound := a.pat(alice, func(r *token.CreateRequest) { r.Scope = []byte(`{"inherit":true,"endpoints":["default"]}`) })
 		if _, err := a.bearer(bound.Secret, "/x"); err != nil {
 			t.Fatal(err)
@@ -71,6 +75,7 @@ func TestR_AUTH_001_StageAgainstTheRealStores(t *testing.T) {
 		wantCode(t, err, 401, errs.CodeInvalidToken)
 	})
 	t.Run("R-AUTH-023 token.rejected for a revoked token is written once, whatever the replica", func(t *testing.T) {
+		a := a.at(t)
 		p := a.pat(alice)
 		if _, err := a.tokens.Revoke(ctx, admin, p.Record.ID, token.ReasonOwner); err != nil {
 			t.Fatal(err)
@@ -147,6 +152,7 @@ func TestR_AUTH_040_RuntimeSettings(t *testing.T) {
 		wantCode(t, err, 400, errs.CodeInvalidTTL)
 	})
 	t.Run("lowering the maximum refuses longer tokens and leaves existing ones alone", func(t *testing.T) {
+		a := a.at(t)
 		u := a.user("alice")
 		old := a.pat(u)
 		if _, err := a.settings.Update(ctx, admin, token.SettingsPatch{Expected: errs.AnyRevision, PATMaxTTL: day(30), PATDefaultTTL: day(7)}); err != nil {
@@ -206,6 +212,8 @@ func TestR_AUTH_038_ThrottleExemptions(t *testing.T) {
 		})
 	})
 	t.Run("with Valkey stopped only the replica's own cache exempts", func(t *testing.T) {
+		e := e.at(t)
+		live := live.at(t)
 		d := e.newReplica("d", replicaOpts{valkey: vkDead, limiter: exceeded{}})
 		p := live.pat(u)
 		_, err := d.bearer(p.Secret, "/x")

@@ -307,6 +307,7 @@ func TestR_OPS_055_ADownloadIsOneRowAndItsEventsStayOnePerItem(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-055 the same events form the same rows, also after newer events and a grown download", func(t *testing.T) {
+		e := e.at(t)
 		db := e.open()
 		wr, err := audit.New(audit.Options{DB: db, Replica: "quader-packages-c", Config: downloadsCfg(), Metrics: &metrics{}, Log: quiet, AppLog: quiet})
 		if err != nil {
@@ -374,6 +375,7 @@ func TestR_OPS_055_ADownloadIsOneRowAndItsEventsStayOnePerItem(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-055 the data keys handed to a Bastion for one pull are one row of their own, beside its downloads", func(t *testing.T) {
+		e := e.at(t)
 		// bastion.data_key.handed is transactional: its time is the transaction's, now.
 		since := time.Now().Add(-time.Second)
 		db := e.open()

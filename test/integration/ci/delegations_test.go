@@ -50,6 +50,7 @@ func TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation(t *testing.T) {
 	inTier := mappingsOf(xIssuer) + "?tier=" + tier
 
 	t.Run("the delegate is admitted on its own delegation's tier only", func(t *testing.T) {
+		x := x.at(t)
 		wantStatus(t, bob("GET", mappingsOf(xIssuer), nil), 403, "forbidden")
 		wantStatus(t, bob("GET", delegationsOf(xIssuer), nil), 403, "forbidden")
 		own := bob("GET", delegationsOf(xIssuer)+"/"+id, nil)
@@ -104,6 +105,7 @@ func TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation(t *testing.T) {
 	})
 
 	t.Run("R-CI-023 a policy entry never names a delegated mapping", func(t *testing.T) {
+		x := x.at(t)
 		pol := x.do(a, "GET", "/api/v1/permission-policies/ci-read-internal", nil)
 		wantStatus(t, pol, 200, "")
 		body := pol.JSON(t)
@@ -126,6 +128,7 @@ func TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation(t *testing.T) {
 	mustStatus(t, "a publish outside both", x.stack.Do(a, "PUT", npmPath("it/npm-internal", "@acme/b"), g.Token, npmBody(t, "@acme/b", "1.0.0")), 403)
 
 	t.Run("R-CI-023 a narrowing that would leave a mapping outside is refused", func(t *testing.T) {
+		x := x.at(t)
 		cur := x.do(a, "GET", delegationsOf(xIssuer)+"/"+id, nil)
 		body := cur.JSON(t)
 		body["allowedRepositories"] = []string{"it/npm-team-b"}
@@ -140,6 +143,7 @@ func TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation(t *testing.T) {
 	})
 
 	t.Run("R-CI-023 deleting the delegation deletes its mappings and ends what they gave", func(t *testing.T) {
+		x := x.at(t)
 		wantStatus(t, x.do(a, "DELETE", delegationsOf(xIssuer)+"/"+id, nil), 204, "")
 		x.settled()
 		if n := x.number("SELECT count(*) FROM ci_mappings WHERE tier = $1", tier); n != 0 {
@@ -157,6 +161,7 @@ func TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation(t *testing.T) {
 	})
 
 	t.Run("R-CI-023 a deleted delegate leaves its delegation without one", func(t *testing.T) {
+		x := x.at(t)
 		x.stack.User("member-of-team-ci", "team-ci")
 		r := x.do(a, "POST", delegationsOf(xIssuer), map[string]any{
 			"delegate": "group:team-ci", "allowedTenantIds": []string{"4711"}, "allowedRepositories": []string{"it/npm-team-*"}, "allowedActions": []string{"read"},

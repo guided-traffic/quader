@@ -40,7 +40,7 @@ func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testi
 		`QUADER_AUTH_OIDC_PROVIDERS={"gitlab-login":{"display_name":"GitLab","issuer":` + strconv.Quote(d.stub.Issuer()) +
 			`,"client_id":"quader","client_secret_file":` + strconv.Quote(secret) + `}}`,
 	}})
-	x := &xenv{env: e, d: d}
+	x := &xenv{env: e, d: d, xlog: &xlog{}}
 	t.Cleanup(func() { x.checkNoSecrets(t) })
 	st := e.stack
 	st.Repository("npm-internal", "local", "npm", "")
@@ -90,6 +90,8 @@ func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testi
 	}
 
 	t.Run("R-CI-024 the job's user, its claim groups and the service account's group are resolved and frozen", func(t *testing.T) {
+		x := x.at(t)
+		e := e.at(t)
 		g := wantToken(t, x.exchange(a, job("42")))
 		items := strings.Fields(g.Scope)
 		for _, want := range []string{"read:it/npm-internal", "read:it/npm-bots", "deploy:it/npm-bots"} {
@@ -121,6 +123,7 @@ func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testi
 	}
 	var aliceTok string
 	t.Run("R-CI-024 at use the token does what the mapping gives and the triggering user may do", func(t *testing.T) {
+		x := x.at(t)
 		aliceTok = wantToken(t, x.exchange(a, job("42"))).Token
 		if got := reads(aliceTok, "npm-internal"); got != 200 {
 			t.Errorf("alice's job reads npm-internal through its claim group: %d", got)
@@ -136,6 +139,7 @@ func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testi
 		}
 	})
 	t.Run("R-CI-024 a service account gives read only to a mapping that fails a write rule, and the API shows it", func(t *testing.T) {
+		x := x.at(t)
 		r := x.do(a, "POST", mappingsOf(xIssuer), mapping("accounts", 20, eq("project_id", "5678"), map[string]any{"serviceAccounts": []string{"deploy-bot"}}))
 		wantStatus(t, r, 201, "")
 		if got := warningCodes(t, r); !slices.Contains(got, "derived_grants_read_only") {
@@ -154,6 +158,7 @@ func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testi
 		}
 	})
 	t.Run("R-CI-024 the issuance record names the user, the accounts and the claim groups", func(t *testing.T) {
+		x := x.at(t)
 		r := x.do(a, "GET", issuancesPath+"?issuer="+xIssuer+"&mapping=derived", nil)
 		wantStatus(t, r, 200, "")
 		var rec map[string]any
@@ -180,6 +185,7 @@ func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testi
 		}
 	})
 	t.Run("R-CI-024 an issuer whose mapping takes groups from a claim does not become public", func(t *testing.T) {
+		x := x.at(t)
 		r := x.replaceIssuer(a, xIssuer, map[string]any{"publicIssuer": true})
 		wantStatus(t, r, 422, "claim_groups_on_public_issuer")
 		if got := strs(r.JSON(t)["mappings"]); !slices.Equal(got, []string{"derived"}) {
@@ -187,6 +193,8 @@ func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testi
 		}
 	})
 	t.Run("R-CI-024 a disabled user and an unknown one under ifUnknown deny are refused, with the detail in the audit event", func(t *testing.T) {
+		x := x.at(t)
+		e := e.at(t)
 		for actor, detail := range map[string]string{"43": ci.DetailTriggeringUserInactive, "99": ci.DetailTriggeringUserUnknown} {
 			wantOAuth(t, x.exchangeFrom(a, "198.51.100."+actor, job(actor)), 400, "invalid_request", "no_matching_mapping")
 			within(t, "the denied event of "+actor, 10*time.Second, func() bool {
@@ -195,6 +203,8 @@ func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testi
 		}
 	})
 	t.Run("R-CI-024 a disabled service account gives nothing at the next exchange", func(t *testing.T) {
+		e := e.at(t)
+		x := x.at(t)
 		e.exec(`UPDATE principal SET status = 'disabled' WHERE id = $1::uuid`, bot.ID)
 		g := wantToken(t, x.exchange(a, job("42")))
 		if strings.Contains(g.Scope, "npm-bots") || !strings.Contains(g.Scope, "read:it/npm-internal") {
@@ -216,6 +226,7 @@ func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testi
 		}
 	})
 	t.Run("R-CI-024 a user disabled while the token lives bounds it to nothing at the next request", func(t *testing.T) {
+		x := x.at(t)
 		wantStatus(t, x.do(a, "POST", "/api/v1/users/alice/disable", nil), 204, "")
 		within(t, "alice's job no longer reads", 10*time.Second, func() bool { return reads(aliceTok, "npm-internal") == 404 })
 	})

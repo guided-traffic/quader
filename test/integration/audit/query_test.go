@@ -114,6 +114,7 @@ func TestR_OPS_017_QueryOrdersNewestFirstAndPagesByKeyset(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-017 an event that arrives between pages neither shifts nor repeats the pages", func(t *testing.T) {
+		e := e.at(t)
 		first, err := s.Query(ctx, audit.Filter{}, audit.Page{Limit: 10})
 		if err != nil || first.Next == nil {
 			t.Fatalf("page 1: %v, %v", first, err)

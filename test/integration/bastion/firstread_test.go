@@ -16,8 +16,7 @@ import (
 // installation narrows to none on every repository, new to every Bastion.
 func (w *world) newNobody(probe string) who {
 	w.t.Helper()
-	w.seq++
-	name := fmt.Sprintf("nobody-%d-%s", w.seq, testenv.RandHex(2))
+	name := fmt.Sprintf("nobody-%d-%s", w.seq.Add(1), testenv.RandHex(2))
 	w.mustAPI("POST", "/api/v1/service-accounts", 201, map[string]any{"name": name})
 	a := w.mustAPI("POST", "/api/v1/service-accounts/"+name+"/technical-tokens", 201, map[string]any{"name": "it", "ttlSeconds": 3600})
 	tok, _ := a.JSON(w.t)["token"].(string)

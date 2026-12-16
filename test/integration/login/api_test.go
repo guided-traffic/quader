@@ -103,6 +103,7 @@ func TestR_AUTH_042_LoginJourneyOverTheAPI(t *testing.T) {
 	}
 
 	t.Run("R-AUTH-009 the login options are public and name the providers", func(t *testing.T) {
+		e := e.at(t)
 		for range 3 {
 			resp, body := e.browser().get(e.baseURL + "/api/v1/auth/login-options")
 			if resp.StatusCode != 200 {
@@ -122,6 +123,7 @@ func TestR_AUTH_042_LoginJourneyOverTheAPI(t *testing.T) {
 
 	b := e.browser()
 	t.Run("sign in, then whoami names the principal and the session on every replica", func(t *testing.T) {
+		b := b.at(t)
 		resp, body := b.get(e.baseURL + "/api/v1/auth/whoami")
 		if resp.StatusCode != 401 {
 			t.Fatalf("anonymous whoami: %d %s", resp.StatusCode, body)
@@ -145,6 +147,7 @@ func TestR_AUTH_042_LoginJourneyOverTheAPI(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-012 a write with the CSRF header succeeds on any replica, without it is refused", func(t *testing.T) {
+		b := b.at(t)
 		resp, body := b.send(http.MethodPatch, "/api/v1/users/me/preferences", `{"locale":"de"}`, map[string]string{"If-Match": `"1"`, session.HeaderCSRF: ""})
 		if resp.StatusCode != 403 || !strings.Contains(body, "csrf_failed") {
 			t.Fatalf("without the header: %d %s", resp.StatusCode, body)
@@ -179,6 +182,8 @@ func TestR_AUTH_042_LoginJourneyOverTheAPI(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-010 the session list shows the current session; another session ends through the API on every replica", func(t *testing.T) {
+		e := e.at(t)
+		b := b.at(t)
 		other := e.browser()
 		other.mustLogin("corp")
 		resp, body := b.get(e.baseURL + "/api/v1/users/me/sessions")
@@ -221,6 +226,8 @@ func TestR_AUTH_042_LoginJourneyOverTheAPI(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-010 keepCurrent ends every other session", func(t *testing.T) {
+		e := e.at(t)
+		b := b.at(t)
 		others := []*browser{e.browser(), e.browser()}
 		for _, o := range others {
 			o.mustLogin("corp")
@@ -243,6 +250,8 @@ func TestR_AUTH_042_LoginJourneyOverTheAPI(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-011 a token through a session needs a recent authentication", func(t *testing.T) {
+		b := b.at(t)
+		e := e.at(t)
 		resp, body := b.send(http.MethodPost, "/api/v1/tokens", `{"description":"laptop","ttlSeconds":3600}`, nil)
 		if resp.StatusCode != 201 || resp.Header.Get("Cache-Control") != "no-store" || !strings.HasPrefix(jsonOf(t, body)["token"].(string), "qdr_pat_") {
 			t.Fatalf("%d %s %v", resp.StatusCode, body, resp.Header)
@@ -272,6 +281,8 @@ func TestR_AUTH_042_LoginJourneyOverTheAPI(t *testing.T) {
 	})
 
 	t.Run("an administrator lists and ends another user's sessions", func(t *testing.T) {
+		e := e.at(t)
+		b := b.at(t)
 		code, body := e.bearer(root, http.MethodGet, "/api/v1/users/alice/sessions", "")
 		if code != 200 || len(jsonOf(t, body)["items"].([]any)) != 1 {
 			t.Fatalf("%d %s", code, body)
@@ -291,6 +302,7 @@ func TestR_AUTH_042_LoginJourneyOverTheAPI(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-013 logout ends the session on every replica", func(t *testing.T) {
+		e := e.at(t)
 		c := e.browser()
 		c.mustLogin("corp")
 		if code, _ := c.whoami(); code != 200 {
@@ -323,6 +335,7 @@ func TestR_AUTH_001_EndedSessionOverTheAPI(t *testing.T) {
 	e.start(3, auth)
 
 	t.Run("R-AUTH-001 with an ended session's cookie the login options load on every replica and a new login replaces the cookie", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		time.Sleep(2500 * time.Millisecond)
@@ -342,6 +355,7 @@ func TestR_AUTH_001_EndedSessionOverTheAPI(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-001 R-AUTH-013 only the whoami asked to forget takes the ended session's cookie away, through the production chain; the next requests carry none", func(t *testing.T) {
+		e := e.at(t)
 		b := e.browser()
 		b.mustLogin("corp")
 		time.Sleep(2500 * time.Millisecond)

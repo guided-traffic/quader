@@ -72,6 +72,7 @@ func TestR_AUTHZ_018_AReservationRefusesAndAdmits(t *testing.T) {
 	}
 
 	t.Run("R-AUTHZ-018 a holder of deploy outside the reservation gets 403 name_reserved, directly and through the virtual repository", func(t *testing.T) {
+		w := w.at(t)
 		for _, tc := range []struct {
 			who  authz.Subject
 			repo string
@@ -122,6 +123,7 @@ func TestR_AUTHZ_018_AReservationRefusesAndAdmits(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-018 rule 6 a reservation whose last owner was deleted stays closed", func(t *testing.T) {
+		w := w.at(t)
 		erin := w.e.user("erin")
 		if _, err := reserve("npm-internal", reserved("@acme/*", "group:team-web"), reserved("@web/erin-*", "user:erin")); err != nil {
 			t.Fatal(err)
@@ -186,6 +188,7 @@ func TestR_AUTHZ_018_AReservationRefusesAndAdmits(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-031 a restore brings back a reservation and takes a removed owner away again", func(t *testing.T) {
+		w := w.at(t)
 		if _, err := reserve("npm-internal", reserved("@acme/*", "group:team-web"), reserved("@web/erin-*"), reserved("@web/*", "group:team-web"),
 			reserved("@team/*", "group:team-web", "group:team-mobile")); err != nil {
 			t.Fatal(err)

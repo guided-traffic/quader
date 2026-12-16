@@ -66,6 +66,7 @@ func TestR_CI_017_ARevocationThroughOneReplicaIsRefusedOnTheOthersWithin2s(t *te
 			}
 
 			t.Run("R-CI-020 the bulk revoke", func(t *testing.T) {
+				e := e.at(t)
 				tok, other := use(rel, job{"700", "1"}), use(rel, job{"701", "2"})
 				start := time.Now()
 				r := e.do(a, "POST", "/api/v1/ci/issuances/revoke", map[string]any{"issuer": ciIssuerName, "runId": "700"})
@@ -82,6 +83,7 @@ func TestR_CI_017_ARevocationThroughOneReplicaIsRefusedOnTheOthersWithin2s(t *te
 			// A mapping's end (Q-CI-70): a token whose only contribution it was is revoked; a token another mapping owns loses the
 			// contribution and lives on (the tiers' cases are tiers_test.go's).
 			t.Run("R-CI-017 disabling a mapping revokes its own tokens and ends its contribution to the others", func(t *testing.T) {
+				e := e.at(t)
 				owned, contributed, other := use(read, job{"800", "3"}), use(rel, job{"801", "4"}, read.contribution(nil)), use(rel, job{"802", "5"})
 				start := time.Now()
 				_, db := a.App.CITokenIssuer()
@@ -116,6 +118,7 @@ func TestR_CI_017_ARevocationThroughOneReplicaIsRefusedOnTheOthersWithin2s(t *te
 			})
 
 			t.Run("R-AUTH-029 an administrator revokes one CI token by ID", func(t *testing.T) {
+				e := e.at(t)
 				tok := use(rel, job{"900", "6"})
 				start := time.Now()
 				wantStatus(t, e.do(a, "DELETE", "/api/v1/tokens/"+tok.id, nil), 204, "")

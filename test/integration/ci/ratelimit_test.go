@@ -132,6 +132,7 @@ func TestR_CI_021_AnExemptAddressIsBoundedByTheSubjectBudget(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-021 its exchanges of one project stop at the project's budget, a second project's go on", func(t *testing.T) {
+		x := x.at(t)
 		cluster := x.stack.ExpectClusterLimiter(t, "ci_exchange_subject")
 		var last testenv.Answer
 		ok := 0

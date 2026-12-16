@@ -80,6 +80,7 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 	var secret, secretID, technicalID string
 
 	t.Run("R-AUTH-046 an Owner creates an account of a repository of its project and only of it", func(t *testing.T) {
+		s := s.at(t)
 		rp := s.call(post, accounts, wandaTok, map[string]any{"name": "release", "description": "the release job", "actions": []string{"deploy", "read"}})
 		want(t, rp, 201, "")
 		m := rp.json(t)
@@ -101,6 +102,7 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-046 the account is addressed under its own repository only", func(t *testing.T) {
+		s := s.at(t)
 		want(t, s.call(get, release, wandaTok, nil), 200, "")
 		want(t, s.call(get, "/api/v1/projects/web/repositories/npm-b/service-accounts/release", wandaTok, nil), 404, "")
 		want(t, s.call(get, "/api/v1/projects/web/service-accounts/release", wandaTok, nil), 404, "")
@@ -122,6 +124,7 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-045 a technical token of the account, and its rights on its repository alone", func(t *testing.T) {
+		s := s.at(t)
 		rp := s.call(post, release+"/technical-tokens", wandaTok, map[string]any{"name": "ci", "ttlSeconds": 3600})
 		want(t, rp, 201, "")
 		m := rp.json(t)
@@ -152,6 +155,7 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-039 a narrowing of the actions reaches the decision", func(t *testing.T) {
+		s := s.at(t)
 		tag := s.call(get, release, wandaTok, nil).Header.Get("ETag")
 		want(t, s.call(patch, release, wandaTok, map[string]any{"actions": []string{"read"}}, "If-Match", tag), 200, "")
 		waitFor(t, "the narrowing reaches the index", 15*time.Second, func() bool {
@@ -163,6 +167,7 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-039 a repository's account joins no group", func(t *testing.T) {
+		s := s.at(t)
 		if _, err := a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: "team"}); err != nil {
 			t.Fatal(err)
 		}
@@ -170,6 +175,7 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-046 a disabled account's token is refused, and works again once it is enabled", func(t *testing.T) {
+		s := s.at(t)
 		want(t, s.call(post, release+"/disable", wandaTok, nil), 204, "")
 		waitFor(t, "the disable reaches the stage", 15*time.Second, func() bool {
 			_, err := a.bearer(secret, "/api/v1/auth/whoami")
@@ -185,6 +191,7 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-045 a rotation keeps the technical token and ends the old secret", func(t *testing.T) {
+		s := s.at(t)
 		// An Owner does not rotate (Q-AUTH-419; the rotation answers a token it does not rotate as one it does not see, 404); an
 		// administrator does.
 		want(t, s.call(post, "/api/v1/tokens/"+secretID+"/rotate", wandaTok, map[string]any{"overlapSeconds": 0}), 404, "")
@@ -210,6 +217,7 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-045 deleting a technical token revokes its secret", func(t *testing.T) {
+		s := s.at(t)
 		rp := s.call(post, release+"/technical-tokens", wandaTok, map[string]any{"name": "gone", "ttlSeconds": 3600})
 		want(t, rp, 201, "")
 		gone := str(rp.json(t), "token")
@@ -225,6 +233,7 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-046 the accounts' tokens stop when the repository is marked deleting, before the row goes", func(t *testing.T) {
+		e := e.at(t)
 		// The mark hook's call (internal/app accountsHook.OnMarkedDeleting) in the transaction that marks the repository deleting.
 		err := a.db.InTx(ctx, func(tx meta.Tx) error {
 			return a.manager.RevokeRepositoryAccountsTx(ctx, tx, admin, repoA)
@@ -242,6 +251,8 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-046 the accounts end with their repository", func(t *testing.T) {
+		e := e.at(t)
+		s := s.at(t)
 		// The repository hook's call (internal/app repositoryAccountsHook), then the removal of the row.
 		err := a.db.InTx(ctx, func(tx meta.Tx) error {
 			return a.manager.EndRepositoryAccountsTx(ctx, tx, admin, repoA)

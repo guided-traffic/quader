@@ -136,6 +136,7 @@ func explainACIToken(t *testing.T, e *ciEnv, a *testenv.Replica, m ciMapping, pr
 	})
 
 	t.Run("R-AUTHZ-024 the gate and a revoked token", func(t *testing.T) {
+		e := e.at(t)
 		if _, r := ask(t, e.alicePAT, question(map[string]any{"principal": m.ref()})); r.Status != 403 {
 			t.Fatalf("a user without policies:read: %d %s", r.Status, r.Body)
 		}

@@ -68,7 +68,7 @@ type grant struct {
 func newFakeIDP(t *testing.T, ca *tlstest.CA, secret string) *fakeIDP {
 	t.Helper()
 	f := &fakeIDP{t: t, secret: secret, codes: map[string]*grant{}, sessions: map[string]bool{}}
-	f.rotate()
+	f.rotate(t)
 	f.user = idpUser{sub: "sub-alice", username: "alice", email: "alice@example.com", name: "Alice Example", groups: []string{"quader-team-web", "unrelated"}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", f.discovery)
@@ -87,10 +87,11 @@ func newFakeIDP(t *testing.T, ca *tlstest.CA, secret string) *fakeIDP {
 }
 
 // rotate adds a new signing key in front; the old ones stay published.
-func (f *fakeIDP) rotate() {
+func (f *fakeIDP) rotate(tb testing.TB) {
+	tb.Helper()
 	k, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
-		f.t.Fatal(err)
+		tb.Fatal(err)
 	}
 	f.mu.Lock()
 	f.keys = append([]*rsa.PrivateKey{k}, f.keys...)

@@ -23,6 +23,14 @@ type managedEnv struct {
 	choiceOwner string // the principal reference a marker names
 }
 
+// at is the managedEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *managedEnv) at(t *testing.T) *managedEnv {
+	c := *e
+	c.t = t
+	c.s = e.s.For(t)
+	return &c
+}
+
 func newManagedEnv(t *testing.T, name string) *managedEnv {
 	t.Helper()
 	s := testenv.NewStack(t, testenv.StackOptions{Name: name, Env: []string{testenv.PipelineEgress}})
@@ -110,9 +118,11 @@ func TestR_TFP_013_TheHeaderMarksWithTheWriter(t *testing.T) {
 	e.s.User("tfm-dave")
 
 	t.Run("the header of an administrator's token marks nothing", func(t *testing.T) {
+		e := e.at(t)
 		e.wantUnmarked("the create", e.want(e.do(e.admin, "POST", base, map[string]any{"key": "tfm-admin", "displayName": "A"}, true), 201, "the create"))
 	})
 	t.Run("the choice's token without the header marks nothing", func(t *testing.T) {
+		e := e.at(t)
 		e.wantUnmarked("the create", e.want(e.do(e.ci, "POST", base, map[string]any{"key": "tfm-plain", "displayName": "P"}, false), 201, "the create"))
 	})
 	if n := e.s.Number(`SELECT count(*) FROM managed_marker`); n != 0 {
@@ -133,6 +143,7 @@ func TestR_TFP_013_TheHeaderMarksWithTheWriter(t *testing.T) {
 	}, true), 201, "the mapping"))
 
 	t.Run("the reads carry the marker", func(t *testing.T) {
+		e := e.at(t)
 		e.wantMarked("the project", e.want(e.do(e.admin, "GET", p, nil, false), 200, "the project"))
 		e.wantMarked("the repository", e.want(e.do(e.admin, "GET", p+"/repositories/tfm-npm", nil, false), 200, "the repository"))
 		e.wantMarked("the policy", e.want(e.do(e.admin, "GET", p+"/policies/tfm-read", nil, false), 200, "the policy"))
@@ -151,6 +162,7 @@ func TestR_TFP_013_TheHeaderMarksWithTheWriter(t *testing.T) {
 		}
 	})
 	t.Run("the header of an administrator's token changes no marker", func(t *testing.T) {
+		e := e.at(t)
 		before := e.s.Text(`SELECT written_at::text FROM managed_marker WHERE member_principal_id IS NOT NULL`)
 		e.want(e.do(e.admin, "PUT", p+"/members/user:tfm-dave", map[string]any{"role": "developer"}, true), 200, "the role lowered")
 		if after := e.s.Text(`SELECT written_at::text FROM managed_marker WHERE member_principal_id IS NOT NULL`); after != before {
@@ -158,6 +170,7 @@ func TestR_TFP_013_TheHeaderMarksWithTheWriter(t *testing.T) {
 		}
 	})
 	t.Run("deleting the choice ends its markers", func(t *testing.T) {
+		e := e.at(t)
 		if n := e.s.Number(`SELECT count(*) FROM managed_marker`); n != 5 {
 			t.Fatalf("%d markers, want 5: the project, the member, the repository, the policy and the mapping", n)
 		}

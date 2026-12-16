@@ -34,6 +34,7 @@ func TestR_AUTHZ_026_DeleteNeedsAnEmptyProject(t *testing.T) {
 	}
 	refused("repositories and an account")
 	t.Run("R-AUTHZ-026 a repository being deleted still counts", func(t *testing.T) {
+		f := f.at(t)
 		f.e.Exec("DELETE FROM repositories WHERE key = 'extra'")
 		f.e.Exec("DELETE FROM service_account WHERE principal_id = (SELECT id FROM principal WHERE name = 'web/partner')")
 		refused("only the repository in lifecycle deleting")
@@ -42,6 +43,7 @@ func TestR_AUTHZ_026_DeleteNeedsAnEmptyProject(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 a project service account counts", func(t *testing.T) {
+		f := f.at(t)
 		f.e.Exec("DELETE FROM repositories WHERE key = 'old'")
 		f.e.Exec("INSERT INTO service_account (principal_id, project_id) SELECT id, (SELECT id FROM project WHERE key = 'web') FROM principal WHERE name = 'web/partner'")
 		refused("only the service account")
@@ -50,6 +52,7 @@ func TestR_AUTHZ_026_DeleteNeedsAnEmptyProject(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 a stale If-Match answers 412 and deletes nothing", func(t *testing.T) {
+		f := f.at(t)
 		f.e.Exec("DELETE FROM service_account WHERE principal_id = (SELECT id FROM principal WHERE name = 'web/partner')")
 		r := f.do(f.admin, "DELETE", base+"/web", nil, "If-Match", `"7"`)
 		wantStatus(t, r, 412, "precondition_failed")
@@ -58,6 +61,7 @@ func TestR_AUTHZ_026_DeleteNeedsAnEmptyProject(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 an empty project is deleted with its policies, one by one, and its member entries", func(t *testing.T) {
+		f := f.at(t)
 		f.seedProjectPolicy("web", "write")
 		epoch := f.epoch()
 		policyEvents, policyJournal := f.events("authz.policy.deleted"), f.journal("authz.policy.deleted")
@@ -94,12 +98,14 @@ func TestR_AUTHZ_026_DeleteNeedsAnEmptyProject(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "DELETE", base+"/web", nil), 404, "")
 	})
 	t.Run("R-AUTHZ-026 the key can be used again once the project is gone", func(t *testing.T) {
+		f := f.at(t)
 		r := f.create(t, "web")
 		if r.Header.Get("ETag") != `"1"` {
 			t.Errorf("ETag %s", r.Header.Get("ETag"))
 		}
 	})
 	t.Run("R-AUTHZ-026 the writes need projects:write", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.auditor, "DELETE", base+"/web", nil), 403, "")
 		wantStatus(t, f.do(f.alice, "DELETE", base+"/web", nil), 403, "")
 	})

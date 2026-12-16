@@ -34,6 +34,8 @@ func TestR_AUTH_028_TheRecordsStateWhetherTheOwnerIsAnAdministrator(t *testing.T
 	}
 
 	t.Run("a token whose owner holds no administrator role says false, and says true once the role is bound", func(t *testing.T) {
+		e := e.at(t)
+		s := s.at(t)
 		if got := byOwner("alice")["ownerIsAdmin"]; got != false {
 			t.Fatalf("ownerIsAdmin before the role: %v", got)
 		}
@@ -56,6 +58,9 @@ func TestR_AUTH_028_TheRecordsStateWhetherTheOwnerIsAnAdministrator(t *testing.T
 		}
 	})
 	t.Run("the role of a group counts", func(t *testing.T) {
+		a := a.at(t)
+		s := s.at(t)
+		e := e.at(t)
 		bob := a.user("bob")
 		bobToken := a.pat(bob, func(r *token.CreateRequest) { r.Scope = []byte(`{"inherit":true,"admin":true}`) })
 		want(t, s.call(post, "/api/v1/groups", fx.adminToken, map[string]any{"name": "ops"}), 201, "")
@@ -69,6 +74,8 @@ func TestR_AUTH_028_TheRecordsStateWhetherTheOwnerIsAnAdministrator(t *testing.T
 		}
 	})
 	t.Run("a service account states whether it holds the role, on the list and on the single read", func(t *testing.T) {
+		s := s.at(t)
+		e := e.at(t)
 		want(t, s.call(post, "/api/v1/service-accounts", fx.adminToken, map[string]any{"name": "plain-bot"}), 201, "")
 		want(t, s.call(post, "/api/v1/service-accounts", fx.adminToken, map[string]any{"name": "admin-bot"}), 201, "")
 		e.exec(`INSERT INTO authz_role_binding (role, principal_id) SELECT 'admin', id FROM principal WHERE kind = 'service_account' AND name = 'admin-bot'`)

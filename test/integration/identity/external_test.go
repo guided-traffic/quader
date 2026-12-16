@@ -76,6 +76,7 @@ func TestR_AUTH_044_TheExternalFlagReachesTheStageOfEveryReplica(t *testing.T) {
 				waitFor(t, "internal again on replica B", revocationBound, func() bool { return !external(b) })
 			})
 			t.Run("the list keeps the users of the flag", func(t *testing.T) {
+				a := a.at(t)
 				if _, err := a.manager.UpdateUser(ctx, admin, "alice", principal.UserPatch{Expected: errs.AnyRevision, External: ptr(true)}); err != nil {
 					t.Fatal(err)
 				}
@@ -232,6 +233,7 @@ func TestR_AUTH_044_AGroupMarksItsMembersExternal(t *testing.T) {
 		}
 	})
 	t.Run("own flag set in no group, flag off in a marked group, and both", func(t *testing.T) {
+		a := a.at(t)
 		dave := a.user("dave")
 		if _, err := a.manager.UpdateUser(ctx, admin, "dave", principal.UserPatch{Expected: errs.AnyRevision, External: ptr(true)}); err != nil {
 			t.Fatal(err)

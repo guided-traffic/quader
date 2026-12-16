@@ -81,6 +81,7 @@ func TestR_CI_010_TheSaveTimeRulesOverHTTP(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			e := e.at(t)
 			r := e.do(a, "POST", mappingsOf(tc.issuer), tc.body)
 			wantStatus(t, r, 422, orValidation(tc.code))
 			if tc.field != "" {
@@ -99,6 +100,7 @@ func TestR_CI_010_TheSaveTimeRulesOverHTTP(t *testing.T) {
 	}
 
 	t.Run("R-CI-002 a request that breaks several rules lists every one with its pointer", func(t *testing.T) {
+		e := e.at(t)
 		r := e.do(a, "POST", mappingsOf("gitlab-main"), mapping("mm", 1, pinned, map[string]any{"policies": []string{"nope"}, "groups": []string{"nobody"}}))
 		wantStatus(t, r, 422, "unknown_policy")
 		if f := problemFields(t, r); len(f) != 2 {
@@ -107,6 +109,7 @@ func TestR_CI_010_TheSaveTimeRulesOverHTTP(t *testing.T) {
 	})
 
 	t.Run("R-CI-009 a body member that is no member of a mapping is 400 with its pointer", func(t *testing.T) {
+		e := e.at(t)
 		body := mapping("mm", 1, pinned, read, map[string]any{"colour": "red"})
 		wantStatus(t, e.do(a, "POST", mappingsOf("gitlab-main"), body), 400, "")
 		wantStatus(t, e.do(a, "POST", mappingsOf("gitlab-main"), map[string]any{"name": "mm", "priority": 1, "grants": read}), 422, "")
@@ -155,6 +158,7 @@ func TestR_CI_010_TheWarningsOfASave(t *testing.T) {
 	path := mappingsOf("gitlab-main")
 
 	t.Run("R-CI-010 a private issuer's mapping without a pin warns unpinned_condition", func(t *testing.T) {
+		e := e.at(t)
 		r := e.do(a, "POST", path, readOnlyMapping("loose", 1, all(eq("namespace_path", "acme")), "it/npm-internal"))
 		wantStatus(t, r, 201, "")
 		if !contains(warningCodes(t, r), "unpinned_condition") {
@@ -162,6 +166,7 @@ func TestR_CI_010_TheWarningsOfASave(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-013 an explicit ownership none on a writing grant saves with shared_ownership", func(t *testing.T) {
+		e := e.at(t)
 		g := grants(map[string]any{"repositories": []string{"it/npm-internal"}, "packages": map[string]any{"include": []string{"@a/*"}}, "actions": []string{"read", "deploy"}, "ownership": "none"})
 		r := e.do(a, "POST", path, mapping("shared", 2, all(eq("project_id", "4242"), eq("ref_protected", true), map[string]any{"claim": "pipeline_source", "in": []string{"push"}}), g))
 		wantStatus(t, r, 201, "")
@@ -174,6 +179,7 @@ func TestR_CI_010_TheWarningsOfASave(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-011 the visible opt-in and a write without a pipeline_source", func(t *testing.T) {
+		e := e.at(t)
 		r := e.do(a, "POST", path, mapping("optin", 3, all(eq("project_id", "4242")), grants(inline("it/npm-internal", []string{"@a/*"}, "deploy")),
 			map[string]any{"options": map[string]any{"allowUnprotectedRefs": true}}))
 		wantStatus(t, r, 201, "")
@@ -185,6 +191,7 @@ func TestR_CI_010_TheWarningsOfASave(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-010 a condition on a mutable user claim and on sub", func(t *testing.T) {
+		e := e.at(t)
 		r := e.do(a, "POST", path, readOnlyMapping("users", 4, all(eq("project_id", "4242"), eq("user_login", "mallory"),
 			map[string]any{"claim": "sub", "glob": "project_path:acme/*"}), "it/npm-internal"))
 		wantStatus(t, r, 201, "")
@@ -194,6 +201,7 @@ func TestR_CI_010_TheWarningsOfASave(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-013 an inline grant with deploy and no ownership reads back bind_project", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.do(a, "POST", path, publishMapping("bound", 5, "it/npm-internal")), 201, "")
 		got := e.do(a, "GET", path+"/bound", nil).JSON(t)["grants"].(map[string]any)["inline"].([]any)[0].(map[string]any)
 		if got["ownership"] != "bind_project" {
@@ -237,6 +245,7 @@ func TestR_CI_013_PoliciesAreBoundThroughThePolicysPrincipalList(t *testing.T) {
 	}
 
 	t.Run("an administrator who widens the entry in the policy changes what the mapping lists nothing about", func(t *testing.T) {
+		e := e.at(t)
 		pol := e.do(a, "GET", "/api/v1/permission-policies/ci-read", nil)
 		body := pol.JSON(t)
 		for _, en := range body["entries"].([]any) {
@@ -253,6 +262,7 @@ func TestR_CI_013_PoliciesAreBoundThroughThePolicysPrincipalList(t *testing.T) {
 	})
 
 	t.Run("removing the mapping from the policy removes it from the mapping", func(t *testing.T) {
+		e := e.at(t)
 		pol := e.do(a, "GET", "/api/v1/permission-policies/ci-read", nil)
 		body := pol.JSON(t)
 		body["entries"] = []any{}
@@ -263,6 +273,7 @@ func TestR_CI_013_PoliciesAreBoundThroughThePolicysPrincipalList(t *testing.T) {
 	})
 
 	t.Run("a PUT that lists other policies moves the binding", func(t *testing.T) {
+		e := e.at(t)
 		m := e.do(a, "GET", path+"/reader", nil).JSON(t)
 		m["grants"] = map[string]any{"policies": []string{"ci-read", "ci-other"}}
 		wantStatus(t, e.do(a, "PUT", path+"/reader", m, "If-Match", "*"), 200, "")
@@ -278,6 +289,7 @@ func TestR_CI_013_PoliciesAreBoundThroughThePolicysPrincipalList(t *testing.T) {
 	})
 
 	t.Run("deleting the mapping removes its entries and moves the policy", func(t *testing.T) {
+		e := e.at(t)
 		before := policyVersion("ci-other")
 		wantStatus(t, e.do(a, "DELETE", path+"/reader", nil), 204, "")
 		if len(entries("ci-other")) != 0 || policyVersion("ci-other") != before+1 {
@@ -297,6 +309,7 @@ func TestR_CI_010_TheWriteRulesCountWritesThroughPoliciesAndGroups(t *testing.T)
 	protected := all(eq("ref_protected", true), map[string]any{"claim": "pipeline_source", "in": []string{"push"}})
 
 	t.Run("a group that writes", func(t *testing.T) {
+		e := e.at(t)
 		e.seedGroup("ci-publishers", "group-writes", "npm-internal", "read", "deploy")
 		r := e.do(a, "POST", path, mapping("via-group", 1, protected, map[string]any{"groups": []string{"ci-publishers"}}))
 		wantStatus(t, r, 422, "unpinned_write")
@@ -307,12 +320,14 @@ func TestR_CI_010_TheWriteRulesCountWritesThroughPoliciesAndGroups(t *testing.T)
 	})
 
 	t.Run("a group that holds manage", func(t *testing.T) {
+		e := e.at(t)
 		e.seedGroup("ci-admins", "group-manages", "npm-internal", "manage")
 		r := e.do(a, "POST", path, mapping("via-admins", 3, all(eq("project_id", "1")), map[string]any{"groups": []string{"ci-admins"}}))
 		wantStatus(t, r, 422, "action_not_allowed")
 	})
 
 	t.Run("a policy whose entry for the mapping writes", func(t *testing.T) {
+		e := e.at(t)
 		// Pinned and protected, so the policy may give the entry deploy (a widening past the rules is refused, R-CI-013).
 		wantStatus(t, e.do(a, "POST", path, mapping("via-policy", 4, all(eq("project_id", "1"), eq("ref_protected", true)),
 			map[string]any{"policies": []string{"ci-write"}})), 201, "")

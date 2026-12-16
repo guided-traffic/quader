@@ -70,7 +70,12 @@ func randHex(n int) string {
 
 // env is one test's database, CA, provider and edge.
 type env struct {
-	t   *testing.T
+	t *testing.T
+	*envState
+}
+
+// envState is what every view of an env shares: the installation, its identity provider, its replicas and what they served.
+type envState struct {
 	cfg config.Database
 	// direct is cfg without the pooler, which `quader migrate` needs (removed_provider_test.go).
 	direct config.Database
@@ -108,6 +113,9 @@ type env struct {
 	served []string // replica of each request, in order
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env { return &env{t: t, envState: e.envState} }
+
 // newEnv creates a database quader_login_<random>, a clone of the test process's migrated template (testenv.MigratedDatabase,
 // audit retention 365 days: the audit partitions the real audit writer of e1_5_test.go inserts into), starts the fake provider and
 // the edge, and drops the database when the test ends. Migrating a new database took about 4 s of each of the area's
@@ -143,7 +151,7 @@ func newEnv(t *testing.T) *env {
 	if testenv.PgPooled(t) {
 		cfg = testenv.ThroughPgBouncer(t, cfg, user, maint)
 	}
-	e := &env{t: t, cfg: cfg, direct: direct, admin: connect(t, name), ca: tlstest.NewCA(t, "login-it"), audit: &spy{}}
+	e := &env{t: t, envState: &envState{cfg: cfg, direct: direct, admin: connect(t, name), ca: tlstest.NewCA(t, "login-it"), audit: &spy{}}}
 	e.caPEM = e.ca.WriteCA(t, dir, "ca.crt")
 	e.secretFile = filepath.Join(dir, "client-secret")
 	writeFile(t, e.secretFile, "s3cret-one\n")
@@ -394,6 +402,14 @@ type browser struct {
 	e   *env
 	c   *http.Client
 	jar *cookiejar.Jar
+}
+
+// at is the browser as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (b *browser) at(t *testing.T) *browser {
+	c := *b
+	c.t = t
+	c.e = b.e.at(t)
+	return &c
 }
 
 func (e *env) browser() *browser {

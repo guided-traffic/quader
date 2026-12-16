@@ -35,6 +35,17 @@ type apiFixture struct {
 	bot                      stack.Person
 }
 
+// at is the apiFixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (f *apiFixture) at(t *testing.T) *apiFixture {
+	c := *f
+	c.e = f.e.For(t)
+	c.a = f.a.For(t)
+	c.b = f.b.For(t)
+	c.c = f.c.For(t)
+	c.cl = f.cl.For(t)
+	return &c
+}
+
 func newAPI(t *testing.T, o stack.Options) *apiFixture {
 	t.Helper()
 	e := stack.New(t)
@@ -143,6 +154,7 @@ func TestR_AUTHZ_021_PolicyLifecycleOverHTTP(t *testing.T) {
 	}
 
 	t.Run("R-AUTHZ-032 R-API-014 a replay of an idempotent create carries the epoch of the first answer", func(t *testing.T) {
+		f := f.at(t)
 		key := "idem-" + stack.RandHex(4)
 		first := f.cl.Do(me, "POST", policies, policyBody("idem-policy", entry("user:bob", "read")), "Idempotency-Key", key)
 		wantStatus(t, first, 201, "")
@@ -160,6 +172,7 @@ func TestR_AUTHZ_021_PolicyLifecycleOverHTTP(t *testing.T) {
 		wantStatus(t, f.cl.Do(me, "DELETE", policies+"/idem-policy", nil), 204, "")
 	})
 	t.Run("R-AUTHZ-021 a replace without If-Match answers 428 and stores nothing", func(t *testing.T) {
+		f := f.at(t)
 		put := policyBody("team-web-publish", entry("group:team-web", "read"))
 		wantStatus(t, f.cl.Do(me, "PUT", policies+"/team-web-publish", put), 428, "precondition_required")
 		if g := f.cl.Do(me, "GET", policies+"/team-web-publish", nil); g.Header.Get("ETag") != `"1"` {
@@ -167,6 +180,7 @@ func TestR_AUTHZ_021_PolicyLifecycleOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-021 a stale If-Match answers 412 with the current tag", func(t *testing.T) {
+		f := f.at(t)
 		put := policyBody("team-web-publish", entry("group:team-web", "read"))
 		r := f.cl.Do(me, "PUT", policies+"/team-web-publish", put, "If-Match", `"0"`)
 		wantStatus(t, r, 412, "precondition_failed")
@@ -175,6 +189,7 @@ func TestR_AUTHZ_021_PolicyLifecycleOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-021 the current If-Match replaces the policy and returns the new epoch", func(t *testing.T) {
+		f := f.at(t)
 		put := policyBody("team-web-publish", entry("group:team-web", "read"), entry("user:bob", "read"))
 		r := f.cl.Do(me, "PUT", policies+"/team-web-publish", put, "If-Match", `"1"`)
 		wantStatus(t, r, 200, "")
@@ -186,6 +201,7 @@ func TestR_AUTHZ_021_PolicyLifecycleOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-021 R-API-013 a merge patch changes one member and keeps the rest", func(t *testing.T) {
+		f := f.at(t)
 		r := f.cl.Do(me, "PATCH", policies+"/team-web-publish", map[string]any{"description": "patched"},
 			"If-Match", `"2"`, "Content-Type", "application/merge-patch+json")
 		wantStatus(t, r, 200, "")
@@ -202,6 +218,7 @@ func TestR_AUTHZ_021_PolicyLifecycleOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-021 a delete with a stale tag answers 412, the current tag deletes", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.cl.Do(me, "DELETE", policies+"/team-web-publish", nil, "If-Match", `"1"`), 412, "precondition_failed")
 		r := f.cl.Do(me, "DELETE", policies+"/team-web-publish", nil, "If-Match", `"4"`)
 		wantStatus(t, r, 204, "")
@@ -212,6 +229,7 @@ func TestR_AUTHZ_021_PolicyLifecycleOverHTTP(t *testing.T) {
 		wantStatus(t, f.cl.Do(me, "DELETE", policies+"/team-web-publish", nil), 404, "not_found")
 	})
 	t.Run("R-AUTHZ-021 each change is one audit event", func(t *testing.T) {
+		f := f.at(t)
 		for action, want := range map[string]int64{"authz.policy.created": 2, "authz.policy.updated": 3, "authz.policy.deleted": 2} {
 			if got := f.auditCount(action); got != want {
 				t.Errorf("%s: %d events, want %d", action, got, want)
@@ -231,6 +249,7 @@ func TestR_AUTHZ_021_ValidationAndPermissions(t *testing.T) {
 	me := f.admin.Name
 
 	t.Run("R-AUTHZ-021 a rule that fails answers 422 validation_failed with every problem in errors[]", func(t *testing.T) {
+		f := f.at(t)
 		body := policyBody("bad", entry("user:ghost", "read"), entry("user:bob", "fly"))
 		r := f.cl.Do(me, "POST", policies, body)
 		wantStatus(t, r, 422, "validation_failed")
@@ -248,10 +267,12 @@ func TestR_AUTHZ_021_ValidationAndPermissions(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-021 a name that exists answers 409", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.cl.Do(me, "POST", policies, policyBody("once", entry("user:bob", "read"))), 201, "")
 		wantStatus(t, f.cl.Do(me, "POST", policies, policyBody("once", entry("user:bob", "read"))), 409, "already_exists")
 	})
 	t.Run("R-AUTHZ-021 validate-policy returns the problems, the warnings and the covered repositories", func(t *testing.T) {
+		f := f.at(t)
 		r := f.cl.Do(me, "POST", "/api/v1/authz/validate-policy", policyBody("v", entry("user:ghost", "read")))
 		wantStatus(t, r, 200, "")
 		m := r.JSON(t)
@@ -273,6 +294,7 @@ func TestR_AUTHZ_021_ValidationAndPermissions(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-010 the operations need their capability", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.cl.Do("", "GET", policies, nil), 401, "")
 		wantStatus(t, f.cl.Do(f.bob.Name, "GET", policies, nil), 403, "")
 		wantStatus(t, f.cl.Do(f.bob.Name, "POST", policies, policyBody("p", entry("user:bob", "read"))), 403, "")
@@ -379,6 +401,7 @@ func TestR_AUTHZ_022_RolesAndBindingsOverHTTP(t *testing.T) {
 	wantStatus(t, f.cl.Do("", "GET", "/api/v1/roles", nil), 401, "")
 
 	t.Run("R-AUTHZ-022 bind answers 201 and then 200", func(t *testing.T) {
+		f := f.at(t)
 		first := f.cl.Do(me, "PUT", bindings+"/admin/group:team-web", nil)
 		wantStatus(t, first, 201, "")
 		if first.Epoch() == 0 || first.JSON(t)["principal"] != "group:team-web" || first.JSON(t)["grantedBy"] != "user:sec-alice" {
@@ -394,6 +417,7 @@ func TestR_AUTHZ_022_RolesAndBindingsOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-022 the refusals", func(t *testing.T) {
+		f := f.at(t)
 		wantProblem(t, f.cl.Do(me, "PUT", bindings+"/admin/authenticated", nil), 422, "principal_not_allowed")
 		wantProblem(t, f.cl.Do(me, "PUT", bindings+"/admin/anonymous", nil), 422, "principal_not_allowed")
 		wantStatus(t, f.cl.Do(me, "PUT", bindings+"/god/user:bob", nil), 422, "unknown_role")
@@ -404,6 +428,7 @@ func TestR_AUTHZ_022_RolesAndBindingsOverHTTP(t *testing.T) {
 		wantStatus(t, f.cl.Do(me, "DELETE", bindings+"/auditor/user:bob", nil), 404, "not_found")
 	})
 	t.Run("R-AUTHZ-022 unbind answers 204", func(t *testing.T) {
+		f := f.at(t)
 		// Two admin bindings exist: sec-alice and group:team-web.
 		wantStatus(t, f.cl.Do(me, "DELETE", bindings+"/admin/group:team-web", nil), 204, "")
 		if n := f.e.Number("SELECT count(*) FROM authz_role_binding WHERE role = 'admin'"); n != 1 {
@@ -411,6 +436,7 @@ func TestR_AUTHZ_022_RolesAndBindingsOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-API-010 R-AUTHZ-022 the bindings page with limit=1 on any replica", func(t *testing.T) {
+		f := f.at(t)
 		for _, p := range []string{"user:alice", "user:bob", "user:carol"} {
 			wantStatus(t, f.cl.Do(me, "PUT", bindings+"/auditor/"+p, nil), 201, "")
 		}
@@ -438,6 +464,7 @@ func TestR_AUTHZ_022_RolesAndBindingsOverHTTP(t *testing.T) {
 		wantStatus(t, f.cl.Do(me, "GET", bindings+"?role=nope", nil), 422, "unknown_role")
 	})
 	t.Run("R-AUTHZ-022 R-API-033 the last admin binding is removed while the local administrator is disabled", func(t *testing.T) {
+		f := f.at(t)
 		// sec-alice is the only holder left, and no local administrator exists: the installation runs without one.
 		wantStatus(t, f.cl.Do(me, "DELETE", bindings+"/admin/user:sec-alice", nil), 204, "")
 		if n := f.e.Number("SELECT count(*) FROM authz_role_binding WHERE role = 'admin'"); n != 0 {
@@ -472,6 +499,7 @@ func TestR_AUTHZ_023_ChecksOverHTTP(t *testing.T) {
 
 	wantStatus(t, f.cl.Do(me, "POST", policies, policyBody("team-web-publish", entry("group:team-web", "annotate", "deploy", "read"))), 201, "")
 	t.Run("R-AUTHZ-023 the example of the requirement: alice true, false, true", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.cl.Do(me, "POST", policies, map[string]any{"name": "all-read", "resources": map[string]any{"repositories": []string{"it/npm-team-a"}}, "entries": []any{entry("group:team-web", "read")}}), 201, "")
 		got := check(f.alice.Name,
 			map[string]any{"repository": "it/npm-internal", "package": "@web/button", "action": "deploy"},
@@ -490,6 +518,7 @@ func TestR_AUTHZ_023_ChecksOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-023 more than 100 checks, an unknown action and no credential", func(t *testing.T) {
+		f := f.at(t)
 		many := make([]map[string]any, 101)
 		for i := range many {
 			many[i] = item("npm-internal", "read")
@@ -504,6 +533,7 @@ func TestR_AUTHZ_023_ChecksOverHTTP(t *testing.T) {
 		wantStatus(t, f.cl.Do(f.alice.Name, "POST", "/api/v1/authz/check", map[string]any{"chekcs": []any{}}), 400, "malformed_request")
 	})
 	t.Run("R-AUTHZ-023 a check without package and path asks anywhere in the repository, and the list names a virtual's deploy target to who passes it", func(t *testing.T) {
+		f := f.at(t)
 		// A grant of deploy on drops/** alone (Q-API-549): the repository-level check answers yes, the source's path no, the folder yes.
 		wantStatus(t, f.cl.Do(me, "POST", "/api/v1/projects/it/repositories", map[string]any{
 			"key": "generic-all", "class": "virtual", "format": "generic", "virtual": map[string]any{"members": []string{"generic-local"}, "deployTarget": "generic-local"},
@@ -545,6 +575,7 @@ func TestR_AUTHZ_023_ChecksOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-003 an entry for anonymous or authenticated is 422 principal_not_allowed", func(t *testing.T) {
+		f := f.at(t)
 		for _, ref := range []string{"anonymous", "authenticated"} {
 			wantProblem(t, f.cl.Do(me, "POST", policies, map[string]any{
 				"name": "everyone-" + ref, "resources": map[string]any{"repositories": []string{"it/generic-local"}},
@@ -558,6 +589,7 @@ func TestR_AUTHZ_023_ChecksOverHTTP(t *testing.T) {
 		wantStatus(t, f.cl.Do("", "POST", "/api/v1/authz/check", map[string]any{"checks": []any{item("generic-local", "read")}}), 401, "")
 	})
 	t.Run("R-AUTHZ-022 me lists the capabilities, the roles and the principal set of the caller only", func(t *testing.T) {
+		f := f.at(t)
 		r := f.cl.Do(f.alice.Name, "GET", "/api/v1/authz/me", nil, f.current()...)
 		wantStatus(t, r, 200, "")
 		m := r.JSON(t)
@@ -624,6 +656,7 @@ func TestR_AUTHZ_032_MinEpochOverHTTP(t *testing.T) {
 	parallel(d.Epoch(), false)
 
 	t.Run("R-AUTHZ-032 an epoch beyond the database answers 412 at once", func(t *testing.T) {
+		f := f.at(t)
 		for _, rep := range []*stack.Replica{f.b, f.c} {
 			start := time.Now()
 			r := rep.Do(f.bob.Name, "POST", "/api/v1/authz/check", deploy, min, fmt.Sprint(f.e.AuthzEpoch()+1000))
@@ -634,6 +667,7 @@ func TestR_AUTHZ_032_MinEpochOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-032 a malformed value answers 400, an anonymous caller ignores the header", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.b.Do(f.bob.Name, "POST", "/api/v1/authz/check", deploy, min, "abc"), 400, "invalid_header")
 		wantStatus(t, f.b.Do(f.bob.Name, "POST", "/api/v1/authz/check", deploy, min, "0"), 400, "invalid_header")
 		// Anonymous: the same 401 with and without the header.
@@ -645,6 +679,7 @@ func TestR_AUTHZ_032_MinEpochOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-032 every write returns its epoch and the epochs grow", func(t *testing.T) {
+		f := f.at(t)
 		var last int64
 		for i := range 3 {
 			r := f.cl.Do(f.admin.Name, "POST", policies, policyBody(fmt.Sprintf("e-%d", i), entry("user:bob", "read")))

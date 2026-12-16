@@ -43,6 +43,13 @@ type projectFixture struct {
 	webID       string
 }
 
+// at is the projectFixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (p *projectFixture) at(t *testing.T) *projectFixture {
+	c := *p
+	c.apiFixture = p.apiFixture.at(t)
+	return &c
+}
+
 func newProjectAPI(t *testing.T) *projectFixture {
 	t.Helper()
 	e := stack.New(t)
@@ -95,6 +102,7 @@ func TestR_AUTHZ_026_AnOwnerWritesThePoliciesOfItsProject(t *testing.T) {
 	const web = "/api/v1/projects/web/policies"
 
 	t.Run("R-AUTHZ-026 an Owner creates npm-read on the selector npm", func(t *testing.T) {
+		f := f.at(t)
 		r := f.cl.Do(alice, "POST", web, projectPolicyBody("npm-read", []string{"npm"}, entry("group:web-devs", "read")))
 		wantStatus(t, r, 201, "")
 		if body := r.JSON(t); body["name"] != "npm-read" || body["project"] != "web" || r.Epoch() == 0 {
@@ -111,10 +119,12 @@ func TestR_AUTHZ_026_AnOwnerWritesThePoliciesOfItsProject(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-004 a key of no repository of the project is unknown_repository, a selector with a slash invalid_pattern", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.cl.Do(alice, "POST", web, projectPolicyBody("x", []string{"npm-internal"})), 422, "unknown_repository")
 		wantStatus(t, f.cl.Do(alice, "POST", web, projectPolicyBody("x", []string{"mobile/npm-internal"})), 422, "invalid_pattern")
 	})
 	t.Run("R-API-033 npm-read of mobile and a global npm-read exist beside it, a bare key being accepted in a project policy", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.cl.Do(admin, "POST", "/api/v1/projects/mobile/policies", projectPolicyBody("npm-read", []string{"npm-internal"}, entry("user:bob", "read"))), 201, "")
 		global := policyBody("npm-read", entry("user:carol", "read"))
 		global["resources"] = map[string]any{"repositories": []string{"it/npm-internal"}}
@@ -124,15 +134,18 @@ func TestR_AUTHZ_026_AnOwnerWritesThePoliciesOfItsProject(t *testing.T) {
 		}
 	})
 	t.Run("R-API-033 a bare key in a global policy is invalid_pattern", func(t *testing.T) {
+		f := f.at(t)
 		bare := policyBody("bare")
 		bare["resources"] = map[string]any{"repositories": []string{"npm-internal"}}
 		wantStatus(t, f.cl.Do(admin, "POST", policies, bare), 422, "invalid_pattern")
 	})
 	t.Run("R-AUTHZ-026 a Developer is refused with 403, a caller that is no member with 404", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.cl.Do(f.dave.Name, "POST", web, projectPolicyBody("y", []string{"npm"})), 403, "forbidden")
 		wantStatus(t, f.cl.Do(f.carol.Name, "POST", web, projectPolicyBody("y", []string{"npm"})), 404, "")
 	})
 	t.Run("R-AUTHZ-021 the Owner reads, replaces, patches and deletes the policy of its project, each with the epoch", func(t *testing.T) {
+		f := f.at(t)
 		list := f.cl.Do(alice, "GET", web, nil)
 		wantStatus(t, list, 200, "")
 		if got := listNames(t, list); !slices.Equal(got, []string{"npm-read"}) {
@@ -206,6 +219,13 @@ type projectEnv struct {
 	carol, erin   person
 	root          authz.Subject
 	projects      project.Service
+}
+
+// at is the projectEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (p *projectEnv) at(t *testing.T) *projectEnv {
+	c := *p
+	c.env = p.env.at(t)
+	return &c
 }
 
 func newProjectEnv(t *testing.T) *projectEnv {
@@ -535,6 +555,7 @@ func TestR_AUTHZ_026_AnOwnersWriteChecksTheProjectUnderTheLock(t *testing.T) {
 		problem(t, err, 404, errs.CodeNotFound)
 	})
 	t.Run("ExpectProject refuses a policy of another project or a global one", func(t *testing.T) {
+		p := p.at(t)
 		_, err := p.a.svc.Delete(ctx, p.root, "ops-readers", errs.AnyRevision, authz.ExpectProject(&webKey))
 		problem(t, err, 404, errs.CodeNotFound)
 		_, err = p.a.svc.Delete(ctx, p.root, "shop/readers", errs.AnyRevision, authz.ExpectProject(nil))

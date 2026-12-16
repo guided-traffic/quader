@@ -63,6 +63,7 @@ func TestR_AUTH_019_AMemberGroupIsNotMadeAutoJoin(t *testing.T) {
 		}
 	})
 	t.Run("once the memberships are gone the group becomes auto-join", func(t *testing.T) {
+		e := e.at(t)
 		e.exec(`DELETE FROM project_member WHERE principal_id = $1::uuid`, webGroup)
 		if _, err := a.manager.UpdateGroup(ctx, admin, "team-web", principal.GroupPatch{Expected: errs.AnyRevision, AutoJoin: ptr(true)}); err != nil {
 			t.Fatal(err)

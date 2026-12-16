@@ -42,6 +42,13 @@ type provisioningEnv struct {
 	a, m *testenv.Replica
 }
 
+// at is the provisioningEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *provisioningEnv) at(t *testing.T) *provisioningEnv {
+	c := *e
+	c.xenv = e.xenv.at(t)
+	return &c
+}
+
 func newProvisioningEnv(t *testing.T) *provisioningEnv {
 	t.Helper()
 	x := newXEnv(t, options{})
@@ -87,6 +94,7 @@ func TestR_CI_040_AChosenPipelineProvisionsAndMeetsTheGuard(t *testing.T) {
 	// The job asks for admin and the read of the repository it takes its provider from, which the release mapping grants.
 	tok := e.admin(oidcstub.MintOptions{}, "read:it/npm-internal").Token
 	t.Run("the bundle administers the configuration on the api role", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.as(a, tok, "GET", npmBase("it/npm-internal")+"-/whoami", nil), 200, "")
 		wantStatus(t, e.as(m, tok, "POST", "/api/v1/projects", map[string]any{"key": "infra-made", "displayName": "infra-made"}), 201, "")
 		wantStatus(t, e.as(m, tok, "POST", "/api/v1/groups", map[string]any{"name": "deployers"}), 201, "")
@@ -107,6 +115,7 @@ func TestR_CI_040_AChosenPipelineProvisionsAndMeetsTheGuard(t *testing.T) {
 		}
 	})
 	t.Run("the guard holds whatever the bundle", func(t *testing.T) {
+		e := e.at(t)
 		e.stack.User("root", "admins")
 		e.exec(`INSERT INTO authz_role_binding (role, principal_id) SELECT 'admin', id FROM principal WHERE kind = 'group' AND name = 'admins'`)
 		e.stack.ServiceAccount("builder")
@@ -133,6 +142,7 @@ func TestR_CI_040_AChosenPipelineProvisionsAndMeetsTheGuard(t *testing.T) {
 		}
 	})
 	t.Run("a narrowed choice administers its projects only", func(t *testing.T) {
+		e := e.at(t)
 		teams := e.admin(teamsJob).Token
 		wantStatus(t, e.as(m, teams, "POST", "/api/v1/projects", map[string]any{"key": "team-a", "displayName": "team-a"}), 201, "")
 		wantStatus(t, e.as(m, teams, "GET", "/api/v1/projects/team-a/service-accounts", nil), 200, "")

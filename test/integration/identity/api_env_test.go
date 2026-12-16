@@ -51,6 +51,22 @@ type served struct {
 	srv *httptest.Server
 }
 
+// at is the served as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (s *served) at(t *testing.T) *served {
+	c := *s
+	c.replica = s.replica.at(t)
+	return &c
+}
+
+// servedAt is every replica of ns as the subtest t sees it.
+func servedAt(t *testing.T, ns []*served) []*served {
+	out := make([]*served, len(ns))
+	for i, n := range ns {
+		out[i] = n.at(t)
+	}
+	return out
+}
+
 // serve starts the decision point and the HTTP listener of a replica. val, when
 // not nil, validates every answer against the document.
 func (r *replica) serve(e *env, val *apitest.Validator) *served {

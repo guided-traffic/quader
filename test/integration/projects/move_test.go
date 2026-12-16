@@ -41,6 +41,7 @@ func TestR_REPO_060_MoveARepository(t *testing.T) {
 	}
 
 	t.Run("R-REPO-060 a member list of the source project refuses the move with the reference", func(t *testing.T) {
+		f := f.at(t)
 		status, body, code := move(f.alice.Name, "web/repositories/npm-libs", "mobile")
 		if status != 409 || code != "repository_in_use" || fmt.Sprint(body["references"]) != "[map[kind:virtual_member name:npm-all]]" {
 			t.Fatalf("%d %s %v", status, code, body)
@@ -68,6 +69,7 @@ func TestR_REPO_060_MoveARepository(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-060 a target that holds the key is 409 already_exists, also by a repository being deleted", func(t *testing.T) {
+		f := f.at(t)
 		f.seedRepo("mobile", "npm-libs", "deleting")
 		if status, _, code := move(f.alice.Name, "web/repositories/npm-libs", "mobile"); status != 409 || code != "already_exists" {
 			t.Errorf("%d %s", status, code)
@@ -75,6 +77,7 @@ func TestR_REPO_060_MoveARepository(t *testing.T) {
 		f.e.Exec("DELETE FROM repositories WHERE key = 'npm-libs' AND project_id = (SELECT id FROM project WHERE key = 'mobile')")
 	})
 	t.Run("R-REPO-060 a target equal to the source changes nothing", func(t *testing.T) {
+		f := f.at(t)
 		version, events := f.configVersion(id), f.events("repository.moved")
 		if status, _, _ := move(f.alice.Name, "web/repositories/npm-libs", "web"); status != 200 {
 			t.Errorf("%d", status)
@@ -84,6 +87,7 @@ func TestR_REPO_060_MoveARepository(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-060 an Owner of both projects moves it: the document at the new address, the epochs, the event", func(t *testing.T) {
+		f := f.at(t)
 		f.seedRepositoryServiceAccount("web", "npm-libs", "release", "read", "deploy")
 		version, authzEpoch, repoEpoch := f.configVersion(id), f.epoch(), f.repoEpoch()
 		r := f.cl.Do(f.alice.Name, "POST", base+"/web/repositories/npm-libs/move", map[string]any{"project": "mobile"}, authz.HeaderMinEpoch, epoch)
@@ -137,12 +141,14 @@ func TestR_REPO_060_MoveARepository(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-060 the holder of repositories:write-config moves without a membership", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "POST", base+"/mobile/repositories/npm-libs/move", map[string]any{"project": "web"}), 200, "")
 		if f.projectOfRepo(id) != "web" {
 			t.Error("not moved back")
 		}
 	})
 	t.Run("a global policy's key selector keeps an Owner from moving the repository, not an administrator", func(t *testing.T) {
+		f := f.at(t)
 		// The administrator's grant is held by the repository's ID and would follow it into mobile, whose other Owners
 		// cannot remove it: only a holder of repositories:write-config carries it there.
 		const policies = "/api/v1/permission-policies"

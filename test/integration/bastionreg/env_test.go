@@ -72,7 +72,14 @@ type env struct {
 	t     *testing.T
 	cfg   config.Database
 	admin *pgx.Conn
-	mu    sync.Mutex
+	mu    *sync.Mutex
+}
+
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	return &c
 }
 
 func newEnv(t *testing.T) *env {
@@ -133,7 +140,7 @@ func newEnv(t *testing.T) *env {
 	if _, err := admin.Exec(context.Background(), "SET search_path = "+schemaName); err != nil {
 		t.Fatal(err)
 	}
-	return &env{t: t, cfg: cfg, admin: admin}
+	return &env{mu: new(sync.Mutex), t: t, cfg: cfg, admin: admin}
 }
 
 func (e *env) exec(sql string, args ...any) {
@@ -289,7 +296,14 @@ type replica struct {
 	srv        *httptest.Server
 	handler    http.Handler
 
-	stopOnce sync.Once
+	stopOnce *sync.Once
+}
+
+// at is the replica as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *replica) at(t *testing.T) *replica {
+	c := *r
+	c.t = t
+	return &c
 }
 
 type replicaOpts struct {
@@ -310,7 +324,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	if o.maxRegistrations == 0 {
 		o.maxRegistrations = 16
 	}
-	r := &replica{t: t, name: name, reg: prometheus.NewRegistry()}
+	r := &replica{stopOnce: new(sync.Once), t: t, name: name, reg: prometheus.NewRegistry()}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	var err error

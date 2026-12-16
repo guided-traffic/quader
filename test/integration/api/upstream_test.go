@@ -149,6 +149,7 @@ func TestUpstreamTestOperations(t *testing.T) {
 	unsaved := func(remote string) string { return fmt.Sprintf(`{"format":"npmlike","remote":%s}`, remote) }
 
 	t.Run("R-REPO-024 POST /upstream-tests probes an unsaved section and the answer matches the contract", func(t *testing.T) {
+		e := e.at(t)
 		a := send(t, c, "POST", "/api/v1/projects/it/upstream-tests", unsaved(fmt.Sprintf(`{"url":%q,"authMode":"bearer","password":{"value":"probe-token"}}`, stub.srv.URL)), admin...)
 		if a.Status != 200 {
 			t.Fatalf("%d %s", a.Status, a.Body)
@@ -221,6 +222,7 @@ func TestUpstreamTestOperations(t *testing.T) {
 	})
 
 	t.Run("R-REPO-024 POST /repositories/{key}/upstream-test probes the saved configuration", func(t *testing.T) {
+		e := e.at(t)
 		create(fmt.Sprintf(`{"key":"npm-up","class":"remote","format":"npmlike","remote":{"url":%q,"authMode":"basic","username":"ci","password":{"value":"p4ss"}}}`, stub.srv.URL))
 		a := send(t, c, "POST", "/api/v1/projects/it/repositories/npm-up/upstream-test", nil, admin...)
 		if a.Status != 200 || a.JSON(t)["reachable"] != true {
@@ -241,6 +243,7 @@ func TestUpstreamTestOperations(t *testing.T) {
 	})
 
 	t.Run("R-REPO-033 a sealed value copied to another repository is upstream_secret_unavailable in the result", func(t *testing.T) {
+		e := e.at(t)
 		create(fmt.Sprintf(`{"key":"npm-copy","class":"remote","format":"npmlike","remote":{"url":%q,"authMode":"bearer","password":{"value":"other"}}}`, stub.srv.URL))
 		e.exec(`UPDATE repository_secrets SET sealed = (SELECT s.sealed FROM repository_secrets s JOIN repositories r ON r.id = s.repo_id WHERE r.key = 'npm-up')
 		         WHERE repo_id = (SELECT id FROM repositories WHERE key = 'npm-copy')`)

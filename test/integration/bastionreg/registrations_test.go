@@ -40,9 +40,11 @@ func TestR_BAS_004_RegisterIssueAndLimit(t *testing.T) {
 	}
 
 	t.Run("a duplicate name is 409 already_exists", func(t *testing.T) {
+		r := r.at(t)
 		want(t, r.call("POST", bastions, c.admin, map[string]any{"name": "partners"}), http.StatusConflict, errs.CodeAlreadyExists)
 	})
 	t.Run("a name outside the rule is 422", func(t *testing.T) {
+		r := r.at(t)
 		for _, name := range []string{"Partners", "1partners", "a_b", "abcdefghijklmnopqrstu", "-a", ""} {
 			rp := r.call("POST", bastions, c.admin, map[string]any{"name": name})
 			if rp.Status != http.StatusUnprocessableEntity && rp.Status != http.StatusBadRequest {
@@ -52,6 +54,7 @@ func TestR_BAS_004_RegisterIssueAndLimit(t *testing.T) {
 	})
 
 	t.Run("a one-year token is 57 characters with the prefix and a valid checksum", func(t *testing.T) {
+		r := r.at(t)
 		rp := r.call("POST", bastions+"/partners/tokens", c.admin, map[string]any{"ttlSeconds": 31536000})
 		want(t, rp, http.StatusCreated, "")
 		if rp.Header.Get("Cache-Control") != "no-store" {
@@ -79,6 +82,7 @@ func TestR_BAS_004_RegisterIssueAndLimit(t *testing.T) {
 	})
 
 	t.Run("ttlSeconds above max_ttl is 400 invalid_ttl, as are 0, a negative value and 59 seconds", func(t *testing.T) {
+		r := r.at(t)
 		maxSecs := int64(9480 * 3600)
 		for _, secs := range []int64{maxSecs + 1, 0, -5, 59} {
 			want(t, r.call("POST", bastions+"/partners/tokens", c.admin, map[string]any{"ttlSeconds": secs}), http.StatusBadRequest, errs.CodeInvalidTTL)
@@ -88,6 +92,7 @@ func TestR_BAS_004_RegisterIssueAndLimit(t *testing.T) {
 	})
 
 	t.Run("a fourth unrevoked token is 409 token_limit_reached, and a revocation makes room", func(t *testing.T) {
+		r := r.at(t)
 		// Two exist already (the one-year token and the one at the ceiling).
 		want(t, r.call("POST", bastions+"/partners/tokens", c.admin, map[string]any{}), http.StatusCreated, "")
 		want(t, r.call("POST", bastions+"/partners/tokens", c.admin, map[string]any{}), http.StatusConflict, errs.CodeTokenLimitReached)
@@ -116,6 +121,7 @@ func TestR_BAS_004_RegisterIssueAndLimit(t *testing.T) {
 	})
 
 	t.Run("a token of an unknown registration is 404", func(t *testing.T) {
+		r := r.at(t)
 		want(t, r.call("POST", bastions+"/ghost/tokens", c.admin, map[string]any{}), http.StatusNotFound, "")
 	})
 
@@ -212,6 +218,7 @@ func TestR_BAS_004_TheListShowsTheTokensAndTheLastContacts(t *testing.T) {
 		}
 	}
 	t.Run("GET /bastions/{name}", func(t *testing.T) {
+		r := r.at(t)
 		rp := r.call("GET", bastions+"/partners", c.admin, nil)
 		want(t, rp, http.StatusOK, "")
 		check(t, rp.json(t))
@@ -219,6 +226,7 @@ func TestR_BAS_004_TheListShowsTheTokensAndTheLastContacts(t *testing.T) {
 		want(t, r.call("GET", bastions+"/partners", c.admin, nil, "If-None-Match", rp.Header.Get("ETag")), http.StatusNotModified, "")
 	})
 	t.Run("GET /bastions orders by name and shows the same", func(t *testing.T) {
+		r := r.at(t)
 		rp := r.call("GET", bastions, c.admin, nil)
 		want(t, rp, http.StatusOK, "")
 		items, _ := rp.json(t)["items"].([]any)
@@ -231,6 +239,7 @@ func TestR_BAS_004_TheListShowsTheTokensAndTheLastContacts(t *testing.T) {
 		check(t, items[1].(map[string]any))
 	})
 	t.Run("an unknown registration is 404", func(t *testing.T) {
+		r := r.at(t)
 		want(t, r.call("GET", bastions+"/ghost", c.admin, nil), http.StatusNotFound, "")
 	})
 }
@@ -254,6 +263,8 @@ func TestR_BAS_004_PatchDisableAndTheRevision(t *testing.T) {
 	next := rp.Header.Get("ETag")
 
 	t.Run("a patch that changes nothing records no event", func(t *testing.T) {
+		e := e.at(t)
+		r := r.at(t)
 		before := len(e.events(audit.EventBastionUpdated))
 		want(t, r.call("PATCH", bastions+"/partners", c.admin, map[string]any{"description": "new", "disabled": "soft"}, "If-Match", next), http.StatusOK, "")
 		if after := len(e.events(audit.EventBastionUpdated)); after != before {
@@ -261,6 +272,7 @@ func TestR_BAS_004_PatchDisableAndTheRevision(t *testing.T) {
 		}
 	})
 	t.Run("a way other than soft and hard is refused, and an absent disable changes nothing", func(t *testing.T) {
+		r := r.at(t)
 		for _, bad := range []string{`{"disabled": "off"}`, `{"disabled": true}`} {
 			rp := r.call("PATCH", bastions+"/partners", c.admin, bad, "If-Match", next)
 			if rp.Status != http.StatusUnprocessableEntity && rp.Status != http.StatusBadRequest {
@@ -273,6 +285,7 @@ func TestR_BAS_004_PatchDisableAndTheRevision(t *testing.T) {
 		}
 	})
 	t.Run("the read-only members are accepted and ignored, and null enables", func(t *testing.T) {
+		r := r.at(t)
 		rp := r.call("PATCH", bastions+"/partners", c.admin, map[string]any{"name": "other", "tokens": []any{}, "state": "connected", "disabled": nil}, "If-Match", next)
 		want(t, rp, http.StatusOK, "")
 		if got := rp.json(t); got["name"] != "partners" || got["disabled"] != nil || got["state"] != "noContact" {
@@ -280,6 +293,7 @@ func TestR_BAS_004_PatchDisableAndTheRevision(t *testing.T) {
 		}
 	})
 	t.Run("the description, the disable and the enable are events of their own; the disable is journaled", func(t *testing.T) {
+		e := e.at(t)
 		upd, off, on := e.events(audit.EventBastionUpdated), e.events(audit.EventBastionDisabled), e.events(audit.EventBastionEnabled)
 		if len(upd) != 1 || upd[0].ResourceType != "bastion" || fmt.Sprint(upd[0].Details["fields"]) != "[description]" {
 			t.Fatalf("bastion.updated = %+v", upd)
@@ -401,6 +415,7 @@ func TestR_BAS_004_CapabilitiesGateTheOperations(t *testing.T) {
 	id := issue()
 
 	t.Run("a caller with endpoints:read only reads and gets 403 on every write", func(t *testing.T) {
+		r := r.at(t)
 		want(t, r.call("GET", bastions, c.auditor, nil), http.StatusOK, "")
 		want(t, r.call("GET", bastions+"/partners", c.auditor, nil), http.StatusOK, "")
 		want(t, r.call("POST", bastions, c.auditor, map[string]any{"name": "x"}), http.StatusForbidden, "")
@@ -410,6 +425,7 @@ func TestR_BAS_004_CapabilitiesGateTheOperations(t *testing.T) {
 		want(t, r.call("DELETE", bastions+"/partners/tokens/"+id, c.auditor, nil), http.StatusForbidden, "")
 	})
 	t.Run("a caller with limits:read only reads one registration's limits and state and nothing else of it (R-BAS-093)", func(t *testing.T) {
+		r := r.at(t)
 		got := r.call("GET", bastions+"/partners", c.limitsOnly, nil)
 		want(t, got, http.StatusOK, "")
 		body := got.json(t)
@@ -436,17 +452,20 @@ func TestR_BAS_004_CapabilitiesGateTheOperations(t *testing.T) {
 		want(t, r.call("POST", bastions, c.admin, map[string]any{"name": "presets"}), http.StatusUnprocessableEntity, "")
 	})
 	t.Run("a token cut down to tokens:revoke revokes a Bastion token and does nothing else", func(t *testing.T) {
+		r := r.at(t)
 		want(t, r.call("GET", bastions, c.revokeOnly, nil), http.StatusForbidden, "")
 		want(t, r.call("POST", bastions+"/partners/tokens", c.revokeOnly, map[string]any{}), http.StatusForbidden, "")
 		want(t, r.call("DELETE", bastions+"/partners", c.revokeOnly, nil), http.StatusForbidden, "")
 		want(t, r.call("DELETE", bastions+"/partners/tokens/"+id, c.revokeOnly, nil), http.StatusNoContent, "")
 	})
 	t.Run("the security administrator holds endpoints:write and manages Bastions", func(t *testing.T) {
+		r := r.at(t)
 		want(t, r.call("POST", bastions, c.security, map[string]any{"name": "dmz"}), http.StatusCreated, "")
 		want(t, r.call("POST", bastions+"/dmz/tokens", c.security, map[string]any{}), http.StatusCreated, "")
 		want(t, r.call("DELETE", bastions+"/dmz", c.security, nil), http.StatusNoContent, "")
 	})
 	t.Run("an anonymous caller is 401", func(t *testing.T) {
+		r := r.at(t)
 		want(t, r.call("GET", bastions, "", nil), http.StatusUnauthorized, "")
 		want(t, r.call("DELETE", bastions+"/partners/tokens/"+id, "", nil), http.StatusUnauthorized, "")
 	})
@@ -462,6 +481,8 @@ func TestR_BAS_004_ABastionHoldsNoGrant(t *testing.T) {
 	want(t, r.call("POST", "/api/v1/groups", c.admin, map[string]any{"name": "readers"}), http.StatusCreated, "")
 
 	t.Run("a policy entry", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		policy := map[string]any{
 			"name": "p", "resources": map[string]any{"repositories": []string{"*/npm-*"}},
 			"entries": []any{map[string]any{"principal": "bastion:partners", "actions": []string{"read"}}},
@@ -473,6 +494,8 @@ func TestR_BAS_004_ABastionHoldsNoGrant(t *testing.T) {
 		}
 	})
 	t.Run("a role binding of admin", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		want(t, r.call("PUT", "/api/v1/role-bindings/admin/bastion%3Apartners", c.admin, nil), http.StatusUnprocessableEntity, errs.CodePrincipalNotAllowed)
 		if n := e.number(`SELECT count(*) FROM authz_role_binding b JOIN principal p ON p.id = b.principal_id WHERE p.kind = 'bastion'`); n != 0 {
 			t.Fatalf("a role was bound: %d", n)
@@ -482,12 +505,15 @@ func TestR_BAS_004_ABastionHoldsNoGrant(t *testing.T) {
 		want(t, rp, http.StatusOK, "")
 	})
 	t.Run("a group member", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		want(t, r.call("PATCH", "/api/v1/groups/readers/members", c.admin, map[string]any{"add": []string{"bastion:partners"}}, "Content-Type", "application/json"), http.StatusUnprocessableEntity, errs.CodePrincipalNotAllowed)
 		if n := e.number(`SELECT count(*) FROM group_membership m JOIN principal p ON p.id = m.member_id WHERE p.kind = 'bastion'`); n != 0 {
 			t.Fatalf("a membership was written: %d", n)
 		}
 	})
 	t.Run("the database refuses the rows written around the API", func(t *testing.T) {
+		e := e.at(t)
 		bid := e.text(`SELECT id::text FROM principal WHERE kind = 'bastion' AND name = 'partners'`)
 		gid := e.text(`SELECT id::text FROM principal WHERE kind = 'group' AND name = 'readers'`)
 		for _, sql := range []string{

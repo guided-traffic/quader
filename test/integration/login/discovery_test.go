@@ -27,6 +27,7 @@ func TestR_AUTH_004_Discovery(t *testing.T) {
 	}
 
 	t.Run("R-AUTH-004 an unreachable issuer does not block start-up; its start route answers 503 provider_unavailable and the reachable one logs in", func(t *testing.T) {
+		e := e.at(t)
 		resp, body := e.browser().get(e.baseURL + "/auth/oidc/down/start")
 		if resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, "provider_unavailable") {
 			t.Fatalf("%d %s", resp.StatusCode, body)
@@ -43,6 +44,7 @@ func TestR_AUTH_004_Discovery(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-004 an issuer whose discovery document names another issuer is unusable and the status names the mismatch", func(t *testing.T) {
+		e := e.at(t)
 		e.idp.set(func(f *fakeIDP) { f.issuerInDoc = "https://other.example.com" })
 		defer e.idp.set(func(f *fakeIDP) { f.issuerInDoc = "" })
 		p, _ := rep.login.Provider("corp")

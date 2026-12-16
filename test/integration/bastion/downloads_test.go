@@ -28,6 +28,7 @@ func TestR_BAS_016_R_BAS_039_DownloadsServedFromTheCacheAreAuditedAtTheMainInsta
 	}
 	for _, v := range []variant{variants()[0], variants()[2]} {
 		t.Run(v.name, func(t *testing.T) {
+			w := w.at(t)
 			b := w.newBastion(t, v.o).wait()
 			r := b.reps[len(b.reps)-1]
 			addr := "203.0.113.55"
@@ -111,6 +112,7 @@ func TestR_BAS_025_TheBudgetAndCollapsedMisses(t *testing.T) {
 	}
 
 	t.Run("the budget", func(t *testing.T) {
+		w := w.at(t)
 		// limits.slots.maxConcurrent 2: the forwarded reads are held at the main installation until every other request has been
 		// answered, so the two slots stay taken and each further request waits out queue_timeout. Which requests are served
 		// and which are busy is decided by the held slots, not by how fast the host runs them.
@@ -168,6 +170,7 @@ func TestR_BAS_025_TheBudgetAndCollapsedMisses(t *testing.T) {
 
 	for _, v := range []variant{{"volume, one replica", bastionOptions{Backend: "volume"}}, {"bucket and Valkey, two replicas", bastionOptions{Backend: "bucket", Valkey: true, Replicas: 2}}} {
 		t.Run("collapsing/"+v.name, func(t *testing.T) {
+			w := w.at(t)
 			v.o.Configure = relaxed
 			b := w.newBastion(t, v.o).wait()
 			w.front.SetGate(slow)

@@ -80,6 +80,8 @@ func TestR_AUTH_048_ASecurityKeySignsInOnEveryReplica(t *testing.T) {
 
 	b := e.browser()
 	t.Run("R-AUTH-048 the challenge of one replica signs in on the next with either key; whoami names the key on every replica", func(t *testing.T) {
+		e := e.at(t)
+		b := b.at(t)
 		resp, body := b.keyLogin(safe, bgPassword, nil)
 		if resp.StatusCode != http.StatusNoContent || b.cookie(session.CookieSession) == "" {
 			t.Fatalf("%d %s", resp.StatusCode, body)
@@ -102,6 +104,7 @@ func TestR_AUTH_048_ASecurityKeySignsInOnEveryReplica(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-048 the password alone gets 401 security_key_required", func(t *testing.T) {
+		e := e.at(t)
 		resp, body := e.browser().localLogin("admin", bgPassword)
 		if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, "security_key_required") {
 			t.Fatalf("%d %s", resp.StatusCode, body)
@@ -109,6 +112,7 @@ func TestR_AUTH_048_ASecurityKeySignsInOnEveryReplica(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-048 an accepted assertion sent again, to the other replica, gets 401 invalid_credentials", func(t *testing.T) {
+		e := e.at(t)
 		first := e.browser()
 		challenge, cookie := first.keyChallenge()
 		body := first.keyBody(safe, challenge, bgPassword, nil)
@@ -127,6 +131,7 @@ func TestR_AUTH_048_ASecurityKeySignsInOnEveryReplica(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-048 R-AUTH-038 ten wrong keys with the right password lock nothing; a wrong password with the right key is counted", func(t *testing.T) {
+		e := e.at(t)
 		var keyAnswer, passwordAnswer string
 		for range 10 {
 			resp, body := e.browser().keyLogin(safe, bgPassword, func(c *securitykeytest.Ceremony) { c.Signer = safe.Other() })
@@ -156,6 +161,8 @@ func TestR_AUTH_048_ASecurityKeySignsInOnEveryReplica(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-048 a replica whose configuration no longer declares the key refuses its session, and its start ends it", func(t *testing.T) {
+		e := e.at(t)
+		b := b.at(t)
 		removed := auth
 		removed.BreakGlass.SecurityKeys = []config.AuthSecurityKey{phone.Declared("phone")}
 		r := e.addReplica("web-without-safe-a", removed)

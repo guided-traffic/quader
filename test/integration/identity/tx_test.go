@@ -26,6 +26,7 @@ func TestR_API_014_IdentityTxForms(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("R-API-014 a write inside one transaction sees the principal rows of that transaction", func(t *testing.T) {
+		e := e.at(t)
 		var group principal.Group
 		var created token.Created
 		err := a.db.InTx(ctx, func(tx meta.Tx) error {
@@ -76,6 +77,7 @@ func TestR_API_014_IdentityTxForms(t *testing.T) {
 	})
 
 	t.Run("R-API-014 a rolled back transaction leaves no principal, no token and no event", func(t *testing.T) {
+		e := e.at(t)
 		events := e.scalar(`SELECT count(*) FROM audit_event`)
 		users := e.scalar(`SELECT count(*) FROM principal`)
 		tokens := e.scalar(`SELECT count(*) FROM api_token`)
@@ -113,6 +115,7 @@ func TestR_API_014_IdentityTxForms(t *testing.T) {
 	})
 
 	t.Run("R-API-014 the failures of a Tx form are the domain's: a taken name is a conflict", func(t *testing.T) {
+		a := a.at(t)
 		a.user("tx-taken")
 		err := a.db.InTx(ctx, func(tx meta.Tx) error {
 			_, err := a.manager.CreateUserTx(ctx, tx, admin, principal.NewUser{Name: "tx-taken"})

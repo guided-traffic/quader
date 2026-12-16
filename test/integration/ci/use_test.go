@@ -47,6 +47,13 @@ type ciEnv struct {
 	maps     map[string]ciMapping
 }
 
+// at is the ciEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *ciEnv) at(t *testing.T) *ciEnv {
+	c := *e
+	c.env = e.env.at(t)
+	return &c
+}
+
 // ciMapping is a mapping row the fixture wrote.
 type ciMapping struct{ id, principalID, name, project string }
 
@@ -275,15 +282,19 @@ func TestR_CI_013_AJobInstallsThroughItsPolicyAndPublishesItsOwnPackage(t *testi
 	tok := e.issue(a, e.bundle("4711", "acme/billing/invoice-api", m.contribution(nil, rendered.Inline...)), job{"77", "9001"}, 10*time.Minute)
 
 	t.Run("R-CI-013 npm install from npm-all through ci-read-internal", func(t *testing.T) {
+		e := e.at(t)
 		mustStatus(t, "install", e.install(a, "npm-all", tok.secret, "@acme/base"), 200)
 	})
 	t.Run("R-CI-013 npm publish of the project's own package to npm-internal", func(t *testing.T) {
+		e := e.at(t)
 		mustStatus(t, "publish", e.publish(a, "npm-internal", tok.secret, "@acme-billing/invoice-client", "1.0.0"), 201)
 	})
 	t.Run("R-CI-013 publishing @acme-shipping/x is refused", func(t *testing.T) {
+		e := e.at(t)
 		mustStatus(t, "publish", e.publish(a, "npm-internal", tok.secret, "@acme-shipping/x", "1.0.0"), 403)
 	})
 	t.Run("R-AUTHZ-014 the rendering of team/ui* matches the literal name only, so @acme/ui-kit is refused", func(t *testing.T) {
+		e := e.at(t)
 		spec := claims.Spec{Inline: []claims.InlineGrant{grant([]string{"it/npm-internal"}, []string{"@acme/{{ project_path | segment -1 }}"}, claims.Read, claims.Deploy)}}
 		r, err := spec.Render(claims.Claims{"project_path": "team/ui*"})
 		if err != nil || r.Inline[0].Packages.Include[0] != `@acme/ui\*` {
@@ -417,6 +428,7 @@ func TestR_CI_017_TheTokenIsPresentedLikeEveryQuaderToken(t *testing.T) {
 		grant([]string{"it/nuget-internal"}, []string{"Acme.*"}, claims.Read, claims.Deploy))), job{"5", "6"}, 10*time.Minute)
 
 	t.Run("R-CI-017 npm whoami with Bearer", func(t *testing.T) {
+		e := e.at(t)
 		r := e.stack.Do(a, "GET", "/api/npm/it/npm-internal/-/whoami", tok.secret, nil)
 		mustStatus(t, "whoami", r, 200)
 		if got := r.JSON(t)["username"]; got != "ci:"+ciIssuerName+"/acme-release" {
@@ -424,10 +436,12 @@ func TestR_CI_017_TheTokenIsPresentedLikeEveryQuaderToken(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-017 a NuGet source with Basic credentials", func(t *testing.T) {
+		e := e.at(t)
 		basic := "Basic " + base64.StdEncoding.EncodeToString([]byte("gitlab-ci-token:"+tok.secret))
 		mustStatus(t, "service index", e.stack.Do(a, "GET", "/api/nuget/it/nuget-internal/v3/index.json", "", nil, "Authorization", basic), 200)
 	})
 	t.Run("R-CI-017 dotnet nuget push -k sends the token as X-NuGet-ApiKey", func(t *testing.T) {
+		e := e.at(t)
 		body, ct := nugetForm(t, nupkg(t, "Acme.Widgets", "1.0.0"))
 		r := e.stack.Do(a, "PUT", "/api/nuget/it/nuget-internal/v3/package", "", body, "Content-Type", ct, "X-NuGet-ApiKey", tok.secret)
 		mustStatus(t, "push", r, 201)

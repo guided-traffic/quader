@@ -100,6 +100,7 @@ func TestR_API_055_AvatarLifecycle(t *testing.T) {
 	count := func(sql string, args ...any) int64 { return e.stack.Number(sql, args...) }
 
 	t.Run("R-API-055 a user without an avatar has a null avatarUrl", func(t *testing.T) {
+		e := e.at(t)
 		me := e.stack.Do(r, "GET", "/api/v1/users/me", e.alice.token, nil)
 		if me.Status != http.StatusOK {
 			t.Fatalf("%d %s", me.Status, me.Body)
@@ -111,6 +112,7 @@ func TestR_API_055_AvatarLifecycle(t *testing.T) {
 
 	var first string
 	t.Run("R-API-055 an upload is re-encoded and named by its digest", func(t *testing.T) {
+		e := e.at(t)
 		put := e.putAvatar(r, e.alice.token, "image/png", avatarPNG(t, 96, 64))
 		if put.Status != http.StatusOK {
 			t.Fatalf("%d %s", put.Status, put.Body)
@@ -158,6 +160,7 @@ func TestR_API_055_AvatarLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-API-055 the user records of the owner and of others carry the URL", func(t *testing.T) {
+		e := e.at(t)
 		me := e.stack.Do(r, "GET", "/api/v1/users/me", e.alice.token, nil)
 		if got := avatarURLOf(t, me); got != first {
 			t.Errorf("users/me: %q, want %q", got, first)
@@ -177,6 +180,7 @@ func TestR_API_055_AvatarLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-API-055 the same image again changes nothing", func(t *testing.T) {
+		e := e.at(t)
 		put := e.putAvatar(r, e.alice.token, "image/png", avatarPNG(t, 96, 64))
 		if put.Status != http.StatusOK || avatarURLOf(t, put) != first {
 			t.Fatalf("%d %s", put.Status, put.Body)
@@ -188,6 +192,7 @@ func TestR_API_055_AvatarLifecycle(t *testing.T) {
 
 	var second string
 	t.Run("R-API-055 a replacement gets a new URL and the old image is no longer served", func(t *testing.T) {
+		e := e.at(t)
 		tagBefore := e.stack.Do(r, "GET", "/api/v1/users/alice", e.admin.token, nil).Header.Get("ETag")
 		put := e.putAvatar(r, e.alice.token, "image/jpeg", avatarJPEG(t, 120, 90))
 		if put.Status != http.StatusOK {
@@ -213,6 +218,7 @@ func TestR_API_055_AvatarLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-API-055 only an administrator removes another user's avatar", func(t *testing.T) {
+		e := e.at(t)
 		for name, token := range map[string]string{"another user": e.bob.token, "a reader": e.reader.token} {
 			if got := e.stack.Do(r, "DELETE", "/api/v1/users/alice/avatar", token, nil); got.Status != http.StatusForbidden {
 				t.Errorf("%s: %d %s, want 403", name, got.Status, got.Body)
@@ -239,6 +245,7 @@ func TestR_API_055_AvatarLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-API-055 a user removes their own avatar, also when there is none", func(t *testing.T) {
+		e := e.at(t)
 		if got := e.stack.Do(r, "DELETE", "/api/v1/users/me/avatar", e.carol.token, nil); got.Status != http.StatusNoContent {
 			t.Fatalf("no avatar: %d %s", got.Status, got.Body)
 		}
@@ -254,6 +261,7 @@ func TestR_API_055_AvatarLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-API-055 the digest of a blob that is no avatar is not served", func(t *testing.T) {
+		e := e.at(t)
 		for _, d := range []string{strings.Repeat("0", 64), "abc", strings.Repeat("A", 64)} {
 			if got := e.stack.Do(r, "GET", "/api/v1/avatars/"+d, e.bob.token, nil); got.Status != http.StatusNotFound && got.Status != http.StatusBadRequest {
 				t.Errorf("%q: %d, want 404", d, got.Status)
@@ -265,6 +273,7 @@ func TestR_API_055_AvatarLifecycle(t *testing.T) {
 	})
 
 	t.Run("R-API-055 the deletion of a user removes the avatar and queues the blob", func(t *testing.T) {
+		e := e.at(t)
 		dave := e.stack.User("dave")
 		tok := e.stack.Token(dave, scope.Default())
 		put := e.putAvatar(r, tok, "image/png", avatarPNG(t, 64, 64))
@@ -317,6 +326,7 @@ func TestR_API_055_AvatarRefusals(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run("R-API-055 "+c.name, func(t *testing.T) {
+			e := e.at(t)
 			got := e.putAvatar(r, e.alice.token, c.mediaType, c.body)
 			if got.Status != c.status || got.Code(t) != c.code {
 				t.Fatalf("%d %s, want %d %s", got.Status, got.Body, c.status, c.code)
@@ -327,16 +337,19 @@ func TestR_API_055_AvatarRefusals(t *testing.T) {
 		})
 	}
 	t.Run("R-API-055 an empty body", func(t *testing.T) {
+		e := e.at(t)
 		if got := e.stack.Do(r, "PUT", "/api/v1/users/me/avatar", e.alice.token, []byte{}, "Content-Type", "image/png"); got.Status != http.StatusBadRequest {
 			t.Fatalf("%d %s", got.Status, got.Body)
 		}
 	})
 	t.Run("R-API-055 a request without a credential", func(t *testing.T) {
+		e := e.at(t)
 		if got := e.putAvatar(r, "", "image/png", valid); got.Status != http.StatusUnauthorized {
 			t.Fatalf("%d %s", got.Status, got.Body)
 		}
 	})
 	t.Run("R-API-055 a token limited to part of its owner's rights does not change the avatar", func(t *testing.T) {
+		e := e.at(t)
 		narrow := e.stack.Token(e.carol.Person, scope.Scope{System: []string{"settings:read"}})
 		if got := e.putAvatar(r, narrow, "image/png", valid); got.Status != http.StatusForbidden {
 			t.Fatalf("PUT: %d %s", got.Status, got.Body)
@@ -346,6 +359,7 @@ func TestR_API_055_AvatarRefusals(t *testing.T) {
 		}
 	})
 	t.Run("R-API-055 a service account has no avatar", func(t *testing.T) {
+		e := e.at(t)
 		sa := e.stack.ServiceAccount("ci-bot")
 		tok := e.stack.Token(sa, scope.Default())
 		if got := e.putAvatar(r, tok, "image/png", valid); got.Status != http.StatusForbidden {
@@ -356,6 +370,7 @@ func TestR_API_055_AvatarRefusals(t *testing.T) {
 		}
 	})
 	t.Run("R-API-055 nothing was stored by the refused uploads", func(t *testing.T) {
+		e := e.at(t)
 		if n := e.stack.Number("SELECT count(*) FROM quader.user_avatars"); n != 0 {
 			t.Fatalf("%d avatar rows", n)
 		}
@@ -385,6 +400,7 @@ func TestR_API_055_AvatarWritesNeedTheCSRFHeaderOfASession(t *testing.T) {
 	}
 	valid := avatarPNG(t, 64, 64)
 	t.Run("R-API-055 a session write without the CSRF header is refused", func(t *testing.T) {
+		e := e.at(t)
 		got := e.putAvatar(r, "", "image/png", valid, "Cookie", cookie, "Origin", origin)
 		if got.Status != http.StatusForbidden || got.Code(t) != "csrf_failed" {
 			t.Fatalf("PUT: %d %s", got.Status, got.Body)
@@ -395,6 +411,7 @@ func TestR_API_055_AvatarWritesNeedTheCSRFHeaderOfASession(t *testing.T) {
 		}
 	})
 	t.Run("R-API-055 with the header the session uploads, and the image is a same-origin resource of the session", func(t *testing.T) {
+		e := e.at(t)
 		got := e.putAvatar(r, "", "image/png", valid, "Cookie", cookie, "Origin", origin, "X-CSRF-Token", csrf)
 		if got.Status != http.StatusOK {
 			t.Fatalf("PUT: %d %s", got.Status, got.Body)

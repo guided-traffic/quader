@@ -110,6 +110,7 @@ func TestR_BAS_056_TheClamAVDefinitionsThroughABastion(t *testing.T) {
 	w.setUpOlderThanTheFeed()
 
 	t.Run("freshclam's requests", func(t *testing.T) {
+		w := w.at(t)
 		b := w.newBastion(t, bastionOptions{Configure: relaxed}).wait()
 		r := b.reps[0]
 		const path = "/api/clamav/upstream/clamav/daily.cvd"
@@ -135,6 +136,7 @@ func TestR_BAS_056_TheClamAVDefinitionsThroughABastion(t *testing.T) {
 		}
 	})
 	t.Run("the Bastion's own rate limit is 503 for the format that declares it", func(t *testing.T) {
+		w := w.at(t)
 		tight := func(c *iface.Configuration) {
 			c.Limits.Flood.Anonymous = iface.FloodClass{RequestsPerSecond: 1, Burst: 1, MissesPerMinute: 1000}
 			c.Limits.Flood.Authenticated = iface.FloodClass{RequestsPerSecond: 1, Burst: 1, MissesPerMinute: 4000}

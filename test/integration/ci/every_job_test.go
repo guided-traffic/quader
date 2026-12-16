@@ -24,6 +24,13 @@ type everyJobEnv struct {
 	a *testenv.Replica
 }
 
+// at is the everyJobEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *everyJobEnv) at(t *testing.T) *everyJobEnv {
+	c := *e
+	c.xenv = e.xenv.at(t)
+	return &c
+}
+
 func newEveryJobEnv(t *testing.T) *everyJobEnv {
 	t.Helper()
 	x := newXEnv(t, options{})
@@ -76,6 +83,7 @@ func TestR_CI_039_EveryJobOfAPrivateIssuerReadsWhatIsNamedOnce(t *testing.T) {
 	mustStatus(t, "a publish to the mirror", e.publish(g.Token, "mirrors/npm-proxy", "@acme/x"), 403)
 
 	t.Run("the save rules answer through the API", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.do(a, "PUT", everyJobOf(xIssuer), mirrorReaders()), 428, "precondition_required")
 		wantStatus(t, e.do(a, "PUT", everyJobOf(xIssuer), mirrorReaders("read", "deploy"), "If-Match", etag(created)), 422, "every_job_read_only")
 		wantStatus(t, e.do(a, "POST", mappingsOf(xIssuer), mapping("every-job", 5, releaseCondition(), grants(inline("npm-internal", []string{"*"}, "read")))), 422, "validation_failed")
@@ -84,6 +92,7 @@ func TestR_CI_039_EveryJobOfAPrivateIssuerReadsWhatIsNamedOnce(t *testing.T) {
 	})
 
 	t.Run("deleting it ends what the token read and the next job gets no token", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.do(a, "DELETE", everyJobOf(xIssuer), nil), 204, "")
 		e.settled()
 		wantStatus(t, e.do(a, "GET", everyJobOf(xIssuer), nil), 404, "not_found")
@@ -129,6 +138,7 @@ func TestR_CI_039_AJobTheSystemTierMatchesGetsBothContributions(t *testing.T) {
 	mustStatus(t, "the release mapping's own publish", e.publish(g.Token, "npm-internal", "@acme-billing/invoice-client"), 201)
 
 	t.Run("R-CI-035 withdrawing the issuer from projects leaves every job reading", func(t *testing.T) {
+		e := e.at(t)
 		e.setAvailable(t, a, xIssuer, true)
 		e.setAvailable(t, a, xIssuer, false)
 		e.settled()

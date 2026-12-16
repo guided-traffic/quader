@@ -89,6 +89,7 @@ func TestR_STOR_049_AProjectIsChargedTheLogicalSizeOfItsFiles(t *testing.T) {
 	f.fold(t)
 
 	t.Run("R-STOR-049 a blob that two repositories of a project reference counts in both, the physical figure keeps one copy", func(t *testing.T) {
+		f := f.at(t)
 		if got := f.logical(t, f.admin.Name, "web"); got != 2250 {
 			t.Errorf("web is charged %d, want 1000 + 250 + 1000", got)
 		}
@@ -97,6 +98,7 @@ func TestR_STOR_049_AProjectIsChargedTheLogicalSizeOfItsFiles(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-049 another project holding the same content is charged in full", func(t *testing.T) {
+		f := f.at(t)
 		if got := f.logical(t, f.admin.Name, "data"); got != 1000 {
 			t.Errorf("data is charged %d, want 1000", got)
 		}
@@ -105,6 +107,7 @@ func TestR_STOR_049_AProjectIsChargedTheLogicalSizeOfItsFiles(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-049 the list carries the figure of every project", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(f.admin, "GET", base, nil)
 		wantStatus(t, r, 200, "")
 		got := map[string]float64{}
@@ -117,6 +120,7 @@ func TestR_STOR_049_AProjectIsChargedTheLogicalSizeOfItsFiles(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-049 a member reads the figure of its project, another project stays 404; the auditor reads every project", func(t *testing.T) {
+		f := f.at(t)
 		added := f.member(t, "web", "user:bob", "reader")
 		wantStatus(t, added, 201, "")
 		epoch := fmt.Sprint(added.Epoch()) // the replica that answers has caught up with the membership (R-AUTHZ-032)
@@ -129,6 +133,7 @@ func TestR_STOR_049_AProjectIsChargedTheLogicalSizeOfItsFiles(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-049 a repository that moves takes its figure along, with no recount", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "POST", base+"/web/repositories/tools/move", map[string]any{"project": "data"}), 200, "")
 		if web, data := f.logical(t, f.admin.Name, "web"), f.logical(t, f.admin.Name, "data"); web != 1250 || data != 2000 {
 			t.Errorf("after the move web is charged %d and data %d, want 1250 and 2000", web, data)
@@ -139,6 +144,7 @@ func TestR_STOR_049_AProjectIsChargedTheLogicalSizeOfItsFiles(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-049 deleting a file in one project leaves the figure of the other, which holds the same content", func(t *testing.T) {
+		f := f.at(t)
 		f.e.Exec(`DELETE FROM items WHERE repo_id = $1`, f.repoID("data", "sets"))
 		f.fold(t)
 		if web, data := f.logical(t, f.admin.Name, "web"), f.logical(t, f.admin.Name, "data"); web != 1250 || data != 1000 {
@@ -149,6 +155,7 @@ func TestR_STOR_049_AProjectIsChargedTheLogicalSizeOfItsFiles(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-049 a project without a repository is charged nothing", func(t *testing.T) {
+		f := f.at(t)
 		f.create(t, "empty")
 		if got := f.logical(t, f.admin.Name, "empty"); got != 0 {
 			t.Errorf("an empty project is charged %d", got)
@@ -223,6 +230,7 @@ func TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize(t *testing.T) {
 	f.fold(t)
 
 	t.Run("R-REPO-012 each repository carries its gross size: the blob both hold counts in each", func(t *testing.T) {
+		f := f.at(t)
 		got := f.listedSizes(t, f.admin, "/api/v1/repositories")
 		if got["web/libs"] != 1250 || got["web/tools"] != 1000 || got["data/files"] != 1250 {
 			t.Errorf("the list of every project shows %v", got)
@@ -232,6 +240,7 @@ func TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-012 a reader of the project reads the sizes of the repositories it sees", func(t *testing.T) {
+		f := f.at(t)
 		added := f.member(t, "web", "user:bob", "reader")
 		wantStatus(t, added, 201, "")
 		got := f.listedSizes(t, f.bob, base+"/web/repositories", authz.HeaderMinEpoch, fmt.Sprint(added.Epoch()))
@@ -249,6 +258,7 @@ func TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-012 R-OPS-004 a deletion lowers the figures, and the other holders of the content keep theirs", func(t *testing.T) {
+		f := f.at(t)
 		f.e.Exec(`DELETE FROM items WHERE repo_id = $1 AND path = 'setup.bin'`, f.repoID("data", "files"))
 		f.fold(t)
 		got := f.listedSizes(t, f.admin, "/api/v1/repositories")
@@ -322,6 +332,7 @@ func TestR_STOR_049_AProjectsFiguresCountWhatTheCallerReads(t *testing.T) {
 		{"the admin counts every repository", f.admin, 3, 1230},
 	} {
 		t.Run("R-STOR-049 "+c.name, func(t *testing.T) {
+			f := f.at(t)
 			hdr := minEpoch
 			if c.person.Name == "" {
 				hdr = nil // the minimum epoch applies to an authenticated caller only

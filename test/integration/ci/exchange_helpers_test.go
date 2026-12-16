@@ -42,11 +42,22 @@ const (
 type xenv struct {
 	*env
 	d *double
+	*xlog
+}
 
+// xlog is what every view of an xenv shares: the subject tokens sent, the answers and the replicas the cleanup's check reads.
+type xlog struct {
 	mu      sync.Mutex
 	sent    []string
 	answers []testenv.Answer
 	reps    []*testenv.Replica
+}
+
+// at is the xenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (x *xenv) at(t *testing.T) *xenv {
+	c := *x
+	c.env = x.env.at(t)
+	return &c
 }
 
 func newXEnv(t *testing.T, o options) *xenv {
@@ -62,7 +73,7 @@ func newXEnv(t *testing.T, o options) *xenv {
 	e.exec(`INSERT INTO virtual_deploy_targets (virtual_id, target_id) SELECT v.id, m.id FROM repositories v, repositories m WHERE v.key = 'npm-all' AND m.key = 'npm-internal'`)
 	st.Repository("nuget-internal", "local", "nuget", `{"local":{"packageOwnership":"enforce"}}`)
 	st.Policy("ci-read-internal", nil, []string{"npm-all", "npm-internal"})
-	x := &xenv{env: e, d: startDouble(t, oidcstub.Config{Audience: quaderAudience})}
+	x := &xenv{env: e, d: startDouble(t, oidcstub.Config{Audience: quaderAudience}), xlog: &xlog{}}
 	t.Cleanup(func() { x.checkNoSecrets(t) })
 	return x
 }

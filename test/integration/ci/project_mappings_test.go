@@ -22,6 +22,13 @@ type projectEnv struct {
 	epoch string // the authz epoch after bob became an administrator: the replicas' index is at least this fresh
 }
 
+// at is the projectEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (p *projectEnv) at(t *testing.T) *projectEnv {
+	c := *p
+	c.env = p.env.at(t)
+	return &c
+}
+
 func newProjectEnv(t *testing.T) *projectEnv {
 	t.Helper()
 	e := newEnv(t, options{valkey: true})
@@ -82,6 +89,7 @@ func TestR_CI_019_AProjectOwnerManagesTheMappingsOfItsProject(t *testing.T) {
 	}
 
 	t.Run("R-CI-019 the bounds of a project mapping", func(t *testing.T) {
+		p := p.at(t)
 		pinned := all(eq("project_id", "4242"))
 		for name, tc := range map[string]struct {
 			body  map[string]any
@@ -126,6 +134,7 @@ func TestR_CI_019_AProjectOwnerManagesTheMappingsOfItsProject(t *testing.T) {
 			},
 		} {
 			t.Run(name, func(t *testing.T) {
+				p := p.at(t)
 				r := p.bob(a, "POST", path, tc.body)
 				wantStatus(t, r, 422, orValidation(tc.code))
 				found := false
@@ -143,6 +152,7 @@ func TestR_CI_019_AProjectOwnerManagesTheMappingsOfItsProject(t *testing.T) {
 	})
 
 	t.Run("R-CI-019 @any and patterns mean the project's repositories, its own policies bind", func(t *testing.T) {
+		p := p.at(t)
 		body := mapping("web-reader", 300, all(eq("project_id", "4242")), map[string]any{
 			"policies": []string{"ci-read"},
 			"inline":   []any{map[string]any{"repositories": []string{"@any", "web-*"}, "packages": map[string]any{"include": []string{"*"}}, "actions": []string{"read"}}},
@@ -155,6 +165,7 @@ func TestR_CI_019_AProjectOwnerManagesTheMappingsOfItsProject(t *testing.T) {
 	})
 
 	t.Run("R-CI-019 tiers combine by union, so a priority is unique per tier and not per issuer", func(t *testing.T) {
+		p := p.at(t)
 		wantStatus(t, p.do(a, "POST", mappingsOf("gitlab-main"), readOnlyMapping("sys-read", 100, all(eq("project_id", "4242")), "data/other-npm")), 201, "")
 		wantStatus(t, p.bob(a, "POST", path, webPublish("web-second", 100)), 409, "priority_taken")
 		wantStatus(t, p.bob(a, "POST", path, webPublish("web-publish", 400)), 409, "already_exists")
@@ -168,6 +179,7 @@ func TestR_CI_019_AProjectOwnerManagesTheMappingsOfItsProject(t *testing.T) {
 	})
 
 	t.Run("R-CI-019 a project Owner sees only its tier", func(t *testing.T) {
+		p := p.at(t)
 		l := p.bob(b, "GET", path, nil)
 		wantStatus(t, l, 200, "")
 		if got := strings.Join(names(t, l), ","); got != "web-publish,web-reader" {
@@ -198,6 +210,7 @@ func TestR_CI_019_AProjectOwnerManagesTheMappingsOfItsProject(t *testing.T) {
 	})
 
 	t.Run("R-CI-019 the dry run of a project Owner traces its tier only", func(t *testing.T) {
+		p := p.at(t)
 		r := p.bob(a, "POST", "/api/v1/projects/web/ci/issuers/gitlab-main/evaluate", map[string]any{"claims": map[string]any{"project_id": "4242", "ref_protected": "true"}})
 		wantStatus(t, r, 200, "")
 		got := r.JSON(t)
@@ -215,6 +228,7 @@ func TestR_CI_019_AProjectOwnerManagesTheMappingsOfItsProject(t *testing.T) {
 	})
 
 	t.Run("R-CI-019 a system administrator who edits a project's mapping keeps the bounds of its tier", func(t *testing.T) {
+		p := p.at(t)
 		// R-CI-009: a name is unique within a tier, so the issuer's routes (the system tier) do not address the project's mapping.
 		wantStatus(t, p.do(a, "GET", mappingsOf("gitlab-main")+"/web-publish", nil), 404, "not_found")
 		body := p.do(a, "GET", path+"/gitlab-main/web-publish", nil).JSON(t)
@@ -223,6 +237,7 @@ func TestR_CI_019_AProjectOwnerManagesTheMappingsOfItsProject(t *testing.T) {
 	})
 
 	t.Run("R-CI-019 replace and delete under the project route", func(t *testing.T) {
+		p := p.at(t)
 		body := p.bob(a, "GET", path+"/gitlab-main/web-publish", nil).JSON(t)
 		body["description"] = "edited by the project Owner"
 		wantStatus(t, p.bob(a, "PUT", path+"/gitlab-main/web-publish", body), 428, "precondition_required")
@@ -239,6 +254,7 @@ func TestR_CI_019_AProjectOwnerManagesTheMappingsOfItsProject(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-026 a Developer of the project does not reach its CI routes", func(t *testing.T) {
+		p := p.at(t)
 		p.epoch = p.addMember("web", p.aliceID, "developer")
 		for _, op := range []struct{ method, path string }{{"GET", path}, {"POST", path}, {"GET", path + "/gitlab-main/web-publish"}} {
 			r := p.as(a, p.alicePAT, op.method, op.path, webPublish("web-late", 500))

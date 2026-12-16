@@ -79,6 +79,7 @@ func TestR_API_021_ANarrowedTokenDoesNotChangeItsOwnersAccount(t *testing.T) {
 	}
 
 	t.Run("R-API-021 updatePreferences: a narrowed token is refused, also without If-Match, and nothing changes", func(t *testing.T) {
+		e := e.at(t)
 		inherit := e.stack.Token(erin, scope.Default())
 		for name, tok := range narrowOf(erin) {
 			refused(t, name+" with If-Match", patchPrefs(tok, `"1"`))
@@ -98,6 +99,7 @@ func TestR_API_021_ANarrowedTokenDoesNotChangeItsOwnersAccount(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-010 the own sessions: another user's session ID is not found, and that session goes on", func(t *testing.T) {
+		e := e.at(t)
 		victim, victimBrowser := e.browserSession(gina)
 		_, browser := e.browserSession(erin)
 		token := e.stack.Token(erin, scope.Default())
@@ -116,6 +118,7 @@ func TestR_API_021_ANarrowedTokenDoesNotChangeItsOwnersAccount(t *testing.T) {
 	})
 
 	t.Run("R-API-021 the own sessions: a narrowed token neither lists nor ends them", func(t *testing.T) {
+		e := e.at(t)
 		inherit := e.stack.Token(frank, scope.Default())
 		first, _ := e.browserSession(frank)
 		_, browser := e.browserSession(frank)
@@ -147,6 +150,7 @@ func TestR_API_021_ANarrowedTokenDoesNotChangeItsOwnersAccount(t *testing.T) {
 	})
 
 	t.Run("R-API-021 revokeOwnTokens: a narrowed token is refused and every token keeps working", func(t *testing.T) {
+		e := e.at(t)
 		inherit := e.stack.Token(gina, scope.Default())
 		narrow := narrowOf(gina)
 		for name, tok := range narrow {
@@ -168,6 +172,7 @@ func TestR_API_021_ANarrowedTokenDoesNotChangeItsOwnersAccount(t *testing.T) {
 	})
 
 	t.Run("R-API-021 the reads of the own profile answer a narrowed token", func(t *testing.T) {
+		e := e.at(t)
 		for name, tok := range narrowOf(erin) {
 			for _, path := range []string{"/api/v1/users/me", "/api/v1/users/me/preferences", "/api/v1/auth/whoami", "/api/v1/authz/me"} {
 				if got := e.stack.Do(r, "GET", path, tok, nil); got.Status != http.StatusOK {
@@ -178,6 +183,7 @@ func TestR_API_021_ANarrowedTokenDoesNotChangeItsOwnersAccount(t *testing.T) {
 	})
 
 	t.Run("R-API-021 a service account has no own account, also with an inheriting token", func(t *testing.T) {
+		e := e.at(t)
 		tok := e.stack.Token(bot, scope.Default())
 		for _, c := range []struct{ method, path string }{
 			{"GET", "/api/v1/users/me/sessions"},
@@ -195,6 +201,7 @@ func TestR_API_021_ANarrowedTokenDoesNotChangeItsOwnersAccount(t *testing.T) {
 	})
 
 	t.Run("R-API-021 the break-glass session passes the step", func(t *testing.T) {
+		e := e.at(t)
 		login := e.stack.Do(r, "POST", "/auth/local/login", "", map[string]string{"username": "admin", "password": password}, "Origin", browserOrigin)
 		if login.Status != http.StatusNoContent {
 			t.Fatalf("local login: %d %s", login.Status, login.Body)

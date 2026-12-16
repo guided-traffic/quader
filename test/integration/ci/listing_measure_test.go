@@ -51,7 +51,7 @@ func TestMeasureBoundCITokenListing(t *testing.T) {
 		`QUADER_AUTH_OIDC_PROVIDERS={"gitlab-login":{"display_name":"GitLab","issuer":` + strconv.Quote(d.stub.Issuer()) +
 			`,"client_id":"quader","client_secret_file":` + strconv.Quote(secret) + `}}`,
 	}})
-	x := &xenv{env: e, d: d}
+	x := &xenv{env: e, d: d, xlog: &xlog{}}
 	st := e.stack
 	st.Repository(repo, "local", "generic", "")
 	st.Policy("big-read", []string{"read"}, []string{repo})

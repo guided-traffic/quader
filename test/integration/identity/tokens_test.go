@@ -216,6 +216,8 @@ func TestR_AUTH_023_ValidationReadsDatabaseWhenCacheIsEmpty(t *testing.T) {
 		t.Fatal("a valid token is cached")
 	}
 	t.Run("R-AUTH-023 an expired token is rejected and not cached", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		short := a.pat(u, func(r *token.CreateRequest) { s := int64(60); r.TTL.Seconds = &s })
 		e.exec(`UPDATE api_token SET expires_at = now() - interval '1 second', created_at = now() - interval '2 minutes' WHERE id = $1::uuid`, short.Record.ID)
 		a.caches.FlushAll("test")
@@ -226,6 +228,8 @@ func TestR_AUTH_023_ValidationReadsDatabaseWhenCacheIsEmpty(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-023 a cached token expires on its own clock", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		soon := a.pat(u, func(r *token.CreateRequest) { s := int64(61); r.TTL.Seconds = &s })
 		if _, err := a.bearer(soon.Secret, "/x"); err != nil {
 			t.Fatal(err)
@@ -252,6 +256,7 @@ func TestR_AUTH_027_CreationRules(t *testing.T) {
 	alice := a.user("alice")
 
 	t.Run("R-AUTH-026 the default lifetime is 90 days, also for an administrator", func(t *testing.T) {
+		a := a.at(t)
 		c := a.pat(alice)
 		if d := time.Until(*c.Record.ExpiresAt); d < 89*24*time.Hour || d > 91*24*time.Hour {
 			t.Fatalf("expires in %s", d)
@@ -283,6 +288,7 @@ func TestR_AUTH_027_CreationRules(t *testing.T) {
 		wantCode(t, err, 400, "invalid_scope")
 	})
 	t.Run("R-AUTH-026 a non-expiring SAT by an administrator, not by anyone else", func(t *testing.T) {
+		a := a.at(t)
 		sa := a.serviceAccount("ci-bot")
 		zero := int64(0)
 		c := a.sat(sa, func(r *token.CreateRequest) { r.TTL.Seconds = &zero })
@@ -302,6 +308,7 @@ func TestR_AUTH_027_CreationRules(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-027 concurrent creates on two replicas cannot exceed the limit", func(t *testing.T) {
+		a := a.at(t)
 		bob := a.user("bob")
 		var ok, limited atomic.Int32
 		var wg sync.WaitGroup
@@ -327,6 +334,8 @@ func TestR_AUTH_027_CreationRules(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-027 the break-glass account and a wrong owner kind hold no token", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
 		bg := a.user("breakglass-holder")
 		e.exec(`UPDATE app_user SET is_break_glass = true WHERE principal_id = $1::uuid`, bg.ID)
 		_, err := a.tokens.Create(context.Background(), token.CreateRequest{Caller: admin, Type: token.TypePAT, OwnerID: bg.ID, Description: "x", Via: "api"})
@@ -339,6 +348,7 @@ func TestR_AUTH_027_CreationRules(t *testing.T) {
 		wantCode(t, err, 400, errs.CodeValidation)
 	})
 	t.Run("R-AUTH-027 a disabled owner cannot get a token", func(t *testing.T) {
+		a := a.at(t)
 		carol := a.user("carol")
 		if err := a.manager.DisableUser(context.Background(), admin, "carol", principal.DisableOptions{}); err != nil {
 			t.Fatal(err)
@@ -448,6 +458,7 @@ func TestR_AUTH_029_RevocationEndpoints(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("revoking is idempotent and an unknown ID is 404", func(t *testing.T) {
+		a := a.at(t)
 		p := a.pat(alice)
 		for i := 0; i < 2; i++ {
 			if _, err := a.tokens.Revoke(ctx, admin, p.Record.ID, token.ReasonOwner); err != nil {
@@ -471,6 +482,7 @@ func TestR_AUTH_029_RevocationEndpoints(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-029 revoking one SAT leaves the others of the account", func(t *testing.T) {
+		a := a.at(t)
 		s1, s2 := a.sat(sa), a.sat(sa)
 		if _, err := a.tokens.Revoke(ctx, admin, s1.Record.ID, token.ReasonOwner); err != nil {
 			t.Fatal(err)
@@ -480,6 +492,7 @@ func TestR_AUTH_029_RevocationEndpoints(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-029 revocation by value follows a rotation forward, also from a revoked predecessor", func(t *testing.T) {
+		a := a.at(t)
 		s1 := a.sat(sa)
 		s2, err := a.tokens.Rotate(ctx, token.RotateRequest{Caller: admin, ID: s1.Record.ID, OverlapSeconds: 0})
 		if err != nil {
@@ -509,6 +522,7 @@ func TestR_AUTH_029_RevocationEndpoints(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-029 revoking all tokens of a principal", func(t *testing.T) {
+		a := a.at(t)
 		dave := a.user("dave")
 		p1, p2 := a.pat(dave), a.pat(dave)
 		n, err := a.tokens.RevokeAll(ctx, admin, dave.ID, token.ReasonAdmin)
@@ -552,6 +566,7 @@ func TestR_AUTH_030_Rotation(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-030 refusals", func(t *testing.T) {
+		a := a.at(t)
 		plain := a.sat(sa)
 		_, err := a.tokens.Rotate(ctx, token.RotateRequest{Caller: admin, ID: plain.Record.ID, Self: true})
 		wantCode(t, err, 403, errs.CodeForbidden)
@@ -564,6 +579,7 @@ func TestR_AUTH_030_Rotation(t *testing.T) {
 		wantCode(t, err, 404, errs.CodeNotFound)
 	})
 	t.Run("R-AUTH-030 a token whose scope exceeds the presenting token's cannot rotate", func(t *testing.T) {
+		a := a.at(t)
 		alice := a.user("alice")
 		full := a.pat(alice)
 		narrow := a.pat(alice, func(r *token.CreateRequest) {

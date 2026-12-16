@@ -77,6 +77,7 @@ func TestR_BAS_021_R_BAS_023_R_BAS_024_EveryCallerIsAnsweredAsTheMainInstallatio
 		}
 		for _, v := range []variant{variants()[0], variants()[2]} {
 			t.Run(name+"/"+v.name, func(t *testing.T) {
+				w := w.at(t)
 				b := w.newBastion(t, v.o).wait()
 				r := b.reps[0]
 				for range 2 { // cold, then warm

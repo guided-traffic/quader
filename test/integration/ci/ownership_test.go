@@ -59,6 +59,7 @@ func TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt(t *testing.T) 
 	projectA, projectB := billing("101", "acme/billing/client"), billing("202", "acme-billing/client")
 
 	t.Run("R-CI-015 project A claims the name, project B gets 403 package_owned_by_other_owner", func(t *testing.T) {
+		e := e.at(t)
 		mustStatus(t, "A publishes 1.0.0", e.publish(a, "npm-internal", projectA.secret, "@acme-billing/client", "1.0.0"), 201)
 		wantOwned(t, "B publishes 1.0.1", e.publish(b, "npm-internal", projectB.secret, "@acme-billing/client", "1.0.1"))
 		got := e.do(a, "GET", ownersPath("npm-internal", "@acme-billing/client"), nil)
@@ -81,6 +82,7 @@ func TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt(t *testing.T) 
 	})
 
 	t.Run("R-CI-015 after a rename of project A its next publish succeeds and the owner shows the new path", func(t *testing.T) {
+		e := e.at(t)
 		renamed := billing("101", "acme/payments/client")
 		mustStatus(t, "A publishes 1.0.2", e.publish(b, "npm-internal", renamed.secret, "@acme-billing/client", "1.0.2"), 201)
 		_, displays := ownerRefs(t, e.do(a, "GET", ownersPath("npm-internal", "@acme-billing/client"), nil).JSON(t))
@@ -90,6 +92,7 @@ func TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt(t *testing.T) 
 	})
 
 	t.Run("R-CI-015 two concurrent first publishes from two projects leave exactly one owner", func(t *testing.T) {
+		e := e.at(t)
 		for trial := range 3 {
 			name := "@acme-billing/race-" + string(rune('a'+trial))
 			var wg sync.WaitGroup
@@ -125,6 +128,7 @@ func TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt(t *testing.T) 
 	})
 
 	t.Run("R-CI-015 an imported name without owner is refused until an administrator adds the project", func(t *testing.T) {
+		e := e.at(t)
 		mustStatus(t, "the lead imports @acme-billing/legacy", e.publish(a, "npm-internal", leadTok, "@acme-billing/legacy", "0.9.0"), 201)
 		e.exec(`DELETE FROM package_ownership WHERE package_name = '@acme-billing/legacy'`) // versions from before ownership
 		wantOwned(t, "A publishes the ownerless name", e.publish(a, "npm-internal", projectA.secret, "@acme-billing/legacy", "1.0.0"))
@@ -155,11 +159,13 @@ func TestR_AUTHZ_014_TheOwnershipDefaultsOfAWritingInlineGrant(t *testing.T) {
 		return e.issue(a, e.bundle(projectID, "acme/p"+projectID, m.contribution(nil, g)), job{"1", projectID}, 10*time.Minute)
 	}
 	t.Run("R-AUTHZ-014 bind_project by default: the first project owns the name, the second gets 403", func(t *testing.T) {
+		e := e.at(t)
 		first, second := tools(e.maps["acme-tools"], "301", "", "npm-internal"), tools(e.maps["acme-tools"], "302", "", "npm-internal")
 		mustStatus(t, "first", e.publish(a, "npm-internal", first.secret, "@acme/tools", "1.0.0"), 201)
 		wantOwned(t, "second", e.publish(a, "npm-internal", second.secret, "@acme/tools", "1.0.1"))
 	})
 	t.Run("R-AUTHZ-018 ownership none: the mapping owns the name and every project it matches publishes", func(t *testing.T) {
+		e := e.at(t)
 		g := grant([]string{"it/npm-internal"}, []string{"@acme/shared"}, claims.Read, claims.Deploy)
 		g.Ownership = claims.OwnershipNone
 		first := e.issue(a, e.bundle("401", "acme/p401", e.maps["acme-shared"].contribution(nil, g)), job{"1", "401"}, 10*time.Minute)
@@ -172,6 +178,7 @@ func TestR_AUTHZ_014_TheOwnershipDefaultsOfAWritingInlineGrant(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-018 a bind_project grant is checked where packageOwnership is off", func(t *testing.T) {
+		e := e.at(t)
 		first, second := tools(e.maps["acme-tools"], "501", "", "npm-loose"), tools(e.maps["acme-tools"], "502", "", "npm-loose")
 		mustStatus(t, "first", e.publish(a, "npm-loose", first.secret, "@acme/tools", "3.0.0"), 201)
 		wantOwned(t, "second", e.publish(a, "npm-loose", second.secret, "@acme/tools", "3.0.1"))

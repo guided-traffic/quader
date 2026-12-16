@@ -47,6 +47,7 @@ func TestIdempotentCreate(t *testing.T) {
 	caller := e.alice.header()
 
 	t.Run("R-API-051 a key replayed through another replica returns the stored outcome", func(t *testing.T) {
+		e := e.at(t)
 		first := send(t, e.cluster(nodes[0]), "POST", "/test/widgets", map[string]any{"name": "replay-a"}, append(caller, "Idempotency-Key", "k-replay")...)
 		second := send(t, e.cluster(nodes[1]), "POST", "/test/widgets", map[string]any{"name": "replay-a"}, append(caller, "Idempotency-Key", "k-replay")...)
 		if first.Status != 201 || second.Status != 201 || second.Header.Get("Idempotency-Replayed") != "true" ||
@@ -69,6 +70,7 @@ func TestIdempotentCreate(t *testing.T) {
 	})
 
 	t.Run("R-API-014 a stored 4xx outcome is replayed, a different method or route or body is 422", func(t *testing.T) {
+		e := e.at(t)
 		h := append(append([]string{}, caller...), "Idempotency-Key", "k-409")
 		send(t, e.cluster(nodes[0]), "POST", "/test/widgets", map[string]any{"name": "exists"}, caller...)
 		first := send(t, e.cluster(nodes[0]), "POST", "/test/widgets", map[string]any{"name": "exists"}, h...)
@@ -86,6 +88,7 @@ func TestIdempotentCreate(t *testing.T) {
 	})
 
 	t.Run("R-API-014 a failed first request leaves nothing behind: the retry runs again", func(t *testing.T) {
+		e := e.at(t)
 		h := append(append([]string{}, caller...), "Idempotency-Key", "k-rollback")
 		nodes[0].widgets.failNext = true
 		if a := send(t, e.cluster(nodes[0]), "POST", "/test/widgets", map[string]any{"name": "rolled-back"}, h...); a.Status != 500 {
@@ -103,6 +106,7 @@ func TestIdempotentCreate(t *testing.T) {
 	})
 
 	t.Run("R-API-014 an answer that holds a token it does not declare is rolled back and never stored", func(t *testing.T) {
+		e := e.at(t)
 		raw, err := token.Generate(token.TypePAT)
 		if err != nil {
 			t.Fatal(err)
@@ -121,6 +125,7 @@ func TestIdempotentCreate(t *testing.T) {
 	})
 
 	t.Run("R-API-014 concurrent duplicates answer 409 idempotency_in_progress within 1.5 s, and no connection waits on a lock longer", func(t *testing.T) {
+		e := e.at(t)
 		nodes[0].widgets.hold, nodes[0].widgets.entered = make(chan struct{}), make(chan struct{}, 1)
 		h := append(append([]string{}, caller...), "Idempotency-Key", "k-hold")
 		body := map[string]any{"name": "hold-1"}
@@ -225,6 +230,7 @@ func TestIdempotentCreate(t *testing.T) {
 	})
 
 	t.Run("R-API-014 the cleanup task deletes expired keys", func(t *testing.T) {
+		e := e.at(t)
 		e.exec("INSERT INTO quader.api_idempotency_keys (principal_id, idem_key, method, route, request_sha256, response_status, expires_at) VALUES ($1, 'old', 'POST', 'x', decode(repeat('00', 32), 'hex'), 201, now() - interval '1 hour')", uuidV4())
 		e.newNode("worker-1", nodeOpts{role: "worker"})
 		a := send(t, e.cluster(nodes[0]), "POST", "/api/v1/system/tasks/idempotency-cleanup/run", nil, e.admin.header()...)

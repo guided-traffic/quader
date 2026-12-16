@@ -182,6 +182,7 @@ func TestR_OPS_050_TwoReplicasShowOneRunningDownload(t *testing.T) {
 	})
 
 	t.Run("R-OPS-051 the list keeps the newest 100; a stale row becomes interrupted and its later end replaces it; a removed repository's rows go", func(t *testing.T) {
+		e := e.at(t)
 		// The rows lie two hours back, so the swept row (its last write a minute ago) and the later ones are among the newest 100.
 		t0 := time.Now().UTC().Add(-2 * time.Hour)
 		var many []fills.Finished

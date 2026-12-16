@@ -83,6 +83,7 @@ func TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind(t *testing.T) {
 	doc := "/api/npm/" + npmAll + "/" + escapeNPM("@acme/sdk")
 
 	t.Run("token", func(t *testing.T) {
+		w := w.at(t)
 		u := w.newReader(npmAll, npmLocal, npmRemote)
 		c := callOpts{token: u.token, addr: "198.51.100.31"}
 		warm(t, b, c, tgz, doc)
@@ -90,6 +91,7 @@ func TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind(t *testing.T) {
 		t.Logf("refused after %v", refused(t, b, tgz, c, http.StatusUnauthorized))
 	})
 	t.Run("principal", func(t *testing.T) {
+		w := w.at(t)
 		u := w.newReader(npmAll, npmLocal, npmRemote)
 		c := callOpts{token: u.token, addr: "198.51.100.32"}
 		warm(t, b, c, tgz, doc)
@@ -97,6 +99,7 @@ func TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind(t *testing.T) {
 		t.Logf("refused after %v", refused(t, b, tgz, c, http.StatusUnauthorized))
 	})
 	t.Run("grants", func(t *testing.T) {
+		w := w.at(t)
 		// A reader whose grant is deleted still reads what is public, so the revocation of a grant is shown on private content.
 		w.setAnonymous(false)
 		u := w.newReader(npmAll, npmLocal, npmRemote)
@@ -107,6 +110,7 @@ func TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind(t *testing.T) {
 		refused(t, b, doc, c, http.StatusNotFound, http.StatusForbidden)
 	})
 	t.Run("settings", func(t *testing.T) {
+		w := w.at(t)
 		w.setAnonymous(true)
 		c := callOpts{addr: "198.51.100.34"}
 		// setAnonymous waits for the main installation only; each replica learns the raise from the feed's settings entry and the
@@ -121,6 +125,7 @@ func TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind(t *testing.T) {
 		w.setAnonymous(true)
 	})
 	t.Run("content", func(t *testing.T) {
+		w := w.at(t)
 		u := w.newReader(npmAll, npmLocal, npmRemote)
 		c := callOpts{token: u.token, addr: "198.51.100.35"}
 		gone, goneDoc := tarballPath(npmAll, "@acme/gone", "1.0.0"), "/api/npm/"+npmAll+"/"+escapeNPM("@acme/gone")
@@ -131,6 +136,7 @@ func TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind(t *testing.T) {
 		refused(t, b, goneDoc, c, http.StatusNotFound)
 	})
 	t.Run("repository disabled", func(t *testing.T) {
+		w := w.at(t)
 		// R-REPO-004: repository.disabled is a grants entry; the main installation's check reads the disabled repository as none
 		// (R-BAS-012), so no replica serves what it keeps of it, directly or through the virtual repository's members.
 		u := w.newReader(npmAll, npmLocal, npmRemote)
@@ -201,6 +207,7 @@ func TestR_BAS_020_R_BAS_026_AnAnswerObtainedBeforeARevocationAndStoredAfterItIs
 	// Bastion with no other credential, kept, and refused within the revocation bound once it is revoked, with the main installation's
 	// own refusal of the link route.
 	t.Run("R-BAS-139 a link through the Bastion until it is revoked", func(t *testing.T) {
+		w := w.at(t)
 		links := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/npm-local/links"
 		created := w.st.Do(w.main, "POST", links+"?path="+url.QueryEscape("@acme/sdk/-/sdk-1.0.0.tgz"), "", nil, w.browser()...)
 		if created.Status != http.StatusCreated {

@@ -92,6 +92,7 @@ func viewItems(t *testing.T, a testenv.Answer) []map[string]any {
 func TestR_CI_036_TheViewListsEveryGrantOnceByPipelineAndByRepository(t *testing.T) {
 	e, a := viewEnv(t)
 	t.Run("R-CI-036 by pipeline: the two mappings of one pin are one row, each grant once with its repositories", func(t *testing.T) {
+		e := e.at(t)
 		ps := viewItems(t, e.do(a, "GET", viewPipelines, nil))
 		if len(ps) != 2 {
 			t.Fatalf("%d pipelines: %v", len(ps), ps)
@@ -139,6 +140,7 @@ func TestR_CI_036_TheViewListsEveryGrantOnceByPipelineAndByRepository(t *testing
 		}
 	})
 	t.Run("R-CI-036 by repository: each reached repository once with its pipelines, and the internal one every token of the private issuer reads", func(t *testing.T) {
+		e := e.at(t)
 		rs := viewItems(t, e.do(a, "GET", viewRepositories, nil))
 		var got []string
 		for _, r := range rs {
@@ -155,6 +157,7 @@ func TestR_CI_036_TheViewListsEveryGrantOnceByPipelineAndByRepository(t *testing
 		}
 	})
 	t.Run("R-CI-036 an edit is the row's PUT with its ETag; a stale one answers 412", func(t *testing.T) {
+		e := e.at(t)
 		web := viewItems(t, e.do(a, "GET", viewPipelines+"?q=web-main-read", nil))[0]
 		var route, tag string
 		var body map[string]any

@@ -56,6 +56,7 @@ func TestR_AUTH_009_ARemovedProviderEndsItsSessionsAndSynchronizedMemberships(t 
 	e.mu.Unlock()
 
 	t.Run("R-AUTH-009 a replica that does not list the provider refuses its session", func(t *testing.T) {
+		b := b.at(t)
 		if resp, body := b.get(e.baseURL + "/auth/oidc/corp/start?return_to=/ui/"); resp.StatusCode != http.StatusNotFound {
 			t.Fatalf("the start of the removed provider: %d %s", resp.StatusCode, body)
 		}
@@ -65,6 +66,7 @@ func TestR_AUTH_009_ARemovedProviderEndsItsSessionsAndSynchronizedMemberships(t 
 	})
 
 	t.Run("R-AUTH-009 quader migrate ends its sessions and deletes its synchronized memberships", func(t *testing.T) {
+		e := e.at(t)
 		e.migrate(removed)
 		var live, unwithdrawn int
 		if err := e.admin.QueryRow(ctx, `SELECT count(*) FILTER (WHERE ended_at IS NULL), count(*) FILTER (WHERE withdrawn_at IS NULL)

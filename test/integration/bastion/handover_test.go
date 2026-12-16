@@ -277,6 +277,7 @@ func TestR_BAS_070_ALargeFileIsReadFromTheObjectStore(t *testing.T) {
 	}
 
 	t.Run("a cold read is handed over and read from the store", func(t *testing.T) {
+		w := w.at(t)
 		before := mainHandovers()
 		got := r.do(t, "GET", handed.path, call)
 		if got.Status != http.StatusOK || !bytes.Equal(got.Body, handed.data) {
@@ -414,6 +415,7 @@ func TestR_BAS_070_ALargeFileIsReadFromTheObjectStore(t *testing.T) {
 	})
 
 	t.Run("R-BAS-073 an ordinary request that sends the offer gets the file and no marking", func(t *testing.T) {
+		w := w.at(t)
 		a := w.api("GET", handed.path, w.admin, nil, iface.HeaderHandover, iface.HandoverOffer{MaxSize: 1 << 20}.String())
 		if a.Status != http.StatusOK || !bytes.Equal(a.Body, handed.data) {
 			t.Fatalf("%d, %d bytes", a.Status, len(a.Body))
@@ -426,6 +428,7 @@ func TestR_BAS_070_ALargeFileIsReadFromTheObjectStore(t *testing.T) {
 	})
 
 	t.Run("with the switch off the main installation streams an offered forward, the handshake tells the Bastion, and the read comes as bytes from the main installation", func(t *testing.T) {
+		w := w.at(t)
 		w.mustAPI("PATCH", "/api/v1/bastions/partners", http.StatusOK, map[string]any{"switches": map[string]any{"handover": false}},
 			"Content-Type", "application/merge-patch+json", "If-Match", "*")
 		// The main installation decides from its own snapshot of the switch, whatever a Bastion's last handshake said: a recognized
@@ -597,6 +600,7 @@ func TestR_BAS_070_AnEncryptedFileIsReadFromTheObjectStoreWithItsDataKey(t *test
 	var handed []byte // the data key the first read was handed, for the search of the logs
 
 	t.Run("R-STOR-095 R-BAS-074 a cold read of an encrypted file is handed over with its data key, traced, and read from the store", func(t *testing.T) {
+		w := w.at(t)
 		got := r.do(t, "GET", sealedA.path, call)
 		if got.Status != http.StatusOK || !bytes.Equal(got.Body, sealedA.data) {
 			t.Fatalf("%d, %d bytes\n%s", got.Status, len(got.Body), testenv.Tail(r.logs.String(), 20))

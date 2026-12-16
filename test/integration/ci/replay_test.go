@@ -60,6 +60,7 @@ func TestR_CI_018_SingleUse(t *testing.T) {
 	x.addMapping(a, releaseMapping("acme-release-publish", 100))
 
 	t.Run("R-CI-018 with single use on, the second exchange of a jti is subject_token_replayed", func(t *testing.T) {
+		x := x.at(t)
 		jti := "jti-sequential"
 		tok := x.mint(oidcstub.MintOptions{Claims: map[string]any{"jti": jti}})
 		wantToken(t, x.exchange(a, tok))
@@ -74,6 +75,7 @@ func TestR_CI_018_SingleUse(t *testing.T) {
 	})
 
 	t.Run("R-CI-018 concurrent exchanges of one jti on two replicas yield exactly one 200", func(t *testing.T) {
+		x := x.at(t)
 		for i := range 10 {
 			tok := x.mint(oidcstub.MintOptions{})
 			got := parallel(t, tok, a, b)
@@ -84,6 +86,7 @@ func TestR_CI_018_SingleUse(t *testing.T) {
 	})
 
 	t.Run("R-CI-018 with single use on, a jti another exchange is running is replayed at once and stays unused when that one fails", func(t *testing.T) {
+		x := x.at(t)
 		jti := "jti-in-flight"
 		tok := x.mint(oidcstub.MintOptions{Claims: map[string]any{"jti": jti}})
 		// The other exchange, held open: the jti's row written before its transaction, then claimed and counted in it, by the
@@ -118,10 +121,12 @@ func TestR_CI_018_SingleUse(t *testing.T) {
 	})
 
 	t.Run("R-CI-018 with single use on, a token without jti is required_claim_missing", func(t *testing.T) {
+		x := x.at(t)
 		wantOAuth(t, x.exchange(a, x.mint(oidcstub.MintOptions{Remove: []string{"jti"}})), 400, "invalid_request", "required_claim_missing")
 	})
 
 	t.Run("R-CI-018 a failed exchange does not count its jti, so the retry succeeds", func(t *testing.T) {
+		x := x.at(t)
 		// A refusal after the upsert: no mapping matches the claims yet.
 		jti := "jti-retry"
 		tok := x.mint(oidcstub.MintOptions{Claims: map[string]any{"jti": jti, "namespace_id": "8080"}})
@@ -157,6 +162,7 @@ func TestR_CI_018_RepeatedExchangesAreCountedWithoutSingleUse(t *testing.T) {
 	tok := x.mint(oidcstub.MintOptions{Claims: map[string]any{"jti": jti}})
 
 	t.Run("R-CI-018 two parallel exchanges of one ID token on two replicas both succeed", func(t *testing.T) {
+		x := x.at(t)
 		if got := parallel(t, tok, a, b); count(got, 200) != 2 {
 			t.Fatalf("statuses %v", got)
 		}
@@ -165,6 +171,7 @@ func TestR_CI_018_RepeatedExchangesAreCountedWithoutSingleUse(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-018 past ci.replay.warn_after_exchanges every further exchange records ci.exchange.repeated", func(t *testing.T) {
+		x := x.at(t)
 		if x.events(audit.EventCIExchangeRepeated) != 0 {
 			t.Fatal("repeated before the threshold")
 		}
@@ -207,18 +214,22 @@ func TestR_CI_018_TheRestoreCutOff(t *testing.T) {
 	}
 
 	t.Run("R-CI-018 with single use on, a token issued ten minutes before the restore finished is subject_token_predates_restore", func(t *testing.T) {
+		x := x.at(t)
 		// The exp check runs first (R-CI-004 step 8), so the token's iat is in the past while it is still valid.
 		wantOAuth(t, x.exchange(a, x.mint(oidcstub.MintOptions{Claims: iat(restored.Add(-10 * time.Minute))})), 400, "invalid_request", "subject_token_predates_restore")
 	})
 	t.Run("R-CI-018 with the default 60 s skew, a token issued 30 s before the restore finished is refused", func(t *testing.T) {
+		x := x.at(t)
 		wantOAuth(t, x.exchange(a, x.mint(oidcstub.MintOptions{Claims: iat(restored.Add(-30 * time.Second))})), 400, "invalid_request", "subject_token_predates_restore")
 		// Within the skew after the restore the leeway lies on the refusing side.
 		wantOAuth(t, x.exchange(a, x.mint(oidcstub.MintOptions{Claims: iat(restored.Add(30 * time.Second))})), 400, "invalid_request", "subject_token_predates_restore")
 	})
 	t.Run("R-CI-018 a token issued more than the skew after the restore finished is exchanged", func(t *testing.T) {
+		x := x.at(t)
 		wantToken(t, x.exchange(a, x.mint(oidcstub.MintOptions{Claims: iat(restored.Add(90 * time.Second))})))
 	})
 	t.Run("R-CI-018 with single use off, the older token is exchanged", func(t *testing.T) {
+		x := x.at(t)
 		tok := mint(t, off, oidcstub.MintOptions{Claims: iat(restored.Add(-10 * time.Minute))})
 		x.remember(tok)
 		wantToken(t, x.exchange(a, tok))

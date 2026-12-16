@@ -55,12 +55,15 @@ func TestR_BAS_093_TheConfigurationLivesOnTheRegistration(t *testing.T) {
 	})
 
 	t.Run("R-BAS-093 the limits need limits:write, the other members endpoints:write", func(t *testing.T) {
+		r := r.at(t)
 		want(t, r.call("PATCH", bastions+"/partners", c.security, map[string]any{"limits": map[string]any{"mode": "audit"}}, "If-Match", "*"), http.StatusForbidden, "")
 		want(t, r.call("PATCH", bastions+"/partners", c.auditor, map[string]any{"description": "x"}, "If-Match", "*"), http.StatusForbidden, "")
 		want(t, r.call("PATCH", bastions+"/partners", c.security, map[string]any{"description": "The partner network"}, "If-Match", "*"), http.StatusOK, "")
 	})
 
 	t.Run("R-BAS-093 a change of the limits raises the revision and reaches the snapshot", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		before := revision()
 		p := r.call("PATCH", bastions+"/partners", c.admin, map[string]any{"limits": map[string]any{
 			"mode": "audit", "anonymousCeiling": map[string]any{"requestsPerSecond": 10, "burst": 20},
@@ -82,6 +85,8 @@ func TestR_BAS_093_TheConfigurationLivesOnTheRegistration(t *testing.T) {
 	})
 
 	t.Run("R-BAS-131 Hide repositories is a switch of the configuration, off for a new registration", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		if switchOf(t, got, "hideRepositories") != false {
 			t.Fatalf("a new registration's switches: %v", got["switches"])
 		}
@@ -104,6 +109,8 @@ func TestR_BAS_093_TheConfigurationLivesOnTheRegistration(t *testing.T) {
 	})
 
 	t.Run("R-LIM-046 a preset is applied in one request", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		p := r.call("PATCH", bastions+"/partners", c.admin, map[string]any{"limits": map[string]any{"preset": "partnerNetwork"}}, "If-Match", "*")
 		want(t, p, http.StatusOK, "")
 		lim := p.json(t)["limits"].(map[string]any)
@@ -122,6 +129,8 @@ func TestR_BAS_093_TheConfigurationLivesOnTheRegistration(t *testing.T) {
 	st := store.New(store.Options{Runner: r.db, Changes: r.changes, Audit: r.writer})
 	actor := audit.Actor{Kind: "user", Name: "admin"}
 	t.Run("R-LIM-043 a rule of the place raises the revision and reaches the handshake", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		before := revision()
 		rule := limits.Rule{Place: limits.BastionPlace(bid, "partners"), WhoKind: limits.WhoAddress, WhoRef: "198.51.100.0/24", Profile: limits.ProfileRestricted}
 		if err := st.CreateRule(context.Background(), actor, &rule); err != nil {
@@ -144,6 +153,8 @@ func TestR_BAS_093_TheConfigurationLivesOnTheRegistration(t *testing.T) {
 	})
 
 	t.Run("R-BAS-096 a group's rule created and deleted names the rules whose callers resolve again", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		// Read in the write's transaction: a group's new rule outranks the place's five kind rules, which the feed's rule entry names.
 		rule := limits.Rule{Place: limits.BastionPlace(bid, "partners"), WhoKind: limits.WhoGroup, WhoRef: "0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e43", Profile: limits.ProfileRestricted}
 		if err := st.CreateRule(context.Background(), actor, &rule); err != nil {
@@ -167,6 +178,8 @@ func TestR_BAS_093_TheConfigurationLivesOnTheRegistration(t *testing.T) {
 	})
 
 	t.Run("R-BAS-096 a second group's rule and a group rule's changed figures name every group rule of the place", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		// Q-BAS-555: a caller in both groups is named only the rules that give its figures, so a new group rule names the other, and a
 		// changed rule or profile of a group rule names both.
 		ctx, place := context.Background(), limits.BastionPlace(bid, "partners")
@@ -221,6 +234,8 @@ func TestR_BAS_093_TheConfigurationLivesOnTheRegistration(t *testing.T) {
 	})
 
 	t.Run("R-LIM-043 a profile's change raises the revision of the registrations that name it and of no other", func(t *testing.T) {
+		r := r.at(t)
+		e := e.at(t)
 		want(t, r.call("POST", bastions, c.admin, map[string]any{"name": "standby"}), http.StatusCreated, "")
 		want(t, r.call("PATCH", bastions+"/standby", c.admin, map[string]any{"limits": map[string]any{"preset": "internal"}}, "If-Match", "*"), http.StatusOK, "")
 		sid := e.text(`SELECT id::text FROM principal WHERE kind = 'bastion' AND name = 'standby'`)

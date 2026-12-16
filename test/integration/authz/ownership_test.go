@@ -42,6 +42,13 @@ type ownWorld struct {
 	web, mobile person
 }
 
+// at is the ownWorld as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (w *ownWorld) at(t *testing.T) *ownWorld {
+	c := *w
+	c.e = w.e.at(t)
+	return &c
+}
+
 func newOwnWorld(t *testing.T) *ownWorld {
 	t.Helper()
 	e := newEnv(t)
@@ -299,6 +306,7 @@ func TestR_AUTHZ_018_TwoReplicasClaimOneNewName(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-018 started at the same moment on two replicas, exactly one of each pair succeeds", func(t *testing.T) {
+		w := w.at(t)
 		for i := range 20 {
 			name := fmt.Sprintf("@web/race-%02d", i)
 			start := make(chan struct{})
@@ -380,6 +388,7 @@ func TestR_AUTHZ_018_GroupOwner(t *testing.T) {
 	}
 
 	t.Run("R-AUTHZ-009 a publish through the virtual repository claims in its deploy target", func(t *testing.T) {
+		w := w.at(t)
 		if err := w.publish(t, w.a, w.mallory, "npm-all", "@acme/through", firstVersion, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -392,6 +401,7 @@ func TestR_AUTHZ_018_GroupOwner(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-018 a repository with packageOwnership off records no claim", func(t *testing.T) {
+		w := w.at(t)
 		if err := w.publish(t, w.a, w.alice, "npm-loose", "@web/loose", firstVersion, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -459,6 +469,7 @@ func TestR_AUTHZ_018_PrecheckIsReadOnly(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-018 a name with versions and no owner is refused to a deploy holder and passes the manage holder", func(t *testing.T) {
+		w := w.at(t)
 		w.importVersion("npm-internal", "@acme/imported", "1.0.0")
 		if err := precheck(w.a, w.alice, "@acme/imported", authz.OwnershipWrite{}); codeOf(err) != errs.CodePackageOwnedByOtherOwner || statusOf(err) != 403 {
 			t.Fatalf("a deploy holder: %v", err)
@@ -515,6 +526,7 @@ func TestR_AUTHZ_019_OwnerOperations(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-019 pre-assigning needs manage", func(t *testing.T) {
+		w := w.at(t)
 		if _, err := add(w.a, w.alice, "npm-internal", "@acme/grab", "group:team-web"); statusOf(err) != 403 {
 			t.Fatalf("err %v", err)
 		}
@@ -635,6 +647,7 @@ func TestR_AUTHZ_019_OwnerOperations(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-019 a CI token never changes owners, also when its identity owns the name", func(t *testing.T) {
+		w := w.at(t)
 		mapping := w.e.ciMapping("gitlab-internal/acme-publish")
 		ci := authz.Subject{Kind: principal.KindCI, ID: mapping.ID, Name: "ci", Mappings: []string{"ci:" + mapping.Name}}
 		if _, err := add(w.a, w.lead, "npm-internal", "@acme/ci-owned", "ci:"+mapping.Name); err != nil {

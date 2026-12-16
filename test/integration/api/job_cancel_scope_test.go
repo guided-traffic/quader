@@ -31,6 +31,7 @@ func TestR_API_015_ANarrowedTokenCancelsItsOwnersJobsOnlyWithSettingsWrite(t *te
 	}
 
 	t.Run("R-API-015 the starter's narrowed token is refused and the job stays queued; it still reads the job", func(t *testing.T) {
+		e := e.at(t)
 		id := job(nora)
 		for name, sc := range narrowScopes {
 			tok := e.stack.Token(nora, sc)
@@ -47,6 +48,7 @@ func TestR_API_015_ANarrowedTokenCancelsItsOwnersJobsOnlyWithSettingsWrite(t *te
 	})
 
 	t.Run("R-API-015 the starter's inheriting token cancels", func(t *testing.T) {
+		e := e.at(t)
 		id := job(nora)
 		if got := cancel(id, e.stack.Token(nora, scope.Default())); got.Status != http.StatusAccepted {
 			t.Fatalf("%d %s", got.Status, got.Body)
@@ -57,6 +59,7 @@ func TestR_API_015_ANarrowedTokenCancelsItsOwnersJobsOnlyWithSettingsWrite(t *te
 	})
 
 	t.Run("R-API-015 the starter's session cancels", func(t *testing.T) {
+		e := e.at(t)
 		id := job(nora)
 		_, browser := e.browserSession(nora)
 		if got := cancel(id, "", browser...); got.Status != http.StatusAccepted {
@@ -65,6 +68,7 @@ func TestR_API_015_ANarrowedTokenCancelsItsOwnersJobsOnlyWithSettingsWrite(t *te
 	})
 
 	t.Run("R-API-015 a narrowed token whose scope holds settings:write cancels as any holder", func(t *testing.T) {
+		e := e.at(t)
 		own, others := job(owen), job(nora)
 		// settings:read lets it see another principal's job at all; settings:write lets it cancel.
 		tok := e.stack.Token(owen, scope.Scope{System: []string{"settings:read", "settings:write"}})

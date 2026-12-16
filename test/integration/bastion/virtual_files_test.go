@@ -95,6 +95,7 @@ func TestR_BAS_013_AFilesReadOfAVirtualRepositoryThroughABastionIsTheCallersOwnR
 	})
 
 	t.Run("R-CUR-003 a remote member's delivery rules", func(t *testing.T) {
+		w := w.at(t)
 		served(t, files(npmAll, pad), pad, full)
 		kept(t, files(npmAll, pad), pad)
 		w.st.MustPutDeliveryRule(w.main, w.admin, npmRemote, testenv.VersionRule("left-pad", "1.3.0", "block"))
@@ -109,6 +110,7 @@ func TestR_BAS_013_AFilesReadOfAVirtualRepositoryThroughABastionIsTheCallersOwnR
 	})
 
 	t.Run("R-MAL-020 the virtual repository's malware switch", func(t *testing.T) {
+		w := w.at(t)
 		// Other.Lib's package could not be scanned and Acme.Sdk's is clean, as the job writes the verdicts: both served while no switch is on.
 		w.st.Exec(`INSERT INTO malware_scan (sha256, state, reason, holder_repo_id, size, due, scanned_at)
 			SELECT i.blob_sha256, CASE WHEN i.path = $1 THEN 'unscannable' ELSE 'clean' END, CASE WHEN i.path = $1 THEN 'encrypted' END,

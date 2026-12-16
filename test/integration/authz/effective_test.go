@@ -157,6 +157,7 @@ func TestR_AUTHZ_024_EffectiveReadGate(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-024 a disabled user holds no working credential and is left out", func(t *testing.T) {
+		w := w.at(t)
 		w.e.exec("UPDATE principal SET status = 'disabled' WHERE id = $1::uuid", w.dave.ID)
 		got, err := read(t, w.root, authz.EffectiveQuery{Repository: qr("npm-internal"), Package: "@acme/new"})
 		if err != nil {

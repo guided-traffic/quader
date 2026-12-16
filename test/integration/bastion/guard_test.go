@@ -26,6 +26,7 @@ func TestR_BAS_035_PerAddressLimits(t *testing.T) {
 
 	for _, v := range []variant{{"no Valkey", bastionOptions{}}, {"Valkey, two replicas", bastionOptions{Valkey: true, Replicas: 2}}} {
 		t.Run("requests/"+v.name, func(t *testing.T) {
+			w := w.at(t)
 			v.o.Configure = then(noBlock, func(c *iface.Configuration) {
 				c.Limits.Flood.Anonymous = iface.FloodClass{RequestsPerSecond: 2, Burst: 6, MissesPerMinute: 1000}
 				c.Limits.Flood.Authenticated = iface.FloodClass{RequestsPerSecond: 2, Burst: 8, MissesPerMinute: 4000}
@@ -64,6 +65,7 @@ func TestR_BAS_035_PerAddressLimits(t *testing.T) {
 	}
 
 	t.Run("misses", func(t *testing.T) {
+		w := w.at(t)
 		b := w.newBastion(t, bastionOptions{Configure: then(relaxed, noBlock, func(c *iface.Configuration) {
 			c.Limits.Flood.Authenticated.MissesPerMinute, c.Limits.Flood.Anonymous.MissesPerMinute = 4, 3
 		})}).wait()
@@ -114,6 +116,7 @@ func TestR_BAS_036_FailedAuthenticationTimeout(t *testing.T) {
 	w.content()
 	for _, v := range []variant{{"no Valkey", bastionOptions{}}, {"Valkey, two replicas", bastionOptions{Valkey: true, Replicas: 2}}} {
 		t.Run(v.name, func(t *testing.T) {
+			w := w.at(t)
 			v.o.Configure = then(relaxed, noBlock, func(c *iface.Configuration) {
 				c.Limits.Flood.FailedAuth = iface.FailedAuth{MaxFailures: 3, WindowSeconds: 600, TimeoutSeconds: 900}
 			})
@@ -169,6 +172,7 @@ func TestR_BAS_037_BlockingOfFloodingAddresses(t *testing.T) {
 	doc := "/api/npm/" + npmAll + "/" + escapeNPM("@acme/sdk")
 	for _, v := range []variant{{"no Valkey", bastionOptions{Replicas: 2}}, {"Valkey", bastionOptions{Valkey: true, Replicas: 2}}} {
 		t.Run(v.name, func(t *testing.T) {
+			w := w.at(t)
 			v.o.Configure = func(c *iface.Configuration) {
 				c.Limits.Flood.Anonymous = iface.FloodClass{RequestsPerSecond: 1, Burst: 2, MissesPerMinute: 1000}
 				c.Limits.Flood.Blocking = iface.Blocking{Threshold: 10, WindowSeconds: 60, DurationSeconds: 900, MaxDurationSeconds: 86400}

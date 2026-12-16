@@ -85,6 +85,7 @@ func TestR_API_005_CallerAuthenticationOnTheManagementAPI(t *testing.T) {
 		}
 	})
 	t.Run("R-API-005 with an Authorization header the session cookie is ignored, and a bad credential never falls back", func(t *testing.T) {
+		e := e.at(t)
 		_, browser := e.browserSession(e.alice.Person)
 		if a := send(t, c, "GET", whoami, nil, browser...); a.Status != http.StatusOK {
 			t.Fatalf("the session alone: %d %s", a.Status, a.Body)
@@ -383,6 +384,7 @@ func TestR_API_040_GarbageCollectionTasks(t *testing.T) {
 		}
 	})
 	t.Run("R-API-040 after the job ends GET /api/v1/system/jobs?kind=gc-full lists it with its result counts", func(t *testing.T) {
+		e := e.at(t)
 		e.newNode("worker-1", nodeOpts{role: "worker"})
 		done := waitJob(t, c, id, admin, "succeeded")
 		result, _ := done["result"].(map[string]any)

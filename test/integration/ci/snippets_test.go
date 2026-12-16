@@ -76,6 +76,7 @@ func TestR_API_035_TheGitLabCISnippetOfAMapping(t *testing.T) {
 	}
 
 	t.Run("the refusals", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.do(a, "GET", issuersPath+"/gitlab-main/snippets/gitlab-ci?mapping=nobody", nil), 404, "not_found")
 		wantStatus(t, e.do(a, "GET", issuersPath+"/nobody/snippets/gitlab-ci?mapping=acme-publish", nil), 404, "not_found")
 		if r := e.do(a, "GET", issuersPath+"/gitlab-main/snippets/gitlab-ci?mapping=acme-publish&format=maven", nil); r.Status != 400 && r.Status != 422 {

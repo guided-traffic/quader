@@ -96,6 +96,7 @@ func TestR_OPS_025_SystemBanner(t *testing.T) {
 	})
 
 	t.Run("R-OPS-025 the change is audited with the members that changed, and an unchanged banner writes nothing", func(t *testing.T) {
+		e := e.at(t)
 		before := e.scalar(`SELECT count(*) FROM audit_event WHERE action = 'system.banner_changed'`)
 		if before != 1 {
 			t.Fatalf("%d banner events after one change", before)
@@ -120,6 +121,7 @@ func TestR_OPS_025_SystemBanner(t *testing.T) {
 	})
 
 	t.Run("R-UI-251 the installation's form of a time: the owner's form until an administrator sets another, read by anyone on every replica", func(t *testing.T) {
+		e := e.at(t)
 		const path = "/api/v1/system/time-format"
 		if a := send(t, c, "GET", path, nil); a.Status != 200 || a.JSON(t)["timeFormat"] != "dmy-weekday" {
 			t.Fatalf("anonymous, never set: %d %s", a.Status, a.Body)
@@ -218,6 +220,7 @@ func TestR_OPS_024_ReadOnlyMaintenanceMode(t *testing.T) {
 	})
 
 	t.Run("R-OPS-024 every kind of write is refused with 503, Retry-After and the message", func(t *testing.T) {
+		e := e.at(t)
 		cases := map[string]answer{
 			"a file deploy":            filesPut("during.txt"),
 			"a file delete":            send(t, c, "DELETE", "/files/it/gen-state/before.txt", nil, admin...),
@@ -275,6 +278,7 @@ func TestR_OPS_024_ReadOnlyMaintenanceMode(t *testing.T) {
 	})
 
 	t.Run("R-OPS-024 setting the mode again changes nothing, keeps the time and writes no event", func(t *testing.T) {
+		e := e.at(t)
 		first := send(t, c, "GET", path, nil, alice...).JSON(t)
 		events := e.scalar(`SELECT count(*) FROM audit_event WHERE action = 'system.maintenance_mode_changed'`)
 		a := send(t, c, "PUT", path, map[string]any{"mode": "read_only", "message": "Storage migration until 14:00 UTC", "retryAfterSeconds": 120}, admin...)
@@ -287,6 +291,7 @@ func TestR_OPS_024_ReadOnlyMaintenanceMode(t *testing.T) {
 	})
 
 	t.Run("R-OPS-024 the scheduler enqueues no mutating task while the mode is on", func(t *testing.T) {
+		e := e.at(t)
 		// The precondition is forced: the garbage collection the scheduler enqueued when the worker started is removed, so that a
 		// scheduler that ignored the mode would insert it again within a tick.
 		e.exec(`DELETE FROM job WHERE kind IN ('gc', 'gc-full') AND task IS NOT NULL`)
@@ -297,6 +302,7 @@ func TestR_OPS_024_ReadOnlyMaintenanceMode(t *testing.T) {
 	})
 
 	t.Run("R-OPS-024 normal mode lifts the refusal on every replica within 2 s and is audited", func(t *testing.T) {
+		e := e.at(t)
 		a := send(t, c, "PUT", path, map[string]any{"mode": "normal"}, admin...)
 		if a.Status != 200 || a.JSON(t)["mode"] != "normal" || a.JSON(t)["since"] != nil {
 			t.Fatalf("%d %s", a.Status, a.Body)

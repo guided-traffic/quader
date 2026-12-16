@@ -53,6 +53,7 @@ func TestR_CI_017_ANarrowingEndsWhatTheIssuedTokensHold(t *testing.T) {
 	project := projectMappings("web") + "/" + xIssuer + "/web-reader"
 
 	t.Run("R-CI-017 a pure widening leaves the issued token's share", func(t *testing.T) {
+		e := e.at(t)
 		edit(project, e.bob, func(b map[string]any) { b["description"] = "reads the project's packages" })
 		if !e.reads(a, g.Token, "web/web-npm") {
 			t.Fatal("a description edit ended the share of the token issued before it")
@@ -60,6 +61,7 @@ func TestR_CI_017_ANarrowingEndsWhatTheIssuedTokensHold(t *testing.T) {
 	})
 	var g2 granted
 	t.Run("R-CI-017 a narrowed project mapping's share ends, and nothing is revoked", func(t *testing.T) {
+		e := e.at(t)
 		edit(project, e.bob, func(b map[string]any) { b["match"] = all(eq("project_id", "1234"), eq("ref_protected", true)) })
 		within(t, "the end of web-reader's share in the token issued before", 10*time.Second, func() bool { return !e.reads(a, g.Token, "web/web-npm") })
 		if s := e.alive(a, g.Token); s != 200 || !e.reads(a, g.Token, "npm-internal") {
@@ -74,6 +76,7 @@ func TestR_CI_017_ANarrowingEndsWhatTheIssuedTokensHold(t *testing.T) {
 		}
 	})
 	t.Run("R-CI-017 a narrowed system mapping's share ends, and the token passes to the project's mapping", func(t *testing.T) {
+		e := e.at(t)
 		edit(mappingsOf(xIssuer)+"/acme-release-publish", func(method, path string, body any, hdr ...string) testenv.Answer {
 			return e.do(a, method, path, body, hdr...)
 		}, func(b map[string]any) { b["maxTtlSeconds"] = 600 })
@@ -172,6 +175,7 @@ func TestR_CI_013_APolicyWriteThatWouldWidenAMappingIsRefused(t *testing.T) {
 		wantStatus(t, widen(ops, "/api/v1/permission-policies/group-reads", "read", "annotate"), 200, "")
 	})
 	t.Run("R-CI-013 a project's Owner learns only that a CI mapping of the installation depends on the policy", func(t *testing.T) {
+		e := e.at(t)
 		wantStatus(t, e.do(a, "POST", "/api/v1/projects", map[string]any{"key": "web", "displayName": "web"}), 201, "")
 		e.stack.Repository("web/web-npm", "local", "npm", "{}")
 		wantStatus(t, e.do(a, "POST", "/api/v1/projects/web/policies", map[string]any{
