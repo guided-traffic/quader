@@ -16465,10 +16465,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-296 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+297 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 296 questions</summary>
+<summary>Q-HA: 297 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
