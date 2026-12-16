@@ -728,13 +728,11 @@ async function* goUpload(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * Upload files of a Hugging Face repository (formats/huggingface.md R-HF-037): the seed's model repository answered as a local one in the
- * browser, so its toolbar offers Upload files; the dialog with a model's ID, the branch main in its field and three files chosen, and the
- * commit named by its branch (the walk answers the upload token and the format's calls, so the seed's repository stays as it is).
+ * Upload files of a Hugging Face repository (formats/huggingface.md R-HF-037): the seed's local model repository (models.ts localModel),
+ * whose toolbar offers Upload files; the dialog with a model's ID, the branch main in its field and three files chosen, and the commit named
+ * by its branch (the walk answers the upload token and the format's calls, so the seed's repository stays as it is).
  */
 async function* hfUpload(page: Page): AsyncGenerator<string> {
-  const doc = `**/api/v1/projects/${otherProject}/repositories/${hfModel.key}`;
-  await answerWith<'Repository'>(page, doc, (body) => ({ ...body, class: 'local', remote: undefined }));
   const act = page.locator('quader-repository-items .files-actions button');
   if ((await act.count()) === 0) return;
   yield '';
@@ -751,11 +749,11 @@ async function* hfUpload(page: Page): AsyncGenerator<string> {
   const at = '2026-12-14T09:41:07Z';
   const tokens = '**/api/v1/projects/*/repositories/*/upload-tokens';
   const revoke = '**/api/v1/tokens/9c1e0000-0000-4000-8000-0000000000a9';
-  const protocol = `**/api/huggingface/${otherProject}/${hfModel.key}/**`;
+  const protocol = `**/api/huggingface/${otherProject}/${localModel.key}/**`;
   await page.route(tokens, (r) =>
     answer<'UploadToken'>(
       r,
-      { id: '9c1e0000-0000-4000-8000-0000000000a9', token: 'qdr_pat_render', expiresAt: at, publishPath: `/api/huggingface/${otherProject}/${hfModel.key}/`, symbolsPath: null },
+      { id: '9c1e0000-0000-4000-8000-0000000000a9', token: 'qdr_pat_render', expiresAt: at, publishPath: `/api/huggingface/${otherProject}/${localModel.key}/`, symbolsPath: null },
       { status: 201 },
     ),
   );
@@ -775,7 +773,7 @@ async function* hfUpload(page: Page): AsyncGenerator<string> {
   await expect(dialog.locator('[data-testid="hf-upload-outcome"]')).toBeVisible();
   yield 'completed';
   await page.keyboard.press('Escape');
-  for (const u of [protocol, tokens, revoke, doc]) await page.unroute(u);
+  for (const u of [protocol, tokens, revoke]) await page.unroute(u);
 }
 
 /**
@@ -5305,7 +5303,7 @@ export const screens: readonly Screen[] = [
   // Helm's Upload chart (formats/helm.md R-HELM-011): an archive and its provenance file, the deploys answered by the walk.
   { id: 'repository-helm-upload', path: `${O}/repositories/${helmRepos.local}`, kinds: ['power'], walk: helmUpload, de: true },
   // Hugging Face's Upload files (formats/huggingface.md R-HF-037): a model's ID, the branch main and three files; the calls answered by the walk.
-  { id: 'repository-huggingface-upload', path: `${O}/repositories/${hfModel.key}`, kinds: ['power'], walk: hfUpload, de: true },
+  { id: 'repository-huggingface-upload', path: `${O}/repositories/${localModel.key}`, kinds: ['power'], walk: hfUpload, de: true },
   // Go's Upload module (formats/go.md R-GO-006): the zip of a tag, its module and version read from its prefix; the deploy answered by the walk.
   { id: 'repository-go-upload', path: `${O}/repositories/${goRepos.local}`, kinds: ['power'], walk: goUpload, de: true },
   // Maven's Upload package (formats/maven.md R-MVN-006): a POM and its files, each file's path shown; the deploys answered by the walk.
