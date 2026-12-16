@@ -1,5 +1,5 @@
-import { Page, test } from '@playwright/test';
-import { Watched, callsBegun, filesOf, openCalls } from './requests';
+import { Page, Request, test } from '@playwright/test';
+import { Watched, begunAt, callsBegun, filesOf, openCalls } from './requests';
 import { isHeld } from './routes';
 
 /**
@@ -46,12 +46,13 @@ export async function settle(page: Page): Promise<void> {
     const began = seen !== null && seen.begun !== begun;
     const animating = seen !== null && seen.animating;
     if (seen !== null) begun = seen.begun;
-    const open = [...pending].filter((r) => !isHeld(r)).map((r) => r.url());
+    const waiting = [...pending].filter((r) => !isHeld(r));
+    const open = waiting.map((r) => r.url());
     if (booting || began || animating || open.length > 0) {
       quietSince = Date.now();
       why = [
         booting ? 'the first paint still shows' : '',
-        open.length > 0 ? `still open: ${open.join(', ')}` : '',
+        open.length > 0 ? `still open: ${waiting.map((r) => `${r.url()} (${callTiming(r)})`).join(', ')}` : '',
         began ? 'a call began' : '',
         animating ? 'an animation runs' : '',
       ]
@@ -210,6 +211,21 @@ export async function resizeAndSettle(page: Page, size: { width: number; height:
   await page.evaluate(finished);
   debug(`resize: frames ${Date.now() - t0} ms`);
   return 'frames';
+}
+
+/**
+ * Where a call `settle` still waits for stands, for the line of a timeout: how long it has been open since the tracker saw it begin
+ * (begunAt of requests.ts), then from the browser's request.timing() the milliseconds after its start at which the connection was
+ * ready, the request was sent and the answer's first byte came, `-` for a step the browser has not reported. Chromium reports the steps
+ * of a call only with its answer, so a call that has none waits for its answer's headers, in the browser, at the dev server or at
+ * quader alike; the backend's request log then tells whether quader had it (a record whose `time` minus `duration_ms` falls in the
+ * wait). A call with a first byte waits for the rest of its body.
+ */
+export function callTiming(r: Request, now = Date.now()): string {
+  const t = r.timing();
+  const at = (ms: number): string => (ms >= 0 ? `${Math.round(ms)} ms` : '-');
+  const since = begunAt(r) ?? (t.startTime > 0 ? t.startTime : now);
+  return `open ${((now - since) / 1000).toFixed(1)} s, connected ${at(t.connectEnd)}, sent ${at(t.requestStart)}, first byte ${at(t.responseStart)}`;
 }
 
 /** A line of UI_RENDERS_DEBUG, named after the test that wrote it: the workers' lines interleave. */

@@ -477,6 +477,7 @@ run writes into a folder of its own beside `.out/ui-renders` (`-de`, `-firefox`,
 | The contact sheet | `.out/ui-renders/index.html`: the failures, the screens whose page scrolls sideways at any width and those with a region that scrolls sideways at 1024 px and wider, each with its widest element, then every screen with a row per kind and tab |
 | What each picture measured | `.out/ui-renders/report.json` (how far the content and each region scroll sideways, the `offender`: the innermost element that reaches furthest past the panel's edge, hidden ones in closed sections included), `failures.txt` |
 | The logs of what it started | `.out/ui-renders.backend.log` (read for requests to the internet, below), `.out/ui-renders.web.log`, `.out/ui-renders.bastion.log` |
+| The log of the quader a failed pass started | `.out/ui-renders-failed/backend-<UTC time>.log.gz`, the newest five: the next pass overwrites `.out/ui-renders.backend.log`, and a request that waited is found by its `time` and `duration_ms` ([renders.sh](../../deploy/ui-dev/renders.sh)) |
 
 **A pass reports what it rendered** ([Q-UI-2157](../spec/api-and-ui.md#q-ui-2157--a-pass-of-the-renders-reports-only-what-it-rendered)).
 The global setup stamps the pass with its start (`UI_RENDERS_PASS`, `startPass` of [paths.ts](../../web/e2e/renders/paths.ts)), each

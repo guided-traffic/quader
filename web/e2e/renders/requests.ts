@@ -12,6 +12,17 @@ const gets = new WeakMap<Page, number>();
 /** The page's other requests (a module of the app, a style, a font, an image) that are open, and how many began or ended. */
 const files = new WeakMap<Page, { readonly open: Set<Request>; changes: number }>();
 
+/**
+ * When the tracker saw each call of the app's API begin (Date.now()): the browser's request.timing() has no start of a call that is
+ * still open (Chromium fills it with the answer), and settle's line of a timeout says how long each one is open.
+ */
+const begun = new WeakMap<Request, number>();
+
+/** When the tracker saw the call begin, in ms since the epoch; undefined for a request it did not track. */
+export function begunAt(r: Request): number | undefined {
+  return begun.get(r);
+}
+
 /** The calls of the app's API the page has open; empty for a page that is not tracked. */
 export function openCalls(page: Page): ReadonlySet<Request> {
   return open.get(page) ?? new Set();
@@ -241,6 +252,7 @@ export function trackRequests(page: Page): void {
     const of = documentOf(r);
     if (of !== undefined && of < current) return;
     pending.add(r);
+    begun.set(r, Date.now());
     if (r.method() === 'GET') gets.set(page, getsOf(page) + 1);
   });
   page.on('framenavigated', (frame) => {

@@ -55,10 +55,24 @@ fi
 deploy/ui-dev/up.sh
 
 started=()
-# shellcheck disable=SC2329 # called by the EXIT trap below
+# A failed pass keeps the log of the quader it started, which the next pass would overwrite: compressed, named by the pass's end in UTC,
+# in .out/ui-renders-failed (outside .out/ui-renders, which a whole pass empties), the newest five kept. A request that waited is found in
+# it by its `time` and `duration_ms`; on 2026-12-16 a render waited 15 s for calls and the log of that pass was gone by the next.
+kept_logs="$root/.out/ui-renders-failed"
+# shellcheck disable=SC2329 # invoked by the trap below
 cleanup() {
+  local rc=$? kept
   for pid in "${started[@]+"${started[@]}"}"; do kill -TERM "$pid" 2>/dev/null || true; done
   for pid in "${started[@]+"${started[@]}"}"; do wait "$pid" 2>/dev/null || true; done
+  # After the stop, so that the kept log ends with the backend's shutdown.
+  if [ "$rc" != 0 ] && [ "${UI_RENDERS_OWN_BACKEND:-}" = 1 ] && [ -s "$backend_log" ]; then
+    mkdir -p "$kept_logs"
+    kept="$kept_logs/backend-$(date -u +%Y%m%dT%H%M%SZ).log.gz"
+    gzip -c "$backend_log" > "$kept"
+    # The newest five; the names sort by time.
+    find "$kept_logs" -name 'backend-*.log.gz' | sort -r | tail -n +6 | while IFS= read -r old; do rm -f "$old"; done
+    echo "ui-renders: the pass failed; the log of its quader is kept in $kept ($(du -h "$kept" | cut -f1))" >&2
+  fi
 }
 trap cleanup EXIT
 

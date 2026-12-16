@@ -442,7 +442,14 @@ The order was put back. What shortens the job is less work in its tests (the lis
 ### A render walk's waits
 
 `settle` of the renders waits until no call of the app's API is open and no finite animation runs, at most 15 s a wait
-([web-ui.md](web-ui.md#renders-of-every-screen)): a call an animation's end begins falls into its quiet. A walk that holds a call open to picture a busy state holds it with `holdCalls` of
+([web-ui.md](web-ui.md#renders-of-every-screen)): a call an animation's end begins falls into its quiet. Its line of a timeout names
+each call still open, how long it is open and the steps the browser's `request.timing()` reports (`callTiming` of
+[settle.ts](../../web/e2e/renders/settle.ts)). Chromium reports the steps only with the answer, so an unanswered call reads
+`connected -, sent -, first byte -` whether it waits in the browser, at the dev server or at quader; a failed pass keeps quader's log
+([web-ui.md](web-ui.md#renders-of-every-screen)), whose record of the call tells. quader counts `duration_ms` from its access-log stage
+([requestlog.go](../../internal/observability/requestlog.go), stage 3 of [chain.go](../../internal/httpserver/chain.go)), after
+the accept, TLS and the request's headers: a call that waited before it has a short `duration_ms` and a `time` at the wait's end. A
+backend stopped for 20 s under a held call logged it with 35 ms. A walk that holds a call open to picture a busy state holds it with `holdCalls` of
 [routes.ts](../../web/e2e/renders/routes.ts), which `settle` leaves out; held by a promise of the walk's own, every wait of the
 state runs out its 15 s. A walk that routes a read the screen polls (a job's progress) keeps the route until the run ends it: a poll
 after an unroute reaches the server, which answers 404 for an invented job and fails the screen (`registryCacheWalk`, CI run
