@@ -948,16 +948,18 @@ fieldset:has(~ quader-agent-mark.on):not(:has(~ :not(fieldset) ~ quader-agent-ma
 }
 
 // A mark under the field it follows as its sibling is one bar with it: in a grid or a flex column the container's gap stands between
-// the two, and the mark would read as the next field's. The bar reaches up through that gap (up to the form grid's); where there is
-// less room it runs over the field's own bar, in the same place and colour.
+// the two, and the mark would read as the next field's. The bar reaches up through that gap and the room a field leaves below itself
+// (the form grid's and a field's together); where there is less, it runs over the field's own bar, in the same place and colour. The
+// room below the mark is larger than above it.
 :not(.field, fieldset, .group, [role='group']) > :not(input, select, textarea, label, button, datalist) + quader-agent-mark.on {
   position: relative;
+  margin-block-end: var(--quader-space-3);
 
   &::before {
     position: absolute;
-    inset-block-start: calc(-1 * var(--quader-space-4));
+    inset-block-start: calc(-1 * var(--quader-space-8));
     inset-inline-start: -3px;
-    block-size: var(--quader-space-4);
+    block-size: var(--quader-space-8);
     inline-size: 3px;
     background: var(--quader-accent);
     content: '';
@@ -969,4 +971,13 @@ fieldset:has(~ quader-agent-mark.on):not(:has(~ :not(fieldset) ~ quader-agent-ma
 // instead.
 :is(quader-text-field, quader-select-field, quader-repository-fields) + quader-agent-mark.on {
   margin-block: calc(-1 * var(--quader-space-3)) var(--quader-space-3);
+}
+
+// In the form grid (a grid or a flex column with the gap of `.form-grid`), the mark also takes back the grid's gap above it.
+.form-grid > :not(input, select, textarea, label, button, datalist) + quader-agent-mark.on {
+  margin-block-start: calc(-1 * var(--quader-space-4));
+}
+
+.form-grid > :is(quader-text-field, quader-select-field, quader-repository-fields) + quader-agent-mark.on {
+  margin-block-start: calc(-1 * (var(--quader-space-4) + var(--quader-space-3)));
 }

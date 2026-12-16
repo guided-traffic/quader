@@ -160,7 +160,7 @@ The map's keys are typed by the operation's input (a key the API does not have f
 fields show stands first), type-checks each, marks what it set, and refuses the rest with a reason the model reads: a misfit
 (`key takes a text of at most 32 characters.`), a member without a field, and a member the API document marks secret (`AGENT_FORM_SECRETS` of `agent-registry.generated.ts`, which `uigen` writes from the document's marks), never set. `open`
 opens the disclosure a field stands in, `read` names what the form shows where it is not the signal. The template puts
-`<quader-agent-mark [on]="marks.has('key')" />` as the field's last child, and the save calls `marks.clear()`. A dialog a page opens
+`<quader-agent-mark [on]="marks.has('key')" />` as the field's last child or right after the field component, never in a wrapper of its own: the rules of [_controls.scss](../../web/src/styles/_controls.scss) find the field from where the mark stands and draw one accent bar over the field and the line, also through a grid's gap; an off mark takes no room. The save calls `marks.clear()`. A dialog a page opens
 gets `registerOpener(form, open, destroyRef)` on that page; an opener that cannot open returns the reason.
 
 | Field or option | For |
