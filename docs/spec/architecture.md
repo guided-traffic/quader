@@ -14400,13 +14400,17 @@ build several stacks at once.
   another process made a newer one and dropped this one) asks for the template again, once.
 - **The identity rows** `installation_id`, `keyspace_id` and `incarnation` are drawn again (`gen_random_uuid()`, as the first migration
   draws them) before anything else touches the clone, and `NewStack` fails if the three rows are not there.
+- **Two-role mode.** The builder creates the runtime role `quader_app` (password `quader-app-it`) before it migrates, as a two-role
+  installation creates it before its migration Job: the migrations grant it the schema only if it exists then (R-HA-014). A template
+  migrated without it gave every clone a runtime role without any privilege, depending on which test process reached a fresh server
+  first; the area `postgres`, which clones too, asserts those grants (CI's shard c, 2026-12-16; format 3).
 
 Nothing else differs between two installations in a way that a stack shares with another: the five built-in limit profiles of
 migration 81 get random ids, which no shared store names (Valkey keys carry the keyspace, a stack's objects lie below
-`it/<database>`), so the stacks of a day share those ids; the grants of the schema to `quader_app` are those of the moment the template
-was migrated, and no stack connects as that role (only `postgres` and `audit` do, on databases of their own). What tests the migrations or
-restores into fresh databases keeps its way: the area `postgres` and the restore targets of `backup` (empty, `StackOptions.Empty`; its
-stacks, installations and journal twins clone the template like every other), and `uploads` keeps a template of its own. Shown by the harness's own tests ([template_integration_test.go](../../test/integration/testenv/template_integration_test.go)):
+`it/<database>`), so the stacks of a day share those ids. What tests the migrations or restores into fresh databases keeps its way:
+the migration tests of `postgres` (its other tests clone through `migrated`) and the restore targets of `backup` (empty,
+`StackOptions.Empty`; its stacks, installations and journal twins clone the template like every other), and `uploads` keeps a template
+of its own. Shown by the harness's own tests ([template_integration_test.go](../../test/integration/testenv/template_integration_test.go)):
 two stacks differ in every identity row; a clone's bookkeeping is the newest embedded step; a migration added during development makes
 a new template and drops the old one, and back again; a template dropped by another process is made again; a failed migration leaves
 neither a template nor a build; two sessions that start at once build one template.
@@ -17153,12 +17157,11 @@ Subject: a test that reads what the migrations seeded.
 
 Live in every integration run since the template. A fresh migration wrote its rows in the second before the test; a clone holds the
 template's: the timestamps of the seeded rows and of `schema_migration.applied_at` are up to a day old, the audit partitions are those of
-the template's month and the three after it, the five built-in limit profiles carry the same random ids in every stack of the day, and
-the schema's grants to `quader_app` are those of the moment the template was migrated. The identity rows of `system_state` are drawn
-again and are not part of this. What makes it real: a test that asserts the age of a seeded row, compares the ids of the built-in
-profiles across two stacks, or connects as `quader_app` to a stack. No test on the harness is known to do so: the areas run for the change passed
-([test-cost.md](../developer/test-cost.md#11-an-integration-tests-own-installation-before-and-after-the-harnesss-three-changes-2026-11-23)), and the
-areas that connect as `quader_app` (`postgres`, `audit`) keep databases of their own. What would close it: drawing these values again in `NewStack` as the identity rows are, once a test needs it.
+the template's month and the three after it, and the five built-in limit profiles carry the same random ids in every stack of the day.
+The identity rows of `system_state` are drawn again and the grants to `quader_app` are always the two-role mode's (the template's builder
+creates the role first); neither is part of this. What makes it real: a test that asserts the age of a seeded row or compares the ids of
+the built-in profiles across two stacks. No test on the harness is known to do so: the areas run for the change passed
+([test-cost.md](../developer/test-cost.md#11-an-integration-tests-own-installation-before-and-after-the-harnesss-three-changes-2026-11-23)). What would close it: drawing these values again in `NewStack` as the identity rows are, once a test needs it.
 
 ### H-1891 · The UI development profile's malware scanner is proven on Docker Desktop for macOS only
 

@@ -28,7 +28,7 @@ import (
 // templateFormat is part of the template's hash. Raise it when what the harness puts into a template changes other than through
 // the migration files (the options of the migration, the settings of the database), so that no stack clones a template of the
 // old kind.
-const templateFormat = "2"
+const templateFormat = "3"
 
 // templateMarker is the comment of every template database the harness makes. The harness drops a database only when its name
 // matches templateNames and it carries this comment, so it never drops a database it did not make.
@@ -134,6 +134,9 @@ func ensureTemplate(ctx context.Context, maintDSN string, cfg config.Database, s
 	if ok, err := templateReady(ctx, maint, name); err != nil || ok {
 		return name, false, err
 	}
+	if err := ensureRuntimeRole(ctx, maint); err != nil {
+		return "", false, err
+	}
 	build := name + "_build"
 	if err := dropTemplate(ctx, maint, build); err != nil {
 		return "", false, err
@@ -149,6 +152,31 @@ func ensureTemplate(ctx context.Context, maintDSN string, cfg config.Database, s
 	}
 	dropOtherTemplates(ctx, maint, name, logf)
 	return name, true, nil
+}
+
+// runtimeRole and runtimeRolePassword are the runtime login of the two-role mode (R-HA-014) on the stacks' PostgreSQL. The role
+// is cluster-wide and never dropped: the databases of every run hold privileges on it.
+const (
+	runtimeRole         = "quader_app"
+	runtimeRolePassword = "quader-app-it" //nolint:gosec // G101: the fixed password of the test stacks' runtime role, which the areas log in with
+)
+
+// ensureRuntimeRole creates runtimeRole before a template is migrated, as a two-role installation creates it before its migration
+// Job: the migrations grant it the schema, the tables and the audit functions only if it exists when they run (00001_foundation.sql,
+// 00005, 00006, 00050). A template migrated on a server without it gave every clone a runtime role with no privilege at all, and
+// whether it had one depended on which test process reached a fresh server first (the area postgres in CI's shard c, 2026-12-16).
+// A test that creates the role at the same moment is no error.
+func ensureRuntimeRole(ctx context.Context, maint *pgx.Conn) error {
+	_, err := maint.Exec(ctx, `DO $$ BEGIN
+		IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '`+runtimeRole+`') THEN
+			CREATE ROLE `+runtimeRole+` LOGIN PASSWORD '`+runtimeRolePassword+`';
+		END IF;
+	EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
+	END $$`)
+	if err != nil {
+		return fmt.Errorf("create the runtime role %s: %w", runtimeRole, err)
+	}
+	return nil
 }
 
 // buildTemplate marks build as the harness's, migrates it, marks it a template that takes no connections and renames it to name.

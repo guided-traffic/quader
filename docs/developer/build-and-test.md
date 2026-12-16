@@ -1525,7 +1525,7 @@ What a test does to a stack as a whole, so that two runs on one stack act on eac
 | `valkey` (`TestFailover`, `TestFlightLockFailover`, `helpers_test.go`), `smoke` (`TestValkeyClientFollowsASentinelFailover`) | forces Sentinel failovers of the stack's one Valkey: every other run's clients lose the primary for seconds |
 | `valkey` (`breaker_test.go`, `flight_test.go`) | `CLIENT PAUSE 3500 WRITE` on the primary: every write of every run waits; `TestR_HA_057_SlowValkeyBoundsEachRequest` pauses `ALL` commands for 1.5 s four times in about 7 s |
 | `valkey` (`failover_test.go`) | `ACL SETUSER` on the Sentinels and data nodes; `smoke` resets the `ACL LOG` and expects it empty afterwards |
-| `postgres` (`bookkeeping_test.go`), `audit` (`env_test.go`) | create and alter the server-wide role `quader_app` with a fixed name and password |
+| `postgres` (`bookkeeping_test.go`), `audit` (`env_test.go`), the template's builder (`template.go`) | create and alter the server-wide role `quader_app` with a fixed name and password; it is never dropped |
 | every suite with replicas (pools of up to 8 connections each, plus lease sessions) | share the one server's `max_connections` (200, `compose.yaml`); two runs' pools together can use them up, and the next connection is refused |
 | every suite | writes to the two buckets of the one SeaweedFS (each under its own prefix, removed at the end); the 100 volumes of SeaweedFS are shared, and a run that fills them fails every run after it |
 | every suite on the harness (`testenv.NewStack`) | clones the stack's one migrated template of the day; a run of a checkout with other migration files makes the template of its own files and drops the other, so the next run of the first checkout makes its own again (one migration, about 0.6 s); a run that still clones a dropped template asks for the template again ([template.go](../../test/integration/testenv/template.go)) |
@@ -1610,12 +1610,13 @@ session advisory lock in the database `postgres`, so that two test binaries that
 or absent; a build whose migration fails is dropped. It then drops the harness's other templates (another hash, an earlier day, a
 build a killed process left), recognised by the whole name and the database's comment, never another database. After the clone,
 `NewStack` draws `installation_id`, `keyspace_id` and `incarnation` of `system_state` again, as the first migration draws them: two
-stacks never share a Valkey keyspace. What a clone keeps from the template's migration (timestamps up to a day old, the ids of the
-built-in limit profiles, the grants to `quader_app`) is [H-1470](../spec/architecture.md#h-1470--a-stack-of-the-in-process-harness-carries-what-the-templates-migration-wrote-with-the-time-of-its-run).
+stacks never share a Valkey keyspace. The builder creates the runtime role `quader_app` before it migrates, so every clone carries
+the two-role mode's grants whichever test process reached a fresh server first. What a clone keeps from the template's migration
+(timestamps up to a day old, the ids of the built-in limit profiles) is [H-1470](../spec/architecture.md#h-1470--a-stack-of-the-in-process-harness-carries-what-the-templates-migration-wrote-with-the-time-of-its-run).
 A changed migration during development changes the hash: the next stack makes a new template and the old one is dropped; nothing has
 to be cleaned by hand. Between runs each instance's PostgreSQL holds one template, about 17 MB. What tests the migrations or restores
-into fresh databases does not use it: the area `postgres`, the `quader migrate` of `server` and `tls`, the restore targets of `backup`
-(empty, `StackOptions.Empty`), the tests of `audit` that read what a migration creates or grants (`newMigratedEnv`), and `uploads` with
+into fresh databases does not use it: the migration tests of `postgres` (`newDatabase`, the rest clone through `migrated`), the
+`quader migrate` of `server` and `tls`, the restore targets of `backup` (empty, `StackOptions.Empty`), the tests of `audit` that read what a migration creates or grants (`newMigratedEnv`), and `uploads` with
 its own template. The areas with a database of their own and no stack clone it as well (`testenv.MigratedDatabase`): `authz`, `audit`,
 `backup` (`newInstall`, `newTwin`), `bastioniface`, `bastionreg`, `blob`, `coordination`, `files`, `identity`, `login`, `proxy`,
 `repository`, `virtual`, and the access API of [test/integration/stack](../../test/integration/stack) that `authz`, `audit`, `login`,
