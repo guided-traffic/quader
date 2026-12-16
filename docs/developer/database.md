@@ -124,7 +124,10 @@ The connection string carries neither.
   driver's cancel request, and an `AfterConnect` that stores that state in the connection's `CustomData`. When the pool destroys a
   connection that is closed, busy or inside a transaction, its `BeforeClose` (`discard`) ends the driver's cancel request (also one
   still dialing), closes the socket below TLS, and sends the cancel request again on a connection of its own, outside the pool and
-  bounded by `database.connect_timeout`; the driver's cleanup then has nothing left to wait for and the place is free at once. A
+  bounded by `database.connect_timeout`; the driver's cleanup then has nothing left to wait for and the place is free at once. An
+  attempt of `InTx` or `Read` that takes a wrong connection out of the pool (`destroy`) lets it go the same way, so the server ends a cut
+  transaction, and its row locks, when it reads the closed socket, not after the driver's cancel request
+  ([Q-HA-582](../spec/ha-and-helm.md#q-ha-582--a-cut-transactions-socket-closes-before-its-caller-returns-so-the-server-ends-it-without-the-cancel-request)). A
   healthy idle connection (lifetime, idle time, the close of the pool) still closes with a terminate message. A connection that comes
   back closed is logged with its pool and the borrower whose statement was cut (`a database connection came back closed and is
   discarded`); one that `CloseContext` ended, a readiness probe's statement still running when the close began, is logged at `INFO` as

@@ -144,7 +144,7 @@ func readOnce(ctx context.Context, pool *pgxpool.Pool, fn func(q.DBTX) error) er
 	settled := false
 	defer func() {
 		if !settled {
-			_ = conn.Hijack().Close(context.Background())
+			destroy(conn)
 		}
 	}()
 	var target q.DBTX = conn
@@ -158,7 +158,7 @@ func readOnce(ctx context.Context, pool *pgxpool.Pool, fn func(q.DBTX) error) er
 	// A deadline that passed after its statement had ended does not count: the read failed only when fn did.
 	if bc != nil && bc.end() && err != nil {
 		// A statement passed the bound: the driver closed the connection and cancelled the statement at the server.
-		_ = conn.Hijack().Close(context.Background())
+		destroy(conn)
 		// The client cannot tell a statement that the server ran too long from one that never reached a server: behind a
 		// transaction-mode pooler a statement waits in the pooler's queue while the pooler has no server for it (a switchover
 		// behind PgBouncer, R-HA-058), and the deadline counts that wait. One trivial statement on another connection tells
@@ -171,7 +171,7 @@ func readOnce(ctx context.Context, pool *pgxpool.Pool, fn func(q.DBTX) error) er
 		return fmt.Errorf("%w: %w", errStatementBound, err)
 	}
 	if conn.Conn().IsClosed() || classify(err) == retryFailover {
-		_ = conn.Hijack().Close(context.Background())
+		destroy(conn)
 		if err != nil && classify(err) == retryNo {
 			err = &connClosedError{err: err}
 		}
@@ -313,7 +313,7 @@ func attempt(ctx context.Context, pool *pgxpool.Pool, body func(pgx.Tx) (*txn, e
 	broken := false
 	defer func() {
 		if broken {
-			_ = conn.Hijack().Close(context.Background())
+			destroy(conn)
 			return
 		}
 		conn.Release()

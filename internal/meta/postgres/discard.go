@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // A connection the pool gives up on is let go at once (Q-ARCH-498).
@@ -184,4 +185,16 @@ func discard(c *pgx.Conn) bool {
 		_ = raw.Close()
 	}
 	return true
+}
+
+// destroy takes conn out of its pool and closes it: the attempt of InTx or Read that finds its connection wrong. One given up on (closed
+// by the driver, busy, inside a transaction) is let go as discard lets it go, so its socket closes now and the server ends the
+// connection's transaction, and lets its rows go, as soon as it reads the close (Q-HA-582). Closed the driver's way, the socket stayed
+// open through the driver's cancel request on a new connection, whose connect a starved database answers in seconds, and the rows of a
+// cut transaction stayed locked after its caller had returned: a job released at a shutdown held a token's row through the stop's
+// flush. A healthy connection (one that landed on a standby) closes the courteous way.
+func destroy(conn *pgxpool.Conn) {
+	c := conn.Hijack()
+	discard(c)
+	_ = c.Close(context.Background())
 }

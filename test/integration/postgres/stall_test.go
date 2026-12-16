@@ -26,8 +26,9 @@ type stallProxy struct {
 	ln       net.Listener
 	upstream string
 
-	mu   sync.Mutex
-	gate chan struct{} // closed while the proxy forwards; open while it is stalled
+	mu      sync.Mutex
+	gate    chan struct{} // closed while the proxy forwards; open while it is stalled
+	newGate chan struct{} // closed while the proxy connects new connections; open while it holds them (holdNew)
 }
 
 func newStallProxy(t *testing.T, upstream string) *stallProxy {
@@ -36,9 +37,10 @@ func newStallProxy(t *testing.T, upstream string) *stallProxy {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := &stallProxy{t: t, ln: ln, upstream: upstream, gate: make(chan struct{})}
+	p := &stallProxy{t: t, ln: ln, upstream: upstream, gate: make(chan struct{}), newGate: make(chan struct{})}
 	close(p.gate)
-	t.Cleanup(func() { p.resume(); _ = ln.Close() })
+	close(p.newGate)
+	t.Cleanup(func() { p.resume(); p.releaseNew(); _ = ln.Close() })
 	go p.accept()
 	return p
 }
@@ -71,6 +73,28 @@ func (p *stallProxy) resume() {
 	}
 }
 
+// holdNew stands for a database that serves its connections and is slow to take a new one, as a starved server is: the connections
+// that exist go on, a new one is accepted and gets no answer, a cancel request's among them, until releaseNew.
+func (p *stallProxy) holdNew() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	select {
+	case <-p.newGate:
+		p.newGate = make(chan struct{})
+	default:
+	}
+}
+
+func (p *stallProxy) releaseNew() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	select {
+	case <-p.newGate:
+	default:
+		close(p.newGate)
+	}
+}
+
 func (p *stallProxy) accept() {
 	for {
 		c, err := p.ln.Accept()
@@ -84,6 +108,10 @@ func (p *stallProxy) accept() {
 func (p *stallProxy) serve(c net.Conn) {
 	defer c.Close()
 	<-p.open()
+	p.mu.Lock()
+	held := p.newGate
+	p.mu.Unlock()
+	<-held
 	up, err := net.Dial("tcp", p.upstream)
 	if err != nil {
 		return
@@ -239,4 +267,49 @@ func TestR_ARCH_019_TheStatementOfADiscardedConnectionEndsOnTheServer(t *testing
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Logf("the backend of the cut statement was gone %s after the cut", time.Since(cut).Round(time.Millisecond))
+}
+
+// R-ARCH-024 step 6, Q-HA-582: a transaction whose statement its context cuts lets its rows go once the server has read the close of
+// its socket, not after the driver's cancel request, whose connect a starved database answers late. The proxy holds every new
+// connection, the cancel request's among them; the row the cut transaction updated is free as soon as its statement has ended on the
+// server (0.5 s), and the stop's flush of a replica that a released job's transaction held this way no longer waits for it.
+func TestR_ARCH_024_ACutTransactionLetsItsRowsGoWithoutItsCancelRequest(t *testing.T) {
+	cfg, p := stalledConfig(t)
+	admin := getStackAdmin(t, getStack(t), cfg)
+	db, err := postgres.Open(ctxT(t, 30*time.Second), cfg, "pod-stall-rows", meta.RoleWeb, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	key := scalar[string](t, admin, "SELECT min(key) FROM "+cfg.Schema+".system_state")
+	p.holdNew()
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	err = db.InTx(ctx, func(tx meta.Tx) error {
+		ptx, _ := postgres.Unwrap(tx)
+		if _, err := ptx.Exec(ctx, "UPDATE system_state SET updated_at = now() WHERE key = $1", key); err != nil {
+			return err
+		}
+		_, err := ptx.Exec(ctx, "SELECT pg_sleep(0.5)")
+		return err
+	})
+	if err == nil {
+		t.Fatal("the sleep was not cut")
+	}
+	returned := time.Now()
+	if _, err := admin.Exec(ctxT(t, 10*time.Second), "SET lock_timeout = '5s'"); err != nil {
+		t.Fatal(err)
+	}
+	ltx, err := admin.Begin(ctxT(t, 10*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ltx.Rollback(context.Background()) }()
+	if _, err := ltx.Exec(ctxT(t, 10*time.Second), "SELECT 1 FROM "+cfg.Schema+".system_state WHERE key = $1 FOR UPDATE", key); err != nil {
+		t.Fatalf("the row of the cut transaction was still held %s after InTx returned: %v", time.Since(returned).Round(time.Millisecond), err)
+	}
+	if took := time.Since(returned); took > 2*time.Second {
+		t.Fatalf("the row of the cut transaction was free only %s after InTx returned", took.Round(time.Millisecond))
+	}
+	t.Logf("the row was free %s after InTx returned, with every new connection held", time.Since(returned).Round(time.Millisecond))
 }

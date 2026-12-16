@@ -14967,6 +14967,52 @@ matched first. The key belongs to the controller's ConfigMap, not to an Ingress,
 
 **Choice:** (b) Q-HA-72 (b), the owner's. **Applied:** see Q-HA-72.
 
+### Q-HA-582 · A cut transaction's socket closes before its caller returns, so the server ends it without the cancel request
+
+Status: **Decided by the development agent on 2026-12-16**, building package LO-154 — selected from the options below; it stands until
+the owner objects. Extends [Q-ARCH-498](architecture.md#q-arch-498--a-connection-the-pool-gives-up-on-gives-its-place-back-at-once-its-cancel-request-goes-out-on-its-own).
+
+Context: in CI run 49896684350 a replica's stop waited 5 s for the row of a token (Q-ARCH-1329). Read in the code: the job
+`token-expiry-notice` runs its transaction (`IdentityMarkExpiryNotified`, then the audit event; no advisory lock, no journal row, nothing
+another job holds) under the handler's context, which the stop's quiesce cancels (`ErrReleased`); nothing in the job detaches it. A
+statement the context cuts makes the driver close the connection and clean it up in the background: a cancel request on a new
+connection, then the terminate message, each bounded by 15 s. `InTx` and `Read` took such a connection out of the pool (`Hijack`) and
+closed it the driver's way, which returns at once, so the handler returned, the worker settled and the stop went on to its flush while
+the socket stayed open. The server's backend, done with its statement, sat idle in its transaction and held its rows until the
+terminate message came, after the cancel request's connect, which a starved database answers in seconds (the goroutine dumps of
+Q-ARCH-498 show cleanups waiting in exactly that connect). The pool's own destroy path had let such a connection go at once since
+Q-ARCH-498; this path had not.
+
+```mermaid
+sequenceDiagram
+    participant H as job handler (InTx)
+    participant D as driver
+    participant S as server backend
+    H->>S: UPDATE api_token … (row locked)
+    Note over H: quiesce cancels the context mid-statement
+    H->>D: connection closed, cleanup in the background
+    H-->>H: returns; the stop goes on to its flush
+    D->>S: before: cancel request on a new connection (slow connect), then terminate: the row stays locked until then
+    D->>S: now: the socket closes at once; the backend reads the close, ends its transaction, the row is free
+```
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `InTx` and `Read` let a wrong connection go as `discard` does (chosen) | The socket below TLS closes at once, the driver's cancel request is ended and sent again outside the pool, bounded by `database.connect_timeout`; a healthy connection (one on a standby) still closes the courteous way | One path for every connection given up on; the server ends the transaction when it reads the close, and `client_connection_check_interval` (Q-ARCH-1041) ends a statement still running within a second | The server sees a closed socket instead of a terminate message (as with Q-ARCH-498) |
+| (b) Wait in the attempt until the driver's cleanup is done | The caller returns only when the server has closed | The rows are free when the caller returns | A request whose bound cut its statement waits up to 30 s more for a server that does not answer; R-ARCH-019's bound no longer holds |
+| (c) Run the job's work under a context the quiesce does not cancel | The transaction commits | No cut transaction at a stop | Every handler would outlive its release, against R-ARCH-024 step 4; the cut of a request stays |
+
+**Choice:** (a), `destroy` in [discard.go](../../internal/meta/postgres/discard.go), called by `attempt`, `readOnce` and the primary
+check of [tx.go](../../internal/meta/postgres/tx.go) and [db.go](../../internal/meta/postgres/db.go). **Rationale:** a transaction the
+replica has given up on should end when the replica lets it go, not when a database that is short of capacity takes a new connection.
+
+**Applied:** [database.md](../developer/database.md). Test: `TestR_ARCH_024_ACutTransactionLetsItsRowsGoWithoutItsCancelRequest`
+([stall_test.go](../../test/integration/postgres/stall_test.go); integration, area `postgres`, 0.9 s, one row of `system_state`): a proxy
+holds every new connection, the cancel request's among them; the row a cut transaction updated is free 0.3 s after `InTx` returned, when
+the server's sleep of 0.5 s has ended. Without the change the row was still held when the test's lock timeout of 5 s ran out (three of
+three runs). Seen and not changed: the lease connections of [internal/cluster](../../internal/cluster/lease_held.go) are closed the
+driver's way as well (`Hijack().Close`), so a lost lease's advisory lock may outlive its holder for the same cleanup; not measured.
+
 ### H-37 · A database restore revives revoked credentials and removed grants
 
 Restoring PostgreSQL to time *t*, from the platform layer (R-HA-025) or from a Quader backup taken at

@@ -256,10 +256,10 @@ func (db *DB) Ready(ctx context.Context) error {
 		// The control pool holds one connection, so a connection that landed on a
 		// standby would stay the control connection until its lifetime ends. Destroying
 		// it makes the next check connect again and find the new primary (CR2 gap c).
-		_ = conn.Hijack().Close(context.Background())
+		destroy(conn)
 		return ErrStandby
 	case conn.Conn().IsClosed() || classify(err) == retryFailover:
-		_ = conn.Hijack().Close(context.Background())
+		destroy(conn)
 	default:
 		conn.Release()
 	}
