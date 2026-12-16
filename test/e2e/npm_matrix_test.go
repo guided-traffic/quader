@@ -469,16 +469,11 @@ func (c *npmClient) expectRefusal(t *testing.T, what string, r npmRun, status st
 }
 
 // scenarioDeprecate: npm and pnpm deprecate a version and clear the message again, with "" or pnpm's undeprecate
-// (R-NPM-018); the document carries the message between the two.
+// (R-NPM-018); the document carries the message between the two. Every row does it at its own registry, a virtual
+// repository included: npm and pnpm read the package with ?write=true, which returns the deployment target's _rev
+// (R-NPM-009; pnpm from 11.28.12 and 12.20.0, Q-NPM-68).
 func scenarioDeprecate(t *testing.T, c *npmClient) {
 	plain, _ := c.ensurePublished()
-	// pnpm 11 and 12 send back the _rev of a plain GET, as their unpublish does, and through a virtual repository that is
-	// the merge's synthetic one, which cannot be written through (R-NPM-009): they deprecate at the deployment target.
-	if (c.row == "pnpm11" || c.row == "pnpm12") && c.registryKey != npmLocalKey {
-		viaTarget := *c
-		viaTarget.registryKey = npmLocalKey
-		c = &viaTarget
-	}
 	dir := c.project("deprecate", nil)
 	c.configure(dir)
 	deprecated := func() string {
@@ -500,22 +495,13 @@ func scenarioDeprecate(t *testing.T, c *npmClient) {
 	}
 }
 
-// scenarioUnpublish: npm and pnpm unpublish one version; the registry then no longer lists it and the tarball is
-// gone (R-NPM-017, E2.10's flow on one replica per request).
+// scenarioUnpublish: npm and pnpm unpublish one version at the row's own registry, a virtual repository included (as
+// scenarioDeprecate); the registry then no longer lists it and the tarball is gone (R-NPM-017, E2.10's flow on one
+// replica per request).
 func scenarioUnpublish(t *testing.T, c *npmClient) {
 	name := c.pkg("unpub", false)
 	c.publish(name, "1.0.0")
 	c.publish(name, "1.1.0")
-	// pnpm 11 and 12 read the package with a plain GET and send its _rev back; through a virtual repository that _rev
-	// is the merge's synthetic one, which R-NPM-009 says cannot be written through (only ?write=true returns the
-	// deployment target's, which npm and pnpm 10, whose unpublish is npm's, use). Their unpublish therefore goes to
-	// the deployment target itself (Q-NPM-49).
-	if (c.row == "pnpm11" || c.row == "pnpm12") && c.registryKey != npmLocalKey {
-		t.Logf("%s unpublishes at %s, the deployment target of %s (Q-NPM-49)", c.row, npmLocalKey, c.registryKey)
-		viaTarget := *c
-		viaTarget.registryKey = npmLocalKey
-		c = &viaTarget
-	}
 	dir := c.project("unpublish", nil)
 	c.configure(dir)
 	args := []string{"unpublish", name + "@1.1.0"}

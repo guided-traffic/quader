@@ -1138,7 +1138,7 @@ maps to three operations. Each needs `delete` and ownership (R-AUTHZ-007) and th
 - pnpm 11 before 11.28.12 and pnpm 12 before 12.20.0 unpublish at the deployment target, not through a virtual repository: they
   send back the merged document's `_rev`, which the write refuses at once with 400 `npm_virtual_rev` and the target's registry
   address (R-NPM-009). npm, pnpm 10 and the later pnpm 11 and 12 read with `?write=true` and unpublish through the virtual
-  repository (Q-NPM-49 point 5, Q-NPM-68).
+  repository (Q-NPM-49 point 5, Q-NPM-68); every row of R-NPM-045 does so in the end-to-end matrix.
 
 Acceptance criteria:
 
@@ -2742,8 +2742,8 @@ maintenance until 2027-04-30, 24 in maintenance, 26 active LTS from 2026-10-28):
 | npm | 11.x (`11.21.1`) | Bundled with Node.js 24 (`11.19.1`) and 26 (`11.20.0`) | gate |
 | npm | 12.x (`12.2.1`) | `latest` | gate |
 | pnpm | 10.x (`10.34.9`, released 2026-10-25) | Maintained | gate |
-| pnpm | 11.x (`11.28.9`, released 2026-10-27) | Maintained | gate |
-| pnpm | 12.x (`12.16.1`, `latest`) | Maintained | gate |
+| pnpm | 11.x (`11.29.1`, released 2026-12-10) | Maintained | gate |
+| pnpm | 12.x (`12.29.0`, `latest`) | Maintained | gate |
 | Yarn Berry | 4.x (`4.18.1`, `latest`) | `latest`; Yarn 3's newest release (`3.8.7`, 2024-12-04) is older than 6 months | gate |
 | Yarn Classic | 1.22.x (`1.22.22`) | INV-14 | gate |
 
@@ -5115,7 +5115,7 @@ and `pnpm deprecate <name>@<version> <message>`, each `--registry` the virtual r
 
 | pnpm | Read before the write | Unpublish | Deprecate |
 |---|---|---|---|
-| 11.28.9, 12.16.1 (the e2e matrix's pins) | plain `GET` | refused at once (0.47 s, 0.13 s): `400 npm_virtual_rev`, pnpm prints `Failed to unpublish package: 400 Bad Request.` and the whole JSON body, whose sentence names the virtual repository and ends "Run the command again with --registry https://…/api/npm/<project>/npm-local/, its deployment target." | the same, `Failed to deprecate package: 400 Bad Request.` and the body (0.47 s, 0.10 s) |
+| 11.28.9, 12.16.1 (the e2e matrix's pins until 2026-12-16) | plain `GET` | refused at once (0.47 s, 0.13 s): `400 npm_virtual_rev`, pnpm prints `Failed to unpublish package: 400 Bad Request.` and the whole JSON body, whose sentence names the virtual repository and ends "Run the command again with --registry https://…/api/npm/<project>/npm-local/, its deployment target." | the same, `Failed to deprecate package: 400 Bad Request.` and the body (0.47 s, 0.10 s) |
 | 11.29.1, 12.29.0 (the newest) | `GET …?write=true` | done through the virtual repository, "Successfully unpublished 1 version(s)" (0.51 s, 0.17 s) | done, "Successfully deprecated 1 version(s)" (0.48 s, 0.09 s) |
 
 So the owner's "Sofort klare Ablehnung" reaches the person in full with the pnpm versions that send the merge's `_rev`, and pnpm from
@@ -5127,8 +5127,9 @@ R-NPM-018 (the body's `_rev`), R-NPM-041 (the `npm.maintain` row), Q-NPM-49 (the
 [e2e.md](../../developer/e2e.md#findings-of-the-npm-tests). Code: `refuseMergedRev`, `MergedRev` of
 [rev.go](../../../internal/formats/npm/rev.go), the guide's [maintain.md](../../../internal/formats/npm/guide/maintain.md) and
 [troubleshooting.md](../../../internal/formats/npm/guide/troubleshooting.md); tests `TestR_NPM_009_TheMergedRevisionIsRecognisedByItsForm`
-(unit) and `TestR_NPM_009_TheMergedRevisionIsRefusedAtOnceThroughAVirtualRepository` (integration `npm`). The matrix still runs these
-two rows' unpublish and deprecation at `npm-local`.
+(unit) and `TestR_NPM_009_TheMergedRevisionIsRefusedAtOnceThroughAVirtualRepository` (integration `npm`). Since 2026-12-16 the matrix
+pins pnpm 11.29.1 and 12.29.0 (R-NPM-045) and runs every row's unpublish and deprecation through `npm-all`, as a person would
+(`scenarioUnpublish`, `scenarioDeprecate` of [npm_matrix_test.go](../../../test/e2e/npm_matrix_test.go)).
 
 ### Q-NPM-69 · An npm mirror discovers through the public registry's replication service, and by exact names elsewhere
 

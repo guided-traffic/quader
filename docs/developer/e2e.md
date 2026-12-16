@@ -1442,12 +1442,12 @@ test/e2e/clients/
   types `npm` fails instead of running an unpinned npm; Corepack would download clients at run time and is not used.
   Yarn 4 is `@yarnpkg/cli-dist`, the package that carries the Yarn 4 CLI itself, which needs no `yarnPath` and no download.
 - **One Node.js for all rows.** The image runs the Node.js of `web/.nvmrc`. The `engines` ranges (read from the
-  clients' lockfile on 2026-12-09) accept it for every row: npm 12.2.1 needs `^22.22.2 || ^24.15.0 || >=26.0.0`, npm 11.21.1
-  `^20.17.0 || >=22.9.0`, npm 10.9.9 `^18.17.0 || >=20.5.0`, pnpm 11.28.9 `>=22.13`, pnpm 10.34.9 `>=18.12`, Yarn 4.18.1
-  `>=18.12.0`, Yarn 1.22.22 `>=4.0.0`. pnpm 12.16.1 (`>=18`) does not run on Node.js at all: its install script replaces the
+  clients' lockfile on 2026-12-09, the pnpm rows again on 2026-12-16) accept it for every row: npm 12.2.1 needs `^22.22.2 || ^24.15.0 || >=26.0.0`, npm 11.21.1
+  `^20.17.0 || >=22.9.0`, npm 10.9.9 `^18.17.0 || >=20.5.0`, pnpm 11.29.1 `>=22.13`, pnpm 10.34.9 `>=18.12`, Yarn 4.18.1
+  `>=18.12.0`, Yarn 1.22.22 `>=4.0.0`. pnpm 12.29.0 (`>=18`) does not run on Node.js at all: its install script replaces the
   launcher with the native binary of its platform package, so the Dockerfile runs `npm rebuild pnpm12` (all other scripts
   stay off); with the script skipped the launcher falls back to Node.js and may download a binary at first use.
-  Verified: `<row> --version` prints the pinned version for all eight rows in the built image (2026-12-09, Node.js 26.14.0),
+  Verified: `<row> --version` prints the pinned version for all eight rows in the built image (2026-12-09, the pnpm 11 and 12 rows again on 2026-12-16, Node.js 26.14.0),
   and `pnpm12` also runs with no `node` on `PATH`. The scenario list of every row runs on it ([the matrix](#the-matrix-and-what-is-not-applicable)); pnpm 10 runs an
   `npm` from its `PATH` for `whoami`, `view` and the upload of `publish`, which the image does not have, so `bin/pnpm10`
   puts `shim/npm` (the npm11 row) in front.
@@ -1522,8 +1522,8 @@ The registry is `npm-all` when the build serves the virtual class and `npm-local
 | `install-local` | `npm install` | `pnpm add` | `yarn add` | `yarn add` |
 | `install-remote` (`@cobalt/dusky-gauge` and `left-pad` from the counting upstream through `npm-all`) | `npm install` | `pnpm add` | `yarn add` | `yarn add` |
 | `dist-tag` add, list, remove | `npm dist-tag` | `pnpm dist-tag` | `yarn npm tag` | `yarn tag` |
-| `deprecate` set and clear | `npm deprecate` | `pnpm deprecate` (pnpm 11 and 12 at `npm-local`) | n/a: no such command | n/a: no such command |
-| `unpublish` | `npm unpublish` | `pnpm unpublish --force` (pnpm 11 and 12 at `npm-local`, see the findings) | n/a: no such command | n/a: no such command |
+| `deprecate` set and clear | `npm deprecate` | `pnpm deprecate` | n/a: no such command | n/a: no such command |
+| `unpublish` | `npm unpublish` | `pnpm unpublish --force` | n/a: no such command | n/a: no such command |
 | `login` (R-NPM-021), in a home of its own, a token as password; the web login is `test/integration/login`'s | `npm login --auth-type=legacy` under a pseudo-terminal | `pnpm login --auth-type=legacy` (pnpm 10, which hands it to npm); n/a for pnpm 11 and 12, which log in through the browser only | `yarn npm login` under a pseudo-terminal | n/a: `yarn login` only stores the name and e-mail locally and sends no request |
 | `audit` (R-NPM-038): `left-pad` and `@cobalt/dusky-gauge` from the counting upstream and the row's own package through `npm-all`; the report lists the advisories 1900001 and 1900003, the provider's log never the row's package | `npm audit`, which prints the `npm-notice` of the withheld name; then `npm audit` at `npm-local`: 501 and the text of R-NPM-038 | `pnpm audit` (pnpm 10: n/a, it speaks only npm 6's audit endpoints, which answer 501; Q-NPM-65) | `yarn npm audit` | n/a: `yarn audit` goes to registry.yarnpkg.com whatever `.npmrc` says |
 | `search` (R-NPM-037): the row's two packages by its tag, then only the scoped one with `scope:e2e` | `npm search --json` | `pnpm search --json` | n/a: no such command | n/a: no such command |
@@ -1578,9 +1578,10 @@ Found while building the matrix and running it through `npm-all`, in the order t
   ([H-302](../security/data-and-secret-flow.md#h-302--pnpm-and-yarn-do-not-show-that-an-audit-was-partial)).
 - **`yarn audit` ignores `.npmrc` and goes to registry.yarnpkg.com**; **`yarn login` sends no request**; **Yarn 4 has no unpublish, deprecate or search**. All are `not applicable` with those reasons.
 - **`npm owner ls` succeeds** (it reads the maintainers); the criterion of R-NPM-043 names `npm owner add`.
-- **The pinned pnpm 11 and 12 cannot unpublish or deprecate through a virtual repository.** pnpm before 11.28.12 and 12.20.0 reads the package with a plain `GET`, whose `_rev` on `npm-all` is the merge's synthetic one, and sends
-  it back; the write answers 400 `npm_virtual_rev` at once with the deployment target's address (the owner's (d) of Q-NPM-68). npm, pnpm 10 and the later pnpm 11 and 12 use `?write=true` (measured, Q-NPM-68). The scenarios run these two
-  rows' unpublish and deprecation at `npm-local`, the deployment target (Q-NPM-49).
+- **pnpm before 11.28.12 and 12.20.0 cannot unpublish or deprecate through a virtual repository.** It reads the package with a plain `GET`, whose `_rev` on `npm-all` is the merge's synthetic one, and sends
+  it back; the write answers 400 `npm_virtual_rev` at once with the deployment target's address (the owner's (d) of Q-NPM-68). npm, pnpm 10 and the later pnpm 11 and 12 use `?write=true` (measured, Q-NPM-68).
+  The pinned pnpm 11.29.1 and 12.29.0 are such later ones: since 2026-12-16 every row unpublishes and deprecates through `npm-all`, and the scenarios
+  no longer send the pnpm rows to `npm-local` (Q-NPM-49 point 5 had them do so).
 - **A virtual repository needs `read` on its members.** A token that reads `npm-all` and not its members gets 404 for everything (R-AUTHZ-009 rule 2); the customer endpoint's token and every fixture grant the members.
 - **The shadowing check couples unrelated repositories** (above): one remote with an open circuit anywhere in a virtual repository that contains `npm-local` blocks first publishes for holders of `deploy`.
 - **`kubectl exec -i` with an empty standard input never ends.** An empty file is made without stdin (`npmClient.write`); every write is bounded to two minutes. It cost one run 45 minutes.
