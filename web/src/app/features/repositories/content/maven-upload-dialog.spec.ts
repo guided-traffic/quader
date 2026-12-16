@@ -94,6 +94,23 @@ describe('Upload package of a Maven repository (R-MVN-006)', () => {
     expect(d.close).toHaveBeenCalledWith(true);
   });
 
+  it('R-UI-215 a refused file\'s outcome is brought into view, so the dialog\'s one scroll never hides it', async () => {
+    const refusal = new ApiError(409, { code: 'pom_coordinates', status: 409, detail: 'The POM names org.acme:lib:1.0, the path org.acme.tools:http-client:2.4.1.' }, 'r-1');
+    const d = await open((api) => (api.answer = () => refusal));
+    await d.choose(chosen());
+    const shown = vi.fn(function (this: HTMLElement) {
+      return this;
+    });
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value: shown, configurable: true });
+    try {
+      await d.upload();
+      expect(shown).toHaveBeenCalledWith({ block: 'nearest' });
+      expect((shown.mock.contexts[0] as HTMLElement).classList).toContain('failed');
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
+  });
+
   it('R-MVN-007 a POM it cannot read is refused with the reason, and nothing can be sent', async () => {
     const d = await open();
     await d.choose([new File(['<project><artifactId>lib</artifactId><version>1.0</version></project>'], 'pom.xml'), new File(['x'], 'lib-1.0.jar')]);

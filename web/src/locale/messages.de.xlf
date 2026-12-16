@@ -41128,7 +41128,7 @@
     </unit>
     <unit id="upload.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:327</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:328</note>
         <note category="location">src/app/features/repositories/content/upload-dialog.ts:252</note>
       </notes>
       <segment>
@@ -41138,7 +41138,7 @@
     </unit>
     <unit id="maven.upload.announce.refused">
       <notes>
-        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:422</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:431</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="row.file.name"/> was refused; the files after it were not sent.</source>
@@ -41147,7 +41147,7 @@
     </unit>
     <unit id="maven.upload.announce.done">
       <notes>
-        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:427</note>
+        <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:436</note>
       </notes>
       <segment>
         <source>The files are uploaded.</source>

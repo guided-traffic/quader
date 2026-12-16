@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MavenApi } from '../../../api/maven-api';
 import { ApiError } from '../../../api/problem';
@@ -147,7 +147,7 @@ type Phase = 'choose' | 'ready' | 'sending' | 'done' | 'refused';
                         <span i18n="@@maven.upload.state.held">not sent</span>
                       }
                       @case ('refused') {
-                        <span class="state failed">
+                        <span class="state failed" #refused>
                           <span class="material-icons bad" aria-hidden="true">error</span>
                           <!-- Details stands under its failure's sentence, its word where the sentence starts. -->
                           <span class="why">
@@ -245,9 +245,10 @@ type Phase = 'choose' | 'ready' | 'sending' | 'done' | 'refused';
       margin: 0;
       overflow-wrap: anywhere;
     }
-    /* The file's own name under its path where the path renames it. */
+    /* The file's own name under its path where the path renames it. The path takes at most half the row, so a refusal's sentence beside it
+       keeps its room: at 55 % it broke after every word or two in German at 390 px. */
     th[scope='row'] {
-      inline-size: 55%;
+      inline-size: 50%;
       font-weight: normal;
       overflow-wrap: anywhere;
     }
@@ -329,8 +330,16 @@ export class MavenUploadDialog {
   private abort: AbortController | null = null;
   /** The choice the plan is of: a choice made while an older one is still read replaces it. */
   private choice = 0;
+  private readonly refused = viewChild<ElementRef<HTMLElement>>('refused');
+  private readonly injector = inject(Injector);
 
   constructor() {
+    // A refused file's outcome stands in its row below the others: it is brought into view, so the dialog's one scroll (R-UI-215) never
+    // hides it; on a phone it stood below the dialog's actions.
+    effect(() => {
+      if (this.phase() !== 'refused') return;
+      afterNextRender(() => this.refused()?.nativeElement.scrollIntoView?.({ block: 'nearest' }), { injector: this.injector });
+    });
     // A dialog closed while a file goes stops its transfer, which stores nothing (R-ARCH-014).
     inject(DestroyRef).onDestroy(() => {
       if (this.running()) this.abort?.abort();
