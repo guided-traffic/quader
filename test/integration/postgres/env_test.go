@@ -200,11 +200,18 @@ func nextStep(n int, name string) string {
 // repository belongs to a project (Q-AUTHZ-206), and the tests insert theirs into "it".
 func migrated(t testing.TB, st stack) (cfg config.Database, name string, admin *pgx.Conn) {
 	t.Helper()
-	name, admin = st.newDatabase(t)
-	cfg = st.config(t, name)
-	if _, err := postgres.Migrate(ctxT(t, 60*time.Second), cfg, opts(nil)); err != nil {
-		t.Fatalf("migrate: %v", err)
+	// A clone of the harness's template, migrated with opts(nil)'s options (testenv/template.go, Q-ARCH-581), with identity rows of
+	// its own: the state Migrate leaves, in 30 to 70 ms. Migrating every caller's database through all steps took 2 to 9 s at a
+	// host load of 22 and more than a minute at 30, 60 times in this area. A test of the migration itself migrates its own
+	// database (newDatabase, then postgres.Migrate).
+	var b [5]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		t.Fatal(err)
 	}
+	name = "quader_pg_" + hex.EncodeToString(b[:])
+	testenv.MigratedDatabase(t, name)
+	admin = st.admin(t, name)
+	cfg = st.config(t, name)
 	mustExec(t, admin, "INSERT INTO quader.project (id, key, display_name) VALUES (gen_random_uuid(), 'it', 'it')")
 	return cfg, name, admin
 }
