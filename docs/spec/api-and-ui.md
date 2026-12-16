@@ -12117,6 +12117,7 @@ section **Package details**.
 | Licence | the facts line; its address the licence's link | yes | expression; `licenseUrl` the link; a licence file a link to its text (R-NUGET-038) | annotation, label | the copyright file's | yes |
 | Links | one row under the facts line ([Q-UI-1313](#q-ui-1313--a-versions-links-are-one-row-under-its-facts-in-every-format)) | homepage, source, issues | homepage, source, branch, commit (R-NUGET-038) | url, documentation, source | homepage | homepage, docs site, source, issues |
 | Install script | a note under the links, where a person decides to install ([Q-UI-1363](#q-ui-1363--what-a-build-a-compile-or-an-install-runs-is-said-in-the-note-of-an-install-script)) | `hasInstallScript` | build logic, analyzers, PowerShell scripts, with their files ([formats/nuget.md](formats/nuget.md) R-NUGET-039) | none | not read ([formats/debian.md](formats/debian.md) H-2170) | none: an install runs nothing |
+| Unencrypted source | a note under the links with the warning badge **Fetched unencrypted** and its sentence ([Q-UI-2184](#q-ui-2184--a-module-fetched-without-encryption-is-marked-under-its-facts-with-a-warning-pill-and-its-sentence)) | none | none | none | none | none; a Terraform module a remote fetched over HTTP ([formats/terraform.md](formats/terraform.md) Q-TF-109) |
 | Keywords | Details, first: chips to the packages of the format with the keyword ([Q-UI-1312](#q-ui-1312--keywords-and-tags-are-one-block-of-chips-that-open-the-package-list)) | `keywords` | `tags` | none | none (the source package groups) | `tags` |
 | Dependencies | Details, after the keywords: one block ([Q-UI-1311](#q-ui-1311--every-formats-dependencies-are-one-block-a-group-per-kind-in-the-formats-words)) | five fields | per target framework | a chart's | nine relation fields | one list |
 | Package details | Details, after the dependencies and an image's facts | runtimes, types, unpacked size, files, install script, publisher | title, minimum client, package types, language, copyright, licence acceptance, development dependency, target frameworks as chips, the dependencies' frameworks, symbols; the release notes a section of their own (R-NUGET-038) | annotations and labels | control fields, source package, copyright file | Ansible versions |
@@ -41712,6 +41713,28 @@ Context: the guide of a class (R-UI-124) writes the address with `<project>` and
 **Choice:** (a). The escape of every other character stays, and a repository's own address holds no `<`, so it is escaped whole. The
 window's XML colouring ends a tag at the first `>` outside its quoted values, so a placeholder in a value stays part of the value.
 **Applied in the spec:** R-API-030, R-UI-124, [formats/maven.md](formats/maven.md) R-MVN-020.
+
+### Q-UI-2184 · A module fetched without encryption is marked under its facts with a warning pill and its sentence
+
+Status: **Decided by the development agent** on 2026-12-16 (LO-128) — selected from the options below; it stands until the owner objects.
+Built: `unencryptedSource` of `Metadata` in [view.go](../../internal/formats/terraform/view.go), read by `TerraformViewRows`; the note
+`unencrypted-source` of [package-version-view.html](../../web/src/app/views/packages/package-version-view.html); the case of
+[package-version.spec.ts](../../web/src/app/features/packages/package-version.spec.ts).
+
+Context: [formats/terraform.md](formats/terraform.md) Q-TF-109, H-3739 of [security/terraform.md](../security/terraform.md). A module a
+remote fetched over `http://` carried only the reserved property `terraform.unencryptedSource`, one row among the properties in Details. A
+fact a reader must weigh before trusting the version belongs where the version's facts are.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Under the facts, as the note of an install script stands (Q-UI-1363): the warning badge "Fetched unencrypted" and the sentence of what it means; the server names it in the version's `metadata` (chosen) | Seen before a person installs; the badge is the existing warning pill; no request of its own | One member more in the format's metadata |
+| (b) A badge in the header beside Pre-release | Seen first | No room for the sentence; a badge alone does not say what to weigh |
+| (c) A banner as for an unlisted version | Strong | A banner says the product refuses or hides something; this version is served as it is |
+
+**Choice:** (a). The sentence names the remedy the source has (a checksum in its address) and nothing Quader would do: with
+`checksum=sha256:` the bytes were checked, and the mark still says how they came.
+
+**Applied in the spec:** R-UI-221 (the table's row Unencrypted source), formats/terraform.md R-TF-017 and Q-TF-109.
 
 ## What this does not cover
 

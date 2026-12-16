@@ -198,6 +198,20 @@
         <span class="material-icons inline" aria-hidden="true">terminal</span>{{ note }}
       </p>
     }
+    <!-- A Terraform module a remote fetched over HTTP without TLS (formats/terraform.md Q-TF-109, Q-UI-2184): a warning pill and the
+         sentence of what it means, where a person decides whether to trust the version. -->
+    @if (unencryptedSource()) {
+      <p class="version-note unencrypted-source" data-testid="unencrypted-source">
+        <span class="badge warn"
+          ><span class="material-icons" aria-hidden="true">lock_open</span><ng-container i18n="@@pkg.unencrypted-source"
+            >Fetched unencrypted</ng-container
+          ></span
+        >&ngsp;<span i18n="@@pkg.unencrypted-source.detail"
+          >Quader fetched this version over HTTP without TLS. Without a checksum in the address of its source, it could have been changed on
+          the way.</span
+        >
+      </p>
+    }
     <!-- What runs when a project uses a NuGet package (R-NUGET-039): the same note in the same place, the format's own sentence and the
          files, as text. -->
     @for (r of runs(); track r.kind) {

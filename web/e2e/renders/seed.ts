@@ -1891,6 +1891,13 @@ async function publishModules(ctx: APIRequestContext, auth: Record<string, strin
     // The same bytes again answer 200 (R-TF-004), other bytes of a version that exists 409.
     await expectStatus(res, [200, 201, 409], `terraform publish ${terraformModule.name} ${version}`);
   }
+  // The older version as a remote's fill marks a module it fetched over HTTP without TLS (formats/terraform.md Q-TF-109), so its page
+  // shows the mark (Q-UI-2184). The property is the format's own, which no client may write (R-STOR-020): the profile's database is the seam.
+  psql(`INSERT INTO item_properties (item_id, key, value)
+          SELECT f.item_id, 'terraform.unencryptedSource', 'true' FROM tf_files f
+           WHERE f.repo_id = ${repoId(otherProject, terraformModule.repo)} AND f.name = ${lit(terraformModule.name)}
+             AND f.version = ${lit(terraformModule.versions[0])}
+          ON CONFLICT DO NOTHING;`);
 }
 
 /**

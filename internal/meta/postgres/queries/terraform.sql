@@ -45,7 +45,7 @@ DELETE FROM tf_tombstones WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = s
 -- the download answer names: the primary key when a stored signature of it exists, else the publish's (R-TF-021). A module's README is
 -- named always and its text read only when asked for (R-TF-022): a list never carries it; its views are named, in the order of their
 -- paths, only when asked for, each with its README's file name ('' for none) and never its text (Q-TF-88); the root's interface
--- (Q-TF-90) only with the views.
+-- (Q-TF-90) only with the views. A file whose item carries the property unencrypted_key ("true") came over HTTP without TLS (Q-TF-109).
 SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.published_by, v.published_at,
        v.protocols, (v.readme IS NOT NULL)::boolean AS has_readme, COALESCE(v.readme_file, '')::text AS readme_file,
        CASE WHEN sqlc.arg(readme)::boolean THEN COALESCE(v.readme, '') ELSE '' END::text AS readme,
@@ -54,6 +54,8 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
                   WHERE k.repo_id = v.repo_id AND k.state = 'primary' AND s.name = v.name AND s.version = v.version),
                 v.signed_by, '')::text AS signed_by,
        f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1,
+       EXISTS (SELECT 1 FROM item_properties ip
+                WHERE ip.item_id = f.item_id AND ip.key = sqlc.arg(unencrypted_key)::text AND ip.value = 'true')::boolean AS unencrypted_source,
        COALESCE(d.source, '')::text AS docs_source, COALESCE(d.pages, 0)::int AS docs_pages, COALESCE(d.listed, 0)::int AS docs_listed,
        CASE WHEN sqlc.arg(views)::boolean THEN
          COALESCE((SELECT array_agg(mv.path ORDER BY mv.path) FROM tf_module_views mv

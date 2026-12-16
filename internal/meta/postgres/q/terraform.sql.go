@@ -2015,56 +2015,60 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
                   WHERE k.repo_id = v.repo_id AND k.state = 'primary' AND s.name = v.name AND s.version = v.version),
                 v.signed_by, '')::text AS signed_by,
        f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1,
+       EXISTS (SELECT 1 FROM item_properties ip
+                WHERE ip.item_id = f.item_id AND ip.key = $2::text AND ip.value = 'true')::boolean AS unencrypted_source,
        COALESCE(d.source, '')::text AS docs_source, COALESCE(d.pages, 0)::int AS docs_pages, COALESCE(d.listed, 0)::int AS docs_listed,
-       CASE WHEN $2::boolean THEN
+       CASE WHEN $3::boolean THEN
          COALESCE((SELECT array_agg(mv.path ORDER BY mv.path) FROM tf_module_views mv
                     WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version), '{}')
        ELSE '{}' END::text[] AS view_paths,
-       CASE WHEN $2::boolean THEN
+       CASE WHEN $3::boolean THEN
          COALESCE((SELECT array_agg(COALESCE(mv.readme_file, '') ORDER BY mv.path) FROM tf_module_views mv
                     WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version), '{}')
        ELSE '{}' END::text[] AS view_readme_files,
-       (CASE WHEN $2::boolean THEN v.interface END)::jsonb AS interface
+       (CASE WHEN $3::boolean THEN v.interface END)::jsonb AS interface
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
   JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version
   JOIN tf_files f ON f.repo_id = v.repo_id AND f.name = v.name AND f.version = v.version
   LEFT JOIN tf_doc_sets d ON d.repo_id = v.repo_id AND d.name = v.name AND d.version = v.version
- WHERE pv.id = ANY($3::bigint[])
+ WHERE pv.id = ANY($4::bigint[])
  ORDER BY pv.id, f.file
 `
 
 type TerraformViewRowsParams struct {
-	Readme bool
-	Views  bool
-	Ids    []int64
+	Readme         bool
+	UnencryptedKey string
+	Views          bool
+	Ids            []int64
 }
 
 type TerraformViewRowsRow struct {
-	VersionID       int64
-	RepoID          int64
-	Name            string
-	Version         string
-	Kind            string
-	SortKey         []byte
-	PublishedBy     string
-	PublishedAt     time.Time
-	Protocols       []string
-	HasReadme       bool
-	ReadmeFile      string
-	Readme          string
-	SignedBy        string
-	File            string
-	ItemID          int64
-	Sha256          []byte
-	Size            int64
-	H1              string
-	DocsSource      string
-	DocsPages       int32
-	DocsListed      int32
-	ViewPaths       []string
-	ViewReadmeFiles []string
-	Interface       json.RawMessage
+	VersionID         int64
+	RepoID            int64
+	Name              string
+	Version           string
+	Kind              string
+	SortKey           []byte
+	PublishedBy       string
+	PublishedAt       time.Time
+	Protocols         []string
+	HasReadme         bool
+	ReadmeFile        string
+	Readme            string
+	SignedBy          string
+	File              string
+	ItemID            int64
+	Sha256            []byte
+	Size              int64
+	H1                string
+	UnencryptedSource bool
+	DocsSource        string
+	DocsPages         int32
+	DocsListed        int32
+	ViewPaths         []string
+	ViewReadmeFiles   []string
+	Interface         json.RawMessage
 }
 
 // The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key,
@@ -2072,9 +2076,14 @@ type TerraformViewRowsRow struct {
 // the download answer names: the primary key when a stored signature of it exists, else the publish's (R-TF-021). A module's README is
 // named always and its text read only when asked for (R-TF-022): a list never carries it; its views are named, in the order of their
 // paths, only when asked for, each with its README's file name (” for none) and never its text (Q-TF-88); the root's interface
-// (Q-TF-90) only with the views.
+// (Q-TF-90) only with the views. A file whose item carries the property unencrypted_key ("true") came over HTTP without TLS (Q-TF-109).
 func (q *Queries) TerraformViewRows(ctx context.Context, arg TerraformViewRowsParams) ([]TerraformViewRowsRow, error) {
-	rows, err := q.db.Query(ctx, terraformViewRows, arg.Readme, arg.Views, arg.Ids)
+	rows, err := q.db.Query(ctx, terraformViewRows,
+		arg.Readme,
+		arg.UnencryptedKey,
+		arg.Views,
+		arg.Ids,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -2101,6 +2110,7 @@ func (q *Queries) TerraformViewRows(ctx context.Context, arg TerraformViewRowsPa
 			&i.Sha256,
 			&i.Size,
 			&i.H1,
+			&i.UnencryptedSource,
 			&i.DocsSource,
 			&i.DocsPages,
 			&i.DocsListed,

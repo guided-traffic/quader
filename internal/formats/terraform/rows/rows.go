@@ -142,6 +142,8 @@ type File struct {
 	Size   int64
 	// H1 is the h1: hash of a provider zip as Terraform records it; "" for every other file.
 	H1 string
+	// Unencrypted is true for a remote's module archive that carries PropertyUnencryptedSource (Q-TF-109); ViewRows reads it.
+	Unencrypted bool
 }
 
 // Tombstone is the number of a deleted version (R-TF-003): it is never accepted again.

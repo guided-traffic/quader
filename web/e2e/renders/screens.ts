@@ -5562,6 +5562,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-maven-snapshot', path: `${ver(O, mavenArtifact, mavenArtifact.snapshot)}?tab=files`, kinds: ['plain'], walk: mavenEarlierBuilds, de: true },
   { id: 'package-maven-versions', path: pkg(O, mavenArtifact), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
+  // The older version is marked as fetched over HTTP without TLS (Q-TF-109, Q-UI-2184): the pill and its sentence under the facts.
+  { id: 'package-version-terraform-unencrypted', path: ver(O, terraformModule, terraformModule.versions[0]), kinds: ['plain'], de: true },
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
   // The README at the module's root, read when the version was stored (R-TF-022): a usage block and two tables.
   { id: 'package-version-terraform-readme', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=readme`, kinds: ['plain'], de: true },

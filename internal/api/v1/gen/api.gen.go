@@ -23041,9 +23041,9 @@ type PackageVersion struct {
 	//   wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
 	//   `role`.
 	// - Terraform (formats/terraform.md R-TF-013, R-TF-022, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`,
-	//   `files`, `publishedAt`, a provider version's `providerDocs` (the announcement of its documentation) and a module version's
-	//   `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the wiki of the
-	//   repository.
+	//   `files`, `publishedAt`, `archive`, a provider version's `providerDocs` (the announcement of its documentation) and a module
+	//   version's `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the
+	//   wiki of the repository; `unencryptedSource` `true` for a module a remote fetched over HTTP without TLS (R-TF-017, Q-TF-109).
 	// - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042, R-OCI-047 to R-OCI-049): `digest`, `mediaType`, `size`,
 	//   `artifactType`, `kind`, a model's `modelPackaging` (`docker`, `modelpack`, `kitops`), `platforms`, `attestations`, the
 	//   facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`, `repositoryUrl`, `revision`, `created`,
@@ -23112,9 +23112,9 @@ type PackageVersion struct {
 //     wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
 //     `role`.
 //   - Terraform (formats/terraform.md R-TF-013, R-TF-022, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`,
-//     `files`, `publishedAt`, a provider version's `providerDocs` (the announcement of its documentation) and a module version's
-//     `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the wiki of the
-//     repository.
+//     `files`, `publishedAt`, `archive`, a provider version's `providerDocs` (the announcement of its documentation) and a module
+//     version's `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the
+//     wiki of the repository; `unencryptedSource` `true` for a module a remote fetched over HTTP without TLS (R-TF-017, Q-TF-109).
 //   - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042, R-OCI-047 to R-OCI-049): `digest`, `mediaType`, `size`,
 //     `artifactType`, `kind`, a model's `modelPackaging` (`docker`, `modelpack`, `kitops`), `platforms`, `attestations`, the
 //     facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`, `repositoryUrl`, `revision`, `created`,

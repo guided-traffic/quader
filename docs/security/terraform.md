@@ -612,8 +612,9 @@ narrow a key to a bucket or a path.
 
 Live with R-TF-017 (LO-112, Q-TF-109), real for a location of `http://` (`hg::http://`, an S3 endpoint over HTTP) without
 `checksum=sha256:`. Anyone on the network path between Quader and that host can change the archive at the first fetch; Quader keeps
-what it got (H-2965) and serves it to every reader. The version carries `terraform.unencryptedSource` `true`, shown in its details, and
-a remote with `checksumPolicy: require` refuses such an archive. A client fetching the same location directly has the same exposure on
+what it got (H-2965) and serves it to every reader. The version carries `terraform.unencryptedSource` `true`, and its page says
+**Fetched unencrypted** with what that means under its facts (Q-UI-2184); a remote with `checksumPolicy: require` refuses such an
+archive. A client fetching the same location directly has the same exposure on
 every install.
 
 ### H-3048 · Without a claim, a later publish into an earlier member changes a module version's bytes through a virtual repository

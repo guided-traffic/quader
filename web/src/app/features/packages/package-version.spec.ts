@@ -1602,6 +1602,22 @@ describe('The page of a version (R-UI-111)', () => {
       await expectAccessible(r.root);
     });
 
+    it('R-TF-017 a module a remote fetched over HTTP without TLS says so under its facts with a warning pill; another has no mark', async () => {
+      const mark = (r: Opened) => r.root.querySelector('[data-testid="unencrypted-source"]');
+      const plain = await open({ format: 'terraform', version: '1.2.0' }, (fake) => terraformModuleFixture(fake), 'acme/network/aws');
+      expect(mark(plain)).toBeNull();
+      const r = await open({ format: 'terraform', version: '1.2.0' }, (fake) => {
+        terraformModuleFixture(fake);
+        const v = fake.versionList.find((x) => x.name === 'acme/network/aws')!;
+        v.metadata = { ...v.metadata, unencryptedSource: true };
+      }, 'acme/network/aws');
+      const note = mark(r)!;
+      expect(note.closest('.version-facts')).not.toBeNull();
+      expect(text(note.querySelector('.badge.warn')!)).toBe('lock_openFetched unencrypted');
+      expect(text(note)).toContain('Quader fetched this version over HTTP without TLS. Without a checksum in the address of its source');
+      await expectAccessible(r.root);
+    });
+
     it('R-TF-022 a module version without submodules or examples shows neither tab', async () => {
       const r = await open({ format: 'terraform', version: '1.2.0' }, (fake) => {
         terraformModuleFixture(fake);

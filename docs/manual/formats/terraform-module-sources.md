@@ -16,7 +16,7 @@ of the source, fetched once and served from then on without the source.
 | `s3::…` | the object | its host under **Further hosts**; an S3 key for a private bucket |
 | `gcs::…` | the object | `www.googleapis.com` under **Further hosts**; a service account key for a private bucket |
 | `hg::…` | the server's archive of the revision | its host under **Further hosts**; archives turned on at the server |
-| `http://…` | as over HTTPS, unencrypted | `checksum=` in the address; the version's details show `terraform.unencryptedSource` |
+| `http://…` | as over HTTPS, unencrypted | `checksum=` in the address; the version's page says **Fetched unencrypted** |
 | `file::`, a local path, `oci::`, a single `.gz` | nothing | |
 
 The remote's own token goes only to the registry's host and to further hosts that receive the credential.

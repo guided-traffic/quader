@@ -65,3 +65,21 @@ func TestR_TF_013_TheDetailsOfAVersion(t *testing.T) {
 		}
 	})
 }
+
+// TestR_TF_017_AModuleFetchedUnencryptedSaysSoInItsDetails: the details of a module whose archive a remote fetched over HTTP without TLS
+// carry unencryptedSource, which the version's page shows as its mark (Q-TF-109); a module fetched over TLS has no such member.
+// Microseconds, no payload.
+func TestR_TF_017_AModuleFetchedUnencryptedSaysSoInItsDetails(t *testing.T) {
+	module := func(unencrypted bool) map[string]any {
+		return Metadata(rows.Version{
+			Name: "acme/network/aws", Version: "1.0.0", Kind: rows.KindModule,
+			Files: []rows.File{{Name: archiveFile(ArchiveTarGz), Size: 300, Unencrypted: unencrypted}},
+		})
+	}
+	if md := module(true); md["unencryptedSource"] != true {
+		t.Errorf("a module fetched over HTTP: %v, want unencryptedSource true", md)
+	}
+	if md := module(false); md["unencryptedSource"] != nil {
+		t.Errorf("a module fetched over TLS names unencryptedSource: %v", md)
+	}
+}

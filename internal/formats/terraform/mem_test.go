@@ -172,6 +172,12 @@ func (m *memStore) ViewRows(_ context.Context, keys []rows.VersionKey, want rows
 			if !want.Views {
 				v.Interface = nil
 			}
+			if m.itemProps != nil {
+				v.Files = slices.Clone(v.Files)
+				for i := range v.Files {
+					v.Files[i].Unencrypted = m.itemProps(v.Files[i].ItemID)[rows.PropertyUnencryptedSource] == "true"
+				}
+			}
 			r := rows.ViewRow{VersionID: k.VersionID, Version: v, HasReadme: has}
 			if d, ok := m.docs[memKey(k.RepoID, k.Name, k.Version)]; ok {
 				r.Docs = &rows.DocHead{Source: d.Source, Pages: len(d.Pages)}

@@ -240,7 +240,9 @@ func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey, want rows.
 	}
 	var list []q.TerraformViewRowsRow
 	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
-		list, err = qs.TerraformViewRows(ctx, q.TerraformViewRowsParams{Ids: ids, Readme: want.Readme, Views: want.Views})
+		list, err = qs.TerraformViewRows(ctx, q.TerraformViewRowsParams{
+			Ids: ids, Readme: want.Readme, Views: want.Views, UnencryptedKey: rows.PropertyUnencryptedSource,
+		})
 		return err
 	}); err != nil {
 		return nil, err
@@ -264,7 +266,7 @@ func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey, want rows.
 				out[len(out)-1].Views = append(out[len(out)-1].Views, mv)
 			}
 		}
-		f := rows.File{Name: r.File, ItemID: r.ItemID, Size: r.Size, H1: r.H1}
+		f := rows.File{Name: r.File, ItemID: r.ItemID, Size: r.Size, H1: r.H1, Unencrypted: r.UnencryptedSource}
 		copy(f.SHA256[:], r.Sha256)
 		last := &out[len(out)-1]
 		last.Files = append(last.Files, f)

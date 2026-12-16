@@ -779,6 +779,11 @@ export class PackageVersionView {
   protected readonly packageFactsId = computed(() => (this.format() === 'oci' ? 'image-facts' : `${this.format()}-facts`));
   /** The version runs a script of its own when it is installed (npm, R-NPM-007): said under the facts, where a person decides. */
   protected readonly installScript = computed(() => (this.metadata()['hasInstallScript'] === true ? installScriptText() : null));
+  /**
+   * A Terraform module a remote fetched from its source over HTTP without TLS (formats/terraform.md R-TF-017, Q-TF-109, Q-UI-2184): said
+   * under the facts with a warning pill, where a person decides whether to trust the version.
+   */
+  protected readonly unencryptedSource = computed(() => this.format() === 'terraform' && this.metadata()['unencryptedSource'] === true);
   /** The address of the licence, beside the licence on the facts line (R-UI-221). */
   protected readonly licenseHref = computed(() => (this.format() === 'maven' ? mavenLicenseUrl(this.metadata()) : licenseLink(this.metadata())));
   /**

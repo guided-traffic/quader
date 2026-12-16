@@ -98,9 +98,10 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	return out, nil
 }
 
-// Metadata is the object of a version's details (R-TF-013): its kind and the files of the version, a module's one archive; a provider's
-// protocols, its platforms with the two hashes Terraform and OpenTofu record of each in .terraform.lock.hcl, and the key that signed its
-// SHA256SUMS by fingerprint and key ID, the ID the clients print when they verified the signature.
+// Metadata is the object of a version's details (R-TF-013): its kind and the files of the version, a module's one archive and, for one a
+// remote fetched over HTTP without TLS, unencryptedSource (Q-TF-109); a provider's protocols, its platforms with the two hashes Terraform
+// and OpenTofu record of each in .terraform.lock.hcl, and the key that signed its SHA256SUMS by fingerprint and key ID, the ID the clients
+// print when they verified the signature.
 func Metadata(v rows.Version) map[string]any {
 	files := make([]map[string]any, 0, len(v.Files))
 	for _, f := range v.Files {
@@ -110,6 +111,9 @@ func Metadata(v rows.Version) map[string]any {
 	switch {
 	case v.Kind == rows.KindModule && len(v.Files) == 1:
 		md["archive"] = archiveTypeOfFile(v.Files[0].Name)
+		if v.Files[0].Unencrypted {
+			md["unencryptedSource"] = true
+		}
 	case v.Kind == rows.KindProvider:
 		protocols := v.Protocols
 		if protocols == nil {
