@@ -4145,9 +4145,12 @@ Check 35 is specified with the documents of an endpoint with exposure rules ([en
     |---|---|---|---|
     | local | `Fixture.Exposure.Documents` | the `View` fixture's | `Fixture.Exposure.Hidden` |
     | remote | the `Delivery` fixture's `Documents` and `Listings` | the `Delivery` fixture's upstream and seed | its `Refused` |
+    | virtual | each `Merge` case's merged document and its `Documents`, made from the same merge | the case's parts, as the merge the resolver answers and as the members it plans; the case's `Seed` for a read that walks its members itself | the case's `Hidden`, in every package |
 
-    The virtual class is not held: its documents are the format's unit tests' (H-295). A format whose adapter narrows no versions passes
-    with no documents and fails with them. Never skipped. In process, bytes, milliseconds.
+    A format with the class virtual names a hidden version on one `Merge` case at least, chosen in the fixture and not picked from the
+    merge ([Q-ARCH-1306](#q-arch-1306--check-35-holds-the-virtual-class-with-a-hidden-version-per-merge-case)). A format whose adapter
+    narrows no versions passes with no documents and fails with them or with a merge case's hidden version. Never skipped. In process,
+    bytes, milliseconds.
 
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
@@ -4231,9 +4234,10 @@ Acceptance criteria:
 - An exposure adapter whose `InRange` ignores the range, whose `ValidateRange` accepts every text, or whose range admits what the
   catalog's versioning calls no version fails kit check 29, and so does a fixture missing for an adapter that narrows versions or given for a
   format without one (`TestR_EP_018_KitCheck29`).
-- A test format whose package document forgets the endpoint's view (`IgnoresExposure`) fails kit check 35 and no other check, on the
-  local and the remote class; so do a fixture without documents, a hidden version that is no version of the `View` fixture or is part of
-  another, and documents given for a format whose adapter narrows no versions (`TestR_EP_018_KitCheck35`).
+- A test format whose package document and merged virtual document forget the endpoint's view (`IgnoresExposure`) fails kit check 35
+  and no other check, on the local, the remote and the virtual class; so do a fixture without documents, a `Merge` fixture without a
+  hidden version, a hidden version that is no version of the `View` fixture or of the merge case's parts or is part of another, and
+  documents or a merge case's hidden version given for a format whose adapter narrows no versions (`TestR_EP_018_KitCheck35`).
 - A test format whose missing tarball says why it is missing (`SaysWhyMissing`) fails kit check 30 and no other check, and so does a
   fixture none of whose reads answers `404` (`TestR_AUTHZ_016_KitCheck30`).
 - A test format that declares pass-through and reads the stored copy after the engine answered (`ReadsStoredCopy`) fails kit check 32
@@ -16522,7 +16526,8 @@ Go, OCI), each with unit tests of its own per class.
 **Choice:** (a). **Rationale:** the leak H-295 names is a version the document names, wherever it names it, and a text search finds it in
 a list, a tag and a bound alike; the documents and seeds the fixtures already hold make it a constant per format. The ceiling is applied
 because the decision point applies it to every decision of a request, so a format that filters by deciding each version (OCI's tags) is
-held to what production answers. The virtual class stays with the formats' unit tests and H-295.
+held to what production answers. The virtual class followed the same day with a hidden version the fixture names per merge case
+([Q-ARCH-1306](#q-arch-1306--check-35-holds-the-virtual-class-with-a-hidden-version-per-merge-case)).
 
 **Applied:** check 35 ([checks_exposed.go](../../internal/formats/formattest/checks_exposed.go)), `HostOptions.Endpoint` and the
 host's `ceiling` ([host.go](../../internal/formats/formattest/host.go)), `ExposureFixture.Documents` and `Hidden`, the test format's
@@ -16548,6 +16553,33 @@ the resolver being asked, which a virtual read that plans its members itself (OC
 **Applied:** `withMembers` and the resolver's count of `Metadata` calls in
 [checks_package.go](../../internal/formats/formattest/checks_package.go), `partialMark` in
 [checks.go](../../internal/formats/formattest/checks.go).
+
+### Q-ARCH-1306 · Check 35 holds the virtual class with a hidden version per merge case
+
+Status: **Decided by the development agent on 2026-12-16**, building package LO-98 — selected from the options below; it stands until
+the owner objects.
+
+Context: check 35 held the local and the remote class (Q-ARCH-1304); a virtual handler that served a merged document without the
+format's filter failed no kit check, which H-295 named. A hidden version picked from the merge collides with text that is no version
+(Maven's `<?xml version="1.0"`), and OCI's tags list never asks the core for the merge: it plans its members and reads each itself.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `MergeCase.Hidden`, named by the fixture; the case's merged document served on a virtual host whose resolver answers the case's merge and plans its parts as the members (`plannedMerge`), and `MergeCase.Seed` for a read that walks its members itself (chosen) | One field per format, a seed for OCI | Every narrowing format's merged document, the Plan-based ones included, a few milliseconds each; the fixture chooses a version whose text stands nowhere else | The kit's store answers one repository's rows for every member, so a member's own rows are not told apart |
+| (b) The hidden version picked from the merge | No field | Nothing to write per format | Measured: Maven's XML declaration names `1.0`; a pick that skips such versions holds less than the format's own choice |
+| (c) The formats' unit tests alone | Nothing in the kit | Tests that know each member | A new virtual document handler, or a new format, without the call fails nothing (H-295 as it stood) |
+
+**Choice:** (a). **Rationale:** the fixture knows which of its versions is unique as text, and the resolver that already answers the
+merge for checks 5 and 21 can plan the same parts, so the Plan-based read of OCI is served as production serves it, through the members'
+requests and the decision point's ceiling. Each narrowing format was shown to fail the check with its filter taken out (npm's
+`exposedDocument`, NuGet's `exposes`, Maven's `readableVersions`, Go's `readable`, OCI's `exposedMask` with the ceiling of its member and
+its own reads), and none failed it as built.
+
+**Applied:** `MergeCase.Hidden` and `Seed` ([kit.go](../../internal/formats/formattest/kit.go)), `exposedVirtual` and `plannedMerge`
+([checks_exposed.go](../../internal/formats/formattest/checks_exposed.go)); the test format filters its merged document
+(`exposedMerge`) and `IgnoresExposure` fails the virtual class (`TestR_EP_018_KitCheck35`); the merge fixtures of npm, NuGet, Maven, Go
+and OCI. H-295 is narrowed to a version list no fixture names (NuGet's remote registration page, a document route added without a
+fixture entry).
 
 ## What this does not cover
 

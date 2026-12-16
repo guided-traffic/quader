@@ -367,6 +367,9 @@ func conformance(t *testing.T) formattest.Fixture {
 						{Member: formats.RepoRef{Name: qr("remote")}, Tier: formats.TierRemote, Position: 1, Doc: markedDocument("lodash", "remote", "4.17.20", "4.17.21")},
 					},
 					Sources: []string{"local", "remote"},
+					// Check 35: the merged packument, its dist-tags and its latest version, with the newest version hidden.
+					Hidden:    "4.17.21",
+					Documents: []string{"-/package/lodash/dist-tags", "lodash/latest"},
 				},
 				{
 					Name: "a remote member with a cached tarball before one without, local last", Path: "@acme%2fui",

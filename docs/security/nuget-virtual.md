@@ -86,9 +86,9 @@ action (Q-AUTHZ-163). Unlist and relist never touch another member.
 Gaps recorded on the pages of their mechanisms that apply here: the reach of a token scoped to a virtual repository follows its members
 ([H-326](permissions.md#h-326--a-token-scoped-to-a-virtual-repository-by-its-key-reaches-the-members-the-repository-has-when-it-is-used)); the cost of a
 search scan for a caller whose reads are decided row by row
-([H-335](permissions.md#h-335--a-nuget-search-by-a-caller-with-row-level-grants-scans-up-to-200000-matches-per-request)); a merged document is filtered
-only where its handler calls the filter
-([H-295](endpoints-and-exposure.md#h-295--a-merged-virtual-document-is-filtered-only-where-its-handler-calls-the-filter)); the rank of a search result
+([H-335](permissions.md#h-335--a-nuget-search-by-a-caller-with-row-level-grants-scans-up-to-200000-matches-per-request)); a version list no kit
+fixture names is filtered only where its handler calls the filter
+([H-295](endpoints-and-exposure.md#h-295--a-version-list-no-kit-fixture-names-is-filtered-only-where-its-handler-calls-the-filter)); the rank of a search result
 ([H-345](endpoints-and-exposure.md#h-345--the-rank-of-a-nuget-search-result-can-follow-the-id-casing-of-a-hidden-version)); a format that reads a member
 without `rq.Member` ([H-329](repository-model.md#h-329--a-format-that-reads-a-member-without-rqmember-skips-the-per-member-read-check)).
 

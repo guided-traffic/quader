@@ -78,6 +78,13 @@ func mergeFixture() *formattest.MergeFixture {
 					{Member: vRemote, Tier: formats.TierRemote, Position: 1, Doc: upstreamList("v0.9.0", "v1.0.0", "v1.2.0")},
 				},
 				Sources: []string{vLocal.Name.String(), vRemote.Name.String()},
+				// Check 35: the merged list and the latest version chosen from it, with the newest version hidden; @latest answers the
+				// .info of a member that holds the version, so the seed stores the rows the kit's host answers for every member.
+				Hidden:    "v1.2.0",
+				Documents: []string{mergeModule + "/@latest"},
+				Seed: func(h *formattest.Host) error {
+					return holdRows(h, "v1.0.0", "v1.1.0-rc.1", "v1.2.0")
+				},
 			},
 			{
 				Name: "two remote members", Path: list,
@@ -103,21 +110,24 @@ func mergeFixture() *formattest.MergeFixture {
 		},
 		// A remote member holds a version by its row, which its fill of a .mod or a .zip writes (R-GO-010). The kit's host keeps the rows
 		// of one repository, which it answers for every member.
-		Hold: func(h *formattest.Host, _ formats.RepoRef, versions []string) error {
-			return h.Seed(context.Background(), func(w formats.PackageWriter) error {
-				pkg, _, err := w.EnsureLocked(context.Background(), h.Ref(), mergeModule, mergeModule)
-				if err != nil {
-					return err
-				}
-				for _, v := range versions {
-					if _, err := w.InsertVersion(context.Background(), pkg, formats.NewVersion{Version: v, DisplayVersion: v}); err != nil {
-						return err
-					}
-				}
-				return nil
-			})
-		},
+		Hold: func(h *formattest.Host, _ formats.RepoRef, versions []string) error { return holdRows(h, versions...) },
 	}
+}
+
+// holdRows stores rows of the merge fixture's module at the versions in the host's repository.
+func holdRows(h *formattest.Host, versions ...string) error {
+	return h.Seed(context.Background(), func(w formats.PackageWriter) error {
+		pkg, _, err := w.EnsureLocked(context.Background(), h.Ref(), mergeModule, mergeModule)
+		if err != nil {
+			return err
+		}
+		for _, v := range versions {
+			if _, err := w.InsertVersion(context.Background(), pkg, formats.NewVersion{Version: v, DisplayVersion: v}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // TestR_GO_015_AVersionComesFromTheFirstMemberThatHasIt: the merge of a module's list (Q-GO-16). The parts come in any order and are taken

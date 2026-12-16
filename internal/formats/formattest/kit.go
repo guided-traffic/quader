@@ -324,6 +324,19 @@ type MergeCase struct {
 	Request string
 	Parts   []formats.MemberDocument
 	Sources []string
+	// Hidden is the version check 35 hides on an endpoint with a rule when it serves the case's merged document on a virtual repository
+	// (endpoints.md R-EP-018), for a format whose exposure adapter narrows versions: a version a part lists, named by the fixture and not
+	// picked from the merge, whose text is part of no other version the parts list and stands in the merged document only where it names
+	// that version. Empty: check 35 does not serve the case; such a format names one on at least one case.
+	Hidden string
+	// Documents are further escaped requests of documents a client reads that the format makes from the same merge (another form or
+	// hive of the package's document, its latest version): check 35 serves them as it serves the case's own.
+	Documents []string
+	// Seed stores what the members hold, for a format whose virtual read of the document plans its members (Resolver.Plan) and reads
+	// each of them itself instead of asking the core for the merge (OCI's tags list): check 35 serves the case after it, on a Host whose
+	// resolver plans the case's parts as the members. The kit's Host keeps the rows of one repository, which it answers for every member.
+	// nil: the case's document is the merge the resolver answers.
+	Seed func(h *Host) error
 }
 
 // InspectCase is one crafted upload for Inspect (check 6).

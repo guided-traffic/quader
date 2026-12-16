@@ -303,9 +303,9 @@ const (
 	// a rule blocks: in mode onlyAllowed it lists every version and answers a package no rule allows. Check 23 (remote-curation.md
 	// R-CUR-001, R-CUR-003).
 	IgnoresOnlyAllowed Defect = "ignores-only-allowed"
-	// IgnoresExposure lets the package document filter by a remote's delivery rules and not by the endpoint's exposure view: on an
-	// endpoint whose rule hides a version it still lists it, as a document handler that forgets the format's filter (H-295). Check 35
-	// (endpoints.md R-EP-018).
+	// IgnoresExposure lets the package document filter by a remote's delivery rules and not by the endpoint's exposure view, and serves
+	// a virtual repository's merged document as merged: on an endpoint whose rule hides a version it still lists it, on every class, as a
+	// document handler that forgets the format's filter (H-295). Check 35 (endpoints.md R-EP-018).
 	IgnoresExposure Defect = "ignores-exposure"
 	// LostAsNotFound answers a tarball whose stored object Serve finds lost (content_unavailable) 404, as a file that does not exist: a
 	// client stops asking for a file a restore or a fill brings back. Check 17 (storage.md R-STOR-012, repositories-and-proxy.md
@@ -1268,10 +1268,7 @@ func (f Format) document(ctx context.Context, rq *formats.Request, name string) 
 	}
 	// An endpoint's exposure rules (endpoints.md R-EP-018): the versions its view hides are not listed, nor a tag that points to one
 	// (kit check 35).
-	ev := rq.Endpoint.Exposure
-	if f.has(string(IgnoresExposure)) {
-		ev = nil
-	}
+	ev := f.exposure(rq)
 	if ev != nil {
 		rows = keptBy(ev, name, rows)
 	}
@@ -1300,6 +1297,39 @@ func (f Format) document(ctx context.Context, rq *formats.Request, name string) 
 	}
 	b, err := json.Marshal(doc)
 	return b, true, err
+}
+
+// exposure is the endpoint's exposure view the format filters its documents by; nil with IgnoresExposure.
+func (f Format) exposure(rq *formats.Request) formats.ExposureView {
+	if f.has(string(IgnoresExposure)) {
+		return nil
+	}
+	return rq.Endpoint.Exposure
+}
+
+// exposedMerge is a virtual repository's merged document without the versions of the package the endpoint's view hides (endpoints.md
+// R-EP-018, kit check 35): the merge is the core's, made of what the members hold, and the format filters it as it filters the document of
+// its own rows. The other members of the merge pass as they are.
+func (f Format) exposedMerge(rq *formats.Request, name string, doc []byte) ([]byte, error) {
+	ev := f.exposure(rq)
+	if ev == nil {
+		return doc, nil
+	}
+	var d map[string]json.RawMessage
+	if err := json.Unmarshal(doc, &d); err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The merged document is no document of the test format.", errs.WithCause(err))
+	}
+	var versions map[string]json.RawMessage
+	if err := json.Unmarshal(d["versions"], &versions); err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The merged document lists no versions.", errs.WithCause(err))
+	}
+	maps.DeleteFunc(versions, func(v string, _ json.RawMessage) bool { return !ev.Version(name, v) })
+	b, err := json.Marshal(versions)
+	if err != nil {
+		return nil, err
+	}
+	d["versions"] = b
+	return json.Marshal(d)
 }
 
 // keptBy keeps the version rows of the package the view lets through.
@@ -1396,7 +1426,7 @@ func (f Format) docGet(ctx context.Context, rq *formats.Request, w http.Response
 	fetched := false
 	if !found && rq.Repo.Class != formats.Local {
 		// A remote repository without rows of the package answers its upstream's document, a virtual repository the document it merges.
-		if doc, err = f.offLocalDocument(ctx, rq, w); err != nil {
+		if doc, err = f.offLocalDocument(ctx, rq, w, name); err != nil {
 			return err
 		}
 		found, fetched = true, true
@@ -1427,8 +1457,8 @@ func (f Format) docGet(ctx context.Context, rq *formats.Request, w http.Response
 }
 
 // offLocalDocument is the package document of a remote repository from its upstream, rewritten, or of a virtual repository as the
-// resolver merged it.
-func (f Format) offLocalDocument(ctx context.Context, rq *formats.Request, w http.ResponseWriter) ([]byte, error) {
+// resolver merged it, without the versions the endpoint's view hides.
+func (f Format) offLocalDocument(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name string) ([]byte, error) {
 	if rq.Repo.Class == formats.Virtual {
 		m, err := rq.Host.Resolver().Metadata(ctx, rq, rq.Path, f.Classify(rq.Path), "")
 		if err != nil {
@@ -1437,7 +1467,7 @@ func (f Format) offLocalDocument(ctx context.Context, rq *formats.Request, w htt
 		if m.CacheStatus != "" && !f.has(string(DropsPartialMark)) {
 			w.Header().Set("Cache-Status", m.CacheStatus) // a partial merge says so (R-REPO-020)
 		}
-		return m.Bytes, nil
+		return f.exposedMerge(rq, name, m.Bytes)
 	}
 	d, err := rq.Host.Remote().Metadata(ctx, rq, rq.Path, "")
 	if err != nil {

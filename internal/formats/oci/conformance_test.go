@@ -363,6 +363,15 @@ func conformance() formattest.Fixture {
 						{Member: formats.RepoRef{Name: qname.Repo{Project: "it", Key: "remote"}}, Tier: formats.TierRemote, Position: 1, Doc: taglistDoc("app", "2", "3")},
 					},
 					Sources: []string{"local", "remote"},
+					// Check 35: the tags list plans its members and reads each itself (R-OCI-027); the kit's store answers the local
+					// member's tags for every member, and the remote member, whose upstream the virtual Host does not reach, adds none.
+					Hidden: "2",
+					Seed: func(h *formattest.Host) error {
+						for _, tag := range []string{"1", "2"} {
+							bind(h).putTag("app", tag, sha256.Sum256(seedManifest))
+						}
+						return nil
+					},
 				},
 				{
 					Name: "a local member is preferred over a remote member that comes first", Path: "team/app/_taglist", Request: "team/app/tags/list",

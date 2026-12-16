@@ -210,28 +210,33 @@ the answer, which told the same and more, is removed on such an endpoint (Q-EP-6
 the addressed virtual repository. What makes it real: a deployment whose consumers must not know that a repository proxies a public
 registry.
 
-### H-295 · A merged virtual document is filtered only where its handler calls the filter
+### H-295 · A version list no kit fixture names is filtered only where its handler calls the filter
 
-Stage: the document handlers of the virtual class of every format with an exposure adapter (R-EP-018).
+Stage: the document handlers of every class of every format with an exposure adapter that narrows versions (R-EP-018).
 
-Dormant. The filter is the format's call (Q-ARCH-257): nothing in the core stops a virtual handler that serves a merged document on an
-endpoint with rules without the format's filter over `rq.Endpoint.Exposure`, and the ceiling, which decided the package, would let every
-version of that document through. Downloads stay bound by the ceiling. The local and the remote class are held by kit check 35
-([architecture.md](../spec/architecture.md) R-ARCH-010, Q-ARCH-1304) for every format whose adapter narrows versions; the virtual class by
-each format's own tests:
+Dormant. The filter is the format's call (Q-ARCH-257): nothing in the core stops a handler that serves a document on an endpoint with
+rules without the format's filter over `rq.Endpoint.Exposure`, and the ceiling, which decided the package, would let every version of
+that document through where the handler does not decide each version. Downloads stay bound by the ceiling. Kit check 35
+([architecture.md](../spec/architecture.md) R-ARCH-010, Q-ARCH-1304, Q-ARCH-1306) serves the documents the fixtures name on an endpoint
+whose rule hides one version, on the local, the remote and the virtual class, and fails a document that names it. Each narrowing
+format fails the check with its filter taken out and passes it as built:
 
-| Format | A virtual document on an endpoint with rules |
-|---|---|
-| npm | `exposedDocument` over the merged packument (the R-EP-012 fixture of a virtual repository with a remote member) |
-| NuGet | documents and search filter by the endpoint's view ([documents.go](../../internal/formats/nuget/documents.go), [search_virtual.go](../../internal/formats/nuget/search_virtual.go), [R-NUGET-034](../spec/formats/nuget.md#r-nuget-034--nuget-documents-on-an-endpoint-with-exposure-rules)) |
-| Maven | `readableVersions` on the request made for each member ([R-MVN-024](../spec/formats/maven.md#r-mvn-024--exposure)) |
-| Go | `readable` of [filter.go](../../internal/formats/go/filter.go) on the request made for each member (`TestR_GO_021_AVirtualListNamesOnlyWhatTheEndpointExposes`) |
-| OCI | the tags list asks the decision point per tag and `exposedMask` for an attachment tag ([R-OCI-057](../spec/formats/oci.md#r-oci-057--the-exposure-rules-of-the-format)) |
+| Format | Virtual documents check 35 serves (local and remote: the `Exposure` and `Delivery` fixtures) | Taken out to show the check fails |
+|---|---|---|
+| npm | the merged packument, its dist-tags, its `latest` | `exposedDocument`'s filter on the class virtual |
+| NuGet | the registration index of the three hives and a registration page, the flat container's version list | `exposes` in `virtualRegistration` and `virtualFlat` |
+| Maven | `maven-metadata.xml` | `readableVersions` |
+| Go | `@v/list`, `@latest` | `readable` of [filter.go](../../internal/formats/go/filter.go) |
+| OCI | the tags list, which walks its members ([R-OCI-057](../spec/formats/oci.md#r-oci-057--the-exposure-rules-of-the-format)) | `exposedMask` and the ceiling of the members' and its own reads |
 
-The kit does not hold the class because a merged document's hidden version would have to be picked per merge case: picked from the
-merge, its text collides with what is no version (Maven's `<?xml version="1.0"`). Subject: the version list of every exposed package of a
-virtual repository. What makes it real: a new virtual document handler, or a new format with an adapter, without the call; the checklist
-in [developer/endpoints.md](../developer/endpoints.md#extension-checklists) and a unit test of the class are the guard.
+Subject: the versions of an exposed package that a version list the fixtures do not name lists: NuGet's registration page on the remote
+class, whose address names its bounds while the `Delivery` fixture's refused version is the upper one, so the text check cannot read it
+(the local and the virtual page are served; the remote page is filtered by the request's `documentFilter`, the one check 35 holds on
+the remote index and version list, [handlers_remote.go](../../internal/formats/nuget/handlers_remote.go)); and a document
+route a format adds later without an entry in its `Exposure`, `Delivery` or `Merge` fixture, which check 35 cannot find by itself, since
+nothing in a route says that its document lists versions. What makes it real: such a route without the call. The checklist in
+[developer/endpoints.md](../developer/endpoints.md#extension-checklists) asks for the fixture entry, and the check fails a narrowing
+format with no virtual case and no local document at all.
 
 ### H-345 · The rank of a NuGet search result can follow the ID casing of a hidden version
 

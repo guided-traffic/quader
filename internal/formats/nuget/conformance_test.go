@@ -251,6 +251,7 @@ func conformance(f *Format) formattest.Fixture {
 			Documents: []string{
 				"v3/flatcontainer/view.sample/index.json", "v3/registration/view.sample/index.json",
 				"v3/registration-gz/view.sample/index.json", "v3/registration-semver2/view.sample/index.json",
+				"v3/registration-semver2/view.sample/page/1.0.0/2.0.0.json",
 			},
 			Hidden: "1.10.0",
 		},

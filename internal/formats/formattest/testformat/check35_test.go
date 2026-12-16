@@ -46,7 +46,8 @@ type exposed struct{ testformat.Searcher }
 func (exposed) Exposure() formats.ExposureAdapter { return majorRange{} }
 
 // exposedFixture is the shared fixture with check 35's local documents: left-pad at 1.0.0 and 2.0.0, the package document with 2.0.0
-// hidden. The remote half reads the Delivery fixture, whose rule refuses 2.0.0.
+// hidden. The remote half reads the Delivery fixture, whose rule refuses 2.0.0, and the virtual half the Merge fixture's case, whose
+// merge lists 1.0.0 to 4.0.0, with 4.0.0 hidden.
 func exposedFixture() formattest.Fixture {
 	fx := sharedFixture()
 	both := func(h *formattest.Host) error {
@@ -64,14 +65,19 @@ func exposedFixture() formattest.Fixture {
 		Documents: []string{"left-pad"},
 		Hidden:    "2.0.0",
 	}
+	m := *fx.Merge
+	m.Cases = slices.Clone(m.Cases)
+	m.Cases[0].Hidden = "4.0.0"
+	fx.Merge = &m
 	return fx
 }
 
-// TestR_EP_018_KitCheck35: a format whose exposure adapter narrows versions serves its local and remote documents on an endpoint whose
-// rule hides a version without naming it (endpoints.md R-EP-018, H-295). The test format, which filters its package document by the
-// endpoint's view, passes check 35; with IgnoresExposure, a handler that forgets the filter, it fails check 35 and no other check, on
-// both classes. A fixture without documents, with a hidden version that is no version of the View fixture or is part of another, and a
-// format without an adapter that is given documents fail it too. That npm, NuGet, Maven, Go and OCI pass it is each format's conformance
+// TestR_EP_018_KitCheck35: a format whose exposure adapter narrows versions serves its local, remote and virtual documents on an
+// endpoint whose rule hides a version without naming it (endpoints.md R-EP-018, H-295). The test format, which filters its package
+// document and a virtual repository's merged document by the endpoint's view, passes check 35; with IgnoresExposure, a handler that
+// forgets the filter, it fails check 35 and no other check, on the three classes. A fixture without documents, with a hidden version that
+// is no version of the View fixture or of the merge case or is part of another, a Merge fixture that names no hidden version, and a
+// format without an adapter that is given documents or a merge case's hidden version fail it too. That npm, NuGet, Maven, Go and OCI pass it is each format's conformance
 // test. Unit, the kit's in-memory host, tarballs of a few hundred bytes; milliseconds.
 func TestR_EP_018_KitCheck35(t *testing.T) {
 	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })
@@ -92,7 +98,9 @@ func TestR_EP_018_KitCheck35(t *testing.T) {
 			t.Fatalf("failed checks = %v, want %v and 35:\n%v", failed, sound, rep)
 		}
 		got := strings.Join(rep.Result(formattest.CheckExposedDocuments).Failures, "\n")
-		for _, want := range []string{"the local document left-pad names 2.0.0", "the remote document left-pad names 2.0.0"} {
+		for _, want := range []string{
+			"the local document left-pad names 2.0.0", "the remote document left-pad names 2.0.0", "the virtual document left-pad names 4.0.0",
+		} {
 			if !strings.Contains(got, want) {
 				t.Errorf("failures do not say %q:\n%s", want, got)
 			}
@@ -109,13 +117,24 @@ func TestR_EP_018_KitCheck35(t *testing.T) {
 		{"a hidden version that is part of another", exposed{testformat.Searching(testformat.New())}, func(fx *formattest.Fixture) {
 			fx.View.Versions, fx.Exposure.Hidden = []string{"1.0.0", "2.0.0", "12.0.0"}, "2.0.0"
 		}, "is part of the version"},
-		{"documents for a format whose adapter narrows no versions", testformat.New(), func(*formattest.Fixture) {}, "narrows no versions"},
+		{"a Merge fixture without a hidden version", exposed{testformat.Searching(testformat.New())}, func(fx *formattest.Fixture) {
+			fx.Merge.Cases[0].Hidden = ""
+		}, "no case of the Merge fixture names a Hidden version"},
+		{"a merge case's hidden version its parts do not list", exposed{testformat.Searching(testformat.New())}, func(fx *formattest.Fixture) {
+			fx.Merge.Cases[0].Hidden = "5.0.0"
+		}, `merge case "a local and a remote member": the Hidden "5.0.0" is no version`},
+		{"documents for a format whose adapter narrows no versions", testformat.New(), func(fx *formattest.Fixture) {
+			fx.Merge.Cases[0].Hidden = ""
+		}, "the Exposure fixture names documents and the format's exposure adapter narrows no versions"},
+		{"a merge case's hidden version for a format whose adapter narrows no versions", testformat.New(), func(fx *formattest.Fixture) {
+			fx.Exposure.Documents, fx.Exposure.Hidden = nil, ""
+		}, "a case of the Merge fixture names a Hidden version"},
 	} {
 		t.Run("R-EP-018 "+c.name+" fails check 35", func(t *testing.T) {
 			fx := exposedFixture()
-			x := *fx.Exposure
-			v := *fx.View
-			fx.Exposure, fx.View = &x, &v
+			x, v, m := *fx.Exposure, *fx.View, *fx.Merge
+			m.Cases = slices.Clone(m.Cases)
+			fx.Exposure, fx.View, fx.Merge = &x, &v, &m
 			c.edit(&fx)
 			if res := check(c.f, fx); res.Passed() || !strings.Contains(strings.Join(res.Failures, "\n"), c.says) {
 				t.Fatalf("passed %v, want a failure saying %q: %v", res.Passed(), c.says, res.Failures)

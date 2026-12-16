@@ -3,6 +3,7 @@ package nuget
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -26,15 +27,40 @@ func mergeFixture() *formattest.MergeFixture {
 		}
 		return b
 	}
+	flat := func(vs ...string) []byte {
+		b, err := merge.EncodeFlat(vs)
+		if err != nil {
+			panic(err)
+		}
+		return b
+	}
 	return &formattest.MergeFixture{
 		Cases: []formattest.MergeCase{
 			{
 				Name: "a local member and a remote member that share a version", Path: path, Request: request,
 				Parts: []formats.MemberDocument{
 					{Member: formats.RepoRef{Name: qr("local")}, Tier: formats.TierLocal, Position: 0, Doc: local("local", "1.0.0")},
-					remotePart("remote", 1, "", "1.0.0", "2.0.0"),
+					remotePart("remote", 1, "", "1.0.0", "1.5.0", "2.0.0"),
 				},
 				Sources: []string{"it/local", "it/remote"},
+				// Check 35: the registration index of every hive and its page, made from the one merge, with 1.5.0 hidden: a page's
+				// address names its bounds, so the hidden version is none of them. The version list is a merge of its own, of the
+				// members' version lists: the next case.
+				Hidden: "1.5.0",
+				Documents: []string{
+					"v3/registration/acme.widgets/index.json", "v3/registration-gz/acme.widgets/index.json",
+					"v3/registration-semver2/acme.widgets/page/1.0.0/2.0.0.json",
+				},
+			},
+			{
+				Name: "the version lists of a local member and a remote member", Path: PackageDocumentPath("acme.widgets"),
+				Request: "v3/flatcontainer/acme.widgets/index.json",
+				Parts: []formats.MemberDocument{
+					{Member: formats.RepoRef{Name: qr("local")}, Tier: formats.TierLocal, Position: 0, Doc: flat("1.0.0")},
+					{Member: formats.RepoRef{Name: qr("remote")}, Tier: formats.TierRemote, Position: 1, Doc: []byte(`{"versions":["1.0.0","2.0.0"]}`)},
+				},
+				Sources: []string{"it/local", "it/remote"},
+				Hidden:  "2.0.0", // check 35: the flat container's version list
 			},
 			{
 				Name: "a remote member with a cached package before one without, local last", Path: path, Request: request,
@@ -48,7 +74,8 @@ func mergeFixture() *formattest.MergeFixture {
 		},
 		Versions: func(doc []byte) []string {
 			var d struct {
-				Entries []struct {
+				Versions []string `json:"versions"`
+				Entries  []struct {
 					V string `json:"v"`
 				} `json:"entries"`
 				Items []struct {
@@ -62,7 +89,7 @@ func mergeFixture() *formattest.MergeFixture {
 			if err := json.Unmarshal(doc, &d); err != nil {
 				return nil
 			}
-			var out []string
+			out := slices.Clone(d.Versions)
 			for _, e := range d.Entries {
 				out = append(out, e.V)
 			}
