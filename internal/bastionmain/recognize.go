@@ -48,7 +48,7 @@ type RecognizeOptions struct {
 	InFlight *InFlight
 	// Serves reports whether the endpoint, as the process's role narrowed it, serves the route family of a request path
 	// (httpserver.Endpoint.ServesRequest, Q-ARCH-306). An interface path or a forward of a family it does not serve is answered
-	// like a path without a route, so the answers tell no replica's role (H-521). Nil serves every family.
+	// like a path without a route, so the answers tell no replica's role (R-ARCH-005). Nil serves every family.
 	Serves func(path string) bool
 	// BoundPath reports whether an unescaped path is a bound path a format declares (endpoints.md R-EP-006): a Bastion forwards it
 	// from a host the handshake names bound to a repository of that format (R-BAS-057, Q-BAS-563), and its route tells the marking

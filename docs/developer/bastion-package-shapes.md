@@ -2,7 +2,7 @@
 
 Status: specified on 2026-11-22; **all four packages built**: P1 (the wire), P2 (the decision point and the contract) and P3 (the main
 installation's side) on 2026-11-22, P4 (the Bastion's side) on 2026-11-23 ([bastion.md](../spec/bastion.md#read-shapes-per-package) R-BAS-080 to R-BAS-088,
-Q-BAS-240 to Q-BAS-255, Q-BAS-260, Q-BAS-261, Q-BAS-265 and Q-BAS-270, the gaps H-1380 to H-1384, H-1390 and H-1242; H-1295 and H-1395 closed;
+Q-BAS-240 to Q-BAS-255, Q-BAS-260, Q-BAS-261, Q-BAS-265 and Q-BAS-270, the gaps H-1380, H-1383, H-1390 and H-1242; the others it named closed since (Q-BAS-252, Q-BAS-544, Q-OCI-279);
 [ADR-254](../decisions.md#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant); security
 perspective [security/bastion.md](../security/bastion.md#read-shapes-per-package)). This page is the build plan: the four packages, what each
 owns, their order, the tests and what they cost, the measurement to run once, and what was not verified.
@@ -73,7 +73,7 @@ The order:
 |---|---|---|
 | `Marking.Package` and `Marking.PackageRead`, written by `Marking.Set` (both headers only for a name `iface.ValidPackage` accepts, `partial` unless `PackageRead` is `full`) and read by `ParseMarking` (the five refusals of R-BAS-082) | [iface/marking.go](../../internal/bastion/iface/marking.go), [iface/package.go](../../internal/bastion/iface/package.go) | P3 sets them at the status line; P4 reads them from `mainclient.Response.Marking` (the client strips the headers already) |
 | `CheckRequest.Packages`, `CheckAnswer.Packages`, both written `[]` when empty; `CheckRequest.PackagesProblem(max)` (codes `count`, `invalid_package`, `unknown_repository`, `duplicate`) | [iface/wire.go](../../internal/bastion/iface/wire.go) | the main installation's check validates with it and answers `packages: []` until P3 fills one element per pair in request order; P4 builds the pairs ([readflow.go](../../internal/bastion/engine/readflow.go), [background.go](../../internal/bastion/engine/background.go)) and may skip a pair `ValidPackage` refuses |
-| `RegistryTokenGrant` and `RegistryGrant.Pulls(repository, package)`; `RegistryTokenExpiry` | [iface/regtoken.go](../../internal/bastion/iface/regtoken.go) | P4 compares a `full` package answer with the grant when it records it (Q-BAS-246) and may refuse by the expiry, which closes H-1295 (Q-BAS-252) |
+| `RegistryTokenGrant` and `RegistryGrant.Pulls(repository, package)`; `RegistryTokenExpiry` | [iface/regtoken.go](../../internal/bastion/iface/regtoken.go) | P4 compares a `full` package answer with the grant when it records it (Q-BAS-246) and may refuse by the expiry (Q-BAS-252) |
 | A refused pair answers `422` with the field error at `/packages/<i>` ([Q-BAS-255](../spec/bastion.md#q-bas-255--a-checks-package-that-breaks-a-rule-answers-422-as-the-checks-other-field-errors)) | [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go) | P4: the client treats it as a failed check; `maintest` refuses the same pairs (`maintest.CheckMaxRepositories`, 16) |
 
 ### What P3 left for P4
@@ -83,7 +83,7 @@ The order:
 | The two headers on every `200` or `304` of a `Download`, `Metadata` or `Computed` route whose decisions named one package, `Package-Read` limited to a registry token's grant at the main installation | [mark.go](../../internal/api/bastionmark/mark.go) (`marking`, `packageRead`, `classOf`) | a marking whose `Quader-Bastion-Repository` is the request's names the entry's package; `Package-Read: full` never comes for a registry token on an image outside its grant, but the Bastion still compares with the grant it reads (Q-BAS-246) |
 | A document marked `shared` for a caller `partial` on the repository and `full` on the package | `classOf` | the Bastion of today stores it as the shared entry; P4's package answer is what lets that caller hit it without a conditional request |
 | The check's `packages` (removed on 2026-12-03 with `checkPackages`, [Q-BAS-545](../spec/bastion.md#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package)) | [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go) | nothing since Q-BAS-544 |
-| No package on a response that drew on two packages or on a package-less decision; an official image of a Docker Hub remote without a namespace prefix is one package, `library/<n>`, whichever spelling is typed (H-1395 closed by [Q-OCI-279](../spec/formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)) | [absence.go](../../internal/bastionmain/absence.go) | P4's assertions of a warm pull use an image with a namespace, or a remote with a namespace prefix |
+| No package on a response that drew on two packages or on a package-less decision; an official image of a Docker Hub remote without a namespace prefix is one package, `library/<n>`, whichever spelling is typed ([Q-OCI-279](../spec/formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)) | [absence.go](../../internal/bastionmain/absence.go) | P4's assertions of a warm pull use an image with a namespace, or a remote with a namespace prefix |
 
 ### P4 as built
 
@@ -95,7 +95,7 @@ The order:
 | The entry's package | `entryPackage` in [forward.go](../../internal/bastion/engine/forward.go); `storeDocument`, `spoolEntry`, both `304` paths | set by the filling `200`, replaced by every `200` or `304`, cleared by a marking without one |
 | The read flow | `fromEntry`, `firstRead` in [readflow.go](../../internal/bastion/engine/readflow.go), `learnShape` in [background.go](../../internal/bastion/engine/background.go) | steps 2 to 6 of R-BAS-085; step 4 is the conditional request, collapsed per credential and cache key, and a refusal's shape is learned by a check in the background (Q-BAS-544); the check asks no package |
 | Followers | `followFill`, `fillRun.repo`, `fillRun.pkg` in [fill.go](../../internal/bastion/engine/fill.go) | a `full` package answer on the leader's package lets a caller follow the running fill |
-| The expiry of a registry token | `registryTokenExpired` in [registry.go](../../internal/bastion/engine/registry.go) | `iface.RegistryTokenExpiry` of the token itself; `engine.expiries` and `noteRegistryToken` are gone (Q-BAS-252, H-1295 closed) |
+| The expiry of a registry token | `registryTokenExpired` in [registry.go](../../internal/bastion/engine/registry.go) | `iface.RegistryTokenExpiry` of the token itself; `engine.expiries` and `noteRegistryToken` are gone (Q-BAS-252) |
 | The metric | `metrics.AnswerPackage` | the value `package` of `kind` of `quader_bastion_answers` and `quader_bastion_answers_total` |
 
 What the build changed in the design: a package answer ends together with the shape answer it was obtained with, so its renewal is the check
@@ -141,7 +141,7 @@ probe, and whether the third forward of the measured warm pull of 2026-11-22 was
 *Ran on 2026-11-23* on a kind cluster of its own, an image of ten layers: Docker 29.9.3 16 → 4, Podman 5.8.9 13 → 2, crictl with containerd
 2.3.4 19 → 6. Docker takes its token by `POST` with the probe on every pull; the third forward was Docker's `HEAD` of the tag without a
 credential, which the Bastion passes on while anonymous reads are on
-(H-1420, closed on 2026-12-03 by
+(since 2026-12-03,
 [Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)).
 
 ## Not verified

@@ -397,7 +397,7 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   `TestR_BAS_095_ARouteThatTakesABodyIsForwardedWithTheCallersCredential`; the kit's duty under a millisecond per format; the area
   `bastion`'s `TestR_BAS_095_WritesAreRefusedAtTheBastion` (one Bastion instead of two, no loop of 1,000 writes). Decisions Q-BAS-450 to
   Q-BAS-453 of [spec/bastion.md](../spec/bastion.md#q-bas-450--every-answer-of-the-bastions-own-goes-through-one-renderer-by-the-declared-shape-and-each-shape-carries-the-code);
-  gap H-2359, closed by the stored table (Q-BAS-327) and, on 2026-12-14, the built-in one (Q-BAS-577).
+  a replica of another release before its first handshake: the stored table (Q-BAS-327) and, since 2026-12-14, the built-in one (Q-BAS-577).
 
 ### E16 · Nothing of the main installation in a Bastion's answers
 

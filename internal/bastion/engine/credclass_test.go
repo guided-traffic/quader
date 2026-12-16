@@ -32,7 +32,7 @@ func (h *harness) fromWith(addr, method, path string, body string, hdr ...string
 // TestR_BAS_035_R_BAS_036_AMalformedCredentialCountsInTheAnonymousRequestClass: an address that sends credentials the Bastion refuses
 // itself (no scheme it reads, an unreadable Basic, Basic without a colon, an unknown prefix, an empty Bearer, a token form's junk
 // password) is answered 401 invalid_token for the anonymous burst of 40, the 20th failure starting the timeout, and then 429
-// rate_limited under the anonymous policy: the junk header no longer buys the authenticated figures (H-2447 of the attack of
+// rate_limited under the anonymous policy: the junk header no longer buys the authenticated figures (Q-BAS-529 of the attack of
 // 2026-11-27). During the timeout a malformed credential stays 401 invalid_token (Q-BAS-530), while a well-formed unknown token of the
 // same address is 429 auth_timeout without a request. A well-formed token on a path that is no address counts in the authenticated
 // class: 41 such requests of another address are all 404.

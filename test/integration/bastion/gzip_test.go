@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// gzipReadsAreHitsAfterTheirRevalidation is the case H-464 recorded, which TestR_BAS_021_R_BAS_022_R_BAS_023_ColdAndWarmCache runs
+// gzipReadsAreHitsAfterTheirRevalidation is the case of R-BAS-018, which TestR_BAS_021_R_BAS_022_R_BAS_023_ColdAndWarmCache runs
 // in each of its variants: three npm tarballs, filled by a client that asks for no compression (Accept-Encoding: identity), are read
 // after artifact_revalidate_after by Go's default client, which sends Accept-Encoding: gzip. The first read of each costs one
 // conditional request that the main installation answers 304; the second is a hit that costs the main installation nothing
@@ -53,7 +53,7 @@ func gzipReadsAreHitsAfterTheirRevalidation(t *testing.T, w *world, b *bastion) 
 		t.Logf("%s: the conditional request sent Accept-Encoding %q and If-None-Match %s; the main installation's 304 names Vary %q",
 			p, fw[0].Header.Get("Accept-Encoding"), fw[0].Header.Get("If-None-Match"), fw[0].Answer.Get("Vary"))
 		if fw[0].Header.Get("Accept-Encoding") != "gzip" || fw[0].Answer.Get("Vary") != "" {
-			t.Fatalf("%s: the conditional request is not the case of H-464 (Accept-Encoding %q, Vary %q)", p, fw[0].Header.Get("Accept-Encoding"), fw[0].Answer.Get("Vary"))
+			t.Fatalf("%s: the conditional request is not the case of R-BAS-018 (Accept-Encoding %q, Vary %q)", p, fw[0].Header.Get("Accept-Encoding"), fw[0].Answer.Get("Vary"))
 		}
 
 		before := hits()
@@ -75,7 +75,7 @@ func gzipReadsAreHitsAfterTheirRevalidation(t *testing.T, w *world, b *bastion) 
 	}
 }
 
-// sent describes what the Bastion sent to the main installation by the headers H-464 is about, without the caller's credential.
+// sent describes what the Bastion sent to the main installation by the headers R-BAS-018 is about, without the caller's credential.
 func sent(recs []rec) string {
 	var b strings.Builder
 	for _, r := range recs {

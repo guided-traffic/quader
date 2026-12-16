@@ -14,7 +14,7 @@ import (
 
 // TestR_BAS_022_AFirstReadCostsOneRequestWhetherThePathIsCachedOrNot: a credential without a shape answer that reads a cached
 // entry gets the conditional request at once, so its first read of a cached path costs the main installation what the forward
-// of an uncached path costs, one request and no check before it (Q-BAS-544, H-1384 closed). A narrowed reader of a hidden
+// of an uncached path costs, one request and no check before it (Q-BAS-544). A narrowed reader of a hidden
 // package and a reader whose shape is none each get the main installation's refusal for a cached and for an uncached path, and
 // the none reader gets no byte of the cached body. A refusal carries no shape: one check in the background learns none for both
 // paths alike, after which both are refused without a request; a limit's 429 is followed by no check. Over the engine's double

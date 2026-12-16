@@ -162,7 +162,7 @@ async function* repositoryOpened(page: Page): AsyncGenerator<string> {
 
 /** The ClamAV definitions' databases (R-UI-194 at the Bastion): the list with the version in use. */
 /**
- * A signed generic file's section Signatures opened (bastion.md R-BAS-103, H-2328): the signer, the anchor that knows it, what proves
+ * A signed generic file's section Signatures opened (bastion.md R-BAS-103): the signer, the anchor that knows it, what proves
  * its time and where the file came from, as the catalogue keeps the report. The section is the first of the file's, found by its place:
  * the German pass walks it.
  */
@@ -297,7 +297,7 @@ export const bastionScreens: readonly Screen[] = [
   { id: 'bastion-files', path: downloads, kinds: ['anonymous'], tables: 'quader-folder-view quader-data-table', de: true },
   { id: 'bastion-files-folder', path: `${downloads}/files/${publicDownloads.nested}`, kinds: ['anonymous'], tables: 'quader-folder-view quader-data-table', de: true },
   { id: 'bastion-files-file', path: `${downloads}/files/${publicDownloads.file}`, kinds: ['anonymous'], walk: fileCommands, de: true },
-  // The signed file's section Signatures opened (H-2328): the catalogue's report of it, the main installation's words, read-only.
+  // The signed file's section Signatures opened (R-BAS-103): the catalogue's report of it, the main installation's words, read-only.
   { id: 'bastion-files-file-signatures', path: `${downloads}/files/${publicDownloads.file}`, kinds: ['anonymous'], walk: fileSignatures, de: true },
   { id: 'bastion-collection-latest', path: pkg(collection), kinds: ['anonymous'], expected: lookups },
   {

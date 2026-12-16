@@ -18,7 +18,7 @@ func bastionPopulateFixture() *fixture {
 }
 
 // TestR_AUTHZ_008_R_BAS_094_AnAnonymousCallerThroughABastionNeverPopulates: the anonymous caller reads a public remote repository
-// through a Bastion that distributes it, but never makes it fetch from its upstream (bastion.md Q-BAS-531, H-2450): the populate check
+// through a Bastion that distributes it, but never makes it fetch from its upstream (bastion.md Q-BAS-531): the populate check
 // refuses it, a request with nothing cached is 403 populate_not_permitted, recorded as a refused populate only where anonymous
 // denials are, and through a virtual repository the remote member is read from its cache only. The same anonymous caller at the main
 // installation's own door, and a token holder through the Bastion, still populate. Milliseconds, an index of two repositories.

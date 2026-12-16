@@ -54,7 +54,7 @@ func (p *pkgHarness) dockerPull(t *testing.T, tag string, blobs []string, reg st
 
 // TestR_BAS_085_AWarmDockerPullCostsTheTokenAndTheFirstReadOfItsRegistryToken: a warm Docker pull of a private image with a new
 // registry token costs the main installation two requests, the token and the first read of the new token, where it cost three while
-// the HEAD of the tag without a credential was forwarded on every pull (H-1420). The token request is forwarded once, with its form,
+// the HEAD of the tag without a credential was forwarded on every pull (Q-BAS-560). The token request is forwarded once, with its form,
 // and nothing precedes it.
 func TestR_BAS_085_AWarmDockerPullCostsTheTokenAndTheFirstReadOfItsRegistryToken(t *testing.T) {
 	p := newPkgHarness(t, options{})

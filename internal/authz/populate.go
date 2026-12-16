@@ -47,7 +47,7 @@ func endpointFills(sub Subject) bool { return sub.Endpoint == "" || sub.CacheFil
 
 // anonymousThroughBastion reports whether the subject is the anonymous caller of a request a Bastion forwarded (Subject.Bastion). It
 // reads what a remote repository holds and never makes it fetch from its upstream: an internet caller does not spend the
-// installation's upstream requests and its quota there, such as Docker Hub's pull limit (bastion.md Q-BAS-531, H-2450).
+// installation's upstream requests and its quota there, such as Docker Hub's pull limit (bastion.md Q-BAS-531).
 func anonymousThroughBastion(sub Subject) bool { return sub.Anonymous && sub.Bastion != "" }
 
 // populate decides the populate check on a coordinate of a remote repository.

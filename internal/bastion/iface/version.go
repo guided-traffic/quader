@@ -86,7 +86,7 @@ package iface
 // its last handover that did not end in one ([HandoverFailure]: the outcome, its time, the store's status and the reason), which the
 // Bastions screen shows.
 //
-// Version 23 (R-BAS-103, H-2328): the catalogue's kind [CatalogueFileSignatures], a signed generic file's report of its signatures
+// Version 23 (R-BAS-103): the catalogue's kind [CatalogueFileSignatures], a signed generic file's report of its signatures
 // (files/<project>/<repo>/signatures/<path...>), which a Bastion's file page shows.
 //
 // Version 24 (R-BAS-140, Q-BAS-561): the reporting batch's member served ([ServedReport]), the downloads a replica served from its cache

@@ -220,7 +220,7 @@ SELECT v.name, v.version,
 -- name: BastionCatalogueRepositoryFacts :many
 -- The fingerprint of every repository of a format whose items are paths (generic) by its qualified name: its live files with their
 -- blobs, verdicts and releases, and the signatures of each with their trust, which a file's badge and its report of its signatures
--- show (H-2328), as the package's fingerprint holds them; and apart from it their malware checks, which the folders' lists and the
+-- show (R-BAS-103), as the package's fingerprint holds them; and apart from it their malware checks, which the folders' lists and the
 -- files' descriptions carry (Q-MAL-133).
 SELECT (pr.key || '/' || r.key)::text AS repository,
        md5(COALESCE(string_agg(i.path || ' ' || encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' '

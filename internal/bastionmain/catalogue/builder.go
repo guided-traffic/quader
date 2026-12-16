@@ -1604,7 +1604,7 @@ func (r *run) fileDescription(ctx context.Context, rp repo, at, path string) (*r
 // verified ones, a signer no anchor knows, an invalid one, one not checked yet and one Quader does not read alike (R-SIG-009).
 func signed(state string) bool { return state != "" && state != "none" }
 
-// fileSignatures renders a signed generic file's report of its signatures (H-2328): the main installation's anonymous answer of the
+// fileSignatures renders a signed generic file's report of its signatures (R-BAS-103): the main installation's anonymous answer of the
 // file's signatures, its signers, the anchors that know them, what proves their time and where the file came from, through the strip
 // (R-BAS-106), which takes out who uploaded it, an internal anchor's title and the time of every check. nil for a file the main
 // installation answers none for.

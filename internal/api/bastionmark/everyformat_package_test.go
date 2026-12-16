@@ -283,7 +283,7 @@ func (e *endpoint) get(t *testing.T, path, credential string, bound bool) (*http
 // TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage: a blob read with a registry token granted pull on the image
 // is marked with the image as its package, full for the token, and that name is the image the enforcement point's match names, on
 // an unbound host, on a host bound to the repository and in the cache view of a remote repository; an official image of a Docker Hub
-// remote typed in either spelling is marked with its canonical name, which the token's grant holds (Q-OCI-279, H-1395), so a Bastion
+// remote typed in either spelling is marked with its canonical name, which the token's grant holds (Q-OCI-279), so a Bastion
 // keeps one package answer for it; a token granted another image of the repository is refused by the enforcement point and the
 // refusal names no package. npm's registry root and an endpoint npm
 // defines and Quader does not serve carry no package.

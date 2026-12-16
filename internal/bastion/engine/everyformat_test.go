@@ -454,7 +454,7 @@ func TestR_BAS_052_RegistryTokensAtTheBastion(t *testing.T) {
 	})
 	t.Run("a token past the expiry its claims name is refused without a request and without a count", func(t *testing.T) {
 		s.clock.advance(6 * time.Minute)
-		// The replica that saw the token, and one that never did (H-1295, closed by Q-BAS-252): the expiry is the claims'.
+		// The replica that saw the token, and one that never did (Q-BAS-252): the expiry is the claims'.
 		other := newSiteHarness(t, options{clock: s.clock})
 		for name, h := range map[string]*siteHarness{"the replica that saw it": s, "a replica that never saw it": other} {
 			before, failed := h.main.count(), h.guard.failedCount()
@@ -572,7 +572,7 @@ func TestR_BAS_053_TheEnginesHeaderListsAreTheCatalogs(t *testing.T) {
 	}
 }
 
-// TestR_BAS_022_AHitCarriesTheContentHeadersOfRARCH007 closes H-1250: an answer served from the cache carries the content
+// TestR_BAS_022_AHitCarriesTheContentHeadersOfRARCH007 holds Q-BAS-181: an answer served from the cache carries the content
 // headers every content answer of the main installation carries, as the miss did.
 func TestR_BAS_022_AHitCarriesTheContentHeadersOfRARCH007(t *testing.T) {
 	s := newSiteHarness(t, options{})

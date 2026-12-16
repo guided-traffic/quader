@@ -556,7 +556,7 @@ func TestR_BAS_105_ARescanWritesWhatCarriesTheMovedChecks(t *testing.T) {
 }
 
 // TestR_BAS_104_ASignedGenericFileGetsItsReportOfSignatures: a generic file whose badge names a signature gets the main installation's
-// report of its signatures as a document of its own (H-2328): the signer, the anchor that knows it, what proves its time and where the
+// report of its signatures as a document of its own (R-BAS-103): the signer, the anchor that knows it, what proves its time and where the
 // file came from, through the strip (no uploader, no internal anchor's title, no upstream that is no public registry, no time of a
 // check) and with its original on the Bastion, which the catalogue then holds. A file without a signature gets none, and its report is
 // not even asked for.

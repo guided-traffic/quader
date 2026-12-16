@@ -32,7 +32,7 @@ func (w *world) newNobody(probe string) who {
 // not. Each first read costs one request to the main installation (the conditional request for the cached tarball, the forward for
 // the other) and no check before it; each answer is the main installation's refusal, and no byte of the cached tarball reaches the
 // caller. The check in the background then learns none, and the next read of either path is refused without a request (Q-BAS-544,
-// H-1384 closed). Two tarballs of the standard content; 0.13 s in that world, 16 s as a test of its own (the world's set-up), which
+// Q-BAS-544). Two tarballs of the standard content; 0.13 s in that world, 16 s as a test of its own (the world's set-up), which
 // is why it runs in an existing world.
 func firstReadCostsWhatAMissCosts(t *testing.T, w *world, r *replica) {
 	t.Helper()

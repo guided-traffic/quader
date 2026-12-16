@@ -110,7 +110,7 @@ defaults):
 | *Since version 26 (RS-21, Q-BAS-563):* `Handshake.BoundFormat` and `Handshake.ValidateBinding`; `SignedTokenRequestWellFormed`; `DownloadGrantPresent`, `DownloadGrantExpiry` | [iface/wire.go](../../internal/bastion/iface/wire.go), [iface/signedrequest.go](../../internal/bastion/iface/signedrequest.go), [iface/downloadgrant.go](../../internal/bastion/iface/downloadgrant.go) | the link's handshake check, the engine's `classify`, `signedRequest` and `grantCredential`; `TestR_BAS_019_ABastionReadsTheFormOfEveryGrantTheMainInstallationMints` holds the grant's form equal to `downloadgrant`'s |
 | *Since version 27 (FC-45, Q-BAS-570):* `HeaderSource`, `SourceAsk` with `String` and `Set`, `SourceAskFrom`; `RegistryTokenXet` | [iface/source.go](../../internal/bastion/iface/source.go), [iface/regtoken.go](../../internal/bastion/iface/regtoken.go) | the engine's `sourceAsk` and `xetToken` ([engine/xet.go](../../internal/bastion/engine/xet.go)), `mainclient.Forward.Source`; the main installation's `recognize` and `bastionmain.SourceMaxBytes`; `TestR_BAS_021_TheAskForASourceHasOneSpelling`, `TestR_BAS_052_AXetTokenIsReadAsTheTokenServiceWritesIt` |
 | *Since version 28 (LO-90, Q-MVN-51):* `HandshakeFormat.MatrixParameters` | [iface/wire.go](../../internal/bastion/iface/wire.go) | the handshake's `BastionFormatTable` sets it from `catalog.Facts.MatrixParameters`; the engine's `cutMatrix` ([request.go](../../internal/bastion/engine/request.go)) reads an address of such a format without its matrix parameters before `classify` (`TestR_BAS_018_AnAddressWithMatrixParametersIsReadAsTheAddressWithoutThem`) |
-| `catalog.RepresentationHeaders()` (what a cached answer replays besides the format's declared headers) and `catalog.PerRequestHeaders()` | [catalog/bastion.go](../../internal/formats/catalog/bastion.go) | C's `keepHeader`, `representationHeaders`, `perRequestHeaders` and `neverReplayed` follow them, held by `TestR_BAS_053_TheEnginesHeaderListsAreTheCatalogs`; a hit carries the three content headers of R-ARCH-007 (gap H-1250 closed by C) |
+| `catalog.RepresentationHeaders()` (what a cached answer replays besides the format's declared headers) and `catalog.PerRequestHeaders()` | [catalog/bastion.go](../../internal/formats/catalog/bastion.go) | C's `keepHeader`, `representationHeaders`, `perRequestHeaders` and `neverReplayed` follow them, held by `TestR_BAS_053_TheEnginesHeaderListsAreTheCatalogs`; a hit carries the three content headers of R-ARCH-007 (Q-BAS-181, built by C) |
 | The OpenAPI schema `BastionHandshake` with `formats` (required) and `boundRepository`, `BastionHandshakeFormat`, `x-quader-bastion-interface: 4` | [api/openapi.yaml](../../api/openapi.yaml) | B's handshake answers it |
 
 ### What package B left for C
@@ -837,21 +837,21 @@ set-up's last feed entry (a younger entry makes every cached entry stale, R-BAS-
 
 | Client, warm pull | Before | After | What is left after |
 |---|---|---|---|
-| Docker Engine 29.9.3 | **16**: probe and `POST /v2/_token`, its first `HEAD` of the tag without a credential (`401`), the `HEAD` of the tag with the token, 12 conditional requests answered `304` (the manifest, the config, ten layers); the same again | **4**: the probe and the token, the anonymous `HEAD` (H-1420), the `HEAD` of the tag (Docker never `GET`s the tag, so it has no entry and is forwarded; its marking gives the package answer); the same again | no conditional request, no check |
+| Docker Engine 29.9.3 | **16**: probe and `POST /v2/_token`, its first `HEAD` of the tag without a credential (`401`), the `HEAD` of the tag with the token, 12 conditional requests answered `304` (the manifest, the config, ten layers); the same again | **4**: the probe and the token, the anonymous `HEAD` (Q-BAS-560), the `HEAD` of the tag (Docker never `GET`s the tag, so it has no entry and is forwarded; its marking gives the package answer); the same again | no conditional request, no check |
 | Podman 5.8.9 | **13**: the token, the tag (forwarded, it had no entry), 11 conditional requests; then **14**: the token, one check, 12 conditional requests | **2**: the token and the tag (forwarded, now kept `shared` with the image's package); then **2**: the token and one check | the token step and the first read of each new token |
 | crictl 1.36.0, containerd 2.3.4 | **19**: two probes and two tokens (containerd takes one for the resolution and one for the fetch), two checks, 13 conditional requests (the tag's document, the manifest, the config, ten layers); then **18** (one check) | **6**: the two probes, the two tokens and their two checks; then **5** (one check) | the token step and one check per new token |
 | Docker, cold (for reference) | 16: 15 forwards (the token, the two `HEAD`s, the manifest, the config, ten layers), one probe | 16, the same | — |
 
 Since this measurement the probe is gone (interface version 8, R-BAS-095) and the anonymous `HEAD` is answered at the Bastion after one
-check per repository and answer period (H-1420, closed by
-[Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)):
+check per repository and answer
+period ([Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)):
 derived, a warm Docker pull costs 2 and a containerd pull 3 to 4. The Docker figure is held by the engine's unit test
 `TestR_BAS_085_AWarmDockerPullCostsTheTokenAndTheFirstReadOfItsRegistryToken`; the clients were not measured again.
 
 What the two questions of the plan came to: Docker 29.9.3 asks its token by `POST` with the probe on every pull, and the third forward of
 the warm pull measured on 2026-11-22 was no version check sent with the token: it is Docker's `HEAD` of the tag without a credential,
 which it sends first because it resolves through its containerd image store and which the Bastion forwards while the main installation
-admits anonymous reads (H-1420). The planner's derivation (Docker 3, Podman 2, the kubelet 3 after) assumed the Bastion answered that
+admits anonymous reads (Q-BAS-560). The planner's derivation (Docker 3, Podman 2, the kubelet 3 after) assumed the Bastion answered that
 challenge itself and served the tag's `HEAD` from the cache; with the cluster's public repository and a client that only `HEAD`s the tag,
 a Docker pull costs one forward of each more. The first run of the set's Bastion case with the tightened assertion also showed why the case
 waits for the feed: the pushes and policies of the set-up are feed entries, and within the skew margin of one every entry is revalidated
@@ -2375,7 +2375,7 @@ The tests, by requirement (the file is the one to read; every name carries the I
 
 | Test | What it shows |
 |---|---|
-| `TestR_BAS_021_R_BAS_022_R_BAS_023_ColdAndWarmCache` | the roadmap criterion for npm and NuGet, on four configurations (volume; volume and Valkey; bucket and Valkey with two replicas; bucket): a cold run costs one transfer per artifact, a second run within `metadata_revalidate_after` sends nothing for a tarball, a package or a document, and after it only conditional requests, none transferring an artifact; after `artifact_revalidate_after` a client that asks for `gzip` pays one conditional request per tarball filled without it and is served its next read from the cache (H-464 closed) |
+| `TestR_BAS_021_R_BAS_022_R_BAS_023_ColdAndWarmCache` | the roadmap criterion for npm and NuGet, on four configurations (volume; volume and Valkey; bucket and Valkey with two replicas; bucket): a cold run costs one transfer per artifact, a second run within `metadata_revalidate_after` sends nothing for a tarball, a package or a document, and after it only conditional requests, none transferring an artifact; after `artifact_revalidate_after` a client that asks for `gzip` pays one conditional request per tarball filled without it and is served its next read from the cache (R-BAS-018) |
 | `TestR_BAS_021_R_BAS_023_R_BAS_024_EveryCallerIsAnsweredAsTheMainInstallationAnswers` | `$FULL`, `$PART`, `$NONE`, anonymous (on and off), cold and warm: the Bastion's status is the main installation's own answer to the caller's request, and a 200 is its bytes rendered for the Bastion's host. It found the `304` defect (Q-BAS-107) |
 | `TestR_BAS_022_R_BAS_024_NegativeCacheOnlyForFullReaders` | absent is replayed to full readers from the first request on; a partial reader's `404` is never stored |
 | `TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind` | token, principal, grants, settings, content: both replicas refuse within the 5 s bound with the answers and the bytes cached |

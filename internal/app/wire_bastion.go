@@ -164,7 +164,7 @@ func (a *App) bastionMetrics() *bastionmain.Metrics {
 // management API on every path, written with the request's ID and logger. The source of a Bastion token is the
 // request as stage 5 resolved it, before the Bastion's forwarded headers count (R-BAS-017); the snapshot names the networks
 // of each registration (Q-BAS-430) and its disable (R-BAS-133), whose hard way cancels the forwards inflight holds. A path of a family
-// the endpoint does not serve is neither an interface call nor a forward the stage lets through (H-521).
+// the endpoint does not serve is neither an interface call nor a forward the stage lets through (R-ARCH-005).
 func (a *App) bastionRecognize(ep *httpserver.Endpoint, forwarded func(*http.Request) context.Context, snap *bastionmain.RegistrationSnapshot, inflight *bastionmain.InFlight) func(http.Handler) http.Handler {
 	var serves func(string) bool
 	if ep != nil {

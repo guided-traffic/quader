@@ -20,7 +20,7 @@ func servesOnPackages(p string) bool { return !strings.HasPrefix(p, "/api/v1/") 
 
 // TestR_BAS_008_TheRecognitionAsksWhetherTheEndpointServesTheFamily: an interface call is recognized only where the management API
 // is served, and a forward passes the backstop only where its package family is served; elsewhere the request answers as a path
-// without a route does, so the answers tell no replica's role (H-521).
+// without a route does, so the answers tell no replica's role (R-ARCH-005).
 func TestR_BAS_008_TheRecognitionAsksWhetherTheEndpointServesTheFamily(t *testing.T) {
 	interfaceCall := func() *http.Request {
 		return forwarded(iface.PathPrefix+"check", "Authorization", "Bearer "+tokValid, iface.HeaderInterface, version())

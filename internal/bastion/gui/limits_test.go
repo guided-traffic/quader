@@ -13,7 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/shared"
 )
 
-// firstLoad is what a browser's cold load of a package's page asked of the profile's bundle on 2026-11-27 (H-2448, measured with
+// firstLoad is what a browser's cold load of a package's page asked of the profile's bundle on 2026-11-27 (Q-BAS-526, measured with
 // headless Chromium against the built bundle and this package's test reader): the page, its stylesheet, five scripts the document
 // names, two fonts, 15 lazy chunks and five data calls, 28 requests; a start page took 17, a project's page 22. A headed browser adds
 // its favicon. The addresses here are the same kinds in the test bundle; what counts is the number and the class.
