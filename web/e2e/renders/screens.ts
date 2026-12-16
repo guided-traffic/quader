@@ -778,12 +778,19 @@ async function* hfUpload(page: Page): AsyncGenerator<string> {
 
 /**
  * Deleting an image a remote in mode mirror stored (R-REPO-050): the question says the mirror's next pass fetches it again and links to
- * the mirror's settings, which open on the section Mirror. The render stack runs no pass, so the repository's mode is answered in the
- * browser. By places: the German pass walks it.
+ * the mirror's settings, which open on the section Mirror. The render stack runs no pass, so the repository is answered in the browser as
+ * a stored mirror, its settings and its status (between two passes) as the server answers them for one. By places: the German pass walks
+ * it.
  */
 async function* mirrorDelete(page: Page): AsyncGenerator<string> {
-  await page.route(`**/api/v1/projects/${otherProject}/repositories/${remoteCache.key}`, (route) =>
-    amend<'Repository'>(route, (r) => ({ ...r, remote: r.remote && { ...r.remote, mode: 'mirror' } })),
+  const repo = `**/api/v1/projects/${otherProject}/repositories/${remoteCache.key}`;
+  await page.route(`${repo}/mirror`, (route) => answer<'MirrorStatus'>(route, scheduledStatus));
+  // A bounded mirror of the image's names, as a stored one is: its packages, a storage limit and the tags it mirrors (R-OCI-026).
+  await page.route(repo, (route) =>
+    amend<'Repository'>(route, (r) => ({
+      ...mirrored(r, { include: ['tools/*'], maxBytes: 10_737_418_240 }),
+      ...(r.oci ? { oci: { ...r.oci, mirror: formatMirror.oci } } : {}),
+    })),
   );
   await page.reload();
   await page.locator('main').getByRole('button', { name: ui('files.folder-actions', locale) }).click();
