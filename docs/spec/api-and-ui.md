@@ -4493,8 +4493,10 @@ Priority: **MVP** · Covers: UI-001, UI-004
 - Layout and density (Q-UI-2, Q-UI-68, Q-UI-127): the navigation is a left side bar below the top bar, on the
   same fill, and the content is a panel set into them; the side bar is visible at viewport widths of 1024 CSS px and
   more, and a drawer opened from a menu button in the top bar below that width. Where it is pinned, "Collapse sidebar"
-  at its foot hides it and the menu button of the top bar brings it back. A group is open until the viewer folds it, except
-  **Recently opened**, which is folded until the viewer opens it (R-UI-167). The collapsed state and the
+  at its foot hides it and the menu button of the top bar brings it back. The group that holds the current page starts open, every
+  other group folded, so the side bar's navigation does not scroll by itself (R-UI-215,
+  [Q-UI-2228](#q-ui-2228--the-side-bar-opens-only-the-group-of-the-current-page-so-its-navigation-does-not-scroll-by-itself)); **Recently opened** is folded until the viewer opens it (R-UI-167). A group the viewer opened
+  or folded stays so. The collapsed state and the
   folded and opened groups are kept in browser storage per signed-in principal (non-secret, R-UI-043) and are
   a convenience only. The active entry is marked by a tinted pill, a bar in the accent colour (blue, Q-UI-96)
   and bold text, never by colour alone. Tables, lists and form fields use compact density (the 32 px
@@ -11830,6 +11832,10 @@ which [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-hea
     ([Q-UI-2064](#q-ui-2064--a-debian-remotes-upstream-keys-are-shown-as-keys-the-armored-block-only-replaced)). A closed fold contains
     its paint, so a tall field in it does not lengthen the page (in Chromium a clipping box alone did not); the render check `tall-page`
     finds a page longer than its visible content.
+- **The side bar's navigation does not scroll by itself** ([Q-UI-2228](#q-ui-2228--the-side-bar-opens-only-the-group-of-the-current-page-so-its-navigation-does-not-scroll-by-itself)): only the group
+  that holds the current page starts open, every other group folded, and a group the viewer opened or folded stays so. At 1,440 × 900
+  no side bar scrolls, the admin area's included; a window too short for the entries still shown scrolls the navigation, the one way to
+  reach them. Held by the render check `sidebar-scroll` ([Q-UI-2229](#q-ui-2229--the-render-check-sidebar-scroll-judges-the-side-bars-navigation-at-1440--900)).
 - **A side column that is no navigation** (a policy's preview, R-UI-027; an opened audit event, R-UI-037) sticks beside the page only
   while it fits in the panel's view, and never scrolls by itself; taller, it scrolls with the page. Closing an audit event gives the focus
   back to the row it was opened from.
@@ -30948,8 +30954,8 @@ box, or a `max-block-size` caps it (a region built to scroll that the seed's dat
 most 24 rem with a border above and below that no scrolling box holds; a navigation column (the element or an ancestor below `main` is
 sticky, and it is or holds `nav`, `[role=navigation]` or `[role=tree]`); a popup (an ancestor below `main` absolutely or fixed placed),
 judged as an overlay; a text area, a select, an input. **Allowed in an overlay** (`.cdk-overlay-container`): one scroll; a scroll inside
-another is the finding, wherever it stands. Not judged: the side bar, the window (`empty-scroll`), a tab strip, a sideways scroll
-(`sideways`). No `allowed` entry exists for it. **Cost:** six fixtures in three engines, about 7 s of `make ui-layout-test`; in the
+another is the finding, wherever it stands. The side bar's navigation is judged by the check `sidebar-scroll` beside it
+([Q-UI-2229](#q-ui-2229--the-render-check-sidebar-scroll-judges-the-side-bars-navigation-at-1440--900)). Not judged: the window (`empty-scroll`), a tab strip, a sideways scroll (`sideways`). No `allowed` entry exists for it. **Cost:** six fixtures in three engines, about 7 s of `make ui-layout-test`; in the
 renders one walk with `getComputedStyle` per light picture in the window's first height, as `sidewaysRegions` costs; nothing per
 format. **Rationale:** the rule is about what is seen at the window's height, and only the page can say where a box stands. The
 development agent revisits the 24 rem and the navigation test if a screen needs another kind of kept scroll; then the rule of R-UI-215
@@ -42108,6 +42114,48 @@ stands outside the content panel.
 | (a) The panel's conversation scrolls in the panel, beside the page (as built) | The field and the newest answer stay in view beside the form being filled; the page's scroll stays the page's | A second scrollbar beside the page's, side by side, never nested |
 | (b) The panel takes the whole page while it is open | One scrollbar | Panel and view are never side by side: the form the assistant fills is hidden while the answer is read |
 | (c) The panel grows with the page and scrolls with it | One scrollbar, side by side | The field moves down with the conversation; scrolling to the answer scrolls the form away |
+
+### Q-UI-2228 · The side bar opens only the group of the current page, so its navigation does not scroll by itself
+
+Status: **Decided by the development agent on 2026-12-16** under the owner's rule R-UI-215 — it stands until the owner objects.
+
+Context: the owner, 2026-11-25, R-UI-215: "Optimal wäre wenn es wirklich nur eine Scrollbar pro Seite gibt, die äußerste. Alles andere
+ist zu vermeiden." The side bar's navigation scrolled by itself, a second scrollbar beside the panel's: every group started open
+(`NavState.isOpen`), and the admin area's navigation is 1,117 px tall. Measured on 2026-12-16 on `admin-assistant`, `admin-users` and
+`admin-assistant-read`: it scrolled 305 px at 1,440 × 900 and 437 px at 1,024 × 768 (in German 326 and 458 px); at 390 px the side bar is
+a closed drawer, and the window itself never scrolled. No check saw it: `inner-scroll` judged only the panel and the overlays
+([Q-UI-1113](#q-ui-1113--the-render-check-inner-scroll-measures-every-box-that-scrolls-by-itself-in-the-windows-first-height)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Only the group that holds the current page starts open, every other group folded; a group the viewer opened or folded stays so (chosen) | The navigation fits at 1,440 × 900; the current page's entries are in view; a group's heading still says what it holds | A group of another page needs a click to show its entries |
+| (b) Hide the navigation's scrollbar (`scrollbar-width: none`) | No change of what shows | Hides that more entries exist; the scroll is still there |
+| (c) Let the window scroll with the side bar | No scroll of its own | Breaks the shell of R-UI-215, where the panel is the one thing that scrolls |
+| (d) Leave it | Every entry in view | The second scrollbar the owner's rule rules out |
+
+**Choice:** (a). A window too short for the entries still shown (the open group's and the plain entries) scrolls the navigation: the one
+way to reach them. **Rationale:** the rule is the owner's; (a) keeps every entry one click away and the current one in view. The
+development agent would revisit this if a single group grows past the side bar's height at 1,440 × 900.
+
+**Applied in the spec:** R-UI-002, R-UI-215.
+
+### Q-UI-2229 · The render check sidebar-scroll judges the side bar's navigation at 1,440 × 900
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+Context: Q-UI-2228 keeps the side bar's navigation from scrolling by itself in a window of usual height; a window too short for its
+entries may scroll it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A check of its own, `sidebarScroll` of [layout.ts](../../web/e2e/renders/layout.ts): `aside.sidebar nav` that scrolls up and down is a finding at 1,440 px, in the window's first height of 900 px, light scheme (chosen) | The height the rule is held at; a short window, which may scroll, is never judged | 1,024 × 768 is not judged |
+| (b) Take the side bar into `inner-scroll` | One check | `inner-scroll` allows a sticky navigation column in the page; the side bar needs the opposite rule |
+| (c) Judge at every width | More windows | A shorter window may scroll the navigation where the open group and the plain entries outgrow it, which the rule allows |
+
+**Choice:** (a). **Cost:** one fixture in Chromium, about 1 s of `make ui-layout-test`; in the renders one `getComputedStyle` per light
+picture at 1,440 px; nothing per format.
+
+**Applied in the spec:** R-UI-215, Q-UI-1113.
 
 ## What this does not cover
 

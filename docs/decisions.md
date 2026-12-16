@@ -19411,10 +19411,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1095 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1097 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1095 questions</summary>
+<summary>Q-UI: 1097 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20513,6 +20513,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2216](spec/api-and-ui.md#q-ui-2216--may-the-assistants-conversation-scroll-in-its-panel-beside-the-page) | May the assistant's conversation scroll in its panel beside the page? | Asked the owner on 2026-12-16, not decided | — | — |
 | [Q-UI-2223](spec/api-and-ui.md#q-ui-2223--the-assistants-access-the-two-boxes-in-the-plain-form-the-lists-where-they-are-needed) | The assistant's access: the two boxes in the plain form, the lists where they are needed | Decided by the development agent on 2026-12-16 | (a) **Who may use it** in the plain form: the box **Every signed-in user**; under it the allow list while the box is off, because then nobody else gets in; the deny list folded while it is empty and open with its count once it holds someone; the box **Visitors who are not signed in**, held with its reason from the Helm configuration while the default endpoint admits no visitor. The visitors' limits and the retention behind **Advanced** | — |
 | [Q-UI-2224](spec/api-and-ui.md#q-ui-2224--the-assistants-usage-is-a-page-under-its-setting) | The assistant's usage is a page under its setting | Decided by the development agent on 2026-12-16 | (a) **Settings › Assistant › Assistant usage**, linked from the setting for a holder of `usage:read`: the periods as the download usage's segmented buttons (**Today**, **7 days**, **30 days**, **90 days**, **From – to** with two days), the period's sums, a table of every user with **Questions**, **Tokens in**, **Tokens out**, **Tool calls**, **Last used**, sortable by each, the visitors as one row; the page grows and loads more on request; every load shows the spinner | — |
+| [Q-UI-2228](spec/api-and-ui.md#q-ui-2228--the-side-bar-opens-only-the-group-of-the-current-page-so-its-navigation-does-not-scroll-by-itself) | The side bar opens only the group of the current page, so its navigation does not scroll by itself | Decided by the development agent on 2026-12-16 under the owner's rule R-UI-215 | (a) Only the group that holds the current page starts open, every other group folded; a group the viewer opened or folded stays so | — |
+| [Q-UI-2229](spec/api-and-ui.md#q-ui-2229--the-render-check-sidebar-scroll-judges-the-side-bars-navigation-at-1440--900) | The render check sidebar-scroll judges the side bar's navigation at 1,440 × 900 | Decided by the development agent on 2026-12-16 | (a) A check of its own, `sidebarScroll` of [layout.ts](../web/e2e/renders/layout.ts): `aside.sidebar nav` that scrolls up and down is a finding at 1,440 px, in the window's first height of 900 px, light scheme | — |
 
 </details>
 
