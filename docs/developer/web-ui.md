@@ -1107,7 +1107,9 @@ instance its checkout claims. What one start does:
    and issues a token into `<state>/bastion/token` once; a registration that exists is kept;
 3. writes `<state>/bastion/quader.yaml` (the instance's certificate on both listeners, the instance's quader as the main installation with
    the profile's CA, a volume cache of 1 GiB with a catalogue share of 128 MiB, a poll of 2 s, its own imprint in English and privacy
-   notice in German) and starts the replica in the foreground;
+   notice in German) and starts the replica in the foreground, without a `QUADER_` variable of the caller's environment: those are the
+   main installation's, which the backend inherits (`QUADER_AGENT_DOCS_SEARCH_URL` of a render with the docs search declared), and the
+   role `bastion` refuses every variable that is not one of its settings (R-BAS-002);
 4. starts the public catalogue's builder once, after the handshake has reported the base URL, which `server.additional_base_urls` of
    the instance lists (`config.sh`); its triggers follow every publish after that.
 

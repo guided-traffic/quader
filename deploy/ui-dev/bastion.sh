@@ -144,7 +144,12 @@ ui:
         <datenschutz@example.com>.
 YAML
 
-"$bin" --config "$dir/quader.yaml" &
+# The replica reads its configuration from the file above alone: a QUADER_ variable of the caller's shell is the main installation's,
+# which the backend inherits (QUADER_AGENT_DOCS_SEARCH_URL of a render with the docs search declared), and the role bastion refuses
+# every variable that is not one of its settings (R-BAS-002), so the replica starts without any of them.
+quader_env=()
+while IFS= read -r v; do quader_env+=(-u "$v"); done < <(compgen -e | grep '^QUADER_' || true)
+env ${quader_env[@]+"${quader_env[@]}"} "$bin" --config "$dir/quader.yaml" &
 pid=$!
 trap 'kill -TERM "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -f "$jar"' EXIT INT TERM
 
