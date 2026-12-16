@@ -13652,7 +13652,7 @@ connections belong on the page. ([ADR-316](../decisions.md#adr-316--one-page-for
   key's ring again every 30 s while it is seen, every 3 s while a run it started runs, never while it is hidden (R-UI-213); a read in place
   keeps what is shown. Every first load shows the spinner (R-UI-217);
   a failed read keeps its notice with everything the answer carried in its place (R-UI-214, R-UI-216); nothing scrolls by itself (R-UI-215).
-- **Narrow screens** ([Q-UI-1591](#q-ui-1591--the-narrow-layout)): three tiles a row below 80 rem, two below 40 rem; the tables become cards
+- **Narrow screens** ([Q-UI-1591](#q-ui-1591--the-narrow-layout)): three tiles a row where the page's content is narrower than 60 rem (a window below 80 rem, or a wide one beside the assistant's panel), two below 40 rem; the tables become cards
   below 48 rem; nothing scrolls sideways.
 - **Nothing secret** (B.9): storage keys and the root key by identifier and generation, never key material, a sealed value, a credential, a
   credential file's path or a signed URL.

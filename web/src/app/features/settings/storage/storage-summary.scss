@@ -1,5 +1,6 @@
-// The six tiles of the summary (R-UI-262, Q-UI-1591): six in a row on a wide screen, three below 80 rem, two below 40 rem; the
-// dashboard's compact form two by three in its card.
+// The six tiles of the summary (R-UI-262, Q-UI-1591): six in a row where the content is wide, three where it is narrower than 60 rem
+// (a window below 80 rem, or a wide one beside the assistant's panel), two below 40 rem; the dashboard's compact form two by three in
+// its card.
 :host {
   display: block;
 }
@@ -13,7 +14,7 @@
   list-style: none;
 }
 
-@media (max-width: 80rem) {
+@container content (max-width: 60rem) {
   .tiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
