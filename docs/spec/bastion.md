@@ -1055,8 +1055,9 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 - **Order and cursor.** Entries are read from `audit_event` by `(occurred_at, id)`. Because `occurred_at` is the start of the
   transaction, a later commit can carry an earlier time; the main installation therefore returns every entry with
   `occurred_at > cursor.at − bastions.feed.lookback`, and the Bastion skips the IDs it has applied. `cursor` names the last entry
-  returned, or the request's cursor when there is none; `more` is true when `limit` (at most `bastions.feed.max_page`) cut the
-  answer.
+  returned after the request's cursor; a synthetic request cursor with none after it names the newest entry returned behind it, so
+  that a reset can see a late commit vanish, unless that entry is older than the last restore
+  ([Q-BAS-587](#q-bas-587--a-synthetic-cursor-names-the-newest-event-it-returned-behind-it)); else it is the request's cursor. `more` is true when `limit` (at most `bastions.feed.max_page`) cut the answer.
 - **Entry IDs and paging** ([Q-BAS-49](#q-bas-49--the-interface-is-one-package-of-wire-types-four-details-of-the-contract-are-fixed-in-it)).
   An event that yields more than one entry gives the others the IDs `<event ID>:1`, `<event ID>:2`. A read is two queries: all
   entries within the lookback up to and including the cursor, and the entries after it, cut by `limit`, so a page always advances;
@@ -12283,9 +12284,10 @@ the test, the first run with this decision (44191314996) shows 44, every entry o
 
 **Rationale:** the main installation already returns, on every read, the complete set of entries the Bastion could see again; the
 Bastion only has to stop forgetting what that set still contains. A content or grants entry that a replica applies for the first time
-still makes the entries validated in the 15 s before unusable, as R-BAS-022 specifies: that is the margin of R-BAS-020 and not a defect.
-The synthetic cursor of an empty read moves to the time of the read only when that is later than the cursor (Q-BAS-76), so a Bastion clock
-behind the main installation's cannot widen the window again.
+still makes the entries validated in the 15 s before unusable, as R-BAS-022 specifies: that is the margin of R-BAS-020 and not a
+defect. The synthetic cursor of an empty read moves to the time of the read only when that is later than the cursor (Q-BAS-76), so a
+Bastion clock behind the main installation's cannot widen the window again. The one step back is a synthetic cursor's first late commit
+(Q-BAS-587).
 
 **Paging.** The rule holds for every page, also one that says `more`, because `limit` never cuts the entries behind the cursor:
 R-BAS-015 reads them in a query of their own that returns all of them within the lookback (`BastionFeedBehind`, bounded at four times
@@ -18817,6 +18819,34 @@ version of 1,500 pages of 6.1 KB, 9.4 MB read, 11.9 MB kept; best of 5 runs on t
 documents and 9,438,368 bytes in 129 ms before, and 19 documents and 747 bytes in 0.28 ms after; one render of the version's documentation
 reads 1,513 documents and 9,438,320 bytes in 80 ms, where before a change of the set rendered the package, at the package's 129 ms and
 1,520 reads. **Applied in the spec:** R-BAS-105, R-BAS-124, Q-BAS-584.
+
+
+### Q-BAS-587 · A synthetic cursor names the newest event it returned behind it
+
+Status: **Decided by the development agent** on 2026-12-16, building package LO-97 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-015, R-BAS-026, Q-BAS-76, Q-BAS-152. A reset sees a vanished event only through the event the cursor names, and a synthetic
+cursor names none. A replica's cursor stays synthetic until a read returns an event after it, and moves to the send time of every empty
+read (Q-BAS-76). A transaction that began before that time and committed after it carries the earlier `occurred_at` and reaches the replica
+only behind the cursor, which kept the synthetic form: a failover that lost that commit, or a deletion of the row, was never answered
+`reset`. `TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer` met it once in a loaded run: the token revocation's transaction straddled the
+replica's poll, the event came behind `t:…29.44338Z`, and the read after `DELETE FROM audit_event` answered 200. The window is the overlap
+of one transaction with one poll while the cursor is synthetic: it showed in none of 20 runs under load and 30 more beside six busy loops,
+and always when the event lies behind the cursor (`TestR_BAS_015_ALateCommitBehindASyntheticCursorBecomesTheCursorSoItsLossResets`).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) With a synthetic request cursor and no event after it, the answer's cursor names the newest event returned behind it, unless that event is older than the last restore (chosen) | The cursor names the last event the read consumed (Q-BAS-68) also for a late commit; the next read checks that the event still exists. An event older than `restored_at` is not named: a cursor at it is reset at every read (R-BAS-026), so the replica would never settle after a restore | One case in `Feed.read`, no interface change; what the spec's "the last entry returned" said | The cursor steps back once, by at most the lookback (in practice by the late commit's lag): entries of that slice that a replica forgot under Q-BAS-152 are applied once more |
+| (b) The Bastion builds the cursor from the newest entry it applied | — | No change at the main installation | The cursor is the main installation's to name (R-BAS-015); an entry ID may carry a `:n` suffix the cursor must not |
+| (c) Fix only the test's wait | — | No product change | The reset stays blind to a late commit a replica consumed under a synthetic cursor |
+
+**Choice:** (a). **Rationale:** a reset protects the answers obtained from commits a failover lost, and the only commit it can see lost is
+the one its cursor names; a synthetic cursor that consumed an event must name it like any other. The step back re-applies what Q-BAS-152
+keeps from repeating at most once, and re-applying an entry only makes answers unusable. The restore exception loses nothing: a
+restore resets every replica once anyway, and naming an event before it made
+`TestR_BAS_015_R_BAS_026_ARestoreMakesABastionBeforeItStartAgain` reset twice in the first version of this change. **Applied in the spec:** R-BAS-015; code: `Feed.read` of
+[feed.go](../../internal/bastionmain/feed.go).
 
 ## What this does not cover
 

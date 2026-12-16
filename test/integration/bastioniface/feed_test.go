@@ -332,6 +332,49 @@ func TestR_BAS_015_AVanishedCursorEntryWithinRetentionResets(t *testing.T) {
 	}
 }
 
+// TestR_BAS_015_ALateCommitBehindASyntheticCursorBecomesTheCursorSoItsLossResets: a Bastion whose cursor is still synthetic (no
+// event after it since its start or a reset) moved it to the time of its last empty read; a transaction that began before that
+// time and committed after it reaches the Bastion only behind the cursor. The answer's cursor names that event (Q-BAS-587), so a
+// failover that loses it answers the next read reset, as it would for an event read after the cursor. The event's time 20 s
+// before the cursor is what such a late commit leaves, without a clock or a held transaction.
+func TestR_BAS_015_ALateCommitBehindASyntheticCursorBecomesTheCursorSoItsLossResets(t *testing.T) {
+	s, e, bst := feedSite(t, siteOpts{})
+	b := s.bastionClient(bst)
+	late := e.journaled(audit.EventUserDisabled, 20*time.Second, "0192f1c4-0000-7000-8000-0000000000c1", "", `{}`)
+	after := "t:" + time.Now().UTC().Format(time.RFC3339Nano)
+
+	ans, rp := b.read(after, 0)
+	if rp.Status != http.StatusOK || ans.Reset || !slices.Equal(ids(ans.Entries), []string{late}) {
+		t.Fatalf("the read behind the synthetic cursor: %d %+v", rp.Status, ans)
+	}
+	cur, err := iface.ParseCursor(ans.Cursor)
+	if err != nil || cur.Synthetic() || cur.ID != late {
+		t.Fatalf("the cursor %q names %q, want the late event %s (%v)", ans.Cursor, cur.ID, late, err)
+	}
+
+	e.exec("DELETE FROM audit_event WHERE id = $1::uuid", late)
+	if lost, _ := b.read(ans.Cursor, 0); !lost.Reset || len(lost.Entries) != 0 {
+		t.Fatalf("the read after the event was lost: %+v, want reset", lost)
+	}
+
+	// After a restore the cursor never names an event older than it: a cursor at such an event resets at every read
+	// (R-BAS-026), so the Bastion, reset once by the restore, would be reset again and again.
+	e.exec(`INSERT INTO system_state (key, value) VALUES ('restored_at', to_jsonb(now()))
+	        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`)
+	old := e.journaled(audit.EventUserDisabled, 20*time.Second, "0192f1c4-0000-7000-8000-0000000000c2", "", `{}`)
+	after = "t:" + time.Now().UTC().Format(time.RFC3339Nano)
+	ans, rp = b.read(after, 0)
+	if rp.Status != http.StatusOK || ans.Reset || !slices.Equal(ids(ans.Entries), []string{old}) {
+		t.Fatalf("the read behind the synthetic cursor after the restore: %d %+v", rp.Status, ans)
+	}
+	if ans.Cursor != after {
+		t.Fatalf("the cursor after the restore is %q, want the request's %q: the event behind it is older than the restore", ans.Cursor, after)
+	}
+	if next, _ := b.read(ans.Cursor, 0); next.Reset {
+		t.Fatalf("the read after the restore reset again: %+v", next)
+	}
+}
+
 // TestR_BAS_015_ACursorInTheFutureBeyondTheLookbackOrBeforeTheRetentionResets covers the other two conditions of a
 // reset, for both forms of cursor.
 func TestR_BAS_015_ACursorInTheFutureBeyondTheLookbackOrBeforeTheRetentionResets(t *testing.T) {

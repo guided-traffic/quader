@@ -757,10 +757,23 @@ func (f *Feed) read(ctx context.Context, qs *q.Queries, cur iface.Cursor, limit 
 		}
 		ans.Entries = append(ans.Entries, look.entries(events[i], es)...)
 	}
-	if last >= 0 {
+	switch {
+	case last >= 0:
 		ans.Cursor = iface.Cursor{At: events[last].At, ID: events[last].ID}.String()
+	case cur.Synthetic() && nBehind > 0 && !beforeRestore(events[nBehind-1].At, st):
+		// A synthetic cursor names no event, so a reset could never see an event it consumed vanish. A late commit (a
+		// transaction that began before the time of the cursor and committed after it) reaches such a Bastion only behind
+		// the cursor: the cursor names the newest event of the read instead, one step back by at most the lookback. Never an
+		// event older than the last restore, which would reset again at the next read and never settle (Q-BAS-587).
+		ans.Cursor = iface.Cursor{At: events[nBehind-1].At, ID: events[nBehind-1].ID}.String()
 	}
 	return nil
+}
+
+// beforeRestore reports whether a time lies before the last restore (system_state restored_at), which makes a cursor at it
+// reset (mustReset).
+func beforeRestore(at time.Time, st q.BastionFeedCursorStateRow) bool {
+	return st.RestoredUs > 0 && at.Before(time.UnixMicro(st.RestoredUs))
 }
 
 // mustReset applies the three conditions of a reset (R-BAS-015): the event the cursor names no longer exists
@@ -776,7 +789,7 @@ func (f *Feed) mustReset(cur iface.Cursor, st q.BastionFeedCursorStateRow, now t
 	// A restore re-applies the narrowings made after its restore point with a journal replay, which writes no audit event, so
 	// the feed does not carry them: a Bastion whose cursor lies before the restore has answers that may predate them and
 	// starts again (R-BAS-026, R-REPO-061).
-	if st.RestoredUs > 0 && cur.At.Before(time.UnixMicro(st.RestoredUs)) {
+	if beforeRestore(cur.At, st) {
 		return true
 	}
 	return !cur.Synthetic() && !st.CursorExists
