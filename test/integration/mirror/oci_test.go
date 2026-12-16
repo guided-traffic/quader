@@ -109,7 +109,6 @@ func newOCIRig(t *testing.T, o ociOptions) *ociRig {
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(filepath.ToSlash(ca)) + "]",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
-		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 	}, fastJobs...)})
 	st.Repository(repoKey, "remote", "oci", string(raw))

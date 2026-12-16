@@ -103,7 +103,6 @@ func newFormatsEnv(t *testing.T) *fenv {
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(ca) + "]",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32","::1/128"]`,
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
-		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 	}})
 	e := &fenv{t: t, st: st, npm: npmStub, nug: nugStub}
 

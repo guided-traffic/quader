@@ -21,7 +21,7 @@ import (
 // the copied row. One replica; a 211-byte archive, its 556-byte .prov and a chart of a few hundred bytes; about 1 s past the stack.
 func TestR_HELM_012_ACopiedChartKeepsItsDigestItsProvenanceAndItsDeprecation(t *testing.T) {
 	const release = "helm-release"
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "helmlocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "helmlocal"})
 	alice := st.User("alice")
 	st.Repository(repo, "local", "helm", "")
 	st.Repository(release, "local", "helm", "")

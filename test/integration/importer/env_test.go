@@ -81,7 +81,7 @@ func newEnv(t *testing.T) *env {
 	}
 	e.nugetURL = e.serveNuGet(e.nuget)
 
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "import", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "import"})
 	e.st = st
 	writer, reader, rita := st.User("writer"), st.User("reader"), st.User("rita")
 	st.Bind("admin", rita)

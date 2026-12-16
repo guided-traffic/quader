@@ -63,7 +63,6 @@ func newNPMEnv(t *testing.T) *env {
 	}
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "signingnpm", Env: []string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(caFile) + "]", `QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
-		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 	}})
 	rita, sam, olga, pia := st.User("rita"), st.User("sam"), st.User("olga"), st.User("pia")
 	st.Bind("admin", rita)

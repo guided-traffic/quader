@@ -50,7 +50,7 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "helmlocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "helmlocal"})
 	e := &env{t: t, st: st}
 	alice, carol, dave := st.User("alice"), st.User("carol"), st.User("dave")
 	st.Repository(repo, "local", "helm", "")

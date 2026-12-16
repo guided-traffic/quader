@@ -92,7 +92,6 @@ func newEnv(t *testing.T) *env {
 // start seeds and starts the installation on tb, which outlives every test of the package; t is the test that asked first.
 func start(tb testing.TB, t *testing.T) *env {
 	st := testenv.NewStack(tb, testenv.StackOptions{Name: "ollamalocal", Env: []string{
-		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		"QUADER_STORAGE_UPLOAD_MAX_SIZE=1MiB", "QUADER_NPM_PUBLISH_MAX_TARBALL_SIZE=1MiB",
 		"QUADER_STORAGE_UPLOADS_PART_SIZE=" + strconv.Itoa(partSize), "QUADER_STORAGE_UPLOADS_MAX_SIZE=" + strconv.Itoa(sessionBound),
 	}})

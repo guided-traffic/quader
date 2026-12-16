@@ -66,7 +66,7 @@ func newEnvOpts(t *testing.T, o envOpts) *env {
 	if o.replicas == 0 {
 		o.replicas = 1
 	}
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "ansiblelocal", Valkey: o.valkey, SignIn: o.signIn, Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "ansiblelocal", Valkey: o.valkey, SignIn: o.signIn})
 	e := &env{t: t, st: st}
 	e.alice, e.bob, e.carol = st.User("alice"), st.User("bob"), st.User("carol")
 	st.Repository(repo, "local", "ansible", `{"local":{"packageOwnership":"off"}}`)

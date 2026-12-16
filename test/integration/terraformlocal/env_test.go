@@ -58,7 +58,7 @@ type envOptions struct {
 
 func newEnvWith(t *testing.T, o envOptions) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "terraformlocal", Env: append([]string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}, o.env...)})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "terraformlocal", Env: o.env})
 	e := &env{t: t, st: st}
 	alice, carol := st.User("alice"), st.User("carol")
 	st.Repository(repo, "local", "terraform", "")

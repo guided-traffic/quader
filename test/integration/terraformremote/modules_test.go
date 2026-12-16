@@ -67,7 +67,6 @@ func newModEnv(t *testing.T, keys ...string) *modEnv {
 	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "terraformremote", Env: []string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(filepath.ToSlash(ca)) + "]",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
-		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 	}})
 	for _, k := range keys {

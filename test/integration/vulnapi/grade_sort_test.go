@@ -88,7 +88,7 @@ func TestR_UI_094_SortingByGradeCoversTheWholeList(t *testing.T) {
 	e.addFinding(finding{Repo: "npm-local", Package: "@team-a/app", Severity: "high"}) // C · 1 High
 	e.st.Start(t, testenv.ReplicaOptions{
 		Name: "worker", Role: "worker",
-		Env: []string{"QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"},
+		Env: []string{"QUADER_JOBS_POLL_INTERVAL=200ms"},
 	})
 	// The triggers appended every package; a write through the server would wake the job, the rows inserted here do not.
 	e.st.Exec(`INSERT INTO job (id, kind, queue, args, dedup_key, dedup_mode, max_attempts)

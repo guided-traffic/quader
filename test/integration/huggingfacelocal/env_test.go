@@ -65,7 +65,7 @@ type env struct {
 func newEnv(t *testing.T, extra ...string) *env {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "huggingfacelocal", Env: append([]string{
-		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_STORAGE_UPLOADS_PART_SIZE=" + strconv.Itoa(partSize),
+		"QUADER_STORAGE_UPLOADS_PART_SIZE=" + strconv.Itoa(partSize),
 		"QUADER_STORAGE_UPLOADS_MAX_SIZE=1GiB",
 	}, extra...)})
 	st.Repository(repo, "local", "huggingface", "")

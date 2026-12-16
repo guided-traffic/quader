@@ -87,7 +87,6 @@ func newDebRig(t *testing.T, o debOptions) *debRig {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "mirrorit", Env: append([]string{
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
-		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 	}, fastJobs...)})
 	st.Repository(repoKey, "remote", "deb", string(raw))

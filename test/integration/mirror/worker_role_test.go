@@ -54,7 +54,6 @@ func TestR_REPO_055_AWorkerRunsAPassThroughItsOwnEngineAgainstTheNpmUpstream(t *
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "mirrorw", Valkey: true, Env: []string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(ca) + "]",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
-		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 	}})
 	doc := map[string]any{
 		"remote": map[string]any{

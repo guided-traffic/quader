@@ -87,7 +87,7 @@ func newProto(t *testing.T, o protoOptions) *proto {
 		o.replicas = 3
 	}
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "ocip", Valkey: !o.valkeyDown, Env: append([]string{
-		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_API_RATE_LIMITS_ENABLED=false",
+		"QUADER_API_RATE_LIMITS_ENABLED=false",
 	}, o.env...)})
 	p := &proto{t: t, st: st, quaderToken: map[string]string{}}
 	rita := st.User("rita")

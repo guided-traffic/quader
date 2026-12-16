@@ -57,7 +57,7 @@ func newEnv(t *testing.T) *env {
 // newEnvWith is newEnv with more settings of the replica's environment.
 func newEnvWith(t *testing.T, extra ...string) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "pypilocal", Env: append([]string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}, extra...)})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "pypilocal", Env: extra})
 	e := &env{t: t, st: st}
 	alice, carol := st.User("alice"), st.User("carol")
 	st.Repository(repo, "local", "pypi", "")

@@ -66,7 +66,7 @@ func TestMeasurePackageWriteUnderAMultiPlatformPush(t *testing.T) {
 	// The classes of R-API-016 at their defaults: the stack turns them off (QUADER_API_RATE_LIMITS_ENABLED=false), nothing else is
 	// set. A new instance is in enforce, and the built-in profiles are the migrations'.
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "limitspush", Valkey: true, Env: []string{
-		"QUADER_API_RATE_LIMITS_ENABLED=true", "QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
+		"QUADER_API_RATE_LIMITS_ENABLED=true",
 	}})
 	const repo = "oci-push"
 	st.Repository(repo, "local", "oci", "{}")

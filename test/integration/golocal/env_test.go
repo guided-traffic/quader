@@ -53,7 +53,7 @@ func newEnv(t *testing.T) *env {
 // newEnvOn is newEnv with the endpoints of server.endpoints (QUADER_SERVER_ENDPOINTS) beside the default one, "" for none.
 func newEnvOn(t *testing.T, endpoints string) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "golocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "golocal"})
 	e := &env{t: t, st: st}
 	alice, carol := st.User("alice"), st.User("carol")
 	st.Repository(repo, "local", "go", "")

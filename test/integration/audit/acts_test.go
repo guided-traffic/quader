@@ -47,7 +47,7 @@ const (
 
 func newActsWorld(t *testing.T) *actsWorld {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "auditacts", SignIn: true, Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "auditacts", SignIn: true})
 	w := &actsWorld{t: t, st: st}
 	ops, reader := st.User("ops"), st.User("reader")
 	st.Bind("admin", ops)

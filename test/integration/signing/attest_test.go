@@ -43,7 +43,7 @@ import (
 
 // attestEnv is what every replica of these tests takes besides baseEnv.
 func attestEnv() []string {
-	return []string{"QUADER_SIGNING_ATTESTATIONS_WAIT_FOR_CHECKS=2s", "QUADER_MALWARE_ENABLED=true", "QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}
+	return []string{"QUADER_SIGNING_ATTESTATIONS_WAIT_FOR_CHECKS=2s", "QUADER_MALWARE_ENABLED=true"}
 }
 
 // attestFixture is the stack with a generic, a gated local OCI and a local npm repository, created before the replicas start, and a database handle of the

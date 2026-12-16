@@ -55,7 +55,7 @@ func (c *captured) Record(context.Context, audit.Event) {}
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "debkeys", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "debkeys"})
 	e := &env{t: t, st: st, events: &captured{}, tok: map[string]string{}, who: map[string]testenv.Person{}}
 	admin := st.User("ops")
 	st.Bind("admin", admin)

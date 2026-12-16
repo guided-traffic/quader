@@ -106,7 +106,7 @@ func TestR_VULN_038_ARuntimeAtItsEndOfLifeCapsTheGrade(t *testing.T) {
 	// The stored grade orders the list: the capped package stands with the C's, above the S.
 	e.st.Start(t, testenv.ReplicaOptions{
 		Name: "worker", Role: "worker",
-		Env: []string{"QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"},
+		Env: []string{"QUADER_JOBS_POLL_INTERVAL=200ms"},
 	})
 	// The publishes woke vuln-grade; the finding inserted here appended its package without a wake-up, so a job is queued unless one is.
 	e.st.Exec(`INSERT INTO job (id, kind, queue, args, dedup_key, dedup_mode, max_attempts)

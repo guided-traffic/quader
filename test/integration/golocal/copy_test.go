@@ -20,7 +20,7 @@ import (
 // sumdb answer. One replica; module zips below 600 bytes; about 1 s past the stack.
 func TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRelaysNoChecksumDatabase(t *testing.T) {
 	const release, lib = "go-release", "git.example.com/acme/lib"
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "golocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "golocal"})
 	alice := st.User("alice")
 	st.Repository(repo, "local", "go", "")
 	st.Repository(release, "local", "go", "")

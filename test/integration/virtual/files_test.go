@@ -21,7 +21,6 @@ import (
 // internal/files.
 func TestR_STOR_012_AFilesReadOfAPackageVirtualRepositoryServesItsMembersFile(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "virtualfiles", Env: []string{
-		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 	}})
 	for _, f := range []string{"npm", "pypi"} {

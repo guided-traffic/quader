@@ -67,7 +67,7 @@ func newEnvOpts(t *testing.T, o envOpts) *env {
 		o.replicas = 1
 	}
 	cfg := o.cfg
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "deblocal", Valkey: o.valkey, Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "deblocal", Valkey: o.valkey})
 	e := &env{t: t, st: st}
 	e.alice, e.bob, e.carol = st.User("alice"), st.User("bob"), st.User("carol")
 	st.Repository(repo, "local", "deb", cfg)

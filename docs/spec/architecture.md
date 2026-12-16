@@ -16087,6 +16087,13 @@ switched the same tasks off with a list of their own, and a list replaces the wh
 **Choice:** (a). **Rationale:** a sync that can only fail on a stack is not run by a schedule; the test that needs one runs it, as the
 five areas already did. **Applied:** `stackTasks` and `mergeTasks` of [stack.go](../../test/integration/testenv/stack.go);
 [build-and-test.md](../developer/build-and-test.md#a-job-a-feed-a-pool-and-a-retry-instead-of-a-clock).
+61 of the stacks' 66 settings of `vulnerabilities.sources.osv.mode: off` went with it (2026-12-16): off stops the scheduled and the
+manual sync ([run.go](../../internal/vuln/sync/run.go) `RunOSV`), the local default of npm's audit and NuGet's vulnerability page, the
+source's gauge and the mode the sources view shows; never the evaluation at a store, which reads only stored advisories and their data
+state (`OnVersionCommitted` of [evaluator.go](../../internal/vuln/evaluate/evaluator.go), on a publish, a fill, a copy and a restore,
+and `EvaluateMiss` on a remote miss). Five stay where off is what the test means: two stacks of `npm` and the one of `bastion` test
+R-NPM-038's audit (501 on a local repository, forwarding otherwise), `vulnsync` turns the source off, `vulnrestore` starts a worker
+without one.
 
 ### Q-ARCH-1278 · The conformance kit's time bounds run after the plain build, not after the unit run
 

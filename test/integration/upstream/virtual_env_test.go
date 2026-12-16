@@ -150,7 +150,7 @@ func virtNewEnv(t *testing.T) *virtEnv {
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(ca) + "]",
 		// The test upstream and the issuer double listen on the loopback address, which the egress policy denies by default.
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.0/8"]`,
-		"QUADER_CLUSTER_EPOCH_POLL_INTERVAL=300ms", "QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
+		"QUADER_CLUSTER_EPOCH_POLL_INTERVAL=300ms",
 	}})
 	e := &virtEnv{t: t, st: st, stub: stub, run: run}
 	for _, p := range corpus.Default().Packages {
