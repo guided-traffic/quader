@@ -4981,7 +4981,8 @@ the kit's check 32 in the conformance test of each of the thirteen formats with 
 without an item, a few milliseconds each); integration `genericremote`
 ([remote_test.go](../../test/integration/genericremote/remote_test.go) `TestR_REPO_044_…`: two GETs of 64 bytes, two upstream requests,
 no item, no row of a probe's download), `ociremote` (`TestR_SIG_026_ARemotesSignaturesAreFetchedInTheBackground`: no signature asked,
-Q-REPO-616) and `vulnimage` (`TestR_VULN_042_ARemoteImageWithoutItsLayersEndsLayerMissing`: no scan row, Q-REPO-617).
+Q-REPO-616; `TestR_REPO_044_ARemoteOfImagesPassesThroughOnlyBesideNoMissingDataBlock`: the save's refusal beside the image gate on a
+replica of the role api, Q-REPO-617) and `vulnimage` (`TestR_VULN_042_ARemoteImageWithoutItsLayersEndsLayerMissing`: no scan row, Q-REPO-617).
 
 ### R-REPO-045 · Cache invalidation
 Priority: **MVP** · Covers: RMT-026, ART-050
@@ -13250,6 +13251,7 @@ owner objects. Built: `VulnImageDiscover` of [vuln_image.sql](../../internal/met
 "Only images scanned for vulnerabilities can be downloaded from this repository, and only a kept copy is scanned.").
 Tests: `TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy` (unit), the case "R-REPO-044 the image gate of an OCI remote …" of
 [repository-detail.spec.ts](../../web/src/app/features/repositories/repository-detail.spec.ts) (web unit),
+`TestR_REPO_044_ARemoteOfImagesPassesThroughOnlyBesideNoMissingDataBlock` (integration `ociremote`, the role api),
 `TestR_VULN_042_ARemoteImageWithoutItsLayersEndsLayerMissing` (integration `vulnimage`). Open gap:
 [H-3843](../security/image-scanning.md#h-3843--an-image-a-remote-passes-through-is-never-scanned).
 
