@@ -396,7 +396,13 @@ export async function* debianKeys(page: Page): AsyncGenerator<string> {
         keys: [
           ...body.keys,
           key('next', '7D2A4C9E1B3F5A6D8C0E2F4A6B8D0C2E4F6A8B0C'),
-          key('withheld', '0C3E5A7B9D1F2A4C6E8B0D2F4A6C8E0B2D4F6A8C', { origin: 'imported', promotedAt: null, withheldAt: new Date(Date.now() - 86_400_000).toISOString() }),
+          // An imported key made long before, so that each key's row is named by a date of its own (R-UI-283).
+          key('withheld', '0C3E5A7B9D1F2A4C6E8B0D2F4A6C8E0B2D4F6A8C', {
+            origin: 'imported',
+            promotedAt: null,
+            keyCreatedAt: new Date(Date.now() - 40 * 86_400_000).toISOString(),
+            withheldAt: new Date(Date.now() - 86_400_000).toISOString(),
+          }),
         ],
       },
       { response: real },

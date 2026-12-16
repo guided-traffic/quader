@@ -483,7 +483,7 @@ Status: **Built** (TF-4, the signing-key panel TF-5, the import and the rotation
   ([Q-TF-8](#q-tf-8--quader-signs-sha256sums-with-the-repositorys-key-the-publishers-signature-is-kept-not-served)).
 - An uploaded publisher signature is never served at the protocol's URL. It is kept with the uploaded `SHA256SUMS` as a signature of the
   role `publisher` ([signatures.md](../signatures.md) R-SIG-002, Q-SIG-440) and shown with the version.
-- The public key: `GET <repo URL>signing-key.asc` (`read`), and the repository's signing-key panel (fingerprint, algorithm, created).
+- The public key: `GET <repo URL>signing-key.asc` (`read`), and the repository's signing-key panel (each key by its creation, its fingerprint behind the key's button).
 - An existing key is imported as the next key of a rotation, never as the first key (R-TF-021,
   [Q-TF-58](#q-tf-58--an-imported-key-is-an-rsa-key-of-3072-bits-or-more-that-quader-has-never-held)). A remote and a virtual
   repository hold no key (R-TF-016, R-TF-020).
@@ -518,8 +518,9 @@ Acceptance criteria:
   on a replica of role `api`, the publisher's signature stored and `404` through the protocol, `signing-key.asc`).
 - **Built** (TF-5, the panel): [terraform-signing-keys.ts](../../../web/src/app/features/repositories/terraform-signing-keys.ts) in the
   Details tab of a local Terraform repository's page reads `listTerraformSigningKeys` through
-  [terraform-api.ts](../../../web/src/app/api/terraform-api.ts) and shows each key's fingerprint in groups, its key ID, its state, the
-  algorithm with its bits and its creation time, the fingerprint and the armored public key to copy (the public key behind a
+  [terraform-api.ts](../../../web/src/app/api/terraform-api.ts) and names each key by its creation time and shows its state and the
+  algorithm with its bits; its fingerprint and key ID stand behind the button of its row, each to copy
+  ([Q-UI-2173](../api-and-ui.md#q-ui-2173--a-detail-places-own-list-heading-and-link-name-things-a-hash-there-is-a-finding)), and the armored public key is offered to copy (the public key behind a
   disclosure below the table, at its full width, [Q-UI-2062](../api-and-ui.md#q-ui-2062--a-block-a-reader-copies-whole-wraps-its-lines-where-it-would-scroll-sideways-and-a-key-panels-armored-keys-stand-below-its-table)); [terraform-signing-keys.spec.ts](../../../web/src/app/features/repositories/terraform-signing-keys.spec.ts) (unit).
 
 ### R-TF-009 · Client authentication
@@ -757,13 +758,13 @@ Status: **Built** for the local class (TF-5); a remote's upstream step with TF-6
 
 - Creation: "New Terraform repository", the plain path of every format (key, description, visibility, members); a local repository asks
   nothing else. A remote asks for its upstream with the presets of R-TF-018 and the connection test, from TF-6.
-- The repository page names the bound host, or says that none is bound; the signing-key panel shows fingerprint, algorithm and creation
-  time and offers the public key. Whoever manages the repository finds the rotation of R-TF-021 below the keys, in the folded section
+- The repository page names the bound host, or says that none is bound; the signing-key panel names each key by its creation time, shows its
+  state and algorithm, keeps its fingerprint and key ID behind the key's button and offers the public key. Whoever manages the repository finds the rotation of R-TF-021 below the keys, in the folded section
   **Key rotation**; the plain user's panel has no part of it.
 - The package list shows modules and providers with their kind; the version page of a module shows its archive, size and SHA-256 and,
   when the module has one, its README in the tab **README** and its submodules and examples in the tabs **Submodules** and
   **Examples** (R-TF-022), which the package page shows for the latest version; of a
-  provider its protocols, a table of its platforms (file, `zh:`, `h1:`), Quader's signature with its key ID, and the publisher's signature
+  provider its protocols, a table of its platforms (platform and file, the `zh:` and `h1:` hashes behind the file's button), Quader's signature with its key ID, and the publisher's signature
   with its verdict.
 - At most 12 pairs of screen and kind of user in the render set of a push.
 
@@ -784,7 +785,7 @@ Acceptance criteria:
   ([repository-content.ts](../../../web/src/app/features/repositories/content/repository-content.ts)); the client setup shows that host
   as the repository's address ([client-setup.ts](../../../web/src/app/features/setup/client-setup.ts)); the signing-key panel (R-TF-008);
   a provider version's page names its plugin protocols and the key ID of Quader's signature among its facts and lists its platforms with
-  file, `zh:` and `h1:` ([terraform-platforms.ts](../../../web/src/app/views/packages/terraform-platforms.ts), the details of
+  their file, its `zh:` and `h1:` behind the file's button ([terraform-platforms.ts](../../../web/src/app/views/packages/terraform-platforms.ts), the details of
   [view.go](../../../internal/formats/terraform/view.go)), and the publisher's signature with its verdict is the signatures tab's
   ([signatures.md](../signatures.md) R-SIG-035). Unit: `TestR_TF_013_TheDetailsOfAVersion`, the cases `R-TF-013` of
   repository-content.spec.ts, client-setup.spec.ts, terraform-signing-keys.spec.ts, version-metadata.spec.ts and package-version.spec.ts
@@ -800,7 +801,7 @@ Acceptance criteria:
   rotation** folded ([terraform-signing-keys.ts](../../../web/src/app/features/repositories/terraform-signing-keys.ts)): without a next
   key it explains the rotation and offers to generate one or to import an armored secret key with its passphrase; with one it says since
   when both keys sign, how many versions the next key has not signed, and offers the job, the promotion (held while versions are left,
-  asked in a confirmation that names the fingerprint and what a client sees) and the removal (asked as well). Only the button of the
+  asked in a confirmation that names the key by its creation date and says what a client sees) and the removal (asked as well). Only the button of the
   change that runs shows the spinner. Render `repository-terraform-keys` (the administrator: folded, opened, the import form, a next key
   with three versions left, one with none, the promotion's confirmation; the next key put into the real answer in the browser); it is not
   in the budget, so it renders when the format's code changed and every night.

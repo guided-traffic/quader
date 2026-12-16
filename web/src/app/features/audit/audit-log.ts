@@ -42,7 +42,8 @@ import { localAdministratorName } from '../../shared/access/local-administrator'
 import { actLabel, groupSize, groupSubject, groupTook, isFileItem } from './audit-group';
 import { AuditSearch, SearchChoice, SearchKind, tokenStateWord } from './audit-search';
 import { AuditStrip } from './audit-strip';
-import { Target, eventTarget, groupTarget, pathWords, serviceAccountCommands } from './audit-target';
+import { Target, eventTarget, groupTarget, serviceAccountCommands } from './audit-target';
+import { pathWords } from '../../shared/blob-name';
 import { HashDetails, checksumsOf, digestFact, fingerprintFact, fingerprintsOf, sha256Fact } from '../../shared/ui/hash-details';
 
 /**

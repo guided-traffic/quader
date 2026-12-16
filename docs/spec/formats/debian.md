@@ -961,8 +961,8 @@ Priority: **P2** · Covers: PKG-DEB-020
   SHA-256 is its `ETag`.
 - The configure snippet installs the block as `/etc/apt/keyrings/quader-<projectKey>-<repoKey>.asc` and names it in `Signed-By`
   (R-DEB-029). No setup of Quader asks for `trusted=yes`.
-- The key list (R-DEB-015) shows the same certificates with their fingerprints, so that an operator can compare a fingerprint
-  through a second channel before trusting the key.
+- The key list (R-DEB-015) shows the same certificates, each named by its creation with its fingerprint behind its button, so that
+  an operator can compare a fingerprint through a second channel before trusting the key.
 
 Acceptance criteria:
 

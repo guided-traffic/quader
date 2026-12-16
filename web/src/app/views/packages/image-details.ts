@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
-import { CopyButton } from '../../shared/copy-button';
+import { HashDetails, HashFact, checksumsOf, digestFact } from '../../shared/ui/hash-details';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { NoValue } from '../../shared/ui/no-value';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { formatSize } from '../../features/packages/format-size';
-import { HistoryStep, ImagePart, cutDigest } from './image-facts';
+import { HistoryStep, ImagePart } from './image-facts';
 
 /** How many steps of a build's history stand before **Show all** (the page grows; nothing scrolls by itself, R-UI-215). */
 export const HISTORY_SHOWN = 50;
@@ -18,7 +18,7 @@ export const HISTORY_SHOWN = 50;
  */
 @Component({
   selector: 'quader-image-details',
-  imports: [CopyButton, DataTable, NoValue, TimeAgo],
+  imports: [DataTable, HashDetails, NoValue, TimeAgo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let c = part().configuration;
@@ -40,6 +40,7 @@ export const HISTORY_SHOWN = 50;
               }
             </dl>
           }
+          <!-- The variables and labels are the image's own text, quoted as its author wrote them: a label may be a commit (R-UI-283). -->
           <h3 i18n="@@pkg.config.env">Environment</h3>
           @if (c.env.length === 0) {
             <p class="empty" i18n="@@pkg.config.env-none">No environment variables.</p>
@@ -48,7 +49,7 @@ export const HISTORY_SHOWN = 50;
               @for (v of c.env; track $index) {
                 <tr>
                   <th scope="row" class="wrap-name" translate="no"><code class="wrap">{{ v.name }}</code></th>
-                  <td class="wrap" translate="no">
+                  <td class="wrap" translate="no" data-quoted>
                     <code class="wrap">{{ v.value }}</code>
                     @if (v.cut) {
                       <span class="muted" i18n="@@pkg.config.cut">(cut)</span>
@@ -69,7 +70,7 @@ export const HISTORY_SHOWN = 50;
               @for (v of c.labels; track $index) {
                 <tr>
                   <th scope="row" class="wrap-name" translate="no"><code class="wrap">{{ v.name }}</code></th>
-                  <td class="wrap" translate="no">
+                  <td class="wrap" translate="no" data-quoted>
                     <span class="wrap-text">{{ v.value }}</span>
                     @if (v.cut) {
                       <span class="muted" i18n="@@pkg.config.cut">(cut)</span>
@@ -111,10 +112,9 @@ export const HISTORY_SHOWN = 50;
       <quader-data-table class="layers" [caption]="layersCaption" [columns]="layerColumns" [empty]="false" group="image-layers">
         @for (l of part().layers; track $index; let i = $index) {
           <tr>
-            <td class="num">{{ i + 1 }}</td>
-            <th scope="row" class="digest-cell">
-              <code translate="no" [attr.title]="l.digest">{{ cut(l.digest) }}</code>
-              <quader-copy-button [value]="l.digest" [label]="copyLayer(i + 1)" />
+            <!-- A layer by its place in the image; its digest behind the button (R-UI-283, Q-UI-1959). -->
+            <th scope="row" class="layer-name">
+              <span>{{ layerName(i + 1) }}</span>&ngsp;<quader-hash-details [hashes]="[layerDigest(l.digest, i + 1)]" [label]="checksumsOf(layerName(i + 1))" />
             </th>
             <td class="media-type wrap" translate="no">{{ l.mediaType }}</td>
             <td class="num nowrap">
@@ -201,9 +201,6 @@ export const HISTORY_SHOWN = 50;
       overflow-wrap: anywhere;
       word-break: break-word;
     }
-    .digest-cell {
-      white-space: nowrap;
-    }
     .media-type {
       overflow-wrap: anywhere;
     }
@@ -241,17 +238,19 @@ export class ImageDetails {
   protected readonly omittedSteps = computed(() => this.part().configuration?.omitted.history ?? 0);
 
   protected readonly size = formatSize;
-  protected readonly cut = cutDigest;
-  protected copyLayer(n: number): string {
-    return $localize`:@@pkg.layers.copy:Copy the digest of layer ${n}:number:`;
+  protected layerName(n: number): string {
+    return $localize`:@@pkg.layers.name:Layer ${n}:number:`;
   }
+  protected layerDigest(digest: string, n: number): HashFact {
+    return { ...digestFact(digest), copyLabel: $localize`:@@pkg.layers.copy:Copy the digest of layer ${n}:number:` };
+  }
+  protected readonly checksumsOf = checksumsOf;
   protected readonly varColumns: readonly TableColumn[] = [
     { id: 'name', label: $localize`:@@pkg.config.name:Name`, width: '23rem' },
     { id: 'value', label: $localize`:@@pkg.config.value:Value`, prefer: true },
   ];
   protected readonly layerColumns: readonly TableColumn[] = [
-    { id: 'n', label: $localize`:@@pkg.layers.number:No.`, numeric: true, width: '3rem' },
-    { id: 'digest', label: $localize`:@@pkg.image.digest:Digest`, width: '16rem' },
+    { id: 'layer', label: $localize`:@@pkg.layers.layer:Layer`, width: '8rem' },
     { id: 'mediaType', label: $localize`:@@pkg.image.media-type:Media type`, prefer: true },
     { id: 'size', label: $localize`:@@pkg.image.size:Size`, numeric: true, width: '6rem' },
   ];

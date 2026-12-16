@@ -260,7 +260,7 @@ describe('The releases of every repository in the dashboard (R-SIG-074)', () => 
   };
   const rowsOf = (root: Element): string[][] => [...root.querySelectorAll('[data-testid="signature-releases"] tbody tr')].map((tr) => cells(tr));
 
-  it('R-SIG-074 the section lists every release the reader reads, newest first, an image by its tag and digest, a file without a stored item by its digest; withdraw asks first', async () => {
+  it('R-SIG-074 the section lists every release the reader reads, newest first, an image by its tag, a file without a stored item as An artifact, each digest behind its button; withdraw asks first', async () => {
     const page = await renderScreen(SignatureReleases, { capabilities: ['content:metadata-read', 'vulnerabilities:triage', 'settings:read'], setup: (get) => releases(get(SignaturesApi) as FakeSignaturesApi) });
     const api = page.get(SignaturesApi) as FakeSignaturesApi;
     // Closed, the section reads nothing.
@@ -269,8 +269,14 @@ describe('The releases of every repository in the dashboard (R-SIG-074)', () => 
     await settle(page.fixture);
     const rows = rowsOf(page.root);
     expect(rows.map((r) => r.slice(0, 2))).toEqual([
-      ['web/app 2.4.0sha256:aaaaaaaaaaaaaaaa…', 'web/docker-local'],
-      ['sha256:bbbbbbbbbbbbbbbb…', 'ops/files'],
+      ['web/app 2.4.0', 'web/docker-local'],
+      ['An artifact', 'ops/files'],
+    ]);
+    // The digests are a detail (R-UI-283): no row shows one, each opens from its name's button.
+    expect(text(page.root.querySelector('[data-testid="signature-releases"] tbody')!)).not.toContain('sha256:');
+    expect([...page.root.querySelectorAll('[data-testid="signature-releases"] tbody quader-hash-details button')].map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Checksums of web/app 2.4.0',
+      'Checksums of An artifact',
     ]);
     expect(rows[0]?.[2]).toContain('Refused for: Signer not accepted');
     expect(rows[1]?.[3]).toContain('olga');

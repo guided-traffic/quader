@@ -19177,10 +19177,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1078 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1080 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1078 questions</summary>
+<summary>Q-UI: 1080 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20259,6 +20259,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2155](spec/api-and-ui.md#q-ui-2155--the-render-check-column-side-compares-a-headers-declared-side-with-where-its-values-stand) | The render check column-side compares a header's declared side with where its values stand | Decided by the development agent on 2026-12-15 (SW-40) | (a) The header's side is its `text-align`; a value's side is where its content stands in its cell, measured | — |
 | [Q-UI-2156](spec/api-and-ui.md#q-ui-2156--the-readme-the-server-answers-decides-the-readme-tab-for-every-format-by-one-rule) | The README the server answers decides the README tab, for every format by one rule | Decided by the development agent on 2026-12-15 (package SW-42) | (a). | — |
 | [Q-UI-2157](spec/api-and-ui.md#q-ui-2157--a-pass-of-the-renders-reports-only-what-it-rendered) | A pass of the renders reports only what it rendered | Decided by the development agent on 2026-12-15 (SW-43) | (a) The global setup stamps the pass (`UI_RENDERS_PASS`, its start), each manifest carries it, the sheet counts the manifests of this pass and names how many it left out | — |
+| [Q-UI-2173](spec/api-and-ui.md#q-ui-2173--a-detail-places-own-list-heading-and-link-name-things-a-hash-there-is-a-finding) | A detail place's own list, heading and link name things: a hash there is a finding | Decided by the development agent on 2026-12-16 (LO-142) | (a) Inside a detail place, a hash in a cell (`th`, `td`), a `caption`, a heading or a link's text of that place is a finding; a detail place inside such an element (the row a find opens, a card in a cell) is the place; text as it is copied (`pre`, `.code-block`), `[data-not-hash]` and an artifact's own text quoted as it stands (`[data-quoted]`: an image's labels and environment, where a label may be a commit) stay exempt everywhere | — |
+| [Q-UI-2174](spec/api-and-ui.md#q-ui-2174--a-file-and-an-artifact-the-screen-cannot-name-read-a-file-and-an-artifact) | A file and an artifact the screen cannot name read "A file" and "An artifact" | Decided by the development agent on 2026-12-16 (LO-142) | (a) "A file" and "An artifact", the SHA-256 behind the checksums button "Checksums of the file" or of the artifact's name | — |
 | [Q-UI-2177](spec/api-and-ui.md#q-ui-2177--the-help-of-keep-a-copy-names-what-the-formats-clients-meet-without-a-copy) | The help of Keep a copy names what the format's clients meet without a copy | Decided by the development agent on 2026-12-16 (package LO-10) | (a) The help goes on with one sentence of the format's own cost while nothing holds the box; the sentences are the web's, by format | — |
 | [Q-UI-2178](spec/api-and-ui.md#q-ui-2178--a-repository-of-images-offers-every-image-or-no-image-against-public-advisories) | A repository of images offers every image or no image against public advisories | Decided by the development agent on 2026-12-16 (package LO-10) | (a) Two choices on a repository of images: **Every image** ("Every image is checked by what it holds. This is the default."), which carries `auto`, or `always` where that is stored, and **No image** ("No image is checked against public advisories: the images are counted as not covered.") | — |
 | [Q-UI-2179](spec/api-and-ui.md#q-ui-2179--a-repository-of-images-shows-no-block-malicious-packages) | A repository of images shows no Block malicious packages | Decided by the development agent on 2026-12-16 (package LO-10) | (a) No box on a repository of images; the stored value stays and the save sends it unchanged | — |

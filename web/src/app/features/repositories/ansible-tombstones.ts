@@ -9,6 +9,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { PagedResource, asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Busy } from '../../shared/ui/busy';
+import { HashDetails, checksumsOf, sha256Fact } from '../../shared/ui/hash-details';
 
 /**
  * The tombstones of a local Ansible Galaxy repository (R-ANS-012, R-ANS-026): the versions that were deleted and whose numbers are
@@ -17,7 +18,7 @@ import { Busy } from '../../shared/ui/busy';
  */
 @Component({
   selector: 'quader-ansible-tombstones',
-  imports: [Busy, TimePipe, DataTable, ErrorNotice],
+  imports: [Busy, TimePipe, DataTable, ErrorNotice, HashDetails],
   template: `
     <section class="tombstones" aria-labelledby="ansible-tombstones-heading">
       <h2 id="ansible-tombstones-heading" class="visually-hidden" i18n="@@ansible.tombstones.heading">Tombstones</h2>
@@ -45,8 +46,13 @@ import { Busy } from '../../shared/ui/busy';
         @for (t of list.items(); track t.name + '/' + t.version) {
           <tr>
             <th scope="row" translate="no">{{ t.name }}</th>
-            <td translate="no">{{ t.version }}</td>
-            <td><code translate="no" [attr.title]="t.sha256">{{ t.sha256.slice(0, 12) }}</code></td>
+            <!-- The deleted archive's SHA-256 behind the button at the end of the version (R-UI-283, Q-UI-1959). -->
+            <td>
+              <span class="version"
+                ><span translate="no">{{ t.version }}</span
+                ><quader-hash-details [hashes]="[sha256(t.sha256)]" [label]="checksums(t)"
+              /></span>
+            </td>
             <td><time [attr.datetime]="t.deletedAt">{{ t.deletedAt | time }}</time></td>
             <td translate="no" [attr.title]="t.deletedBy">{{ person(t.deletedBy) }}</td>
             <td>
@@ -70,11 +76,21 @@ import { Busy } from '../../shared/ui/busy';
     .tombstones {
       margin-block-end: var(--quader-space-6);
     }
+    /* The button follows the version on its line (R-UI-175). */
+    .version quader-hash-details {
+      margin-inline-start: var(--quader-space-1);
+    }
   `,
 })
 export class AnsibleTombstones {
   /** A principal's reference as a page names a person (Q-UI-1006). */
   protected readonly person = personName;
+  protected readonly sha256 = sha256Fact;
+
+  /** The button's name: "Checksums of community.general 9.1.0", the deleted archive's. */
+  protected checksums(t: AnsibleTombstone): string {
+    return checksumsOf(`${t.name} ${t.version}`);
+  }
 
   private readonly api = inject(AnsibleApi);
   private readonly confirm = inject(Confirm);
@@ -93,11 +109,6 @@ export class AnsibleTombstones {
   protected readonly columns: readonly TableColumn[] = [
     { id: 'collection', label: $localize`:@@ansible.tombstones.col.collection:Collection` },
     { id: 'version', label: $localize`:@@ansible.tombstones.col.version:Version` },
-    {
-      id: 'sha256',
-      label: $localize`:@@ansible.tombstones.col.sha256:SHA-256`,
-      help: $localize`:@@ansible.tombstones.help.sha256:The first digits of the SHA-256 of the archive that was deleted. Hover to read all of it.`,
-    },
     { id: 'deleted', label: $localize`:@@ansible.tombstones.col.deleted:Deleted` },
     { id: 'by', label: $localize`:@@ansible.tombstones.col.by:Deleted by` },
     { id: 'actions', label: $localize`:@@ansible.tombstones.col.actions:Actions` },

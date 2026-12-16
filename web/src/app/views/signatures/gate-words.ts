@@ -179,8 +179,11 @@ export function impactItems(i: SignatureImpact): readonly string[] {
   return out;
 }
 
-/** A release's artifact as its pages name it (Q-SIG-424): the package and version ("web/app 2.4.0"), else the file's path, else the digest. */
-export function releaseArtifact(r: Pick<SignatureRelease, 'package' | 'version' | 'path' | 'sha256'>): string {
+/**
+ * A release's artifact as its pages name it (Q-SIG-424): the package and version ("web/app 2.4.0"), else the file's path, else "An
+ * artifact", never its digest, which stands behind the checksums button (R-UI-283).
+ */
+export function releaseArtifact(r: Pick<SignatureRelease, 'package' | 'version' | 'path'>): string {
   if (r.package) return r.version ? `${r.package} ${r.version}` : r.package;
-  return r.path ?? `sha256:${r.sha256.slice(0, 16)}…`;
+  return r.path ?? $localize`:@@sig.release.an-artifact:An artifact`;
 }

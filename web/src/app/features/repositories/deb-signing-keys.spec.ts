@@ -3,10 +3,11 @@ import { ApiError } from '../../api/problem';
 import { DebApi, DebSigningKey } from '../../api/deb-api';
 import { DEB_PRIMARY, FakeDebApi, debKey } from '../../api/testing/fakes-deb';
 import { buttonByText, expectAccessible, renderScreen, settle, text, type } from '../../testing/screen';
-import { DebSigningKeys, groupedFingerprint, keyErrorText } from './deb-signing-keys';
+import { formatTime } from '../../shared/time-format';
+import { DebSigningKeys, keyErrorText } from './deb-signing-keys';
 
-const NEXT = debKey('B7C1000000000000000000000000000000001122', 'next', { createdAt: '2026-11-05T09:00:00Z' });
-const WITHHELD = debKey('C9D2000000000000000000000000000000003344', 'withheld', { withheldAt: '2026-11-07T09:00:00Z' });
+const NEXT = debKey('B7C1000000000000000000000000000000001122', 'next', { keyCreatedAt: '2026-11-05T08:00:00Z', createdAt: '2026-11-05T09:00:00Z' });
+const WITHHELD = debKey('C9D2000000000000000000000000000000003344', 'withheld', { keyCreatedAt: '2026-10-20T08:00:00Z', withheldAt: '2026-11-07T09:00:00Z' });
 const RETIRED = debKey('D0E3000000000000000000000000000000005566', 'retired', { retiredAt: '2026-10-01T09:00:00Z' });
 
 async function render(keys = [DEB_PRIMARY], canManage = true, fail?: ApiError) {
@@ -24,9 +25,14 @@ async function render(keys = [DEB_PRIMARY], canManage = true, fail?: ApiError) {
 const rows = (root: Element) => [...root.querySelectorAll('tbody tr')];
 const states = (root: Element) => rows(root).map((tr) => tr.getAttribute('data-state'));
 
+/** The menu button of a key's row, named by the key's creation as the row names it (R-UI-163, R-UI-283). */
+function menuOf(root: HTMLElement, k: DebSigningKey): HTMLButtonElement {
+  return root.querySelector<HTMLButtonElement>(`button[aria-label="Actions for the key created ${formatTime(k.keyCreatedAt, { part: 'date' })}"]`)!;
+}
+
 /** Opens the menu of a key's row and chooses an entry (R-UI-163). */
 async function chooseFor(r: { root: HTMLElement; fixture: ComponentFixture<unknown> }, k: DebSigningKey, label: string): Promise<void> {
-  r.root.querySelector<HTMLButtonElement>(`button[aria-label="Actions for ${groupedFingerprint(k.fingerprint)}"]`)!.click();
+  menuOf(r.root, k).click();
   await settle(r.fixture);
   const item = [...document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-container .menu-item')].find((b) => text(b) === label);
   if (!item) throw new Error(`no menu entry ${label}`);
@@ -36,7 +42,7 @@ async function chooseFor(r: { root: HTMLElement; fixture: ComponentFixture<unkno
 
 /** The entries of a key's menu. */
 async function entriesOf(r: { root: HTMLElement; fixture: ComponentFixture<unknown> }, k: DebSigningKey): Promise<string[]> {
-  const trigger = r.root.querySelector<HTMLButtonElement>(`button[aria-label="Actions for ${groupedFingerprint(k.fingerprint)}"]`)!;
+  const trigger = menuOf(r.root, k);
   trigger.click();
   await settle(r.fixture);
   const entries = [...document.querySelectorAll('.cdk-overlay-container .menu-item')].map((b) => text(b));
@@ -53,15 +59,26 @@ function dialogButton(body: HTMLElement, label: string): HTMLButtonElement {
 }
 
 describe('Debian signing keys panel', () => {
-  it('R-DEB-015 lists every key with its fingerprint, state, type, origin and public certificate, primary first, and never a private key', async () => {
+  it('R-DEB-015 R-UI-283 lists every key by its creation with its state, type, origin, its fingerprint behind its button and its public certificate, primary first, and never a private key', async () => {
     const { r } = await render([RETIRED, NEXT, DEB_PRIMARY, WITHHELD]);
     expect(states(r.root)).toEqual(['primary', 'next', 'withheld', 'retired']);
+    expect([...r.root.querySelectorAll('thead th')].map((th) => text(th))).toEqual(['Key created', 'State', 'Type', 'Origin', 'In this state since', 'Actions']);
     const first = rows(r.root)[0]!;
-    expect(text(first)).toContain('3F2A 0000');
+    expect(first.querySelector('th time')?.getAttribute('datetime')).toBe(DEB_PRIMARY.keyCreatedAt);
     expect(text(first)).toContain('Primary');
     expect(text(first)).toContain('EdDSA Ed25519');
     expect(text(first)).toContain('Generated');
-    expect(first.querySelector('code')?.getAttribute('title')).toBe(DEB_PRIMARY.fingerprint);
+    // A hash is a detail (R-UI-283): the fingerprint stands whole behind the row's button, to compare through a second channel (R-DEB-018).
+    expect(text(r.root.querySelector('tbody')!)).not.toMatch(/[0-9A-F]{12}/);
+    const button = first.querySelector<HTMLButtonElement>('th quader-hash-details button')!;
+    expect(button.getAttribute('aria-label')).toBe(`Fingerprint of the key created ${formatTime(DEB_PRIMARY.keyCreatedAt, { part: 'date' })}`);
+    button.focus();
+    await settle(r.fixture);
+    const card = document.querySelector('quader-detail-popover-panel')!;
+    expect(text(card)).toContain('Fingerprint' + DEB_PRIMARY.fingerprint);
+    expect(card.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe('Copy fingerprint');
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(r.fixture);
     expect(r.root.textContent).not.toContain('PRIVATE KEY');
     // The certificates stand below the table at its full width (Q-UI-2062), one fold per key named by its state; a retired key keeps
     // its record but offers no certificate to install.
@@ -75,12 +92,6 @@ describe('Debian signing keys panel', () => {
     expect(folds[0]!.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe('Copy public certificate');
     expect(r.root.querySelector('tbody quader-disclosure')).toBeNull();
     await expectAccessible(r.root);
-  });
-
-  it('R-DEB-015 the fingerprint is shown in groups of four to compare through a second channel', () => {
-    expect(groupedFingerprint('3F2A0000000000000000000000000000000090C0')).toBe(
-      '3F2A 0000 0000 0000 0000 0000 0000 0000 0000 90C0',
-    );
   });
 
   it('R-DEB-015 without manage the list is read-only: no action, no creation, no import', async () => {
@@ -166,12 +177,15 @@ describe('Debian signing keys panel', () => {
     await chooseFor(r, NEXT, 'Promote');
     expect(text(body)).toContain('its private key is erased');
     expect(text(body)).toContain('fails to update');
+    // The dialog names the key by its creation, never by its fingerprint (R-UI-283).
+    expect(text(body)).toContain(`The next key, created ${formatTime(NEXT.keyCreatedAt, { part: 'date' })}, becomes the primary key.`);
+    expect(text(body.querySelector('[role="dialog"]')!)).not.toContain('B7C1');
     expect(fake.calls).not.toContain('promote');
     dialogButton(body, 'Promote').click();
     await settle(r.fixture);
     expect(fake.calls).toContain('promote');
     expect(states(r.root)).toEqual(['primary', 'retired']);
-    expect(rows(r.root)[0]!.textContent).toContain('B7C1');
+    expect(rows(r.root)[0]!.querySelector('th time')?.getAttribute('datetime')).toBe(NEXT.keyCreatedAt);
   });
 
   it('R-DEB-017 cancelling the dialog changes nothing, and removing the next key retires it', async () => {

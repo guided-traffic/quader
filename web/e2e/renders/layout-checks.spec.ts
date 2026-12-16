@@ -2629,6 +2629,49 @@ test.describe('a hash is a detail (R-UI-283)', () => {
       describe(found),
     ).toEqual(['main.content > details > summary > code']);
   });
+
+  test("R-UI-283 a detail place's own list, heading and link are no detail: a key's fingerprint as a column of the tab Details is found", async ({
+    page,
+  }) => {
+    // The Terraform repository's signing keys as the tab Details showed them (LO-142): the fingerprint the row's name, the key ID a
+    // column; a Debian repository's keys in the body of their disclosure; a heading and a link of a Details tab.
+    const fingerprint = 'ABCD 1234 EF56 7890 1A2B 3C4D 5E6F 7A8B 9C0D 1E2F';
+    const found = await hashes(
+      page,
+      `<div class="repository-details" data-detail><table class="data"><tbody><tr><th scope="row"><code>${fingerprint}</code></th>` +
+        `<td><code>3AA5C34371567BD2</code></td><td>Primary</td></tr></tbody></table>` +
+        `<h2>Commit ${commit.slice(0, 12)}</h2><p><a href="/c">${commit}</a></p></div>` +
+        `<quader-disclosure><div class="collapse-region open"><div><div class="body"><table class="data"><tbody><tr>` +
+        `<td class="keys"><code>${fingerprint}</code></td></tr></tbody></table></div></div></div></quader-disclosure>`,
+    );
+    expect(
+      found.map((f) => f.what),
+      describe(found),
+    ).toEqual([
+      'tbody > tr > th > code',
+      'tbody > tr > td > code',
+      'main.content > div.repository-details > h2',
+      'main.content > div.repository-details > p > a',
+      'tbody > tr > td.keys > code',
+    ]);
+  });
+
+  test("R-UI-283 a detail place inside a cell is the place, and an artifact's own text is quoted: a find's digest in the row it opens, a key's fingerprint in its card and an image's label are no finding", async ({
+    page,
+  }) => {
+    const found = await hashes(
+      page,
+      `<table class="data"><tbody><tr><th scope="row">inventory-0.3.0.tgz</th><td>Malware found</td></tr>` +
+        `<tr class="expansion"><td colspan="2"><div class="find-detail" data-detail><p>SHA-256 <code>${commit}${commit.slice(0, 24)}</code></p></div></td></tr>` +
+        `</tbody></table>` +
+        `<div data-detail><table class="data"><tbody><tr><th scope="row">Created 14.12.2026</th><td><div class="detail-popover">` +
+        `<dl><dt>Fingerprint</dt><dd><code>${commit}</code></dd></dl></div></td></tr></tbody></table></div>` +
+        // An image's label as its author wrote it: the screen quotes the value, it names nothing by it.
+        `<div data-detail><table class="data"><tbody><tr><th scope="row"><code>org.opencontainers.image.revision</code></th>` +
+        `<td data-quoted><span>${commit}</span></td></tr></tbody></table></div>`,
+    );
+    expect(found, describe(found)).toEqual([]);
+  });
 });
 
 test.describe('a page that loads has its spinner in the middle and does not scroll (R-UI-252)', () => {

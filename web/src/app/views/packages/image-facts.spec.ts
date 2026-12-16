@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { expectAccessible, settle } from '../../testing/screen';
 import { HISTORY_SHOWN, ImageDetails } from './image-details';
-import { ImagePart, cutDigest, duration, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
+import { ImagePart, duration, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
 
 const D = (n: number): string => `sha256:${String(n).padStart(2, '0').repeat(32)}`;
 
@@ -102,11 +102,10 @@ describe('Image facts', () => {
     expect(heldReason(indexMetadata())).toBeNull();
   });
 
-  it('R-OCI-041 the word for the kind, the digest cut in the middle, a duration as docker inspect writes it', () => {
+  it('R-OCI-041 the word for the kind and a duration as docker inspect writes it', () => {
     expect(kindWord('helm-chart')).toBe('Helm chart');
     expect(kindWord('model')).toBe('Model');
     expect(kindWord('something')).toBe('Other artifact');
-    expect(cutDigest(D(12))).toBe('sha256:1212121212…121212');
     expect(duration(90_000_000_000)).toBe('1m30s');
     expect(duration(500_000_000)).toBe('500ms');
   });
@@ -132,7 +131,11 @@ describe('Image details', () => {
     expect(headings).toEqual(['Configuration', 'Environment', 'Labels', 'Layers', 'History']);
     expect(root.textContent).toContain('secret');
     expect(root.textContent).toContain('(cut)');
-    expect(root.querySelector('code[title="' + D(6) + '"]')?.textContent).toBe(cutDigest(D(6)));
+    // A layer by its place, its digest behind the button (R-UI-283).
+    const layer = root.querySelector('.layers tbody tr th')!;
+    expect(layer.textContent?.replace('fingerprint', '').trim()).toBe('Layer 1');
+    expect(layer.querySelector('quader-hash-details button')?.getAttribute('aria-label')).toBe('Checksums of Layer 1');
+    expect(root.querySelector('.layers tbody')?.textContent).not.toContain(D(6).slice(7, 19));
     expect(root.textContent).toContain('3\u00a0more steps are not kept.');
     await expectAccessible(root);
   });

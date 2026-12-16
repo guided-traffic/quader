@@ -124,7 +124,10 @@ const signingKeysRead = /\/api\/v1\/projects\/[^/]+\/repositories\/modules\/terr
 /** The fingerprint of the next key the walk adds: the second key of internal/openpgp/openpgptest. */
 const nextFingerprint = 'A5500B73C5BFCB01FEC496F0F31B10CF819D2DA4';
 
-/** Answers the keys' reads with a next key beside the seeded primary one, created a day after it, with `unsigned` versions left. */
+/**
+ * Answers the keys' reads with a next key beside the seeded primary one, with `unsigned` versions left: an imported key made 30 days
+ * before the primary one, so that each row is named by a date of its own (R-UI-283).
+ */
 async function withNextKey(page: Page, unsigned: number): Promise<void> {
   await page.unroute(signingKeysRead);
   await page.route(signingKeysRead, (route) =>
@@ -138,6 +141,7 @@ async function withNextKey(page: Page, unsigned: number): Promise<void> {
             keyId: nextFingerprint.slice(24),
             state: 'next',
             origin: 'imported',
+            keyCreatedAt: new Date(Date.parse(primary.keyCreatedAt) - 30 * 86_400_000).toISOString(),
             bits: 4096,
             promotedAt: null,
             retiredAt: null,

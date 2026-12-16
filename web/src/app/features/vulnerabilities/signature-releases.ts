@@ -11,6 +11,7 @@ import { personName } from '../../shared/person-name';
 import { GateActions } from '../../shared/signatures/gate-releases';
 import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { HashDetails, checksumsOf, sha256Fact } from '../../shared/ui/hash-details';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { FilterCategory, FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
@@ -46,7 +47,7 @@ function sameQuery(a: Readonly<Record<string, string | null>>, b: Readonly<Recor
  */
 @Component({
   selector: 'quader-signature-releases',
-  imports: [Busy, DataTable, Disclosure, ErrorNotice, FilterCategory, FilterPanel, ListHead, RouterLink, TimeAgo],
+  imports: [Busy, DataTable, Disclosure, ErrorNotice, FilterCategory, FilterPanel, HashDetails, ListHead, RouterLink, TimeAgo],
   template: `
     <quader-disclosure
       id="releases"
@@ -99,13 +100,11 @@ function sameQuery(a: Readonly<Record<string, string | null>>, b: Readonly<Recor
         @for (rel of list.items(); track rel.repository + ' ' + rel.sha256) {
           <tr>
             <th scope="row" class="wrap-name">
-              <span class="icon-name-text">
-                <span class="release-name" translate="no">{{ artifact(rel) }}</span>
-                <!-- The digest under a name; an artifact named by its digest alone has no second line. -->
-                @if (rel.package || rel.path) {
-                  <code class="secondary release-digest" translate="no" [attr.title]="rel.sha256">sha256:{{ rel.sha256.slice(0, 16) }}…</code>
-                }
-              </span>
+              <!-- The artifact by its name; its SHA-256 behind the button at the end of the name (R-UI-283, Q-UI-1959). -->
+              <span class="release-name" translate="no">{{ artifact(rel) }}</span>&ngsp;<quader-hash-details
+                [hashes]="[sha256(rel.sha256)]"
+                [label]="checksums(rel)"
+              />
             </th>
             <td class="release-repo"><a [routerLink]="repositoryLink(rel.repository)" translate="no">{{ rel.repository }}</a></td>
             <td class="release-why">
@@ -136,9 +135,6 @@ function sameQuery(a: Readonly<Record<string, string | null>>, b: Readonly<Recor
     .release-name {
       font-weight: 600;
       overflow-wrap: anywhere;
-    }
-    .release-digest {
-      display: block;
     }
     .release-why {
       overflow-wrap: anywhere;
@@ -171,6 +167,11 @@ export class SignatureReleases {
   protected readonly busy = signal(false);
   protected readonly actionError = signal<ApiError | null>(null);
   protected readonly artifact = releaseArtifact;
+  protected readonly sha256 = sha256Fact;
+
+  protected checksums(rel: SignatureRelease): string {
+    return checksumsOf(releaseArtifact(rel));
+  }
   protected readonly reasonWord = gateReasonWord;
   protected readonly principal = personName;
   protected readonly canRelease = computed(() => this.actions.canRelease());

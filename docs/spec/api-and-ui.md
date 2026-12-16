@@ -13417,8 +13417,8 @@ R-MAL-023, R-MAL-025). "Text Slop vermeiden, kurz und bündig" (his rule for the
     replicas more clear them within an hour
     ([Q-UI-1529](#q-ui-1529--add-scanner-replicas-is-said-with-its-numbers-while-the-busy-slots-fall-behind)).
   - **Waiting**: the rows due by lane, "2 for a download · 5 new · 2 to retry · 11 by scan pressure", or "Nothing".
-  - **Queue by scan pressure**, folded: the first 20 rows with their file and repository (or the digest for a reader without
-    `content:metadata-read`, Q-MAL-137) and why each is due in words, "A download waits", "New, not checked yet", "Retry after 2 failed
+  - **Queue by scan pressure**, folded: the first 20 rows with their file and repository (or "A file" with its digest behind the button
+    for a reader without `content:metadata-read`, Q-MAL-137, [Q-UI-2174](#q-ui-2174--a-file-and-an-artifact-the-screen-cannot-name-read-a-file-and-an-artifact)) and why each is due in words, "A download waits", "New, not checked yet", "Retry after 2 failed
     attempts", or for the pressure "Signatures 31 days newer · 1,240 downloads since its check · Rescan requested", with "Scan pressure
     104 %" and when it was checked or is due; "The first 20 of 41,352." under it
     ([Q-UI-1528](#q-ui-1528--the-queue-is-folded-and-says-in-words-why-each-row-is-due)).
@@ -14690,7 +14690,8 @@ sinnvolle Art, aber im UI immer ein Detail des Artefakts."
   platform, a file by its path, an image's part by its role ("Layer 2 of linux/arm64"), a find by its file. A list is not ordered by a
   hash: a model's commits by their date ([formats/huggingface.md](formats/huggingface.md) Q-HF-55).
 - **Where a hash stands.** In the tab or section **Details** of the thing, a disclosure's body, a detail card or a tooltip (R-UI-256), a
-  dialog of technical details, a log (an import's messages), and a code block of a command or an address; in the system's
+  dialog of technical details, a log (an import's messages), and a code block of a command or an address, as a fact, never as a list's
+  column, a heading or a link's text of that place ([Q-UI-2173](#q-ui-2173--a-detail-places-own-list-heading-and-link-name-things-a-hash-there-is-a-finding)); in the system's
   monospace face with a copy action that copies it whole, the text whole or, in a table's narrow cell, cut with the whole as its title
   (R-UI-175). A row of a file, an image or an image's part opens its hashes from a quiet checksums button at the end
   of its size's line ([Q-UI-1959](#q-ui-1959--a-rows-hashes-open-from-a-checksums-button-at-the-end-of-its-size)).
@@ -14713,7 +14714,7 @@ The audit of 2026-12-11 (the renders of every screen with the check, English):
 | A NuGet version's source commit as a link's text | `package-version-nuget-details`, `package-version-nuget-facts-head` | **Commit**, the hash a fact of Details (Q-UI-1964) |
 | A platform's digest under a refused index; the SHA-256 of a release's dialog (signatures, malware) | `package-version-signature-gate-oci-refused`, `package-version-signature-refused`, `security-malware*` | the checksums button |
 | A find by its short digest | the lists of finds | by its file (Q-UI-1963); an opened find is its detail |
-| Details of a version and a repository (a digest, a key ID, a fingerprint), an import's log | `package-version-oci-*`, `package-version-terraform-provider`, `repository-terraform-details`, `package-version-ansible*` | allowed, marked (Q-UI-1962) |
+| Details of a version and a repository (a digest, a key ID, a fingerprint), an import's log | `package-version-oci-*`, `package-version-terraform-provider`, `repository-terraform-details`, `package-version-ansible*` | allowed as facts, marked (Q-UI-1962); their lists' hash columns behind the button since LO-142 (Q-UI-2173) |
 | A request ID beside a failure | `cli-login`, `device`, `policy`, `repositories-unavailable`, `repository-failures`, uploads | no hash, marked (Q-UI-1961) |
 | The reader's checksum query echoed back | `search-results-files-checksum`, `search-results-files-copies` | the reader's words, not found |
 | A key by its fingerprint or key ID: a signature's key, a Debian release's signer, a trust anchor, the signing identity, an upstream's archive keys, the Terraform key to promote | `package-version-signatures`, `admin-settings-signatures`, `admin-settings-signing`, `failure-signature-root`, `admin-upstream-registry`, `failure-upstream-registry`, `repository-terraform-keys` | by its owner's words, the fingerprint behind the button (Q-UI-1967) |
@@ -14735,11 +14736,24 @@ owner, Q-UI-1967); [blob-name.ts](../../web/src/app/shared/blob-name.ts) (a stor
 settings' specs; Go: `TestSystemInfo`, `TestR_UI_283_TheBlobsAVerificationsFindingsName` and the verifications' API test; integration:
 `TestR_UI_283_AVerificationsBlobsAreNamedByTheFilesThatHoldThem` (test/integration/backup).
 
+Built (LO-142, the third pass): `hashPrimary` finds a hash in a detail place's own list, heading, caption or link
+(Q-UI-2173), which it had passed: a Terraform repository's signing keys on its tab **Details** stood by their fingerprint, with a column
+**Key ID**. A key of a Terraform and a Debian repository is named by its creation, its fingerprint (and a Terraform key's key ID) behind
+the button of its row, in the Debian key's menu and dialogs too; a Terraform provider's platforms, an image index's platforms and an
+image's layers ("Layer 1") open their hashes from the button; a Debian suite's signers read "2 keys"; an Ansible tombstone's SHA-256
+stands behind its version's button; a file the reader is not shown reads "A file" in the malware queue, the coverage and a scanner's
+**Working on**, a layer there "Part of image portal" (`pathWords` of `blob-name.ts`, the audit log's words), and a released artifact without a name "An artifact"
+([Q-UI-2174](#q-ui-2174--a-file-and-an-artifact-the-screen-cannot-name-read-a-file-and-an-artifact)). Tests: the check's fixtures
+"a detail place's own list, heading and link are no detail" (the old screen, found) and "a detail place inside a cell is the place";
+`terraform-signing-keys.spec.ts`, `deb-signing-keys.spec.ts`, `deb-index-state.spec.ts`, `ansible-tombstones.spec.ts`,
+`package-version.spec.ts`, `image-facts.spec.ts`, `scanner-replicas.spec.ts`, `malware-settings.spec.ts`, `repository-content.spec.ts`.
+
 Acceptance criteria:
 
 - Fixtures (`make ui-layout-test`, Chromium, Firefox and WebKit, under a second each): the owner's picture (a model's commits by their
   short hash in a row's name and in a heading) is found; every shape is found; a hash in a detail place, in an address, in a name the user
-  gave, and a request ID marked `data-not-hash` are not; the summary of a disclosure is no detail place.
+  gave, and a request ID marked `data-not-hash` are not; the summary of a disclosure is no detail place; a hash in a list's cell, a
+  heading or a link of a detail place is found, one in a detail place inside a cell (a row's opened detail) is not.
 - Unit (milliseconds): a model's commit is named by its refs, else "formerly main", else its date; the lists name a model's latest commit
   by the package's latest refs; a file's, an image's and an image part's hashes open from the checksums button; a key is named by its
   user ID, its certificate's common name, else its organisation, and never by a subject that is a hash; a stored blob by its first
@@ -32694,7 +32708,8 @@ would run a name longer than the line out of the page.
 
 **Choice:** (a). A value that carries its own places to break, a Debian key's fingerprint grouped by fours, stays inline text, so it
 breaks between its groups and its copy button follows its last line (`deb-signing-keys.ts`; the render check `off-line` found the button
-beside the box's two lines at 390 px). A lint rule is not added: whether an interpolation of a template or a `$localize` placeholder is a value (a host, a
+beside the box's two lines at 390 px; since LO-142 the fingerprint stands whole behind the key's button,
+[Q-UI-2173](#q-ui-2173--a-detail-places-own-list-heading-and-link-name-things-a-hash-there-is-a-finding)). A lint rule is not added: whether an interpolation of a template or a `$localize` placeholder is a value (a host, a
 key) or a word (a display name) cannot be told exactly from the source. The sentences converted: the credential's hosts of a remote's
 upstream and of an upstream registry's account, the hosts of **Enter the account again**, a well-known repository's key, a policy's
 name in its changes, an examined version of a delivery request, a package's name in **Allow**, and the unknown format of the creation
@@ -36184,7 +36199,9 @@ controller calls is still due, so it is among the queue's first rows while the s
 | (b) Digests only | | One form | An administrator cannot tell what is checked even where the page knows it |
 | (c) A read of the file per call | | Every call named | A request per call and a new operation, for a fact that changes every few seconds |
 
-**Choice:** (a). **Applied in the spec:** R-UI-257, R-OPS-048.
+**Choice:** (a). **Applied in the spec:** R-UI-257, R-OPS-048. *Amended on 2026-12-16 (LO-142,
+[Q-UI-2174](#q-ui-2174--a-file-and-an-artifact-the-screen-cannot-name-read-a-file-and-an-artifact)):* a call the queue does not name reads
+"A file", its digest behind the button.
 
 ### Q-UI-1528 · The queue is folded and says in words why each row is due
 
@@ -39796,7 +39813,8 @@ both widths and schemes; a check inside them costs no new picture.
 | (c) A unit test per screen | Fast | One per screen and per format: a cost that grows with the formats |
 
 **Choice:** (a). The detail places are `[data-detail]` (a tab or section Details, a log), the body of `quader-disclosure`, an opened
-`<details>` but not its `summary`, `.detail-popover`, `quader-tooltip`, `[role="tooltip"]`, `pre` and `.code-block`; a word holding `://` is
+`<details>` but not its `summary`, `.detail-popover`, `quader-tooltip`, `[role="tooltip"]`, `pre` and `.code-block`; a list's cell, a heading,
+a caption or a link of a detail place is none ([Q-UI-2173](#q-ui-2173--a-detail-places-own-list-heading-and-link-name-things-a-hash-there-is-a-finding)); a word holding `://` is
 an address; text in typographic quotes (“…”, „…“) is the reader's query echoed back. The check runs in the light scheme only (the text is the same in the dark) and adds milliseconds per picture.
 **Applied:** R-UI-283; [layout.ts](../../web/e2e/renders/layout.ts) `hashPrimary`; [web-ui.md](../developer/web-ui.md).
 
@@ -39878,7 +39896,9 @@ Status: **Decided by the development agent on 2026-12-11** (UI-HASH) — selecte
 | (a) The tab **Details** of a version and of a repository and an Ansible import's messages carry `data-detail`: their hashes (an image's digest, a commit's hash, a key's fingerprint and key ID, the archive's SHA-256 a message names) stay (chosen) | The owner's places: "im UI immer ein Detail des Artefakts"; a log is the import's record as the client prints it | The marker has to sit on the tab's container, not on the page |
 | (b) Fold each of those hashes once more | | A detail inside the details |
 
-**Choice:** (a). **Applied:** R-UI-283; package-version-view.html, repository-content.html, ansible-import-task.ts.
+**Choice:** (a). **Applied:** R-UI-283; package-version-view.html, repository-content.html, ansible-import-task.ts. *Amended on
+2026-12-16 (LO-142, [Q-UI-2173](#q-ui-2173--a-detail-places-own-list-heading-and-link-name-things-a-hash-there-is-a-finding)):* the tab holds
+its hashes as facts; a list on it names its rows by what a person recognises, the hashes behind the button.
 
 ### Q-UI-1963 · A malware find is named by its file, an image's part by its image
 
@@ -41573,6 +41593,42 @@ image database has no malicious-package source (Q-VULN-1), "so `blockMalicious` 
 **Choice:** (a).
 
 **Applied in the spec:** [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002.
+
+### Q-UI-2173 · A detail place's own list, heading and link name things: a hash there is a finding
+
+Status: **Decided by the development agent** on 2026-12-16 (LO-142) — selected from the options below; it stands until the owner objects.
+Built: `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts); fixtures of [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts).
+
+Context: a Terraform repository's tab **Details** listed its signing keys by their fingerprint, with a column **Key ID**. The tab carries
+`data-detail` (Q-UI-1962), and the check passed everything inside a detail place, so it never saw a hash that named a row there. R-UI-283
+says a hash is never a list's column, a row's title, a heading or a link's text, in a detail place as anywhere.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Inside a detail place, a hash in a cell (`th`, `td`), a `caption`, a heading or a link's text of that place is a finding; a detail place inside such an element (the row a find opens, a card in a cell) is the place; text as it is copied (`pre`, `.code-block`), `[data-not-hash]` and an artifact's own text quoted as it stands (`[data-quoted]`: an image's labels and environment, where a label may be a commit) stay exempt everywhere (chosen) | The rule's words, measured; the screen that slipped through is found; a fact of a `dl` stays where it belongs | Every list of hashes in a Details tab or a disclosure became a finding at once: the keys, an index's platforms, an image's layers, a provider's platforms, a suite's signers, an Ansible tombstone, three fallbacks to a digest, a layer's path in the malware queue and the coverage |
+| (b) Drop `data-detail` from the Details tabs | One change | A fact of Details (a digest with its copy) would be a finding too, against Q-UI-1962 |
+| (c) A list of screens whose tables are checked | Small | A list that a new screen escapes |
+
+**Choice:** (a). The second fixture keeps the opened row of a malware find and a key's card a detail place.
+
+**Applied in the spec:** R-UI-283; amends Q-UI-1958 (the detail places) and Q-UI-1962 (a Details tab holds hashes as facts).
+
+### Q-UI-2174 · A file and an artifact the screen cannot name read "A file" and "An artifact"
+
+Status: **Decided by the development agent** on 2026-12-16 (LO-142) — selected from the options below; it stands until the owner objects.
+
+Context: where the server names no file (a reader without `content:metadata-read`, a call beyond the queue's first rows) the malware
+queue, the coverage's oldest checks and a scanner's **Working on** named the row by `sha256:` and twelve digits
+([Q-UI-1527](#q-ui-1527--working-on-names-a-call-by-its-file-where-the-queue-lists-it-else-by-its-digest)); a signature release without a
+package or a path, and a signature finding without a subject's name, by their digest (Q-SIG-424).
+
+| Option | For | Against |
+|---|---|---|
+| (a) "A file" and "An artifact", the SHA-256 behind the checksums button "Checksums of the file" or of the artifact's name (chosen) | The words of Q-UI-1963 for a find the reader cannot see; the digest one tap away, whole and copyable | Two such rows read alike; their button tells them apart |
+| (b) The short digest, as before | Tells two apart at a glance | R-UI-283 |
+
+**Choice:** (a). **Applied in the spec:** R-UI-283; amends Q-UI-1527 ("else by its digest" now reads "else A file, its digest behind the
+button") and the last fallback of Q-SIG-424's name of a release.
 
 ## What this does not cover
 

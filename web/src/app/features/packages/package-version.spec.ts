@@ -1067,24 +1067,32 @@ describe('The page of a version (R-UI-111)', () => {
       expect(text(r.root.querySelector('.version-facts')!)).toContain('Pushed');
     });
 
-    it('R-OCI-031 an index lists its platforms, tells repeated or empty platforms apart by a short digest, and each copy button copies its row', async () => {
+    it('R-OCI-031 R-UI-283 an index lists its platforms, tells repeated or empty platforms apart by a short digest, and each platform\'s digest stands behind its button, copied whole', async () => {
       const written: string[] = [];
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void written.push(t) } });
       const r = await image({ tab: 'details' });
       expect(pairs(r).join('|')).not.toContain('Artifact type');
       expect([...r.root.querySelectorAll('.version-tabs h2')].map((h) => text(h))).toEqual(['Image', 'Platforms', 'Repositories']);
       const platforms = [...r.root.querySelectorAll('.version-tabs table')].find((t) => text(t.querySelector('caption')!) === 'Platforms of this image index')!;
-      const headers = [...platforms.querySelectorAll('tbody th')].map((th) => text(th));
+      const headers = [...platforms.querySelectorAll('tbody th')].map((th) => text(th).replace(' fingerprint', '').replace('fingerprint', ''));
       expect(headers).toHaveLength(5);
       expect(headers[0]).toBe('linux/amd64');
+      // The short digest that tells two apart is read by a screen reader only; no column of digests (R-UI-283).
       expect(headers[2]).toMatch(/^unknown\/unknown \(sha256:[0-9a-f]{12}\)$/);
       expect(headers[4]).toMatch(/^No platform \(sha256:[0-9a-f]{12}\)$/);
-      const names = copyButtons(r).map(nameOf);
-      expect(names[0]).toBe('Copy digest');
-      expect(names[1]).toBe('Copy digest of linux/amd64');
-      copyButtons(r).find((b) => nameOf(b) === 'Copy digest of linux/arm64')!.click();
+      expect([...platforms.querySelectorAll('thead th')].map((th) => text(th))).toEqual(['Platform', 'Media type', 'Size']);
+      expect(copyButtons(r).map(nameOf)[0]).toBe('Copy digest');
+      const arm = [...platforms.querySelectorAll<HTMLButtonElement>('tbody th quader-hash-details button')].find((b) => nameOf(b) === 'Checksums of linux/arm64')!;
+      arm.focus();
+      await settle(r.fixture);
+      const card = document.querySelector('quader-detail-popover-panel')!;
+      const copy = card.querySelector<HTMLButtonElement>('quader-copy-button button')!;
+      expect(nameOf(copy)).toBe('Copy digest of linux/arm64');
+      copy.click();
       await settle(r.fixture);
       expect(written).toEqual(['sha256:' + 'a4c64'.padEnd(64, 'f')]);
+      arm.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle(r.fixture);
     });
 
     it('R-OCI-031 members of the wrong type are skipped: a child without a digest is not listed, a size that is no number is a dash', async () => {
@@ -1102,8 +1110,8 @@ describe('The page of a version (R-UI-111)', () => {
       // A size that is no number is one that is not known (R-API-080): the shared no-value, never a number.
       expect(pairs(odd).find((p) => p.startsWith('Size'))).toBe('Size –None');
       const platforms = [...odd.root.querySelectorAll('.version-tabs table')].find((t) => text(t.querySelector('caption')!) === 'Platforms of this image index')!;
-      expect([...platforms.querySelectorAll('tbody tr')].map((tr) => text(tr.children[0]!))).toEqual(['linux/amd64']);
-      expect(text(platforms.querySelector('tbody tr')!.children[3]!)).toBe('–None');
+      expect([...platforms.querySelectorAll('tbody tr')].map((tr) => text(tr.children[0]!).replace(/\s*fingerprint$/, ''))).toEqual(['linux/amd64']);
+      expect(text(platforms.querySelector('tbody tr')!.children[2]!)).toBe('–None');
     });
 
     it('R-API-080 an index of a remote counts the platforms fetched so far, and the others say they are not fetched', async () => {
@@ -1130,9 +1138,9 @@ describe('The page of a version (R-UI-111)', () => {
       expect(pairs(r)).toContain('Size ≥ at least 30.0 MiB');
       const platforms = [...r.root.querySelectorAll('.version-tabs table')].find((t) => text(t.querySelector('caption')!) === 'Platforms of this image index')!;
       const cells = [...platforms.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((c) => text(c)));
-      expect(cells[0]?.[3]).toBe('30.0 MiB');
-      expect(cells[1]?.[2]).toBe('–None');
-      expect(cells[1]?.[3]).toBe('Not fetched');
+      expect(cells[0]?.[2]).toBe('30.0 MiB');
+      expect(cells[1]?.[1]).toBe('–None');
+      expect(cells[1]?.[2]).toBe('Not fetched');
       await expectAccessible(r.root);
     });
   });
@@ -1341,7 +1349,7 @@ describe('The page of a version (R-UI-111)', () => {
   });
 
   describe('Terraform', () => {
-    it('R-TF-013 a provider version shows its protocols and key ID among the package details and its platforms with the hashes a lock file records, each copied whole', async () => {
+    it('R-TF-013 R-UI-283 a provider version shows its protocols and key ID among the package details and its platforms, the hashes a lock file records behind each zip\'s checksums button, each copied whole', async () => {
       const written: string[] = [];
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void written.push(t) } });
       const r = await open({ format: 'terraform', version: '0.3.0', tab: 'details' }, terraformProviderFixture, 'acme/inventory');
@@ -1350,16 +1358,27 @@ describe('The page of a version (R-UI-111)', () => {
       expect(facts).toEqual({ 'Plugin protocols': '6.0', 'Signed by key ID': '13A145FFB4E19BB6' });
       const table = r.root.querySelector('[data-testid="terraform-platforms"] table')!;
       expect(text(table.querySelector('caption')!)).toBe('Platforms of this provider version');
-      const rows = [...table.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((c) => text(c)));
-      expect(rows.map((row) => row.slice(0, 2))).toEqual([
+      // A hash is a detail (R-UI-283): no column of hashes; the zip's checksums button opens zh: and h1: whole with their copy actions.
+      expect([...table.querySelectorAll('thead th')].map((th) => text(th))).toEqual(['Platform', 'File']);
+      expect(text(table.querySelector('tbody')!)).not.toMatch(/[0-9a-f]{12}/);
+      const rows = [...table.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((c) => text(c).replace('fingerprint', '')));
+      expect(rows).toEqual([
         ['linux_amd64', 'terraform-provider-inventory_0.3.0_linux_amd64.zip'],
         ['darwin_arm64', 'terraform-provider-inventory_0.3.0_darwin_arm64.zip'],
       ]);
-      const copy = [...table.querySelectorAll<HTMLButtonElement>('quader-copy-button button')];
-      expect(copy.map((b) => b.getAttribute('aria-label') ?? text(b))).toEqual(['Copy zh: hash', 'Copy h1: hash', 'Copy zh: hash', 'Copy h1: hash']);
+      const checksums = table.querySelector<HTMLButtonElement>('quader-hash-details button')!;
+      expect(checksums.getAttribute('aria-label')).toBe('Checksums of terraform-provider-inventory_0.3.0_linux_amd64.zip');
+      checksums.focus();
+      await settle(r.fixture);
+      const card = document.querySelector('quader-detail-popover-panel')!;
+      expect(text(card)).toContain('zh:zh:' + '1'.padStart(64, '0'));
+      const copy = [...card.querySelectorAll<HTMLButtonElement>('quader-copy-button button')];
+      expect(copy.map((b) => b.getAttribute('aria-label'))).toEqual(['Copy zh: hash', 'Copy h1: hash']);
       copy[0]!.click();
       await settle(r.fixture);
       expect(written).toEqual(['zh:' + '1'.padStart(64, '0')]);
+      checksums.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle(r.fixture);
       await expectAccessible(r.root);
     });
   });

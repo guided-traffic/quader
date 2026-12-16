@@ -4718,7 +4718,7 @@ async function* imageNotChecked(page: Page): AsyncGenerator<string> {
  * labels, layers and history; then the second opened beside it. The rows are found by their place, so the German pass walks the same.
  */
 async function* imagePlatformOpened(page: Page): AsyncGenerator<string> {
-  const openers = page.locator('main quader-data-table tr:not(.expansion) th button[aria-expanded]');
+  const openers = page.locator('main quader-data-table tr:not(.expansion) th button[aria-controls^="platform-"]');
   await expect(openers.first()).toBeVisible();
   await openers.first().click();
   await expect(page.locator('main quader-image-details').first()).toBeVisible();
@@ -4730,7 +4730,7 @@ async function* imagePlatformOpened(page: Page): AsyncGenerator<string> {
 
 /** A single image's configuration, layers and history behind the section that opens them (R-OCI-040). */
 async function* imageDetailsOpened(page: Page): AsyncGenerator<string> {
-  const fold = page.locator('main quader-disclosure.image-details-fold button[aria-expanded]');
+  const fold = page.locator('main quader-disclosure.image-details-fold button.toggle');
   await expect(fold).toBeVisible();
   yield 'closed';
   await fold.click();
@@ -4749,7 +4749,7 @@ async function* imageConfigHidden(page: Page): AsyncGenerator<string> {
     delete md['labeled'];
     return { ...b, metadata: md };
   });
-  const openers = page.locator('main quader-data-table tr:not(.expansion) th button[aria-expanded]');
+  const openers = page.locator('main quader-data-table tr:not(.expansion) th button[aria-controls^="platform-"]');
   await openers.first().click();
   await expect(page.locator('main quader-image-details')).toBeVisible();
   yield '';

@@ -144,8 +144,7 @@ export const docsShots: readonly DocsShot[] = [
   // A Terraform remote's keys for module sources in Upstream details (formats/terraform.md R-TF-017): host keys and an S3 key typed.
   { id: 'terraform-module-sources', screen: 'new-terraform-remote-sources', kind: 'power', state: 'source-access-filled', region: 'main quader-source-access', height: 760 },
   // Its one more: the key rotation of a Terraform repository with a next key that has three versions left to sign. The seed generates
-  // the keys per run, so the opened key's armored block, its fingerprint and its key ID are masked; the block first, so that the key ID's
-  // pattern cannot match inside it.
+  // the keys per run, so the opened key's armored block is masked; its fingerprint and key ID stand behind the key's button (R-UI-283).
   {
     id: 'terraform-key-rotation',
     screen: 'repository-terraform-keys',
@@ -154,8 +153,6 @@ export const docsShots: readonly DocsShot[] = [
     region: 'main quader-terraform-signing-keys',
     masks: [
       [/-----BEGIN PGP PUBLIC KEY BLOCK-----[\s\S]*?-----END PGP PUBLIC KEY BLOCK-----/g, '<public key>'],
-      [/\b(?:[0-9A-F]{4} ){9}[0-9A-F]{4}\b/g, '<fingerprint>'],
-      [/\b[0-9A-F]{16}\b/g, '<key id>'],
     ],
   },
   // And a provider version's documentation (R-TF-023), the index of the pages its publish carried.

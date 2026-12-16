@@ -538,7 +538,8 @@ describe('Repository edit form', () => {
       const r = await openDeb('local');
       expect(tabNames(r)).toEqual(['Debian (APT) settings', 'Access details', 'Malware scan', 'Signatures', 'Download links', 'Storage quota', 'Property sets', 'Administrator notes', 'Signing keys', 'Indexes', 'Service accounts', 'Details', 'API', 'Advanced']);
       await openTab(r, 'Signing keys');
-      expect(text(r.root)).toContain('3F2A 0000');
+      // The key is named by its creation; its fingerprint stands behind its button (R-UI-283).
+      expect(text(r.root)).toContain('01.11.2026 09:00:00');
       const api = r.get(DebApi) as FakeDebApi;
       expect(api.calls).toContain('signingKeys');
       expect(api.calls).not.toContain('indexState');
@@ -554,7 +555,8 @@ describe('Repository edit form', () => {
       expect(text(writer.root)).toContain('Generate a next key');
       const reader = await openDeb('virtual', undefined, ['repositories:read-config'], false);
       await openTab(reader, 'Signing keys');
-      expect(text(reader.root)).toContain('3F2A 0000');
+      // The key is named by its creation; its fingerprint stands behind its button (R-UI-283).
+      expect(text(reader.root)).toContain('01.11.2026 09:00:00');
       expect(text(reader.root)).not.toContain('Generate a next key');
       await openTab(reader, 'Index');
       expect(text(reader.root)).not.toContain('Rebuild all indexes');
@@ -584,7 +586,8 @@ describe('Repository edit form', () => {
       expect(tabNames(manager)).toEqual(['Signing keys', 'Indexes']);
       expect(manager.root.querySelector('textarea, form')).toBeNull();
       await openTab(manager, 'Signing keys');
-      expect(text(manager.root)).toContain('3F2A 0000');
+      // The key is named by its creation; its fingerprint stands behind its button (R-UI-283).
+      expect(text(manager.root)).toContain('01.11.2026 09:00:00');
       expect(text(manager.root)).toContain('Generate a next key');
       await openTab(manager, 'Index');
       expect(text(manager.root)).toContain('Rebuild all indexes');

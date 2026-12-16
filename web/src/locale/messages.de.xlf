@@ -38473,24 +38473,6 @@
         <target>Version</target>
       </segment>
     </unit>
-    <unit id="ansible.tombstones.col.sha256">
-      <notes>
-        <note category="location">src/app/features/repositories/ansible-tombstones.ts:98</note>
-      </notes>
-      <segment>
-        <source>SHA-256</source>
-        <target>SHA-256</target>
-      </segment>
-    </unit>
-    <unit id="ansible.tombstones.help.sha256">
-      <notes>
-        <note category="location">src/app/features/repositories/ansible-tombstones.ts:99</note>
-      </notes>
-      <segment>
-        <source>The first digits of the SHA-256 of the archive that was deleted. Hover to read all of it.</source>
-        <target>Die ersten Stellen des SHA-256 des gelöschten Archivs. Mit der Maus darüber sehen Sie ihn vollständig.</target>
-      </segment>
-    </unit>
     <unit id="ansible.tombstones.col.deleted">
       <notes>
         <note category="location">src/app/features/repositories/ansible-tombstones.ts:101</note>
@@ -42843,11 +42825,11 @@
     </unit>
     <unit id="deb.index.help.signed">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:228</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:237</note>
       </notes>
       <segment>
-        <source>The fingerprints of the keys that signed the published release, shortened to their last sixteen digits.</source>
-        <target>Die Fingerabdrücke der Schlüssel, die das veröffentlichte Release signiert haben, gekürzt auf ihre letzten sechzehn Stellen.</target>
+        <source>The keys that signed the published release. Their fingerprints stand behind the button, to compare with the signing keys.</source>
+        <target>Die Schlüssel, die das veröffentlichte Release signiert haben. Ihre Fingerabdrücke stehen hinter der Schaltfläche, zum Vergleich mit den Signaturschlüsseln.</target>
       </segment>
     </unit>
     <unit id="deb.index.reindex.title">
@@ -43183,15 +43165,6 @@
         <target>Die Schlüssel werden geladen.</target>
       </segment>
     </unit>
-    <unit id="deb.keys.copy-fingerprint">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:291</note>
-      </notes>
-      <segment>
-        <source>Copy fingerprint</source>
-        <target>Fingerabdruck kopieren</target>
-      </segment>
-    </unit>
     <unit id="deb.keys.certificate">
       <notes>
         <note category="location">src/app/features/repositories/deb-signing-keys.ts:292</note>
@@ -43235,15 +43208,6 @@
       <segment>
         <source>Signing keys of this repository</source>
         <target>Signaturschlüssel dieses Repositorys</target>
-      </segment>
-    </unit>
-    <unit id="deb.keys.col.fingerprint">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:304</note>
-      </notes>
-      <segment>
-        <source>Fingerprint</source>
-        <target>Fingerabdruck</target>
       </segment>
     </unit>
     <unit id="deb.keys.col.state">
@@ -43302,11 +43266,11 @@
     </unit>
     <unit id="deb.keys.actions-of">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:328</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:327</note>
       </notes>
       <segment>
-        <source>Actions for <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/></source>
-        <target>Aktionen für <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/></target>
+        <source>Actions for the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
+        <target>Aktionen für den am <ph id="0" equiv="date" disp="keyDate(k)"/> erstellten Schlüssel</target>
       </segment>
     </unit>
     <unit id="deb.keys.done.created">
@@ -43338,11 +43302,11 @@
     </unit>
     <unit id="deb.keys.promote.line1">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:403</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:411</note>
       </notes>
       <segment>
-        <source>The next key <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/> becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.</source>
-        <target>Der nächste Schlüssel <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/> wird zum primären Schlüssel. Der alte primäre Schlüssel wird außer Dienst gestellt: Er signiert nicht mehr, verschwindet aus der Schlüsseldatei, die Clients abrufen, und sein privater Schlüssel wird gelöscht.</target>
+        <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.</source>
+        <target>Der nächste Schlüssel, erstellt am <ph id="0" equiv="date" disp="keyDate(k)"/>, wird zum primären Schlüssel. Der alte primäre Schlüssel wird außer Dienst gestellt: Er signiert nicht mehr, verschwindet aus der Schlüsseldatei, die Clients abrufen, und sein privater Schlüssel wird gelöscht.</target>
       </segment>
     </unit>
     <unit id="deb.keys.promote.line2">
@@ -43392,20 +43356,20 @@
     </unit>
     <unit id="deb.keys.confirm.line1">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:424</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:432</note>
       </notes>
       <segment>
-        <source>The key <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/> is retired and its private key is erased. This cannot be undone.</source>
-        <target>Der Schlüssel <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/> wird außer Dienst gestellt und sein privater Schlüssel gelöscht. Das lässt sich nicht rückgängig machen.</target>
+        <source>The key created <ph id="0" equiv="date" disp="keyDate(k)"/> is retired and its private key is erased. This cannot be undone.</source>
+        <target>Der am <ph id="0" equiv="date" disp="keyDate(k)"/> erstellte Schlüssel wird außer Dienst gestellt und sein privater Schlüssel gelöscht. Das lässt sich nicht rückgängig machen.</target>
       </segment>
     </unit>
     <unit id="deb.keys.remove.line1">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:425</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:433</note>
       </notes>
       <segment>
-        <source>The next key <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/> stops signing and leaves the key file clients fetch. Its private key is erased and the key cannot be imported again.</source>
-        <target>Der nächste Schlüssel <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/> signiert nicht mehr und verschwindet aus der Schlüsseldatei, die Clients abrufen. Sein privater Schlüssel wird gelöscht und der Schlüssel kann nicht erneut importiert werden.</target>
+        <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, stops signing and leaves the key file clients fetch. Its private key is erased and the key cannot be imported again.</source>
+        <target>Der nächste Schlüssel, erstellt am <ph id="0" equiv="date" disp="keyDate(k)"/>, signiert nicht mehr und verschwindet aus der Schlüsseldatei, die Clients abrufen. Sein privater Schlüssel wird gelöscht und der Schlüssel kann nicht erneut importiert werden.</target>
       </segment>
     </unit>
     <unit id="deb.keys.confirm.confirm">
@@ -53379,15 +53343,6 @@
         <target>Signaturschlüssel dieses Repositorys</target>
       </segment>
     </unit>
-    <unit id="terraform.keys.copy-fingerprint">
-      <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:280</note>
-      </notes>
-      <segment>
-        <source>Copy fingerprint</source>
-        <target>Fingerabdruck kopieren</target>
-      </segment>
-    </unit>
     <unit id="terraform.keys.copy-public-key">
       <notes>
         <note category="location">src/app/features/repositories/terraform-signing-keys.ts:281</note>
@@ -53413,24 +53368,6 @@
       <segment>
         <source>In progress</source>
         <target>Läuft</target>
-      </segment>
-    </unit>
-    <unit id="terraform.keys.col.fingerprint">
-      <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:286</note>
-      </notes>
-      <segment>
-        <source>Fingerprint</source>
-        <target>Fingerabdruck</target>
-      </segment>
-    </unit>
-    <unit id="terraform.keys.col.key-id">
-      <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:287</note>
-      </notes>
-      <segment>
-        <source>Key ID</source>
-        <target>Schlüssel-ID</target>
       </segment>
     </unit>
     <unit id="terraform.keys.col.state">
@@ -96952,15 +96889,6 @@
         <target>Wert</target>
       </segment>
     </unit>
-    <unit id="pkg.layers.number">
-      <notes>
-        <note category="location">src/app/views/packages/image-details.ts:253</note>
-      </notes>
-      <segment>
-        <source>No.</source>
-        <target>Nr.</target>
-      </segment>
-    </unit>
     <unit id="pkg.image.digest">
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:254</note>
@@ -105242,6 +105170,88 @@
       <segment>
         <source>Nothing is shown here yet.</source>
         <target>Hier wird noch nichts gezeigt.</target>
+      </segment>
+    </unit>
+    <unit id="deb.index.signed.one">
+      <notes>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:273</note>
+      </notes>
+      <segment>
+        <source>1 key</source>
+        <target>1 Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="deb.index.signed.other">
+      <notes>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:273</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="n"/> keys</source>
+        <target><ph id="0" equiv="count" disp="n"/> Schlüssel</target>
+      </segment>
+    </unit>
+    <unit id="deb.index.signed.fingerprints-of">
+      <notes>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:281</note>
+      </notes>
+      <segment>
+        <source>Fingerprints of the keys that signed <ph id="0" equiv="suite" disp="suite.distribution"/></source>
+        <target>Fingerabdrücke der Schlüssel, die <ph id="0" equiv="suite" disp="suite.distribution"/> signiert haben</target>
+      </segment>
+    </unit>
+    <unit id="deb.keys.fingerprints-of">
+      <notes>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:336</note>
+      </notes>
+      <segment>
+        <source>Fingerprint of the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
+        <target>Fingerabdruck des am <ph id="0" equiv="date" disp="keyDate(k)"/> erstellten Schlüssels</target>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.fingerprints-of">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:60</note>
+      </notes>
+      <segment>
+        <source>Fingerprints of the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
+        <target>Fingerabdrücke des am <ph id="0" equiv="date" disp="keyDate(k)"/> erstellten Schlüssels</target>
+      </segment>
+    </unit>
+    <unit id="sig.release.an-artifact">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:283</note>
+        <note category="location">src/app/views/signatures/gate-words.ts:188</note>
+      </notes>
+      <segment>
+        <source>An artifact</source>
+        <target>Ein Artefakt</target>
+      </segment>
+    </unit>
+    <unit id="blob.a-file.checksums">
+      <notes>
+        <note category="location">src/app/shared/blob-name.ts:15</note>
+      </notes>
+      <segment>
+        <source>Checksums of the file</source>
+        <target>Prüfsummen der Datei</target>
+      </segment>
+    </unit>
+    <unit id="pkg.layers.name">
+      <notes>
+        <note category="location">src/app/views/packages/image-details.ts:242</note>
+      </notes>
+      <segment>
+        <source>Layer <ph id="0" equiv="number" disp="n"/></source>
+        <target>Layer <ph id="0" equiv="number" disp="n"/></target>
+      </segment>
+    </unit>
+    <unit id="pkg.layers.layer">
+      <notes>
+        <note category="location">src/app/views/packages/image-details.ts:253</note>
+      </notes>
+      <segment>
+        <source>Layer</source>
+        <target>Layer</target>
       </segment>
     </unit>
   </file>

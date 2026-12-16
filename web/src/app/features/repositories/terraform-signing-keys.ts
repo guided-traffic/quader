@@ -4,7 +4,6 @@ import { TerraformApi, TerraformSigningKey, TerraformSigningKeyCreate, Terraform
 import { live, slowingWhile } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { Confirm } from '../../shared/confirm-dialog';
-import { CopyButton } from '../../shared/copy-button';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { TimePipe } from '../../shared/time-pipe';
@@ -12,8 +11,8 @@ import { formatTime } from '../../shared/time-format';
 import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { HashDetails, HashFact, fingerprintFact, keyIdFact } from '../../shared/ui/hash-details';
 import { Loading } from '../../shared/ui/loading';
-import { groupedFingerprint } from './deb-signing-keys';
 import { PublicKeyBlock, PublicKeys } from './public-keys';
 
 const ORDER: Readonly<Record<TerraformSigningKeyState, number>> = { primary: 0, next: 1, retired: 2 };
@@ -51,9 +50,14 @@ export function terraformKeyErrorText(error: ApiError): string | null {
   }
 }
 
-/** When a key was created, the name a dialog gives it: its fingerprint is a detail of the list on the tab Details (R-UI-283). */
+/** When a key was created, the name a dialog gives it: its fingerprint is a detail behind the button of its row (R-UI-283). */
 function keyDate(k: TerraformSigningKey): string {
   return formatTime(k.keyCreatedAt, { part: 'date' });
+}
+
+/** The name of a key's button: "Fingerprints of the key created 14.12.2026" (R-UI-283, Q-UI-1967). */
+export function terraformKeyFingerprintsLabel(k: TerraformSigningKey): string {
+  return $localize`:@@terraform.keys.fingerprints-of:Fingerprints of the key created ${keyDate(k)}:date:`;
 }
 
 /** The sentence of the provider versions a next key has not signed. */
@@ -65,9 +69,9 @@ function unsignedText(n: number): string {
 
 /**
  * The signing keys of a local Terraform repository (formats/terraform.md R-TF-008, R-TF-013, R-TF-021), on the tab **Details** of its
- * page for every reader: the keys that sign the SHA256SUMS of every provider version with their fingerprint, the key ID the clients
- * print once they verified a signature, algorithm, state and creation time, and the armored public key, which `signing-key.asc` of the
- * repository serves too. For someone who may manage the repository, a folded **Key rotation** below the list (details on demand): create
+ * page for every reader: the keys that sign the SHA256SUMS of every provider version, each named by its creation time with its state and
+ * algorithm, its fingerprint and the key ID the clients print once they verified a signature behind the button of its row (R-UI-283),
+ * and the armored public key, which `signing-key.asc` of the repository serves too. For someone who may manage the repository, a folded **Key rotation** below the list (details on demand): create
  * the next key (generated, or imported from an armored secret key), sign every stored provider version with it, promote it, or remove
  * it; a promotion and a removal ask first. While the next key has versions left to sign the list reads itself again (R-UI-213). A private
  * key is never part of an answer and never shown; an imported one is sent once, cleared from the form at once and, with its passphrase,
@@ -75,7 +79,7 @@ function unsignedText(n: number): string {
  */
 @Component({
   selector: 'quader-terraform-signing-keys',
-  imports: [Busy, CopyButton, DataTable, Disclosure, ErrorNotice, Loading, PublicKeys, TimePipe],
+  imports: [Busy, DataTable, Disclosure, ErrorNotice, HashDetails, Loading, PublicKeys, TimePipe],
   template: `
     <section class="keys" aria-labelledby="terraform-keys-heading" data-testid="terraform-keys">
       <h2 id="terraform-keys-heading" i18n="@@terraform.keys.heading">Signing keys</h2>
@@ -89,16 +93,17 @@ function unsignedText(n: number): string {
         <quader-data-table [caption]="caption" [columns]="columns" [empty]="list.length === 0" data-testid="terraform-key-table">
           @for (k of list; track k.fingerprint) {
             <tr [attr.data-state]="k.state">
+              <!-- A key is named by when it was created; its fingerprint and key ID stand behind the button (R-UI-283, Q-UI-1967). -->
               <th scope="row">
-                <code translate="no" [attr.title]="k.fingerprint">{{ grouped(k.fingerprint) }}</code>
-                <quader-copy-button [value]="k.fingerprint" [label]="copyFingerprint" />
+                <span class="key-name"
+                  ><time [attr.datetime]="k.keyCreatedAt">{{ k.keyCreatedAt | time }}</time
+                  ><quader-hash-details [hashes]="hashes(k)" [label]="fingerprintsLabel(k)"
+                /></span>
               </th>
-              <td translate="no"><code>{{ k.keyId }}</code></td>
               <td>
                 <span class="badge" [class.info]="k.state !== 'retired'">{{ stateText(k.state) }}</span>
               </td>
               <td translate="no">RSA {{ k.bits }}</td>
-              <td><time [attr.datetime]="k.keyCreatedAt">{{ k.keyCreatedAt | time }}</time></td>
             </tr>
           }
         </quader-data-table>
@@ -212,9 +217,9 @@ function unsignedText(n: number): string {
       margin-block: 0 var(--quader-space-2);
       font: var(--quader-type-title-medium);
     }
-    /* A fingerprint grouped by fours breaks between its groups like running text, and its copy button follows its last line. */
-    th > code {
-      display: inline;
+    /* The fingerprints' button follows the time on its line (R-UI-175). */
+    .key-name quader-hash-details {
+      margin-inline-start: var(--quader-space-1);
     }
     .rotation {
       display: block;
@@ -277,21 +282,25 @@ export class TerraformSigningKeys {
   );
 
   protected readonly caption = $localize`:@@terraform.keys.caption:Signing keys of this repository`;
-  protected readonly copyFingerprint = $localize`:@@terraform.keys.copy-fingerprint:Copy fingerprint`;
   protected readonly copyPublicKey = $localize`:@@terraform.keys.copy-public-key:Copy public key`;
   protected readonly publicKeyHeading = $localize`:@@terraform.keys.public-key:Public key`;
   protected readonly rotationNote = $localize`:@@terraform.keys.rotation.note:In progress`;
   protected readonly columns: readonly TableColumn[] = [
-    // The fingerprint wraps by its groups of four beside the narrower columns (R-UI-171).
-    { id: 'fingerprint', label: $localize`:@@terraform.keys.col.fingerprint:Fingerprint`, width: '10rem' },
-    { id: 'key-id', label: $localize`:@@terraform.keys.col.key-id:Key ID` },
+    { id: 'created', label: $localize`:@@terraform.keys.col.created:Key created` },
     { id: 'state', label: $localize`:@@terraform.keys.col.state:State` },
     { id: 'type', label: $localize`:@@terraform.keys.col.type:Type` },
-    { id: 'created', label: $localize`:@@terraform.keys.col.created:Key created` },
   ];
-  protected readonly grouped = groupedFingerprint;
   protected readonly stateText = terraformKeyStateText;
   protected readonly errorText = terraformKeyErrorText;
+
+  /** The key's fingerprint and the key ID the clients print once they verified a signature, behind the button of its row. */
+  protected hashes(k: TerraformSigningKey): readonly HashFact[] {
+    return [fingerprintFact(k.fingerprint), keyIdFact(k.keyId)];
+  }
+
+  protected fingerprintsLabel(k: TerraformSigningKey): string {
+    return terraformKeyFingerprintsLabel(k);
+  }
 
   constructor() {
     effect(() => {

@@ -79,6 +79,7 @@ import {
   strings,
   terraformFacts,
   terraformPlatforms,
+  type ImagePlatform,
 } from './version-metadata';
 import { TerraformPlatforms } from './terraform-platforms';
 import { DependencyList, VersionLinks } from './version-facts';
@@ -1054,6 +1055,10 @@ export class PackageVersionView {
     else next.add(digest);
     this.openPlatforms.set(next);
   }
+  /** A platform's digest in its card, copied with the label that tells two children of one platform apart. */
+  protected platformDigest(p: ImagePlatform): HashFact {
+    return { ...digestFact(p.digest), copyLabel: p.copyLabel };
+  }
   protected platformOpenLabel(platform: string): string {
     return $localize`:@@pkg.image.open-platform:Configuration and layers of ${platform}:platform:`;
   }
@@ -1488,7 +1493,6 @@ export class PackageVersionView {
   ]);
   protected readonly platformColumns: readonly TableColumn[] = [
     { id: 'platform', label: $localize`:@@pkg.image.platform:Platform` },
-    { id: 'digest', label: $localize`:@@pkg.image.digest:Digest` },
     { id: 'mediaType', label: $localize`:@@pkg.image.media-type:Media type` },
     { id: 'size', label: $localize`:@@pkg.image.size:Size`, numeric: true },
   ];

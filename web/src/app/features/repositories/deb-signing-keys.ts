@@ -5,17 +5,18 @@ import { DebApi, DebSigningKey, DebSigningKeyState } from '../../api/deb-api';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { Confirm } from '../../shared/confirm-dialog';
-import { CopyButton } from '../../shared/copy-button';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { HashDetails, HashFact, fingerprintFact } from '../../shared/ui/hash-details';
+import { formatTime } from '../../shared/time-format';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
 import { PublicKeyBlock, PublicKeys } from './public-keys';
 
-/** The fingerprint in groups of four, the way an operator compares it with a second channel (R-DEB-018). */
-export function groupedFingerprint(fingerprint: string): string {
-  return fingerprint.replace(/(.{4})(?=.)/g, '$1 ');
+/** When a key was created: its name wherever the panel names one key, its fingerprint a detail behind its button (R-UI-283, Q-UI-1967). */
+function keyDate(k: DebSigningKey): string {
+  return formatTime(k.keyCreatedAt, { part: 'date' });
 }
 
 const ORDER: Readonly<Record<DebSigningKeyState, number>> = { primary: 0, next: 1, withheld: 2, retired: 3 };
@@ -64,15 +65,16 @@ export function keyErrorText(error: ApiError): string | null {
 }
 
 /**
- * The signing keys of a local or virtual Debian repository (R-DEB-015, R-DEB-017, R-DEB-032, R-DEB-030): the list with fingerprint,
- * state, algorithm, creation times and the public certificate, and, for someone who may manage the repository, the rotation: create the
+ * The signing keys of a local or virtual Debian repository (R-DEB-015, R-DEB-017, R-DEB-032, R-DEB-030): the list of the keys named by
+ * their creation time, each with its state, algorithm, origin and the time it entered its state, its fingerprint behind the button of its
+ * row (R-UI-283), and the public certificates, and, for someone who may manage the repository, the rotation: create the
  * next key (generated, or imported from an armored secret key), promote it, remove it, and confirm or reinstate a key a restore
  * withheld. A private key is never part of an answer and is never shown; an imported one is sent once, cleared from the form at
  * once and, with its passphrase, kept nowhere. The server enforces the permission; `canManage` only decides what is offered.
  */
 @Component({
   selector: 'quader-deb-signing-keys',
-  imports: [Busy, Loading, CdkMenu, CdkMenuItem, CdkMenuTrigger, TimePipe, CopyButton, DataTable, ErrorNotice, PublicKeys],
+  imports: [Busy, Loading, CdkMenu, CdkMenuItem, CdkMenuTrigger, TimePipe, DataTable, ErrorNotice, HashDetails, PublicKeys],
   template: `
     <section class="keys" aria-labelledby="deb-keys-heading">
       <h2 id="deb-keys-heading" class="visually-hidden" i18n="@@deb.keys.heading">Signing keys</h2>
@@ -112,16 +114,19 @@ export function keyErrorText(error: ApiError): string | null {
         <quader-data-table [caption]="caption" [columns]="columns()" [empty]="list.length === 0" data-testid="deb-key-table">
           @for (k of list; track k.fingerprint) {
             <tr [attr.data-state]="k.state">
+              <!-- A key is named by when it was created; its fingerprint, to compare through a second channel, stands behind the button
+                   (R-DEB-018, R-UI-283). -->
               <th scope="row">
-                <code translate="no" [attr.title]="k.fingerprint">{{ grouped(k.fingerprint) }}</code>
-                <quader-copy-button [value]="k.fingerprint" [label]="copyFingerprint" />
+                <span class="key-name"
+                  ><time [attr.datetime]="k.keyCreatedAt">{{ k.keyCreatedAt | time }}</time
+                  ><quader-hash-details [hashes]="hashes(k)" [label]="fingerprintsLabel(k)"
+                /></span>
               </th>
               <td>
                 <span class="badge" [class.info]="k.state === 'primary' || k.state === 'next'" [class.warn]="k.state === 'withheld'" [attr.title]="sentence(k.state)">{{ stateText(k.state) }}</span>
               </td>
               <td translate="no">{{ typeText(k) }}</td>
               <td>{{ k.origin === 'imported' ? importedText : generatedText }}</td>
-              <td><time [attr.datetime]="k.keyCreatedAt">{{ k.keyCreatedAt | time }}</time></td>
               <td>
                 @if (since(k); as at) {
                   <time [attr.datetime]="at">{{ at | time }}</time>
@@ -240,10 +245,9 @@ export function keyErrorText(error: ApiError): string | null {
     .keys {
       margin-block-end: var(--quader-space-6);
     }
-    /* A fingerprint grouped by fours breaks between its groups like running text, and its copy button follows its last line; as one box
-       of the value rule (Q-UI-1213) the button stood beside the box's two lines at 390 px. */
-    th > code {
-      display: inline;
+    /* The fingerprint's button follows the time on its line (R-UI-175). */
+    .key-name quader-hash-details {
+      margin-inline-start: var(--quader-space-1);
     }
     h3 {
       margin-block: var(--quader-space-4) var(--quader-space-2);
@@ -288,7 +292,6 @@ export class DebSigningKeys {
   protected readonly next = computed(() => (this.keys() ?? []).find((k) => k.state === 'next') ?? null);
   protected readonly hasWithheld = computed(() => (this.keys() ?? []).some((k) => k.state === 'withheld'));
 
-  protected readonly copyFingerprint = $localize`:@@deb.keys.copy-fingerprint:Copy fingerprint`;
   protected readonly certificateHeading = $localize`:@@deb.keys.certificate:Public certificate`;
   protected readonly copyCertificate = $localize`:@@deb.keys.copy-certificate:Copy public certificate`;
   /** The armored certificates below the table, of every key that is not retired (Q-UI-2062). */
@@ -299,19 +302,15 @@ export class DebSigningKeys {
   protected readonly generatedText = $localize`:@@deb.keys.origin.generated:Generated`;
   protected readonly caption = $localize`:@@deb.keys.caption:Signing keys of this repository`;
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    // The fingerprint wraps by its groups of four: without a least width it stood in five lines of two groups beside columns with room
-    // (R-UI-171).
-    { id: 'fingerprint', label: $localize`:@@deb.keys.col.fingerprint:Fingerprint`, width: '10rem' },
+    { id: 'created', label: $localize`:@@deb.keys.col.created:Key created` },
     { id: 'state', label: $localize`:@@deb.keys.col.state:State` },
     { id: 'type', label: $localize`:@@deb.keys.col.type:Type` },
     { id: 'origin', label: $localize`:@@deb.keys.col.origin:Origin` },
-    { id: 'created', label: $localize`:@@deb.keys.col.created:Key created` },
     { id: 'since', label: $localize`:@@deb.keys.col.since:In this state since` },
     ...(this.canManage()
       ? [{ id: 'actions', label: $localize`:@@deb.keys.col.actions:Actions`, hideLabel: true }]
       : []),
   ]);
-  protected readonly grouped = groupedFingerprint;
   protected readonly stateText = keyStateText;
   protected readonly sentence = stateSentence;
   protected readonly errorText = keyErrorText;
@@ -323,9 +322,18 @@ export class DebSigningKeys {
     });
   }
 
-  /** The menu of a key's row, named by its fingerprint as the row shows it (R-UI-163). */
+  /** The menu of a key's row, named by the key as the row names it (R-UI-163, R-UI-283). */
   protected actionsLabel(k: DebSigningKey): string {
-    return $localize`:@@deb.keys.actions-of:Actions for ${groupedFingerprint(k.fingerprint)}:fingerprint:`;
+    return $localize`:@@deb.keys.actions-of:Actions for the key created ${keyDate(k)}:date:`;
+  }
+
+  /** The key's fingerprint, whole, to compare with what a client installed (R-DEB-018). */
+  protected hashes(k: DebSigningKey): readonly HashFact[] {
+    return [fingerprintFact(k.fingerprint)];
+  }
+
+  protected fingerprintsLabel(k: DebSigningKey): string {
+    return $localize`:@@deb.keys.fingerprints-of:Fingerprint of the key created ${keyDate(k)}:date:`;
   }
 
   protected typeText(k: DebSigningKey): string {
@@ -400,7 +408,7 @@ export class DebSigningKeys {
     const answer = await this.confirm.ask({
       title: $localize`:@@deb.keys.promote.title:Promote the next key`,
       lines: [
-        $localize`:@@deb.keys.promote.line1:The next key ${groupedFingerprint(k.fingerprint)}:fingerprint: becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.`,
+        $localize`:@@deb.keys.promote.line1:The next key, created ${keyDate(k)}:date:, becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.`,
         $localize`:@@deb.keys.promote.line2:A client that never replaced its key file fails to update from then on.`,
       ],
       confirmLabel: $localize`:@@deb.keys.promote.confirm:Promote`,
@@ -421,8 +429,8 @@ export class DebSigningKeys {
         : $localize`:@@deb.keys.remove.title:Remove the next key`,
       lines: [
         withheld
-          ? $localize`:@@deb.keys.confirm.line1:The key ${groupedFingerprint(k.fingerprint)}:fingerprint: is retired and its private key is erased. This cannot be undone.`
-          : $localize`:@@deb.keys.remove.line1:The next key ${groupedFingerprint(k.fingerprint)}:fingerprint: stops signing and leaves the key file clients fetch. Its private key is erased and the key cannot be imported again.`,
+          ? $localize`:@@deb.keys.confirm.line1:The key created ${keyDate(k)}:date: is retired and its private key is erased. This cannot be undone.`
+          : $localize`:@@deb.keys.remove.line1:The next key, created ${keyDate(k)}:date:, stops signing and leaves the key file clients fetch. Its private key is erased and the key cannot be imported again.`,
       ],
       confirmLabel: withheld
         ? $localize`:@@deb.keys.confirm.confirm:Retire the key`

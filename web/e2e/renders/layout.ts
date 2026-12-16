@@ -2388,7 +2388,10 @@ export function innerScroll(): LayoutFinding[] {
  * an ellipsis; a key fingerprint in groups of four hex digits or in colon-separated pairs) is a finding unless it stands in a detail
  * place: an opened `<details>` (not its `summary`), the body of a `quader-disclosure`, a detail popover, a tooltip, a code block (`pre`,
  * a snippet or an API request as it is copied) or an element marked `[data-detail]` (a Details tab, a dialog of technical details). A
- * value of a hash's shape that is no hash is marked `[data-not-hash]` (a request ID the error notice shows for support, R-UI-042). A
+ * detail place does not make a list's cell, a heading, a caption or a link's text of its own a place for a hash (Q-UI-2173): a key's
+ * fingerprint as the column of a table on the tab Details is a finding, a find's digest inside the row it opens is not. A
+ * value of a hash's shape that is no hash is marked `[data-not-hash]` (a request ID the error notice shows for support, R-UI-042), and an
+ * artifact's own text the screen quotes as it stands `[data-quoted]` (an image's labels and environment: a label may be a commit). A
  * hash in typographic quotes is the reader's own words echoed back (a search's query). A
  * hash inside a URL (its word holds `://`) is an address and stays; a hex run joined to a word by `-`, `_`, `.` or `+` is a part of a
  * name the user gave (an image's tag `sha-4f2a9c1`, a pseudo-version), not a hash the screen shows.
@@ -2418,13 +2421,20 @@ export function hashPrimary(): LayoutFinding[] {
     if (el.closest('.visually-hidden, .cdk-visually-hidden, [hidden]')) return false;
     return getComputedStyle(el).visibility !== 'hidden';
   }
-  /** The places a hash may stand: details on demand and text as it is copied. */
-  const DETAIL =
-    '[data-detail], [data-not-hash], quader-disclosure .collapse-region, .detail-popover, quader-tooltip, [role="tooltip"], pre, .code-block';
+  /** Text as it is copied, an artifact's own text quoted and a value that is no hash: a hash stands there whatever holds it. */
+  const COPIED = '[data-not-hash], [data-quoted], pre, .code-block';
+  /** The places a hash may stand: details on demand, an opened `<details>` among them. */
+  const DETAIL = '[data-detail], quader-disclosure .collapse-region, .detail-popover, quader-tooltip, [role="tooltip"], details';
+  /** What names a thing: a list's cell, a heading, a caption, a link's text and the line that opens a `<details>` (R-UI-283). */
+  const NAMING = 'th, td, caption, h1, h2, h3, h4, h5, h6, [role="heading"], a, summary';
   const detail = (el: Element): boolean => {
-    if (el.closest(DETAIL)) return true;
-    const d = el.closest('details');
-    return !!d && !el.closest('summary');
+    if (el.closest(COPIED)) return true;
+    const place = el.closest(DETAIL);
+    if (!place) return false;
+    // A cell, a heading or a link inside the detail place names a thing by the hash; a detail place inside a cell (the row a find
+    // opens) is the place, not the cell.
+    const naming = el.closest(NAMING);
+    return !naming || !place.contains(naming);
   };
   // The shapes of a hash, each bounded so that a part of a word or of a name is none.
   const before = String.raw`(?<![\w\-.+/:@])`;

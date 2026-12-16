@@ -4,37 +4,23 @@
   - table "Signing keys of this repository":
     - caption: Signing keys of this repository
     - rowgroup:
-      - row "Fingerprint Key ID State Type Key created":
-        - columnheader "Fingerprint"
-        - columnheader "Key ID"
+      - row "Key created State Type":
+        - columnheader "Key created"
         - columnheader "State"
         - columnheader "Type"
-        - columnheader "Key created"
     - rowgroup:
-      - row "<fingerprint> Copy fingerprint Key ID <key id> State Primary Type RSA 3072 Key created <time>":
-        - rowheader "<fingerprint> Copy fingerprint":
-          - code: <fingerprint>
-          - button "Copy fingerprint"
-        - cell "Key ID <key id>":
-          - text: Key ID
-          - code: <key id>
-        - cell "State Primary"
-        - cell "Type RSA 3072"
-        - cell "Key created <time>":
-          - text: Key created
+      - row "<time> Fingerprints of the key created <time> Primary RSA 3072":
+        - rowheader "<time> Fingerprints of the key created <time>":
           - time: <time>
-      - row "<fingerprint> Copy fingerprint Key ID <key id> State Next Type RSA 4096 Key created <time>":
-        - rowheader "<fingerprint> Copy fingerprint":
-          - code: <fingerprint>
-          - button "Copy fingerprint"
-        - cell "Key ID <key id>":
-          - text: Key ID
-          - code: <key id>
-        - cell "State Next"
-        - cell "Type RSA 4096"
-        - cell "Key created <time>":
-          - text: Key created
+          - button "Fingerprints of the key created <time>"
+        - cell "Primary"
+        - cell "RSA 3072"
+      - row "<time> Fingerprints of the key created <time> Next RSA 4096":
+        - rowheader "<time> Fingerprints of the key created <time>":
           - time: <time>
+          - button "Fingerprints of the key created <time>"
+        - cell "Next"
+        - cell "RSA 4096"
   - button "Public key Primary"
   - button "Public key Next" [expanded]
   - text: "<public key>"

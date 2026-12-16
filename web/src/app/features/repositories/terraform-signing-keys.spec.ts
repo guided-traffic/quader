@@ -3,6 +3,7 @@ import { TerraformApi } from '../../api/terraform-api';
 import { FakeTerraformApi, TERRAFORM_NEXT, TERRAFORM_PRIMARY, terraformKey } from '../../api/testing/fakes-terraform';
 import { LIVE_FAST_MS } from '../../core/live-refresh';
 import { buttonByText, expectAccessible, renderScreen, settle, text, type } from '../../testing/screen';
+import { formatTime } from '../../shared/time-format';
 import { TerraformSigningKeys } from './terraform-signing-keys';
 
 async function render(keys = [TERRAFORM_PRIMARY], fail?: ApiError, canManage = false) {
@@ -35,14 +36,26 @@ function dialogButton(body: HTMLElement, label: string): HTMLButtonElement {
 }
 
 describe('Terraform signing keys panel', () => {
-  it('R-TF-013 lists the keys primary first, each with its key ID; a retired key offers no public key', async () => {
-    const retired = terraformKey('D0E3000000000000000000000000000000005566', 'retired');
+  it('R-TF-013 R-UI-283 lists the keys primary first, each named by its creation, its fingerprint and key ID behind its button; a retired key offers no public key', async () => {
+    const retired = terraformKey('D0E3000000000000000000000000000000005566', 'retired', { keyCreatedAt: '2026-09-14T08:00:00Z' });
     const { r } = await render([retired, TERRAFORM_PRIMARY]);
     expect(states(r.root)).toEqual(['primary', 'retired']);
+    expect([...r.root.querySelectorAll('thead th')].map((th) => text(th))).toEqual(['Key created', 'State', 'Type']);
     const [primary, old] = [...r.root.querySelectorAll('tbody tr')];
     expect(text(primary!)).toContain('Primary');
-    expect(text(primary!)).toContain(TERRAFORM_PRIMARY.keyId);
-    expect(old).toBeDefined();
+    // A hash is a detail (R-UI-283, Q-UI-1967): neither the fingerprint nor the key ID stands in the row.
+    expect(text(r.root.querySelector('tbody')!)).not.toMatch(/[0-9A-F]{12}/);
+    const button = primary!.querySelector<HTMLButtonElement>('th quader-hash-details button')!;
+    expect(button.getAttribute('aria-label')).toBe(`Fingerprints of the key created ${formatTime(TERRAFORM_PRIMARY.keyCreatedAt, { part: 'date' })}`);
+    expect(old!.querySelector('quader-hash-details button')!.getAttribute('aria-label')).toContain(formatTime(retired.keyCreatedAt, { part: 'date' }));
+    button.focus();
+    await settle(r.fixture);
+    const card = document.querySelector('quader-detail-popover-panel')!;
+    expect(text(card)).toContain('Fingerprint' + TERRAFORM_PRIMARY.fingerprint);
+    expect(text(card)).toContain('Key ID' + TERRAFORM_PRIMARY.keyId);
+    expect([...card.querySelectorAll('quader-copy-button button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Copy fingerprint', 'Copy key ID']);
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(r.fixture);
     // The public key stands below the table at its full width (Q-UI-2062): one fold, the primary's; a retired key offers none.
     const folds = [...r.root.querySelectorAll<HTMLElement>('quader-public-keys quader-disclosure')];
     expect(folds).toHaveLength(1);

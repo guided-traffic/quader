@@ -1,6 +1,6 @@
 import { ScannerList } from '../../api/system-api';
 import { sampleGrypeScanners, sampleScannerReplica, sampleScanners, withUpdater } from '../../api/testing/fakes';
-import { expectAccessible, renderScreen, text } from '../../testing/screen';
+import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { databaseLag, podDatabase, scannerGroups, waitingScanners } from './scanner-model';
 import { ScannerReplicas } from './scanner-replicas';
 
@@ -67,14 +67,21 @@ describe('The scanner replicas (R-OPS-048)', () => {
     await expectAccessible(root);
   });
 
-  it('R-MAL-041 a malware scanner says what it works on by its own report: the file where the page knows it, else the digest', async () => {
+  it('R-MAL-041 R-UI-283 a malware scanner says what it works on by its own report: the file where the page knows it, else "A file" with its digest behind the button', async () => {
     const bare = await render({ list: list(), kind: 'clamav' });
     const cells = [...bare.root.querySelectorAll('[data-testid="scanner-calls"]')];
-    expect(text(cells[0]!)).toContain('sha256:9e11c0ffee00');
-    expect(cells[0]!.querySelector('code')!.getAttribute('title')).toBe(`sha256:${CALL}`);
+    expect(text(cells[0]!)).toContain('A file');
+    expect(text(cells[0]!)).not.toContain('9e11c0ffee00');
+    const button = cells[0]!.querySelector<HTMLButtonElement>('quader-hash-details button')!;
+    expect(button.getAttribute('aria-label')).toBe('Checksums of the file');
+    button.focus();
+    await settle(bare.fixture);
+    expect(text(document.querySelector('quader-detail-popover-panel')!)).toContain('SHA-256' + CALL);
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(bare.fixture);
     expect(cells[0]!.querySelector('time')!.getAttribute('title')).toMatch(/^21\.11\.2026 \d\d:59:40 \(Sat\.\)$/);
     // A replica whose slots hold nothing has no call to name.
-    expect(text(cells[1]!)).not.toContain('sha256');
+    expect(cells[1]!.querySelector('quader-hash-details')).toBeNull();
     const named = await render({
       list: list(),
       kind: 'clamav',

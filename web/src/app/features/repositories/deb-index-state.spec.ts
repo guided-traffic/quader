@@ -29,7 +29,10 @@ describe('Debian index state panel', () => {
     expect(text(stable!)).toContain('Current');
     expect(stable!.querySelector('.badge')?.classList.contains('ok')).toBe(true);
     expect(stable!.querySelectorAll('td')[2]!.textContent).toContain('42');
-    expect(text(stable!.querySelector('code')!)).toBe('00000000000090C0');
+    // The keys that signed by their count, their fingerprints behind the button (R-UI-283).
+    expect(text(stable!.querySelector('[data-testid="deb-index-signed"]')!).replace('fingerprint', '').trim()).toBe('1 key');
+    expect(stable!.querySelector('[data-testid="deb-index-signed"] quader-hash-details button')?.getAttribute('aria-label')).toBe('Fingerprints of the keys that signed stable');
+    expect(text(r.root.querySelector('tbody')!)).not.toMatch(/[0-9A-F]{12}/);
     expect(text(testing!)).toContain('Waiting for a build');
     expect(text(testing!)).toContain('behind by 1');
     expect(testing!.querySelector('.badge .material-icons')?.getAttribute('aria-hidden')).toBe('true');

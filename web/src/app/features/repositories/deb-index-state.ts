@@ -13,6 +13,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { HashDetails, HashFact, fingerprintFact } from '../../shared/ui/hash-details';
 import { runtimeVerdict } from '../../shared/vulnerability/runtime-words';
 
 /** The state is read again this often while a suite waits for its build (R-DEB-014). */
@@ -61,7 +62,8 @@ export function behindBy(suite: DebSuiteState): number {
 
 /**
  * The index state of a local or virtual Debian repository (R-DEB-014, R-DEB-029): for each suite the change number an upload
- * answered with, the number the published generation was built from, the generation, its release date, the keys that signed it and,
+ * answered with, the number the published generation was built from, the generation, its release date, how many keys signed it with
+ * their fingerprints behind a button (R-UI-283) and,
  * for a failed build, the reason in words (the member reasons of a virtual repository included), and the release of Debian or Ubuntu the
  * suite's codename names with the server's verdict on its end of life (Q-VULN-340). While a suite waits for its build the
  * state is read again every few seconds; the polling ends when the panel is left. **Rebuild all indexes** requests the full build of
@@ -69,7 +71,7 @@ export function behindBy(suite: DebSuiteState): number {
  */
 @Component({
   selector: 'quader-deb-index-state',
-  imports: [Busy, Loading, TimePipe, RouterLink, DataTable, ErrorNotice],
+  imports: [Busy, Loading, TimePipe, RouterLink, DataTable, ErrorNotice, HashDetails],
   template: `
     <section class="index" aria-labelledby="deb-index-heading">
       <h2 id="deb-index-heading" class="visually-hidden" i18n="@@deb.index.heading">Index state</h2>
@@ -120,10 +122,13 @@ export function behindBy(suite: DebSuiteState): number {
                   –
                 }
               </td>
-              <td>
-                @for (f of suite.signedBy ?? []; track f) {
-                  <code translate="no" [attr.title]="f">{{ short(f) }}</code>
-                } @empty {
+              <!-- How many keys signed the release; their fingerprints behind the button (R-UI-283). -->
+              <td data-testid="deb-index-signed">
+                @if (suite.signedBy?.length) {
+                  <span class="signed"
+                    >{{ signedText(suite) }}<quader-hash-details [hashes]="hashes(suite)" [label]="hashesLabel(suite)"
+                  /></span>
+                } @else {
                   –
                 }
               </td>
@@ -165,6 +170,10 @@ export function behindBy(suite: DebSuiteState): number {
   styles: `
     .index {
       margin-block-end: var(--quader-space-6);
+    }
+    /* The button follows the count on its line (R-UI-175). */
+    .signed quader-hash-details {
+      margin-inline-start: var(--quader-space-1);
     }
     .reason {
       margin: var(--quader-space-1) 0 0;
@@ -225,7 +234,7 @@ export class DebIndexStatePanel {
     {
       id: 'signed',
       label: $localize`:@@deb.index.col.signed:Signed by`,
-      help: $localize`:@@deb.index.help.signed:The fingerprints of the keys that signed the published release, shortened to their last sixteen digits.`,
+      help: $localize`:@@deb.index.help.signed:The keys that signed the published release. Their fingerprints stand behind the button, to compare with the signing keys.`,
     },
   ];
 
@@ -258,8 +267,18 @@ export class DebIndexStatePanel {
     });
   }
 
-  protected short(fingerprint: string): string {
-    return fingerprint.slice(-16);
+  /** "1 key", "2 keys": a release is signed by the primary key, and by the next key while one exists (R-DEB-017). */
+  protected signedText(suite: DebSuiteState): string {
+    const n = suite.signedBy?.length ?? 0;
+    return n === 1 ? $localize`:@@deb.index.signed.one:1\u00a0key` : $localize`:@@deb.index.signed.other:${n}:count:\u00a0keys`;
+  }
+
+  protected hashes(suite: DebSuiteState): readonly HashFact[] {
+    return (suite.signedBy ?? []).map((f) => fingerprintFact(f));
+  }
+
+  protected hashesLabel(suite: DebSuiteState): string {
+    return $localize`:@@deb.index.signed.fingerprints-of:Fingerprints of the keys that signed ${suite.distribution}:suite:`;
   }
 
   protected icon(suite: DebSuiteState): string {

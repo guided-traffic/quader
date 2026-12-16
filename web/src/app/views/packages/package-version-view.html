@@ -1197,15 +1197,13 @@
                                 </button>
                               }
                               <span translate="no">{{ p.platform }}</span>
+                              <!-- The platform's digest behind the button at the end of its name (R-UI-283, Q-UI-1959). -->
+                              <quader-hash-details [hashes]="[platformDigest(p)]" [label]="checksumsOf(p.platform)" />
                             </span>
                             @if (p.hint !== '') {
                               <span class="visually-hidden" translate="no">{{ ' (' + p.hint + ')' }}</span>
                             }
                           </th>
-                          <td>
-                            <code class="ellipsis" translate="no" [attr.title]="p.digest">{{ p.digest }}</code>
-                            <quader-copy-button [value]="p.digest" [label]="p.copyLabel" />
-                          </td>
                           @if (p.stored) {
                             <td class="media-type" translate="no">{{ p.mediaType }}</td>
                             @if (p.size !== null) {

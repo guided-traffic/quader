@@ -82,7 +82,7 @@ Only `.tf` files directly in a folder are read, 4 MiB a version; a skipped file 
 
 ![A submodule's README with its path //modules/vpc](../shots/terraform-submodule.light.png)
 
-The version's **Details** list a provider's platforms with their `zh:` and `h1:` hashes and the key ID of Quader's signature.
+The version's **Details** list a provider's platforms with their file and the key ID of Quader's signature; a file's `zh:` and `h1:` hashes open from the button beside it.
 
 ## A provider's documentation
 
@@ -153,7 +153,7 @@ A virtual repository has no key of its own: `init` prints the key ID of the memb
 
 ## The signing key
 
-Every local repository has its own key: RSA, generated when the repository is created. Quader signs each provider version's `SHA256SUMS` with it; an uploaded signature of the publisher is kept and judged on the **Signatures** tab. The **Details** tab lists the keys with fingerprint, key ID, state and creation, and offers the public key, also at `<repository address>signing-key.asc`.
+Every local repository has its own key: RSA, generated when the repository is created. Quader signs each provider version's `SHA256SUMS` with it; an uploaded signature of the publisher is kept and judged on the **Signatures** tab. The **Details** tab lists the keys by their creation with their state, keeps each key's fingerprint and key ID behind its button, and offers the public key, also at `<repository address>signing-key.asc`.
 
 ![The key rotation of a Terraform repository: the next key beside the primary key, three provider versions left to sign](../shots/terraform-key-rotation.light.png)
 

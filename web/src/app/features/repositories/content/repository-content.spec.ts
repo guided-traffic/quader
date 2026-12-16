@@ -889,10 +889,10 @@ describe('Repository content page', () => {
     expect(bound.root.querySelector('[data-testid="no-bound-host"]')).toBeNull();
     await waitUntil(bound.fixture, () => !!bound.root.querySelector('[data-testid="terraform-key-table"] tbody tr'), 'the signing keys');
     const row = bound.root.querySelector('[data-testid="terraform-key-table"] tbody tr')!;
-    // the fingerprint in groups of four, the key ID the clients print, the algorithm and size, and the public key behind a disclosure
-    // below the table (Q-UI-2062)
-    expect(text(row)).toContain('7C1E 0000');
-    expect(text(row)).toContain('000000004B2D');
+    // the key named by its creation with its fingerprint and key ID behind its button (R-UI-283), the algorithm and size, and the public
+    // key behind a disclosure below the table (Q-UI-2062)
+    expect(text(row)).not.toMatch(/7C1E|4B2D/);
+    expect(row.querySelector('th quader-hash-details button')?.getAttribute('aria-label')).toMatch(/^Fingerprints of the key created /);
     expect(text(row)).toContain('RSA 3072');
     expect(bound.root.querySelector('quader-terraform-signing-keys quader-public-keys quader-disclosure')).not.toBeNull();
     await expectAccessible(bound.root);

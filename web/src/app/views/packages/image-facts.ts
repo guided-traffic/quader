@@ -91,12 +91,6 @@ const record = (v: unknown): Record<string, unknown> =>
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const texts = (v: unknown): string[] => list(v).filter((x): x is string => typeof x === 'string');
 
-/** A digest cut in the middle: the algorithm, the first ten and the last six hex digits; the whole is its title and its copy. */
-export function cutDigest(digest: string): string {
-  const i = digest.indexOf(':');
-  const hex = digest.slice(i + 1);
-  return hex.length > 20 ? `${digest.slice(0, i + 1)}${hex.slice(0, 10)}…${hex.slice(-6)}` : digest;
-}
 
 /** The word for what a manifest holds (R-OCI-041), from the member `kind`; the media type is its title. */
 export function kindWord(kind: string): string {

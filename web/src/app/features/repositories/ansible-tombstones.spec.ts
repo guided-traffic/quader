@@ -22,14 +22,21 @@ function dialogButton(body: HTMLElement, label: string): HTMLButtonElement {
 }
 
 describe('Ansible tombstones', () => {
-  it('R-ANS-012 lists the blocked version numbers with the digest, the time and who deleted them', async () => {
+  it('R-ANS-012 R-UI-283 lists the blocked version numbers with the time and who deleted them, the digest behind the version\'s button', async () => {
     const { r } = await render();
     expect(rows(r.root)).toHaveLength(2);
     const first = rows(r.root)[0]!;
     expect(text(first)).toContain('acme.tools');
     expect(text(first)).toContain('1.0.0');
-    expect(text(first)).toContain('d3499c000000');
-    expect(first.querySelector('code')?.getAttribute('title')).toBe(tombstone().sha256);
+    // A hash is a detail (R-UI-283): no column of digests; the version's checksums button opens the archive's SHA-256 whole.
+    expect(text(first)).not.toContain('d3499c');
+    const button = first.querySelector<HTMLButtonElement>('quader-hash-details button')!;
+    expect(button.getAttribute('aria-label')).toBe('Checksums of acme.tools 1.0.0');
+    button.focus();
+    await settle(r.fixture);
+    expect(text(document.querySelector('quader-detail-popover-panel')!)).toContain('SHA-256' + tombstone().sha256);
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(r.fixture);
     expect(text(first)).toContain('alice');
     expect(text(first)).not.toContain('user:alice');
     await expectAccessible(r.root);

@@ -280,7 +280,7 @@ export class SignatureFindings {
     const item = f.items[0];
     if (item?.package) return item.package;
     if (item?.path) return item.path.split('/').pop() ?? item.path;
-    return f.subjectName ?? `sha256:${f.subject.slice(0, 12)}…`;
+    return f.subjectName ?? $localize`:@@sig.release.an-artifact:An artifact`;
   }
 
   /** The package's version after its name, or none. */

@@ -5,6 +5,8 @@ import { MalwareItemRef } from '../../api/malware-api';
 import { ScannerList, ScannerReplica } from '../../api/system-api';
 import { DataTable, TableColumn } from '../ui/data-table';
 import { Disclosure } from '../ui/disclosure';
+import { HashDetails, sha256Fact } from '../ui/hash-details';
+import { aFile, aFileChecksums } from '../blob-name';
 import { NoValue } from '../ui/no-value';
 import { TimeAgo } from '../ui/time-ago';
 import { isImageScannerKind, podDatabase, scannerGroup } from './scanner-model';
@@ -48,7 +50,7 @@ export function scannerReasonText(reason: string): string | null {
  */
 @Component({
   selector: 'quader-scanner-replicas',
-  imports: [DataTable, TimePipe, Disclosure, NgTemplateOutlet, NoValue, TimeAgo],
+  imports: [DataTable, TimePipe, Disclosure, HashDetails, NgTemplateOutlet, NoValue, TimeAgo],
   template: `
     @if (group(); as g) {
       @if (g.rows.length > 0) {
@@ -182,7 +184,8 @@ export function scannerReasonText(reason: string): string | null {
                         @if (callItem(c.sha256); as item) {
                           <code class="call-path" translate="no" [attr.title]="item.repository + ' · sha256:' + c.sha256">{{ item.path }}</code>
                         } @else {
-                          <code translate="no" [attr.title]="'sha256:' + c.sha256">sha256:{{ c.sha256.slice(0, 12) }}</code>
+                          <!-- A file the reader is not shown is "A file", its SHA-256 behind the button (R-UI-283). -->
+                          <span>{{ aFile }}</span>&ngsp;<quader-hash-details [hashes]="[sha256(c.sha256)]" [label]="aFileChecksums" />
                         }
                         &ngsp;<span class="secondary-inline"><quader-time-ago [at]="c.since" absolute="title" /></span>
                       </li>
@@ -333,6 +336,10 @@ export function scannerReasonText(reason: string): string | null {
   `,
 })
 export class ScannerReplicas {
+  /** A file the reader is not shown, named without its digest (R-UI-283). */
+  protected readonly aFile = aFile();
+  protected readonly aFileChecksums = aFileChecksums();
+  protected readonly sha256 = sha256Fact;
   /** The answer of `GET /api/v1/system/scanners`. */
   readonly list = input.required<ScannerList>();
   /** The kind of scanner whose replicas are shown: `grype`, `trivy`, `clamav`. */
