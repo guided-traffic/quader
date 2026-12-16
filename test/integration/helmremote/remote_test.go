@@ -226,6 +226,33 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		}
 	})
 
+	t.Run("R-HELM-015 the checks of a fill that waits for its retry leave its run time", func(t *testing.T) {
+		// The shadowing check queues the fill at each of its questions while it waits (R-REPO-048, Q-HELM-20). A fill that failed against
+		// the upstream and waits for its retry keeps its run time, whatever the number of questions (EnqueueSpec.KeepRetry): five
+		// questions, the job as it was. A repository id no other case uses, the job's row removed afterwards; milliseconds, no request.
+		st, ok := e.r.App.FormatHost().FormatData(helm.ID).(helm.Store)
+		if !ok {
+			t.Fatalf("the data port is %T", e.r.App.FormatHost().FormatData(helm.ID))
+		}
+		const id = int64(1) << 40
+		key := helmdata.IndexFillKey(id)
+		e.st.Exec(`INSERT INTO job (id, kind, queue, state, attempt, max_attempts, run_at, dedup_key, dedup_mode)
+			VALUES (gen_random_uuid(), $1, 'index', 'queued', 1, 5, now() + interval '1 hour', $2, 'coalesce')`, helmdata.IndexFillJobKind, key)
+		defer e.st.Exec(`DELETE FROM job WHERE dedup_key = $1`, key)
+		runAt := func() int64 {
+			return e.st.Number(`SELECT (extract(epoch FROM run_at) * 1000000)::bigint FROM job WHERE dedup_key = $1 AND state = 'queued'`, key)
+		}
+		before := runAt()
+		for range 5 {
+			if err := st.QueueIndexFill(context.Background(), id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if after, n := runAt(), e.st.Number(`SELECT count(*) FROM job WHERE dedup_key = $1 AND state = 'queued' AND attempt = 1`, key); after != before || n != 1 {
+			t.Errorf("after five checks the retry runs at %d (was %d), %d jobs wait with one attempt; want the run time kept and one job", after, before, n)
+		}
+	})
+
 	t.Run("R-HELM-015 a local cannot shadow a chart of the remote beside it once its index is filled", func(t *testing.T) {
 		upload := func(name string) testenv.Answer {
 			return e.st.Do(e.r, http.MethodPost, "/api/helm/"+project+"/helm-local/api/charts", tokA, chart(t, name, "1.0.0", "l"),

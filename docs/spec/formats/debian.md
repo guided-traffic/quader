@@ -3070,6 +3070,13 @@ after the second review of 2026-11-08.
 after the window showed up for Helm: the upload waits for the fetch and the parse it enqueued, at most 10 s; they stay in the
 background job, so the facts are still PostgreSQL's.
 
+**Revised on 2026-12-16** (package LO-52): the check enqueues the fetch and the parse of an unsettled suite at each of its questions
+while it waits, and each enqueue moved a job that failed and waits for its retry to now. The enqueue now keeps a waiting retry's run
+time (`EnqueueSpec.KeepRetry`, Q-ARCH-384), as the gate's parse does
+([Q-DEB-163](#q-deb-163--the-gate-parses-a-scope-again-only-after-the-not-found-period)): a failing upstream is asked on the job's
+backoff, whatever the number of checks. `EnsureParsed` of [remote_store.go](../../../internal/formatdata/deb/remote_store.go); test:
+the last case of `TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesIt` (integration).
+
 **Applied in the spec:** R-DEB-019, R-DEB-023; Q-REPO-270.
 
 ### Q-DEB-42 · After a key change, releases are re-verified from their bytes or fetched without validators; a verified release sets a floor

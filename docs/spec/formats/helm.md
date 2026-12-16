@@ -1230,6 +1230,15 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-HELM-015.
 
+**Revised on 2026-12-16** (package LO-52): the check queues the fill `helm-remote-index` at each of its questions while it waits for an
+unread index, and each enqueue moved a fill that failed and waits for its retry to now, so a failing upstream was asked about once a
+second during a wait. The enqueue now keeps a waiting retry's run time (`EnqueueSpec.KeepRetry`,
+[Q-ARCH-384](../architecture.md#q-arch-384--a-coalesce-enqueue-adjusts-the-waiting-job-an-earlier-run-time-moves-it-a-merge-of-arguments-upgrades-it)):
+the fill's five attempts run on their backoff, whatever the number of checks. `QueueIndexFill` of
+[remote_names.go](../../../internal/formatdata/helm/remote_names.go); test:
+the case "R-HELM-015 the checks of a fill that waits for its retry leave its run time" of
+`TestR_HELM_013_ARemoteServesAnUpstreamIndex` (integration).
+
 ### Q-HELM-21 · A virtual index takes each version from the first member that has it
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.

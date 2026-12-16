@@ -536,7 +536,9 @@ func (s remoteStore) unsettled(ctx context.Context, sc rows.NameScope, dirs []st
 
 // EnsureParsed enqueues, through the background path, the release fetch and the parse of every suite of the scope that is not
 // settled (R-DEB-023, Q-DEB-41), and reports whether it enqueued any. The job of a suite without a usable release fetches the release
-// and then parses the indexes of the scope; the job of a suite with a release parses only the indexes that lack rows.
+// and then parses the indexes of the scope; the job of a suite with a release parses only the indexes that lack rows. The shadowing
+// check asks it at each of its questions while it waits (R-REPO-048), so the enqueue keeps the run time of a job that failed and waits
+// for its retry (EnqueueSpec.KeepRetry, Q-DEB-41).
 func (s remoteStore) EnsureParsed(ctx context.Context, sc rows.NameScope) (bool, error) {
 	if s.o.Jobs == nil {
 		return false, errNotBuilt("the queue of the remote's background jobs")
@@ -552,8 +554,9 @@ func (s remoteStore) EnsureParsed(ctx context.Context, sc rows.NameScope) (bool,
 	}
 	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		for _, dir := range todo {
-			a := ParseArgs{RepoID: sc.RepoID, Dir: dir, Components: sc.Components, Architectures: sc.Architectures}
-			if _, err := s.o.Jobs.Enqueue(ctx, tx, parseSpec(a)); err != nil {
+			spec := parseSpec(ParseArgs{RepoID: sc.RepoID, Dir: dir, Components: sc.Components, Architectures: sc.Architectures})
+			spec.KeepRetry = true
+			if _, err := s.o.Jobs.Enqueue(ctx, tx, spec); err != nil {
 				return err
 			}
 		}

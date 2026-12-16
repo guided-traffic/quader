@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -318,4 +319,26 @@ func TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesI
 	if n := e.st.Number(`SELECT count(*) FROM deb_remote_releases WHERE repo_id = $1 AND dir = 'dists/testing' AND document = 'absent'`, id); n != 1 {
 		t.Errorf("absent records = %d", n)
 	}
+
+	// The check enqueues the fetch of an unsettled suite at each of its questions while it waits (R-REPO-048, Q-DEB-41). A fetch that
+	// failed against the upstream and waits for its retry keeps its run time, whatever the number of questions (EnqueueSpec.KeepRetry):
+	// five questions about a repository nothing was fetched through, the job as it was. Milliseconds, no request.
+	other := e.repoID(e.fresh(true))
+	key := "deb-remote-parse:" + strconv.FormatInt(other, 10) + ":dists/stable:"
+	e.st.Exec(`INSERT INTO job (id, kind, queue, state, attempt, max_attempts, run_at, dedup_key, dedup_mode)
+		VALUES (gen_random_uuid(), 'deb-remote-parse', 'index', 'queued', 1, 5, now() + interval '1 hour', $1, 'coalesce')`, key)
+	runAt := func() int64 {
+		return e.st.Number(`SELECT (extract(epoch FROM run_at) * 1000000)::bigint FROM job WHERE dedup_key = $1 AND state = 'queued'`, key)
+	}
+	before := runAt()
+	for range 5 {
+		sc := rows.NameScope{RepoID: other, Name: "acme-tool", Suites: []string{"stable"}, Components: []string{"main"}, Architectures: []string{"amd64"}}
+		if _, err := st.EnsureParsed(ctx, sc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if after, n := runAt(), e.st.Number(`SELECT count(*) FROM job WHERE dedup_key = $1 AND state = 'queued' AND attempt = 1`, key); after != before || n != 1 {
+		t.Errorf("after five checks the retry runs at %d (was %d), %d jobs wait with one attempt; want the run time kept and one job", after, before, n)
+	}
+	e.st.Exec(`DELETE FROM job WHERE dedup_key = $1`, key)
 }

@@ -89,7 +89,9 @@ func (s *Store) IndexFillHandler(bg Background, fill func(ctx context.Context, u
 	}
 }
 
-// QueueIndexFill implements the port.
+// QueueIndexFill implements the port. The shadowing check asks it at each of its questions while it waits (R-REPO-048), so the enqueue
+// keeps the run time of a fill that failed and waits for its retry (EnqueueSpec.KeepRetry, Q-HELM-20): an upstream that keeps failing is
+// asked on the job's backoff, not once per question.
 func (s *Store) QueueIndexFill(ctx context.Context, repoID int64) error {
 	if s.o.Jobs == nil {
 		return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "helm: the data port has no job queue to fill a remote's index")
@@ -97,7 +99,7 @@ func (s *Store) QueueIndexFill(ctx context.Context, repoID int64) error {
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		_, err := s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
 			Kind: IndexFillJobKind, Args: IndexFillArgs{RepoID: repoID}, DedupKey: IndexFillKey(repoID),
-			TargetKind: "repository", TargetKey: strconv.FormatInt(repoID, 10),
+			TargetKind: "repository", TargetKey: strconv.FormatInt(repoID, 10), KeepRetry: true,
 		})
 		return err
 	})

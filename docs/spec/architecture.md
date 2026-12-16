@@ -12394,10 +12394,13 @@ enqueue do to the job that waits?
 
 **Choice:** (a). A kind that is not `coalesce` refuses `MergeArgs`. The Debian reindex marks its arguments `reindex` and `full`
 (formatdata/deb/enqueue.go); the index builder reads them. `EnqueueSpec.KeepRetry` (coalesce only) leaves a waiting job that failed
-and waits for its retry at its run time, decided in `AdjustWaitingJob` under the row lock: the parse a Debian remote's gate queues per
-package request sets it, so an upstream that keeps failing is asked on the job's backoff, not per request
-([Q-DEB-163](formats/debian.md#q-deb-163--the-gate-parses-a-scope-again-only-after-the-not-found-period)). Every other caller moves a
-retry as before.
+and waits for its retry at its run time, decided in `AdjustWaitingJob` under the row lock: the enqueues a client's request repeats against an upstream
+set it, so an upstream that keeps failing is asked on the job's backoff, not per request: the parse a Debian remote's gate queues
+([Q-DEB-163](formats/debian.md#q-deb-163--the-gate-parses-a-scope-again-only-after-the-not-found-period)), and the fetch the
+shadowing check queues for a Debian or Helm remote at each question
+([Q-DEB-41](formats/debian.md#q-deb-41--a-suite-of-the-virtual-repositorys-scope-that-the-remote-never-fetched-leaves-the-shadowing-check-undetermined),
+[Q-HELM-20](formats/helm.md#q-helm-20--the-shadowing-check-reads-the-rows-of-the-remotes-index)). Every other caller moves a retry as
+before.
 
 **Rationale:** the unique index `job_one_waiting` already makes the waiting job the one place two enqueues meet, and the row lock
 serialises them there. The development agent would revisit (d) if a kind needed a reindex that never merges with automatic work.
