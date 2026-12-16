@@ -48,7 +48,8 @@
               · <ng-container i18n="@@sig.origin.job">job</ng-container>&ngsp;<span translate="no">{{ job }}</span>
             }
             @if (ci.sha; as sha) {
-              · <ng-container i18n="@@sig.origin.commit">commit</ng-container>&ngsp;<code translate="no">{{ sha.slice(0, 12) }}</code>
+              <!-- The commit is no name of the build: its hash stands behind the button (R-UI-283). -->
+              · <ng-container i18n="@@sig.origin.commit">commit</ng-container>&ngsp;<quader-hash-details [hashes]="[revisionFact(sha)]" [label]="commitLabel" />
             }
             @if (ci.issuer; as issuer) {
               · <span translate="no">{{ issuer }}</span>

@@ -2599,6 +2599,27 @@ test.describe('a hash is a detail (R-UI-283)', () => {
     ).toEqual(shapes.map((_, i) => `main.content > p.s${i} > span`));
   });
 
+  test('R-UI-283 a digest shown in pieces is read whole: the downloads row named by a cut digest is found, a version and a path in pieces are not', async ({
+    page,
+  }) => {
+    // The break helpers' markup (break-parts.ts): a span per piece and a <wbr> after each. A cut digest whose twelve hex digits hold no
+    // letter is no hash in either piece.
+    const pieces = (tag: string, parts: readonly string[]): string =>
+      `<${tag}>${parts.map((p) => `<span class="piece">${p}</span><wbr>`).join('')}</${tag}>`;
+    const found = await hashes(
+      page,
+      `<ul class="dl-rows">
+         <li class="dl-row"><span class="dl-name">library/ubuntu</span> <span class="dl-detail">${pieces('quader-version-text', ['sha256:', '202612051230'])}</span></li>
+         <li class="dl-row"><span class="dl-name">web/app</span> <span class="dl-detail">${pieces('quader-version-text', ['12.0.0-rc.', '3+build.', '20261124.1842'])}</span></li>
+         <li class="dl-row"><span class="dl-name">${pieces('quader-parts-text', ['portal/', 'images/', 'checkout-service'])}</span></li>
+       </ul>`,
+    );
+    expect(
+      found.map((f) => [f.what, f.detail.replace(/ outside.*/, '')]),
+      describe(found),
+    ).toEqual([['ul.dl-rows > li.dl-row > span.dl-detail > quader-version-text', 'shows the hash "sha256:202612051230"']]);
+  });
+
   test('R-UI-283 a hash in a detail place, in a URL, in a name the user gave or in the query echoed back is no finding, and neither is text that only looks like hex', async ({
     page,
   }) => {

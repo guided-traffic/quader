@@ -1,7 +1,7 @@
 import { AuditAct, AuditEvent, AuditGroup } from '../../api/audit-api';
 import { formatSize } from '../packages/format-size';
 import { elapsedText } from '../../shared/duration-text';
-import { versionText } from '../../shared/upstream-downloads/download-words';
+import { isDigest } from '../../shared/upstream-downloads/download-words';
 
 /*
  * The words of a row of several events in the audit log (api-and-ui.md R-UI-037, operations-and-observability.md R-OPS-055, R-OPS-056):
@@ -58,10 +58,11 @@ export function groupSubject(g: AuditGroup): GroupSubject {
     const reference = $localize`:@@audit.group.versions:${g.versions}:count:\u00a0versions`;
     return { name, reference, count: true, title: `${name} ${reference}` };
   }
-  if (g.version) return { name, reference: versionText(g.version), count: false, title: `${name} ${g.version}` };
-  // An image pulled by its digest names no tag: "by digest", the digest itself a detail of the row's items (R-UI-283).
+  if (g.version && !isDigest(g.version)) return { name, reference: g.version, count: false, title: `${name} ${g.version}` };
+  // An image pulled by its digest names no tag: "by digest", the digest itself a detail of the row's items (R-UI-283), whether the
+  // events carry it as the version or name no version at all.
   const first = g.first[0]?.sha256;
-  if (first && g.package) {
+  if (g.package && (g.version || first)) {
     const reference = $localize`:@@audit.group.by-digest:by digest`;
     return { name, reference, count: true, title: `${name} ${reference}` };
   }

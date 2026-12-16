@@ -2468,11 +2468,21 @@ export function hashPrimary(): LayoutFinding[] {
     return null;
   };
   const found = new Map<string, LayoutFinding & { count: number }>();
+  /**
+   * A value the break helpers show in pieces (`quader-version-text`, `quader-parts-text`: a span per piece, a `<wbr>` after each) is
+   * read whole, once, at its host: piece by piece "sha256:" is no hash and twelve hex digits without a letter are none either, and
+   * the downloads panel's digest cut to `sha256:<12 hex>` went unseen in its pieces (Q-UI-2173).
+   */
+  const PIECES = 'quader-version-text, quader-parts-text';
+  const read = new Set<Element>();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    const text = n.nodeValue ?? '';
+    const host = n.parentElement?.closest(PIECES) ?? null;
+    if (host && read.has(host)) continue;
+    if (host) read.add(host);
+    const text = host ? (host.textContent ?? '') : (n.nodeValue ?? '');
     if (text.length < 7) continue;
-    const parent = n.parentElement;
+    const parent = host ?? n.parentElement;
     if (!parent || parent.closest('script, style, template') || detail(parent) || !shown(parent))
       continue;
     const hit = hashIn(text);

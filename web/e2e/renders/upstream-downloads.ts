@@ -72,8 +72,8 @@ function finished(over: Partial<Finished>): Finished {
 
 /**
  * Six running downloads: an npm tarball with its total, halfway; a Debian package of a mirror's pass without a total; the owner's image
- * that a person downloads ahead, every platform's 31 files as one row with the total its run named; a client's pull of an image, whose
- * files nobody names in advance, without a total; a 120-character scoped npm name of a bulk; the vulnerability database in its first
+ * that a person downloads ahead, every platform's 31 files as one row with the total its run named; a client's pull of an image by its
+ * digest, whose files nobody names in advance, without a total, named "by digest" (R-UI-283); a 120-character scoped npm name of a bulk; the vulnerability database in its first
  * second. 140 more run than the replicas listed.
  */
 function sixRunning(): Running[] {
@@ -122,7 +122,7 @@ function sixRunning(): Running[] {
       id: '0193d1a0-0000-7000-8000-000000000006',
       repository: { project: 'upstream', key: 'docker-hub', format: 'oci' },
       name: 'library/ubuntu',
-      version: '26.10',
+      version: DIGEST.replace('7a1b', '5d6e'),
       path: `library/ubuntu/_manifests/${DIGEST.replace('7a1b', '5d6e')}`,
       parts: 3,
       bytes: 13_212_058,
@@ -173,7 +173,7 @@ const NAMES: readonly (readonly [format: string, project: string, key: string, n
 /**
  * The last 100 finished downloads: each outcome (completed; the owner's image downloaded ahead, failed with the class network at one of
  * its 23 files; a NuGet package failed with integrity; cancelled; interrupted), durations of 72 s, 0.4 s and 1 h 5 min, a client's pull
- * of an image, then completed downloads of every format, older and older.
+ * of an image, a file of no package named by its digest, then completed downloads of every format, older and older.
  */
 function hundredFinished(): Finished[] {
   const first: Finished[] = [
@@ -221,6 +221,17 @@ function hundredFinished(): Finished[] {
       finishedAt: ago(110),
       by: { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11', name: 'sam' },
     }),
+    // A file a client fetched by its digest alone, of no package: named by the image it is part of, its digest behind the button (R-UI-283).
+    finished({
+      id: '0193d1b0-0000-7000-8000-000000000007',
+      repository: { project: 'upstream', key: 'docker-hub', format: 'oci' },
+      path: `library/redis/_blobs/${DIGEST.replace('7a1b', '8e9f')}`,
+      bytes: 3_145_728,
+      total: 3_145_728,
+      durationSeconds: 0.9,
+      bytesPerSecond: null,
+      finishedAt: ago(120),
+    }),
     finished({
       id: '0193d1b0-0000-7000-8000-000000000003',
       repository: { project: 'dotnet', key: 'nuget-org', format: 'nuget' },
@@ -265,7 +276,7 @@ function hundredFinished(): Finished[] {
       origin: 'mirror',
     }),
   ];
-  const rest = Array.from({ length: 94 }, (_, i): Finished => {
+  const rest = Array.from({ length: 93 }, (_, i): Finished => {
     const [format, project, key, name, version, path] = NAMES[i % NAMES.length]!;
     const bytes = 40_960 + ((i * 7_919_113) % 48_000_000);
     const duration = 0.6 + (i % 9) * 3.7;

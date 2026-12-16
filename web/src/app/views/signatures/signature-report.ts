@@ -10,7 +10,7 @@ import { formatSize } from '../../features/packages/format-size';
 import { valueOf } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
-import { HashDetails, HashFact, fingerprintFact, fingerprintsOf, keyIdFact } from '../../shared/ui/hash-details';
+import { HashDetails, HashFact, fingerprintFact, fingerprintsOf, keyIdFact, revisionFact } from '../../shared/ui/hash-details';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { EXTERNAL_REL } from '../../features/packages/package-links';
 import { publishedFrom, unknownPublisherState } from './publisher-words';
@@ -78,6 +78,9 @@ export interface SignatureReportView {
 })
 export class SignatureReport {
   private readonly catalog = inject(FormatCatalog);
+  protected readonly revisionFact = revisionFact;
+  /** The name of the button that holds the commit a CI built the artifact from. */
+  protected readonly commitLabel = $localize`:@@sig.origin.commit-label:Commit of the build`;
   private readonly reads = inject(SignatureReads);
   private readonly locale = inject(LOCALE_ID);
 

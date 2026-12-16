@@ -68,7 +68,13 @@
                   <span class="dl-icon"><quader-format-icon [format]="d.repository.format" /></span>
                   <span class="dl-subject-text"
                     ><span class="dl-name" translate="no">{{ s.name }}</span>
-                    @if (s.detail !== '') {
+                    @if (s.digest !== null) {
+                      <!-- A hash never names the row (R-UI-283): "by digest" or the image a file is part of, the digest behind the button. -->
+                      @if (s.detail !== '') {
+                        &ngsp;<span class="dl-detail">{{ s.detail }}</span>
+                      }
+                      &ngsp;<quader-hash-details [hashes]="[digestFact(s.digest)]" [label]="checksumsOf(s.name)" />
+                    } @else if (s.detail !== '') {
                       &ngsp;<span class="dl-detail" translate="no"><quader-version-text [value]="s.detail" /></span>
                     }
                   </span>
@@ -122,7 +128,13 @@
                   <span class="dl-icon"><quader-format-icon [format]="d.repository.format" /></span>
                   <span class="dl-subject-text"
                     ><span class="dl-name" translate="no">{{ s.name }}</span>
-                    @if (s.detail !== '') {
+                    @if (s.digest !== null) {
+                      <!-- A hash never names the row (R-UI-283): "by digest" or the image a file is part of, the digest behind the button. -->
+                      @if (s.detail !== '') {
+                        &ngsp;<span class="dl-detail">{{ s.detail }}</span>
+                      }
+                      &ngsp;<quader-hash-details [hashes]="[digestFact(s.digest)]" [label]="checksumsOf(s.name)" />
+                    } @else if (s.detail !== '') {
                       &ngsp;<span class="dl-detail" translate="no"><quader-version-text [value]="s.detail" /></span>
                     }
                     @if (badge) {

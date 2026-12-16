@@ -1067,7 +1067,7 @@ describe('The page of a version (R-UI-111)', () => {
       expect(text(r.root.querySelector('.version-facts')!)).toContain('Pushed');
     });
 
-    it('R-OCI-031 R-UI-283 an index lists its platforms, tells repeated or empty platforms apart by a short digest, and each platform\'s digest stands behind its button, copied whole', async () => {
+    it('R-OCI-031 R-UI-283 an index lists its platforms, tells repeated platforms apart by their place, never a digest, and each platform\'s digest stands behind its button, copied whole', async () => {
       const written: string[] = [];
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void written.push(t) } });
       const r = await image({ tab: 'details' });
@@ -1077,9 +1077,14 @@ describe('The page of a version (R-UI-111)', () => {
       const headers = [...platforms.querySelectorAll('tbody th')].map((th) => text(th).replace(' fingerprint', '').replace('fingerprint', ''));
       expect(headers).toHaveLength(5);
       expect(headers[0]).toBe('linux/amd64');
-      // The short digest that tells two apart is read by a screen reader only; no column of digests (R-UI-283).
-      expect(headers[2]).toMatch(/^unknown\/unknown \(sha256:[0-9a-f]{12}\)$/);
-      expect(headers[4]).toMatch(/^No platform \(sha256:[0-9a-f]{12}\)$/);
+      // The place that tells two apart is read by a screen reader only, and names their buttons; no digest names a row (R-UI-283).
+      expect(headers.slice(2)).toEqual(['unknown/unknown (1 of 2)', 'unknown/unknown (2 of 2)', 'No platform']);
+      expect(platforms.textContent).not.toMatch(/sha256:/);
+      expect([...platforms.querySelectorAll<HTMLButtonElement>('tbody th quader-hash-details button')].map(nameOf).slice(2)).toEqual([
+        'Checksums of unknown/unknown (1 of 2)',
+        'Checksums of unknown/unknown (2 of 2)',
+        'Checksums of No platform',
+      ]);
       expect([...platforms.querySelectorAll('thead th')].map((th) => text(th))).toEqual(['Platform', 'Media type', 'Size']);
       expect(copyButtons(r).map(nameOf)[0]).toBe('Copy digest');
       const arm = [...platforms.querySelectorAll<HTMLButtonElement>('tbody th quader-hash-details button')].find((b) => nameOf(b) === 'Checksums of linux/arm64')!;

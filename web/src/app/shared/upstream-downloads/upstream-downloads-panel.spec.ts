@@ -5,6 +5,7 @@ import { BrowserStorage } from '../../core/storage';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { DOWNLOADS_CAPABILITY, UpstreamDownloadsButton } from './upstream-downloads-button';
 import { HIDDEN_BEFORE_KEY } from './upstream-downloads-panel';
+import { subjectOf, subjectTitle } from './download-words';
 
 const DIGEST = 'sha256:1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b';
 
@@ -79,7 +80,7 @@ const buttonIn = (root: ParentNode, label: string): HTMLButtonElement | undefine
   [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => text(b) === label);
 
 describe('The Downloads panel: what runs', () => {
-  it('R-UI-211 a running download with a total shows its bar and "of", one without a total its bytes alone, an image by digest its digest cut', async () => {
+  it('R-UI-211 R-UI-283 a running download with a total shows its bar and "of", one without a total its bytes alone, an image by digest "by digest" with its digest behind the button', async () => {
     const { root } = await open();
     expect(root.querySelector('button.downloads-button')!.getAttribute('aria-expanded')).toBe('true');
     expect(drawer()!.getAttribute('role') ?? drawer()!.querySelector('[role="dialog"]')?.getAttribute('role')).toBeTruthy();
@@ -91,8 +92,11 @@ describe('The Downloads panel: what runs', () => {
     expect(figures(npm)).toEqual(['143.1 MiB of 286.1 MiB', '12.3 MiB/s', '42 s']);
     expect(deb.querySelector('progress')).toBeNull();
     expect(figures(deb)).toEqual(['4.0 MiB', '–', '2 s']);
-    expect(text(blob.querySelector('.dl-subject')!)).toBe('library/ubuntu sha256:1a2b3c4d5e6f');
-    expect(blob.querySelector('.dl-subject')!.getAttribute('title')).toBe(`library/ubuntu ${DIGEST}`);
+    // The button's glyph is the icon font's word, hidden from assistive technology.
+    expect(text(blob.querySelector('.dl-subject')!).replace('fingerprint', '').trim()).toBe('library/ubuntu by digest');
+    expect(blob.querySelector('.dl-subject')!.getAttribute('title')).toBe('library/ubuntu by digest');
+    expect(blob.querySelector('quader-hash-details button')!.getAttribute('aria-label')).toBe('Checksums of library/ubuntu');
+    expect(blob.textContent).not.toContain('sha256:');
     expect(blob.querySelector('progress')).toBeNull();
     expect(drawer()!.textContent).not.toContain('_blobs');
     await expectAccessible(drawer()!);
@@ -273,5 +277,23 @@ describe('The Downloads panel: what finished, and Hide all', () => {
     expect(text(section('finished'))).toContain('No download has finished yet.');
     const about = [...drawer()!.querySelectorAll('a')].find((a) => text(a) === 'About this list')!;
     expect(about.getAttribute('href')).toBe('/docs/operate/monitor#downloads-from-upstreams');
+  });
+});
+
+describe('The Downloads panel: what a row names', () => {
+  it('R-UI-211 R-UI-283 a row is named by its package and version, an image by digest "by digest", a file of no package by the image it is part of; a hash never', () => {
+    expect(subjectOf({ name: 'left-pad', version: '1.3.0', path: 'left-pad/-/left-pad-1.3.0.tgz' })).toEqual({ name: 'left-pad', detail: '1.3.0', digest: null });
+    expect(subjectOf({ name: 'library/ubuntu', version: DIGEST, path: `library/ubuntu/_manifests/${DIGEST}` })).toEqual({
+      name: 'library/ubuntu',
+      detail: 'by digest',
+      digest: DIGEST,
+    });
+    const blob = { name: '', version: '', path: `library/redis/_blobs/${DIGEST}` };
+    expect(subjectOf(blob)).toEqual({ name: 'Part of image library/redis', detail: '', digest: DIGEST });
+    expect(subjectTitle(blob)).toBe('Part of image library/redis');
+    // A file of no package with a name of its own keeps it, and its path is the title.
+    const file = { name: '', version: '', path: 'pool/main/o/openssl/openssl_3.5.4-1_amd64.deb' };
+    expect(subjectOf(file)).toEqual({ name: 'openssl_3.5.4-1_amd64.deb', detail: '', digest: null });
+    expect(subjectTitle(file)).toBe(file.path);
   });
 });

@@ -64,8 +64,9 @@ export interface ImagePlatform {
   /** The repository holds the platform's manifest: a remote one once a client fetched it (Q-OCI-221). */
   readonly stored: boolean;
   /**
-   * The start of the digest, read by assistive technology only, when the platform alone does not tell the row from another: it is
-   * empty, or another child has the same one (a provenance attestation per platform is `unknown/unknown` every time).
+   * The row's place among the children of the same platform ("2 of 3"), read by assistive technology only, when the platform alone does
+   * not tell the row from another: another child has the same one (a provenance attestation per platform is `unknown/unknown` every
+   * time, two children may have none); empty else. Never the digest, which is a detail (R-UI-283).
    */
   readonly hint: string;
   /** The name of the copy button of the row. */
@@ -96,12 +97,6 @@ export function strings(value: unknown): string[] {
 
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
-/** The algorithm and the first twelve hex digits of a digest, which tell two digests apart. */
-export function shortDigest(digest: string): string {
-  const i = digest.indexOf(':');
-  return digest.slice(0, i + 1) + digest.slice(i + 1, i + 13);
-}
-
 /**
  * Reads the metadata of an OCI tag; `null` when it carries no digest (any other format's version). Members of the wrong type are
  * skipped: a child without a string digest is not listed, a size that is no number is shown as a dash.
@@ -118,10 +113,15 @@ export function imageFacts(m: Record<string, unknown>): ImageFacts | null {
   });
   const count = new Map<string, number>();
   for (const c of children) count.set(raw(c['platform']), (count.get(raw(c['platform'])) ?? 0) + 1);
+  const seen = new Map<string, number>();
   const platforms = children.map((c): ImagePlatform => {
     const given = raw(c['platform']);
     const platform = given === '' ? $localize`:@@pkg.image.no-platform:No platform` : given;
-    const hint = given === '' || (count.get(given) ?? 0) > 1 ? shortDigest(raw(c['digest'])) : '';
+    // A repeated platform is told apart by its place among its equals, never by its digest (R-UI-283).
+    const total = count.get(given) ?? 1;
+    const nth = (seen.get(given) ?? 0) + 1;
+    seen.set(given, nth);
+    const hint = total > 1 ? $localize`:@@pkg.image.position:${nth}:position: of ${total}:total:` : '';
     return {
       platform,
       digest: raw(c['digest']),
@@ -131,10 +131,12 @@ export function imageFacts(m: Record<string, unknown>): ImageFacts | null {
       hint,
       copyLabel:
         given === ''
-          ? $localize`:@@pkg.image.copy-no-platform-digest:Copy digest of the child without a platform (${hint}:digest:)`
+          ? hint === ''
+            ? $localize`:@@pkg.image.copy-no-platform-digest:Copy digest of the child without a platform`
+            : $localize`:@@pkg.image.copy-no-platform-digest-nth:Copy digest of the child without a platform (${hint}:position:)`
           : hint === ''
             ? $localize`:@@pkg.image.copy-platform-digest:Copy digest of ${platform}:platform:`
-            : $localize`:@@pkg.image.copy-platform-digest-short:Copy digest of ${platform}:platform: (${hint}:digest:)`,
+            : $localize`:@@pkg.image.copy-platform-digest-nth:Copy digest of ${platform}:platform: (${hint}:position:)`,
     };
   });
   return {

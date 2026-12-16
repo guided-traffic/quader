@@ -1190,7 +1190,7 @@
                                   class="btn btn-tertiary btn-icon on-line"
                                   [attr.aria-expanded]="openPlatforms().has(p.digest)"
                                   [attr.aria-controls]="'platform-' + $index"
-                                  [attr.aria-label]="platformOpenLabel(p.platform)"
+                                  [attr.aria-label]="platformOpenLabel(platformName(p))"
                                   (click)="togglePlatform(p.digest)"
                                 >
                                   <span class="material-icons expand-chevron" aria-hidden="true">expand_more</span>
@@ -1198,7 +1198,7 @@
                               }
                               <span translate="no">{{ p.platform }}</span>
                               <!-- The platform's digest behind the button at the end of its name (R-UI-283, Q-UI-1959). -->
-                              <quader-hash-details [hashes]="[platformDigest(p)]" [label]="checksumsOf(p.platform)" />
+                              <quader-hash-details [hashes]="[platformDigest(p)]" [label]="checksumsOf(platformName(p))" />
                             </span>
                             @if (p.hint !== '') {
                               <span class="visually-hidden" translate="no">{{ ' (' + p.hint + ')' }}</span>

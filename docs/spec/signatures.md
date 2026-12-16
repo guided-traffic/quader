@@ -1784,7 +1784,9 @@ default, details on demand" ([CLAUDE.md](../../CLAUDE.md)): the plain user sees 
   anchor knows this signer.", "The signature does not match the content.", "No signature found. Signatures this format knows: Notation,
   cosign."). A block shows its date and reason.
 - **Origin:** the file's and version's details carry **Uploaded by** (a user, a service account, or "CI job <project path> · <ref> ·
-  pipeline <id>" with `ref_protected`) or **Fetched from** the remote's upstream and time (R-SIG-010).
+  pipeline <id>" with `ref_protected`) or **Fetched from** the remote's upstream and time (R-SIG-010). The commit a CI job built from
+  stands as the word "commit" with its hash behind the button "Commit of the build", never cut into the line ([api-and-ui.md](api-and-ui.md)
+  R-UI-283).
 - **OCI:** the image's section lists signatures and, apart, **Attestations and SBOMs** with their types and sizes (R-SIG-024).
   In the lists by content of an image ([api-and-ui.md](api-and-ui.md) R-UI-052 and R-UI-110, the opened image in the content list and the
   package's page, one row per manifest, Q-UI-1130) the badge stands on the image's row, after its tags: the signatures of a manifest

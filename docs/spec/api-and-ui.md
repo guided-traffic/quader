@@ -11425,10 +11425,12 @@ template, its words in [download-words.ts](../../web/src/app/shared/upstream-dow
   configs, layers and attestations, a version's package, a queue row's run (R-OPS-049); its files are never listed, counted on the row
   or shown one by one ([Q-UI-1380](#q-ui-1380--a-row-is-one-download-and-never-lists-its-files-the-file-that-failed-stands-in-the-badges-title)):
   - Line 1: the format's icon (`<quader-format-icon>`) on the middle of the name's first line (R-UI-175), the **name** (wrapping inside
-    itself, R-UI-145) and the version muted beside it. A version that is an image's digest (an image pulled by its digest) is cut to its
-    algorithm and 12 hex digits (`sha256:1a2b3c4d5e6f`); an image whose tag is not known yet shows its name alone; a download of no
-    package shows its first file as the name (the last path segment, a digest cut likewise). The name with the whole version is the
-    line's title (the first file's path for a download of no package).
+    itself, R-UI-145) and the version muted beside it. A hash never names the row (R-UI-283): an image pulled by its digest reads
+    "by digest" beside its name; an image whose tag is not known yet shows its name alone; a download of no package shows its first
+    file by its name, the last path segment, and a file named by its digest by the image it is part of ("Part of image library/redis",
+    "Manifest of image …"). The digest the row was asked for by, or the file is named by, stands behind the row's checksums button
+    (`<quader-hash-details>`, "Checksums of <name>"). The row's words are the line's title, with the whole version where it is no
+    digest (the first file's path for a download of no package that no digest names); the filter matches them as well.
   - Line 2, with a total: one progress bar across the row for the whole download (`<progress>` named "Progress of <name> <version>",
     value and max in bytes): a queue row's run has the sizes it named, a download of one file its length. Without a total (a client's
     pull of an image, R-OPS-049): no bar.
@@ -19545,7 +19547,7 @@ Context: R-OCI-031 gives an image name as a package and its tags as versions; th
 | (b) A separate "Platforms" tab for indexes | One more tab id, shown only for an index | The table is one click from the header | A tab that exists for one format and for some versions; the tab list of R-UI-007 and its link vocabulary grow for it |
 | (c) Put the digest and size in the header facts | The header shows them for every format | Visible at once | The header is the same for all formats and has no place for a column of 64-character digests |
 
-**Choice:** (a). The block is read from the metadata members the view API sends and shows what is present: an absent artifact type or size shows no row, a tag whose metadata has no digest shows the empty-state sentence, a child without a string digest is not listed, and a child's size that is no number reads "–". The platform is shown as the server sends it, `unknown/unknown` for an attestation included, because the page must not interpret what the server has not marked; a child the index names without a platform (an empty string, the rows' COALESCE) reads "No platform". A provenance attestation exists once per platform and all are `unknown/unknown`, so a row whose platform is empty or repeated gets the first twelve hex digits of its digest after the platform, read by assistive technology only, and the same in the name of its copy button; every row header and every button name on the page is unique. Sizes use the binary units of the rest of the page; the copy buttons are named "Copy digest" for the tag and "Copy digest of <platform>" for a child.
+**Choice:** (a). The block is read from the metadata members the view API sends and shows what is present: an absent artifact type or size shows no row, a tag whose metadata has no digest shows the empty-state sentence, a child without a string digest is not listed, and a child's size that is no number reads "–". The platform is shown as the server sends it, `unknown/unknown` for an attestation included, because the page must not interpret what the server has not marked; a child the index names without a platform (an empty string, the rows' COALESCE) reads "No platform". A provenance attestation exists once per platform and all are `unknown/unknown`, so a row whose platform is empty or repeated gets the first twelve hex digits of its digest after the platform, read by assistive technology only, and the same in the name of its copy button; every row header and every button name on the page is unique. **Amended (2026-12-16, LO-142, [R-UI-283](#r-ui-283--a-hash-is-a-detail)):** a digest names no row, not even for assistive technology: a repeated platform is told apart by its place among its equals ("unknown/unknown (2 of 3)"), in the row header for assistive technology and in the names of its buttons (open, checksums, copy); a platform that stands once, "No platform" included, gets nothing after it. Sizes use the binary units of the rest of the page; the copy buttons are named "Copy digest" for the tag and "Copy digest of <platform>" for a child.
 **Rationale:** the Metadata tab is where the other formats show their format-specific facts, so a reader finds an image's facts where they find a package's dependencies. The development agent revisits this when the layer history or the labels are shown (Deferred in R-OCI-031): that content is large enough to deserve a tab of its own.
 **Applied:** R-UI-007 (the Metadata bullet); `web/src/app/features/packages/package-detail.{ts,html}`, `package-detail.spec.ts`, `fakes-packages.ts` (`ociFixture`); [web-ui.md](../developer/web-ui.md).
 
@@ -41611,6 +41613,12 @@ says a hash is never a list's column, a row's title, a heading or a link's text,
 | (c) A list of screens whose tables are checked | Small | A list that a new screen escapes |
 
 **Choice:** (a). The second fixture keeps the opened row of a malware find and a key's card a detail place.
+
+**Amended (2026-12-16, LO-142):** the top bar's downloads named an image pulled by its digest by the digest cut to `sha256:<12 hex>`,
+and no pass saw it: the walk's rows never held one, and the value stood in the pieces of `<quader-version-text>` (a span per piece,
+`<wbr>` after each), where "sha256:" alone is no hash and twelve hex digits without a letter are none either. The check reads a value of
+`<quader-version-text>` and `<quader-parts-text>` whole, once, at its host; the walk now holds an image pulled by its digest and a file
+of no package named by its digest; the fixture "a digest shown in pieces is read whole" failed before.
 
 **Applied in the spec:** R-UI-283; amends Q-UI-1958 (the detail places) and Q-UI-1962 (a Details tab holds hashes as facts).
 

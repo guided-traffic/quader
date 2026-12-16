@@ -2,6 +2,7 @@ import { UpstreamDownload, UpstreamDownloadFinished, UpstreamDownloadOutcome } f
 import { failureClassText, queueOriginText } from '../../features/repositories/downloads/download-words';
 import { formatSize } from '../../features/packages/format-size';
 import { elapsedText } from '../duration-text';
+import { fileWords } from '../blob-name';
 
 /*
  * The words of the downloads panel of the top bar (api-and-ui.md R-UI-210 to R-UI-212). A row is one download: the unit a person asked
@@ -10,30 +11,45 @@ import { elapsedText } from '../duration-text';
  * here and on a repository's tab Downloads.
  */
 
-/** The last segment of a path; a digest in it cut to its algorithm and 12 hex digits (`sha256:1a2b3c4d5e6f`). */
-export function fileOf(path: string): string {
-  const last = path.split('/').filter((p) => p !== '').pop() ?? path;
-  const digest = /^([a-z0-9]+):([0-9a-f]{12})[0-9a-f]+$/.exec(last);
-  return digest ? `${digest[1]}:${digest[2]}` : last;
+/** A digest with its algorithm (`sha256:<hex>`): an image asked for by its digest, a file named by its digest. */
+export function isDigest(value: string): boolean {
+  return /^[a-z0-9]+:[0-9a-f]{32,}$/.test(value);
 }
 
-/** A version that is an image's digest (an image asked for by its digest) cut as a file's digest is; any other version as it is. */
-export function versionText(version: string): string {
-  const digest = /^([a-z0-9]+):([0-9a-f]{12})[0-9a-f]+$/.exec(version);
-  return digest ? `${digest[1]}:${digest[2]}` : version;
+/** What a row names and the hash behind its checksums button. */
+export interface DownloadSubject {
+  /** What stands as the row's name: the package or image, else the file as a person knows it. */
+  readonly name: string;
+  /** What stands muted beside the name: the version or tag, "by digest", or nothing. */
+  readonly detail: string;
+  /** The digest the row was asked for by, or the file is named by, behind the button; null for none (R-UI-283). */
+  readonly digest: string | null;
 }
 
 /**
- * What a row names (R-UI-211): the name and the version, else the name alone (an image whose tag is not known yet), else the first
- * file of a download of no package. `name` is what stands as the row's name, `detail` what stands muted beside it.
+ * What a row names (R-UI-211, R-UI-283): the name and the version, else the name alone (an image whose tag is not known yet), else the
+ * first file of a download of no package by its name. A hash never names the row: an image asked for by its digest reads "by digest"
+ * beside its name, a file named by its digest by the image it is part of ("Part of image web/app"); the digest stands behind the
+ * row's checksums button.
  */
-export function subjectOf(d: Pick<UpstreamDownload, 'name' | 'version' | 'path'>): { readonly name: string; readonly detail: string } {
-  if (d.name === '') return { name: fileOf(d.path), detail: '' };
-  return { name: d.name, detail: versionText(d.version) };
+export function subjectOf(d: Pick<UpstreamDownload, 'name' | 'version' | 'path'>): DownloadSubject {
+  if (d.name === '') {
+    const last = d.path.split('/').filter((p) => p !== '').pop() ?? d.path;
+    return { name: fileWords(d.path), detail: '', digest: isDigest(last) ? last : null };
+  }
+  if (isDigest(d.version)) return { name: d.name, detail: byDigest(), digest: d.version };
+  return { name: d.name, detail: d.version, digest: null };
 }
 
-/** The title of a row's subject: the name with the whole version (a digest uncut), or the first file's path of a download of no package. */
+/** The words beside an image asked for by its digest, which names no tag. */
+export function byDigest(): string {
+  return $localize`:@@upstream-downloads.by-digest:by digest`;
+}
+
+/** The title of a row's subject: the name with the whole version, the file's path where no digest names it, the row's words else. */
 export function subjectTitle(d: Pick<UpstreamDownload, 'name' | 'version' | 'path'>): string {
+  const s = subjectOf(d);
+  if (s.digest !== null) return s.detail === '' ? s.name : `${s.name} ${s.detail}`;
   if (d.name === '') return d.path;
   return d.version === '' ? d.name : `${d.name} ${d.version}`;
 }

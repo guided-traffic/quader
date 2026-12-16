@@ -22,6 +22,7 @@ import { limitQueueText } from './limit-words';
 import { Loading } from '../ui/loading';
 import { docHref } from '../../core/help-topics';
 import { VersionText } from '../break-parts';
+import { HashDetails, checksumsOf, digestFact } from '../ui/hash-details';
 
 /** Where this device keeps the newest end of the finished downloads **Hide all** hid (R-UI-212). */
 export const HIDDEN_BEFORE_KEY = 'quader.upstream-downloads.hidden-before';
@@ -39,7 +40,7 @@ const DEFAULT_POLL_SECONDS = 2;
  */
 @Component({
   selector: 'quader-upstream-downloads-panel',
-  imports: [Loading, NgTemplateOutlet, QuaderDrawer, RouterLink, FormatIconView, TimeAgo, VersionText],
+  imports: [Loading, NgTemplateOutlet, QuaderDrawer, RouterLink, FormatIconView, TimeAgo, VersionText, HashDetails],
   templateUrl: './upstream-downloads-panel.html',
   styleUrl: './upstream-downloads-panel.scss',
 })
@@ -159,11 +160,12 @@ export class UpstreamDownloadsPanel {
       : `${word} (${total})`;
   }
 
-  /** Case-insensitive, part of the text: the name, the version, the first file's path and the repository. */
+  /** Case-insensitive, part of the text: the name, the version, the first file's path, the row's own words and the repository. */
   private matches(d: UpstreamDownload): boolean {
     const q = this.query();
     if (q === '') return true;
-    return [d.name, d.version, d.path, `${d.repository.project}/${d.repository.key}`].some((t) => t.toLowerCase().includes(q));
+    const s = subjectOf(d);
+    return [d.name, d.version, d.path, s.name, s.detail, `${d.repository.project}/${d.repository.key}`].some((t) => t.toLowerCase().includes(q));
   }
 
   protected setFilter(value: string): void {
@@ -197,6 +199,8 @@ export class UpstreamDownloadsPanel {
 
   protected readonly subjectOf = subjectOf;
   protected readonly subjectTitle = subjectTitle;
+  protected readonly digestFact = digestFact;
+  protected readonly checksumsOf = checksumsOf;
   protected readonly originText = originText;
   protected readonly runningFigures = runningFigures;
   protected readonly finishedFigures = finishedFigures;

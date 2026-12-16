@@ -1,5 +1,7 @@
 import { REGISTERED_AUDIT_ACTIONS } from './audit-actions.fixture';
 import { actionSuggestions, auditActionLabel } from './audit-labels';
+import { groupSubject } from './audit-group';
+import { AuditGroup } from '../../api/audit-api';
 
 describe('Audit action names', () => {
   // The fixture is the audit registry itself (internal/audit), written and kept current by a Go test: a new event type fails it
@@ -28,5 +30,14 @@ describe('Audit action names', () => {
     }
     expect(suggested.filter((s) => s.value.endsWith('.*')).every((s) => s.label === null)).toBe(true);
     expect(new Set(values).size).toBe(values.length);
+  });
+});
+
+describe('What a row of several events names', () => {
+  const group = (over: Partial<AuditGroup>): AuditGroup => ({ package: 'library/ubuntu', unit: 'library/ubuntu', units: 1, versions: 1, first: [], ...over }) as AuditGroup;
+  it('R-UI-283 an image pulled by its digest reads "by digest", never its digest, whether the events carry it as the version or name none', () => {
+    const digest = `sha256:${'1a2b'.repeat(16)}`;
+    expect(groupSubject(group({ version: digest }))).toEqual({ name: 'library/ubuntu', reference: 'by digest', count: true, title: 'library/ubuntu by digest' });
+    expect(groupSubject(group({ version: '26.10' }))).toEqual({ name: 'library/ubuntu', reference: '26.10', count: false, title: 'library/ubuntu 26.10' });
   });
 });

@@ -1059,6 +1059,10 @@ export class PackageVersionView {
   protected platformDigest(p: ImagePlatform): HashFact {
     return { ...digestFact(p.digest), copyLabel: p.copyLabel };
   }
+  /** A platform as its buttons name it: with its place among the children of the same platform where it repeats ("unknown/unknown (2 of 3)"). */
+  protected platformName(p: ImagePlatform): string {
+    return p.hint === '' ? p.platform : `${p.platform} (${p.hint})`;
+  }
   protected platformOpenLabel(platform: string): string {
     return $localize`:@@pkg.image.open-platform:Configuration and layers of ${platform}:platform:`;
   }
