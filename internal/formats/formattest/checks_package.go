@@ -7,6 +7,9 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"net/http"
+	"slices"
+	"strconv"
+	"sync/atomic"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -183,11 +186,16 @@ func (r *run) mergeShapes() {
 		return
 	}
 	for _, mc := range fx.Cases {
+		asked := new(atomic.Int64)
 		h := r.classHost(formats.Virtual, func(o *HostOptions) {
-			o.Resolver = mergeResolver{va: va, parts: mc.Parts}
+			o.Resolver = mergeResolver{va: va, parts: mc.Parts, asked: asked}
+			r.withMembers(o, mc.Parts)
 		})
 		c := ContentCase{Name: mc.Name, Path: orPath(mc.Request, mc.Path)}
-		r.comparePackageReader("merge case", c, http.MethodGet, h, nil, false)
+		if served, _ := r.comparePackageReader("merge case", c, http.MethodGet, h, nil, false); !served && asked.Load() > 0 {
+			r.failf("%s: merge case %q asked the core for the merged document and was not answered whole: a virtual handler that reads "+
+				"the merge serves it (R-REPO-020)", CheckPackageShape, mc.Name)
+		}
 	}
 }
 
@@ -202,6 +210,25 @@ func (r *run) classHost(class formats.Class, edit func(*HostOptions)) *Host {
 	return NewHost(r.f, o)
 }
 
+// withMembers gives a virtual Host the members the case's parts name, each an active repository of its class, unless the fixture's
+// options name members of their own: a format whose virtual handlers make a request for the member a merged version comes from
+// (formats.Request.Member) finds it, as the snapshot's virtual repository has its members (R-REPO-019). A part without a member's name
+// (the test format's) adds none.
+func (r *run) withMembers(o *HostOptions, parts []formats.MemberDocument) {
+	if len(o.Members) > 0 {
+		return
+	}
+	for _, p := range parts {
+		if p.Member.Name.Key == "" || slices.ContainsFunc(o.Members, func(m repository.Repository) bool { return m.Name == p.Member.Name }) {
+			continue
+		}
+		o.Members = append(o.Members, repository.Repository{
+			ID: strconv.FormatInt(p.Member.ID, 10), Name: p.Member.Name, Class: p.Member.Class, Format: string(r.d.ID),
+			Lifecycle: repository.Active, Version: 1,
+		})
+	}
+}
+
 // mergeResolver is the resolver of check 21's virtual Host: Metadata answers the document the format's virtual adapter merges from the
 // case's member documents, as the core's merged-metadata cache answers a document it merged (R-REPO-020); the rest is [Resolver]'s.
 type mergeResolver struct {
@@ -210,10 +237,15 @@ type mergeResolver struct {
 	parts []formats.MemberDocument
 	// status is the Cache-Status of the merge; a status marks it partial (check 5's partialMark).
 	status string
+	// asked counts the calls of Metadata, nil counts none: a case whose handler asked for the merge is one this resolver serves whole.
+	asked *atomic.Int64
 }
 
 // Metadata implements formats.Resolver.
 func (m mergeResolver) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, _ formats.PathInfo, _ string) (*formats.Merged, error) {
+	if m.asked != nil {
+		m.asked.Add(1)
+	}
 	out, err := m.va.Merge(ctx, rq, p, m.parts)
 	if err != nil {
 		return nil, err

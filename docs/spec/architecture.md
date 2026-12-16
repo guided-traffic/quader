@@ -3873,7 +3873,9 @@ own tests:
    that tier resolution would choose for that version's file. A member that cannot be asked
    ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-020): `Merge` of the parts without each remote member in turn
    succeeds and keeps the source of every version the remaining parts hold, and the format answers a merge the core marked partial
-   with the core's `Cache-Status: quader; detail=partial` ([Q-ARCH-1101](#q-arch-1101--checks-5-and-17-hold-a-member-that-cannot-be-asked-and-a-lost-object-on-the-in-memory-host)).
+   with the core's `Cache-Status: quader; detail=partial` ([Q-ARCH-1101](#q-arch-1101--checks-5-and-17-hold-a-member-that-cannot-be-asked-and-a-lost-object-on-the-in-memory-host)),
+   on a virtual repository whose members are the repositories the parts name; a handler that asks for the merge and answers it with
+   `400` or more fails ([Q-ARCH-1305](#q-arch-1305--the-kits-virtual-host-has-the-members-the-merge-cases-parts-name)).
    A virtual repository nested in another ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-018): the members of
    each case are split between a virtual repository and the one that lists it before the rest; the outer repository's members are
    the flat list of the case's members in their order, and the document served through it is the one served through a virtual
@@ -4000,7 +4002,8 @@ own tests:
     detects nothing over its content cases. It is never skipped.
 
 Checks 19 (the Bastion's facts, [bastion.md](bastion.md) R-BAS-058), 20 (the routes whose clients check a digest), 21 (the package
-shapes, [bastion.md](bastion.md) R-BAS-086, over the local class and the `Remote` and `Merge` fixtures) and 25 (the marking of a `404` as
+shapes, [bastion.md](bastion.md) R-BAS-086, over the local class and the `Remote` and `Merge` fixtures, a `Merge` case on a virtual
+repository with the members its parts name, Q-ARCH-1305) and 25 (the marking of a `404` as
 `absent`, [bastion.md](bastion.md) R-BAS-024, built in `checks_absent.go`; a format with routes cannot skip it) are specified on their
 pages. Two more are specified on 2026-11-23
 ([remote-curation.md](remote-curation.md) R-CUR-022); 21 was taken, so they are 22 (built, `CheckCatalogue` in
@@ -16524,6 +16527,27 @@ held to what production answers. The virtual class stays with the formats' unit 
 **Applied:** check 35 ([checks_exposed.go](../../internal/formats/formattest/checks_exposed.go)), `HostOptions.Endpoint` and the
 host's `ceiling` ([host.go](../../internal/formats/formattest/host.go)), `ExposureFixture.Documents` and `Hidden`, the test format's
 `IgnoresExposure` (`TestR_EP_018_KitCheck35`); the fixtures of npm, NuGet, Maven, Go and OCI.
+
+### Q-ARCH-1305 · The kit's virtual host has the members the merge case's parts name
+
+Status: **Decided by the development agent on 2026-12-16**, building package LO-98 — selected from the options below; it stands until
+the owner objects.
+
+Context: Maven's and Go's virtual handlers make a request for the member each merged version comes from (`formats.Request.Member`). The
+kit's virtual host had no members, so the merge they asked for answered `404`, `500` or `503`, and check 5's partial mark and check 21's
+merge cases compared nothing for them and failed nothing.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The kit gives the virtual host the repositories the case's parts name (`MemberDocument.Member`), active and of their class, and fails a case whose handler asked for the merge and did not answer `200` (chosen) | No fixture field | Every format whose virtual handlers read members, and every later one; a lost member list fails instead of passing silently | The members carry no settings of their own (a remote's `versionPolicy`): the format's unit tests hold those |
+| (b) A fixture field of members per format | Each format names them | Settings per member | Repeats what the parts already name |
+
+**Choice:** (a). **Rationale:** the parts already name the members, so the host can have them at no cost to a format; the guard keys on
+the resolver being asked, which a virtual read that plans its members itself (OCI, Debian, Helm) never is, so those stay unjudged as before.
+
+**Applied:** `withMembers` and the resolver's count of `Metadata` calls in
+[checks_package.go](../../internal/formats/formattest/checks_package.go), `partialMark` in
+[checks.go](../../internal/formats/formattest/checks.go).
 
 ## What this does not cover
 

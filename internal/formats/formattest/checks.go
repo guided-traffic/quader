@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"text/template"
 	"time"
 
@@ -436,9 +437,10 @@ func (r *run) unasked(va formats.VirtualAdapter, rq *formats.Request, clean form
 const partialStatus = "quader; detail=partial"
 
 // partialMark serves each merge case's document on a virtual Host whose resolver answers the merge without the case's last remote member,
-// marked partial as the core marks it (R-REPO-020): the answer carries the core's Cache-Status, so that a client and a cache see that a
-// member is missing. A virtual read that plans its members itself (Resolver.Plan: OCI's manifests and tag lists, Debian's indexes) is not
-// served whole by this resolver, as in check 21: such a case is not asked.
+// marked partial as the core marks it (R-REPO-020), and whose members are those the case's parts name (withMembers): the answer is 200
+// and carries the core's Cache-Status, so that a client and a cache see that a member is missing. A virtual read that plans its members
+// itself (Resolver.Plan: OCI's manifests and tag lists, Debian's and Helm's indexes) is not served whole by this resolver, as in check 21:
+// such a case, which never asks for the merge, is not asked.
 func (r *run) partialMark(va formats.VirtualAdapter, fx *MergeFixture) {
 	for _, c := range fx.Cases {
 		last := -1
@@ -451,11 +453,20 @@ func (r *run) partialMark(va formats.VirtualAdapter, fx *MergeFixture) {
 			continue
 		}
 		rc := c.without(last)
+		asked := new(atomic.Int64)
 		h := r.classHost(formats.Virtual, func(o *HostOptions) {
-			o.Resolver = mergeResolver{va: va, parts: rc.Parts, status: partialStatus}
+			o.Resolver = mergeResolver{va: va, parts: rc.Parts, status: partialStatus, asked: asked}
+			r.withMembers(o, c.Parts)
 		})
 		resp, err := h.Serve(context.Background(), http.MethodGet, orPath(c.Request, c.Path), nil, false)
-		if err != nil || resp.Code != http.StatusOK {
+		switch {
+		case err != nil:
+			continue // a case that matches no route is check 13's finding
+		case resp.Code != http.StatusOK && asked.Load() > 0:
+			r.failf("merge case %q: the handler asked the core for the partial merge and answered %d, want 200 with the members that "+
+				"answered (R-REPO-020): %s", rc.Name, resp.Code, snippet(resp.Body.String()))
+			continue
+		case resp.Code != http.StatusOK:
 			continue
 		}
 		if got := resp.Header().Get("Cache-Status"); !strings.Contains(got, "detail=partial") {
