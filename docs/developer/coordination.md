@@ -222,10 +222,13 @@ Leases are session-level advisory locks on a connection of the lease pool (`db.L
 | 1 | `cluster.LockLease` | Lease, second key = registered lease number (`scheduler` = 1) | `lease_manager.go` |
 | 2 | `cluster.LockFetchRetired` | Retired, never reused | nowhere |
 | 3 | `cluster.LockMigration` | Migration lock, second key 0 | `internal/meta/postgres/migrate.go` (its own `lockMigration`, compared by a test) |
-| 4 | `cluster.LockConfig` | Transaction-scoped configuration lock; `cluster.LockConfigObject(ctx, tx, cluster.ConfigDocuments)`; object types: virtual membership 1, documents 2, retired 3, Bastion registrations 4 (`cluster.ConfigBastionRegistrations`), automatic name claims of virtual members 5 (`cluster.ConfigAutoClaims`) | callers in configuration transactions |
+| 4 | `cluster.LockConfig` | Transaction-scoped configuration lock; `cluster.LockConfigObject(ctx, tx, cluster.ConfigDocuments)`; object types: virtual membership 1, documents 2, retired 3, Bastion registrations 4 (`cluster.ConfigBastionRegistrations`), automatic name claims 5 (`cluster.ConfigAutoClaims`: manual claim writes and their replay exclusively, every first publish's step shared) | callers in configuration transactions |
+| 5 | `cluster.LockRepository` | Transaction-scoped repository lock, second key = the repository's id (bounded to `int4` by migration 00290); only through `cluster.LockRepositories`, which takes a set in ascending id order, each once in the strongest mode: a first publish's step shares its repository's and those of the virtual repositories above it (exclusive above a member it writes an auto claim into), a save or a replayed narrowing of a virtual repository takes its own, those above it and those of the members it adds exclusively (Q-REPO-624) | `lockFirstPublish` ([routing.go](../../internal/repository/routing.go)), `lockVirtualSave` ([effective.go](../../internal/repository/effective.go)), `lockAddedMembers` ([members.go](../../internal/repository/members.go)) |
 
 [locks_scan_test.go](../../internal/cluster/locks_scan_test.go) scans every Go source and query under `internal/` and `cmd/` and fails on a
-one-argument form, an ad-hoc first argument, category 2, or the shared form outside `internal/backup/`.
+one-argument form, an ad-hoc first argument, category 2, or the shared form outside `internal/backup/` and the transaction-scoped
+shared locks of `locks.go`. Its expression allows one level of nested parentheses in an argument, so a call whose argument nests deeper
+(`hashtextextended(… sqlc.arg(…) …)`) is not matched and not checked.
 
 ### How to add a lease
 

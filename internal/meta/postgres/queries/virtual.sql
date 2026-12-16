@@ -17,13 +17,12 @@ SELECT m.virtual_id, m.position, m.member_id,
  WHERE m.virtual_id = ANY(sqlc.arg(ids)::bigint[])
  ORDER BY m.virtual_id, m.position;
 
--- name: IsVirtualRepository :one
--- Whether the repository is a virtual one, read without a lock before the write locks anything: the class never changes, so the
--- write of a virtual repository takes the lock of virtual membership first (R-REPO-018, pg_advisory_xact_lock(4, 1)).
-SELECT EXISTS (
-  SELECT 1 FROM repositories r JOIN project p ON p.id = r.project_id
-   WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text AND r.class = 'virtual'
-)::boolean AS virtual;
+-- name: VirtualRepositoryID :many
+-- The id of the repository when it is a virtual one, read without a lock before the write locks anything: the class never changes,
+-- so the write of a virtual repository takes the lock of virtual membership first (R-REPO-018, pg_advisory_xact_lock(4, 1)) and then
+-- the repository locks of the repository and of the virtual repositories above it (Q-REPO-624). No row for any other repository.
+SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id
+ WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text AND r.class = 'virtual';
 
 -- name: ListVirtualEdgesBelow :many
 -- The member rows of the virtual repositories ids and of every virtual repository reachable from them through virtual members
@@ -87,6 +86,31 @@ SELECT p.virtual_id, p.position, p.member_id,
  WHERE p.virtual_id = ANY(sqlc.arg(ids)::bigint[])
  ORDER BY p.virtual_id, p.position, m.position NULLS LAST, r.key;
 
+-- name: VirtualsAbove :many
+-- The virtual repositories that contain each of the repositories, directly or through nested virtual repositories (R-REPO-018), of
+-- every format, each with its format: the repository locks a first publish shares and a save of a virtual repository takes
+-- (Q-REPO-624). Read without a lock; the pre-commit step of a first publish reads it again once it holds the locks, which every save
+-- that changes it takes, and a save reads it under the lock of virtual membership. The recursion keeps each pair once (UNION), so it
+-- ends also on a cycle, which a save refuses.
+WITH RECURSIVE up(member_id, virtual_id) AS (
+    SELECT m.member_id, m.virtual_id FROM virtual_members m WHERE m.member_id = ANY(sqlc.arg(ids)::bigint[])
+  UNION
+    SELECT up.member_id, m.virtual_id FROM up JOIN virtual_members m ON m.member_id = up.virtual_id
+)
+SELECT up.member_id, up.virtual_id, v.format AS virtual_format
+  FROM up JOIN repositories v ON v.id = up.virtual_id
+ ORDER BY up.member_id, up.virtual_id;
+
+-- name: RepositoryIDsByKeys :many
+-- The ids of the repositories a virtual document names, read without a lock before the save takes their repository locks
+-- (Q-REPO-624): keys of the own project and keys of the project upstream, as LockRepositoriesByKeys resolves them afterwards.
+SELECT r.id
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE (p.key = sqlc.arg(project)::text AND r.key = ANY(sqlc.arg(keys)::text[]))
+    OR (p.key = sqlc.arg(upstream_project)::text AND r.key = ANY(sqlc.arg(upstream_keys)::text[]))
+ ORDER BY r.id;
+
 -- name: LockRepositoriesByKeys :many
 -- Resolves the repositories a virtual repository names and keeps the rows from
 -- being marked for deletion, or switched, before the transaction ends: FOR SHARE
@@ -100,9 +124,9 @@ SELECT p.virtual_id, p.position, p.member_id,
 -- The same statement takes the effective members of the saved virtual repository
 -- self (0 on a create), of every virtual repository that contains it and of every
 -- virtual repository it names, as the stored rows hold them (R-REPO-018, Q-REPO-589).
--- A first publish into one of them confirms its exposure under the lock of virtual
--- membership, which its pre-commit step shares and the caller holds, so it waits for
--- the save or the save for it (Q-ARCH-1118, Q-REPO-624).
+-- A first publish into one of them confirms its exposure under the repository lock of
+-- the saved virtual repository or of one above it, which its pre-commit step shares and
+-- the caller holds, so it waits for the save or the save for it (Q-ARCH-1118, Q-REPO-624).
 -- named is false for such a row (an empty key list is NULL, so it is coalesced). The caller holds the lock of virtual membership,
 -- so the member rows the recursion reads do not change before the commit.
 WITH RECURSIVE up(id) AS (

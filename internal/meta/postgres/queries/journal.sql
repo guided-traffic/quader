@@ -32,6 +32,21 @@ SELECT r.id, r.key, r.class, r.config, r.lifecycle, r.project_id::text AS projec
  WHERE r.id = sqlc.arg(id)::bigint
    FOR UPDATE OF r;
 
+-- name: JournalRepositoryLockForClaims :many
+-- JournalRepositoryLock for the replay of claims, which takes the row as a write of claims does (Q-REPO-624): FOR NO KEY UPDATE after
+-- the configuration lock of the claims, because a first publish into the repository holds the row FOR KEY SHARE from its body and asks
+-- for that lock in its pre-commit step.
+SELECT r.id, r.key, r.class, r.config, r.lifecycle, r.project_id::text AS project_id, p.key AS project_key,
+       r.visibility_artifacts, r.visibility_wiki
+  FROM repositories r JOIN project p ON p.id = r.project_id
+ WHERE r.id = sqlc.arg(id)::bigint
+   FOR NO KEY UPDATE OF r;
+
+-- name: JournalRepositoryClass :many
+-- The class of a repository by its id, read without a lock before the replay of a narrowing locks anything: the class never changes,
+-- so the replay of a virtual repository takes the locks of a save of one first (Q-REPO-624).
+SELECT r.class FROM repositories r WHERE r.id = sqlc.arg(id)::bigint;
+
 -- name: JournalRepositorySetConfig :many
 UPDATE repositories
    SET config = sqlc.arg(config)::text::jsonb, config_version = config_version + 1, updated_at = now()

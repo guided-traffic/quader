@@ -3706,21 +3706,22 @@ view (Q-OPS-17).
   - every Quader connection sets `application_name` to `quader:<replica>:<class>`, which maps a
     lock to its replica and connection class;
   - advisory locks use the two-key form, with the first key naming a registered category
-    (`lease`, `migration`, `config`). Category 2 (`fetch`) is retired and its number stays
+    (`lease`, `migration`, `config`, `repository`). Category 2 (`fetch`) is retired and its number stays
     reserved; no lock of it appears in `pg_locks`, because flight locks are Valkey keys
     ([architecture.md](architecture.md) R-ARCH-017, R-ARCH-033), and the view never shows them.
 - **What it shows:**
   - category;
-  - key: the registered name for leases and configuration objects, the step for migrations;
+  - key: the registered name for leases and configuration objects, the step for migrations, the
+    repository's id for repository locks;
   - replica, connection class, backend PID, whether the lock is granted;
   - `waitStart` for waiters;
   - `heldSince` for leases, taken from the replica registry (R-OPS-003); `null` where PostgreSQL
     does not record it.
-- **Filter.** `category` is `lease`, `migration` or `config`; another value answers `400 malformed_request`.
+- **Filter.** `category` is `lease`, `migration`, `config` or `repository`; another value answers `400 malformed_request`.
 - Leases are held only by `worker` replicas (on `lease` connections), the migration lock by the
   migration Job, the restore Job or a backup run in its database phase
-  ([backup-and-restore.md](backup-and-restore.md) R-BAK-005), and `config` locks only for the
-  length of one transaction.
+  ([backup-and-restore.md](backup-and-restore.md) R-BAK-005), and `config` and `repository` locks
+  only for the length of one transaction.
 - **Collapsed fetches** are observed through `quader_remote_collapsed_requests_total`, the
   `quader_flight_lock_*` families (R-OPS-008), the leader's upstream record with `flight_role` and
   `collapsed_waiters` and its trace (R-OPS-011), and the `collapsed` parameter of `Cache-Status`

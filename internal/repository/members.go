@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -34,14 +35,22 @@ import (
 // them: bare keys of project and upstream/<key>; the deploy target is a bare key of
 // project (Q-AUTHZ-206, amended by Q-REPO-371). cur is the stored document of an
 // update, nil on a create: a member of upstream it lists that has been retired
-// since stays (R-REPO-071).
-func (s *Service) resolveVirtual(ctx context.Context, qs *q.Queries, v *validation, project string, id int64, d *Document, cur *Document) (*virtualRel, error) {
+// since stays (R-REPO-071). Before the members' rows, the repository locks of the
+// members the save adds are taken exclusively (lockAddedMembers, Q-REPO-624).
+func (s *Service) resolveVirtual(ctx context.Context, tx meta.Tx, qs *q.Queries, v *validation, project string, id int64, d *Document, cur *Document) (*virtualRel, error) {
 	if d.Class != Virtual || d.Virtual == nil {
 		return nil, nil
 	}
 	vs := d.Virtual
+	added, err := lockAddedMembers(ctx, tx, qs, project, d, cur)
+	if err != nil {
+		return nil, err
+	}
 	byRef, err := lockMembers(ctx, qs, project, id, d)
 	if err != nil {
+		return nil, err
+	}
+	if err := added.held(byRef); err != nil {
 		return nil, err
 	}
 	if len(vs.Members) > s.maxMembers {
@@ -102,38 +111,94 @@ func (s *Service) resolveVirtual(ctx context.Context, qs *q.Queries, v *validati
 	return rel, s.warnUnprotected(ctx, qs, v, rel, byRef)
 }
 
-// lockMembers locks the repositories a virtual document names, its members, its deploy target and its pin members, FOR SHARE in
-// one statement and in id order, and returns their rows by the member's written form: the bare key for a repository of project,
-// upstream/<key> for a repository of the built-in project (MemberRef). A name the document rules refuse is not looked up. The
-// statement locks as well, and returns under no key, the effective members of the virtual repository self (0 on a create), of
-// every virtual repository that contains it and of every virtual repository the document names (R-REPO-018, Q-REPO-589): a save
-// can change what each of those resolves. A first publish into one of them confirms its exposure under the lock of virtual
-// membership, which the save holds exclusively and the publish's pre-commit step shares (Q-REPO-624).
-func lockMembers(ctx context.Context, qs *q.Queries, project string, self int64, d *Document) (map[string]q.LockRepositoriesByKeysRow, error) {
-	vs := d.Virtual
-	var keys, upstreamKeys []string
-	add := func(k string) {
+// addedMembers are the members a save adds to a virtual repository, as written, and the ids whose repository locks it took for them.
+type addedMembers struct {
+	refs   []string
+	locked []int64
+}
+
+// lockAddedMembers takes the repository locks of the members the document lists and the stored one cur does not (every member on a
+// create) exclusively, in one call, before the members' rows (Q-REPO-624): the pre-commit step of a first publish into a repository
+// below such a member shares the member's lock, and read the virtual repositories above it without the saved one, so it committed
+// before the save's check reads its package, or waits for the save's commit and reads the new membership. The ids are read without
+// a lock; held checks them against the rows lockMembers locked. A deploy target and a pin member are members as well, so the members
+// cover them.
+func lockAddedMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, project string, d, cur *Document) (addedMembers, error) {
+	var listed []string
+	if cur != nil && cur.Virtual != nil {
+		listed = cur.Virtual.Members
+	}
+	var a addedMembers
+	for _, k := range d.Virtual.Members {
+		if !slices.Contains(listed, k) {
+			a.refs = append(a.refs, k)
+		}
+	}
+	keys, upstreamKeys := namedKeys(d, a.refs)
+	if len(keys)+len(upstreamKeys) == 0 {
+		return a, nil
+	}
+	ids, err := qs.RepositoryIDsByKeys(ctx, q.RepositoryIDsByKeysParams{
+		Project: project, Keys: keys, UpstreamProject: wellknown.ProjectKey, UpstreamKeys: upstreamKeys,
+	})
+	if err != nil {
+		return a, err
+	}
+	locks := make([]cluster.RepositoryLock, len(ids))
+	for i, id := range ids {
+		locks[i] = cluster.RepositoryLock{ID: id, Exclusive: true}
+	}
+	a.locked = ids
+	return a, cluster.LockRepositories(ctx, tx, locks)
+}
+
+// held reports a member the save adds whose row lockMembers locked under another id than the one whose repository lock it took: the
+// repository was deleted and created again in between, and the runner runs the save again (meta.ErrConcurrentChange).
+func (a addedMembers) held(byRef map[string]q.LockRepositoriesByKeysRow) error {
+	for _, k := range a.refs {
+		if row, ok := byRef[k]; ok && !slices.Contains(a.locked, row.ID) {
+			return errs.E(errs.Unavailable, errs.CodeUnavailable, "A member of the virtual repository was deleted and created again while it was saved; try again.",
+				errs.WithRetryAfter(time.Second), errs.WithCause(meta.ErrConcurrentChange))
+		}
+	}
+	return nil
+}
+
+// namedKeys are the keys of the repositories refs name as a virtual document d writes them: the bare keys of the own project and
+// the keys of the members written upstream/<key>. A name the document rules refuse is left out.
+func namedKeys(d *Document, refs []string) (keys, upstreamKeys []string) {
+	for _, k := range refs {
 		if uk, ok := upstreamMemberKey(k); ok {
 			if !slices.Contains(upstreamKeys, uk) {
 				upstreamKeys = append(upstreamKeys, uk)
 			}
-			return
+			continue
 		}
 		if k != "" && k != d.Key && !strings.Contains(k, "/") && !slices.Contains(keys, k) {
 			keys = append(keys, k)
 		}
 	}
-	for _, k := range vs.Members {
-		add(k)
-	}
+	return keys, upstreamKeys
+}
+
+// lockMembers locks the repositories a virtual document names, its members, its deploy target and its pin members, FOR SHARE in
+// one statement and in id order, and returns their rows by the member's written form: the bare key for a repository of project,
+// upstream/<key> for a repository of the built-in project (MemberRef). A name the document rules refuse is not looked up. The
+// statement locks as well, and returns under no key, the effective members of the virtual repository self (0 on a create), of
+// every virtual repository that contains it and of every virtual repository the document names (R-REPO-018, Q-REPO-589): a save
+// can change what each of those resolves. A first publish into one of them confirms its exposure under the repository lock of the
+// saved virtual repository, of one above it or of a member the save adds, which the save holds exclusively and the publish's
+// pre-commit step shares (lockVirtualSave, lockAddedMembers, Q-REPO-624).
+func lockMembers(ctx context.Context, qs *q.Queries, project string, self int64, d *Document) (map[string]q.LockRepositoriesByKeysRow, error) {
+	vs := d.Virtual
+	refs := slices.Clone(vs.Members)
 	if vs.DeployTarget != nil {
-		add(*vs.DeployTarget)
+		refs = append(refs, *vs.DeployTarget)
 	}
 	for _, r := range vs.Pinning.Rules {
-		for _, k := range r.Members {
-			add(k)
-		}
+		refs = append(refs, r.Members...)
 	}
+	keys, upstreamKeys := namedKeys(d, refs)
 	byRef := map[string]q.LockRepositoriesByKeysRow{}
 	if len(keys)+len(upstreamKeys) == 0 && self == 0 {
 		return byRef, nil

@@ -4554,9 +4554,10 @@ func (e LocalSettingsPackageOwnership) Valid() bool {
 
 // Defines values for LockCategory.
 const (
-	LockCategoryConfig    LockCategory = "config"
-	LockCategoryLease     LockCategory = "lease"
-	LockCategoryMigration LockCategory = "migration"
+	LockCategoryConfig     LockCategory = "config"
+	LockCategoryLease      LockCategory = "lease"
+	LockCategoryMigration  LockCategory = "migration"
+	LockCategoryRepository LockCategory = "repository"
 )
 
 // Valid indicates whether the value is a known member of the LockCategory enum.
@@ -4567,6 +4568,8 @@ func (e LockCategory) Valid() bool {
 	case LockCategoryLease:
 		return true
 	case LockCategoryMigration:
+		return true
+	case LockCategoryRepository:
 		return true
 	default:
 		return false
@@ -13236,9 +13239,10 @@ func (e ListJobsParamsSort) Valid() bool {
 
 // Defines values for ListSystemLocksParamsCategory.
 const (
-	ListSystemLocksCategoryConfig    ListSystemLocksParamsCategory = "config"
-	ListSystemLocksCategoryLease     ListSystemLocksParamsCategory = "lease"
-	ListSystemLocksCategoryMigration ListSystemLocksParamsCategory = "migration"
+	ListSystemLocksCategoryConfig     ListSystemLocksParamsCategory = "config"
+	ListSystemLocksCategoryLease      ListSystemLocksParamsCategory = "lease"
+	ListSystemLocksCategoryMigration  ListSystemLocksParamsCategory = "migration"
+	ListSystemLocksCategoryRepository ListSystemLocksParamsCategory = "repository"
 )
 
 // Valid indicates whether the value is a known member of the ListSystemLocksParamsCategory enum.
@@ -13249,6 +13253,8 @@ func (e ListSystemLocksParamsCategory) Valid() bool {
 	case ListSystemLocksCategoryLease:
 		return true
 	case ListSystemLocksCategoryMigration:
+		return true
+	case ListSystemLocksCategoryRepository:
 		return true
 	default:
 		return false
@@ -20560,7 +20566,7 @@ type Lock struct {
 	// HeldSince When the holding replica acquired the lease, from the replica registry; `null` for every other lock.
 	HeldSince *time.Time `json:"heldSince"`
 
-	// Key The lease's registered name, the configuration object's name, or the migration lock's key (`0`); an unregistered number as its digits.
+	// Key The lease's registered name, the configuration object's name, the repository lock's repository id, or the migration lock's key (`0`); an unregistered number as its digits.
 	Key string `json:"key"`
 
 	// Pid The backend PID; `0` for a lock of a prepared transaction.

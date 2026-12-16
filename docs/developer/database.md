@@ -579,8 +579,9 @@ Rules that hold for them:
   `meta.StageWork`. A check never runs while the transaction holds a row another publish waits for
   ([Q-REPO-624](../spec/repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).
   A step that finds a decision of the body overtaken returns `meta.ErrConcurrentChange`; `meta.InTx` runs the transaction again.
-  The step of every first publish takes the configuration locks `(4, 1)` and `(4, 5)` shared (`(4, 5)` exclusively for an auto
-  claim into a virtual member, `lockFirstPublish`) and its repository's row `FOR KEY SHARE` (`HoldRepositoryForPublish`), and
+  The step of every first publish takes the configuration lock `(4, 5)` shared, the repository locks (category 5) of its repository
+  and of the virtual repositories above it shared (those of the format above a member it writes an auto claim into exclusively,
+  `lockFirstPublish`), and its repository's row `FOR KEY SHARE` (`HoldRepositoryForPublish`), and
   confirms under them what its shadowing check read (`confirmExposure`): the rows of the remote
   members and of the repositories whose claims it read `FOR KEY SHARE`, in one statement in id order (`HoldExposureRowsForPublish`),
   which an update or a delete of one of them waits for.

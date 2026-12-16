@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -904,11 +905,9 @@ func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, 
 		return res, nil
 	}
 	tx.SetValue(pendingAutoClaimsKey{local.rid}, append(slices.Clip(pending), res.Pattern))
-	if st.IsMember {
-		// The step decides against the claims of the other members, so it takes the configuration lock of the auto claims
-		// exclusively (Q-REPO-285); every step of the transaction takes the mode the strongest of them needs (firstPublishLocks).
-		tx.SetValue(firstPublishLocksKey{}, firstPublishLocks{exclusive: true})
-	}
+	// The step decides against the claims of the other members of the virtual repositories above the repository, so it takes their
+	// repository locks exclusively (Q-REPO-285, Q-REPO-624); every step of the transaction takes the locks all of them need.
+	registerFirstPublish(tx, local, true)
 	tx.Before(func(ctx context.Context, tx meta.Tx) error {
 		return rt.writeAutoClaim(ctx, tx, local, norm, autoClaimCheck{member: st.IsMember, version: st.ClaimsVersion, checked: checked}, by)
 	})
@@ -919,43 +918,116 @@ func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, 
 // its pre-commit step.
 type pendingAutoClaimsKey struct{ rid int64 }
 
-// firstPublishLocksKey keys the configuration locks the pre-commit steps of a transaction's first publishes take
-// (lockFirstPublish).
+// firstPublishLocksKey keys the locks the pre-commit steps of a transaction's first publishes take (lockFirstPublish).
 type firstPublishLocksKey struct{}
 
-// firstPublishLocks are the configuration locks of a transaction's first publishes: exclusive when the transaction writes an
-// auto claim into a member of a virtual repository, which must see the other members' claims with none in flight (Q-REPO-285),
-// and taken once the first step took them. A value of the slot, replaced and never changed in place, so a savepoint's discard
-// puts it back.
+// firstPublishLocks are the locks of a transaction's first publishes: the repositories they go to, each with whether the transaction
+// writes an auto claim into it, which must see the claims of the other members of the virtual repositories above it with none in
+// flight (Q-REPO-285), and whether the first step took them. A value of the slot, replaced and never changed in place, so a
+// savepoint's discard puts it back.
 type firstPublishLocks struct {
-	exclusive bool
-	taken     bool
+	repos map[int64]firstPublishInto
+	taken bool
 }
 
-// lockFirstPublish takes, once per transaction and before any row the step reads, the configuration lock of virtual membership
-// shared and that of the auto claims shared, or exclusively when the transaction writes an auto claim into a member of a virtual
-// repository (Q-REPO-624). Every change of a virtual repository takes (4, 1) exclusively first (lockMembership) and every write of
-// manual claims takes (4, 5) exclusively first (PutClaims): such a change either committed before the step, whose statements then
-// read it, or waits for the publish's commit, whose package and claim its own check then reads (R-REPO-048, R-REPO-023 "Configuration
-// changes"). Two first publishes share both and do not wait for each other here. The decisions of the body set the mode before any
-// step runs, so the first step takes the strongest one and no step raises a lock the transaction shares.
+// firstPublishInto is one repository a transaction's first publishes go to.
+type firstPublishInto struct {
+	format string
+	auto   bool
+}
+
+// registerFirstPublish records, in the body, that a first publish of the transaction goes to the repository, and whether it writes
+// an auto claim into it, before any pre-commit step runs: the first step takes the locks of all of them.
+func registerFirstPublish(tx meta.Tx, local Repository, auto bool) {
+	l, _ := tx.Value(firstPublishLocksKey{}).(firstPublishLocks)
+	if have, ok := l.repos[local.rid]; ok && (have.auto || !auto) {
+		return
+	}
+	repos := maps.Clone(l.repos)
+	if repos == nil {
+		repos = map[int64]firstPublishInto{}
+	}
+	repos[local.rid] = firstPublishInto{format: local.Format, auto: auto}
+	tx.SetValue(firstPublishLocksKey{}, firstPublishLocks{repos: repos})
+}
+
+// firstPublishLockRounds bounds how often the step reads the virtual repositories above its repositories again after it locked what
+// it read: each further round means that a save of a virtual repository that adds one committed between the read and the lock.
+const firstPublishLockRounds = 4
+
+// lockFirstPublish takes, once per transaction and before any row the step reads, the configuration lock of the auto claims shared
+// and the repository locks (cluster.LockRepositories): of every repository the transaction's first publishes go to and of every
+// virtual repository above one, shared, and of the virtual repositories of the format above a repository the transaction writes an
+// auto claim into, exclusively (Q-REPO-624). A save of a virtual repository takes the locks of the repository, of the virtual
+// repositories above it and of the members it adds exclusively (lockVirtualSave, lockAddedMembers), and a write of manual claims
+// takes (4, 5) exclusively first (PutClaims): such a change either committed before the step, whose statements then read it, or waits
+// for the publish's commit, whose package and claim its own check then reads (R-REPO-048, R-REPO-023 "Configuration changes"). The
+// virtual repositories above are read without a lock, then again under the locks of what the read found, until a read finds nothing
+// it does not hold: a save that adds one waits for a lock the step holds by then. First publishes into repositories that share no
+// virtual repository take no lock in common but (4, 5) shared, and first publishes that write no auto claim share every lock. The
+// decisions of the body register the repositories before any step runs, so the first step takes every lock and no step raises one.
 func lockFirstPublish(ctx context.Context, tx meta.Tx) error {
 	l, _ := tx.Value(firstPublishLocksKey{}).(firstPublishLocks)
 	if l.taken {
 		return nil
 	}
-	if err := cluster.LockConfigObjectShared(ctx, tx, cluster.ConfigVirtualMembership); err != nil {
+	if err := cluster.LockConfigObjectShared(ctx, tx, cluster.ConfigAutoClaims); err != nil {
 		return err
 	}
-	lock := cluster.LockConfigObjectShared
-	if l.exclusive {
-		lock = cluster.LockConfigObject
-	}
-	if err := lock(ctx, tx, cluster.ConfigAutoClaims); err != nil {
+	qs, err := queries(tx)
+	if err != nil {
 		return err
 	}
-	tx.SetValue(firstPublishLocksKey{}, firstPublishLocks{exclusive: l.exclusive, taken: true})
-	return nil
+	held := map[int64]bool{}
+	for range firstPublishLockRounds {
+		want, err := firstPublishRepositoryLocks(ctx, qs, l.repos)
+		if err != nil {
+			return err
+		}
+		var missing []cluster.RepositoryLock
+		for _, w := range want {
+			if ex, ok := held[w.ID]; !ok || w.Exclusive && !ex {
+				missing = append(missing, w)
+			}
+		}
+		if len(missing) == 0 {
+			tx.SetValue(firstPublishLocksKey{}, firstPublishLocks{repos: l.repos, taken: true})
+			return nil
+		}
+		if err := cluster.LockRepositories(ctx, tx, missing); err != nil {
+			return err
+		}
+		for _, m := range missing {
+			held[m.ID] = held[m.ID] || m.Exclusive
+		}
+	}
+	return errMembershipsChanging()
+}
+
+// firstPublishRepositoryLocks are the repository locks the step of first publishes into repos needs, as the virtual repositories
+// above them are committed now.
+func firstPublishRepositoryLocks(ctx context.Context, qs *q.Queries, repos map[int64]firstPublishInto) ([]cluster.RepositoryLock, error) {
+	ids := slices.Sorted(maps.Keys(repos))
+	out := make([]cluster.RepositoryLock, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, cluster.RepositoryLock{ID: id})
+	}
+	above, err := qs.VirtualsAbove(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range above {
+		into := repos[a.MemberID]
+		out = append(out, cluster.RepositoryLock{ID: a.VirtualID, Exclusive: into.auto && a.VirtualFormat == into.format})
+	}
+	return out, nil
+}
+
+// errMembershipsChanging is the step of a first publish whose repositories kept joining virtual repositories while it took their
+// locks: the runner runs the publish again (meta.ErrConcurrentChange).
+func errMembershipsChanging() error {
+	return errs.E(errs.Unavailable, errs.CodeUnavailable, "The virtual repositories that contain the repository kept changing while this publish committed; try again.",
+		errs.WithRetryAfter(time.Second), errs.WithCause(meta.ErrConcurrentChange))
 }
 
 // PendingAutoClaims is the patterns of the auto claims tx decided to create in the repository and writes only in its
@@ -1192,6 +1264,7 @@ type exposureCheck struct {
 // and a write that removes it waits for the commit. Nothing is written, so no ETag moves, and no first publish into the repository
 // waits for another here. The step runs once per transaction and repository, for all its names.
 func confirmExposure(tx meta.Tx, local Repository, norm string, checked ShadowBasis) {
+	registerFirstPublish(tx, local, false)
 	check := exposureCheck{norm: norm, basis: checked}
 	if ec, ok := tx.Value(exposureChecksKey{local.rid}).(*exposureChecks); ok {
 		ec.checks = append(ec.checks, check)

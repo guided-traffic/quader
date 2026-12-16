@@ -1614,10 +1614,10 @@ patterns.
   needs `manage` and is reported as `claim_overlaps`. A manual claim of a pattern that an automatic claim of the same
   repository holds turns that claim into a manual one.
 - The decision of an auto claim is made on the committed claims, with no lock, and checked again when the publish commits.
-  In the publish's pre-commit step the claim takes the configuration lock of the auto claims (`(4, 5)`, R-ARCH-017),
-  exclusively when the repository is a member of a virtual repository and shared otherwise, and the repository's row
-  `FOR KEY SHARE`; under them it reads again what a commit changed since the decision, the repository's membership included,
-  and inserts the claim. The repository's `claims_version` is raised after that, in the stage of the pre-commit step that takes
+  In the publish's pre-commit step the claim takes the configuration lock of the auto claims (`(4, 5)`, R-ARCH-017) shared,
+  the repository locks (category 5) of the repository shared and of the virtual repositories of its format above it
+  exclusively, and the repository's row `FOR KEY SHARE`; under them it reads again what a commit changed since the decision,
+  the repository's membership included, and inserts the claim. The repository's `claims_version` is raised after that, in the stage of the pre-commit step that takes
   the rows every write into the repository takes, last before the change log; there the claims are counted again when other
   first publishes raised the version since the step read it and the limit could be passed. A decision that such a commit
   overtook runs the publish's transaction again, and the new run decides on the new claims (R-ARCH-019). Two first publishes of
@@ -1627,10 +1627,11 @@ patterns.
   repository cannot pass the limit of 1000
   ([Q-REPO-285](#q-repo-285--the-decision-of-an-auto-claim-takes-the-auto-claim-configuration-lock-for-a-virtual-member-and-the-row-of-the-repository)).
   The locks are held from the pre-commit step to the commit, never across the rest of the publish; first publishes of
-  different names into one repository share all of them and wait for each other only for the raise of the claims version
-  and the commit ([Q-REPO-624](#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)). A publish that rolls back leaves no claim and no lock. A write of the
-  manual claims (`PUT …/claims`) takes the same configuration lock, exclusively, as its first statement, before the repository
-  row, which it takes `FOR NO KEY UPDATE` and so without waiting for a publish's open transaction; it and the pre-commit step of
+  different names into one repository share all of them, except the locks of the virtual repositories above it that an auto
+  claim into a member takes exclusively, and wait for each other only for the raise of the claims version and the commit; a
+  first publish into a repository that shares no virtual repository with it does not wait for an auto claim ([Q-REPO-624](#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)). A publish that rolls back leaves no claim and no lock. A write of the
+  manual claims (`PUT …/claims`), and the replay of claims from the revocation journal (R-REPO-061), take the configuration lock of
+  the auto claims exclusively, as the first statement, before the repository row, which it takes `FOR NO KEY UPDATE` and so without waiting for a publish's open transaction; it and the pre-commit step of
   a first publish run one after the other: a manual claim committed before that step makes the publish skip its claim, and the
   manual write's `claim_overlaps` sees a claim the publish committed before it.
 - Claims for names that do not exist yet are created explicitly; this keeps a scope or prefix from
@@ -1935,8 +1936,9 @@ before the operation's transaction. No database transaction is held open during 
 - The check reads L's committed versions and claims before the commit transaction and needs no
   lock. A concurrent first publish of the same name can at worst make the check run once more than
   needed; an uncommitted publish never causes it to be skipped.
-- What the check read is confirmed when the publish commits, also with `autoClaim: false`, under the configuration locks of virtual
-  membership and of the claims, which the step shares, and L's row ([Q-REPO-624](#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)): the virtual
+- What the check read is confirmed when the publish commits, also with `autoClaim: false`, under the configuration lock of the claims
+  and the repository locks of L and of every virtual repository above it, which the step shares and every save of a virtual
+  repository that changes what L is exposed to takes exclusively, and L's row ([Q-REPO-624](#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)): the virtual
   repositories with a remote member that reach L, directly or through nested virtual repositories, each with its effective members,
   the nested repositories on the way and the configuration versions of all of them
   ([Q-REPO-589](#q-repo-589--the-exposure-check-of-a-first-publish-and-its-confirmation-follow-the-effective-members)), L's version,
@@ -10169,6 +10171,13 @@ exclusively only for an auto claim into a virtual member as this decision chose,
 it holds the repository `FOR KEY SHARE`, and `claims_version` is raised in a later stage of the pre-commit step. The order of the
 manual write (`(4, 5)` exclusively, then the row `FOR NO KEY UPDATE`) is unchanged.
 
+**Changed again on 2026-12-16 ([Q-REPO-624](#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last), revised), the lock of the virtual repository instead of `(4, 5)` exclusively:**
+the exclusive `(4, 5)` of an auto claim into a virtual member held back the step of every first publish on the instance. An auto
+claim into a member now shares `(4, 5)` and takes the repository locks (R-ARCH-017 category 5) of the virtual repositories of its
+format above the member exclusively; two auto claims of one name into two members of one virtual repository both take that virtual
+repository's lock and so still see each other, and a first publish into a repository below no such virtual repository does not wait.
+The replay of claims takes `(4, 5)` exclusively first, as the manual write.
+
 **Applied in the spec:** R-REPO-023 (the serialisation bullet), R-ARCH-017 (the `config` category lists object type 5). Code:
 `AutoClaim` and `writeAutoClaim` in [routing.go](../../internal/repository/routing.go), `ConfigAutoClaims` in
 [locks.go](../../internal/cluster/locks.go), queries `AutoClaimState` and `BumpClaimsVersion`
@@ -13576,8 +13585,8 @@ pre-commit steps, at most the length of a step and its queue for the repository'
 for their own transaction, whose probes run before it (Q-REPO-502). The exclusive `(4, 5)` of a first publish into a virtual member
 held back only the other members' steps and now holds back every step for its own; the development agent would revisit it when first
 publishes into virtual members are frequent enough for that wait to show in the publish latency, with the narrower key of Q-REPO-285
-(derived, not measured). The replay of the revocation journal writes claims without the lock, as before, and ignores the limit by
-design.
+(derived, not measured); the revision below did. The replay of the revocation journal ignores the limit by design; it wrote claims
+without the lock until the revision below.
 
 **Measured** (2026-12-16, integration stack instance 1, base `53183154f` against the change; the host's load from other work, 15 to
 60 on 20 cores, is given per run). The fifty parallel uploads with every statement logged: the repository's row is held 8 ms from the
@@ -13756,6 +13765,74 @@ their own. Each comes from stored documents that only the format can name; some 
 [formats/huggingface.md](formats/huggingface.md), [formats/maven.md](formats/maven.md), [formats/oci.md](formats/oci.md),
 [formats/ollama.md](formats/ollama.md), [formats/terraform.md](formats/terraform.md), [formats/debian.md](formats/debian.md),
 [formats/generic.md](formats/generic.md).
+
+**Revised on 2026-12-16 (package LO-145, after review): repository locks instead of `(4, 1)` and the exclusive `(4, 5)`, and the
+replay takes the locks of the writes it replays.** Under (a) a save of a virtual repository took `(4, 1)` exclusively and waited for
+the step of every first publish in flight on the instance, and PostgreSQL queues a lock request behind a waiting one it conflicts
+with, so every step that came after waited for the save as well, wherever it published; an auto claim into a member took `(4, 5)`
+exclusively and held back every step on the instance. The replay of the revocation journal (R-REPO-061) wrote claims and narrowed
+virtual repositories under none of these locks. A replay can run beside first publishes: `quader admin post-restore` replays while the
+Deployments may still serve ([ha-and-helm.md](ha-and-helm.md) Q-HA-157: they "cannot be trusted to be at zero when the hook runs");
+its marker `post_restore_in_progress` fails the schema check (`checkRestoreMarker` of
+[gate.go](../../internal/meta/postgres/gate.go)), so a replica turns not ready at its next probe and its workers stop claiming, but a
+request in flight, or routed before the endpoints change, runs to its commit. The replay of `quader backup restore` cannot meet one:
+it runs into an empty database while the replicas wait at start-up for `restore_in_progress` (R-BAK-021).
+
+What the step is ordered with, read in the code: a change of what its repository L is exposed to (the member list, pin rules, deploy
+target or switch of a virtual repository V above L, directly or nested, and the member list of one nested in a virtual repository
+above L), the claims of the other members of a virtual repository above L (two auto claims of one name), a write of manual claims
+(a global claim is in effect in every virtual repository of the format), and the replays of claims and of a narrowing.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (f) Repository locks: category 5 of R-ARCH-017, second key = the repository's id, transaction-scoped (chosen) | The step shares the locks of L and of every virtual repository above L (`VirtualsAbove`, read, locked, read again until a read finds none it does not hold), and takes those of the virtual repositories of L's format above L exclusively when it writes an auto claim into L; a save of V, and the replay of a narrowing of V, take `(4, 1)` and then the locks of V and of the virtual repositories above V exclusively before V's row, and those of the members they add before the members' rows; `(4, 5)` stays: a write of manual claims and the replay of claims take it exclusively, the step shares it | A save waits for and holds back only the first publishes below V or below a member it adds; an auto claim only those below the virtual repositories it shares; ids, no hashed key | A new category, and the identity of `repositories.id` stops at the `int4` maximum; the step reads the virtual repositories above twice; a save that adds a member below which a first publish already shares V's lock through another path can meet that publish in a cycle that PostgreSQL ends after `deadlock_timeout` (SQLSTATE `40P01`, the transaction runs again) |
+| (g) Row locks: the step takes the rows of the virtual repositories above L `FOR KEY SHARE`, a save its row `FOR UPDATE` | No new category | A waiting `FOR UPDATE` does not stop new key shares (PostgreSQL grants a row lock that conflicts with no holder at once), so a save can wait as long as first publishes keep arriving; a save's `FOR UPDATE` also waits for every publish body that references V |
+| (h) A lock per project | `(4, <project>)` or a category of projects | Fewer keys | A virtual repository's members may be of another project (`upstream`), and a save holds back every first publish of its project |
+| (i) A hash of the virtual repository's id as the second key | No bound on the id | One key per virtual repository | R-ARCH-017 forbids a hashed key; a collision is a wait nobody can explain from the diagnostics |
+| (j) As (a) | — | No change | The hold-back above |
+
+**Choice:** (f). **Rationale:** each wait is now on the repositories the two sides have in common. A save of V changes what the
+repositories below V, below the virtual repositories above V and below the members it adds are exposed to; the step of a first
+publish into L shares the lock of L and of every virtual repository above L, so a member L added to V meets V's save on L's lock (or
+on the added nested member's), a repository already below V on V's, and one below a virtual repository above V on that one's. The
+virtual repositories above V and the members are read under `(4, 1)`, which every save keeps taking first for its cycle check
+(Q-REPO-583), so they do not change before the save's commit; V's own locks come before V's row, in the order `(4, 1)` had, so a
+publish that waits for them holds no row the save takes. A step that read the virtual repositories above L before a save added one
+reads them again under the locks and takes the new one. Two auto claims of one name into two members share a virtual repository
+above both and take its lock exclusively, so the second sees the first's claim (Q-REPO-285). `(4, 5)` stays instance-wide for the
+rare manual write: a global claim is in effect in every virtual repository of the format. The replay of claims takes it exclusively
+and the row `FOR NO KEY UPDATE`, the order of `PutClaims`: `FOR UPDATE` would wait for a publish's key share while the publish's step
+waits for `(4, 5)`. The replay of a narrowing of a virtual repository takes the locks of a save: it takes members out, and a member
+that holds a claim of scope members disables the virtual repository instead (step 4, Q-REPO-248), so it must see the claim an auto
+claim into that member in its step writes.
+
+**Measured** (2026-12-16, integration stack): the delay load of R-DEB-010 with the product's database pool (the runs and numbers of
+[architecture.md](architecture.md) Q-ARCH-1310, which measure this revision and the shared enqueue together against `f4de6c0c4`):
+no run of either arm waited on an advisory lock, and the delay load holds no save and no write of claims, so what it shows of this
+revision is only that the step's added reads cost no queue: the uploads of the change queued on the suites' rows and the repository's
+row as the base's did on the suites' rows and the waiting index job. Fifty parallel uploads through three replicas with every
+statement logged (`TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas`, base and change one after the other at a host load of
+about 20 to 35): the step's `VirtualsAbove` ran twice per upload (median 2 ms), and the time from `DebRaiseSuites` to the next
+statement, the wait for a suite's row included, was 7.4 s in all for the change and 8.5 s for the base (median 66 and 73 ms). The new
+tests take 0.9 s (`TestR_REPO_048_AChangeHoldsBackOnlyTheFirstPublishesItChanges`), 0.6 s (`TestR_REPO_061_AReplayMeetsAFirstPublish`)
+and 0.2 s (the new subtest of `TestAutoClaimConcurrentPublishes`).
+
+**Built:** `LockRepository` and `LockRepositories` of [locks.go](../../internal/cluster/locks.go), the category `repository` of the lock
+diagnostics ([lock_list.go](../../internal/cluster/lock_list.go), [openapi.yaml](../../api/openapi.yaml)); migration
+[00290](../../internal/meta/postgres/migrations/00290_repository_id_int4.sql); `registerFirstPublish`, `lockFirstPublish` of
+[routing.go](../../internal/repository/routing.go), `lockVirtualSave` and `lockForWrite` of [effective.go](../../internal/repository/effective.go),
+`lockAddedMembers` of [members.go](../../internal/repository/members.go), `openForClaims` and `lockNarrowing` of
+[journal_replay.go](../../internal/repository/journal_replay.go); queries `VirtualsAbove`, `VirtualRepositoryID`, `RepositoryIDsByKeys`
+([virtual.sql](../../internal/meta/postgres/queries/virtual.sql)), `JournalRepositoryLockForClaims` and `JournalRepositoryClass`
+([journal.sql](../../internal/meta/postgres/queries/journal.sql)). Tests (integration `repository`): `TestR_REPO_048_AChangeHoldsBackOnlyTheFirstPublishesItChanges`
+(a save waiting for a first publish into its member holds back no first publish outside it, red with `(4, 1)` shared by the step; an auto
+claim into a member holds back no first publish into a member of another virtual repository, red with `(4, 5)` exclusively; the change of
+a nested virtual repository waits for a first publish into a member of the one above it, red without the locks of the virtual
+repositories above the saved one) and `TestR_REPO_061_AReplayMeetsAFirstPublish` (the replay of an auto claim beside a first publish
+of the name into another member creates no second claim, red without `(4, 5)`; the replay of a member's removal beside an auto claim
+into it disables the virtual repository, red without the locks of a save); the existing ordering tests of R-REPO-048 and R-REPO-023,
+each red when the save leaves out the lock it guards (the members it adds: `FirstPublishMeetsAMembershipChange`; its own:
+`FirstPublishMeetsAConfigurationChange`; the auto claim's exclusive mode: `TestAutoClaimConcurrentPublishes`).
 
 ## What this does not cover
 

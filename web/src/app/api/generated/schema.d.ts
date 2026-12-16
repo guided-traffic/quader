@@ -284,7 +284,8 @@ export interface paths {
         /**
          * The coordination locks held or awaited
          * @description The PostgreSQL advisory locks of Quader's categories (R-OPS-026): the leases of the worker replicas, the migration lock
-         *     of the migration Job, a restore or a backup run in its database phase, and the configuration locks of one transaction.
+         *     of the migration Job, a restore or a backup run in its database phase, the configuration locks of one transaction, and
+         *     the repository locks a first publish shares and a save of a virtual repository takes (key = the repository's id).
          *     Each item names its key, the replica and connection class from the session's `application_name`, the backend PID,
          *     whether it is granted, `waitStart` for a waiter and `heldSince` for a held lease (from the replica registry). Read from
          *     `pg_locks` with `pg_stat_activity` in one transaction on the request pool, so one answer covers the whole cluster and no
@@ -13969,8 +13970,8 @@ export interface components {
         };
         Lock: {
             /** @enum {string} */
-            category: "lease" | "migration" | "config";
-            /** @description The lease's registered name, the configuration object's name, or the migration lock's key (`0`); an unregistered number as its digits. */
+            category: "lease" | "migration" | "config" | "repository";
+            /** @description The lease's registered name, the configuration object's name, the repository lock's repository id, or the migration lock's key (`0`); an unregistered number as its digits. */
             key: string;
             /** @description The replica or Job pod from the session's `application_name`; `null` for a session that does not name itself as Quader's. */
             replica: string | null;
@@ -30265,7 +30266,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Only the locks of one category. */
-                category?: "lease" | "migration" | "config";
+                category?: "lease" | "migration" | "config" | "repository";
             };
             header?: never;
             path?: never;

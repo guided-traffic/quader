@@ -151,6 +151,42 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-023 a first publish of a name into a member whose step meets the step of a first publish of the name into another member that inserted its claim waits for that commit and skips the name", func(t *testing.T) {
+		a.mustCreate("meet-a", "local", "pkgfmt", "")
+		a.mustCreate("meet-b", "local", "pkgfmt", "")
+		a.mustCreate("meet-v", "virtual", "pkgfmt", `"virtual":{"members":["meet-a","meet-b"]}`)
+		first := a.holdPastChecks("meet-a", "met-name")
+		var once sync.Once
+		commitFirst := func() { once.Do(func() { close(first.commit) }) }
+		t.Cleanup(func() { commitFirst(); <-first.done }) // a failure below must not leave the held transaction open
+		<-first.checked
+		open := make(chan struct{})
+		close(open)
+		second := a.holdAutoClaim("meet-b", "met-name", open)
+		// The second step takes the lock of the virtual repository both are members of, which the first holds exclusively
+		// (Q-REPO-285, Q-REPO-624); without it the second would insert beside the first's uncommitted claim.
+		deadline := time.Now().Add(5 * time.Second)
+		for e.lockWaits() == 0 && time.Now().Before(deadline) {
+			select {
+			case <-second.done:
+				deadline = time.Now()
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+		commitFirst()
+		<-first.done
+		<-second.done
+		if first.err != nil || second.err != nil {
+			t.Fatalf("the publishes failed: %v, %v", first.err, second.err)
+		}
+		if n := e.scalar(`SELECT count(*) FROM namespace_claims WHERE pattern = 'met-name'`); n != 1 {
+			t.Fatalf("%d claims of the name in two members of one virtual repository, want 1", n)
+		}
+		if second.res.Created || second.res.Reason != repository.AutoClaimSkipped || second.attempts != 2 {
+			t.Fatalf("the second publish %+v in %d runs: want skipped in a second run", second.res, second.attempts)
+		}
+	})
+
 	t.Run("R-REPO-023 two first publishes of one name into repositories that share no virtual repository both claim it", func(t *testing.T) {
 		a.mustCreate("apart-a", "local", "pkgfmt", "")
 		a.mustCreate("apart-b", "local", "pkgfmt", "")
@@ -315,9 +351,10 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 		if h.err != nil || !h.res.Created {
 			t.Fatalf("auto claim %+v, %v: want created, no claim in effect covers the name yet", h.res, h.err)
 		}
-		// The membership change as the service writes it (the lock of virtual membership, lockMembers, then the row of
-		// virtual_members), left open while the publish runs its pre-commit step: the step shares that lock (Q-REPO-624) and waits
-		// for the change's commit before it reads the membership.
+		// The membership change as the service writes it (the lock of virtual membership, the repository locks of the virtual
+		// repository and of the member it adds, lockMembers, then the row of virtual_members), left open while the publish runs its
+		// pre-commit step: the step shares the added member's repository lock (Q-REPO-624) and waits for the change's commit before it
+		// reads the membership.
 		conn := admin(t, e.db)
 		if _, err := conn.Exec(ctx, "SET search_path TO "+schemaName); err != nil {
 			t.Fatal(err)
@@ -328,6 +365,10 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 		}
 		defer func() { _ = change.Rollback(ctx) }()
 		if _, err := change.Exec(ctx, `SELECT pg_advisory_xact_lock(4, 1)`); err != nil { // cluster.ConfigVirtualMembership
+			t.Fatal(err)
+		}
+		// cluster.LockRepository of the saved virtual repository and of the member it adds, exclusively and in id order
+		if _, err := change.Exec(ctx, `SELECT pg_advisory_xact_lock(5, id::int) FROM (SELECT id FROM repositories WHERE key IN ('join-v', 'join-old') ORDER BY id) r`); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := change.Exec(ctx, `SELECT id FROM repositories WHERE key IN ('join-owner', 'join-new', 'join-old') ORDER BY id FOR SHARE`); err != nil {

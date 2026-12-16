@@ -199,27 +199,6 @@ func (q *Queries) InsertVirtualPinRule(ctx context.Context, arg InsertVirtualPin
 	return err
 }
 
-const isVirtualRepository = `-- name: IsVirtualRepository :one
-SELECT EXISTS (
-  SELECT 1 FROM repositories r JOIN project p ON p.id = r.project_id
-   WHERE p.key = $1::text AND r.key = $2::text AND r.class = 'virtual'
-)::boolean AS virtual
-`
-
-type IsVirtualRepositoryParams struct {
-	Project string
-	Key     string
-}
-
-// Whether the repository is a virtual one, read without a lock before the write locks anything: the class never changes, so the
-// write of a virtual repository takes the lock of virtual membership first (R-REPO-018, pg_advisory_xact_lock(4, 1)).
-func (q *Queries) IsVirtualRepository(ctx context.Context, arg IsVirtualRepositoryParams) (bool, error) {
-	row := q.db.QueryRow(ctx, isVirtualRepository, arg.Project, arg.Key)
-	var virtual bool
-	err := row.Scan(&virtual)
-	return virtual, err
-}
-
 const listReferencingVirtuals = `-- name: ListReferencingVirtuals :many
 SELECT r.id, r.key, r.format
   FROM repositories r
@@ -581,9 +560,9 @@ type LockRepositoriesByKeysRow struct {
 // The same statement takes the effective members of the saved virtual repository
 // self (0 on a create), of every virtual repository that contains it and of every
 // virtual repository it names, as the stored rows hold them (R-REPO-018, Q-REPO-589).
-// A first publish into one of them confirms its exposure under the lock of virtual
-// membership, which its pre-commit step shares and the caller holds, so it waits for
-// the save or the save for it (Q-ARCH-1118, Q-REPO-624).
+// A first publish into one of them confirms its exposure under the repository lock of
+// the saved virtual repository or of one above it, which its pre-commit step shares and
+// the caller holds, so it waits for the save or the save for it (Q-ARCH-1118, Q-REPO-624).
 // named is false for such a row (an empty key list is NULL, so it is coalesced). The caller holds the lock of virtual membership,
 // so the member rows the recursion reads do not change before the commit.
 func (q *Queries) LockRepositoriesByKeys(ctx context.Context, arg LockRepositoriesByKeysParams) ([]LockRepositoriesByKeysRow, error) {
@@ -624,6 +603,49 @@ func (q *Queries) LockRepositoriesByKeys(ctx context.Context, arg LockRepositori
 	return items, nil
 }
 
+const repositoryIDsByKeys = `-- name: RepositoryIDsByKeys :many
+SELECT r.id
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE (p.key = $1::text AND r.key = ANY($2::text[]))
+    OR (p.key = $3::text AND r.key = ANY($4::text[]))
+ ORDER BY r.id
+`
+
+type RepositoryIDsByKeysParams struct {
+	Project         string
+	Keys            []string
+	UpstreamProject string
+	UpstreamKeys    []string
+}
+
+// The ids of the repositories a virtual document names, read without a lock before the save takes their repository locks
+// (Q-REPO-624): keys of the own project and keys of the project upstream, as LockRepositoriesByKeys resolves them afterwards.
+func (q *Queries) RepositoryIDsByKeys(ctx context.Context, arg RepositoryIDsByKeysParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, repositoryIDsByKeys,
+		arg.Project,
+		arg.Keys,
+		arg.UpstreamProject,
+		arg.UpstreamKeys,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const touchConfigVersions = `-- name: TouchConfigVersions :exec
 UPDATE repositories
    SET config_version = config_version + 1, updated_at = now()
@@ -635,4 +657,79 @@ UPDATE repositories
 func (q *Queries) TouchConfigVersions(ctx context.Context, ids []int64) error {
 	_, err := q.db.Exec(ctx, touchConfigVersions, ids)
 	return err
+}
+
+const virtualRepositoryID = `-- name: VirtualRepositoryID :many
+SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id
+ WHERE p.key = $1::text AND r.key = $2::text AND r.class = 'virtual'
+`
+
+type VirtualRepositoryIDParams struct {
+	Project string
+	Key     string
+}
+
+// The id of the repository when it is a virtual one, read without a lock before the write locks anything: the class never changes,
+// so the write of a virtual repository takes the lock of virtual membership first (R-REPO-018, pg_advisory_xact_lock(4, 1)) and then
+// the repository locks of the repository and of the virtual repositories above it (Q-REPO-624). No row for any other repository.
+func (q *Queries) VirtualRepositoryID(ctx context.Context, arg VirtualRepositoryIDParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, virtualRepositoryID, arg.Project, arg.Key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const virtualsAbove = `-- name: VirtualsAbove :many
+WITH RECURSIVE up(member_id, virtual_id) AS (
+    SELECT m.member_id, m.virtual_id FROM virtual_members m WHERE m.member_id = ANY($1::bigint[])
+  UNION
+    SELECT up.member_id, m.virtual_id FROM up JOIN virtual_members m ON m.member_id = up.virtual_id
+)
+SELECT up.member_id, up.virtual_id, v.format AS virtual_format
+  FROM up JOIN repositories v ON v.id = up.virtual_id
+ ORDER BY up.member_id, up.virtual_id
+`
+
+type VirtualsAboveRow struct {
+	MemberID      int64
+	VirtualID     int64
+	VirtualFormat string
+}
+
+// The virtual repositories that contain each of the repositories, directly or through nested virtual repositories (R-REPO-018), of
+// every format, each with its format: the repository locks a first publish shares and a save of a virtual repository takes
+// (Q-REPO-624). Read without a lock; the pre-commit step of a first publish reads it again once it holds the locks, which every save
+// that changes it takes, and a save reads it under the lock of virtual membership. The recursion keeps each pair once (UNION), so it
+// ends also on a cycle, which a save refuses.
+func (q *Queries) VirtualsAbove(ctx context.Context, ids []int64) ([]VirtualsAboveRow, error) {
+	rows, err := q.db.Query(ctx, virtualsAbove, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VirtualsAboveRow{}
+	for rows.Next() {
+		var i VirtualsAboveRow
+		if err := rows.Scan(&i.MemberID, &i.VirtualID, &i.VirtualFormat); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

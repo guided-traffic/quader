@@ -94,13 +94,55 @@ type replayer struct {
 }
 
 // open locks the repository of the entry and reads it. A repository that is missing or being deleted is unknown; a stored
-// document that does not read is refused as disabled by every reader, so the entry is already in effect.
+// document that does not read is refused as disabled by every reader, so the entry is already in effect. The row is taken FOR
+// UPDATE, as an update of the repository takes it; the replay of a virtual repository takes the locks of a save of one before it
+// (lockNarrowing). The replay of claims takes it as a write of claims does (openForClaims).
 func (r *replayer) open(id int64) (res journal.Result, ok bool, err error) {
-	text := strconv.FormatInt(id, 10)
 	rows, err := r.qs.JournalRepositoryLock(r.ctx, id)
 	if err != nil {
 		return journal.Result{}, false, err
 	}
+	return r.opened(id, rows)
+}
+
+// openForClaims locks the repository of a claims entry as PutClaims does (Q-REPO-624): the configuration lock of the auto claims
+// exclusively first, which the pre-commit step of every first publish shares, then the row FOR NO KEY UPDATE, which a first publish
+// into the repository holding the row FOR KEY SHARE from its body does not block. So the replay's reads of the claims and its inserts
+// are ordered with every first publish's step as a manual write is: a replay after a point-in-time restore runs while the Deployments
+// may still serve publishes (R-HA-025 step 4, Q-HA-157).
+func (r *replayer) openForClaims(id int64) (res journal.Result, ok bool, err error) {
+	if err := cluster.LockConfigObject(r.ctx, r.tx, cluster.ConfigAutoClaims); err != nil {
+		return journal.Result{}, false, err
+	}
+	rows, err := r.qs.JournalRepositoryLockForClaims(r.ctx, id)
+	if err != nil {
+		return journal.Result{}, false, err
+	}
+	locked := make([]q.JournalRepositoryLockRow, len(rows))
+	for i, row := range rows {
+		locked[i] = q.JournalRepositoryLockRow(row)
+	}
+	return r.opened(id, locked)
+}
+
+// lockNarrowing takes, for the replay of a narrowing of a virtual repository, the locks a save of it takes before its row: the lock
+// of virtual membership and the repository locks of lockVirtualSave (Q-REPO-624). The replay takes members out and adds pin rules,
+// which change what a first publish into a repository below it confirms, and a replay after a point-in-time restore runs while the
+// Deployments may still serve publishes (R-HA-025 step 4, Q-HA-157). The class is read without a lock; it never changes.
+func (r *replayer) lockNarrowing(id int64) error {
+	class, err := r.qs.JournalRepositoryClass(r.ctx, id)
+	if err != nil || len(class) == 0 || Class(class[0]) != Virtual {
+		return err
+	}
+	if err := lockMembership(r.ctx, r.tx); err != nil {
+		return err
+	}
+	return lockVirtualSave(r.ctx, r.tx, r.qs, id)
+}
+
+// opened reads the locked row of the entry's repository.
+func (r *replayer) opened(id int64, rows []q.JournalRepositoryLockRow) (res journal.Result, ok bool, err error) {
+	text := strconv.FormatInt(id, 10)
 	if len(rows) == 0 || Lifecycle(rows[0].Lifecycle) == Deleting {
 		return r.o.Result(journal.SubjectUnknown, text), false, nil
 	}
@@ -280,6 +322,9 @@ func (r *replayer) narrowed() (journal.Result, error) {
 	e, id, why := readNarrowed(r.o)
 	if why != "" {
 		return r.o.Malformed(why), nil
+	}
+	if err := r.lockNarrowing(id); err != nil {
+		return journal.Result{}, err
 	}
 	if res, ok, err := r.open(id); !ok || err != nil {
 		return res, err
@@ -759,7 +804,7 @@ func (r *replayer) claims() (journal.Result, error) {
 	if why != "" {
 		return r.o.Malformed(why), nil
 	}
-	if res, ok, err := r.open(id); !ok || err != nil {
+	if res, ok, err := r.openForClaims(id); !ok || err != nil {
 		return res, err
 	}
 	if r.class != Local || !r.known || !r.info.PinsAndClaims || (e.Source == SourceAuto && !r.info.PackageNames) {

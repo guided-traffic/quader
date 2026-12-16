@@ -5048,10 +5048,12 @@ connections (Q-ARCH-14).
 | 1 | `lease` | registered lease number (`scheduler` = 1) | a lease-pool connection of a `worker` replica; session lock with fencing ([ha-and-helm.md](ha-and-helm.md) R-HA-006) |
 | 2 | `fetch` (retired) | — | Not used since 2026-10-28: the fetch lock lives in Valkey (R-ARCH-033, Q-ARCH-6). The number stays reserved and is never reused. |
 | 3 | `migration` | 0 | Session locks on the session host: `quader migrate`, exclusive (R-ARCH-026, [ha-and-helm.md](ha-and-helm.md) R-HA-019); the database phase of `quader backup create`, shared `pg_advisory_lock_shared(3, 0)` on the snapshot connection ([backup-and-restore.md](backup-and-restore.md) R-BAK-005); `quader backup restore`, exclusive, until it finishes (R-BAK-021) |
-| 4 | `config` | registered object type (virtual membership = 1, configuration documents = 2, project creation = 3, Bastion registration creation = 4, automatic name claims of virtual members = 5) | `pg_advisory_xact_lock` inside configuration transactions; the pre-commit step of a first publish shares 1 and 5 (`pg_advisory_xact_lock_shared`, 5 exclusively for an auto claim into a virtual member, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-624); works through a transaction-mode pooler |
+| 4 | `config` | registered object type (virtual membership = 1, configuration documents = 2, project creation = 3, Bastion registration creation = 4, automatic name claims of virtual members = 5) | `pg_advisory_xact_lock` inside configuration transactions; the pre-commit step of a first publish shares 5 (`pg_advisory_xact_lock_shared`, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-624); works through a transaction-mode pooler |
+| 5 | `repository` | the repository's id (`repositories.id`, bounded to the `int4` range by its identity) | Transaction-scoped, taken in ascending id order in one call (`cluster.LockRepositories`): the pre-commit step of a first publish shares the locks of its repository and of every virtual repository above it, and takes those of the virtual repositories above it exclusively when it writes an auto claim into a member; a save of a virtual repository and the replay of one take the virtual repository's own, those above it and those of the members it adds exclusively ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-624); works through a transaction-mode pooler |
 
-- No category hashes its `objid`. New categories are added in `internal/cluster/locks.go`, never as
-  ad-hoc keys.
+- No category hashes its `objid`: a key that does not fit the `int4` range is bounded where it is
+  made, as the identity of `repositories.id` is for category 5. New categories are added in
+  `internal/cluster/locks.go`, never as ad-hoc keys.
 - The single-`bigint` forms of the advisory-lock functions are not used anywhere (Q-ARCH-7). That
   includes transaction-scoped locks such as virtual membership changes, which take
   `pg_advisory_xact_lock(4, 1)`, and the apply of configuration documents, which takes
@@ -16763,6 +16765,8 @@ timing out).
 [jobs.sql](../../internal/meta/postgres/queries/jobs.sql). Tests: `TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob` (integration
 `coordination`, about 3.5 s, one job row): two enqueues that coalesce into the waiting job without moving it do not wait for each other
 (red with `FOR UPDATE`), and the claim passes the waiting job by while an enqueue that coalesced into it is open (red without the lock).
+
+## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
 

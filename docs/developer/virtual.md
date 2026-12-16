@@ -61,7 +61,11 @@ The member editor of the UI (R-UI-022, a tab of the repository screen) patches `
 ## Nested virtual repositories
 
 A virtual member is of the own format (`checkMember`). A save of a virtual repository takes `pg_advisory_xact_lock(4, 1)`
-(`cluster.ConfigVirtualMembership`) before it locks any repository row, so two saves run one after the other (Q-REPO-583). Under the
+(`cluster.ConfigVirtualMembership`) before it locks any repository row, so two saves run one after the other (Q-REPO-583). Then, still
+before its row, it takes the repository locks (category 5) of the saved repository and of every virtual repository above it
+exclusively (`lockVirtualSave`), and before the members' rows those of the members it adds (`lockAddedMembers`): the step of a first
+publish shares the locks of its repository and of the virtual repositories above it, so it and the save are ordered, and a first
+publish below none of them waits for nothing the save holds (Q-REPO-624). Under the
 lock, `checkNesting` reads the stored members below each new virtual member (`ListVirtualEdgesBelow`) and the chains above the saved
 repository (`ListVirtualEdgesAbove`), both recursive queries of [virtual.sql](../../internal/meta/postgres/queries/virtual.sql), and
 refuses a member that reaches the saved repository (`virtual_cycle`) or makes a chain longer than `max_virtual_depth`
@@ -220,14 +224,16 @@ the first publishes into one repository share every lock of the step and wait fo
 | Step | Where | Lock | Reads |
 |---|---|---|---|
 | decide | the publish's body (`AutoClaim`) | none | `AutoClaimState`: `claims_version`, membership, own patterns; `ListOtherClaims` for a member |
-| check | pre-commit, stage of the work (`writeAutoClaim`) | `lockFirstPublish`: `(4, 1)` shared, then `(4, 5)` shared, exclusive when the transaction writes an auto claim into a member; then the repository row `FOR KEY SHARE` (`HoldRepositoryForPublish`, with `claims_version` and the count of the claims) | `checked` confirmed (see below), then (`checkOthersUnderLocks`) a new member runs again and, for a member, the other claims; the own claims when `claims_version` is not the one the decision read; `InsertAutoClaim` |
+| check | pre-commit, stage of the work (`writeAutoClaim`) | `lockFirstPublish`: `(4, 5)` shared, then the repository locks (category 5) of the repository and of the virtual repositories above it (`VirtualsAbove`) shared, those of the format above a repository the transaction writes an auto claim into exclusively, read again until a read finds none it does not hold; then the repository row `FOR KEY SHARE` (`HoldRepositoryForPublish`, with `claims_version` and the count of the claims) | `checked` confirmed (see below), then (`checkOthersUnderLocks`) a new member runs again and, for a member, the other claims; the own claims when `claims_version` is not the one the decision read; `InsertAutoClaim` |
 | raise | pre-commit, stage of the repository's rows (`raiseAtCommit`, once per transaction and repository) | the repository row `FOR NO KEY UPDATE` by `RaiseClaimsVersion` (by the number of claims), to the commit | the count of the claims when other first publishes raised the version since and the limit could be passed; `recordClaims` per claim (audit with its version, journal, `claims` note) |
 | confirm | pre-commit, stage of the work (`confirmExposure`), when nothing is written (`disabled`, `covered`, `skipped`, `limit`), once per transaction and repository | `lockFirstPublish`, then the row `FOR KEY SHARE` (`HoldRepositoryForPublish`) | every `checked` of the transaction confirmed; where one does not hold, the own claims (`ListRepositoryClaims`), which approve a name they cover |
 
 A check that fails returns `meta.ErrConcurrentChange` and `meta.InTx` runs the publish again, which then decides `covered`,
 `skipped` or `limit`; two replicas publishing the same new name insert one claim and move the revision once. The reads under
-the locks see every membership change: every save of a virtual repository takes `(4, 1)` exclusively first, so it committed before
-the step or waits for the publish. Until the
+the locks see every membership change: every save of a virtual repository takes the repository locks of the repository, of the virtual
+repositories above it and of the members it adds exclusively, one of which the step shares, so it committed before the step or waits
+for the publish. Two auto claims into members of one virtual repository take its lock exclusively and run one after the other; first
+publishes into repositories that share no virtual repository take no lock in common but `(4, 5)` shared. Until the
 transaction commits, `res.Created` is the decision, not a row: the formats' hooks only record `res.String()` in the audit event.
 `CoveredByOwnClaim` and `ExposureSet` are the two inputs of the shadowing check (R-REPO-048) and
 read the replica's index and snapshot; they run before the transaction. `checked` is the `ShadowBasis` the check's `ExposureSet`
@@ -237,11 +243,11 @@ under the locks (`committedExposure.confirms`):
 
 | `checked` holds | Read again under the locks | Ordered with the step by |
 |---|---|---|
-| each virtual repository that lists the repository, with its member ids | `MembershipsOfMember` (only those with a remote member count) | `(4, 1)`, which every create and update of a virtual repository takes exclusively first (`lockMembership`) |
+| each virtual repository that lists the repository, with its member ids | `MembershipsOfMember` (only those with a remote member count) | the repository locks of the virtual repositories above the repository and of the repository, which every create and update of a virtual repository takes exclusively for itself, those above it and the members it adds (`lockVirtualSave`, `lockAddedMembers`), as does the replay of a narrowing (`lockNarrowing`) |
 | its `config_version` | the same statement | the same |
 | the repository's `config_version` | `HoldRepositoryForPublish` | its update takes the row `FOR UPDATE` |
 | each remote member's `config_version` | `HoldExposureRowsForPublish`, `FOR KEY SHARE` in id order | its update (patterns, switch) takes the row `FOR UPDATE`; a write of several (**Switch all on**) takes them in id order first (`lockUpstreamRows`) |
-| the claims of other repositories that decided the name (`Route.claims`) | `ClaimsStillHeld`: pattern and scope | `(4, 5)`, which `PutClaims` takes exclusively first |
+| the claims of other repositories that decided the name (`Route.claims`) | `ClaimsStillHeld`: pattern and scope | `(4, 5)`, which `PutClaims` and the replay of claims take exclusively first |
 | the repositories of those claims, active | the same statement as the remote members (`committedExposure.owners`): `lifecycle` | the delete takes the row `FOR UPDATE` (Q-REPO-530) |
 
 With no virtual repository with a remote member listing the repository nothing past the memberships is read. What does not hold

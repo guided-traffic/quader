@@ -20,14 +20,15 @@ import (
 
 // The names of the categories as the diagnostics show them and as ?category= takes them.
 const (
-	LockCategoryLease     = "lease"
-	LockCategoryMigration = "migration"
-	LockCategoryConfig    = "config"
+	LockCategoryLease      = "lease"
+	LockCategoryMigration  = "migration"
+	LockCategoryConfig     = "config"
+	LockCategoryRepository = "repository"
 )
 
 // LockCategories are the names of the categories the diagnostics show, in the order of their numbers.
 func LockCategories() []string {
-	return []string{LockCategoryLease, LockCategoryMigration, LockCategoryConfig}
+	return []string{LockCategoryLease, LockCategoryMigration, LockCategoryConfig, LockCategoryRepository}
 }
 
 // configObjectNames are the names of the registered objects of LockConfig.
@@ -41,8 +42,8 @@ var configObjectNames = map[int32]string{
 // LockItem is one held or awaited advisory lock.
 type LockItem struct {
 	Category string
-	// Key is the lease's registered name, the configuration object's name, or the migration lock's second key (the step, "0"); an
-	// unregistered number is shown as its digits.
+	// Key is the lease's registered name, the configuration object's name, the repository lock's repository id, or the migration
+	// lock's second key (the step, "0"); an unregistered number is shown as its digits.
 	Key string
 	// Replica and Class come from the session's application_name (quader:<replica>:<class>, R-ARCH-019); both are empty for a
 	// session that does not name itself so.
@@ -143,6 +144,8 @@ func lockItemOf(r q.ListAdvisoryLocksRow) (LockItem, bool) {
 		if n, ok := configObjectNames[object]; known && ok {
 			it.Key = n
 		}
+	case LockRepository:
+		it.Category = LockCategoryRepository
 	default:
 		return LockItem{}, false
 	}

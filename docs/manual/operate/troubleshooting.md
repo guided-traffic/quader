@@ -98,7 +98,7 @@ keep: the redaction holds at `debug` too. A CI provisioning token cannot set one
 ## Who holds a lock
 
 `GET /api/v1/system/locks` (`settings:read`) lists the coordination locks the replicas hold or wait for: `category` (`lease`, `migration`,
-`config`), `key` (a lease's name), `replica`, `class`, `granted`, `heldSince` for a lease, `waitStart` for a waiter. `?category=lease`
+`config`, `repository`), `key` (a lease's name, a repository's id), `replica`, `class`, `granted`, `heldSince` for a lease, `waitStart` for a waiter. `?category=lease`
 narrows it. A job that does not start while another replica holds its lease shows here which pod to look at.
 
 ## Collect a support bundle

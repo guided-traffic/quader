@@ -23,8 +23,8 @@ type lockViolation struct{ file, call, why string }
 // locks.go), the retired category 2 is never used, and the shared form appears
 // only in the backup export code: internal/backup and the database half of its
 // snapshot, internal/meta/postgres/backup_snapshot.go (Q-BAK-23), and in the
-// shared configuration lock of locks.go, which the pre-commit step of a first
-// publish takes (LockConfigObjectShared, Q-REPO-624).
+// transaction-scoped shared locks of locks.go, which the pre-commit step of a first
+// publish takes (LockConfigObjectShared, LockRepositories, Q-REPO-624).
 func checkAdvisoryCalls(file string, src string) []lockViolation {
 	var out []lockViolation
 	for _, m := range advisoryCall.FindAllStringSubmatch(src, -1) {
@@ -43,7 +43,7 @@ func checkAdvisoryCalls(file string, src string) []lockViolation {
 		case regexp.MustCompile(`^\d+$`).MatchString(first):
 			n, _ := strconv.Atoi(first)
 			switch int32(n) {
-			case LockLease, LockMigration, LockConfig:
+			case LockLease, LockMigration, LockConfig, LockRepository:
 			case LockFetchRetired:
 				bad("category 2 is retired and never reused")
 			default:
@@ -55,7 +55,7 @@ func checkAdvisoryCalls(file string, src string) []lockViolation {
 			bad("first argument must be a category constant of internal/cluster/locks.go")
 		}
 		if shared && !isBackupExportCode(filepath.ToSlash(file)) && !isSharedConfigLock(filepath.ToSlash(file), call) {
-			bad("the shared form is only for the backup export code and the shared configuration lock of locks.go")
+			bad("the shared form is only for the backup export code and the transaction-scoped shared locks of locks.go")
 		}
 	}
 	return out
@@ -112,6 +112,7 @@ func TestAdvisoryLockCategories(t *testing.T) {
 			"SELECT pg_try_advisory_lock($1::int, 0)",
 			"SELECT pg_advisory_unlock(3, 0)",
 			"SELECT pg_advisory_xact_lock(4, 2)",
+			"SELECT pg_advisory_xact_lock(5, 17)",
 			"SELECT pg_advisory_xact_lock($1::int, $2::int)",
 			"SELECT pg_advisory_unlock_all()",
 		}
@@ -124,7 +125,7 @@ func TestAdvisoryLockCategories(t *testing.T) {
 			t.Errorf("the shared form in the backup export code was rejected: %v", v)
 		}
 		if v := checkAdvisoryCalls("internal/cluster/locks.go", "SELECT pg_advisory_xact_lock_shared($1::int, $2::int)"); len(v) != 0 {
-			t.Errorf("the shared configuration lock was rejected: %v", v)
+			t.Errorf("the transaction-scoped shared lock of locks.go was rejected: %v", v)
 		}
 		if len(checkAdvisoryCalls("internal/cluster/locks.go", "SELECT pg_advisory_lock_shared($1::int, $2::int)")) == 0 {
 			t.Error("a session-scoped shared lock in locks.go was accepted")
@@ -201,7 +202,8 @@ func isBackupExportCode(file string) bool {
 	return strings.HasPrefix(file, "internal/backup/") || file == "internal/meta/postgres/backup_snapshot.go"
 }
 
-// isSharedConfigLock reports whether call is the transaction-scoped shared lock of LockConfigObjectShared in locks.go.
+// isSharedConfigLock reports whether call is a transaction-scoped shared lock of locks.go: LockConfigObjectShared's and
+// LockRepositories'.
 func isSharedConfigLock(file, call string) bool {
 	return strings.HasSuffix(file, "internal/cluster/locks.go") && strings.HasPrefix(strings.ToLower(call), "pg_advisory_xact_lock_shared(")
 }

@@ -532,6 +532,32 @@ func (q *Queries) JournalQuarantined(ctx context.Context) (int64, error) {
 	return n, err
 }
 
+const journalRepositoryClass = `-- name: JournalRepositoryClass :many
+SELECT r.class FROM repositories r WHERE r.id = $1::bigint
+`
+
+// The class of a repository by its id, read without a lock before the replay of a narrowing locks anything: the class never changes,
+// so the replay of a virtual repository takes the locks of a save of one first (Q-REPO-624).
+func (q *Queries) JournalRepositoryClass(ctx context.Context, id int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, journalRepositoryClass, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var class string
+		if err := rows.Scan(&class); err != nil {
+			return nil, err
+		}
+		items = append(items, class)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const journalRepositoryLock = `-- name: JournalRepositoryLock :many
 SELECT r.id, r.key, r.class, r.config, r.lifecycle, r.project_id::text AS project_id, p.key AS project_key,
        r.visibility_artifacts, r.visibility_wiki
@@ -563,6 +589,59 @@ func (q *Queries) JournalRepositoryLock(ctx context.Context, id int64) ([]Journa
 	items := []JournalRepositoryLockRow{}
 	for rows.Next() {
 		var i JournalRepositoryLockRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Class,
+			&i.Config,
+			&i.Lifecycle,
+			&i.ProjectID,
+			&i.ProjectKey,
+			&i.VisibilityArtifacts,
+			&i.VisibilityWiki,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const journalRepositoryLockForClaims = `-- name: JournalRepositoryLockForClaims :many
+SELECT r.id, r.key, r.class, r.config, r.lifecycle, r.project_id::text AS project_id, p.key AS project_key,
+       r.visibility_artifacts, r.visibility_wiki
+  FROM repositories r JOIN project p ON p.id = r.project_id
+ WHERE r.id = $1::bigint
+   FOR NO KEY UPDATE OF r
+`
+
+type JournalRepositoryLockForClaimsRow struct {
+	ID                  int64
+	Key                 string
+	Class               string
+	Config              json.RawMessage
+	Lifecycle           string
+	ProjectID           string
+	ProjectKey          string
+	VisibilityArtifacts string
+	VisibilityWiki      string
+}
+
+// JournalRepositoryLock for the replay of claims, which takes the row as a write of claims does (Q-REPO-624): FOR NO KEY UPDATE after
+// the configuration lock of the claims, because a first publish into the repository holds the row FOR KEY SHARE from its body and asks
+// for that lock in its pre-commit step.
+func (q *Queries) JournalRepositoryLockForClaims(ctx context.Context, id int64) ([]JournalRepositoryLockForClaimsRow, error) {
+	rows, err := q.db.Query(ctx, journalRepositoryLockForClaims, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []JournalRepositoryLockForClaimsRow{}
+	for rows.Next() {
+		var i JournalRepositoryLockForClaimsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Key,

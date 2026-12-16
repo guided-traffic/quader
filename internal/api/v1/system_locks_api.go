@@ -27,7 +27,7 @@ func (s *Server) ListSystemLocks(w http.ResponseWriter, r *http.Request, params 
 	category := ""
 	if params.Category != nil {
 		if !params.Category.Valid() {
-			httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The category is lease, migration or config."))
+			httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalid, "The category is lease, migration, config or repository."))
 			return
 		}
 		category = string(*params.Category)
