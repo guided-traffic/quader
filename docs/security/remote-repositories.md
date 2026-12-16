@@ -524,7 +524,7 @@ Subject: the installation's outbound requests that are no remote repository's: t
 Live today, for every installation that uses one of them. R-REPO-031 calls the switch the kill switch of upstream traffic; it stops
 what remote repositories fetch, not those clients, which keep their own settings. What makes it real: an operator who expects the
 switch to cut every connection Quader opens, for example in an incident of the network rather than of a registry; the egress
-policy of [egress.md](egress.md) is the place that stops every client.
+policy of [egress.md](egress.md) is the place that stops every client. Accepted by the owner on 2026-12-15 ("(a) So lassen").
 
 ### H-3611 · A remote that passes through sends the upstream one request per download
 

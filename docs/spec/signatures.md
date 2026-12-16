@@ -1513,7 +1513,8 @@ carry the tarball's SHA-512.
   | The same change, for a provenance held to another repository (R-SIG-084), which has no trust row | the blocks and the switch, at once | the trust step that the change woke, once per anchor epoch (`followHeld`, `signature_settings.held_epoch`) |
 
   What the endpoint reads at once (a block of a held provenance, the switch) the document follows when the trust step the change woke
-  has run, seconds later; a client in between meets a 404 its document announced, and its `npm audit signatures` fails. The publish guide
+  has run, seconds later; a client in between meets a 404 its document announced, and its `npm audit signatures` fails. The owner kept
+  that window on 2026-12-15 ("(a) Fenster lassen"). The publish guide
   ([publish.md](../../internal/formats/npm/guide/publish.md)) says what is kept, what is served and when `npm audit signatures` checks it.
 - **What it costs** (measured on 2026-12-12 with `TestR_NPM_010_ThousandVersions`, a package of 1,000 versions, 1.5 MiB, on a
   developer machine beside other builds; the median of five runs' medians, without the read of the verdicts and with it):

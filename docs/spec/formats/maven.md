@@ -1839,7 +1839,8 @@ real: a fat JAR or a large SDK bundle published to a local repository.
 Component: the documents (R-MVN-010, [Q-MVN-30](#q-mvn-30--a-snapshot-versions-folder-is-read-as-the-snapshots-level-first)).
 Subject: an artifact `org.acme.lib:4.3-SNAPSHOT` in a repository that also holds builds of `org.acme:lib:4.3-SNAPSHOT`. Live since
 MVN-3: the folder answers the snapshot's document, so a client cannot list the artifact's versions; its files are read by their own
-paths. What makes it real: an artifact ID that is a version ending in `-SNAPSHOT`, which no known build tool writes.
+paths. What makes it real: an artifact ID that is a version ending in `-SNAPSHOT`, which no known build tool writes. Kept as a stated
+limit by the owner on 2026-12-15 ("(a) Als Grenze lassen").
 
 ### H-3454 · A release the upstream replaced goes unnoticed
 
@@ -1847,11 +1848,13 @@ Component: the remote's check (R-MVN-014). Subject: an upstream that serves othe
 holds. Live since MVN-4: the `.sha1` is read only before a file is fetched, so the stored file is served and no
 `proxy.upstream_digest_changed` is recorded; a release never changes on Maven Central, which refuses a redeploy. A mirror pass does not see
 it either (MVN-5): the engine counts a stored file of a plan as present without asking the format's check, and seeing it would cost a
-`.sha1` request per stored file on every pass. What makes it real: an upstream that lets a release be redeployed.
+`.sha1` request per stored file on every pass. What makes it real: an upstream that lets a release be redeployed. Accepted by the owner
+on 2026-12-15 ("(a) So lassen").
 
 ### H-3455 · A remote's snapshot document names builds the caller may not read
 
 Component: the remote's documents ([Q-MVN-31](#q-mvn-31--a-remote-renders-an-artifacts-document-from-the-upstreams-a-base-version-name-is-its-builds-file)).
 Subject: a grant whose path pattern admits some builds of a snapshot version and not others. Live since MVN-4: a snapshot version's
 document is served as the upstream wrote it, so it names every build; the files themselves are authorized one by one, so a build the caller
-may not read answers `403` or `404`. What makes it real: a path pattern below a snapshot version's folder, which no setup writes.
+may not read answers `403` or `404`. What makes it real: a path pattern below a snapshot version's folder, which no setup writes. Kept
+as a stated limit by the owner on 2026-12-15 ("(a) Als Grenze lassen").

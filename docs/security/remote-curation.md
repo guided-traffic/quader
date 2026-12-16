@@ -446,4 +446,5 @@ API, the files view and the findings lists keep what the examination found from 
 
 Each answers one guess per entry, at most 20 open entries per person and repository, each an audited entry the deciders see.
 Turning `examineOnRequest` off on such a remote closes it, at the cost of the verdicts before a decision. What makes it real: a private
-registry whose names are confidential to its deciders, and an asker who reads their own usage or a client's error to probe it.
+registry whose names are confidential to its deciders, and an asker who reads their own usage or a client's error to probe it. The
+owner kept all three channels on 2026-12-15 ("(a) Alle drei lassen").

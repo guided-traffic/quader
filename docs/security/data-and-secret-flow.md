@@ -477,7 +477,8 @@ from the administrator. Live today for any free text a bundle holds: a log recor
 error, a statement of `pg_stat_statements` (where `slowQueries` is asked and the extension installed). What makes it real: a secret that
 has none of the shapes the redaction knows and stands without a key that names a secret, for example a password an upstream echoes in
 an error message without `password=`, or a literal in a slow statement. The manifest lists every file so the administrator can read
-it before handing it on; what would close it is a known shape for that secret or keeping such text out of the source.
+it before handing it on; what would close it is a known shape for that secret or keeping such text out of the source. Accepted by the
+owner on 2026-12-15 ("(a) So lassen"): shapes are added as they turn up.
 
 ### H-3730 · A dependency's profiling label stands in a crash's traceback on standard error
 

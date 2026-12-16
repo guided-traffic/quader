@@ -1139,6 +1139,7 @@ format only the main installation's release has is answered in problem details a
 and a format whose shape changed between the releases takes the old shape. Nothing is forwarded on the table's word before the first
 handshake: the link is not reachable until then. Same release, or a stored table: no gap. Closes H-2359, whose replica answered every
 format in problem details. What makes it real: a new Bastion of another release that starts while the main installation is unreachable.
+Accepted by the owner on 2026-12-15 ("(a) So lassen").
 
 ### H-2294 · A Bastion's answers still tell that an installation stands behind it
 

@@ -18530,8 +18530,8 @@ Context: an artifact a Bastion fills reaches a caller with the last 64 KiB of it
 
 ### Q-BAS-573 · The request to the main installation is the fill's from the moment its answer is in
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-37 — selected from the options below; it stands until the
-owner objects.
+Status: **Decided by the development agent** on 2026-12-14, building package RS-37 — selected from the options below. The instant it leaves, between the
+transport's answer and the engine's keep, the owner kept on 2026-12-15 ("(a) So lassen").
 
 Context: R-BAS-021, R-BAS-025, [Q-BAS-123](#q-bas-123--the-fill-reads-the-main-installation-at-its-own-speed-and-no-client-holds-a-slot-or-a-waiter).
 The request to the main installation ended with the client's until the fill took it over, and the fill took it only after the engine had
@@ -19512,8 +19512,9 @@ blob) reports each `GET` it serves from it as `artifact.downloaded` until it rev
 `bastion.cache.artifact_revalidate_after` (default 10 minutes) or a `content` entry of the feed; the revalidation's answer then replaces
 the mark. The events name real deliveries after an audited first one, as for a stored item; what the mark misstates is the count:
 download counts, the last download, a cleanup rule's selection and the usage figures move nothing, since no item holds the content
-(R-BAS-140). Kept by decision ([Q-BAS-578](#q-bas-578--a-miss-streamed-before-its-commit-failed-keeps-its-counted-mark-until-the-bastion-revalidates-it)): what would
-close it is a signal after the body every hop passes, or holding every fill until its commit.
+(R-BAS-140). Kept by decision ([Q-BAS-578](#q-bas-578--a-miss-streamed-before-its-commit-failed-keeps-its-counted-mark-until-the-bastion-revalidates-it)), and by the
+owner on 2026-12-15 ("(a) So lassen"): what would close it is a signal after the body every hop passes, or holding every fill until its
+commit.
 
 ### H-1296 · A Bastion asks the main installation for each database's .cld once per negative period and replica
 

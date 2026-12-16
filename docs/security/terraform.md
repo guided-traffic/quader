@@ -504,7 +504,7 @@ until the version is copied or published again under another number, since its n
 `tf_versions` and `tf_signatures` together (R-BAK-004), so a restore does not reach it. Nothing is signed that was not checked: the gap
 costs availability, not integrity. Storing the copied signatures as items of the version, so that the reindex could read them again, is
 not taken: it would add files to every copied version for a loss that only a hand-made `DELETE` or a damaged table causes, both of which a
-restore of the backup repairs.
+restore of the backup repairs. Accepted by the owner on 2026-12-15 ("(a) Restore reicht").
 
 ### H-3800 · After a backup restore, a version that lay in the trash across a promotion names the retired key
 

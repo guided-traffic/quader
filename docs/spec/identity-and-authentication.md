@@ -8275,7 +8275,8 @@ The approval sends the browser to `http://localhost:<port>/login` with the code.
 a terminal server) can start a Terraform login of their own, listen on its port and send its approval page to the person; if the person
 approves a login they did not start, the listener receives the code and exchanges it with its own verifier. PKCE does not help, since the
 verifier is the starter's. The approval page names the host and the starting address and warns to approve only a login one started; on a
-single-user machine a listener of the person's own programs is already inside their account.
+single-user machine a listener of the person's own programs is already inside their account. Accepted by the owner on 2026-12-15
+("(a) So lassen").
 
 ### H-3655 · A Terraform login's token reads every Terraform repository of the person, not only the host's
 
@@ -8285,4 +8286,6 @@ Stage: the token a Terraform login mints (Q-AUTH-688). Subject: the person who a
 The approval page names the host the client asked, but the token is not bound to it: it reads every Terraform repository its owner reads,
 on every endpoint that accepts personal access tokens, until it expires (30 days by default). What makes it real: the client stores it in
 plain text in `credentials.tfrc.json` of the person's home, where a backup or a copied home directory carries it. The person narrows it
-only by the lifetime on the approval page and revokes it with their tokens.
+only by the lifetime on the approval page and revokes it with their tokens. Accepted by the owner on 2026-12-15, by his rule that a
+gap caused only by the client machine's shared account or reading administrator is not Quader's: "Wir kümmern uns nicht um Probleme die
+entstehen weil Nutzer unsicher Infrastruktur aufbauen."

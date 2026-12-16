@@ -66,33 +66,16 @@ The questions, one at a time, each with its options and the recommendation:
 
 | Question | His answer | What follows |
 |---|---|---|
-| H-3654: a Terraform login's code reaches another user of a shared approving machine | "(a) So lassen" | the gap stays accepted |
-| H-3655: a Terraform login's token reads every Terraform repository of the person | the rule on insecure infrastructure | the gap stays accepted |
-| H-3630: a credential of an unknown shape in a support bundle's free text | "(a) So lassen" | the gap stays accepted |
-| H-3701: an asker learns of a request's examination from its usage, `malware_found` and the grade sort | "(a) Alle drei lassen" | the gap stays accepted; LO-45 is dropped |
 | H-3698: a remote's screens show a yank, deprecation or unlisting as last filled | "(b) Ansicht lädt nach" | LO-63: a view of a stale page refills it in the background and shows the new state in place |
-| H-3690: a generic remote of GitHub releases answers a `HEAD` without a digest until it stored the file | "(a) So lassen" | the gap stays accepted |
-| H-1290: a Bastion's counted mark on a streamed miss whose commit failed | "(a) So lassen" | LO-42 (landed) audits that delivery; the counts follow stored items |
-| H-3678: a new Bastion answers with its own release's format table before its first handshake | "(a) So lassen" | the gap stays accepted |
-| Q-CUR-279: a link to the provider's site leaves out the typed text on a remote that protects a term | "(a) So lassen" | as built |
-| Q-BAS-573: a Bastion's fill ends when its client leaves in the instant the answer arrives | "(a) So lassen" | as built |
-| R-SIG-028: a local npm document names a provenance its endpoint already refuses for seconds after a block | "(a) Fenster lassen" | as built |
 | H-3546: a Helm chart copied out of a remote that never cached its `.prov` | "(b) .prov vorher holen" | LO-111 |
-| H-3549: a copied provider version whose rows are lost | "(a) Restore reicht" | the gap stays accepted |
-| H-3574: the offline switch stops the remotes only | "(a) So lassen" | the gap stays accepted |
 | H-2963: Terraform module locations outside GitHub | the rule that no client is sent outside Quader | LO-110 |
 | H-2760: the approval page's address warning on wide egress pools and dual stack | "(c) Seite benennt Fall" | LO-62: the page says when the login started over the other address family, and names the equivalent ranges |
-| H-3443, H-3455: Maven cases no build tool or setup writes | "(a) Als Grenze lassen" | the gaps stay as stated limits |
-| H-3454: a Maven release the upstream replaced | "(a) So lassen" | the gap stays accepted |
 | An OCI image with a foreign layer, whose client fetches it from its `urls` | "(a) Solche Images ablehnen" | LO-120: push, remote, mirror and virtual refuse it |
 | Bytes passed through without being stored (generic `storeArtifacts: false`, the Go checksum database's relay) | "(a) Erlaubt" | as built |
 | A local repository's setup beside the client's default sources | "(a') Lassen + Hinweis" | LO-123 |
-| An external address in a package's own content | "(a) Inhalt gehört dem Autor" | LO-124 records it per format |
 | After LO-110, his question "Wieso können wir das nicht supporten? Können wir ein über ssh ausgeliefertes module nicht über https ausliefern?": which module sources a Terraform remote fetches itself | "SSH + S3 + GCS (Empfohlen)", then "Wieso können wir keine hg:: oder http Links mit Zugangsdaten verarbeiten?" | LO-112 fetches all of them; only a local path, an hg server without archives and a failed fetch stay refused |
 | A version the upstream deleted, which Quader still holds (his own point, not a question) | "soll eine Pille bekommen … Die Info soll durch Quader aber nicht aktiv beschafft werden", only from what another trigger brings | open.md §1 item 9; not built |
 | Q-TF-101: whether a module version Quader never stored, whose source cannot be fetched, stays in the remote's version list | "(a) Zeigen wie Registry", after his question whether versions the upstream removed are offered (they are, once stored: Q-TF-99) | as built: the list is the registry's, the download answers `502` with the reason |
-
-LO-125 writes the answers that keep a gap into the gap's own text, and then this entry leaves here.
 
 ## 2026-12-14 · A restored copy keeps the source's tokens; the release job stays self-hosted; a Bastion's sizing for Hugging Face
 

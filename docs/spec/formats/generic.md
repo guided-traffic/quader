@@ -2101,4 +2101,5 @@ Component: the stated digest of a generic remote past a redirect (R-GENERIC-013,
 remote does not store. Live since SW-21. The digest is read from `Repr-Digest` and `X-Checksum-Sha256` alone. GitHub's asset host
 answered the `HEAD` of a release file with `200` and only `x-ms-blob-content-md5`, an MD5 [V-live, 2026-12-15, one request], so a GitHub
 release still answers no `Repr-Digest` until a `GET` stored the file; so does an address signed for a `GET` alone that refuses a `HEAD`.
-What makes it real: a client that asks a `HEAD` for the digest before it downloads, against such a host.
+What makes it real: a client that asks a `HEAD` for the digest before it downloads, against such a host. Accepted by the owner on
+2026-12-15 ("(a) So lassen").

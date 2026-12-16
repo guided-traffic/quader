@@ -4772,7 +4772,8 @@ R-CUR-008, R-CUR-009. Code: `Protects` and `namespaceKept` of [withheld.go](../.
 
 ### Q-CUR-279 · A site's search carries the typed text only where nothing can be protected
 
-Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-14; kept by the owner on 2026-12-15** ("(a) So lassen") — selected from the
+options below.
 R-CUR-029. The link to a provider's site put the field's text into the site's address from the person's browser, which the search guard
 never sees, so a name a block protects reached the site's operator on a click.
 
