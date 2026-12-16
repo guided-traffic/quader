@@ -295,6 +295,15 @@ const (
 	// DropsPartialMark answers a virtual repository's merged document without the Cache-Status the core's partial merge carries: a
 	// client is not told that a member is missing. Check 5 (R-REPO-020).
 	DropsPartialMark Defect = "drops-partial-mark"
+	// AbandonsMerge lets a virtual repository's package document ask the core for the merge and then answer a failure of its own instead
+	// of the merged document, as a handler that looks up the member a merged version comes from and finds none (a virtual repository
+	// whose members the Host does not have): every merge case answers 500. Checks 5 and 21 fail it by the merge it asked for
+	// (repositories-and-proxy.md R-REPO-020, bastion.md R-BAS-086); without that guard they compared nothing and passed.
+	AbandonsMerge Defect = "abandons-merge"
+	// HidesDeletedPackage answers a remote's package document 404 when the engine says the upstream deleted it (EntryState.GoneAt), as a
+	// handler that takes the upstream's deletion for its own: a client loses what the cache keeps of a package its upstream removed.
+	// Check 24 (repositories-and-proxy.md R-REPO-029, Q-REPO-494).
+	HidesDeletedPackage Defect = "hides-deleted-package"
 	// AsksUpstreamBeforeRules lets a GET of a remote's tarball ask the upstream about the file (a HEAD through Remote().Exchange)
 	// before the delivery rules decide it: a file the rules refuse is still asked for. Check 23 (remote-curation.md R-CUR-003,
 	// R-CUR-004).
@@ -1419,6 +1428,11 @@ func (f Format) docGet(ctx context.Context, rq *formats.Request, w http.Response
 			return err
 		}
 	}
+	if rq.Repo.Class == formats.Remote && f.has(string(HidesDeletedPackage)) {
+		if st, err := rq.Host.Remote().EntryState(ctx, rq, rq.Path); err == nil && !st.GoneAt.IsZero() {
+			return errs.NotFoundBecause("the upstream deleted the package")
+		}
+	}
 	doc, found, err := f.document(ctx, rq, name)
 	if err != nil {
 		return err
@@ -1463,6 +1477,9 @@ func (f Format) offLocalDocument(ctx context.Context, rq *formats.Request, w htt
 		m, err := rq.Host.Resolver().Metadata(ctx, rq, rq.Path, f.Classify(rq.Path), "")
 		if err != nil {
 			return nil, err
+		}
+		if f.has(string(AbandonsMerge)) {
+			return nil, errs.E(errs.Internal, errs.CodeInternal, "The merge names a member the repository does not have.")
 		}
 		if m.CacheStatus != "" && !f.has(string(DropsPartialMark)) {
 			w.Header().Set("Cache-Status", m.CacheStatus) // a partial merge says so (R-REPO-020)

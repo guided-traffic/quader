@@ -107,9 +107,12 @@ func (g *goneRemote) Cached(_ context.Context, rq *formats.Request, p formats.Pa
 	return formats.Item{Ref: formats.ItemRef{Repo: rq.RepoRef(), Path: p.Path}, Size: int64(len(b))}, true, nil
 }
 
+// EntryState says of a stored document what the cache entries of a document the upstream deleted say: stored, and gone since goneAt.
 func (g *goneRemote) EntryState(_ context.Context, _ *formats.Request, p formats.Path) (formats.EntryState, error) {
-	_, ok := g.Docs[p.Path]
-	return formats.EntryState{Stored: ok}, nil
+	if _, ok := g.Docs[p.Path]; !ok {
+		return formats.EntryState{}, nil
+	}
+	return formats.EntryState{Stored: true, GoneAt: goneAt}, nil
 }
 
 // upstreamDeleted is check 24.

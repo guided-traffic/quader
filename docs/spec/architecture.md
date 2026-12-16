@@ -3875,7 +3875,8 @@ own tests:
    succeeds and keeps the source of every version the remaining parts hold, and the format answers a merge the core marked partial
    with the core's `Cache-Status: quader; detail=partial` ([Q-ARCH-1101](#q-arch-1101--checks-5-and-17-hold-a-member-that-cannot-be-asked-and-a-lost-object-on-the-in-memory-host)),
    on a virtual repository whose members are the repositories the parts name; a handler that asks for the merge and answers it with
-   `400` or more fails ([Q-ARCH-1305](#q-arch-1305--the-kits-virtual-host-has-the-members-the-merge-cases-parts-name)).
+   `400` or more fails ([Q-ARCH-1305](#q-arch-1305--the-kits-virtual-host-has-the-members-the-merge-cases-parts-name)), and so does
+   check 21 for it (`AbandonsMerge`, `TestR_REPO_020_KitChecks5And21AHandlerThatAbandonsTheMerge`).
    A virtual repository nested in another ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-018): the members of
    each case are split between a virtual repository and the one that lists it before the rest; the outer repository's members are
    the flat list of the case's members in their order, and the document served through it is the one served through a virtual
@@ -4035,7 +4036,8 @@ pages. Two more are specified on 2026-11-23
     skips it with the reason.
 24. The upstream deleted the package ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-029, Q-REPO-494), for a format with
     the class remote, over check 23's fixture: every document of the package, handed over as the engine hands the stored copy of a
-    document the upstream deleted (`GoneAt` set, `detail=upstream-gone`), answers `200` with the body it has when nothing was deleted; the
+    document the upstream deleted (`GoneAt` set, `detail=upstream-gone`, and the cache entries' `EntryState.GoneAt` alike), answers `200`
+    with the body it has when nothing was deleted (the test format's `HidesDeletedPackage` fails it, `TestR_REPO_029_KitCheck24`); the
     cached file of a version answers `200` and the format's gate asks the upstream for no document before it is served; a file the cache
     does not hold answers `404`. And when the upstream only dropped `Refused` while the remote holds it (the fixture's `Held`: the upstream
     without it, the format's rows of the cached version, the version lists), every version list still names it, and none does without
@@ -16552,7 +16554,8 @@ the resolver being asked, which a virtual read that plans its members itself (OC
 
 **Applied:** `withMembers` and the resolver's count of `Metadata` calls in
 [checks_package.go](../../internal/formats/formattest/checks_package.go), `partialMark` in
-[checks.go](../../internal/formats/formattest/checks.go).
+[checks.go](../../internal/formats/formattest/checks.go); the test format's `AbandonsMerge`, which asks for the merge and answers `500`,
+fails checks 5 and 21 and no other (`TestR_REPO_020_KitChecks5And21AHandlerThatAbandonsTheMerge`).
 
 ### Q-ARCH-1306 · Check 35 holds the virtual class with a hidden version per merge case
 

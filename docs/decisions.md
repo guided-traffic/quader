@@ -14566,10 +14566,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-352 questions on [spec/architecture.md](spec/architecture.md).
+353 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 352 questions</summary>
+<summary>Q-ARCH: 353 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14925,6 +14925,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1303](spec/architecture.md#q-arch-1303--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day) | The lint and GoSec jobs share a Go build cache of the day | Decided by the development agent on 2026-12-16 | (a) One entry of the day, restored by lint and GoSec, saved by the first lint of the day without it, trimmed to what that job used | — |
 | [Q-ARCH-1304](spec/architecture.md#q-arch-1304--check-35-serves-a-formats-documents-on-an-endpoint-whose-rule-hides-one-version) | Check 35 serves a format's documents on an endpoint whose rule hides one version | Decided by the development agent on 2026-12-16 | (a) A check that serves each document on an endpoint whose one rule hides one version, reads the body for that version as text, and takes the local documents from a fixture field over the `View` seed and the remote ones from the `Delivery` fixture; the host applies the view as the ceiling | — |
 | [Q-ARCH-1305](spec/architecture.md#q-arch-1305--the-kits-virtual-host-has-the-members-the-merge-cases-parts-name) | The kit's virtual host has the members the merge case's parts name | Decided by the development agent on 2026-12-16 | (a) The kit gives the virtual host the repositories the case's parts name (`MemberDocument.Member`), active and of their class, and fails a case whose handler asked for the merge and did not answer `200` | — |
+| [Q-ARCH-1306](spec/architecture.md#q-arch-1306--check-35-holds-the-virtual-class-with-a-hidden-version-per-merge-case) | Check 35 holds the virtual class with a hidden version per merge case | Decided by the development agent on 2026-12-16 | (a) `MergeCase.Hidden`, named by the fixture; the case's merged document served on a virtual host whose resolver answers the case's merge and plans its parts as the members (`plannedMerge`), and `MergeCase.Seed` for a read that walks its members itself | — |
 
 </details>
 
