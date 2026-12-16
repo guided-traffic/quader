@@ -44,7 +44,7 @@ func newSelection(t *testing.T) *selection {
 func newSelectionWith(t *testing.T, settings string) *selection {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "vulnselect", Env: []string{
-		"QUADER_VULNERABILITIES_SOURCES_KEV_MODE=off", "QUADER_MAINTENANCE_TASKS=" + taskOff,
+		"QUADER_MAINTENANCE_TASKS=" + taskOff,
 	}})
 	rita := st.User("rita")
 	st.Bind("admin", rita)

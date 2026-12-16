@@ -373,7 +373,6 @@ func TestR_VULN_041_AnImageIsAnalysedBeforeAnyDatabaseExists(t *testing.T) {
 // development profile runs this role). About 2 s.
 func TestR_ARCH_036_R_HA_067_TheRoleAllBuildsNoImageScanner(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "vulnall", TLS: true, Env: []string{
-		"QUADER_VULNERABILITIES_SOURCES_KEV_MODE=off",
 		"QUADER_MAINTENANCE_TASKS=" + taskOff, "QUADER_VULNERABILITIES_IMAGES_SCAN_DELAY=0s", "QUADER_JOBS_POLL_INTERVAL=200ms",
 	}})
 	rita := st.User("rita")

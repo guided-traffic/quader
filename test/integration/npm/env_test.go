@@ -31,12 +31,12 @@ func newEnv(t *testing.T) *env { return newEnvOpts(t, false) }
 // for it run without.
 func newEnvOpts(t *testing.T, valkey bool) *env {
 	t.Helper()
-	// The audit endpoint answers in the mode of R-NPM-038 (501 on a local repository) while the installation does not scan; with
-	// the OSV source on it answers from quader's own data, which test/integration/vulnaudit tests (R-VULN-017, Q-VULN-44).
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "npm", Valkey: valkey, Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "npm", Valkey: valkey})
 	e := &env{t: t, st: st}
 	e.alice, e.bob, e.carol = st.User("alice"), st.User("bob"), st.User("carol")
-	st.Repository("npm-local", "local", "npm", `{"local":{"packageOwnership":"enforce"}}`)
+	// npm-local's audit is disabled, so the audit routes answer R-NPM-038's 501, not the local mode's 503 while the stack holds no
+	// advisory data (R-VULN-017, Q-VULN-44), which test/integration/vulnaudit tests.
+	st.Repository("npm-local", "local", "npm", `{"local":{"packageOwnership":"enforce"},"npm":{"audit":{"mode":"disabled"}}}`)
 	st.Repository("npm-claims", "local", "npm", `{"local":{"autoClaim":true,"packageOwnership":"enforce"}}`)
 	st.Repository("npm-noclaim", "local", "npm", `{"local":{"autoClaim":false,"packageOwnership":"enforce"}}`)
 	repos := []string{"npm-local", "npm-claims", "npm-noclaim"}

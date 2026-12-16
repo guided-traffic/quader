@@ -108,7 +108,6 @@ func newFlow(t *testing.T) *flow {
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32","::1/128"]`,
 		"QUADER_VULNERABILITIES_SOURCES_OSV_BASE_URL=" + osvSrv.URL + "/",
 		`QUADER_VULNERABILITIES_SOURCES_OSV_ECOSYSTEMS=["npm"]`,
-		"QUADER_VULNERABILITIES_SOURCES_KEV_MODE=off",
 		// The test upstream stands for the public registry: a remote repository is matched with auto when its host is listed (R-VULN-010).
 		`QUADER_VULNERABILITIES_MATCHING_PUBLIC_UPSTREAMS={"npm":["127.0.0.1"]}`,
 		"QUADER_CLUSTER_EPOCH_POLL_INTERVAL=500ms", "QUADER_JOBS_POLL_INTERVAL=200ms",

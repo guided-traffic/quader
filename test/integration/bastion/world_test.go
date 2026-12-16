@@ -166,9 +166,6 @@ func newWorld(t *testing.T, o worldOptions) *world {
 		// The Bastion's egress address and its host (R-BAS-017).
 		`QUADER_SERVER_TRUSTED_PROXIES=["127.0.0.1/32"]`,
 		`QUADER_SERVER_ADDITIONAL_BASE_URLS=["` + baseURL + `"]`,
-		// The audit of a read route with a body is the forward mode of R-NPM-038 here; with the OSV source on the default is the
-		// local mode, answered from quader's own data (R-VULN-017, Q-VULN-44), which test/integration/vulnaudit tests.
-		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		// The download statistics of a cold run are written within a second, so a test that reads them (R-BAS-140) waits no ten.
 		"QUADER_STORAGE_STATS_FLUSH_INTERVAL=1s",
 		// A job due is claimed within 200 ms (the default poll is 2 s): a run of the catalogue's builder starts 5 s after the change it
@@ -256,7 +253,7 @@ func (w *world) distribute(name string) {
 // the virtual repository over both (R-BAS conventions).
 func (w *world) seedRepositories(npmURL, nugetIndex string) {
 	st := w.st
-	remote := func(url string, extra []any) string {
+	remote := func(url string, extra []any, more map[string]any) string {
 		doc := map[string]any{"remote": map[string]any{
 			"url": url, "extraHosts": extra, "authMode": "none", "username": "", "password": nil,
 			"clientCertificate": nil, "headers": []any{}, "forwardAuthOnRedirect": false, "outboundProxy": map[string]any{"mode": "direct"},
@@ -269,6 +266,9 @@ func (w *world) seedRepositories(npmURL, nugetIndex string) {
 			"availability": map[string]any{"mode": "online", "failureThreshold": 3, "circuitOpenSeconds": 30},
 			"limits":       map[string]any{"maxArtifactBytes": nil, "maxMetadataBytes": nil, "maxConcurrentFetches": 16},
 		}}
+		for k, v := range more {
+			doc[k] = v
+		}
 		b, err := json.Marshal(doc)
 		if err != nil {
 			w.t.Fatal(err)
@@ -276,12 +276,15 @@ func (w *world) seedRepositories(npmURL, nugetIndex string) {
 		return string(b)
 	}
 	st.Repository(npmLocal, "local", "npm", `{"local":{"autoClaim":true,"packageOwnership":"enforce"}}`)
-	st.Repository(npmRemote, "remote", "npm", remote(npmURL+"/", []any{}))
+	// The audit of a read route with a body is R-NPM-038's forwarding here: the npm remote and the virtual repository set the mode
+	// forward, which a scanning installation's default (local, R-VULN-017, Q-VULN-44) would answer from its own data instead.
+	forward := map[string]any{"npm": map[string]any{"audit": map[string]any{"mode": "forward"}}}
+	st.Repository(npmRemote, "remote", "npm", remote(npmURL+"/", []any{}, forward))
 	// A stored document says which ownership is in force (Q-AUTHZ-155), so a later write of the document changes no setting but the one it names.
 	st.Repository(ngLocal, "local", "nuget", `{"local":{"packageOwnership":"enforce"}}`)
-	st.Repository(ngRemote, "remote", "nuget", remote(nugetIndex, []any{map[string]any{"pattern": "localhost", "sendCredentials": false}}))
-	virtual := func(key, format, local, remoteKey string) {
-		st.Repository(key, "virtual", format, `{}`)
+	st.Repository(ngRemote, "remote", "nuget", remote(nugetIndex, []any{map[string]any{"pattern": "localhost", "sendCredentials": false}}, nil))
+	virtual := func(key, format, local, remoteKey, doc string) {
+		st.Repository(key, "virtual", format, doc)
 		for i, m := range []string{local, remoteKey} {
 			st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
 				SELECT v.id, $2, m.id FROM repositories v JOIN project vp ON vp.id = v.project_id,
@@ -293,8 +296,8 @@ func (w *world) seedRepositories(npmURL, nugetIndex string) {
 			       repositories t JOIN project tp ON tp.id = t.project_id
 			 WHERE vp.key || '/' || v.key = $1 AND tp.key || '/' || t.key = $2`, key, local)
 	}
-	virtual(npmAll, "npm", npmLocal, npmRemote)
-	virtual(ngAll, "nuget", ngLocal, ngRemote)
+	virtual(npmAll, "npm", npmLocal, npmRemote, `{"npm":{"audit":{"mode":"forward"}}}`)
+	virtual(ngAll, "nuget", ngLocal, ngRemote, `{}`)
 }
 
 // partPolicies grants acme-part `read` on the virtual repositories and, on the local ones, only the packages

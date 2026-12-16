@@ -51,8 +51,8 @@ type env struct {
 }
 
 // newEnv creates the installation: two npm local repositories, an administrator and a reader, the advisory source and the
-// environment that points every replica at it (the OSV source narrowed to npm, the KEV source off so that nothing leaves the
-// test process, the database gauges every second).
+// environment that points every replica at it (the OSV source narrowed to npm, the KEV source off, whose series the gauges
+// then leave out as the restore test expects, the database gauges every second).
 func newEnv(t *testing.T, extra ...string) *env {
 	t.Helper()
 	stub := osvstub.New(osvstub.Config{})
