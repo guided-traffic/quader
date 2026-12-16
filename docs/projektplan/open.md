@@ -821,12 +821,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    configuration's schema, its `uiBaseUrl` in the management API and on its page, the manual; ADR-674, Q-EP-114) with LO-7 (the
    management API's handler timeout defaults to 25 s and is held to the shutdown timeout on every start; Q-API-581), LO-9 (a search
    for a word the database splits in two finds that word, not its parts as separate prefixes; migration 00287, Q-NPM-124) and LO-54
-   (a provider documentation's search suggestion offers the newest versions; Q-API-569).
+   (a provider documentation's search suggestion offers the newest versions; Q-API-569). Chain 45: LO-143 (the nightly's point-in-time
+   drill expects what Q-STOR-792 withholds and deletes the restore's marker, Q-BAK-133) and LO-55 with LO-17 (a Bastion proven to
+   apply a virtual's raw file rules and its malware switch, a module's submodule and example reaching its web interface; a Terraform
+   input's type and default wrap line by line under their own text, their columns as wide as their longest line).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
-   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): LO-142, LO-10, LO-4 and
-   LO-93; LO-143 and LO-55 with LO-17 are built and land next. Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): LO-142, LO-10, LO-96 (then LO-144)
+   and LO-12 with LO-99 and LO-100; LO-4, LO-93 and LO-94 with LO-95 are built and land next. Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -1024,6 +1027,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   `gitlab-ai-provider` through a remote's upstream search (Q-UI-2149); LO-142 seeds it. `e2e (backup)` failed its point-in-time
   drill: the test expected a file deleted after the restore point to come back, which Q-STOR-792 withholds, and left the restore's
   marker behind (Q-BAK-133); LO-143 fixed the test. The other legs were still running when chain 44 landed.
+- **Chain 44's run (49705847774, 0d1d533e0, 2026-12-16):** Semantic Release published v0.314.0. `integration (shard a)` failed
+  `TestR_HA_057_SlowValkeyBoundsEachRequest` in the area `valkey`: one command waited 999 ms past `valkey.command_timeout` (500 ms)
+  while the primary paused all commands; the chain touched no Valkey code and the run before it passed, so it comes and goes.
+  LO-144 finds the cause in the client.
 - **The scheduled HA and Performance run of 2026-12-15 (49655900158, on v0.312.0)** ended green in 31 minutes because every leg's
   step "Select the leg" skipped it: on the schedule a leg runs only without a recent full run. It tested nothing; the nightly is
   dispatched by hand once chains 42 and 43 are released.
