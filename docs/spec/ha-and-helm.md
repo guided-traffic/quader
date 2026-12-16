@@ -14416,6 +14416,42 @@ tail latency the nightly measures (P-13), and a run beside a full host misses it
 `postgres` at a host load of 35: the migration of its empty database, and 0.5 s for the 2,621 plans, a hundred to a round trip;
 [database.md](../developer/database.md#statement-plans-and-jit).
 
+### Q-HA-575 · A replica whose readiness checks time out under load keeps claiming for the outage grace, then stops
+
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner objects.
+Keeps [Q-OPS-12](operations-and-observability.md#q-ops-12--what-readiness-means-on-a-worker-replica) (c) and
+[Q-OPS-31](operations-and-observability.md#q-ops-31--database-readiness-during-a-short-outage) for a replica that is up and busy.
+
+Context: a worker claims jobs only while its replica is ready (Q-OPS-12 (c)). Under load the `database` and `schema` checks can
+exceed `health.check_timeout`: both run one-row statements on the control connection, one at a time, and a statement that is still
+running holds it for the next check. Such a replica is up and answers its requests, slower. The question is whether it should go on
+claiming while its checks time out. Measured on the integration stack, whose replicas check ten times tighter than the defaults
+(every 300 ms, a timeout of 200 ms, a grace of 2 s against 5 s, 2 s and 20 s): in 14 runs of
+[`TestR_DEB_010_DelayBound`](formats/debian.md#r-deb-010--index-builds-a-job-a-consistent-snapshot-a-delay-bound) (area
+`deblocal`, 900 uploads, three replicas, host load 40 to 94 on 20 cores), a `database` or `schema` check failed with the reason
+`timeout` in 4; in one of them, at a load of 57 to 94, it failed past the grace, and two of the three replicas claimed nothing for
+about 3.2 and 1.8 s; in the three others every run of failures ended within the grace, by passing again or with the end of the run. The two runs that missed the bound by the
+most (p99 12.7 and 27.8 s) had no replica unready.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) As it is: a check that exceeded `health.check_timeout` is an outage under the grace of Q-OPS-31, and the replica stops claiming when the grace has passed (chosen) | A run of timeouts shorter than `health.database_outage_grace` changes nothing; a longer one makes the replica unready, and its worker claims nothing until the check passes again | One meaning of readiness for both roles; a replica whose control connection does not answer a one-row statement within 2 s for 20 s leaves new work to the replicas that answer; its running jobs go on | A load spike longer than the grace on every replica stops every claim until it passes |
+| (b) A timeout never stops claims: the claim loop reads readiness without the checks that timed out | A busy replica claims on | Background work goes on under any load | A partition or a primary that hangs answers with timeouts, not errors: the replica claims through exactly the outages the gate is for, and its claims wait on the database that does not answer |
+| (c) Claims get a grace of their own, longer than the outage grace | A key such as `jobs.claim_grace` | Background work goes on through longer spikes | Two definitions of "may take work", which Q-OPS-12 (d) declined; the claim reads the same database the check reads, so a longer grace only delays what the check already says |
+
+**Choice:** (a), nothing changes.
+
+**Rationale:** A timeout is what an outage looks like from inside the replica as often as it is what load looks like, and the check
+cannot tell them apart; the grace already gives load the benefit of the doubt for 20 s by default. A replica whose control connection
+has not answered a one-row statement in 2 s for that long would run a claimed job's statements at the same pace, and its claims would
+add to the load that causes it. Stopping claims does not stop the jobs it holds: the claim loop only skips the claim, and keeps its
+liveness progress ([architecture.md](architecture.md) R-ARCH-016). The measurement found the gate costing claims a few seconds in one
+run of fourteen, at a host load four times the cores, with thresholds ten times tighter than the defaults; it found no run whose
+result the gate changed. The development agent would revisit this if a measurement on the product's defaults shows replicas unready
+from load alone, without a database or a host that is out of capacity. **Applied in the spec:** R-OPS-001's paragraph on the outage
+grace names load. Code: none; the measurement is the readiness log of the runs (`readiness check failing`, reason `timeout`) under
+the stack's settings of [stack.go](../../test/integration/testenv/stack.go).
+
 ## What this does not cover
 
 

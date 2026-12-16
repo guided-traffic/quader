@@ -190,7 +190,9 @@ does. After the grace the check fails as any gating check does. Three things the
 not an outage (a schema that is behind, a credential rejected at connect, a half-restored database) gates after the usual
 debounce; the first readiness of a replica gets no grace; `0` switches it off. The value MUST be below
 `database.retry.max_elapsed`, and start-up refuses a configuration that is not, naming the key: a replica has to turn
-unready before its queries give up.
+unready before its queries give up. A replica that is up but so loaded that its checks exceed `health.check_timeout` is treated the
+same: it stays ready, and its worker claims, for the grace, and stops claiming after it until the check passes again
+([ha-and-helm.md](ha-and-helm.md#q-ha-575--a-replica-whose-readiness-checks-time-out-under-load-keeps-claiming-for-the-outage-grace-then-stops) Q-HA-575).
 
 A Valkey *configuration error* is what [ha-and-helm.md](ha-and-helm.md) R-HA-008 lists: Valkey or a
 Sentinel rejects the credentials (`WRONGPASS`, `NOAUTH`, an ACL denial `NOPERM`, also for the probe

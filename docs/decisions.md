@@ -16679,10 +16679,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-301 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+302 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 301 questions</summary>
+<summary>Q-HA: 302 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16987,6 +16987,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-572](spec/ha-and-helm.md#q-ha-572--the-drain-under-load-holds-its-p99-to-twice-the-larger-of-the-warm-ups-and-the-post-drain-windows) | The drain under load holds its p99 to twice the larger of the warm-up's and the post-drain window's | Decided by the development agent on 2026-12-16 | (a) The bound is twice the larger of the warm-up's p99 and the post-drain window's, from 2 minutes after the drain until the load ends (about a minute), each window of at least 1,000 requests; variant C keeps its switchover window; (c) Lower the leg's demand to the runner's 10 cores: each of the four `dotnet restore` loops starts a command at most every 12 s, the loops 3 s apart, as Q-HA-563 paced `npm ci` (chosen besides (a)) | — |
 | [Q-HA-573](spec/ha-and-helm.md#q-ha-573--the-drain-under-load-keeps-the-latency-per-second-of-k6-and-of-each-replica) | The drain under load keeps the latency per second of k6 and of each replica | Decided by the development agent on 2026-12-16 | (a) The drain under load writes `<kind>-ha-drain[-<variant>]-latency.csv`: per second and replica, and for all of them, the count, p50, p99 and maximum of k6's requests and of the replica's own `request completed` lines, from the warm-up until the load stopped; the evicted pods from the variant's streams, the others with `kubectl logs --since-time` after the load; the second stream goes | — |
 | [Q-HA-574](spec/ha-and-helm.md#q-ha-574--no-statement-is-costed-past-jit_above_cost-on-an-empty-installation) | No statement is costed past jit_above_cost on an empty installation | Decided by the development agent on 2026-12-16 | (a) The two statements are rewritten so the planner costs them by what they read, and a test plans every statement of the generated code on an empty installation and fails on one that would be compiled | — |
+| [Q-HA-575](spec/ha-and-helm.md#q-ha-575--a-replica-whose-readiness-checks-time-out-under-load-keeps-claiming-for-the-outage-grace-then-stops) | A replica whose readiness checks time out under load keeps claiming for the outage grace, then stops | Decided by the development agent on 2026-12-16 | (a), nothing changes. | — |
 
 </details>
 
