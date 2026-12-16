@@ -1,3 +1,4 @@
+import { FocusTrapFactory } from '@angular/cdk/a11y';
 import { Component, Injectable, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { allowSanitizerWarnings, checkAngularWarnings } from './angular-warnings';
@@ -30,6 +31,22 @@ describe("The unit tests fail on Angular's warnings of a fault (R-UI-047)", () =
     fixture.componentInstance.keys.set(['same', 'same']);
     fixture.detectChanges();
     expect(() => checkAngularWarnings('in this test')).toThrow(/NG0955/);
+  });
+
+  it("R-UI-047 a cdkFocusInitial on an element that cannot take the focus fails the test; one on a shown element takes it", () => {
+    const box = document.createElement('div');
+    box.innerHTML = '<button type="button" hidden cdkFocusInitial>Hidden</button>';
+    document.body.append(box);
+    try {
+      TestBed.inject(FocusTrapFactory).create(box).focusInitialElement();
+      expect(() => checkAngularWarnings('in this test')).toThrow(/cannot take the focus/);
+      box.innerHTML = '<button type="button" cdkFocusInitial>Shown</button>';
+      TestBed.inject(FocusTrapFactory).create(box).focusInitialElement();
+      expect(document.activeElement).toBe(box.querySelector('button'));
+      expect(() => checkAngularWarnings('in this test')).not.toThrow();
+    } finally {
+      box.remove();
+    }
   });
 
   it("R-UI-047 the sanitizer's warning fails a test that does not expect it, and not one that does", () => {

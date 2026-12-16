@@ -7883,8 +7883,10 @@ Priority: **MVP** · Covers: quader-only
 - The component specs of a Vitest worker share one jsdom window, whose animation frames run on the host's clock whatever a spec
   puts on the test's clock ([Q-ARCH-1115](architecture.md#q-arch-1115--the-unit-tests-window-draws-its-animation-frames-on-the-hosts-clock-whatever-a-spec-fakes)).
 - A unit test or a state fails when Angular's development mode warns of a fault in it: a class DI builds without its own
-  `@Injectable()`, a `@for` that gives two items one key (NG0955), a use of an application after its teardown (NG0406), or a change by
-  the sanitizer the test does not expect ([Q-UI-2242](#q-ui-2242--a-unit-test-fails-on-angulars-warnings-of-a-fault-kept-in-one-guard)).
+  `@Injectable()`, a `@for` that gives two items one key (NG0955), a use of an application after its teardown (NG0406), a change by
+  the sanitizer the test does not expect, or a `cdkFocusInitial` on an element that cannot take the focus; and when a rule of the
+  accessibility check fails with an error ([Q-UI-2242](#q-ui-2242--a-unit-test-fails-on-angulars-warnings-of-a-fault-kept-in-one-guard)).
+  On jsdom the setup gives a rendered element a box and a canvas a 2D context, which the CDK's focus trap and axe-core need.
 
 Acceptance criteria:
 
@@ -42195,25 +42197,35 @@ without settings:read …` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetti
 ### Q-UI-2242 · A unit test fails on Angular's warnings of a fault, kept in one guard
 
 Status: **Decided by the development agent on 2026-12-16** (package LO-153) — it stands until the owner objects. Built:
-[angular-warnings.ts](../../web/src/app/testing/angular-warnings.ts), called by [test-setup.ts](../../web/src/test-setup.ts). Tests: the
-`R-UI-047` tests of [angular-warnings.spec.ts](../../web/src/app/testing/angular-warnings.spec.ts).
+[angular-warnings.ts](../../web/src/app/testing/angular-warnings.ts), called by [test-setup.ts](../../web/src/test-setup.ts), and
+`seriousViolations` of [axe.ts](../../web/src/app/testing/axe.ts). Tests: the `R-UI-047` tests of
+[angular-warnings.spec.ts](../../web/src/app/testing/angular-warnings.spec.ts) and [axe.spec.ts](../../web/src/app/testing/axe.spec.ts).
 
 Context: on 2026-12-16 `make web-test` printed Angular's "DI is instantiating a token … that inherits its @Injectable decorator"
 128,003 times and `make ui-states` 32,160 times: 42 fakes of `api/testing` and one of a spec declared none of their own, which the next major
 of Angular refuses. Among them stood the warnings of three faults: a `@for` whose key two items shared (NG0955, the list of an issuer's
 mappings and a version's files), a spec that used a screen after the next one had torn it down (NG0406), and 9 warnings of the sanitizer.
+Two more kinds came from jsdom. 504 lines of "Not implemented: HTMLCanvasElement's getContext()": axe-core's check
+`label-content-name-mismatch` (WCAG 2.5.3) asks a canvas whether a text is an icon font's ligature, failed with an error, and axe
+reports such a rule as incomplete, so it had judged nothing in any unit test. 120 lines of the CDK's "Element matching
+'[cdkFocusInitial]' is not focusable": every target was a shown button or field, but jsdom gives no element a box
+(`getClientRects()` is empty), and the focus trap's `InteractivityChecker.isVisible` takes such an element for hidden, so no dialog's
+initial focus was ever set.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The setup wraps `console.warn` and `console.error` of every spec file; a warning of the four kinds fails the test it came in, one after a file's last test the file; a test that expects the sanitizer to change what it binds says so with `allowSanitizerWarnings()` (chosen) | One place for the unit tests and the states; the fault fails where it is; a test's allowance is in the test | A spec that checks a warning itself calls `checkAngularWarnings` |
-| (b) An option of Angular that turns the warnings into errors | Angular's own | Angular 22 has none for these four |
+| (a) The setup wraps `console.warn` and `console.error` of every spec file; a warning of the five kinds fails the test it came in, one after a file's last test the file; a test that expects the sanitizer to change what it binds says so with `allowSanitizerWarnings()`; on jsdom the setup gives a canvas a 2D context that measures text and tells the font `Material Icons` as a ligature, and a rendered element one empty box, and the accessibility check fails on a rule that errored (chosen) | One place for the unit tests and the states; the fault fails where it is; a test's allowance is in the test; the focus trap and axe judge as in a browser | A spec that checks a warning itself calls `checkAngularWarnings`; the stand-ins measure nothing |
+| (b) An option of Angular that turns the warnings into errors | Angular's own | Angular 22 has none for these kinds |
 | (c) Vitest's `onConsoleLog` in the runner's configuration | No wrapper | It can hide a line, not fail a test; the unit tests have no configuration file of their own |
 | (d) A check of the log after the run | Nothing in the tests | Names no test; the log is read after the run has passed |
 
 **Choice:** (a). The sanitizer's warnings are expected in 6 tests: the one of hostile advisory HTML (R-VULN-022), and 5 that render a
 README or a provider's page with a heading anchor `user-content-…`, which the sanitizer strips and `package-readme.ts` puts back
-(R-UI-008). **Cost:** a regular expression per console line, and 3 tests of about 30 ms; nothing per format. With the fakes declared, the
-log of `make web-test` fell from 265,160 lines to 2,622 and that of `make ui-states` from 97,001 to 514.
+(R-UI-008). With axe's rule judging, five places named a control otherwise than its words (R-UI-044): the tasks' Run now, a connection's
+Scrub now and its keys' toggle, a sync's Show the run, and the search's options of the admin area, whose mark's word met the entry's
+without a space; each name now begins with or holds the words shown. With the dialogs' initial focus set, three specs of the CI picker
+wait for the list the focused first field reads. **Cost:** a regular expression per console line, and 6 tests of about 0.2 s; nothing per
+format. The log of `make web-test` fell from 265,160 lines to about 1,350 and that of `make ui-states` from 97,001 to 514.
 
 **Applied in the spec:** R-UI-047.
 
@@ -42236,14 +42248,6 @@ Context: the page treats a version's files as the files of the repositories that
 **Choice:** (a). **Applied in the spec:** R-UI-274.
 
 ## What this does not cover
-
-### H-3970 · The unit tests' other warnings fail nothing
-
-Stage: R-UI-047, the guard of Q-UI-2242. It fails four kinds of Angular's warnings; the others still pass: the CDK's "Element matching
-'[cdkFocusInitial]' is not focusable" (120 lines of `make web-test` on 2026-12-16; jsdom lays out nothing, so the focus trap finds
-no element visible) and jsdom's "Not implemented: HTMLCanvasElement's getContext()" (505 lines, axe's check of colours). Neither names a
-fault of the code; both hide one of the same words. What would end it: a fake layout for the focus trap's check, or a check in the
-states' browser, where both work.
 
 ### H-2691 · The drawer's repositories are a list of every readable repository
 

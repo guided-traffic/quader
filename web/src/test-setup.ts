@@ -57,6 +57,81 @@ function framesOnTheHostsClock(): void {
 
 framesOnTheHostsClock();
 
+/**
+ * A 2D context of a canvas on jsdom, which has none: axe-core's check `label-content-name-mismatch` (R-UI-044) asks one to tell an icon
+ * font's ligature (a Material icon's name drawn as one glyph) from text, and without it the check failed with an error, which axe
+ * reports as "incomplete", not as a violation, so the rule judged nothing. Text is as wide as its characters at 0.6 em, but in an icon
+ * font, where a ligature draws no glyph for its first letter (width 0), as axe tells a ligature in a browser; every drawn pixel is set.
+ * Only on jsdom: the states' browser has a canvas of its own.
+ */
+function canvasTextOnJsdom(): void {
+  if (!navigator.userAgent.includes('jsdom')) return;
+  // The icon font's rule of src/styles/_icons.scss, which no spec loads: axe reads the font of a text's element.
+  if (!document.getElementById('quader-icon-font')) {
+    const style = document.createElement('style');
+    style.id = 'quader-icon-font';
+    style.textContent = ".material-icons { font-family: 'Material Icons'; }";
+    document.head.append(style);
+  }
+  const contexts = new WeakMap<HTMLCanvasElement, object>();
+  const context = (canvas: HTMLCanvasElement): object => {
+    const ctx = {
+      canvas,
+      font: '10px sans-serif',
+      textAlign: 'start',
+      textBaseline: 'alphabetic',
+      measureText(text: string): { width: number } {
+        const size = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)?.[1] ?? 10);
+        return { width: /Material Icons/i.test(this.font) ? 0 : [...text].length * size * 0.6 };
+      },
+      // Drawing leaves no trace: getImageData answers every pixel set.
+      fillText: (): void => undefined,
+      clearRect: (): void => undefined,
+      getImageData(_x: number, _y: number, w: number, h: number): { data: Uint8ClampedArray } {
+        return { data: new Uint8ClampedArray(Math.max(1, Math.ceil(w) * Math.ceil(h)) * 4).fill(255) };
+      },
+    };
+    return ctx;
+  };
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string) {
+    if (kind !== '2d') return null;
+    if (!contexts.has(this)) contexts.set(this, context(this));
+    return contexts.get(this);
+  } as unknown as typeof HTMLCanvasElement.prototype.getContext;
+}
+
+canvasTextOnJsdom();
+
+/** Marks the window's getClientRects of renderedBoxesOnJsdom: the spec files of a worker share it (`isolate: false`). */
+const RENDERED_BOXES = Symbol.for('quader.rendered-boxes');
+
+/**
+ * A box for every rendered element on jsdom, which lays nothing out: the CDK's focus trap takes an element for focusable only where it
+ * has one (`InteractivityChecker.isVisible`), so a dialog's `cdkFocusInitial` was never focused and every opening warned that it is not
+ * focusable. As in a browser, an element outside the document, `hidden` or under `display: none` has none; one empty box at the origin
+ * stands for the rest, which no layout measures.
+ */
+function renderedBoxesOnJsdom(): void {
+  const proto = Element.prototype as Element & { [RENDERED_BOXES]?: true };
+  if (!navigator.userAgent.includes('jsdom') || proto[RENDERED_BOXES]) return;
+  const none = proto.getClientRects;
+  const rendered = (element: Element): boolean => {
+    if (!element.isConnected) return false;
+    for (let e: Element | null = element; e; e = e.parentElement) {
+      if (e.hasAttribute('hidden') || getComputedStyle(e).display === 'none') return false;
+    }
+    return true;
+  };
+  proto.getClientRects = function (this: Element): DOMRectList {
+    if (!rendered(this)) return none.call(this);
+    const box = { x: 0, y: 0, width: 0, height: 0, top: 0, right: 0, bottom: 0, left: 0, toJSON: () => ({}) } as DOMRect;
+    return Object.assign([box], { item: (i: number) => (i === 0 ? box : null) }) as unknown as DOMRectList;
+  };
+  proto[RENDERED_BOXES] = true;
+}
+
+renderedBoxesOnJsdom();
+
 // A warning of Angular's development mode that marks a fault fails the test it came in (Q-UI-2242).
 failOnAngularWarnings();
 

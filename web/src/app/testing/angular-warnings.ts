@@ -1,7 +1,7 @@
 import { afterAll, afterEach } from 'vitest';
 
 /**
- * The warnings of Angular's development mode that fail a unit test or a state (R-UI-047): each one is a fault of the code or of the
+ * The warnings of Angular's development mode and of the CDK that fail a unit test or a state (R-UI-047): each one is a fault of the code or of the
  * spec that only this console shows, and the next major turns the first into an error. A failing warning is still printed; the test
  * that was running when it came fails at its end, and one that came after a spec file's last test fails the file.
  */
@@ -10,6 +10,7 @@ const FAILING: readonly { readonly why: string; readonly pattern: RegExp }[] = [
   { why: "a @for's track expression gave two items the same key (NG0955)", pattern: /NG0955/ },
   { why: 'something used an application after its teardown (NG0406)', pattern: /NG0406/ },
   { why: "Angular's sanitizer changed bound HTML or a URL", pattern: /^WARNING: sanitizing / },
+  { why: "a dialog's cdkFocusInitial names an element that cannot take the focus", pattern: /^Element matching '\[cdkFocusInitial\]' is not focusable/ },
 ];
 
 /** The sanitizer's warnings a test expects; see allowSanitizerWarnings. */

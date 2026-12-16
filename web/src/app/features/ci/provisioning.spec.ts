@@ -4,7 +4,7 @@ import { ApiError } from '../../api/problem';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
 import { FakeCiApi, sampleIssuer, sampleMapping, sampleProfiles } from '../../api/testing/fakes-ci';
-import { answerOf, buttonByText, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
+import { answerOf, buttonByText, expectAccessible, renderScreen, settle, text, waitUntil } from '../../testing/screen';
 import { factsOf } from './ci-profiles';
 import { saveMapping } from './ci-view-dialogs';
 import { mappingInputOf } from './ci-view-model';
@@ -68,9 +68,11 @@ const glChoice = (): CiMapping =>
 async function choose(fixture: Parameters<typeof settle>[0], step: number, name: string): Promise<void> {
   const input = overlay().querySelectorAll('quader-ci-pick-field')[step]!.querySelector('input') as HTMLInputElement;
   await answerOf(fixture, () => input.dispatchEvent(new Event('focus')));
-  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => text(o.querySelector('.primary')!) === name);
-  expect(option, name).toBeDefined();
-  option!.click();
+  // The dialog focused its first field when it opened, as a browser does, and that field's list may still be on its way.
+  const option = (): HTMLElement | undefined =>
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => text(o.querySelector('.primary')!) === name);
+  await waitUntil(fixture, () => option() !== undefined, `the option ${name}`);
+  option()!.click();
   await settle(fixture);
 }
 
@@ -124,7 +126,9 @@ describe('Provisioning pipelines (R-CI-040, R-UI-035)', () => {
     expect((dialog.querySelector('input[value="all"]') as HTMLInputElement).checked).toBe(true);
     expect((buttonByText(dialog, 'Choose') as HTMLButtonElement).disabled).toBe(true);
 
-    await answerOf(fixture, () => buttonByText(dialog, 'Pick from GitHub…').click());
+    // On the host's clock: the picker focuses its first field when it opens, which reads that field's list after a timer.
+    buttonByText(dialog, 'Pick from GitHub…').click();
+    await settle(fixture);
     await choose(fixture, 0, 'acme');
     await choose(fixture, 1, 'acme/app');
     await choose(fixture, 2, 'main');

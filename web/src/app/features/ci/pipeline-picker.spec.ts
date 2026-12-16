@@ -6,7 +6,7 @@ import { FakeCiAccountsApi, sampleAccount } from '../../api/testing/fakes-ci-acc
 import { FakeCiApi, sampleIssuer, sampleMapping } from '../../api/testing/fakes-ci';
 import { BrowserNavigation } from '../../core/browser-navigation';
 import { DraftStore } from '../../shared/drafts';
-import { answerOf, buttonByText, renderScreen, settle, text, type, typeInto } from '../../testing/screen';
+import { answerOf, buttonByText, renderScreen, settle, text, type, typeInto, waitUntil } from '../../testing/screen';
 import { IssuerCreate } from './issuer-detail';
 import { MappingEditor } from './mapping-editor';
 import { PICK_DEBOUNCE_MS } from './pick-field';
@@ -40,9 +40,11 @@ const bitbucket = sampleIssuer({
 async function choose(fixture: Parameters<typeof settle>[0], step: number, name: string): Promise<void> {
   const input = fields()[step]!.querySelector('input') as HTMLInputElement;
   await answerOf(fixture, () => input.dispatchEvent(new Event('focus')));
-  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => text(o.querySelector('.primary')!) === name);
-  expect(option, `${name} among ${options().join(', ')}`).toBeDefined();
-  option!.click();
+  // The picker focused its first field when it opened, as a browser does, and that field's list may still be on its way.
+  const option = (): HTMLElement | undefined =>
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => text(o.querySelector('.primary')!) === name);
+  await waitUntil(fixture, () => option() !== undefined, `${name} among ${options().join(', ')}`);
+  option()!.click();
   await settle(fixture);
 }
 
@@ -152,11 +154,10 @@ describe('The pipeline picker (R-UI-281, R-CI-038)', () => {
       setup: (g) => ci(g).issuers.push(github),
     });
     accounts(get).failure = new ApiError(409, { code: 'connect_required', detail: 'The provider github no longer accepts this sign-in\'s access (401).', startUrl: '/auth/connect/github/start' } as never, 'req-9');
+    // The picker focuses its first field when it opens, as a browser does, and that field reads the provider's list at once.
     buttonByText(root, 'Pick from GitHub…').click();
-    await settle(fixture);
-    const tenant = fields()[0]!.querySelector('input') as HTMLInputElement;
-    await answerOf(fixture, () => tenant.dispatchEvent(new Event('focus')));
-    expect(text(overlay())).toContain('Connect the account again to go on.');
+    await waitUntil(fixture, () => text(overlay()).includes('Connect the account again to go on.'), 'the refusal');
+    expect(document.activeElement).toBe(fields()[0]!.querySelector('input'));
     expect(text(overlay())).toContain('req-9');
     expect(overlay().querySelector('[data-testid="picker-reconnect"]')).not.toBeNull();
   });

@@ -5,7 +5,7 @@ import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
 import { FakeCiApi, sampleIssuer, sampleMapping } from '../../api/testing/fakes-ci';
-import { answerOf, buttonByText, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
+import { answerOf, buttonByText, expectAccessible, renderScreen, settle, text, waitUntil } from '../../testing/screen';
 import { ProjectProvisioningList } from './project-provisioning-list';
 
 type Get = <A>(token: abstract new (...args: never[]) => A) => A;
@@ -118,11 +118,17 @@ describe('Pipelines that administer a project (R-CI-041, R-UI-035)', () => {
     expect(text(dialog.querySelector('[data-testid="provisioning-project-line"]')!)).toContain('It administers web with your role Owner');
     expect(text(dialog.querySelector('[data-testid="provisioning-project-line"]')!)).toContain('It stops when you are no longer an Owner of it.');
 
-    await answerOf(fixture, () => buttonByText(dialog, 'Pick from GitHub…').click());
+    // On the host's clock: the picker focuses its first field when it opens, which reads that field's list after a timer.
+    buttonByText(dialog, 'Pick from GitHub…').click();
+    await settle(fixture);
     for (const [step, name] of [[0, 'acme'], [1, 'acme/app'], [2, 'main']] as const) {
       const input = overlay().querySelectorAll('quader-ci-pick-field')[step]!.querySelector('input') as HTMLInputElement;
       await answerOf(fixture, () => input.dispatchEvent(new Event('focus')));
-      [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => text(o.querySelector('.primary')!) === name)!.click();
+      // The dialog focused its first field when it opened, as a browser does, and that field's list may still be on its way.
+      const option = (): HTMLElement | undefined =>
+        [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => text(o.querySelector('.primary')!) === name);
+      await waitUntil(fixture, () => option() !== undefined, `the option ${name}`);
+      option()!.click();
       await settle(fixture);
     }
     await answerOf(fixture, () => buttonByText(dialogs()[1]!, 'Use this pick').click());

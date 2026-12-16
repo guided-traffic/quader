@@ -2,8 +2,8 @@ import axe from 'axe-core';
 
 /**
  * Accessibility check for component specs (R-UI-044, Q-UI-11): axe-core on the rendered element
- * in jsdom. Returns the violations of impact `serious` or `critical`, formatted for the failure
- * message; an empty list passes.
+ * in jsdom. Returns the violations of impact `serious` or `critical` and the rules that failed with an error, formatted for the
+ * failure message; an empty list passes.
  *
  * jsdom has no layout engine, so `color-contrast` cannot be evaluated and is switched off here;
  * contrast, the document-level rules (title, language) and the keyboard journeys belong to the
@@ -14,9 +14,12 @@ export async function seriousViolations(root: Element): Promise<string[]> {
     rules: { 'color-contrast': { enabled: false } },
     resultTypes: ['violations'],
   });
+  // A rule whose check failed with an error judged nothing; axe reports it as incomplete, which the list above would pass.
+  const failed = results.incomplete.filter((r) => r.error).map((r) => `${r.id} (error): ${r.error?.message ?? 'no message'}`);
   return results.violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map((v) => `${v.id} (${v.impact}): ${v.help} -- ${v.nodes.map((n) => n.target.join(' ')).join('; ')}`);
+    .map((v) => `${v.id} (${v.impact}): ${v.help} -- ${v.nodes.map((n) => n.target.join(' ')).join('; ')}`)
+    .concat(failed);
 }
 
 /**
