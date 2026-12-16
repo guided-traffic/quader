@@ -20,8 +20,9 @@ or a snapshot version (`4.3-SNAPSHOT`), which collects timestamped builds; a bui
 - **Gradle** reads it from `~/.gradle/gradle.properties`, which the snippet makes readable by you alone; the repository named `quader`
   takes it with `credentials(PasswordCredentials)`.
 
-A local repository is added beside Maven Central; a remote or virtual one mirrors every repository a build names, so nothing is read past
-it. The guide below the snippets gives the Kotlin DSL, the `<dependency>` block and Gradle's plugin repositories.
+A local repository is added beside Maven Central (Gradle: beside the build's own repositories), which a build still reads past Quader;
+its guide names the project's virtual repository as the one address for everything else. A remote or virtual one mirrors every repository
+a build names, so nothing is read past it. The guide below the snippets gives the Kotlin DSL, the `<dependency>` block and Gradle's plugin repositories.
 
 ![Set up client of a local Maven repository: the client Maven, the token read from QUADER_TOKEN, and settings.xml with the server quader](../shots/setup-maven.light.png)
 

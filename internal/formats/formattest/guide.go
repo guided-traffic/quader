@@ -179,6 +179,13 @@ func (r *run) guideVariants(class formats.Class, client string) []formats.GuideD
 			cert.Anonymous, cert.ExposureRules, cert.PublishTarget, cert.RequiresAuth = false, false, "", true
 			cert.CertificateURLs = []string{"https://certificates.quader.test" + strings.TrimSuffix(strings.TrimPrefix(registry, DefaultBaseURL), "/")}
 			out = append(out, cert)
+			if class == formats.Local {
+				// A signed-in reader of a local repository whose project has a virtual repository of the format the reader may read: the
+				// guide names it as the one address for everything else (api-and-ui.md Q-UI-2194).
+				pv := cert
+				pv.CertificateURLs, pv.ProjectVirtual = nil, "it/all"
+				out = append(out, pv)
+			}
 			// The same readers of a repository the endpoint binds to a host (SetupData.BoundHost), on the scheme's port and with one.
 			n := len(out)
 			for _, host := range boundHosts()[1:] {
@@ -195,7 +202,7 @@ func (r *run) guideVariants(class formats.Class, client string) []formats.GuideD
 }
 
 func variantName(d formats.GuideData) string {
-	return fmt.Sprintf("repository %q, publish target %q, anonymous %v, exposure rules %v, certificate addresses %d, bound host %q", d.Repository, d.PublishTarget, d.Anonymous, d.ExposureRules, len(d.CertificateURLs), d.BoundHost)
+	return fmt.Sprintf("repository %q, publish target %q, anonymous %v, exposure rules %v, certificate addresses %d, bound host %q, project virtual %q", d.Repository, d.PublishTarget, d.Anonymous, d.ExposureRules, len(d.CertificateURLs), d.BoundHost, d.ProjectVirtual)
 }
 
 var fence = regexp.MustCompile("^\\s*(```|~~~)")

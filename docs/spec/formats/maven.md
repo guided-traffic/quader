@@ -723,8 +723,10 @@ filled in ([Q-MVN-45](#q-mvn-45--one-credential-named-quader-the-token-from-the-
 | `maven` | `~/.m2/settings.xml`: a `<server>` `quader` with `${env.QUADER_TOKEN}` ([Q-MVN-49](#q-mvn-49--settingsxml-names-the-token-as-the-property-envquader_token)); for a remote and a virtual a `<mirror>` of `*`; a profile with the repository and plugin repository, snapshots on | `mvn dependency:get -Dartifact=<groupId>:<artifactId>:<version>` | `distributionManagement` with `<repository>` and `<snapshotRepository>` `quader` |
 | `gradle` | the token into `~/.gradle/gradle.properties` (`quaderUsername`, `quaderPassword`, the file the reader's alone); `repositories { maven { name = 'quader'; url = …; credentials(PasswordCredentials) } }` in `build.gradle` | `implementation '<groupId>:<artifactId>:<version>'` | `plugins { id 'maven-publish' }`, `publishing { publications { … } repositories { maven { … } } }` |
 
-- **The local class** gets the profile without the mirror: a build still reads Maven Central beside it. A remote and a virtual mirror
-  every repository a build names, so nothing is read past them (Q-MVN-17).
+- **The local class** gets the profile without the mirror: a build still reads Maven Central beside it, and Gradle the build's own
+  repositories. The guide names the project's virtual repository as the one address for everything else
+  ([Q-UI-2194](../api-and-ui.md#q-ui-2194--a-local-guide-names-the-projects-virtual-repository-for-everything-else)). A remote and a
+  virtual mirror every repository a build names, so nothing is read past them (Q-MVN-17).
 - **Snippets in Groovy**; the guide gives the Kotlin DSL's block and `pluginManagement` for Gradle's plugins (a remote of
   `gradle-plugins` or a virtual over one). The install of `maven` is a command, as the coordinates do not split into a POM's three
   elements by the setup's substitution; the guide shows the `<dependency>` block.

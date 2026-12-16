@@ -22,3 +22,6 @@ npmScopes:
 ```
 {{end}}
 Write your scope without its `@` where the example has `your-scope`.
+{{if eq .Class "local"}}
+For everything else, the one address is {{if .ProjectVirtual}}`{{.ProjectVirtual}}`, this project's virtual repository{{else}}a virtual repository of your project{{end}}: in {{if eq .Client "yarn"}}`npmRegistryServer`{{else}}the `registry=` line{{end}}{{if not .ProjectVirtual}}, as the guide of a virtual npm repository under **Guides** shows{{end}}, it brings every other package through Quader.
+{{end}}

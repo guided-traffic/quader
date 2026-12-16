@@ -39,3 +39,6 @@ terraform {
 ```
 {{end}}
 A module's namespace and name and a provider's namespace and type are compared without regard to case; a module's target system is lower case. A provider's local name in `required_providers` is its type, so that its resources find it.
+{{if eq .Class "local"}}
+A configuration's other modules and providers, such as `hashicorp/aws`, still come from their own registries, past Quader. For everything else, the one address is {{if .ProjectVirtual}}`{{.ProjectVirtual}}`, this project's virtual repository: its host and its network mirror bring{{else}}a virtual repository of your project: its host and its network mirror, which the guide of a virtual Terraform repository under **Guides** shows, bring{{end}} the public registries' modules and providers through Quader.
+{{end}}

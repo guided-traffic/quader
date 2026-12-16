@@ -307,6 +307,7 @@ formats.GuideData: field CertificateURLs []string
 formats.GuideData: field Class Class
 formats.GuideData: field Client string
 formats.GuideData: field ExposureRules bool
+formats.GuideData: field ProjectVirtual string
 formats.GuideData: field PublishTarget string
 formats.GuideData: field TokenEnvVar string
 formats.GuideSection: field Classes []Class

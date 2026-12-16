@@ -101,6 +101,11 @@ type GuideData struct {
 	// the variant "With a client certificate" of a guide (formats/clamav.md R-CLAMAV-006, R-CLAMAV-010). Empty for every other
 	// repository and for the guide of a format.
 	CertificateURLs []string
+	// ProjectVirtual is the qualified name of a virtual repository of the same project and format that the reader may read, which the
+	// guide of a local repository names as the one address for everything the client would otherwise read past Quader (api-and-ui.md
+	// Q-UI-2194): one whose members hold the repository before the others, then the first by key. "" for another class, in the guide
+	// of a format and while the project has no such repository the reader may read; the guide then names the virtual class.
+	ProjectVirtual string
 }
 
 // ExecuteGuide runs the Markdown template of a section over d. A reference to a

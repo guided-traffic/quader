@@ -2305,8 +2305,10 @@ R-ARCH-008, Q-ARCH-235); this page owns the operations (Q-API-175).
   `configure`, `authenticate`, `install`, `publish`, `maintain`, `audit`, `lockfiles`, `endpoint`, `troubleshooting`; a section
   that renders to nothing is left out, and so are the sections R-API-070 leaves out for a reader who may not publish.
 - A section's Markdown is a template over the data of the setup templates plus the class, the client, the publish target
-  the caller may deploy to, whether the caller is anonymous, whether the endpoint has exposure rules, and the name of
-  `ui.client_setup.token_env_var` (`GuideData`); it has no credential field. The server renders it with the renderer and
+  the caller may deploy to, whether the caller is anonymous, whether the endpoint has exposure rules, the name of
+  `ui.client_setup.token_env_var` and, for a local repository, a virtual repository of its project and format the caller may read
+  (`GuideData.ProjectVirtual`, [Q-UI-2194](#q-ui-2194--a-local-guide-names-the-projects-virtual-repository-for-everything-else)); it
+  has no credential field. The server renders it with the renderer and
   the sanitizer of R-UI-008, with a source bound of its own (256 KiB) instead of `ui.readme.max_source_bytes`, which
   bounds untrusted READMEs (Q-API-178).
 - The snippets are those of R-API-030 for the same repository, client and credential mode, rendered by the same code
@@ -2332,6 +2334,9 @@ Acceptance criteria:
 - On an endpoint with exposure rules the guide carries the `endpoint` section and the endpoint's own addresses; on the
   default endpoint it does not (`TestR_API_053_TheGuideOnAnEndpointWithRules`).
 - No answer, for any class, client and caller, matches `qdr_(pat|sat|cit)_` or `hf_qdr(pat|sat|cit)`.
+- The guide of a local npm repository names the virtual repository of its project the caller may read, one holding it first, and the
+  class while the caller may read none; a remote's guide names none (`TestR_API_053_ALocalGuideNamesAVirtualRepositoryTheReaderMayRead`,
+  milliseconds).
 
 ### R-API-070 · A guide carries its snippets beside its sections
 Priority: **MVP** · Covers: quader-only
@@ -5806,6 +5811,12 @@ in the reader's language (Q-UI-86).
   heading has no entry with its English word for word or no German unit (Q-UI-86).
 - **Addresses** are the server's (the base URL of the endpoint the page is served from, R-API-053), never the page's
   location (Q-UI-69).
+- **A local repository beside the client's defaults** (owner, 2026-12-15: "(a') Lassen + Hinweis",
+  [Q-UI-2194](#q-ui-2194--a-local-guide-names-the-projects-virtual-repository-for-everything-else)). Where a local repository's setup
+  leaves the client's default sources in place (Maven's profile beside Maven Central, Gradle's block beside the build's repositories,
+  Terraform's addresses beside the public registries', npm's scope beside the default registry), the setup stays so, and the guide
+  says in one sentence beside it that the project's virtual repository is the one address for everything else: by its name where the
+  project has one the reader may read, otherwise the virtual class and its guide under **Guides**.
 - **Anonymous readers** of anonymously readable repositories get the guide without credential steps: snippets without
   an authentication line and no publishing, tag or unpublish sections.
 - Accessibility as R-UI-044: headings in order, landmarks, every control reachable by keyboard.
@@ -5819,6 +5830,9 @@ Acceptance criteria:
 - For every class and client of npm the guide has the sections `what`, `configure`, `authenticate`, `install` and
   `troubleshooting` (kit check 8), and every code its troubleshooting table names is a code of the problem catalog,
   under the status Quader answers it with (`TestR_UI_049_TheTroubleshootingCodesAreQuaders`).
+- The local guides of Maven, Gradle, Terraform, OpenTofu and npm's four clients name the project's virtual repository, or the class and its
+  guide, and no remote's or virtual's guide does (`TestR_UI_049_ALocalGuideNamesTheOneAddressForEverythingElse`
+  of [guide_virtual_test.go](../../internal/formats/all/guide_virtual_test.go), milliseconds).
 
 ### R-UI-050 · The documentation site
 Priority: **MVP** · Covers: quader-only
@@ -41788,6 +41802,34 @@ IPv6 from …. That may be this machine or another one: the addresses do not tel
 warning of another network ends with the egress pool's remedy: an administrator lists its address range as one network
 (`auth.cli_login.poll_binding.equivalent_ranges`). An address the server does not know names nothing. **Applied in the spec:** R-UI-004;
 H-2760 closed, its rest is H-3888.
+
+### Q-UI-2194 · A local guide names the project's virtual repository for everything else
+
+Status: **Decided by the owner** on 2026-12-15 ("(a') Lassen + Hinweis") as to keeping the defaults and saying so; how the guide names
+the virtual repository by the development agent (LO-123), under his rule. Built: `GuideData.ProjectVirtual` of
+[guide.go](../../internal/formats/guide.go), `projectVirtuals` and `readableVirtual` of [guide_api.go](../../internal/api/v1/guide_api.go);
+the guides' `configure.md` of [maven](../../internal/formats/maven/guide/configure.md),
+[terraform](../../internal/formats/terraform/guide/configure.md) and [npm](../../internal/formats/npm/guide/configure.md) (its
+`install.md` too); unit `TestR_UI_049_ALocalGuideNamesTheOneAddressForEverythingElse`,
+`TestR_API_053_ALocalGuideNamesAVirtualRepositoryTheReaderMayRead`.
+
+Context: the owner's rule is that no client is sent outside Quader. A search of every format (the leftover plan's D-3) found that only
+a local repository's setup leaves the client's default sources in place: Maven's profile beside Maven Central, Gradle's block beside the
+build's `mavenCentral()`, Terraform's addresses beside the public registries', npm's scope beside the default registry. Asked whether to
+replace them, he chose to leave them and to add a note. The note needs a name: the guide's data held no other repository.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The guide data names one virtual repository of the project and format the reader may read, one whose members hold the local repository first, then by key; without one, the sentence names the virtual class and its guide (chosen) | The reader learns the address to use, not only that one exists; what the reader may not read stays unnamed | One read of the project's repositories and one decision per guide of a local repository |
+| (b) The sentence names the class and its guide alone | No data | The reader still has to find the repository |
+| (c) A link into the virtual repository's setup page | One click | The guide's HTML keeps no relative link (R-UI-008); the README component would learn the application's routes |
+
+**Choice:** (a). The name is code text with "this project's virtual repository" after it, not a link. Debian's, an OCI image's and an
+Ollama model's local setup are left: their setup is the same in every class, and the virtual repository's guide does not take the
+client's defaults out of the way either, so the sentence would promise what no guide does. PyPI, NuGet, Ansible, Go and Hugging Face
+replace the defaults and Helm has none; their local guides stay as they are.
+**Applied in the spec:** R-UI-049, R-API-053, [formats/maven.md](formats/maven.md) R-MVN-020,
+[formats/terraform.md](formats/terraform.md) R-TF-012, [formats/npm.md](formats/npm.md) R-NPM-041.
 
 ## What this does not cover
 

@@ -710,6 +710,9 @@ The setup of a Terraform repository, for the clients `terraform` and `tofu`, in 
   `endpoints.<name>.hostRoots` in place of the install step, and step 4; the guide of a class, which names no repository, says there
   that a module address starts with the host the repository's setup page names.
 - The CI snippet of R-CI-027 gains `format=terraform`: the export line after the exchange and `terraform init -input=false`.
+- A local repository's snippets leave a configuration's other modules and providers at their own registries; the guide names the
+  project's virtual repository as the one address for everything else
+  ([Q-UI-2194](../api-and-ui.md#q-ui-2194--a-local-guide-names-the-projects-virtual-repository-for-everything-else)).
 
 Acceptance criteria:
 

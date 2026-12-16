@@ -72,6 +72,8 @@ type packagesDecider struct {
 	deploy bool
 	// public are the repositories an anonymous reader may read ("it/oci-local"); every other is private.
 	public []string
+	// reads are the repositories a signed-in caller may read by the decision of a list ("it/npm-all").
+	reads []string
 }
 
 func (packagesDecider) Begin(context.Context, authz.Subject, ...qname.Repo) (*authz.Index, error) {
@@ -89,7 +91,7 @@ func (f packagesDecider) CheckOn(_ *authz.Index, _ authz.Subject, items []authz.
 func (f packagesDecider) ReadableOn(_ context.Context, _ *authz.Index, s authz.Subject, keys []qname.Repo) ([]qname.Repo, error) {
 	var out []qname.Repo
 	for _, k := range keys {
-		if s.Anonymous && slices.Contains(f.public, k.String()) {
+		if s.Anonymous && slices.Contains(f.public, k.String()) || !s.Anonymous && slices.Contains(f.reads, k.String()) {
 			out = append(out, k)
 		}
 	}
@@ -453,8 +455,15 @@ func TestR_API_030_NpmPublishSnippets(t *testing.T) {
 	}
 }
 
-func (f packagesReader) ListProject(context.Context, string) ([]repository.Repository, error) {
-	return nil, nil
+func (f packagesReader) ListProject(_ context.Context, project string) ([]repository.Repository, error) {
+	var out []repository.Repository
+	for _, r := range f.repos {
+		if r.Name.Project == project {
+			out = append(out, r)
+		}
+	}
+	slices.SortFunc(out, func(a, b repository.Repository) int { return strings.Compare(a.Name.Key, b.Name.Key) })
+	return out, nil
 }
 
 func (f packagesReader) ByID(context.Context, int64) (repository.Repository, error) {

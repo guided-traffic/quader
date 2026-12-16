@@ -343,3 +343,30 @@ func TestR_API_053_TheFormatsNameTheirClients(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+// TestR_API_053_ALocalGuideNamesAVirtualRepositoryTheReaderMayRead: the guide of a local repository names a virtual repository of its
+// project and format that the caller may read, one whose members hold the repository first (GuideData.ProjectVirtual, Q-UI-2194); while
+// the caller may read none, the guide names the virtual class; a remote repository's guide names none. Milliseconds, in process.
+func TestR_API_053_ALocalGuideNamesAVirtualRepositoryTheReaderMayRead(t *testing.T) {
+	const holding, other, class = "<code>it/npm-all</code>, this project", "<code>it/npm-readonly</code>, this project", "a virtual repository of your project"
+	for _, c := range []struct {
+		reads []string
+		repo  string
+		want  string
+	}{
+		{[]string{"it/npm-all", "it/npm-readonly"}, "npm-local", holding},
+		{[]string{"it/npm-readonly"}, "npm-local", other},
+		{nil, "npm-local", class},
+		{[]string{"it/npm-all", "it/npm-readonly"}, "npm-remote", ""},
+	} {
+		h := setupServerWith(t, "https://quader.example.com", true, authed, func(ps *PackageServices) {
+			ps.Decider = packagesDecider{deploy: true, reads: c.reads}
+		})
+		html := sectionOf(t, guideOf(t, get(h, "/api/v1/projects/it/repositories/"+c.repo+"/guide?client=npm")), "npm.configure").Html
+		for _, s := range []string{holding, other, class} {
+			if want := s == c.want; strings.Contains(html, s) != want {
+				t.Errorf("%s, reads %v: the configure section holds %q: %v, want %v", c.repo, c.reads, s, !want, want)
+			}
+		}
+	}
+}

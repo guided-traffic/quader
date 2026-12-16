@@ -14,7 +14,7 @@ Publish and install modules and providers with Terraform and OpenTofu, cache pub
 
 ## Configure the client
 
-A module's or a provider's address starts with the host of its registry, and the clients ask that host's root where the registry is. A local Terraform repository therefore answers on a host the installation binds to it (`endpoints.<name>.hostRoots` of the installation's values). One host serves one repository; **Set up client** names it, or says that none is bound yet. Terraform 1.5 and later and OpenTofu 1.6 and later are supported; Terraform 1.5.7, the newest Terraform and the newest OpenTofu are tested.
+A module's or a provider's address starts with its registry's host, whose root the clients ask where the registry is. A local Terraform repository therefore answers on a host the installation binds to it (`endpoints.<name>.hostRoots` of the values). One host serves one repository; **Set up client** names it, or says that none is bound yet. Terraform 1.5 and later and OpenTofu 1.6 and later are supported; Terraform 1.5.7 and the newest of both are tested.
 
 The clients read the token of a host from the variable `TF_TOKEN_<host>`: dots become `_` and hyphens `__`.
 
@@ -39,7 +39,7 @@ terraform {
 }
 ```
 
-A host with a port takes no variable; **Set up client** then shows the `credentials` block a shell appends to `~/.terraformrc` or `~/.tofurc`. In a CI job, the job's snippet exports the variable after the token exchange.
+A host with a port takes no variable; **Set up client** then shows the `credentials` block for `~/.terraformrc` or `~/.tofurc`. A CI job's snippet exports the variable after the token exchange. Other modules and providers, such as `hashicorp/aws`, still come from their own registries; a local repository's guide names the project's virtual repository for them.
 
 Or let the client log in through the browser ([From a command-line tool](../use/access-tokens.md#from-a-command-line-tool-through-the-browser)):
 
@@ -50,7 +50,7 @@ terraform login tf.nordwind-logistik.de    # example; tofu login likewise
 
 ## Install and publish
 
-`terraform init` (`tofu init`) asks the registry for the versions, picks the newest the constraint allows and fetches it. A provider comes as the zip of your platform with its `SHA256SUMS` and Quader's signature. The client checks both and prints the key ID beside the provider. `.terraform.lock.hcl` records the `zh:` hash of every platform and the `h1:` hash of the one installed; commit it.
+`terraform init` (`tofu init`) fetches the newest version the constraint allows. A provider comes as the zip of your platform with its `SHA256SUMS` and Quader's signature; the client checks both and prints the key ID. `.terraform.lock.hcl` records the `zh:` hash of every platform and the `h1:` hash of the one installed; commit it.
 
 ```sh
 tar -czf network.tar.gz -C ./network .

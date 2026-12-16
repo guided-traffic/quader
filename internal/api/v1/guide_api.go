@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/packages/readme"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The guide operations of R-API-053 and R-API-070: a format's guide sections
@@ -57,7 +58,8 @@ func (s *Server) repositoryGuide(ctx context.Context, ps PackageServices, repoKe
 	if err != nil {
 		return gen.Guide{}, err
 	}
-	ctx, acc, err := requestHolder(ctx, ps.Decider, repoKey)
+	virtuals := projectVirtuals(ctx, ps.Reader, repo)
+	ctx, acc, err := requestHolder(ctx, ps.Decider, append([]qname.Repo{repoKey}, virtuals...)...)
 	if err != nil {
 		return gen.Guide{}, err
 	}
@@ -81,7 +83,51 @@ func (s *Server) repositoryGuide(ctx context.Context, ps PackageServices, repoKe
 		in.PublishTarget = *target
 	}
 	in.CertificateURLs = s.certificateURLs(ctx, acc, f, repoKey)
+	in.ProjectVirtual = readableVirtual(ctx, acc, virtuals)
 	return renderGuide(ps.Guides, in)
+}
+
+// projectVirtuals are the virtual repositories a local repository's guide may name as the one address for everything else
+// (GuideData.ProjectVirtual, api-and-ui.md Q-UI-2194): those of its project and format that are enabled and not being deleted, the ones
+// whose members hold the local repository first, then by key. None for a repository of another class, and none when the project cannot
+// be read: the guide then names the virtual class.
+func projectVirtuals(ctx context.Context, reader repository.Reader, repo repository.Repository) []qname.Repo {
+	if reader == nil || repo.Class != repository.Local {
+		return nil
+	}
+	all, err := reader.ListProject(ctx, repo.Name.Project)
+	if err != nil {
+		return nil
+	}
+	var holding, others []qname.Repo
+	for _, r := range all {
+		if r.Class != repository.Virtual || r.Format != repo.Format || r.Disabled || r.Lifecycle == repository.Deleting {
+			continue
+		}
+		if slices.ContainsFunc(r.Members(), func(m repository.Repository) bool { return m.Name == repo.Name }) {
+			holding = append(holding, r.Name)
+		} else {
+			others = append(others, r.Name)
+		}
+	}
+	return append(holding, others...)
+}
+
+// readableVirtual is the first of the virtual repositories the caller may read, as its qualified name; "" for none.
+func readableVirtual(ctx context.Context, acc *edge.Access, virtuals []qname.Repo) string {
+	if acc == nil || len(virtuals) == 0 {
+		return ""
+	}
+	readable, err := acc.Readable(ctx, virtuals)
+	if err != nil {
+		return ""
+	}
+	for _, v := range virtuals {
+		if slices.Contains(readable, v) {
+			return v.String()
+		}
+	}
+	return ""
 }
 
 // certificateURLs are the registry URLs of a repository, without their trailing slash, on every endpoint that admits client
@@ -204,6 +250,8 @@ type guideInput struct {
 	// CertificateURLs are the repository's registry URLs on the endpoints that admit client certificates and where a certificate
 	// holder reads it now (GuideData.CertificateURLs).
 	CertificateURLs []string
+	// ProjectVirtual is the virtual repository of the project a local repository's guide names (GuideData.ProjectVirtual).
+	ProjectVirtual string
 }
 
 // renderGuide renders the setup snippets of the client and runs the sections that
@@ -227,6 +275,7 @@ func renderGuide(rd *readme.Renderer, in guideInput) (gen.Guide, error) {
 	data := formats.GuideData{
 		SetupData: in.Data, Class: in.Class, Client: in.Client,
 		ExposureRules: in.ExposureRules, TokenEnvVar: in.TokenEnvVar, CertificateURLs: in.CertificateURLs,
+		ProjectVirtual: in.ProjectVirtual,
 	}
 	if in.MayPublish {
 		data.PublishTarget = in.PublishTarget

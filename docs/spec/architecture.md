@@ -2955,7 +2955,8 @@ const (
 func (f ViewFields) Has(o ViewFields) bool
 
 // GuideData: SetupData plus Class, Client, PublishTarget (only when the reader may deploy there), Anonymous,
-// ExposureRules (the endpoint serves under exposure rules) and TokenEnvVar (a variable name). No credential field.
+// ExposureRules (the endpoint serves under exposure rules), TokenEnvVar (a variable name), CertificateURLs (ADR-232) and
+// ProjectVirtual (a local repository's virtual repository of its project the reader may read, api-and-ui.md Q-UI-2194). No credential field.
 // formats.ExecuteGuide parses and runs a section; the API and the kit both call it.
 ```
 

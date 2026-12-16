@@ -385,7 +385,7 @@ topics `publish` and `maintain` for a reader who may not publish there (`keepsSe
 | `Title` | The heading in English. The screen shows it in the reader's language from `guideTitle` of [guide-titles.ts](../../web/src/app/features/guides/guide-titles.ts), one unit `guide.title.<ID>` per section with this English word for word and its German in `messages.de.xlf`; [guide_titles_test.go](../../internal/formats/all/guide_titles_test.go) fails for a section without them (Q-UI-86) |
 | `Topic` | One of `formats.GuideTopics()`; the required ones (`what`, `configure`, `authenticate`, `install`, `troubleshooting`) must cover every class and client |
 | `Classes`, `Clients` | Whom the section is written for; empty is everyone |
-| `Markdown` | `text/template` over `GuideData`; the text may speak of "the snippet", which the page shows above it (`SetupData` plus `Class`, `Client`, `PublishTarget`, `Anonymous`, `ExposureRules`, `TokenEnvVar`); `.Repository` is empty in the guide of a format, whose addresses carry `<repository>` |
+| `Markdown` | `text/template` over `GuideData`; the text may speak of "the snippet", which the page shows above it (`SetupData` plus `Class`, `Client`, `PublishTarget`, `Anonymous`, `ExposureRules`, `TokenEnvVar`, `CertificateURLs`, `ProjectVirtual`); `.Repository` is empty in the guide of a format, whose addresses carry `<repository>` |
 
 Rules for the text: describe only what the format does as built and name what a user would try and is not built as not available; put a credential
 only as a token reference (`${QUADER_TOKEN}`, or the spelling the file expands) in a fenced code block; keep sub-headings (`###`) unique across the sections, because each section's HTML gets its heading
