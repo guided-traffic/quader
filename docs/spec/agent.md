@@ -3,9 +3,10 @@
 Status: specified on 2026-12-16. Built: the manual's index and search (AG-3: R-AGENT-016 to R-AGENT-018), the docs-search pod (AG-4:
 R-AGENT-019), the public endpoint with its limits (AG-5: R-AGENT-021 to R-AGENT-023), the server half of the chat (AG-7: R-AGENT-001
 to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020), the tool registry (AG-8: R-AGENT-004, R-AGENT-005, R-AGENT-010
-to R-AGENT-012), the panel (AG-9: R-AGENT-008, R-AGENT-013, R-AGENT-015; R-AGENT-011 and R-AGENT-014 in part, on two forms) and the
-view each turn answers in with the panel for visitors (AG-11: R-AGENT-002, R-AGENT-013); the packages AG-3 to AG-9 and AG-12 of the plan
-([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
+to R-AGENT-012), the panel (AG-9: R-AGENT-008, R-AGENT-013, R-AGENT-015), who may use it and what each user used (AG-10: R-AGENT-001,
+R-AGENT-002, R-AGENT-009), the view each turn answers in with the panel for visitors (AG-11: R-AGENT-002, R-AGENT-013) and every
+form's fill (AG-12: R-AGENT-011, R-AGENT-014); the plan
+([agent-plan.md](../projektplan/plans/agent-plan.md)) is built whole, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
 are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-36, Q-AGENT-39 to
 Q-AGENT-43, Q-AGENT-45, Q-AGENT-47 to Q-AGENT-50, Q-AGENT-53 to Q-AGENT-56, Q-AGENT-58 to Q-AGENT-61 and Q-AGENT-65 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
@@ -502,8 +503,8 @@ vulnerabilities, the command-line sign-in and the signature dialogs
 - An action's result, sent back by the browser, says what was done or why not (a route the user may not open, a form that is not on
   the view, a field the form refused).
 - Every form of the registry takes a fill, through a hook of its own, which sets its model's fields by the form's input, never the
-  page's elements. Until a form has its hook (package AG-12), it answers `form_fill` with the reason, so the model tells the user the
-  values to enter
+  page's elements. A form without a hook (none since package AG-12) would answer `form_fill` with the reason, so the model tells the
+  user the values to enter
   ([Q-AGENT-47](#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)).
 - The browser carries out at most 8 rounds of actions for one question, then stops and says so; the user's next question goes on
   ([Q-AGENT-50](#q-agent-50--the-browser-carries-out-at-most-eight-rounds-of-actions-per-question)).

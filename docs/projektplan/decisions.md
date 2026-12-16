@@ -14,6 +14,10 @@ newer rests, (c) something new: "Nach LO-103 aufhören, Morgenbericht vorbereite
 - No new package fills a free slot. After the measurements the work stops, the morning report is written and the night's check-in
   ends.
 
+The owner, a little later: "Wenn alle geplanten Aufgaben abgeschlossen sind, startest du bitte manuell den nightly und begleitest
+ihn". So once the queue above has landed, the nightly (HA and Performance, every leg) is dispatched by hand and followed to its end; a
+red leg is worked as any red CI is, its fix shown by a dispatch of that leg alone; the morning report comes after.
+
 ## 2026-12-16 · Firefox's and WebKit's libraries in the runner image; nothing waits for a nightly
 
 The owner, on the question whether the runner image `guidedtraffic/actions-runner` should carry the system libraries of Firefox and

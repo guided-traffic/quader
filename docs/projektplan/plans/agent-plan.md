@@ -4,8 +4,9 @@
 > and AG-2 (the spec [agent.md](../../spec/agent.md) and the security page) have landed, and so have AG-7 (the agent's server half) and
 > AG-8 (the tool registry) in chain 58 (v0.324.0), and the manual's search (AG-3 the binary and the release's index, AG-4 its chart,
 > AG-5 the public MCP endpoint) in chain 59, and AG-6 runs the search for the owner's manual at
-> `quader-docs.guided-traffic.com/mcp` since 2026-12-16 (his flux repository 83d5794), and the panel with who may use it and the view it answers in (AG-9, AG-10, AG-11) in chain 62. Worked out with the owner in an interview on 2026-12-14 ("Es soll also
-> ausgearbeitet aber nicht bearbeitet werden"). Thirteen decisions; package left: AG-12. A package that lands is deleted here in the same commit.
+> `quader-docs.guided-traffic.com/mcp` since 2026-12-16 (his flux repository 83d5794), and the panel with who may use it and the view it answers in (AG-9, AG-10, AG-11) in chain 62,
+> and every form's fill (AG-12) in chain 65: the harness is built whole. Worked out with the owner in an interview on 2026-12-14 ("Es soll also
+> ausgearbeitet aber nicht bearbeitet werden"). Thirteen decisions; no package open.
 
 Written by the development agent on 2026-12-14 against `main` plus the landing chains 17 to 19 (`ab09fe793`). Marks: **[V]** read in
 this repository's code, a dependency's module code or a page named beside it; **[I]** computed or inferred. Builder-days and the seconds
@@ -110,9 +111,7 @@ A consequence for the manual: a model endpoint that takes a key speaks HTTPS unl
 
 ## Packages
 
-| Package | What | Source | Where | Tests and their cost | Days | After |
-|---|---|---|---|---|---|---|
-| **AG-12** | Every form of the registry takes a fill (Q-AGENT-7, [Q-AGENT-47](../../spec/agent.md#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)): one helper over a form's signals with the secrets taken from the API document's marks, a hand-written hook where the map cannot serve, an opener for each dialog, every marked field with the accent bar; a check fails on a form of the registry without a hook. In work in three parts that own their directories: AG-12a (the helper; repositories, projects, packages, tokens, profile, file links, properties), AG-12b (the admin area), AG-12c (CI, service accounts, permissions, vulnerabilities, signatures) | Q-AGENT-7, Q-AGENT-47 | `web/src/app/shared/agent-fill*.ts`, the forms of `web/src/app/features/`, `internal/agent/tools/hooks_test.go` | web unit tests per hand-written hook, the Go check over the registry (about 3 s); filled render states of a few kinds and two walks that save a filled form | 4 | AG-9, AG-10 |
+No package is open: each package's row was deleted in the commit that landed it.
 
 Builder-days [I]: 21. Order: AG-1 and AG-2 have landed; AG-3, AG-7 and AG-8 at once; then AG-4 and AG-5; then AG-9 and AG-6. AG-7 and
 AG-8 share `internal/agent/`: AG-7 owns the loop and the endpoint, AG-8 the registry below `tools/`. Every package updates the spec,

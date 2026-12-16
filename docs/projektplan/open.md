@@ -629,8 +629,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    worst case measured 30 s, a weights pickle about 10 GB/s as before (Q-MAL-160, Q-MAL-161, ADR-563; H-3666 stays: a row keeps its
    slot until its walk ends). SW-2: a `/files/` read of a package-format virtual repository serves the file its members store, each
    member decided as a read through the virtual repository, a remote member from what it stores only (H-3234 closed, Q-STOR-795).
-6. **The agent harness, from the next session on** (the owner, 2026-12-14: "Es soll also ausgearbeitet aber nicht bearbeitet
-   werden"): planned in [agent-plan.md](plans/agent-plan.md) with his thirteen decisions: a chat in Quader's UI on the model endpoint
+6. **The agent harness, built whole on 2026-12-16** (AG-1 to AG-12, the last in chain 65; the owner, 2026-12-14: "Es soll also
+   ausgearbeitet aber nicht bearbeitet werden"): planned in [agent-plan.md](plans/agent-plan.md) with his thirteen decisions: a chat in Quader's UI on the model endpoint
    the instance administrator enters, which reads, navigates and fills every view and form while the user's click saves; the manual's
    hybrid search in a docs-search pod of its own (PostgreSQL with pgvector and Quader's own `docs-search` binary on hugot), started on
    request, and centrally at `quader-docs.guided-traffic.com/mcp` for every agent, rate-limited. Nine packages AG-1 to AG-9, about
@@ -923,14 +923,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    their injectability, two lists keep rows apart that share a name or a path, jsdom gets a canvas and a layout box, so an axe rule
    that had never run now checks every control's name against its words and five controls were fixed; the German specs load the whole
    translation file; `make web-test` prints 830 lines where it printed 265,160).
+   Chain 65: AG-12 (every form of the registry takes a fill, and the agent harness is built whole: one helper over a form's signals
+   with the secrets taken from the API document's marks, a hand-written hook where the map cannot serve, an opener for each dialog;
+   220 forms, the list of forms without a fill is empty; the panel closes after a fill where it covers the page, Q-AGENT-65, and
+   loads as a chunk of its own).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
-   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): AG-12a, AG-12b and AG-12c
-   (every form of the registry takes a fill: one helper over a form's signals, the plain path, the admin area, and CI, service
-   accounts, permissions and signatures; 220 forms; the panel closes after a fill where it covers the page, Q-AGENT-65, and loads as a
-   chunk of its own) and LO-154 (a replica's last flush of the tokens' last use that waited out the lock timeout in CI's shard a);
-   each lands in a chain of its own after the previous release. Then LO-103's measurements on a quiet host, and the night stops
+   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): LO-154 (a replica's last
+   flush of the tokens' last use that waited out the lock timeout in CI's shard a) lands in a chain of its own after chain 65's
+   release. Then LO-103's measurements on a quiet host, then a nightly dispatched by hand and followed to its end, and the night stops
    ([decisions.md](decisions.md#2026-12-16-late-evening--the-decided-queue-to-its-end-then-stop-and-a-morning-report)). AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
    notice says an address is forgotten at the latest two minutes after its last request since v0.325.1 (the owner's flux repository
    5bb3ba3).
