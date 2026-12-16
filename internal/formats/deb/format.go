@@ -162,6 +162,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 			// Writes pass the ownership check with the binary package name as the package (R-DEB-004).
 			OwnershipDefault: catalog.OwnershipEnforce,
 			SettingsSchema:   settingsSchema,
+			// A package is answered from the remote engine's answer; the parse reads an index at its plain path when its by-hash file is
+			// not stored, so the remote can pass packages through (R-REPO-044, Q-DEB-168).
+			PassThrough: slices.Contains(f.classes, formats.Remote),
 		},
 		ContractVersion: formats.ContractVersion,
 		VersionFetch:    formats.FetchAnyFile, // the package file of each architecture is the whole version (R-API-079)

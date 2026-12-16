@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -112,6 +113,8 @@ func TestParseDedupKeyCoalescesPerRepositoryDirectoryAndIndex(t *testing.T) {
 type pathUpstream struct {
 	body                 []byte
 	artifacts, documents []string
+	// passes answers Artifact as the background fill of a remote that passes artifacts through does (R-REPO-044, Q-REPO-596).
+	passes bool
 }
 
 func (u *pathUpstream) Base() *url.URL            { return &url.URL{Scheme: "https", Host: "deb.example"} }
@@ -129,6 +132,9 @@ func (u *pathUpstream) Artifact(_ context.Context, p string, _ int64) ([]byte, b
 	u.artifacts = append(u.artifacts, p)
 	if err := repository.CheckPath(p); err != nil {
 		return nil, false, err
+	}
+	if u.passes {
+		return nil, false, errs.E(errs.Unprocessable, errs.CodeNotApplicable, "deb-remote passes artifacts through and stores none")
 	}
 	return u.body, true, nil
 }
@@ -170,5 +176,28 @@ func TestR_DEB_023_TheParseReadsAnIndexByItsHashBesideTheFileWithoutADotSegment(
 				t.Errorf("documents %q, want %q", up.documents, want)
 			}
 		})
+	}
+}
+
+// TestR_DEB_023_ARemoteThatPassesArtifactsThroughReadsAnIndexAtItsPlainPath: a by-hash file is an artifact, which the background fill of
+// a remote that passes artifacts through refuses with not_applicable; the parse then reads the index at its plain path, a document the
+// remote keeps (formats/debian.md Q-DEB-168, R-REPO-044). Unit, microseconds, a few bytes.
+func TestR_DEB_023_ARemoteThatPassesArtifactsThroughReadsAnIndexAtItsPlainPath(t *testing.T) {
+	body := []byte("Package: hello\n")
+	sum := sha256.Sum256(body)
+	up := &pathUpstream{body: body, passes: true}
+	ref := rows.IndexRef{Path: "main/binary-amd64/Packages", File: "main/binary-amd64/Packages.gz", SHA256: sum}
+	got, err := (&RemoteJobs{}).fetchIndex(context.Background(), up, rows.Release{ByHash: true}, "dists/stable", ref)
+	if err != nil {
+		t.Fatalf("fetchIndex: %v", err)
+	}
+	if !bytes.Equal(got, body) {
+		t.Errorf("body %q", got)
+	}
+	if want := []string{"dists/stable/main/binary-amd64/by-hash/SHA256/" + hex.EncodeToString(sum[:])}; !slices.Equal(up.artifacts, want) {
+		t.Errorf("artifacts %q, want %q", up.artifacts, want)
+	}
+	if want := []string{"dists/stable/main/binary-amd64/Packages.gz"}; !slices.Equal(up.documents, want) {
+		t.Errorf("documents %q, want %q", up.documents, want)
 	}
 }

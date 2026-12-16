@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bidi"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
@@ -382,10 +383,14 @@ func (j *RemoteJobs) dropIndex(ctx context.Context, a ParseArgs) error {
 }
 
 // fetchIndex reads the full index the release names: by its hash when the archive serves by-hash (byHashPath), else at its plain path
-// (Q-REPO-272).
+// (Q-REPO-272). A by-hash file is an artifact, which a remote that passes artifacts through does not fetch in the background
+// (not_applicable, R-REPO-044): it reads the index at its plain path, a document such a remote keeps (Q-DEB-168).
 func (j *RemoteJobs) fetchIndex(ctx context.Context, up discover.Upstream, rel rows.Release, dir string, ref rows.IndexRef) ([]byte, error) {
 	if p, ok := byHashPath(rel, dir, ref); ok {
 		body, found, err := up.Artifact(ctx, p, maxIndexDownload)
+		if e, pass := errs.As(err); pass && e.Code == errs.CodeNotApplicable {
+			found, err = false, nil
+		}
 		if err != nil {
 			return nil, err
 		}

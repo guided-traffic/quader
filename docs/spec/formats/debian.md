@@ -118,6 +118,7 @@ Format registration (R-REPO-003):
 | `VerifyAnnouncedDigests` | `false`: a by-hash digest is always verified because it addresses the file (the remote adapter's `DigestAddressed`, R-DEB-021); a pool file is verified when a parsed index names its digest (R-DEB-022) |
 | Data port | `internal/formatdata/deb` (R-DEB-008) |
 | Settings | the member `deb` of the repository document (R-DEB-008, R-DEB-024) |
+| `PassThrough` | `true` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595): a package file and a by-hash file are answered from the remote engine's answer; the parse reads an index at its plain path where its by-hash file is not stored ([Q-DEB-168](#q-deb-168--the-parse-of-a-remote-that-passes-artifacts-through-reads-an-index-at-its-plain-path)); kit check 32 |
 
 **Address.** An APT source names the repository URL `<base>/api/deb/<projectKey>/<repoKey>` and one suite; APT appends
 `dists/<suite>/…` for indexes and the `Filename` of an index entry for package files:
@@ -1294,7 +1295,8 @@ CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, su
 - **Where the jobs run.** `deb-remote-parse` and the remote's `deb-index` job run on the roles that claim jobs; a parse reads the
   index through the background path as a by-hash file when its release has `Acquire-By-Hash`, below `dists/` and in a flat directory
   alike ([Q-DEB-162](#q-deb-162--a-flat-directorys-index-is-read-by-its-hash-and-its-by-hash-path-is-a-by-hash-file-of-the-remote)), and at
-  its plain path otherwise, and replaces the rows of its index path in one transaction. A job with no index path fetches the release of its directory (and
+  its plain path otherwise, or where the remote passes artifacts through and refuses the background fill of a by-hash file
+  ([Q-DEB-168](#q-deb-168--the-parse-of-a-remote-that-passes-artifacts-through-reads-an-index-at-its-plain-path)), and replaces the rows of its index path in one transaction. A job with no index path fetches the release of its directory (and
   records an absent suite) and enqueues the parse of the indexes of its scope that lack rows (Q-DEB-90).
 
 Acceptance criteria:
@@ -4879,6 +4881,27 @@ run before at 38.7 s, with the build just inside the first wait.
 **Choice:** (a). A tenth of the bound (3 s by default) leaves room for the state's read and the answer. **Applied:** `indexWaitEnd` of
 [deb_index.go](../../../internal/api/v1/deb_index.go), `BoundDeadline` of [bound.go](../../../internal/httpserver/bound.go). Tests:
 `TestR_DEB_014_AWaitForAnswersTheStateBeforeTheHandlerBound`, `TestR_API_017_ABoundedHandlerReadsItsCutFromItsContext` (unit).
+
+### Q-DEB-168 · The parse of a remote that passes artifacts through reads an index at its plain path
+
+Status: **Decided by the development agent on 2026-12-16** (package LO-10) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-023; `fetchIndex` of [remote_parse.go](../../../internal/formatdata/deb/remote_parse.go). Test:
+`TestR_DEB_023_ARemoteThatPassesArtifactsThroughReadsAnIndexAtItsPlainPath` (unit).
+
+Context: [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595. Every route of a Debian remote answers a file
+from the remote engine's answer, so the format can pass artifacts through. A by-hash file is an artifact: on a remote that passes artifacts
+through, APT's fetch of it stores nothing and enqueues no parse, and the parse's own background fill of it is refused with
+`not_applicable` (Q-REPO-596), so its rows, which the gate of a package file reads (R-DEB-022), would never be written. The plain path of an
+index is a document such a remote keeps. A parse is still enqueued by a stored release that changes an index's hash (Q-DEB-36), by a
+directory's job for the indexes without rows (Q-DEB-90) and by the gate of a package file whose rows are missing (Q-DEB-160).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A by-hash fill refused with `not_applicable` makes the parse read the index at its plain path, checked against the hash the stored release names (chosen)** | One condition; the index is verified as every index is; a virtual repository's build reads its remote members' indexes the same way | The plain path of a new generation can lag its release: the run fails its check and the next one, after the next release, reads it again, as for an archive without by-hash (R-DEB-021) |
+| (b) Store a by-hash file on such a remote as metadata | The parse reads it as before | A kind of file stored on a remote whose operator asked for none, and a second path that classifies one file two ways |
+| (c) Do not declare pass-through | Nothing changes | A remote next to another cache stores every package again |
+
+**Choice:** (a).
 
 ### Q-DEB-149 · A suite stands for the release its codename names, and a package is matched by its source in that release
 
