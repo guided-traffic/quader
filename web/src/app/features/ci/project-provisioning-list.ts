@@ -7,7 +7,7 @@ import { docHref } from '../../core/help-topics';
 import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
-import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
+import { AgentForms, openWhen, rowConfirmation } from '../../shared/agent-fill';
 import { Confirm } from '../../shared/confirm-dialog';
 import { CodeWindow } from '../../shared/code/code-window';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -306,7 +306,10 @@ export class ProjectProvisioningList {
     forms.registerOpener('deleteProjectCiProvisioning', () => rowConfirmation('provisioning pipeline'), destroyed);
     forms.registerOpener(
       'putProjectCiProvisioning',
-      () => (this.canChoose() ? void this.choose(null, null) : 'Only an Owner of the project chooses its provisioning pipelines.'),
+      openWhen(
+        () => this.choose(null, null),
+        () => (this.canChoose() ? null : 'Only an Owner of the project chooses its provisioning pipelines.'),
+      ),
       destroyed,
     );
     effect(() => {

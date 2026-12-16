@@ -15,7 +15,7 @@ import {
 import { ErrorNotice } from '../../shared/error-notice';
 import { PagedResource, asApiError } from '../../shared/paged-resource';
 import { GateActions } from '../../shared/signatures/gate-releases';
-import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
+import { AgentForms, rowConfirmation, rowDialog } from '../../shared/agent-fill';
 import { gateReasonWord } from '../../views/signatures/gate-words';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { FilterCategory, FilterPanel } from '../../shared/ui/filter-panel';
@@ -217,7 +217,7 @@ export class SignatureRefusals {
     const destroyed = inject(DestroyRef);
     forms.registerOpener(
       'createSignatureRelease',
-      () => 'Each refused artifact has Release for this repository in its row, which opens this dialog for it: tell the user which row\'s button to press.',
+      () => rowDialog('refused artifact', 'Release for this repository'),
       destroyed,
     );
     forms.registerOpener('deleteSignatureRelease', () => rowConfirmation('released artifact'), destroyed);

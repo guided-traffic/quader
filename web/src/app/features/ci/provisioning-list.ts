@@ -8,7 +8,7 @@ import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { Needs } from '../../shared/access/needs';
-import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
+import { AgentForms, openWhen, rowConfirmation } from '../../shared/agent-fill';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
@@ -307,7 +307,10 @@ export class ProvisioningList {
     forms.registerOpener('deleteCiProvisioning', () => rowConfirmation('provisioning pipeline'), destroyed);
     forms.registerOpener(
       'putCiProvisioning',
-      () => (this.writable() ? void this.choose(null, null) : 'Choosing a provisioning pipeline needs ci:write and roles:write.'),
+      openWhen(
+        () => this.choose(null, null),
+        () => (this.writable() ? null : 'Choosing a provisioning pipeline needs ci:write and roles:write.'),
+      ),
       destroyed,
     );
     void this.load().then(() => this.returnFromConnect());

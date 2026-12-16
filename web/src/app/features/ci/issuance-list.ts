@@ -2,7 +2,7 @@ import { TimePipe } from '../../shared/time-pipe';
 import { Component, DestroyRef, WritableSignal, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { DIALOG_DATA, DialogClose, DialogTitle, QuaderDialog } from '../../shared/ui/dialog';
-import { AgentForms } from '../../shared/agent-fill';
+import { AgentForms, openWhen } from '../../shared/agent-fill';
 import { CiApi, CiIgnoredClaimGroupReason, CiIssuance, CiIssuanceDetail, IssuanceFilters, CiRevokeRequest } from '../../api/ci-api';
 import { claimGroupReasonText } from './ci-common';
 import { collectAll } from '../../api/pagination';
@@ -444,10 +444,13 @@ export class IssuanceList {
     const destroyed = inject(DestroyRef);
     forms.registerOpener(
       'revokeCiIssuances',
-      () =>
-        this.revocable()
-          ? void this.revokeMatching()
-          : 'The revoke acts on the applied filters: apply the issuer and one of project ID, pipeline ID, job ID or mapping first, and no other filter.',
+      openWhen(
+        () => this.revokeMatching(),
+        () =>
+          this.revocable()
+            ? null
+            : 'The revoke acts on the applied filters: apply the issuer and one of project ID, pipeline ID, job ID or mapping first, and no other filter.',
+      ),
       destroyed,
     );
     effect(() => {

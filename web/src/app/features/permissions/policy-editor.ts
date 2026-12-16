@@ -49,7 +49,7 @@ import { Busy } from '../../shared/ui/busy';
 import { ValueText, ValueTextView, valueText } from '../../shared/value-list';
 import { Help } from '../../shared/ui/help';
 import { Unavailable } from '../../shared/ui/unavailable';
-import { AgentForms, AgentMark } from '../../shared/agent-fill';
+import { AgentForms, AgentMark, openWhen } from '../../shared/agent-fill';
 import { agentFill, text, unless } from '../../shared/agent-fill-map';
 
 /** Debounce of the live validation (R-UI-027). */
@@ -360,7 +360,10 @@ export class PolicyEditor {
     this.hooked = true;
     this.forms.registerOpener(
       this.policyProject() ? 'deleteProjectPermissionPolicy' : 'deletePermissionPolicy',
-      () => (this.canWrite() ? void this.remove() : 'Deleting the policy needs policies:write or the Owner role of its project.'),
+      openWhen(
+        () => this.remove(),
+        () => (this.canWrite() ? null : 'Deleting the policy needs policies:write or the Owner role of its project.'),
+      ),
       this.destroyed,
     );
   }

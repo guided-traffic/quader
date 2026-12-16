@@ -20,7 +20,7 @@ import { ProjectLink } from '../../shared/ui/project-link';
 import { PageHeader } from '../../shared/ui/page-header';
 import { AccountRights } from './account-rights';
 import { Busy } from '../../shared/ui/busy';
-import { AgentForms, AgentMark, AgentMarks } from '../../shared/agent-fill';
+import { AgentForms, AgentMark, AgentMarks, lacks, openWhen } from '../../shared/agent-fill';
 import { agentFill, text } from '../../shared/agent-fill-map';
 import { rightsField } from './account-rights';
 
@@ -253,7 +253,10 @@ export class ServiceAccountList {
     // The dialog of a new account, opened for the assistant as by the button (R-AGENT-011).
     inject(AgentForms).registerOpener(
       'createServiceAccount',
-      () => (this.session.has('identities:write') ? void this.add() : 'Creating a service account of the instance needs identities:write.'),
+      openWhen(
+        () => this.add(),
+        () => (this.session.has('identities:write') ? null : lacks('identities:write')),
+      ),
       inject(DestroyRef),
     );
   }

@@ -19,7 +19,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TokensApi } from '../../api/tokens-api';
 import { AccountRights, actionLabel, rightsField } from './account-rights';
-import { AgentForms, AgentMark } from '../../shared/agent-fill';
+import { AgentForms, AgentMark, openWhen } from '../../shared/agent-fill';
 import { agentFill, text, unless } from '../../shared/agent-fill-map';
 import { TechnicalTokens } from './technical-tokens';
 import { Busy } from '../../shared/ui/busy';
@@ -306,25 +306,33 @@ export class ServiceAccountDetail {
     const mayNot = 'Only an Owner of the account\'s project or a holder of identities:write changes this account.';
     this.forms.registerOpener(
       repository ? 'disableRepositoryServiceAccount' : a.project ? 'disableProjectServiceAccount' : 'disableServiceAccount',
-      () => {
-        if (!this.canWrite()) return mayNot;
-        if (this.account()?.status !== 'active') return 'The account is disabled already: Enable in the section Advanced lets it authenticate again.';
-        return void this.disable();
-      },
+      openWhen(
+        () => this.disable(),
+        () => {
+          if (!this.canWrite()) return mayNot;
+          return this.account()?.status === 'active' ? null : 'The account is disabled already: Enable in the section Advanced lets it authenticate again.';
+        },
+      ),
       this.destroyed,
     );
     this.forms.registerOpener(
       repository ? 'deleteRepositoryServiceAccount' : a.project ? 'deleteProjectServiceAccount' : 'deleteServiceAccount',
-      () => (!this.canWrite() ? mayNot : this.deleteReason() || void this.remove()),
+      openWhen(
+        () => this.remove(),
+        () => (this.canWrite() ? this.deleteReason() || null : mayNot),
+      ),
       this.destroyed,
     );
     if (!repository) {
       this.forms.registerOpener(
         a.project ? 'revokeProjectServiceAccountTokens' : 'revokeServiceAccountTokens',
-        () =>
-          this.offersRevokeAll()
-            ? void this.revokeAll()
-            : 'Revoke all tokens is offered while the account holds a technical token, to a holder of tokens:revoke or an Owner of its project.',
+        openWhen(
+          () => this.revokeAll(),
+          () =>
+            this.offersRevokeAll()
+              ? null
+              : 'Revoke all tokens is offered while the account holds a technical token, to a holder of tokens:revoke or an Owner of its project.',
+        ),
         this.destroyed,
       );
     }

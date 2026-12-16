@@ -7,7 +7,7 @@ import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { TextField } from '../../shared/access/fields';
 import { Needs } from '../../shared/access/needs';
-import { AgentForms, AgentMark } from '../../shared/agent-fill';
+import { AgentForms, AgentMark, lacks, openWhen } from '../../shared/agent-fill';
 import { agentFill } from '../../shared/agent-fill-map';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -287,11 +287,13 @@ export class EveryJob {
     const destroyed = inject(DestroyRef);
     forms.registerOpener(
       'deleteCiEveryJob',
-      () => {
-        if (this.issuer().publicIssuer || !this.current()) return 'Every job of this issuer reads nothing: there is nothing to stop.';
-        if (!this.writable()) return 'Stopping what every job reads needs ci:write.';
-        return void this.remove();
-      },
+      openWhen(
+        () => this.remove(),
+        () => {
+          if (this.issuer().publicIssuer || !this.current()) return 'Every job of this issuer reads nothing: there is nothing to stop.';
+          return this.writable() ? null : lacks('ci:write');
+        },
+      ),
       destroyed,
     );
     effect(() => {

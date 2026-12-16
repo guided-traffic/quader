@@ -491,7 +491,7 @@ export class PipelineList {
     const destroyed = inject(DestroyRef);
     forms.registerOpener('deleteCiMapping', () => rowConfirmation('mapping'), destroyed);
     forms.registerOpener('deleteProjectCiMapping', () => rowConfirmation('mapping'), destroyed);
-    const byRow = (): string => 'Each mapping is changed from its own row: its menu opens the editor. Tell the user which row to use.';
+    const byRow = (): string => "Each mapping has Edit in the menu of its row, which opens the editor for it: tell the user which row's menu to use.";
     forms.registerOpener('replaceCiMapping', byRow, destroyed);
     forms.registerOpener('replaceProjectCiMapping', byRow, destroyed);
     effect(() => {
