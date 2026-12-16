@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -47,10 +48,11 @@ type Connector interface {
 	Connection(ctx context.Context) (Connection, error)
 }
 
-// Budget counts a user's day; *Usage implements it.
+// Budget counts a user's day and holds the user's one running turn; *Usage implements it.
 type Budget interface {
-	Admit(ctx context.Context, principal string, now time.Time, c Connection) error
+	Admit(ctx context.Context, principal string, now time.Time, c Connection) (claim string, err error)
 	Charge(ctx context.Context, principal, day string, tokens int64, toolCalls int, budget int64) (over bool, err error)
+	Release(ctx context.Context, principal, claim string) error
 }
 
 // RunnerOptions configure [NewRunner].
@@ -114,12 +116,13 @@ type Done struct {
 	Messages []Message `json:"messages"`
 }
 
-// Admit reads the setting and counts the turn against the caller's budget: the 409 agent_off of an assistant that is off and the 429
-// agent_limit_reached of a spent day come before any event, as the turn's answer.
+// Admit reads the setting, counts the turn against the caller's budget and claims the caller's one running turn: the 409 agent_off of
+// an assistant that is off, the 429 agent_limit_reached of a spent day and the 409 agent_turn_running of a turn while another of the
+// caller's runs come before any event, as the turn's answer. The connection carries the claim, which Run ends.
 func (r *Runner) Admit(ctx context.Context, principal string) (Connection, error) {
 	c, err := r.o.Store.Connection(ctx)
 	if err == nil {
-		err = r.o.Usage.Admit(ctx, principal, r.o.Now(), c)
+		c.claim, err = r.o.Usage.Admit(ctx, principal, r.o.Now(), c)
 	}
 	if err != nil {
 		outcome := OutcomeRefused
@@ -142,22 +145,39 @@ type turnState struct {
 	prompt    int64
 	complete  int64
 	estimated bool
-	over      bool // the day's tokens reached the budget
+	over      bool   // the day's tokens reached the budget
+	release   func() // ends the turn's claim; called before the last event, so the browser's next turn finds it ended
 }
 
-// Run takes an admitted turn and writes its events to sink. It ends with done, or with error and nothing after it.
+// Run takes an admitted turn and writes its events to sink. It ends with done, or with error and nothing after it. The turn's claim
+// ends before the last event: the browser sends the next turn after done, and finds the user's turn ended (Q-AGENT-33).
 func (r *Runner) Run(ctx context.Context, c Connection, t Turn, sink Sink) {
+	release := sync.OnceFunc(func() { r.release(ctx, t.Principal, c.claim) })
+	defer release()
 	ctx, cancel := context.WithTimeout(ctx, TurnTimeout)
 	defer cancel()
-	st := &turnState{c: c, t: t, reg: r.o.Tools, day: Day(r.o.Now()), sink: sink}
+	st := &turnState{c: c, t: t, reg: r.o.Tools, day: Day(r.o.Now()), sink: sink, release: release}
 	if c.DocsSearchURL != "" && r.o.Docs != nil {
 		st.reg = r.withDocs
 	}
 	outcome, err := r.loop(ctx, st)
 	if err != nil {
+		release()
 		_ = sink.Event("error", err)
 	}
 	r.o.Metrics.turn(outcome)
+}
+
+// release ends a turn's claim, also when the browser went away; a claim that is not ended lapses after claimFor.
+func (r *Runner) release(ctx context.Context, principal, claim string) {
+	if claim == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := r.o.Usage.Release(ctx, principal, claim); err != nil {
+		r.o.Log.WarnContext(ctx, "agent: the claim of a turn was not ended; it lapses by itself", "error", err)
+	}
 }
 
 func (r *Runner) loop(ctx context.Context, st *turnState) (string, error) {
@@ -188,6 +208,7 @@ func (r *Runner) loop(ctx context.Context, st *turnState) (string, error) {
 			reply = append(reply, toolMessage(tc.ID, res))
 		}
 		if len(actions) > 0 {
+			st.release()
 			for _, a := range actions {
 				if err := st.sink.Event("action", a); err != nil {
 					return OutcomeFailed, nil //nolint:nilerr // the browser went away: no event can reach it
@@ -215,6 +236,7 @@ func failure(ctx context.Context, err error) (string, error) {
 }
 
 func (r *Runner) finish(st *turnState, d Done) error {
+	st.release()
 	if err := r.usage(st); err != nil {
 		return nil //nolint:nilerr // the browser went away: no event can reach it
 	}

@@ -35,6 +35,8 @@ type Reply struct {
 	Usage *Usage
 	// Status, when not 0, answers the call with this status and an error body instead of a stream.
 	Status int
+	// Hold, when set, holds the answer until it is closed or the caller goes away; the call counts as received at once.
+	Hold <-chan struct{}
 }
 
 // Stub is the endpoint. Its zero value is not usable; call New.
@@ -131,6 +133,13 @@ func (s *Stub) serve(w http.ResponseWriter, r *http.Request) {
 			reply = *s.repeat
 		}
 		s.mu.Unlock()
+		if reply.Hold != nil {
+			select {
+			case <-reply.Hold:
+			case <-r.Context().Done():
+				return
+			}
+		}
 		s.stream(w, reply)
 	default:
 		http.NotFound(w, r)

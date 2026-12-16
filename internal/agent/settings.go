@@ -453,6 +453,8 @@ type Connection struct {
 	DocsSearchURL string
 	TurnsPerDay   int
 	TokensPerDay  int64
+	// claim is the claim of the user's one running turn that Runner.Admit took; Run ends it (Q-AGENT-33).
+	claim string
 }
 
 // Connection reads the setting and opens the key. An assistant that is off is the 409 agent_off; a key that cannot be read is the 503

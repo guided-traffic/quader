@@ -251,11 +251,12 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>120 codes</summary>
+<summary>121 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
 | `agent_off` | **Assistant off.** No model endpoint and model are set, so the assistant is off. An instance administrator sets them under Settings, Assistant. |
+| `agent_turn_running` | **Assistant turn running.** The user's previous turn still runs, in this window or another; a user's turns run one at a time. Ask again once it has ended: a turn ends within 120 seconds. |
 | `already_delivered` | **Already delivered.** The repository's delivery rules deliver this package or version; there is nothing to ask for. |
 | `already_exists` | **Already exists.** A resource with this key or name exists already. |
 | `already_queued` | **Already queued.** A download of this version is waiting or running in the repository's queue; the answer names its row. |

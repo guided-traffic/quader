@@ -879,7 +879,7 @@ The operations of the delivery by signed links of the object store ([docs/develo
 | `PATCH /api/v1/settings/agent` | `updateAgentSettings` | `settings:write` · `If-Match`; a JSON merge patch; `400 agent_endpoint_insecure` for an endpoint that is neither https nor http on loopback; `409 managed_by_config` for the docs address the configuration declares; audited as `settings.agent.changed` with the changed fields; never on a CI token |
 | `POST /api/v1/settings/agent/test` | `testAgentEndpoint` | `settings:write`; lists the endpoint's models with the typed or the stored key, nothing stored; allowed in maintenance mode; never on a CI token |
 | `GET /api/v1/agent` | `getAgentStatus` | authenticated; whether the assistant is on |
-| `POST /api/v1/agent/turns` | `createAgentTurn` | authenticated; a UI session only (`403 session_required`); one turn as `text/event-stream`; `409 agent_off`, `429 agent_limit_reached` with `Retry-After`; read tools run with the session's rights |
+| `POST /api/v1/agent/turns` | `createAgentTurn` | authenticated; a UI session only (`403 session_required`); one turn as `text/event-stream`; `409 agent_off`, `429 agent_limit_reached` with `Retry-After`, `409 agent_turn_running` while the user's previous turn runs on any replica; read tools run with the session's rights |
 </details>
 
 ## The system API and errors

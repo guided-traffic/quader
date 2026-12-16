@@ -15,7 +15,7 @@ sequenceDiagram
   participant A as API router (in process)
   B->>H: POST /api/v1/agent/turns {messages, view}
   H->>H: session only, CheckHistory
-  H->>R: Admit: setting on? day's budget? (agent_usage upsert)
+  H->>R: Admit: setting on? day's budget? no turn of the user running? (agent_usage upsert, agent_turn claim, one transaction)
   H-->>B: 200 text/event-stream
   loop at most 10 calls, 120 s
     R->>M: chat completion, streamed, tools of the registry
@@ -41,7 +41,7 @@ sequenceDiagram
 | File | Responsibility |
 |---|---|
 | [internal/agent/settings.go](../../internal/agent/settings.go) | The singleton `agent_settings`: `Get`, `Update` (merge patch, revision, audit), the endpoint rule, the key sealed under `agent_settings.api_key` or a reference bound to the endpoint's host, `Connection` for a turn, `TestKey` for the endpoint test |
-| [internal/agent/usage.go](../../internal/agent/usage.go) | `Usage.Admit` (one upsert that admits only under both budgets, `429 agent_limit_reached` with `Retry-After` at UTC midnight) and `Usage.Charge` (tokens and tool calls of one call) |
+| [internal/agent/usage.go](../../internal/agent/usage.go) | `Usage.Admit` (one upsert that admits only under both budgets, `429 agent_limit_reached` with `Retry-After` at UTC midnight; then the claim of the user's one running turn in `agent_turn`, `409 agent_turn_running` while another holds it, the admission rolled back), `Usage.Charge` (tokens and tool calls of one call) and `Usage.Release` (the claim's end) |
 | [internal/agent/history.go](../../internal/agent/history.go) | The history in the chat completion form, its checks (`400 malformed_request` at the message's pointer) and its translation to openai-go's parameters |
 | [internal/agent/loop.go](../../internal/agent/loop.go) | `Runner`: `Admit`, `Run`, the stream's accumulation, `dispatch` (the one place a tool runs), the charge after each call |
 | [internal/agent/model.go](../../internal/agent/model.go) | `endpointDoer`: the key as Bearer on the endpoint's origin only, the byte counter; `TestEndpoint`: the list of models and its verdict |
@@ -60,7 +60,10 @@ sequenceDiagram
 - **One dispatch point.** Every tool call goes through `Runner.dispatch`; a name the registry does not hold or arguments its schema
   refuses are a tool error to the model, and the turn goes on.
 - **No content leaves the turn.** Nothing of a message, a tool's arguments or its result is logged, stored, put in a span or a metric
-  label; `callError` never carries the endpoint's body. `agent_usage` holds counts only.
+  label; `callError` never carries the endpoint's body. `agent_usage` holds counts only, `agent_turn` a turn's id and time.
+- **A user's turns run one at a time** (Q-AGENT-33). `Run` ends the claim through `turnState.release` before the first `action`, before
+  `done` and before `error`, so the browser's next turn, sent after these, finds it ended; a deferred call ends it when the browser went
+  away. A claim its replica never ends lapses at `claimFor` (the turn's 120 s and 30 s), by the database's clock.
 - **The key is Quader's.** openai-go gets no API key and no environment: `openai.NewChatCompletionService` with `option.WithBaseURL`,
   `option.WithHTTPClient(endpointDoer)` and no retries; the doer adds `Authorization` only for the endpoint's origin and the outbound
   client follows no redirect (`agent.NoRedirect`).
@@ -72,7 +75,7 @@ sequenceDiagram
 | Tier | Where | Run time | Data |
 |---|---|---|---|
 | Unit | `go test ./internal/agent/...` against the stub | about 0.6 s | bytes to 40 KiB (the cut test) |
-| Integration `agent` | `test/integration/run.sh ./test/integration/agent/` | about 5.5 s (one stack, one replica) | kilobytes |
+| Integration `agent` | `test/integration/run.sh ./test/integration/agent/` | about 8 s (one stack, one replica, and a pool of the test's own that stands in for a second replica) | kilobytes |
 | Web | `agent-settings.spec.ts` | under a second | none |
 | Render | `admin-assistant`, `admin-assistant-read` | seconds of a render leg | the seed's one setting |
 

@@ -20039,8 +20039,9 @@ paths:
         Only a UI session takes a turn: another credential answers `403 session_required`, and CSRF is checked as on every unsafe
         method. A `system` message, a history without a message or whose last message is the assistant's answers `400
         malformed_request` at the message's pointer. An assistant that is off answers `409 agent_off`; a user whose turns or tokens
-        of the UTC day are spent `429 agent_limit_reached` with `Retry-After` at the next midnight; both before the stream starts. A
-        turn makes at most 10 calls of the model in 120 s (`error` `agent_turn_bounded`); the server keeps nothing of it but the
+        of the UTC day are spent `429 agent_limit_reached` with `Retry-After` at the next midnight; a user whose previous turn still
+        runs, on any replica, `409 agent_turn_running` (Q-AGENT-33): a user's turns run one at a time, and a turn ends its claim
+        before its first `action`, its `done` or its `error`. All three come before the stream starts and count nothing. A turn makes at most 10 calls of the model in 120 s (`error` `agent_turn_bounded`); the server keeps nothing of it but the
         counters of the day (R-AGENT-007).
       x-quader-permission:
         authenticated: true

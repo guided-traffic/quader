@@ -44,6 +44,20 @@ ON CONFLICT (principal_id, day) DO UPDATE
  WHERE u.turns < sqlc.arg(turns_per_day)::integer AND u.tokens < sqlc.arg(tokens_per_day)::bigint
 RETURNING u.turns, u.tokens;
 
+-- name: AgentClaimTurn :many
+-- Claims the user's one running turn (R-AGENT-009, Q-AGENT-33): a row whose time ran out is taken over; while another turn's row
+-- runs, no row comes back and the turn is refused.
+INSERT INTO agent_turn AS t (principal_id, turn_id, until)
+VALUES (sqlc.arg(principal_id)::text::uuid, sqlc.arg(turn_id)::text::uuid, now() + make_interval(secs => sqlc.arg(seconds)::integer))
+ON CONFLICT (principal_id) DO UPDATE
+   SET turn_id = EXCLUDED.turn_id, until = EXCLUDED.until
+ WHERE t.until < now()
+RETURNING t.turn_id;
+
+-- name: AgentReleaseTurn :exec
+-- Ends a turn's claim; a claim another turn took over after it lapsed is not this turn's to end.
+DELETE FROM agent_turn WHERE principal_id = sqlc.arg(principal_id)::text::uuid AND turn_id = sqlc.arg(turn_id)::text::uuid;
+
 -- name: AgentChargeCall :one
 -- Charges one call of the model: its tokens and the tool calls it asked for. Returns the day's tokens after the charge.
 UPDATE agent_usage

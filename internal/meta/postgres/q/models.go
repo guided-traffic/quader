@@ -26,6 +26,12 @@ type AgentSetting struct {
 	UpdatedBy     pgtype.UUID
 }
 
+type AgentTurn struct {
+	PrincipalID pgtype.UUID
+	TurnID      pgtype.UUID
+	Until       pgtype.Timestamptz
+}
+
 type AgentUsage struct {
 	PrincipalID pgtype.UUID
 	Day         pgtype.Date

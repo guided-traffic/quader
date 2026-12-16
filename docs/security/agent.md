@@ -36,6 +36,24 @@ only, follows no redirect, and keeps a stored key only while the endpoint stays 
 connection is a client of the outbound factory with the purpose `agent_model` and the address policy on ([egress.md](egress.md)); the
 docs search is one with the purpose `docs_search`, at an address under the same rule (Q-AGENT-29).
 
+## Who changes the endpoint and the key
+
+The setting is read with `settings:read` and written with `settings:write`
+([Q-AGENT-32](../spec/agent.md#q-agent-32--the-setting-is-read-with-settingsread-and-written-with-settingswrite)); whoever writes it
+decides where every later conversation goes (H-3900).
+
+| Principal | Reads the setting | Changes endpoint, model, key, docs address, limits; runs the endpoint test |
+|---|---|---|
+| A user, a group's member or a global service account bound to the system role `admin` | yes; the key as `{"set": true}` or its reference, never its value | yes, in a session or with a token whose scope holds `admin: true` or the system item `settings:write` |
+| `security-admin`, `auditor` | yes, as above | no: neither role holds `settings:write` |
+| `repository-admin`, `webhook-admin`, an Owner or any other role of a project | no | no: no project role grants a capability |
+| A CI token, a provisioning token included | no | no: the bundle holds `settings:write`, but the operations declare no `x-quader-ci: provisioning` and stand in the guard of [ci_provisioning_test.go](../../internal/api/v1/ci_provisioning_test.go) (Q-AUTHZ-446) |
+| Any signed-in user | only whether the assistant is on (`GET /api/v1/agent`) | no |
+
+A change is audited as `settings.agent.changed` with the names of the changed fields, never the key. A stored key is kept across a
+change of the endpoint only on the same host, so a writer who repoints the endpoint to a host of their own does not receive the key
+they cannot read (Q-AGENT-28); they receive the conversations from then on, which is the trust this right carries.
+
 ## What a text the agent reads can make it do
 
 A README, a package's description, a repository's settings or a page of the manual is untrusted text once a tool returns it to the
@@ -49,8 +67,9 @@ model, and can carry instructions.
 - **It cannot make the browser fetch an address.** The answer renders without raw HTML and images; a link to another origin shows its
   address and opens only on a click (R-AGENT-015).
 - **It cannot reach a credential.** No secret field is ever an input or an output of a tool (R-AGENT-005).
-- **It is bounded.** A turn makes at most 10 calls of the model in 120 s, and each user has a budget of turns and tokens a day
-  (R-AGENT-003, R-AGENT-009).
+- **It is bounded.** A turn makes at most 10 calls of the model in 120 s, each user has a budget of turns and tokens a day, and a
+  user's turns run one at a time on every replica, so a day ends at most one call beyond the token budget (R-AGENT-003, R-AGENT-009,
+  [Q-AGENT-33](../spec/agent.md#q-agent-33--a-users-turns-run-one-at-a-time-on-every-replica)).
 
 ## The public endpoint
 
@@ -128,12 +147,3 @@ Component: the docs search of R-AGENT-020. Subject: the questions the agent turn
 where an administrator enters the central endpoint's URL (nothing leaves an installation by default). The operator
 of `quader-docs.guided-traffic.com` and its edge see the installation's address and each query, which may name its projects or
 packages; the pod logs no query, but the edge and its operator are outside Quader.
-
-### H-3929 · Turns a user runs at once each spend one call beyond the day's token budget
-
-Component: the admission and the charge of R-AGENT-009 (`AgentAdmitTurn`, `AgentChargeCall` of
-[agent.sql](../../internal/meta/postgres/queries/agent.sql)). Subject: the administrator's budget at the model endpoint. Live since AG-7,
-on every installation with an endpoint. A turn is admitted while the day's tokens are under the budget and charged after each call of
-the model; once the day's total crosses the budget, every running turn of that user ends after its current call. Turns started in
-parallel are all admitted before the first charge, so each spends one call (up to its history's size in prompt tokens) beyond the
-budget. The day's count of turns bounds how many run at once; no smaller bound of turns at once per user exists.

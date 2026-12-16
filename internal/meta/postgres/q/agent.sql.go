@@ -86,6 +86,43 @@ func (q *Queries) AgentChargeCall(ctx context.Context, arg AgentChargeCallParams
 	return tokens, err
 }
 
+const agentClaimTurn = `-- name: AgentClaimTurn :many
+INSERT INTO agent_turn AS t (principal_id, turn_id, until)
+VALUES ($1::text::uuid, $2::text::uuid, now() + make_interval(secs => $3::integer))
+ON CONFLICT (principal_id) DO UPDATE
+   SET turn_id = EXCLUDED.turn_id, until = EXCLUDED.until
+ WHERE t.until < now()
+RETURNING t.turn_id
+`
+
+type AgentClaimTurnParams struct {
+	PrincipalID string
+	TurnID      string
+	Seconds     int32
+}
+
+// Claims the user's one running turn (R-AGENT-009, Q-AGENT-33): a row whose time ran out is taken over; while another turn's row
+// runs, no row comes back and the turn is refused.
+func (q *Queries) AgentClaimTurn(ctx context.Context, arg AgentClaimTurnParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, agentClaimTurn, arg.PrincipalID, arg.TurnID, arg.Seconds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var turn_id pgtype.UUID
+		if err := rows.Scan(&turn_id); err != nil {
+			return nil, err
+		}
+		items = append(items, turn_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const agentForgetEarlierDays = `-- name: AgentForgetEarlierDays :exec
 DELETE FROM agent_usage WHERE principal_id = $1::text::uuid AND day < $2::text::date
 `
@@ -98,6 +135,21 @@ type AgentForgetEarlierDaysParams struct {
 // A user keeps the row of the day only (R-AGENT-009): what the day before counted decides nothing any more.
 func (q *Queries) AgentForgetEarlierDays(ctx context.Context, arg AgentForgetEarlierDaysParams) error {
 	_, err := q.db.Exec(ctx, agentForgetEarlierDays, arg.PrincipalID, arg.Day)
+	return err
+}
+
+const agentReleaseTurn = `-- name: AgentReleaseTurn :exec
+DELETE FROM agent_turn WHERE principal_id = $1::text::uuid AND turn_id = $2::text::uuid
+`
+
+type AgentReleaseTurnParams struct {
+	PrincipalID string
+	TurnID      string
+}
+
+// Ends a turn's claim; a claim another turn took over after it lapsed is not this turn's to end.
+func (q *Queries) AgentReleaseTurn(ctx context.Context, arg AgentReleaseTurnParams) error {
+	_, err := q.db.Exec(ctx, agentReleaseTurn, arg.PrincipalID, arg.TurnID)
 	return err
 }
 

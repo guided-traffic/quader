@@ -2,7 +2,10 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -31,6 +34,18 @@ func limitReached(now time.Time) error {
 		"Your assistant's turns or tokens of today are spent; they return at midnight UTC.", errs.WithRetryAfter(retry))
 }
 
+// turnRunning is the 409 agent_turn_running of a turn while the same user's previous turn runs (R-AGENT-009, Q-AGENT-33).
+func turnRunning() error {
+	return errs.E(errs.Conflict, errs.CodeAgentTurnRunning,
+		"Your previous turn of the assistant still runs, in this window or another; ask again once it has ended.")
+}
+
+// claimFor is how long a turn's claim holds when its replica never ends it: the turn's bound and a grace for its last events.
+const claimFor = TurnTimeout + 30*time.Second
+
+// errClaimed rolls back an admission whose claim another running turn holds, so the refused turn counts nothing.
+var errClaimed = errors.New("agent: the user's turn runs")
+
 // Usage counts each user's turns, tokens and tool calls of a UTC day in PostgreSQL, so every replica of the role api sees the same
 // figure (R-AGENT-009, Q-AGENT-17).
 type Usage struct{ db meta.Runner }
@@ -38,13 +53,15 @@ type Usage struct{ db meta.Runner }
 // NewUsage creates the counters on db.
 func NewUsage(db meta.Runner) *Usage { return &Usage{db: db} }
 
-// Admit counts a turn of principal on day when the day's turns and tokens are below the budgets, and forgets the user's earlier days;
-// a turn over either budget is the 429 agent_limit_reached, before the model is called. Every turn counts, a turn that carries the
-// browser's action results too.
-func (u *Usage) Admit(ctx context.Context, principal string, now time.Time, c Connection) error {
+// Admit counts a turn of principal on day when the day's turns and tokens are below the budgets, forgets the user's earlier days, and
+// claims the user's one running turn: a turn over either budget is the 429 agent_limit_reached, a turn while another of the user's
+// runs, on any replica, the 409 agent_turn_running, both before the model is called and neither counted (Q-AGENT-33). Every turn
+// counts, a turn that carries the browser's action results too. The claim is what [Usage.Release] ends.
+func (u *Usage) Admit(ctx context.Context, principal string, now time.Time, c Connection) (claim string, err error) {
 	day := Day(now)
+	claim = uuid.NewString()
 	admitted := false
-	err := u.db.InTx(ctx, func(tx meta.Tx) error {
+	err = u.db.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
 		if err != nil {
 			return err
@@ -53,16 +70,35 @@ func (u *Usage) Admit(ctx context.Context, principal string, now time.Time, c Co
 			return err
 		}
 		rows, err := qs.AgentAdmitTurn(ctx, qAdmit(principal, day, c))
-		admitted = len(rows) > 0
+		if admitted = len(rows) > 0; err != nil || !admitted {
+			return err
+		}
+		claimed, err := qs.AgentClaimTurn(ctx, q.AgentClaimTurnParams{PrincipalID: principal, TurnID: claim, Seconds: int32(claimFor / time.Second)})
+		if err == nil && len(claimed) == 0 {
+			err = errClaimed
+		}
 		return err
 	})
-	if err != nil {
-		return err
+	switch {
+	case errors.Is(err, errClaimed):
+		return "", turnRunning()
+	case err != nil:
+		return "", err
+	case !admitted:
+		return "", limitReached(now)
 	}
-	if !admitted {
-		return limitReached(now)
-	}
-	return nil
+	return claim, nil
+}
+
+// Release ends the claim of a turn Admit returned, so the user's next turn may run. A claim that is not ended lapses after claimFor.
+func (u *Usage) Release(ctx context.Context, principal, claim string) error {
+	return u.db.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		return qs.AgentReleaseTurn(ctx, q.AgentReleaseTurnParams{PrincipalID: principal, TurnID: claim})
+	})
 }
 
 // Charge adds one call of the model to principal's day: its tokens and the tool calls it asked for. over reports whether the day's

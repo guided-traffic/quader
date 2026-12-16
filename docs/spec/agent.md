@@ -4,7 +4,7 @@ Status: specified on 2026-12-16. The server half of the chat is built (package A
 R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020, and R-AGENT-005 in part); the packages AG-3 to AG-9 of the plan
 ([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
 are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-21 and Q-AGENT-27 to
-Q-AGENT-31 are the development agent's.
+Q-AGENT-33 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
 
 The owner, 2026-12-14: "Ich möchte für quader und quader-docs eine Agent Harness aufbauen, darüber soll der Nutzer Informationen über
@@ -100,7 +100,9 @@ Built (package AG-7): the setting in [settings.go](../../internal/agent/settings
   endpoint: `endpointUrl` (an OpenAI-compatible base URL), `model` (the name the endpoint takes), `apiKey` (a `SecretField`: sealed
   with the key ring or a `secretRef` bound to the endpoint's host, answered as `{"set": true}` or the reference, never returned), the
   docs search of R-AGENT-020 and the limits of R-AGENT-009. A change is audited as `settings.agent.changed` with the names of the
-  changed fields, without the key. Neither write is taken from a CI token.
+  changed fields, without the key. Neither write is taken from a CI token. Of the system roles only `admin` holds `settings:write`;
+  `security-admin` and `auditor` read the setting
+  ([Q-AGENT-32](#q-agent-32--the-setting-is-read-with-settingsread-and-written-with-settingswrite)).
 - The key goes to the endpoint's origin only, added by Quader's own client after the library's, and no redirect is followed; a stored
   key is kept across a change of the endpoint only on the same host (else `422 secret_value_required`), and an endpoint removed takes
   its key with it ([Q-AGENT-28](#q-agent-28--the-key-goes-to-the-endpoints-origin-only-and-follows-no-redirect)).
@@ -272,8 +274,9 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Built (package AG-7): `Usage` of [usage.go](../../internal/agent/usage.go), one conditional upsert per turn that admits only under both
-budgets; a user's earlier days are deleted at the next admission. Tests: `TestR_AGENT_009_TheDailyLimitIsPerUser` (integration area
-`agent`), `TestR_AGENT_009_*` of `internal/agent`.
+budgets and the claim of the user's one running turn in the table `agent_turn`, in one transaction; a user's earlier days are deleted
+at the next admission. Tests: `TestR_AGENT_009_AUsersLimits` (integration area `agent`: the daily limit, and a turn refused on a
+second replica while the first runs), `TestR_AGENT_009_*` of `internal/agent`.
 
 - Each user has a budget per UTC day: `limits.turnsPerDay` (200 `# default (proposed)`) and `limits.tokensPerDay` (2,000,000
   `# default (proposed)`) of the setting of R-AGENT-001. Every turn counts, a turn that carries the browser's action results too.
@@ -282,11 +285,19 @@ budgets; a user's earlier days are deleted at the next admission. Tests: `TestR_
 - The counters are rows in PostgreSQL per user and day, so every replica of the role `api` sees the same figure.
 - A turn over either budget is refused before the model is called: `429 agent_limit_reached` with `Retry-After` at the next UTC
   midnight. A turn that crosses the token budget ends after its current call.
+- A user's turns run one at a time, whichever replica takes them: a turn while the same user's previous turn runs is refused
+  `409 agent_turn_running` before the model is called, and counts nothing. The claim is a row in PostgreSQL; the turn ends it before
+  its first `action`, its `done` or its `error`, so the browser's next turn finds it ended, and a claim whose replica died lapses
+  150 s after it was taken, by the database's clock
+  ([Q-AGENT-33](#q-agent-33--a-users-turns-run-one-at-a-time-on-every-replica)). With one turn at a time a user's day ends at most one
+  call of the model beyond the token budget.
 
 Acceptance criteria:
 
 - In the integration area `agent`, with `turnsPerDay: 2`, the third turn of a user answers `429 agent_limit_reached`, and another
   user's turn passes.
+- While a turn of a user runs on one replica, the same user's turn is refused `409 agent_turn_running` there and on another replica,
+  another user's turn passes, and once the first turn's `done` has arrived the next turn passes.
 
 ### R-AGENT-010 · Every view and every form has an entry of the registry
 Priority: **P1** · Covers: quader-only
@@ -551,7 +562,7 @@ runs against the stub.
 | Tier | What | Run time, data |
 |---|---|---|
 | Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes |
-| Integration `agent` | the setting, rights, secrets, history, limit, the round trip, the docs tool | about 5 s, kilobytes (built: four tests, one replica, a stub endpoint and an MCP stub) |
+| Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool | about 8 s, kilobytes (built: three tests, one replica, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
 | Integration `docssearch` | a ten-page manual indexed, searched, through MCP, a refused burst, a refused write | a few seconds, kilobytes |
 | Chart | `quader-docs-search`, `docsSearch.enabled`, the path rule of `quader-docs` | under a second |
 | Render | the panel's four states, both schemes, wide and narrow; the settings page `admin-assistant` (built) | about 30 s of a render leg |
@@ -561,7 +572,7 @@ The release gains the index build; AG-1 measures it.
 ## Decisions
 
 The owner decided Q-AGENT-1 to Q-AGENT-13 in the interview of 2026-12-14; each question from Q-AGENT-15 on was decided by the
-development agent from the listed options, and the choices stand until the owner objects. Q-AGENT-27 to Q-AGENT-31 were decided while
+development agent from the listed options, and the choices stand until the owner objects. Q-AGENT-27 to Q-AGENT-33 were decided while
 AG-7 was built.
 
 ### Q-AGENT-1 · A chat in Quader's UI on the administrator's model endpoint; quader-docs gets no chat
@@ -926,6 +937,59 @@ R-AGENT-001 asked for a test before the setting is saved and named no operation.
 way. The development agent would revisit this if the test should also send one chat completion.
 
 **Applied in the spec:** R-AGENT-001.
+
+### Q-AGENT-32 · The setting is read with settings:read and written with settings:write
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+R-AGENT-001 said "an instance administrator" sets the endpoint and named no permission. The endpoint receives every user's messages
+and what the read tools return for them (H-3900 of [security/agent.md](../security/agent.md)), so who may change it is who decides
+where the installation's data goes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `settings:read` and `settings:write`, as every instance setting (storage, outbound proxies, log levels) (chosen) | Of the system roles only `admin` holds `settings:write`, which is the spec's "instance administrator"; `auditor` and `security-admin` read the setting, the key as `{"set": true}`; a token narrowed to the system item `settings:write` of an `admin` writes it, as every other setting; the CI guard (Q-AUTHZ-446) already refuses a provisioning token on it | The same permission changes the log levels and the storage settings, so it is not a right of its own |
+| (b) `{role: admin}` on all three operations | Says "instance administrator" literally | `auditor` and `security-admin` could not read where the data goes; a token cannot be narrowed to this setting |
+| (c) `security-settings:write` for the writes | The endpoint is a decision about where data goes | `security-admin` holds it too, so a second role could send every conversation to an endpoint of its choice, which widens the spec |
+| (d) A capability of its own, `agent:write` | The narrowest right | A capability more in R-AUTHZ-010's table, the token scopes and the role bundles, for a setting only `admin` holds anyway |
+
+**Choice:** (a). Who holds it: the system role `admin` through a user, a group or a global service account bound to it (a project's
+service account takes no system role, Q-AUTHZ-175). No project role grants a capability, so no Owner of a project gets it. A CI
+token's provisioning bundle (Q-AUTHZ-445) holds `settings:write`, but `updateAgentSettings` and `testAgentEndpoint` declare no
+`x-quader-ci: provisioning` and stand in the guard of `ci_provisioning_test.go`, so a CI token is refused on both whatever its rights.
+
+**Rationale:** the writers are exactly the spec's instance administrators, and reading the setting is what an auditor checks. The
+development agent would revisit this if a role other than `admin` were to receive `settings:write`: then (d) keeps the endpoint
+`admin`'s.
+
+**Applied in the spec:** R-AGENT-001.
+
+### Q-AGENT-33 · A user's turns run one at a time on every replica
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+R-AGENT-009 charges a turn after each call of the model, so turns of one user that run at once were all admitted before the first
+charge and each spent one call beyond the day's budget; the turns of the day were the only bound of how many ran at once. The turns
+of one user can land on different replicas of the role `api`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One turn at a time per user: a row per user in PostgreSQL, claimed in the admission's transaction, ended before the turn's last event, lapsing at the turn's bound and a grace (150 s) by the database's clock; a second turn `409 agent_turn_running` (chosen) | The day ends at most one call beyond the budget, whatever a user starts; every replica sees the row; a refused turn counts nothing; a dead replica's claim needs no sweep | A user with two windows waits for the first turn |
+| (b) A bound of `n` turns at once | Two windows both answer | `n - 1` calls beyond the budget remain; a count instead of a row |
+| (c) Reserve an estimate of the tokens before each call | Keeps parallel turns | A call's completion is not known before it runs, so the estimate is crossed anyway; a second write per call |
+| (d) A PostgreSQL advisory lock for the turn | No table | Holds a connection of the pool for up to 120 s per running turn, and does not hold through a pooler in transaction mode |
+| (e) A lock in the replica's memory | No write | Does not hold across replicas |
+
+**Choice:** (a). The chat of R-AGENT-002 sends a turn only after the previous one's `done` (a UI action ends a turn, and the browser
+sends the next with the results), so one conversation never meets the refusal; only a second window or tab does, for at most a turn's
+120 s. `429` would tell the browser to wait for `Retry-After`; the refusal is the state of another request, so it is a `409`, as
+`sync_running` and `reindex_running` are.
+
+**Rationale:** the budget is the administrator's spending limit at the endpoint (H-3907); one call beyond it per user and day is what
+R-AGENT-009's "a turn that crosses the token budget ends after its current call" accepts. The development agent would revisit this if
+users asked for parallel conversations: then (b) with `n = 2`.
+
+**Applied in the spec:** R-AGENT-009.
 
 ## What this does not cover
 

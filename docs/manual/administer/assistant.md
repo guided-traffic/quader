@@ -24,6 +24,9 @@ host to another.
 
 A day ends at midnight UTC. A user at a limit is refused until then, and the answer says when the next question is possible.
 
+A user asks one question at a time. While an answer is still coming, a question from a second window or tab of the same user is
+refused, and is possible again once the answer has ended, at the latest after two and a half minutes.
+
 When the Helm configuration sets `config.agent.docs_search_url` (the configuration key `agent.docs_search_url`), the documentation search shows that address and cannot be changed here.
 
 ## What the endpoint receives

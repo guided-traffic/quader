@@ -1177,7 +1177,7 @@ back:
 | UI sessions, CSRF tokens, recent authentication, browser sign-in | Session and login-flow rows ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-006, R-AUTH-010, R-AUTH-011, R-AUTH-012) | A CSRF token or a re-authentication obtained through one replica counts on every other |
 | Command-line login approval and polling | The `cli_login` row (R-AUTH-034, R-AUTH-036) | The UI's 2 s refresh (R-UI-004) and the client's polls may each reach another replica |
 | Event streams (`text/event-stream`) | The event `id` | Below |
-| An assistant's turn (`POST /api/v1/agent/turns`, [agent.md](agent.md) R-AGENT-002) | In the history the browser sends with each turn, and the day's counters of `agent_usage` | One answer that does not resume: a cut turn is sent again to any replica ([agent.md](agent.md) Q-AGENT-27) |
+| An assistant's turn (`POST /api/v1/agent/turns`, [agent.md](agent.md) R-AGENT-002) | In the history the browser sends with each turn, the day's counters of `agent_usage`, and the claim of the user's running turn in `agent_turn`, which every replica reads ([agent.md](agent.md) Q-AGENT-33) | One answer that does not resume: a cut turn is sent again to any replica ([agent.md](agent.md) Q-AGENT-27) |
 | A resumed audit export | The client's `from` and the event IDs it already holds | Below |
 
 - **Event streams.** An endpoint that answers `text/event-stream`

@@ -27,9 +27,14 @@ type event struct {
 type sink struct {
 	mu     sync.Mutex
 	events []event
+	// before, when set, sees each event's name before it is written.
+	before func(name string)
 }
 
 func (s *sink) Event(name string, data any) error {
+	if s.before != nil {
+		s.before(name)
+	}
 	if err, ok := data.(error); ok {
 		e, _ := errs.As(err)
 		code := "internal"
@@ -79,9 +84,19 @@ type budget struct {
 	tokens    int64
 	toolCalls int
 	over      bool
+	released  []string
 }
 
-func (b *budget) Admit(context.Context, string, time.Time, Connection) error { return nil }
+func (b *budget) Admit(context.Context, string, time.Time, Connection) (string, error) {
+	return "claim-1", nil
+}
+
+func (b *budget) Release(_ context.Context, _, claim string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.released = append(b.released, claim)
+	return nil
+}
 
 func (b *budget) Charge(_ context.Context, _, _ string, tokens int64, calls int, _ int64) (bool, error) {
 	b.mu.Lock()
@@ -137,7 +152,10 @@ func newHarness(t *testing.T) *harness {
 }
 
 func (h *harness) turn(rd Reader, msgs ...Message) *sink {
-	s := &sink{}
+	return h.turnTo(&sink{}, rd, msgs...)
+}
+
+func (h *harness) turnTo(s *sink, rd Reader, msgs ...Message) *sink {
 	if len(msgs) == 0 {
 		msgs = []Message{{Role: "user", Content: "Which repositories are there?"}}
 	}
@@ -293,6 +311,45 @@ func TestR_AGENT_009_ATurnThatCrossesTheTokenBudgetEndsAfterItsCall(t *testing.T
 	s := h.turn(&reader{})
 	if h.stub.Calls() != 1 || !strings.Contains(s.last("error"), errs.CodeAgentLimitReached) {
 		t.Fatalf("calls %d, events:\n%s", h.stub.Calls(), s.all())
+	}
+}
+
+// TestR_AGENT_009_ATurnEndsItsClaimBeforeItsLastEvent: the claim of the user's one running turn (Q-AGENT-33) ends before the first
+// action, before done and before error, once and only once, so the browser's next turn, which it sends after these, finds it ended.
+func TestR_AGENT_009_ATurnEndsItsClaimBeforeItsLastEvent(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		reply agentstub.Reply
+		last  string
+	}{
+		{"answered", agentstub.Reply{Text: "ok"}, "done"},
+		{"actions", agentstub.Reply{Calls: []agentstub.Call{{ID: "a1", Name: "ui_navigate", Arguments: `{"route":"/projects"}`}}}, "action"},
+		{"failed", agentstub.Reply{Status: 500}, "error"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.conn.claim = "claim-1"
+			h.stub.Script(tc.reply)
+			released := map[string]int{}
+			s := &sink{}
+			s.before = func(name string) {
+				h.budget.mu.Lock()
+				defer h.budget.mu.Unlock()
+				if _, seen := released[name]; !seen {
+					released[name] = len(h.budget.released)
+				}
+			}
+			h.turnTo(s, &reader{})
+			if n, ok := released[tc.last]; !ok || n != 1 {
+				t.Fatalf("at the first %s event the claim was ended %d times (seen %v); events:\n%s", tc.last, n, ok, s.all())
+			}
+			if n, ok := released["text"]; ok && n != 0 {
+				t.Errorf("the claim ended before the answer's text")
+			}
+			if got := h.budget.released; len(got) != 1 || got[0] != "claim-1" {
+				t.Errorf("released %v, want the turn's claim once", got)
+			}
+		})
 	}
 }
 

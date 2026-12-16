@@ -29,3 +29,12 @@ CREATE TABLE agent_usage (
     tool_calls   integer NOT NULL DEFAULT 0 CHECK (tool_calls >= 0),
     PRIMARY KEY (principal_id, day)
 );
+
+-- The turn each user runs (R-AGENT-009, Q-AGENT-33): one at a time, whichever replica takes it. The admission claims the row and the
+-- turn deletes it before its last event; a row whose replica died with the turn lapses at `until`, the turn's bound and a grace
+-- past the claim. The time is the database's, so the replicas' clocks decide nothing.
+CREATE TABLE agent_turn (
+    principal_id uuid        PRIMARY KEY REFERENCES principal (id) ON DELETE CASCADE,
+    turn_id      uuid        NOT NULL,
+    until        timestamptz NOT NULL
+);

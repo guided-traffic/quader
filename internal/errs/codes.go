@@ -1192,6 +1192,9 @@ const (
 	// CodeAgentLimitReached: agent_limit_reached (RateLimited), a turn over the user's budget of turns or tokens of the UTC day
 	// (R-AGENT-009); Retry-After names the next UTC midnight.
 	CodeAgentLimitReached = "agent_limit_reached"
+	// CodeAgentTurnRunning: agent_turn_running (Conflict), a turn while the same user's previous turn still runs on any replica; a
+	// user's turns run one at a time (R-AGENT-009, Q-AGENT-33).
+	CodeAgentTurnRunning = "agent_turn_running"
 	// CodeAgentTurnBounded: agent_turn_bounded, the error event of a turn that reached its bound of model calls or time (R-AGENT-003).
 	CodeAgentTurnBounded = "agent_turn_bounded"
 	// CodeAgentModelFailed: agent_model_failed (UpstreamFailed), the model endpoint refused a call, failed or did not answer; the error
@@ -1737,6 +1740,7 @@ var registry = []CodeInfo{
 	{CodeAgentEndpointInsecure, Invalid, "Model endpoint insecure", "The address is plain http to a host that is not a loopback address. What the assistant's tools return is the user's data and never crosses a network in plain text: use https, or http to a loopback address."},
 	{CodeAgentOff, Conflict, "Assistant off", "No model endpoint and model are set, so the assistant is off. An instance administrator sets them under Settings, Assistant."},
 	{CodeAgentLimitReached, RateLimited, "Assistant limit reached", "The user's turns or tokens of the UTC day are spent. The budget returns at the next UTC midnight, which Retry-After names; an instance administrator sets the budgets."},
+	{CodeAgentTurnRunning, Conflict, "Assistant turn running", "The user's previous turn still runs, in this window or another; a user's turns run one at a time. Ask again once it has ended: a turn ends within 120 seconds."},
 	{CodeAgentTurnBounded, Invalid, "Assistant turn bounded", "The turn reached its bound of 10 calls of the model or 120 seconds and was ended. Ask again, in smaller steps."},
 	{CodeAgentModelFailed, UpstreamFailed, "Model endpoint failed", "The model endpoint refused the call, failed or did not answer in time. The detail names its status; an instance administrator tests the endpoint under Settings, Assistant."},
 }
