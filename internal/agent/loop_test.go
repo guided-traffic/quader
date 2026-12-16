@@ -294,7 +294,7 @@ func TestR_AGENT_003_AToolResultIsCutAt32KiB(t *testing.T) {
 		agentstub.Reply{Calls: []agentstub.Call{{ID: "c1", Name: "api_read", Arguments: `{"operation":"listProjects"}`}}},
 		agentstub.Reply{Text: "Many tokens."},
 	)
-	h.turn(&reader{status: 200, body: strings.Repeat("x", 3*MaxToolResult)})
+	h.turn(&reader{status: 200, body: `{"items":[{"key":"` + strings.Repeat("x", 3*MaxToolResult) + `"}]}`})
 	second := string(h.stub.Bodies()[1])
 	if !strings.Contains(second, "[Quader cut this result at") || len(second) > 2*MaxToolResult {
 		t.Fatalf("the result was not cut: %d bytes", len(second))

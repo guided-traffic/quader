@@ -14,7 +14,7 @@ import (
 )
 
 // The API half of the registry, read from api/openapi.yaml through kin-openapi (R-AGENT-010, R-AGENT-012): the read operations, each
-// with its parameters as a JSON schema and what of its answer may hold a secret, and the operations the forms submit, each with its
+// with its parameters and its answer as JSON schema, and the operations the forms submit, each with its
 // input schema. It is built at the first turn that needs it, not at the start: an installation whose assistant is off never reads
 // the document a second time.
 
@@ -36,7 +36,7 @@ type Operation struct {
 	// check is the input with every member optional and every secret member refused, built at the first fill.
 	check     func() (*jsonschema.Schema, error)
 	full      map[string]any // the input as the document has it, secret members included, for the check of a fill
-	answer    map[string]any // the JSON schema of a read's 200 answer where it can hold a secret, else nil
+	answer    map[string]any // the JSON schema of a read's 200 answer
 	pathNames []string
 }
 
@@ -45,8 +45,8 @@ type apiIndex struct {
 	reads   map[string]*Operation
 	readIDs []string
 	ops     map[string]*Operation // every operation, by operationId, for the forms
-	// secretDefs are the component schemas that hold a secret member somewhere below them, for the filter of read answers.
-	secretDefs map[string]map[string]any
+	// defs are the component schemas, for the filter of read answers.
+	defs map[string]map[string]any
 }
 
 // lazyAPI builds the index once, from the document spec returns.

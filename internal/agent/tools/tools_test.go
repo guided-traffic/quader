@@ -74,7 +74,7 @@ func TestR_AGENT_005_AFillNeverSetsASecretField(t *testing.T) {
 		t.Fatal(err)
 	}
 	o := ops["createProjectRepository"]
-	if !reflect.DeepEqual(o.Secrets, []string{"remote.password"}) {
+	if !reflect.DeepEqual(o.Secrets, []string{"remote.headers[].value", "remote.password"}) {
 		t.Errorf("the secret fields are %v", o.Secrets)
 	}
 	if in := marshal(o.Input); strings.Contains(in, "password") || strings.Contains(in, "createdAt") || strings.Contains(in, "writeOnly") {
@@ -108,6 +108,27 @@ func TestR_AGENT_005_AReadAnswerLosesItsSecretMembers(t *testing.T) {
 	}
 }
 
+// TestR_AGENT_005_FreeContentOfAnAnswerLosesItsSecretNamedMembers: where no schema describes a member (a free object, a member the
+// document does not list), a name that says secret drops it; a member a branch of a composite describes stays.
+func TestR_AGENT_005_FreeContentOfAnAnswerLosesItsSecretNamedMembers(t *testing.T) {
+	r := fixture(t)
+	body := `{"items":[{"key":"web","token":{"hint":"ab"},"details":{"apiKey":"k-1","nested":{"password":"p-1","note":"n"}},` +
+		`"undocumented":{"token":"t-1","ok":1}}]}`
+	got := r.Answer("api_read", map[string]any{"operation": "listProjects"}, 200, []byte(body))
+	want := "HTTP 200\n" + `{"items":[{"details":{"nested":{"note":"n"}},"key":"web","token":{"hint":"ab"},"undocumented":{"ok":1}}]}`
+	if got != want {
+		t.Errorf("Answer =\n%s\nwant\n%s", got, want)
+	}
+	for name, want := range map[string]bool{
+		"password": true, "apiKey": true, "privateKey": true, "subject_token": true, "clientSecret": true, "passphrase": true,
+		"device_code": true, "tokenId": false, "tokens": false, "key": false, "secretName": true, "hint": false, "credentialSource": true,
+	} {
+		if secretName(name) != want {
+			t.Errorf("secretName(%q) = %v", name, !want)
+		}
+	}
+}
+
 func TestR_AGENT_005_TheViewStateLosesSecretAndUnknownValues(t *testing.T) {
 	r := fixture(t)
 	view := `{"route":"/projects/{project}/repositories/new","params":{"project":"web"},"forms":["createProjectRepository"],` +
@@ -132,6 +153,20 @@ func TestR_AGENT_005_TheViewStateLosesSecretAndUnknownValues(t *testing.T) {
 
 // TestR_AGENT_012_TheReadOperationsAreTheJSONGetsOfTheAPI: a GET below /api/v1/ whose answer is JSON is a read operation; a GET of a
 // download, a GET outside the API and every other method are none.
+// TestR_AGENT_005_TheViewStateKeepsOnlyWhatTheInputDescribesAtAnyDepth: below a member the input names, a member it does not name
+// is dropped as well as a secret one, in objects and in arrays.
+func TestR_AGENT_005_TheViewStateKeepsOnlyWhatTheInputDescribesAtAnyDepth(t *testing.T) {
+	r := fixture(t)
+	view := `{"route":"/","form":{"id":"createProjectRepository","values":{"key":"npm","createdAt":"t","remote":{"url":"u",` +
+		`"apiToken":"tok-1","extra":{"deep":"deep-1"},"password":{"value":"pw-1","set":true},` +
+		`"headers":[{"name":"X-Key","value":{"value":"hdr-1"},"note":"note-1"}]}}}}`
+	got := r.State(json.RawMessage(view))
+	want := `{"form":{"id":"createProjectRepository","values":{"key":"npm","remote":{"headers":[{"name":"X-Key"}],"url":"u"}}},"route":"/"}`
+	if got != want {
+		t.Errorf("State =\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestR_AGENT_012_TheReadOperationsAreTheJSONGetsOfTheAPI(t *testing.T) {
 	r := fixture(t)
 	_, reads, err := r.Operations()
@@ -200,7 +235,7 @@ func TestR_AGENT_011_TheCatalogListsViewsFormsAndReads(t *testing.T) {
 		{map[string]any{"view": "/projects/{project}/repositories/{key}"}, []string{`"query":["q","sort"]`, `"params":["project","key"]`}},
 		{map[string]any{"form": "createProjectRepository"}, []string{
 			`"submits":"POST /api/v1/projects/{projectKey}/repositories"`,
-			`"secretFields":["remote.password"]`, `"maxLength":64`,
+			`"secretFields":["remote.headers[].value","remote.password"]`, `"maxLength":64`,
 		}},
 		{map[string]any{"form": "updateRepository"}, []string{`"submits":"PATCH`, `"description"`}},
 		{map[string]any{"operation": "listProjectRepositories"}, []string{`"path":"/api/v1/projects/{projectKey}/repositories"`, `"class"`}},

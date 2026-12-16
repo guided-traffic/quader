@@ -731,15 +731,19 @@ func (s *Server) RevokeTokenByValue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	if typ, err := token.Check(in.Token); err == nil && typ == token.TypeLNK {
-		s.revokeLeakedLink(w, r, in.Token)
+	value := "" // writeOnly makes the generated member a pointer
+	if in.Token != nil {
+		value = *in.Token
+	}
+	if typ, err := token.Check(value); err == nil && typ == token.TypeLNK {
+		s.revokeLeakedLink(w, r, value)
 		return
 	}
 	if s.o.Auth.Tokens == nil {
 		httpserver.Problem(w, r, unavailable("The token service"))
 		return
 	}
-	res, err := s.o.Auth.Tokens.RevokeByValue(ctx, s.caller(r), in.Token)
+	res, err := s.o.Auth.Tokens.RevokeByValue(ctx, s.caller(r), value)
 	if errors.Is(err, token.ErrMalformed) {
 		httpserver.Problem(w, r, malformed("/token", "syntax", "the value is not a Quader token", nil))
 		return

@@ -14933,7 +14933,7 @@ type BastionCheckRequest struct {
 	ClientAddress string `json:"clientAddress"`
 
 	// Credential The token string the caller presented, or `null` for an anonymous caller.
-	Credential   *string  `json:"credential"`
+	Credential   *string  `json:"credential,omitempty"`
 	Repositories []string `json:"repositories"`
 }
 
@@ -16036,7 +16036,7 @@ type CiExchangeRequest struct {
 	Scope *string `json:"scope,omitempty"`
 
 	// SubjectToken The GitLab ID token. A credential; never logged.
-	SubjectToken     string                            `json:"subject_token"`
+	SubjectToken     *string                           `json:"subject_token,omitempty"`
 	SubjectTokenType CiExchangeRequestSubjectTokenType `json:"subject_token_type"`
 
 	// Ttl Requested lifetime in whole seconds; a form body sends it as digits and a JSON body as a number or a string of digits; can only shorten, and one below `ci.token.min_ttl` answers `ttl_below_minimum` (R-CI-016, Q-CI-41).
@@ -18695,7 +18695,7 @@ type DeviceTokenTokenType string
 type DeviceTokenRequest struct {
 	// ClientId Ignored; RFC 8628 lets a public client send it.
 	ClientId   *string                     `json:"client_id,omitempty"`
-	DeviceCode string                      `json:"device_code"`
+	DeviceCode *string                     `json:"device_code,omitempty"`
 	GrantType  DeviceTokenRequestGrantType `json:"grant_type"`
 }
 
@@ -25924,7 +25924,7 @@ type RevealedFileLinkState string
 // RevokeByValueRequest defines model for RevokeByValueRequest.
 type RevokeByValueRequest struct {
 	// Token The token value, `qdr_…`.
-	Token string `json:"token"`
+	Token *string `json:"token,omitempty"`
 }
 
 // RevokedToken What an administrator receives from a revocation by value.
@@ -27415,7 +27415,7 @@ type SigningIdentityImport struct {
 	Chain string  `json:"chain"`
 
 	// Key One PEM block of PKCS#8, SEC 1 or encrypted PKCS#8. Kept sealed by the key ring, never answered.
-	Key string `json:"key"`
+	Key *string `json:"key,omitempty"`
 
 	// Passphrase The passphrase of an encrypted key, used once and kept nowhere.
 	Passphrase *string `json:"passphrase,omitempty"`

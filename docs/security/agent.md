@@ -86,9 +86,10 @@ model, and can carry instructions.
   answer JSON, each through the user's own authorization; hidden existence stays hidden (R-AGENT-006, R-AGENT-012).
 - **It cannot make the browser fetch an address.** The answer renders without raw HTML and images; a link to another origin shows its
   address and opens only on a click (R-AGENT-015).
-- **It cannot reach a credential.** No secret field is ever an input or an output of a tool: the registry drops each member the API
-  document marks secret from a read's answer and from the view's form values, withholds an answer it cannot read whole, and refuses a
-  fill that sets one at any depth (R-AGENT-005, [secret.go](../../internal/agent/tools/secret.go)).
+- **It cannot reach a credential.** No secret field is ever an input or an output of a tool: every secret member of the API document
+  is marked, and a test holds it so; the registry drops each marked member from a read's answer, a secret-named member no schema
+  describes, and from the view's form values everything the form's input does not describe; it withholds an answer it cannot read
+  whole and refuses a fill that sets a secret at any depth (R-AGENT-005, [secret.go](../../internal/agent/tools/secret.go), H-3936).
 - **It is bounded.** A turn makes at most 10 calls of the model in 120 s, each user has a budget of turns and tokens a day, and a
   user's turns run one at a time on every replica, so a day ends at most one call beyond the token budget (R-AGENT-003, R-AGENT-009,
   [Q-AGENT-33](../spec/agent.md#q-agent-33--a-users-turns-run-one-at-a-time-on-every-replica)).
@@ -173,12 +174,15 @@ where an administrator enters the central endpoint's URL (nothing leaves an inst
 of `quader-docs.guided-traffic.com` and its edge see the installation's address and each query, which may name its projects or
 packages; the pod logs no query, but the edge and its operator are outside Quader.
 
-### H-3936 · A secret the API document does not mark reaches the model
+### H-3936 · A secret under a name that says nothing, in the free content of an answer
 
-Component: the filter of R-AGENT-005 in [secret.go](../../internal/agent/tools/secret.go). Subject: every user who chats, and the
-holders of a secret the installation stores. Live since AG-8, and real only for a member that holds a secret value without a mark of
-the document (`SecretField`, `writeOnly`, `x-quader-secret`, `format: password`): a member under `additionalProperties` or a free
-object, or a new operation whose secret goes unmarked. The filter goes by the schema, not by the value. Today no read's answer holds
-a stored secret's value at all: a stored secret reads back as `{"set": true}` (R-REPO-033). The same holds for the view's form
-values: `ui_state` drops a member the form's input does not name at its top level, and a member nested under a known one passes when
-the document does not mark it.
+Component: the filter of R-AGENT-005 in [secret.go](../../internal/agent/tools/secret.go). Subject: every user who chats. Live as a
+mechanism; no instance is known. Every member and parameter of `api/openapi.yaml` whose name or description says it holds a secret
+carries a mark (`TestR_AGENT_005_EverySecretOfTheAPIDocumentIsMarked`, with eleven exceptions and their reasons), the view's form
+values keep only what the form's input describes at any depth, and a member no schema describes is dropped when its name says secret.
+What is left are the 23 free objects of the JSON `GET` answers (counted on 2026-12-16: the details of audit and finding events; the
+results and errors of jobs, backups and verifications; a cleanup run's rule; a version's format metadata and a signature's publisher
+statement; a CI issuance's claims and grants, a CI profile's sample claims and a token's CI context; SCIM documents; a format's
+settings schema and the settings of presets and defaults; Sigstore trusted roots and an attestation; the API document). One of them could carry a secret under a name like `value`,
+which neither a schema nor a name marks. A URL's user information is refused where a remote, an outbound proxy or a link is stored
+(`validate_remote.go`, `proxies.go`, `downloadlinks/settings.go`), and a stored secret reads back as `{"set": true}` (R-REPO-033).

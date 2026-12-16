@@ -51,7 +51,7 @@ sequenceDiagram
 | [internal/agent/reseal.go](../../internal/agent/reseal.go) | The key's part of `secrets-reencrypt` |
 | [internal/agent/tools/tools.go](../../internal/agent/tools/tools.go) | The registry: `ForAPI` (the five tools over the generated UI half and the API document), `Arguments` (schema, then the check of a route, a form's values, an operation's parameters), `Request` and `Answer` of a read, `State` of `ui_state` |
 | [internal/agent/tools/api.go](../../internal/agent/tools/api.go) | The API half, built once at the first turn that needs it: every operation below `/api/v1/` with its parameters and its form input as JSON schema, the read operations |
-| [internal/agent/tools/secret.go](../../internal/agent/tools/secret.go) | What a secret field is, its removal from a form's input, an answer and the view's values, the lenient check of a fill (Q-AGENT-36) |
+| [internal/agent/tools/secret.go](../../internal/agent/tools/secret.go) | What a secret field is, `secretName` (the words of a name that says secret), the removal from a form's input and an answer, the lenient check of a fill (Q-AGENT-36) |
 | [internal/agent/tools/catalog.go](../../internal/agent/tools/catalog.go) | `ui_catalog`'s answer |
 | [internal/agent/tools/uigen/main.go](../../internal/agent/tools/uigen/main.go) | The generator of the UI half (`go generate ./internal/agent/tools`, part of `make generate`): the views from the route table of R-UI-003, the forms from the markers; writes [ui.json](../../internal/agent/tools/ui.json) and `web/src/app/core/agent-registry.generated.ts` |
 | [web/src/app/core/agent-registry.ts](../../web/src/app/core/agent-registry.ts) | The browser's half: `viewOf` and `pathOf` between a router path and a registry route, `formsOn` of a page, the type `AgentFormMarker` of a confirmation's `agentForm` |
@@ -98,7 +98,7 @@ route table of R-UI-003, which `app.route-table.spec.ts` already demands, is its
 |---|---|---|---|
 | Unit | `go test ./internal/agent/...` against the stub and the small document of `tools/testdata` | about 0.6 s | bytes to 40 KiB (the cut test) |
 | Unit | `TestR_AGENT_020_TheDocsSearchCA*` of `internal/app` (two CAs, two TLS servers of the test, every purpose's client) and `internal/config` | about 0.05 s | bytes |
-| Unit, registry | `TestR_AGENT_005_NoFormInputHoldsASecretField`, `TestR_AGENT_010_*`, `TestR_AGENT_012_EveryJSONGetOfTheAPIIsARead` over `api/openapi.yaml` and the templates of `web/src/app` | about 1.5 s | the document (2.4 MB) read twice, 839 files of `web/src/app` read |
+| Unit, registry | `TestR_AGENT_005_NoFormInputHoldsASecretField`, `TestR_AGENT_005_EverySecretOfTheAPIDocumentIsMarked` (a new secret member of `api/openapi.yaml` gets `writeOnly` on an input, `x-quader-secret` on an answer, or an exception in `secretmarks_test.go` with its reason), `TestR_AGENT_010_*`, `TestR_AGENT_012_EveryJSONGetOfTheAPIIsARead` over `api/openapi.yaml` and the templates of `web/src/app` | about 2 s | the document (2.4 MB) read twice, 839 files of `web/src/app` read |
 | Integration `agent` | `test/integration/run.sh ./test/integration/agent/` | about 8 s (one stack, one replica, and a pool of the test's own that stands in for a second replica) | kilobytes |
 | Web | `agent-settings.spec.ts`; `agent-registry.spec.ts` (the router walked once) | about a second each | none |
 | Render | `admin-assistant`, `admin-assistant-read` | seconds of a render leg | the seed's one setting |

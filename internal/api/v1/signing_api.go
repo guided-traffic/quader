@@ -231,7 +231,7 @@ func (s *Server) ImportSigningIdentity(w http.ResponseWriter, r *http.Request) {
 	var id signing.Identity
 	if err == nil {
 		pass := observability.Secret(signingText(body.Passphrase))
-		keyPEM := observability.Secret(body.Key)
+		keyPEM := observability.Secret(signingText(body.Key))
 		id, err = sv.Store.Import(r.Context(), signatureActor(r), []byte(keyPEM.Reveal()), []byte(pass.Reveal()), []byte(body.Chain),
 			[]byte(signingText(body.Ca)), sv.Managed)
 	}

@@ -2,6 +2,7 @@ package tools
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -272,120 +273,97 @@ func checked(doc map[string]any) map[string]any {
 	}).(map[string]any)
 }
 
-// secrets keeps of the document what the filter of read answers needs: the components that hold a secret member somewhere below
-// them, and the answer schema of the reads whose answer can hold one.
+// secrets keeps of the document what the filter of read answers needs: every component, for the references of the answers.
 func (idx *apiIndex) secrets(c *converter) error {
 	for name := range c.doc.Components.Schemas {
 		if _, err := c.component(name); err != nil {
 			return err
 		}
 	}
-	lookup := func(name string) map[string]any { return c.raw[name] }
-	memo := map[string]int{} // 0 unknown, 1 being computed, 2 no, 3 yes
-	var holds func(v any) bool
-	holds = func(v any) bool {
-		switch x := v.(type) {
-		case map[string]any:
-			if secretSchema(x, lookup, map[string]bool{}) {
-				return true
-			}
-			if name := refName(x); name != "" {
-				switch memo[name] {
-				case 1, 2:
-					return false
-				case 3:
-					return true
-				}
-				memo[name] = 1
-				yes := holds(c.raw[name])
-				memo[name] = 2
-				if yes {
-					memo[name] = 3
-				}
-				return yes
-			}
-			for k, e := range x {
-				if k != "enum" && k != "const" && k != "default" && k != "example" && k != "examples" && holds(e) {
-					return true
-				}
-			}
-		case []any:
-			for _, e := range x {
-				if holds(e) {
-					return true
-				}
-			}
-		}
-		return false
-	}
-	idx.secretDefs = map[string]map[string]any{}
-	for name, m := range c.raw {
-		if holds(map[string]any{"$ref": "#/$defs/" + name}) {
-			idx.secretDefs[name] = m
-		}
-	}
-	for _, o := range idx.ops {
-		if o.answer != nil && !holds(o.answer) {
-			o.answer = nil
-		}
-	}
+	idx.defs = c.raw
 	return nil
 }
 
-// filterAnswer removes from a read's answer every member whose schema is a secret field. Where the answer can hold none, it is
-// returned as it is.
+// filterAnswer removes from a read's answer every member whose schema is a secret field, and every member no schema describes whose
+// name says it is a secret (secretName): the content of a free object, a member the document does not list.
 func (idx *apiIndex) filterAnswer(o *Operation, v any) any {
-	if o.answer == nil {
-		return v
-	}
-	return idx.walk(v, o.answer, 0)
+	return idx.walk(v, []map[string]any{o.answer}, 0)
 }
 
-func (idx *apiIndex) def(name string) map[string]any { return idx.secretDefs[name] }
+func (idx *apiIndex) def(name string) map[string]any { return idx.defs[name] }
 
-// walk filters v by the schema s; a reference to a component that holds no secret ends the walk there.
-func (idx *apiIndex) walk(v any, s map[string]any, depth int) any {
-	if s == nil || depth > 64 {
-		return v
+// walk filters v by the schemas that describe it, all branches of their composites together.
+func (idx *apiIndex) walk(v any, schemas []map[string]any, depth int) any {
+	if depth > 64 {
+		return nil
 	}
-	if name := refName(s); name != "" {
-		d := idx.def(name)
-		if d == nil {
-			return v
-		}
-		return idx.walk(v, d, depth+1)
-	}
-	for _, k := range []string{"allOf", "oneOf", "anyOf"} {
-		list, _ := s[k].([]any)
-		for _, b := range list {
-			if m, ok := b.(map[string]any); ok {
-				v = idx.walk(v, m, depth+1)
-			}
-		}
-	}
+	all := expand(schemas, idx.def)
 	switch x := v.(type) {
 	case map[string]any:
-		props, _ := s["properties"].(map[string]any)
-		addl, _ := s["additionalProperties"].(map[string]any)
 		for name, member := range x {
-			ms, _ := props[name].(map[string]any)
-			if ms == nil {
-				ms = addl
+			var child []map[string]any
+			secret := false
+			for _, s := range all {
+				props, _ := s["properties"].(map[string]any)
+				ms, ok := props[name].(map[string]any)
+				if !ok {
+					ms, ok = s["additionalProperties"].(map[string]any)
+				}
+				if ok {
+					child = append(child, ms)
+					secret = secret || secretSchema(ms, idx.def, map[string]bool{})
+				}
 			}
-			if ms == nil {
-				continue
-			}
-			if secretSchema(ms, idx.def, map[string]bool{}) {
+			switch {
+			case secret, len(child) == 0 && secretName(name):
 				delete(x, name)
-				continue
+			default:
+				x[name] = idx.walk(member, child, depth+1)
 			}
-			x[name] = idx.walk(member, ms, depth+1)
 		}
 	case []any:
-		items, _ := s["items"].(map[string]any)
+		var items []map[string]any
+		for _, s := range all {
+			if m, ok := s["items"].(map[string]any); ok {
+				items = append(items, m)
+			}
+		}
 		for i, e := range x {
 			x[i] = idx.walk(e, items, depth+1)
 		}
 	}
 	return v
+}
+
+// camelCase splits a member's name into its words.
+var camelCase = regexp.MustCompile(`([a-z0-9])([A-Z])`)
+
+// secretName says whether a member's name says it holds a secret, in the words of the members the document marks (password, token,
+// apiKey, privateKey, secretAccessKey, serviceAccountKey, device_code) and their siblings: a password, passphrase, secret or
+// credential word anywhere; token, verifier or pem at its end; a private, API, account, secret or signing key; a client secret. A test
+// holds every such member of the document marked (TestR_AGENT_005_EverySecretOfTheAPIDocumentIsMarked); the filter drops a member of
+// that name where no schema describes it.
+func secretName(name string) bool {
+	if name == "device_code" {
+		return true
+	}
+	words := strings.Fields(strings.ToLower(strings.ReplaceAll(camelCase.ReplaceAllString(name, "$1 $2"), "_", " ")))
+	var key, keyed bool
+	for _, w := range words {
+		switch w {
+		case "password", "passwd", "passphrase", "secret", "credential", "credentials":
+			return true
+		case "key":
+			key = true
+		case "private", "api", "account", "signing":
+			keyed = true
+		}
+	}
+	if len(words) > 0 {
+		switch words[len(words)-1] {
+		case "token", "verifier", "pem":
+			return true
+		}
+	}
+	return key && keyed
 }

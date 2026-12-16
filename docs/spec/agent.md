@@ -207,15 +207,19 @@ Built (packages AG-7 and AG-8): a read is an API `GET` of the turn's session, wh
 members by schema ([secret.go](../../internal/agent/tools/secret.go),
 [Q-AGENT-36](#q-agent-36--a-fill-is-checked-leniently-a-reads-answer-strictly)). Tests: the subtest
 `R-AGENT-005 no token value and no upstream password reaches the model, and no fill sets a secret field` of the integration area
-`agent`; `TestR_AGENT_005_*` of `internal/agent/tools` and of `internal/agent`.
+`agent`; `TestR_AGENT_005_*` of `internal/agent/tools` (among them `TestR_AGENT_005_EverySecretOfTheAPIDocumentIsMarked`) and of
+`internal/agent`.
 
 - A secret field is a member whose schema in `api/openapi.yaml` is a `SecretField`, `writeOnly: true`, `x-quader-secret: true` or
-  `format: password`, or a composite with such a branch.
+  `format: password`, or a composite with such a branch. Every member and parameter of the document whose name or description says it
+  holds a secret (a password, passphrase, token, credential, private or API key, a key's PEM, the code of an OAuth token request)
+  carries such a mark, `writeOnly` on an input and `x-quader-secret` on an answer, or is a listed exception with its reason.
 - `form_fill` never fills one: such a member is absent from the form's input `ui_catalog` shows (which names it by its path under
   `secretFields`), and a value for it is refused as a tool error, however deep it is nested.
-- A read's answer loses every secret member its schema names before it reaches the model; an answer that cannot be read whole as JSON
-  is not passed on. The browser's `view` sends a form's values without them, and `ui_state` drops a secret member and a member the
-  form's input does not name all the same.
+- A read's answer loses every secret member its schema names before it reaches the model, and every member no schema describes (the
+  content of a free object) whose name says it holds a secret; an answer that cannot be read whole as JSON is not passed on. The
+  browser's `view` sends a form's values without them, and `ui_state` keeps of them, at any depth, only what the form's input
+  describes, which names no secret.
 
 Acceptance criteria:
 
@@ -593,7 +597,7 @@ runs against the stub.
 
 | Tier | What | Run time, data |
 |---|---|---|
-| Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes; the registry's tests over `api/openapi.yaml` and the templates about 1.5 s, the web's about 1 s (built) |
+| Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes; the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built) |
 | Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool | about 8 s, kilobytes (built: three tests, one replica, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
 | Integration `docssearch` | a ten-page manual indexed, searched, through MCP, a refused burst, a refused write | a few seconds, kilobytes |
 | Chart | `quader-docs-search`, `docsSearch.enabled`, the path rule of `quader-docs` | under a second |
@@ -1034,7 +1038,7 @@ component's code), and `api/openapi.yaml` holds 285 `GET` operations below `/api
 |---|---|---|
 | (a) One tool `api_read` (an operation's id and its parameters) over every JSON `GET` of `/api/v1`, and `ui_catalog`, which finds views, forms and read operations by words and shows one in full (chosen) | Five tools of fixed size in every call of the model; a new operation is reachable without a change; the server checks the parameters against the operation's | The model looks an operation up before it reads it, a call more |
 | (b) A tool per `GET` a view reads | The model sees each schema up front | The reads are in TypeScript, so the set is a hand-kept list or a guess from the code |
-| (c) A tool per `GET` of the API | No lookup | 285 tools, more than the 128 OpenAI's chat completions API accepts in one request, and all their schemas in every call's prompt |
+| (c) A tool per `GET` of the API | No lookup | 285 tool definitions with their schemas in the prompt of every call of the model, whatever the question |
 
 **Choice:** (a). The user's rights bound what a read returns (R-AGENT-006), not the list.
 
@@ -1076,7 +1080,7 @@ a merge-patch form (whose body schema is a free object), a dialog without a body
 
 | Option | For | Against |
 |---|---|---|
-| (a) A fill is checked with every member optional and `oneOf` read as `anyOf`, a secret or read-only member refused; a merge-patch form takes the `200` answer of the `GET` of its path as its input; an operation without a JSON body takes its query parameters; a read's answer is filtered by its schema and withheld whole when it cannot be read as JSON (more than 1 MiB, or cut) (chosen) | A partial fill passes and a wrong value or an unknown member fails; a secret is refused at any depth; a cut answer never passes a secret by accident | An input over 24 KiB is shown without its descriptions, so `ui_catalog`'s answer fits a tool result |
+| (a) A fill is checked with every member optional and `oneOf` read as `anyOf`, a secret or read-only member refused; a merge-patch form takes the `200` answer of the `GET` of its path as its input; an operation without a JSON body takes its query parameters; a read's answer is filtered by its schema, a member no schema describes by its name, and withheld whole when it cannot be read as JSON (more than 1 MiB, or cut); the view's form values keep only what the input describes (chosen) | A partial fill passes and a wrong value or an unknown member fails; a secret is refused at any depth; a cut answer never passes a secret by accident | An input over 24 KiB is shown without its descriptions, so `ui_catalog`'s answer fits a tool result |
 | (b) The input as the document has it | Exact | A fill that leaves a required field to the user is refused; similar branches of a `oneOf` refuse a valid fill |
 | (c) No check; the browser's form validates | Less code | The model learns of a mistake a turn later; R-AGENT-011 asks for a tool error |
 

@@ -431,9 +431,6 @@ func (r *Registry) Answer(name string, args map[string]any, status int, body []b
 	if o == nil {
 		return "Error: no read operation is named " + id
 	}
-	if o.answer == nil {
-		return head + string(body)
-	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
 	var v any
@@ -457,57 +454,98 @@ func (r *Registry) State(view json.RawMessage) string {
 	return marshal(v)
 }
 
-// formValues are the members of a form's values its input names: a secret member and a member the input does not know are left
-// out, and so are the values of a form the registry does not know.
+// formValues are the open form's values as the model may read them: the members its input describes, at any depth, without a secret
+// or read-only member (R-AGENT-005); nothing of a form the registry does not know.
 func (r *Registry) formValues(form map[string]any) map[string]any {
-	out := map[string]any{}
 	id, _ := form["id"].(string)
 	values, _ := form["values"].(map[string]any)
 	idx, err := r.index()
-	if err != nil || values == nil {
-		return out
+	if err != nil || values == nil || idx.ops[id] == nil {
+		return map[string]any{}
 	}
 	o := idx.ops[id]
-	if o == nil {
-		return out
+	out, _ := described(values, []map[string]any{o.Input}, docDefs(o.Input), 0).(map[string]any)
+	if out == nil {
+		return map[string]any{}
 	}
-	known := inputProperties(o.Input)
-	for k, val := range values {
-		if known[k] {
-			out[k] = val
-		}
-	}
-	if secretIn(out, o.full, docDefs(o.full), "", 0) != "" {
-		return redact(out, o.full)
-	}
-	return out
+	return redact(out, o.full)
 }
 
-// inputProperties are the top-level member names of a form's input, through a reference and the branches of a composite.
-func inputProperties(doc map[string]any) map[string]bool {
-	out := map[string]bool{}
-	defs := docDefs(doc)
-	var visit func(s map[string]any, depth int)
-	visit = func(s map[string]any, depth int) {
-		if s == nil || depth > 8 {
+// described is v with only the members the schemas describe, at every depth: a member a property or a schema of
+// additionalProperties names, of any branch of a composite; a member no schema names is dropped, and so is one below
+// additionalProperties: true, whose content no schema says. The input the model reads names no secret and no read-only member, so
+// they go too.
+func described(v any, schemas []map[string]any, defs func(string) map[string]any, depth int) any {
+	if depth > 64 {
+		return nil
+	}
+	all := expand(schemas, defs)
+	switch x := v.(type) {
+	case map[string]any:
+		out := map[string]any{}
+		for name, member := range x {
+			var child []map[string]any
+			for _, s := range all {
+				props, _ := s["properties"].(map[string]any)
+				if m, ok := props[name].(map[string]any); ok {
+					child = append(child, m)
+				} else if m, ok := s["additionalProperties"].(map[string]any); ok {
+					child = append(child, m)
+				}
+			}
+			if len(child) > 0 {
+				out[name] = described(member, child, defs, depth+1)
+			}
+		}
+		return out
+	case []any:
+		var items []map[string]any
+		for _, s := range all {
+			if m, ok := s["items"].(map[string]any); ok {
+				items = append(items, m)
+			}
+		}
+		if len(items) == 0 {
+			return []any{}
+		}
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = described(e, items, defs, depth+1)
+		}
+		return out
+	}
+	return v
+}
+
+// expand is the schemas with their references resolved and the branches of their composites added.
+func expand(schemas []map[string]any, defs func(string) map[string]any) []map[string]any {
+	var out []map[string]any
+	seen := map[string]bool{}
+	var add func(s map[string]any, depth int)
+	add = func(s map[string]any, depth int) {
+		if s == nil || depth > 16 {
 			return
 		}
 		if name := refName(s); name != "" {
-			visit(defs(name), depth+1)
+			if seen[name] {
+				return
+			}
+			seen[name] = true
+			add(defs(name), depth+1)
+			return
 		}
-		props, _ := s["properties"].(map[string]any)
-		for k := range props {
-			out[k] = true
-		}
-		for _, key := range []string{"allOf", "oneOf", "anyOf"} {
-			list, _ := s[key].([]any)
+		out = append(out, s)
+		for _, k := range []string{"allOf", "oneOf", "anyOf"} {
+			list, _ := s[k].([]any)
 			for _, b := range list {
 				m, _ := b.(map[string]any)
-				visit(m, depth+1)
+				add(m, depth+1)
 			}
 		}
 	}
-	visit(doc, 0)
+	for _, s := range schemas {
+		add(s, 0)
+	}
 	return out
 }
 

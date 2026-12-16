@@ -24,6 +24,18 @@ var real = sync.OnceValues(func() (*Registry, error) {
 	return ForAPI(func() []byte { return spec })
 })
 
+// document is the API document as kin-openapi reads it, for the tests that check it without the registry's code.
+var document = sync.OnceValues(func() (*openapi3.T, error) { return openapi3.NewLoader().LoadFromFile(apiDocument) })
+
+func loadDocument(t *testing.T) *openapi3.T {
+	t.Helper()
+	doc, err := document()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
 func realRegistry(t *testing.T) (*Registry, map[string]*Operation, []string) {
 	t.Helper()
 	r, err := real()
@@ -85,10 +97,7 @@ func TestR_AGENT_005_NoFormInputHoldsASecretField(t *testing.T) {
 // the document here without the registry's code.
 func TestR_AGENT_012_EveryJSONGetOfTheAPIIsARead(t *testing.T) {
 	_, _, reads := realRegistry(t)
-	doc, err := openapi3.NewLoader().LoadFromFile(apiDocument)
-	if err != nil {
-		t.Fatal(err)
-	}
+	doc := loadDocument(t)
 	var want []string
 	for path, item := range doc.Paths.Map() {
 		if item.Get == nil || !strings.HasPrefix(path, "/api/v1/") {

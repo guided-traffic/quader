@@ -38836,13 +38836,13 @@ components:
       required: [grant_type, subject_token, subject_token_type]
       properties:
         grant_type: {type: string, enum: ["urn:ietf:params:oauth:grant-type:token-exchange"]}
-        subject_token: {type: string, description: The GitLab ID token. A credential; never logged., maxLength: 65536}
+        subject_token: {type: string, description: The GitLab ID token. A credential; never logged., maxLength: 65536, writeOnly: true}
         subject_token_type: {type: string, enum: ["urn:ietf:params:oauth:token-type:id_token", "urn:ietf:params:oauth:token-type:jwt"]}
         requested_token_type: {type: string, enum: ["urn:ietf:params:oauth:token-type:access_token"]}
         scope: {type: string, description: "Space-delimited items `<action>` or `<action>:<repository selector>` (Q-CI-2), and `admin`, which asks for a provisioning choice that matches the job (R-CI-040, Q-CI-121): `400 invalid_scope` [`scope_not_granted`] when none does, [`scope_malformed`] for `admin:<anything>`. The token's scope then holds `admin: true` and the answer's `scope` lists `admin` first.", maxLength: 8192}
         audience: {type: string, description: Must equal the configured base URL., maxLength: 2048}
         resource: {type: string, description: Must equal the configured base URL., maxLength: 2048}
-        actor_token: {type: string, description: Not supported; answers `actor_token_not_supported`., maxLength: 65536}
+        actor_token: {type: string, description: Not supported; answers `actor_token_not_supported`., maxLength: 65536, writeOnly: true}
         actor_token_type: {type: string, maxLength: 256}
         ci_issuer: {type: string, description: Must match the issuer selected by `iss`., maxLength: 64}
         ttl: {type: integer, format: int64, description: "Requested lifetime in whole seconds; a form body sends it as digits and a JSON body as a number or a string of digits; can only shorten, and one below `ci.token.min_ttl` answers `ttl_below_minimum` (R-CI-016, Q-CI-41)."}
@@ -38885,7 +38885,7 @@ components:
       required: [grant_type, device_code]
       properties:
         grant_type: {type: string, enum: ["urn:ietf:params:oauth:grant-type:device_code"]}
-        device_code: {type: string, maxLength: 64}
+        device_code: {type: string, maxLength: 64, writeOnly: true}
         client_id: {type: string, maxLength: 256, description: "Ignored; RFC 8628 lets a public client send it."}
     DeviceToken:
       type: object
@@ -38901,10 +38901,10 @@ components:
       description: The access token request of RFC 6749 section 4.1.3 with the `code_verifier` of RFC 7636 (R-AUTH-036).
       properties:
         grant_type: {type: string, maxLength: 64, description: "`authorization_code`."}
-        code: {type: string, maxLength: 64}
+        code: {type: string, maxLength: 64, writeOnly: true}
         client_id: {type: string, maxLength: 256, description: "`terraform-cli`, the client of `login.v1`."}
         redirect_uri: {type: string, maxLength: 2048, description: "The `redirect_uri` of the authorization request."}
-        code_verifier: {type: string, maxLength: 128, description: "43 to 128 characters whose S256 digest is the `code_challenge`."}
+        code_verifier: {type: string, maxLength: 128, description: "43 to 128 characters whose S256 digest is the `code_challenge`.", writeOnly: true}
     CliLoginApproved:
       type: object
       additionalProperties: false
@@ -39865,6 +39865,7 @@ components:
       required: [token]
       properties:
         token:
+          writeOnly: true
           type: string
           maxLength: 4096
           description: The token value, `qdr_…`.
@@ -48258,6 +48259,7 @@ components:
       required: [credential, clientAddress, repositories]
       properties:
         credential:
+          writeOnly: true
           type: [string, "null"]
           maxLength: 4096
           description: The token string the caller presented, or `null` for an anonymous caller.
@@ -50990,10 +50992,12 @@ components:
       required: [key, chain]
       properties:
         key:
+          writeOnly: true
           type: string
           maxLength: 16384
           description: One PEM block of PKCS#8, SEC 1 or encrypted PKCS#8. Kept sealed by the key ring, never answered.
         passphrase:
+          writeOnly: true
           type: string
           maxLength: 1024
           description: The passphrase of an encrypted key, used once and kept nowhere.
@@ -54420,9 +54424,11 @@ components:
         generate:
           type: boolean
         privateKey:
+          writeOnly: true
           type: string
           maxLength: 65536
         passphrase:
+          writeOnly: true
           type: string
           maxLength: 1024
     DebSigningKeyCreate:
@@ -54436,9 +54442,11 @@ components:
         generate:
           type: boolean
         privateKey:
+          writeOnly: true
           type: string
           maxLength: 65536
         passphrase:
+          writeOnly: true
           type: string
           maxLength: 1024
     DebCoordinate:

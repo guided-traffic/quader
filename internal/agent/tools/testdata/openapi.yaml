@@ -18,7 +18,12 @@ paths:
               schema:
                 type: object
                 properties:
-                  items: {type: array, items: {type: object, properties: {key: {type: string}}}}
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                        - {type: object, properties: {key: {type: string}, details: {type: object, description: Free content.}}}
+                        - {type: object, properties: {token: {type: object, properties: {hint: {type: string}}}}}
   /api/v1/projects/{projectKey}/repositories:
     parameters:
       - {name: projectKey, in: path, required: true, schema: {type: string}}
@@ -171,6 +176,14 @@ components:
       properties:
         url: {type: string, maxLength: 2048}
         username: {type: string}
+        headers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name: {type: string}
+              value: {$ref: "#/components/schemas/SecretField"}
         password:
           oneOf:
             - $ref: "#/components/schemas/SecretField"
