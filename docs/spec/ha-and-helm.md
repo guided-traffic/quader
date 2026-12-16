@@ -12619,12 +12619,12 @@ primary's container was paused with `docker pause`, so it accepted connections a
 `internal/cluster` started at once with the production defaults of the retry (`connect_timeout` 2 s, `sentinel_query_timeout` 0.3 s,
 `reconnect.max_backoff` 5 s). It had no start-up error, got its first answer 6.1 s after its start from the promoted replica and was
 bound to it: a fifth of the bound, and below the 18.5 s computed above for the slowest failover measured on a cluster (a primary pod
-force-deleted, 10 s, with `down-after-milliseconds` 5 s where the stack has 3 s). One run; the election's random delay makes the next one differ by a second or two.
+force-deleted, 10 s, with `down-after-milliseconds` 5 s where the stack had 3 s; it has 30 s since 2026-12-16). One run; the election's random delay makes the next one differ by a second or two.
 It was not kept as a test: the failover took seconds, but returning the stack to its initial layout (the old primary back as a replica,
 the Sentinels' view of it, a failover back) took another 31 s, 38 s in all, and the flow it would hold is held in milliseconds by
 `TestR_HA_008_StartDuringASentinelFailoverWaitsForTheNewPrimary` (unit, `internal/cluster`, a stand-in Sentinel that first names a
 primary that never answers). To repeat it: the case `TestFailover` of `test/integration/valkey` shows the helpers (`sentinelPrimary`,
-`failover` with `testenv.WaitFailoverReady`; the area's TestMain returns the layout with `testenv.RestoreValkeyLayout`); `QUADER_TEST_VALKEY_CONTAINERS` names the containers in the order of
+`failover` with `testenv.WaitFailoverReady`; every test that fails over returns the layout when it ends, `testenv.KeepValkeyLayout`); `QUADER_TEST_VALKEY_CONTAINERS` names the containers in the order of
 `QUADER_TEST_VALKEY_NODES`.
 
 **Rationale:** the default follows from the numbers above; the setting exists for the one thing Quader cannot know, the failover

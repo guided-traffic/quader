@@ -237,7 +237,7 @@ func TestValkeyExampleACLRuleHasNoDenial(t *testing.T) {
 
 // TestValkeyClientFollowsASentinelFailover forces a failover, as the stack's Sentinels announce host-reachable addresses, and
 // asserts what Quader's client guarantees: a client on the host that holds no knowledge of the change writes to the new primary. A
-// second failover returns the stack to its initial layout.
+// second failover returns the stack to its initial layout; when the test ends before it, its cleanup does (testenv.KeepValkeyLayout).
 //
 // That the failover completes is Sentinel's work and a precondition here, waited for within bounds read from the Sentinels' settings
 // (testenv.SentinelBoundsOf): before each failover every Sentinel has seen the replica as one (testenv.WaitFailoverReady), and after
@@ -253,6 +253,7 @@ func TestValkeyClientFollowsASentinelFailover(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*(bounds.Ready+bounds.Failover+clientFollows))
 	defer cancel()
 	c := sentinelClient(t, v)
+	testenv.KeepValkeyLayout(t)
 
 	for round := 1; round <= 2; round++ {
 		start := time.Now()

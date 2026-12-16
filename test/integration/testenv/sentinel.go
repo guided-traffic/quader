@@ -147,24 +147,71 @@ func failoverReady(ctx context.Context, v Valkey, sentinels []valkey.Client) (pr
 	return primary, ""
 }
 
-// RestoreValkeyLayout returns the stack's Valkey to its initial layout, the first data node the primary, when a suite's tests left
-// it elsewhere: one failover through the first Sentinel, after WaitFailoverReady's precondition, within SentinelBounds. A test that
-// fails over need not fail back, which costs a second failover; the suite's TestMain calls this after m.Run instead. The layout matters
-// beyond the suite: the stack's health check holds the second node to be a replica (test/integration/compose.yaml), and
-// test/integration/locked.sh skips an instance that fails it. Without the stack's Valkey in the environment there is nothing to do.
+// KeepValkeyLayout registers a cleanup of tb that returns the stack's Valkey to its initial layout (RestoreValkeyLayout) when tb
+// ends, also when it failed, timed out in a wait or panicked, and fails tb when it cannot. A test that forces a failover calls it:
+// the cleanup runs before the run that holds the instance's lock ends, so the next run on the instance finds the first data node the
+// primary. A run killed outside the test binary's control (go test's -timeout, a signal) runs no cleanup; test/integration/locked.sh
+// recreates an instance whose roles a failover left swapped before the next run uses it.
+func KeepValkeyLayout(tb testing.TB) {
+	tb.Helper()
+	tb.Cleanup(func() {
+		// a guard: the restore's waits have bounds of their own, read from the Sentinels' settings
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		if err := RestoreValkeyLayout(ctx); err != nil {
+			tb.Errorf("the stack's Valkey is left with its roles swapped, and locked.sh recreates the instance before its next run: %v", err)
+		}
+	})
+}
+
+// RestoreValkeyLayout returns the stack's Valkey to its initial layout, the first data node the primary, when tests left it
+// elsewhere: one failover through the first Sentinel, after WaitFailoverReady's precondition, within SentinelBounds. Before the
+// failover and after it, a data node that still reports itself a primary although the Sentinels name another is made a replica of
+// the one they name (repoint), the step a Sentinel takes itself 8 to 18 s later. It returns once the layout is whole again
+// (valkeyLayout): every Sentinel names the first data node, which reports itself the primary, and the second reports itself its
+// replica with a connected link. The layout matters beyond the test: the stack's health check holds the
+// second node to be a replica (test/integration/compose.yaml), and test/integration/locked.sh recreates an instance whose roles are
+// swapped. Without the stack's Valkey in the environment there is nothing to do.
 func RestoreValkeyLayout(ctx context.Context) error {
 	v, ok := valkeyFromEnv()
 	if !ok {
 		return nil
 	}
+	var closers []func()
+	defer func() {
+		for _, c := range closers {
+			c()
+		}
+	}()
+	dial := func(addr, user, pass string) (valkey.Client, error) {
+		c, err := dialNode(v, addr, user, pass)
+		if err == nil {
+			closers = append(closers, c.Close)
+		}
+		return c, err
+	}
 	sentinels := make([]valkey.Client, len(v.Sentinels))
 	for i, addr := range v.Sentinels {
-		c, err := dialSentinel(v, addr)
+		c, err := dial(addr, "", v.SentinelPassword)
 		if err != nil {
 			return err
 		}
-		defer c.Close()
 		sentinels[i] = c
+	}
+	nodes := make([]valkey.Client, len(v.Nodes))
+	for i, addr := range v.Nodes {
+		c, err := dial(addr, v.AdminUsername, v.AdminPassword)
+		if err != nil {
+			return err
+		}
+		nodes[i] = c
+	}
+	bounds, err := sentinelBounds(ctx, sentinels[0], v)
+	if err != nil {
+		return err
+	}
+	if why := valkeyLayout(ctx, v, sentinels, nodes); why == "" {
+		return nil
 	}
 	s := sentinels[0]
 	primaryOf := func() (string, error) {
@@ -177,29 +224,113 @@ func RestoreValkeyLayout(ctx context.Context) error {
 		}
 		return net.JoinHostPort(addr[0], addr[1]), nil
 	}
-	if cur, err := primaryOf(); err != nil || cur == v.Nodes[0] {
-		return err
-	}
-	bounds, err := sentinelBounds(ctx, s, v)
+	cur, err := primaryOf()
 	if err != nil {
 		return err
 	}
-	old, err := waitFailoverReady(ctx, v, sentinels, bounds.Ready)
-	if err != nil {
-		return err
-	}
-	if err := s.Do(ctx, s.B().SentinelFailover().Master(v.PrimaryName).Build()).Error(); err != nil {
-		return fmt.Errorf("SENTINEL FAILOVER: %w", err)
-	}
-	for deadline := time.Now().Add(bounds.Failover); time.Now().Before(deadline); time.Sleep(250 * time.Millisecond) {
-		if cur, err := primaryOf(); err == nil && cur != old {
-			if cur != v.Nodes[0] {
-				return fmt.Errorf("the failover from %s made %s the primary, not the first data node %s", old, cur, v.Nodes[0])
+	if cur != v.Nodes[0] {
+		// The failover back needs the first node to be a replica in every Sentinel's view (WaitFailoverReady); repoint spares the
+		// wait for a Sentinel to make it one, and the Sentinels' next looks, within an INFO-PERIOD, find it so.
+		if err := repoint(ctx, v, nodes, cur); err != nil {
+			return err
+		}
+		old, err := waitFailoverReady(ctx, v, sentinels, bounds.Ready)
+		if err != nil {
+			return err
+		}
+		if err := s.Do(ctx, s.B().SentinelFailover().Master(v.PrimaryName).Build()).Error(); err != nil {
+			return fmt.Errorf("SENTINEL FAILOVER: %w", err)
+		}
+		for deadline := time.Now().Add(bounds.Failover); ; time.Sleep(250 * time.Millisecond) {
+			if cur, err = primaryOf(); err == nil && cur != old {
+				break
 			}
-			return nil
+			if time.Now().After(deadline) {
+				return fmt.Errorf("the primary is still %s %s after the failover back to %s", old, bounds.Failover, v.Nodes[0])
+			}
+		}
+		if cur != v.Nodes[0] {
+			return fmt.Errorf("the failover from %s made %s the primary, not the first data node %s", old, cur, v.Nodes[0])
 		}
 	}
-	return fmt.Errorf("the primary is still %s %s after the failover back to %s", old, bounds.Failover, v.Nodes[0])
+	// The Sentinels name the first node, and the old primary is made its replica: the layout is whole once it has synchronised and
+	// the other Sentinels have learnt the new configuration, within a PUBLISH-PERIOD. Their own view of the replica is what the next
+	// failover's precondition (WaitFailoverReady) waits for. Ready bounds the wait.
+	if err := repoint(ctx, v, nodes, v.Nodes[0]); err != nil {
+		return err
+	}
+	var why string
+	for deadline := time.Now().Add(bounds.Ready); ; time.Sleep(250 * time.Millisecond) {
+		if why = valkeyLayout(ctx, v, sentinels, nodes); why == "" {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("the layout is not whole %s after the first data node %s became the primary: %s", bounds.Ready, v.Nodes[0], why)
+		}
+	}
+}
+
+// repoint makes every data node but primary that reports itself a primary a replica of primary: what a Sentinel does with an old
+// primary at its first look that finds it a primary for four PUBLISH-PERIODs once the Sentinels name another one, 8 to 18 s after a
+// failover with the stack's settings. A Sentinel that looks later finds a replica of the primary it names and leaves it. The Sentinels
+// name primary when it is called.
+func repoint(ctx context.Context, v Valkey, nodes []valkey.Client, primary string) error {
+	host, port, err := net.SplitHostPort(primary)
+	if err != nil {
+		return fmt.Errorf("the primary %q: %w", primary, err)
+	}
+	for i, n := range nodes {
+		if v.Nodes[i] == primary {
+			continue
+		}
+		role, err := n.Do(ctx, n.B().Role().Build()).ToArray()
+		if err != nil || len(role) == 0 {
+			return fmt.Errorf("the node %s answers no ROLE: %w", v.Nodes[i], err)
+		}
+		if kind, _ := role[0].ToString(); kind != "master" {
+			continue
+		}
+		if err := n.Do(ctx, n.B().Arbitrary("REPLICAOF").Args(host, port).Build()).Error(); err != nil {
+			return fmt.Errorf("REPLICAOF %s on the node %s: %w", primary, v.Nodes[i], err)
+		}
+	}
+	return nil
+}
+
+// valkeyLayout returns why the stack's Valkey is not in its initial layout, or "" when it is: every Sentinel names the first data
+// node the primary, the first node's ROLE is master, and every other node's ROLE is slave of the first with the link connected.
+func valkeyLayout(ctx context.Context, v Valkey, sentinels, nodes []valkey.Client) string {
+	for i, s := range sentinels {
+		addr, err := s.Do(ctx, s.B().SentinelGetMasterAddrByName().Master(v.PrimaryName).Build()).AsStrSlice()
+		if err != nil || len(addr) != 2 {
+			return fmt.Sprintf("Sentinel %s names no primary: %v", v.Sentinels[i], err)
+		}
+		if p := net.JoinHostPort(addr[0], addr[1]); p != v.Nodes[0] {
+			return fmt.Sprintf("Sentinel %s names %s the primary", v.Sentinels[i], p)
+		}
+	}
+	for i, n := range nodes {
+		role, err := n.Do(ctx, n.B().Role().Build()).ToArray()
+		if err != nil || len(role) == 0 {
+			return fmt.Sprintf("the node %s answers no ROLE: %v", v.Nodes[i], err)
+		}
+		kind, _ := role[0].ToString()
+		switch {
+		case i == 0 && kind != "master":
+			return fmt.Sprintf("the first node %s is a %s", v.Nodes[i], kind)
+		case i == 0:
+		case kind != "slave" || len(role) < 4:
+			return fmt.Sprintf("the node %s is a %s, not a replica", v.Nodes[i], kind)
+		default:
+			host, _ := role[1].ToString()
+			port, _ := role[2].AsInt64()
+			state, _ := role[3].ToString()
+			if p := net.JoinHostPort(host, fmt.Sprint(port)); p != v.Nodes[0] || state != "connected" {
+				return fmt.Sprintf("the node %s replicates %s, link %s", v.Nodes[i], p, state)
+			}
+		}
+	}
+	return ""
 }
 
 // valkeyFromEnv is what RestoreValkeyLayout needs of ValkeyConfig, without a test to fail: false when the stack's Valkey is not in the
@@ -210,9 +341,11 @@ func valkeyFromEnv() (Valkey, bool) {
 		Nodes:            split(os.Getenv("QUADER_TEST_VALKEY_NODES")),
 		PrimaryName:      os.Getenv("QUADER_TEST_VALKEY_PRIMARY_NAME"),
 		SentinelPassword: os.Getenv("QUADER_TEST_VALKEY_SENTINEL_PASSWORD"),
+		AdminUsername:    os.Getenv("QUADER_TEST_VALKEY_ADMIN_USERNAME"),
+		AdminPassword:    os.Getenv("QUADER_TEST_VALKEY_ADMIN_PASSWORD"),
 		CAFile:           os.Getenv("QUADER_TEST_VALKEY_CA_FILE"),
 	}
-	return v, len(v.Sentinels) > 0 && len(v.Nodes) > 0 && v.PrimaryName != "" && v.CAFile != ""
+	return v, len(v.Sentinels) > 0 && len(v.Nodes) > 0 && v.PrimaryName != "" && v.CAFile != "" && v.AdminUsername != ""
 }
 
 // sentinelAt is a client of one Sentinel of the stack, over TLS with the stack's CA, closed when the test ends.
@@ -227,6 +360,11 @@ func sentinelAt(tb testing.TB, v Valkey, addr string) valkey.Client {
 }
 
 func dialSentinel(v Valkey, addr string) (valkey.Client, error) {
+	return dialNode(v, addr, "", v.SentinelPassword)
+}
+
+// dialNode is a client of one Sentinel or data node of the stack, over TLS with the stack's CA, as user (empty: the default user).
+func dialNode(v Valkey, addr, user, pass string) (valkey.Client, error) {
 	pem, err := os.ReadFile(v.CAFile)
 	if err != nil {
 		return nil, fmt.Errorf("read CA %s: %w", v.CAFile, err)
@@ -236,11 +374,11 @@ func dialSentinel(v Valkey, addr string) (valkey.Client, error) {
 		return nil, errors.New("no certificate in " + v.CAFile)
 	}
 	c, err := valkey.NewClient(valkey.ClientOption{
-		InitAddress: []string{addr}, Password: v.SentinelPassword, TLSConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12},
+		InitAddress: []string{addr}, Username: user, Password: pass, TLSConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12},
 		DisableCache: true, ForceSingleClient: true,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("connect to Sentinel %s: %w", addr, err)
+		return nil, fmt.Errorf("connect to %s: %w", addr, err)
 	}
 	return c, nil
 }

@@ -20,8 +20,9 @@
 # its containers is gone, stopped or failing its health check (the env file outlives a restart of the container runtime, which
 # stops every container at once). A pinned instance, or the only candidate, that does not serve ends the script with exit 1.
 # An instance that serves but was started from another definition than the main checkout's (a pin of tools/versions.env,
-# compose.yaml or a file of conf/ changed since, or a container runs an image the definition does not name) is taken down and up
-# again by the main checkout's down.sh and up.sh while the lock is held, before the command runs (current, renew below). It
+# compose.yaml or a file of conf/ changed since, or a container runs an image the definition does not name), and one whose Valkey
+# runs with the roles of its two data nodes swapped, as a failover leaves them, are taken down and up again by the main checkout's
+# down.sh and up.sh while the lock is held, before the command runs (current, swapped, renew below). It
 # says on stderr which instance it took and how long it waited, then loads that instance's env file and runs the command in the
 # current directory. It exports QUADER_TEST_INSTANCE as the instance it took, so `make test-integration` reads that instance's env
 # file and rotate-cert.sh acts on that instance's containers.
@@ -144,6 +145,31 @@ serves() {
   return 1
 }
 
+# swapped <instance> succeeds when the instance's Valkey runs with the roles of its data nodes swapped: the container of the replica
+# reports itself a primary, or the container of the primary a replica (ROLE, as the stack's operator user). A failover leaves them so
+# until another one undoes it: one a test forced and could not undo (a run killed by go test's -timeout or a signal runs no cleanup),
+# or one the Sentinels made on their own. The stack's health check then fails on the replica, and the instance would be skipped as
+# not serving, so this is asked first, and such an instance is recreated (renew), which starts both nodes in their roles again. It
+# sets WHY. Asked with the lock held; one docker exec of about 0.3 s, in the primary's container, which shares its network with the
+# replica's. A node that does not answer is left to serves.
+swapped() {
+  it_instance "$1" "$main"
+  WHY=""
+  command -v docker >/dev/null || return 1
+  local roles primary replica
+  # the first line of each node's ROLE (master or slave), an empty line for a node that does not answer
+  roles="$(docker exec "$IT_PROJECT-valkey-primary" sh -c 'for port in "$@"; do
+      echo "$(valkey-cli --tls --cacert /certs/ca.crt -h 127.0.0.1 -p "$port" --user ops --pass ops-valkey-it --no-auth-warning role 2>/dev/null | head -n 1)"
+    done' roles "$IT_VALKEY_PRIMARY_PORT" "$IT_VALKEY_REPLICA_PORT" 2>/dev/null || true)"
+  primary="$(sed -n 1p <<<"$roles")"
+  replica="$(sed -n 2p <<<"$roles")"
+  if [ "$primary" = slave ] || [ "$replica" = master ]; then
+    WHY="has its Valkey roles swapped (valkey-primary is a ${primary:-node that does not answer}, valkey-replica a ${replica:-node that does not answer}), as a failover left them"
+    return 0
+  fi
+  return 1
+}
+
 # current <instance> succeeds when the instance runs what the main checkout defines: the definition up.sh recorded when it started
 # the instance ($IT_STATE/definition) is it_definition of the main checkout's compose.yaml, pins and conf/ now, and every container
 # runs an image that compose.yaml resolves to. Otherwise it sets WHY to what differs. It is asked with the lock held, after
@@ -209,6 +235,20 @@ renew() {
   say "instance $1 ($IT_PROJECT) recreated in $recreated s"
 }
 
+# ready <instance> makes the instance whose lock is held fit for the command: one whose Valkey roles are swapped (swapped), or that
+# serves but runs another definition than the main checkout's (current), is recreated (renew). It returns 0 when the instance is
+# ready, 1 when it does not serve and 2 when it could not be recreated, with WHY set.
+ready() {
+  if swapped "$1"; then
+    renew "$1" && return 0
+    return 2
+  fi
+  serves "$1" || return 1
+  current "$1" && return 0
+  renew "$1" && return 0
+  return 2
+}
+
 # skip_line <instance>: what is said of an instance that does not serve, with what brings it back.
 skip_line() {
   echo "instance $1 ($IT_PROJECT) does not serve, its env file stands: $WHY; take it down and up again in $main" \
@@ -227,17 +267,18 @@ if [ "$candidates" = "${QUADER_TEST_INSTANCE:-}" ] && it_instance "$candidates" 
   took="already holds"
 elif [ "$candidates" = "${candidates%% *}" ]; then
   until take "$candidates" wait; do :; done
-  if ! serves "$candidates"; then
+  if ready "$candidates"; then
+    chosen="$candidates"
+  else
+    code=$?
     exec 9>&-
-    say "$(skip_line "$candidates")"
+    if [ "$code" = 1 ]; then
+      say "$(skip_line "$candidates")"
+    else
+      say "instance $candidates ($IT_PROJECT) could not be recreated: $WHY"
+    fi
     exit 1
   fi
-  if ! current "$candidates" && ! renew "$candidates"; then
-    exec 9>&-
-    say "instance $candidates ($IT_PROJECT) could not be recreated: $WHY"
-    exit 1
-  fi
-  chosen="$candidates"
 else
   waiting=""
   # the instances still in the running: one that does not serve leaves it for this run, said once
@@ -245,16 +286,17 @@ else
   while [ -z "$chosen" ]; do
     for n in $live; do
       if take "$n" nowait; then
-        if serves "$n"; then
-          if current "$n" || renew "$n"; then
-            chosen="$n"
-            break
-          fi
-          exec 9>&-
-          say "skipping instance $n ($IT_PROJECT), which could not be recreated: $WHY"
+        if ready "$n"; then
+          chosen="$n"
+          break
         else
+          code=$?
           exec 9>&-
-          say "skipping $(skip_line "$n")"
+          if [ "$code" = 1 ]; then
+            say "skipping $(skip_line "$n")"
+          else
+            say "skipping instance $n ($IT_PROJECT), which could not be recreated: $WHY"
+          fi
         fi
         live=" $live "
         live="${live/ $n / }"

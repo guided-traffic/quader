@@ -14,8 +14,9 @@ import (
 
 // TestMain fails the whole package, before any test runs, when the environment names a
 // plaintext or unverified endpoint (INV-20): the integration stack is TLS-only. After the
-// tests it returns the stack's Valkey to its initial layout: a test that fails over leaves
-// the primary where its failover put it (testenv.RestoreValkeyLayout).
+// tests it checks that the stack's Valkey is in its initial layout and returns it there if
+// not (testenv.RestoreValkeyLayout): every test that fails over does so itself when it
+// ends (testenv.KeepValkeyLayout), so this finds the layout whole unless a cleanup failed.
 func TestMain(m *testing.M) {
 	if err := testenv.CheckTLS(); err != nil {
 		fmt.Fprintf(os.Stderr, "integration environment: %v\n", err)

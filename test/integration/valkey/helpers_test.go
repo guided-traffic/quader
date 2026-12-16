@@ -264,10 +264,12 @@ func named(list []map[string]string, instance string) []map[string]string {
 
 // failover forces a Sentinel failover through the first Sentinel and returns the old and new primary and the time at which a poll
 // of the Sentinels first saw the new one. That the failover can complete is Sentinel's work and waited for first
-// (testenv.WaitFailoverReady), within bounds read from the Sentinels' settings. A test does not fail back: the primary stays where its
-// failover put it, every test of the area asks for the current one, and TestMain returns the stack to its initial layout.
+// (testenv.WaitFailoverReady), within bounds read from the Sentinels' settings. The test returns the stack to its initial layout when
+// it ends, however it ends (testenv.KeepValkeyLayout): a failover back, unless a second failover of the test already made the first
+// data node the primary again.
 func failover(ctx context.Context, t *testing.T, v testenv.Valkey) (oldAddr, newAddr string, announced time.Time) {
 	t.Helper()
+	testenv.KeepValkeyLayout(t)
 	bounds := testenv.SentinelBoundsOf(ctx, t, v)
 	oldAddr = testenv.WaitFailoverReady(ctx, t, v, bounds.Ready)
 	s := sentinelAdmin(t, v, v.Sentinels[0])
