@@ -35,7 +35,7 @@ type Signed = { readonly added: true } | { readonly added: false; readonly failu
  * read again. A completed task leads to the version's page; a failed one shows why the archive was not taken; a refusal before the
  * archive was read is the error notice with every fact of the answer (R-UI-216), and the file stays chosen. Into a repository whose
  * signature gate is on, and only there, the dialog takes an optional signature file, posted to the version once its import completed
- * (R-SIG-031); without one it says before the upload that the version is refused to readers until a signature is added (H-2180).
+ * (R-SIG-031); without one it says before the upload that the version is refused to readers until a signature is added (Q-ANS-145).
  */
 @Component({
   selector: 'quader-ansible-upload-dialog',

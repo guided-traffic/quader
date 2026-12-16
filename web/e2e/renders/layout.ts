@@ -548,7 +548,7 @@ export function layoutFindings(): LayoutFinding[] {
     ['status', '.badge, span.ok, span.warn, span.bad, .chip'],
     // Not the toggle of a section's heading (`h2 > button.toggle`): its label is the heading and wraps as a heading does (a
     // guide's "Remove a version, import tasks and tombstones" at 390 px, in two lines on the runner and in one on a Mac). Nor the sort
-    // button of a header that may wrap (`th.wrap-label`, H-2173): its label is the header's, which broken-word measures as a cell.
+    // button of a header that may wrap (`th.wrap-label`, Q-UI-1666): its label is the header's, which broken-word measures as a cell.
     [
       'button',
       'button:not(.link):not(:is(h1, h2, h3, h4) > .toggle):not(th.wrap-label .th-sort), a.btn, [role="tab"]',
@@ -560,7 +560,7 @@ export function layoutFindings(): LayoutFinding[] {
       'td[translate="no"]:not(.wrap), th[scope="row"][translate="no"]:not(.wrap-name)',
     ],
     // A number and its unit stay on one line; the label of a column of figures is no number. A header that may wrap (`th.wrap-label`:
-    // every sortable header, H-2173, and one declared `wrap`, Q-UI-1666) is measured by broken-word for a word broken inside itself,
+    // every sortable header, and one declared `wrap`, Q-UI-1666) is measured by broken-word for a word broken inside itself,
     // as `header` leaves it; a right-aligned one ("From the cache" over the usage's figures) was a number in two lines here. A header
     // that may not wrap stays `header`'s.
     ['number', 'td.num, th.num:not(.wrap-label)'],
@@ -674,7 +674,7 @@ export function layoutFindings(): LayoutFinding[] {
       const anchors: { cell: Element; rect: DOMRect; what: string }[] = [];
       for (const cell of Array.from(row.cells)) {
         if (!shown(cell)) continue;
-        // The sort button of a header that may wrap (`th.wrap-label`, H-2173) holds the header's text: the cell stands on the first
+        // The sort button of a header that may wrap (`th.wrap-label`, Q-UI-1666) holds the header's text: the cell stands on the first
         // line of its label, as a header of plain text does (Q-UI-1666), not on the middle of a button of two lines.
         const sort = cell.matches('th.wrap-label') ? cell.querySelector('.th-sort') : null;
         const label = sort && shown(sort) ? textRects(sort, true).sort((a, b) => a.top - b.top)[0] : undefined;

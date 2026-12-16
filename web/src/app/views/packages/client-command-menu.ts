@@ -125,7 +125,7 @@ const kept = new WeakSet<FlexibleConnectedPositionStrategy>();
         (click)="toggle()"
       >
         @if (icon()) {
-          <!-- A list's row (H-2173): the terminal sign alone, named "1.4.0: Install" and with the verb as its tooltip. -->
+          <!-- A list's row (Q-UI-1633): the terminal sign alone, named "1.4.0: Install" and with the verb as its tooltip. -->
           <span class="material-icons" aria-hidden="true">terminal</span>
         } @else {
           @if (!split()) {
@@ -497,7 +497,7 @@ export class ClientCommandMenu {
    */
   readonly split = input(false);
   /**
-   * The button is the terminal sign alone, at the end of a list's row (H-2173, the owner's "#114: Option e" of 2026-12-04): its name is the
+   * The button is the terminal sign alone, at the end of a list's row (Q-UI-1633, the owner's "#114: Option e" of 2026-12-04): its name is the
    * row's and the verb ("1.4.0: Install"), the verb its tooltip; the panel it opens is the same.
    */
   readonly icon = input(false);

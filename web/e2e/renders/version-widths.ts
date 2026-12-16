@@ -4,7 +4,7 @@ import { mainProject } from './seed';
 import { malwarePackage } from './malware';
 
 /**
- * The widest row of a package's table of versions (H-2173, the owner's "#114: Option e" of 2026-12-04): the first version carries the
+ * The widest row of a package's table of versions (Q-UI-450, the owner's "#114: Option e" of 2026-12-04): the first version carries the
  * widest signature badge ("Verifiziert · öffentlich" in German), every version a grade whose counts run long and a malware state, so
  * the column Security stands. The answers are the server's, changed in the browser: the grades and the badge that the render database
  * does not hold at once. The table must stay a table at 1,024 px beside the side bar (`tables`, from 1,024 px): in German it needed

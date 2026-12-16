@@ -53,7 +53,7 @@ export class RoleUploadAct {
 export function providePackageActs(): Provider[] {
   return [
     { provide: GATE_ACT, useFactory: gateActSlot },
-    // Add signature to a version refused for want of one (H-2180); the act draws itself only for its format and a reader who may deploy.
+    // Add signature to a version refused for want of one (Q-ANS-145); the act draws itself only for its format and a reader who may deploy.
     { provide: SIGNATURE_ADD_ACT, useValue: { component: SignatureAddAct, offered: signal(true) } },
     { provide: ROLE_UPLOAD_ACT, useValue: { component: RoleUploadAct, offered: signal(true) } },
     { provide: VERSION_IMPORT_LOG, useValue: { component: AnsibleImportLog, offered: signal(true) } },

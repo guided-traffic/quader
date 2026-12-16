@@ -443,7 +443,7 @@ export class PackageVersionView {
   });
   /**
    * The Documentation tab is there when the state is not none, or the version has a README or a changelog: in the state none the tab
-   * shows the README and the changelog without a tree (R-UI-060, H-2143).
+   * shows the README and the changelog without a tree (R-UI-060).
    */
   private readonly docsAnnounced = computed(() => {
     if (!this.documentation()) return false;
@@ -552,7 +552,7 @@ export class PackageVersionView {
     const tabs = this.announcedTabs();
     const first = tabs.find((t) => t.id !== 'readme' || this.readmeTab() === 'content')?.id;
     const open = tabs.find((t) => t.id === this.tab())?.id ?? first;
-    // In the state none the tree is read only for the changelog it names with its source (H-2143).
+    // In the state none the tree is read only for the changelog it names with its source (R-UI-060).
     return (open === 'documentation' || open === 'contents') && (!this.docsNone() || this.docsAnnouncement()?.changelog === true);
   });
   private readonly docsKey = computed(() => {
@@ -846,7 +846,7 @@ export class PackageVersionView {
   /** The release notes of a NuGet version (R-NUGET-038): a section of their own, their line breaks kept, as text. */
   protected readonly releaseNotes = computed(() => (this.format() === 'nuget' ? releaseNotes(this.metadata()) : ''));
   /**
-   * What runs when a project uses a NuGet package (R-NUGET-039, H-2171): the build logic MSBuild imports into every build, the analyzers
+   * What runs when a project uses a NuGet package (R-NUGET-039, Q-UI-1363): the build logic MSBuild imports into every build, the analyzers
    * the compiler loads, the PowerShell scripts Visual Studio runs for a packages.config project; said under the links where npm's install
    * script is said, each with the files, as text.
    */
@@ -1394,7 +1394,7 @@ export class PackageVersionView {
 
   /** The gate's release the page provides (R-SIG-070, views/acts.ts); none in an application without the main installation's acts. */
   protected readonly gateAct = inject(GATE_ACT, { optional: true });
-  /** Add signature the page provides (H-2180, views/acts.ts): the act decides the format and the reader's right to deploy. */
+  /** Add signature the page provides (Q-ANS-145, views/acts.ts): the act decides the format and the reader's right to deploy. */
   protected readonly signAct = inject(SIGNATURE_ADD_ACT, { optional: true });
   private readonly reloadDetails = (): void => {
     this.details.reload();
@@ -1406,7 +1406,7 @@ export class PackageVersionView {
    * The artifacts a repository's gate refuses now, one banner each: the repository that holds the file (its content route names it),
    * the artifact as a reader names it (the version where it has one file there, else the file) and the reason. While a Bastion hides
    * its repositories the banner names none (R-UI-274), so an artifact refused for one reason in two of them is one banner. One refused
-   * for want of its publisher's signature in a local repository offers the page's Add signature there (H-2180).
+   * for want of its publisher's signature in a local repository offers the page's Add signature there (Q-ANS-145).
    */
   protected readonly signatureRefusals = computed(() => {
     const files = this.detail()?.files ?? [];

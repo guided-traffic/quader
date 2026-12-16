@@ -256,7 +256,7 @@ interface Chip extends ListChip {
           }
           <td><quader-time-ago [at]="h.modifiedAt" absolute="title" /></td>
           <td class="actions">
-            <!-- Every file downloads by its path, whatever its format (R-API-025): the terminal sign of a list's row (H-2173) opens its
+            <!-- Every file downloads by its path, whatever its format (R-API-025): the terminal sign of a list's row (Q-UI-1633) opens its
                  address and the clients' commands that fetch it, the same act in every row; a system repository answers no client and
                  offers none (Q-UI-898), nor does a disabled one, which answers every download 404 (Q-UI-965, Q-UI-2139). -->
             @if (!system(h) && !h.disabled) {

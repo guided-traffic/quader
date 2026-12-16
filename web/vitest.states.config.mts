@@ -5,7 +5,7 @@ import { playwright } from '@vitest/browser-playwright';
 import { defineConfig, type ViteUserConfig } from 'vitest/config';
 import { CHROMIUM_TEXT } from './e2e/renders/paths.ts';
 
-/** The languages the states are measured in: the source's, and German, whose longer words break lines the English ones fit (H-1910). */
+/** The languages the states are measured in: the source's, and German, whose longer words break lines the English ones fit (Q-UI-1141). */
 export type StatesLocale = 'en' | 'de';
 
 const ENTITIES: Readonly<Record<string, string>> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'" };

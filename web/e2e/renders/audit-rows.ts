@@ -230,7 +230,7 @@ function morning(): { events: Event[]; pull: Event[] } {
   const running = [0, 1, 2, 3, 4, 5].map((i) =>
     item(14 - i * 2, ci, '10.40.0.12', images, i === 0 ? 'platform/release-tools/_tags/2026.11.26' : 'platform/release-tools/_blobs/sha256:{sha}', 4_096 * (i + 1), i === 0 ? { ...release, version: '2026.11.26' } : release),
   );
-  // The allowed reads of priya's pull, as authz.audit.reads: all records them: a row beside the download (H-2269).
+  // The allowed reads of priya's pull, as authz.audit.reads: all records them: a row beside the download (R-OPS-056).
   const reads = pull.slice(0, 12).map((p, i) =>
     event('authz.read.allowed', 3600 - i * 0.7 - 0.05, priya, '10.12.4.7', images, p.path ?? '', null, image, { reason: 'allow_grant', actions: ['read'] }),
   );

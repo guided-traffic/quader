@@ -98,7 +98,7 @@ describe('The package page: its versions (R-UI-110)', () => {
     const row = (v: string) => rows(r).find((tr) => text(tr.querySelector('th a')!) === v)!;
     const cells = (v: string) => [...row(v).querySelectorAll('td')];
     const [published, fetched] = cells('1.4.0');
-    // The size is a muted line under the version, no column of its own (H-2173).
+    // The size is a muted line under the version, no column of its own (Q-UI-450).
     expect(text(row('1.4.0').querySelector('th .secondary.size-line')!)).toBe('47.1 KiB');
     // The downloads of every format's table, under the last download (R-UI-222).
     expect(text(fetched!.querySelector('[data-testid="version-downloads"]')!)).toBe('410 downloads');
@@ -203,7 +203,7 @@ describe('The package page: its versions (R-UI-110)', () => {
     expect(navigate).toHaveBeenCalledWith([], { queryParams: { sort: 'published' }, queryParamsHandling: 'merge' });
     await set(r, { sort: '-fetched' });
     expect(versions(r)).toEqual(['1.4.0', '1.5.0-beta.1', '1.3.0']);
-    // The size has no column and no sort (H-2173): its old address is the default order.
+    // The size has no column and no sort (Q-UI-450): its old address is the default order.
     await set(r, { sort: 'size' });
     expect(versions(r)).toEqual(['1.5.0-beta.1', '1.4.0', '1.3.0']);
     expect(r.root.querySelector('.pkg-versions th[aria-sort="ascending"], .pkg-versions th[aria-sort="descending"]')?.textContent).toContain('Version');

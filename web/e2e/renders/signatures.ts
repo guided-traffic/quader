@@ -608,7 +608,7 @@ const signatures: readonly Seeded[] = [
     trust: { state: 'internal', anchors: ['example-code-signing'] },
   },
   // The public generic file the profile's Bastion shows (seed.ts publicDownloads): a pipeline's keyless signature, known by the
-  // company's Sigstore, whose report the Bastion's file page shows (bastion.md R-BAS-103, H-2328).
+  // company's Sigstore, whose report the Bastion's file page shows (bastion.md R-BAS-103).
   {
     name: 'downloads-sigstore',
     project: otherProject,

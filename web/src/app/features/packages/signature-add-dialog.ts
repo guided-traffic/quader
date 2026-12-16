@@ -7,7 +7,7 @@ import { Busy } from '../../shared/ui/busy';
 import { DIALOG_DATA, DialogRef, DialogTitle } from '../../shared/ui/dialog';
 import { formatSize } from './format-size';
 
-/** What Add signature is opened with: the local repository that holds the version, and the version (H-2180). */
+/** What Add signature is opened with: the local repository that holds the version, and the version (Q-ANS-145). */
 export interface SignatureAddData {
   /** `<project>/<key>` of the local repository. */
   readonly repository: string;
@@ -23,7 +23,7 @@ export function takesDetachedSignature(format: string): boolean {
 }
 
 /**
- * Add signature (formats/ansible.md H-2180, signatures.md R-SIG-031): one signature file, chosen with a button or dropped, sent as it is
+ * Add signature (ansible.md Q-ANS-145, signatures.md R-SIG-031): one signature file, chosen with a button or dropped, sent as it is
  * to the version through the management API. The browser reads nothing of it but its name and size for the dialog and its text for the
  * request: the server checks what it can without a key (a refusal is the error notice with every fact of the answer, R-UI-216, and the
  * file stays chosen), the signature job the rest. Closed with `true` once the signature is stored, so that the page reads the gate's new

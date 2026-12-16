@@ -1,6 +1,6 @@
 // R-UI-216, Q-UI-1195: a failed read's notice stays in place while the read is tried again. Its failure is cleared by the read's
 // answer, never by its start: a screen whose failure became null at the start of the retry showed "Loading." in the notice's place
-// and the notice again after it, so the notice could neither say that it tries again nor count its attempts (H-1963, about fifty
+// and the notice again after it, so the notice could neither say that it tries again nor count its attempts (about fifty
 // screens, the repository's settings among them).
 //
 // The rule refuses the two forms that did it:

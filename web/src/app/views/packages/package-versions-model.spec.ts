@@ -129,7 +129,7 @@ describe('The versions table of a package (R-UI-110)', () => {
     for (const raw of ['version', 'published', '-fetched', 'vulnerabilities']) {
       expect(versionSortParam(parseVersionSort(raw))).toBe(raw);
     }
-    // The size has no column and sorts nothing (H-2173): its address is the default.
+    // The size has no column and sorts nothing (Q-UI-450): its address is the default.
     expect(parseVersionSort('-size')).toEqual(DEFAULT_VERSION_SORT);
     expect(parseVersionSort(undefined)).toEqual(DEFAULT_VERSION_SORT);
     expect(parseVersionSort('-name')).toEqual(DEFAULT_VERSION_SORT);

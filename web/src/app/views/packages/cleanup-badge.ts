@@ -59,7 +59,7 @@ export class CleanupBadge {
   readonly file = input(false);
   /**
    * A row of a list: the day of the deletion without its time, so that the badge stays as narrow as the list's other marks (a table of
-   * versions keeps its columns at 1,024 px, H-2173); the time is the tooltip's, and the rule's link stays off the row.
+   * versions keeps its columns at 1,024 px, Q-UI-450); the time is the tooltip's, and the rule's link stays off the row.
    */
   readonly compact = input(false);
   /** Called once the version was kept: the page reads it again. */

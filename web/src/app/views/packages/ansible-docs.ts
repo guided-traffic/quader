@@ -89,7 +89,7 @@ export class AnsibleDocs {
   readonly loading = input(false);
   readonly failure = input<ApiError | null>(null);
   /**
-   * The version announces the state none (R-UI-060, H-2143): the tab shows the version's README and the changelog its archive holds,
+   * The version announces the state none (R-UI-060): the tab shows the version's README and the changelog its archive holds,
    * without a tree. The README is the version's, read by the README operation, since the documentation's files exist only with
    * documentation; the tree is read only for the changelog, which it names with its source in every state.
    */

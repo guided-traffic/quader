@@ -37,7 +37,7 @@ describe('The table of a list of packages (R-UI-094)', () => {
   });
 });
 
-describe('The column Security of a list of packages (H-2173)', () => {
+describe('The column Security of a list of packages (R-UI-094, R-UI-255)', () => {
   it("R-UI-094 R-UI-255 a list whose rows carry grades and malware states has the pair apart and joined, the grade over the malware scan's word", async () => {
     const [a, b] = new FakePackagesApi().packages.slice(0, 2);
     const both = await table([
@@ -105,7 +105,7 @@ describe('A list of packages at 1,024 px (the owner\'s "Paketliste bei 1024 px: 
     const sorted = vi.spyOn(r.fixture.componentInstance.sortChange, 'emit');
     head.querySelector<HTMLButtonElement>('button.th-sort')!.click();
     expect(sorted).toHaveBeenCalledWith({ column: 'updatedAt', direction: 'asc' });
-    // The list's own cells keep 12 px each side (H-2173): the class the global rule names.
+    // The list's own cells keep 12 px each side (Q-UI-450): the class the global rule names.
     expect(r.root.querySelector('quader-data-table')!.classList.contains('package-list')).toBe(true);
   });
 });

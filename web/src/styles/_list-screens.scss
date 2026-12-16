@@ -403,7 +403,7 @@ td.class-cell .material-icons {
 
 // ---- Data table --------------------------------------------------------------------------
 
-// The table of a package's versions keeps 12 px each side of a cell, not 16 (H-2173): in German, with the widest signature badge
+// The table of a package's versions keeps 12 px each side of a cell, not 16 (Q-UI-450): in German, with the widest signature badge
 // ("Verifiziert · öffentlich") and the column Security, its five columns needed 705 px at 1,024 px beside the side bar, which has 697.
 // The 40 px are taken from the spacing, not from a column the owner chose ("#114: Option e", 2026-12-04). Its blocks keep theirs.
 .quader-data-table.versions-table:not(.stacked) table.data :is(th, td) {
@@ -420,7 +420,7 @@ td.class-cell .material-icons {
   }
 }
 
-// A list of packages keeps the same 12 px (H-2173's exception, extended by the owner's "Paketliste bei 1024 px: Option e" of
+// A list of packages keeps the same 12 px (Q-UI-1702's exception, extended by the owner's "Paketliste bei 1024 px: Option e" of
 // 2026-12-05): a project's and the Bastion's list, the search's packages, a name's page, a repository's images and packages. With the
 // format after the name and the time under the version, the German list of a project needed 551 px of the 697 at 1,024 px. Only the
 // list's own cells: the versions opened in a repository's row keep theirs. The row's command (R-UI-269) needs no gap of its own before
@@ -571,7 +571,7 @@ td.class-cell .material-icons {
         margin-inline-start: var(--quader-space-1);
       }
 
-      // A sortable header wraps inside its button (H-2173): the label's lines are one box, its last word and the arrow one piece, so
+      // A sortable header wraps inside its button (Q-UI-1666): the label's lines are one box, its last word and the arrow one piece, so
       // the arrow never stands alone on a line. The box's first line is the button's baseline, where the head stands.
       .th-text {
         white-space: normal;
@@ -765,7 +765,7 @@ td.class-cell .material-icons {
   }
 
   // The help sign of a sortable header stands 4 px after the button's padding, as it stands after a button of one line, beside the
-  // arrow on the label's last line (H-2173). It is placed by the arrow, an anchor inside the header's own box (the sign's containing
+  // arrow on the label's last line (Q-UI-1666). It is placed by the arrow, an anchor inside the header's own box (the sign's containing
   // block), not after the button: the button is as wide as the label's widest line, so after it a first line longer than the last
   // ("Downloaded" / "total") left the sign apart from its word. Centred on the arrow, which is centred on its line. The header keeps
   // the sign's room after the button: a last line as wide as the button keeps the sign in the cell, and the least width counts it once.

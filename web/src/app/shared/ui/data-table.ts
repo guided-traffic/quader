@@ -193,7 +193,7 @@ const REMEASURE = 'quader-remeasure';
                   <th scope="col" [attr.data-pair]="c.pair ?? null" [class.num]="c.numeric" [class.end]="c.end" [class.narrow-drop]="c.narrow" [class.wrap-label]="wraps(c)" [attr.aria-sort]="ariaSort(c)" [style.min-inline-size]="c.width" [style.inline-size]="kept(c)">
                     <span class="th-inner">
                       @if (c.sortable && wraps(c)) {
-                        <!-- A sortable header that may wrap (Q-UI-1666, H-2173): the label wraps inside its button, its last word and the
+                        <!-- A sortable header that may wrap (Q-UI-1666): the label wraps inside its button, its last word and the
                              arrow one piece; the help sign after the button stands beside the arrow (_list-screens.scss). -->
                         @let parts = labelParts(c.label);
                         <button type="button" class="th-sort" (click)="toggle(c)">

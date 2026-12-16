@@ -95,7 +95,7 @@ export const OPENED_OTHER_TAGS = 4;
               <!-- A cleanup rule scheduled it for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
               <quader-cleanup-badge [cleanup]="v.cleanup" [changed]="kept" [compact]="true" />
             }
-            <!-- Its size under it, muted, as on the package's page (H-2173): the size has no column of its own; a model's commit "held of
+            <!-- Its size under it, muted, as on the package's page (Q-UI-450): the size has no column of its own; a model's commit "held of
                  declared" while files of its listing are not stored (R-HF-014). An image's digest is a
                  detail behind the checksums button at the end of the size's line (R-UI-283). -->
             <span class="secondary size-line"
@@ -186,7 +186,7 @@ export const OPENED_OTHER_TAGS = 4;
       padding: var(--quader-space-3) var(--quader-space-4);
       border-block-end: 1px solid var(--quader-border);
     }
-    /* The size, a line of its own under the version and its marks (H-2173), with an image's checksums button at its end (R-UI-283). */
+    /* The size, a line of its own under the version and its marks (Q-UI-450), with an image's checksums button at its end (R-UI-283). */
     .size-line {
       display: block;
       white-space: nowrap;

@@ -600,7 +600,7 @@ component and unit tests in jsdom without data, milliseconds each: `paged-resour
 `session-store.spec.ts`, and the lint rule's case in `lint-rules.test.mjs` (2 ms); together under 1 s of `make web-test`, nothing per
 format.
 
-The German pass (`ng run web:states:de`, H-1910 closed on 2026-12-03) runs the same 159 tests again with the German texts loaded:
+The German pass (`ng run web:states:de`, Q-UI-1141, since 2026-12-03) runs the same 159 tests again with the German texts loaded:
 measured once on the development machine at a load of 31 to 43, 48.9 s wall and 29.5 s of Vitest's `Duration`, beside 47.2 s and
 28.3 s of the English pass in the same minute [V]; reading `messages.de.xlf` (8,115 units) in the runner file is part of that. On the
 job's runner it adds about what the English pass takes there, 0.7 minutes [I: from run 45775689673's step], not the plan's 20 s: the

@@ -1227,7 +1227,7 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     ).toEqual([expect.stringContaining('a header in 2 lines')]);
   });
 
-  // A list's head as the data table builds it, at its least width (H-2173): sortable headers wrap inside their buttons, the last word
+  // A list's head as the data table builds it, at its least width (Q-UI-1666): sortable headers wrap inside their buttons, the last word
   // and the arrow one piece, the help sign beside the arrow; "Downloaded total" has a first line longer than its last. `marked` false is
   // the head before: the same buttons in two lines without `wrap-label`; `centred` puts the head on the middle of each cell.
   const sortHelp = (about: string): string =>
@@ -1288,7 +1288,7 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(only(centred, 'row-offset').length, describe(centred)).toBeGreaterThan(0);
   });
 
-  // A column of figures with a sortable header, as the usage's lists build it (H-2173): "From the cache" wraps over its figures at the
+  // A column of figures with a sortable header, as the usage's lists build it (Q-UI-1666): "From the cache" wraps over its figures at the
   // table's least width. Its label is no number; the figure under it is, and stays on one line.
   const figuresHead = (marked: boolean, figure: string, value = '3.3 TB'): string =>
     `<div class="quader-data-table"><div class="table-frame"><div class="table-scroll"><table class="data" style="inline-size:0"><thead><tr>

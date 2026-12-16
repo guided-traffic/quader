@@ -100,7 +100,7 @@ describe('The Documentation tab of an Ansible collection', () => {
       expect(r.root.querySelector('[data-testid="docs-changelog"]')).toBeNull();
     });
 
-    it('R-UI-060 H-2143 a version in the state none shows its README and then its changelog, the tree read only for the changelog', async () => {
+    it('R-UI-060 a version in the state none shows its README and then its changelog, the tree read only for the changelog', async () => {
       const r = await open({}, (fake) => {
         ansibleDocsFixture(fake, commonFixture({ state: 'none', changelog: CHANGELOG }));
       });
@@ -114,7 +114,7 @@ describe('The Documentation tab of an Ansible collection', () => {
       await expectAccessible(r.root);
     });
 
-    it('R-UI-060 H-2143 a version without a README in the state none and with a changelog has the Documentation tab with the changelog alone', async () => {
+    it('R-UI-060 a version without a README in the state none and with a changelog has the Documentation tab with the changelog alone', async () => {
       const r = await open({}, (fake) => {
         ansibleDocsFixture(fake, commonFixture({ state: 'none', changelog: CHANGELOG, files: [] }));
       });

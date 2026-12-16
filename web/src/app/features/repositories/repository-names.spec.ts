@@ -235,7 +235,7 @@ describe('The section Names of a repository (R-UI-087)', () => {
     const rows = r.section.querySelectorAll('[data-testid="names-row"]');
     expect(rows[0]!.querySelector('quader-principal-field')).toBeNull();
     expect(rows[1]!.querySelector('quader-principal-field')).not.toBeNull();
-    // A new row is no reservation either: the save the server would refuse with 422 not_applicable is never offered (H-2660 closed).
+    // A new row is no reservation either: the save the server would refuse with 422 not_applicable is never offered (Q-API-572).
     button(r.section, /Add a name/).click();
     await settle(r.fixture);
     expect(r.section.querySelectorAll('[data-testid="names-row"]')[2]!.querySelector('quader-principal-field')).toBeNull();

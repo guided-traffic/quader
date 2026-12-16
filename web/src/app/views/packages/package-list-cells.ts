@@ -9,7 +9,7 @@ import { TimeAgo } from '../../shared/ui/time-ago';
  * The parts every list of packages shares (R-UI-006, the owner's "Paketliste bei 1024 px: Option e" of 2026-12-05): a project's list
  * and the Bastion's (`PackageTable`), the search results' packages, a name's page and a repository's images and packages. Each stays a
  * table at 1,024 px beside the side bar because the format and the time of the latest version have no column of their own: the time
- * stands under the version, as a version's size stands under it in the table of versions (H-2173), and the format after the name.
+ * stands under the version, as a version's size stands under it in the table of versions (Q-UI-450), and the format after the name.
  */
 
 /**

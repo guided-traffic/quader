@@ -6,7 +6,7 @@ import { SignatureAddData, SignatureAddDialog, takesDetachedSignature } from './
 
 /**
  * **Add signature** in the banner of a version a repository's gate refuses for want of its publisher's signature (formats/ansible.md
- * H-2180, `SIGNATURE_ADD_ACT` of views/acts.ts): drawn only for a format whose signature is a detached one posted to the version
+ * Q-ANS-145, `SIGNATURE_ADD_ACT` of views/acts.ts): drawn only for a format whose signature is a detached one posted to the version
  * (R-SIG-031) and for a reader the server allows `deploy` of the package in the repository, the right the operation asks; absent, never
  * disabled, for anyone else. A signature added calls `changed`, and the page reads the gate's new decision, live while it is checked.
  */

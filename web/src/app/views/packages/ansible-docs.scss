@@ -89,7 +89,7 @@ span.tree-row {
 }
 
 // A version whose documentation is none has no tree: its README and its changelog take the whole width, also on a narrow content area
-// (H-2143).
+// (Q-API-263).
 .browse.docs.readme-only {
   grid-template-columns: minmax(0, 1fr);
 

@@ -71,7 +71,7 @@
   }
 }
 
-// A time keeps its words together. A grade's counts ("44 findings · 22 fixable") may wrap between their parts (H-2173): kept on one
+// A time keeps its words together. A grade's counts ("44 findings · 22 fixable") may wrap between their parts (Q-UI-1666): kept on one
 // line they set the column's least width.
 .time {
   white-space: nowrap;
@@ -112,7 +112,7 @@
   color: var(--quader-text-muted);
 }
 
-// An image's size under its tags, a version's size under it (H-2173), one line; an image's digest is a detail behind the checksums button
+// An image's size under its tags, a version's size under it (Q-UI-450), one line; an image's digest is a detail behind the checksums button
 // at its end (R-UI-283).
 th .secondary.size-line {
   white-space: nowrap;

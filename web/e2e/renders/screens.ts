@@ -1217,7 +1217,7 @@ async function* docChangelog(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * A version whose documentation is none, as a remote with the fetch of the documentation off holds one (R-UI-060, H-2143): the tab shows
+ * A version whose documentation is none, as a remote with the fetch of the documentation off holds one (R-UI-060): the tab shows
  * the version's README and then the changelog its archive holds, without a tree. The profile's version has documentation, so the
  * announcement and the tree are its answers with the state none in the browser; the README and the changelog are the server's.
  */
@@ -5019,7 +5019,7 @@ const ver = (base: string, p: { readonly format: string; readonly name: string }
 /** The table of a package's versions where its name opens its newest version (R-UI-218, Q-UI-1242). */
 const table = (base: string, p: { readonly format: string; readonly name: string }): string => `${pkg(base, p)}/-/versions`;
 /**
- * A package's table of versions (R-UI-110): a table from 1,024 px beside the side bar whatever its versions carry (H-2173, the owner's
+ * A package's table of versions (R-UI-110): a table from 1,024 px beside the side bar whatever its versions carry (Q-UI-450, the owner's
  * "#114: Option e"), the version's marks and badges wrapping in its cell, its size under it, the grade over the malware scan's word.
  */
 const versionList = 'quader-data-table.versions-table';
@@ -5035,7 +5035,7 @@ const searchHits = 'quader-data-table:has(td.where-cell)';
 /**
  * Every list of packages: a project's, the search's packages, a name's page, a repository's images and packages, the Bastion's. A table
  * from 1,024 px beside the side bar, in German too: the format stands after the name, the time under the version, and the cells keep
- * 12 px each side (the owner's "Paketliste bei 1024 px: Option e", 2026-12-05; H-2173).
+ * 12 px each side (the owner's "Paketliste bei 1024 px: Option e", 2026-12-05; Q-UI-1702).
  */
 const packageList = 'quader-data-table.package-list';
 const collectionName = `${ansiblePackage.namespace}.${ansiblePackage.name}`;
@@ -5453,7 +5453,7 @@ export const screens: readonly Screen[] = [
   // The panel Badge of a public package (R-API-087): its three pictures and their snippets, naming the profile's Bastion.
   { id: 'package-nuget-badge', path: pkg(O, nugetPackage), kinds: ['plain'], walk: badgeHead, de: true },
   { id: 'package-nuget-versions', path: table(O, nugetPackage), kinds: ['plain'], tables: versionList },
-  // The widest row of a table of versions (H-2173): the widest signature badge, long grades and the malware states; a table at 1,024 px
+  // The widest row of a table of versions (Q-UI-450): the widest signature badge, long grades and the malware states; a table at 1,024 px
   // in German, where it needed 705 px of 697 before its cells kept 12 px each side.
   { id: 'package-nuget-widest-row', path: table(O, nugetPackage), kinds: ['plain'], walk: widestRow, de: ['plain'], tables: versionList },
   // Deprecation (R-API-085, Q-UI-1300 to Q-UI-1302): the banner of each format, the table and the switch with their marks, the act's
@@ -5946,7 +5946,7 @@ export const screens: readonly Screen[] = [
     de: true,
     walk: docChangelog,
   },
-  // A version whose documentation is none, as a remote with the fetch off holds one: its README, then its changelog (H-2143).
+  // A version whose documentation is none, as a remote with the fetch off holds one: its README, then its changelog (R-UI-060).
   {
     id: 'ansible-doc-changelog-none',
     path: ver(O, { format: 'ansible', name: notesName }, ansibleNotesPackage.versions[0]),

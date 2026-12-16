@@ -160,7 +160,7 @@ export class PackageTable {
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     // 12 rem: at 11 rem "Acme.Logging.Abstractions" broke before its last letter. With the format after the name, the time under the
     // version (no columns Format and Updated) and 12 px each side of a cell, the list is a table at 1,024 px beside the side bar, in
-    // German and at the Bastion too (the owner's "Paketliste bei 1024 px: Option e", 2026-12-05; H-2173).
+    // German and at the Bastion too (the owner's "Paketliste bei 1024 px: Option e", 2026-12-05; Q-UI-1702).
     { id: 'name', label: $localize`:@@pkg.col.package:Package`, sortable: true, width: '12rem', prefer: true },
     // The words of the repository page's package table (Q-UI-432): **Latest**, not **Latest version**; it is the list's sort by time.
     latestColumn(true),
