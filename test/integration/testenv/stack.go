@@ -350,12 +350,20 @@ func (s *Stack) environ(host, port, name, userFile, passFile string) []string {
 		// No edge routes to a replica of the harness, so a stop has nobody to drain for; a test of the drain sets the delay in
 		// StackOptions.Env or ReplicaOptions.Env, which come after this and win (Q-ARCH-582).
 		"QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY=0s",
-		// A short shutdown timeout quiesces a stopped replica's jobs at once; the handler timeout may not exceed it (R-API-017).
-		"QUADER_SERVER_SHUTDOWN_TIMEOUT=5s", "QUADER_API_HANDLER_TIMEOUT=5s", "QUADER_STORAGE_SPOOL_DIR=" + filepath.Join(dir, "spool"),
+		ShutdownTimeoutEnv, HandlerTimeoutEnv, "QUADER_STORAGE_SPOOL_DIR=" + filepath.Join(dir, "spool"),
 		"QUADER_SYSTEM_HEARTBEAT_INTERVAL=1s", "QUADER_SYSTEM_HEARTBEAT_STALE_AFTER=3s",
 		"QUADER_CONFIG_FILE=" + WriteFile(tb, dir, "quader.yaml", ""),
 	}
 }
+
+// ShutdownTimeoutEnv and HandlerTimeoutEnv are the shutdown and handler timeouts of every replica the harnesses start (the stack's and
+// the TLS area's own): a short shutdown timeout quiesces a stopped replica's jobs at once, and the handler timeout may not exceed it
+// (R-API-017). 15 s each was measured on 2026-12-16 and not taken: a stopped replica's jobs ran 10 s on, and thirteen tests of ten areas
+// took 10 to 37 s longer.
+const (
+	ShutdownTimeoutEnv = "QUADER_SERVER_SHUTDOWN_TIMEOUT=5s"
+	HandlerTimeoutEnv  = "QUADER_API_HANDLER_TIMEOUT=5s"
+)
 
 // ObjectPrefix is the installation's prefix in the stack's blob bucket, it/<database>.
 func (s *Stack) ObjectPrefix() string { return "it/" + s.name }
