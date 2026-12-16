@@ -1131,9 +1131,21 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   full host (above), no leg timed out. Row 4 not decided: the report step ran in CI and wrote a pass report
   into each of the four `e2e-platform-report-k8s-*` artifacts, but no platform leg failed, and a leg cancelled at its timeout writes
   none by design (`tools/step-report.sh`). Row 12 not decidable from a nightly: no nightly takes docs shots; the screen it shoots
-  (`admin-bastions`, reasons) rendered without a finding at three widths in both schemes. Row 58 and `e2e (drain-load-e)` had not
-  ended when this was written (`e2e (drain-load-e)` queued since 02:29 for a large runner); `Latency` and `Vulnerability scanning
-  performance` start after it.
+  (`admin-bastions`, reasons) rendered without a finding at three widths in both schemes. `e2e (drain-load-e)` green: warm-up p99
+  141 ms, drain window 130 ms, the drain 1m59s, R-ARCH-024's load 108 `npm ci` and 527 `dotnet restore`, six kind legs beside it.
+  Row 58 red: `Vulnerability scanning performance` failed on V-4 alone (the evaluation added to a publish commit, p99 6.718 ms against
+  5 ms; rounds 6.52, 7.97 and 6.72 ms, median 2.10 ms, max 10.22 ms), V-5b held (every cached download exactly one statement on both
+  replicas), so issues #58 and #59 stay open: there is no green `vuln-perf` link yet. `Latency` failed on
+  `TestR_DEB_010_DelayBound` (601 and 640 of 900 uploads published, both modes); the cause is in LO-145's commits after this one.
+- **R-ARCH-024's floor of 100 `npm ci` a drain run (LO-145, measured in both nightlies with the paced npm load, 49520075384 and
+  49678236850):** the full-load legs ran 104 to 117: `drain-load-pooler` 107 and 117, `drain-load-b` 109 and 104, `-c` 112 and 112,
+  `-e` 106 and 108, and variant A (`nuget-ha`), the shortest, 108 on a starved night (its pod's host at 87.5 % CPU) and 107 on a
+  quiet one (37.4 %). The count follows 8 loops × the load's run time ÷ 32 s (425 to 470 s); the most starved run, `drain-load-b`
+  beside a full host (95.3 %), lost 11.5 % of its nominal 117.5. Variant A does not clear 115 on a starved night, so the risk stays
+  open. Smallest change, not built: `npm ci` at most every 26 s instead of 32 (nominal 132 for variant A, about 117 starved), about
+  0.9 cores more for the npm load of each full-load leg (derived: 3.8 cores at one command every 4 s), no leg runs longer; the dotnet
+  pacing of `338fd24df` frees about 4 to 5 cores of the same legs. The alternative, a load 90 s longer at 32 s, costs 90 s of each of
+  the five full-load legs a night.
 - **Chain 46's gate (2026-12-16):** the new `TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember`
   failed every run (its builder had reported the area green): the first read after the removal answered 502 for about 20 ms, while
   the serving replica still held the keys and the stored release was no longer marked verified (Q-REPO-606's window). The test now
