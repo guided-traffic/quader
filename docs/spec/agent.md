@@ -2,7 +2,7 @@
 
 Status: specified on 2026-12-16, nothing of it built. The packages AG-3 to AG-9 of the plan
 ([agent-plan.md](../projektplan/plans/agent-plan.md)) build it; each requirement names its package. Q-AGENT-1 to Q-AGENT-13 are the
-owner's decisions of 2026-12-14, Q-AGENT-14 waits for the measurement AG-1, Q-AGENT-15 to Q-AGENT-21 are the development agent's.
+owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-21 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
 
 The owner, 2026-12-14: "Ich möchte für quader und quader-docs eine Agent Harness aufbauen, darüber soll der Nutzer Informationen über
@@ -375,9 +375,10 @@ Not built (package AG-3).
 - One model embeds the manual at release time and each query at search time, in the binary `docs-search`; the model's files and the
   vectors are pinned together per release ([Q-AGENT-5](#q-agent-5--the-query-embedding-runs-in-the-docs-search-pod-never-inside-another-workload),
   [Q-AGENT-11](#q-agent-11--the-vectorizer-is-quaders-own-go-binary-docs-search-on-hugot-measured-first)).
-- Which model and runtime is decided by the measurement AG-1 ([Q-AGENT-14](#q-agent-14--the-embedding-model-and-its-runtime)):
-  `ibm-granite/granite-embedding-97m-multilingual-r2` or `Qwen/Qwen3-Embedding-0.6B` on hugot's pure Go backend, and the TEI fallback if
-  that backend fails.
+- The model is `ibm-granite/granite-embedding-97m-multilingual-r2` (Apache-2.0, 384 dimensions), pinned by its Hub revision, on hugot's
+  pure Go backend built with `GOEXPERIMENT=simd`; a text's vector is its first token's state (the model's card pools by CLS, which
+  hugot's pipeline does not), as the measurement AG-1 chose ([Q-AGENT-14](#q-agent-14--the-embedding-model-and-its-runtime)). The ONNX
+  graph and its `model.onnx_data` sit at the root of the model's directory, where hugot looks for them.
 - The model, its version and its licence are named in the release's notices and the manual, as any dependency (rule 1 as narrowed by
   [Q-AGENT-8](#q-agent-8--rule-1-is-narrowed-to-attribution)).
 
@@ -392,6 +393,9 @@ Not built (package AG-3).
 
 - A query is ranked twice: by `websearch_to_tsquery` against the `tsvector`, and by the cosine distance of its embedding; the two
   lists are fused by reciprocal rank (`1 / (60 + rank)` summed per chunk) ([Q-AGENT-4](#q-agent-4--a-separate-read-only-postgresql-with-pgvector-released-per-release)).
+  The measurement AG-1 found this even fusion below the vectors alone on its 30 questions (MRR 0.72 against 0.79, mostly in German,
+  where the English text search adds noise; [Q-AGENT-14](#q-agent-14--the-embedding-model-and-its-runtime)): AG-3 sets the two lists'
+  weights by those questions and by questions with exact names (configuration keys, error codes), and writes them here.
 - `search_docs` `{query (1 to 512 characters), limit (1 to 10, 5 by default)}` answers hits with `page`, `title`, `heading`, `anchor`,
   `snippet` (at most 600 characters), `version` and `url` (from the binary's configured site address, when set).
 - `read_page` `{page, anchor?}` answers the page's Markdown, or the section of the anchor, with `version` and `url`; at most 64 KiB, cut
@@ -656,20 +660,29 @@ serves an installation and the central deployment.
 
 ### Q-AGENT-14 · The embedding model and its runtime
 
-Status: **Open until the measurement AG-1** — the owner's Q-AGENT-11 decides that a measurement chooses; its numbers are written in
-`hack/docs-search-measure/` and this block's choice names the model then.
+Status: **Decided by the measurement AG-1 on 2026-12-16** — the owner's Q-AGENT-11 lets a measurement choose; its method, questions
+and raw numbers are in [hack/docs-search-measure/README.md](../../hack/docs-search-measure/README.md).
 
-The facts from the models' cards, as the plan records them:
+Measured on an Apple M1 Ultra (darwin/arm64, Go 1.27.5, `CGO_ENABLED=0`, hugot v0.9.1) under a load of 21 to 58; one query's cost is CPU
+time with `GOMAXPROCS=1`; hits ranked by page on 30 questions, 15 German and 15 English. Lexical search alone found an expected page in the
+top five for 0.17 of them (`websearch_to_tsquery`) or 0.63 (its terms joined with OR).
 
 | Option | What it is | Measured by AG-1 |
 |---|---|---|
-| (a) `ibm-granite/granite-embedding-97m-multilingual-r2` on hugot's pure Go backend | Apache-2.0, ModernBERT, 384 dimensions, 32,768 tokens, German among its 52 enhanced languages, ONNX files shipped | whether the backend runs its graph; one query's latency on one CPU, with and without `GOEXPERIMENT=simd`; the time to embed the manual; hits on about 30 questions in German and English against lexical search alone |
-| (b) `Qwen/Qwen3-Embedding-0.6B` on hugot's pure Go backend | Apache-2.0, 0.6B parameters, 32 to 1,024 dimensions, 32k tokens; a query needs an instruction prefix | the same |
-| (c) Either model on `huggingface/text-embeddings-inference` `cpu-1.10` (`docs-embedder-tei`) | the fallback of Q-AGENT-11 if (a) and (b) fail on hugot | only if they do |
+| (a) `ibm-granite/granite-embedding-97m-multilingual-r2` on hugot's pure Go backend | Apache-2.0, ModernBERT, 384 dimensions, 32,768 tokens, German among its 52 enhanced languages, ONNX files shipped | runs, the model card's similarities to 4 decimals; one query 33 ms (217 ms without `GOEXPERIMENT=simd`); 1.3 GiB with the model loaded; the manual's 1,174 chunks in 373 s of CPU (about 1.5 min on 4 cores, derived); hit@5 1.00, MRR 0.79 (German 0.73, English 0.84) |
+| (b) `Qwen/Qwen3-Embedding-0.6B` on hugot's pure Go backend | Apache-2.0, 0.6B parameters, 32 to 1,024 dimensions, 32k tokens; a query needs an instruction prefix | runs from an export without a key-value cache (the onnx-community export is refused); one query 489 ms (3.5 s without simd); 4.7 GiB; the manual in 3,552 s of CPU (about 13.5 min on 4 cores, derived); hit@5 1.00, MRR 0.81 (German 0.84, English 0.79) |
+| (c) Either model on `huggingface/text-embeddings-inference` `cpu-1.10` (`docs-embedder-tei`) | the fallback of Q-AGENT-11 if (a) and (b) fail on hugot | not needed: both run on hugot |
 
-**Choice:** left to the measurement AG-1.
+**Choice:** (a), granite on hugot's pure Go backend built with `GOEXPERIMENT=simd`. Both models find an expected page in the top five
+for every question, German included, and Qwen3's lead of one question at hit@1 is within what 30 questions can separate; granite costs a
+fifteenth of the CPU per query, a tenth to index the manual and a quarter of the memory, so the docs-search pod stays small and the
+release's index build short. The TEI fallback and its third container are not built.
 
-**Applied in the spec:** R-AGENT-017 names the model "the embedding model the release ships" until then.
+Not measured, and carried to AG-3: linux/amd64 and the runner's CPU (the 4-core figures derive from CPU time here); pgvector's
+`halfvec` rounding; quantised graphs; questions with exact names. An even reciprocal rank fusion with the lexical ranking lowered
+granite's MRR to 0.72, mostly in German: R-AGENT-018's weights are set by AG-3.
+
+**Applied in the spec:** R-AGENT-017 names granite, its runtime and its pooling; R-AGENT-018 leaves the fusion's weights to AG-3.
 
 ### Q-AGENT-15 · A turn is taken only in a UI session and streams server-sent events
 

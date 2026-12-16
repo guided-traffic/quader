@@ -1,9 +1,9 @@
 # AG · The agent harness: a chat in Quader that prepares what the user saves, and the manual's search for every agent
 
-> **State (2026-12-14):** nothing of it is built. Worked out with the owner in an interview on 2026-12-14, to be built from the next
-> session on ("Es soll also ausgearbeitet aber nicht bearbeitet werden"). Thirteen decisions, nine packages, about 21 builder-days;
-> AG-1 is a measurement that decides the embedding runtime and model before anything is built on them. A package that lands is
-> deleted here in the same commit.
+> **State (2026-12-16):** AG-1 (the measurement: granite on hugot's pure Go backend, [Q-AGENT-14](../../spec/agent.md#q-agent-14--the-embedding-model-and-its-runtime))
+> and AG-2 (the spec [agent.md](../../spec/agent.md) and the security page) have landed; nothing of the feature is built. Worked out with
+> the owner in an interview on 2026-12-14 ("Es soll also ausgearbeitet aber nicht bearbeitet werden"). Thirteen decisions, seven packages
+> left. A package that lands is deleted here in the same commit.
 
 Written by the development agent on 2026-12-14 against `main` plus the landing chains 17 to 19 (`ab09fe793`). Marks: **[V]** read in
 this repository's code, a dependency's module code or a page named beside it; **[I]** computed or inferred. Builder-days and the seconds
@@ -64,7 +64,7 @@ The user's click saves; the agent reads and prepares. The model endpoint sees wh
 | 8 | Rule 1 | Narrowed to attribution: the agent feature names its model API and the embedding model it ships, with its licence, as any dependency ([rules.md](../rules.md#2--hard-rules) rule 1) | "Option a" |
 | 9 | Code | Written new on libraries, not copied from Cogpit; Cogpit's design is the reference (one dispatch point for every tool call; "UI state is engine state": `ui_state`, `ui_navigate`) | "Option c, du sollst dich dazu aber erstmal umschauen welche Libs wir anbinden könnten." |
 | 10 | Chat client | `github.com/openai/openai-go/v4` directly, the loop written in Quader | "openai-go v4 direkt, Schleife selbst schreiben" |
-| 11 | Vectorizer | Quader's own Go binary `docs-search` with hugot's pure Go backend: it embeds the queries, serves the search and the public MCP endpoint, and embeds the manual at release time (one code and one model for index and query). AG-1 measures first; if it fails, the TEI CPU image (`docs-embedder-tei`) and a Go API container, three containers | "Eigenes Go-Binary mit hugot, Messung als erster Schritt" |
+| 11 | Vectorizer | Quader's own Go binary `docs-search` with hugot's pure Go backend: it embeds the queries, serves the search and the public MCP endpoint, and embeds the manual at release time (one code and one model for index and query). AG-1 measured it on 2026-12-16: granite runs on it, the TEI fallback is not built ([Q-AGENT-14](../../spec/agent.md#q-agent-14--the-embedding-model-and-its-runtime)) | "Eigenes Go-Binary mit hugot, Messung als erster Schritt" |
 | 12 | Conversations | In the browser only: local storage per user and instance, cleared at sign-out; each turn sends the history; the server keeps nothing and logs no content, only usage (tokens, tool calls) for a per-user limit. A forged history gains nothing: every tool runs with the user's rights | "Verlauf nur im Browser" |
 | 13 | Central endpoint | `quader-docs.guided-traffic.com/mcp` (an ingress path rule to the docs-search pod) and `/llms.txt` at the site's root, served by the docs server; queries only in POST bodies, never in a URL | "A" |
 
@@ -110,9 +110,7 @@ A consequence for the manual: a model endpoint that takes a key speaks HTTPS unl
 
 | Package | What | Source | Where | Tests and their cost | Days | After |
 |---|---|---|---|---|---|---|
-| **AG-1** | The measurement that decides runtime and model: does hugot's pure Go backend run each model's ONNX graph; one query's latency on one CPU (with and without `GOEXPERIMENT=simd`); the time to embed the whole manual; the hit quality of granite against Qwen3 on about 30 questions in German and English with their expected pages, lexical search alone as the baseline. Written down; it decides decision 11's fallback and the model | decisions 11, 5 | `hack/docs-search-measure/` (never shipped) | a measurement, not a test | 1.5 | — |
-| **AG-2** | Spec first: the chat, its tool registry and its limits, the docs search and the central endpoint as requirements of a new spec page; the security page of their trust boundaries (what the model endpoint sees; content a tool reads as an injection that can only prepare, never save; no token value to the model; the public endpoint's abuse limits); rules.md rule 1 already narrowed (decision 8) | decisions 1 to 13 | `docs/spec/agent.md` (new), `docs/security/agent.md` (new), the decision index | the docs check | 2 | — |
-| **AG-3** | The binary `docs-search` and the release's index: the manual split by headings (goldmark), embedded with the model AG-1 chose, written with a `tsvector` into PostgreSQL with pgvector; the search ranks both by reciprocal rank fusion and answers `search_docs` (page, heading, anchor, snippet, version) and `read_page`; the release builds the database image with the data and the binary's image with the model's files | decisions 4 to 6, 11 | `cmd/quader-docs-search/` (new), `internal/docssearch/` (new), the release workflow | unit: splitting, fusion (milliseconds); integration area `docssearch`: a ten-page manual indexed and searched (seconds, kilobytes) | 3 | AG-1, AG-2 |
+| **AG-3** | The binary `docs-search` and the release's index: the manual split by headings (goldmark), embedded with granite as AG-1 chose ([Q-AGENT-14](../../spec/agent.md#q-agent-14--the-embedding-model-and-its-runtime)), the fusion's weights set first by AG-1's questions and questions with exact names (AG-1 measured an even fusion below the vectors alone), written with a `tsvector` into PostgreSQL with pgvector; the search ranks both by reciprocal rank fusion and answers `search_docs` (page, heading, anchor, snippet, version) and `read_page`; the release builds the database image with the data and the binary's image with the model's files | decisions 4 to 6, 11 | `cmd/quader-docs-search/` (new), `internal/docssearch/` (new), the release workflow | unit: splitting, fusion (milliseconds); integration area `docssearch`: a ten-page manual indexed and searched (seconds, kilobytes) | 3 | AG-1, AG-2 |
 | **AG-4** | The chart `quader-docs-search`: one Deployment of two containers, a read-only root file system, PostgreSQL in read-only mode, a network policy, its own resources; Quader's chart starts it on request (`docsSearch.enabled`) as its own Deployment; the release publishes images and chart | decisions 5, 6 | `deploy/helm/quader-docs-search/` (new), `deploy/helm/quader/`, the release workflow | chart: render and schema cases (about 0.5 s) | 2 | AG-3 |
 | **AG-5** | The public endpoint: MCP over streamable HTTP, stateless, with `search_docs` and `read_page`; the limits (decision 13's defaults); `llms.txt` built with the manual and served by `quader-docs` at its root; the `quader-docs` chart's ingress path rule `/mcp` to the docs-search Service | decisions 3, 13 | `internal/docssearch/`, `cmd/quader-docs/`, `deploy/helm/quader-docs/` | unit: the limiter (milliseconds); integration `docssearch`: an MCP client's search and a refused burst (seconds) | 2 | AG-3 |
 | **AG-6** | The owner's central deployment: the HelmRelease of `quader-docs-search` and the path rule beside `quader-docs`, the privacy notice changed to the server-side search; committed and pushed in his flux repository by the development agent (the owner, 2026-12-14: "AG-6 darfst du in apps/quader-docs committen"), the rollout watched read-only | decision 13 | his flux repository `apps/quader-docs` | the chart rendered with his values | 0.5 | AG-4, AG-5 |
@@ -120,7 +118,7 @@ A consequence for the manual: a model endpoint that takes a key speaks HTTPS unl
 | **AG-8** | The tool registry: every view (route and state) and every form (id and its schema from `api/openapi.yaml` through kin-openapi) as entries; `ui_state` (what the user sees), `ui_navigate`, `form_fill` (fills, never submits), the read operations the views use; secret fields (`writeOnly`, a token or password format) never filled and never returned; a test fails a view or form without an entry | decision 7 | `internal/agent/tools/`, `web/src/app/core/` (the view and form registry) | unit: the generation and the completeness check (milliseconds); web unit tests of the registry | 3 | AG-2 |
 | **AG-9** | The chat panel: one button in the top bar opens a side panel; the answer streams; every wait shows `<quader-loading>` (R-UI-217); the history in local storage per user and instance, cleared at sign-out; each form takes a fill through the registry and marks the fields the agent set until the user changes or saves them; simple by default (no settings in the panel); renders in both schemes, wide and narrow, German included | decisions 1, 2, 7, 12 | `web/src/app/features/agent/` (new), the forms' fill hook, the manual's page of the assistant | web unit tests; render states: the panel empty, streaming, with a filled creation form (about 6 states) | 4 | AG-7, AG-8 |
 
-Builder-days [I]: 21. Order: AG-1 and AG-2 at once; then AG-3, AG-7 and AG-8 at once; then AG-4 and AG-5; then AG-9 and AG-6. AG-7 and
+Builder-days [I]: 21. Order: AG-1 and AG-2 have landed; AG-3, AG-7 and AG-8 at once; then AG-4 and AG-5; then AG-9 and AG-6. AG-7 and
 AG-8 share `internal/agent/`: AG-7 owns the loop and the endpoint, AG-8 the registry below `tools/`. Every package updates the spec,
 developer, security and manual pages its change reaches in the same change.
 
@@ -129,8 +127,8 @@ developer, security and manual pages its change reaches in the same change.
 No format adds anything: the registry's entries of a format's forms come from `api/openapi.yaml`, held by one unit test for all of them.
 No model runs in CI: the loop is tested against the stub. New: one integration area `docssearch` (a ten-page manual, a few seconds [I])
 and one area `agent` (one stack, a few seconds [I]); about 6 render states (about 30 s of a render leg [I]); chart cases under a second.
-The release gains the index build of the manual: AG-1 measures it, and if it takes more than a few minutes on a runner, the index is
-built once per release, never per push.
+The release gains the index build of the manual: AG-1 measured 373 s of CPU for granite, about a minute and a half on four cores
+(derived, not run on a runner); it is built once per release, never per push.
 
 ## Questions for the owner
 
