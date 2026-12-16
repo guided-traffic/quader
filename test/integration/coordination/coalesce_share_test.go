@@ -13,11 +13,14 @@ import (
 )
 
 // heldEnqueue enqueues in a transaction of the replica that stays open until release is closed; done carries the enqueue's result
-// once it returned (enqueued) and the transaction's end (done).
+// once it returned (enqueued) and the transaction's end (done). committing is the moment the transaction's function returned and
+// its commit began: a run may start once the commit is visible, which is before InTx returns to the enqueuer (Test and Release
+// 49849598060 saw a run start 0.27 ms before that return), so a run that started after committing started after the enqueue
+// stopped being open.
 type heldEnqueue struct {
-	enqueued  chan jobs.Result
-	committed time.Time
-	done      chan error
+	enqueued   chan jobs.Result
+	committing time.Time
+	done       chan error
 }
 
 func (rep *replica) holdEnqueue(ctx context.Context, spec jobs.EnqueueSpec, release <-chan struct{}) *heldEnqueue {
@@ -30,9 +33,9 @@ func (rep *replica) holdEnqueue(ctx context.Context, spec jobs.EnqueueSpec, rele
 			}
 			h.enqueued <- res
 			<-release
+			h.committing = time.Now()
 			return nil
 		})
-		h.committed = time.Now()
 		h.done <- err
 	}()
 	return h
@@ -122,8 +125,8 @@ func TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob(t *testing.T) {
 		}
 		select {
 		case r := <-started:
-			if r.at.Before(held.committed) {
-				t.Fatalf("the job ran at %s, before the enqueuer committed at %s", r.at, held.committed)
+			if r.at.Before(held.committing) {
+				t.Fatalf("the job ran at %s, before the enqueuer began its commit at %s", r.at, held.committing)
 			}
 		case <-time.After(15 * time.Second):
 			t.Fatal("the job did not run after the enqueuer committed")
@@ -201,8 +204,8 @@ func TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob(t *testing.T) {
 				continue
 			}
 			shared++
-			if x.held.committed.After(ran.at) {
-				t.Errorf("the run started at %s, before an enqueue that shared the job committed at %s", ran.at, x.held.committed)
+			if x.held.committing.After(ran.at) {
+				t.Errorf("the run started at %s, before an enqueue that shared the job began its commit at %s", ran.at, x.held.committing)
 			}
 		}
 		if shared == 0 {
