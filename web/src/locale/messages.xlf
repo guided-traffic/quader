@@ -120,9 +120,17 @@
         <source>(opens in a new tab)</source>
       </segment>
     </unit>
+    <unit id="shell.assistant">
+      <notes>
+        <note category="location">src/app/app.html:71,73</note>
+      </notes>
+      <segment>
+        <source>Assistant</source>
+      </segment>
+    </unit>
     <unit id="shell.signing-out">
       <notes>
-        <note category="location">src/app/app.html:78,80</note>
+        <note category="location">src/app/app.html:91,93</note>
       </notes>
       <segment>
         <source>Signing out.</source>
@@ -130,7 +138,7 @@
     </unit>
     <unit id="shell.user-menu">
       <notes>
-        <note category="location">src/app/app.html:85,86</note>
+        <note category="location">src/app/app.html:98,99</note>
       </notes>
       <segment>
         <source>User menu</source>
@@ -138,7 +146,7 @@
     </unit>
     <unit id="shell.sign-in">
       <notes>
-        <note category="location">src/app/app.html:90,93</note>
+        <note category="location">src/app/app.html:103,106</note>
       </notes>
       <segment>
         <source>Sign in</source>
@@ -146,7 +154,7 @@
     </unit>
     <unit id="shell.menu.settings">
       <notes>
-        <note category="location">src/app/app.html:103,105</note>
+        <note category="location">src/app/app.html:116,118</note>
       </notes>
       <segment>
         <source> Settings </source>
@@ -154,7 +162,7 @@
     </unit>
     <unit id="shell.menu.guides">
       <notes>
-        <note category="location">src/app/app.html:107,109</note>
+        <note category="location">src/app/app.html:120,122</note>
       </notes>
       <segment>
         <source> Guides </source>
@@ -162,7 +170,7 @@
     </unit>
     <unit id="shell.menu.language">
       <notes>
-        <note category="location">src/app/app.html:118,119</note>
+        <note category="location">src/app/app.html:131,132</note>
       </notes>
       <segment>
         <source>Language</source>
@@ -170,7 +178,7 @@
     </unit>
     <unit id="shell.menu.sign-out">
       <notes>
-        <note category="location">src/app/app.html:123,126</note>
+        <note category="location">src/app/app.html:136,139</note>
       </notes>
       <segment>
         <source> Sign out </source>
@@ -178,7 +186,7 @@
     </unit>
     <unit id="shell.close-nav">
       <notes>
-        <note category="location">src/app/app.html:145,148</note>
+        <note category="location">src/app/app.html:158,161</note>
       </notes>
       <segment>
         <source>Close navigation</source>
@@ -186,7 +194,7 @@
     </unit>
     <unit id="shell.nav">
       <notes>
-        <note category="location">src/app/app.html:161,162</note>
+        <note category="location">src/app/app.html:174,175</note>
       </notes>
       <segment>
         <source>Main navigation</source>
@@ -194,7 +202,7 @@
     </unit>
     <unit id="nav.recent">
       <notes>
-        <note category="location">src/app/app.html:236,237</note>
+        <note category="location">src/app/app.html:249,250</note>
       </notes>
       <segment>
         <source>Recently opened</source>
@@ -202,7 +210,7 @@
     </unit>
     <unit id="shell.collapse">
       <notes>
-        <note category="location">src/app/app.html:267,269</note>
+        <note category="location">src/app/app.html:280,282</note>
       </notes>
       <segment>
         <source>Collapse sidebar</source>
@@ -210,7 +218,7 @@
     </unit>
     <unit id="shell.breadcrumbs">
       <notes>
-        <note category="location">src/app/app.html:279,281</note>
+        <note category="location">src/app/app.html:292,294</note>
       </notes>
       <segment>
         <source>Breadcrumb</source>
@@ -218,11 +226,19 @@
     </unit>
     <unit id="shell.loading">
       <notes>
-        <note category="location">src/app/app.html:301,303</note>
-        <note category="location">src/app/app.html:308,309</note>
+        <note category="location">src/app/app.html:314,316</note>
+        <note category="location">src/app/app.html:321,322</note>
       </notes>
       <segment>
         <source>Loading Quader.</source>
+      </segment>
+    </unit>
+    <unit id="shell.assistant.loading">
+      <notes>
+        <note category="location">src/app/app.html:340,342</note>
+      </notes>
+      <segment>
+        <source>Loading the assistant.</source>
       </segment>
     </unit>
     <unit id="nav.context.admin">
@@ -554,7 +570,7 @@
     </unit>
     <unit id="shell.scheme.to-light">
       <notes>
-        <note category="location">src/app/app.ts:210</note>
+        <note category="location">src/app/app.ts:215</note>
       </notes>
       <segment>
         <source>Switch to light mode temporarily (not saved)</source>
@@ -562,7 +578,7 @@
     </unit>
     <unit id="shell.scheme.to-dark">
       <notes>
-        <note category="location">src/app/app.ts:211</note>
+        <note category="location">src/app/app.ts:216</note>
       </notes>
       <segment>
         <source>Switch to dark mode temporarily (not saved)</source>
@@ -3445,6 +3461,191 @@
       </notes>
       <segment>
         <source>ClamAV definitions</source>
+      </segment>
+    </unit>
+    <unit id="agent.title">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:32,34</note>
+      </notes>
+      <segment>
+        <source>Assistant</source>
+      </segment>
+    </unit>
+    <unit id="agent.new">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:36,38</note>
+      </notes>
+      <segment>
+        <source>New conversation</source>
+      </segment>
+    </unit>
+    <unit id="agent.close">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:44,45</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:46,47</note>
+      </notes>
+      <segment>
+        <source>Close the assistant</source>
+      </segment>
+    </unit>
+    <unit id="agent.intro">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:57,59</note>
+      </notes>
+      <segment>
+        <source> Ask about Quader: your projects and repositories, or how to set up a client. The assistant reads what you may read, and it can open views and fill in forms for you. It never saves: you check a form and save it yourself. </source>
+      </segment>
+    </unit>
+    <unit id="agent.intro.endpoint">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:61,63</note>
+      </notes>
+      <segment>
+        <source> Your questions and what the assistant reads for you go to the language model service your administrator has set up. </source>
+      </segment>
+    </unit>
+    <unit id="agent.wait.answer">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:86,88</note>
+      </notes>
+      <segment>
+        <source>Waiting for the answer.</source>
+      </segment>
+    </unit>
+    <unit id="agent.wait.reading">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:89,91</note>
+      </notes>
+      <segment>
+        <source>Looking it up in Quader.</source>
+      </segment>
+    </unit>
+    <unit id="agent.wait.acting">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:92,94</note>
+      </notes>
+      <segment>
+        <source>Opening the view and filling in the form.</source>
+      </segment>
+    </unit>
+    <unit id="agent.off">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:97,98</note>
+      </notes>
+      <segment>
+        <source>The assistant is off: no language model service is set up.</source>
+      </segment>
+    </unit>
+    <unit id="agent.off.settings">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:100,102</note>
+      </notes>
+      <segment>
+        <source>Set it up in the admin area</source>
+      </segment>
+    </unit>
+    <unit id="agent.field">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:112,114</note>
+      </notes>
+      <segment>
+        <source>Your question</source>
+      </segment>
+    </unit>
+    <unit id="agent.field.hint">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:126,127</note>
+      </notes>
+      <segment>
+        <source>Enter sends, Shift+Enter starts a new line.</source>
+      </segment>
+    </unit>
+    <unit id="agent.stop">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:129,131</note>
+      </notes>
+      <segment>
+        <source>Stop</source>
+      </segment>
+    </unit>
+    <unit id="agent.send">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:139,140</note>
+      </notes>
+      <segment>
+        <source> Send </source>
+      </segment>
+    </unit>
+    <unit id="agent.limit">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:165</note>
+      </notes>
+      <segment>
+        <source>You have used the assistant&apos;s budget for today. It returns at midnight UTC.</source>
+      </segment>
+    </unit>
+    <unit id="agent.limit.in">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:166</note>
+      </notes>
+      <segment>
+        <source>You have used the assistant&apos;s budget for today. It returns at midnight UTC, in <ph id="0" equiv="wait" disp="durationText(wait)"/>.</source>
+      </segment>
+    </unit>
+    <unit id="agent.running">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:169</note>
+      </notes>
+      <segment>
+        <source>Your previous question is still being answered, in this tab or another one. Ask again once it has finished.</source>
+      </segment>
+    </unit>
+    <unit id="agent.cut">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:174</note>
+      </notes>
+      <segment>
+        <source>The answer broke off. Ask again.</source>
+      </segment>
+    </unit>
+    <unit id="agent.action.opened">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:228</note>
+      </notes>
+      <segment>
+        <source>Opened <ph id="0" equiv="path" disp="e.detail"/>.</source>
+      </segment>
+    </unit>
+    <unit id="agent.action.not-opened">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:229</note>
+      </notes>
+      <segment>
+        <source>Could not open <ph id="0" equiv="path" disp="e.detail"/>.</source>
+      </segment>
+    </unit>
+    <unit id="agent.action.filled">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:232</note>
+      </notes>
+      <segment>
+        <source>Filled in the form. Check the fields with the mark and save it yourself.</source>
+      </segment>
+    </unit>
+    <unit id="agent.action.not-filled">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:233</note>
+      </notes>
+      <segment>
+        <source>Could not fill in the form.</source>
+      </segment>
+    </unit>
+    <unit id="agent.bounded">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:238</note>
+      </notes>
+      <segment>
+        <source>The assistant took too many steps for this question. Ask again, more narrowly.</source>
       </segment>
     </unit>
     <unit id="audit.act.download">
@@ -9144,7 +9345,7 @@
       <notes>
         <note category="location">src/app/features/bastions/bastion-projects.ts:86,87</note>
         <note category="location">src/app/features/limits/limits-projects-tab.ts:56,57</note>
-        <note category="location">src/app/features/projects/projects-home.ts:68,69</note>
+        <note category="location">src/app/features/projects/projects-home.ts:69,70</note>
       </notes>
       <segment>
         <source>Loading the projects.</source>
@@ -27078,7 +27279,7 @@
     <unit id="projects.col.project">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:109</note>
-        <note category="location">src/app/features/projects/projects-home.ts:239</note>
+        <note category="location">src/app/features/projects/projects-home.ts:242</note>
         <note category="location">src/app/features/search/search-results.ts:459</note>
         <note category="location">src/app/features/search/search-results.ts:493</note>
       </notes>
@@ -31971,7 +32172,7 @@
     </unit>
     <unit id="project-dialog.title-new">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:35,36</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:37,38</note>
       </notes>
       <segment>
         <source>New project</source>
@@ -31979,7 +32180,7 @@
     </unit>
     <unit id="project-dialog.key">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:48,49</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:50,51</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -31987,7 +32188,7 @@
     </unit>
     <unit id="project-dialog.key-hint">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:53,55</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:55,57</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits and -, two to 32 characters, starting with a letter and ending with a letter or digit. Cannot be changed later.</source>
@@ -31995,7 +32196,7 @@
     </unit>
     <unit id="project-dialog.display-name">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:58,60</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:61,63</note>
         <note category="location">src/app/features/projects/project-settings.ts:88,90</note>
         <note category="location">src/app/features/projects/project-settings.ts:577</note>
       </notes>
@@ -32005,7 +32206,7 @@
     </unit>
     <unit id="project-dialog.description">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:67,69</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:71,73</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -32013,7 +32214,7 @@
     </unit>
     <unit id="project-dialog.visibility">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:76,78</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:81,83</note>
       </notes>
       <segment>
         <source>Visibility level</source>
@@ -32021,7 +32222,7 @@
     </unit>
     <unit id="project-dialog.owners">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:85,87</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:91,93</note>
       </notes>
       <segment>
         <source>First Owners</source>
@@ -32029,7 +32230,7 @@
     </unit>
     <unit id="project-dialog.owners-hint">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:92,95</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:98,100</note>
       </notes>
       <segment>
         <source>Users and groups can own a project; members are added on the project&apos;s screen.</source>
@@ -32037,7 +32238,7 @@
     </unit>
     <unit id="project-dialog.cancel">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:96,97</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:103,104</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -32045,7 +32246,7 @@
     </unit>
     <unit id="project-dialog.create">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:97,100</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:104,107</note>
       </notes>
       <segment>
         <source>Create project</source>
@@ -32053,7 +32254,7 @@
     </unit>
     <unit id="project-dialog.key-invalid">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:155</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:208</note>
       </notes>
       <segment>
         <source>The key does not match the pattern.</source>
@@ -32061,7 +32262,7 @@
     </unit>
     <unit id="project-dialog.display-name-invalid">
       <notes>
-        <note category="location">src/app/features/projects/project-dialog.ts:163</note>
+        <note category="location">src/app/features/projects/project-dialog.ts:216</note>
         <note category="location">src/app/features/projects/project-settings.ts:550</note>
       </notes>
       <segment>
@@ -33158,7 +33359,7 @@
     <unit id="projects.built-in">
       <notes>
         <note category="location">src/app/features/projects/project-switcher.ts:82,83</note>
-        <note category="location">src/app/features/projects/projects-home.ts:85,87</note>
+        <note category="location">src/app/features/projects/projects-home.ts:86,88</note>
         <note category="location">src/app/features/search/search-results.ts:279,281</note>
       </notes>
       <segment>
@@ -33192,7 +33393,7 @@
     </unit>
     <unit id="projects-home.add">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:45,47</note>
+        <note category="location">src/app/features/projects/projects-home.ts:46,48</note>
       </notes>
       <segment>
         <source>New project</source>
@@ -33200,7 +33401,7 @@
     </unit>
     <unit id="projects-home.mine">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:53,54</note>
+        <note category="location">src/app/features/projects/projects-home.ts:54,55</note>
       </notes>
       <segment>
         <source>Your projects</source>
@@ -33208,7 +33409,7 @@
     </unit>
     <unit id="projects-home.owners">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:59,60</note>
+        <note category="location">src/app/features/projects/projects-home.ts:60,61</note>
       </notes>
       <segment>
         <source>Show Owners</source>
@@ -33216,7 +33417,7 @@
     </unit>
     <unit id="projects-home.heading">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:145</note>
+        <note category="location">src/app/features/projects/projects-home.ts:146</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -33224,7 +33425,7 @@
     </unit>
     <unit id="projects-home.hint-anonymous">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:152</note>
+        <note category="location">src/app/features/projects/projects-home.ts:153</note>
       </notes>
       <segment>
         <source>The projects with public content. Sign in to see your own.</source>
@@ -33232,7 +33433,7 @@
     </unit>
     <unit id="projects-home.hint">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:154</note>
+        <note category="location">src/app/features/projects/projects-home.ts:155</note>
       </notes>
       <segment>
         <source>Find a project and explore the repositories and packages it holds.</source>
@@ -33240,7 +33441,7 @@
     </unit>
     <unit id="projects.search">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:184</note>
+        <note category="location">src/app/features/projects/projects-home.ts:187</note>
       </notes>
       <segment>
         <source>Filter projects</source>
@@ -33248,7 +33449,7 @@
     </unit>
     <unit id="projects-home.empty-filtered">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:217</note>
+        <note category="location">src/app/features/projects/projects-home.ts:220</note>
       </notes>
       <segment>
         <source>No project matches.</source>
@@ -33256,7 +33457,7 @@
     </unit>
     <unit id="projects-home.empty-anonymous">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:219</note>
+        <note category="location">src/app/features/projects/projects-home.ts:222</note>
       </notes>
       <segment>
         <source>No project is public. Sign in to see your projects.</source>
@@ -33264,7 +33465,7 @@
     </unit>
     <unit id="projects-home.empty">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:220</note>
+        <note category="location">src/app/features/projects/projects-home.ts:223</note>
       </notes>
       <segment>
         <source>You are not a member of a project yet. An Owner of a project adds you with a role.</source>
@@ -33272,7 +33473,7 @@
     </unit>
     <unit id="projects-home.caption-public">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:225</note>
+        <note category="location">src/app/features/projects/projects-home.ts:228</note>
       </notes>
       <segment>
         <source>Public projects</source>
@@ -33280,7 +33481,7 @@
     </unit>
     <unit id="projects-home.caption">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:226</note>
+        <note category="location">src/app/features/projects/projects-home.ts:229</note>
       </notes>
       <segment>
         <source>Your projects</source>
@@ -33288,7 +33489,7 @@
     </unit>
     <unit id="projects-home.col.description">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:241</note>
+        <note category="location">src/app/features/projects/projects-home.ts:244</note>
         <note category="location">src/app/features/search/search-results.ts:494</note>
       </notes>
       <segment>
@@ -33297,7 +33498,7 @@
     </unit>
     <unit id="projects.col.visibility">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:242</note>
+        <note category="location">src/app/features/projects/projects-home.ts:245</note>
         <note category="location">src/app/features/repositories/repository-class.ts:11</note>
         <note category="location">src/app/features/search/search-results.ts:495</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:366</note>
@@ -33309,7 +33510,7 @@
     </unit>
     <unit id="projects.col.role">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:245</note>
+        <note category="location">src/app/features/projects/projects-home.ts:248</note>
         <note category="location">src/app/features/search/search-results.ts:498</note>
       </notes>
       <segment>
@@ -33318,7 +33519,7 @@
     </unit>
     <unit id="projects.help.role">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:246</note>
+        <note category="location">src/app/features/projects/projects-home.ts:249</note>
         <note category="location">src/app/features/search/search-results.ts:499</note>
       </notes>
       <segment>
@@ -33327,7 +33528,7 @@
     </unit>
     <unit id="projects.col.owners">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:249</note>
+        <note category="location">src/app/features/projects/projects-home.ts:252</note>
       </notes>
       <segment>
         <source>Owners</source>
@@ -33335,7 +33536,7 @@
     </unit>
     <unit id="projects.col.repositories">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:250</note>
+        <note category="location">src/app/features/projects/projects-home.ts:253</note>
         <note category="location">src/app/features/search/search-results.ts:502</note>
       </notes>
       <segment>
@@ -33344,7 +33545,7 @@
     </unit>
     <unit id="projects.col.members">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:251</note>
+        <note category="location">src/app/features/projects/projects-home.ts:254</note>
         <note category="location">src/app/features/search/search-results.ts:503</note>
       </notes>
       <segment>
@@ -33353,7 +33554,7 @@
     </unit>
     <unit id="projects.col.size">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:254</note>
+        <note category="location">src/app/features/projects/projects-home.ts:257</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -33361,7 +33562,7 @@
     </unit>
     <unit id="projects.help.size">
       <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:256</note>
+        <note category="location">src/app/features/projects/projects-home.ts:259</note>
       </notes>
       <segment>
         <source>The gross size of the artifacts in the project&apos;s repositories you can read: every file in full, also where the store keeps one copy for several.</source>
@@ -34421,8 +34622,8 @@
     <unit id="repo.field.description-optional">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:67</note>
-        <note category="location">src/app/features/repositories/repository-create.html:99,101</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:640</note>
+        <note category="location">src/app/features/repositories/repository-create.html:101,103</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:650</note>
         <note category="location">src/app/features/repositories/repository-detail.html:222,224</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:805</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:835</note>
@@ -34434,8 +34635,8 @@
     <unit id="repo.field.notes">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:69</note>
-        <note category="location">src/app/features/repositories/repository-create.html:193,194</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:642</note>
+        <note category="location">src/app/features/repositories/repository-create.html:200,201</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:652</note>
         <note category="location">src/app/features/repositories/repository-detail.html:631,632</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:815</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:837</note>
@@ -34447,7 +34648,7 @@
     <unit id="repo.field.include">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:71</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:644</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:654</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:839</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:48,50</note>
       </notes>
@@ -34458,7 +34659,7 @@
     <unit id="repo.field.exclude">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:73</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:646</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:656</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:841</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:66,68</note>
       </notes>
@@ -34469,7 +34670,7 @@
     <unit id="repo.field.hide">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:75</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:648</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:658</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:843</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:109,111</note>
       </notes>
@@ -34520,7 +34721,7 @@
     <unit id="upstream.url">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:88</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:415</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:419</note>
         <note category="location">src/app/features/repositories/repository-detail.html:309,310</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:231</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:98</note>
@@ -41260,7 +41461,7 @@
     <unit id="mirror.heading">
       <notes>
         <note category="location">src/app/features/repositories/mirror-settings.ts:46</note>
-        <note category="location">src/app/features/repositories/repository-create.html:206,207</note>
+        <note category="location">src/app/features/repositories/repository-create.html:216,217</note>
         <note category="location">src/app/features/repositories/repository-detail.html:144</note>
         <note category="location">src/app/features/repositories/repository-detail.html:379</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:809</note>
@@ -43027,7 +43228,7 @@
     <unit id="route.repositories.new.title">
       <notes>
         <note category="location">src/app/features/repositories/repositories.routes.ts:59</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:83</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:85</note>
         <note category="location">src/app/features/repositories/repository-set-model.ts:34</note>
       </notes>
       <segment>
@@ -43277,9 +43478,9 @@
     </unit>
     <unit id="repo.field.key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:71,73</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:412</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:638</note>
+        <note category="location">src/app/features/repositories/repository-create.html:72,74</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:416</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:648</note>
         <note category="location">src/app/features/repositories/repository-detail.html:217,218</note>
       </notes>
       <segment>
@@ -43288,7 +43489,7 @@
     </unit>
     <unit id="repo.field.key.help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:85,86</note>
+        <note category="location">src/app/features/repositories/repository-create.html:86,87</note>
       </notes>
       <segment>
         <source>Part of the repository&apos;s address. It cannot be changed later.</source>
@@ -43296,7 +43497,7 @@
     </unit>
     <unit id="repo.key.checking">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:91,92</note>
+        <note category="location">src/app/features/repositories/repository-create.html:92,93</note>
       </notes>
       <segment>
         <source>Checking the key.</source>
@@ -43304,7 +43505,7 @@
     </unit>
     <unit id="repo.key.free">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:93,95</note>
+        <note category="location">src/app/features/repositories/repository-create.html:94,96</note>
       </notes>
       <segment>
         <source>The key is available.</source>
@@ -43312,7 +43513,7 @@
     </unit>
     <unit id="repo.field.description.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:111,112</note>
+        <note category="location">src/app/features/repositories/repository-create.html:113,114</note>
       </notes>
       <segment>
         <source>Shown to everyone who can read the repository.</source>
@@ -43320,7 +43521,7 @@
     </unit>
     <unit id="repo.create.visibility">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:120,122</note>
+        <note category="location">src/app/features/repositories/repository-create.html:123,125</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:52,54</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:351</note>
       </notes>
@@ -43330,7 +43531,7 @@
     </unit>
     <unit id="repo.create.wiki">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:128,132</note>
+        <note category="location">src/app/features/repositories/repository-create.html:132,136</note>
       </notes>
       <segment>
         <source>The wiki starts at the same level; its own level is in the repository&apos;s settings.</source>
@@ -43338,8 +43539,8 @@
     </unit>
     <unit id="repo.create.members">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:151,152</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:650</note>
+        <note category="location">src/app/features/repositories/repository-create.html:156,157</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:660</note>
         <note category="location">src/app/features/repositories/repository-detail.html:360,361</note>
       </notes>
       <segment>
@@ -43348,7 +43549,7 @@
     </unit>
     <unit id="repo.create.members-hint-every">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:154,157</note>
+        <note category="location">src/app/features/repositories/repository-create.html:159,162</note>
       </notes>
       <segment>
         <source> The repositories this one serves from, asked in this order: the local and remote repositories of this project, of every format, and the registries Quader offers to every project. </source>
@@ -43356,7 +43557,7 @@
     </unit>
     <unit id="repo.create.members-hint-upstream">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:159,162</note>
+        <note category="location">src/app/features/repositories/repository-create.html:164,167</note>
       </notes>
       <segment>
         <source> The repositories this one serves from, asked in this order: the local and remote repositories of this project and format, and the registries Quader offers to every project. </source>
@@ -43364,7 +43565,7 @@
     </unit>
     <unit id="repo.create.target">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:173,174</note>
+        <note category="location">src/app/features/repositories/repository-create.html:179,180</note>
       </notes>
       <segment>
         <source>Deployment target</source>
@@ -43372,7 +43573,7 @@
     </unit>
     <unit id="repo.create.target-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:180,182</note>
+        <note category="location">src/app/features/repositories/repository-create.html:186,188</note>
       </notes>
       <segment>
         <source> A publish through this repository&apos;s address is stored in this local member. None makes the repository read-only. </source>
@@ -43380,7 +43581,7 @@
     </unit>
     <unit id="repo.create.advanced">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:189,191</note>
+        <note category="location">src/app/features/repositories/repository-create.html:196,198</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:67,68</note>
       </notes>
       <segment>
@@ -43389,7 +43590,7 @@
     </unit>
     <unit id="repo.group.paths">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:198,199</note>
+        <note category="location">src/app/features/repositories/repository-create.html:206,207</note>
       </notes>
       <segment>
         <source>Paths</source>
@@ -43397,7 +43598,7 @@
     </unit>
     <unit id="repo.group.access">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:202,203</note>
+        <note category="location">src/app/features/repositories/repository-create.html:211,212</note>
         <note category="location">src/app/features/repositories/repository-detail.html:502,503</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:813</note>
       </notes>
@@ -43407,7 +43608,7 @@
     </unit>
     <unit id="repo.format.heading-plain">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:229,230</note>
+        <note category="location">src/app/features/repositories/repository-create.html:239,240</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ formatLabel() }}"/></pc> settings</source>
@@ -43415,7 +43616,7 @@
     </unit>
     <unit id="repo.review.api">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:242,243</note>
+        <note category="location">src/app/features/repositories/repository-create.html:253,254</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:94,95</note>
       </notes>
       <segment>
@@ -43424,7 +43625,7 @@
     </unit>
     <unit id="repo.review.api.json">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:243,244</note>
+        <note category="location">src/app/features/repositories/repository-create.html:254,255</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:95,96</note>
       </notes>
       <segment>
@@ -43433,7 +43634,7 @@
     </unit>
     <unit id="repo.review.api.curl">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:245,246</note>
+        <note category="location">src/app/features/repositories/repository-create.html:256,257</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:97,98</note>
       </notes>
       <segment>
@@ -43442,7 +43643,7 @@
     </unit>
     <unit id="repo.api.function-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:248,251</note>
+        <note category="location">src/app/features/repositories/repository-create.html:259,262</note>
         <note category="location">src/app/features/repositories/repository-detail.html:736,738</note>
       </notes>
       <segment>
@@ -43451,7 +43652,7 @@
     </unit>
     <unit id="repo.wizard.create">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:254,255</note>
+        <note category="location">src/app/features/repositories/repository-create.html:265,266</note>
       </notes>
       <segment>
         <source>Create repository</source>
@@ -43459,7 +43660,7 @@
     </unit>
     <unit id="repo.wizard.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:255,258</note>
+        <note category="location">src/app/features/repositories/repository-create.html:266,269</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:105,108</note>
       </notes>
       <segment>
@@ -43468,7 +43669,7 @@
     </unit>
     <unit id="repo.create.loading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:259,261</note>
+        <note category="location">src/app/features/repositories/repository-create.html:270,272</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:109,111</note>
       </notes>
       <segment>
@@ -43477,7 +43678,7 @@
     </unit>
     <unit id="repo.create.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:88</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:90</note>
       </notes>
       <segment>
         <source>New <ph id="0" equiv="format" disp="format.displayName ?? format.name"/> repository</source>
@@ -43485,7 +43686,7 @@
     </unit>
     <unit id="repo.create.in-project">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:184</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:188</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:119</note>
       </notes>
       <segment>
@@ -43494,7 +43695,7 @@
     </unit>
     <unit id="virtual.target.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:346</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:350</note>
         <note category="location">src/app/features/repositories/virtual-members.ts:219</note>
       </notes>
       <segment>
@@ -43503,7 +43704,7 @@
     </unit>
     <unit id="repo.create.members-empty">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:351</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:355</note>
       </notes>
       <segment>
         <source>No member yet. Add the repositories this one serves from.</source>
@@ -43511,7 +43712,7 @@
     </unit>
     <unit id="repo.create.advanced-hint-remote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:359</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:363</note>
       </notes>
       <segment>
         <source>Notes, access details, the mirror and the settings of the format. The defaults suit most repositories.</source>
@@ -43519,7 +43720,7 @@
     </unit>
     <unit id="repo.create.advanced-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:360</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:364</note>
       </notes>
       <segment>
         <source>Notes, paths and the settings of the format. The defaults suit most repositories.</source>
@@ -43527,7 +43728,7 @@
     </unit>
     <unit id="repo.key.taken">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:398</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:402</note>
       </notes>
       <segment>
         <source>A repository with this key already exists in the project.</source>
@@ -43535,7 +43736,7 @@
     </unit>
     <unit id="repo.review.api.copy-body">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:452</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:456</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:274</note>
       </notes>
       <segment>
@@ -43544,7 +43745,7 @@
     </unit>
     <unit id="repo.detail.api.copy-request">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:453</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:457</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:735</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:275</note>
       </notes>
@@ -43554,7 +43755,7 @@
     </unit>
     <unit id="repo.class.unsupported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:522</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:531</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="format" disp="this.formatLabel()"/> does not implement the class <ph id="1" equiv="class" disp="classLabel(cls)"/>.</source>
@@ -43562,7 +43763,7 @@
     </unit>
     <unit id="repo.wizard.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:610</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:620</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="created.value.key"/> created.</source>
@@ -43570,7 +43771,7 @@
     </unit>
     <unit id="upstream.url.required">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:715</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:858</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:232</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:249,251</note>
       </notes>
@@ -55423,7 +55624,7 @@
     </unit>
     <unit id="agent.settings.loading">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:62,64</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:63,65</note>
       </notes>
       <segment>
         <source>Loading the assistant&apos;s setting.</source>
@@ -55431,7 +55632,7 @@
     </unit>
     <unit id="agent.settings.off">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:68,69</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:69,70</note>
       </notes>
       <segment>
         <source>The assistant is off: it needs an endpoint and a model.</source>
@@ -55439,7 +55640,7 @@
     </unit>
     <unit id="agent.settings.on">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:70,72</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:71,73</note>
       </notes>
       <segment>
         <source>The assistant is on for every signed-in user.</source>
@@ -55447,7 +55648,7 @@
     </unit>
     <unit id="agent.settings.on-listed">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:72,75</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:73,76</note>
       </notes>
       <segment>
         <source>The assistant is on for the users and groups on its list.</source>
@@ -55455,7 +55656,7 @@
     </unit>
     <unit id="agent.settings.lead">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:76,79</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:77,80</note>
       </notes>
       <segment>
         <source> The assistant answers in the user interface with a model you run or rent. Quader sends it the conversation and what the user may read, and keeps neither. </source>
@@ -55463,7 +55664,7 @@
     </unit>
     <unit id="agent.settings.key.again">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:127,129</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:128,130</note>
       </notes>
       <segment>
         <source>The stored key was given for another host: type it again, or remove it.</source>
@@ -55471,7 +55672,7 @@
     </unit>
     <unit id="agent.settings.key.clear">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:133,135</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:134,136</note>
       </notes>
       <segment>
         <source>Remove the stored key</source>
@@ -55479,7 +55680,7 @@
     </unit>
     <unit id="agent.settings.test">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:149,150</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:150,151</note>
       </notes>
       <segment>
         <source> Test connection </source>
@@ -55487,7 +55688,7 @@
     </unit>
     <unit id="agent.settings.access">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:164,165</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:165,166</note>
       </notes>
       <segment>
         <source>Who may use it</source>
@@ -55495,7 +55696,7 @@
     </unit>
     <unit id="agent.settings.usage-link">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:213,217</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:214,218</note>
       </notes>
       <segment>
         <source>What each user used</source>
@@ -55503,7 +55704,7 @@
     </unit>
     <unit id="agent.settings.advanced">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:217</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:218</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -55511,7 +55712,7 @@
     </unit>
     <unit id="agent.settings.anonymous-limits">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:269,271</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:270,272</note>
       </notes>
       <segment>
         <source>Visitors who are not signed in</source>
@@ -55519,7 +55720,7 @@
     </unit>
     <unit id="agent.settings.save">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:315,316</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:316,317</note>
       </notes>
       <segment>
         <source> Save changes </source>
@@ -55527,7 +55728,7 @@
     </unit>
     <unit id="agent.settings.title">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:415</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:417</note>
       </notes>
       <segment>
         <source>Assistant</source>
@@ -55535,7 +55736,7 @@
     </unit>
     <unit id="agent.settings.endpoint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:495</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:497</note>
       </notes>
       <segment>
         <source>Endpoint</source>
@@ -55543,7 +55744,7 @@
     </unit>
     <unit id="agent.settings.endpoint-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:496</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:498</note>
       </notes>
       <segment>
         <source>The base address of an OpenAI-compatible API, such as https://models.example.com/v1.</source>
@@ -55551,7 +55752,7 @@
     </unit>
     <unit id="agent.settings.endpoint-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:497</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:499</note>
       </notes>
       <segment>
         <source>Plain http only to the machine itself. Empty switches the assistant off and removes the key.</source>
@@ -55559,7 +55760,7 @@
     </unit>
     <unit id="agent.settings.model">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:498</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:500</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -55567,7 +55768,7 @@
     </unit>
     <unit id="agent.settings.model-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:499</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:501</note>
       </notes>
       <segment>
         <source>The model&apos;s name as the endpoint lists it.</source>
@@ -55575,7 +55776,7 @@
     </unit>
     <unit id="agent.settings.key">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:500</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:502</note>
       </notes>
       <segment>
         <source>API key</source>
@@ -55583,7 +55784,7 @@
     </unit>
     <unit id="agent.settings.key-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:501</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:503</note>
       </notes>
       <segment>
         <source>Sent to the endpoint alone, as a bearer token. Quader seals it and never shows it again. Empty for an endpoint that asks for none.</source>
@@ -55591,7 +55792,7 @@
     </unit>
     <unit id="agent.settings.docs">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:502</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:504</note>
       </notes>
       <segment>
         <source>Documentation search</source>
@@ -55599,7 +55800,7 @@
     </unit>
     <unit id="agent.settings.docs-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:503</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:505</note>
       </notes>
       <segment>
         <source>The address of the manual&apos;s search service. Empty: the assistant does not search the manual.</source>
@@ -55607,7 +55808,7 @@
     </unit>
     <unit id="agent.settings.docs-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:504</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:506</note>
       </notes>
       <segment>
         <source>With it the assistant looks up how Quader works before it answers.</source>
@@ -55615,7 +55816,7 @@
     </unit>
     <unit id="agent.settings.docs-declared">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:505</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:507</note>
       </notes>
       <segment>
         <source>From the Helm configuration: docsSearch.enabled sets config.agent.docs_search_url.</source>
@@ -55623,7 +55824,7 @@
     </unit>
     <unit id="agent.settings.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:506</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:508</note>
       </notes>
       <segment>
         <source>Questions per user and day</source>
@@ -55631,7 +55832,7 @@
     </unit>
     <unit id="agent.settings.turns-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:507</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:509</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TURNS_MAX)"/>.</source>
@@ -55639,7 +55840,7 @@
     </unit>
     <unit id="agent.settings.tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:508</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:510</note>
       </notes>
       <segment>
         <source>Tokens per user and day</source>
@@ -55647,7 +55848,7 @@
     </unit>
     <unit id="agent.settings.tokens-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:509</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:511</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(TOKENS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TOKENS_MAX)"/>.</source>
@@ -55655,7 +55856,7 @@
     </unit>
     <unit id="agent.settings.tokens-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:510</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:512</note>
       </notes>
       <segment>
         <source>What the model reads and writes for one user in a day, counted as the endpoint reports it. The day ends at midnight UTC.</source>
@@ -55663,7 +55864,7 @@
     </unit>
     <unit id="agent.settings.retention">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:511</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:513</note>
       </notes>
       <segment>
         <source>Keep the usage for (days)</source>
@@ -55671,7 +55872,7 @@
     </unit>
     <unit id="agent.settings.retention-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:512</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:514</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/>.</source>
@@ -55679,7 +55880,7 @@
     </unit>
     <unit id="agent.settings.retention-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:513</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:515</note>
       </notes>
       <segment>
         <source>How long each user&apos;s questions and tokens of a day are kept for the usage page. Older days are deleted at night.</source>
@@ -55687,7 +55888,7 @@
     </unit>
     <unit id="agent.settings.signed-in">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:514</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:516</note>
       </notes>
       <segment>
         <source>Every signed-in user</source>
@@ -55695,7 +55896,7 @@
     </unit>
     <unit id="agent.settings.signed-in-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:515</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:517</note>
       </notes>
       <segment>
         <source>Off, only the users and groups you list may use the assistant.</source>
@@ -55703,7 +55904,7 @@
     </unit>
     <unit id="agent.settings.allow">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:516</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:518</note>
       </notes>
       <segment>
         <source>Only these users and groups</source>
@@ -55711,7 +55912,7 @@
     </unit>
     <unit id="agent.settings.allow-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:517</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:519</note>
       </notes>
       <segment>
         <source>A member of a listed group counts as listed.</source>
@@ -55719,7 +55920,7 @@
     </unit>
     <unit id="agent.settings.deny">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:518</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:520</note>
       </notes>
       <segment>
         <source>Users and groups kept out</source>
@@ -55727,7 +55928,7 @@
     </unit>
     <unit id="agent.settings.deny-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:519</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:521</note>
       </notes>
       <segment>
         <source>Kept out even when they are on the other list.</source>
@@ -55735,7 +55936,7 @@
     </unit>
     <unit id="agent.settings.anonymous">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:520</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:522</note>
       </notes>
       <segment>
         <source>Visitors who are not signed in</source>
@@ -55743,7 +55944,7 @@
     </unit>
     <unit id="agent.settings.anonymous-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:521</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:523</note>
       </notes>
       <segment>
         <source>They get help with what is public, such as finding a public repository and setting up a client. They read nothing else, and share the limits under Advanced.</source>
@@ -55751,7 +55952,7 @@
     </unit>
     <unit id="agent.settings.anonymous-unavailable">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:522</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:524</note>
       </notes>
       <segment>
         <source>From the Helm configuration: endpoints.default.auth.anonymous is off, so no visitor reaches Quader without signing in.</source>
@@ -55759,7 +55960,7 @@
     </unit>
     <unit id="agent.settings.anon-turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:523</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:525</note>
       </notes>
       <segment>
         <source>Questions per address and hour</source>
@@ -55767,7 +55968,7 @@
     </unit>
     <unit id="agent.settings.anon-turns-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:524</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:526</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/>.</source>
@@ -55775,7 +55976,7 @@
     </unit>
     <unit id="agent.settings.anon-turns-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:525</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:527</note>
       </notes>
       <segment>
         <source>Counted for each client address; a whole network behind one address shares them.</source>
@@ -55783,7 +55984,7 @@
     </unit>
     <unit id="agent.settings.anon-tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:526</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:528</note>
       </notes>
       <segment>
         <source>Tokens per day, all visitors together</source>
@@ -55791,7 +55992,7 @@
     </unit>
     <unit id="agent.settings.anon-tokens-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:527</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:529</note>
       </notes>
       <segment>
         <source>One budget every visitor who is not signed in shares. Once it is spent, visitors wait for midnight UTC; signed-in users keep their own.</source>
@@ -55799,7 +56000,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:528</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:530</note>
       </notes>
       <segment>
         <source>Visitors answered at once</source>
@@ -55807,7 +56008,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:529</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:531</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/>.</source>
@@ -55815,7 +56016,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:530</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:532</note>
       </notes>
       <segment>
         <source>How many answers to visitors run at the same time on every server together.</source>
@@ -55823,7 +56024,7 @@
     </unit>
     <unit id="agent.settings.deny-heading">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:544</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:546</note>
       </notes>
       <segment>
         <source>Keep users or groups out</source>
@@ -55831,7 +56032,7 @@
     </unit>
     <unit id="agent.settings.deny-heading-count">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:545</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:547</note>
       </notes>
       <segment>
         <source>Kept out (<ph id="0" equiv="count" disp="formatCount(n)"/>)</source>
@@ -55839,7 +56040,7 @@
     </unit>
     <unit id="agent.settings.key.stored">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:552</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:554</note>
       </notes>
       <segment>
         <source>A key is stored. Type a new one to replace it.</source>
@@ -55847,7 +56048,7 @@
     </unit>
     <unit id="agent.settings.key.stored-read">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:553</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:555</note>
       </notes>
       <segment>
         <source>A key is stored.</source>
@@ -55855,7 +56056,7 @@
     </unit>
     <unit id="agent.settings.key.reference">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:555</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:557</note>
       </notes>
       <segment>
         <source>The key is read from a file of the installation. Type one to store it instead.</source>
@@ -55863,7 +56064,7 @@
     </unit>
     <unit id="agent.test.accepted-one">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:632</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:634</note>
       </notes>
       <segment>
         <source>The endpoint answered and lists one model.</source>
@@ -55871,7 +56072,7 @@
     </unit>
     <unit id="agent.test.accepted">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:633</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:635</note>
       </notes>
       <segment>
         <source>The endpoint answered and lists <ph id="0" equiv="count" disp="formatCount(n)"/> models.</source>
@@ -55879,7 +56080,7 @@
     </unit>
     <unit id="agent.test.model-missing">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:635</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:637</note>
       </notes>
       <segment>
         <source>The model is not among them.</source>
@@ -55887,7 +56088,7 @@
     </unit>
     <unit id="agent.test.refused">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:638</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:640</note>
       </notes>
       <segment>
         <source>The endpoint refused the key.</source>
@@ -55895,7 +56096,7 @@
     </unit>
     <unit id="agent.test.error">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:640</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:642</note>
       </notes>
       <segment>
         <source>The endpoint answered with an error (HTTP <ph id="0" equiv="status" disp="t.httpStatus ?? &apos;&apos;"/>).</source>
@@ -55903,7 +56104,7 @@
     </unit>
     <unit id="agent.test.unreachable">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:642</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:644</note>
       </notes>
       <segment>
         <source>The endpoint could not be reached.</source>
@@ -55911,7 +56112,7 @@
     </unit>
     <unit id="agent.test.not-sent">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:644</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:646</note>
       </notes>
       <segment>
         <source>No request was sent: the endpoint&apos;s address is not one Quader may reach.</source>
@@ -55919,7 +56120,7 @@
     </unit>
     <unit id="agent.settings.saved">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:683</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:687</note>
       </notes>
       <segment>
         <source>The assistant&apos;s setting is saved.</source>
@@ -55927,7 +56128,7 @@
     </unit>
     <unit id="agent.problem.endpoint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:712</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:716</note>
       </notes>
       <segment>
         <source>Enter an https:// address, or http:// to the machine itself, without a query.</source>
@@ -55935,7 +56136,7 @@
     </unit>
     <unit id="agent.problem.docs">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:714</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:718</note>
       </notes>
       <segment>
         <source>Enter an https:// address, or http:// to the machine itself, without a query.</source>
@@ -55943,7 +56144,7 @@
     </unit>
     <unit id="agent.problem.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:716</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:720</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TURNS_MAX)"/>.</source>
@@ -55951,7 +56152,7 @@
     </unit>
     <unit id="agent.problem.tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:718</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:722</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(TOKENS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TOKENS_MAX)"/>.</source>
@@ -55959,7 +56160,7 @@
     </unit>
     <unit id="agent.problem.retention">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:720</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:724</note>
       </notes>
       <segment>
         <source>Enter a whole number of days from <ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/>.</source>
@@ -55967,7 +56168,7 @@
     </unit>
     <unit id="agent.problem.anon-turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:722</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:726</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/>.</source>
@@ -55975,7 +56176,7 @@
     </unit>
     <unit id="agent.problem.at-once">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:724</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:728</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/>.</source>
@@ -79152,6 +79353,22 @@
         <source>Copy client address</source>
       </segment>
     </unit>
+    <unit id="agent.mark.fields">
+      <notes>
+        <note category="location">src/app/shared/agent-fill.ts:153,154</note>
+      </notes>
+      <segment>
+        <source>Filled by the assistant: <ph id="0" equiv="INTERPOLATION" disp="{{ f }}"/></source>
+      </segment>
+    </unit>
+    <unit id="agent.mark">
+      <notes>
+        <note category="location">src/app/shared/agent-fill.ts:155,157</note>
+      </notes>
+      <segment>
+        <source>Filled by the assistant</source>
+      </segment>
+    </unit>
     <unit id="wellknown.keys.none">
       <notes>
         <note category="location">src/app/shared/archive-keys.ts:27,29</note>
@@ -94642,223 +94859,6 @@
       </notes>
       <segment>
         <source>Nothing is shown here yet.</source>
-      </segment>
-    </unit>
-    <unit id="shell.assistant">
-      <notes>
-        <note category="location">src/app/app.html:71,73</note>
-      </notes>
-      <segment>
-        <source>Assistant</source>
-      </segment>
-    </unit>
-    <unit id="shell.assistant.loading">
-      <notes>
-        <note category="location">src/app/app.html:340,342</note>
-      </notes>
-      <segment>
-        <source>Loading the assistant.</source>
-      </segment>
-    </unit>
-    <unit id="agent.title">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:32,34</note>
-      </notes>
-      <segment>
-        <source>Assistant</source>
-      </segment>
-    </unit>
-    <unit id="agent.new">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:36,38</note>
-      </notes>
-      <segment>
-        <source>New conversation</source>
-      </segment>
-    </unit>
-    <unit id="agent.close">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:44,45</note>
-        <note category="location">src/app/features/agent/agent-panel.ts:46,47</note>
-      </notes>
-      <segment>
-        <source>Close the assistant</source>
-      </segment>
-    </unit>
-    <unit id="agent.intro">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:57,59</note>
-      </notes>
-      <segment>
-        <source> Ask about Quader: your projects and repositories, or how to set up a client. The assistant reads what you may read, and it can open views and fill in forms for you. It never saves: you check a form and save it yourself. </source>
-      </segment>
-    </unit>
-    <unit id="agent.intro.endpoint">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:61,63</note>
-      </notes>
-      <segment>
-        <source> Your questions and what the assistant reads for you go to the language model service your administrator has set up. </source>
-      </segment>
-    </unit>
-    <unit id="agent.wait.answer">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:86,88</note>
-      </notes>
-      <segment>
-        <source>Waiting for the answer.</source>
-      </segment>
-    </unit>
-    <unit id="agent.wait.reading">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:89,91</note>
-      </notes>
-      <segment>
-        <source>Looking it up in Quader.</source>
-      </segment>
-    </unit>
-    <unit id="agent.wait.acting">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:92,94</note>
-      </notes>
-      <segment>
-        <source>Opening the view and filling in the form.</source>
-      </segment>
-    </unit>
-    <unit id="agent.off">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:97,98</note>
-      </notes>
-      <segment>
-        <source>The assistant is off: no language model service is set up.</source>
-      </segment>
-    </unit>
-    <unit id="agent.off.settings">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:100,102</note>
-      </notes>
-      <segment>
-        <source>Set it up in the admin area</source>
-      </segment>
-    </unit>
-    <unit id="agent.field">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:112,114</note>
-      </notes>
-      <segment>
-        <source>Your question</source>
-      </segment>
-    </unit>
-    <unit id="agent.field.hint">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:126,127</note>
-      </notes>
-      <segment>
-        <source>Enter sends, Shift+Enter starts a new line.</source>
-      </segment>
-    </unit>
-    <unit id="agent.stop">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:129,131</note>
-      </notes>
-      <segment>
-        <source>Stop</source>
-      </segment>
-    </unit>
-    <unit id="agent.send">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:139,140</note>
-      </notes>
-      <segment>
-        <source> Send </source>
-      </segment>
-    </unit>
-    <unit id="agent.limit">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:165</note>
-      </notes>
-      <segment>
-        <source>You have used the assistant&apos;s budget for today. It returns at midnight UTC.</source>
-      </segment>
-    </unit>
-    <unit id="agent.limit.in">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:166</note>
-      </notes>
-      <segment>
-        <source>You have used the assistant&apos;s budget for today. It returns at midnight UTC, in <ph id="0" equiv="wait" disp="durationText(wait)"/>.</source>
-      </segment>
-    </unit>
-    <unit id="agent.running">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:169</note>
-      </notes>
-      <segment>
-        <source>Your previous question is still being answered, in this tab or another one. Ask again once it has finished.</source>
-      </segment>
-    </unit>
-    <unit id="agent.cut">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:174</note>
-      </notes>
-      <segment>
-        <source>The answer broke off. Ask again.</source>
-      </segment>
-    </unit>
-    <unit id="agent.action.opened">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:228</note>
-      </notes>
-      <segment>
-        <source>Opened <ph id="0" equiv="path" disp="e.detail"/>.</source>
-      </segment>
-    </unit>
-    <unit id="agent.action.not-opened">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:229</note>
-      </notes>
-      <segment>
-        <source>Could not open <ph id="0" equiv="path" disp="e.detail"/>.</source>
-      </segment>
-    </unit>
-    <unit id="agent.action.filled">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:232</note>
-      </notes>
-      <segment>
-        <source>Filled in the form. Check the fields with the mark and save it yourself.</source>
-      </segment>
-    </unit>
-    <unit id="agent.action.not-filled">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:233</note>
-      </notes>
-      <segment>
-        <source>Could not fill in the form.</source>
-      </segment>
-    </unit>
-    <unit id="agent.bounded">
-      <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:238</note>
-      </notes>
-      <segment>
-        <source>The assistant took too many steps for this question. Ask again, more narrowly.</source>
-      </segment>
-    </unit>
-    <unit id="agent.mark.fields">
-      <notes>
-        <note category="location">src/app/shared/agent-fill.ts:153,154</note>
-      </notes>
-      <segment>
-        <source>Filled by the assistant: <ph id="0" equiv="INTERPOLATION" disp="{{ f }}"/></source>
-      </segment>
-    </unit>
-    <unit id="agent.mark">
-      <notes>
-        <note category="location">src/app/shared/agent-fill.ts:155,157</note>
-      </notes>
-      <segment>
-        <source>Filled by the assistant</source>
       </segment>
     </unit>
   </file>
