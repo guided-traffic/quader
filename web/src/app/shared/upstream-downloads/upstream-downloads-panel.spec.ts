@@ -265,7 +265,7 @@ describe('The Downloads panel: what finished, and Hide all', () => {
   });
 
   it('R-UI-212 without local storage there is no Hide all', async () => {
-    const blocked = { available: () => false, get: () => null, set: () => false, remove: () => undefined } as unknown as BrowserStorage;
+    const blocked = { available: () => false, get: () => null, set: () => false, remove: () => undefined, entries: () => [] } as unknown as BrowserStorage;
     await open({ setup: finished, storage: blocked });
     expect(rows('finished')).toHaveLength(5);
     expect(buttonIn(section('finished'), 'Hide all')).toBeUndefined();

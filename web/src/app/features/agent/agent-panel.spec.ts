@@ -134,6 +134,45 @@ describe('The conversation in the browser (R-AGENT-008)', () => {
     expect(TestBed.inject(AgentChat).entries()).toEqual([]);
   });
 
+  it('R-AGENT-008 a session the server ends during use (401 session_expired) removes the conversation as a sign-out does', async () => {
+    const r = await panel();
+    await ask(r, 'Hello');
+    expect(new BrowserStorage().get('local', agentHistoryKey(ALICE))).toContain('Hello');
+    const session = TestBed.inject(SessionApi) as FakeSessionApi;
+    session.whoamiResult = new ApiError(401, { code: 'session_expired', status: 401 }, null);
+    await TestBed.inject(SessionStore).refreshWhoami();
+    await settle(r.fixture);
+    expect(TestBed.inject(SessionStore).ended()).toBe(true);
+    expect(new BrowserStorage().get('local', agentHistoryKey(ALICE))).toBeNull();
+    expect(TestBed.inject(AgentChat).history()).toEqual([]);
+  });
+
+  it('R-AGENT-008 a load that finds the session ended, or none, removes every conversation a closed tab left', async () => {
+    const storage = new BrowserStorage();
+    for (const code of ['session_expired', 'unauthenticated']) {
+      storage.set('local', agentHistoryKey(ALICE), '[{"role":"user","content":"Hello"}]');
+      storage.set('local', 'quader.other', 'kept');
+      TestBed.resetTestingModule();
+      await renderScreen(AgentPanel, {
+        setup: (get) => ((get(SessionApi) as FakeSessionApi).whoamiResult = new ApiError(401, { code, status: 401 }, null)),
+      });
+      await TestBed.inject(SessionStore).load();
+      expect(storage.get('local', agentHistoryKey(ALICE))).toBeNull();
+      expect(storage.get('local', 'quader.other')).toBe('kept');
+    }
+    storage.clear('local');
+  });
+
+  it('R-AGENT-008 a load signed in as another user removes the conversation the last one left without signing out', async () => {
+    const storage = new BrowserStorage();
+    storage.clear('local');
+    storage.set('local', agentHistoryKey(BOB), '[{"role":"user","content":"Hello"}]');
+    const r = await renderScreen(AgentPanel);
+    await TestBed.inject(SessionStore).load();
+    await settle(r.fixture);
+    expect(storage.get('local', agentHistoryKey(BOB))).toBeNull();
+  });
+
   it('R-AGENT-008 a sign-out in another tab removes the key here too', async () => {
     const r = await panel();
     await ask(r, 'Hello');

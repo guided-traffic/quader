@@ -129,20 +129,50 @@ route table of R-UI-003, which `app.route-table.spec.ts` already demands, is its
 
 ## Letting a form take a fill
 
-A form without a hook answers `form_fill` with the reason, and the model tells the user the values
-([Q-AGENT-47](../spec/agent.md#q-agent-47--a-form-takes-a-fill-through-a-hook-of-its-own-two-forms-have-one-first)). The form of a new
-repository ([repository-create.ts](../../web/src/app/features/repositories/repository-create.ts)) is the example.
+Every form of the registry takes a fill (Q-AGENT-7). AG-9 gave two forms their hook, the form of a new repository
+([repository-create.ts](../../web/src/app/features/repositories/repository-create.ts)) and the dialog of a new project
+([project-dialog.ts](../../web/src/app/features/projects/project-dialog.ts)); package AG-12 gives every other form its hook, form by
+form ([Q-AGENT-47](../spec/agent.md#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)).
+Until then a form without a hook answers `form_fill` with the reason, and the model tells the user the values.
+
+| File | What a form's hook uses of it |
+|---|---|
+| [web/src/app/shared/agent-fill.ts](../../web/src/app/shared/agent-fill.ts) | `AgentForms` (`register`, `registerOpener`), `AgentFillTarget`, `FillOutcome`, `AgentMarks`, `<quader-agent-mark>` |
+| [web/src/app/features/agent/agent-view.ts](../../web/src/app/features/agent/agent-view.ts) | Nothing to change: it finds the registered hook by the form's id, opens a dialog through its opener, and answers the model |
+| [internal/agent/tools/ui.json](../../internal/agent/tools/ui.json) | The 220 forms of the registry with the files that hold them: the list AG-12 works through |
+| `api/openapi.yaml` | The form's input: the operation's request body, whose member names the hook takes |
+
+The steps for one form:
 
 1. In the form's component, `marks = new AgentMarks()` and, in the constructor, `inject(AgentForms).register({ form, values, fill },
    inject(DestroyRef))`: `form` is the operationId of its marker, `values()` the body it would submit, `fill(values)` sets the model's
-   fields member by member and returns `{ set, refused }`, each refusal with a reason the model can act on.
+   fields member by member and returns `{ set, refused }`, each refusal with a reason the model can act on (a member the form has no
+   field for, a value that does not fit it).
 2. For each field `fill` sets, `marks.mark(member, () => value)`: the mark goes once the value differs from what the fill set. A
-   secret member is refused, never set; `fill` never submits and never moves the focus.
+   secret member is refused, never set; `fill` never submits and never moves the focus. A field behind a disclosure opens it; a
+   member that decides which other fields show (a class, a mode) is set first.
 3. In the template, `<quader-agent-mark [on]="marks.has('member')" />` as the last child of the field's `.field` (or its fieldset);
    `marks.clear()` after the form is saved.
 4. A dialog that a page opens: `registerOpener(form, open, destroyRef)` on that page, so a fill opens it first.
-5. A unit test like [repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts): the
-   marks after a fill, the one mark gone after a change, nothing submitted.
+5. A unit test like [repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts) or the
+   fill test of [project-dialog.spec.ts](../../web/src/app/features/projects/project-dialog.spec.ts): the marks after a fill, the one
+   mark gone after a change, a refused member with its reason, nothing submitted.
+
+**A generic hook over a typed FormGroup serves no form today.** No component of `web/src/app` uses Angular's `FormGroup`,
+`FormBuilder`, `ReactiveFormsModule` or the signal forms of `@angular/forms/signals`; a form holds each field as a signal of its
+component and builds the body from them (98 of the 104 components with a form marker hold field signals, counted on 2026-12-16). What
+can serve most forms at once is a helper of the same idea over those signals: a map from the API's member names to the form's writable
+signals, from which the helper builds `values`, `fill` (type checks per signal, the marks, the refusals) and the template's marks. It
+serves the forms whose members are flat values that a field holds one to one: most dialogs that create, rename or set one thing. It
+cannot serve, and these keep a hook written by hand:
+
+| Kind of form | Why the map does not fit | Examples |
+|---|---|---|
+| A form with a draft model | Its body is built from a draft whose members depend on each other (a class or mode first, a format's settings, a remote's sign-in) | the form of a new repository, a repository's settings, the 20 components with a draft |
+| A settings form that sends a merge patch | Its body is the difference to the document it loaded, sent with that document's ETag | the admin area's settings pages |
+| A member that names another object | The value is found by a search before it is set (a principal, a repository, a member of a virtual repository) | the owners of a project, the member picker, a grant's principal |
+| A confirmation | Its input is the object it acts on, taken from the page it opens on, and nothing else to fill; its hook opens it for that object, and the person confirms | the 69 confirmations with `agentForm` (deletes, revokes, removals) |
+| A form with a secret member | The secret is refused at any depth; the map must leave it out | a token's or a remote's credentials |
 
 ## Tests
 

@@ -50,7 +50,10 @@ export class BrowserStorage {
   }
 
   // >>> M1 ui-b
-  /** Every key and value of the area; for the specs that prove no secret was stored (R-UI-043). */
+  /**
+   * Every key and value of the area: for the specs that prove no secret was stored (R-UI-043), and for `SessionStore`, which removes
+   * the conversations of ended sessions (R-AGENT-008).
+   */
   entries(area: StorageArea): [string, string][] {
     try {
       const s = this.area(area);

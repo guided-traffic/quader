@@ -1,6 +1,6 @@
 // The assistant's panel (R-AGENT-013): a column of the frame beside the content panel, in the content panel's look, from 80 rem; a
 // drawer over the view's end below, without a backdrop, so the view stays usable beside it; the whole width under 36 rem. The
-// conversation is its one scroll (R-UI-215, Q-UI-2216), the field stands at its end.
+// conversation is its one scroll, the field stands at its end; whether it may scroll beside the page is asked of the owner (Q-UI-2216).
 
 :host {
   flex: none;

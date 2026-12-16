@@ -3,7 +3,8 @@
 Status: specified on 2026-12-16. Built: the manual's index and search (AG-3: R-AGENT-016 to R-AGENT-018), the docs-search pod (AG-4:
 R-AGENT-019), the public endpoint with its limits (AG-5: R-AGENT-021 to R-AGENT-023), the server half of the chat (AG-7: R-AGENT-001
 to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020), the tool registry (AG-8: R-AGENT-004, R-AGENT-005, R-AGENT-010
-to R-AGENT-012) and the panel (AG-9: R-AGENT-008, R-AGENT-013 to R-AGENT-015); the packages AG-3 to AG-9 of the plan
+to R-AGENT-012) and the panel (AG-9: R-AGENT-008, R-AGENT-013, R-AGENT-015; R-AGENT-011 and R-AGENT-014 in part, on two forms); the
+packages AG-3 to AG-9 and AG-12 of the plan
 ([agent-plan.md](../projektplan/plans/agent-plan.md)) build the rest, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
 are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-36, Q-AGENT-39 to
 Q-AGENT-43, Q-AGENT-45 and Q-AGENT-47 to Q-AGENT-50 are the development agent's.
@@ -335,7 +336,10 @@ Built (package AG-9): `AgentChat` of [agent-chat.ts](../../web/src/app/features/
   `quader.agent.<principal id>`: the user's ID names the user, the installation's origin, whose storage it is, names the installation
   ([Q-AGENT-48](#q-agent-48--the-conversation-is-kept-under-the-users-id-and-a-call-the-browser-did-not-answer-is-answered-before-the-next-question)).
   It sends the whole history with each turn.
-- Sign-out, and a sign-out in another tab, remove the key. Another user in the same browser sees nothing of it.
+- Sign-out, and a sign-out in another tab, remove the key; so does a session that ends without one: the server ends it during use
+  (`401 session_expired`, the dialog "Your session has ended"), or a load finds it ended or none, which removes every conversation
+  of the browser, and a load signed in as another user removes the conversations of the others. Another user in the same browser
+  sees nothing of it.
 - Blocked storage keeps the conversation in memory for the page's life.
 - A **New conversation** action clears it.
 - A call of a UI tool the browser did not answer (the user asked on during the actions, the page closed between two turns) gets a
@@ -424,10 +428,11 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Built (package AG-8): the server half, in [tools.go](../../internal/agent/tools/tools.go) and
-[catalog.go](../../internal/agent/tools/catalog.go). Built (package AG-9): the browser half, `AgentViewer` of
+[catalog.go](../../internal/agent/tools/catalog.go). Built in part (package AG-9): the browser half, `AgentViewer` of
 [agent-view.ts](../../web/src/app/features/agent/agent-view.ts) over the forms' fill hooks of
-[agent-fill.ts](../../web/src/app/shared/agent-fill.ts); the form of a new repository and the dialog of a new project take a fill
-([Q-AGENT-47](#q-agent-47--a-form-takes-a-fill-through-a-hook-of-its-own-two-forms-have-one-first)). Tests: `TestR_AGENT_011_*` of
+[agent-fill.ts](../../web/src/app/shared/agent-fill.ts); `ui_navigate` on every view, `form_fill` on two forms, the form of a new
+repository and the dialog of a new project; every other form takes its hook in package AG-12
+([Q-AGENT-47](#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)). Tests: `TestR_AGENT_011_*` of
 `internal/agent/tools` and of `internal/agent`; the subtest `R-AGENT-011` of the integration area `agent`; the `R-AGENT-011` tests of
 [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts) and
 [repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts).
@@ -441,9 +446,10 @@ Built (package AG-8): the server half, in [tools.go](../../internal/agent/tools/
 
 - An action's result, sent back by the browser, says what was done or why not (a route the user may not open, a form that is not on
   the view, a field the form refused).
-- A form takes a fill through a hook of its own, which sets its model's fields by the form's input, never the page's elements. A form
-  of the registry without a hook answers `form_fill` with the reason, so the model tells the user the values to enter
-  ([Q-AGENT-47](#q-agent-47--a-form-takes-a-fill-through-a-hook-of-its-own-two-forms-have-one-first)).
+- Every form of the registry takes a fill, through a hook of its own, which sets its model's fields by the form's input, never the
+  page's elements. Until a form has its hook (package AG-12), it answers `form_fill` with the reason, so the model tells the user the
+  values to enter
+  ([Q-AGENT-47](#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)).
 - The browser carries out at most 8 rounds of actions for one question, then stops and says so; the user's next question goes on
   ([Q-AGENT-50](#q-agent-50--the-browser-carries-out-at-most-eight-rounds-of-actions-per-question)).
 
@@ -483,7 +489,8 @@ the `R-AGENT-013` tests of [agent-panel.spec.ts](../../web/src/app/features/agen
   read once a minute while the window is seen, after a save of the setting, and a turn refused `409 agent_off` takes it away at once.
 - The panel is a column beside the content panel from 80 rem, a drawer over the view's end below, the whole width under 36 rem; its
   conversation is its one scroll and the field stands at its end
-  ([Q-AGENT-49](#q-agent-49--the-panel-is-a-column-beside-the-view-a-drawer-on-a-narrow-window), R-UI-215).
+  ([Q-AGENT-49](#q-agent-49--the-panel-is-a-column-beside-the-view-a-drawer-on-a-narrow-window)). Whether that scroll beside the
+  page's may stay is the owner's rule R-UI-215, asked as [Q-UI-2216](api-and-ui.md#q-ui-2216--may-the-assistants-conversation-scroll-in-its-panel-beside-the-page) and not decided.
 - The answer streams in as it comes; every wait shows `<quader-loading>` with the sentence of what it waits for (R-UI-217).
 - Simple by default (R-UI-067): a field, the conversation and **New conversation**; no settings in the panel. A refusal of R-AGENT-009
   says when the budget returns. An empty panel says what the assistant does and that the questions go to the language model service
@@ -497,8 +504,9 @@ Acceptance criteria:
 ### R-AGENT-014 · A form marks what the agent filled until the user changes or saves it
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-9): `AgentMarks` and `<quader-agent-mark>` of [agent-fill.ts](../../web/src/app/shared/agent-fill.ts), on the
-form of a new repository and the dialog of a new project. Tests: the `R-AGENT-014` tests of
+Built in part (package AG-9): `AgentMarks` and `<quader-agent-mark>` of [agent-fill.ts](../../web/src/app/shared/agent-fill.ts), on
+the form of a new repository and the dialog of a new project; every other form with its fill hook in package AG-12
+([Q-AGENT-47](#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)). Tests: the `R-AGENT-014` tests of
 [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts),
 [repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts) and
 [project-dialog.spec.ts](../../web/src/app/features/projects/project-dialog.spec.ts).
@@ -1621,21 +1629,22 @@ interval below the refill.
 
 **Applied in the spec:** R-AGENT-022.
 
-### Q-AGENT-47 · A form takes a fill through a hook of its own; two forms have one first
+### Q-AGENT-47 · Every form takes a fill through a hook of its own: two forms in AG-9, every other form in AG-12
 
-Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+Status: **A build stage of the owner's decision [Q-AGENT-7](#q-agent-7--everything-the-ui-can-do-is-a-tool-the-users-click-saves)**,
+set by the development agent on 2026-12-16. It decides nothing of the scope: every form of the registry takes a fill.
 
-Q-AGENT-7 makes every form a tool and R-AGENT-011 fills a form of the registry; the registry names about 300 forms. Neither said how
-the browser sets a form's fields, nor whether every form takes a fill at once.
+Q-AGENT-7 makes every form a tool. The browser sets a form's fields through a hook of that form, which sets its model as the form's
+own controls do (a class chosen first, a disclosure opened for a field in it, a secret never set), never through the page's
+elements. The registry names 220 forms (`internal/agent/tools/ui.json`, 2026-12-16), each with a model of its own, so the hooks come
+in two stages:
 
-| Option | For | Against |
+| Stage | Forms | State |
 |---|---|---|
-| (a) A hook per form sets its model's fields by the form's input; the form of a new repository and the dialog of a new project have one now, every other form of the registry answers the model why it takes no fill yet (chosen) | Each field set the way the form sets it (a class chosen first, Advanced opened for an advanced field, a secret never set); the creation of a project and a repository, the owner's example, works now | Most forms take no fill yet: the model tells the user the values instead |
-| (b) A hook for every form at once | Q-AGENT-7 whole | About 300 forms, each with its own model; a change too large to look at form by form |
-| (c) The browser sets the page's fields by their names | Every form at once | A field outside the form's model (a choice that opens a group, a picker, a list) stays unset or breaks the form's state |
+| AG-9 | the form of a new repository (`createProjectRepository`) and the dialog of a new project (`createProject`) | built |
+| AG-12 | every other form of the registry, form by form, the forms of the plain path first; the steps in [developer/agent.md](../developer/agent.md#letting-a-form-take-a-fill) | open |
 
-**Choice:** (a). The development agent would extend the hooks form by form, the forms of the plain path first (a repository's
-settings, a token, a member), in a package of its own.
+Until a form has its hook, `form_fill` on it answers the reason, and the model tells the user the values to enter:
 
 ```mermaid
 flowchart LR
@@ -1645,7 +1654,7 @@ flowchart LR
   D -- no --> R1[reason: open its view first]
   V -- yes --> H{hook?}
   H -- yes --> F[set the fields, mark them]
-  H -- no --> R2[reason: tell the user the values]
+  H -- no --> R2[reason, until AG-12: tell the user the values]
 ```
 
 **Applied in the spec:** R-AGENT-011, R-AGENT-014.
@@ -1671,18 +1680,19 @@ UI tool the browser never answered.
 
 Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
 
-R-AGENT-013 asks for a side panel beside the view that leaves the view usable; it did not say where it stands at each width, nor how a
-long conversation fits R-UI-215's one scrollbar.
+R-AGENT-013 asks for a side panel beside the view that leaves the view usable; it did not say where it stands at each width. Whether its
+conversation may scroll beside the page is not this decision's: R-UI-215 is the owner's rule, asked as
+[Q-UI-2216](api-and-ui.md#q-ui-2216--may-the-assistants-conversation-scroll-in-its-panel-beside-the-page).
 
 | Option | For | Against |
 |---|---|---|
-| (a) A column of 24 rem beside the content panel from 80 rem, a drawer over the view's end without a backdrop below, the whole width under 36 rem; the conversation scrolls in the panel, the field stays at its end (chosen) | The form being filled stays beside the answer on a wide window; the field is always in reach; the page's own scroll is not touched | A second scroll beside the page's, which R-UI-215 must name |
+| (a) A column of 24 rem beside the content panel from 80 rem, a drawer over the view's end without a backdrop below, the whole width under 36 rem; the conversation scrolls in the panel, the field stays at its end (chosen) | The form being filled stays beside the answer on a wide window; the field is always in reach; the page's own scroll is not touched | A second scroll beside the page's, which only the owner can allow (Q-UI-2216) |
 | (b) A modal dialog | One scroll | The view the assistant fills is covered |
 | (c) The conversation grows the page | One scroll | The field moves to the page's end; the view scrolls with every answer |
 
-**Choice:** (a), named in R-UI-215 by [Q-UI-2216](api-and-ui.md#q-ui-2216--the-assistants-conversation-scrolls-in-its-panel).
+**Choice:** (a) for where the panel stands; its scroll is built as (a) until the owner answers Q-UI-2216.
 
-**Applied in the spec:** R-AGENT-013; [api-and-ui.md](api-and-ui.md) R-UI-215.
+**Applied in the spec:** R-AGENT-013.
 
 ### Q-AGENT-50 · The browser carries out at most eight rounds of actions per question
 

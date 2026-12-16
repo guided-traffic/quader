@@ -254,12 +254,13 @@ pod's CPU, not the callers' share of it; the edge's own limits are the next boun
 Component: `form_fill` and `ui_navigate` of R-AGENT-011. Subject: the user who chats, and what that user may change. Live since AG-9:
 the panel carries the actions out and marks what a fill set (R-AGENT-014). A fill reaches the forms that take one, today the form of a
 new repository and the dialog of a new project
-([Q-AGENT-47](../spec/agent.md#q-agent-47--a-form-takes-a-fill-through-a-hook-of-its-own-two-forms-have-one-first)); a navigation
+([Q-AGENT-47](../spec/agent.md#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)); a navigation
 reaches every view the user may open. An instruction in a README or a package description can make the agent fill a remote's upstream
 address and username, a project's owners or its visibility; the marks show what the agent set, the submit button is neither pressed
 nor focused by a fill (the `R-AGENT-014` test of
 [repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts)), and nothing stops a user
-who clicks without reading. Each further form that takes a fill widens the subject by that form's fields.
+who clicks without reading. Each further form that takes a fill widens the subject by that form's fields; package AG-12 gives every
+other form of the registry its hook.
 
 ### H-3905 · A link in an answer can carry data out on the user's click
 
@@ -269,14 +270,17 @@ address holds data it read; the link shows that address as its text and opens a 
 `R-AGENT-015` test of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts)), but a user who clicks sends it. An
 image is its alternative text, so no address is fetched without the click.
 
-### H-3906 · The history stays in the browser after a session ends without sign-out
+### H-3906 · The history stays in the browser from a session's end without sign-out until Quader is next loaded there
 
-Component: the panel's storage of R-AGENT-008 ([agent-chat.ts](../../web/src/app/features/agent/agent-chat.ts)). Subject: the
-conversation and the tool results it holds. Live since AG-9. The key `quader.agent.<principal id>` is removed at sign-out, in this tab
-and in every other tab of the installation (the `R-AGENT-008` tests of
-[agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts)), and another user who signs in at the browser reads a key
-of their own. A session that expires, or a browser closed without signing out, leaves the history in local storage, where the next
-person at that browser profile and any script on the installation's origin can read it.
+Component: the panel's storage of R-AGENT-008 ([agent-chat.ts](../../web/src/app/features/agent/agent-chat.ts),
+[session-store.ts](../../web/src/app/core/session-store.ts)). Subject: the conversation and the tool results it holds. Live since AG-9,
+narrowed in AG-9. The key `quader.agent.<principal id>` is removed when the session ends: at sign-out, in this tab and in every other
+tab of the installation; when the server ends it during use (`401 session_expired`, the dialog "Your session has ended"); and at a load
+whose `whoami` finds the session ended or none, which removes every conversation of the browser, or signed in as another user, which
+removes the others' (the `R-AGENT-008` tests of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts)). What is
+left: a session that ends while no tab of Quader is open (the browser closed, the session expired overnight) leaves the history in local
+storage until Quader is next loaded on that origin in that browser profile. Until then the next person at that profile who reads the
+browser's storage, and any script on the installation's origin, can read it.
 
 ### H-3907 · A signed-in user can spend the model endpoint on anything within the daily limit
 

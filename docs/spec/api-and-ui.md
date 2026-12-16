@@ -11830,10 +11830,6 @@ which [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-hea
     ([Q-UI-2064](#q-ui-2064--a-debian-remotes-upstream-keys-are-shown-as-keys-the-armored-block-only-replaced)). A closed fold contains
     its paint, so a tall field in it does not lengthen the page (in Chromium a clipping box alone did not); the render check `tall-page`
     finds a page longer than its visible content.
-  - the assistant's panel ([agent.md](agent.md) R-AGENT-013), a column beside the page or a drawer over it, as tall as the window
-    below the top bar: its conversation, so that the field stays at its end beside the view the person works in
-    ([Q-UI-2216](#q-ui-2216--the-assistants-conversation-scrolls-in-its-panel)). The render check `inner-scroll` does not measure it:
-    it stands outside the content panel.
 - **A side column that is no navigation** (a policy's preview, R-UI-027; an opened audit event, R-UI-037) sticks beside the page only
   while it fits in the panel's view, and never scrolls by itself; taller, it scrolls with the page. Closing an audit event gives the focus
   back to the row it was opened from.
@@ -42096,24 +42092,22 @@ objects. Built: [agent-usage-page.ts](../../web/src/app/features/settings/agent-
 **Choice:** (a). The period starts at **7 days**; it reads again every 30 s while it is seen (R-UI-213), not while further pages are
 loaded.
 
-### Q-UI-2216 · The assistant's conversation scrolls in its panel
+### Q-UI-2216 · May the assistant's conversation scroll in its panel beside the page?
 
-Status: **Decided by the development agent** on 2026-12-16 (package AG-9) — it stands until the owner objects. Built:
-[agent-panel.scss](../../web/src/app/features/agent/agent-panel.scss); the render screen `new-npm-assistant`.
+Status: **Asked the owner on 2026-12-16, not decided.** Until he answers, the panel is built as (a)
+([agent-panel.scss](../../web/src/app/features/agent/agent-panel.scss), the render screen `new-npm-assistant`); R-UI-215 states only
+what he decided.
 
-Context: R-UI-215 lets nothing in a page scroll by itself but an overlay, a navigation column and a few boxed lists. The assistant's
-panel ([agent.md](agent.md) R-AGENT-013, [Q-AGENT-49](agent.md#q-agent-49--the-panel-is-a-column-beside-the-view-a-drawer-on-a-narrow-window))
-stands beside the view, whose page keeps its own scroll, and its conversation grows with every answer.
+Context: R-UI-215 is the owner's rule "One scrollbar per page". The assistant's panel ([agent.md](agent.md) R-AGENT-013,
+[Q-AGENT-49](agent.md#q-agent-49--the-panel-is-a-column-beside-the-view-a-drawer-on-a-narrow-window)) stands beside the view, whose
+page keeps its own scroll, and its conversation grows with every answer. The render check `inner-scroll` does not measure the panel: it
+stands outside the content panel.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The conversation scrolls in the panel, which is as tall as the window below the top bar; the field stands at its end (chosen) | The field and the newest answer are always in view beside the form being filled; the page's scroll is the page's | A second scroll beside the page's, not inside it |
-| (b) The conversation grows the panel, and the page scrolls both | One scroll | Scrolling the conversation scrolls the form away |
-| (c) The panel as a modal drawer | One scroll per overlay, as R-UI-215 has it | The view the assistant fills is covered |
-
-**Choice:** (a). The two scrolls stand side by side, never nested, like the manual's contents beside its page.
-
-**Applied in the spec:** R-UI-215.
+| (a) The panel's conversation scrolls in the panel, beside the page (as built) | The field and the newest answer stay in view beside the form being filled; the page's scroll stays the page's | A second scrollbar beside the page's, side by side, never nested |
+| (b) The panel takes the whole page while it is open | One scrollbar | Panel and view are never side by side: the form the assistant fills is hidden while the answer is read |
+| (c) The panel grows with the page and scrolls with it | One scrollbar, side by side | The field moves down with the conversation; scrolling to the answer scrolls the form away |
 
 ## What this does not cover
 

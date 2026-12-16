@@ -13,7 +13,7 @@ import { asFailure } from './http/failure';
 import { BrowserNavigation } from './browser-navigation';
 import { SessionEnd } from './session-end';
 import { BrowserStorage } from './storage';
-import { agentHistoryKey } from './agent-history-key';
+import { agentHistoryKey, isAgentHistoryKey } from './agent-history-key';
 
 /**
  * `ended`: `whoami` answered `session_expired` at load. The browser still sends the cookie of a session that has ended, and the
@@ -254,6 +254,7 @@ export class SessionStore {
    */
   markEnded(): void {
     if (this._state() !== 'authenticated') return;
+    this.forgetConversation();
     this.reset();
     this._ended.set(true);
   }
@@ -300,10 +301,25 @@ export class SessionStore {
     }
   }
 
-  /** The signed-in user's conversation with the assistant leaves the browser at sign-out (R-AGENT-008). */
+  /**
+   * The signed-in user's conversation with the assistant leaves the browser when the session ends: at sign-out and when the server
+   * ended it during use (R-AGENT-008).
+   */
   private forgetConversation(): void {
     const id = this._whoami()?.principal?.id;
     if (id) this.storage.remove('local', agentHistoryKey(id));
+  }
+
+  /**
+   * Removes every conversation with the assistant but the one of `keep`. The session's cookie is the browser's, so at a load whose
+   * `whoami` names no session (an ended one, `session_expired`, or none) no principal of this browser is signed in, and a load that
+   * names one finds any other principal's conversation left by a session that ended without a sign-out, the tab closed before it
+   * could tell (R-AGENT-008).
+   */
+  private forgetConversations(keep: string | null): void {
+    for (const [key] of this.storage.entries('local')) {
+      if (isAgentHistoryKey(key) && (keep === null || key !== agentHistoryKey(keep))) this.storage.remove('local', key);
+    }
   }
 
   private async doLoad(): Promise<void> {
@@ -316,6 +332,7 @@ export class SessionStore {
     try {
       this._whoami.set(await this.api.whoami(forget));
       this.forgetEnded = false;
+      this.forgetConversations(this._whoami()?.principal?.id ?? null);
       this._me.set(await this.api.authzMe());
       this._loadError.set(null);
       this._state.set('authenticated');
@@ -326,6 +343,7 @@ export class SessionStore {
         this._loadError.set(null);
         this._whoami.set(null);
         this._me.set(null);
+        this.forgetConversations(null);
         // The code, not the status, tells an ended session from none (R-AUTH-002); a caller who knows is a visitor, whose
         // answer has cleared the cookie.
         this._state.set(e.code === 'session_expired' && !forget ? 'ended' : 'anonymous');

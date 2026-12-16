@@ -34,8 +34,9 @@ While the answer comes, the panel shows what it waits for: the answer, a look-up
 
 ## What is kept, and where it goes
 
-- The conversation stays in this browser, for your user only, until you sign out or start a new one. Quader keeps none of it. On a
-  shared computer, sign out when you are done: a session that just expires leaves the conversation in the browser.
+- The conversation stays in this browser, for your user only, until you sign out, your session ends or you start a new one. Quader
+  keeps none of it. A session that ends while Quader is not open leaves it in the browser until Quader is next opened there: on a
+  shared computer, sign out when you are done.
 - Your questions, the page you are on and what the assistant reads for you go to the language model service your administrator set
   up. Values of secret fields, such as passwords and tokens, are not sent.
 
