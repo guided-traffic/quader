@@ -659,8 +659,9 @@ The checks for the Gateway API are capabilities, so every offline render passes 
 and `--api-versions gateway.networking.k8s.io/v1/Gateway`: `templateArgs` in the chart tests and [lint.sh](../../test/chart/lint.sh) do, and
 `helm lint`, which takes no API versions, runs with `gateway.enabled` and `gateway.create.enabled` off on a set that enables them
 ([ci/gateway.yaml](../../deploy/helm/quader/ci/gateway.yaml), [ci/gateway-create.yaml](../../deploy/helm/quader/ci/gateway-create.yaml)).
-Not built: the HTTPRoute of further endpoints (R-EP-008); the criteria with Envoy Gateway in kind are not part of the render tests
-([Q-HA-558](../spec/ha-and-helm.md#q-ha-558--the-charts-edge-and-extension-values-are-accepted-at-the-render-and-schema-tier)).
+Not built: the HTTPRoute of further endpoints (R-EP-008). Envoy Gateway on kind is the nightly's edge leg, not the render tests: the transfers
+through the platform Gateway and a ping and a small file through the chart's
+([Q-HA-567](../spec/ha-and-helm.md#q-ha-567--the-nightlys-edge-leg-sends-a-ping-and-a-small-file-through-the-charts-gateway)).
 Tests: `TestR_HA_038_GatewayAPIExposure`, `TestR_HA_053_ChartCreatedGateway`.
 
 ## Extension points

@@ -28,14 +28,27 @@ ingress:
     haproxy-ingress.github.io/timeout-server: 1h
     haproxy-ingress.github.io/proxy-body-size: "0"
 
-# The HTTPRoute on the platform Gateway of gateway.yaml, with the BackendTLSPolicies that make Envoy verify quader's certificate against the dev
-# CA (the ConfigMap quader-tls-ca, made by up.sh). The route's timeouts outlast the longest transfer.
+# The HTTPRoute on the platform Gateway of gateway.yaml and on the Gateway the chart creates (R-HA-053, quader-gateway: the GatewayClass eg,
+# so Envoy Gateway runs a second proxy for it, with the Ingress's certificate of the release's namespace), with the BackendTLSPolicies that make
+# Envoy verify quader's certificate against the dev CA (the ConfigMap quader-tls-ca, made by up.sh). The route's timeouts outlast the longest
+# transfer. The platform's policies of gateway.yaml hold for `shared` alone: the chart's Gateway carries only a ping and a small file.
 gateway:
   enabled: true
   parentRefs:
     - name: shared
       namespace: gateway-system
       sectionName: https
+  create:
+    enabled: true
+    gatewayClassName: eg
+    listeners:
+      - name: https
+        protocol: HTTPS
+        port: 443
+        tls:
+          mode: Terminate
+          certificateRefs:
+            - name: quader-edge-tls
   timeouts:
     request: 2h
     backendRequest: 2h

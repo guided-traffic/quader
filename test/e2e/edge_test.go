@@ -4,7 +4,8 @@ package e2e
 
 // The edge tests (exit criterion E5.5, docs/developer/e2e.md#the-edge-and-alert-tests): R-HA-039's requirements for large and long transfers, and
 // R-HA-038's criteria, through the chart's Ingress (HAProxy Ingress) and through the chart's HTTPRoute on the platform Gateway `shared` (Envoy
-// Gateway), in the profile `edge` (deploy/dev/up.sh, values-edge.yaml, gateway.yaml).
+// Gateway), in the profile `edge` (deploy/dev/up.sh, values-edge.yaml, gateway.yaml); and R-HA-053's Gateway the chart creates, whose route
+// carries a ping and a file of 1 KiB.
 //
 // The clients are the ones the criteria name. curl runs in the NuGet clients pod and reaches an edge by name with --connect-to: the request still
 // says https://localhost:<port>, so the certificate is verified for `localhost` and the base URL is the one the setup snippets print, while the
@@ -65,6 +66,7 @@ type edgeRoute struct {
 
 type edgeEnv struct {
 	routes  []edgeRoute
+	created edgeRoute // the Gateway the chart creates (R-HA-053): a ping and a small file, none of the transfers of R-HA-039
 	token   string
 	run     string
 	port    string
@@ -78,8 +80,8 @@ var (
 	edgeErr  error
 )
 
-// edgeFx puts the cluster into the profile `edge`, finds the Service of the Gateway's proxy, waits until both edges answer and creates the
-// repositories the transfers use.
+// edgeFx puts the cluster into the profile `edge`, finds the Services of the two Gateways' proxies, waits until every edge answers and creates
+// the repositories the transfers use.
 func edgeFx(t testing.TB) *edgeEnv {
 	t.Helper()
 	edgeOnce.Do(func() {
@@ -98,22 +100,39 @@ func buildEdgeFixture(t testing.TB) (*edgeEnv, error) {
 		kn(t, "rollout", "status", "deployment/"+d, "--timeout=5m")
 	}
 	waitServingSettled(t)
-	waitFor(t, "the HTTPRoute quader to be accepted by the Gateway", 3*time.Minute, 3*time.Second, func() bool {
+	// Envoy Gateway starts a proxy of its own for the chart's Gateway once the release has made it.
+	kn(t, "wait", "--for=condition=Programmed", "gateway/quader-gateway", "--timeout=5m")
+	waitFor(t, "the HTTPRoute quader to be accepted by both Gateways", 3*time.Minute, 3*time.Second, func() bool {
 		out, err := kubectl("-n", cfg.namespace, "get", "httproute", "quader", "-o",
-			`jsonpath={.status.parents[0].conditions[?(@.type=="Accepted")].status}/{.status.parents[0].conditions[?(@.type=="ResolvedRefs")].status}`)
-		return err == nil && out == "True/True"
+			`jsonpath={range .status.parents[*]}{.parentRef.name}={.conditions[?(@.type=="Accepted")].status}/{.conditions[?(@.type=="ResolvedRefs")].status} {end}`)
+		return err == nil && strings.Contains(out, "quader-gateway=True/True") && strings.Contains(out, "shared=True/True")
 	})
-	svc, err := kubectl("-n", "envoy-gateway-system", "get", "svc", "-l",
-		"gateway.envoyproxy.io/owning-gateway-name=shared,gateway.envoyproxy.io/owning-gateway-namespace=gateway-system",
-		"-o", "jsonpath={.items[0].metadata.name}")
-	if err != nil || svc == "" {
-		return nil, fmt.Errorf("no Service of the Gateway's proxy: %w", err)
+	proxy := func(gateway, namespace string) (string, error) {
+		svc, err := kubectl("-n", "envoy-gateway-system", "get", "svc", "-l",
+			"gateway.envoyproxy.io/owning-gateway-name="+gateway+",gateway.envoyproxy.io/owning-gateway-namespace="+namespace,
+			"-o", "jsonpath={.items[0].metadata.name}")
+		if err != nil {
+			return "", fmt.Errorf("the Service of the proxy of the Gateway %s/%s: %w", namespace, gateway, err)
+		}
+		if svc == "" {
+			return "", fmt.Errorf("no Service of the proxy of the Gateway %s/%s", namespace, gateway)
+		}
+		return svc + ".envoy-gateway-system.svc.cluster.local:443", nil
+	}
+	shared, err := proxy("shared", "gateway-system")
+	if err != nil {
+		return nil, err
+	}
+	created, err := proxy("quader-gateway", cfg.namespace)
+	if err != nil {
+		return nil, err
 	}
 	fx := &edgeEnv{
 		routes: []edgeRoute{
 			{name: "ingress", target: edgeIngressTarget},
-			{name: "gateway", target: svc + ".envoy-gateway-system.svc.cluster.local:443", envoy: true},
+			{name: "gateway", target: shared, envoy: true},
 		},
+		created: edgeRoute{name: "chart's gateway", target: created},
 		port:    edgePort(t),
 		run:     strconv.FormatInt(time.Now().Unix(), 36),
 		nugetPd: nugetClientPod(t, 0),
@@ -130,7 +149,7 @@ func buildEdgeFixture(t testing.TB) (*edgeEnv, error) {
 			adm.do(http.MethodPost, reposRoute, body).want(t, "create repository "+body["key"].(string), 201, 409)
 		}
 	}
-	for _, r := range fx.routes {
+	for _, r := range append(fx.routes, fx.created) {
 		waitFor(t, "the "+r.name+" to answer", 3*time.Minute, 3*time.Second, func() bool {
 			code, _, err := fx.head(r, "/api/v1/system/ping")
 			return err == nil && code == "200"
@@ -237,6 +256,30 @@ type slowResult struct {
 	duration time.Duration
 	exit     int
 	out      string
+}
+
+// TestEdge_R_HA_053_APingAndAFileThroughTheGatewayTheChartCreates (R-HA-053): the HTTPRoute attached to the Gateway of the release
+// carries a ping and a file of 1 KiB both ways to Quader. The connection goes to the Service of that Gateway's own proxy, which Envoy Gateway
+// labels with the Gateway's name, so no other edge can answer it. The transfers of R-HA-039 stay with the platform Gateway: the chart's
+// Gateway changes only the route's parent (Q-HA-558).
+func TestEdge_R_HA_053_APingAndAFileThroughTheGatewayTheChartCreates(t *testing.T) {
+	fx := edgeFx(t)
+	r := fx.created
+	if code, _, err := fx.head(r, "/api/v1/system/ping"); err != nil || code != "200" {
+		t.Fatalf("the ping through the %s: HTTP %q, %v", r.name, code, err)
+	}
+	obj := fx.url(fmt.Sprintf("/files/%s/generic-edge-gateway/created-%s.bin", e2eProject, fx.run))
+	out := fx.sh(t, `set -e
+dd if=/dev/urandom of=/work/created.bin bs=1024 count=1 status=none
+sha256sum /work/created.bin | cut -d' ' -f1
+`+fx.curlBase(r)+` --fail -T /work/created.bin -o /dev/null -w "%{http_code}\n" `+obj+`
+`+fx.curlBase(r)+` --fail -o - `+obj+` | sha256sum | cut -d' ' -f1
+`+fx.curlBase(r)+` -X DELETE -o /dev/null `+obj+` || true
+rm -f /work/created.bin`)
+	lines := strings.Fields(out)
+	if len(lines) != 3 || !uploaded(lines[1]) || lines[0] != lines[2] {
+		t.Fatalf("the file of 1 KiB through the %s: want the SHA-256, the upload's 200 or 201 and the same SHA-256 read back, got:\n%s", r.name, out)
+	}
 }
 
 // TestEdge_R_HA_039_TransfersThroughTheIngressAndTheGateway (R-HA-039, R-HA-038, exit criterion E5.5): through the chart's Ingress and through the

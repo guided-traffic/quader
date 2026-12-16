@@ -16440,10 +16440,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-294 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+295 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 294 questions</summary>
+<summary>Q-HA: 295 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16741,6 +16741,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-564](spec/ha-and-helm.md#q-ha-564--a-pooler-that-refuses-a-login-with-bouncer-config-error-is-a-switchover-the-retry-rides-out) | A pooler that refuses a login with bouncer config error is a switchover the retry rides out | Decided by the development agent on 2026-12-14 | (a) `bouncer config error` at connect is retried like the switchover | — |
 | [Q-HA-565](spec/ha-and-helm.md#q-ha-565--the-item-lookup-of-a-download-runs-on-a-plan-each-server-connection-keeps) | The item lookup of a download runs on a plan each server connection keeps | Decided by the development agent on 2026-12-15 | (a) The lookup is the PL/pgSQL function `live_item` with `SET plan_cache_mode = force_generic_plan` | [ADR-604](#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps), [ADR-614](#adr-614--the-item-lookup-runs-only-the-statements-its-call-asks-for) |
 | [Q-HA-566](spec/ha-and-helm.md#q-ha-566--the-rank-terms-of-the-malware-scanning-are-one-row-so-no-statement-that-joins-them-is-compiled) | The rank terms of the malware scanning are one row, so no statement that joins them is compiled | Decided by the development agent on 2026-12-15, building package SW-44 | (a) The view reads `LIMIT 1` of each table, which hold one row by their key | — |
+| [Q-HA-567](spec/ha-and-helm.md#q-ha-567--the-nightlys-edge-leg-sends-a-ping-and-a-small-file-through-the-charts-gateway) | The nightly's edge leg sends a ping and a small file through the chart's Gateway | Decided by the development agent on 2026-12-16 | (a) The profile `edge` also creates the chart's Gateway; a ping and a file of 1 KiB go through it, both ways | — |
 
 </details>
 

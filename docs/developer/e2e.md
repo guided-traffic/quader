@@ -4506,14 +4506,27 @@ bullet, the orphan sweep after the resume and the run with `backup.revocation_jo
 ## The edge and alert tests
 
 Exit criterion E5.5 of the [roadmap](../coverage/roadmap.md) has three parts that need a cluster: R-HA-038 and R-HA-039 through an HTTPRoute on an existing
-Gateway as well as through the Ingress, and the alerts of R-HA-045 in their R-HA-052 scenarios. Each is a profile of the dev stack that installs what it needs
+Gateway as well as through the Ingress (and R-HA-053's Gateway the chart creates, with a ping and a small file), and the alerts of R-HA-045 in their R-HA-052 scenarios. Each is a profile of the dev stack that installs what it needs
 (`QUADER_PROFILE=edge` and `alerts`, [local-profile.md](local-profile.md#the-edge-profile)) and a set; the production example values it also names are
 rendered by the chart tests ([helm-chart.md](helm-chart.md)).
 
 ### The edge set
 
 `make e2e SET=edge` ([edge_test.go](../../test/e2e/edge_test.go)) switches the cluster to the profile `edge` and starts one NuGet and one npm client pod
-(`QUADER_E2E_NUGET_CLIENTS_WORK` sizes the work volume of the NuGet pod, 4Gi by default, enough for the 1 GiB package). `TestEdge_R_HA_039_TransfersThroughTheIngressAndTheGateway` has, for each of the two edges:
+(`QUADER_E2E_NUGET_CLIENTS_WORK` sizes the work volume of the NuGet pod, 4Gi by default, enough for the 1 GiB package). The profile's HTTPRoute has two parents,
+`shared` and the chart's own `quader-gateway` (`gateway.create`), and Envoy Gateway runs a proxy for each; the fixture waits for the chart's Gateway to be
+`Programmed` and for the route to be accepted by both.
+
+```mermaid
+flowchart LR
+  pod[NuGet clients pod: curl --connect-to] --> ing[HAProxy Ingress] --> q[Quader Services]
+  pod --> shared[Gateway shared: proxy, policies of gateway.yaml] --> q
+  pod --> own[Gateway quader-gateway of the chart: proxy] --> q
+```
+
+`TestEdge_R_HA_053_APingAndAFileThroughTheGatewayTheChartCreates` sends a ping and a file of 1 KiB through the chart's Gateway: the upload answers 200 or 201
+and the download has the file's SHA-256 ([Q-HA-567](../spec/ha-and-helm.md#q-ha-567--the-nightlys-edge-leg-sends-a-ping-and-a-small-file-through-the-charts-gateway)).
+`TestEdge_R_HA_039_TransfersThroughTheIngressAndTheGateway` has, for the Ingress and for `shared`:
 
 | Subtest | What it shows |
 |---|---|

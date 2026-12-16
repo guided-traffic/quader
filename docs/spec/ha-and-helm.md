@@ -1,7 +1,8 @@
 # High availability and Helm deployment
 
-Status: built, except R-HA-055 (the content host at the edge) and R-HA-030's `bootstrap.existingConfigMap`; R-HA-044, R-HA-046 and R-HA-053 are built at the chart's render and schema tier, and their runs on a cluster are not
-([Q-HA-558](#q-ha-558--the-charts-edge-and-extension-values-are-accepted-at-the-render-and-schema-tier)). Two parts are decided not to build for now: R-HA-013's CI matrix over the supported PostgreSQL versions (one version in
+Status: built, except R-HA-055 (the content host at the edge) and R-HA-030's `bootstrap.existingConfigMap`; R-HA-044 and R-HA-046 are built at the chart's render and schema tier, and their runs on a cluster are not
+([Q-HA-558](#q-ha-558--the-charts-edge-and-extension-values-are-accepted-at-the-render-and-schema-tier)); R-HA-053's Gateway carries a ping and a small file in the nightly
+([Q-HA-567](#q-ha-567--the-nightlys-edge-leg-sends-a-ping-and-a-small-file-through-the-charts-gateway)). Two parts are decided not to build for now: R-HA-013's CI matrix over the supported PostgreSQL versions (one version in
 every environment, [Q-ARCH-219](architecture.md#q-arch-219--which-postgresql-version-does-the-integration-tier-and-the-dev-profile-run)) and
 R-HA-022's table `background_migration` with its pause, resume and shared runner (no background migration is kept before the first stable
 release); the values of R-HA-031's block that the chart does not carry yet are those of `unbuiltPrefixes` in
@@ -6204,8 +6205,11 @@ Acceptance criteria:
 Priority: **P1** · Covers: HA-040
 
 **Status.** Built at the render and schema tier ([gateway.yaml](../../deploy/helm/quader/templates/gateway.yaml), `TestR_HA_053_ChartCreatedGateway`,
-`TestR_HA_028_RenderedObjectsMatchTheirSchemas` on [ci/gateway-create.yaml](../../deploy/helm/quader/ci/gateway-create.yaml)). The run through
-the Gateway on kind is not built ([Q-HA-558](#q-ha-558--the-charts-edge-and-extension-values-are-accepted-at-the-render-and-schema-tier)).
+`TestR_HA_028_RenderedObjectsMatchTheirSchemas` on [ci/gateway-create.yaml](../../deploy/helm/quader/ci/gateway-create.yaml)), and on kind in
+the nightly's edge leg: a ping and a file of 1 KiB through the chart's Gateway of Envoy Gateway
+(`TestEdge_R_HA_053_APingAndAFileThroughTheGatewayTheChartCreates`, [values-edge.yaml](../../deploy/dev/values-edge.yaml)). R-HA-038's
+transfers run through the platform Gateway alone ([Q-HA-567](#q-ha-567--the-nightlys-edge-leg-sends-a-ping-and-a-small-file-through-the-charts-gateway));
+`helm uninstall` is not run.
 
 - `gateway.create.enabled: true` renders a Gateway named `<fullname>-gateway` with
   `gateway.create.gatewayClassName`, `gateway.create.listeners` (rendered with `tpl`) and `gateway.create.annotations`, and attaches the
@@ -13947,6 +13951,7 @@ the profile `edge`).
 **Choice:** (a). The data paths stay with the edge profile's run through a platform Gateway, which the chart's Gateway changes only in
 its parent. **Applied in the spec:** R-HA-053, R-HA-044, R-HA-046, R-HA-028. **Built:** [testdata/schemas](../../test/chart/testdata/schemas) and its
 `refresh.sh`, [ci/extensions.yaml](../../deploy/helm/quader/ci/extensions.yaml), [ci/gateway-create.yaml](../../deploy/helm/quader/ci/gateway-create.yaml).
+That parent is shown since in the nightly ([Q-HA-567](#q-ha-567--the-nightlys-edge-leg-sends-a-ping-and-a-small-file-through-the-charts-gateway)).
 
 ### Q-HA-559 · The cross-site drill is a measurement, the lag window a test in process
 
@@ -14150,6 +14155,26 @@ integration stack of its own (two rounds, direct and through PgBouncer, host loa
 20 to 99 ms before and 0.05 to 0.18 ms after. **Applied in the spec:** [malware-scanning.md](malware-scanning.md#r-mal-037--scan-pressure-ranks-the-rescans)
 R-MAL-037. Code: migration [00281_malware_rank_terms_one_row](../../internal/meta/postgres/migrations/00281_malware_rank_terms_one_row.sql);
 `TestR_MAL_037_PressureOrdersTheRescans` (integration area `malware`) keeps the rank's terms.
+
+### Q-HA-567 · The nightly's edge leg sends a ping and a small file through the chart's Gateway
+
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner objects. The
+owner's rule of 2026-11-20 (a behaviour once, at the cheapest tier: "Tests stay runnable") frames it.
+
+Context: Q-HA-558 left R-HA-053 at the render tier, because what a route does on a Gateway is the implementation's and the platform
+Gateway's run shows it. What the render cannot show is that the Gateway the chart renders is one an implementation programs and that the
+route's parent by `sectionName` is accepted. The nightly's edge leg already runs Envoy Gateway and the platform Gateway `shared`, so the
+chart's Gateway there is one more Gateway of the same controller, not a new one.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The profile `edge` also creates the chart's Gateway; a ping and a file of 1 KiB go through it, both ways (chosen) | `gateway.create` in [values-edge.yaml](../../deploy/dev/values-edge.yaml), one test | The Gateway programmed, the route accepted by both parents, Quader reached through each; constant in the number of formats | Envoy Gateway starts one more proxy, about a minute of the leg [I]; the transfers of R-HA-039 are not repeated through it |
+| (b) R-HA-038's and R-HA-039's transfers through the chart's Gateway too | A third edge in the transfer loop | The whole acceptance criterion | Every transfer a third time (6 GiB up and down, 1 GiB, 200 MB) in a leg of 32 minutes (nightly 49350391071), for what the platform Gateway shows already: the bytes take the same route rules and Services |
+| (c) Keep the render tier alone (Q-HA-558) | — | Nothing added | A Gateway no implementation programs passes the render |
+
+**Choice:** (a). **Applied in the spec:** R-HA-053. **Built:** [values-edge.yaml](../../deploy/dev/values-edge.yaml) (`quader-gateway` of the
+class `eg` with the Ingress's certificate), `TestEdge_R_HA_053_APingAndAFileThroughTheGatewayTheChartCreates` of
+[edge_test.go](../../test/e2e/edge_test.go), run in the nightly's `e2e (edge)` only.
 
 ## What this does not cover
 

@@ -157,9 +157,10 @@ proxy image by digest), with the Gateway API CRDs of that chart. [gateway.yaml](
 `ClientTrafficPolicy` that keeps encoded slashes and double slashes unchanged and sets no request-received timeout, and the `BackendTrafficPolicy`
 without a request timeout; the proxy Service is `ClusterIP`, because the clients of the tests are pods
 ([Q-HA-260](../spec/ha-and-helm.md#q-ha-260--the-gateway-api-implementation-of-the-dev-stack-is-envoy-gateway-installed-by-the-profile-edge)).
-[values-edge.yaml](../../deploy/dev/values-edge.yaml) enables `gateway`, the BackendTLSPolicies (`tls.backendTLSPolicy`, the CA ConfigMap `quader-tls-ca` that `up.sh`
+[values-edge.yaml](../../deploy/dev/values-edge.yaml) enables `gateway` on `shared` and on a Gateway of the release (`gateway.create`, R-HA-053:
+`quader-gateway` of the class `eg` with `quader-edge-tls`, for which Envoy Gateway runs a second proxy without the platform's policies), the BackendTLSPolicies (`tls.backendTLSPolicy`, the CA ConfigMap `quader-tls-ca` that `up.sh`
 makes from the dev CA, so Envoy verifies Quader for `quader.<ns>.svc`), HAProxy annotations without a body limit and with one-hour timeouts, a spool of 10Gi for the
-`packages` pods and `storage.upload.max_size: 7GiB`. Run `up.sh` without the variable to switch back: the route and the policies go, Envoy Gateway stays.
+`packages` pods and `storage.upload.max_size: 7GiB`. Run `up.sh` without the variable to switch back: the route, the policies, the chart's Gateway and its proxy go, Envoy Gateway stays.
 The set `edge` ([e2e.md](e2e.md#the-edge-and-alert-tests)) uses it.
 
 ### The `alerts` profile
