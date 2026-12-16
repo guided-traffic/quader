@@ -801,8 +801,8 @@ paths:
           description: Only the locks of one category.
           schema:
             type: string
-            enum: [lease, migration, config, repository]
-            x-enum-varnames: [ListSystemLocksCategoryLease, ListSystemLocksCategoryMigration, ListSystemLocksCategoryConfig, ListSystemLocksCategoryRepository]
+            enum: [lease, migration, config, repository, deb_remote_coordinates, deb_remote_directory, go_module_fold]
+            x-enum-varnames: [ListSystemLocksCategoryLease, ListSystemLocksCategoryMigration, ListSystemLocksCategoryConfig, ListSystemLocksCategoryRepository, ListSystemLocksCategoryDebRemoteCoordinates, ListSystemLocksCategoryDebRemoteDirectory, ListSystemLocksCategoryGoModuleFold]
       responses:
         "200":
           description: The locks.
@@ -34575,11 +34575,11 @@ components:
       properties:
         category:
           type: string
-          enum: [lease, migration, config, repository]
-          x-enum-varnames: [LockCategoryLease, LockCategoryMigration, LockCategoryConfig, LockCategoryRepository]
+          enum: [lease, migration, config, repository, deb_remote_coordinates, deb_remote_directory, go_module_fold]
+          x-enum-varnames: [LockCategoryLease, LockCategoryMigration, LockCategoryConfig, LockCategoryRepository, LockCategoryDebRemoteCoordinates, LockCategoryDebRemoteDirectory, LockCategoryGoModuleFold]
         key:
           type: string
-          description: The lease's registered name, the configuration object's name, the repository lock's repository id, or the migration lock's key (`0`); an unregistered number as its digits.
+          description: The lease's registered name, the configuration object's name, the repository's id of a repository lock and of a Debian remote's coordinates, `<repository id>:<name>` of a Debian remote's release directory or a Go module path's fold, or the migration lock's key (`0`); an unregistered number, or a name whose row is not committed yet (its first lock) or gone, as its digits.
         replica:
           type: [string, "null"]
           description: The replica or Job pod from the session's `application_name`; `null` for a session that does not name itself as Quader's.

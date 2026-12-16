@@ -1,7 +1,8 @@
 -- Queries of the token exchange (R-CI-007, R-CI-018, R-CI-020), the statements of work package W4
 -- (docs/developer/ci-federation.md). They run on the exchange's one transaction: the re-read of the matched
 -- mappings FOR SHARE (the issuer row is re-read by ci_issuers.sql CiIssuerByIDShare, the issuer service's
--- LockShareTx), the replay upsert, the restore cut-off, the issuance record. The token row is written
+-- LockShareTx), the replay upsert, the restore cut-off, the issuance record; and, in a short transaction before it, the
+-- row of a single-use jti (CiExchangePrepareJTI). The token row is written
 -- through internal/auth/token (IssueCITx), not from here.
 
 -- name: CiExchangeLockMappings :many
@@ -17,20 +18,44 @@ SELECT m.id::text AS id, m.enabled, m.version, coalesce(m.written_by::text, ''):
                    OR pm.principal_id IN (SELECT gm.group_id FROM group_membership gm WHERE gm.member_id = w.id))))::boolean AS writer_owns
   FROM ci_mappings m WHERE m.id = ANY(sqlc.arg(ids)::text[]::uuid[]) FOR SHARE OF m;
 
--- name: CiExchangeClaimJTI :one
--- The claim of a jti under single use (R-CI-018): a transaction-scoped advisory lock on the issuer and the jti, taken
--- without waiting before the upsert. false: another exchange of the jti is running, and the caller refuses at once instead
--- of waiting in the upsert for that exchange's outcome. The key space is the one-bigint form with a prefix of its own.
-SELECT pg_try_advisory_xact_lock(hashtextextended('ci_jti:' || sqlc.arg(issuer_id)::text || ':' || sqlc.arg(jti)::text, 0))::boolean AS claimed;
+-- name: CiExchangePrepareJTI :exec
+-- The row of a jti under single use (R-CI-018), written with count 0 in a short transaction of its own before the exchange's, so that
+-- the exchange's transaction finds a committed row to lock (CiExchangeLockJTI) and never waits for another one's insert. Nothing when
+-- the row exists, or when the issuer is gone (the exchange's transaction then refuses the token as unknown_issuer). The row's
+-- existence is read first: ON CONFLICT alone would wait for an exchange that holds the row and has counted in it, whose update the
+-- unique index cannot judge before that exchange ends. Two exchanges that prepare a new jti at once wait only for each other's
+-- insert, which commits at once.
+INSERT INTO ci_subject_token_uses (issuer_id, jti, first_exchanged_at, last_exchanged_at, exchange_count, subject_expires_at)
+SELECT i.id, sqlc.arg(jti)::text, now(), now(), 0, to_timestamp(sqlc.arg(expires_unix)::bigint)
+  FROM ci_issuers i
+ WHERE i.id = sqlc.arg(issuer_id)::text::uuid
+   AND NOT EXISTS (SELECT 1 FROM ci_subject_token_uses u WHERE u.issuer_id = i.id AND u.jti = sqlc.arg(jti)::text)
+ON CONFLICT (issuer_id, jti) DO NOTHING;
+
+-- name: CiExchangeLockJTI :one
+-- The claim of a jti under single use (R-CI-018): its row FOR UPDATE, taken without waiting. locked: this transaction holds the row,
+-- and the upsert after it waits for no one. present and not locked: another exchange of the jti holds the row, and the caller refuses
+-- at once instead of waiting for that exchange's outcome. Neither: the row was not prepared (the replica's copy of the issuer did not
+-- have single use yet), and the upsert inserts it.
+WITH mine AS (
+    SELECT 1 FROM ci_subject_token_uses
+     WHERE issuer_id = sqlc.arg(issuer_id)::text::uuid AND jti = sqlc.arg(jti)::text
+       FOR UPDATE SKIP LOCKED
+)
+SELECT EXISTS (SELECT 1 FROM mine)::boolean AS locked,
+       EXISTS (SELECT 1 FROM ci_subject_token_uses
+                WHERE issuer_id = sqlc.arg(issuer_id)::text::uuid AND jti = sqlc.arg(jti)::text)::boolean AS present;
 
 -- name: CiExchangeUseJTI :one
 -- The replay set (R-CI-018, Q-CI-13): the atomic upsert that serialises concurrent exchanges of one
 -- jti on its row. exchange_count > 1 with single use on: the caller rolls back and rejects. Under single use the caller
--- holds the jti's claim (CiExchangeClaimJTI), so the upsert never waits for another exchange of it.
+-- holds the jti's row (CiExchangeLockJTI), so the upsert never waits for another exchange of it. A row prepared with count 0
+-- was never exchanged: its first exchange sets first_exchanged_at.
 INSERT INTO ci_subject_token_uses AS u (issuer_id, jti, first_exchanged_at, last_exchanged_at, exchange_count, subject_expires_at)
 VALUES (sqlc.arg(issuer_id)::text::uuid, sqlc.arg(jti)::text, now(), now(), 1, to_timestamp(sqlc.arg(expires_unix)::bigint))
 ON CONFLICT (issuer_id, jti)
-DO UPDATE SET exchange_count = u.exchange_count + 1, last_exchanged_at = now()
+DO UPDATE SET exchange_count = u.exchange_count + 1, last_exchanged_at = now(),
+              first_exchanged_at = CASE WHEN u.exchange_count = 0 THEN now() ELSE u.first_exchanged_at END
 RETURNING exchange_count;
 
 -- name: CiExchangeInsertIssuance :exec

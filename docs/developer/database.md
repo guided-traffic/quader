@@ -1373,6 +1373,15 @@ and the version string, not by a row of `package_versions`, so that a remote OCI
 takes a mark too. The queries are [upstream_gone.sql](../../internal/meta/postgres/queries/upstream_gone.sql); `InsertPackageVersion`
 deletes the mark of the row it writes, and `PackageViewVersions` reads it. Data of the backup. Expand phase only.
 
+## The identities of named locks (00291)
+
+[00291_lock_names](../../internal/meta/postgres/migrations/00291_lock_names.sql) adds `lock_names` (`id`, an `int4` identity;
+`category` 7 or 8; `repo_id` cascading with `repositories`; `name`, at most 2 KiB; unique `(repo_id, category, name)`): the second key
+of the advisory locks whose subject is a name within a repository, a Debian remote's release directory and a Go module path's fold
+([architecture.md](../spec/architecture.md) R-ARCH-017, Q-ARCH-1314). `cluster.LockRepositoryName` locks by the row and inserts it on a
+name's first lock; the lock diagnostics join it to name the lock (`ListAdvisoryLocks`). A row stays when its name is gone. Transient in
+a backup: a restore starts empty and the next lock inserts the row again. Expand phase only.
+
 ## The rows of changes in the audit log (00144)
 
 [00144_audit_change_rows](../../internal/meta/postgres/migrations/00144_audit_change_rows.sql) replaces 00142's key and index with
@@ -1580,7 +1589,7 @@ Every table is export class `data`, registered in [tables_deb.go](../../internal
 | `deb_remote_releases`, `deb_remote_indexes`, `deb_remote_entries` | [00062_deb_remote](../../internal/meta/postgres/migrations/00062_deb_remote.sql) | A remote's stored release documents with the verdict of their verification, its parsed indexes and their entries; cache rows (R-DEB-023). `GetLiveItem` reads the digest of `deb_remote_entries` for the kind `deb_remote` and the mark of `deb_tombstones` for `deb_local` ([files.sql](../../internal/meta/postgres/queries/files.sql)) |
 | `deb_remote_files` | [00064_deb_remote_files](../../internal/meta/postgres/migrations/00064_deb_remote_files.sql) | The files each stored release of a remote lists, `current` for the release stored now and kept for `deb.by_hash_keep` after it is replaced; cache rows (R-DEB-021, Q-DEB-79) |
 | `deb_binaries` (constraint) | [00063_deb_binaries_detached](../../internal/meta/postgres/migrations/00063_deb_binaries_detached.sql) | Drops the foreign key from `deb_binaries.item_id` to `items`: the item store deletes the item rows of a permanent removal before the format's hook runs, and the hook needs the file's row to raise the suites and journal the deletion; it deletes the row itself |
-| `deb_remote_coordinates` | [00192_deb_remote_coordinates](../../internal/meta/postgres/migrations/00192_deb_remote_coordinates.sql) | The suites and components a parsed index listed a cached package file in, with the digest it was stored with: written by the fill and by the parse (`DebRecordCachedCoordinates`, `DebRecordParsedCoordinates`, ordered by an advisory lock), read by a virtual repository's build (R-DEB-025, Q-DEB-13) |
+| `deb_remote_coordinates` | [00192_deb_remote_coordinates](../../internal/meta/postgres/migrations/00192_deb_remote_coordinates.sql) | The suites and components a parsed index listed a cached package file in, with the digest it was stored with: written by the fill and by the parse (`DebRecordCachedCoordinates`, `DebRecordParsedCoordinates`, ordered by the lock of category 6, `cluster.LockDebRemoteCoordinates`), read by a virtual repository's build (R-DEB-025, Q-DEB-13) |
 | `deb_remote_signature_events` | [00185_deb_remote_signature_events](../../internal/meta/postgres/migrations/00185_deb_remote_signature_events.sql) | When `deb.upstream_signature_invalid` was last written for a remote's directory: the upsert `DebRemoteClaimSignatureEvent` claims the hour for the cluster (R-DEB-020, Q-DEB-146); transient; the migration replaces `upstream_repository_purge` with its delete added (Q-REPO-376) |
 | `deb_suites.dirty_since` | [00065_deb_suites_dirty_since](../../internal/meta/postgres/migrations/00065_deb_suites_dirty_since.sql) | The time of the first change of a suite that no build has published, so that the delay from a change to its generation can be measured (R-DEB-010, Q-DEB-58) |
 

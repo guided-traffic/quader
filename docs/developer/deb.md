@@ -383,8 +383,8 @@ file a release names (any file below `dists/` that is no by-hash file and no pdi
 `deb_remote_releases` (the stored documents, `verified_by`, `floor_date`, the `absent` record), `deb_remote_files` (the files the current release lists
 and, for `deb.by_hash_keep`, the replaced one's), `deb_remote_indexes` and `deb_remote_entries` (the parse), and `deb_remote_descriptions` (the long
 descriptions of an index's `Translation-en` and of the records' own `Description`, keyed by `Description-md5`, which the upstream search matches;
-[remote_descriptions.go](../../internal/formatdata/deb/remote_descriptions.go), Q-CUR-269). Writers of one directory take an advisory
-lock of the directory. `RecordRelease` is the single place that decides the floor.
+[remote_descriptions.go](../../internal/formatdata/deb/remote_descriptions.go), Q-CUR-269). Writers of one directory take the lock of
+the directory (`lockDir`, category 7 `cluster.LockDebRemoteDirectory`, keyed by the directory's row of `lock_names`). `RecordRelease` is the single place that decides the floor.
 
 **Jobs** ([remote_parse.go](../../internal/formatdata/deb/remote_parse.go), [housekeeping.go](../../internal/formatdata/deb/housekeeping.go),
 [refresh_remote.go](../../internal/formatdata/deb/refresh_remote.go), [jobs.go](../../internal/formatdata/deb/jobs.go)): `deb-remote-parse` (queue
@@ -533,8 +533,9 @@ repository (`debRepositoryHook` in [wire_deb_virtual.go](../../internal/app/wire
 **Rows and queries** ([deb_virtual.sql](../../internal/meta/postgres/queries/deb_virtual.sql)): `deb_suites.inputs` and `checked_at` (the record of the last build, in `DebApplyGeneration` and
 `DebRecordCheck`), `DebVirtualSuiteRows`, `DebVirtualsOfMember`, `DebVirtualLastBuild`, `DebVirtualsDue`, `DebRepositoryMeta`, `DebClaimsFingerprint`, `DebVirtualHeldLive`,
 `DebVirtualRecordedCandidates`, `DebVirtualRecordedFiles`, `DebVirtualCacheState`. The remote writes `deb_remote_coordinates` (migration 00192): the fill's `commitFill` through `RecordCoordinates`
-(`DebRecordCachedCoordinates`) when the file's index is parsed, the parse's `replaceRows` (`DebRecordParsedCoordinates`) for files cached before it; `DebLockCoordinatesShared` and
-`DebLockCoordinates` order the two, so a fill beside a parse is recorded by whichever commits second.
+(`DebRecordCachedCoordinates`) when the file's index is parsed, the parse's `replaceRows` (`DebRecordParsedCoordinates`) for files cached before it; the lock of category 6
+(`cluster.LockDebRemoteCoordinates`, the fill's shared, the parse's exclusive) orders the two, so a fill beside a parse is recorded by
+whichever commits second.
 
 **Who gets the cached-only index** (Q-DEB-148). The build writes it for every suite a remote member takes part in (`suiteMerge.cachedOnly`) and removes what a previous
 build published when none does; `cachedOnly` of handlers_dists.go serves it to a caller for whom the plan holds a remote member it may not fill.

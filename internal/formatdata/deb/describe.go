@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/debfile"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -92,10 +93,10 @@ func (s remoteStore) QueueDescribe(ctx context.Context, tx meta.Tx, repoID int64
 // RecordCoordinates records the suites and components the parsed indexes list a package file the remote just cached in, with the digest
 // it was stored with, in the fill's transaction (R-DEB-025, Q-DEB-13): where a virtual repository that never listed the file lists it
 // after the upstream dropped it. A parse of an index that lists the file and commits at the same time writes the record instead
-// (DebLockCoordinatesShared).
+// (the lock of the coordinates, cluster.LockDebRemoteCoordinates, which a fill shares and the parse takes exclusively).
 func (s remoteStore) RecordCoordinates(ctx context.Context, tx meta.Tx, repoID, itemID int64) error {
-	return s.g().read(ctx, tx, func(qs *q.Queries) error {
-		if err := qs.DebLockCoordinatesShared(ctx, repoID); err != nil {
+	return s.g().readTx(ctx, tx, func(tx meta.Tx, qs *q.Queries) error {
+		if err := cluster.LockRepositoryKey(ctx, tx, cluster.LockDebRemoteCoordinates, repoID, false); err != nil {
 			return err
 		}
 		_, err := qs.DebRecordCachedCoordinates(ctx, q.DebRecordCachedCoordinatesParams{RepoID: repoID, ItemID: itemID})

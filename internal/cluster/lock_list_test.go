@@ -10,8 +10,9 @@ import (
 )
 
 // TestR_OPS_026_ALockIsNamedWithItsReplicaAndClass holds how a row of pg_locks becomes an item of the lock diagnostics: the category
-// and key by name (a repository lock's key is the repository's id), the replica and class from application_name, the wait's start only for a waiter, the retired fetch category and an
-// unknown one not shown, and a lease's heldSince found under a replica name application_name cut. Unit tier, milliseconds, no data.
+// and key by name (a repository lock's key is the repository's id, a name's lock is keyed by its repository's id and name, or its number when
+// the row of lock_names is gone), the replica and class from application_name, the wait's start only for a waiter, the retired fetch category
+// and an unknown one not shown, and a lease's heldSince found under a replica name application_name cut. Unit tier, milliseconds, no data.
 func TestR_OPS_026_ALockIsNamedWithItsReplicaAndClass(t *testing.T) {
 	wait := pgtype.Timestamptz{Time: time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC), Valid: true}
 	cases := []struct {
@@ -42,6 +43,26 @@ func TestR_OPS_026_ALockIsNamedWithItsReplicaAndClass(t *testing.T) {
 		{
 			q.ListAdvisoryLocksRow{Category: 5, Object: 4711, Pid: 11, WaitStart: wait, ApplicationName: "quader:quader-web-1:main"},
 			LockItem{Category: "repository", Key: "4711", Replica: "quader-web-1", Class: "main", PID: 11, WaitStart: wait.Time},
+			true,
+		},
+		{
+			q.ListAdvisoryLocksRow{Category: 6, Object: 4711, Pid: 12, Granted: true, ApplicationName: "quader:quader-worker-1:main"},
+			LockItem{Category: "deb_remote_coordinates", Key: "4711", Replica: "quader-worker-1", Class: "main", PID: 12, Granted: true},
+			true,
+		},
+		{
+			q.ListAdvisoryLocksRow{Category: 7, Object: 3, Pid: 13, Granted: true, LockName: "4711:dists/stable"},
+			LockItem{Category: "deb_remote_directory", Key: "4711:dists/stable", PID: 13, Granted: true},
+			true,
+		},
+		{
+			q.ListAdvisoryLocksRow{Category: 8, Object: 4, Pid: 14, WaitStart: wait, LockName: "12:example.com/!mod"},
+			LockItem{Category: "go_module_fold", Key: "12:example.com/!mod", PID: 14, WaitStart: wait.Time},
+			true,
+		},
+		{
+			q.ListAdvisoryLocksRow{Category: 8, Object: 5, Pid: 15, Granted: true},
+			LockItem{Category: "go_module_fold", Key: "5", PID: 15, Granted: true},
 			true,
 		},
 		{q.ListAdvisoryLocksRow{Category: 2, Object: 5, Granted: true}, LockItem{}, false},

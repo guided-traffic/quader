@@ -9,6 +9,8 @@ import (
 	"sort"
 	"sync"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
@@ -42,6 +44,18 @@ const (
 	// virtual repositories above the member (R-REPO-048, R-REPO-023,
 	// Q-REPO-624). Taken by LockRepositories only.
 	LockRepository int32 = 5
+	// LockDebRemoteCoordinates orders the record of the suites and components a Debian remote's cached files are listed in (R-DEB-025): a
+	// fill that records a file shares it, the parse of an index that writes the same records takes it exclusively. Second key = the
+	// repository's id. Taken by LockRepositoryKey only.
+	LockDebRemoteCoordinates int32 = 6
+	// LockDebRemoteDirectory serialises the writers of one release directory of a Debian remote: the fill of its release documents,
+	// their re-verification and the parse or the drop of an index the release lists (R-DEB-020, R-DEB-023). Second key = the id of the
+	// directory's row of lock_names. Taken by LockRepositoryName only.
+	LockDebRemoteDirectory int32 = 7
+	// LockGoModuleFold serialises the commits of the module paths of one fold in a Go repository (formats/go.md R-GO-003, case
+	// confusion): a path and a path that differs from it in case only are checked one after the other. Second key = the id of the
+	// fold's row of lock_names. Taken by LockRepositoryName only.
+	LockGoModuleFold int32 = 8
 )
 
 // Object types of LockConfig. A new one gets its name in configObjectNames (lock_list.go), which the lock diagnostics show and
@@ -132,6 +146,58 @@ func LockRepositories(ctx context.Context, tx meta.Tx, locks []RepositoryLock) e
 		}
 	}
 	return nil
+}
+
+// LockRepositoryKey takes the lock of a category whose second key is a repository's id (LockDebRemoteCoordinates), shared or exclusive, to the
+// end of the transaction. It works through a transaction-mode pooler.
+func LockRepositoryKey(ctx context.Context, tx meta.Tx, category int32, repoID int64, exclusive bool) error {
+	if category != LockDebRemoteCoordinates {
+		return fmt.Errorf("cluster: category %d is not keyed by a repository's id", category)
+	}
+	if repoID < 1 || repoID > math.MaxInt32 {
+		return fmt.Errorf("cluster: repository id %d is outside the int4 range of the repository's locks", repoID)
+	}
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return errors.New("cluster: the transaction does not come from the PostgreSQL store")
+	}
+	stmt := "SELECT pg_advisory_xact_lock_shared($1::int, $2::int)"
+	if exclusive {
+		stmt = "SELECT pg_advisory_xact_lock($1::int, $2::int)"
+	}
+	_, err := ptx.Exec(ctx, stmt, category, int32(repoID)) //nolint:gosec // checked above: 1 to math.MaxInt32
+	return err
+}
+
+// lockByName takes the lock of a name's row of lock_names, if the row exists; insertName inserts the row.
+const (
+	lockByName = `SELECT pg_advisory_xact_lock($1::int, id)::text FROM lock_names WHERE repo_id = $2 AND category = $1 AND name = $3`
+	insertName = `INSERT INTO lock_names (category, repo_id, name) VALUES ($1, $2, $3) ON CONFLICT (repo_id, category, name) DO NOTHING`
+)
+
+// LockRepositoryName takes the exclusive lock of a category whose subject is a name within a repository (LockDebRemoteDirectory,
+// LockGoModuleFold) to the end of the transaction. The second key is the id of the name's row of lock_names, which the first lock of
+// the name inserts: no key hashes the name (R-ARCH-017). An insert that meets the row of a transaction that is not committed waits for
+// it, as the lock would. It works through a transaction-mode pooler.
+func LockRepositoryName(ctx context.Context, tx meta.Tx, category int32, repoID int64, name string) error {
+	if category != LockDebRemoteDirectory && category != LockGoModuleFold {
+		return fmt.Errorf("cluster: category %d is not keyed by a name", category)
+	}
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return errors.New("cluster: the transaction does not come from the PostgreSQL store")
+	}
+	for range 2 {
+		var done string
+		err := ptx.QueryRow(ctx, lockByName, category, repoID, name).Scan(&done)
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if _, err := ptx.Exec(ctx, insertName, category, repoID, name); err != nil {
+			return err
+		}
+	}
+	return fmt.Errorf("cluster: the name of category %d in repository %d has no row of lock_names after its insert", category, repoID)
 }
 
 // LeaseID names a lease and carries its registered number, the second key of

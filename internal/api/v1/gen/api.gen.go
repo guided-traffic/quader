@@ -4554,16 +4554,25 @@ func (e LocalSettingsPackageOwnership) Valid() bool {
 
 // Defines values for LockCategory.
 const (
-	LockCategoryConfig     LockCategory = "config"
-	LockCategoryLease      LockCategory = "lease"
-	LockCategoryMigration  LockCategory = "migration"
-	LockCategoryRepository LockCategory = "repository"
+	LockCategoryConfig               LockCategory = "config"
+	LockCategoryDebRemoteCoordinates LockCategory = "deb_remote_coordinates"
+	LockCategoryDebRemoteDirectory   LockCategory = "deb_remote_directory"
+	LockCategoryGoModuleFold         LockCategory = "go_module_fold"
+	LockCategoryLease                LockCategory = "lease"
+	LockCategoryMigration            LockCategory = "migration"
+	LockCategoryRepository           LockCategory = "repository"
 )
 
 // Valid indicates whether the value is a known member of the LockCategory enum.
 func (e LockCategory) Valid() bool {
 	switch e {
 	case LockCategoryConfig:
+		return true
+	case LockCategoryDebRemoteCoordinates:
+		return true
+	case LockCategoryDebRemoteDirectory:
+		return true
+	case LockCategoryGoModuleFold:
 		return true
 	case LockCategoryLease:
 		return true
@@ -13239,16 +13248,25 @@ func (e ListJobsParamsSort) Valid() bool {
 
 // Defines values for ListSystemLocksParamsCategory.
 const (
-	ListSystemLocksCategoryConfig     ListSystemLocksParamsCategory = "config"
-	ListSystemLocksCategoryLease      ListSystemLocksParamsCategory = "lease"
-	ListSystemLocksCategoryMigration  ListSystemLocksParamsCategory = "migration"
-	ListSystemLocksCategoryRepository ListSystemLocksParamsCategory = "repository"
+	ListSystemLocksCategoryConfig               ListSystemLocksParamsCategory = "config"
+	ListSystemLocksCategoryDebRemoteCoordinates ListSystemLocksParamsCategory = "deb_remote_coordinates"
+	ListSystemLocksCategoryDebRemoteDirectory   ListSystemLocksParamsCategory = "deb_remote_directory"
+	ListSystemLocksCategoryGoModuleFold         ListSystemLocksParamsCategory = "go_module_fold"
+	ListSystemLocksCategoryLease                ListSystemLocksParamsCategory = "lease"
+	ListSystemLocksCategoryMigration            ListSystemLocksParamsCategory = "migration"
+	ListSystemLocksCategoryRepository           ListSystemLocksParamsCategory = "repository"
 )
 
 // Valid indicates whether the value is a known member of the ListSystemLocksParamsCategory enum.
 func (e ListSystemLocksParamsCategory) Valid() bool {
 	switch e {
 	case ListSystemLocksCategoryConfig:
+		return true
+	case ListSystemLocksCategoryDebRemoteCoordinates:
+		return true
+	case ListSystemLocksCategoryDebRemoteDirectory:
+		return true
+	case ListSystemLocksCategoryGoModuleFold:
 		return true
 	case ListSystemLocksCategoryLease:
 		return true
@@ -20566,7 +20584,7 @@ type Lock struct {
 	// HeldSince When the holding replica acquired the lease, from the replica registry; `null` for every other lock.
 	HeldSince *time.Time `json:"heldSince"`
 
-	// Key The lease's registered name, the configuration object's name, the repository lock's repository id, or the migration lock's key (`0`); an unregistered number as its digits.
+	// Key The lease's registered name, the configuration object's name, the repository's id of a repository lock and of a Debian remote's coordinates, `<repository id>:<name>` of a Debian remote's release directory or a Go module path's fold, or the migration lock's key (`0`); an unregistered number, or a name whose row is not committed yet (its first lock) or gone, as its digits.
 	Key string `json:"key"`
 
 	// Pid The backend PID; `0` for a lock of a prepared transaction.

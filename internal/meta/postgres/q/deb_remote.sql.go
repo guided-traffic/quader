@@ -124,29 +124,6 @@ func (q *Queries) DebForgetCachedRow(ctx context.Context, arg DebForgetCachedRow
 	return result.RowsAffected(), nil
 }
 
-const debLockCoordinates = `-- name: DebLockCoordinates :exec
-SELECT pg_advisory_xact_lock(hashtextextended('deb_remote_coordinates:' || $1::bigint::text, 0))
-`
-
-// The parse's side of DebLockCoordinatesShared.
-func (q *Queries) DebLockCoordinates(ctx context.Context, repoID int64) error {
-	_, err := q.db.Exec(ctx, debLockCoordinates, repoID)
-	return err
-}
-
-const debLockCoordinatesShared = `-- name: DebLockCoordinatesShared :exec
-SELECT pg_advisory_xact_lock_shared(hashtextextended('deb_remote_coordinates:' || $1::bigint::text, 0))
-`
-
-// Orders a fill's record of a cached file's suites and components with the parse that writes the same record (R-DEB-025): a fill takes
-// the lock shared, so fills do not wait for each other, and the parse takes it exclusive before its record. Whichever commits second
-// then reads the other's rows: without the lock a fill that ran beside a parse saw no parsed rows, the parse no cached file, and the
-// file was never recorded.
-func (q *Queries) DebLockCoordinatesShared(ctx context.Context, repoID int64) error {
-	_, err := q.db.Exec(ctx, debLockCoordinatesShared, repoID)
-	return err
-}
-
 const debPutCachedRow = `-- name: DebPutCachedRow :execrows
 INSERT INTO deb_binaries (item_id, repo_id, package, version, architecture, source, control)
 SELECT i.id, i.repo_id, $1::text, $2::text, $3::text, $4::text,
@@ -931,21 +908,6 @@ func (q *Queries) DebRemoteInsertFiles(ctx context.Context, arg DebRemoteInsertF
 		arg.Sha256s,
 		arg.Sizes,
 	)
-	return err
-}
-
-const debRemoteLockDir = `-- name: DebRemoteLockDir :exec
-SELECT pg_advisory_xact_lock(hashtextextended('deb_remote_dir:' || $1::bigint::text || ':' || $2::text, 0))
-`
-
-type DebRemoteLockDirParams struct {
-	RepoID int64
-	Dir    string
-}
-
-// Serializes the writers of one release directory: two fills of its release documents, or a fill and a re-verification.
-func (q *Queries) DebRemoteLockDir(ctx context.Context, arg DebRemoteLockDirParams) error {
-	_, err := q.db.Exec(ctx, debRemoteLockDir, arg.RepoID, arg.Dir)
 	return err
 }
 

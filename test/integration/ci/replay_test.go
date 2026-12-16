@@ -86,18 +86,24 @@ func TestR_CI_018_SingleUse(t *testing.T) {
 	t.Run("R-CI-018 with single use on, a jti another exchange is running is replayed at once and stays unused when that one fails", func(t *testing.T) {
 		jti := "jti-in-flight"
 		tok := x.mint(oidcstub.MintOptions{Claims: map[string]any{"jti": jti}})
-		// The other exchange, held open: the jti's claim and its row, by the statements an exchange runs.
-		tx, err := x.conn(t).Begin(t.Context())
+		// The other exchange, held open: the jti's row written before its transaction, then claimed and counted in it, by the
+		// statements an exchange runs.
+		issuerID := x.text("SELECT id::text FROM ci_issuers WHERE name = $1", xIssuer)
+		expires := time.Now().Add(time.Hour).Unix()
+		conn := x.conn(t)
+		if err := q.New(conn).CiExchangePrepareJTI(t.Context(), q.CiExchangePrepareJTIParams{IssuerID: issuerID, Jti: jti, ExpiresUnix: expires}); err != nil {
+			t.Fatal(err)
+		}
+		tx, err := conn.Begin(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer func() { _ = tx.Rollback(context.Background()) }()
-		issuerID := x.text("SELECT id::text FROM ci_issuers WHERE name = $1", xIssuer)
 		held := q.New(tx)
-		if ok, err := held.CiExchangeClaimJTI(t.Context(), q.CiExchangeClaimJTIParams{IssuerID: issuerID, Jti: jti}); err != nil || !ok {
-			t.Fatalf("the held claim: %v, %v", ok, err)
+		if c, err := held.CiExchangeLockJTI(t.Context(), q.CiExchangeLockJTIParams{IssuerID: issuerID, Jti: jti}); err != nil || !c.Locked {
+			t.Fatalf("the held claim: %+v, %v", c, err)
 		}
-		if _, err := held.CiExchangeUseJTI(t.Context(), q.CiExchangeUseJTIParams{IssuerID: issuerID, Jti: jti, ExpiresUnix: time.Now().Add(time.Hour).Unix()}); err != nil {
+		if _, err := held.CiExchangeUseJTI(t.Context(), q.CiExchangeUseJTIParams{IssuerID: issuerID, Jti: jti, ExpiresUnix: expires}); err != nil {
 			t.Fatal(err)
 		}
 		// Waiting in the upsert for the other's outcome would end at the statement bound with a 5xx.

@@ -421,7 +421,7 @@ reach). The gaps are H-419 and H-420 of [ci-federation.md](../security/ci-federa
 | [ttl.go](../../internal/ci/ttl.go) | `TTLInput`, `ComputeTTL` with the reason of its cause (moved out of exchange.go); `ComputeLifetime`, `Lifetime` and `tokenOwner`: the token's lifetime from its owner's bound and the window of every other contribution (Q-CI-47) |
 | [authz/ci_scope.go](../../internal/authz/ci_scope.go) | `Engine.CIScopeOf`: `Held`, `PolicyItems` on the installed index; the index records the policy entries of CI mapping principals and groups as text (`ciTexts`, [index.go](../../internal/authz/index.go)) |
 | [keys_jwks.go](../../internal/ci/keys_jwks.go) | the stored form of a key set over `jws.ParseJWKS` (Q-CI-42) |
-| [ci_exchange.sql](../../internal/meta/postgres/queries/ci_exchange.sql) | `CiExchangeLockMappings`, `CiExchangeClock` (the transaction's `now()` and the `authz` epoch, Q-CI-47), `CiExchangeClaimJTI` (single use: the `jti`'s advisory lock of the transaction, taken without waiting), `CiExchangeUseJTI`, `CiExchangeRestoredAt`, `CiExchangeInsertIssuance` |
+| [ci_exchange.sql](../../internal/meta/postgres/queries/ci_exchange.sql) | `CiExchangeLockMappings`, `CiExchangeClock` (the transaction's `now()` and the `authz` epoch, Q-CI-47), `CiExchangePrepareJTI` (single use: the `jti`'s row at count 0, in a short transaction before the exchange's), `CiExchangeLockJTI` (single use: that row `FOR UPDATE SKIP LOCKED`, the claim taken without waiting), `CiExchangeUseJTI`, `CiExchangeRestoredAt`, `CiExchangeInsertIssuance` |
 
 ### The request path
 

@@ -1896,18 +1896,24 @@ Priority: **MVP** · Covers: CIOIDC-018, CIOIDC-019
   ([replication](https://valkey.io/topics/replication/)). A replay set there would reopen used
   tokens after a failover, a flush or a restart (INV-3,
   [architecture.md](architecture.md) R-ARCH-030 rule 1).
-- **A concurrent exchange under single use does not wait.** Before the upsert, a single-use
-  exchange claims the `jti` with an advisory lock of its transaction, taken without waiting
-  ([pg_try_advisory_xact_lock](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS)).
-  While another exchange of the `jti` holds the claim, the exchange is refused at once
+- **A concurrent exchange under single use does not wait.** Before its transaction, a single-use
+  exchange writes the `jti`'s row with count 0 in a short transaction of its own, which does
+  nothing when the row exists (it reads that first, so it never waits for an exchange that holds
+  the row). In its transaction it then claims the row without waiting
+  (`SELECT … FOR UPDATE SKIP LOCKED`,
+  [SELECT](https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE)) before the
+  upsert. While another exchange of the `jti` holds the row, the exchange is refused at once
   [`subject_token_replayed`]: a second presentation of a single-use token is a replay whatever the
   first one's outcome. Waiting in the upsert for that outcome would let one slow transaction turn
   the second exchange into a 5xx at the request's statement bound, and let a flood of replays hold
-  a database connection each. If the claiming exchange fails, its rollback releases the claim and
-  leaves no row, so a retry succeeds. With single use off, concurrent exchanges wait for each other
-  on the row and are all counted; a wait past the statement bound answers 503
-  [`database_unavailable`] ([architecture.md](architecture.md) R-ARCH-019). The options are in
-  [Q-CI-13](#q-ci-13--where-the-replay-set-lives)'s amendment of 2026-12-09.
+  a database connection each. If the claiming exchange fails, its rollback releases the row and
+  leaves its count at 0, so a retry succeeds; the cleanup task deletes the row with the others. A
+  row the exchange did not write first (the replica's copy of the issuer did not have single use
+  yet) is inserted by the upsert, which then waits as without single use. With single use off,
+  concurrent exchanges wait for each other on the row and are all counted; a wait past the
+  statement bound answers 503 [`database_unavailable`] ([architecture.md](architecture.md)
+  R-ARCH-019). The options are in [Q-CI-13](#q-ci-13--where-the-replay-set-lives)'s amendments of
+  2026-12-09 and 2026-12-16.
 - **After a restore.** `ci_subject_token_uses` is backed up as `data`
   ([backup-and-restore.md](backup-and-restore.md) R-BAK-004), so a `jti` exchanged before the
   snapshot stays used. Exchanges after the snapshot are lost with the rest of the database. While
@@ -1973,14 +1979,21 @@ CREATE TABLE ci_subject_token_uses (
 );
 CREATE INDEX ci_subject_token_uses_expiry ON ci_subject_token_uses (subject_expires_at);
 
+-- under single use, before the exchange transaction, in a short one of its own; the row's existence is read first, since
+-- ON CONFLICT alone waits for an exchange that holds the row and counted in it:
+INSERT INTO ci_subject_token_uses (issuer_id, jti, first_exchanged_at, last_exchanged_at, exchange_count, subject_expires_at)
+SELECT $1, $2, now(), now(), 0, $3
+ WHERE NOT EXISTS (SELECT 1 FROM ci_subject_token_uses WHERE issuer_id = $1 AND jti = $2)
+ON CONFLICT (issuer_id, jti) DO NOTHING;
 -- exchange transaction (sketch); under single use first the claim, without waiting:
-SELECT pg_try_advisory_xact_lock(hashtextextended('ci_jti:' || $1 || ':' || $2, 0));
-                            -- false: another exchange of the jti runs; roll back and reject
+SELECT 1 FROM ci_subject_token_uses WHERE issuer_id = $1 AND jti = $2 FOR UPDATE SKIP LOCKED;
+                            -- no row while the row exists: another exchange of the jti runs; roll back and reject
 INSERT INTO ci_subject_token_uses AS u
        (issuer_id, jti, first_exchanged_at, last_exchanged_at, exchange_count, subject_expires_at)
 VALUES ($1, $2, now(), now(), 1, $3)
 ON CONFLICT (issuer_id, jti)
-DO UPDATE SET exchange_count = u.exchange_count + 1, last_exchanged_at = now()
+DO UPDATE SET exchange_count = u.exchange_count + 1, last_exchanged_at = now(),
+              first_exchanged_at = CASE WHEN u.exchange_count = 0 THEN now() ELSE u.first_exchanged_at END
 RETURNING exchange_count;   -- > 1 with single use on: roll back and reject
 ```
 
@@ -4339,6 +4352,15 @@ statement bound turned that wait into a 5xx, and every waiting replay held a dat
 
 **Choice:** (b). A second presentation of a single-use token is a replay whatever the first one's outcome, so it need not wait for
 that outcome. With single use off the exchanges still wait on the row, because each is counted.
+
+**Amended 2026-12-16** by [architecture.md](architecture.md#q-arch-1314--a-lock-whose-subject-is-a-name-is-keyed-by-the-id-of-the-names-row)
+Q-ARCH-1314: the claim of (b) hashed the issuer and the `jti` into the one-`bigint` key of an advisory lock, which R-ARCH-017 forbids
+(no category hashes its key; two `jti`s whose hashes met would refuse each other). The claim is now the `jti`'s row, taken
+`FOR UPDATE SKIP LOCKED`: a single-use exchange writes the row with count 0 in a short transaction of its own before the exchange's,
+so the claim finds a committed row and never waits for another exchange's insert. What (b) chose stays: a replay neither waits nor holds
+a connection past its refusal, the claim ends with the transaction and holds through a transaction-mode pooler. What changes: one short
+transaction more per single-use exchange, and a refused or failed exchange leaves the row at count 0, which counts as unused and which
+the cleanup task deletes with the others.
 
 ### Q-CI-14 · Exchange rate limits across replicas
 

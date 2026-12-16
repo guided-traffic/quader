@@ -9,10 +9,6 @@ SELECT zip_hash, mod_hash, state, published_at
 FROM gomod_versions
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND module = sqlc.arg(module)::text AND version = sqlc.arg(version)::text;
 
--- name: GomodLockFolded :exec
--- Takes the transaction's advisory lock of a module path's fold in a repository: the commits of paths of one fold wait on it in turn.
-SELECT pg_advisory_xact_lock(hashtextextended('gomod_versions:' || sqlc.arg(repo_id)::bigint::text || ':' || sqlc.arg(module_folded)::text, 0));
-
 -- name: GomodConfused :many
 -- A live module whose path is the folded path and is not the path itself.
 SELECT module

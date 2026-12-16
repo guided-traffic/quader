@@ -20,15 +20,21 @@ import (
 
 // The names of the categories as the diagnostics show them and as ?category= takes them.
 const (
-	LockCategoryLease      = "lease"
-	LockCategoryMigration  = "migration"
-	LockCategoryConfig     = "config"
-	LockCategoryRepository = "repository"
+	LockCategoryLease                = "lease"
+	LockCategoryMigration            = "migration"
+	LockCategoryConfig               = "config"
+	LockCategoryRepository           = "repository"
+	LockCategoryDebRemoteCoordinates = "deb_remote_coordinates"
+	LockCategoryDebRemoteDirectory   = "deb_remote_directory"
+	LockCategoryGoModuleFold         = "go_module_fold"
 )
 
 // LockCategories are the names of the categories the diagnostics show, in the order of their numbers.
 func LockCategories() []string {
-	return []string{LockCategoryLease, LockCategoryMigration, LockCategoryConfig, LockCategoryRepository}
+	return []string{
+		LockCategoryLease, LockCategoryMigration, LockCategoryConfig, LockCategoryRepository, LockCategoryDebRemoteCoordinates,
+		LockCategoryDebRemoteDirectory, LockCategoryGoModuleFold,
+	}
 }
 
 // configObjectNames are the names of the registered objects of LockConfig.
@@ -42,8 +48,10 @@ var configObjectNames = map[int32]string{
 // LockItem is one held or awaited advisory lock.
 type LockItem struct {
 	Category string
-	// Key is the lease's registered name, the configuration object's name, the repository lock's repository id, or the migration
-	// lock's second key (the step, "0"); an unregistered number is shown as its digits.
+	// Key is the lease's registered name, the configuration object's name, the repository's id of a repository lock and of a Debian
+	// remote's coordinates, "<repository id>:<name>" of the lock of a name (a Debian remote's release directory, a Go module path's
+	// fold), or the migration lock's second key (the step, "0"); an unregistered number, or a name whose row is not committed yet (its
+	// first lock) or gone, is shown as its digits.
 	Key string
 	// Replica and Class come from the session's application_name (quader:<replica>:<class>, R-ARCH-019); both are empty for a
 	// session that does not name itself so.
@@ -146,6 +154,16 @@ func lockItemOf(r q.ListAdvisoryLocksRow) (LockItem, bool) {
 		}
 	case LockRepository:
 		it.Category = LockCategoryRepository
+	case LockDebRemoteCoordinates:
+		it.Category = LockCategoryDebRemoteCoordinates
+	case LockDebRemoteDirectory, LockGoModuleFold:
+		it.Category = LockCategoryDebRemoteDirectory
+		if category == LockGoModuleFold {
+			it.Category = LockCategoryGoModuleFold
+		}
+		if r.LockName != "" {
+			it.Key = r.LockName
+		}
 	default:
 		return LockItem{}, false
 	}

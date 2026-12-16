@@ -95,8 +95,9 @@ func (f *fakeTokens) IssueCITx(_ context.Context, _ meta.Tx, r token.CITRequest)
 type fakeQueries struct {
 	versions map[string]int64
 	uses     map[string]int32
-	// inFlight are the jtis whose claim another exchange holds (R-CI-018).
-	inFlight map[string]bool
+	// inFlight are the jtis whose row another exchange holds, prepared the jtis whose row an exchange wrote before its
+	// transaction (R-CI-018).
+	inFlight, prepared map[string]bool
 	// nowUs and epoch are the database clock and the authorization epoch the transaction reads.
 	nowUs, epoch int64
 	clockReads   int
@@ -123,9 +124,20 @@ func (f *fakeQueries) CiExchangeLockMappings(_ context.Context, ids []string) ([
 }
 func (f *fakeQueries) CiExchangeRestoredAt(context.Context) (int64, error) { return 0, nil }
 
-// CiExchangeClaimJTI fails for a jti whose claim another exchange holds (inFlight).
-func (f *fakeQueries) CiExchangeClaimJTI(_ context.Context, a q.CiExchangeClaimJTIParams) (bool, error) {
-	return !f.inFlight[a.Jti], nil
+// CiExchangePrepareJTI records the row of a jti, count 0.
+func (f *fakeQueries) CiExchangePrepareJTI(_ context.Context, a q.CiExchangePrepareJTIParams) error {
+	if f.prepared == nil {
+		f.prepared = map[string]bool{}
+	}
+	f.prepared[a.Jti] = true
+	return nil
+}
+
+// CiExchangeLockJTI does not lock a jti whose row another exchange holds (inFlight), and finds no row for a jti neither prepared
+// nor counted.
+func (f *fakeQueries) CiExchangeLockJTI(_ context.Context, a q.CiExchangeLockJTIParams) (q.CiExchangeLockJTIRow, error) {
+	present := f.inFlight[a.Jti] || f.prepared[a.Jti] || f.uses[a.Jti] > 0
+	return q.CiExchangeLockJTIRow{Locked: present && !f.inFlight[a.Jti], Present: present}, nil
 }
 
 func (f *fakeQueries) CiExchangeUseJTI(_ context.Context, a q.CiExchangeUseJTIParams) (int32, error) {
@@ -387,7 +399,7 @@ func TestR_CI_007_TheExchangeWithoutADatabase(t *testing.T) {
 		}
 	})
 
-	t.Run("R-CI-018 single use: a jti whose claim another exchange holds is replayed at once, uncounted, with the detail exchange_in_progress", func(t *testing.T) {
+	t.Run("R-CI-018 single use: a jti whose row another exchange holds is replayed at once, uncounted, with the detail exchange_in_progress", func(t *testing.T) {
 		x := newTestExchange(t)
 		x.issuers.copy.SingleUseSubjectTokens, x.issuers.row.SingleUseSubjectTokens = true, true
 		x.queries.inFlight = map[string]bool{"running": true}
@@ -409,11 +421,23 @@ func TestR_CI_007_TheExchangeWithoutADatabase(t *testing.T) {
 		if _, counted := d["exchangeCount"]; d["jti"] != "running" || d["detail"] != DetailExchangeInProgress || counted {
 			t.Errorf("ci.exchange.replayed records %v", d)
 		}
-		// Without single use nothing is claimed: the exchange is counted (and in PostgreSQL waits for the other's outcome).
+		if !x.queries.prepared["running"] {
+			t.Error("the single-use exchange did not write the jti's row before its transaction")
+		}
+		// Without single use nothing is prepared or claimed: the exchange is counted (and in PostgreSQL waits for the other's outcome).
 		x = newTestExchange(t)
 		x.queries.inFlight = map[string]bool{"running": true}
 		if _, err := x.s.Exchange(t.Context(), x.request(x.sign(t, map[string]any{"jti": "running"}))); err != nil || x.queries.uses["running"] != 1 {
 			t.Errorf("without single use: %v, count %d", err, x.queries.uses["running"])
+		}
+		if x.queries.prepared["running"] {
+			t.Error("an exchange without single use wrote the jti's row before its transaction")
+		}
+		// The replica's copy had single use off and the re-read row has it on: no row was prepared, and the upsert inserts it.
+		x = newTestExchange(t)
+		x.issuers.row.SingleUseSubjectTokens = true
+		if _, err := x.s.Exchange(t.Context(), x.request(x.sign(t, map[string]any{"jti": "late"}))); err != nil || x.queries.uses["late"] != 1 || x.queries.prepared["late"] {
+			t.Errorf("single use turned on under the copy: %v, count %d, prepared %v", err, x.queries.uses["late"], x.queries.prepared["late"])
 		}
 	})
 

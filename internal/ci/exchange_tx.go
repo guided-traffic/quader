@@ -27,7 +27,8 @@ import (
 // cut-off; the jti; the selection's failure, the derived grants (R-CI-024, exchange_derived.go), the bundle, the scope,
 // the lifetimes (Q-CI-47), the token row, the issuance record and ci.exchange.succeeded. Everything between the statements is
 // computed in memory: no Valkey, issuer or other service is called (R-ARCH-019). Any failure rolls the
-// transaction back, so a refused or failed exchange leaves no trace of its jti.
+// transaction back, so a refused or failed exchange leaves its jti unused: no row, or under single use the row prepareJTI
+// wrote before the transaction, at count 0.
 
 // exchangeQueries are the statements of ci_exchange.sql the transaction runs; *q.Queries implements them, and the
 // unit tests of the second mismatch replace them (ExchangeService.queries).
@@ -35,7 +36,8 @@ type exchangeQueries interface {
 	CiExchangeLockMappings(ctx context.Context, ids []string) ([]q.CiExchangeLockMappingsRow, error)
 	CiExchangeClock(ctx context.Context) (q.CiExchangeClockRow, error)
 	CiExchangeRestoredAt(ctx context.Context) (int64, error)
-	CiExchangeClaimJTI(ctx context.Context, arg q.CiExchangeClaimJTIParams) (bool, error)
+	CiExchangePrepareJTI(ctx context.Context, arg q.CiExchangePrepareJTIParams) error
+	CiExchangeLockJTI(ctx context.Context, arg q.CiExchangeLockJTIParams) (q.CiExchangeLockJTIRow, error)
 	CiExchangeUseJTI(ctx context.Context, arg q.CiExchangeUseJTIParams) (int32, error)
 	CiExchangeInsertIssuance(ctx context.Context, arg q.CiExchangeInsertIssuanceParams) error
 	// The statements of the grants derived from the job's subject (exchange_derived.go, R-CI-024).
@@ -72,6 +74,9 @@ type issued struct {
 // issue runs the transaction. The transaction runner may run fn again after a failover, so fn starts each attempt
 // from the input and leaves its findings in the trace only through the attempt that ends.
 func (s *ExchangeService) issue(ctx context.Context, req ExchangeRequest, p params, in exchangeInput, st *trace) (ExchangeResult, error) {
+	if err := s.prepareJTI(ctx, in); err != nil {
+		return ExchangeResult{}, s.unavailable(err)
+	}
 	var out issued
 	// at is the trace of the last attempt: each attempt starts from the trace before the transaction, and a transaction that
 	// never began (no connection within the retry bound) keeps that trace, with the request ID and the issuer for the log line.
@@ -252,10 +257,27 @@ func withOwnedChoices(sel Selection) (Selection, *ExchangeError) {
 	return sel, nil
 }
 
+// prepareJTI writes the row of a single-use jti with count 0, in a short transaction before the exchange's, when the replica's
+// copy of the issuer has single use on (R-CI-018): the exchange's transaction then claims a committed row without waiting
+// (replay). Two exchanges that prepare one jti at once wait only for each other's insert, which commits at once.
+func (s *ExchangeService) prepareJTI(ctx context.Context, in exchangeInput) error {
+	if !in.issuer.SingleUseSubjectTokens || in.verified.JTI == "" {
+		return nil
+	}
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := s.queries(tx)
+		if err != nil {
+			return err
+		}
+		return qs.CiExchangePrepareJTI(ctx, q.CiExchangePrepareJTIParams{IssuerID: in.issuer.ID, Jti: in.verified.JTI, ExpiresUnix: ceilUnix(in.verified.ExpiresAt)})
+	})
+}
+
 // replay is the restore cut-off and the jti upsert (R-CI-018), with the settings of the re-read issuer row. Under
-// single use the exchange first claims the jti without waiting: while another exchange of it holds the claim, this one is
-// subject_token_replayed at once rather than waiting in the upsert for the other's outcome, a wait that a slow transaction
-// would end at the statement bound. A jti exchanged before is subject_token_replayed by its count. Without single use the
+// single use the exchange first claims the jti's row (prepareJTI wrote it) without waiting: while another exchange of it
+// holds the row, this one is subject_token_replayed at once rather than waiting in the upsert for the other's outcome, a
+// wait that a slow transaction would end at the statement bound. A row that was not prepared (the replica's copy had
+// single use off when the re-read row has it on) is inserted by the upsert, which may wait as without single use. A jti exchanged before is subject_token_replayed by its count. Without single use the
 // count is kept and, past ci.replay.warn_after_exchanges, the exchange records ci.exchange.repeated. A database error is
 // returned as it is, for the transaction runner to classify: a statement past its bound is the 503 of R-ARCH-019.
 func (s *ExchangeService) replay(ctx context.Context, qs exchangeQueries, row Issuer, v subject.Verified, st *trace) error {
@@ -272,11 +294,11 @@ func (s *ExchangeService) replay(ctx context.Context, qs exchangeQueries, row Is
 		return nil
 	}
 	if row.SingleUseSubjectTokens {
-		claimed, err := qs.CiExchangeClaimJTI(ctx, q.CiExchangeClaimJTIParams{IssuerID: row.ID, Jti: v.JTI})
+		claim, err := qs.CiExchangeLockJTI(ctx, q.CiExchangeLockJTIParams{IssuerID: row.ID, Jti: v.JTI})
 		if err != nil {
 			return err
 		}
-		if !claimed {
+		if claim.Present && !claim.Locked {
 			st.jti, st.replayed, st.concurrent = v.JTI, true, true
 			return refuse(reason.SubjectTokenReplayed, "the issuer allows each subject token once, and another exchange of this one is running")
 		}

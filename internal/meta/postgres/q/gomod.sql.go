@@ -98,21 +98,6 @@ func (q *Queries) GomodCopyVersion(ctx context.Context, arg GomodCopyVersionPara
 	return result.RowsAffected(), nil
 }
 
-const gomodLockFolded = `-- name: GomodLockFolded :exec
-SELECT pg_advisory_xact_lock(hashtextextended('gomod_versions:' || $1::bigint::text || ':' || $2::text, 0))
-`
-
-type GomodLockFoldedParams struct {
-	RepoID       int64
-	ModuleFolded string
-}
-
-// Takes the transaction's advisory lock of a module path's fold in a repository: the commits of paths of one fold wait on it in turn.
-func (q *Queries) GomodLockFolded(ctx context.Context, arg GomodLockFoldedParams) error {
-	_, err := q.db.Exec(ctx, gomodLockFolded, arg.RepoID, arg.ModuleFolded)
-	return err
-}
-
 const gomodPutVersion = `-- name: GomodPutVersion :exec
 INSERT INTO gomod_versions (repo_id, module, module_folded, version, zip_hash, mod_hash, facts, readme_name, readme, readme_cut)
 VALUES ($1::bigint, $2::text, $3::text, $4::text,

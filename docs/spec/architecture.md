@@ -5057,10 +5057,16 @@ connections (Q-ARCH-14).
 | 3 | `migration` | 0 | Session locks on the session host: `quader migrate`, exclusive (R-ARCH-026, [ha-and-helm.md](ha-and-helm.md) R-HA-019); the database phase of `quader backup create`, shared `pg_advisory_lock_shared(3, 0)` on the snapshot connection ([backup-and-restore.md](backup-and-restore.md) R-BAK-005); `quader backup restore`, exclusive, until it finishes (R-BAK-021) |
 | 4 | `config` | registered object type (virtual membership = 1, configuration documents = 2, project creation = 3, Bastion registration creation = 4, automatic name claims of virtual members = 5) | `pg_advisory_xact_lock` inside configuration transactions; the pre-commit step of a first publish shares 5 (`pg_advisory_xact_lock_shared`, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-624); works through a transaction-mode pooler |
 | 5 | `repository` | the repository's id (`repositories.id`, bounded to the `int4` range by its identity) | Transaction-scoped, taken in ascending id order in one call (`cluster.LockRepositories`): the pre-commit step of a first publish shares the locks of its repository and of every virtual repository above it, and takes those of the virtual repositories above it exclusively when it writes an auto claim into a member; a save of a virtual repository and the replay of one take the virtual repository's own, those above it and those of the members it adds exclusively, and a delete takes those of the saves it stands for (R-REPO-013) ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-624); works through a transaction-mode pooler |
+| 6 | `deb_remote_coordinates` | the repository's id, as category 5 | Transaction-scoped: the fill of a Debian remote shares it before it records the suites and components a cached file is listed in, the parse of an index takes it exclusively before it writes the same records, so whichever commits second reads the other's rows ([formats/debian.md](formats/debian.md) R-DEB-025); works through a transaction-mode pooler |
+| 7 | `deb_remote_directory` | the id of the directory's row of `lock_names` | Transaction-scoped, exclusive: the writers of one release directory of a Debian remote (the fill of its release documents, their re-verification, the parse and the drop of an index the release lists) run one after the other ([formats/debian.md](formats/debian.md) R-DEB-020, R-DEB-023); works through a transaction-mode pooler |
+| 8 | `go_module_fold` | the id of the fold's row of `lock_names` | Transaction-scoped, exclusive: the commits of the module paths of one fold in a Go repository (a path and one that differs from it in case only) are checked one after the other ([formats/go.md](formats/go.md) R-GO-003, case confusion); works through a transaction-mode pooler |
 
 - No category hashes its `objid`: a key that does not fit the `int4` range is bounded where it is
-  made, as the identity of `repositories.id` is for category 5. New categories are added in
-  `internal/cluster/locks.go`, never as ad-hoc keys.
+  made, as the identity of `repositories.id` is for categories 5 and 6. A lock whose subject is a
+  name within a repository (categories 7 and 8) takes the id of the name's row of `lock_names`,
+  which the first lock of the name inserts in its transaction (`cluster.LockRepositoryName`,
+  [Q-ARCH-1314](#q-arch-1314--a-lock-whose-subject-is-a-name-is-keyed-by-the-id-of-the-names-row)).
+  New categories are added in `internal/cluster/locks.go`, never as ad-hoc keys.
 - The single-`bigint` forms of the advisory-lock functions are not used anywhere (Q-ARCH-7). That
   includes transaction-scoped locks such as virtual membership changes, which take
   `pg_advisory_xact_lock(4, 1)`, and the apply of configuration documents, which takes
@@ -16815,6 +16821,50 @@ commits after that run read is published by the next run of the key.
 about 6 s, a few job rows): the waiting job runs while an enqueue every 200 ms keeps sharing it, and every enqueue that shared it before
 the claim committed before the run started (red with the claim `FOR UPDATE SKIP LOCKED`: the job did not run in 8 s); the run of a job
 whose enqueuer is open does not start before the commit (red without the run's `FOR UPDATE`).
+
+### Q-ARCH-1314 · A lock whose subject is a name is keyed by the id of the name's row
+
+Status: **Decided by the development agent on 2026-12-16**, building package LO-145 — selected from the options below; it stands until
+the owner objects.
+
+Context: R-ARCH-017 says no category hashes its key, and its source test was to fail on any lock whose first argument is not a
+category. Four calls hashed a name into the one-`bigint` form all the same: the Debian remote's lock of a release directory
+(`hashtextextended('deb_remote_dir:' || repo || ':' || dir, 0)`), the shared and the exclusive lock of its coordinates
+(`'deb_remote_coordinates:' || repo`), the Go format's lock of a module path's fold (`'gomod_versions:' || repo || ':' || fold`) and the
+claim of a single-use `jti` ([ci-federation.md](ci-federation.md) Q-CI-13, `'ci_jti:' || issuer || ':' || jti`). The test did not see
+them: its expression allowed one level of parentheses inside the call, and each of them nests two (`hashtextextended(… sqlc.arg(…) …)`).
+A hashed key can meet another's (two directories, two folds or two `jti`s that wait for or refuse each other), and the lock diagnostics
+of [operations-and-observability.md](operations-and-observability.md) R-OPS-026 cannot name it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A category per subject; a subject that is a repository (the coordinates) is keyed by the repository's id, one that is a name within a repository by the id of the name's row of an identity table `lock_names`, which the first lock of the name inserts in its transaction (chosen) | Categories 6, 7 and 8; `cluster.LockRepositoryKey`, `cluster.LockRepositoryName` | No two subjects share a key; the diagnostics name every lock by its repository and its name; the same statements as before once the row exists | A table and a migration; the first lock of a name inserts its row, and a second transaction that locks the same new name waits on that insert rather than on the advisory lock, so until the first commits the diagnostics show its holder by number and not the waiter |
+| (b) A row of the subject's own table as the lock | `SELECT … FOR UPDATE` on `deb_remote_releases` or `gomod_versions` | No advisory lock | The rows do not exist before the first write of a directory or a fold, and `gomod_versions` is keyed by path and version, not by fold: a table of lock rows all the same |
+| (c) The repository's lock (category 5) for every name | One lock per repository | No new category | Every directory of a remote and every module of a Go repository wait for each other, and for the saves of the virtual repositories above, which take category 5 exclusively (Q-REPO-624) |
+| (d) A category with the hash as its second key | `pg_advisory_xact_lock(7, hashtext(…))` | The two-key form, no table | Still a hash: names whose hashes meet wait for each other, and the diagnostics show a number |
+
+**Choice:** (a). For the `jti` neither a category nor `lock_names` is needed: the replay set has a row per `jti` already, and the claim
+is that row, taken without waiting once a short transaction before the exchange's has written it (Q-CI-13, amended the same day).
+**Rationale:** the rule against hashed keys exists so that every lock means one subject and can be named; an identity per name keeps
+both at the cost of one insert per name for the life of the installation. A name's row is never deleted while its repository exists: a
+directory or a fold that comes back finds its row, and the rows of a repository number its release directories or its module folds.
+The rows are transient in a backup: a restore starts empty and the next lock inserts the row again.
+
+What it does not remove: the first lock of a name inserts its row in the transaction that holds the lock, and the row is not visible to
+another transaction until that one commits. A second transaction that locks the same new name inserts it too and waits for the first on
+the unique index, as it would on the lock, and finds the row once the first commits; the diagnostics read the row in a transaction of
+their own and show the first lock of a name by its number.
+
+**Applied in the spec:** R-ARCH-017 (the categories 6 to 8, no hashed key), [operations-and-observability.md](operations-and-observability.md)
+R-OPS-026 (the categories and the key), [ci-federation.md](ci-federation.md) R-CI-018 and Q-CI-13 (the claim of a `jti`). Code:
+`LockRepositoryKey` and `LockRepositoryName` of [locks.go](../../internal/cluster/locks.go), migration
+[00291_lock_names](../../internal/meta/postgres/migrations/00291_lock_names.sql), `ListAdvisoryLocks` of
+[locks.sql](../../internal/meta/postgres/queries/locks.sql), `CiExchangePrepareJTI` and `CiExchangeLockJTI` of
+[ci_exchange.sql](../../internal/meta/postgres/queries/ci_exchange.sql). Tests: `TestR_ARCH_017_ALockOfANameIsKeyedByTheNamesRow`
+(integration `repository`, under 1 s, a few rows): two transactions that lock one new name run one after the other, another name or the
+other category does not wait, one row per name and category, and the diagnostics name the holder and the waiter of a name's lock;
+`TestR_OPS_026_ALockIsNamedWithItsReplicaAndClass` (unit, the categories 6 to 8 and a name whose row is gone); `TestR_CI_018_SingleUse`
+(integration `ci`): a `jti` whose row another exchange holds is refused at once and stays unused when that one fails.
 
 ## What this does not cover
 

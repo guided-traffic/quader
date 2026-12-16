@@ -9,25 +9,6 @@ import (
 	"context"
 )
 
-const ciExchangeClaimJTI = `-- name: CiExchangeClaimJTI :one
-SELECT pg_try_advisory_xact_lock(hashtextextended('ci_jti:' || $1::text || ':' || $2::text, 0))::boolean AS claimed
-`
-
-type CiExchangeClaimJTIParams struct {
-	IssuerID string
-	Jti      string
-}
-
-// The claim of a jti under single use (R-CI-018): a transaction-scoped advisory lock on the issuer and the jti, taken
-// without waiting before the upsert. false: another exchange of the jti is running, and the caller refuses at once instead
-// of waiting in the upsert for that exchange's outcome. The key space is the one-bigint form with a prefix of its own.
-func (q *Queries) CiExchangeClaimJTI(ctx context.Context, arg CiExchangeClaimJTIParams) (bool, error) {
-	row := q.db.QueryRow(ctx, ciExchangeClaimJTI, arg.IssuerID, arg.Jti)
-	var claimed bool
-	err := row.Scan(&claimed)
-	return claimed, err
-}
-
 const ciExchangeClock = `-- name: CiExchangeClock :one
 SELECT (extract(epoch FROM now()) * 1000000)::bigint AS now_us,
        COALESCE((SELECT epoch FROM cluster_epoch WHERE area = 'authz'), 0)::bigint AS authz_epoch
@@ -131,6 +112,38 @@ func (q *Queries) CiExchangeInsertIssuance(ctx context.Context, arg CiExchangeIn
 	return err
 }
 
+const ciExchangeLockJTI = `-- name: CiExchangeLockJTI :one
+WITH mine AS (
+    SELECT 1 FROM ci_subject_token_uses
+     WHERE issuer_id = $1::text::uuid AND jti = $2::text
+       FOR UPDATE SKIP LOCKED
+)
+SELECT EXISTS (SELECT 1 FROM mine)::boolean AS locked,
+       EXISTS (SELECT 1 FROM ci_subject_token_uses
+                WHERE issuer_id = $1::text::uuid AND jti = $2::text)::boolean AS present
+`
+
+type CiExchangeLockJTIParams struct {
+	IssuerID string
+	Jti      string
+}
+
+type CiExchangeLockJTIRow struct {
+	Locked  bool
+	Present bool
+}
+
+// The claim of a jti under single use (R-CI-018): its row FOR UPDATE, taken without waiting. locked: this transaction holds the row,
+// and the upsert after it waits for no one. present and not locked: another exchange of the jti holds the row, and the caller refuses
+// at once instead of waiting for that exchange's outcome. Neither: the row was not prepared (the replica's copy of the issuer did not
+// have single use yet), and the upsert inserts it.
+func (q *Queries) CiExchangeLockJTI(ctx context.Context, arg CiExchangeLockJTIParams) (CiExchangeLockJTIRow, error) {
+	row := q.db.QueryRow(ctx, ciExchangeLockJTI, arg.IssuerID, arg.Jti)
+	var i CiExchangeLockJTIRow
+	err := row.Scan(&i.Locked, &i.Present)
+	return i, err
+}
+
 const ciExchangeLockMappings = `-- name: CiExchangeLockMappings :many
 
 SELECT m.id::text AS id, m.enabled, m.version, coalesce(m.written_by::text, '')::text AS written_by, m.writer_was_external,
@@ -154,7 +167,8 @@ type CiExchangeLockMappingsRow struct {
 // Queries of the token exchange (R-CI-007, R-CI-018, R-CI-020), the statements of work package W4
 // (docs/developer/ci-federation.md). They run on the exchange's one transaction: the re-read of the matched
 // mappings FOR SHARE (the issuer row is re-read by ci_issuers.sql CiIssuerByIDShare, the issuer service's
-// LockShareTx), the replay upsert, the restore cut-off, the issuance record. The token row is written
+// LockShareTx), the replay upsert, the restore cut-off, the issuance record; and, in a short transaction before it, the
+// row of a single-use jti (CiExchangePrepareJTI). The token row is written
 // through internal/auth/token (IssueCITx), not from here.
 // The matched mappings, re-read FOR SHARE: still enabled, still at the version the evaluation used; and the user each was last
 // written by, which a user's deletion changes without moving the version (authorization.md Q-AUTHZ-430). writer_owns says whether
@@ -185,6 +199,32 @@ func (q *Queries) CiExchangeLockMappings(ctx context.Context, ids []string) ([]C
 		return nil, err
 	}
 	return items, nil
+}
+
+const ciExchangePrepareJTI = `-- name: CiExchangePrepareJTI :exec
+INSERT INTO ci_subject_token_uses (issuer_id, jti, first_exchanged_at, last_exchanged_at, exchange_count, subject_expires_at)
+SELECT i.id, $1::text, now(), now(), 0, to_timestamp($2::bigint)
+  FROM ci_issuers i
+ WHERE i.id = $3::text::uuid
+   AND NOT EXISTS (SELECT 1 FROM ci_subject_token_uses u WHERE u.issuer_id = i.id AND u.jti = $1::text)
+ON CONFLICT (issuer_id, jti) DO NOTHING
+`
+
+type CiExchangePrepareJTIParams struct {
+	Jti         string
+	ExpiresUnix int64
+	IssuerID    string
+}
+
+// The row of a jti under single use (R-CI-018), written with count 0 in a short transaction of its own before the exchange's, so that
+// the exchange's transaction finds a committed row to lock (CiExchangeLockJTI) and never waits for another one's insert. Nothing when
+// the row exists, or when the issuer is gone (the exchange's transaction then refuses the token as unknown_issuer). The row's
+// existence is read first: ON CONFLICT alone would wait for an exchange that holds the row and has counted in it, whose update the
+// unique index cannot judge before that exchange ends. Two exchanges that prepare a new jti at once wait only for each other's
+// insert, which commits at once.
+func (q *Queries) CiExchangePrepareJTI(ctx context.Context, arg CiExchangePrepareJTIParams) error {
+	_, err := q.db.Exec(ctx, ciExchangePrepareJTI, arg.Jti, arg.ExpiresUnix, arg.IssuerID)
+	return err
 }
 
 const ciExchangeRestoredAt = `-- name: CiExchangeRestoredAt :one
@@ -281,7 +321,8 @@ const ciExchangeUseJTI = `-- name: CiExchangeUseJTI :one
 INSERT INTO ci_subject_token_uses AS u (issuer_id, jti, first_exchanged_at, last_exchanged_at, exchange_count, subject_expires_at)
 VALUES ($1::text::uuid, $2::text, now(), now(), 1, to_timestamp($3::bigint))
 ON CONFLICT (issuer_id, jti)
-DO UPDATE SET exchange_count = u.exchange_count + 1, last_exchanged_at = now()
+DO UPDATE SET exchange_count = u.exchange_count + 1, last_exchanged_at = now(),
+              first_exchanged_at = CASE WHEN u.exchange_count = 0 THEN now() ELSE u.first_exchanged_at END
 RETURNING exchange_count
 `
 
@@ -293,7 +334,8 @@ type CiExchangeUseJTIParams struct {
 
 // The replay set (R-CI-018, Q-CI-13): the atomic upsert that serialises concurrent exchanges of one
 // jti on its row. exchange_count > 1 with single use on: the caller rolls back and rejects. Under single use the caller
-// holds the jti's claim (CiExchangeClaimJTI), so the upsert never waits for another exchange of it.
+// holds the jti's row (CiExchangeLockJTI), so the upsert never waits for another exchange of it. A row prepared with count 0
+// was never exchanged: its first exchange sets first_exchanged_at.
 func (q *Queries) CiExchangeUseJTI(ctx context.Context, arg CiExchangeUseJTIParams) (int32, error) {
 	row := q.db.QueryRow(ctx, ciExchangeUseJTI, arg.IssuerID, arg.Jti, arg.ExpiresUnix)
 	var exchange_count int32

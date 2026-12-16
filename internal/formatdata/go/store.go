@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/cache"
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -109,9 +110,7 @@ func (s *Store) LockFolded(ctx context.Context, tx meta.Tx, repoID int64, folded
 	if tx == nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "go: the lock of a module path's fold is taken in a transaction")
 	}
-	return s.run(ctx, tx, func(qs *q.Queries) error {
-		return qs.GomodLockFolded(ctx, q.GomodLockFoldedParams{RepoID: repoID, ModuleFolded: folded})
-	})
+	return cluster.LockRepositoryName(ctx, tx, cluster.LockGoModuleFold, repoID, folded)
 }
 
 // Confused implements the port.

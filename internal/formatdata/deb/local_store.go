@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -25,17 +26,28 @@ func txQueries(tx meta.Tx) (*q.Queries, error) {
 
 // read runs fn in the transaction when there is one and in a short one of its own otherwise.
 func (g *group) read(ctx context.Context, tx meta.Tx, fn func(qs *q.Queries) error) error {
+	return g.readTx(ctx, tx, func(_ meta.Tx, qs *q.Queries) error { return fn(qs) })
+}
+
+// readTx is read for a fn that needs the transaction as well (a lock of internal/cluster).
+func (g *group) readTx(ctx context.Context, tx meta.Tx, fn func(tx meta.Tx, qs *q.Queries) error) error {
 	run := func(tx meta.Tx) error {
 		qs, err := txQueries(tx)
 		if err != nil {
 			return err
 		}
-		return fn(qs)
+		return fn(tx, qs)
 	}
 	if tx != nil {
 		return run(tx)
 	}
 	return g.o.DB.InTx(ctx, run)
+}
+
+// lockDir takes the lock of a Debian remote's release directory (cluster.LockDebRemoteDirectory): the writers of its release documents,
+// their re-verification and the parse or the drop of an index it lists run one after the other.
+func lockDir(ctx context.Context, tx meta.Tx, repoID int64, dir string) error {
+	return cluster.LockRepositoryName(ctx, tx, cluster.LockDebRemoteDirectory, repoID, dir)
 }
 
 func toCoords(in []q.DebCoordinatesOfRow) []rows.Coordinate {

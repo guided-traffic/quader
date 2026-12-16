@@ -92,7 +92,7 @@ func (s remoteStore) RecordRelease(ctx context.Context, tx meta.Tx, in rows.Rele
 }
 
 func (s remoteStore) record(ctx context.Context, tx meta.Tx, qs *q.Queries, in rows.ReleaseRecord) (rows.ReleaseDecision, error) {
-	if err := qs.DebRemoteLockDir(ctx, q.DebRemoteLockDirParams{RepoID: in.RepoID, Dir: in.Dir}); err != nil {
+	if err := lockDir(ctx, tx, in.RepoID, in.Dir); err != nil {
 		return rows.ReleaseDecision{}, err
 	}
 	if in.Absent {

@@ -224,11 +224,19 @@ Leases are session-level advisory locks on a connection of the lease pool (`db.L
 | 3 | `cluster.LockMigration` | Migration lock, second key 0 | `internal/meta/postgres/migrate.go` (its own `lockMigration`, compared by a test) |
 | 4 | `cluster.LockConfig` | Transaction-scoped configuration lock; `cluster.LockConfigObject(ctx, tx, cluster.ConfigDocuments)`; object types: virtual membership 1, documents 2, retired 3, Bastion registrations 4 (`cluster.ConfigBastionRegistrations`), automatic name claims 5 (`cluster.ConfigAutoClaims`: manual claim writes and their replay exclusively, every first publish's step shared) | callers in configuration transactions |
 | 5 | `cluster.LockRepository` | Transaction-scoped repository lock, second key = the repository's id (bounded to `int4` by migration 00290); only through `cluster.LockRepositories`, which takes a set in ascending id order, each once in the strongest mode: a first publish's step shares its repository's and those of the virtual repositories above it (exclusive above a member it writes an auto claim into), a save or a replayed narrowing of a virtual repository takes its own, those above it and those of the members it adds exclusively, the delete of a virtual repository or with detach of a repository virtual repositories list takes those of the saves it stands for (Q-REPO-624) | `lockFirstPublish` ([routing.go](../../internal/repository/routing.go)), `lockVirtualSave`, `lockVirtualSaves` and `lockForDelete` ([effective.go](../../internal/repository/effective.go)), `lockAddedMembers` ([members.go](../../internal/repository/members.go)) |
+| 6 | `cluster.LockDebRemoteCoordinates` | Transaction-scoped, second key = the repository's id; `cluster.LockRepositoryKey`: a Debian remote's fill shares it before it records a cached file's suites and components, the parse of an index takes it exclusively before it writes the same records (R-DEB-025) | `RecordCoordinates` ([describe.go](../../internal/formatdata/deb/describe.go)), `replaceRows` ([remote_parse.go](../../internal/formatdata/deb/remote_parse.go)) |
+| 7 | `cluster.LockDebRemoteDirectory` | Transaction-scoped, exclusive, second key = the id of the release directory's row of `lock_names`; `cluster.LockRepositoryName`: the fill and the re-verification of a release, the parse and the drop of an index it lists | `lockDir` ([local_store.go](../../internal/formatdata/deb/local_store.go)) from `record` ([remote_store.go](../../internal/formatdata/deb/remote_store.go)), `replaceRows` and `dropIndex` ([remote_parse.go](../../internal/formatdata/deb/remote_parse.go)) |
+| 8 | `cluster.LockGoModuleFold` | Transaction-scoped, exclusive, second key = the id of the fold's row of `lock_names`; `cluster.LockRepositoryName`: the commits of the module paths of one fold in a Go repository | `LockFolded` ([store.go](../../internal/formatdata/go/store.go)) from `OnCommit` and `OnItemsCopied` |
 
 [locks_scan_test.go](../../internal/cluster/locks_scan_test.go) scans every Go source and query under `internal/` and `cmd/` and fails on a
 one-argument form, an ad-hoc first argument, category 2, or the shared form outside `internal/backup/` and the transaction-scoped
 shared locks of `locks.go`. Its expression allows one level of nested parentheses in an argument, so a call whose argument nests deeper
 (`hashtextextended(… sqlc.arg(…) …)`) is not matched and not checked.
+
+No key is hashed. A lock whose subject is a name within a repository (a Debian remote's release directory, a Go module path's fold)
+takes `cluster.LockRepositoryName`: the name's row of `lock_names` (migration 00291, transient in a backup) gives the second key, and the
+first lock of a name inserts the row in its own transaction, where a second transaction's insert of the same name waits for the first's
+commit as the lock would (Q-ARCH-1314). The lock diagnostics read the repository's id and the name from that row.
 
 ### How to add a lease
 

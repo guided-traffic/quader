@@ -28,10 +28,6 @@ SELECT dir, document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = ANY(sqlc.arg(dirs)::text[])
  ORDER BY dir, document;
 
--- name: DebRemoteLockDir :exec
--- Serializes the writers of one release directory: two fills of its release documents, or a fill and a re-verification.
-SELECT pg_advisory_xact_lock(hashtextextended('deb_remote_dir:' || sqlc.arg(repo_id)::bigint::text || ':' || sqlc.arg(dir)::text, 0));
-
 -- name: DebRemoteUpstreamKeysShared :one
 -- deb.upstreamKeys of a remote repository under a share lock of its row (R-DEB-020, Q-DEB-133): a fill or a re-verification that is
 -- about to record a verification waits for a change of the keys that is not committed yet and reads the keys it committed; a change
@@ -362,17 +358,6 @@ SELECT p.id, p.repo_id, p.name
 INSERT INTO deb_remote_signature_events (repo_id, dir) VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text)
 ON CONFLICT (repo_id, dir) DO UPDATE SET written_at = now()
  WHERE deb_remote_signature_events.written_at < now() - interval '1 hour';
-
--- name: DebLockCoordinatesShared :exec
--- Orders a fill's record of a cached file's suites and components with the parse that writes the same record (R-DEB-025): a fill takes
--- the lock shared, so fills do not wait for each other, and the parse takes it exclusive before its record. Whichever commits second
--- then reads the other's rows: without the lock a fill that ran beside a parse saw no parsed rows, the parse no cached file, and the
--- file was never recorded.
-SELECT pg_advisory_xact_lock_shared(hashtextextended('deb_remote_coordinates:' || sqlc.arg(repo_id)::bigint::text, 0));
-
--- name: DebLockCoordinates :exec
--- The parse's side of DebLockCoordinatesShared.
-SELECT pg_advisory_xact_lock(hashtextextended('deb_remote_coordinates:' || sqlc.arg(repo_id)::bigint::text, 0));
 
 -- name: DebRecordCachedCoordinates :execrows
 -- The suites and components the parsed indexes list a package file in with the digest it was stored with, written in the fill's

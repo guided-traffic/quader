@@ -1329,6 +1329,13 @@ type LimitSetting struct {
 	UpdatedBy    pgtype.UUID
 }
 
+type LockName struct {
+	ID       int32
+	Category int32
+	RepoID   int64
+	Name     string
+}
+
 type MalwareController struct {
 	ID                  bool
 	State               string

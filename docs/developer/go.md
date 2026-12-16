@@ -68,7 +68,7 @@ flowchart LR
 | [handlers_local.go](../../internal/formats/go/handlers_local.go), [filter.go](../../internal/formats/go/filter.go) | The documents and the files; every list goes through `readable`: the request's document view (an endpoint's exposure rules, a remote's delivery rules), then the caller's read of each version's zip |
 | [errors.go](../../internal/formats/go/errors.go) | Every error as one line of `text/plain` |
 | [bastion.go](../../internal/formats/go/bastion.go) | The Bastion's facts |
-| [formatdata/go/store.go](../../internal/formatdata/go/store.go) | The data port over [00255_gomod.sql](../../internal/meta/postgres/migrations/00255_gomod.sql): the row per version, its move to the trash, its tombstone and back, the advisory lock per folded path, the event `package.published` |
+| [formatdata/go/store.go](../../internal/formatdata/go/store.go) | The data port over [00255_gomod.sql](../../internal/meta/postgres/migrations/00255_gomod.sql): the row per version, its move to the trash, its tombstone and back, the lock per folded path (`cluster.LockRepositoryName`, category 8, keyed by the fold's row of `lock_names`), the event `package.published` |
 
 The documents keep no rendition: the list is one statement over the module's live versions, and its ETag is the body's hash, so it moves
 with what the caller may read and drops a deleted version at the next request.

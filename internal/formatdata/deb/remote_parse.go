@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bidi"
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
@@ -375,7 +376,7 @@ func (j *RemoteJobs) dropIndex(ctx context.Context, a ParseArgs) error {
 		if err != nil {
 			return err
 		}
-		if err := qs.DebRemoteLockDir(ctx, q.DebRemoteLockDirParams{RepoID: a.RepoID, Dir: a.Dir}); err != nil {
+		if err := lockDir(ctx, tx, a.RepoID, a.Dir); err != nil {
 			return err
 		}
 		return qs.DebRemoteDeleteIndex(ctx, q.DebRemoteDeleteIndexParams{RepoID: a.RepoID, Dir: a.Dir, Path: a.Path})
@@ -471,7 +472,7 @@ func (j *RemoteJobs) replaceRows(ctx context.Context, a ParseArgs, ref rows.Inde
 		if err != nil {
 			return err
 		}
-		if err := qs.DebRemoteLockDir(ctx, q.DebRemoteLockDirParams{RepoID: a.RepoID, Dir: a.Dir}); err != nil {
+		if err := lockDir(ctx, tx, a.RepoID, a.Dir); err != nil {
 			return err
 		}
 		if err := qs.DebRemoteDeleteEntries(ctx, q.DebRemoteDeleteEntriesParams{RepoID: a.RepoID, Dir: a.Dir, Path: a.Path}); err != nil {
@@ -571,7 +572,7 @@ func (j *RemoteJobs) replaceRows(ctx context.Context, a ParseArgs, ref rows.Inde
 		// The files the remote cached before this parse get the record a fill writes when the rows exist (R-DEB-025, Q-DEB-13); the lock
 		// waits for the fills that run now, whose files the record then reads, and a later fill reads these rows.
 		if !sources && !translation {
-			if err := qs.DebLockCoordinates(ctx, a.RepoID); err != nil {
+			if err := cluster.LockRepositoryKey(ctx, tx, cluster.LockDebRemoteCoordinates, a.RepoID, true); err != nil {
 				return err
 			}
 			recorded, err := qs.DebRecordParsedCoordinates(ctx, q.DebRecordParsedCoordinatesParams{RepoID: a.RepoID, Dir: a.Dir, IndexPath: a.Path})
