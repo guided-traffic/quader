@@ -8007,6 +8007,11 @@ Acceptance criteria:
   READMEs are in the catalogue and their versions announce them; docs off leaves no README and no version that announces one; docs on
   again with the npm repositories' wiki internal, a run that started after both builds none either (two runs, 6.9 s of the case,
   measured 2026-11-26).
+- Integration (area `bastion`, inside `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`,
+  [terraform_docs_test.go](../../test/integration/bastion/terraform_docs_test.go)): `R-BAS-124 a module's submodule and example are read
+  at the Bastion`: the format's fixture `module-nested.tar.gz` (689 bytes), published beside R-BAS-125's provider and rendered by the same
+  run, announces `modules/vpc` and `examples/basic` in its version, and the web interface's data path answers each view's README from
+  the catalogue (0.01 s inside the case, measured 2026-12-16).
 - Integration (area `ansiblelocal`, [catalogue_docs_test.go](../../test/integration/ansiblelocal/catalogue_docs_test.go), one collection
   of five entries, about 2 s): `TestR_BAS_124_TheBrowsersSearchOfAVersionIsTheMainInstallations`: the tree built as the builder builds it
   (the management API's answer with the words of `BastionCatalogueDocSearchWords` on PostgreSQL) and the main installation's answers to
