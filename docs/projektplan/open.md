@@ -895,18 +895,24 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    MCP endpoint with limits per client address) with AG-INT's proof on a cluster (a first install with the docs search no longer
    waits for its migration; the UI profile's Bastion starts beside a backend with the docs search declared), and a failed install of
    the browsers' system libraries in CI runs once more (an Ubuntu mirror in its sync failed chain 58's fixture job).
+   Chain 60: LO-105 (the plan, the spec and the manual say what is built: FULL.md, the API document's `yanked`, R-EP-018's ETag, the
+   manual's repository pages below their budget, and every closed gap's citation in comments and test names renamed to the decision
+   that closed it), and a coalesced enqueue's test compares its run with the moment its commit began (it had failed chain 58's shard c
+   by 0.27 ms).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
    beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next, one
-   chain each after the previous release: LO-105 (the plan, the spec and the manual say what is built), LO-148 (the signature gate's untested paths; it found Q-SIG-509), AG-10 (who may use the assistant and what each used,
-   the owner's points of 2026-12-16,
+   chain each after the previous release: LO-148 (the signature gate's untested paths; it found Q-SIG-509), LO-149 (every integration
+   test of a cluster limiter runs against Valkey), AG-10 (who may use the assistant and what each used, the owner's points of 2026-12-16,
    [decisions.md](decisions.md#2026-12-16--the-assistant-usage-per-user-who-may-use-it-anonymous-users-the-view-it-answers-in)) with
-   AG-9 (the chat panel; the side bar opens only the current page's group, Q-UI-2228), landed from AG-11's branch, which resolves
-   the two. At work: AG-11 (the view the assistant answers in, the panel for visitors, the model service named), AG-9 (the
-   `setup-nuget` docs shot under load) and LO-149 (every integration test of a cluster limiter runs against Valkey: the area `agent`
-   had tested only the fallback). Next: AG-12 (every form takes a fill) once AG-10 and LO-148 have landed; LO-147 (test tooling)
-   once LO-105 has landed; AG-6 (the owner's central deployment of the docs search) after this release; LO-103 on a quiet host.
+   AG-9 (the chat panel; the side bar opens only the current page's group, Q-UI-2228) and AG-11 (the view the assistant answers in, the
+   panel for visitors, the model service named), landed from AG-11's branch, which resolves the three. At work: LO-151 (the postgres
+   area's privilege tests, red on shard c since chain 58), LO-150 (V-4: fewer round trips in the publish evaluation) and LO-152 (the docs
+   search forgets its client addresses on a schedule). Next: AG-12 (every form takes a fill) once AG-10 and LO-148 have landed;
+   LO-147 (test tooling) once LO-151 no longer owns the integration helpers; LO-103 on a quiet host. AG-6 runs the manual's search
+   for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16 (the owner's flux repository 83d5794; its privacy notice says
+   "at the latest at the next restart" until LO-152 ships the timed sweep).
    Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
@@ -1112,6 +1118,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   index from an Ubuntu mirror in the middle of its sync ("File has unexpected size … Mirror sync in progress?") and found none of
   them. The install runs once more after 60 s since ebf870f32, and the runner image carries the libraries since container-images
   feefd54 ([decisions.md](decisions.md#2026-12-16--firefoxs-and-webkits-libraries-in-the-runner-image-nothing-waits-for-a-nightly)).
+  `integration (shard c)` failed twice: a coalesced enqueue's run started 0.27 ms before the moment the test took as its commit
+  (the test's measurement, fixed in chain 60), and the area `postgres`'s `TestBookkeepingPrivileges` and
+  `TestM1Migrations/R-OPS-015` found `quader_app` without any privilege in their database, in both attempts of chain 58 and in
+  chain 59's run (49859384549); the lander's local gate of the same trees passed them. LO-151 finds what differs in CI.
 - **Chain 58's gate (2026-12-16):** `ui-states` failed "A package switched on whose versions have settings of their own: Keep or
   Reset": AG-7 made a confirmation's `agentForm` required, and the states spec 0c6e4f3af added opened the dialog without it (the
   dialog's constructor threw). The spec's data is checked against `ConfirmData` since 1cf4db88f, so the compiler finds the next one.
@@ -1176,7 +1186,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   `TestNoStatementIsCompiledOnAnEmptyInstallation` (area `postgres`) fails on the next statement costed past `jit_above_cost`. On the
   integration stack after it, both modes held at a host load of 11 to 22; above 22 the host still misses, with the row's holder idle
   in its transaction waiting for its replica. The `latency` leg dispatched alone on v0.323.1 (49846553769, with `vuln-perf` and
-  `backup`) says whether the runner holds the bound; nothing waits for the nightly ([rules.md](rules.md)). One run after
+  `backup`) held the bound on the runner, and `backup` passed. One run after
   the fix (instance 2, load 22 to 24) lost only its first upload, `load0001` (503 `database_timeout` after 6.77 s, `BumpClaimsVersion`
   cancelled at the 5 s statement timeout, 899 of 900 published). Ten runs of the with-Valkey case alone under the gate (2026-12-16,
   instances 1 and 2, host load 19 to 96 at their starts and ends, some beside this package's own measurements) did not lose the first
@@ -1204,9 +1214,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   compilation ([Q-HA-574](../spec/ha-and-helm.md#q-ha-574--no-statement-is-costed-past-jit_above_cost-on-an-empty-installation); in
   the 12-15 run's log a first publish took 88 to 92 ms median in its first 200 and 554 to 576 ms after, a publish of a stored package
   39 ms), so V-4's rounds grew from about 10 s to about 2 min of runner time and a neighbour reached every round, which the median of three rounds
-  (Q-VULN-284) relies on not happening; locally the 900 publishes take 92 s after it against 419 s before. What shows it: the
-  `vuln-perf` leg after Q-HA-574 (dispatched alone, 49846553769) with no kind leg and no Test and Release job in its window (its neighbours table):
-  V-4 about 3 ms and its subtest about 30 s, as on 12-06 to 12-08; a miss there points at the evaluation. V-4's names are in the npm
+  (Q-VULN-284) relies on not happening; locally the 900 publishes take 92 s after it against 419 s before. The `vuln-perf` leg after
+  Q-HA-574 (dispatched alone, 49846553769) missed again at 6.62 ms (rounds 6.62, 10.06 and about 5 ms) with three kind legs and 25
+  jobs of Test and Release in its window: a quiet window is not to be had, so LO-150 cuts the round trips the evaluation adds until
+  V-4 holds beside neighbours. V-4's names are in the npm
   dump and always were: nine in ten publishes are a first publish that writes a claimed-name match, the shape V-4 keeps; the code
   called them "not in the dump" and now says what they are
   ([Q-VULN-382](../spec/vulnerability-scanning.md#q-vuln-382--v-4-measures-the-first-publish-of-a-name-the-npm-dump-holds-with-its-claimed-name-match)).
