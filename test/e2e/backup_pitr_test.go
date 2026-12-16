@@ -6,7 +6,8 @@ package e2e
 // time t is noted, the token is revoked and more is written and deleted after t, and then the steps of R-HA-025 are followed on the main
 // installation of the dev cluster: stop the roles, recover PostgreSQL from the archive of the Barman Cloud plugin into a new CloudNativePG
 // cluster up to t, point the release at it, run the post-restore Job (which replays the revocation journal, R-HA-054), roll the object
-// versions of the blob bucket back to t, start the roles and resume deletions. The restored installation is judged by what it serves.
+// versions of the blob bucket back to t, start the roles and resume deletions. The restored installation is judged by what it serves:
+// the state at t, with the deletion after t withheld again by the replay (storage.md Q-STOR-792).
 // docs/developer/e2e.md#the-point-in-time-restore-drill
 
 import (
@@ -16,6 +17,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -194,6 +196,16 @@ func pitrGet(a *api, path string) reply {
 	return a.get(filesAddr(bakFiles) + "/" + path)
 }
 
+// pitrWantBytes fails the test unless the file answers 200 with the bytes it was written with.
+func pitrWantBytes(t testing.TB, a *api, f pitrFile) {
+	t.Helper()
+	r := pitrGet(a, f.path)
+	sum := sha256.Sum256(r.Body)
+	if r.Status != 200 || hex.EncodeToString(sum[:]) != f.digest {
+		t.Errorf("%s answers %d with %d bytes of digest %s, want 200 and %s", f.path, r.Status, len(r.Body), hex.EncodeToString(sum[:]), f.digest)
+	}
+}
+
 func TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLayer(t *testing.T) {
 	useBackupProfile(t)
 	if got := sql(t, "SHOW archive_mode"); got != "on" {
@@ -264,9 +276,12 @@ func TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLa
 		if r, err := retrying(func() (reply, error) { return adm.send(http.MethodDelete, filesAddr(bakFiles)+"/"+st.gone.path, nil) }); err != nil || (r.Status != 204 && r.Status != 200) {
 			t.Fatalf("delete %s after t: %v %s", st.gone.path, err, r)
 		}
-		// The delete keeps the file in the repository's trash can (R-STOR-018), which holds its blob; the trash can has no API yet
-		// (R-STOR-022 is P1), so the drill empties it as the load of the backup drill does: the trashed row goes and releases the blob.
-		sql(t, fmt.Sprintf(`DELETE FROM quader.items WHERE kind = 'file' AND trashed_at IS NOT NULL AND path = '%s'`, st.gone.path))
+		// The delete keeps the file in the repository's trash can (R-STOR-018), which holds its blob: its removal from there for good
+		// releases the blob. The deletion is journaled (storage.md Q-STOR-792); the removal from the trash can is not.
+		trashed := "/api/v1/trash-can/items?repository=" + url.QueryEscape(repoRef(bakFiles)) + "&path=" + url.QueryEscape(st.gone.path)
+		if r, err := retrying(func() (reply, error) { return adm.send(http.MethodDelete, trashed, nil) }); err != nil || r.Status != 204 {
+			t.Fatalf("remove %s from the trash can: %v %s", st.gone.path, err, r)
+		}
 		// The grace period of the profile is 0s: the collector deletes the blob, and the versioned bucket answers with a delete marker.
 		waitFor(t, "garbage collection to delete the object of "+st.gone.path, 3*time.Minute, 10*time.Second, func() bool {
 			_, _ = adm.send(http.MethodPost, "/api/v1/system/tasks/gc/run", nil)
@@ -320,6 +335,10 @@ func TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLa
 		if !strings.Contains(st.postRestore, "token.revoked") || !strings.Contains(st.postRestore, "applied") {
 			t.Errorf("the post-restore output does not list token.revoked as applied")
 		}
+		// gone was live at t and deleted after it: the replay withholds it again, into the trash can (storage.md Q-STOR-792).
+		if !regexp.MustCompile(`"artifact\.deleted" "` + regexp.QuoteMeta(repoRef(bakFiles)+" "+st.gone.path) + `" \S+ applied`).MatchString(st.postRestore) {
+			t.Errorf("the post-restore output does not list the artifact.deleted of %s as applied", st.gone.path)
+		}
 		// The check of step 4 sees the object the collector deleted after t: its row is in the restored database, its object has a delete marker.
 		m := regexp.MustCompile(`storage verify: \d+ blobs checked, (\d+) without object`).FindStringSubmatch(st.postRestore)
 		if m == nil {
@@ -369,13 +388,10 @@ func TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLa
 		})
 	})
 
-	step("R-HA-025 the restored installation serves exactly the state at t, byte for byte", func(t *testing.T) {
-		for _, f := range []pitrFile{st.keep, st.gone} {
-			r := pitrGet(adm, f.path)
-			sum := sha256.Sum256(r.Body)
-			if r.Status != 200 || hex.EncodeToString(sum[:]) != f.digest {
-				t.Errorf("%s answers %d with %d bytes of digest %s, want 200 and %s", f.path, r.Status, len(r.Body), hex.EncodeToString(sum[:]), f.digest)
-			}
+	step("R-HA-025 the restored installation serves the state at t byte for byte, and withholds the file deleted after t", func(t *testing.T) {
+		pitrWantBytes(t, adm, st.keep)
+		if r := pitrGet(adm, st.gone.path); r.Status != 404 {
+			t.Errorf("%s, deleted after t, answers %s, want 404: the replay of step 4 withholds it", st.gone.path, r)
 		}
 		if r := pitrGet(adm, st.post.path); r.Status != 404 {
 			t.Errorf("%s, written after t, answers %s, want 404", st.post.path, r)
@@ -391,6 +407,30 @@ func TestBackupPITR_R_HA_025_R_HA_023_R_HA_054_PointInTimeRestoreOfThePlatformLa
 
 	step("R-HA-024 after the roll back of step 5 every referenced blob has its object", func(t *testing.T) {
 		requireStorageVerified(t)
+	})
+
+	step("R-HA-054 the replay deleted nothing: the trash can holds the file deleted after t, and its restore serves the bytes at t", func(t *testing.T) {
+		var page struct {
+			Items []struct {
+				SHA256      string `json:"sha256"`
+				OperationID string `json:"operationId"`
+			} `json:"items"`
+		}
+		adm.get("/api/v1/trash-can/items?repository="+url.QueryEscape(repoRef(bakFiles))+"&path="+url.QueryEscape(st.gone.path)).
+			want(t, "the trash can at "+st.gone.path, 200).JSON(t, &page)
+		if len(page.Items) != 1 || page.Items[0].SHA256 != st.gone.digest {
+			t.Fatalf("the trash can holds %+v at %s, want the one file of digest %s the replay withheld", page.Items, st.gone.path, st.gone.digest)
+		}
+		var res struct {
+			Restored int             `json:"restored"`
+			Messages json.RawMessage `json:"messages"`
+		}
+		adm.do(http.MethodPost, "/api/v1/trash-can/restorations", map[string]any{"operationId": page.Items[0].OperationID}).
+			want(t, "restore "+st.gone.path+" from the trash can", 200).JSON(t, &res)
+		if res.Restored != 1 {
+			t.Fatalf("the restore from the trash can brought %d files back, want 1: %s", res.Restored, res.Messages)
+		}
+		pitrWantBytes(t, adm, st.gone)
 	})
 
 	step("R-HA-054 the token revoked after t stays rejected", func(t *testing.T) {
