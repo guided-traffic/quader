@@ -1,4 +1,4 @@
-import { copyRefusals, refusalText } from './copy-model';
+import { CopyReport, copyRefusals, refusalText, refusedAll } from './copy-model';
 
 // The copy dialog's sentences of a refused item (storage.md R-STOR-019, Q-UI-2090): the record is typed over the API's list CopyCode
 // (generated from api/openapi.yaml), so a missing or an unknown code fails the build; here, that each code says something of its own.
@@ -32,5 +32,28 @@ describe('The copy dialog\'s refusals (R-STOR-019)', () => {
     expect(refusalText('conflict')).toBe('It conflicts with what the source or the target holds.');
     expect(refusalText(undefined)).toBe('The target refused it.');
     expect(refusalText('constructor')).toBe('The target refused it.');
+  });
+});
+
+describe('A report that takes nothing (R-UI-013)', () => {
+  const report = (over: Partial<CopyReport>): CopyReport => ({ files: 0, folders: 0, unchanged: 0, bytes: 0, versions: [], refused: [], leftOut: 0, ...over });
+  const refused = { level: 'error', path: 'a.zip', code: 'exists', text: 'x' } as const;
+  const version = (outcome: 'done' | 'unchanged' | 'refused') =>
+    ({ package: 'p', version: '1', targetPackage: 'p', targetVersion: '1', outcome, files: 1 }) as CopyReport['versions'][number];
+
+  it('R-UI-013 refused all of it: nothing taken and something refused, by file or by version', () => {
+    expect(refusedAll(report({ refused: [refused] }), false)).toBe(true);
+    expect(refusedAll(report({ versions: [version('refused')] }), false)).toBe(true);
+    // What the target holds already is no copy, so a copy of it and a refused version takes nothing.
+    expect(refusedAll(report({ unchanged: 1, versions: [version('unchanged'), version('refused')], refused: [refused] }), false)).toBe(true);
+  });
+
+  it('R-UI-013 anything taken, or nothing refused, is not refused all of it', () => {
+    expect(refusedAll(report({ files: 1, refused: [refused] }), false)).toBe(false);
+    expect(refusedAll(report({ folders: 1, refused: [refused] }), false)).toBe(false);
+    expect(refusedAll(report({ versions: [version('done'), version('refused')] }), false)).toBe(false);
+    expect(refusedAll(report({}), false)).toBe(false);
+    // A move takes what the target holds already: it removes the source.
+    expect(refusedAll(report({ unchanged: 1, refused: [refused] }), true)).toBe(false);
   });
 });

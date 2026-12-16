@@ -124,6 +124,16 @@ export function reportOf(result: CopyResult): CopyReport {
   };
 }
 
+/**
+ * The report takes nothing and refused something: no file, folder or version would be copied, and at least one was refused (what the
+ * target holds already besides is no copy either). After a dry run that found this the copy itself would only refuse again, so the
+ * dialog does not offer it. A move takes what the target holds already as well, since it removes the source, as the run counts it.
+ */
+export function refusedAll(r: CopyReport, move: boolean): boolean {
+  const takes = r.files + r.folders + (move ? r.unchanged : 0) > 0 || r.versions.some((v) => v.outcome === 'done');
+  return !takes && (r.refused.length > 0 || r.versions.some((v) => v.outcome === 'refused'));
+}
+
 /** The report shows at most this many versions, groups of refusals or paths of one group; the rest is a count (R-UI-215: nothing scrolls in the dialog). */
 export const REPORT_LINES = 5;
 

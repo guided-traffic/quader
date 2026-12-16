@@ -180,6 +180,49 @@ describe('The copy and move dialog (R-UI-013)', () => {
     expect(text(d.root.querySelector('quader-disclosure')!)).toContain('Replace what the target holds with other content');
   });
 
+  it('R-UI-013 a dry run that refused all of it leaves Copy off and says why, until a choice changes', async () => {
+    const d = await open(SOURCE_FILE, (f) => {
+      f.copy.answer = () => ({
+        done: true,
+        result: copyResult({
+          files: 0,
+          bytes: 0,
+          messages: [{ level: 'error', path: 'releases/1.0/app.zip', code: 'exists', text: 'The target exists with other content and overwrite is false.' }],
+        }),
+      });
+    });
+    expect(d.button('copy-run').disabled).toBe(false);
+    await d.press('copy-dry-run');
+    expect(d.button('copy-run').disabled).toBe(true);
+    expect(text(d.button('copy-nothing'))).toBe('Nothing can be copied with these choices: the dry run refused all of it.');
+    expect(d.button('copy-dry-run').disabled).toBe(false);
+    await expectAccessible(d.root);
+    // Another target drops the report, and Copy is offered again.
+    await d.choose('#copy-target', 'ops/archive');
+    expect(d.root.querySelector('[data-testid="copy-nothing"]')).toBeNull();
+    expect(d.button('copy-run').disabled).toBe(false);
+
+    // A version refused by a dry run: the same, in the version's form.
+    const v = await open(
+      { source: { kind: 'version', repositories: ['web/npm-local'], format: 'npm', name: '@team-a/ui', version: '1.4.0' } },
+      (f) => {
+        f.session.allow = (c) => c.action === 'deploy';
+        f.copy.answer = () => ({
+          done: true,
+          result: copyResult({
+            files: 0,
+            bytes: 0,
+            messages: [{ level: 'error', path: '@team-a/ui/-/ui-1.4.0.tgz', code: 'exists', text: 'The target holds 1.4.0 with other bytes.' }],
+            versions: [{ package: '@team-a/ui', version: '1.4.0', targetPackage: '@team-a/ui', targetVersion: '1.4.0', outcome: 'refused', code: 'exists', text: 'The target holds 1.4.0 with other bytes.', files: 1 }],
+          }),
+        });
+      },
+    );
+    await v.press('copy-dry-run');
+    expect(v.button('copy-run').disabled).toBe(true);
+    expect(text(v.button('copy-nothing'))).toBe('Nothing can be copied with these choices: the dry run refused all of it.');
+  });
+
   it('R-UI-013 a path in a format with package names takes whole versions at their paths, and a run that refused one shows it and closes with Close', async () => {
     const d = await open(
       { source: { kind: 'path', repository: 'web/npm-local', format: 'npm', path: '@team-a/ui/-/ui-1.4.0.tgz' } },

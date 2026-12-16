@@ -28,6 +28,7 @@ import {
   groupTargets,
   joinPath,
   refusalText,
+  refusedAll,
   refusedGroups,
   reportOf,
   targetCandidates,
@@ -278,6 +279,9 @@ export const BROWSE_FOLDERS = 8;
           @if (r.report.leftOut > 0) {
             <p class="hint">{{ leftOutText(r.report.leftOut) }}</p>
           }
+          @if (nothingToCopy()) {
+            <p class="hint" data-testid="copy-nothing">{{ nothingText }}</p>
+          }
         </section>
       }
       @if (failure(); as f) {
@@ -294,7 +298,7 @@ export const BROWSE_FOLDERS = 8;
         <button class="btn btn-default" type="button" data-testid="copy-dry-run" [disabled]="!ready() || !!busy()" [quaderBusy]="busy() === 'dry'" (click)="run(true)" i18n="@@copy.dry-run">
           Dry run
         </button>
-        <button class="btn btn-confirm" type="button" data-testid="copy-run" [disabled]="!ready() || !!busy()" [quaderBusy]="busy() === 'run'" (click)="run(false)">
+        <button class="btn btn-confirm" type="button" data-testid="copy-run" [disabled]="!ready() || !!busy() || nothingToCopy()" [quaderBusy]="busy() === 'run'" (click)="run(false)">
           {{ move ? moveLabel : copyLabel }}
         </button>
       }
@@ -556,6 +560,14 @@ export class CopyDialog {
       (this.source.kind !== 'version' || (this.pkg() !== '' && this.ver() !== '')) &&
       (this.source.kind !== 'path' || this.targetPath() !== ''),
   );
+  /**
+   * The dry run refused everything it would take: the run would only refuse again, so Copy is not offered until a choice changes, which
+   * asks again; the report says why below its refusals.
+   */
+  protected readonly nothingToCopy = computed(() => {
+    const r = this.report();
+    return !!r && r.dry && refusedAll(r.report, this.move);
+  });
   protected readonly shownVersions = computed<readonly CopyVersionResult[]>(() => (this.report()?.report.versions ?? []).slice(0, REPORT_LINES));
   private readonly refusedByReason = computed<RefusedGroup[]>(() =>
     refusedGroups(this.report()?.report.refused ?? [], this.source.kind === 'path' ? this.source.path : ''),
@@ -570,6 +582,9 @@ export class CopyDialog {
   protected readonly noTargetText = this.move
     ? $localize`:@@copy.no-target-move:There is no repository you may move this to.`
     : $localize`:@@copy.no-target:There is no repository you may copy this to.`;
+  protected readonly nothingText = this.move
+    ? $localize`:@@copy.nothing-move:Nothing can be moved with these choices: the dry run refused all of it.`
+    : $localize`:@@copy.nothing:Nothing can be copied with these choices: the dry run refused all of it.`;
   protected readonly copyLabel = $localize`:@@copy.run:Copy`;
   protected readonly moveLabel = $localize`:@@copy.run-move:Move`;
   protected readonly dryTitle = $localize`:@@copy.report.dry:What the dry run found`;
