@@ -2,12 +2,116 @@ import { Component, computed, input, output } from '@angular/core';
 import { FieldProblem } from '../../../api/problem';
 import { fieldMessage, problemsAt } from '../../../shared/field-errors';
 import { controlIdOf } from '../settings-schema';
-import { SourceSecret, UpstreamSources } from '../upstream-model';
+import { SourceSecret, UpstreamHost, UpstreamSources } from '../upstream-model';
 
 /** The pointer of remote.sources; a field error below it opens Upstream details (R-UI-083). */
 export const SOURCES_POINTER = '/remote/sources';
 
 type SecretName = 'sshKey' | 's3Secret' | 'gcsKey';
+
+/** A well-known host of module sources: its name, as the product calls itself, and the further hosts a fetch from it goes to. */
+export interface SourceHostChoice {
+  readonly name: string;
+  readonly hosts: readonly string[];
+}
+
+/**
+ * The well-known hosts of module sources (formats/terraform.md R-TF-017, Q-TF-119): exactly the hosts Quader fetches each source form
+ * from, as the matcher of internal/formats/terraform/module_sources.go writes the address. GitHub's archive comes from codeload.github.com
+ * and its Git from github.com; GitLab's and Bitbucket's archives, their Git over HTTPS and their SSH addresses rewritten to HTTPS from
+ * their own host; an S3 object from <bucket>.s3.<region>.<partition> or, for a bucket with a dot, s3.<region>.<partition>, the
+ * partition amazonaws.com or amazonaws.com.cn; a GCS object over the JSON API of www.googleapis.com, which go-getter's detector writes,
+ * or storage.googleapis.com.
+ */
+export const SOURCE_HOSTS: readonly SourceHostChoice[] = [
+  { name: 'GitHub', hosts: ['github.com', 'codeload.github.com'] },
+  { name: 'GitLab', hosts: ['gitlab.com'] },
+  { name: 'Bitbucket', hosts: ['bitbucket.org'] },
+  { name: 'Amazon S3', hosts: ['*.s3.*.amazonaws.com', 's3.*.amazonaws.com'] },
+  { name: 'Amazon S3 China', hosts: ['*.s3.*.amazonaws.com.cn', 's3.*.amazonaws.com.cn'] },
+  { name: 'Google Cloud Storage', hosts: ['www.googleapis.com', 'storage.googleapis.com'] },
+];
+
+const hostKey = (pattern: string): string => pattern.trim().toLowerCase();
+
+/** Whether every host of the choice is a further host already. */
+export function sourceHostsAdded(hosts: readonly UpstreamHost[], choice: SourceHostChoice): boolean {
+  const have = new Set(hosts.map((h) => hostKey(h.pattern)));
+  return choice.hosts.every((h) => have.has(h));
+}
+
+/** The further hosts with the choice's hosts that are not there yet after them, none receiving the credential; a host is never twice. */
+export function withSourceHosts(hosts: readonly UpstreamHost[], choice: SourceHostChoice): readonly UpstreamHost[] {
+  const have = new Set(hosts.map((h) => hostKey(h.pattern)));
+  const added = choice.hosts.filter((h) => !have.has(h)).map((pattern) => ({ pattern, sendCredentials: false }));
+  return added.length === 0 ? hosts : [...hosts, ...added];
+}
+
+/**
+ * The well-known hosts of module sources as one-click further hosts (formats/terraform.md R-TF-017, Q-TF-119), under the further hosts
+ * of a remote whose format fetches module sources: a click adds the hosts of that source that are not listed yet; a source whose hosts
+ * are all listed stays in its place, marked as added, and adds nothing.
+ */
+@Component({
+  selector: 'quader-source-hosts',
+  template: `
+    <div class="source-hosts" role="group" aria-labelledby="upstream-source-hosts-label">
+      <span id="upstream-source-hosts-label" class="field-label" i18n="@@upstream.source-hosts">Well-known module sources</span>
+      <div class="choices">
+        @for (c of choices; track c.name) {
+          @let added = isAdded(c);
+          <button
+            class="btn btn-default btn-sm"
+            type="button"
+            translate="no"
+            [attr.aria-disabled]="added ? 'true' : null"
+            [attr.title]="added ? addedTitle : null"
+            (click)="add(c)"
+          >
+            @if (added) {
+              <span class="material-icons" aria-hidden="true">check</span>
+            }
+            {{ c.name }}
+          </button>
+        }
+      </div>
+      <p class="hint" i18n="@@upstream.source-hosts.hint">Adds the hosts a module's download may name for that source.</p>
+    </div>
+  `,
+  styles: `
+    .source-hosts {
+      display: flex;
+      flex-direction: column;
+      gap: var(--quader-space-1);
+      margin-block-start: var(--quader-space-2);
+    }
+    .choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--quader-space-2);
+    }
+    .hint {
+      margin: 0;
+    }
+  `,
+})
+export class SourceHosts {
+  /** The further hosts of the form as it shows them. */
+  readonly hosts = input.required<readonly UpstreamHost[]>();
+  /** A source whose hosts are not all listed was clicked: the form adds them to its current hosts (withSourceHosts). */
+  readonly chosen = output<SourceHostChoice>();
+
+  protected readonly choices = SOURCE_HOSTS;
+  protected readonly addedTitle = $localize`:@@upstream.source-hosts.added:Added`;
+
+  protected isAdded(choice: SourceHostChoice): boolean {
+    return sourceHostsAdded(this.hosts(), choice);
+  }
+
+  protected add(choice: SourceHostChoice): void {
+    if (!this.isAdded(choice)) this.chosen.emit(choice);
+  }
+}
 
 /**
  * The access of a remote to the sources its upstream's documents name on other hosts (formats/terraform.md R-TF-017, Q-TF-105 to

@@ -41,7 +41,7 @@ import { ClientCertificatesApi } from '../../api/client-certificates-api';
 import { certificateChoices, upstreamHost } from './certificate-choice';
 import { OutboundProxiesApi } from '../../api/outbound-proxies-api';
 import { valueOf } from '../../shared/paged-resource';
-import { SourceAccess } from './upstream/source-access';
+import { SourceAccess, SourceHostChoice, SourceHosts, withSourceHosts } from './upstream/source-access';
 
 /** The id of the section; a server error at a pointer of the upstream settings that has no control lands here. */
 export const UPSTREAM_SECTION_ID = 'f-remote-upstream';
@@ -156,7 +156,7 @@ export function upstreamAuthLabel(mode: string): string {
  */
 @Component({
   selector: 'quader-upstream-settings',
-  imports: [Busy, Loading, Disclosure, ErrorNotice, RouterLink, SourceAccess, UpstreamTestResultView, ValueList],
+  imports: [Busy, Loading, Disclosure, ErrorNotice, RouterLink, SourceAccess, SourceHosts, UpstreamTestResultView, ValueList],
   template: `
     <section class="upstream" [id]="sectionId" tabindex="-1" aria-labelledby="upstream-heading">
       <h2 id="upstream-heading" i18n="@@upstream.heading">Upstream</h2>
@@ -486,6 +486,11 @@ export function upstreamAuthLabel(mode: string): string {
             </div>
             @for (e of problems('/remote/extraHosts'); track $index) {
               <p class="field-error">{{ message(e) }}</p>
+            }
+            <!-- The well-known hosts of module sources, one click each, for a format that fetches them (formats/terraform.md R-TF-017,
+                 Q-TF-119): where the further hosts are entered, inside the details. -->
+            @if (upstream().sources) {
+              <quader-source-hosts [hosts]="hosts()" (chosen)="addSourceHosts($event)" />
             }
           </div>
 
@@ -1267,6 +1272,11 @@ export class UpstreamSettings {
     const rest = this.hosts().filter((h) => h.pattern.trim().toLowerCase() !== host);
     this.setHosts([...rest, { pattern: host, sendCredentials: this.upstream().authMode !== 'none' }]);
     await this.test();
+  }
+
+  /** Adds the hosts of a well-known module source that are not listed yet (R-TF-017, Q-TF-119). */
+  protected addSourceHosts(choice: SourceHostChoice): void {
+    this.setHosts(withSourceHosts(this.hosts(), choice));
   }
 
   private setHosts(hosts: readonly UpstreamHost[]): void {

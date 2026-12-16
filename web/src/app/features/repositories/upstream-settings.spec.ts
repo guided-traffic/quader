@@ -36,6 +36,7 @@ import {
 import { RepositoryDetail } from './repository-detail';
 import { RepositoryCreate } from './repository-create';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
+import { SOURCE_HOSTS, sourceHostsAdded, withSourceHosts } from './upstream/source-access';
 
 const NPM: FormatDescriptor = {
   ...PACKAGE_FORMAT,
@@ -507,6 +508,53 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       await expectAccessible(r.root);
       const npm = await section(NPM);
       expect(npm.root.querySelector('quader-source-access')).toBeNull();
+    });
+
+    it('R-TF-017 a Terraform remote offers the well-known module sources as further hosts: a click adds, a second adds nothing', async () => {
+      const r = await section(TERRAFORM_FORMAT);
+      const choices = () => [...r.root.querySelectorAll<HTMLButtonElement>('quader-source-hosts button')];
+      // A button's name without its icon, which is hidden from a screen reader.
+      const label = (b: HTMLButtonElement) => text(b).replace(/^check /, '');
+      const choice = (name: string) => choices().find((b) => label(b) === name)!;
+      const added = () => choices().filter((b) => b.getAttribute('aria-disabled') === 'true').map(label);
+      expect(choices().map(label)).toEqual(['GitHub', 'GitLab', 'Bitbucket', 'Amazon S3', 'Amazon S3 China', 'Google Cloud Storage']);
+      // The Terraform Registry's preset brings GitHub's two hosts (R-TF-018).
+      expect(added()).toEqual(['GitHub']);
+      choice('GitLab').click();
+      choice('Google Cloud Storage').click();
+      await settle(r.fixture);
+      choice('GitLab').click();
+      choice('GitHub').click();
+      await settle(r.fixture);
+      expect(hostRows(r.root).map((h) => h.pattern)).toEqual([
+        'releases.hashicorp.com',
+        'github.com',
+        'objects.githubusercontent.com',
+        'release-assets.githubusercontent.com',
+        'codeload.github.com',
+        'gitlab.com',
+        'www.googleapis.com',
+        'storage.googleapis.com',
+      ]);
+      expect(hostRows(r.root).slice(5)).toEqual([
+        { pattern: 'gitlab.com', send: false },
+        { pattern: 'www.googleapis.com', send: false },
+        { pattern: 'storage.googleapis.com', send: false },
+      ]);
+      expect(added()).toEqual(['GitHub', 'GitLab', 'Google Cloud Storage']);
+      await expectAccessible(r.root);
+      const npm = await section(NPM);
+      expect(npm.root.querySelector('quader-source-hosts')).toBeNull();
+    });
+
+    it('R-TF-017 a source host typed in another case is not added again; a source with a host missing adds only that one', () => {
+      const s3 = SOURCE_HOSTS.find((c) => c.name === 'Amazon S3')!;
+      const typed = [{ pattern: ' S3.*.AmazonAWS.com ', sendCredentials: true }];
+      expect(sourceHostsAdded(typed, s3)).toBe(false);
+      expect(withSourceHosts(typed, s3)).toEqual([...typed, { pattern: '*.s3.*.amazonaws.com', sendCredentials: false }]);
+      const both = withSourceHosts(typed, s3);
+      expect(sourceHostsAdded(both, s3)).toBe(true);
+      expect(withSourceHosts(both, s3)).toBe(both);
     });
 
     it('R-TF-017 a stored source key is kept unseen, replaced when typed and removed on request', async () => {

@@ -2990,7 +2990,7 @@ const createStates: Screen[] = [
 /**
  * The creation form of a Terraform remote with its Upstream details open at **Access to module sources** (formats/terraform.md R-TF-017,
  * Q-TF-105 to Q-TF-107): the SSH key, the host keys, the S3 key and the service account's key, empty; then the host keys and an S3 key
- * typed. Nothing is created.
+ * typed; then two well-known module sources added to the further hosts (Q-TF-119). Nothing is created.
  */
 async function* terraformSourcesForm(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main h1')).toBeVisible();
@@ -3009,6 +3009,14 @@ async function* terraformSourcesForm(page: Page): AsyncGenerator<string> {
   await page.locator('main #f-remote-sources-s3-accessKeyId').fill('AKID' + 'EXAMPLE');
   await page.locator('main #f-remote-sources-s3-secretAccessKey').fill('render-example-secret');
   yield 'source-access-filled';
+  // The well-known module sources under the further hosts (R-TF-017, Q-TF-119): GitHub's come with the preset; GitLab and Amazon S3
+  // clicked add their hosts after them.
+  const choices = page.locator('main quader-source-hosts');
+  await choices.getByRole('button', { name: 'GitLab' }).click();
+  await choices.getByRole('button', { name: 'Amazon S3', exact: true }).click();
+  await expect(page.locator('main #f-remote-extraHosts-7')).toHaveValue('s3.*.amazonaws.com');
+  await page.locator('main #upstream-hosts-label').scrollIntoViewIfNeeded();
+  yield 'source-hosts';
 }
 
 /**

@@ -21,6 +21,16 @@ of the source, fetched once and served from then on without the source.
 
 The remote's own token goes only to the registry's host and to further hosts that receive the credential.
 
+**Well-known module sources**, under **Further hosts** in **Upstream details**, adds a source's hosts in one click:
+
+| Button | Adds |
+|---|---|
+| GitHub | `github.com`, `codeload.github.com` (both registries' presets have them) |
+| GitLab | `gitlab.com` |
+| Bitbucket | `bitbucket.org` |
+| Amazon S3, Amazon S3 China | `*.s3.*.amazonaws.com` and `s3.*.amazonaws.com`, or the same with `amazonaws.com.cn` |
+| Google Cloud Storage | `www.googleapis.com`, `storage.googleapis.com` |
+
 ## Give the remote its keys
 
 ![Access to module sources in the Upstream details of a new Terraform remote: the SSH key, the host keys, the S3 key and the service account key](../shots/terraform-module-sources.light.png)

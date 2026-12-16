@@ -939,7 +939,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-TF-005, PKG-TF-006, PKG-TF-011
 
 Status: **Built** (TF-7; a location with a subdirectory FC-27; HTTPS archives, Git over HTTPS and no location handed to a client
-LO-110; SSH, S3, GCS, Mercurial, HTTP, credentials in the location, `tar.xz` and `tar.bz2` LO-112).
+LO-110; SSH, S3, GCS, Mercurial, HTTP, credentials in the location, `tar.xz` and `tar.bz2` LO-112; the well-known source hosts
+LO-127).
 
 - A remote answers the module protocol of R-TF-005 for its upstream's modules, on a host bound to it as a local repository does; its
   discovery document names `modules.v1` alone (its providers go through the network mirror, R-TF-015).
@@ -1013,6 +1014,18 @@ LO-110; SSH, S3, GCS, Mercurial, HTTP, credentials in the location, `tar.xz` and
   | `remote.sources.gcs` | a token it mints, to `www.googleapis.com` and `storage.googleapis.com`, over HTTPS | any other host |
   | the location's user information, its `aws_access_key_*` | the location's own host and port, over HTTPS, on the first hop | a redirect target; over HTTP the location is refused |
   | the remote's password and headers | the upstream's host and the extra hosts with `sendCredentials` | the request of a source that carries its own credential |
+- **The well-known source hosts are one click each** ([Q-TF-119](#q-tf-119--the-well-known-source-hosts-are-offered-as-one-click-further-hosts)):
+  under **Further hosts** of a remote, in its details, a button per source adds the hosts Quader fetches that source from, none receiving
+  the credential; a host already listed (in any case) is not added again, and a source whose hosts are all listed is marked as added.
+
+  | Button | Further hosts | Fetched there |
+  |---|---|---|
+  | GitHub | `github.com`, `codeload.github.com` (both presets carry them) | Git over HTTPS and SSH; the archive at a ref |
+  | GitLab | `gitlab.com` | its archives, Git over HTTPS and SSH |
+  | Bitbucket | `bitbucket.org` | its archives, Git over HTTPS and SSH, the shorthand `bitbucket.org/…` |
+  | Amazon S3 | `*.s3.*.amazonaws.com`, `s3.*.amazonaws.com` | an object, at `<bucket>.s3.<region>.amazonaws.com`, a bucket with a dot at `s3.<region>.amazonaws.com` |
+  | Amazon S3 China | `*.s3.*.amazonaws.com.cn`, `s3.*.amazonaws.com.cn` | the same in AWS's China partition |
+  | Google Cloud Storage | `www.googleapis.com`, `storage.googleapis.com` | an object over the JSON API |
 - **The archive** is fetched once. GitHub's is rewritten as it arrives without its one top directory: every entry one level higher with
   its mode, the PAX global header of `git archive` left out ([Q-TF-61](#q-tf-61--the-archive-is-stored-without-githubs-top-directory),
   [Q-TF-65](#q-tf-65--the-pax-global-header-of-git-archive-is-passed-over)); an HTTPS archive is stored as served, its check passing over
@@ -1058,6 +1071,9 @@ Acceptance criteria:
   (`TestR_TF_017_AForgesTarGzArchiveOfAnHTTPSLocationIsStored`); the translation of the GitHub forms, the stored download answer of both
   upstream forms, the version list with a held version, the download answer with its subdirectory also of a held version, the archive's
   gate and the rewrite without the top directory with its refusals (unit, `TestR_TF_017_*`, and the kit's content cases).
+- The well-known source hosts: a click adds a source's hosts after the listed ones, a second adds nothing, a host typed in another case
+  counts as listed, and a format without source access has no buttons (web unit,
+  [upstream-settings.spec.ts](../../../web/src/app/features/repositories/upstream-settings.spec.ts), milliseconds).
 - Every new form read, its credential taken off the stored answer and its request built (`TestR_TF_017_EveryLocationFormIsFetchedOrRefused`,
   `TestR_TF_017_ALocationsCredentialIsNeverStored`, `TestR_TF_017_TheRequestsOfAModulesSource`); a `tar.xz` and a `tar.bz2` stored as
   `tar.gz` against their checksum and bound (`TestR_TF_017_ATarXzOrTarBz2IsStoredAsTarGz`); the unencrypted mark
@@ -3121,6 +3137,26 @@ holds the 5,000 pages of a set (Q-TF-79), or one whose five take-ups without pro
 **Choice:** (a). `fetchStopped` is true only for a `registry` set with `pages < listed` and either `pages >= 5000`, or its take-ups spent
 and no `terraform-provider-docs` job of the version queued or running; false for a complete set and for a publish. The sentence names no
 cause and no count of attempts. **Applied in the spec:** R-TF-024.
+
+### Q-TF-119 · The well-known source hosts are offered as one-click further hosts
+
+Status: **Decided by the development agent on 2026-12-16**, building LO-127 — selected from the options below; it stands until the owner
+objects. **Built.**
+
+A source on another host is fetched only when its host is a further host of the remote (R-REPO-043), so an operator had to know and type
+`*.s3.*.amazonaws.com` before a module of S3 installed. The creation form offers the well-known upstreams as buttons (CLAUDE.md, "Remote
+repositories"); the sources a module's download names are the same kind of choice.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) A button per well-known source under **Further hosts**, adding exactly the hosts the matcher fetches that source from, without the credential (chosen) | The patterns follow `module_sources.go` | One component | The operator's choice stays visible as rows he can edit or remove | A pattern of AWS reaches every bucket of the partition, as the client would |
+| (b) Allow the well-known source hosts without a further host | No step | The egress rule changed | Nothing to click | A remote reaches hosts its operator never named (R-REPO-043) |
+| (c) A wider pattern per source (`*.amazonaws.com`, `*.googleapis.com`) | Fewer rows | The same | Shorter | Reaches services that serve no module source |
+
+**Choice:** (a). The buttons stand where the further hosts are entered, in the details of the remote, only for a format with source
+access; GitHub's is marked as added under either preset. A click adds the hosts not listed yet at the end; a second click adds nothing.
+**Applied in the spec:** R-TF-017. Code: `SOURCE_HOSTS` and `SourceHosts` of
+[source-access.ts](../../../web/src/app/features/repositories/upstream/source-access.ts).
 
 ## What this does not cover
 

@@ -19071,10 +19071,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-86 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+87 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 86 questions</summary>
+<summary>Q-TF: 87 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19164,6 +19164,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-116](spec/formats/terraform.md#q-tf-116--a-set-left-in-part-is-taken-up-by-the-task-describe-at-most-five-times-without-progress) | A set left in part is taken up by the task describe, at most five times without progress | Decided by the development agent on 2026-12-15 | (a) An entry of the task `describe`, which already queues the jobs that ended after their attempts (`23 4 * * *`, `maintenance.tasks.describe`), bounded to five take-ups without a run adding a page | — |
 | [Q-TF-117](spec/formats/terraform.md#q-tf-117--a-page-the-upstream-does-not-serve-is-kept-as-such-and-never-asked-for-again) | A page the upstream does not serve is kept as such and never asked for again | Decided by the development agent on 2026-12-15 | (a) Keep the keys of the pages not served on the set (`not_served`); a run counts `listed` without those the index still lists and does not ask for them | — |
 | [Q-TF-118](spec/formats/terraform.md#q-tf-118--a-set-whose-fetch-stopped-says-so-and-the-screen-stops-reading-it-again) | A set whose fetch stopped says so, and the screen stops reading it again | Decided by the development agent on 2026-12-15 | (a) The index answers `fetchStopped`; the screen reads no more and says in one sentence that the documentation is incomplete and will not be fetched further | — |
+| [Q-TF-119](spec/formats/terraform.md#q-tf-119--the-well-known-source-hosts-are-offered-as-one-click-further-hosts) | The well-known source hosts are offered as one-click further hosts | Decided by the development agent on 2026-12-16 | (a) A button per well-known source under **Further hosts**, adding exactly the hosts the matcher fetches that source from, without the credential | — |
 
 </details>
 
