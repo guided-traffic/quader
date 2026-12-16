@@ -38687,7 +38687,7 @@ components:
         A command-line login as the approval page shows it (R-AUTH-034 step 2, R-AUTH-036). It holds no secret: neither the poll
         secret nor a token.
       required: [publicId, kind, status, client, registry, registryUrl, userCode, host, requestedAddress, requestedUserAgent, requestedAt,
-                 expiresAt, viewerAddress, addressDiffers, decidedBy, token, refusedPolls]
+                 expiresAt, viewerAddress, addressDiffers, addressFamilyDiffers, decidedBy, token, refusedPolls]
       properties:
         publicId: {type: string, description: "The login's address on the approval page."}
         kind:
@@ -38714,6 +38714,12 @@ components:
             Whether the browser connects from another network than the one that started the login, judged as the poll binding judges npm's
             poll (`auth.cli_login.poll_binding`, R-AUTH-034; in mode `off` by its prefixes); the page then warns prominently. False where
             one address is IPv4 and the other IPv6, which say nothing about one machine, and where either is unknown (Q-AUTH-692).
+        addressFamilyDiffers:
+          type: boolean
+          description: |
+            Whether the login was started over one address family and the browser connects over the other (an IPv4 start read over
+            IPv6, or the reverse): the same dual-stack machine or another one, which no address tells apart, so the page says so instead
+            of warning (Q-UI-2188). False where either address is unknown.
         decidedBy: {type: [string, "null"], description: "The username of the user who approved or denied the login."}
         token:
           type: object

@@ -402,6 +402,7 @@ func cliLoginBody(r *http.Request, binding clilogin.Binding, publicID string, re
 		// The started address is the one the record stores; one that does not parse is unknown and warns of nothing.
 		started, _ := netip.ParseAddr(rec.RequestedAddr)
 		out.AddressDiffers = binding.Elsewhere(started, info.Client)
+		out.AddressFamilyDiffers = clilogin.OtherFamily(started, info.Client)
 	}
 	out.Token.TtlSeconds, out.Token.TtlCapped = int(rec.OfferedTTL/time.Second), rec.OfferedTTLCapped
 	if rec.Status != clilogin.StatusPending && rec.TokenTTL > 0 {

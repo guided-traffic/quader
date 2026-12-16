@@ -68,3 +68,11 @@ func (b Binding) Elsewhere(started, viewer netip.Addr) bool {
 	}
 	return !b.Matches(started, viewer)
 }
+
+// OtherFamily reports whether a login started over one address family is read over the other: an IPv4 start read from an IPv6 address
+// or the reverse (R-UI-004, Q-UI-2188). Elsewhere says nothing of such a pair, so the approval page says it as what it is: the same
+// dual-stack machine or another one, which no address tells apart. False where either address is unknown.
+func OtherFamily(started, viewer netip.Addr) bool {
+	started, viewer = started.Unmap(), viewer.Unmap()
+	return started.IsValid() && viewer.IsValid() && started.Is4() != viewer.Is4()
+}

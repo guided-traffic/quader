@@ -4797,8 +4797,11 @@ The flow and its security properties are owned by
     to, or the tool's `client_id` and its code; the requesting address, user agent (not for a Terraform login, which the browser started)
     and request time, and until when the login waits; the
     warning to approve only a login the user just started; a prominent warning when the browser is in another network than the
-    requesting address, as the poll binding judges it, and none between an IPv4 and an IPv6 address
-    ([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-692); and the refused polls with their count, the address and time of the last one and the text of R-AUTH-034.
+    requesting address, as the poll binding judges it ([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-692),
+    which says that a network going out through several addresses is listed as one by an administrator (the binding's equivalent
+    ranges); between an IPv4 and an IPv6 address no warning but a note that names both families and says the addresses cannot tell this
+    machine from another ([Q-UI-2188](#q-ui-2188--the-approval-page-names-a-login-started-over-the-other-address-family), `addressFamilyDiffers`);
+    and the refused polls with their count, the address and time of the last one and the text of R-AUTH-034.
     While the login is undecided or waits for its client the screen reads it every 2 seconds (R-UI-213), so a refusal before or after
     the decision appears without a reload; leaving the screen stops the refresh. Under **The token**: for npm the access "All your
     repository permissions, without administration" or "Only this registry" (Q-AUTH-641), for a device the scope it asked for, for a
@@ -41741,6 +41744,33 @@ since it serves their copies.
 
 **Applied in the spec:** R-UI-221 (the table's row Unencrypted source), formats/terraform.md R-TF-017 and Q-TF-109.
 
+### Q-UI-2188 · The approval page names a login started over the other address family
+
+Status: **Decided by the owner on 2026-12-15**: "(c) Seite benennt Fall", his answer to the question of H-2760.
+Built: `OtherFamily` of [binding.go](../../internal/auth/clilogin/binding.go), `addressFamilyDiffers` of `cliLoginBody`
+([cli_login_api.go](../../internal/api/v1/cli_login_api.go)), the note `cli-login-family` and the warning's last sentence of
+[cli-login.html](../../web/src/app/features/cli-login/cli-login.html). Tests:
+`TestR_UI_004_TheApprovalPageNamesALoginStartedOverTheOtherAddressFamily`, Vitest "R-UI-004 says, without a warning, that a login was
+started over the other address family" and "R-UI-004 warns prominently when the browser connects from another address"
+([cli-login.spec.ts](../../web/src/app/features/cli-login/cli-login.spec.ts)); the state `other-family` of the render `cli-login`.
+
+Context: the warning judges the browser's network as the poll binding does
+([Q-AUTH-692](identity-and-authentication.md#q-auth-692--the-approval-pages-warning-compares-the-network-the-poll-is-bound-to)), and
+says nothing between an IPv4 and an IPv6 address: no prefix ties the two, so a dual-stack machine's own login and a login started on
+another machine look the same. An egress pool wider than the prefix warns of its own login and is refused at its poll.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Leave the page as it is | Nothing to build | An approval over the other family from another machine passes without a word |
+| (b) Warn of a pair of families as of another network | Never silent | Warns of every dual-stack machine's own login, so people learn to ignore the warning |
+| (c) The page names the case (chosen) | The reader learns what the server sees, without a warning that is wrong for the common case; the warning of another network names the remedy of a pool | The page cannot tell the two machines apart either: it says so |
+
+**Choice:** (c). A pair of families is a note, not a warning: "This login was started over IPv4 from … and your browser connects over
+IPv6 from …. That may be this machine or another one: the addresses do not tell. Approve it only if you started it yourself." The
+warning of another network ends with the egress pool's remedy: an administrator lists its address range as one network
+(`auth.cli_login.poll_binding.equivalent_ranges`). An address the server does not know names nothing. **Applied in the spec:** R-UI-004;
+H-2760 closed, its rest is H-3888.
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search
@@ -41813,7 +41843,21 @@ name, a partner); dormant where the owners are the project's members.
 Stage: R-UI-150's members source (Q-UI-1731). `GET /api/v1/projects/{key}/members` has no paging, so the field of a Maintainer reads every
 member when **Names** opens and searches them in the browser. Not measured for a project of hundreds of members; dormant until one exists.
 
+### H-3888 · An approval over the other address family is named, not warned of
+
+Stage: R-UI-004, Q-UI-2188, the note `cli-login-family` of `/cli-login/{publicId}`. Subject: a login started over IPv4 and approved over
+IPv6, or the reverse. No address ties the two families, so the page cannot tell a dual-stack machine's own login from one started on
+another machine, and it names the pair instead of warning. Someone who starts npm's login over the other family and sends its page to a
+victim gets a note, not the prominent warning (the consent phishing of
+[identity-and-authentication.md](identity-and-authentication.md#h-15--consent-phishing-of-command-line-browser-login) H-15). Live on
+dual-stack networks; what would end it is a tie between the two families, which neither the browser nor npm sends.
+
 ### H-2760 · The approval page's warning misjudges a pool wider than the binding and an IPv4 and IPv6 pair
+
+**Closed on 2026-12-16** by the owner's answer (c) ([Q-UI-2188](#q-ui-2188--the-approval-page-names-a-login-started-over-the-other-address-family)):
+the page names a login started over the other address family, and its warning of another network names the equivalent ranges an
+administrator lists an egress pool with; a pool not listed stays refused at its poll (R-AUTH-034). What remains of the pair is
+[H-3888](#h-3888--an-approval-over-the-other-address-family-is-named-not-warned-of).
 
 Stage: R-UI-004, the prominent warning of `/cli-login/{publicId}`. Subject: `addressDiffers` of `GET /api/v1/auth/cli-logins/{publicId}`
 compares the browser's address with the starting one exactly, while npm's poll is bound to the network (`/24`, `/56`, R-AUTH-034). A

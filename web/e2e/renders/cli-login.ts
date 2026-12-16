@@ -99,7 +99,7 @@ async function opened(page: Page): Promise<void> {
 
 /**
  * `/cli-login/{publicId}`: a login that is gone (404, every fact of the answer); npm's login as it waits for the decision; with the warning
- * of another address and the refused polls of R-AUTH-034; **Approve** that needs a recent sign-in (the session's dialog over the page
+ * of another address and the refused polls of R-AUTH-034; the note of a login started over the other address family; **Approve** that needs a recent sign-in (the session's dialog over the page
  * and the answer under the buttons); approved and waiting for npm; npm has its token; another login denied; as the local
  * administrator, who sees the login and the reason; and `terraform login` as it waits for the decision, approved and denied. Approving
  * a terraform login sends the browser to the client's loopback, which no client listens on here: its decided states are the record's.
@@ -123,6 +123,12 @@ export async function* cliLoginWalk(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="cli-login-refused"]')).toBeVisible();
   await expect(page.locator('main [data-testid="cli-login-address"]')).toBeVisible();
   yield 'warnings';
+  await page.unroute(isRecord);
+
+  // npm started over IPv4, the browser reads over IPv6 (Q-UI-2188): the page says the pair of families, without the warning.
+  await recordAs(page, (l) => ({ ...l, requestedAddress: '198.51.100.10', viewerAddress: '2001:db8:4f2a:1c00::17', addressFamilyDiffers: true }));
+  await expect(page.locator('main [data-testid="cli-login-family"]')).toBeVisible();
+  yield 'other-family';
   await page.unroute(isRecord);
 
   await page.route(isApprove, (route: Route) =>

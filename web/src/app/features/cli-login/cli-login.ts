@@ -79,6 +79,16 @@ export function loopbackRedirect(url: string | undefined): url is string {
 }
 
 /**
+ * The address family of an address as the API writes it: IPv4 where it holds a dotted quad (an IPv4-mapped IPv6 address is IPv4, as
+ * the server counts it), IPv6 where it holds a colon, else empty.
+ */
+export function addressFamily(address: string | null | undefined): string {
+  if (!address) return '';
+  if (address.includes('.')) return 'IPv4';
+  return address.includes(':') ? 'IPv6' : '';
+}
+
+/**
  * The approval page of a command-line login (R-UI-004, R-AUTH-034, R-AUTH-036): `/cli-login/{publicId}`, npm's `loginUrl`, where the
  * device page leads after its code (Q-UI-1790), and where Terraform's authorization request sends the browser (Q-UI-2132). It says what asks (npm and its registry, or the tool and its code), from where and when,
  * and what the token will be able to do; the warning to approve only a login just started, the prominent one when the browser's address
@@ -138,6 +148,9 @@ export class CliLoginPage {
     const l = this.login();
     return l ? formatDuration(l.token.ttlSeconds, this.locale) : '';
   });
+  /** The address family of the login's start and of the browser, for the note of a pair of families (Q-UI-2188). */
+  protected readonly startedFamily = computed(() => addressFamily(this.login()?.requestedAddress));
+  protected readonly viewerFamily = computed(() => addressFamily(this.login()?.viewerAddress));
   /** What the token may do, in words: the approver's repository permissions, the registry alone, or what a device asked for. */
   protected readonly accessText = computed(() => {
     const t = this.login()?.token;

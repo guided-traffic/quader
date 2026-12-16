@@ -117,9 +117,9 @@ a public ID or a token value.
   the start and the legacy login tell an unauthenticated caller whether a repository key names an npm repository.
 - [H-2721](../spec/identity-and-authentication.md#h-2721--distributed-starts-fill-cli_login-without-a-cap): starts from many addresses fill
   `cli_login` without a cap across addresses.
-- [H-2760](../spec/api-and-ui.md#h-2760--the-approval-pages-warning-misjudges-a-pool-wider-than-the-binding-and-an-ipv4-and-ipv6-pair):
-  the approval page judges another network as the poll binding does, so an egress pool wider than the prefix and not configured as an
-  equivalent range is warned of its own login, and a login started over IPv4 and approved over IPv6 is not warned of.
+- [H-3888](../spec/api-and-ui.md#h-3888--an-approval-over-the-other-address-family-is-named-not-warned-of): a login started over IPv4
+  and approved over IPv6, or the reverse, gets a note that names both families, not the warning: no address tells a dual-stack
+  machine from another one.
 - [H-3654](../spec/identity-and-authentication.md#h-3654--a-terraform-logins-code-reaches-whatever-listens-on-the-loopback-of-the-approving-browsers-machine):
   a Terraform login's code reaches whatever listens on the loopback port of the approving browser's machine.
 - [H-3655](../spec/identity-and-authentication.md#h-3655--a-terraform-logins-token-reads-every-terraform-repository-of-the-person-not-only-the-hosts):

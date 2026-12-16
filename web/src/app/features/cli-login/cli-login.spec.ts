@@ -13,7 +13,7 @@ import {
 import { CliLoginApi } from '../../api/cli-login-api';
 import { formatTime } from '../../shared/time-format';
 import { button, expectAccessible, renderScreen, settle, text, typeInto } from '../../testing/screen';
-import { CLI_LOGIN_REFRESH_MS, CliLoginPage, approvalOf, lifetimeOptions, loopbackRedirect } from './cli-login';
+import { CLI_LOGIN_REFRESH_MS, CliLoginPage, addressFamily, approvalOf, lifetimeOptions, loopbackRedirect } from './cli-login';
 import { DeviceCodePage } from './device-code';
 
 type Setup = (fake: FakeCliLoginApi, session: FakeSessionApi) => void;
@@ -137,8 +137,34 @@ describe('the approval page of a command-line login (R-UI-004, R-AUTH-034, R-AUT
       fake.logins.set('pub-npm-1', sampleNpmLogin({ requestedAddress: '203.0.113.7', addressDiffers: true })),
     );
     expect(text(root.querySelector('[data-testid="cli-login-address"]')!)).toBe(
-      'warning This login was started from 203.0.113.7, and your browser connects from 198.51.100.10. Approve it only if you started it yourself on another machine.',
+      'warning This login was started from 203.0.113.7, and your browser connects from 198.51.100.10. Approve it only if you started it ' +
+        'yourself on another machine. If both are addresses of your own network, which goes out through several addresses, ask an ' +
+        'administrator to list its address range as one network.',
     );
+    expect(root.querySelector('[data-testid="cli-login-family"]')).toBeNull();
+  });
+
+  it('R-UI-004 says, without a warning, that a login was started over the other address family', async () => {
+    const { root } = await approvalPage('pub-npm-1', (fake) =>
+      fake.logins.set('pub-npm-1', sampleNpmLogin({ requestedAddress: '198.51.100.10', viewerAddress: '2001:db8::1', addressFamilyDiffers: true })),
+    );
+    expect(text(root.querySelector('[data-testid="cli-login-family"]')!)).toBe(
+      'info This login was started over IPv4 from 198.51.100.10, and your browser connects over IPv6 from 2001:db8::1. That may be this ' +
+        'machine or another one: the addresses do not tell. Approve it only if you started it yourself.',
+    );
+    expect(root.querySelector('[data-testid="cli-login-address"]')).toBeNull();
+    // Once decided, the page says the decision, not where the login came from.
+    const decided = await approvalPage('pub-npm-1', (fake) =>
+      fake.logins.set('pub-npm-1', sampleNpmLogin({ status: 'approved', viewerAddress: '2001:db8::1', addressFamilyDiffers: true })),
+    );
+    expect(decided.root.querySelector('[data-testid="cli-login-family"]')).toBeNull();
+  });
+
+  it('R-UI-004 the family of an address: a dotted quad is IPv4, a mapped one too, a colon IPv6', () => {
+    expect(addressFamily('198.51.100.10')).toBe('IPv4');
+    expect(addressFamily('::ffff:198.51.100.10')).toBe('IPv4');
+    expect(addressFamily('2001:db8::1')).toBe('IPv6');
+    expect(addressFamily(null)).toBe('');
   });
 
   it('R-UI-004 Deny is final and says that npm gets no token; a login another person decided names them', async () => {

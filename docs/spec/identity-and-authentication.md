@@ -3441,7 +3441,8 @@ OIDC session.
    - an additional prominent warning if the browser is in another network than the requesting address, judged as the poll binding
      below judges a poll (the configured prefixes and equivalent ranges, also in mode `off`; exact addresses in mode `exact`); no
      warning where one address is IPv4 and the other IPv6, or either is unknown
-     ([Q-AUTH-692](#q-auth-692--the-approval-pages-warning-compares-the-network-the-poll-is-bound-to)). Built: `Elsewhere` of
+     ([Q-AUTH-692](#q-auth-692--the-approval-pages-warning-compares-the-network-the-poll-is-bound-to)), but a note that names both
+     families ([api-and-ui.md](api-and-ui.md) Q-UI-2188). Built: `Elsewhere` and `OtherFamily` of
      [binding.go](../../internal/auth/clilogin/binding.go), units `TestR_AUTH_034_TheApprovalWarningComparesTheNetworkThePollIsBoundTo`
      and `TestR_AUTH_034_TheApprovalPageWarnsOfAnotherNetworkNotOfAnotherFamily`;
    - the refused polls (address binding below): their count and the address and time of the last
@@ -8146,6 +8147,7 @@ flowchart LR
 | (c) Warn of a pair of families as of another network | Never silent | Warns of a dual-stack machine's own login, which is the gap |
 
 **Choice:** (a). The warning decides nothing: the token still goes only to a poll the binding admits. The refused polls stay on the page.
+Since 2026-12-16 the page names a pair of families in a note, by the owner's answer to H-2760 ([api-and-ui.md](api-and-ui.md) Q-UI-2188).
 **Applied in the spec:** R-AUTH-034, [api-and-ui.md](api-and-ui.md) R-UI-004.
 
 ## What this does not cover

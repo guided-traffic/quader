@@ -86,6 +86,35 @@ func TestR_AUTH_034_TheApprovalWarningComparesTheNetworkThePollIsBoundTo(t *test
 	}
 }
 
+// TestR_UI_004_TheApprovalPageNamesALoginStartedOverTheOtherAddressFamily: an IPv4 start read over IPv6, or the reverse, is the
+// pair the page names (Q-UI-2188), an IPv4-mapped address counted as IPv4; one family, or an unknown address, is none. Microseconds.
+func TestR_UI_004_TheApprovalPageNamesALoginStartedOverTheOtherAddressFamily(t *testing.T) {
+	a := netip.MustParseAddr
+	for _, c := range []struct {
+		name            string
+		started, viewer string
+		want            bool
+	}{
+		{"an IPv4 start read over IPv6", "198.51.100.10", "2001:db8::1", true},
+		{"an IPv6 start read over IPv4", "2001:db8::1", "198.51.100.10", true},
+		{"two IPv4 addresses", "198.51.100.10", "203.0.113.7", false},
+		{"two IPv6 addresses", "2001:db8::1", "2001:db8:1::9", false},
+		{"an IPv4-mapped viewer is IPv4", "198.51.100.10", "::ffff:203.0.113.7", false},
+		{"an IPv4-mapped start beside IPv6", "::ffff:198.51.100.10", "2001:db8::1", true},
+		{"no starting address", "", "2001:db8::1", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var started netip.Addr
+			if c.started != "" {
+				started = a(c.started)
+			}
+			if got := OtherFamily(started, a(c.viewer)); got != c.want {
+				t.Fatalf("OtherFamily(%s, %s) = %v, want %v", c.started, c.viewer, got, c.want)
+			}
+		})
+	}
+}
+
 func TestR_AUTH_036_TheUserCode(t *testing.T) {
 	seen := map[string]bool{}
 	for range 200 {

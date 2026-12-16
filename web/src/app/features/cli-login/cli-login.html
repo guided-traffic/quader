@@ -67,7 +67,23 @@
           <span class="material-icons inline warn" aria-hidden="true">warning</span>
           <p i18n="@@cli-login.address-differs">
             This login was started from <strong translate="no">{{ l.requestedAddress }}</strong>, and your browser connects from
-            <strong translate="no">{{ l.viewerAddress }}</strong>. Approve it only if you started it yourself on another machine.
+            <strong translate="no">{{ l.viewerAddress }}</strong>. Approve it only if you started it yourself on another machine. If
+            both are addresses of your own network, which goes out through several addresses, ask an administrator to list its address
+            range as one network.
+          </p>
+        </div>
+      }
+
+      @if (l.status === 'pending' && l.addressFamilyDiffers) {
+        <!-- An IPv4 start read over IPv6 or the reverse (Q-UI-2188): the same dual-stack machine or another one, which no address
+             tells apart, so the page says what it sees instead of warning. -->
+        <div class="family-note" role="note" data-testid="cli-login-family">
+          <span class="material-icons inline" aria-hidden="true">info</span>
+          <p i18n="@@cli-login.family-differs">
+            This login was started over <span translate="no">{{ startedFamily() }}</span> from
+            <strong translate="no">{{ l.requestedAddress }}</strong>, and your browser connects over
+            <span translate="no">{{ viewerFamily() }}</span> from <strong translate="no">{{ l.viewerAddress }}</strong>. That may be
+            this machine or another one: the addresses do not tell. Approve it only if you started it yourself.
           </p>
         </div>
       }

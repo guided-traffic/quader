@@ -17318,6 +17318,11 @@ type CliLogin struct {
 	// one address is IPv4 and the other IPv6, which say nothing about one machine, and where either is unknown (Q-AUTH-692).
 	AddressDiffers bool `json:"addressDiffers"`
 
+	// AddressFamilyDiffers Whether the login was started over one address family and the browser connects over the other (an IPv4 start read over
+	// IPv6, or the reverse): the same dual-stack machine or another one, which no address tells apart, so the page says so instead
+	// of warning (Q-UI-2188). False where either address is unknown.
+	AddressFamilyDiffers bool `json:"addressFamilyDiffers"`
+
 	// Client The tool's `client_id` of a device login; `terraform-cli` for a Terraform login.
 	Client *string `json:"client"`
 

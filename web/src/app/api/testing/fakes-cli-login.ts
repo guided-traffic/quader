@@ -19,6 +19,7 @@ export function sampleNpmLogin(over: Partial<CliLogin> = {}): CliLogin {
     expiresAt: '2026-12-06T20:48:00Z',
     viewerAddress: '198.51.100.10',
     addressDiffers: false,
+    addressFamilyDiffers: false,
     decidedBy: null,
     token: {
       ttlSeconds: 30 * 86_400,
