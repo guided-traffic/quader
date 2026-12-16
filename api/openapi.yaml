@@ -44065,6 +44065,13 @@ components:
         deprecation:
           description: The deprecation of `latestVersion` (R-API-085); absent when it is not deprecated.
           $ref: "#/components/schemas/PackageDeprecation"
+        refreshing:
+          type: boolean
+          description: |
+            In the answer of one package (`GET /api/v1/packages/{packageId}`, its lookup) only: present and `true` while a remote
+            repository among `repositories` renews in the background the page of its upstream the versions' upstream state is read from,
+            because the page was past its period when the caller read the package (repositories-and-proxy.md Q-REPO-625): the screen reads
+            the versions again until it is absent.
     StatusBadgeDocument:
       type: object
       additionalProperties: false
@@ -44509,6 +44516,12 @@ components:
           description: |
             As in the version list (R-REPO-079), over every remote repository among `repositories`: present while each of them has learned
             that its upstream no longer offers the version.
+        refreshing:
+          type: boolean
+          description: |
+            Present and `true` while a remote repository among `repositories` renews in the background the page of its upstream this
+            version's upstream state is read from (its yank, deprecation, `upstreamGone`), because the page was past its period when the
+            caller read the version (repositories-and-proxy.md Q-REPO-625): the screen reads the version again until it is absent.
         licenses:
           type: array
           description: SPDX identifiers or the license expression the package declares; empty when it declares none.

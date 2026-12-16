@@ -47,6 +47,8 @@ var _ MirrorEngine = (*proxy.Engine)(nil)
 type MirrorHost struct {
 	h *Host
 	e MirrorEngine
+	// rf holds the refreshes of the pages a screen read (view_refresh.go); nil for an engine that cannot say a page's state.
+	rf *viewRefresh
 }
 
 var _ mirror.Host = (*MirrorHost)(nil)
@@ -59,7 +61,9 @@ func NewMirrorHost(h *Host, e MirrorEngine) (*MirrorHost, error) {
 	case e == nil:
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "formathost: the mirror host needs the remote engine")
 	}
-	return &MirrorHost{h: h, e: e}, nil
+	m := &MirrorHost{h: h, e: e}
+	m.rf = newViewRefresh(m)
+	return m, nil
 }
 
 // mirrorSubject is the system as the request a format's gate is handed for a background fill names it (R-REPO-057).

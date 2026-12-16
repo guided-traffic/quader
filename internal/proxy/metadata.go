@@ -290,6 +290,22 @@ func (e *Engine) fresh(rem Remote, path string, en entry, restoredAt time.Time) 
 	return restoredAt.IsZero() || en.ValidatedAt.After(restoredAt)
 }
 
+// PageState says whether the remote stores the metadata document at path and variant, and whether a read of it now would be answered
+// without asking the upstream: current is false for a stored document past its period or made stale by an invalidation (R-REPO-027,
+// R-REPO-045) and for one whose object is missing or damaged (R-STOR-027); a document the upstream deleted is current, since the engine
+// serves it without asking again (R-REPO-029). It reads one row and asks nobody: a screen's read decides by it whether to renew the
+// document in the background (Q-REPO-625).
+func (e *Engine) PageState(ctx context.Context, rem Remote, path, variant string) (stored, current bool, err error) {
+	en, found, err := e.getEntry(ctx, rem.id, path, variant)
+	if err != nil || !found || en.Kind != entryMetadata {
+		return false, false, err
+	}
+	if en.Damaged() {
+		return true, false, nil
+	}
+	return true, en.Gone() || e.fresh(rem, path, en, time.Time{}), nil
+}
+
 // withinMaxStale applies cache.maxStaleSeconds (R-REPO-029): stale serving ends that
 // long after the period ran out. 0 is unbounded.
 func (e *Engine) withinMaxStale(rem Remote, en entry) bool {

@@ -22957,6 +22957,12 @@ type PackageSummary struct {
 	// Name The name as the format stores it; NuGet IDs in their original casing.
 	Name string `json:"name"`
 
+	// Refreshing In the answer of one package (`GET /api/v1/packages/{packageId}`, its lookup) only: present and `true` while a remote
+	// repository among `repositories` renews in the background the page of its upstream the versions' upstream state is read from,
+	// because the page was past its period when the caller read the package (repositories-and-proxy.md Q-REPO-625): the screen reads
+	// the versions again until it is absent.
+	Refreshing *bool `json:"refreshing,omitempty"`
+
 	// Repositories The keys of the repositories that hold a visible version.
 	Repositories []string `json:"repositories"`
 
@@ -23075,11 +23081,16 @@ type PackageVersion struct {
 	//   first, each `replacedAt`, `replacedBy`, `digest`, `size`, `platforms`, `keptUntil`) and their number `earlierCount`.
 	// - ClamAV definitions (R-CLAMAV-003, R-UI-194): `database`, `version`, `state`, `storedAt`, `file`, `filesRemovedAt` and
 	//   the facts of the container's header (`builtAt`, `buildTimeText`, `signatures`, `functionalityLevel`, `builder`, …).
-	Metadata     PackageVersion_Metadata    `json:"metadata"`
-	Name         string                     `json:"name"`
-	PackageId    string                     `json:"packageId"`
-	Prerelease   bool                       `json:"prerelease"`
-	PublishedAt  time.Time                  `json:"publishedAt"`
+	Metadata    PackageVersion_Metadata `json:"metadata"`
+	Name        string                  `json:"name"`
+	PackageId   string                  `json:"packageId"`
+	Prerelease  bool                    `json:"prerelease"`
+	PublishedAt time.Time               `json:"publishedAt"`
+
+	// Refreshing Present and `true` while a remote repository among `repositories` renews in the background the page of its upstream this
+	// version's upstream state is read from (its yank, deprecation, `upstreamGone`), because the page was past its period when the
+	// caller read the version (repositories-and-proxy.md Q-REPO-625): the screen reads the version again until it is absent.
+	Refreshing   *bool                      `json:"refreshing,omitempty"`
 	Repositories []PackageVersionRepository `json:"repositories"`
 
 	// Signatures The member `signatures` of a stored file and of a version (R-SIG-034): the badge. A version's is computed over the

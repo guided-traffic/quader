@@ -11630,8 +11630,8 @@ shows state the server changes without the viewer's own act reads it again by it
   |---|---|---|
   | A repository's content: its packages or images; the versions of a row opened in it | 30 s; an open row's versions when its row says it changed | a push, a pull through a remote, a grade |
   | A generic repository's folder | 30 s | an upload, a delete by a client |
-  | A version's page: files, malware scan, signatures, vulnerabilities, the tab Signatures | 3 s while a scan or check has not answered, 60 s after | the scanners, the checks |
-  | A package's page | 60 s: its summary and grades; its versions when the summary changed | a push, a download, a grade |
+  | A version's page: files, malware scan, signatures, vulnerabilities, the tab Signatures | 3 s while a scan or check has not answered or a remote renews the upstream's page of the version ([Q-UI-2206](#q-ui-2206--a-screen-reads-again-every-3-s-while-a-remote-renews-the-upstreams-page-it-shows)), 60 s after | the scanners, the checks, a remote's fill |
+  | A package's page | 60 s: its summary and grades; its versions when the summary changed; 3 s, the versions with it, while a remote renews the upstream's page (Q-UI-2206) | a push, a download, a grade, a remote's fill |
   | The tab Upstream: the strip's counts, the list's rows, the requests panel | 60 s; the panel when the counts change | a download, a request, an allow |
   | A package opened in the tab Upstream | 3 s while one of its versions downloads, 60 s after | the queue |
   | The tab Downloads | 5 s while a row waits or runs or a bulk shown expands or waits, 30 s otherwise and while a rate limit holds the queue with nothing running ([Q-UI-1102](#q-ui-1102--the-tab-downloads-is-live-by-the-shared-poll-5-s-while-something-moves-30-s-otherwise)) | the queue, a client's failed fetch |
@@ -41996,6 +41996,29 @@ component (Q-UI-1300, Q-UI-2016).
 plainly so that nobody deletes a version a lock file still needs. The date is the reader's form of a date (R-UI-250).
 
 **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-079.
+
+### Q-UI-2206 · A screen reads again every 3 s while a remote renews the upstream's page it shows
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-63), building the owner's "(b) Ansicht lädt nach" of 2026-12-15
+([formats/pypi.md](formats/pypi.md) Q-PYPI-70) — selected from the options below; it stands until the owner objects. Built: `renewing` of
+[live-refresh.ts](../../web/src/app/core/live-refresh.ts), read by
+[package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts) and
+[package-detail-view.ts](../../web/src/app/views/packages/package-detail-view.ts); the member `refreshing` of `PackageVersion` and
+`PackageSummary`. Test: [package-version.spec.ts](../../web/src/app/features/packages/package-version.spec.ts) (unit, fake timers).
+
+Context: a read of a remote's package or version starts the renewal of the upstream's stale page in the background and is answered at
+once ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-625). The new state (a yank, a deprecation, "No longer upstream")
+is written by the fill seconds later, npm's deprecation by the describe job after it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The answer says `refreshing: true` while a renewal runs; the page reads every 3 s while the last or the one before said so, then by its usual rate (chosen) | The state appears in place within seconds; one read more after the renewal catches what a job writes after the fill; no new request | A page reads every 3 s for a few seconds |
+| (b) The page reads at its usual 60 s | Nothing to build | The new state appears up to a minute later |
+| (c) A message that tells the person to reload | Plain | The owner's rule: no view needs a reload (R-UI-213) |
+
+**Choice:** (a). The page shows nothing of the renewal: the state appears in place when it is written, and a renewal that fails leaves
+the stored state, as before. The package's page reads its versions with its summary while it renews, since a yank does not change the
+summary's stamp. **Applied in the spec:** R-UI-213.
 
 ## What this does not cover
 

@@ -124,6 +124,17 @@ func (a *Access) MayPopulateAct(ctx context.Context, c authz.Coordinate) authz.D
 	return a.D.MayPopulateOn(ctx, a.Index(), sub, c)
 }
 
+// MayPopulateOnView asks the populate check of a screen's read that renews a remote's stored page of a package it holds
+// (repositories-and-proxy.md Q-REPO-625): read and the action of cacheFillAction, the endpoint's cache_fill and the refusal of an
+// anonymous caller through a Bastion decide as for a client. The session cookie's refusal does not apply: it guards against a page of
+// another site that makes the browser fill what the remote has not stored, and a refresh renews only a page the remote stores, at most
+// once per period. Nothing is audited: the fill records its own populate event.
+func (a *Access) MayPopulateOnView(ctx context.Context, c authz.Coordinate) authz.Decision {
+	sub := a.Subject
+	sub.SessionID, sub.AuthMethod = "", ""
+	return a.D.MayPopulateOn(ctx, a.Index(), sub, c)
+}
+
 // AsLinkCreator returns a holder that decides as the creator of a link on the request's index: the creator's own decision, without the
 // ceilings of the request (authz.LinkCreatorSubject, storage.md Q-STOR-645), which the list of links asks for the state of each link
 // (R-API-088). ok is false for a creator that can hold no link's access.

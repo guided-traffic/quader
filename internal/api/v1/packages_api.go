@@ -64,6 +64,9 @@ type PackageServices struct {
 	// answers 503.
 	Bastions           BastionBaseURLs
 	AdditionalBaseURLs []string
+	// Refresh renews a remote's pages of a package that the package's or a version's screen reads past their period (Q-REPO-625); nil
+	// renews none.
+	Refresh UpstreamRefresh
 }
 
 // BastionBaseURLs reads the base URL of a Bastion registration and what it distributes (R-BAS-007).
@@ -487,7 +490,9 @@ func (s *Server) writePackage(w http.ResponseWriter, r *http.Request, ps Package
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeTagged(w, r, summaryOf(p))
+	out := summaryOf(p)
+	out.Refreshing = refreshingRep(refreshUpstream(ctx, ps, sc.Topology(), format, name, p.Repositories))
+	writeTagged(w, r, out)
 }
 
 // normalizeName applies the package-name rule of the format: the name as the
@@ -687,6 +692,7 @@ func (s *Server) GetPackageVersion(w http.ResponseWriter, r *http.Request, id ge
 	}
 	base := httpserver.InfoFrom(ctx).BaseURL
 	out := versionOf(base, d)
+	out.Refreshing = refreshingRep(refreshUpstream(ctx, ps, sc.Topology(), format, name, remoteHolders(d.Repositories)))
 	if err := linkAlternate(ctx, ps, sc, format, out.Deprecation); err != nil {
 		httpserver.Problem(w, r, err)
 		return

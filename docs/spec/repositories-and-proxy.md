@@ -3658,6 +3658,13 @@ Priority: **MVP** · Covers: RMT-018, RMT-019
 - Format defaults: npm 7200 s; NuGet 300 s for the service index, version lists, registrations
   and vulnerability data ([formats/nuget.md](formats/nuget.md) Q-NUGET-2). The not-found default
   stays 1800 s for both formats (R-REPO-028).
+- **A person's screen renews a page past its period**
+  ([Q-REPO-625](#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background)): the package or version
+  screen of a package a remote holds is answered with what is stored, and each page the format names as the source of the upstream's
+  state (a yank, a deprecation, the mark of R-REPO-079) that is stored past its period is filled again in the background, as a background
+  request of the remote; the answer says `refreshing` while it runs, and the screen reads again until the new state is shown (api-and-ui.md
+  Q-UI-2206). The reader passes the remote's populate check
+  ([Q-REPO-626](#q-repo-626--a-screens-refresh-asks-the-remotes-populate-check-without-the-session-cookies-refusal)).
 
 Acceptance criteria (`metadataTtlSeconds: 60`):
 
@@ -5158,7 +5165,10 @@ Information gelangt."
      document names again loses its mark, in the fill's transaction;
    - the upstream's 404 or 410 for a document: the versions that document took with it (one version, or every version of its package).
 
-   Quader sends no request, job or poll of its own for it; a 304 says nothing new and changes nothing. A file's 404 is not read: a
+   Quader sends no request, job or poll of its own for it; a 304 says nothing new and changes nothing. A person's screen of the package
+   is a trigger of the first point: it renews a page past its period as a client's read would (R-REPO-027,
+   [Q-REPO-625](#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background)), never one within it, and
+   never for the fact alone. A file's 404 is not read: a
    missing file is not a missing version (another classifier, another wheel), and a held file is never asked for again.
 3. **The mark clears** when a stored document names the version again, and when the version's row is written anew.
 4. **Per format** the remote adapter names what a document says ([ADR-684](../decisions.md#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name),
@@ -13492,6 +13502,92 @@ virtual and several remote repositories at once.
 **Choice:** (a). **Rationale:** the mark says the version can no longer be had from upstream; that is true only when no remote's
 upstream offers it, and the entry keeps the per-remote fact visible on Details. A local or virtual repository's rows never carry it.
 **Applied in the spec:** R-REPO-079, [api-and-ui.md](api-and-ui.md) Q-UI-2196.
+
+### Q-REPO-625 · A screen's read renews a remote's stale page of the package in the background
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-63), building the owner's answer of 2026-12-15 to
+[formats/pypi.md](formats/pypi.md) H-3698, "(b) Ansicht lädt nach" ([Q-PYPI-70](formats/pypi.md#q-pypi-70--a-remotes-screen-renews-the-projects-page-it-shows-the-yank-from)) — selected from
+the options below; it stands until the owner objects. Built: `RefreshView` and `viewRefresh` of
+[view_refresh.go](../../internal/formathost/view_refresh.go), `PageState` of [metadata.go](../../internal/proxy/metadata.go),
+`refreshUpstream` of [packages_refresh.go](../../internal/api/v1/packages_refresh.go), `formats.ViewRefresher` of
+[view_refresh.go](../../internal/formats/view_refresh.go) ([ADR-691](../decisions.md#adr-691--the-format-contract-gains-the-pages-a-remotes-screens-renew)).
+Tests: `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`, one row per format),
+`TestR_REPO_027_AScreensRefreshIsBounded` (unit, the same).
+
+Context: a remote's screens show the upstream's state of a version (PyPI's yank, npm's and NuGet's deprecation, the mark of R-REPO-079)
+as the fill of the page that carries it last wrote it. The page is filled again when a client, a mirror's pass or a copy reads it after
+its period; until then a person who decides from the screen sees the state of that fill. The owner chose that the screen reloads it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The read of one package or one version starts, on the replica that answers, one background refresh of each named page stored past its period, answers at once and says `refreshing` while it runs (chosen) | The page as a client's read after its period would fill it, without the client | The screen answers in its time; the fill is the engine's, with its flight lock (a fill another replica runs is joined, R-REPO-026), its egress rules and its background share; the screen knows when to read again | A refresh dies with its replica (the next read starts it again); a person's view costs an upstream request per page and period |
+| (b) A job per stale page, coalesced | The worker refreshes | Survives a replica | A job row per view; the screen cannot tell when it ran; the worker's queue delays it |
+| (c) The read waits for the refresh, up to `metadataRefreshTimeoutSeconds` | The newest state in the first answer | One answer | A screen waits on an upstream; the owner asked for a view that reloads, not one that waits |
+| (d) A periodic refresh of every page a remote stores | No person needed | Fresh everywhere | Requests for pages nobody looks at, growing with the store; R-REPO-079's owner's rule: Quader fetches no state on its own |
+
+**Choice:** (a). **Rationale:** the screen is a person looking at the state now, the moment a stale answer misleads; renewing the page
+the client's read would renew costs one conditional request per page and period, and the flight lock makes a refresh another replica or a
+client runs the same fetch. It is a request Quader makes because a person looks at the page, so it keeps R-REPO-079's rule that Quader
+asks the upstream for nothing on its own.
+
+- **What starts one.** `GET /api/v1/packages/{packageId}` (and its lookup) and `GET …/versions/{version}`, for each remote among the
+  package's or the version's repositories, of the package's format, whose populate check the reader passes (Q-REPO-626): each page the
+  format's `ViewRefresher` names that the remote stores and that is past its period, made stale by an invalidation, or whose object is
+  lost (`proxy.Engine.PageState`). A page within its period, one the upstream deleted (served without asking, R-REPO-029) and one the
+  remote does not store start none. The version list, the package list and search start none.
+- **Bounds.** One refresh of a page at a time on a replica; none of it again for 30 s after it ended, whatever its outcome, so a screen
+  that reads every 3 s, a period of 0 or an upstream that fails costs a request per page and 30 s; at most 32 refreshes per replica, the
+  read beyond starts none; none for a remote offline by its mode or the global switch (R-REPO-030, R-REPO-031); a disabled repository
+  none. Each is bounded to 60 s.
+- **The request.** `Host.BackgroundUpstream` of the remote (Q-REPO-272): a request within the remote's background share that yields to
+  a client's fetch of the same remote (R-REPO-055), recorded as the mirror's fill (`system:mirror`, R-REPO-057); it carries no charge of
+  the reader.
+
+```mermaid
+sequenceDiagram
+  participant S as Screen
+  participant A as API (replica)
+  participant R as viewRefresh
+  participant E as Remote engine
+  participant U as Upstream
+  S->>A: GET version
+  A->>R: RefreshView(remote, package)
+  R->>E: PageState(page)
+  E-->>R: stored, past its period
+  R-)E: background Document(page)
+  A-->>S: stored state, refreshing: true
+  E->>U: conditional GET (flight lock)
+  U-->>E: 200: fill, hooks write the state
+  S->>A: GET version (3 s later)
+  A-->>S: new state
+```
+
+**Applied in the spec:** R-REPO-027, R-REPO-079; [architecture.md](architecture.md) R-ARCH-008 (`ViewRefresher`);
+[api-and-ui.md](api-and-ui.md) R-UI-213, Q-UI-2206; [formats/pypi.md](formats/pypi.md) Q-PYPI-70; [formats/npm.md](formats/npm.md)
+Q-NPM-128; [formats/nuget.md](formats/nuget.md) Q-NUGET-215.
+
+### Q-REPO-626 · A screen's refresh asks the remote's populate check without the session cookie's refusal
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-63) — selected from the options below; it stands until the owner
+objects. Built: `MayPopulateOnView` of [access.go](../../internal/api/edge/access.go), asked by `refreshUpstream` of
+[packages_refresh.go](../../internal/api/v1/packages_refresh.go). Tests:
+`TestR_REPO_027_AScreensReadRenewsTheRemotesTheReaderMayMakeFill` (unit, `internal/api/v1`).
+
+Context: a screen's refresh makes the remote ask its upstream. Who may make a remote fill is the populate check of
+[authorization.md](authorization.md) R-AUTHZ-008: read, the action the remote's `cacheFillAction` names, the endpoint's `cache_fill`, no
+anonymous caller through a Bastion, and never a request with the session cookie, which a page of another site can make a browser send.
+Every read of the web UI comes with the session cookie.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The populate check without the session cookie's refusal, as an act of the management API asks it (`MayPopulateAct`, Q-CUR-27) (chosen) | The remote's own rules decide | A reader who may not make the remote fill (a frozen mirror's `deploy`, an endpoint with `cache_fill: false`, an anonymous caller through a Bastion) starts nothing | A page of another site that sends the person's browser to a version's API address renews that page |
+| (b) The whole populate check | Nothing changes for the cookie | Strictest | Every screen comes with the cookie, so no screen would ever refresh: the owner's (b) unbuilt |
+| (c) Any reader of the package | No populate check | Simplest | An anonymous reader through a Bastion, or a reader of a frozen mirror, would make the remote fill |
+
+**Choice:** (a). **Rationale:** the cookie's refusal keeps another site from filling what a remote has not stored. A refresh renews only a
+page the remote stores, of a package it holds, at most once per page and 30 s per replica: the worst another site can cause is the
+conditional request a client's read after the period makes anyway. Nothing is audited for the question; the fill records its populate
+event. **Applied in the spec:** R-REPO-027, Q-REPO-625.
 
 ## What this does not cover
 

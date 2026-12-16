@@ -480,6 +480,13 @@ formats.PackageWriter: method SetProperties(context.Context, ItemRef, map[string
 formats.PackageWriter: method SetVersionAttributes(context.Context, VersionID, json.RawMessage) error
 formats.PackageWriter: method TrashOrDeleteVersion(context.Context, VersionID, bool) error
 formats.PackageWriter: method Versions(context.Context, PackageRef) ([]VersionRow, error)
+formats.PageRef: field Path Path
+formats.PageRef: field Variant string
+formats.PageRefresh: field Data any
+formats.PageRefresh: field Package string
+formats.PageRefresh: field Page PageRef
+formats.PageRefresh: field RepoID int64
+formats.PageRefresh: field Up discover.Upstream
 formats.Params: method Get(string) string
 formats.Params: type map[string]string
 formats.Path: alias repository.Cleaned
@@ -571,6 +578,7 @@ formats.RemoteCaps: field Index IndexReader
 formats.RemoteCaps: field Mirror MirrorLister
 formats.RemoteCaps: field Names NameServer
 formats.RemoteCaps: field Redirects RedirectNamer
+formats.RemoteCaps: field Refresh ViewRefresher
 formats.RemoteCaps: field Refusal RefusalReader
 formats.RemoteCaps: field Revalidate Revalidator
 formats.RemoteCaps: field Rows DocumentRowsDropper
@@ -901,6 +909,8 @@ formats.ViewFind: field Text string
 formats.ViewHolderMarker: method ViewHolderMarks(context.Context, DataPorts, []ViewVersion) (map[VersionID][]string, error)
 formats.ViewLatestNamer: method ViewLatest(context.Context, DataPorts, []ViewVersion) (map[VersionID][]string, error)
 formats.ViewRanker: method FindRanked(context.Context, DataPorts, ViewFind, int) ([]RankedVersion, error)
+formats.ViewRefresher: method RefreshPage(context.Context, PageRefresh) error
+formats.ViewRefresher: method ViewPages(string) []PageRef
 formats.ViewSize: field Bytes int64
 formats.ViewSize: field Partial bool
 formats.ViewSize: field Unknown bool
@@ -974,6 +984,7 @@ formats.NoVulnerabilityData: func() VulnerabilityData
 formats.NoXetTokens: func() XetTokens
 formats.ProbeFiles: func(Probe) []discover.Item
 formats.ProbeFromPlan: func(discover.Plan, string) (Probe, bool)
+formats.RefreshDocument: func(context.Context, PageRefresh) error
 formats.RefusalFrom: func(*http.Request) (Refusal, bool)
 formats.RefusalOf: func(*Request, *rules.Set, string, string, rc.Reason, rules.RefusalKind) error
 formats.Register: func(Format)

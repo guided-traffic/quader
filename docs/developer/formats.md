@@ -956,6 +956,10 @@ and writes its row there.
    there, not only the rows `OnFill` writes) and says `Partial` for a document of some versions, `Every` for one of every package and a
    `Covers` where its list speaks for only some versions; `DeletedVersions` names what a document's 404 took with it. Kit check 24 then
    holds the same `Delivery` fixture to it. A format whose upstream cannot say it implements nothing and says why on its spec page.
+   Where a remote's screens show a state its fills write from an upstream's page (a yank, a deprecation), the remote adapter
+   implements `formats.ViewRefresher` in its `view_refresh.go`: `ViewPages` names those pages of a package, and `RefreshPage` is
+   `formats.RefreshDocument` unless the page is read in more than one request (NuGet's registration); add the format's row to
+   `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (Q-REPO-625).
    A format with the class `remote` also declares its upstream catalogue (`Descriptor.Catalogue`) and its version canon
    (`Descriptor.VersionCanon`), implements `formats.Catalogue` on its remote adapter in its `catalogue.go` (`Register` refuses a remote
    adapter without it), gives kit check 22 its `Catalogue` fixture of answers its real upstream gave (one case per upstream whose

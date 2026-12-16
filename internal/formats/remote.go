@@ -505,6 +505,9 @@ type RemoteCaps struct {
 	// Versions reads which versions the upstream offers from the documents the remote fetches anyway, and which ones a document the
 	// upstream deleted took with it (repositories-and-proxy.md R-REPO-079); nil for a format whose upstream says neither.
 	Versions VersionLister
+	// Refresh names the documents a remote's screens show its upstream's state of a package from, which a screen's read renews past
+	// their period (repositories-and-proxy.md Q-REPO-625); nil for a format whose screens show no state its upstream changes.
+	Refresh ViewRefresher
 }
 
 // DocumentRowsDropper is an optional interface of a [RemoteAdapter] whose OnFill writes rows it parsed from a metadata document

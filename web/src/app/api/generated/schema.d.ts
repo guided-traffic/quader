@@ -20572,6 +20572,13 @@ export interface components {
             vulnerabilityGrade?: components["schemas"]["VulnerabilityGrade"];
             /** @description The deprecation of `latestVersion` (R-API-085); absent when it is not deprecated. */
             deprecation?: components["schemas"]["PackageDeprecation"];
+            /**
+             * @description In the answer of one package (`GET /api/v1/packages/{packageId}`, its lookup) only: present and `true` while a remote
+             *     repository among `repositories` renews in the background the page of its upstream the versions' upstream state is read from,
+             *     because the page was past its period when the caller read the package (repositories-and-proxy.md Q-REPO-625): the screen reads
+             *     the versions again until it is absent.
+             */
+            refreshing?: boolean;
         };
         /**
          * @description A status badge as the badge service's endpoint document (R-API-087): the check's name, the state's words as the picture says them
@@ -20893,6 +20900,12 @@ export interface components {
              *     that its upstream no longer offers the version.
              */
             upstreamGone?: components["schemas"]["UpstreamGone"];
+            /**
+             * @description Present and `true` while a remote repository among `repositories` renews in the background the page of its upstream this
+             *     version's upstream state is read from (its yank, deprecation, `upstreamGone`), because the page was past its period when the
+             *     caller read the version (repositories-and-proxy.md Q-REPO-625): the screen reads the version again until it is absent.
+             */
+            refreshing?: boolean;
             /** @description SPDX identifiers or the license expression the package declares; empty when it declares none. */
             licenses: string[];
             /**

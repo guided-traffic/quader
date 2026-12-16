@@ -1745,7 +1745,9 @@ description, the keywords, the licences, the dependencies, the runtimes, the aut
 - **When it runs.** The commit of a cached tarball queues it in the fill's transaction; the row exists seconds later, and a package page
   that is open reads it again by itself (R-UI-213). The fill that replaces a package's stored document (R-NPM-024) queues it while the
   repository holds a live version of the package, so a deprecation the upstream adds later reaches the screens with the next document.
-  A revalidation the upstream answers `304` stores no document and queues nothing.
+  A revalidation the upstream answers `304` stores no document and queues nothing. A person's package or version screen renews a stored
+  document past its period in the background, so that fill and this job follow the screen
+  ([Q-NPM-128](#q-npm-128--a-remotes-screen-renews-the-package-document-its-versions-are-described-from)).
 - **A job that failed.** The task `describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019)
   queues the job for every package of an npm (and Debian, R-DEB-037) remote that holds a version without its row: a version whose job
   failed after its 5 attempts (a blob store away for that whole time) is described without a change at the upstream and without a request
@@ -6130,6 +6132,27 @@ and on a further endpoint the host of an endpoint that serves no web interface.
 | (b) No `links` member | Names nothing a client cannot open | npm prints the link, and pnpm reads the member |
 
 **Choice:** (a). **Applied in the spec:** R-NPM-037. Code: `packageRoute` of [search.go](../../../internal/formats/npm/search.go).
+
+### Q-NPM-128 · A remote's screen renews the package document its versions are described from
+
+Status: **Decided by the development agent on 2026-12-16** (package LO-63), building the owner's "(b) Ansicht lädt nach" of 2026-12-15
+for every remote format whose screens show an upstream's state ([repositories-and-proxy.md](../repositories-and-proxy.md)
+[Q-REPO-625](../repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background)) —
+it stands until the owner objects. Code: `ViewPages` and `RefreshPage` of [view_refresh.go](../../../internal/formats/npm/view_refresh.go).
+Test: the npm row of `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`).
+
+Context: a remote's version carries the deprecation of its entry in the stored package document (R-NPM-050), and the mark of a version
+the upstream no longer lists (R-REPO-079); both change only when that document is filled again, which a client's read after its 7,200 s
+does.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The screens renew the stored package document (variant `full`, the only one a remote stores, R-NPM-024) (chosen) | The fill queues `npm-remote-describe` as a client's fill does; one document per package; a `304` costs no body | A changed document can be megabytes, fetched because a person looks |
+| (b) A request of its own for the version's entry (`/<name>/<version>`) | Small | Stores nothing the describe job reads, and says nothing of a version the upstream deleted; a second road beside the fill |
+
+**Choice:** (a). **Rationale:** the full document is what a version's row is written from. A name that is not a valid package name
+starts nothing. The deprecation reaches the screen after the fill and its job, so the screen reads once more after `refreshing` ends
+([api-and-ui.md](../api-and-ui.md) Q-UI-2206). **Applied in the spec:** R-NPM-050.
 
 ## What this does not cover
 

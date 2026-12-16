@@ -494,7 +494,8 @@ the banner's word is the platform's (Q-UI-2148).
   project's page records it on the versions the remote holds, in the row a local yank takes, without an audit event; a version is yanked
   when a file of it the remote holds is listed yanked, with the first reason such a file names, and loses the yank when the upstream
   lifts it. A version a file's fill creates takes the yank the stored page lists for that file. A virtual shows its members'. The
-  operation answers `409 not_applicable` on both. The page a client reads carries the upstream's `data-yanked` as it is stored.
+  operation answers `409 not_applicable` on both. The page a client reads carries the upstream's `data-yanked` as it is stored. The
+  remote's package and version screens renew a page past its period themselves (Q-PYPI-70).
 - A yanked version is marked **Yanked**, with its reason, in every place R-API-085 marks a deprecated one; a remote's version page says
   **Yanked upstream.** ([api-and-ui.md](../api-and-ui.md) Q-UI-2148).
 - **Copy and move** (R-STOR-019, R-STOR-119): a release's closure is its files with the companions the source holds beside them, the
@@ -586,7 +587,8 @@ sequenceDiagram
 - **Periods**: a page is fresh for `cache.metadataTtlSeconds` (`600`, Q-PYPI-12) and revalidated with its `ETag` after it; an unknown
   project is remembered `1800` s (`cache.notFoundTtlSeconds`). A file and its `.metadata` never change.
 - **Yank, Requires-Python, core metadata and upload time** come from the upstream page, as the page is fresh; the yank is also recorded
-  on the remote's version rows (R-PYPI-012, Q-PYPI-63).
+  on the remote's version rows (R-PYPI-012, Q-PYPI-63). A person's screen of the project renews a page past its period in the background
+  and shows the yank it brings in place ([Q-PYPI-70](#q-pypi-70--a-remotes-screen-renews-the-projects-page-it-shows-the-yank-from)).
 - **What a remote stores** is a project row, version rows and file rows from the files it stored, so the screens, the scans and the
   cleanup rules see a remote's versions as a local's, and its project list names what it holds (Q-PYPI-14). The fill reads a wheel's or
   an sdist's core metadata from the spooled file (`FillInspector`, streamed to the client meanwhile) and the commit writes from it what an
@@ -1909,14 +1911,14 @@ never said **Yanked** (Q-PYPI-61's option (b), left open by SW-9). A remote's ve
 
 | Option | For | Against |
 |---|---|---|
-| (a) The page's fill writes the yanks of the held versions into `pypi_yanks`; the fill of a version's first file reads the stored page (chosen) | One row and one display for every yank (R-API-085); the view and the API stay as they are; the file's fill closes the window of a version stored after its page | A write per changed version at a fill, in the fill's transaction under the package's lock; the screens show the page as last filled (H-3698) |
+| (a) The page's fill writes the yanks of the held versions into `pypi_yanks`; the fill of a version's first file reads the stored page (chosen) | One row and one display for every yank (R-API-085); the view and the API stay as they are; the file's fill closes the window of a version stored after its page | A write per changed version at a fill, in the fill's transaction under the package's lock; the screens show the page as last filled, until a screen's read renews it (Q-PYPI-70) |
 | (b) `Describe` of a remote reads the stored page | No write | A page of up to 64 MiB parsed for every list and search hit that names the version |
 | (c) A column `source` in `pypi_yanks` | The screens could tell a person's yank from the upstream's by the row | A migration for what the repository's class already says: a remote's yank is always its upstream's, a local's always Quader's |
 
 **Choice:** (a). The rule is the copy's (Q-PYPI-61): a version is yanked when a file of it the remote holds is listed yanked, with the first
 reason such a file names in the page's order; a held file the page no longer lists yanks nothing. Nothing is recorded as an audit event: no
 one in Quader changed anything. A page older than the stored one changes no row (`FillEvent.StoredAt`). A change raises the package's
-revision. A project the remote holds no file of gets no row. **Applied in the spec:** R-PYPI-012, R-PYPI-013, H-3698;
+revision. A project the remote holds no file of gets no row. **Applied in the spec:** R-PYPI-012, R-PYPI-013, Q-PYPI-70;
 [api-and-ui.md](../api-and-ui.md) Q-UI-2148; [decisions.md](../../decisions.md) ADR-595.
 
 ```mermaid
@@ -1970,15 +1972,31 @@ flowchart LR
   V -->|"no"| X["refused: pypi_page_stale"]
 ```
 
+### Q-PYPI-70 · A remote's screen renews the project's page it shows the yank from
+
+Status: **Decided by the owner** on 2026-12-15, "(b) Ansicht lädt nach", answering the gap of a remote whose screens showed the yank of the
+project's page as last filled (H-3698, closed by this decision). **Built** (LO-63): `ViewPages` and `RefreshPage` of
+[view_refresh.go](../../../internal/formats/pypi/view_refresh.go) over the remote's refresh of
+[repositories-and-proxy.md](../repositories-and-proxy.md) [Q-REPO-625](../repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background).
+Tests: the PyPI row of `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`).
+
+Context: a remote records its upstream's yank at the fill of the project's page (Q-PYPI-63). The page is filled when a client, a mirror's
+pass or a copy reads it after its 600 s; until then the remote's screens showed the yank as last filled, while pip got the newest at its
+next read. A person who decides from the screens about a release nobody installed since the upstream yanked it saw no yank.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The screens show the page as last filled, with the time of the fill | No request a person causes | The person decides on an old state |
+| (b) A view of a stale page refills it in the background and shows the new state in place (chosen by the owner) | The screen shows what pip gets, without a wait | A request to the upstream per page and period that a person looks at |
+| (c) The view waits for the refill | The first answer is the newest | A screen waits on the upstream |
+
+**Choice:** (b). The project's package screen and a version's screen of a remote that stores the project's page `simple/<project>` past
+its period start one refresh of it; the fill's `OnFill` writes the yanks (Q-PYPI-63), and the screen, which reads every 3 s while the
+answer says `refreshing`, shows **Yanked upstream.** or loses it in place ([api-and-ui.md](../api-and-ui.md) Q-UI-2206). A project name
+that is not the normalized form names no page and starts none. It is a request Quader makes because a person looks at the project, within
+the bounds of Q-REPO-625. **Applied in the spec:** R-PYPI-013, Q-PYPI-63; [decisions.md](../../decisions.md) ADR-595.
+
 ## What this does not cover
-
-### H-3698 · A remote's screens show the yank of the page as last filled
-
-Component: the remote's fill (R-PYPI-012, R-PYPI-013, Q-PYPI-63). Subject: a release a remote holds whose upstream yanks it, or lifts its
-yank, after the remote last filled the project's page. Live since SW-30. The page is filled when a client, a mirror's pass or a copy reads
-it after its 600 s; until then the remote's version list and version page show the yank as last filled, while pip, which reads the page,
-gets the newest state at its next read. What makes it real: a person who decides from the remote's screens about a release nobody
-installed since the upstream yanked it, for a vulnerability among other reasons; installing through the remote refills the page first.
 
 ### H-3770 · A copy out of a remote the upstream does not answer lists a wheel without core metadata
 

@@ -8504,12 +8504,13 @@ version stored after its page is marked at once. The NuGet remote's deprecation 
 
 **Consequences.** One meaning of **Yanked** on every screen; the version page says **Yanked upstream.** by the version's arrival. A
 page whose yanks did not change writes nothing; one that changed raises the package's revision. The screens follow the page as last
-filled (H-3698). The copy keeps reading the page it renewed (Q-PYPI-61).
+filled, and a screen's read renews a page past its period (Q-PYPI-70, which closed H-3698). The copy keeps reading the page it renewed
+(Q-PYPI-61).
 
 **Alternatives considered.** Reading the stored page in `Describe`: a page of up to 64 MiB parsed for every list. A column that says
 who yanked: a migration for what the repository's class says.
 
-**Spec:** [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, R-PYPI-013, Q-PYPI-61, Q-PYPI-63, H-3698;
+**Spec:** [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, R-PYPI-013, Q-PYPI-61, Q-PYPI-63, Q-PYPI-70;
 [api-and-ui.md](spec/api-and-ui.md) R-API-085, Q-UI-2148.
 
 ### ADR-496 · A copy writes what the target's publish writes at once from the source's rows, and leaves the rest to the target's jobs
@@ -14223,6 +14224,35 @@ remote that compares stored documents with held rows (a second reader of the sam
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-079.
 
+### ADR-691 · The format contract gains the pages a remote's screens renew
+
+**Status:** Decided by the development agent on 2026-12-16 (package LO-63), building the owner's "(b) Ansicht lädt nach" of 2026-12-15
+([Q-REPO-625](spec/repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background)).
+An addition: `ContractVersion` stays 26.
+
+**Context.** A remote's package and version screens show states its fills write from the upstream's pages (PyPI's yank, npm's and
+NuGet's deprecation, the mark of R-REPO-079). Only the format knows which stored pages of a package carry them, and how a page is read
+so that its fill writes them (NuGet's registration reads the pages its index does not inline).
+
+**Decision.**
+
+- The contract gains the optional interface `ViewRefresher` on a remote adapter, read into `RemoteCaps.Refresh`:
+  `ViewPages(pkg) []PageRef` names the stored pages (path and variant) a screen of the package renews; `RefreshPage(ctx, PageRefresh)`
+  renews one through the remote's background upstream. `RefreshDocument` is the plain renewal: the page's `Document` read.
+- `proxy.Engine.PageState` says whether a page is stored and whether it is current; `formathost.MirrorHost.RefreshView` starts the
+  bounded refreshes and the package API asks it for every remote of the package the reader may make fill.
+- `internal/formats/testdata/contract.txt` records the additions.
+
+**Consequences.** PyPI, npm and NuGet implement it; a format without it starts nothing from a screen. No kit check: `ViewPages` is a
+pure mapping each format's row of the unit test in `internal/formathost` holds, and `RefreshPage` is the fill a client's read makes.
+
+**Alternatives considered.** The engine naming a package's pages by itself (it would learn every format's paths). A list of every stored
+page of a package (the engine keys pages by path, not by package; a Maven package has many). Queuing a job per page (the screen cannot
+tell when it ran).
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-027,
+Q-REPO-625.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17432,10 +17462,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-111 questions on [spec/formats/npm.md](spec/formats/npm.md).
+112 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 111 questions</summary>
+<summary>Q-NPM: 112 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17550,15 +17580,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-121](spec/formats/npm.md#q-npm-121--every-write-checks-every-key-a-key-the-stored-document-lists-included) | Every write checks every key, a key the stored document lists included | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-NPM-122](spec/formats/npm.md#q-npm-122--a-key-whose-remote-went-away-is-logged-once-per-process-and-key) | A key whose remote went away is logged once per process and key | Decided by the development agent on 2026-12-15 | (b): level `WARN`, the fields `component` `npm-external` (registered, so an override of R-OPS-012 can raise it), `repo` and `remote`, held in a map of the npm format keyed by the virtual repository's id and the key; the map holds at most the 32 keys of each virtual repository whose remote went away while the process runs. | — |
 | [Q-NPM-124](spec/formats/npm.md#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix) | Only the last part of a word the parser cuts is a prefix | Decided by the development agent on 2026-12-16 | (a). | [ADR-619](#adr-619--a-full-text-question-is-read-by-the-parser-of-its-vector) |
+| [Q-NPM-128](spec/formats/npm.md#q-npm-128--a-remotes-screen-renews-the-package-document-its-versions-are-described-from) | A remote's screen renews the package document its versions are described from | Decided by the development agent on 2026-12-16 | (a) The screens renew the stored package document (variant `full`, the only one a remote stores, R-NPM-024) | — |
 
 </details>
 
 ### Q-NUGET
 
-158 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+159 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 158 questions</summary>
+<summary>Q-NUGET: 159 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17720,6 +17751,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-197](spec/formats/nuget.md#q-nuget-197--the-tab-upstream-links-a-packages-licence-by-the-version-pages-rule) | The tab Upstream links a package's licence by the version page's rule | Decided by the development agent on 2026-12-15 (package SW-42) | (a). | — |
 | [Q-NUGET-198](spec/formats/nuget.md#q-nuget-198--the-searchs-questions-are-read-by-the-parser-of-their-vectors) | The search's questions are read by the parser of their vectors | Decided by the development agent on 2026-12-15 | the three statements read `tsq` and `tsq_id` with `to_tsquery('simple', …)`: `'00e3f8':*A` becomes `'00e3':*A <-> 'f8':*A`, in its place in the phrase, so the weight and the order hold. | [ADR-619](#adr-619--a-full-text-question-is-read-by-the-parser-of-its-vector) |
 | [Q-NUGET-199](spec/formats/nuget.md#q-nuget-199--the-registration-and-the-search-link-a-licence-file-quader-does-not-serve-at-the-versions-page) | The registration and the search link a licence file Quader does not serve at the version's page | Decided by the development agent on 2026-12-15 (package LO-43) under the owner's rule of 2026-12-15 that no client is sent outside Quader | (a). | [ADR-642](#adr-642--a-protocol-answer-links-a-screen-of-the-web-interface-through-the-host-on-the-origin-that-serves-it) |
+| [Q-NUGET-215](spec/formats/nuget.md#q-nuget-215--a-remotes-screen-renews-the-registration-and-the-version-list-of-the-id) | A remote's screen renews the registration and the version list of the ID | Decided by the development agent on 2026-12-16 (package LO-63), building the owner's "(b) Ansicht lädt nach" of 2026-12-15 for every remote format whose screens show an upstream's state ([repositories-and-proxy.md](spec/repositories-and-proxy.md) [Q-REPO-625](spec/repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background)) | (a) The registration index read as `nuget-remote-describe` reads it (the index, and of the pages it does not inline those whose bounds hold a held version), and the version list | — |
 
 </details>
 
@@ -18121,10 +18153,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-47 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+48 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 47 questions</summary>
+<summary>Q-PYPI: 48 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18175,15 +18207,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-62](spec/formats/pypi.md#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored) | A copy out of a remote fetches the core metadata of a wheel the remote has not stored | Decided by the development agent on 2026-12-15 while building SW-9 | (a) The closure fetches each missing `.metadata` through the remote's upstream, as a download ahead does, before it names the companions | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
 | [Q-PYPI-63](spec/formats/pypi.md#q-pypi-63--a-remote-records-its-upstreams-yank-at-each-fill) | A remote records its upstream's yank at each fill | Decided by the development agent on 2026-12-15 while building SW-30 | (a) The page's fill writes the yanks of the held versions into `pypi_yanks`; the fill of a version's first file reads the stored page | [ADR-595](#adr-595--a-pypi-remote-records-its-upstreams-yank-on-its-version-rows-at-each-fill) |
 | [Q-PYPI-64](spec/formats/pypi.md#q-pypi-64--a-copy-out-of-a-remote-refuses-a-release-whose-page-the-upstream-did-not-renew) | A copy out of a remote refuses a release whose page the upstream did not renew | Decided by the development agent on 2026-12-15 while building LO-44 | (a) A page past its period that the copy could not renew refuses each file of the release with `pypi_page_stale`; the period is the entry's `expires_at` | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
+| [Q-PYPI-70](spec/formats/pypi.md#q-pypi-70--a-remotes-screen-renews-the-projects-page-it-shows-the-yank-from) | A remote's screen renews the project's page it shows the yank from | Decided by the owner on 2026-12-15, "(b) Ansicht lädt nach", answering the gap of a remote whose screens showed the yank of the project's page as last filled (H-3698, closed by this decision) | (b) A view of a stale page refills it in the background and shows the new state in place (chosen by the owner) | [ADR-595](#adr-595--a-pypi-remote-records-its-upstreams-yank-on-its-version-rows-at-each-fill) |
 
 </details>
 
 ### Q-REPO
 
-314 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+316 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 314 questions</summary>
+<summary>Q-REPO: 316 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18501,6 +18534,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-620](spec/repositories-and-proxy.md#q-repo-620--the-fact-that-the-upstream-no-longer-offers-a-version-is-kept-per-package-and-version) | The fact that the upstream no longer offers a version is kept per package and version | Decided by the development agent on 2026-12-16 (item 9 of the plan) | (a) A table `version_upstream_gone (package_id, version, gone_at)`, cascading with the package | [ADR-684](#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name) |
 | [Q-REPO-621](spec/repositories-and-proxy.md#q-repo-621--the-fact-is-read-from-the-documents-a-fill-stores-and-the-upstreams-404-for-a-document) | The fact is read from the documents a fill stores and the upstream's 404 for a document | Decided by the development agent on 2026-12-16 (item 9 of the plan), within the owner's words of 2026-12-15 (R-REPO-079) | (a) Every fill that stores a document, and every 404 or 410 of a document | [ADR-684](#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name) |
 | [Q-REPO-622](spec/repositories-and-proxy.md#q-repo-622--a-version-says-upstreamgone-while-every-remote-that-holds-it-has-learned-it) | A version says upstreamGone while every remote that holds it has learned it | Decided by the development agent on 2026-12-16 (item 9 of the plan) | (a) The version's `upstreamGone` while every remote among its rows has the fact, `at` the latest; each remote's entry carries its own | — |
+| [Q-REPO-625](spec/repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background) | A screen's read renews a remote's stale page of the package in the background | Decided by the development agent on 2026-12-16 (package LO-63), building the owner's answer of 2026-12-15 to [formats/pypi.md](spec/formats/pypi.md) H-3698, "(b) Ansicht lädt nach" ([Q-PYPI-70](spec/formats/pypi.md#q-pypi-70--a-remotes-screen-renews-the-projects-page-it-shows-the-yank-from)) | (a) The read of one package or one version starts, on the replica that answers, one background refresh of each named page stored past its period, answers at once and says `refreshing` while it runs | [ADR-691](#adr-691--the-format-contract-gains-the-pages-a-remotes-screens-renew) |
+| [Q-REPO-626](spec/repositories-and-proxy.md#q-repo-626--a-screens-refresh-asks-the-remotes-populate-check-without-the-session-cookies-refusal) | A screen's refresh asks the remote's populate check without the session cookie's refusal | Decided by the development agent on 2026-12-16 (package LO-63) | (a) The populate check without the session cookie's refusal, as an act of the management API asks it (`MayPopulateAct`, Q-CUR-27) | — |
 
 </details>
 
@@ -19324,10 +19359,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1091 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1092 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1091 questions</summary>
+<summary>Q-UI: 1092 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20422,6 +20457,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2194](spec/api-and-ui.md#q-ui-2194--a-local-guide-names-the-projects-virtual-repository-for-everything-else) | A local guide names the project's virtual repository for everything else | Decided by the owner on 2026-12-15 ("(a') Lassen + Hinweis") as to keeping the defaults and saying so | (a) The guide data names one virtual repository of the project and format the reader may read, one whose members hold the local repository first, then by key; without one, the sentence names the virtual class and its guide | [ADR-682](#adr-682--the-guide-data-names-the-virtual-repository-a-local-repositorys-guide-points-to-for-everything-else) |
 | [Q-UI-2196](spec/api-and-ui.md#q-ui-2196--a-version-its-upstream-no-longer-offers-carries-the-plain-mark-no-longer-upstream-with-the-date-in-its-sentence) | A version its upstream no longer offers carries the plain mark "No longer upstream" with the date in its sentence | Decided by the development agent on 2026-12-16 (item 9 of the plan) | (a) A plain badge "No longer upstream" (German "Nicht mehr im Upstream", the word the German UI uses) with `cloud_off`, in the one mark of the lists; its title the date Quader learned it and that the stored copy stays served; on the version page the same badge with that sentence as the note under the facts (Q-UI-1363), and the badge on a remote's entry on Details | — |
 | [Q-UI-2199](spec/api-and-ui.md#q-ui-2199--a-virtual-guide-says-how-the-clients-own-defaults-come-through-it) | A virtual guide says how the client's own defaults come through it | Decided by the owner on 2026-12-16 ("(b) Hinweis im Guide der virtuellen Klasse") | (b) A hint in the virtual class's guide | — |
+| [Q-UI-2206](spec/api-and-ui.md#q-ui-2206--a-screen-reads-again-every-3-s-while-a-remote-renews-the-upstreams-page-it-shows) | A screen reads again every 3 s while a remote renews the upstream's page it shows | Decided by the development agent on 2026-12-16 (package LO-63), building the owner's "(b) Ansicht lädt nach" of 2026-12-15 ([formats/pypi.md](spec/formats/pypi.md) Q-PYPI-70) | (a) The answer says `refreshing: true` while a renewal runs; the page reads every 3 s while the last or the one before said so, then by its usual rate | — |
 
 </details>
 

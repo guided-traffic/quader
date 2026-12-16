@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/packages/readme"
 	"github.com/guided-traffic/quader/internal/packages/view"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // AreaPackagesAPI is the services of the package screens' operations of the management
@@ -55,7 +56,29 @@ func (a *App) wirePackagesAPI(_ context.Context, in infra, az authzArea, repo re
 		View: svc, Decider: az.engine, Scoper: authz.ReadScoper(az.engine), Reader: repo.reader, Readme: rd, Guides: guides,
 		TokenEnvVar: a.cfg.UI.ClientSetup.TokenEnvVar, TokenTTL: a.cfg.UI.ClientSetup.TokenTTL,
 		Bastions: bastionBaseURLs{db: in.db}, AdditionalBaseURLs: a.cfg.Server.AdditionalBaseURLs,
+		Refresh: upstreamRefresh{a},
 	}}, nil
+}
+
+// upstreamRefresh renews a remote's stale pages of a package a screen reads (repositories-and-proxy.md Q-REPO-625) through the mirror
+// host, which every role has and which is built on its first use (wire_mirror_host.go): in role all the engine of the client path, in
+// role api its own engine for background requests.
+type upstreamRefresh struct{ a *App }
+
+var _ v1.UpstreamRefresh = upstreamRefresh{}
+
+// RefreshView implements [v1.UpstreamRefresh]; a mirror host that cannot be built renews nothing.
+func (u upstreamRefresh) RefreshView(ctx context.Context, repo repository.Repository, pkg string) bool {
+	area := part[mirrorEngineArea](u.a.parts)
+	if area.b == nil {
+		return false
+	}
+	mh, err := area.b.get()
+	if err != nil {
+		u.a.log.Warn("the mirror host cannot be built; a screen renews no remote's page", "error", err)
+		return false
+	}
+	return mh.RefreshView(ctx, repo, pkg)
 }
 
 // ownOrigins are the origins of quader itself: the base URL of the server, its
