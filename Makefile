@@ -324,9 +324,16 @@ image-marked: ## Build IMAGE_MARKED: make image-e2e with the second UI bundle (U
 WEB_GENERATED := web/src/app/api/generated web/public/brand web/public/favicon.svg web/public/favicon.ico web/src/bastion/public \
 	web/src/app/shared/brand/mark-geometry.ts internal/statusbadge/drawing.json docs/images/banner-light.svg docs/images/banner-dark.svg
 
+# The go:generate directives that write Go source other directives compile: sqlc (internal/meta/postgres/q), the copy of the API
+# description internal/api/v1 embeds, and oapi-codegen (internal/api/v1/gen, internal/tfprovider/gen). They run first and read
+# nothing generated; the rest run after them, because their `go run` compiles these packages. In the import-path order of a
+# single `go generate ./...`, the tool of internal/bastion/settings would compile a query sqlc has not written yet.
+GENERATE_SOURCES = ./internal/meta/postgres ./internal/api/v1 ./internal/api/v1/gen ./internal/tfprovider/gen
+
 .PHONY: generate
-generate: ## Run every go:generate directive (config schemas and the Bastion chart files derived from them, sqlc, oapi-codegen, the documentation's generated reference and typed page list, the Terraform provider's documentation), then web-generate when web/node_modules is installed
-	go generate $(PKGS)
+generate: ## Run every go:generate directive (sqlc and oapi-codegen first, then config schemas and the Bastion chart files derived from them, the documentation's generated reference and typed page list, the Terraform provider's documentation), then web-generate when web/node_modules is installed
+	go generate $(GENERATE_SOURCES)
+	go generate $$(go list $(PKGS) | grep -v -x -F $(foreach p,$(GENERATE_SOURCES),-e $(MODULE)/$(p:./%=%)))
 	@if [ -d web/node_modules ]; then $(MAKE) --no-print-directory web-generate; \
 	  else echo "generate: web/node_modules is not installed, so the web's generated files are not written: run make web-ci, then make generate"; fi
 
