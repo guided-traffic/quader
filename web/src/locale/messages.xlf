@@ -936,9 +936,17 @@
         <source>A virtual repository accepts only read and manage.</source>
       </segment>
     </unit>
-    <unit id="problem.repository_outside_project">
+    <unit id="problem.virtual_patterns_not_applicable">
       <notes>
         <note category="location">src/app/core/http/problem-messages-access.ts:94</note>
+      </notes>
+      <segment>
+        <source>A virtual repository&apos;s content is decided on its members, so these patterns narrow nothing. Put them on a policy of the members.</source>
+      </segment>
+    </unit>
+    <unit id="problem.repository_outside_project">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-access.ts:96</note>
       </notes>
       <segment>
         <source>A repository named here does not belong to this project, or does not exist.</source>
@@ -946,7 +954,7 @@
     </unit>
     <unit id="problem.unknown_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:96</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:98</note>
       </notes>
       <segment>
         <source>The project does not exist, or you do not administer it.</source>
@@ -954,7 +962,7 @@
     </unit>
     <unit id="problem.principal_outside_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:98</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:100</note>
       </notes>
       <segment>
         <source>A service account of a project can only be granted by the policies of its own project.</source>
@@ -962,7 +970,7 @@
     </unit>
     <unit id="problem.project_account_not_groupable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:100</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:102</note>
       </notes>
       <segment>
         <source>A service account of a project cannot be a member of a group.</source>
@@ -970,7 +978,7 @@
     </unit>
     <unit id="problem.project_not_empty">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:102</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:104</note>
       </notes>
       <segment>
         <source>The project still has repositories or service accounts. Move or delete the repositories and delete the service accounts first.</source>
@@ -978,7 +986,7 @@
     </unit>
     <unit id="problem.public_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:104</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:106</note>
       </notes>
       <segment>
         <source>The Helm configuration admits no request without a credential (endpoints.default.auth.anonymous), so nothing can be public.</source>
@@ -986,7 +994,7 @@
     </unit>
     <unit id="problem.visibility_level_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:106</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:108</note>
       </notes>
       <segment>
         <source>Only an administrator of Quader can choose this visibility level. A level that is already set may be kept or lowered.</source>
@@ -994,7 +1002,7 @@
     </unit>
     <unit id="problem.default_level_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:108</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:110</note>
       </notes>
       <segment>
         <source>A restricted level cannot be the default project visibility.</source>
@@ -1002,7 +1010,7 @@
     </unit>
     <unit id="problem.visibility_above_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:110</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:112</note>
       </notes>
       <segment>
         <source>A repository cannot be more open than its project.</source>
@@ -1010,7 +1018,7 @@
     </unit>
     <unit id="problem.visibility_wiki_above_artifacts">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:112</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:114</note>
       </notes>
       <segment>
         <source>The wiki cannot be more open than the repository.</source>
@@ -1018,7 +1026,7 @@
     </unit>
     <unit id="problem.principal_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:114</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:116</note>
       </notes>
       <segment>
         <source>Only users and groups can be members of a project. A service account, a CI mapping and the principals anonymous and authenticated cannot: a visibility level opens content to everyone instead.</source>
@@ -1026,7 +1034,7 @@
     </unit>
     <unit id="problem.secret_value_required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:116</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:118</note>
       </notes>
       <segment>
         <source>Enter the password or token of this upstream again.</source>
@@ -1034,7 +1042,7 @@
     </unit>
     <unit id="problem.outbound_path_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:118</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:120</note>
       </notes>
       <segment>
         <source>The outbound path of this repository is set by an administrator of Quader.</source>
@@ -29593,7 +29601,7 @@
     <unit id="policy.general">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:52,53</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:506</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:517</note>
       </notes>
       <segment>
         <source>General</source>
@@ -29602,7 +29610,7 @@
     <unit id="policy.name">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:58,59</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:500</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:511</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -29611,7 +29619,7 @@
     <unit id="policy.description">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:70,72</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:501</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:512</note>
         <note category="location">src/app/features/permissions/policy-model.ts:123</note>
       </notes>
       <segment>
@@ -29686,7 +29694,7 @@
     <unit id="policy.resources">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:150,151</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:505</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:516</note>
       </notes>
       <segment>
         <source>Repositories and patterns</source>
@@ -29703,7 +29711,7 @@
     <unit id="policy.repositories">
       <notes>
         <note category="location">src/app/features/permissions/policy-editor.html:158,160</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:502</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:513</note>
         <note category="location">src/app/features/permissions/policy-model.ts:124</note>
       </notes>
       <segment>
@@ -29744,15 +29752,23 @@
     </unit>
     <unit id="policy.project-selectors">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:187,191</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:187,190</note>
       </notes>
       <segment>
         <source> A project policy covers the repositories of its project only; its selectors are bare keys, never project/key. </source>
       </segment>
     </unit>
+    <unit id="policy.virtual-only">
+      <notes>
+        <note category="location">src/app/features/permissions/policy-editor.html:192,194</note>
+      </notes>
+      <segment>
+        <source> These selectors name only virtual repositories. A virtual repository serves what its members allow, so limit package names or paths in a policy of the members. </source>
+      </segment>
+    </unit>
     <unit id="policy.limits">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:196,197</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:202,203</note>
       </notes>
       <segment>
         <source>Limit to package names or paths</source>
@@ -29760,7 +29776,7 @@
     </unit>
     <unit id="policy.limits-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:198,199</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:204,205</note>
       </notes>
       <segment>
         <source>Patterns that narrow the entries to some package names or paths, and a tester for them.</source>
@@ -29768,8 +29784,8 @@
     </unit>
     <unit id="policy.packages">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:201,202</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:503</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:207,208</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:514</note>
         <note category="location">src/app/features/permissions/policy-model.ts:120</note>
       </notes>
       <segment>
@@ -29778,7 +29794,7 @@
     </unit>
     <unit id="policy.patterns-help">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:203,205</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:209,211</note>
       </notes>
       <segment>
         <source> One pattern per line. * is any run of characters except /, ** includes /, ? is one character, \ makes the next character literal. An empty include list is unrestricted; exclude always wins within this policy. </source>
@@ -29786,7 +29802,7 @@
     </unit>
     <unit id="policy.packages-include">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:206</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:212</note>
         <note category="location">src/app/features/permissions/policy-model.ts:118</note>
       </notes>
       <segment>
@@ -29795,7 +29811,7 @@
     </unit>
     <unit id="policy.packages-exclude">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:207</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:213</note>
         <note category="location">src/app/features/permissions/policy-model.ts:119</note>
       </notes>
       <segment>
@@ -29804,9 +29820,9 @@
     </unit>
     <unit id="policy.paths">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:209</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:215</note>
         <note category="location">src/app/features/permissions/policy-editor.ts:113</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:504</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:515</note>
         <note category="location">src/app/features/permissions/policy-model.ts:121</note>
       </notes>
       <segment>
@@ -29815,7 +29831,7 @@
     </unit>
     <unit id="policy.paths-include">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:211</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:217</note>
       </notes>
       <segment>
         <source>Include</source>
@@ -29823,7 +29839,7 @@
     </unit>
     <unit id="policy.paths-exclude">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:212</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:218</note>
       </notes>
       <segment>
         <source>Exclude</source>
@@ -29831,7 +29847,7 @@
     </unit>
     <unit id="policy.tester">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:215,216</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:221,222</note>
       </notes>
       <segment>
         <source>Pattern tester</source>
@@ -29839,7 +29855,7 @@
     </unit>
     <unit id="policy.tester-kind">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:217</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:223</note>
       </notes>
       <segment>
         <source>Test against</source>
@@ -29847,7 +29863,7 @@
     </unit>
     <unit id="policy.tester-value">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:218</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:224</note>
       </notes>
       <segment>
         <source>Does this match?</source>
@@ -29855,7 +29871,7 @@
     </unit>
     <unit id="policy.advanced">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:232,233</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:239,240</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -29863,7 +29879,7 @@
     </unit>
     <unit id="policy.advanced-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:234,236</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:241,243</note>
       </notes>
       <segment>
         <source>Delete this policy.</source>
@@ -29871,7 +29887,7 @@
     </unit>
     <unit id="policy.delete-note">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:236,237</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:243,244</note>
       </notes>
       <segment>
         <source>Deleting the policy removes every grant it gives, at once on every replica.</source>
@@ -29879,7 +29895,7 @@
     </unit>
     <unit id="policy.delete">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:237,238</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:244,245</note>
       </notes>
       <segment>
         <source>Delete policy</source>
@@ -29887,7 +29903,7 @@
     </unit>
     <unit id="policy.preview">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:243,244</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:250,251</note>
       </notes>
       <segment>
         <source>Preview</source>
@@ -29895,7 +29911,7 @@
     </unit>
     <unit id="policy.preview-hide">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:246,248</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:253,255</note>
       </notes>
       <segment>
         <source>Hide preview</source>
@@ -29903,7 +29919,7 @@
     </unit>
     <unit id="policy.preview-show">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:248,250</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:255,257</note>
       </notes>
       <segment>
         <source>Show preview</source>
@@ -29911,7 +29927,7 @@
     </unit>
     <unit id="policy.preview-denied">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:253,254</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:260,261</note>
       </notes>
       <segment>
         <source>The preview needs the permission to read policies.</source>
@@ -29919,7 +29935,7 @@
     </unit>
     <unit id="policy.valid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:257,258</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:264,265</note>
       </notes>
       <segment>
         <source>No problems found.</source>
@@ -29927,7 +29943,7 @@
     </unit>
     <unit id="policy.invalid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:259,260</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:266,267</note>
       </notes>
       <segment>
         <source>The policy has problems:</source>
@@ -29935,7 +29951,7 @@
     </unit>
     <unit id="policy.warnings">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:267,268</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:274,275</note>
       </notes>
       <segment>
         <source>Warnings</source>
@@ -29943,7 +29959,7 @@
     </unit>
     <unit id="policy.covered">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:274,275</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:281,282</note>
       </notes>
       <segment>
         <source>Covered repositories</source>
@@ -29951,7 +29967,7 @@
     </unit>
     <unit id="policy.covers-none">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:276,278</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:283,285</note>
       </notes>
       <segment>
         <source>No repository is covered.</source>
@@ -29959,7 +29975,7 @@
     </unit>
     <unit id="policy.preview-loading">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:285,288</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:292,295</note>
       </notes>
       <segment>
         <source>Checking the policy.</source>
@@ -29967,7 +29983,7 @@
     </unit>
     <unit id="policy.try">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:288,289</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:295,296</note>
       </notes>
       <segment>
         <source>Try it</source>
@@ -29975,7 +29991,7 @@
     </unit>
     <unit id="policy.try-help">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:289,290</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:296,297</note>
       </notes>
       <segment>
         <source>Ask why a principal can or cannot do something. Only this draft is evaluated.</source>
@@ -29983,7 +29999,7 @@
     </unit>
     <unit id="policy.try-principal">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:293,295</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:300,302</note>
       </notes>
       <segment>
         <source>Principal</source>
@@ -29991,7 +30007,7 @@
     </unit>
     <unit id="policy.try-repository">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:299</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:306</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -29999,7 +30015,7 @@
     </unit>
     <unit id="policy.try-action">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:300</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:307</note>
       </notes>
       <segment>
         <source>Action</source>
@@ -30007,7 +30023,7 @@
     </unit>
     <unit id="policy.try-ask">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:301,303</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:308,310</note>
       </notes>
       <segment>
         <source>Explain</source>
@@ -30015,7 +30031,7 @@
     </unit>
     <unit id="policy.try-missing">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:304,306</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:311,313</note>
       </notes>
       <segment>
         <source>Name a principal and a repository first.</source>
@@ -30023,7 +30039,7 @@
     </unit>
     <unit id="policy.allowed">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:314,315</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:321,322</note>
       </notes>
       <segment>
         <source>Allowed by this draft</source>
@@ -30031,7 +30047,7 @@
     </unit>
     <unit id="policy.denied">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:316,318</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:323,325</note>
       </notes>
       <segment>
         <source>Not granted by this draft</source>
@@ -30039,7 +30055,7 @@
     </unit>
     <unit id="policy.mine-yes">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:330,331</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:337,338</note>
       </notes>
       <segment>
         <source>For comparison, you yourself may do this under the stored policies.</source>
@@ -30047,7 +30063,7 @@
     </unit>
     <unit id="policy.mine-no">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:332,333</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:339,340</note>
       </notes>
       <segment>
         <source>For comparison, you yourself may not do this under the stored policies.</source>
@@ -30055,7 +30071,7 @@
     </unit>
     <unit id="policy.create">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:345,346</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:352,353</note>
       </notes>
       <segment>
         <source>Create policy</source>
@@ -30063,7 +30079,7 @@
     </unit>
     <unit id="policy.review">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:347,349</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:354,356</note>
       </notes>
       <segment>
         <source>Review and save</source>
@@ -30071,7 +30087,7 @@
     </unit>
     <unit id="policy.test">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:353,355</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:360,362</note>
       </notes>
       <segment>
         <source>Test this policy</source>
@@ -30079,7 +30095,7 @@
     </unit>
     <unit id="policy.fix-first">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:356,358</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:363,365</note>
       </notes>
       <segment>
         <source>Fix the problems in the preview first.</source>
@@ -30087,7 +30103,7 @@
     </unit>
     <unit id="policy.loading">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.html:361,363</note>
+        <note category="location">src/app/features/permissions/policy-editor.html:368,370</note>
       </notes>
       <segment>
         <source>Loading the policy.</source>
@@ -30103,7 +30119,7 @@
     </unit>
     <unit id="policy.test.packages">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:232</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:243</note>
       </notes>
       <segment>
         <source>Package name</source>
@@ -30111,7 +30127,7 @@
     </unit>
     <unit id="policy.test.paths">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:233</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:244</note>
       </notes>
       <segment>
         <source>Path</source>
@@ -30119,7 +30135,7 @@
     </unit>
     <unit id="policy.preset">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:256</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:267</note>
       </notes>
       <segment>
         <source>Preset</source>
@@ -30127,7 +30143,7 @@
     </unit>
     <unit id="policy.draft-restored">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:300</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:311</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the policy again.</source>
@@ -30135,7 +30151,7 @@
     </unit>
     <unit id="policy.name-hint-project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:325</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:336</note>
       </notes>
       <segment>
         <source>Unique within the project <ph id="0" equiv="project" disp="key"/> and cannot be changed later.</source>
@@ -30143,7 +30159,7 @@
     </unit>
     <unit id="policy.name-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:326</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:337</note>
       </notes>
       <segment>
         <source>Cannot be changed later.</source>
@@ -30151,7 +30167,7 @@
     </unit>
     <unit id="policy.repositories-hint-project">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:331</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:342</note>
       </notes>
       <segment>
         <source>One per line: a key (npm-internal), a pattern (npm-team-*) or a class (@any-local, @any-remote, @any-virtual, @any), optionally with a format (@any-local:npm).</source>
@@ -30159,7 +30175,7 @@
     </unit>
     <unit id="policy.repositories-hint">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:332</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:343</note>
       </notes>
       <segment>
         <source>One per line: project/key (web/npm-internal), a pattern (web/npm-team-*, */npm-remote) or a class of every project (@any-local, @any), optionally with a format (@any-local:npm, */*:npm).</source>
@@ -30167,7 +30183,7 @@
     </unit>
     <unit id="policy.project-repos-label">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:334</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:345</note>
       </notes>
       <segment>
         <source>Repositories of the project</source>
@@ -30175,7 +30191,7 @@
     </unit>
     <unit id="policy.delegate.not-held">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:383</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:394</note>
       </notes>
       <segment>
         <source>You do not hold <ph id="0" equiv="action" disp="action"/> in this policy, so you cannot grant it or take it away.</source>
@@ -30183,7 +30199,7 @@
     </unit>
     <unit id="policy.delegate.remove-not-held">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:397</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:408</note>
       </notes>
       <segment>
         <source>This entry holds <ph id="0" equiv="actions" disp="actions"/>, which you do not hold in this policy, so you cannot remove it.</source>
@@ -30191,7 +30207,7 @@
     </unit>
     <unit id="policy.delegate.own">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:402</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:413</note>
       </notes>
       <segment>
         <source>Your own entry: a manager does not change its own rights.</source>
@@ -30199,7 +30215,7 @@
     </unit>
     <unit id="policy.delegate.manage">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:403</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:414</note>
       </notes>
       <segment>
         <source>Only the project&apos;s Owners give and take manage.</source>
@@ -30207,7 +30223,7 @@
     </unit>
     <unit id="policy.pointer-entry">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:498</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:509</note>
       </notes>
       <segment>
         <source>Entry <ph id="0" equiv="n" disp="n"/></source>
@@ -30215,7 +30231,7 @@
     </unit>
     <unit id="policy.name-invalid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:511</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:522</note>
       </notes>
       <segment>
         <source>Use lower-case letters, digits, dots, hyphens and underscores, starting with a letter or digit, at most 128 characters.</source>
@@ -30223,7 +30239,7 @@
     </unit>
     <unit id="policy.test.unrestricted">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:540</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:551</note>
       </notes>
       <segment>
         <source>Matches: this list has no include pattern, so it is not restricted.</source>
@@ -30231,7 +30247,7 @@
     </unit>
     <unit id="policy.test.included">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:542</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:553</note>
       </notes>
       <segment>
         <source>Matches: included by <ph id="0" equiv="pattern" disp="v.pattern"/>.</source>
@@ -30239,7 +30255,7 @@
     </unit>
     <unit id="policy.test.excluded">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:544</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:555</note>
       </notes>
       <segment>
         <source>Does not match: excluded by <ph id="0" equiv="pattern" disp="v.pattern"/>.</source>
@@ -30247,7 +30263,7 @@
     </unit>
     <unit id="policy.test.not-included">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:546</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:557</note>
       </notes>
       <segment>
         <source>Does not match: no include pattern matches.</source>
@@ -30255,7 +30271,7 @@
     </unit>
     <unit id="policy.test.invalid">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:548</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:559</note>
       </notes>
       <segment>
         <source>The pattern <ph id="0" equiv="pattern" disp="v.pattern"/> is not valid.</source>
@@ -30263,7 +30279,7 @@
     </unit>
     <unit id="policy.created">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:626</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:637</note>
       </notes>
       <segment>
         <source>Policy created.</source>
@@ -30271,9 +30287,9 @@
     </unit>
     <unit id="policy.saved">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:632</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:690</note>
-        <note category="location">src/app/features/permissions/policy-editor.ts:695</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:643</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:701</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:706</note>
       </notes>
       <segment>
         <source>Policy saved.</source>
@@ -30281,7 +30297,7 @@
     </unit>
     <unit id="policy.epoch-stored">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:669</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:680</note>
       </notes>
       <segment>
         <source>The change is stored.</source>
@@ -30289,7 +30305,7 @@
     </unit>
     <unit id="policy.epoch-maybe">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:673</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:684</note>
       </notes>
       <segment>
         <source>Your change may not have been saved. The policy is shown as it is stored now.</source>
@@ -30297,7 +30313,7 @@
     </unit>
     <unit id="policy.delete-title">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:707</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:718</note>
       </notes>
       <segment>
         <source>Delete this policy?</source>
@@ -30305,7 +30321,7 @@
     </unit>
     <unit id="policy.delete-text">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:708</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:719</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="policy" disp="l.policy.name"/> stops granting access at once on every replica.</source>
@@ -30313,7 +30329,7 @@
     </unit>
     <unit id="policy.delete-confirm">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:709</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:720</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -30321,7 +30337,7 @@
     </unit>
     <unit id="policy.deleted">
       <notes>
-        <note category="location">src/app/features/permissions/policy-editor.ts:714</note>
+        <note category="location">src/app/features/permissions/policy-editor.ts:725</note>
       </notes>
       <segment>
         <source>Policy deleted.</source>
@@ -35396,7 +35412,7 @@
     </unit>
     <unit id="copy.refusal.exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:167</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:177</note>
       </notes>
       <segment>
         <source>The target holds other content here.</source>
@@ -35404,7 +35420,7 @@
     </unit>
     <unit id="copy.refusal.type-conflict">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:168</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:178</note>
       </notes>
       <segment>
         <source>The target has a file where a folder would go, or a folder where a file would go.</source>
@@ -35412,7 +35428,7 @@
     </unit>
     <unit id="copy.refusal.not-admitted">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:169</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:179</note>
       </notes>
       <segment>
         <source>The target&apos;s include and exclude patterns do not admit this path.</source>
@@ -35420,7 +35436,7 @@
     </unit>
     <unit id="copy.refusal.forbidden">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:170</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:180</note>
       </notes>
       <segment>
         <source>You do not have the permission this needs.</source>
@@ -35428,7 +35444,7 @@
     </unit>
     <unit id="copy.refusal.quota">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:171</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:181</note>
       </notes>
       <segment>
         <source>The target&apos;s storage quota would be exceeded.</source>
@@ -35436,7 +35452,7 @@
     </unit>
     <unit id="copy.refusal.source-gone">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:172</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:182</note>
       </notes>
       <segment>
         <source>The source changed while the copy ran.</source>
@@ -35444,7 +35460,7 @@
     </unit>
     <unit id="copy.refusal.shadows">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:173</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:183</note>
       </notes>
       <segment>
         <source>A remote repository beside the target serves this package name.</source>
@@ -35452,7 +35468,7 @@
     </unit>
     <unit id="copy.refusal.shadow-check">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:174</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:184</note>
       </notes>
       <segment>
         <source>Whether a remote repository serves this package name could not be checked; try again later.</source>
@@ -35460,7 +35476,7 @@
     </unit>
     <unit id="copy.refusal.generated">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:175</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:185</note>
       </notes>
       <segment>
         <source>The target builds this file itself; a copy never replaces it.</source>
@@ -35468,7 +35484,7 @@
     </unit>
     <unit id="copy.refusal.not-in-a-version">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:176</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:186</note>
       </notes>
       <segment>
         <source>It belongs to no version, so a repository of this format does not take it.</source>
@@ -35476,7 +35492,7 @@
     </unit>
     <unit id="copy.refusal.kept-in-source">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:177</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:187</note>
       </notes>
       <segment>
         <source>Another version in the source still uses it, so the move copied it and left it there too.</source>
@@ -35484,7 +35500,7 @@
     </unit>
     <unit id="copy.refusal.package-owned">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:178</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:188</note>
       </notes>
       <segment>
         <source>The target&apos;s package of this name has other owners; one of them or a holder of manage adds you first.</source>
@@ -35492,7 +35508,7 @@
     </unit>
     <unit id="copy.refusal.name-reserved">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:179</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:189</note>
       </notes>
       <segment>
         <source>The name lies under a reservation of the target; an owner of the reservation or a holder of manage takes it there.</source>
@@ -35500,7 +35516,7 @@
     </unit>
     <unit id="copy.refusal.conflict">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:180</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:190</note>
       </notes>
       <segment>
         <source>It conflicts with what the source or the target holds.</source>
@@ -35508,7 +35524,7 @@
     </unit>
     <unit id="copy.refusal.not-found">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:181</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:191</note>
       </notes>
       <segment>
         <source>A file it needs is missing in the source.</source>
@@ -35516,7 +35532,7 @@
     </unit>
     <unit id="copy.refusal.rename">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:182</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:192</note>
       </notes>
       <segment>
         <source>This format cannot take it under another name or version.</source>
@@ -35524,7 +35540,7 @@
     </unit>
     <unit id="copy.refusal.copy-not-supported">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:183</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:193</note>
       </notes>
       <segment>
         <source>Its format does not copy it between these two repositories.</source>
@@ -35532,7 +35548,7 @@
     </unit>
     <unit id="copy.refusal.invalid-name">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:184</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:194</note>
       </notes>
       <segment>
         <source>The name is not one the target&apos;s format takes.</source>
@@ -35540,7 +35556,7 @@
     </unit>
     <unit id="copy.refusal.invalid-version">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:185</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:195</note>
       </notes>
       <segment>
         <source>The version is not one the target&apos;s format takes.</source>
@@ -35548,7 +35564,7 @@
     </unit>
     <unit id="copy.refusal.ansible-invalid-version">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:186</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:196</note>
       </notes>
       <segment>
         <source>A collection&apos;s version must be a semantic version.</source>
@@ -35556,7 +35572,7 @@
     </unit>
     <unit id="copy.refusal.ansible-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:187</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:197</note>
       </notes>
       <segment>
         <source>The target holds this version of the collection with other content.</source>
@@ -35564,7 +35580,7 @@
     </unit>
     <unit id="copy.refusal.ansible-version-tombstoned">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:188</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:198</note>
       </notes>
       <segment>
         <source>This version was deleted in the target; its number is not taken again until an administrator allows it.</source>
@@ -35572,7 +35588,7 @@
     </unit>
     <unit id="copy.refusal.deb-distribution">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:189</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:199</note>
       </notes>
       <segment>
         <source>The target needs a distribution to put the package in.</source>
@@ -35580,7 +35596,7 @@
     </unit>
     <unit id="copy.refusal.deb-filename">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:190</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:200</note>
       </notes>
       <segment>
         <source>The target holds another version of the package under the same file name.</source>
@@ -35588,7 +35604,7 @@
     </unit>
     <unit id="copy.refusal.deb-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:191</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:201</note>
       </notes>
       <segment>
         <source>The target holds this package version with other content.</source>
@@ -35596,7 +35612,7 @@
     </unit>
     <unit id="copy.refusal.deb-withheld">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:192</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:202</note>
       </notes>
       <segment>
         <source>The target withholds these bytes since their deletion; an administrator reinstates them first.</source>
@@ -35604,7 +35620,7 @@
     </unit>
     <unit id="copy.refusal.go-not-cached">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:193</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:203</note>
       </notes>
       <segment>
         <source>The source&apos;s cache holds only part of this module version; download it through the remote first.</source>
@@ -35612,7 +35628,7 @@
     </unit>
     <unit id="copy.refusal.go-path-confused">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:194</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:204</note>
       </notes>
       <segment>
         <source>The target holds a module whose path differs from this one only by case.</source>
@@ -35620,7 +35636,7 @@
     </unit>
     <unit id="copy.refusal.go-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:195</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:205</note>
       </notes>
       <segment>
         <source>The target holds this module version with other files, or held it.</source>
@@ -35628,7 +35644,7 @@
     </unit>
     <unit id="copy.refusal.helm-name-confused">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:196</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:206</note>
       </notes>
       <segment>
         <source>The target holds a chart whose name differs from this one only by case.</source>
@@ -35636,7 +35652,7 @@
     </unit>
     <unit id="copy.refusal.helm-provenance">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:197</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:207</note>
       </notes>
       <segment>
         <source>The target holds a provenance file for this chart version already.</source>
@@ -35644,7 +35660,7 @@
     </unit>
     <unit id="copy.refusal.helm-provenance-unavailable">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:198</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:208</note>
       </notes>
       <segment>
         <source>The upstream could not be asked for this chart&apos;s provenance file; copy it again once it answers.</source>
@@ -35652,7 +35668,7 @@
     </unit>
     <unit id="copy.refusal.helm-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:199</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:209</note>
       </notes>
       <segment>
         <source>The target holds this chart version, or held it with other content.</source>
@@ -35660,7 +35676,7 @@
     </unit>
     <unit id="copy.refusal.maven-file-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:200</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:210</note>
       </notes>
       <segment>
         <source>The target holds this file with other content, or held it.</source>
@@ -35668,7 +35684,7 @@
     </unit>
     <unit id="copy.refusal.npm-invalid-name">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:201</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:211</note>
       </notes>
       <segment>
         <source>The target takes no new package of this name.</source>
@@ -35676,7 +35692,7 @@
     </unit>
     <unit id="copy.refusal.npm-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:202</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:212</note>
       </notes>
       <segment>
         <source>The target holds this version with another tarball.</source>
@@ -35684,7 +35700,7 @@
     </unit>
     <unit id="copy.refusal.npm-version-unpublished">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:203</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:213</note>
       </notes>
       <segment>
         <source>This version was unpublished in the target; its number is never taken again.</source>
@@ -35692,7 +35708,7 @@
     </unit>
     <unit id="copy.refusal.nuget-symbols">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:204</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:214</note>
       </notes>
       <segment>
         <source>The target holds other symbols for this version.</source>
@@ -35700,7 +35716,7 @@
     </unit>
     <unit id="copy.refusal.nuget-version-deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:205</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:215</note>
       </notes>
       <segment>
         <source>This version was deleted in the target; its number is never taken again.</source>
@@ -35708,7 +35724,7 @@
     </unit>
     <unit id="copy.refusal.nuget-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:206</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:216</note>
       </notes>
       <segment>
         <source>The target holds this version already.</source>
@@ -35716,7 +35732,7 @@
     </unit>
     <unit id="copy.refusal.nuget-version-reserved">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:207</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:217</note>
       </notes>
       <segment>
         <source>The target keeps this version&apos;s number for the package a backup restored.</source>
@@ -35724,7 +35740,7 @@
     </unit>
     <unit id="copy.refusal.oci-manifest-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:208</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:218</note>
       </notes>
       <segment>
         <source>A manifest the image needs is missing in the source.</source>
@@ -35732,7 +35748,7 @@
     </unit>
     <unit id="copy.refusal.oci-name-invalid">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:209</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:219</note>
       </notes>
       <segment>
         <source>The image name is not valid in the target.</source>
@@ -35740,7 +35756,7 @@
     </unit>
     <unit id="copy.refusal.not-cached">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:210</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:220</note>
       </notes>
       <segment>
         <source>The source&apos;s cache does not hold every part of the image.</source>
@@ -35748,7 +35764,7 @@
     </unit>
     <unit id="copy.refusal.oci-referenced">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:211</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:221</note>
       </notes>
       <segment>
         <source>Another image in the source still uses it, so the move cannot take it out of the source.</source>
@@ -35756,7 +35772,7 @@
     </unit>
     <unit id="copy.refusal.oci-tag-invalid">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:212</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:222</note>
       </notes>
       <segment>
         <source>The tag is not valid in the target.</source>
@@ -35764,7 +35780,7 @@
     </unit>
     <unit id="copy.refusal.oci-unsupported">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:213</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:223</note>
       </notes>
       <segment>
         <source>The target does not take this kind of image content.</source>
@@ -35772,7 +35788,7 @@
     </unit>
     <unit id="copy.refusal.ollama-manifest-unknown">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:214</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:224</note>
       </notes>
       <segment>
         <source>A manifest the model needs is missing in the source.</source>
@@ -35780,7 +35796,7 @@
     </unit>
     <unit id="copy.refusal.ollama-not-cached">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:215</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:225</note>
       </notes>
       <segment>
         <source>The source&apos;s cache does not hold every part of the model; pull it through the remote first.</source>
@@ -35788,7 +35804,7 @@
     </unit>
     <unit id="copy.refusal.ollama-referenced">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:216</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:226</note>
       </notes>
       <segment>
         <source>Another model in the source still uses it, so the move cannot take it out of the source.</source>
@@ -35796,7 +35812,7 @@
     </unit>
     <unit id="copy.refusal.pypi-file-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:217</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:227</note>
       </notes>
       <segment>
         <source>The target holds a file of this name with other content, or held it.</source>
@@ -35804,7 +35820,7 @@
     </unit>
     <unit id="copy.refusal.pypi-page-stale">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:218</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:228</note>
       </notes>
       <segment>
         <source>The upstream did not answer, so whether it yanked this release since is not known; copy it again once it answers.</source>
@@ -35812,7 +35828,7 @@
     </unit>
     <unit id="copy.refusal.terraform-version-deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:219</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:229</note>
       </notes>
       <segment>
         <source>This module or provider version was deleted in the target; its number is never taken again.</source>
@@ -35820,7 +35836,7 @@
     </unit>
     <unit id="copy.refusal.terraform-version-exists">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:220</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:230</note>
       </notes>
       <segment>
         <source>The target holds this version with other files.</source>
@@ -35828,7 +35844,7 @@
     </unit>
     <unit id="copy.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/content/copy-model.ts:227</note>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:237</note>
       </notes>
       <segment>
         <source>The target refused it.</source>

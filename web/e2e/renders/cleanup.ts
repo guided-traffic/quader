@@ -178,6 +178,11 @@ export async function seedCleanup(admin: Api): Promise<void> {
 
 /** Seeds rules as {@link seedCleanup} does: a format's file adds its own (ollama-cleanup.ts). */
 export async function seedRules(admin: Api, seeded: readonly SeedRule[]): Promise<void> {
+  // A scope's tab lists its runs by queuedAt, newest first, so they must be queued in the seed's order: a rule kept from an earlier
+  // pass whose run was queued before the previous rule's of its scope is seeded again, and so is every rule after a re-seeded one,
+  // or a long-lived instance shows a re-seeded rule's run above a later one's.
+  const reseeded = new Set<string>();
+  const lastQueued = new Map<string, number>();
   for (const r of seeded) {
     const what = `cleanup rule ${r.body['key'] as string}`;
     const at = `${r.scope}/${r.body['key'] as string}`;
@@ -186,9 +191,15 @@ export async function seedRules(admin: Api, seeded: readonly SeedRule[]): Promis
     if (found.status() === 200) {
       const runs = await admin.get(`${at}/runs`);
       await expectStatus(runs, [200], `${what}: runs`);
-      if (asSeeded(await found.json(), ((await runs.json()) as { items: Parameters<typeof asSeeded>[1] }).items, r.run)) continue;
+      const items = ((await runs.json()) as { items: (Parameters<typeof asSeeded>[1][number] & { queuedAt: string })[] }).items;
+      const queued = items[0] === undefined ? 0 : Date.parse(items[0].queuedAt);
+      if (!reseeded.has(r.scope) && queued > (lastQueued.get(r.scope) ?? 0) && asSeeded(await found.json(), items, r.run)) {
+        lastQueued.set(r.scope, queued);
+        continue;
+      }
       await expectStatus(await admin.delete(at), [204], `${what}: delete to seed it again`);
     }
+    reseeded.add(r.scope);
     await expectStatus(await admin.post(r.scope, r.body), [201], what);
     const run = await admin.post(`${at}/runs`, { dryRun: r.run === 'preview' });
     await expectStatus(run, [202], `${what}: ${r.run}`);
