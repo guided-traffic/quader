@@ -1,0 +1,38 @@
+# The docs search started as Quader's subchart (R-AGENT-019): the pod <release>-docs-search beside Quader's, its address in
+# agent.docs_search_url and the ca.crt of its TLS Secret mounted as agent.docs_search_ca_file in every pod that reads the configuration
+# (R-AGENT-020, Q-AGENT-40). The rest is ci/required-only.yaml. Each value set's configuration passes the binary, this one's with both keys.
+docsSearch:
+  enabled: true
+  tls:
+    certManager:
+      issuerRef:
+        name: cluster-ca                         # example: a CA issuer, which writes ca.crt into the pod's TLS Secret
+config:
+  server:
+    base_url: https://quader.example.com
+  database:
+    host: quader-db-rw.quader.svc
+  storage:
+    connections:
+      - bucket: quader-blobs
+    upload:
+      max_size: 10GiB
+  valkey:
+    sentinel:
+      addresses:
+        - quader-valkey-sentinel-0.quader-valkey-sentinel.quader.svc:26379
+        - quader-valkey-sentinel-1.quader-valkey-sentinel.quader.svc:26379
+        - quader-valkey-sentinel-2.quader-valkey-sentinel.quader.svc:26379
+      primary_name: quader
+tls:
+  certManager:
+    issuerRef:
+      name: cluster-ca                             # example: the one value TLS needs (tls.enabled defaults to true): the cert-manager ClusterIssuer of the pairs
+secrets:
+  database:
+    existingSecret: quader-db-app
+  valkey:
+    existingSecret: quader-valkey
+  encryption:
+    existingSecret: quader-encryption-keys
+    keys: [2026-10.key]

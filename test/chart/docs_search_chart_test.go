@@ -380,6 +380,23 @@ func TestR_AGENT_019_QuaderStartsTheDocsSearchOnRequest(t *testing.T) {
 			t.Error("caKey empty: a CA file is still set or mounted")
 		}
 	})
+	t.Run("R-AGENT-020 the value set ci/docs-search.yaml starts it, and the api pods mount the CA where the configuration names it", func(t *testing.T) {
+		t.Parallel()
+		_, docs := render(t, []string{filepath.Join(chartDir, "ci", "docs-search.yaml")})
+		if find(docs, "Deployment", "quader-docs-search") == nil {
+			t.Fatal("ci/docs-search.yaml starts no docs search")
+		}
+		cfg := configOf(t, docs)
+		caFile := str(cfg, "agent", "docs_search_ca_file")
+		if str(cfg, "agent", "docs_search_url") != "https://quader-docs-search.default.svc:8443/mcp" || caFile == "" {
+			t.Fatalf("agent = %v", at(cfg, "agent"))
+		}
+		pod := podSpecs(docs)["quader-api"]
+		v := volumeNamed(pod, "secret-docs-search-ca")
+		if got := str(mountOf(pod, v), "mountPath") + "/" + str(v, "secret", "items", "0", "path"); got != caFile {
+			t.Errorf("the api pods mount the CA at %s, the configuration names %s", got, caFile)
+		}
+	})
 	t.Run("the address follows the release's name", func(t *testing.T) {
 		t.Parallel()
 		_, docs := renderRelease(t, "prod", required(), quaderWithDocsSearch...)

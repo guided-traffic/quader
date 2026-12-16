@@ -275,6 +275,22 @@ func ofKind(docs []doc, kind string) []doc {
 	return out
 }
 
+// ofQuader is whether a rendered object is the chart quader's own, not its subchart docsSearch's (R-AGENT-019), by the label
+// app.kubernetes.io/name.
+func ofQuader(d doc) bool { return str(d, "metadata", "labels", "app.kubernetes.io/name") == "quader" }
+
+// subchartPods names the Deployments and Jobs that are not the chart quader's own: the docs search's pod (ci/docs-search.yaml). The
+// checks of Quader's replicas (role, QUADER_ variables) leave them out; the rules every pod of the release keeps hold them.
+func subchartPods(docs []doc) map[string]bool {
+	out := map[string]bool{}
+	for _, d := range docs {
+		if k := str(d, "kind"); (k == "Deployment" || k == "Job") && !ofQuader(d) {
+			out[str(d, "metadata", "name")] = true
+		}
+	}
+	return out
+}
+
 // podSpecs returns the pod spec of every Deployment and Job, keyed by object name.
 func podSpecs(docs []doc) map[string]any {
 	out := map[string]any{}
@@ -474,6 +490,9 @@ func TestChart(t *testing.T) {
 			// The role Deployments, plus the pools of the value set; every Deployment runs the
 			// role its name says, and that role is api, packages, worker or scanner.
 			for _, d := range ofKind(docs, "Deployment") {
+				if !ofQuader(d) { // the docs search's pod runs its own binary (R-AGENT-019)
+					continue
+				}
 				name := strings.TrimPrefix(str(d, "metadata", "name"), "quader-")
 				role, _, _ := strings.Cut(name, "-")
 				if name == "vuln-scanner-grype" || name == "malware-scanner-clamav" || name == "malware-updater-freshclam" { // the three kinds of the role scanner (R-HA-065, R-HA-068, R-HA-069)
@@ -948,9 +967,13 @@ func TestChart(t *testing.T) {
 	t.Run("R-HA-030 the chart sets the downward-API and runtime variables and disables service links", func(t *testing.T) {
 		t.Parallel()
 		eachSet(t, func(t *testing.T, _ string, _ string, docs []doc) {
+			sub := subchartPods(docs)
 			for name, pod := range podSpecs(docs) {
 				if at(pod, "enableServiceLinks") != false {
 					t.Errorf("%s: enableServiceLinks is not false", name)
+				}
+				if sub[name] { // the docs search's pod reads no QUADER_ variable (R-AGENT-019)
+					continue
 				}
 				env := envByName(pod)
 				for v, field := range map[string]string{"QUADER_POD_NAME": "metadata.name", "QUADER_POD_NAMESPACE": "metadata.namespace", "QUADER_NODE_NAME": "spec.nodeName"} {

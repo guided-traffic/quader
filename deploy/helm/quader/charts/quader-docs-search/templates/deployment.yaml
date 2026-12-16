@@ -204,6 +204,7 @@ spec:
         - name: tls
           secret:
             secretName: {{ include "quader-docs-search.tlsSecretName" . }}
+            defaultMode: 0440           # the pod's group (fsGroup) reads the pair, nobody else
             items:
               - key: tls.crt
                 path: tls.crt
