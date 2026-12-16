@@ -133,7 +133,10 @@ func TestR_PYPI_006_TheReadsTheDeleteAndTheYank(t *testing.T) {
 		}
 	})
 
-	t.Run("R-PYPI-012 a copy into another local repository", func(t *testing.T) { aCopiedProject(t, e, whl, tgz, whl18) })
+	t.Run("R-PYPI-012 a copy into another local repository", func(t *testing.T) {
+		e := e.at(t)
+		aCopiedProject(t, e, whl, tgz, whl18)
+	})
 
 	t.Run("a deleted file leaves the page, a deleted project the list", func(t *testing.T) {
 		e := e.at(t)

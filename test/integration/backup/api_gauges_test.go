@@ -135,6 +135,7 @@ func TestR_BAK_014_GaugesOverPostgres(t *testing.T) {
 	})
 
 	t.Run("R-BAK-014 the success, the sizes and the failure of ended runs; an interrupted run is not a failure", func(t *testing.T) {
+		st := st.For(t)
 		runRow{ID: rid(1), Op: "create", State: "completed", StartedAgo: 7 * hour, LeaseIn: -6 * hour, FinishedAgo: ago(6.5 * hour), Result: listed}.insert(st)
 		runRow{ID: rid(2), Op: "create", State: "interrupted", StartedAgo: 2 * hour, LeaseIn: -hour, FinishedAgo: ago(hour), Error: `{"code":"interrupted"}`}.insert(st)
 		refresh()
@@ -469,6 +470,7 @@ func TestR_API_050_BackupAPIOverPostgres(t *testing.T) {
 	})
 
 	t.Run("R-OPS-007 the replica serves the gauges from its registry: the success, the failure of the dead run, the interval", func(t *testing.T) {
+		st := st.For(t)
 		var text string
 		testenv.WaitFor(t, "the backup gauges", 30*time.Second, func() bool {
 			text = r.Metrics(t)

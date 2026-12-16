@@ -114,6 +114,7 @@ func TestR_REPO_048_FirstPublishMeetsAMembershipChange(t *testing.T) {
 	}
 
 	t.Run("R-REPO-048 a first publish into a repository that joins a virtual repository with a remote member before the commit is refused, and its retry is checked as a member", func(t *testing.T) {
+		e := e.at(t)
 		a := a.at(t)
 		a.mustCreate("exp-join", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("exp-v", "virtual", "pkgfmt", `"virtual":{"members":["exp-remote"]}`)
@@ -152,6 +153,7 @@ func TestR_REPO_048_FirstPublishMeetsAMembershipChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a first publish into a member of a virtual repository that gains a remote member before the commit is refused", func(t *testing.T) {
+		e := e.at(t)
 		a := a.at(t)
 		a.mustCreate("exp-in", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("exp-in-v", "virtual", "pkgfmt", `"virtual":{"members":["exp-in"]}`)
@@ -342,6 +344,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	}
 
 	t.Run("R-REPO-048 a first publish into a member of a virtual repository whose patterns widen before the commit is refused", func(t *testing.T) {
+		e := e.at(t)
 		a := a.at(t)
 		a.mustCreate("cfg-v-local", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("cfg-v-remote", "remote", "pkgfmt", "")
@@ -352,6 +355,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a first publish into a repository whose own patterns widened after its check is refused", func(t *testing.T) {
+		e := e.at(t)
 		a := a.at(t)
 		a.mustCreate("cfg-own-local", "local", "pkgfmt", `"local":{"autoClaim":false},"excludePatterns":["cfg-own-pkg"]`)
 		a.mustCreate("cfg-own-remote", "remote", "pkgfmt", "")
@@ -379,6 +383,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	// A remote repository has no patterns of its own (its delivery rules say what it delivers, R-CUR-002); what makes it take part
 	// is its switch, which an administrator's switch-on of a well-known repository (R-REPO-068) writes the same way.
 	t.Run("R-REPO-048 a first publish into a member of a virtual repository whose remote member is switched on before the commit is refused", func(t *testing.T) {
+		e := e.at(t)
 		a := a.at(t)
 		a.mustCreate("cfg-r-local", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("cfg-r-remote", "remote", "pkgfmt", `"disabled":true`)
@@ -389,6 +394,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a switch-on of a remote member that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		e := e.at(t)
 		a := a.at(t)
 		a.mustCreate("cfg-rw-local", "local", "pkgfmt", `"local":{"autoClaim":false}`)
 		a.mustCreate("cfg-rw-remote", "remote", "pkgfmt", `"disabled":true`)
@@ -400,6 +406,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a first publish of a name the repository's own claim covers is refused when the claim is removed before the commit, and commits with local.autoClaim off while it stays", func(t *testing.T) {
+		e := e.at(t)
 		a := a.at(t)
 		a.mustCreate("cfg-own-claim", "local", "pkgfmt", "")
 		a.mustCreate("cfg-off-claim", "local", "pkgfmt", `"local":{"autoClaim":false}`)
@@ -424,6 +431,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	// The step shares the configuration lock of the claims, which every write of claims takes exclusively first (Q-REPO-624): the
 	// removal of the claim that approved the publish waits for the commit and then sees the name.
 	t.Run("R-REPO-048 a write of the repository's own claims that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		e := e.at(t)
 		a := a.at(t)
 		a.mustCreate("cfg-ownw-claim", "local", "pkgfmt", "")
 		a.mustCreate("cfg-ownw-remote", "remote", "pkgfmt", "")
@@ -435,6 +443,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a first publish of a name another member's claim keeps from the remote member is refused when the claim is removed before the commit", func(t *testing.T) {
+		e := e.at(t)
 		a := a.at(t)
 		a.mustCreate("cfg-m-local", "local", "pkgfmt", "")
 		a.mustCreate("cfg-m-owner", "local", "pkgfmt", "")
@@ -448,6 +457,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a write of another member's claims that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		e := e.at(t)
 		a := a.at(t)
 		a.mustCreate("cfg-mw-local", "local", "pkgfmt", "")
 		a.mustCreate("cfg-mw-owner", "local", "pkgfmt", "")

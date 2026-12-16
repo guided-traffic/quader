@@ -125,6 +125,7 @@ func TestClaims(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 a global claim needs repositories:write-config; the refusal changes nothing", func(t *testing.T) {
+		e := e.at(t)
 		_, err := put(a, "team-a", repository.MatchVersion(2), repository.ClaimInput{Claims: []repository.ClaimEntry{claim("@acme/*", "global")}}, refuseGlobal)
 		wantCode(t, err, 403, errs.CodeForbidden)
 		if claimsVersion(e, "team-a") != 2 {
@@ -137,6 +138,7 @@ func TestClaims(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 keeping, narrowing or dropping a global claim also needs the permission", func(t *testing.T) {
+		e := e.at(t)
 		keep := repository.ClaimInput{Claims: []repository.ClaimEntry{claim("@acme/*", "global"), claim("left-*", "members")}}
 		_, err := put(a, "team-a", repository.MatchVersion(3), keep, refuseGlobal)
 		wantCode(t, err, 403, errs.CodeForbidden)
@@ -294,6 +296,7 @@ func TestAutoClaim(t *testing.T) {
 	}
 
 	t.Run("R-REPO-023 the first publish of a name creates an exact claim of scope members", func(t *testing.T) {
+		e := e.at(t)
 		a := a.at(t)
 		before := claimsVersion(e, "team-b")
 		res, err := a.autoClaim("team-b", "left-pad")
@@ -319,6 +322,7 @@ func TestAutoClaim(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 R-REPO-048 a later version of a claimed name writes nothing", func(t *testing.T) {
+		e := e.at(t)
 		a := a.at(t)
 		before, n := claimsVersion(e, "team-b"), len(a.rec.types())
 		res, err := a.autoClaim("team-b", "left-pad")
@@ -429,6 +433,7 @@ func TestAutoClaim(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 two replicas publishing the same new name create one claim and one revision", func(t *testing.T) {
+		e := e.at(t)
 		before := claimsVersion(e, "sandbox")
 		var wg sync.WaitGroup
 		results := make([]repository.AutoClaimResult, 2)

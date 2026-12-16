@@ -158,7 +158,10 @@ func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 	catalogueCases(t, e, deployer)
 
 	// Last: the purge empties every Maven remote of the installation.
-	t.Run("a restore's purge empties the cache and the rows, and the next fetch asks again", func(t *testing.T) { purgeAndRefetch(t, e, jar) })
+	t.Run("a restore's purge empties the cache and the rows, and the next fetch asks again", func(t *testing.T) {
+		e := e.at(t)
+		purgeAndRefetch(t, e, jar)
+	})
 }
 
 // purgeAndRefetch is the purge of a restore that left the remote caches out (R-BAK-008, R-MVN-014): the cached files, the stored

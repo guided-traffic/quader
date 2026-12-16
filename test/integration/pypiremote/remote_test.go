@@ -174,22 +174,27 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("R-PYPI-012 a copy out of the remote takes the upstream's yank and fetches the wheel's core metadata", func(t *testing.T) {
+		e := e.at(t)
 		copyYankedRelease(t, e, eight[0], eight[1])
 	})
 
 	t.Run("R-PYPI-012 a remote's version loses the yank its upstream lifted", func(t *testing.T) {
+		e := e.at(t)
 		upstreamUnyank(t, e, eight)
 	})
 
 	t.Run("R-PYPI-012 a copy out of the offline remote refuses a release whose page is past its period", func(t *testing.T) {
+		e := e.at(t)
 		copyOffline(t, e)
 	})
 
 	t.Run("R-BAK-008 the purger empties the remote's cache", func(t *testing.T) {
+		e := e.at(t)
 		purgeAndRefetch(t, e, "py-remote", "six", whl16.Name)
 	})
 
 	t.Run("R-PYPI-016 a mirror's pass stores the files and core metadata of the projects its scope admits, served without the upstream", func(t *testing.T) {
+		e := e.at(t)
 		mirrorPass(t, e, mirrored)
 	})
 }

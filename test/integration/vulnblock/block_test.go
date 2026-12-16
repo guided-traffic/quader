@@ -323,7 +323,10 @@ func TestR_VULN_015_ACachedRemoteArtifactIsRefusedOnEveryRouteAndTheDismissalRea
 		if strings.HasPrefix(p, "/files/it/") {
 			tok = e.tokAdmin
 		}
-		t.Run(name, func(t *testing.T) { refusedEverywhere(t, e, rep, p, tok, etag) })
+		t.Run(name, func(t *testing.T) {
+			e := e.at(t)
+			refusedEverywhere(t, e, rep, p, tok, etag)
+		})
 	}
 	if got := e.stub.Counts().Tarballs(e.pkg); got != 1 {
 		t.Errorf("%d upstream tarball requests after the refusals, want the one of the fill", got)

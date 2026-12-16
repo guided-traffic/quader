@@ -315,6 +315,7 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 	id := a.JSON(t)["download"].(map[string]any)["id"].(string)
 
 	t.Run("the 503 is kept as upstream_error at the step status, with the address without its query and the excerpt", func(t *testing.T) {
+		r := r.at(t)
 		got := waitRow(t, r, rep, id, "the first attempt failed", func(m map[string]any) bool {
 			return m["state"] == "waiting" && m["failure"] != nil
 		})
@@ -329,6 +330,7 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 		}
 	})
 	t.Run("a second attempt fails, the third after the upstream is back ends done", func(t *testing.T) {
+		r := r.at(t)
 		dispatchUntil(t, r, rep, id, "the second attempt failed", func(m map[string]any) bool {
 			return m["state"] == "waiting" && m["attempts"] == float64(2)
 		})

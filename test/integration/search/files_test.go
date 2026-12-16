@@ -366,7 +366,10 @@ func TestR_API_028_TheFileSearch(t *testing.T) {
 		}
 		_, _ = f.search(f.tokFrank, "property=qa.status", 400)
 	})
-	t.Run("R-API-060 files among the suggestions, and packages by a part and by a similar name", func(t *testing.T) { fileSuggestions(t, f) })
+	t.Run("R-API-060 files among the suggestions, and packages by a part and by a similar name", func(t *testing.T) {
+		f := f.at(t)
+		fileSuggestions(t, f)
+	})
 	t.Run("R-API-028 a page that read its bound of rows the caller may not list ends short, with a sealed cursor that names none", func(t *testing.T) {
 		f := f.at(t)
 		f.st.Exec(`INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size, name_fold)

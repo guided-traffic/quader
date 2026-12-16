@@ -130,6 +130,8 @@ func TestR_ARCH_027_ADownloadCostsOneStatement(t *testing.T) {
 	rows := func(routes []budgetRoute) {
 		for _, rt := range routes {
 			t.Run(rt.name, func(t *testing.T) {
+				e := e.at(t)
+
 				got := perDownload(t, e, rt.on, rt.path)
 				total := 0
 				for _, v := range got {
@@ -152,8 +154,14 @@ func TestR_ARCH_027_ADownloadCostsOneStatement(t *testing.T) {
 		{"a .nupkg of a remote NuGet repository (hit)", nugetRemote, 1, r},
 	})
 	// A download handed to a signed link of the object store costs what a streamed one does (link_test.go).
-	t.Run("an OCI blob of a local repository handed to a signed link", func(t *testing.T) { linkBudget(t, e) })
+	t.Run("an OCI blob of a local repository handed to a signed link", func(t *testing.T) {
+		e := e.at(t)
+		linkBudget(t, e)
+	})
 	// And a download handed over to a Bastion (handover_test.go).
-	t.Run("an OCI blob of a local repository handed over to a Bastion", func(t *testing.T) { handoverBudget(t, e) })
+	t.Run("an OCI blob of a local repository handed over to a Bastion", func(t *testing.T) {
+		e := e.at(t)
+		handoverBudget(t, e)
+	})
 	rows(deb.debRoutes(t, e))
 }

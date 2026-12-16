@@ -249,6 +249,7 @@ func TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-004 the overview counts the versions and the generic files, gross, beside the deduplicated store", func(t *testing.T) {
+		f := f.at(t)
 		count, bytes, stored := f.overviewArtifacts(t, f.b)
 		if count-beforeCount != 2+2 {
 			t.Errorf("the artifacts grew by %d, want the two live versions of left-pad and the two generic files", count-beforeCount)

@@ -271,9 +271,11 @@ func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 		}
 	})
 	t.Run("R-SIG-073 a refused image index names each platform's decision, and a passing platform is served by its digest", func(t *testing.T) {
+		e := e.at(t)
 		indexPlatforms(t, e, u)
 	})
 	t.Run("R-SIG-071 a block lists the released artifacts of its signer and withdraws them only when asked; the installation's list of releases", func(t *testing.T) {
+		e := e.at(t)
 		blockReleases(t, e, u, k1, sha, download)
 	})
 }

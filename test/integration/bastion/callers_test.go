@@ -198,5 +198,8 @@ func TestR_BAS_022_R_BAS_024_NegativeCacheOnlyForFullReaders(t *testing.T) {
 	if n := len(w.front.Forwards(m, "/api/")); n != 1 {
 		t.Fatalf("after negative_period the request sent %d requests, want 1", n)
 	}
-	t.Run("a first read of a cached path costs what an uncached one costs", func(t *testing.T) { firstReadCostsWhatAMissCosts(t, w, r) })
+	t.Run("a first read of a cached path costs what an uncached one costs", func(t *testing.T) {
+		w := w.at(t)
+		firstReadCostsWhatAMissCosts(t, w, r)
+	})
 }

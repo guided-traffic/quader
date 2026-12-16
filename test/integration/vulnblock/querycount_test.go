@@ -111,7 +111,10 @@ func TestR_VULN_015_ScanningAddsNoQueryToADownload(t *testing.T) {
 		"a local npm tarball (2)": tgzPath(rNPM, mal, "1.0.1"),
 		"the raw view":            "/files/it/" + rNPM + "/" + e.itemPath(rNPM, "-1.0.0.tgz"),
 	} {
-		t.Run(name, func(t *testing.T) { statementsPerDownload(t, e, rt, on, off, path) })
+		t.Run(name, func(t *testing.T) {
+			e := e.at(t)
+			statementsPerDownload(t, e, rt, on, off, path)
+		})
 	}
 }
 

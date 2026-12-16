@@ -113,6 +113,7 @@ func TestR_ARCH_013_QueryIsKeptPerReplicaForThePeriod(t *testing.T) {
 	acme := url.Values{"q": {"acme"}, "take": {"20"}}
 
 	t.Run("a second identical query within the period is the replica's copy and asks nobody", func(t *testing.T) {
+		a := a.at(t)
 		first, err := a.query(rem, "search", acme, time.Minute)
 		if err != nil || string(first.Body) != `{"totalHits":3}` || first.ContentType != "application/json" || first.Cached {
 			t.Fatalf("first: %+v %v", first, err)

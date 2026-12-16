@@ -115,6 +115,7 @@ func TestR_AUTHZ_010_BindingsFromTheConfiguration(t *testing.T) {
 	})
 
 	t.Run("R-AUTHZ-010 deleting a principal the configuration binds answers 409 and keeps principal and binding", func(t *testing.T) {
+		f := f.at(t)
 		manager := principal.NewManager(principal.ManagerOptions{
 			DB: f.a.DB, Notifier: f.a.Changes, Recorder: f.a.Audit, Authz: authz.NewPrincipalHook(f.a.Changes),
 		})

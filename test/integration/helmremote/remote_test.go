@@ -355,6 +355,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("the purge of a restore leaves nothing and the next request reads the upstream again", func(t *testing.T) {
+		e := e.at(t)
 		purgeAndRefetch(t, e)
 	})
 }

@@ -63,11 +63,13 @@ func TestR_NUGET_016_AClaimWithholdsATermOnEveryReplica(t *testing.T) {
 		}
 	}
 	t.Run("a members claim does not keep a name away from a remote addressed directly", func(t *testing.T) {
+		b := b.at(t)
 		if keeps(t, b, "upstream", "partner-sdk", true) {
 			t.Fatal("a claim of scope members reached a request that has no virtual repository")
 		}
 	})
 	t.Run("a global claim does, while the remote refusal is on", func(t *testing.T) {
+		b := b.at(t)
 		if _, err := a.svc.PutClaims(context.Background(), caller, qr("team-local"), repository.MatchAny(),
 			repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "partner-*", Scope: repository.ScopeGlobal}}}, allowGlobal); err != nil {
 			t.Fatal(err)

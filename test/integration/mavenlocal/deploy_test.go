@@ -26,13 +26,34 @@ func sha1Hex(b []byte) []byte {
 func TestR_MVN_002_ALocalRepositoryOnOneInstallation(t *testing.T) {
 	e := newEnv(t)
 	t.Run("R-MVN-006 R-MVN-012 R-MVN-018 a deploy by one PUT per file", func(t *testing.T) { deployByOnePUTPerFile(t, e) })
-	t.Run("R-STOR-009 R-MVN-006 matrix parameters and a deploy through /files/", func(t *testing.T) { matrixParametersAndFiles(t, e) })
-	t.Run("R-MVN-008 R-MVN-010 R-MVN-012 the documents of two snapshot builds", func(t *testing.T) { documentsOfTwoBuilds(t, e) })
-	t.Run("R-MVN-011 R-MVN-013 a removal and its tombstone", func(t *testing.T) { aRemoval(t, e) })
-	t.Run("R-MVN-021 R-MVN-023 a version's facts reach the platform", func(t *testing.T) { aVersionsFactsReachThePlatform(t, e) })
-	t.Run("R-MVN-024 an endpoint serves only what its rule admits", func(t *testing.T) { anEndpointServesOnlyWhatItsRuleAdmits(t, e) })
-	t.Run("R-MVN-009 superseded snapshot builds are swept where the repository turns it on", func(t *testing.T) { supersededBuildsAreSwept(t, e) })
-	t.Run("R-MVN-025 a copy and a move into another local repository", func(t *testing.T) { aCopyAndAMove(t, e) })
+	t.Run("R-STOR-009 R-MVN-006 matrix parameters and a deploy through /files/", func(t *testing.T) {
+		e := e.at(t)
+		matrixParametersAndFiles(t, e)
+	})
+	t.Run("R-MVN-008 R-MVN-010 R-MVN-012 the documents of two snapshot builds", func(t *testing.T) {
+		e := e.at(t)
+		documentsOfTwoBuilds(t, e)
+	})
+	t.Run("R-MVN-011 R-MVN-013 a removal and its tombstone", func(t *testing.T) {
+		e := e.at(t)
+		aRemoval(t, e)
+	})
+	t.Run("R-MVN-021 R-MVN-023 a version's facts reach the platform", func(t *testing.T) {
+		e := e.at(t)
+		aVersionsFactsReachThePlatform(t, e)
+	})
+	t.Run("R-MVN-024 an endpoint serves only what its rule admits", func(t *testing.T) {
+		e := e.at(t)
+		anEndpointServesOnlyWhatItsRuleAdmits(t, e)
+	})
+	t.Run("R-MVN-009 superseded snapshot builds are swept where the repository turns it on", func(t *testing.T) {
+		e := e.at(t)
+		supersededBuildsAreSwept(t, e)
+	})
+	t.Run("R-MVN-025 a copy and a move into another local repository", func(t *testing.T) {
+		e := e.at(t)
+		aCopyAndAMove(t, e)
+	})
 }
 
 // deployByOnePUTPerFile: an anonymous read of a private repository is challenged with Basic and a reader's deploy refused; a release's

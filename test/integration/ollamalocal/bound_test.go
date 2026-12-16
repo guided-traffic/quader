@@ -77,6 +77,7 @@ func TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost(t *testing.T) {
 	})
 
 	t.Run("R-OLL-018 a model's page reads its config and template from its files, and a model's and a list's size are the model's", func(t *testing.T) {
+		alice := alice.For(t)
 		e := e.at(t)
 		e.modelPage(t, alice, bound, "team/llama", "3b", "multi", m)
 	})

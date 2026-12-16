@@ -78,6 +78,7 @@ func TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt(t *testing.T) 
 	})
 
 	t.Run("R-AUTHZ-024 the explanation of the tokens and of their mapping", func(t *testing.T) {
+		e := e.at(t)
 		explainACIToken(t, e, a, m, projectA, projectB, billing("303", "acme-billing/gone"))
 	})
 

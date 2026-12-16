@@ -128,6 +128,7 @@ func TestR_HA_020_SharedUIAssets(t *testing.T) {
 	rb := st.Start(t, testenv.ReplicaOptions{Name: "ui-b", Role: "api", UI: b.tree})
 
 	t.Run("R-HA-020 every file the index.html of one release names loads from a replica of the other, with its own bytes", func(t *testing.T) {
+		st := st.For(t)
 		for _, pair := range []struct {
 			from, to *testenv.Replica
 			b        build
@@ -195,6 +196,7 @@ func TestR_HA_020_SharedUIAssets(t *testing.T) {
 	})
 
 	t.Run("R-HA-020 a hashed name no release published is a 404 on every replica", func(t *testing.T) {
+		st := st.For(t)
 		for _, r := range []*testenv.Replica{ra, rb} {
 			for _, p := range []string{"/ui/en/main-ZZZZZZZZ.js", "/ui/de/chunk-zZ_z-ZZ1.js", "/ui/en/media/font-ZZZZZZZZ.woff2"} {
 				if a := wantStatus(t, st, r, p, 404); a.Header.Get("Content-Type") != "application/problem+json" {
@@ -374,6 +376,7 @@ func TestR_HA_020_SharedUIAssetsWithoutTheObjectStore(t *testing.T) {
 
 	proxy.setDown(true)
 	t.Run("R-HA-020 the object store away: the own build serves, the other release's file is 503 with Retry-After, an unknown name 404", func(t *testing.T) {
+		st := st.For(t)
 		wantFile(t, st, rc, "en", "main-CCCCCCCC.js", c.file(t, "en", "main-CCCCCCCC.js"))
 		if names := indexNames(t, st, rc, "en"); !slices.Contains(names, "main-CCCCCCCC.js") {
 			t.Errorf("C's index names %v", names)

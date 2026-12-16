@@ -370,6 +370,7 @@ func TestRemoteSecrets(t *testing.T) {
 	const token = "npm_s3cr3t-partner-token-0123456789"
 
 	t.Run("R-REPO-033 the read shows {\"set\": true} and the value is nowhere in the database", func(t *testing.T) {
+		e := e.at(t)
 		r.create(t, "npm-partner", fmt.Sprintf(`{"url":%q,"authMode":"bearer","password":{"value":%q}}`, stub.srv.URL, token))
 		got, err := r.svc.Get(ctx, qr("npm-partner"))
 		if err != nil {
