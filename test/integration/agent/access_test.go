@@ -117,8 +117,10 @@ func TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed(
 		e.refused(calls, e.do("POST", "/api/v1/agent/turns", "", ask("one more")), time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC).Sub(now), 1)
 
 		// The address's bucket, counted by the cluster limiter in the stack's own Valkey keyspace: with 4 questions per hour, two of
-		// them taken by the turns above (the day's refusal gave its turn back), the address is answered twice more and then refused 429 agent_limit_reached with Retry-After
-		// within the hour, before the model is called and without a count.
+		// them taken by the turns above (the day's refusal gave its turn back), the address is answered twice more and then refused 429 agent_limit_reached, before the
+		// model is called and without a count. The cluster limiter counts in a sliding window of an hour, so the Retry-After of a full
+		// window is the rest of the current one and a quarter of the next (the four turns, as the previous window, have to fall to three):
+		// up to an hour and a quarter when the refusal comes early in a window.
 		e.want(e.patch(map[string]any{"limits": map[string]any{"anonymous": map[string]any{"tokensPerDay": 200000, "turnsPerHour": 4}}}), 200, "")
 		e.st.Exec("DELETE FROM agent_usage")
 		series := `quader_ratelimit_decisions_total{limiter="agent.anonymous_turns",mode="cluster",outcome="refused"}`
@@ -134,7 +136,7 @@ func TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed(
 		if answered != 2 {
 			t.Fatalf("the address was answered %d times before its refusal, want 2", answered)
 		}
-		e.refused(calls, last, time.Hour, int64(answered))
+		e.refused(calls, last, time.Hour+time.Hour/4, int64(answered))
 		if got := testenv.MetricValue(e.r.Metrics(t), series); got != refusedBefore+1 {
 			t.Fatalf("the cluster limiter refused %v times, want %v: the refusal did not come from Valkey", got, refusedBefore+1)
 		}
