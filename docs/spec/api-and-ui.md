@@ -40808,6 +40808,14 @@ and a scope (`metadata` by default); the product rule keeps what only an expert 
 repository offers no control, as its operation refuses. The answer is shown as a status line that counts the entries. **Applied in the
 spec:** R-UI-011's table.
 
+*Amended on 2026-12-16 (package LO-10)*: the section's sentence names what the format's cache holds (`introOf` of
+[remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts)): for OCI the tag lists, the manifest each tag names and the
+images and tags it did not have; for Ollama the manifest each tag of a model names and the models and tags it did not have; for Hugging
+Face a model's information, the commit each branch and tag names and the models and files it did not have (its datasets are deferred,
+[formats/huggingface.md](formats/huggingface.md) Q-HF-2); for generic where the upstream redirects a file within its own address and the
+files it did not have ([formats/generic.md](formats/generic.md) R-GENERIC-021); for every other format, as before, the package lists, the
+versions and the packages it did not have.
+
 ### Q-UI-2099 · No screen offers the installation-wide cache flush
 
 Status: **Decided by the development agent** on 2026-12-14, building package RS-14 — selected from the options below; it stands until
@@ -41006,6 +41014,8 @@ scanned or counted) has to stand where it is set.
 | (c) A field of the remote's main form or of the creation flow | Visible at once | A detail in the plain path, against the product rule |
 
 **Choice:** (a). **Applied in the spec:** R-UI-011's table.
+
+*Amended on 2026-12-16 (package LO-10)*: the box's help names the format's own cost ([Q-UI-2177](#q-ui-2177--the-help-of-keep-a-copy-names-what-the-formats-clients-meet-without-a-copy)).
 
 ### Q-UI-2117 · The client certificate field offers the certificates that fit the upstream's host, with their hosts
 
@@ -41445,6 +41455,35 @@ start, which now declares `numeric`. It also counted two values on the wrong sid
 meter at 0 %, whose bar is drawn without words, and a switch whose word "On" keeps the room of "Off".
 
 **Applied in the spec:** R-UI-172.
+
+### Q-UI-2177 · The help of Keep a copy names what the format's clients meet without a copy
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-10) — selected from the options below; it stands until the owner
+objects. Built: `costOf` and `keepHelp` of [remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts). Tests: the case
+"R-REPO-044 the help names what the format's clients meet …" of
+[remote-cache.spec.ts](../../web/src/app/features/repositories/remote-cache.spec.ts) (web unit). Rendered: the state `help` of
+`repository-settings-oci-remote-keep-copy` and `repository-settings-huggingface-remote-keep-copy`, also in German.
+
+Context: the help of the box **Keep a copy of every downloaded artifact** ([Q-UI-2114](#q-ui-2114--keep-a-copy-of-every-downloaded-artifact-is-a-check-box-in-the-section-cache))
+says what every format loses without a stored copy. Some formats lose more, which
+[repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-595's table lists: a plain user who clears the box would meet it in a client,
+not on the page.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The help goes on with one sentence of the format's own cost while nothing holds the box; the sentences are the web's, by format (chosen) | The cost stands where the setting is made; a box a gate holds says why it is held, not what clearing it would cost | The web names four formats' costs beside the table that the server's routes decide; a format that gains a cost needs its sentence here too |
+| (b) A fact of the format catalog with the cost, written by the server | One place beside the routes | A text of the server is not translated: the UI's German comes from messages.de.xlf |
+| (c) Every format's help as it is | Nothing to keep in step | A Hugging Face user learns the 50 GB limit from a failed `hf download` |
+
+**Choice:** (a). The formats with a sentence: Hugging Face (files are downloaded over HTTP, not through Xet, and `huggingface_hub` cannot
+download a file above 50 GB that way, [formats/huggingface.md](formats/huggingface.md#h-3844--a-file-above-50-gb-cannot-be-downloaded-with-huggingface_hub-through-a-remote-that-passes-files-through)
+H-3844), NuGet (a package's embedded icon, license and README answer 404, [formats/nuget.md](formats/nuget.md) Q-NUGET-137), generic (where
+the upstream has no checksum file, Quader answers none of its own: 404, [formats/generic.md](formats/generic.md) R-GENERIC-025)
+and OCI (images are not scanned for vulnerabilities, [H-3843](../security/image-scanning.md#h-3843--an-image-a-remote-passes-through-is-never-scanned),
+and their signatures are not fetched, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-616). Ollama and Debian change nothing
+a client meets. Terraform's network mirror then names a provider's `zh:` hash alone; it gets no sentence, on the reading that `terraform`
+records a mirror's `zh:` hash as it records a registry's (not verified with a client). The other formats lose nothing beyond every
+format's. **Applied in the spec:** Q-UI-2114.
 
 ## What this does not cover
 

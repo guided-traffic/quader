@@ -169,6 +169,29 @@ describe('Keep a copy of every downloaded artifact (R-REPO-044)', () => {
     expect(saved.mock.calls).toEqual([[true]]);
   });
 
+  it('R-REPO-044 the help names what the format\'s clients meet without a copy while nothing holds the box; a format without such a cost keeps every format\'s', async () => {
+    const every =
+      'Without a copy, every download is fetched from the upstream again and streamed to the client: the upstream must answer each one, and the artifact is never scanned, counted or downloaded ahead.';
+    const help = async (inputs: Record<string, unknown>) => helpSigns((await storage({ storeArtifacts: true, ...inputs })).root)[0]![1];
+    expect(await help({ format: 'huggingface' })).toBe(
+      `${every} Files are then downloaded over HTTP, not through Xet, and huggingface_hub cannot download a file above 50 GB that way.`,
+    );
+    expect(await help({ format: 'nuget' })).toBe(`${every} A package's embedded icon, license and README then answer 404.`);
+    expect(await help({ format: 'generic' })).toBe(`${every} Where the upstream has no checksum file, Quader then answers none of its own: the request is not found (404).`);
+    expect(await help({ format: 'oci' })).toBe(`${every} Images are then not scanned for vulnerabilities, and their signatures are not fetched from the upstream.`);
+    expect(await help({ format: 'oci', fixedBy: 'Only images scanned for vulnerabilities can be downloaded from this repository.' })).toBe(every);
+    expect(await help({ format: 'npm' })).toBe(every);
+  });
+
+  it('R-UI-011 the section says what the cache holds in the format\'s words', async () => {
+    const intro = async (format: string) => text((await storage({ format })).root);
+    expect(await intro('oci')).toContain('(tag lists, the manifest each tag names, and the images and tags it did not have)');
+    expect(await intro('huggingface')).toContain("(a model's information, the commit each branch and tag names, and the models and files it did not have)");
+    expect(await intro('ollama')).toContain('(the manifest each tag of a model names, and the models and tags it did not have)');
+    expect(await intro('generic')).toContain('(where it redirects a file within its own address, and the files it did not have)');
+    expect(await intro('npm')).toContain('(package lists, versions, and the packages it did not have)');
+  });
+
   it('R-REPO-044 a reader who may not change the settings sees the box read-only, without a save', async () => {
     const r = await storage({ storeArtifacts: true, canChange: false });
     expect(box(r.root)!.disabled).toBe(true);

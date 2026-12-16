@@ -321,9 +321,11 @@ export class CacheInvalidateDialog {
  *
  * On the settings page of a remote whose format can pass artifacts through (`passThrough` of its format, repositories-and-proxy.md
  * R-REPO-044, Q-UI-2114), the section holds `remote.cache.storeArtifacts` above it: one check box, **Keep a copy of every downloaded
- * artifact**, checked by default and saved on its own with the page's `ETag` (`save`). What stops working without a copy is its help; a
- * gate that needs the copy (`fixedBy`: the repository's malware or signature gate, the installation's malware switch, the image gate of an
- * OCI remote, a mirror) holds it checked and read-only, which is its tooltip. `storeArtifacts` null shows no box: the format stores every artifact, or the view is not the settings page.
+ * artifact**, checked by default and saved on its own with the page's `ETag` (`save`). What stops working without a copy is its help,
+ * with the format's own cost where it has one (`costOf`, Q-UI-2177) while nothing holds the box; a gate that needs the copy (`fixedBy`:
+ * the repository's malware or signature gate, the installation's malware switch, the image gate of an OCI remote, a mirror) holds it
+ * checked and read-only, which is its tooltip. `storeArtifacts` null shows no box: the format stores every artifact, or the view is not
+ * the settings page. What the cache holds is said in the format's words (`introOf`, Q-UI-2098).
  */
 @Component({
   selector: 'quader-remote-cache-invalidation',
@@ -339,7 +341,7 @@ export class CacheInvalidateDialog {
             [checked]="keep()"
             [disabled]="readOnly()"
             [unavailable]="whyFixed()"
-            [help]="keepHelp"
+            [help]="keepHelp()"
             [about]="keepName"
             (checkedChange)="keep.set($event)"
           >
@@ -396,6 +398,8 @@ export class RemoteCacheInvalidation {
   readonly storeArtifacts = input<boolean | null>(null);
   /** The caller may write the repository's settings, and the repository is not being deleted. */
   readonly canChange = input(false);
+  /** The repository's format: what its cache holds and what passing its artifacts through costs are said in its words. */
+  readonly format = input('');
   /** Why a stored copy is needed, so the box cannot be cleared: a gate of the repository or the mirror mode; empty when nothing holds it. */
   readonly fixedBy = input('');
   readonly saving = input(false);
@@ -409,7 +413,12 @@ export class RemoteCacheInvalidation {
   protected readonly dirty = computed(() => this.storeArtifacts() !== null && this.keep() !== this.storeArtifacts());
   protected readonly unsavedNote = $localize`:@@repo.settings.unsaved:Unsaved changes`;
   protected readonly keepName = $localize`:@@repo.cache.store.keep:Keep a copy of every downloaded artifact`;
-  protected readonly keepHelp = $localize`:@@repo.cache.store.help:Without a copy, every download is fetched from the upstream again and streamed to the client: the upstream must answer each one, and the artifact is never scanned, counted or downloaded ahead.`;
+  /** What a cleared box costs, behind its help sign: every format's cost, and the format's own while nothing holds the box (Q-UI-2177). */
+  protected readonly keepHelp = computed(() => {
+    const every = $localize`:@@repo.cache.store.help:Without a copy, every download is fetched from the upstream again and streamed to the client: the upstream must answer each one, and the artifact is never scanned, counted or downloaded ahead.`;
+    const own = this.whyFixed() === '' ? costOf(this.format()) : '';
+    return own ? `${every} ${own}` : every;
+  });
 
   constructor() {
     // The box follows what is stored, after the load and after a save.
@@ -436,7 +445,7 @@ export class RemoteCacheInvalidation {
   protected readonly intro = computed(() =>
     this.virtual()
       ? $localize`:@@repo.cache.invalidate.virtual-intro:Quader keeps the metadata it merged from the members. Invalidate it when a client should see a member's change at once.`
-      : $localize`:@@repo.cache.invalidate.intro:Quader keeps what the upstream answered (package lists, versions, and the packages it did not have) for the repository's cache period. Invalidate the cache when the upstream changed and clients should see it now.`,
+      : introOf(this.format()),
   );
 
   protected async open(): Promise<void> {
@@ -457,5 +466,40 @@ export class RemoteCacheInvalidation {
       return $localize`:@@repo.cache.invalidate.done:The cache is invalidated: ${formatCount(covered, this.locale)}:count:\u00a0cached metadata entries ask the upstream again.`;
     }
     return $localize`:@@repo.cache.invalidate.done-none:The cache is invalidated.`;
+  }
+}
+
+/**
+ * What passing a format's artifacts through costs beyond every format's (Q-UI-2177): what its clients then meet, read from what the format
+ * answers only from a stored copy (repositories-and-proxy.md Q-REPO-595). Empty for a format whose clients meet nothing else.
+ */
+export function costOf(format: string): string {
+  switch (format) {
+    case 'huggingface':
+      return $localize`:@@repo.cache.store.cost-huggingface:Files are then downloaded over HTTP, not through Xet, and huggingface_hub cannot download a file above 50\u00a0GB that way.`;
+    case 'nuget':
+      return $localize`:@@repo.cache.store.cost-nuget:A package's embedded icon, license and README then answer 404.`;
+    case 'generic':
+      return $localize`:@@repo.cache.store.cost-generic:Where the upstream has no checksum file, Quader then answers none of its own: the request is not found (404).`;
+    case 'oci':
+      return $localize`:@@repo.cache.store.cost-oci:Images are then not scanned for vulnerabilities, and their signatures are not fetched from the upstream.`;
+    default:
+      return '';
+  }
+}
+
+/** What a remote's cache holds, in its format's words (Q-UI-2098): the documents it keeps for the cache period and what it did not find. */
+export function introOf(format: string): string {
+  switch (format) {
+    case 'oci':
+      return $localize`:@@repo.cache.invalidate.intro-oci:Quader keeps what the upstream answered (tag lists, the manifest each tag names, and the images and tags it did not have) for the repository's cache period. Invalidate the cache when the upstream changed and clients should see it now.`;
+    case 'ollama':
+      return $localize`:@@repo.cache.invalidate.intro-ollama:Quader keeps what the upstream answered (the manifest each tag of a model names, and the models and tags it did not have) for the repository's cache period. Invalidate the cache when the upstream changed and clients should see it now.`;
+    case 'huggingface':
+      return $localize`:@@repo.cache.invalidate.intro-huggingface:Quader keeps what the upstream answered (a model's information, the commit each branch and tag names, and the models and files it did not have) for the repository's cache period. Invalidate the cache when the upstream changed and clients should see it now.`;
+    case 'generic':
+      return $localize`:@@repo.cache.invalidate.intro-generic:Quader keeps what the upstream answered (where it redirects a file within its own address, and the files it did not have) for the repository's cache period. Invalidate the cache when the upstream changed and clients should see it now.`;
+    default:
+      return $localize`:@@repo.cache.invalidate.intro:Quader keeps what the upstream answered (package lists, versions, and the packages it did not have) for the repository's cache period. Invalidate the cache when the upstream changed and clients should see it now.`;
   }
 }

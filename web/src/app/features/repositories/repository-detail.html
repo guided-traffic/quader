@@ -179,7 +179,7 @@
           <ng-container *ngTemplateOutlet="npmReindexPanel" />
         }
         @if (cacheInvalidationSection() && manages()) {
-          <quader-remote-cache-invalidation [project]="project()" [repository]="key()" [virtual]="c.class === 'virtual'" />
+          <quader-remote-cache-invalidation [project]="project()" [repository]="key()" [format]="c.format" [virtual]="c.class === 'virtual'" />
         }
         @if (ansibleImportsSection()) {
           <ng-container *ngTemplateOutlet="importsPanel" />
@@ -662,6 +662,7 @@
           <quader-remote-cache-invalidation
             [project]="project()"
             [repository]="key()"
+            [format]="repo.format"
             [virtual]="repo.class === 'virtual'"
             [storeArtifacts]="storeArtifacts()"
             [canChange]="canChange()"
