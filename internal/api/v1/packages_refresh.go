@@ -14,13 +14,13 @@ import (
 // package (repositories-and-proxy.md Q-REPO-625, formathost.MirrorHost.RefreshView). RefreshView reports whether a refresh of one of
 // them runs on this replica now.
 type UpstreamRefresh interface {
-	RefreshView(ctx context.Context, repo repository.Repository, pkg string) bool
+	RefreshView(ctx context.Context, repo repository.Repository, pkg, version string) bool
 }
 
 // refreshUpstream starts the refresh of the stale pages of pkg of each remote repository among holders whose populate check the reader
 // passes as a screen's read (edge.Access.MayPopulateOnView: the remote's cacheFillAction, the endpoint's cache_fill, no anonymous caller
 // through a Bastion), and reports whether one runs. A holder of another class, and a replica without the refresh, start nothing.
-func refreshUpstream(ctx context.Context, ps PackageServices, topo view.Topology, format, pkg string, holders []qname.Repo) bool {
+func refreshUpstream(ctx context.Context, ps PackageServices, topo view.Topology, format, pkg, version string, holders []qname.Repo) bool {
 	acc, ok := edge.AccessFrom(ctx)
 	if ps.Refresh == nil || !ok || acc == nil {
 		return false
@@ -38,7 +38,7 @@ func refreshUpstream(ctx context.Context, ps PackageServices, topo view.Topology
 		if !acc.MayPopulateOnView(ctx, c).Allowed() {
 			continue
 		}
-		if ps.Refresh.RefreshView(ctx, repo, pkg) {
+		if ps.Refresh.RefreshView(ctx, repo, pkg, version) {
 			running = true
 		}
 	}

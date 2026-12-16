@@ -2186,10 +2186,11 @@ type ListedPackage struct {
 // ViewRefresher names the stored documents a remote's package and version screens show the upstream's state of a package from (a yank,
 // a deprecation, the mark of R-REPO-079) and renews one (repositories-and-proxy.md Q-REPO-625): when a person's screen reads a package a
 // remote holds, the core calls RefreshPage in the background once for each page ViewPages names that the remote stores past its period,
-// with the remote's upstream for background requests (PageRefresh.Up). RefreshDocument is the RefreshPage of a page that holds the whole
-// state: it reads the page through Up.
+// with the remote's upstream for background requests (PageRefresh.Up). version is "" for the package's screen and the version for a
+// version's screen, which adds that version's pages (a tag's manifest, a version's own document; Q-REPO-627). RefreshDocument is the
+// RefreshPage of a page that holds the whole state: it reads the page through Up.
 type ViewRefresher interface {
-	ViewPages(pkg string) []PageRef
+	ViewPages(pkg, version string) []PageRef
 	RefreshPage(ctx context.Context, r PageRefresh) error
 }
 
@@ -2199,13 +2200,14 @@ type PageRef struct {
 	Variant string
 }
 
-// PageRefresh is one call of RefreshPage: the upstream, the format's bound data port, the remote's id, the package and the page.
+// PageRefresh is one call of RefreshPage: the upstream, the format's bound data port, the remote's id, the package, the version ("" on
+// the package's screen) and the page.
 type PageRefresh struct {
-	Up      discover.Upstream
-	Data    any
-	RepoID  int64
-	Package string
-	Page    PageRef
+	Up               discover.Upstream
+	Data             any
+	RepoID           int64
+	Package, Version string
+	Page             PageRef
 }
 
 func RefreshDocument(ctx context.Context, r PageRefresh) error
@@ -3466,7 +3468,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ProbeHinter` | `Hint` | what the upstream test's answer says of the address; `Entry.Hint` | R-REPO-024, [ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address) |
 | `DocumentRowsDropper` | `Rows` | the rows a fill parsed from the metadata documents remote-cache-cleanup removes, dropped in its transaction; with `Descriptor.DocumentRows` | R-STOR-045, [Q-STOR-787](storage.md#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes), [ADR-551](../decisions.md#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
 | `VersionLister` | `Versions` | the versions a stored document names and the ones a document the upstream deleted took with it, for the mark of a held version the upstream no longer offers | R-REPO-079, [Q-REPO-620](repositories-and-proxy.md#q-repo-620--the-fact-that-the-upstream-no-longer-offers-a-version-is-kept-per-package-and-version), [ADR-684](../decisions.md#adr-684--the-format-contract-gains-the-versions-a-remotes-documents-name) |
-| `ViewRefresher` | `Refresh` | the pages a remote's screens show the upstream's state of a package from, which a screen's read renews in the background past their period | R-REPO-027, [Q-REPO-625](repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background) |
+| `ViewRefresher` | `Refresh` | the pages a remote's screens show the upstream's state of a package from, which a screen's read renews in the background past their period | R-REPO-027, [Q-REPO-625](repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background), [Q-REPO-627](repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from) |
 
 One optional interface of the contract lies outside this package: `match.QualifiedAdapter`, of a vulnerability adapter whose advisories
 name a package in a release (Debian), which the advisory decoder asserts

@@ -1109,7 +1109,9 @@ Acceptance criteria:
 **The mark of a version the registry no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored versions document of a module, and of a provider in the network
 mirror, names every version, so a held version it leaves out is marked and one it names again loses the mark; the registry's 404 or 410
 for a module's versions document marks every held version of the module, for its download document that version, and for a provider's
-versions document every held version of the provider.
+versions document every held version of the provider. A person's screen of a module renews its versions document and, on a version's
+screen, the version's stored download answer, a provider's screen its versions document, each stored past its period, in the background
+([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)); the registry protocols carry no deprecation or yank.
 
 ### R-TF-018 · Upstreams: presets, terms and tokens
 Priority: **P2** · Covers: PKG-TF-011, PKG-TF-012

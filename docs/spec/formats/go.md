@@ -468,7 +468,10 @@ sequenceDiagram
   unreadable, the newest version of that list.
 - **The mark of a version the proxy no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored `@v/list` names every tagged version (never a pseudo-version, so
   it speaks for none), and a held tagged version it leaves out is marked, one it names again loses the mark; the proxy's 404 or 410 for
-  `@v/list` marks every held version of the module, for `@v/<version>.info` that version.
+  `@v/list` marks every held version of the module, for `@v/<version>.info` that version. A person's screen of the module renews
+  `@v/list` and, on a version's screen, that version's `.info`, each stored past its period, in the background ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)); the
+  retractions and the deprecation the screens show are the go.mod's of the newest version the remote stores (Q-GO-21), a file no renewal
+  changes.
 - **Priority resolution** (R-REPO-022): a mirror remote may be a priority member, so that public modules never reach a later member.
 - **Who reads what is stored** is Quader's alone: an upstream's account decides only what the remote may fetch; once stored, a module is
   read by whoever the remote's members, visibility and grants allow ([CLAUDE.md](../../../CLAUDE.md), "A remote's restrictions end where

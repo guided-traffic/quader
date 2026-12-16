@@ -491,7 +491,7 @@ func (s *Server) writePackage(w http.ResponseWriter, r *http.Request, ps Package
 		return
 	}
 	out := summaryOf(p)
-	out.Refreshing = refreshingRep(refreshUpstream(ctx, ps, sc.Topology(), format, name, p.Repositories))
+	out.Refreshing = refreshingRep(refreshUpstream(ctx, ps, sc.Topology(), format, name, "", p.Repositories))
 	writeTagged(w, r, out)
 }
 
@@ -692,7 +692,7 @@ func (s *Server) GetPackageVersion(w http.ResponseWriter, r *http.Request, id ge
 	}
 	base := httpserver.InfoFrom(ctx).BaseURL
 	out := versionOf(base, d)
-	out.Refreshing = refreshingRep(refreshUpstream(ctx, ps, sc.Topology(), format, name, remoteHolders(d.Repositories)))
+	out.Refreshing = refreshingRep(refreshUpstream(ctx, ps, sc.Topology(), format, name, d.Version, remoteHolders(d.Repositories)))
 	if err := linkAlternate(ctx, ps, sc, format, out.Deprecation); err != nil {
 		httpserver.Problem(w, r, err)
 		return

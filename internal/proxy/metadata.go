@@ -297,13 +297,22 @@ func (e *Engine) fresh(rem Remote, path string, en entry, restoredAt time.Time) 
 // document in the background (Q-REPO-625).
 func (e *Engine) PageState(ctx context.Context, rem Remote, path, variant string) (stored, current bool, err error) {
 	en, found, err := e.getEntry(ctx, rem.id, path, variant)
-	if err != nil || !found || en.Kind != entryMetadata {
+	if err != nil {
 		return false, false, err
 	}
-	if en.Damaged() {
-		return true, false, nil
+	stored, current = e.pageState(rem, path, en, found)
+	return stored, current, nil
+}
+
+// pageState is PageState's decision on the entry read: a negative or an artifact entry is no stored page.
+func (e *Engine) pageState(rem Remote, path string, en entry, found bool) (stored, current bool) {
+	switch {
+	case !found || en.Kind != entryMetadata:
+		return false, false
+	case en.Damaged():
+		return true, false
 	}
-	return true, en.Gone() || e.fresh(rem, path, en, time.Time{}), nil
+	return true, en.Gone() || e.fresh(rem, path, en, time.Time{})
 }
 
 // withinMaxStale applies cache.maxStaleSeconds (R-REPO-029): stale serving ends that

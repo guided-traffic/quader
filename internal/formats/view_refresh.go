@@ -14,8 +14,9 @@ import (
 // state when the fill has landed (api-and-ui.md R-UI-213). Register reads it off the adapter into RemoteCaps.Refresh.
 type ViewRefresher interface {
 	// ViewPages names the documents of pkg, the name as the format stores it, whose fills write what the screens show of the upstream's
-	// state of its versions; none for a name the format has no document of.
-	ViewPages(pkg string) []PageRef
+	// state of its versions; version is "" for the package's screen and the version as the format stores it for a version's screen, which
+	// adds the documents of that version (a tag's manifest, a version's own document). None for a name the format has no document of.
+	ViewPages(pkg, version string) []PageRef
 	// RefreshPage reads one of them through the upstream as the fill of a client's read would store it: most formats read the page
 	// alone (up.Document); a format whose state is split over documents the page names reads those too (NuGet's registration pages).
 	RefreshPage(ctx context.Context, r PageRefresh) error
@@ -35,9 +36,9 @@ type PageRefresh struct {
 	// Data is the format's bound data port of the replica; RepoID the remote's id.
 	Data   any
 	RepoID int64
-	// Package is the name ViewPages was asked for, and Page the page it named.
-	Package string
-	Page    PageRef
+	// Package and Version are what ViewPages was asked for, and Page the page it named.
+	Package, Version string
+	Page             PageRef
 }
 
 // RefreshDocument is RefreshPage of a format whose page holds the whole state: the page is read through the upstream, which fills it

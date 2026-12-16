@@ -571,7 +571,8 @@ Acceptance criteria:
 **The mark of a version the chart repository no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored `index.yaml` names every chart of the repository with
 its versions, so a held version it leaves out is marked, a held chart it does not name has every version marked, and one it names again
 loses the mark; an index with an entry the read skipped speaks only for what it names. A 404 marks nothing: a missing index says nothing
-of a chart.
+of a chart. A person's screen of a chart renews `index.yaml` stored past its period in the background, once per replica and pause for
+every chart of the remote ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)); a chart's deprecation is its Chart.yaml's (R-HELM-012), in an archive no renewal changes.
 
 ### R-HELM-014 · Remote: presets, the connection test, the probe and the catalogue
 Priority: **P1** · Covers: PKG-HELM-011

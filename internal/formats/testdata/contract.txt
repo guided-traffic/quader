@@ -487,6 +487,7 @@ formats.PageRefresh: field Package string
 formats.PageRefresh: field Page PageRef
 formats.PageRefresh: field RepoID int64
 formats.PageRefresh: field Up discover.Upstream
+formats.PageRefresh: field Version string
 formats.Params: method Get(string) string
 formats.Params: type map[string]string
 formats.Path: alias repository.Cleaned
@@ -910,7 +911,7 @@ formats.ViewHolderMarker: method ViewHolderMarks(context.Context, DataPorts, []V
 formats.ViewLatestNamer: method ViewLatest(context.Context, DataPorts, []ViewVersion) (map[VersionID][]string, error)
 formats.ViewRanker: method FindRanked(context.Context, DataPorts, ViewFind, int) ([]RankedVersion, error)
 formats.ViewRefresher: method RefreshPage(context.Context, PageRefresh) error
-formats.ViewRefresher: method ViewPages(string) []PageRef
+formats.ViewRefresher: method ViewPages(string, string) []PageRef
 formats.ViewSize: field Bytes int64
 formats.ViewSize: field Partial bool
 formats.ViewSize: field Unknown bool

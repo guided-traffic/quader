@@ -12,11 +12,19 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/ansible"
+	gomod "github.com/guided-traffic/quader/internal/formats/go"
+	"github.com/guided-traffic/quader/internal/formats/helm"
+	"github.com/guided-traffic/quader/internal/formats/huggingface"
+	"github.com/guided-traffic/quader/internal/formats/maven"
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/formats/nuget/nugettest"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
+	"github.com/guided-traffic/quader/internal/formats/oci"
+	"github.com/guided-traffic/quader/internal/formats/ollama"
 	"github.com/guided-traffic/quader/internal/formats/pypi"
+	"github.com/guided-traffic/quader/internal/formats/terraform"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -125,23 +133,26 @@ func refreshRepo(t *testing.T, class repository.Class, format string) repository
 	return r
 }
 
-// refreshFormat is one format's case: the package a screen reads, the pages its remote stores of it (path#variant, as the format names
-// them) and its data port.
+// refreshFormat is one format's case: the package and the version a screen reads, the pages its remote stores of the package (path#variant,
+// as the format names them), those of the version, and its data port.
 type refreshFormat struct {
-	name   string
-	format string
-	rf     formats.ViewRefresher
-	pkg    string
-	pages  []string
-	data   func() any
+	name         string
+	format       string
+	rf           formats.ViewRefresher
+	pkg, version string
+	pages        []string
+	versionPages []string
+	data         func() any
 }
+
+const hfCommit = "0123456789abcdef0123456789abcdef01234567"
 
 func refreshFormats() []refreshFormat {
 	return []refreshFormat{
-		{name: "PyPI: the project's page", format: "pypi", rf: pypiRefresher(), pkg: "six", pages: []string{"simple/six#"}},
-		{name: "npm: the package's full document", format: "npm", rf: npmRefresher(), pkg: "@acme/ui", pages: []string{"@acme/ui#full"}},
+		{name: "PyPI: the project's page", format: "pypi", rf: pypiRefresher(), pkg: "six", version: "1.16.0", pages: []string{"simple/six#"}},
+		{name: "npm: the package's full document", format: "npm", rf: npmRefresher(), pkg: "@acme/ui", version: "1.0.0", pages: []string{"@acme/ui#full"}},
 		{
-			name: "NuGet: the registration index and the version list", format: "nuget", rf: nugetRefresher(), pkg: "acme.widgets",
+			name: "NuGet: the registration index and the version list", format: "nuget", rf: nugetRefresher(), pkg: "acme.widgets", version: "1.0.0",
 			pages: []string{nuget.RegistrationIndexPath("acme.widgets") + "#doc", "acme.widgets/index.json#doc"},
 			// The registration is read as nuget-remote-describe reads it: only for an ID the remote holds a version of.
 			data: func() any {
@@ -150,6 +161,44 @@ func refreshFormats() []refreshFormat {
 				return st
 			},
 		},
+		{
+			name: "Ansible: the collection's document and version list, and the version's document", format: "ansible",
+			rf: ansible.New().Remote().(formats.ViewRefresher), pkg: "acme.tools", version: "1.0.0",
+			pages:        []string{"collections/acme/tools/collection.json#doc", "collections/acme/tools/versions.json#offset=0"},
+			versionPages: []string{"collections/acme/tools/1.0.0.json#doc"},
+		},
+		{
+			name: "Go: the module's list and the version's .info", format: "go", rf: gomod.New().Remote().(formats.ViewRefresher),
+			pkg: "example.com/acme/mod", version: "v1.2.0",
+			pages: []string{"example.com/acme/mod/@v/list#"}, versionPages: []string{"example.com/acme/mod/@v/v1.2.0.info#"},
+		},
+		{
+			name: "Helm: the repository's index", format: "helm", rf: helm.New().Remote().(formats.ViewRefresher), pkg: "nginx",
+			version: "1.0.0", pages: []string{"index.yaml#"},
+		},
+		{
+			name: "Hugging Face: the model info and the refs, and the info at the commit", format: "huggingface",
+			rf: huggingface.New().Remote().(formats.ViewRefresher), pkg: "acme/tiny", version: hfCommit,
+			pages:        []string{huggingface.ModelInfoPath("acme/tiny") + "#", huggingface.RefsPath("acme/tiny") + "#"},
+			versionPages: []string{huggingface.RevisionInfoPath("acme/tiny", hfCommit) + "#"},
+		},
+		{
+			name: "Maven: the artifact's maven-metadata.xml", format: "maven", rf: maven.New().Remote().(formats.ViewRefresher),
+			pkg: "org.acme:widget", version: "1.0", pages: []string{"org/acme/widget/maven-metadata.xml#"},
+		},
+		{
+			name: "OCI: the tags list and the tag's manifest", format: "oci", rf: oci.New().Remote().(formats.ViewRefresher),
+			pkg: "acme/app", version: "1.0", pages: []string{"acme/app/_taglist#"}, versionPages: []string{"acme/app/_tags/1.0#"},
+		},
+		{
+			name: "Ollama: the tag's manifest", format: "ollama", rf: ollama.New().Remote().(formats.ViewRefresher),
+			pkg: "acme/tiny", version: "latest", versionPages: []string{"acme/tiny/_tags/latest#"},
+		},
+		{
+			name: "Terraform: the module's version list and the version's download answer", format: "terraform",
+			rf: terraform.Format{}.Remote().(formats.ViewRefresher), pkg: "acme/vpc/aws", version: "1.0.0",
+			pages: []string{"modules/acme/vpc/aws/versions#"}, versionPages: []string{"modules/acme/vpc/aws/1.0.0/location#"},
+		},
 	}
 }
 
@@ -157,9 +206,20 @@ func pypiRefresher() formats.ViewRefresher  { return pypi.New().Remote().(format
 func npmRefresher() formats.ViewRefresher   { return npm.New().Remote().(formats.ViewRefresher) }
 func nugetRefresher() formats.ViewRefresher { return nuget.New().Remote().(formats.ViewRefresher) }
 
-// R-REPO-027, Q-REPO-625 (the owner's "(b) Ansicht lädt nach" for formats/pypi.md H-3698): a screen's read of a package a remote holds
-// renews each page the format names that the remote stores past its period, once, through the remote's upstream for background requests,
-// and answers at once; a page within its period, or one the remote does not store, is read from nobody. One row per format.
+// pageKeys are pages as path#variant.
+func pageKeys(pages []formats.PageRef) []string {
+	out := make([]string, 0, len(pages))
+	for _, p := range pages {
+		out = append(out, p.Path.Path+"#"+p.Variant)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// R-REPO-027, Q-REPO-625, Q-REPO-627 (the owner's "(b) Ansicht lädt nach" for formats/pypi.md H-3698): a screen's read of a package a
+// remote holds renews each page the format names that the remote stores past its period, once, through the remote's upstream for
+// background requests, and answers at once; a version's screen adds that version's pages; a page within its period, or one the remote
+// does not store, is read from nobody. One row per format with a remote class whose screens show an upstream's state.
 func TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever(t *testing.T) {
 	for _, c := range refreshFormats() {
 		t.Run(c.name, func(t *testing.T) {
@@ -167,14 +227,18 @@ func TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever(t *test
 			if c.data != nil {
 				data = c.data()
 			}
-			if got := c.rf.ViewPages(c.pkg); len(got) != len(c.pages) {
-				t.Fatalf("ViewPages(%s) = %v, want %d pages", c.pkg, got, len(c.pages))
+			all := slices.Sorted(slices.Values(slices.Concat(c.pages, c.versionPages)))
+			if got, want := pageKeys(c.rf.ViewPages(c.pkg, "")), slices.Sorted(slices.Values(c.pages)); !slices.Equal(got, want) {
+				t.Fatalf("ViewPages(%s) of the package's screen = %v, want %v", c.pkg, got, want)
+			}
+			if got := pageKeys(c.rf.ViewPages(c.pkg, c.version)); !slices.Equal(got, all) {
+				t.Fatalf("ViewPages(%s, %s) of the version's screen = %v, want %v", c.pkg, c.version, got, all)
 			}
 			repo := refreshRepo(t, repository.Remote, c.format)
 
 			fresh := newRefreshFixture(c.rf, data)
-			fresh.set(false, c.pages...)
-			if fresh.v.refresh(t.Context(), repo, c.pkg) {
+			fresh.set(false, all...)
+			if fresh.v.refresh(t.Context(), repo, c.pkg, c.version) {
 				t.Error("a page within its period started a refresh")
 			}
 			fresh.v.wg.Wait()
@@ -183,21 +247,24 @@ func TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever(t *test
 			}
 
 			stale := newRefreshFixture(c.rf, data)
-			stale.set(true, c.pages...)
-			if !stale.v.refresh(t.Context(), repo, c.pkg) {
+			stale.set(true, all...)
+			if !stale.v.refresh(t.Context(), repo, c.pkg, c.version) {
 				t.Error("a page past its period started no refresh")
 			}
 			stale.v.wg.Wait()
 			got := stale.up.reads()
 			slices.Sort(got)
-			want := slices.Sorted(slices.Values(c.pages))
-			if !slices.Equal(got, want) {
-				t.Errorf("the refresh read %v through the upstream, want each page once: %v", got, want)
+			if !slices.Equal(got, all) {
+				t.Errorf("the refresh read %v through the upstream, want each page once: %v", got, all)
 			}
 
 			unstored := newRefreshFixture(c.rf, data)
-			if unstored.v.refresh(t.Context(), repo, c.pkg) {
+			if unstored.v.refresh(t.Context(), repo, c.pkg, c.version) {
 				t.Error("a page the remote does not store started a refresh")
+			}
+			unstored.v.wg.Wait()
+			if r := unstored.up.reads(); len(r) != 0 {
+				t.Errorf("a page the remote does not store was read through the upstream: %v", r)
 			}
 		})
 	}
@@ -217,7 +284,7 @@ func TestR_REPO_027_AScreensRefreshIsBounded(t *testing.T) {
 		var wg sync.WaitGroup
 		running := make([]bool, 20)
 		for i := range running {
-			wg.Go(func() { running[i] = fx.v.refresh(t.Context(), repo, "six") })
+			wg.Go(func() { running[i] = fx.v.refresh(t.Context(), repo, "six", "") })
 		}
 		wg.Wait()
 		close(fx.up.hold)
@@ -235,19 +302,19 @@ func TestR_REPO_027_AScreensRefreshIsBounded(t *testing.T) {
 	t.Run("a page is not renewed again within the pause, and is after it", func(t *testing.T) {
 		fx := newRefreshFixture(pypiRefresher(), nil)
 		fx.set(true, page) // the upstream did not answer: the page is still past its period
-		fx.v.refresh(t.Context(), repo, "six")
+		fx.v.refresh(t.Context(), repo, "six", "")
 		fx.v.wg.Wait()
-		if fx.v.refresh(t.Context(), repo, "six") {
+		if fx.v.refresh(t.Context(), repo, "six", "") {
 			t.Error("a read right after the refresh ended says one runs")
 		}
 		fx.pass(refreshPause - time.Second)
-		fx.v.refresh(t.Context(), repo, "six")
+		fx.v.refresh(t.Context(), repo, "six", "")
 		fx.v.wg.Wait()
 		if r := fx.up.reads(); len(r) != 1 {
 			t.Errorf("within the pause the page was read %d times, want once: %v", len(r), r)
 		}
 		fx.pass(time.Second)
-		if !fx.v.refresh(t.Context(), repo, "six") {
+		if !fx.v.refresh(t.Context(), repo, "six", "") {
 			t.Error("after the pause a read of the stale page started no refresh")
 		}
 		fx.v.wg.Wait()
@@ -260,16 +327,16 @@ func TestR_REPO_027_AScreensRefreshIsBounded(t *testing.T) {
 		fx := newRefreshFixture(pypiRefresher(), nil)
 		fx.set(true, page)
 		fx.offline = true
-		if fx.v.refresh(t.Context(), repo, "six") {
+		if fx.v.refresh(t.Context(), repo, "six", "") {
 			t.Error("an offline remote started a refresh")
 		}
 		fx.offline = false
-		if fx.v.refresh(t.Context(), refreshRepo(t, repository.Local, "pypi"), "six") {
+		if fx.v.refresh(t.Context(), refreshRepo(t, repository.Local, "pypi"), "six", "") {
 			t.Error("a local repository started a refresh")
 		}
 		none := newRefreshFixture(nil, nil)
 		none.set(true, page)
-		if none.v.refresh(t.Context(), repo, "six") {
+		if none.v.refresh(t.Context(), repo, "six", "") {
 			t.Error("a format without the interface started a refresh")
 		}
 		fx.v.wg.Wait()

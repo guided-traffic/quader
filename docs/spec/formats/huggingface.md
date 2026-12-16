@@ -286,7 +286,9 @@ revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBra
   ([Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted), kit check 24's `Held` case).
 - **The mark of a commit the Hub no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored model info, a revision's info and the refs name commits the Hub
   offers, which clears their marks; nothing lists every commit, and a commit no branch names is still served by its hash, so only the Hub's
-  404 or 410 marks: for a model's info every held commit, for the info at a commit that commit.
+  404 or 410 marks: for a model's info every held commit, for the info at a commit that commit. A person's screen of the model renews
+  the model info and the refs (the refs a commit shows) and, on a commit's screen, the info at that commit, each stored past its period,
+  in the background ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)).
 - **Refs** pass through with the metadata period; their `targetCommit` values are not rewritten. llama.cpp resolves `main` by them; the
   commit it then names reads by the rule above.
 - **Delivery rules** (R-CUR-003) decide per model and per commit: a refused model answers 403 `not_allowed_in_repository` on every route,

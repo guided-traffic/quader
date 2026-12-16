@@ -1,0 +1,64 @@
+package proxy
+
+import (
+	"context"
+	"testing"
+	"time"
+)
+
+// invalidAfter is an invalidation (R-REPO-045) that covers every metadata entry validated before it.
+type invalidAfter struct{ at time.Time }
+
+func (i invalidAfter) MetadataValid(_ int64, _ string, validatedAt time.Time) bool {
+	return !validatedAt.Before(i.at)
+}
+
+func (invalidAfter) NegativeValid(int64, string, time.Time) bool { return true }
+
+// R-REPO-027, Q-REPO-625: a screen's read renews a remote's page only when it is stored and not current. PageState says which: a page
+// within its period is current; one past it, one an invalidation covers and one whose object is damaged are stored and not current; a
+// page the upstream deleted is current, since the engine serves it without asking (R-REPO-029); a negative entry, an artifact's entry and
+// no entry are no stored page.
+func TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage(t *testing.T) {
+	validated := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	page := func(change func(*entry)) entry {
+		en := entry{Kind: entryMetadata, ValidatedAt: validated, TTL: time.Minute, ContentStatus: "ok"}
+		if change != nil {
+			change(&en)
+		}
+		return en
+	}
+	for _, c := range []struct {
+		name            string
+		en              entry
+		found           bool
+		invalidated     bool
+		stored, current bool
+	}{
+		{name: "stored and within its period", en: page(nil), found: true, stored: true, current: true},
+		{name: "past its period", en: page(func(e *entry) { e.TTL = 0 }), found: true, stored: true},
+		{name: "invalidated", en: page(nil), found: true, invalidated: true, stored: true},
+		{name: "its object damaged", en: page(func(e *entry) { e.ContentStatus = "missing" }), found: true, stored: true},
+		{name: "gone upstream, past its period", en: page(func(e *entry) { e.TTL, e.GoneAt = 0, validated }), found: true, stored: true, current: true},
+		{name: "a negative entry", en: page(func(e *entry) { e.Kind = "negative" }), found: true},
+		{name: "an artifact's entry", en: page(func(e *entry) { e.Kind = "artifact" }), found: true},
+		{name: "not stored", found: false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := &Engine{}
+			if c.invalidated {
+				e.o.Invalid = invalidAfter{at: validated.Add(time.Second)}
+			}
+			stored, current := e.pageState(Remote{id: 7}, "simple/six", c.en, c.found)
+			if stored != c.stored || current != c.current {
+				t.Fatalf("stored, current = %v, %v; want %v, %v", stored, current, c.stored, c.current)
+			}
+		})
+	}
+	// Through the store: a page no entry holds is not stored, and the read asks nobody.
+	e := &Engine{o: Options{Runner: nothingStored{}}}
+	stored, current, err := e.PageState(context.Background(), Remote{id: 7}, "simple/six", "")
+	if err != nil || stored || current {
+		t.Fatalf("PageState of a page the store does not hold = %v, %v, %v; want false, false, nil", stored, current, err)
+	}
+}

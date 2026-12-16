@@ -95,14 +95,15 @@ func newViewRefresh(m *MirrorHost) *viewRefresh {
 	}
 }
 
-// RefreshView starts the refresh of every page of pkg that the remote repository stores past its period (Q-REPO-625) and reports whether
+// RefreshView starts the refresh of every page of pkg, and with version "" of the package's screen or a version of that version's screen,
+// that the remote repository stores past its period (Q-REPO-625) and reports whether
 // a refresh of one of them runs on this replica now, started by this call or before. It never waits for the upstream and never fails:
 // a page whose state cannot be read is left as it is. The caller has decided that the reader may cause it.
-func (m *MirrorHost) RefreshView(ctx context.Context, repo repository.Repository, pkg string) bool {
+func (m *MirrorHost) RefreshView(ctx context.Context, repo repository.Repository, pkg, version string) bool {
 	if m.rf == nil {
 		return false
 	}
-	return m.rf.refresh(ctx, repo, pkg)
+	return m.rf.refresh(ctx, repo, pkg, version)
 }
 
 // WaitRefreshes waits until the refreshes started so far have ended. Tests use it; the replica's shutdown does not wait.
@@ -112,7 +113,7 @@ func (m *MirrorHost) WaitRefreshes() {
 	}
 }
 
-func (v *viewRefresh) refresh(ctx context.Context, repo repository.Repository, pkg string) bool {
+func (v *viewRefresh) refresh(ctx context.Context, repo repository.Repository, pkg, version string) bool {
 	if repo.Class != repository.Remote || repo.Disabled {
 		return false
 	}
@@ -121,7 +122,7 @@ func (v *viewRefresh) refresh(ctx context.Context, repo repository.Repository, p
 	if rf == nil {
 		return false
 	}
-	pages := rf.ViewPages(pkg)
+	pages := rf.ViewPages(pkg, version)
 	if len(pages) == 0 {
 		return false
 	}
@@ -144,7 +145,7 @@ func (v *viewRefresh) refresh(ctx context.Context, repo repository.Repository, p
 		if !stored || current {
 			continue
 		}
-		run := formats.PageRefresh{Data: v.data(format), RepoID: k.repo, Package: pkg, Page: pg}
+		run := formats.PageRefresh{Data: v.data(format), RepoID: k.repo, Package: pkg, Version: version, Page: pg}
 		if v.start(ctx, k, repo.Name.String(), rf, run) {
 			running = true
 		}

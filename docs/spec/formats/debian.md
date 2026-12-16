@@ -1147,7 +1147,9 @@ Acceptance criteria:
 
 **No mark of a version the archive no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): an index is one suite's, component's and architecture's, and a package
 missing from one is not missing from the archive (another suite, component or architecture may hold it); and a client that reads an index
-by its by-hash path fetches content, which no fill of a document stores. A Debian remote implements no `VersionLister`.
+by its by-hash path fetches content, which no fill of a document stores. A Debian remote implements no `VersionLister`, and no
+`ViewRefresher` ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)): its screens show no state of the archive's about a version (no yank, no deprecation, no mark) that a
+renewed document could change.
 
 ### R-DEB-022 · Remote repository: pool files and their digests
 Priority: **P2** · Covers: PKG-DEB-021

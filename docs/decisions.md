@@ -14237,13 +14237,15 @@ so that its fill writes them (NuGet's registration reads the pages its index doe
 **Decision.**
 
 - The contract gains the optional interface `ViewRefresher` on a remote adapter, read into `RemoteCaps.Refresh`:
-  `ViewPages(pkg) []PageRef` names the stored pages (path and variant) a screen of the package renews; `RefreshPage(ctx, PageRefresh)`
+  `ViewPages(pkg, version) []PageRef` names the stored pages (path and variant) a screen of the package renews, and of the version on a
+  version's screen; `RefreshPage(ctx, PageRefresh)`
   renews one through the remote's background upstream. `RefreshDocument` is the plain renewal: the page's `Document` read.
 - `proxy.Engine.PageState` says whether a page is stored and whether it is current; `formathost.MirrorHost.RefreshView` starts the
   bounded refreshes and the package API asks it for every remote of the package the reader may make fill.
 - `internal/formats/testdata/contract.txt` records the additions.
 
-**Consequences.** PyPI, npm and NuGet implement it; a format without it starts nothing from a screen. No kit check: `ViewPages` is a
+**Consequences.** Every format with a remote class implements it but Debian and generic, whose screens show no upstream state a renewal
+changes (Q-REPO-627); a format without it starts nothing from a screen. No kit check: `ViewPages` is a
 pure mapping each format's row of the unit test in `internal/formathost` holds, and `RefreshPage` is the fill a client's read makes.
 
 **Alternatives considered.** The engine naming a package's pages by itself (it would learn every format's paths). A list of every stored
@@ -18213,10 +18215,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-316 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+317 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 316 questions</summary>
+<summary>Q-REPO: 317 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18536,6 +18538,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-622](spec/repositories-and-proxy.md#q-repo-622--a-version-says-upstreamgone-while-every-remote-that-holds-it-has-learned-it) | A version says upstreamGone while every remote that holds it has learned it | Decided by the development agent on 2026-12-16 (item 9 of the plan) | (a) The version's `upstreamGone` while every remote among its rows has the fact, `at` the latest; each remote's entry carries its own | — |
 | [Q-REPO-625](spec/repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background) | A screen's read renews a remote's stale page of the package in the background | Decided by the development agent on 2026-12-16 (package LO-63), building the owner's answer of 2026-12-15 to [formats/pypi.md](spec/formats/pypi.md) H-3698, "(b) Ansicht lädt nach" ([Q-PYPI-70](spec/formats/pypi.md#q-pypi-70--a-remotes-screen-renews-the-projects-page-it-shows-the-yank-from)) | (a) The read of one package or one version starts, on the replica that answers, one background refresh of each named page stored past its period, answers at once and says `refreshing` while it runs | [ADR-691](#adr-691--the-format-contract-gains-the-pages-a-remotes-screens-renew) |
 | [Q-REPO-626](spec/repositories-and-proxy.md#q-repo-626--a-screens-refresh-asks-the-remotes-populate-check-without-the-session-cookies-refusal) | A screen's refresh asks the remote's populate check without the session cookie's refusal | Decided by the development agent on 2026-12-16 (package LO-63) | (a) The populate check without the session cookie's refusal, as an act of the management API asks it (`MayPopulateAct`, Q-CUR-27) | — |
+| [Q-REPO-627](spec/repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from) | Every remote format names the pages its screens show the upstream's state from | Decided by the development agent on 2026-12-16 (package LO-63), applying the owner's "(b) Ansicht lädt nach" of 2026-12-15 to the screens of every remote, not PyPI's alone | (a) `ViewPages(pkg, version)`: the package's pages on every screen of it, and the version's own on that version's screen | [ADR-691](#adr-691--the-format-contract-gains-the-pages-a-remotes-screens-renew) |
 
 </details>
 

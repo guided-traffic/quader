@@ -68,7 +68,7 @@ type upstreamRefresh struct{ a *App }
 var _ v1.UpstreamRefresh = upstreamRefresh{}
 
 // RefreshView implements [v1.UpstreamRefresh]; a mirror host that cannot be built renews nothing.
-func (u upstreamRefresh) RefreshView(ctx context.Context, repo repository.Repository, pkg string) bool {
+func (u upstreamRefresh) RefreshView(ctx context.Context, repo repository.Repository, pkg, version string) bool {
 	area := part[mirrorEngineArea](u.a.parts)
 	if area.b == nil {
 		return false
@@ -78,7 +78,7 @@ func (u upstreamRefresh) RefreshView(ctx context.Context, repo repository.Reposi
 		u.a.log.Warn("the mirror host cannot be built; a screen renews no remote's page", "error", err)
 		return false
 	}
-	return mh.RefreshView(ctx, repo, pkg)
+	return mh.RefreshView(ctx, repo, pkg, version)
 }
 
 // ownOrigins are the origins of quader itself: the base URL of the server, its

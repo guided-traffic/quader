@@ -521,7 +521,9 @@ Acceptance criteria:
   and served with it; a list's child is served as a blob and recorded; a tag moved at the stub is served moved after the period.
 
 **The mark of a tag the registry no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored tag's manifest names its tag, which clears its mark, and the
-registry's 404 or 410 for it marks the tag. No Ollama registry answers a tag list, so nothing else names a tag as gone.
+registry's 404 or 410 for it marks the tag. No Ollama registry answers a tag list, so nothing else names a tag as gone. A person's
+screen of a tag renews that tag's manifest stored past its period in the background; the model's screen renews nothing, having no list
+to renew ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)).
 
 ### R-OLL-013 · Remote repository: blobs
 Priority: **P2** · Covers: quader-only

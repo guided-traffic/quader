@@ -858,7 +858,7 @@ Acceptance criteria:
   write that keeps a stored `true` and the url saves; the same write with another url answers 422.
 
 **No mark of a version the upstream no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a generic remote holds files, not versions, and implements no
-`VersionLister`.
+`VersionLister`, and no `ViewRefresher` ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)): it stores no upstream document whose renewal could change what a screen shows.
 
 ## The virtual class
 

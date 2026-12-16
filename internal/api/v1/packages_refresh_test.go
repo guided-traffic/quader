@@ -34,8 +34,8 @@ func (d *viewPopulate) MayPopulateOn(_ context.Context, _ *authz.Index, sub auth
 // noteRefresh notes the repositories a screen's read renewed, and answers running for them.
 type noteRefresh struct{ repos []string }
 
-func (n *noteRefresh) RefreshView(_ context.Context, repo repository.Repository, pkg string) bool {
-	n.repos = append(n.repos, repo.Name.Key+"/"+pkg)
+func (n *noteRefresh) RefreshView(_ context.Context, repo repository.Repository, pkg, version string) bool {
+	n.repos = append(n.repos, repo.Name.Key+"/"+pkg+"@"+version)
 	return true
 }
 
@@ -69,10 +69,10 @@ func TestR_REPO_027_AScreensReadRenewsTheRemotesTheReaderMayMakeFill(t *testing.
 	}
 	ctx := edge.WithAccess(t.Context(), acc)
 	n := &noteRefresh{}
-	if !refreshUpstream(ctx, PackageServices{Refresh: n}, topo, "pypi", "six", holders) {
+	if !refreshUpstream(ctx, PackageServices{Refresh: n}, topo, "pypi", "six", "1.16.0", holders) {
 		t.Error("a renewed page is not reported as running")
 	}
-	if want := []string{"pypi-remote/six"}; !slices.Equal(n.repos, want) {
+	if want := []string{"pypi-remote/six@1.16.0"}; !slices.Equal(n.repos, want) {
 		t.Errorf("renewed %v, want %v", n.repos, want)
 	}
 	for _, s := range d.subs {
@@ -80,7 +80,7 @@ func TestR_REPO_027_AScreensReadRenewsTheRemotesTheReaderMayMakeFill(t *testing.
 			t.Errorf("the populate check was asked with the session cookie's subject %+v: it would refuse every screen", s)
 		}
 	}
-	if refreshUpstream(ctx, PackageServices{}, topo, "pypi", "six", holders) {
+	if refreshUpstream(ctx, PackageServices{}, topo, "pypi", "six", "", holders) {
 		t.Error("a replica without the refresh reports one running")
 	}
 }

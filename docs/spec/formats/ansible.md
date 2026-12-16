@@ -756,7 +756,10 @@ Acceptance criteria:
 **The mark of a version the Galaxy no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored page of a collection's version list that holds the whole list
 names every version, so a held version it leaves out is marked and one it names again loses the mark; another page and a version's
 document name only their own. The Galaxy's 404 or 410 for a collection's document marks every held version, for a version's document that
-version. A role's version list names none: it names only the versions whose archives the host rule admits (R-ANS-020).
+version. A role's version list names none: it names only the versions whose archives the host rule admits (R-ANS-020). A person's
+screen of a collection renews its document (the deprecation, R-ANS-060), the first page of its version list and, on a version's screen,
+that version's document, each stored past its period, in the background ([Q-REPO-627](../repositories-and-proxy.md#q-repo-627--every-remote-format-names-the-pages-its-screens-show-the-upstreams-state-from)); a role's screen renews nothing, since none of its
+pages states a deprecation or names a version as offered.
 
 ### R-ANS-018 · Remote repository: collection archives, digests and immutability
 Priority: **P1** · Covers: PKG-ANSIBLE-009

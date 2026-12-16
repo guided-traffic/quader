@@ -1174,8 +1174,8 @@ the remote request path (R-REPO-025, step 9) is this setting.
   `cacheFillAction` and the endpoint's `cache_fill` (this check without the cookie's refusal); a version the rules do not deliver,
   every version and a sub-section need `manage` (R-CUR-005). The fills write the populate event with `system:background-download` as
   actor and the reason `download-ahead`; the person is named in the queue row and in `remote.download.started` (Q-CUR-17).
-- **A screen's renewal of a stored page populates as the system.** A person's package or version screen of a PyPI, npm or NuGet remote
-  renews the pages of the package the remote stores past their period ([repositories-and-proxy.md](repositories-and-proxy.md)
+- **A screen's renewal of a stored page populates as the system.** A person's package or version screen of a remote
+  renews the pages of the package and the version the remote stores past their period ([repositories-and-proxy.md](repositories-and-proxy.md)
   Q-REPO-625) when the reader passes this check without the cookie's refusal
   ([Q-REPO-626](repositories-and-proxy.md#q-repo-626--a-screens-refresh-asks-the-remotes-populate-check-without-the-session-cookies-refusal)):
   it brings in nothing the remote does not already store, so the refusal below has nothing to guard. The fill writes the populate

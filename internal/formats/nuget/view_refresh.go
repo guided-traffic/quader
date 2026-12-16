@@ -11,7 +11,7 @@ var _ formats.ViewRefresher = remoteAdapter{}
 // ViewPages implements [formats.ViewRefresher]: the registration index states the deprecation of the versions its inlined pages hold and
 // names the pages of the others (R-NUGET-036); the version list names every version the feed offers (R-REPO-079). A screen of the ID
 // renews each past its period (Q-NUGET-215).
-func (remoteAdapter) ViewPages(id string) []formats.PageRef {
+func (remoteAdapter) ViewPages(id, _ string) []formats.PageRef {
 	lower, ok := lowerID(id)
 	if !ok {
 		return nil

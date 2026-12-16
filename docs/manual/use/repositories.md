@@ -22,7 +22,7 @@ A repository is local, remote or virtual; the class is chosen when it is created
 
 A remote keeps serving what it cached when its upstream deletes it, unless an administrator chose otherwise. When Quader notices the
 deletion while it fetches anyway, the version carries **No longer upstream**; pointing at the mark shows the date. Quader never asks the
-upstream only for this, so the mark can come late, and a Debian or generic remote never shows it. Opening a PyPI, npm or NuGet package
+upstream only for this, so the mark can come late, and a Debian or generic remote never shows it. Opening a package
 or version of a remote renews the upstream's page of it in the background once the stored one is older than the metadata period. A new
 mark, yank or deprecation then shows by itself a few seconds later. Through a virtual repository you
 read only the members you may read; a name a local member claims is served only from it, so a public package never replaces an
