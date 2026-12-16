@@ -126,7 +126,7 @@ found with a second word gets an entry there and its row here.
 | block (downloads), lift a block | sperren (Downloads sperren), Sperre aufheben |
 | known exploited (CISA list) | bekannt ausgenutzt |
 | resolved (finding) | behoben |
-| grade (of a version, S to E and N/A), severity bar, end of life (of an OS), scanned | Bewertung, Schweregrad-Balken, Support-Ende, geprüft |
+| grade (of a version, S to E and N/A), severity bar, end of life (of an OS), scanned, not scanned (a version no scan covers: its format, not an image), unchecked (a visitor's state, its cause not named) | Bewertung, Schweregrad-Balken, Support-Ende, geprüft, nicht gescannt, ungeprüft (Q-UI-2175: the two states read apart, as in English) |
 | runtime (a version declares, R-VULN-038), runtime end of life, end-of-life data (the source `eol`), supported (a runtime), supported by a newer release | Laufzeit, Support-Ende der Laufzeit, Daten zum Support-Ende, unterstützt, von einer neueren Version unterstützt |
 | advisory source, mirror repository | Advisory-Quelle, Spiegel-Repository |
 | security dashboard (admin area), advisory ID (CVE, GHSA) | Sicherheits-Dashboard, Advisory-Kennung |

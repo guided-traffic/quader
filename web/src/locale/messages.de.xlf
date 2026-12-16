@@ -93372,7 +93372,7 @@
       </notes>
       <segment>
         <source>Vulnerabilities not scanned (no image)</source>
-        <target>Schwachstellen ungeprüft (kein Image)</target>
+        <target>Schwachstellen nicht gescannt (kein Image)</target>
       </segment>
     </unit>
     <unit id="vuln.check.summary.pending">
@@ -93399,7 +93399,7 @@
       </notes>
       <segment>
         <source>Vulnerabilities not scanned</source>
-        <target>Schwachstellen ungeprüft</target>
+        <target>Schwachstellen nicht gescannt</target>
       </segment>
     </unit>
     <unit id="vuln.grade.rule.s-image">
@@ -93633,7 +93633,7 @@
       </notes>
       <segment>
         <source>Not scanned</source>
-        <target>Nicht geprüft</target>
+        <target>Nicht gescannt</target>
       </segment>
     </unit>
     <unit id="vuln.check.checked">

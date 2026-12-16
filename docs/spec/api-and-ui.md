@@ -8638,7 +8638,8 @@ Priority: **P1** · Covers: quader-only
   Beside the N/A shield stands the word of the grade's `state` (R-VULN-039), the server's, never a sentence of the server's: "Queued",
   "Scanning", "No scanner", "No database", "No advisory data", "Scan failed", "Scanning off", "Not matched", "Internal", "No release",
   "Not scanned", "Not an image" (German "Wartet", "Wird geprüft", "Kein Scanner", "Keine Datenbank", "Keine Advisory-Daten",
-  "Prüfung fehlgeschlagen", "Prüfung aus", "Nicht abgeglichen", "Intern", "Kein Release", "Nicht geprüft", "Kein Image"). The sentence of **Not scanned** (`format_not_scanned`)
+  "Prüfung fehlgeschlagen", "Prüfung aus", "Nicht abgeglichen", "Intern", "Kein Release", "Nicht gescannt", "Kein Image";
+  [Q-UI-2175](#q-ui-2175--not-scanned-reads-nicht-gescannt-apart-from-unchecked)). The sentence of **Not scanned** (`format_not_scanned`)
   says the reason of the format where the screen knows the format (the owner, 2026-11-25,
   [Q-UI-1244](#q-ui-1244--not-checked-for-vulnerabilities-says-the-reason-of-the-format)): an Ansible collection has no public advisory source that lists it by version, a file has no package
   name and version an advisory could name. **No release** (`no_release`) is a Debian version none of whose suites names a release of
@@ -38469,7 +38470,7 @@ R-UI-255; revises Q-UI-1510's words and H-2173's one column.
 |---|---|---|
 | A grade with findings | "2 vulnerabilities · 2 fixable", "1 vulnerability · 0 fixable" | "2 Schwachstellen · 2 behebbar", "1 Schwachstelle · 0 behebbar" |
 | A grade without | "no vulnerabilities" ("OS end of life" stays as it is) | "keine Schwachstellen" |
-| N/A (`checkSummary`) | "Vulnerability scan queued", "… running", "… failed", "… off", "No vulnerability scanner", "No vulnerability database", "No vulnerability advisories", "Vulnerabilities not matched" (also for an internal name, whose reason the details say), "Vulnerabilities not scanned (no image)", "Vulnerabilities not checked yet", "Vulnerabilities unchecked", "Vulnerabilities not scanned" | "Schwachstellen-Prüfung wartet", "… läuft", "… fehlgeschlagen", "… aus", "Kein Schwachstellen-Scanner", "Keine Schwachstellen-Datenbank", "Keine Schwachstellen-Advisories", "Schwachstellen nicht abgeglichen", "Schwachstellen nicht geprüft (kein Image)", "Schwachstellen noch nicht geprüft", "Schwachstellen ungeprüft", "Schwachstellen nicht geprüft" |
+| N/A (`checkSummary`) | "Vulnerability scan queued", "… running", "… failed", "… off", "No vulnerability scanner", "No vulnerability database", "No vulnerability advisories", "Vulnerabilities not matched" (also for an internal name, whose reason the details say), "Vulnerabilities not scanned (no image)", "Vulnerabilities not checked yet", "Vulnerabilities unchecked", "Vulnerabilities not scanned" | "Schwachstellen-Prüfung wartet", "… läuft", "… fehlgeschlagen", "… aus", "Kein Schwachstellen-Scanner", "Keine Schwachstellen-Datenbank", "Keine Schwachstellen-Advisories", "Schwachstellen nicht abgeglichen", "Schwachstellen nicht gescannt (kein Image)", "Schwachstellen noch nicht geprüft", "Schwachstellen ungeprüft", "Schwachstellen nicht gescannt" (Q-UI-2175) |
 | The malware scan (`malwareMarkLook`) | "No malware", "Malware found", "Malware not checkable", "Malware unchecked", "Malware released" | "keine Malware", "Malware gefunden", "Malware nicht prüfbar", "Malware ungeprüft", "Malware freigegeben" |
 
 They stand wherever the same states show as a word: every list's grade (`<quader-grade>`) and mark (`<quader-malware-mark>`), in the joint
@@ -41629,6 +41630,28 @@ package or a path, and a signature finding without a subject's name, by their di
 
 **Choice:** (a). **Applied in the spec:** R-UI-283; amends Q-UI-1527 ("else by its digest" now reads "else A file, its digest behind the
 button") and the last fallback of Q-SIG-424's name of a release.
+
+### Q-UI-2175 · "Not scanned" reads "nicht gescannt", apart from "unchecked"
+
+Status: **Decided by the development agent** on 2026-12-16 (LO-142) — selected from the options below; it stands until the owner objects.
+Built: `vuln.check.summary.not-scanned`, `vuln.check.summary.not-an-image` and `vuln.check.word.not-scanned` of
+[messages.de.xlf](../../web/src/locale/messages.de.xlf), the row of [GLOSSARY.md](../../web/src/locale/GLOSSARY.md); the German case
+of [grade-words.spec.ts](../../web/src/app/shared/vulnerability/grade-words.spec.ts).
+
+Context: a version's header said "Schwachstellen ungeprüft" where the English says "Vulnerabilities not scanned" (a format or an
+artifact no scan covers), the words of "Vulnerabilities unchecked" (a visitor's state, its cause not named, Q-VULN-280); the word beside
+N/A said "Nicht geprüft" for both "Not scanned" and "Not checked". The table of Q-UI-1708 named "nicht geprüft", which the German file
+never carried.
+
+| Option | For | Against |
+|---|---|---|
+| (a) "Schwachstellen nicht gescannt", "… (kein Image)", the word "Nicht gescannt"; the glossary names both (chosen) | Says what the English says; the two states read apart in the header and in the word | A second verb beside "Prüfung" for the same act |
+| (b) "nicht geprüft", the glossary's word for scanned | One verb | The word stays "Nicht geprüft" for both states; "nicht geprüft" and "ungeprüft" read alike |
+| (c) "Keine Schwachstellen-Prüfung" | The glossary's noun | Reads as an installation without a scan, the state "No vulnerability scanner" |
+
+**Choice:** (a). The sentences that say why a version is not scanned keep "geprüft": they name their cause and stand beside no sibling.
+
+**Applied in the spec:** R-UI-255 (Q-UI-1708's table), R-VULN-039's words (Q-UI-1120).
 
 ## What this does not cover
 
