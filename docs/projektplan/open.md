@@ -1153,6 +1153,30 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   `TestNoStatementIsCompiledOnAnEmptyInstallation` (area `postgres`) fails on the next statement costed past `jit_above_cost`. On the
   integration stack after it, both modes held at a host load of 11 to 22; above 22 the host still misses, with the row's holder idle
   in its transaction waiting for its replica. The next nightly's `Latency` row says whether the runner holds the bound.
+- **V-4 of R-VULN-028 missed in the nightlies of 2026-12-15 and 12-16** (5.29 and 6.72 ms against 5 ms; LO-145): it was met on 12-06 to
+  12-09 (2.82 to 3.63 ms, median 0.94 to 1.32 ms) with 0 to 2 kind legs and 0 to 7 jobs beside the job, and missed with 3 kind legs and
+  5 jobs (median 1.65 ms) and with 6 kind legs and 35 jobs (median 2.10 ms); 12-10 to 12-14 measured nothing. The evaluation's work per
+  publish did not change: read at `5df1cd1ed` (12-09), the npm publish wrote its auto claim in the body before the evaluation, so
+  its first publishes recorded a claimed-name match then as now (810 `vulnerability.claimed_name_match` events in the 12-15 run's
+  log); the six reads and the one write are the same statements, none compiled, 0.05 to 0.5 ms each on the run's data (EXPLAIN
+  ANALYZE during V-4); the advisory tables grew from 0.153 to 0.609 GiB. Measured on the integration stack at a host load of 30 to 35,
+  per publish: the read round trip 1.23 ms median and 4.7 ms p99, the claimed-name match write 0.84 ms median and 3.2 ms p99 (in the
+  810 first publishes), the Go work between them 0.02 ms; V-4 there 6.80 ms, median 2.09 ms. The value is two database round trips on
+  a shared runner. What changed around it: each first publish ran about half a second longer from `MembershipsOfMember`'s
+  compilation ([Q-HA-574](../spec/ha-and-helm.md#q-ha-574--no-statement-is-costed-past-jit_above_cost-on-an-empty-installation); in
+  the 12-15 run's log a first publish took 88 to 92 ms median in its first 200 and 554 to 576 ms after, a publish of a stored package
+  39 ms), so V-4's rounds grew from about 10 s to about 2 min of runner time and a neighbour reached every round, which the median of three rounds
+  (Q-VULN-284) relies on not happening; locally the 900 publishes take 92 s after it against 419 s before. What shows it: the nightly's
+  vulnerability performance job after Q-HA-574 with no kind leg and no Test and Release job in its window (its neighbours table):
+  V-4 about 3 ms and its subtest about 30 s, as on 12-06 to 12-08; a miss there points at the evaluation. Seen, not changed: the
+  "new names" of V-4 (`quader-test-filler-100000` on) are in the dump, whose fillers run to 230,999, though `perf_test.go` calls them
+  "not in the dump: the common case of a publish": 9 in 10 of V-4's publishes are the first publish of a name a public advisory
+  names, which writes a claimed-name match; the names have been in the dump since V-4 was built (`495ba1f6d`, 2026-11-03). Names
+  from 300,000 on would measure the common case, the reads alone, and change what every recorded V-4 measured. Left to the owner.
+- **The local integration stack's instances 1 and 3 run PostgreSQL 18.6 and Valkey 9.1.3** (2026-12-16, `SHOW server_version` and the
+  containers' images) while `tools/versions.env` pins 18.7 and 9.2.2 since `c34806cec`; instance 2, rebuilt on 12-15, runs the pins.
+  They are recreated under their lock (`make integration-down INSTANCE=n && make integration-up INSTANCE=n`), which a builder's brief
+  does not allow.
 - **Chain 46's gate (2026-12-16):** the new `TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember`
   failed every run (its builder had reported the area green): the first read after the removal answered 502 for about 20 ms, while
   the serving replica still held the keys and the stored release was no longer marked verified (Q-REPO-606's window). The test now
