@@ -956,6 +956,13 @@ Acceptance criteria:
 - The kit check passes for npm and NuGet: two `full` subjects receive byte-identical documents and the same ETag on every
   `Metadata` and `Computed` route of the fixture.
 - No response to a request without a valid Bastion token carries a `Quader-Bastion-` header (contract test over the route table).
+- *Added on 2026-12-16 (LO-55):* a `/files/` read of a virtual repository through a Bastion is the caller's own read of the file its
+  members store ([storage.md](storage.md) Q-STOR-795): the member's bytes without `Quader-Resolved-From`; a reader who may read the path
+  through no member gets the `404` of a missing file from the main installation on every read, while the Bastion keeps the bytes for a
+  full reader; a remote member's block and the virtual repository's own malware switch are each a `content` entry, so what the Bastion
+  kept ends and the refusal is relayed in the forward's text, while the member's own address still serves the file the switch refuses
+  (`TestR_BAS_013_AFilesReadOfAVirtualRepositoryThroughABastionIsTheCallersOwnRead`, area `bastion`, two npm tarballs and two nupkgs of
+  a few hundred bytes, a remote's tarball of 3.6 KB; 5.3 s, 2.0 s of it the three cases, measured 2026-12-16).
 
 ### R-BAS-014 · Writes through a Bastion are refused by the main installation
 Priority: **MVP** · Covers: quader-only

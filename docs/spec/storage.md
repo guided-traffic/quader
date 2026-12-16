@@ -14692,7 +14692,8 @@ is ranked in.
 Status: **Decided by the development agent** on 2026-12-14 (SW-2) — selected from the options below; it stands until the owner objects.
 Built: `servingItem` and `servingMember` of [files/properties.go](../../internal/files/properties.go), `Stat` and `serveOf` of
 [files/download.go](../../internal/files/download.go), `TestR_STOR_012_AFilesReadOfAVirtualRepositoryResolvesThroughItsMembers`, the
-integration area `virtual`.
+integration area `virtual`; through a Bastion, with a remote member's rules and the virtual repository's malware switch,
+`TestR_BAS_013_AFilesReadOfAVirtualRepositoryThroughABastionIsTheCallersOwnRead` of the area `bastion` ([bastion.md](bastion.md) R-BAS-013).
 
 Context: R-STOR-012 says a `/files/` read resolves the item through a virtual repository, and that `/files/` never contacts an upstream.
 `Stat` read the virtual repository's own items, which only a job-built index makes (Q-STOR-180), so a file its members hold was a `404`
