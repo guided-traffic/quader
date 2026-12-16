@@ -1,6 +1,7 @@
 package docssearch
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -173,11 +174,12 @@ type bucket struct {
 	at     time.Time
 }
 
-// sweepEvery is how often the limiter drops the buckets that have refilled, besides when its bound is reached.
+// sweepEvery is how often Run drops the buckets that have refilled (R-AGENT-022), whether or not anyone calls.
 const sweepEvery = time.Minute
 
-// Limiter holds a token bucket per client address in memory (R-AGENT-022): at most max buckets; a bucket that has refilled is dropped,
-// and while the bound holds, a new address takes the one shared bucket. It is safe for concurrent use.
+// Limiter holds a token bucket per client address in memory (R-AGENT-022): at most max buckets; a bucket that has refilled is dropped
+// every minute by Run and, at most once a second, when the bound is reached; while the bound holds, a new address takes the one shared
+// bucket. It is safe for concurrent use.
 type Limiter struct {
 	mu      sync.Mutex
 	rate    float64
@@ -226,6 +228,23 @@ func (l *Limiter) Allow(client netip.Addr) (bool, time.Duration) {
 		return true, 0
 	}
 	return false, time.Duration((1 - b.tokens) / l.rate * float64(time.Second))
+}
+
+// Run drops the buckets that have refilled every minute until ctx ends, so a quiet pod forgets an address too
+// (Q-AGENT-63): a bucket is dropped at the first sweep after it is full again, at most burst/rate plus a minute after its last request.
+func (l *Limiter) Run(ctx context.Context) {
+	t := time.NewTicker(sweepEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			l.mu.Lock()
+			l.sweep(l.now())
+			l.mu.Unlock()
+		}
+	}
 }
 
 // sweep drops every bucket that has refilled: its client has waited long enough that a new bucket is the same.

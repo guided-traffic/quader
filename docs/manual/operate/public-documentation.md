@@ -90,7 +90,8 @@ The site's hosts then route `/mcp` exactly to the search, which asks for no cred
 
 Install the search [on its own](docs-search.md) with the ingress controller in its `networkPolicy.ingress.search.from` and the
 controller's addresses in its `search.trustedProxies`; without them every caller counts as the controller's address and all of them
-share one limit. The search logs no address and no question. Every value: [Helm values › Chart
+share one limit. The search logs no address and no question, and forgets an address at most 100 s after its last request
+([what it keeps](docs-search.md#what-it-keeps-of-a-caller)). Every value: [Helm values › Chart
 quader-docs](../reference/helm-values.md#chart-quader-docs).
 
 ## What it keeps of a reader

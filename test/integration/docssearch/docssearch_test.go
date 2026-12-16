@@ -370,7 +370,7 @@ func TestR_AGENT_016_TheManualIsIndexedWithVectorsAndTextSearch(t *testing.T) {
 // else, searches the index and reads a section; an unknown page is the tool's error, not a failure of the call; and GET /mcp,
 // the stream a stateful server would open, answers 405 (R-AGENT-021).
 func testMCPClient(t *testing.T, f *fixture) {
-	h, err := docssearch.NewEndpoint(f.ix, docssearch.EndpointOptions{Version: "1.2.3"})
+	h, err := docssearch.NewEndpoint(t.Context(), f.ix, docssearch.EndpointOptions{Version: "1.2.3"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -459,7 +459,7 @@ func testMCPClient(t *testing.T, f *fixture) {
 // path, status, duration and bytes, never the address or a query (R-AGENT-022).
 func testBurst(t *testing.T, f *fixture) {
 	var logs bytes.Buffer
-	h, err := docssearch.NewEndpoint(f.ix, docssearch.EndpointOptions{Version: "1.2.3", Logger: slog.New(slog.NewJSONHandler(&logs, nil))})
+	h, err := docssearch.NewEndpoint(t.Context(), f.ix, docssearch.EndpointOptions{Version: "1.2.3", Logger: slog.New(slog.NewJSONHandler(&logs, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}

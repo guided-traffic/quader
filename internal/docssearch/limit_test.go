@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -81,6 +82,46 @@ func TestR_AGENT_022_TheLimiterHoldsItsBoundOfBuckets(t *testing.T) {
 	if ok, _ := l.Allow(addr("192.0.2.6")); !ok || l.Len() != 1 {
 		t.Errorf("the refilled buckets were not dropped: %v, %d buckets", ok, l.Len())
 	}
+}
+
+// TestR_AGENT_022_TheLimiterForgetsAQuietAddressEveryMinute: with no call after it, an address called once is gone at the next minute's
+// sweep; a bucket that has not refilled stays until the sweep after its refill; and Run ends with its context. The bubble's clock is
+// fake, so the two minutes take no time.
+func TestR_AGENT_022_TheLimiterForgetsAQuietAddressEveryMinute(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		l := NewLimiter(DefaultRate, DefaultBurst, DefaultMaxBuckets, nil)
+		done := make(chan struct{})
+		go func() {
+			l.Run(ctx)
+			close(done)
+		}()
+		l.Allow(addr("203.0.113.7")) // full again 2 s later
+		time.Sleep(sweepEvery / 2)
+		for range DefaultBurst {
+			l.Allow(addr("203.0.113.8")) // empty: full again 40 s later, after the first sweep
+		}
+		time.Sleep(sweepEvery / 2)
+		synctest.Wait()
+		if l.Len() != 1 {
+			t.Fatalf("after the first minute the limiter holds %d buckets, want the one not yet refilled", l.Len())
+		}
+		if ok, _ := l.Allow(addr("203.0.113.8")); !ok || l.Len() != 1 {
+			t.Fatalf("the bucket not yet refilled was dropped or refused: %v, %d buckets", ok, l.Len())
+		}
+		time.Sleep(sweepEvery)
+		synctest.Wait()
+		if l.Len() != 0 {
+			t.Errorf("after the second minute the limiter holds %d buckets", l.Len())
+		}
+		cancel()
+		synctest.Wait()
+		select {
+		case <-done:
+		default:
+			t.Fatal("Run did not end with its context")
+		}
+	})
 }
 
 // TestR_AGENT_022_TheClientAddressTrustsOnlyTheEdge: a peer outside --trusted-proxies is keyed by itself whatever X-Forwarded-For
@@ -163,7 +204,7 @@ func TestR_AGENT_022_TheEndpointRefusesBeyondItsBoundsAndLogsNoCaller(t *testing
 		t.Fatal(err)
 	}
 	s := blocking{entered: make(chan struct{}), release: make(chan struct{})}
-	h, err := NewEndpoint(s, EndpointOptions{
+	h, err := NewEndpoint(t.Context(), s, EndpointOptions{
 		Limits: Limits{MaxConcurrent: 1}, Version: "1.2.3", Metrics: m, Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
 	})
 	if err != nil {

@@ -59,6 +59,9 @@ The model takes about 1 GiB once loaded. A question costs about 33 ms of CPU. Th
 
 The image's SBOM names the model with its revision and licence, as any other dependency.
 
-## What it keeps of a question
+## What it keeps of a caller
 
-Nothing. A question reaches the pod over TLS and is not stored. The pod logs no client address.
+| What | Kept |
+|---|---|
+| The question | Not at all: it reaches the pod over TLS and is not stored or logged |
+| The client address | In memory only, as the key of its request limit, until the sweep once a minute finds the limit refilled: at most 100 s after its last request with the default limits; never in a log or a metric |

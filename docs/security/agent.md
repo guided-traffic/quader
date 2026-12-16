@@ -153,14 +153,16 @@ flowchart LR
 |---|---|---|
 | Token bucket per client address (an IPv6 `/64` as one); every request to `/mcp` takes a token | 0.5 a second, burst 20 (`--rate`, `--burst`) | one caller's loop |
 | The address | the TCP peer, or the right-most untrusted entry of `X-Forwarded-For` when the peer is in `--trusted-proxies`; a prefix of length 0 is refused | a forged header from outside the edge |
-| Buckets held | 100,000 in the pod's memory (`--max-clients`); a refilled bucket is dropped, and beyond the bound new addresses share one | memory growth by many addresses |
+| Buckets held | 100,000 in the pod's memory (`--max-clients`); a refilled bucket is dropped by a sweep every minute and when the bound is reached; beyond the bound new addresses share one | memory growth by many addresses |
 | Requests at once per pod | 16 (`--max-concurrent`) | the embedding's CPU |
 | Request body | 16 KiB | large inputs |
 | JSON-RPC batch | refused, `400` | one token paying for as many calls as 16 KiB hold (go-sdk serves batches to a client of a protocol version before 2025-06-18) |
 | Answers | 10 hits of 600 characters; a page of 64 KiB | large outputs |
 
 A query travels only in a `POST` body, so the edge's request log, which keeps each request line with its address, never holds one. The
-pod logs method, path, status, duration and bytes, never an address, a forwarded header or a query, and no metric label holds either;
+pod holds an address only as its bucket's key in memory, until the first minute's sweep after the bucket refilled: at most the refill
+plus a minute after its last request, 100 s with the defaults ([Q-AGENT-63](../spec/agent.md#q-agent-63--a-bucket-is-dropped-at-the-first-sweep-after-it-refilled)).
+It logs method, path, status, duration and bytes, never an address, a forwarded header or a query, and no metric label holds either;
 a failure of the search is logged with its error, never with the tool's arguments. The MCP library's own logger is off. A browser of
 another origin cannot call the endpoint with a reader's cookies: the endpoint reads none, and a `POST` of `application/json` needs a
 preflight `OPTIONS`, which answers `405`.

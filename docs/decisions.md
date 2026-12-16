@@ -14277,10 +14277,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-42 questions on [spec/agent.md](spec/agent.md).
+43 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 42 questions</summary>
+<summary>Q-AGENT: 43 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14326,6 +14326,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-42](spec/agent.md#q-agent-42--the-public-endpoint-answers-json-not-an-event-stream) | The public endpoint answers JSON, not an event stream | Decided by the development agent on 2026-12-16 | (a) One JSON document per `POST` (`JSONResponse`, chosen) | — |
 | [Q-AGENT-43](spec/agent.md#q-agent-43--mcp-gets-an-ingress-of-its-own) | /mcp gets an Ingress of its own | Decided by the development agent on 2026-12-16 | (a), `pathType: Exact`. | — |
 | [Q-AGENT-45](spec/agent.md#q-agent-45--the-docs-search-pods-ca-is-trusted-for-its-address-alone) | The docs-search pod's CA is trusted for its address alone | Decided by the development agent on 2026-12-16 | (a) `agent.docs_search_ca_file`, a PEM bundle that verifies `agent.docs_search_url` instead of the system roots and `proxy.outbound.tls.ca_files` | — |
+| [Q-AGENT-63](spec/agent.md#q-agent-63--a-bucket-is-dropped-at-the-first-sweep-after-it-refilled) | A bucket is dropped at the first sweep after it refilled | Decided by the development agent on 2026-12-16 | (a) The buckets that have refilled | — |
 
 </details>
 

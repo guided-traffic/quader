@@ -521,7 +521,7 @@ export interface DocPages {
   'operate/docs-search':
     | 'start-it-with-quader'
     | 'the-embedding-model-and-its-licence'
-    | 'what-it-keeps-of-a-question';
+    | 'what-it-keeps-of-a-caller';
   'operate/monitor':
     | 'alerts'
     | 'downloads-from-upstreams'

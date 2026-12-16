@@ -182,7 +182,7 @@ func serveIndex(ctx context.Context, o serveOptions, logger *slog.Logger, ix *do
 		_ = opsLn.Close()
 		return err
 	}
-	endpoint, err := docssearch.NewEndpoint(ix, docssearch.EndpointOptions{
+	endpoint, err := docssearch.NewEndpoint(ctx, ix, docssearch.EndpointOptions{
 		Limits: o.limits, Version: version(), Logger: logger, Metrics: metrics,
 	})
 	if err != nil {

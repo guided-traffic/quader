@@ -101,8 +101,9 @@ func (m *Metrics) refuse(reason string) {
 // NewEndpoint is the search's public listener (R-AGENT-021, R-AGENT-022): MCP over streamable HTTP at /mcp in the go-sdk's stateless
 // mode, with the tools search_docs and read_page and nothing else, anonymous, behind a token bucket per client address, a bound of
 // requests at once and of a body's bytes; every other path answers 404. One log line per request holds its method, path, status,
-// duration and bytes, never an address, a header or a query.
-func NewEndpoint(s Searcher, o EndpointOptions) (http.Handler, error) {
+// duration and bytes, never an address, a header or a query. The limiter forgets the addresses whose buckets have refilled every minute
+// until ctx ends.
+func NewEndpoint(ctx context.Context, s Searcher, o EndpointOptions) (http.Handler, error) {
 	lim := DefaultLimits()
 	if o.Limits.Rate != 0 {
 		lim.Rate = o.Limits.Rate
@@ -137,6 +138,7 @@ func NewEndpoint(s Searcher, o EndpointOptions) (http.Handler, error) {
 		trusted: lim.TrustedProxies,
 		metrics: o.Metrics,
 	}
+	go g.limiter.Run(ctx)
 	mux := http.NewServeMux()
 	mux.Handle(MCPPath, g)
 	return logged(mux, logger), nil

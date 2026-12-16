@@ -690,14 +690,16 @@ Priority: **P1** · Covers: quader-only
   handshake included. The address is the TCP peer, or, when the peer lies in `--trusted-proxies` (addresses or CIDRs, a prefix of
   length 0 refused), the right-most address of `X-Forwarded-For` that is not a trusted proxy (as R-ARCH-006); no other header is read.
   A refusal answers `429` with `Retry-After`, the whole seconds until the bucket's next token.
-- **Its memory:** the buckets live in the pod's memory, at most 100,000 `# default (proposed)` (`--max-clients`); a bucket that has
-  refilled is dropped, every minute and when the bound is reached, and beyond the bound new addresses share one bucket.
+- **Its memory:** the buckets live in the pod's memory, at most 100,000 `# default (proposed)` (`--max-clients`); beyond the bound new
+  addresses share one bucket. A bucket that has refilled is dropped by a sweep every minute, whether or not anyone calls, and when the
+  bound is reached; an address is so held at most its bucket's refill plus a minute after its last request, 100 s with the defaults
+  ([Q-AGENT-63](#q-agent-63--a-bucket-is-dropped-at-the-first-sweep-after-it-refilled)).
 - **All callers:** at most 16 requests at once per pod `# default (proposed)` (`--max-concurrent`); one more answers `503` with
   `Retry-After: 1`.
 - **Sizes:** a request body of at most 16 KiB (`413` beyond); answers bounded by R-AGENT-018.
 - **One call a request:** a JSON-RPC batch answers `400`. go-sdk serves batches to a client of a protocol version before 2025-06-18,
   and one token would pay for as many calls as 16 KiB hold.
-- **What it keeps:** nothing. The request log line holds method, path, status, duration and bytes, never an address, a forwarded
+- **What it keeps:** nothing but the buckets above, in memory. The request log line holds method, path, status, duration and bytes, never an address, a forwarded
   header or a query; no metric label holds either. Metrics on the ops listener's `/metrics`:
   `quader_docs_search_requests_total{tool,outcome}` (`ok`, `invalid_argument`, `unknown_page`, `error`) and
   `quader_docs_search_refused_total{reason}` (`rate`, `concurrency`, `body`, `batch`).
@@ -705,7 +707,8 @@ Priority: **P1** · Covers: quader-only
 Acceptance criteria:
 
 - A unit test of the limiter: the 21st request of an address within a second is refused, another address passes, an IPv6 `/64` is one
-  bucket, the bound shares a bucket and a refilled bucket is dropped; a peer outside `--trusted-proxies` is keyed by itself whatever
+  bucket, the bound shares a bucket and a refilled bucket is dropped; with no other call, the minute's sweep drops an address called
+  once, keeps a bucket not yet refilled, and ends with its context; a peer outside `--trusted-proxies` is keyed by itself whatever
   `X-Forwarded-For` says ([limit_test.go](../../internal/docssearch/limit_test.go)).
 - A unit test of the endpoint: one request beyond the bound at once answers `503` with `Retry-After: 1`, a body above 16 KiB `413`, a
   batch `400`, each counted by its reason, and no log line holds the address or the query.
@@ -1479,6 +1482,27 @@ trust. The development agent would revisit this if an installation pointed `agen
 wanted a private CA for it at once: then (b).
 
 **Applied in the spec:** R-AGENT-020.
+
+### Q-AGENT-63 · A bucket is dropped at the first sweep after it refilled
+
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+
+The limiter swept only when a new address called a minute after its last sweep, so a quiet pod held an address until its restart. A
+sweep every minute on a timer now runs whether or not anyone calls. What it drops decides how long an address is held:
+
+| Option | For | Against |
+|---|---|---|
+| (a) The buckets that have refilled (chosen) | The limit never loosens: a dropped bucket is what a new one would be; at most the refill plus a minute after the last request, 100 s with the defaults | The bound grows with `--burst` / `--rate` |
+| (b) The buckets idle for a minute, refilled or not | A bound that ignores the limits | With a refill longer than a minute, a drained caller gets a new burst early; up to two minutes held anyway |
+| (c) The refilled ones, every 20 s | Within a minute with the defaults | Three times the sweeps of up to 100,000 buckets under the limiter's lock, for a bound that still follows the limits |
+
+**Choice:** (a). `Limiter.Run` sweeps until the server's context ends; the sweep when the bound is reached stays.
+
+**Rationale:** the sweep is there to forget an address without weakening the limit, and only a refilled bucket can be forgotten
+without that. The development agent would revisit this if a privacy notice needed a bound below the refill time: then (c) with the
+interval below the refill.
+
+**Applied in the spec:** R-AGENT-022.
 
 ## What this does not cover
 
