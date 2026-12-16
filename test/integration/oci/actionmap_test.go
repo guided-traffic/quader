@@ -57,6 +57,7 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 	}
 
 	t.Run("version check", func(t *testing.T) {
+		p := p.at(t)
 		want(t, p.do(call{rep: 0, method: "GET", path: "/v2/"}), 401, "UNAUTHORIZED")
 		for _, who := range []string{"nobody", "reader"} {
 			if a := p.as1(who, "GET", "/v2/", nil); a.Status != 200 || string(a.Body) != "{}" {
@@ -65,6 +66,7 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 		}
 	})
 	t.Run("catalog", func(t *testing.T) {
+		p := p.at(t)
 		list := func(who string) (testenv.Answer, int) {
 			a := p.do(call{rep: p.next(), method: "GET", path: "/v2/_catalog", cred: p.as(who)})
 			return a, len(a.Body)
@@ -86,6 +88,7 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 		}
 	})
 	t.Run("upload: start, continue, query, cancel", func(t *testing.T) {
+		p := p.at(t)
 		chunk := []byte("chunk of the action map")
 		start := func(who string) testenv.Answer {
 			return p.as1(who, "POST", repo(repoLocal, "map/app")+"/blobs/uploads/", nil)
@@ -109,6 +112,7 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 		}
 	})
 	t.Run("mount: deploy on the target, read on the source", func(t *testing.T) {
+		p := p.at(t)
 		d := digestOf(base)
 		mount := func(who, to string) testenv.Answer {
 			return p.as1(who, "POST", repo(repoLocal, to)+"/blobs/uploads/?mount="+d+"&from="+project+"/"+repoOther+"/map/base", nil)
@@ -130,6 +134,7 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 		}
 	})
 	t.Run("manifest push under a tag that points at another digest: deploy and overwrite", func(t *testing.T) {
+		p := p.at(t)
 		want(t, p.putManifest(p.next(), p.as("deployonly"), repoLocal, "map/app", "1", manifestType, moved.manifest), 403, "DENIED")
 		if got := p.as1("reader", "GET", repo(repoLocal, "map/app")+"/manifests/1", nil); hdr(got, "Docker-Content-Digest") != img.digest() {
 			t.Fatal("the tag moved without overwrite")
@@ -144,6 +149,7 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 		}
 	})
 	t.Run("ownership: a name owned by another owner is refused for the rows that mark it", func(t *testing.T) {
+		p := p.at(t)
 		// In oci-owned (packageOwnership enforce) map/owned belongs to pusher by its first push; mover holds deploy and overwrite on the
 		// repository and is no owner of the name.
 		owned := newImage("map-owned")

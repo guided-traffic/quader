@@ -17,6 +17,7 @@ func TestR_API_029_ListFiltersAndSorts(t *testing.T) {
 	e.seed()
 
 	t.Run("the packages of both repositories are listed once each, aggregated over the repositories", func(t *testing.T) {
+		e := e.at(t)
 		items := e.all(e.tokE, "/api/v1/packages")
 		if got, want := names(items), []string{"@team-a/ui", "@team-b/core", "left-pad", "secret-tool"}; !slices.Equal(got, want) {
 			t.Fatalf("names %v, want %v", got, want)
@@ -43,6 +44,7 @@ func TestR_API_029_ListFiltersAndSorts(t *testing.T) {
 	})
 
 	t.Run("the sorts order the list and the cursor walks them without a gap or a repeat", func(t *testing.T) {
+		e := e.at(t)
 		for _, sort := range []string{"name", "-name", "createdAt", "-createdAt", "updatedAt", "-updatedAt"} {
 			whole := names(e.all(e.tokE, "/api/v1/packages?sort="+sort))
 			paged := names(e.all(e.tokE, "/api/v1/packages?limit=1&sort="+sort))
@@ -77,6 +79,7 @@ func TestR_API_029_ListFiltersAndSorts(t *testing.T) {
 	})
 
 	t.Run("a sort or a filter the document does not list answers 400", func(t *testing.T) {
+		e := e.at(t)
 		for _, q := range []string{"sort=downloads", "sort=-version", "colour=red", "createdFrom=yesterday", "cursor=%25%25"} {
 			a := e.get(e.tokE, "/api/v1/packages?"+q)
 			if a.Status != 400 {
@@ -86,6 +89,7 @@ func TestR_API_029_ListFiltersAndSorts(t *testing.T) {
 	})
 
 	t.Run("a cursor of another sort or filter is refused", func(t *testing.T) {
+		e := e.at(t)
 		p := e.page(e.tokE, "/api/v1/packages?limit=1&sort=name")
 		if p.NextCursor == nil {
 			t.Fatal("no next page")
@@ -99,6 +103,7 @@ func TestR_API_029_ListFiltersAndSorts(t *testing.T) {
 	filter := func(q string) []string { return names(e.all(e.tokE, "/api/v1/packages?"+q)) }
 
 	t.Run("format and repository narrow the list; the counts follow the repositories asked for", func(t *testing.T) {
+		e := e.at(t)
 		if got := filter("format=generic"); len(got) != 0 {
 			t.Errorf("format=generic: %v", got)
 		}
@@ -136,6 +141,7 @@ func TestR_API_029_ListFiltersAndSorts(t *testing.T) {
 	})
 
 	t.Run("namePrefix, keyword and the creation period", func(t *testing.T) {
+		e := e.at(t)
 		if got := filter("namePrefix=%40team"); !slices.Equal(got, []string{"@team-a/ui", "@team-b/core"}) {
 			t.Errorf("namePrefix: %v", got)
 		}

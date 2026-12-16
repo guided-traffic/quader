@@ -38,6 +38,7 @@ func TestR_API_029_VersionList(t *testing.T) {
 		"version":  {"1.3.0", "1.4.0", "1.5.0", "2.0.0-beta.1"},
 	} {
 		t.Run("sort="+sort+" and a cursor of one item", func(t *testing.T) {
+			e := e.at(t)
 			if got := versionsOf(e.all(e.tokE, base+"?sort="+sort)); !slices.Equal(got, want) {
 				t.Errorf("whole: %v, want %v", got, want)
 			}
@@ -47,11 +48,13 @@ func TestR_API_029_VersionList(t *testing.T) {
 		})
 	}
 	t.Run("the default sort is -version, the format's order newest first (R-API-029)", func(t *testing.T) {
+		e := e.at(t)
 		if got := versionsOf(e.all(e.tokE, base)); !slices.Equal(got, []string{"2.0.0-beta.1", "1.5.0", "1.4.0", "1.3.0"}) {
 			t.Fatal(got)
 		}
 	})
 	t.Run("the list by content of a format whose versions name no content is the list in the order of the versions (R-API-029)", func(t *testing.T) {
+		e := e.at(t)
 		items := e.all(e.tokE, base+"?group=content&limit=1")
 		if got := versionsOf(items); !slices.Equal(got, []string{"2.0.0-beta.1", "1.5.0", "1.4.0", "1.3.0"}) {
 			t.Fatalf("got %v", got)
@@ -68,6 +71,7 @@ func TestR_API_029_VersionList(t *testing.T) {
 		}
 	})
 	t.Run("an entry holds the members of the contract", func(t *testing.T) {
+		e := e.at(t)
 		items := e.all(e.tokE, base+"?sort=version")
 		v := items[1] // 1.4.0, stored in both repositories
 		if v["version"] != "1.4.0" || v["prerelease"] != false || num(v["sizeBytes"]) <= 0 || !slices.Equal(toStrings(v["repositories"]), []string{"it/npm-local", "it/npm-team"}) {
@@ -78,6 +82,7 @@ func TestR_API_029_VersionList(t *testing.T) {
 		}
 	})
 	t.Run("prerelease and repository filters", func(t *testing.T) {
+		e := e.at(t)
 		if got := versionsOf(e.all(e.tokE, base+"?prerelease=true")); !slices.Equal(got, []string{"2.0.0-beta.1"}) {
 			t.Errorf("prerelease=true: %v", got)
 		}
@@ -92,6 +97,7 @@ func TestR_API_029_VersionList(t *testing.T) {
 		}
 	})
 	t.Run("a reader of npm-local sees the versions of npm-local only", func(t *testing.T) {
+		e := e.at(t)
 		if got := versionsOf(e.all(e.tokB, base+"?sort=version")); !slices.Equal(got, []string{"1.3.0", "1.4.0", "2.0.0-beta.1"}) {
 			t.Fatal(got)
 		}
@@ -102,6 +108,7 @@ func TestR_API_029_VersionList(t *testing.T) {
 		}
 	})
 	t.Run("a sort or a filter the document does not list answers 400", func(t *testing.T) {
+		e := e.at(t)
 		for _, q := range []string{"sort=name", "prerelease=maybe", "stable=true", "cursor=@@"} {
 			if a := e.get(e.tokE, base+"?"+q); a.Status != 400 {
 				t.Errorf("%s: %d %s", q, a.Status, a.Body)
@@ -242,6 +249,7 @@ func TestR_API_029_VersionDetails(t *testing.T) {
 	}
 
 	t.Run("a scoped name, escaped once in the address", func(t *testing.T) {
+		e := e.at(t)
 		ui := e.get(e.tokE, "/api/v1/packages/"+e.idOf(e.tokE, "@team-a/ui")+"/versions/1.5.0").JSON(t)
 		f := ui["files"].([]any)[0].(map[string]any)
 		if f["downloadUrl"] != "http://quader.test/api/npm/it/npm-team/@team-a/ui/-/ui-1.5.0.tgz" {
@@ -249,6 +257,7 @@ func TestR_API_029_VersionDetails(t *testing.T) {
 		}
 	})
 	t.Run("a version string is percent-encoded in the path", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get(e.tokE, "/api/v1/packages/"+e.idOf(e.tokE, "@team-a/ui")+"/versions/2.0.0-beta.1"); a.Status != 200 {
 			t.Fatalf("%d", a.Status)
 		}
@@ -257,6 +266,7 @@ func TestR_API_029_VersionDetails(t *testing.T) {
 		}
 	})
 	t.Run("the package summary of the id has the same id", func(t *testing.T) {
+		e := e.at(t)
 		s := e.get(e.tokE, "/api/v1/packages/"+id).JSON(t)
 		if s["id"] != id || s["name"] != "rich" || s["latestVersion"] != "3.2.1" || num(s["versionCount"]) != 2 {
 			t.Fatalf("%v", s)
@@ -279,6 +289,7 @@ func TestR_API_029_ETags(t *testing.T) {
 	tags := map[string]string{}
 	for name, p := range paths {
 		t.Run(name+" is tagged and answers 304 for its tag", func(t *testing.T) {
+			e := e.at(t)
 			a := e.get(e.tokB, p)
 			tag := a.Header.Get("ETag")
 			if a.Status != 200 || !strings.HasPrefix(tag, `"`) || strings.HasPrefix(tag, "W/") {
@@ -298,6 +309,7 @@ func TestR_API_029_ETags(t *testing.T) {
 		})
 	}
 	t.Run("the tag of the package follows the versions the caller sees, not the ones it does not", func(t *testing.T) {
+		e := e.at(t)
 		// A version in npm-team is invisible to bob: his tag stays. erin sees it.
 		erin := e.get(e.tokE, paths["package"]).Header.Get("ETag")
 		e.publish("npm-team", spec{Name: "@team-a/ui", Version: "1.6.0"})
@@ -313,6 +325,7 @@ func TestR_API_029_ETags(t *testing.T) {
 		}
 	})
 	t.Run("a download changes the tag of the package", func(t *testing.T) {
+		e := e.at(t)
 		before := e.get(e.tokE, paths["package"]).Header.Get("ETag")
 		e.st.Do(e.r, "GET", "/api/npm/it/npm-local/left-pad/-/left-pad-1.0.0.tgz", e.tokA, nil)
 		e.st.Do(e.r, "GET", "/api/npm/it/npm-local/@team-a/ui/-/ui-1.3.0.tgz", e.tokA, nil)

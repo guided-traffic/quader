@@ -45,6 +45,7 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	whl16, whl17 := six[0], six[2]
 
 	t.Run("a page twice is asked once, without what pip skips", func(t *testing.T) {
+		e := e.at(t)
 		got := jsonPage(t, e.get("py-remote", "simple/six/", accept...))
 		jsonPage(t, e.get("py-remote", "simple/six/", accept...))
 		if len(got) != 4 || got[whl16.Name] != "../../packages/six/"+whl16.Name {
@@ -59,6 +60,7 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("a file is fetched once, its core metadata beside it, and the project is listed", func(t *testing.T) {
+		e := e.at(t)
 		for range 2 {
 			if a := e.get("py-remote", "packages/six/"+whl16.Name); a.Status != http.StatusOK || !bytes.Equal(a.Body, whl16.Body) {
 				t.Fatalf("the wheel: %d %.200s", a.Status, a.Body)
@@ -95,6 +97,7 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("a file whose bytes disagree with the page, or on a host the remote may not reach, is refused and not stored", func(t *testing.T) {
+		e := e.at(t)
 		for _, c := range []struct{ project, name string }{{"tampered", tampered.Name}, {"faraway", faraway.Name}} {
 			p := "packages/" + c.project + "/" + c.name
 			if a := e.get("py-remote", p); a.Status != http.StatusBadGateway {
@@ -110,6 +113,7 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("a file asked before its page takes one page request and one file request", func(t *testing.T) {
+		e := e.at(t)
 		f := files(t, "first", "1.0")[0]
 		if a := e.get("py-remote", "packages/first/"+f.Name); a.Status != http.StatusOK || !bytes.Equal(a.Body, f.Body) {
 			t.Fatalf("the file: %d %.200s", a.Status, a.Body)
@@ -120,6 +124,7 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("an index that answers HTML only is served as JSON to a client that asks for it", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.HTMLOnly(true)
 		defer e.stub.HTMLOnly(false)
 		if got := jsonPage(t, e.get("py-remote", "simple/seven/", accept...)); len(got) != 2 {
@@ -128,6 +133,7 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("an unknown project is 404 and remembered", func(t *testing.T) {
+		e := e.at(t)
 		for range 2 {
 			if a := e.get("py-remote", "simple/absent/", accept...); a.Status != http.StatusNotFound {
 				t.Fatalf("an unknown project: %d", a.Status)
@@ -139,6 +145,7 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("R-PYPI-015 a held-back version is left out, and the account reaches the index only", func(t *testing.T) {
+		e := e.at(t)
 		got := jsonPage(t, e.get("py-rules", "simple/six/", accept...))
 		if len(got) != 2 || got[whl17.Name] != "" {
 			t.Errorf("the page lists %v, want 1.16's two files", got)
@@ -159,6 +166,7 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("R-PYPI-012 a yank on a remote is refused", func(t *testing.T) {
+		e := e.at(t)
 		path := "/api/v1/projects/" + project + "/repositories/py-remote/packages/six/yank"
 		if a := e.st.Do(e.r, http.MethodPut, path, e.admin, map[string]string{"version": "1.16"}); a.Status != http.StatusConflict {
 			t.Errorf("a yank on a remote: %d %s, want 409", a.Status, a.Body)

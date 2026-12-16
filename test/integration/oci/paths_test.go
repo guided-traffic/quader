@@ -23,6 +23,7 @@ func pathPatterns(t *testing.T, p *proto) {
 	want(t, p.pushImage(p.as("pusher"), repoLocal, "secret/app", "1", secret), 201, "")
 
 	t.Run("an exclude list", func(t *testing.T) {
+		p := p.at(t)
 		want(t, p.pushImage(p.as("pscoped"), repoLocal, "app", "1", plain), 201, "")
 		want(t, p.as1("pscoped", "GET", repo(repoLocal, "app")+"/manifests/1", nil), 200, "")
 		a := p.as1("pscoped", "PUT", repo(repoLocal, "secret/app")+"/manifests/2", secret.manifest, "Content-Type", manifestType)
@@ -40,6 +41,7 @@ func pathPatterns(t *testing.T, p *proto) {
 		want(t, p.as1("pusher", "GET", repo(repoLocal, "secret/app")+"/manifests/1", nil), 200, "")
 	})
 	t.Run("an include list", func(t *testing.T) {
+		p := p.at(t)
 		want(t, p.pushImage(p.as("pteam"), repoLocal, "team/app", "1", team), 201, "")
 		want(t, p.as1("pteam", "GET", repo(repoLocal, "team/app")+"/manifests/1", nil), 200, "")
 		a := p.as1("pteam", "GET", repo(repoLocal, "app")+"/manifests/1", nil)
@@ -56,6 +58,7 @@ func pathPatterns(t *testing.T, p *proto) {
 		refused(a.Status, "referrers outside the include list", a.Body)
 	})
 	t.Run("an exclude of some tag paths leaves the list and hides those tags", func(t *testing.T) {
+		p := p.at(t)
 		want(t, p.putManifest(p.next(), p.as("pusher"), repoLocal, "team/app", "internal-x", manifestType, team.manifest), 201, "")
 		res := p.as1("phide", "GET", repo(repoLocal, "team/app")+"/tags/list", nil)
 		want(t, res, 200, "")
@@ -67,6 +70,7 @@ func pathPatterns(t *testing.T, p *proto) {
 		refused(a.Status, "pull of the excluded tag", a.Body)
 	})
 	t.Run("a path set that covers the item folders and not the package document", func(t *testing.T) {
+		p := p.at(t)
 		m2 := newImage("p-team-2", []byte("layer two"))
 		want(t, p.pushImage(p.as("pfolders"), repoLocal, "team/app", "2", m2), 201, "")
 		want(t, p.putManifest(p.next(), p.as("pfolders"), repoLocal, "team/app", m2.digest(), manifestType, m2.manifest), 201, "")
@@ -76,6 +80,7 @@ func pathPatterns(t *testing.T, p *proto) {
 		refused(a.Status, "tags list", a.Body)
 	})
 	t.Run("a grant for digests only lists the referrers of a subject", func(t *testing.T) {
+		p := p.at(t)
 		want(t, p.as1("pdigests", "GET", repo(repoLocal, "team/app")+"/referrers/"+team.digest(), nil), 200, "")
 		a := p.as1("pdigests", "GET", repo(repoLocal, "team/app")+"/tags/list", nil)
 		refused(a.Status, "tags list", a.Body)

@@ -28,6 +28,13 @@ type venv struct {
 	tokPartial string
 }
 
+// at is the venv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *venv) at(t *testing.T) *venv {
+	c := *e
+	c.wenv = e.wenv.at(t)
+	return &c
+}
+
 func newVirtualEnv(t *testing.T) *venv {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "nugetv"})
@@ -72,7 +79,8 @@ func newVirtualEnv(t *testing.T) *venv {
 // vfeed is the v3 root of a repository.
 func vfeed(repo string) string { return "/api/nuget/it/" + repo + "/v3/" }
 
-func (e *venv) at(r *testenv.Replica, repo, path, token string, hdr ...string) testenv.Answer {
+// feedGet is a GET below the v3 root of a virtual repository.
+func (e *venv) feedGet(r *testenv.Replica, repo, path, token string, hdr ...string) testenv.Answer {
 	e.t.Helper()
 	return e.st.Do(r, "GET", vfeed(repo)+path, token, nil, hdr...)
 }
@@ -80,7 +88,7 @@ func (e *venv) at(r *testenv.Replica, repo, path, token string, hdr ...string) t
 // flat returns the version list of an ID through a repository.
 func (e *venv) flat(r *testenv.Replica, repo, id, token string) ([]string, int) {
 	e.t.Helper()
-	ans := e.at(r, repo, "flatcontainer/"+id+"/index.json", token)
+	ans := e.feedGet(r, repo, "flatcontainer/"+id+"/index.json", token)
 	if ans.Status != 200 {
 		return nil, ans.Status
 	}
@@ -104,7 +112,7 @@ func TestR_NUGET_017_APushToAMemberIsVisibleThroughTheVirtualRepositoryAtOnce(t 
 	a, b := e.replica("web-a"), e.replica("web-b")
 	e.mustPush(a, vA, e.tokDev, nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.0.0"}))
 	e.mustFlat(b, vAll, "acme.widgets", e.tokDev, "1.0.0")
-	before := e.at(b, vAll, "registration-gz/acme.widgets/index.json", e.tokDev).Header.Get("ETag")
+	before := e.feedGet(b, vAll, "registration-gz/acme.widgets/index.json", e.tokDev).Header.Get("ETag")
 	if before == "" {
 		t.Fatal("no validator")
 	}
@@ -112,11 +120,11 @@ func TestR_NUGET_017_APushToAMemberIsVisibleThroughTheVirtualRepositoryAtOnce(t 
 	// A push straight to the other member, on the other replica.
 	e.mustPush(b, vB, e.tokDev, nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.1.0"}))
 	e.mustFlat(a, vAll, "acme.widgets", e.tokDev, "1.0.0", "1.1.0")
-	ans := e.at(a, vAll, "registration-gz/acme.widgets/index.json", e.tokDev, "If-None-Match", before)
+	ans := e.feedGet(a, vAll, "registration-gz/acme.widgets/index.json", e.tokDev, "If-None-Match", before)
 	if ans.Status != 200 || ans.Header.Get("ETag") == before || !strings.Contains(string(gunzipIfNeeded(t, ans)), "1.1.0") {
 		t.Fatalf("after a push: %d, ETag %q", ans.Status, ans.Header.Get("ETag"))
 	}
-	if again := e.at(b, vAll, "registration-gz/acme.widgets/index.json", e.tokDev, "If-None-Match", ans.Header.Get("ETag")); again.Status != 304 {
+	if again := e.feedGet(b, vAll, "registration-gz/acme.widgets/index.json", e.tokDev, "If-None-Match", ans.Header.Get("ETag")); again.Status != 304 {
 		t.Errorf("the new validator on the other replica: %d", again.Status)
 	}
 }
@@ -144,7 +152,7 @@ type vSearch struct {
 
 func (e *venv) search(r *testenv.Replica, repo, query, token string) vSearch {
 	e.t.Helper()
-	ans := e.at(r, repo, "search?"+query, token)
+	ans := e.feedGet(r, repo, "search?"+query, token)
 	if ans.Status != 200 {
 		e.t.Fatalf("search %s %s: %d %s", repo, query, ans.Status, ans.Body)
 	}
@@ -185,6 +193,7 @@ func TestR_NUGET_018_SearchMergesTheLocalMembers(t *testing.T) {
 	}
 
 	t.Run("one result per package with the union of the versions", func(t *testing.T) {
+		e := e.at(t)
 		got := e.search(a, vAll, "q=id:acme&take=20", e.tokDev)
 		if want := []string{"Acme.Alpha", "Acme.Widgets", "Acme.Zeta"}; !slices.Equal(got.ids(), want) {
 			t.Fatalf("results = %v, want %v", got.ids(), want)
@@ -206,6 +215,7 @@ func TestR_NUGET_018_SearchMergesTheLocalMembers(t *testing.T) {
 	})
 
 	t.Run("an ID named exactly comes first", func(t *testing.T) {
+		e := e.at(t)
 		got := e.search(a, vAll, "q=packageid:acme.zeta", e.tokDev)
 		if !slices.Equal(got.ids(), []string{"Acme.Zeta"}) {
 			t.Errorf("results = %v", got.ids())
@@ -213,6 +223,7 @@ func TestR_NUGET_018_SearchMergesTheLocalMembers(t *testing.T) {
 	})
 
 	t.Run("a caller sees what the members it may read hold", func(t *testing.T) {
+		e := e.at(t)
 		got := e.search(a, vAll, "q=id:acme", e.tokPartial)
 		if want := []string{"Acme.Alpha", "Acme.Widgets"}; !slices.Equal(got.ids(), want) || got.Data[1].Version != "1.5.0" || got.TotalHits != 2 {
 			t.Errorf("results = %v, widgets %s, totalHits %d", got.ids(), got.Data[1].Version, got.TotalHits)
@@ -220,6 +231,7 @@ func TestR_NUGET_018_SearchMergesTheLocalMembers(t *testing.T) {
 	})
 
 	t.Run("paging cuts the merge and the window ends it", func(t *testing.T) {
+		e := e.at(t)
 		if got := e.search(a, vAll, "q=&skip=1&take=1", e.tokDev); len(got.Data) != 1 || got.Data[0].ID != "Acme.Widgets" {
 			t.Errorf("page 2 = %v", got.ids())
 		}
@@ -230,7 +242,8 @@ func TestR_NUGET_018_SearchMergesTheLocalMembers(t *testing.T) {
 	})
 
 	t.Run("a caller without a grant learns nothing", func(t *testing.T) {
-		if ans := e.at(a, vAll, "search?q=id:acme", e.tokNobody); ans.Status != 403 && ans.Status != 404 {
+		e := e.at(t)
+		if ans := e.feedGet(a, vAll, "search?q=id:acme", e.tokNobody); ans.Status != 403 && ans.Status != 404 {
 			t.Errorf("%d %s", ans.Status, ans.Body)
 		}
 	})

@@ -92,6 +92,7 @@ func TestR_OCI_012_AMountThroughV2IsLimitedByTheGrantOnItsSource(t *testing.T) {
 
 	for name, c := range map[string]mountCase{"the shared host": shared, "a host bound to the target's repository": boundHost} {
 		t.Run(name, func(t *testing.T) {
+			e := e.at(t)
 			tgtRepo := local
 			tok := func(pull bool) string { return e.mint(c.endpoint, c.host, e.admin, c.grant(tgtRepo, pull), c.bound) }
 			q := "mount=" + d + "&from=" + c.from
@@ -160,6 +161,7 @@ func TestR_OCI_012_AMountThroughV2IsLimitedByTheGrantOnItsSource(t *testing.T) {
 	}
 
 	t.Run("a principal who may not read the source gets the session whatever the token carries", func(t *testing.T) {
+		e := e.at(t)
 		c := shared
 		c.tgt = "tgt5"
 		a := e.post(c, e.mint(c.endpoint, c.host, e.pusher, c.grant(local, true), false), "mount="+d+"&from="+c.from)
@@ -168,6 +170,7 @@ func TestR_OCI_012_AMountThroughV2IsLimitedByTheGrantOnItsSource(t *testing.T) {
 		}
 	})
 	t.Run("the spelling of the shared host is no image name on a bound host", func(t *testing.T) {
+		e := e.at(t)
 		c := boundHost
 		c.tgt = "tgt6"
 		g := c.grant(local, true)

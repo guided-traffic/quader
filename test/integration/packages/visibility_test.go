@@ -20,6 +20,7 @@ func TestR_API_029_ListCountsOnlyWhatTheCallerMayRead(t *testing.T) {
 	e.seed()
 
 	t.Run("a reader of npm-local sees the older latest version and only the versions of npm-local", func(t *testing.T) {
+		e := e.at(t)
 		items := e.all(e.tokB, "/api/v1/packages")
 		if got, want := names(items), []string{"@team-a/ui", "left-pad"}; !slices.Equal(got, want) {
 			t.Fatalf("names %v, want %v", got, want)
@@ -31,6 +32,7 @@ func TestR_API_029_ListCountsOnlyWhatTheCallerMayRead(t *testing.T) {
 	})
 
 	t.Run("the acceptance case of the spec: after three publishes the list shows the latest, and a reader of 1.3.0 only sees 1.3.0", func(t *testing.T) {
+		e := e.at(t)
 		// bob reads npm-old, which holds only 1.3.0 of @only/lib; npm-new holds 1.3.0 and 1.4.0.
 		e.publish("npm-old", spec{Name: "@only/lib", Version: "1.3.0"})
 		for _, v := range []string{"1.3.0", "1.4.0"} {
@@ -47,6 +49,7 @@ func TestR_API_029_ListCountsOnlyWhatTheCallerMayRead(t *testing.T) {
 	})
 
 	t.Run("a search does not find a hidden package by its description or keyword", func(t *testing.T) {
+		e := e.at(t)
 		for _, q := range []string{"q=needle-word", "keyword=needle-kw", "q=secret", "namePrefix=secret", "namePrefix=%40team-b"} {
 			if got := names(e.all(e.tokB, "/api/v1/packages?"+q)); len(got) != 0 {
 				t.Errorf("%s finds %v for a reader of npm-local", q, got)
@@ -58,12 +61,14 @@ func TestR_API_029_ListCountsOnlyWhatTheCallerMayRead(t *testing.T) {
 	})
 
 	t.Run("a repository filter on a repository the caller may not read lists nothing", func(t *testing.T) {
+		e := e.at(t)
 		if got := names(e.all(e.tokB, "/api/v1/packages?repository=it/npm-team")); len(got) != 0 {
 			t.Fatalf("%v", got)
 		}
 	})
 
 	t.Run("a grant narrowed to the packages @team-a/* shows those packages and no others", func(t *testing.T) {
+		e := e.at(t)
 		items := e.all(e.tokC, "/api/v1/packages")
 		if got := names(items); !slices.Equal(got, []string{"@team-a/ui"}) {
 			t.Fatalf("names %v", got)
@@ -78,6 +83,7 @@ func TestR_API_029_ListCountsOnlyWhatTheCallerMayRead(t *testing.T) {
 	})
 
 	t.Run("a caller without a grant sees an empty list and an anonymous caller is refused", func(t *testing.T) {
+		e := e.at(t)
 		if got := e.all(e.tokD, "/api/v1/packages"); len(got) != 0 {
 			t.Fatalf("%v", got)
 		}
@@ -87,6 +93,7 @@ func TestR_API_029_ListCountsOnlyWhatTheCallerMayRead(t *testing.T) {
 	})
 
 	t.Run("a package or a version the caller may not read answers the 404 of a missing one", func(t *testing.T) {
+		e := e.at(t)
 		missing := e.get(e.tokB, "/api/v1/packages/lookup?format=npm&name="+url.QueryEscape("@nobody/nothing"))
 		hidden := e.get(e.tokB, "/api/v1/packages/lookup?format=npm&name="+url.QueryEscape("@team-b/core"))
 		if missing.Status != 404 || hidden.Status != 404 || missing.Problem(t) != hidden.Problem(t) {
@@ -117,6 +124,7 @@ func TestR_API_029_ListCountsOnlyWhatTheCallerMayRead(t *testing.T) {
 	})
 
 	t.Run("downloads of a hidden repository are not part of the count", func(t *testing.T) {
+		e := e.at(t)
 		tgz := func(repo, name, file string) {
 			if a := e.st.Do(e.r, "GET", "/api/npm/it/"+repo+"/"+name+"/-/"+file, e.tokA, nil); a.Status != 200 {
 				t.Fatalf("download %s: %d", file, a.Status)

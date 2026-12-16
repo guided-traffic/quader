@@ -22,6 +22,7 @@ func TestR_GO_006_APublishByPUTOfAModuleZip(t *testing.T) {
 	zipped := module(t, lib, "v1.0.0", "a")
 
 	t.Run("an anonymous read is challenged, a reader's publish refused", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get("", lib+"/@v/list")
 		want(t, a, http.StatusUnauthorized, "")
 		if !strings.HasPrefix(a.Header.Get("WWW-Authenticate"), "Basic ") {
@@ -34,6 +35,7 @@ func TestR_GO_006_APublishByPUTOfAModuleZip(t *testing.T) {
 	})
 
 	t.Run("a zip as git archive writes it is published", func(t *testing.T) {
+		e := e.at(t)
 		a := e.put(e.tokA, lib, "v1.0.0", zipped)
 		if a.Status != http.StatusCreated || string(a.Body) != lib+" v1.0.0 published\n" {
 			t.Fatalf("the publish: %d %q", a.Status, a.Body)
@@ -63,6 +65,7 @@ func TestR_GO_006_APublishByPUTOfAModuleZip(t *testing.T) {
 	})
 
 	t.Run("a zip of another module and a go.mod of another module are refused", func(t *testing.T) {
+		e := e.at(t)
 		want(t, e.put(e.tokA, lib, "v1.1.0", module(t, "git.example.com/acme/other", "v1.1.0", "b")), http.StatusBadRequest, "")
 		bad := gitArchive(t, lib, "v1.1.0", time.Now(), file{"go.mod", gomod("git.example.com/acme/other")}, file{"lib.go", "package lib\n"})
 		want(t, e.put(e.tokA, lib, "v1.1.0", bad), http.StatusBadRequest, "go.mod")
@@ -73,6 +76,7 @@ func TestR_GO_006_APublishByPUTOfAModuleZip(t *testing.T) {
 	})
 
 	t.Run("the routes answer their methods and paths", func(t *testing.T) {
+		e := e.at(t)
 		a := e.send(http.MethodPut, base+lib+"/@v/v1.0.0.mod", e.tokA, []byte(gomod(lib)))
 		want(t, a, http.StatusMethodNotAllowed, "")
 		if a.Header.Get("Allow") != "GET, HEAD" {
@@ -84,6 +88,7 @@ func TestR_GO_006_APublishByPUTOfAModuleZip(t *testing.T) {
 	})
 
 	t.Run("a path that differs from a held one only by case is refused", func(t *testing.T) {
+		e := e.at(t)
 		const azure = "github.com/Azure/sdk"
 		if a := e.put(e.tokA, "github.com/!azure/sdk", "v0.1.0", module(t, azure, "v0.1.0", "d")); a.Status != http.StatusCreated {
 			t.Fatalf("the publish of %s: %d %s", azure, a.Status, a.Body)
@@ -92,6 +97,7 @@ func TestR_GO_006_APublishByPUTOfAModuleZip(t *testing.T) {
 	})
 
 	t.Run("a deploy through /files/", func(t *testing.T) {
+		e := e.at(t)
 		const tool = "git.example.com/acme/tool"
 		z := module(t, tool, "v1.0.0", "f")
 		// /files/ answers in the problem shape of its API, whatever the format.

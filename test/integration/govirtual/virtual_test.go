@@ -22,6 +22,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 	sumdb := "sumdb/" + gostub.SumHost + "/"
 
 	t.Run("R_GO_016 a publish through the virtual repository lands in its deploy target", func(t *testing.T) {
+		e := e.at(t)
 		for _, m := range []struct{ module, v string }{{lib, "v1.0.0"}, {gostub.Hello, "v0.9.0"}} {
 			a := e.do(http.MethodPut, all, m.module+"/@v/"+m.v+".zip", e.admin, gostub.Zip(m.module, m.v, false))
 			if a.Status != http.StatusCreated {
@@ -40,6 +41,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 	// The shadowing check of a first publish to the member itself reads the virtual repository's remote member: dave may deploy and not
 	// manage, so a module the remote serves is refused after one list, and one nobody serves lands.
 	t.Run("R_GO_013 R_REPO_048 a first publish to a local whose virtual's remote serves the module is refused", func(t *testing.T) {
+		e := e.at(t)
 		before := e.requests(gostub.KindList, gostub.Summed+"/@v/list")
 		want(t, e.do(http.MethodPut, local, gostub.Summed+"/@v/v1.2.0.zip", e.dave, gostub.Zip(gostub.Summed, "v1.2.0", false)),
 			http.StatusForbidden, "shadows_remote_package")
@@ -56,6 +58,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 	})
 
 	t.Run("R_GO_015 the list is the union of the members' lists after claims", func(t *testing.T) {
+		e := e.at(t)
 		before := e.requests(gostub.KindList, lib+"/@v/list")
 		if a := e.get(all, gostub.Hello+"/@v/list"); a.Status != http.StatusOK || string(a.Body) != "v0.9.0\nv1.0.0\nv1.1.0\n" {
 			t.Errorf("the list of a module in both members: %d %q", a.Status, a.Body)
@@ -74,6 +77,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 	})
 
 	t.Run("R_GO_015 @latest and a version come from the first member that has them", func(t *testing.T) {
+		e := e.at(t)
 		var latest struct{ Version string }
 		a := e.get(all, gostub.Hello+"/@latest")
 		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &latest) != nil || latest.Version != "v1.1.0" {
@@ -108,6 +112,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 	})
 
 	t.Run("R_GO_015 a caller who may not fill the remote member sees what it stored", func(t *testing.T) {
+		e := e.at(t)
 		a := e.do(http.MethodGet, all, gostub.Hello+"/@v/list", e.carol, nil)
 		if a.Status != http.StatusOK || string(a.Body) != "v0.9.0\nv1.0.0\n" {
 			t.Errorf("carol's list: %d %q, want the local version and the one the remote stored", a.Status, a.Body)
@@ -116,6 +121,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 	})
 
 	t.Run("R_GO_014 the checksum database is relayed through the remote member", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get(all, sumdb+"supported"); a.Status != http.StatusOK || len(a.Body) != 0 {
 			t.Fatalf("supported: %d %q", a.Status, a.Body)
 		}
@@ -139,6 +145,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 	})
 
 	t.Run("R_GO_014 a lookup of the local member's module never reaches the database", func(t *testing.T) {
+		e := e.at(t)
 		for _, v := range []string{"v1.0.0", "v9.9.9"} {
 			want(t, e.get(all, sumdb+"lookup/"+lib+"@"+v), http.StatusNotFound, lib+" is private to this repository")
 		}
@@ -157,6 +164,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 	// holds its path already and the relay still sends its lookup (Q-GO-42); Hello, of which the local member holds a published
 	// version, stays private above.
 	t.Run("R_GO_014 a public version copied into the local member is still looked up", func(t *testing.T) {
+		e := e.at(t)
 		for _, f := range []string{".mod", ".zip"} {
 			if a := e.get(remote, gostub.Summed+"/@v/v1.0.0"+f); a.Status != http.StatusOK {
 				t.Fatalf("the fill of %s: %d %q", f, a.Status, a.Body)
@@ -181,6 +189,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 	// The hint reaches a caller who may read the module; erin, who reads the remote member and not the local one, reads the answer of a
 	// module no member has, and the database still never sees the path (Q-GO-39).
 	t.Run("R_GO_014 a caller who may not read the local member learns nothing of its module", func(t *testing.T) {
+		e := e.at(t)
 		want(t, e.do(http.MethodGet, all, sumdb+"lookup/"+lib+"@v1.0.0", e.carol, nil), http.StatusNotFound, lib+" is private to this repository")
 		missing := e.do(http.MethodGet, all, sumdb+"lookup/gostub.example/pub/none@v1.0.0", e.erin, nil)
 		hidden := e.do(http.MethodGet, all, sumdb+"lookup/"+lib+"@v1.0.0", e.erin, nil)

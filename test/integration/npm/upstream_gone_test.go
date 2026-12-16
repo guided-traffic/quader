@@ -101,6 +101,7 @@ func TestR_REPO_079_AVersionTheUpstreamDroppedCarriesTheFactUntilItIsListedAgain
 	})
 
 	t.Run("the revalidated document that leaves the version out marks it", func(t *testing.T) {
+		r := r.at(t)
 		if err := r.stub.Drop(p.Name, held); err != nil {
 			t.Fatal(err)
 		}
@@ -120,6 +121,7 @@ func TestR_REPO_079_AVersionTheUpstreamDroppedCarriesTheFactUntilItIsListedAgain
 	})
 
 	t.Run("the document that lists it again clears it", func(t *testing.T) {
+		r := r.at(t)
 		if err := r.stub.Restore(p.Name, held); err != nil {
 			t.Fatal(err)
 		}
@@ -132,6 +134,7 @@ func TestR_REPO_079_AVersionTheUpstreamDroppedCarriesTheFactUntilItIsListedAgain
 	})
 
 	t.Run("the upstream's 404 for the package's document marks every held version, and its return clears them", func(t *testing.T) {
+		r := r.at(t)
 		if err := r.stub.SetMode(npmstub.Mode{NotFound: []string{p.Name}}); err != nil {
 			t.Fatal(err)
 		}
@@ -157,6 +160,7 @@ func TestR_REPO_079_AVersionTheUpstreamDroppedCarriesTheFactUntilItIsListedAgain
 	// read shows the version's new state. A document the remote does not store is renewed by no screen. A replica of its own, so that no
 	// renewal of the reads above holds the document in its pause.
 	t.Run("a screen's read renews the stored document past its period in the background, and a document not stored never", func(t *testing.T) {
+		r := r.at(t)
 		renew := r.st.Start(t, testenv.ReplicaOptions{Name: "api-renew", Role: "api"})
 		browser := r.st.BrowserSession(testenv.Person{ID: r.alice.ID}).Headers()
 		r.st.Exec(`DELETE FROM remote_cache_entries c USING repositories r WHERE r.id = c.repo_id AND r.key = $1 AND c.path = $2`, rRemote, p.Name)

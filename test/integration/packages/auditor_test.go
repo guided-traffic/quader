@@ -19,6 +19,13 @@ type auditorEnv struct {
 	tokAud, tokMem, tokMemDefault, tokNobody string
 }
 
+// at is the auditorEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (a *auditorEnv) at(t *testing.T) *auditorEnv {
+	c := *a
+	c.env = a.env.at(t)
+	return &c
+}
+
 func newAuditorEnv(t *testing.T) *auditorEnv {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "auditor"})
@@ -53,6 +60,7 @@ func TestR_AUTHZ_011_AuditorReadsNpmMetadata(t *testing.T) {
 	e := newAuditorEnv(t)
 	for _, who := range []struct{ name, token string }{{"a user bound to auditor", e.tokAud}, {"a member of a group bound through authz.role_bindings", e.tokMem}} {
 		t.Run("R-AUTHZ-011 "+who.name+" reads the metadata", func(t *testing.T) {
+			e := e.at(t)
 			repos := e.get(who.token, "/api/v1/repositories")
 			if repos.Status != 200 || !strings.Contains(string(repos.Body), `"npm-local"`) || !strings.Contains(string(repos.Body), `"generic-local"`) {
 				t.Fatalf("repositories: %d %s", repos.Status, repos.Body)
@@ -69,6 +77,7 @@ func TestR_AUTHZ_011_AuditorReadsNpmMetadata(t *testing.T) {
 			}
 		})
 		t.Run("R-AUTHZ-011 "+who.name+" reads the configuration and changes none of it", func(t *testing.T) {
+			e := e.at(t)
 			if a := e.get(who.token, "/api/v1/projects/it/repositories/npm-local"); a.Status != 200 || a.Header.Get("ETag") == "" {
 				t.Fatalf("repository document: %d %s", a.Status, a.Body)
 			}
@@ -88,6 +97,7 @@ func TestR_AUTHZ_011_AuditorReadsNpmMetadata(t *testing.T) {
 			}
 		})
 		t.Run("R-AUTHZ-011 "+who.name+" downloads, publishes, tags and deletes nothing", func(t *testing.T) {
+			e := e.at(t)
 			for _, p := range []string{"/api/npm/it/npm-local/left-pad/-/left-pad-1.0.0.tgz", "/files/it/generic-local/a/b.bin", "/files/it/npm-local/left-pad/-/left-pad-1.0.0.tgz"} {
 				if a := e.get(who.token, p); a.Status != 404 {
 					t.Errorf("GET %s: %d %s", p, a.Status, a.Body)
@@ -114,11 +124,13 @@ func TestR_AUTHZ_011_AuditorReadsNpmMetadata(t *testing.T) {
 		})
 	}
 	t.Run("R-AUTHZ-013 a token of the auditor without the system item reads no metadata", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get(e.tokMemDefault, "/api/npm/it/npm-local/left-pad"); a.Status != 404 {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}
 	})
 	t.Run("R-AUTHZ-001 a user without a grant or role reads nothing", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get(e.tokNobody, "/api/npm/it/npm-local/left-pad"); a.Status != 404 {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}

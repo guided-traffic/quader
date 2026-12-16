@@ -78,6 +78,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	e.start()
 
 	t.Run("the index twice is asked once and rendered from its entries", func(t *testing.T) {
+		e := e.at(t)
 		got := index(t, e.get("helm-remote", "index.yaml"))
 		index(t, e.get("helm-remote", "index.yaml"))
 		want := map[string][]string{
@@ -102,6 +103,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("an archive is fetched once from its entry's address and becomes a version", func(t *testing.T) {
+		e := e.at(t)
 		for _, c := range []helmstub.Chart{p100, p110, redis} {
 			p := helm.ArchivePath(c.Name, c.Version)
 			for range 2 {
@@ -131,6 +133,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("a tampered archive, a foreign host and an unlisted version are refused", func(t *testing.T) {
+		e := e.at(t)
 		for _, c := range []helmstub.Chart{tampered, faraway} {
 			if a := e.get("helm-remote", helm.ArchivePath(c.Name, c.Version)); a.Status != http.StatusBadGateway {
 				t.Errorf("%s: %d %.200s, want 502", c.Name, a.Status, a.Body)
@@ -154,6 +157,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("a refresh writes the entry that changed and drops the one the upstream dropped", func(t *testing.T) {
+		e := e.at(t)
 		rebuilt := p110
 		rebuilt.Description = "A rebuilt chart"
 		e.stub.SetCharts("stable", p100, rebuilt, tampered, faraway)
@@ -176,6 +180,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("R-HELM-014 the search's statement matches every word in any case and nothing of a word as an operator", func(t *testing.T) {
+		e := e.at(t)
 		db, err := postgres.Open(context.Background(), e.st.DatabaseConfig(), "helm-search", meta.RoleWeb, testenv.Quiet())
 		if err != nil {
 			t.Fatal(err)
@@ -204,6 +209,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("R-HELM-015 the cache view lists the versions the remote stores and no other", func(t *testing.T) {
+		e := e.at(t)
 		got := index(t, e.get("helm-remote~cache", "index.yaml"))
 		if len(got) != 2 || len(got["podinfo"]) != 2 || len(got["redis"]) != 1 {
 			t.Errorf("the cache view lists %v, want podinfo's two and redis's one stored versions", got)
@@ -211,6 +217,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("R-HELM-015 the account goes to the index host and not to the CDN host", func(t *testing.T) {
+		e := e.at(t)
 		index(t, e.get("helm-account", "index.yaml"))
 		if a := e.get("helm-account", helm.ArchivePath(private.Name, private.Version)); a.Status != http.StatusOK || !bytes.Equal(a.Body, private.Body) {
 			t.Fatalf("the archive on the CDN host: %d %.200s", a.Status, a.Body)
@@ -227,6 +234,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("R-HELM-015 the checks of a fill that waits for its retry leave its run time", func(t *testing.T) {
+		e := e.at(t)
 		// The shadowing check queues the fill at each of its questions while it waits (R-REPO-048, Q-HELM-20). A fill that failed against
 		// the upstream and waits for its retry keeps its run time, whatever the number of questions (EnqueueSpec.KeepRetry): five
 		// questions, the job as it was. A repository id no other case uses, the job's row removed afterwards; milliseconds, no request.
@@ -254,6 +262,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("R-HELM-015 a local cannot shadow a chart of the remote beside it once its index is filled", func(t *testing.T) {
+		e := e.at(t)
 		upload := func(name string) testenv.Answer {
 			return e.st.Do(e.r, http.MethodPost, "/api/helm/"+project+"/helm-local/api/charts", tokA, chart(t, name, "1.0.0", "l"),
 				"Content-Type", "application/octet-stream")
@@ -277,6 +286,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("R-HELM-016 a mirror pass stores the archives of the charts its include names", func(t *testing.T) {
+		e := e.at(t)
 		e.st.Exec(`UPDATE mirror_state SET next_pass_at = now() - interval '1 second' WHERE repo_id = $1`, e.repoID("helm-mirror"))
 		if _, err := e.r.App.Queue().EnqueueNow(context.Background(), jobs.EnqueueSpec{Kind: mirror.KindDispatch}); err != nil {
 			t.Fatal(err)
@@ -302,6 +312,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("R-HELM-012 a chart copied out of the remote keeps its provenance file, which the remote fetches once", func(t *testing.T) {
+		e := e.at(t)
 		copyOut := func(c helmstub.Chart) testenv.Answer {
 			return e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/helm-signed/packages/"+c.Name+"/versions/"+
 				c.Version+"/copy", e.admin, map[string]any{"target": project + "/helm-release"})
@@ -336,6 +347,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	})
 
 	t.Run("an index above 32 MiB is refused unread", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get("helm-huge", "index.yaml")
 		if a.Status != http.StatusBadGateway || !strings.Contains(string(a.Body), "32 MiB") {
 			t.Errorf("the huge index: %d %.300s, want 502 naming the bound", a.Status, a.Body)

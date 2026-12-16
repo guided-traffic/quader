@@ -100,6 +100,7 @@ func TestTheTagsListPagesAcrossManyTags(t *testing.T) {
 		}
 	})
 	t.Run("a tag whose manifest was withheld is not listed", func(t *testing.T) {
+		e := e.at(t)
 		e.st.Exec(`INSERT INTO oci_tombstones (repo_id, name, digest) VALUES ($1, 'small', $2)`, e.repoID, sumBytes(`{"other":1}`))
 		page, err := e.store.Tags(ctx, e.repoID, "small", "", 10)
 		if err != nil || strings.Join(page.Tags, ",") != "a,b" {
@@ -107,6 +108,7 @@ func TestTheTagsListPagesAcrossManyTags(t *testing.T) {
 		}
 	})
 	t.Run("the 404 of a name rests on what the repository holds", func(t *testing.T) {
+		e := e.at(t)
 		e.item("blobsonly/_blobs/"+dg("layer"), "layer")
 		for name, want := range map[string]bool{"small": true, "big": true, "blobsonly": true, "nothing": false, "smal": false, "small/x": false} {
 			held, err := e.store.Holds(ctx, e.repoID, name)
@@ -186,6 +188,7 @@ func TestReferrersAreReadFromTheRowsInDigestOrder(t *testing.T) {
 		}
 	})
 	t.Run("a withheld referrer is not listed", func(t *testing.T) {
+		e := e.at(t)
 		e.st.Exec(`INSERT INTO oci_tombstones (repo_id, name, digest) VALUES ($1, 'app', $2)`, e.repoID, made[0][:])
 		after, err := e.store.Referrers(ctx, e.repoID, "app", subject, "", nil, 100)
 		if err != nil || len(after) != 3 {

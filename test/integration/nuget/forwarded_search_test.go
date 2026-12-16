@@ -70,6 +70,13 @@ type fenv struct {
 	searches *searchCounter
 }
 
+// at is the fenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *fenv) at(t *testing.T) *fenv {
+	c := *e
+	c.renv = e.renv.at(t)
+	return &c
+}
+
 func newForwardEnv(t *testing.T, env ...string) *fenv {
 	t.Helper()
 	c := &searchCounter{byQ: map[string]int{}}
@@ -161,6 +168,7 @@ func TestR_NUGET_016_ARemoteForwardsItsSearchAndFallsBackToItsCache(t *testing.T
 	newton, _ := corpus.Get(nugetstub.NewtonsoftID)
 
 	t.Run("R-NUGET-016 a forwarded result carries the upstream's counts under the remote's addresses", func(t *testing.T) {
+		e := e.at(t)
 		r := e.search(t, a, rRemote, q("newtonsoft"))
 		if !slices.Equal(r.ids(), []string{"Newtonsoft.Json"}) || r.TotalHits != 1 {
 			t.Fatalf("results %v, totalHits %d", r.ids(), r.TotalHits)
@@ -194,6 +202,7 @@ func TestR_NUGET_016_ARemoteForwardsItsSearchAndFallsBackToItsCache(t *testing.T
 	})
 
 	t.Run("R-NUGET-016 with forwardSearch false the remote lists what it has cached", func(t *testing.T) {
+		e := e.at(t)
 		before := e.searches.total()
 		if r := e.search(t, a, fNoForward, q("newtonsoft")); len(r.Data) != 0 || r.TotalHits != 0 {
 			t.Fatalf("an empty cache lists %v", r.ids())
@@ -210,6 +219,7 @@ func TestR_NUGET_016_ARemoteForwardsItsSearchAndFallsBackToItsCache(t *testing.T
 	})
 
 	t.Run("R-NUGET-016 R-CUR-002 a blocking section rule withholds its names and removes its results", func(t *testing.T) {
+		e := e.at(t)
 		for _, text := range []string{"contoso.secret", "contoso", "packageid:Contoso.Secret"} {
 			e.search(t, a, fExclude, q(text))
 			if n := e.searches.n(text); n != 0 {
@@ -226,6 +236,7 @@ func TestR_NUGET_016_ARemoteForwardsItsSearchAndFallsBackToItsCache(t *testing.T
 	})
 
 	t.Run("R-NUGET-016 with the upstream down the remote answers 200 from its cache", func(t *testing.T) {
+		e := e.at(t)
 		if pkg := e.st.Do(a, http.MethodGet, "/api/nuget/it/"+rRemote+"/"+nupkgPath(nugetstub.NewtonsoftID, "13.0.3"), e.tokAdmin, nil); pkg.Status != 200 {
 			t.Fatalf("restore: %d %s", pkg.Status, pkg.Body)
 		}
@@ -262,6 +273,7 @@ func TestR_NUGET_018_AVirtualRepositoryForwardsThroughItsRemoteMember(t *testing
 	}
 
 	t.Run("R-NUGET-016 a query with a claimed name is not forwarded through the virtual repository", func(t *testing.T) {
+		e := e.at(t)
 		for _, text := range []string{"acme", "acme.payments", "packageid:Acme.Widgets"} {
 			r := e.search(t, a, fAll, q(text))
 			if slices.Contains(r.ids(), "Acme.Payments") {
@@ -281,6 +293,7 @@ func TestR_NUGET_018_AVirtualRepositoryForwardsThroughItsRemoteMember(t *testing
 	})
 
 	t.Run("R-NUGET-018 the remote member's results follow the local ones under the virtual repository's addresses", func(t *testing.T) {
+		e := e.at(t)
 		r := e.search(t, a, fAll, q("json"))
 		if len(r.Data) < 2 || r.Data[0].ID != "Json.Tools" || !slices.Contains(r.ids(), "Newtonsoft.Json") {
 			t.Fatalf("results %v, want Json.Tools first and Newtonsoft.Json after it", r.ids())
@@ -302,6 +315,7 @@ func TestR_NUGET_018_AVirtualRepositoryForwardsThroughItsRemoteMember(t *testing
 	})
 
 	t.Run("R-NUGET-016 a claim added after a cached answer removes its packages on the next use", func(t *testing.T) {
+		e := e.at(t)
 		for _, rep := range reps {
 			for _, text := range []string{"partner", "widgets"} {
 				if r := e.search(t, rep, fAll, q(text)); !slices.Contains(r.ids(), "Partner.Widgets") {

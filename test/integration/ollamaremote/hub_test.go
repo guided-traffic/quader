@@ -21,6 +21,7 @@ func TestR_OLL_014_APullThroughTheHuggingFaceView(t *testing.T) {
 	m := e.manifest(ollamastub.HubModel, "Q8_0")
 
 	t.Run("R-OLL-014 the manifest, the config and every layer are served as the Hub serves them", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get("hub", manifestPath(name, "q8_0"))
 		if a.Status != http.StatusOK || !bytes.Equal(a.Body, m.Body) {
 			t.Fatalf("manifest: %d %s", a.Status, a.Body)

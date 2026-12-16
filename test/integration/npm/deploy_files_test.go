@@ -30,6 +30,7 @@ func TestR_NPM_036_ATarballDeployedThroughFilesIsServedAsAPublishedVersion(t *te
 	tgz := tarballOf(t, p)
 
 	t.Run("R-NPM-036 another path names the canonical one and stores nothing", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.st.Do(a, "PUT", "/files/it/npm-local/misc/ui.tgz", e.tokA, tgz)
 		if ans.Status != 400 || problemCode(t, ans) != "npm_deploy_path" {
 			t.Fatalf("deploy at misc/ui.tgz: %d %s", ans.Status, ans.Body)
@@ -45,6 +46,7 @@ func TestR_NPM_036_ATarballDeployedThroughFilesIsServedAsAPublishedVersion(t *te
 	})
 
 	t.Run("R-NPM-036 the canonical path publishes the version", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.st.Do(a, "PUT", "/files/it/npm-local/@acme/ui/-/ui-1.3.0.tgz", e.tokA, tgz)
 		if ans.Status != 201 {
 			t.Fatalf("deploy: %d %s", ans.Status, ans.Body)
@@ -61,6 +63,7 @@ func TestR_NPM_036_ATarballDeployedThroughFilesIsServedAsAPublishedVersion(t *te
 	})
 
 	t.Run("R-NPM-036 the package document lists it and its tarball is the deployed bytes", func(t *testing.T) {
+		e := e.at(t)
 		doc := e.get(a, "npm-local", url.PathEscape(p.Name), e.tokC)
 		if doc.Status != 200 {
 			t.Fatalf("document: %d %s", doc.Status, doc.Body)
@@ -94,6 +97,7 @@ func TestR_NPM_036_ATarballDeployedThroughFilesIsServedAsAPublishedVersion(t *te
 	})
 
 	t.Run("R-NPM-036 a deploy into a virtual repository publishes into its deployment target", func(t *testing.T) {
+		e := e.at(t)
 		kit := pkg{Name: "@acme/kit", Version: "1.0.0"}
 		ans := e.st.Do(a, "PUT", "/files/it/npm-deploy-all/@acme/kit/-/kit-1.0.0.tgz", e.tokA, tarballOf(t, kit))
 		if ans.Status != 201 {
@@ -111,6 +115,7 @@ func TestR_NPM_036_ATarballDeployedThroughFilesIsServedAsAPublishedVersion(t *te
 	})
 
 	t.Run("R-NPM-008 other bytes for the stored version are refused", func(t *testing.T) {
+		e := e.at(t)
 		other := tarballOf(t, pkg{Name: p.Name, Version: p.Version, Files: map[string]string{"index.js": "changed"}})
 		ans := e.st.Do(a, "PUT", "/files/it/npm-local/@acme/ui/-/ui-1.3.0.tgz", e.tokA, other)
 		if ans.Status != 409 || problemCode(t, ans) != "npm_version_exists" {

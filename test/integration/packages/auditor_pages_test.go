@@ -14,6 +14,7 @@ func TestR_AUTHZ_011_AuditorSeesThePackagePages(t *testing.T) {
 	e := newAuditorEnv(t)
 	for _, who := range []struct{ name, token string }{{"a user bound to auditor", e.tokAud}, {"a member of a group bound through authz.role_bindings", e.tokMem}} {
 		t.Run("R-AUTHZ-011 "+who.name+" sees the package pages", func(t *testing.T) {
+			e := e.at(t)
 			if got := names(e.all(who.token, "/api/v1/packages")); len(got) != 1 || got[0] != "left-pad" {
 				t.Fatalf("packages %v", got)
 			}
@@ -30,11 +31,13 @@ func TestR_AUTHZ_011_AuditorSeesThePackagePages(t *testing.T) {
 		})
 	}
 	t.Run("R-AUTHZ-013 the auditor's token without the system item lists no package", func(t *testing.T) {
+		e := e.at(t)
 		if got := names(e.all(e.tokMemDefault, "/api/v1/packages")); len(got) != 0 {
 			t.Fatalf("packages %v", got)
 		}
 	})
 	t.Run("R-AUTHZ-001 a user without a grant or role lists no package", func(t *testing.T) {
+		e := e.at(t)
 		if got := names(e.all(e.tokNobody, "/api/v1/packages")); len(got) != 0 {
 			t.Fatalf("packages %v", got)
 		}

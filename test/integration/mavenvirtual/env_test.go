@@ -65,6 +65,14 @@ type tenv struct {
 	carol string
 }
 
+// at is the tenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *tenv) at(t *testing.T) *tenv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // corpus puts the upstream's files into the stub: lib's document of 1.0, 2.0, 2.5 and the two snapshots, the files of 2.0, 2.5 and the
 // snapshots' builds, claimed's document, and the group's document of two plugins, one of them under the prefix the local member's plugin
 // takes.

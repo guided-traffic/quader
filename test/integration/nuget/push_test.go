@@ -179,6 +179,7 @@ func TestR_NUGET_007_UnlistRelistAndDeleteOverHTTP(t *testing.T) {
 	file := "/files/it/nuget-local/acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg"
 
 	t.Run("R-NUGET-007 unlist", func(t *testing.T) {
+		e := e.at(t)
 		rev := e.rev("nuget-local", "acme.widgets")
 		if ans := e.send(a, "DELETE", "nuget-local", "Acme.Widgets/1.2.3.0", e.tokDev); ans.Status != 204 || len(ans.Body) != 0 {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
@@ -208,6 +209,7 @@ func TestR_NUGET_007_UnlistRelistAndDeleteOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-NUGET-007 relist", func(t *testing.T) {
+		e := e.at(t)
 		if ans := e.send(a, "POST", "nuget-local", "acme.widgets/1.2.3", e.tokDev); ans.Status != 200 {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
@@ -222,6 +224,7 @@ func TestR_NUGET_007_UnlistRelistAndDeleteOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-NUGET-007 the peer who may deploy relists, the reader may not", func(t *testing.T) {
+		e := e.at(t)
 		if ans := e.send(a, "POST", "nuget-local", "acme.widgets/1.2.3", e.tokReader); ans.Status != 403 {
 			t.Fatalf("reader: %d %s", ans.Status, ans.Body)
 		}
@@ -230,6 +233,7 @@ func TestR_NUGET_007_UnlistRelistAndDeleteOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-NUGET-007 a version that does not exist is 404", func(t *testing.T) {
+		e := e.at(t)
 		for _, c := range []struct{ method, path string }{
 			{"DELETE", "acme.widgets/9.9.9"}, {"DELETE", "acme.nothing/1.0.0"}, {"POST", "acme.widgets/9.9.9"}, {"POST", "acme.nothing/1.0.0"},
 		} {
@@ -239,6 +243,7 @@ func TestR_NUGET_007_UnlistRelistAndDeleteOverHTTP(t *testing.T) {
 		}
 	})
 	t.Run("R-NUGET-007 a delete in delete mode removes the version, to the trash can", func(t *testing.T) {
+		e := e.at(t)
 		hard := nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.2.4"})
 		e.mustPush(a, "nuget-hard", e.tokDev, hard)
 		e.mustPush(a, "nuget-hard", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.2.5"}))
@@ -289,6 +294,7 @@ func TestR_NUGET_007_UnlistRelistAndDeleteOverHTTP(t *testing.T) {
 		e.mustPush(a, "nuget-hard", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.2.6"}))
 	})
 	t.Run("R-NUGET-007 a caller without delete learns nothing from the 204 of a deleted version", func(t *testing.T) {
+		e := e.at(t)
 		if ans := e.send(a, "DELETE", "nuget-hard", "acme.widgets/1.2.4", e.tokPeer); ans.Status != 403 {
 			t.Errorf("%d %s", ans.Status, ans.Body)
 		}

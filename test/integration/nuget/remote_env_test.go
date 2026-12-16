@@ -44,6 +44,14 @@ type renv struct {
 	tokAdmin, tokReader, tokNobody string
 }
 
+// at is the renv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *renv) at(t *testing.T) *renv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // remoteOptions are the settings a test changes.
 type remoteOptions struct {
 	// Valkey: the replicas use the stack's Valkey; false is "Valkey stopped".

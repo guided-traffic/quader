@@ -20,6 +20,7 @@ func TestR_HELM_009_TheChartRepositoryAPI(t *testing.T) {
 	nginx := chart(t, "nginx", "1.0.0", "a")
 
 	t.Run("an anonymous upload is challenged, a reader's refused", func(t *testing.T) {
+		e := e.at(t)
 		a := e.push("", "", "nginx-1.0.0.tgz", nginx)
 		if a.Status != http.StatusUnauthorized || !strings.HasPrefix(a.Header.Get("WWW-Authenticate"), "Basic ") {
 			t.Fatalf("anonymous: %d %q %s", a.Status, a.Header.Get("WWW-Authenticate"), a.Body)
@@ -31,6 +32,7 @@ func TestR_HELM_009_TheChartRepositoryAPI(t *testing.T) {
 	})
 
 	t.Run("the plugin's request, a raw body and curl's form are stored", func(t *testing.T) {
+		e := e.at(t)
 		wantSaved(t, e.push(e.tokA, "", "nginx-1.0.0.tgz", nginx))
 		wantSaved(t, e.send(http.MethodPost, base+"api/charts", e.tokA, "application/octet-stream", chart(t, "redis", "0.1.0", "b"), false))
 		ct, body := form(t, "chart", "app-v2.1.tgz", chart(t, "app", "v2.1", "c"))
@@ -51,6 +53,7 @@ func TestR_HELM_009_TheChartRepositoryAPI(t *testing.T) {
 	})
 
 	t.Run("R-HELM-002 the routes answer their methods", func(t *testing.T) {
+		e := e.at(t)
 		a := e.send(http.MethodPut, base+"api/charts", e.tokA, "application/octet-stream", nginx, false)
 		if a.Status != http.StatusMethodNotAllowed || a.Header.Get("Allow") != "POST" {
 			t.Fatalf("PUT api/charts: %d, Allow %q", a.Status, a.Header.Get("Allow"))
@@ -88,6 +91,7 @@ func TestR_HELM_010_AVersionIsPublishedOnce(t *testing.T) {
 	wantSaved(t, e.push(e.tokA, "", "nginx-1.0.0.tgz", one))
 
 	t.Run("a deploy through /files/", func(t *testing.T) {
+		e := e.at(t)
 		redis := chart(t, "redis", "7.0.0", "r")
 		// /files/ answers in the problem shape of its API, whatever the format.
 		a := e.send(http.MethodPut, files+"redis-7.0.0.tgz", e.tokA, "", redis, false)

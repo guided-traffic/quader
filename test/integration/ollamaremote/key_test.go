@@ -38,6 +38,7 @@ func TestR_OLL_011_TheRemotesOwnKey(t *testing.T) {
 
 	var pub, fp string
 	t.Run("R-OLL-011 the API answers the public half and the private half is sealed", func(t *testing.T) {
+		e := e.at(t)
 		pub, fp = e.remoteKey(t, project, "reg")
 		if !strings.HasPrefix(pub, "ssh-ed25519 AAAA") || !strings.HasPrefix(fp, "SHA256:") {
 			t.Fatalf("publicKey %q, fingerprint %q", pub, fp)
@@ -56,6 +57,7 @@ func TestR_OLL_011_TheRemotesOwnKey(t *testing.T) {
 	})
 
 	t.Run("R-OLL-011 a remote written without its key, as quader migrate writes a preset, gets it at its first use", func(t *testing.T) {
+		e := e.at(t)
 		id := e.repoID(t, project, "written")
 		if n := e.st.Number(`SELECT count(*) FROM ollama_remote_keys WHERE repo_id = $1`, id); n != 0 {
 			t.Fatalf("the remote holds %d keys before its first use", n)
@@ -67,6 +69,7 @@ func TestR_OLL_011_TheRemotesOwnKey(t *testing.T) {
 	})
 
 	t.Run("R-OLL-011 a challenge on the upstream's host gets the signed token request, and the manifest is fetched", func(t *testing.T) {
+		e := e.at(t)
 		if err := e.stub.AddKey(pub); err != nil {
 			t.Fatal(err)
 		}
@@ -83,6 +86,7 @@ func TestR_OLL_011_TheRemotesOwnKey(t *testing.T) {
 	})
 
 	t.Run("R-OLL-013 the blob is fetched with the token, and the object store it is redirected to never receives it", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.SetMode(ollamastub.Mode{Challenge: true})
 		t.Cleanup(func() { e.stub.SetMode(ollamastub.Mode{}) })
 		gguf := layer(smol, ollamastub.MediaModel)
@@ -102,6 +106,7 @@ func TestR_OLL_011_TheRemotesOwnKey(t *testing.T) {
 	})
 
 	t.Run("R-OLL-011 a challenge whose realm is on another host is not followed: 502", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.SetMode(ollamastub.Mode{Challenge: true, RealmElsewhere: true})
 		t.Cleanup(func() { e.stub.SetMode(ollamastub.Mode{}) })
 		a := e.get("realm", manifestPath(ollamastub.ModelSmol, ollamastub.TagSmol))
@@ -120,6 +125,7 @@ func TestR_OLL_011_TheRemotesOwnKey(t *testing.T) {
 	})
 
 	t.Run("R-OLL-011 a remote takes no push: 405", func(t *testing.T) {
+		e := e.at(t)
 		a := e.st.Do(e.r, http.MethodPost, "/api/ollama/"+project+"/reg/v2/"+ollamastub.ModelSmol+"/blobs/uploads/", e.admin, nil)
 		if a.Status != http.StatusMethodNotAllowed {
 			t.Fatalf("a push to a remote: %d %s", a.Status, a.Body)

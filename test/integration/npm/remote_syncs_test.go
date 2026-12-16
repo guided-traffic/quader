@@ -68,6 +68,7 @@ func TestR_CUR_027_ASyncRunsAgainAndStoresWhatIsNewAndDelivered(t *testing.T) {
 	}
 
 	t.Run("the first run stores the newest two", func(t *testing.T) {
+		r := r.at(t)
 		run := syncRun(t, r, rep, syncID, "")
 		if run["id"] != first["id"] || run["versionsQueued"] != float64(2) {
 			t.Fatalf("the first run: %v", run)
@@ -83,6 +84,7 @@ func TestR_CUR_027_ASyncRunsAgainAndStoresWhatIsNewAndDelivered(t *testing.T) {
 	})
 
 	t.Run("the next run queues only the new version the rules deliver", func(t *testing.T) {
+		r := r.at(t)
 		for _, v := range []string{"99.0.0", "99.1.0"} {
 			if err := r.stub.Publish(p.Name, v, nil); err != nil {
 				t.Fatal(err)
@@ -110,6 +112,7 @@ func TestR_CUR_027_ASyncRunsAgainAndStoresWhatIsNewAndDelivered(t *testing.T) {
 	// The cost of a run that finds nothing new (R-CUR-027, Q-CUR-244): one read of the package's document for the expansion, no
 	// version's document and no tarball.
 	t.Run("a run without news reads the package's document once and fetches nothing", func(t *testing.T) {
+		r := r.at(t)
 		before := r.stub.Counts()
 		docs, tarballs := before.Documents(p.Name), before.Tarballs(p.Name)
 		prev := r.st.Do(rep, http.MethodGet, syncsPath, r.tokL, nil).JSON(t)["items"].([]any)[0].(map[string]any)["lastBulk"].(map[string]any)
@@ -128,6 +131,7 @@ func TestR_CUR_027_ASyncRunsAgainAndStoresWhatIsNewAndDelivered(t *testing.T) {
 	// A lowered interval applies at once: the settings write moves the next run of a sync whose next run lies further ahead than the new
 	// interval after its last run, in its own transaction; a raised one moves nothing (R-CUR-027).
 	t.Run("a lowered interval moves the next run forward at once", func(t *testing.T) {
+		r := r.at(t)
 		r.st.Exec(`UPDATE remote_download_syncs SET last_run_at = now(), next_run_at = now() + interval '1 day' WHERE id = $1`, syncID)
 		patch := func(seconds int) {
 			t.Helper()
@@ -150,6 +154,7 @@ func TestR_CUR_027_ASyncRunsAgainAndStoresWhatIsNewAndDelivered(t *testing.T) {
 	// Who and how many (R-CUR-005, Q-CUR-241, Q-CUR-248): a reader is refused, one sync per subject, at most
 	// proxy.downloads.max_syncs_per_repository (2 in this environment).
 	t.Run("who sets up a sync and how many", func(t *testing.T) {
+		r := r.at(t)
 		body := map[string]any{"level": "package", "name": p.Name}
 		if a := r.st.Do(rep, http.MethodPost, syncsPath, r.tokA, body); a.Status != http.StatusForbidden {
 			t.Errorf("a reader's sync: %d %s, want 403", a.Status, a.Body)

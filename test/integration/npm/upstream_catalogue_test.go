@@ -95,6 +95,7 @@ func TestR_CUR_009_TheRowsCarryTheRepositorysStateAndAReaderSeesWhatIsDelivered(
 	}
 
 	t.Run("R-CUR-009 the reader sees the delivered hit with its stored state", func(t *testing.T) {
+		r := r.at(t)
 		a := r.st.Do(rep, http.MethodGet, upstreamPath+"/search?q="+url.QueryEscape(p.Name), r.tokA, nil)
 		h := hitNamed(t, a.JSON(t), "hits", p.Name)
 		if a.Status != http.StatusOK || h == nil || h["stored"] != "partial" || h["delivery"].(map[string]any)["delivered"] != true {
@@ -102,6 +103,7 @@ func TestR_CUR_009_TheRowsCarryTheRepositorysStateAndAReaderSeesWhatIsDelivered(
 		}
 	})
 	t.Run("R-CUR-009 the reader is not answered a hit no rule allows, and its count says so", func(t *testing.T) {
+		r := r.at(t)
 		a := r.st.Do(rep, http.MethodGet, upstreamPath+"/search?q="+url.QueryEscape(q.Name), r.tokA, nil)
 		page := a.JSON(t)
 		if a.Status != http.StatusOK || hitNamed(t, page, "hits", q.Name) != nil || page["withheld"].(float64) < 1 || page["note"] != nil {
@@ -114,6 +116,7 @@ func TestR_CUR_009_TheRowsCarryTheRepositorysStateAndAReaderSeesWhatIsDelivered(
 		}
 	})
 	t.Run("R-CUR-009 R-CUR-015 the Maintainer sees the open request on the hit", func(t *testing.T) {
+		r := r.at(t)
 		reqs := downloadsPath + "/delivery-requests"
 		if a := r.st.Do(rep, http.MethodPost, reqs, r.tokA, map[string]any{"name": q.Name}); a.Status != http.StatusCreated {
 			t.Fatalf("alice's ask for %s: %d %s", q.Name, a.Status, a.Body)
@@ -128,6 +131,7 @@ func TestR_CUR_009_TheRowsCarryTheRepositorysStateAndAReaderSeesWhatIsDelivered(
 		}
 	})
 	t.Run("R-CUR-009 a reader's lookup hides what the search hides, the Maintainer's answers the versions", func(t *testing.T) {
+		r := r.at(t)
 		docs := r.upstreamDocs(q.Name)
 		a := r.st.Do(rep, http.MethodGet, upstreamPath+"/package?name="+url.QueryEscape(q.Name), r.tokA, nil)
 		m := a.JSON(t)
@@ -154,6 +158,7 @@ func TestR_CUR_009_TheRowsCarryTheRepositorysStateAndAReaderSeesWhatIsDelivered(
 		}
 	})
 	t.Run("R-CUR-009 the capabilities say the mode and who may set rules", func(t *testing.T) {
+		r := r.at(t)
 		a := r.st.Do(rep, http.MethodGet, upstreamPath, r.tokA, nil)
 		m := a.JSON(t)
 		if a.Status != http.StatusOK || m["search"] != "upstream" || m["mode"] != "onlyAllowed" || m["maySetRules"] != false || m["openRequests"] != nil {
@@ -164,6 +169,7 @@ func TestR_CUR_009_TheRowsCarryTheRepositorysStateAndAReaderSeesWhatIsDelivered(
 		}
 	})
 	t.Run("R-CUR-009 the verdicts of versions not stored write nothing and say the coverage", func(t *testing.T) {
+		r := r.at(t)
 		before := r.st.Number(`SELECT count(*) FROM vuln_finding`)
 		a := r.st.Do(rep, http.MethodPost, upstreamPath+"/vulnerabilities", r.tokA,
 			map[string]any{"name": p.Name, "versions": []string{stored, p.Versions[1].Version}})
@@ -179,6 +185,7 @@ func TestR_CUR_009_TheRowsCarryTheRepositorysStateAndAReaderSeesWhatIsDelivered(
 		}
 	})
 	t.Run("R-CUR-005 a caller without read is not answered", func(t *testing.T) {
+		r := r.at(t)
 		if a := r.st.Do(rep, http.MethodGet, upstreamPath, "", nil); a.Status != http.StatusUnauthorized {
 			t.Fatalf("anonymous: %d", a.Status)
 		}

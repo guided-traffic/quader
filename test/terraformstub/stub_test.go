@@ -25,6 +25,13 @@ type harness struct {
 	c    *http.Client
 }
 
+// at is the harness as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (h *harness) at(t *testing.T) *harness {
+	c := *h
+	c.t = t
+	return &c
+}
+
 func start(t *testing.T) *harness {
 	t.Helper()
 	ss, err := stubkit.NewSelfSigned("terraformstub", LoopbackHosts...)
@@ -145,6 +152,7 @@ func TestR_TF_016_TheStubServesAProviderReleaseARemoteCanVerify(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			h := h.at(t)
 			h.stub.SetMode(c.mode)
 			defer h.stub.SetMode(Mode{})
 			d := h.download("hashicorp/null", "3.2.4", "linux_amd64")

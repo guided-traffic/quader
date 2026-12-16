@@ -42,6 +42,14 @@ type tenv struct {
 	admin string
 }
 
+// at is the tenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *tenv) at(t *testing.T) *tenv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // newEnv starts the stub over its corpus and a stack; the remotes are written into the database by repo before start.
 func newEnv(t *testing.T) *tenv {
 	t.Helper()

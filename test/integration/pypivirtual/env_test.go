@@ -60,6 +60,14 @@ type tenv struct {
 	carol string
 }
 
+// at is the tenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *tenv) at(t *testing.T) *tenv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 func newEnv(t *testing.T) *tenv {
 	t.Helper()
 	ss, err := stubkit.NewSelfSigned("pypivirtual", pypistub.LoopbackHosts...)

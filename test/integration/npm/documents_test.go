@@ -143,6 +143,7 @@ func TestR_NPM_013_ValidatorsOnEveryReplica(t *testing.T) {
 		t.Fatalf("ETag %q Last-Modified %q", etag, first.Header.Get("Last-Modified"))
 	}
 	t.Run("the same ETag and a 304 on every replica, for the full and the abbreviated form", func(t *testing.T) {
+		e := e.at(t)
 		for _, accept := range []string{"application/json", abbreviatedAccept} {
 			want := e.get(a, "npm-local", "@acme%2fui", e.tokA, "Accept", accept).Header.Get("ETag")
 			for _, r := range []*testenv.Replica{a, b, c} {
@@ -158,11 +159,13 @@ func TestR_NPM_013_ValidatorsOnEveryReplica(t *testing.T) {
 		}
 	})
 	t.Run("the validator of the full and of the abbreviated form differ", func(t *testing.T) {
+		e := e.at(t)
 		if e.get(a, "npm-local", "@acme%2fui", e.tokA, "Accept", abbreviatedAccept).Header.Get("ETag") == etag {
 			t.Fatal("one validator for two forms")
 		}
 	})
 	t.Run("If-Modified-Since never produces a 304", func(t *testing.T) {
+		e := e.at(t)
 		lm := first.Header.Get("Last-Modified")
 		for _, r := range []*testenv.Replica{a, b, c} {
 			if ans := e.get(r, "npm-local", "@acme%2fui", e.tokA, "If-Modified-Since", lm); ans.Status != 200 || len(ans.Body) == 0 {
@@ -174,6 +177,7 @@ func TestR_NPM_013_ValidatorsOnEveryReplica(t *testing.T) {
 		}
 	})
 	t.Run("no document response is public", func(t *testing.T) {
+		e := e.at(t)
 		for _, p := range []string{"@acme%2fui", "@acme%2fui/latest", "@acme%2fui/1.0.0", "@acme%2fui?write=true"} {
 			for _, accept := range []string{"", abbreviatedAccept} {
 				ans := e.get(c, "npm-local", p, e.tokA, "Accept", accept)
@@ -187,6 +191,7 @@ func TestR_NPM_013_ValidatorsOnEveryReplica(t *testing.T) {
 		}
 	})
 	t.Run("a dist-tag change through another replica makes the old validator obsolete", func(t *testing.T) {
+		e := e.at(t)
 		if ans := e.send(c, "PUT", "npm-local", "-/package/@acme%2fui/dist-tags/stable", e.tokA, `"1.0.0"`); ans.Status != 200 {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
@@ -198,6 +203,7 @@ func TestR_NPM_013_ValidatorsOnEveryReplica(t *testing.T) {
 		}
 	})
 	t.Run("a reader without read on the package gets no validator and no 304", func(t *testing.T) {
+		e := e.at(t)
 		outsider := e.st.Token(e.st.User("mallory"), scopeDefault())
 		for _, r := range []*testenv.Replica{a, b} {
 			ans := e.get(r, "npm-local", "@acme%2fui", outsider, "If-None-Match", etag)
@@ -247,6 +253,7 @@ func TestR_NPM_012_TimesComeFromThePostgreSQLClock(t *testing.T) {
 		t.Fatalf("time %v", tm)
 	}
 	t.Run("modified moves forward with every write, also within one millisecond", func(t *testing.T) {
+		e := e.at(t)
 		last := timeOf(t, tm["modified"])
 		for i := range 30 {
 			r := a
@@ -270,6 +277,7 @@ func TestR_NPM_012_TimesComeFromThePostgreSQLClock(t *testing.T) {
 		}
 	})
 	t.Run("a time ahead of the clock is never moved back", func(t *testing.T) {
+		e := e.at(t)
 		e.st.Exec(`UPDATE npm_packages SET modified_at = now() + interval '1 hour' WHERE package_id = (SELECT id FROM packages WHERE name = 'timed')`)
 		ahead := e.st.Text(`SELECT to_char(modified_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') FROM npm_packages WHERE package_id = (SELECT id FROM packages WHERE name = 'timed')`)
 		if ans := e.send(a, "PUT", "npm-local", "-/package/timed/dist-tags/y", e.tokA, `"1.0.0"`); ans.Status != 200 {
@@ -281,6 +289,7 @@ func TestR_NPM_012_TimesComeFromThePostgreSQLClock(t *testing.T) {
 		}
 	})
 	t.Run("a publish sets modified_at too, and a version's time is never after it", func(t *testing.T) {
+		e := e.at(t)
 		e.mustPublish(b, "npm-local", e.tokA, pkg{Name: "timed", Version: "1.0.1"})
 		tm := document(t, e.get(a, "npm-local", "timed", e.tokA))["time"].(map[string]any)
 		if timeOf(t, tm["1.0.1"]).After(timeOf(t, tm["modified"])) {

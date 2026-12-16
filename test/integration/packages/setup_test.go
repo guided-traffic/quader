@@ -36,6 +36,7 @@ func TestR_API_030_ClientSetupCredentialModes(t *testing.T) {
 	e := newEnv(t)
 
 	t.Run("placeholder is the default and holds the literal the browser replaces", func(t *testing.T) {
+		e := e.at(t)
 		a := e.setup(e.tokA, "npm-local", "client=npm")
 		s := snippets(t, a)
 		v := a.JSON(t)
@@ -53,12 +54,14 @@ func TestR_API_030_ClientSetupCredentialModes(t *testing.T) {
 		}
 	})
 	t.Run("env holds the reference of the variable, as the acceptance case of the spec has it", func(t *testing.T) {
+		e := e.at(t)
 		s := snippets(t, e.setup(e.tokA, "npm-local", "client=npm&credentials=env"))
 		if !strings.Contains(s["npm.configure.npmrc"], "//quader.test/api/npm/it/npm-local/:_authToken=${QUADER_TOKEN}") {
 			t.Fatalf("%q", s["npm.configure.npmrc"])
 		}
 	})
 	t.Run("the variable is ui.client_setup.token_env_var", func(t *testing.T) {
+		e := e.at(t)
 		other := e.st.Start(t, testenv.ReplicaOptions{Name: "web2", Env: []string{"QUADER_UI_CLIENT_SETUP_TOKEN_ENV_VAR=NPM_TOKEN", "QUADER_UI_CLIENT_SETUP_TOKEN_TTL=24h"}})
 		a := e.st.Do(other, "GET", "/api/v1/projects/it/repositories/npm-local/client-setup?client=yarn&credentials=env", e.tokA, nil)
 		s := snippets(t, a)
@@ -70,6 +73,7 @@ func TestR_API_030_ClientSetupCredentialModes(t *testing.T) {
 		}
 	})
 	t.Run("none holds no authentication line and no always-auth switch", func(t *testing.T) {
+		e := e.at(t)
 		for client, id := range map[string]string{"npm": "npm.configure.npmrc", "pnpm": "pnpm.configure.npmrc", "yarn": "yarn.configure.yarnrc", "yarn-classic": "yarn-classic.configure.npmrc"} {
 			s := snippets(t, e.setup(e.tokA, "npm-local", "client="+client+"&credentials=none"))
 			got := s[id]
@@ -83,6 +87,7 @@ func TestR_API_030_ClientSetupCredentialModes(t *testing.T) {
 		}
 	})
 	t.Run("a repository that is not anonymously readable asks the client to send its credential first", func(t *testing.T) {
+		e := e.at(t)
 		classic := snippets(t, e.setup(e.tokA, "npm-local", "client=yarn-classic"))["yarn-classic.configure.npmrc"]
 		if !strings.Contains(classic, "always-auth=true") {
 			t.Fatalf("%q", classic)
@@ -93,6 +98,7 @@ func TestR_API_030_ClientSetupCredentialModes(t *testing.T) {
 		}
 	})
 	t.Run("a value the API does not know is refused", func(t *testing.T) {
+		e := e.at(t)
 		for _, q := range []string{"client=bun", "client=npm&credentials=token", "client=yarn-berry", "client=npm&package=" + strings.Repeat("x", 300), "client=npm&package=a%0Ab"} {
 			if a := e.setup(e.tokA, "npm-local", q); a.Status != 400 {
 				t.Errorf("%s: %d %s", q, a.Status, a.Body)
@@ -158,6 +164,7 @@ func TestR_API_030_ClientSetupQuoting(t *testing.T) {
 		}
 	}
 	t.Run("a version without a package is ignored", func(t *testing.T) {
+		e := e.at(t)
 		if got := snippets(t, e.setup(e.tokA, "npm-local", "client=npm&version=1.0.0"))["npm.install"]; got != "npm install <package>\n" {
 			t.Fatalf("%q", got)
 		}
@@ -169,6 +176,7 @@ func TestR_API_030_ClientSetupQuoting(t *testing.T) {
 func TestR_API_030_ClientSetupScopeAndPermissions(t *testing.T) {
 	e := newEnv(t)
 	t.Run("a scope adds the scoped variant of the registry configuration", func(t *testing.T) {
+		e := e.at(t)
 		s := snippets(t, e.setup(e.tokA, "npm-local", "client=npm&scope=%40team-a"))
 		if got := s["npm.configure.npmrc-scoped"]; !strings.HasPrefix(got, "@team-a:registry=http://quader.test/api/npm/it/npm-local/\n") || !strings.Contains(got, ":_authToken={{token}}") {
 			t.Fatalf("%q", got)
@@ -185,12 +193,14 @@ func TestR_API_030_ClientSetupScopeAndPermissions(t *testing.T) {
 		}
 	})
 	t.Run("a caller who may read but not deploy gets no publish target", func(t *testing.T) {
+		e := e.at(t)
 		v := e.setup(e.tokB, "npm-local", "client=npm").JSON(t)
 		if v["publishTarget"] != nil || v["username"] != "bob" {
 			t.Fatalf("%v", v)
 		}
 	})
 	t.Run("a caller who may not read the repository gets the 404 of a missing one; an anonymous one 401", func(t *testing.T) {
+		e := e.at(t)
 		missing := e.setup(e.tokD, "npm-nowhere", "client=npm")
 		hidden := e.setup(e.tokD, "npm-local", "client=npm")
 		if missing.Status != 404 || hidden.Status != 404 || missing.Code(t) != hidden.Code(t) {
@@ -201,6 +211,7 @@ func TestR_API_030_ClientSetupScopeAndPermissions(t *testing.T) {
 		}
 	})
 	t.Run("the formats list carries the base URL for every caller", func(t *testing.T) {
+		e := e.at(t)
 		for _, tok := range []string{e.tokA, e.tokD} {
 			a := e.get(tok, "/api/v1/formats")
 			if a.Status != 200 || a.JSON(t)["baseUrl"] != "http://quader.test" {

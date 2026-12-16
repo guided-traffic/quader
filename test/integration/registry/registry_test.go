@@ -50,6 +50,7 @@ func TestTheWalkThroughTheRealHandler(t *testing.T) {
 	e := newEnv(t, nil)
 	f := ociFormat(t)
 	t.Run("the default endpoint", func(t *testing.T) {
+		e := e.at(t)
 		registrytest.Walk{
 			Enforcer: e.rep.App.RegistryEnforcer("default"), Handler: e.handler("default"), Patterns: e.rep.App.EndpointRouter("default").Patterns(),
 			Format: f, BoundRegistries: boundRegistries(), Repo: registry.ExampleRepo, Served: e.served,
@@ -59,6 +60,7 @@ func TestTheWalkThroughTheRealHandler(t *testing.T) {
 	})
 	// R-OCI-029: the bound host on a test endpoint; the Docker Engine mirror pull through a remote is another work package's.
 	t.Run("the mirror endpoint, on the host bound to web/docker-local", func(t *testing.T) {
+		e := e.at(t)
 		registrytest.Walk{
 			Enforcer: e.rep.App.RegistryEnforcer("mirror"), Handler: e.handler("mirror"), Patterns: e.rep.App.EndpointRouter("mirror").Patterns(),
 			Format: f, BoundRegistries: boundRegistries(), Repo: registry.ExampleRepo, Served: e.served,
@@ -114,6 +116,7 @@ func TestR_OCI_003_TheVersionCheck(t *testing.T) {
 	e := newEnv(t, nil)
 	challenge := `Bearer realm="http://quader.test/v2/_token",service="quader.test"`
 	t.Run("without a credential and without anonymous access: 401 with the challenge, in the OCI shape", func(t *testing.T) {
+		e := e.at(t)
 		a := e.do("default", "", "GET", "/v2/", "")
 		if a.Code != http.StatusUnauthorized || a.Header().Get("WWW-Authenticate") != challenge || a.Header().Get(registry.APIVersionHeader) != registry.APIVersion {
 			t.Fatalf("%d %v %s", a.Code, a.Header(), a.Body.String())
@@ -123,6 +126,7 @@ func TestR_OCI_003_TheVersionCheck(t *testing.T) {
 		}
 	})
 	t.Run("with any valid credential: 200 {} with the version header; HEAD without the body", func(t *testing.T) {
+		e := e.at(t)
 		for _, tok := range []string{e.admin, e.nobody} {
 			a := e.do("default", "", "GET", "/v2/", tok)
 			if a.Code != http.StatusOK || a.Body.String() != "{}" || a.Header().Get(registry.APIVersionHeader) != "registry/2.0" {
@@ -137,18 +141,21 @@ func TestR_OCI_003_TheVersionCheck(t *testing.T) {
 		}
 	})
 	t.Run("a registry token is a credential of the version check, even with an empty grant", func(t *testing.T) {
+		e := e.at(t)
 		rgt := e.mint("default", "", e.nobody, registrytoken.Grant{}, false)
 		if a := e.do("default", "", "GET", "/v2/", rgt); a.Code != http.StatusOK {
 			t.Fatalf("%d %s", a.Code, a.Body.String())
 		}
 	})
 	t.Run("an invalid credential is 401 UNAUTHORIZED", func(t *testing.T) {
+		e := e.at(t)
 		a := e.do("default", "", "GET", "/v2/", "qdr_pat_notatoken")
 		if a.Code != http.StatusUnauthorized || a.code(t) != "UNAUTHORIZED" || a.Header().Get(registry.APIVersionHeader) != registry.APIVersion {
 			t.Fatalf("%d %v %s", a.Code, a.Header(), a.Body.String())
 		}
 	})
 	t.Run("on an endpoint that admits requests without a credential, the version check itself answers the challenge to a caller without one", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.do("default", "", "GET", "/v2/_token", ""); a.Code != http.StatusOK {
 			t.Fatalf("the anonymous token: %d %s", a.Code, a.Body.String())
 		}
@@ -198,6 +205,7 @@ func TestNameUnknownIsTheSameForWhatDoesNotExistAndWhatTheCallerCannotSee(t *tes
 func TestABoundHostIsTheDistributionAPIOfItsRepository(t *testing.T) {
 	e := newEnv(t, nil)
 	t.Run("the image path is read in the bound repository and decided on it", func(t *testing.T) {
+		e := e.at(t)
 		var a answer
 		label := e.served(func() { a = e.do("mirror", mirrorHost, "GET", "/v2/library/alpine/manifests/3", e.reader) })
 		if a.Code != http.StatusNotFound || label != "oci.manifest.get.tag" {
@@ -208,6 +216,7 @@ func TestABoundHostIsTheDistributionAPIOfItsRepository(t *testing.T) {
 		}
 	})
 	t.Run("the token service and the challenge name the image without a prefix", func(t *testing.T) {
+		e := e.at(t)
 		pull := registrytoken.Grant{Entries: []registrytoken.Entry{{Repo: local, Name: "library/alpine", Actions: registrytoken.Pull}}}
 		rgt := e.mint("mirror", mirrorHost, e.admin, pull, true)
 		if a := e.do("mirror", mirrorHost, "GET", "/v2/library/alpine/manifests/3", rgt); a.Code != http.StatusNotFound {
@@ -225,6 +234,7 @@ func TestABoundHostIsTheDistributionAPIOfItsRepository(t *testing.T) {
 		}
 	})
 	t.Run("a binding to a repository of another format behaves as no binding", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.do("mirror", plainHost, "GET", "/v2/library/alpine/manifests/3", e.admin); a.Code != http.StatusNotFound || a.code(t) != "NAME_UNKNOWN" {
 			t.Fatalf("%d %s", a.Code, a.Body.String())
 		}
@@ -239,6 +249,7 @@ func TestABoundHostIsTheDistributionAPIOfItsRepository(t *testing.T) {
 		}
 	})
 	t.Run("the core routes of the host are its own", func(t *testing.T) {
+		e := e.at(t)
 		a := e.do("mirror", mirrorHost, "GET", "/v2/", e.admin)
 		if a.Code != http.StatusOK {
 			t.Fatalf("%d", a.Code)

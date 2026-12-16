@@ -88,6 +88,7 @@ func TestR_NPM_038_TheForwardedSetThroughARemoteAndAVirtualRepository(t *testing
 		`"azure-orbit":["1.0.0"],"JSONStream":["1.3.5"]}`
 
 	t.Run("through the remote: the names it fetched minus the local and the claimed one; gzip", func(t *testing.T) {
+		r := r.at(t)
 		a := r.postAudit(rep, rRemote, r.tokA, body, true)
 		if a.Status != 200 {
 			t.Fatalf("%d %s", a.Status, a.Body)
@@ -111,6 +112,7 @@ func TestR_NPM_038_TheForwardedSetThroughARemoteAndAVirtualRepository(t *testing
 	})
 
 	t.Run("through the virtual repository: the pin rule withholds left-pad too", func(t *testing.T) {
+		r := r.at(t)
 		a := r.postAudit(rep, rAll, r.tokA, body, false)
 		if a.Status != 200 {
 			t.Fatalf("%d %s", a.Status, a.Body)
@@ -124,6 +126,7 @@ func TestR_NPM_038_TheForwardedSetThroughARemoteAndAVirtualRepository(t *testing
 	})
 
 	t.Run("a body of withheld names only is {} and reaches no provider", func(t *testing.T) {
+		r := r.at(t)
 		before := len(r.stub.Audits())
 		a := r.postAudit(rep, rAll, r.tokA, `{"@acme/ui":["1.0.0"],"azure-orbit":["1.0.0"]}`, false)
 		if a.Status != 200 || string(a.Body) != "{}" || len(r.stub.Audits()) != before {
@@ -183,6 +186,7 @@ func TestR_NPM_038_DeliveryRulesAndTheVirtualRepositorysForwardingMember(t *test
 		t.Fatalf("asked about %v", got)
 	}
 	t.Run("a caller without read on the forwarding member is refused, and no provider is asked", func(t *testing.T) {
+		r := r.at(t)
 		a := r.postAudit(rep, "npm-audit-all", r.tokB, `{"lodash":["4.17.20"]}`, false)
 		if a.Status != 404 || len(r.stub.Audits()) != 1 {
 			t.Fatalf("%d %s, %d requests", a.Status, a.Body, len(r.stub.Audits()))
@@ -232,11 +236,13 @@ func TestR_NPM_038_WhereTheAuditAnswers501And413And502(t *testing.T) {
 	})
 
 	t.Run("501 for an offline remote that has a name to forward", func(t *testing.T) {
+		r := r.at(t)
 		r.st.Exec(`INSERT INTO npm_remote_packages (repo_id, name, doc_sha256) SELECT id, 'lodash', sha256('x') FROM repositories WHERE key = 'npm-offline'`)
 		unavailable(t, "npm-offline", bulkPath)
 	})
 
 	t.Run("no forward from an endpoint that does not fill caches", func(t *testing.T) {
+		r := r.at(t)
 		// The endpoint's ceiling may refuse the request first (404); either way no provider is asked.
 		a := r.st.DoAt(rep.Addr("customers"), customersHost, http.MethodPost, "/api/npm/it/"+rCustomers+"/"+bulkPath, r.acmeSAT, []byte(`{"lodash":["4.17.20"]}`))
 		if (a.Status != 501 || code(t, a) != "npm_audit_unavailable") && a.Status != 404 {
@@ -245,6 +251,7 @@ func TestR_NPM_038_WhereTheAuditAnswers501And413And502(t *testing.T) {
 	})
 
 	t.Run("413 for a small gzip body that inflates beyond ten times the limit, and for a declared length above it", func(t *testing.T) {
+		r := r.at(t)
 		bomb := `{"lodash":["` + strings.Repeat("0", 11<<20) + `"]}`
 		a := r.postAudit(rep, rRemote, r.tokA, bomb, true)
 		if a.Status != 413 || code(t, a) != "npm_too_large" {
@@ -259,6 +266,7 @@ func TestR_NPM_038_WhereTheAuditAnswers501And413And502(t *testing.T) {
 	})
 
 	t.Run("502 when the provider fails, and egress_denied for a provider the policy refuses", func(t *testing.T) {
+		r := r.at(t)
 		if err := r.stub.SetMode(npmstub.Mode{Down: npmstub.DownUnavailable}); err != nil {
 			t.Fatal(err)
 		}
@@ -293,6 +301,7 @@ func TestR_NPM_038_TheForwardHoldsNoConnectionAndEndsByItsDeadline(t *testing.T)
 	}
 
 	t.Run("no session is idle in a transaction while the provider takes 2 s", func(t *testing.T) {
+		r := r.at(t)
 		if err := r.stub.SetMode(npmstub.Mode{DelayMS: map[string]int{npmstub.KindAudit: 2000}}); err != nil {
 			t.Fatal(err)
 		}
@@ -326,6 +335,7 @@ func TestR_NPM_038_TheForwardHoldsNoConnectionAndEndsByItsDeadline(t *testing.T)
 	})
 
 	t.Run("min(npm.audit.timeout, server.shutdown_timeout - 1 s): 4 s of the stack's 5 s, and 1 s of a remote's own", func(t *testing.T) {
+		r := r.at(t)
 		if err := r.stub.SetMode(npmstub.Mode{DelayMS: map[string]int{npmstub.KindAudit: 7000}}); err != nil {
 			t.Fatal(err)
 		}

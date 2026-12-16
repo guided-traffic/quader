@@ -16,6 +16,7 @@ func TestAdvisoryEndpoint(t *testing.T) {
 	body := `{"left-pad":["1.3.0"],"@cobalt/dusky-gauge":["2.0.0"],"azure-orbit":["1.0.0"]}`
 
 	t.Run("R-NPM-038 the recorded advisories of the names asked about, in the public registry's shape", func(t *testing.T) {
+		f := f.at(t)
 		r := f.do(http.MethodPost, bulk, map[string]string{"Content-Type": "application/json", "Authorization": "Bearer x"}, strings.NewReader(body))
 		if r.status != 200 || r.header.Get("Content-Type") != "application/json" {
 			t.Fatalf("%d %s", r.status, r.body)
@@ -34,6 +35,7 @@ func TestAdvisoryEndpoint(t *testing.T) {
 	})
 
 	t.Run("R-NPM-038 a gzip body is read too, and every request is in the log", func(t *testing.T) {
+		f := f.at(t)
 		var b bytes.Buffer
 		zw := gzip.NewWriter(&b)
 		_, _ = zw.Write([]byte(`{"lodash":["4.17.20"]}`))
@@ -58,6 +60,7 @@ func TestAdvisoryEndpoint(t *testing.T) {
 	})
 
 	t.Run("R-NPM-038 the switches apply: delay, down, authorization; a body that is no object is 400", func(t *testing.T) {
+		f := f.at(t)
 		if err := f.stub.SetMode(Mode{DelayMS: map[string]int{KindAudit: 150}}); err != nil {
 			t.Fatal(err)
 		}

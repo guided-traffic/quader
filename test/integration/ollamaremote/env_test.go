@@ -44,6 +44,14 @@ type tenv struct {
 	admin string
 }
 
+// at is the tenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *tenv) at(t *testing.T) *tenv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // newEnv starts a stub and a stack with one replica of the role all; the remotes named by written are written into the database before
 // the replica starts, as quader migrate writes the presets of the project upstream: without the repository service's creation hook.
 func newEnv(t *testing.T, written ...string) *tenv {

@@ -49,6 +49,7 @@ func TestR_REPO_065_TheVersionDocumentOfAVirtualRepositoryDownloadsTheTarballAtT
 	}
 
 	t.Run("the download is the system's, recorded at npm-remote, and alice is charged none", func(t *testing.T) {
+		r := r.at(t)
 		id := func(key string) string { return r.st.Text(`SELECT id::text FROM repositories WHERE key = $1`, key) }
 		testenv.WaitFor(t, "the system's usage of the background download", 30*time.Second, func() bool {
 			return r.st.Number(`SELECT COALESCE(sum(background_fetches), 0) FROM usage_bucket WHERE granularity = '5m'
@@ -61,6 +62,7 @@ func TestR_REPO_065_TheVersionDocumentOfAVirtualRepositoryDownloadsTheTarballAtT
 	})
 
 	t.Run("a version the local member holds starts nothing", func(t *testing.T) {
+		r := r.at(t)
 		before := jobs()
 		r.publishTo(rep, rLocal, r.tokA, pkg{Name: "@acme/probe", Version: "1.0.0"})
 		if a := r.get(rep, rAll, "@acme%2fprobe/1.0.0", r.tokA); a.Status != http.StatusOK {

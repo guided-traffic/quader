@@ -318,6 +318,7 @@ func TestR_DEB_020_AReleaseNoKeyOfTheNewSetVerifiesIsFetchedAgainWithoutValidato
 	// the release's answer for two seconds; the change is made while it is open. The fill refuses what only a signed, and records
 	// nothing: no removed key vouches for a release fetched across its removal.
 	t.Run("a fetch that spans the change", func(t *testing.T) {
+		e := e.at(t)
 		keepA, _ := e.stub.Keyring("a")
 		e.createRemote("kc-inflight", string(keepA), 300)
 		if err := e.stub.SetMode(debstub.Mode{DelayMS: map[string]int{debstub.ClassRelease: 2000}}); err != nil {

@@ -72,6 +72,7 @@ func TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored(t *test
 	attested := func(names ...string) form { return plain.plus("attestations", field(names...)) }
 
 	t.Run("R-PYPI-026 refused: another file, another workflow, a person's token", func(t *testing.T) {
+		e := e.at(t)
 		for _, c := range []struct {
 			name, token, attestation, reason string
 		}{
@@ -96,6 +97,7 @@ func TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored(t *test
 	})
 
 	t.Run("R-PYPI-027 the attested upload keeps its provenance, and the worker reads it valid", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.upload(cit, base, attested(attestedWheel+".attestation")); a.Status != http.StatusOK {
 			t.Fatalf("the attested upload: %d %s", a.Status, a.Body)
 		}
@@ -133,6 +135,7 @@ func TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored(t *test
 	})
 
 	t.Run("R-PYPI-027 a delete of the provenance alone is 409; it goes with its file", func(t *testing.T) {
+		e := e.at(t)
 		files := "/files/" + project + "/" + repo + "/packages/acme-tools/"
 		if a := e.st.Do(e.r, http.MethodDelete, files+attestedWheel+".provenance", e.tokA, nil); a.Status != http.StatusConflict {
 			t.Fatalf("the delete of the provenance alone: %d %s", a.Status, a.Body)

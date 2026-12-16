@@ -104,6 +104,7 @@ func TestR_CUR_014_AnExaminationIsStoredScannedAndNotDelivered(t *testing.T) {
 	waitRow(t, r, rep, row["id"].(string), "the examination done", func(m map[string]any) bool { return m["state"] == "done" })
 
 	t.Run("R-CUR-014 R-CUR-016 the version is stored and held for examination with its file", func(t *testing.T) {
+		r := r.at(t)
 		if n := r.itemCount(rRemote, file); n != 1 {
 			t.Fatalf("the tarball is stored %d times", n)
 		}
@@ -114,6 +115,7 @@ func TestR_CUR_014_AnExaminationIsStoredScannedAndNotDelivered(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-014 the packages API lists it not available, notAllowed", func(t *testing.T) {
+		r := r.at(t)
 		var id string
 		testenv.WaitFor(t, "the stored package in the packages API", 10*time.Second, func() bool {
 			a := r.st.Do(rep, http.MethodGet, "/api/v1/packages/lookup?format=npm&name="+p.Name, r.tokL, nil)
@@ -144,6 +146,7 @@ func TestR_CUR_014_AnExaminationIsStoredScannedAndNotDelivered(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-014 a client's request is refused; an allow serves it without an upstream request", func(t *testing.T) {
+		r := r.at(t)
 		if a := r.get(rep, rRemote, file, r.tokA); a.Status != http.StatusForbidden {
 			t.Fatalf("alice's tarball before the allow: %d %.300s, want 403", a.Status, a.Body)
 		}
@@ -177,6 +180,7 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 	reqs := downloadsPath + "/delivery-requests"
 
 	t.Run("R-CUR-005 lead, who may set the rules, does not ask; a delivered subject is not asked for", func(t *testing.T) {
+		r := r.at(t)
 		if a := r.st.Do(rep, http.MethodPost, reqs, r.tokL, map[string]any{"name": p.Name}); a.Status != http.StatusForbidden {
 			t.Errorf("lead's ask: %d %s, want 403", a.Status, a.Body)
 		}
@@ -189,6 +193,7 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 	allowID := a.JSON(t)["id"].(string)
 	var examinedVersion string
 	t.Run("R-CUR-015 the newest version is downloaded for examination, charged to alice", func(t *testing.T) {
+		r := r.at(t)
 		testenv.WaitFor(t, "the request's examination done", 60*time.Second, func() bool {
 			examinedVersion = r.st.Text(`SELECT COALESCE(max(version), '') FROM remote_download WHERE origin = 'request' AND request_id = $1::uuid
 				AND state = 'done'`, allowID)
@@ -209,6 +214,7 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-015 alice reads no examination: her entry waits, the examined package is not hers to see before a decision", func(t *testing.T) {
+		r := r.at(t)
 		if e := entryOf(r.requestsList(rep, r.tokA, ""), allowID); e == nil || e["state"] != "open" || e["examination"] != nil ||
 			len(e["examined"].([]any)) != 0 || e["examinationRefused"] != nil {
 			t.Errorf("alice's entry: %v, want open with no examination", e)
@@ -222,6 +228,7 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-015 lead's list shows the entry with alice and a client's refusal", func(t *testing.T) {
+		r := r.at(t)
 		if a := r.view(rep, rRemote, p.Name, r.tokC); a.Status != http.StatusForbidden {
 			t.Fatalf("carol's npm view: %d, want the rules' 403", a.Status)
 		}
@@ -237,6 +244,7 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-015 lead allows it: the rule, the state, the tarball served without an upstream request", func(t *testing.T) {
+		r := r.at(t)
 		before := r.stub.Counts().Tarball(p.Name, corpus.TarballFile(p.Name, examinedVersion))
 		a := r.st.Do(rep, http.MethodPost, reqs+"/"+allowID+"/allow", r.tokL, map[string]any{"note": "fine"})
 		if a.Status != http.StatusOK {
@@ -261,6 +269,7 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 	v := o.Versions[0].Version
 	var declineID string
 	t.Run("R-CUR-015 R-CUR-016 a declined entry keeps its reason and its examined tarball is gone", func(t *testing.T) {
+		r := r.at(t)
 		a := r.st.Do(rep, http.MethodPost, reqs, r.tokA, map[string]any{"name": o.Name, "version": v})
 		if a.Status != http.StatusCreated {
 			t.Fatalf("alice's ask for %s@%s: %d %s", o.Name, v, a.Status, a.Body)
@@ -289,6 +298,7 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-015 alice reads both states; carol sees none", func(t *testing.T) {
+		r := r.at(t)
 		mine := r.requestsList(rep, r.tokA, "")
 		allowed, declined := entryOf(mine, allowID), entryOf(mine, declineID)
 		if allowed == nil || allowed["state"] != "allowed" || declined == nil || declined["state"] != "declined" || declined["declineReason"] != "use the fork" {
@@ -299,6 +309,7 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-015 alice's ask asks the upstream nothing; lead's allow of a name the upstream lacks allows nothing", func(t *testing.T) {
+		r := r.at(t)
 		const blocked, absent = "quader-sw-blocked", "quader-sw-absent"
 		key := testenv.DefaultProject + "/" + rRemote
 		r.st.MustPutDeliveryRule(rep, r.tokL, key, testenv.PackageRule(blocked, "block"))
@@ -362,6 +373,7 @@ func TestR_CUR_016_WhatWasExaminedIsRemovedAfterItsDaysOrADiscard(t *testing.T) 
 		p.Name, []string{v1, v2})
 
 	t.Run("R-CUR-016 the task removes the examined version older than its days and keeps the delivered one", func(t *testing.T) {
+		r := r.at(t)
 		r.runTask(rep, "remote-examination-cleanup")
 		testenv.WaitFor(t, "the old examination removed", 60*time.Second, func() bool {
 			return r.itemCount(rRemote, remoteTarball(p.Name, v1)) == 0 && r.examined(p.Name, v2) == 0
@@ -381,6 +393,7 @@ func TestR_CUR_016_WhatWasExaminedIsRemovedAfterItsDaysOrADiscard(t *testing.T) 
 		}
 	})
 	t.Run("R-CUR-016 a person's discard removes an examined version and writes the journal's entry", func(t *testing.T) {
+		r := r.at(t)
 		if a := r.st.Do(rep, http.MethodPost, downloadsPath+"/examinations/discard", r.tokA, map[string]any{"name": p.Name, "version": v3}); a.Status != http.StatusForbidden {
 			t.Errorf("alice's discard: %d, want 403", a.Status)
 		}

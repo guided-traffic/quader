@@ -54,6 +54,7 @@ func TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads(t *testing
 	// The first step, before anything reads the remote's index: dave holds deploy and no manage, so the shadowing check of his first
 	// version must decide; the check waits for the fill of the remote's index it queued, and his push is taken, not answered 503.
 	t.Run("R-REPO-048 a deploy-only first push over a remote whose index was never read waits for its fill", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.pushAs(e.dave, all, "fresh-app-1.0.0.tgz", fresh); a.Status != http.StatusCreated {
 			t.Fatalf("dave's first push through the virtual repository: %d %.300s, want 201 once the remote's index is read", a.Status, a.Body)
 		}
@@ -63,6 +64,7 @@ func TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads(t *testing
 	})
 
 	t.Run("an upload through the virtual repository lands in its deploy target", func(t *testing.T) {
+		e := e.at(t)
 		for file, body := range map[string][]byte{"tiny-1.0.0.tgz": localTiny, "acme-app-0.1.0.tgz": localAcme} {
 			if a := e.push(all, file, body); a.Status != http.StatusCreated {
 				t.Fatalf("the first version %s through the virtual repository: %d %s, want 201", file, a.Status, a.Body)
@@ -90,6 +92,7 @@ func TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads(t *testing
 	})
 
 	t.Run("the index takes each version from the first member that has it", func(t *testing.T) {
+		e := e.at(t)
 		got := readIndex(t, e.send(http.MethodGet, all, "index.yaml", e.admin, "", nil))
 		if got.contextPath != "/api/helm/"+project+"/"+all {
 			t.Errorf("contextPath is %q, want the virtual repository's path", got.contextPath)
@@ -113,6 +116,7 @@ func TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads(t *testing
 	})
 
 	t.Run("an archive comes from the member whose entry the index took", func(t *testing.T) {
+		e := e.at(t)
 		for _, c := range []struct {
 			version, member string
 			body            []byte
@@ -134,6 +138,7 @@ func TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads(t *testing
 	})
 
 	t.Run("a caller who may not fill the remote sees what it stored", func(t *testing.T) {
+		e := e.at(t)
 		got := readIndex(t, e.send(http.MethodGet, all, "index.yaml", e.carol, "", nil))
 		want := []string{"2.0.0@" + digest12(upstream["tiny 2.0.0"]), "1.5.0@" + digest12(uploaded), "1.0.0@" + digest12(localTiny)}
 		if !slices.Equal(got.versions["tiny"], want) {

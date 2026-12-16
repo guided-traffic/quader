@@ -138,6 +138,7 @@ func TestR_SIG_031_ASignaturePostedForALocalVersionIsServed(t *testing.T) {
 		t.Errorf("%d posted signatures due at the priority of an upload, want 1", n)
 	}
 	t.Run("discovery passing the archive keeps the posted signature", func(t *testing.T) {
+		e := e.at(t)
 		// The worker's discovery records the detector's batch of the archive's item, which carries nothing, and the job then removes
 		// what has no attachment (R-SIG-011); the attachment of the source upload is no detector's and stays (R-SIG-004, Q-SIG-217).
 		discover(t, e)
@@ -164,6 +165,7 @@ func TestR_SIG_031_ASignaturePostedForALocalVersionIsServed(t *testing.T) {
 		}
 	}
 	t.Run("R-SIG-068 the version document of an archive the gate refuses carries the gate's text", func(t *testing.T) {
+		e := e.at(t)
 		// ansible-galaxy prints the text of the version document's error, and only the status of the archive's, so the document answers
 		// what the archive's download would (Q-SIG-241): the version now has no signature, and the gate is switched on.
 		path := "/api/v1/projects/" + project + "/repositories/" + repo

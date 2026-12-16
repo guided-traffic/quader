@@ -33,6 +33,7 @@ func TestR_OLL_012_ManifestsAndListsByTag(t *testing.T) {
 	e.remote("moving", e.registry(), map[string]any{"cache": map[string]any{"metadataTtlSeconds": int(period / time.Second)}})
 
 	t.Run("R-OLL-012 a manifest labelled application/json is stored and served with the type its document names", func(t *testing.T) {
+		e := e.at(t)
 		want := e.manifest(ollamastub.HubModel, ollamastub.HubDefaultQuant)
 		name := strings.ToLower(ollamastub.HubModel)
 		for i := range 2 {
@@ -48,6 +49,7 @@ func TestR_OLL_012_ManifestsAndListsByTag(t *testing.T) {
 	})
 
 	t.Run("R-OLL-012 a list's child is served as a blob and recorded", func(t *testing.T) {
+		e := e.at(t)
 		list := e.manifest(ollamastub.ModelList, "latest")
 		a := e.get("reg", manifestPath(ollamastub.ModelList, "latest"))
 		if a.Status != http.StatusOK || !bytes.Equal(a.Body, list.Body) || a.Header.Get("Content-Type") != ollamastub.MediaList {
@@ -69,6 +71,7 @@ func TestR_OLL_012_ManifestsAndListsByTag(t *testing.T) {
 	})
 
 	t.Run("R-OLL-012 a tag moved at the upstream is served moved after the metadata period", func(t *testing.T) {
+		e := e.at(t)
 		p := manifestPath(ollamastub.ModelSmol, ollamastub.TagSmol)
 		first := e.get("moving", p)
 		read := time.Now()

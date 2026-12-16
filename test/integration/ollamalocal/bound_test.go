@@ -30,6 +30,8 @@ func TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost(t *testing.T) {
 	weights := m.Blobs[1].Data
 
 	t.Run("R-OLL-006 R-OLL-008 R-OLL-009 a push through the bound host signs its token requests with the registered key", func(t *testing.T) {
+		alice := alice.For(t)
+		e := e.at(t)
 		if a := alice.Push(bound, "team/llama", "3b", m); a.Status != http.StatusCreated {
 			t.Fatalf("push: %d %s", a.Status, a.Body)
 		}
@@ -45,6 +47,8 @@ func TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost(t *testing.T) {
 	})
 
 	t.Run("R-OLL-001 the format is listed and the bound host's /v2/ is its repository's", func(t *testing.T) {
+		e := e.at(t)
+		alice := alice.For(t)
 		a := e.st.Do(e.rep, http.MethodGet, "/api/v1/formats", e.alice, nil)
 		var list struct {
 			Formats []struct {
@@ -73,10 +77,12 @@ func TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost(t *testing.T) {
 	})
 
 	t.Run("R-OLL-018 a model's page reads its config and template from its files, and a model's and a list's size are the model's", func(t *testing.T) {
+		e := e.at(t)
 		e.modelPage(t, alice, bound, "team/llama", "3b", "multi", m)
 	})
 
 	t.Run("R-OLL-006 a private model challenges, an unknown key is refused with its fingerprint, a public model needs no key", func(t *testing.T) {
+		e := e.at(t)
 		stranger := ollamaclient.ServerKey(t, "a server nobody registered")
 		o := e.ollama(stranger)
 		first := o.Send(http.MethodGet, bound+"/v2/team/llama/manifests/3b", nil, 0, nil, false)
@@ -96,6 +102,7 @@ func TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost(t *testing.T) {
 
 	var location string
 	t.Run("R-OLL-007 Ollama reads a private GGUF in parts from the Location of its discovery, which lives a day", func(t *testing.T) {
+		alice := alice.For(t)
 		d := ollamaclient.Sha(weights)
 		size, loc := alice.Discover(bound, "team/llama", d)
 		location = loc
@@ -118,6 +125,7 @@ func TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost(t *testing.T) {
 	})
 
 	t.Run("R-OLL-007 a tensor's blob is read through transfer's resolve: a drained GET, then a Range with Bearer", func(t *testing.T) {
+		alice := alice.For(t)
 		u := bound + "/v2/team/llama/blobs/" + ollamaclient.Sha(weights)
 		if a := alice.Call(http.MethodGet, u, nil, nil); a.Status != http.StatusOK {
 			t.Fatalf("the resolve: %d", a.Status)
@@ -129,6 +137,7 @@ func TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost(t *testing.T) {
 	})
 
 	t.Run("R-OLL-007 a public model's Location carries no grant and its parts need none", func(t *testing.T) {
+		e := e.at(t)
 		o := e.ollama(ollamaclient.ServerKey(t, "a server nobody registered"))
 		tiny := ollamaclient.NewModel("tiny", 512, []byte("{{ .Prompt }}")).Blobs[1].Data
 		_, loc := o.Discover(models, "library/tiny", ollamaclient.Sha(tiny))
@@ -141,6 +150,7 @@ func TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost(t *testing.T) {
 	})
 
 	t.Run("R-OLL-010 a blob of more than one part is taken through a session, a declared length above its bound is refused", func(t *testing.T) {
+		alice := alice.For(t)
 		big := ollamaclient.GGUF("big", partSize+8<<10)
 		// Each PATCH is twice what one request may hold, and the session spans two parts of the store.
 		if a := alice.PushBlob(bound, "team/llama", big, 2<<20); a.Status != http.StatusCreated {
@@ -166,6 +176,8 @@ func TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost(t *testing.T) {
 	})
 
 	t.Run("R-OLL-007 a revoked key ends the grant of the Location it was minted with", func(t *testing.T) {
+		e := e.at(t)
+		alice := alice.For(t)
 		if location == "" {
 			t.Skip("no Location: the read above failed")
 		}

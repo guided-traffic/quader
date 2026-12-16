@@ -106,6 +106,7 @@ func TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage(t *testing.T) {
 	p := upstreamPackage(t, 3)
 
 	t.Run("a reader who may populate downloads one version, charged to the reader", func(t *testing.T) {
+		r := r.at(t)
 		v := p.Versions[0].Version
 		a := r.startDownload(rep, r.tokA, map[string]any{"level": "version", "name": p.Name, "version": v})
 		if a.Status != http.StatusAccepted {
@@ -131,6 +132,7 @@ func TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage(t *testing.T) {
 	// The decider of the queue's operations is the delivery rules' (R-CUR-005, R-CUR-010): a version a rule blocks is started by the
 	// holders of manage only, and its row reads delivery blocked. Data: one tarball of the stub's corpus.
 	t.Run("R-CUR-010 R-CUR-005 a version a rule blocks is started by manage only and its row says blocked", func(t *testing.T) {
+		r := r.at(t)
 		// The oldest version, which alice stored above: the bulk below takes the two newest.
 		v := p.Versions[0].Version
 		key := testenv.DefaultProject + "/" + rRemote
@@ -151,6 +153,7 @@ func TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage(t *testing.T) {
 	})
 
 	t.Run("every version of a package needs manage", func(t *testing.T) {
+		r := r.at(t)
 		body := map[string]any{"level": "package", "name": p.Name, "maxVersions": 2}
 		if a := r.startDownload(rep, r.tokA, body); a.Status != http.StatusForbidden {
 			t.Fatalf("alice's bulk: %d %s, want 403", a.Status, a.Body)
@@ -189,6 +192,7 @@ func TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage(t *testing.T) {
 	// bulk stores them and queues only the versions between them; a bound the format does not rank and a range that holds no version
 	// are refused at their pointers. Data: two tarballs of another package of the stub's corpus.
 	t.Run("R-CUR-010 a bulk takes a range of versions in the format's order", func(t *testing.T) {
+		r := r.at(t)
 		q := rangePackage(t, p.Name)
 		v := func(i int) string { return q.Versions[i].Version }
 		for _, tc := range []struct {
@@ -245,6 +249,7 @@ func TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage(t *testing.T) {
 	// catalogue's level and lookup, bounded by maxVersions, into rows that end done. Data: three packages of one version each, a tarball of
 	// a few hundred bytes each.
 	t.Run("R-CUR-010 a sub-section is previewed and downloaded through the catalogue", func(t *testing.T) {
+		r := r.at(t)
 		for _, n := range []string{"@acme/a", "@acme/b", "@acme/c"} {
 			if err := r.stub.Publish(n, "1.0.0", nil); err != nil {
 				t.Fatal(err)
@@ -338,6 +343,7 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 
 	var authRow string
 	t.Run("a 401 ends the row failed at once with upstream_auth", func(t *testing.T) {
+		r := r.at(t)
 		if err := r.stub.SetMode(npmstub.Mode{RequireAuthorization: "Bearer not-sent"}); err != nil {
 			t.Fatal(err)
 		}
@@ -353,6 +359,7 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 	})
 
 	t.Run("R-CUR-012 the list filters by class; a reader sees the rows without the starter's name", func(t *testing.T) {
+		r := r.at(t)
 		a := r.st.Do(rep, http.MethodGet, downloadsPath+"/downloads?class=upstream_auth", r.tokL, nil)
 		var page struct {
 			Items  []map[string]any `json:"items"`
@@ -382,6 +389,7 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 	})
 
 	t.Run("R-CUR-012 a retry runs the row again and writes its event", func(t *testing.T) {
+		r := r.at(t)
 		if err := r.stub.SetMode(npmstub.Mode{}); err != nil {
 			t.Fatal(err)
 		}
@@ -400,6 +408,7 @@ func TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries(t *testing.T) {
 	})
 
 	t.Run("R-CUR-012 a cancel of a waiting row leaves the upstream untouched", func(t *testing.T) {
+		r := r.at(t)
 		if err := r.stub.SetMode(npmstub.Mode{Down: npmstub.DownUnavailable}); err != nil {
 			t.Fatal(err)
 		}

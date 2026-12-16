@@ -569,6 +569,7 @@ func TestR_DEB_035_SigningSwitches(t *testing.T) {
 	}
 
 	t.Run("the Hash header is gone", func(t *testing.T) {
+		f := f.at(t)
 		_ = f.stub.SetMode(Mode{NoHashHeader: true})
 		if in := f.must200(dir + "InRelease"); bytes.Contains(in, []byte("MESSAGE-----\nHash:")) {
 			t.Error("InRelease still has a Hash header")
@@ -579,6 +580,7 @@ func TestR_DEB_035_SigningSwitches(t *testing.T) {
 		}
 	})
 	t.Run("InRelease absent", func(t *testing.T) {
+		f := f.at(t)
 		_ = f.stub.SetMode(Mode{NoInRelease: true})
 		if r := f.get(dir + "InRelease"); r.status != 404 {
 			t.Errorf("InRelease = %d", r.status)

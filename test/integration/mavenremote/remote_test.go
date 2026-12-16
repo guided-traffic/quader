@@ -57,6 +57,7 @@ func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 	pom, jar := mavenstub.Path(group, "lib", "1.0", "1.0", "pom"), mavenstub.Path(group, "lib", "1.0", "1.0", "jar")
 
 	t.Run("a file is fetched once with its .sha1, then served with Quader's checksum file", func(t *testing.T) {
+		e := e.at(t)
 		for _, p := range []string{pom, jar, pom, jar} {
 			want := mavenstub.POM(group, "lib", "1.0")
 			if p == jar {
@@ -83,6 +84,7 @@ func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 	})
 
 	t.Run("a document is revalidated with the upstream's ETag once its period ends", func(t *testing.T) {
+		e := e.at(t)
 		libDoc, toolDoc := mavenstub.DocumentPath(group, "lib", ""), mavenstub.DocumentPath(group, "tool", "")
 		for _, p := range []string{libDoc, toolDoc} {
 			if a := e.get("maven-fresh", p); a.Status != http.StatusOK {
@@ -106,6 +108,7 @@ func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 	})
 
 	t.Run("an absence is remembered for the negative period", func(t *testing.T) {
+		e := e.at(t)
 		absent := mavenstub.Path(group, "none", "1.0", "1.0", "jar")
 		for range 2 {
 			if a := e.get("maven-remote", absent); a.Status != http.StatusNotFound {
@@ -118,6 +121,7 @@ func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 	})
 
 	t.Run("a file its .sha1 does not match is refused and not stored", func(t *testing.T) {
+		e := e.at(t)
 		bad := mavenstub.Path(group, "bad", "1.0", "1.0", "jar")
 		a := e.get("maven-remote", bad)
 		if a.Status != http.StatusBadGateway || !has(string(a.Body), "upstream_integrity_mismatch") {
@@ -129,6 +133,7 @@ func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 	})
 
 	t.Run("a snapshot's base-version name is the build its upstream names", func(t *testing.T) {
+		e := e.at(t)
 		build := mavenstub.Path(group, "lib", snapshot, "2.0-"+stamp+"-3", "jar")
 		name := mavenstub.Path(group, "lib", snapshot, snapshot, "jar")
 		if a := e.get("maven-remote", name); a.Status != http.StatusOK || !bytes.Equal(a.Body, mavenstub.JAR("lib build 3")) {

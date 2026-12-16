@@ -43,6 +43,7 @@ func TestR_AUTHZ_007_AnsibleActionMap(t *testing.T) {
 	e.mustPublish("1.1.0")
 
 	t.Run("R-AUTHZ-007 the removal of a version: delete", func(t *testing.T) {
+		e := e.at(t)
 		file := "/files/" + project + "/" + repo + "/" + archivePath("1.1.0")
 		if r := e.st.Do(e.r, "DELETE", file, a.readDeploy, nil); !refused(r) {
 			t.Errorf("with deploy: %d", r.Status)
@@ -52,6 +53,7 @@ func TestR_AUTHZ_007_AnsibleActionMap(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-007 the tombstones: manage", func(t *testing.T) {
+		e := e.at(t)
 		if r := e.st.Do(e.r, "GET", mgmt+"tombstones", a.readManage, nil); r.Status != 200 {
 			t.Errorf("list with manage: %d %s", r.Status, r.Body)
 		}
@@ -66,6 +68,7 @@ func TestR_AUTHZ_007_AnsibleActionMap(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-007 the import task list: read", func(t *testing.T) {
+		e := e.at(t)
 		if r := e.st.Do(e.r, "GET", mgmt+"imports", a.readOnly, nil); r.Status != 200 {
 			t.Errorf("with read: %d %s", r.Status, r.Body)
 		}

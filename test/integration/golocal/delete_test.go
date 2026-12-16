@@ -51,6 +51,7 @@ func TestR_GO_009_ADeleteTakesTheVersionAndLeavesItsTombstone(t *testing.T) {
 	})
 
 	t.Run("the delete of a zip takes its .mod, the list drops the version", func(t *testing.T) {
+		e := e.at(t)
 		if a := del(e.tokA, lib+"/@v/v1.0.0.zip"); a.Status != http.StatusNoContent {
 			t.Fatalf("the delete: %d %s", a.Status, a.Body)
 		}
@@ -64,6 +65,7 @@ func TestR_GO_009_ADeleteTakesTheVersionAndLeavesItsTombstone(t *testing.T) {
 	})
 
 	t.Run("the tombstone refuses other files and takes the same ones", func(t *testing.T) {
+		e := e.at(t)
 		want(t, e.put(e.tokA, lib, "v1.0.0", module(t, lib, "v1.0.0", "other")), http.StatusConflict, "deleted")
 		again := gitArchive(t, lib, "v1.0.0", time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC),
 			file{"go.mod", gomod(lib)}, file{"README.md", "# lib\n\nA library.\n"}, file{"lib.go", "// one\npackage lib\n"})
@@ -80,6 +82,7 @@ func TestR_GO_009_ADeleteTakesTheVersionAndLeavesItsTombstone(t *testing.T) {
 	})
 
 	t.Run("a .mod is not deleted without its zip", func(t *testing.T) {
+		e := e.at(t)
 		if a := del(e.tokA, lib+"/@v/v1.1.0.mod"); a.Status != http.StatusConflict {
 			t.Fatalf("the delete of a .mod alone: %d %s", a.Status, a.Body)
 		}
@@ -89,6 +92,7 @@ func TestR_GO_009_ADeleteTakesTheVersionAndLeavesItsTombstone(t *testing.T) {
 	})
 
 	t.Run("the delete of the module's folder takes every version", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.send(http.MethodDelete, files+lib+"/", e.tokA, nil); a.Status != http.StatusNoContent {
 			t.Fatalf("the module's delete: %d %s", a.Status, a.Body)
 		}

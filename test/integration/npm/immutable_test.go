@@ -16,12 +16,14 @@ func TestR_NPM_008_AVersionIsNeverAcceptedAgainWithOtherBytes(t *testing.T) {
 	rev := e.revSeq("npm-local", "@acme/ui")
 
 	t.Run("R-NPM-008 other bytes", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.publish(a, "npm-local", e.tokA, pkg{Name: "@acme/ui", Version: "1.2.0", Files: map[string]string{"extra.js": "x"}})
 		if ans.Status != 409 || code(t, ans) != "npm_version_exists" {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
 	})
 	t.Run("R-NPM-008 another principal with the same bytes", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.publish(a, "npm-local", e.tokB, pkg{Name: "@acme/ui", Version: "1.2.0"})
 		// bob is not an owner of @acme/ui (alice claimed it): the ownership refusal comes
 		// first or the version conflict does; either way nothing is stored.
@@ -30,12 +32,14 @@ func TestR_NPM_008_AVersionIsNeverAcceptedAgainWithOtherBytes(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-008 the same bytes under another tag", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.publish(a, "npm-local", e.tokA, pkg{Name: "@acme/ui", Version: "1.2.0", Tag: "next"})
 		if ans.Status != 409 || code(t, ans) != "npm_version_exists" {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
 	})
 	t.Run("R-NPM-008 an unpublished version stays taken, also for the same bytes", func(t *testing.T) {
+		e := e.at(t)
 		// Unpublish is built with the documents; the tombstone is what it writes.
 		e.st.Exec(`INSERT INTO npm_tombstones (repo_id, name, version, integrity, source, unpublished_at, unpublished_by)
 			SELECT r.id, '@acme/ui', '1.3.0', 'sha512-x', 'unpublish', now(), $1::uuid FROM repositories r WHERE r.key = 'npm-local'`, e.alice.ID)
@@ -70,6 +74,7 @@ func TestR_NPM_007_AcknowledgedRetry(t *testing.T) {
 	objects := e.st.Number(`SELECT count(*) FROM blobs`)
 
 	t.Run("R-NPM-007 the retry reaches another replica and is acknowledged", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.mustPublish(b, "npm-local", e.tokA, p)
 		notice := ans.Header.Get("npm-notice")
 		if !contains(notice, "@acme/ui@1.0.3 was already published by you at ") || !contains(notice, "; nothing changed") {
@@ -85,6 +90,7 @@ func TestR_NPM_007_AcknowledgedRetry(t *testing.T) {
 		// the counter is TestR_NPM_007_APublishWhoseAnswerWasLostIsAcknowledgedWhenRetried's (internal/formats/npm)
 	})
 	t.Run("R-NPM-007 another tarball, another tag, no bundle and another bundle are 409", func(t *testing.T) {
+		e := e.at(t)
 		for name, q := range map[string]pkg{
 			"another tarball": {Name: "@acme/ui", Version: "1.0.3", Sigstore: p.Sigstore, Files: map[string]string{"x.js": "1"}},
 			"another tag":     {Name: "@acme/ui", Version: "1.0.3", Sigstore: p.Sigstore, Tag: "next"},
@@ -97,6 +103,7 @@ func TestR_NPM_007_AcknowledgedRetry(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-007 a bundle the version has not is 409", func(t *testing.T) {
+		e := e.at(t)
 		e.mustPublish(a, "npm-local", e.tokA, pkg{Name: "@acme/ui", Version: "1.0.4"})
 		ans := e.publish(b, "npm-local", e.tokA, pkg{Name: "@acme/ui", Version: "1.0.4", Sigstore: []byte(`{"bundle":1}`)})
 		if ans.Status != 409 || code(t, ans) != "npm_version_exists" {
@@ -104,12 +111,14 @@ func TestR_NPM_007_AcknowledgedRetry(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-007 another principal is not the retry", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.publish(b, "npm-local", e.tokB, p)
 		if ans.Status != 409 && ans.Status != 403 {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
 	})
 	t.Run("R-NPM-007 after the retry window it is 409", func(t *testing.T) {
+		e := e.at(t)
 		// The window of web-b is a minute on PostgreSQL's clock; the version is made two minutes old instead of waiting, so a slow
 		// machine cannot push the retries above out of the window (a 2 s window failed the retry at a load of 20, 2026-12-12).
 		e.st.Exec(`UPDATE npm_versions nv SET published_at = nv.published_at - interval '2 minutes'
@@ -125,6 +134,7 @@ func TestR_NPM_007_AcknowledgedRetry(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-007 a window of zero turns the acknowledgement off", func(t *testing.T) {
+		e := e.at(t)
 		c := e.replica("web-c", "QUADER_NPM_PUBLISH_RETRY_WINDOW=0s")
 		if ans := e.publish(c, "npm-local", e.tokA, p); ans.Status != 409 {
 			t.Fatalf("%d %s", ans.Status, ans.Body)

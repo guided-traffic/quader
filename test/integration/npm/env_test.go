@@ -22,6 +22,14 @@ type env struct {
 	tokA, tokB, tokC  string
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // newEnv creates the installation. The replicas are started by the test, because the
 // settings a test changes (the limits of a publish, the retry window) are per replica.
 func newEnv(t *testing.T) *env { return newEnvOpts(t, false) }

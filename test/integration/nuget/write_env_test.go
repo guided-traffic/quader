@@ -29,6 +29,14 @@ type wenv struct {
 	reader                                                     testenv.Person
 }
 
+// at is the wenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *wenv) at(t *testing.T) *wenv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 func newWriteEnv(t *testing.T) *wenv {
 	t.Helper()
 	return newWriteEnvOpts(t, testenv.StackOptions{})

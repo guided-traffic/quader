@@ -33,6 +33,7 @@ func TestR_AUTHZ_018_OwnershipAtPublish(t *testing.T) {
 		t.Fatalf("claimed events: %d", e.events("authz.ownership.claimed", "@acme/owned", ""))
 	}
 	t.Run("R-AUTHZ-018 a second principal is refused, on another replica too", func(t *testing.T) {
+		e := e.at(t)
 		for _, r := range []*testenv.Replica{a, b} {
 			ans := e.publish(r, "npm-local", e.tokB, pkg{Name: "@acme/owned", Version: "1.0.1"})
 			if ans.Status != 403 || code(t, ans) != "package_owned_by_other_owner" {
@@ -48,6 +49,7 @@ func TestR_AUTHZ_018_OwnershipAtPublish(t *testing.T) {
 		}
 	})
 	t.Run("S-4 R-AUTHZ-018 a second principal is refused before the body is read: a body that is no publish is a 403, not a 400", func(t *testing.T) {
+		e := e.at(t)
 		for _, r := range []*testenv.Replica{a, b} {
 			ans := e.st.Do(r, "PUT", pubPath("npm-local", "@acme/owned"), e.tokB, []byte("this is not a publish document"))
 			if ans.Status != 403 || code(t, ans) != "package_owned_by_other_owner" {
@@ -60,12 +62,14 @@ func TestR_AUTHZ_018_OwnershipAtPublish(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-018 the owner publishes on, whichever replica", func(t *testing.T) {
+		e := e.at(t)
 		e.mustPublish(b, "npm-local", e.tokA, pkg{Name: "@acme/owned", Version: "1.0.1"})
 		if e.versions("npm-local", "@acme/owned") != 2 {
 			t.Fatal("not stored")
 		}
 	})
 	t.Run("R-AUTHZ-007 a reader may not publish", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.publish(a, "npm-local", e.tokC, pkg{Name: "readonly-try"})
 		if ans.Status != 403 {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
@@ -73,6 +77,7 @@ func TestR_AUTHZ_018_OwnershipAtPublish(t *testing.T) {
 		code(t, ans)
 	})
 	t.Run("R-AUTHZ-007 no credential is a 401 that never asks for a one-time password", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.publish(a, "npm-local", "", pkg{Name: "anon-try"})
 		if ans.Status != 401 {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
@@ -83,6 +88,7 @@ func TestR_AUTHZ_018_OwnershipAtPublish(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-018 two concurrent first publishes of one name by different principals: one wins, one is refused", func(t *testing.T) {
+		e := e.at(t)
 		for round := range 6 {
 			name := fmt.Sprintf("race-owner-%d", round)
 			var wg sync.WaitGroup

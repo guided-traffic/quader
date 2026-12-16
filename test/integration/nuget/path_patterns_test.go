@@ -30,6 +30,13 @@ type pathEnv struct {
 	setup, excluder, includer, scoped, upper string
 }
 
+// at is the pathEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *pathEnv) at(t *testing.T) *pathEnv {
+	c := *e
+	c.wenv = e.wenv.at(t)
+	return &c
+}
+
 func newPathEnv(t *testing.T) *pathEnv {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "nugetpath"})
@@ -113,6 +120,7 @@ func TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths(t *testi
 	e := newPathEnv(t)
 
 	t.Run("R-AUTHZ-005 a path exclude in a grant hides the excluded ID on every protocol read and serves the others", func(t *testing.T) {
+		e := e.at(t)
 		e.expect(t, "excluder", e.excluder, "acme.secret", http.StatusNotFound)
 		e.expect(t, "excluder", e.excluder, "acme.open", http.StatusOK)
 		// The raw address decides the same file on the same path (R-EP-014): the protocol may not be a way around it.
@@ -122,11 +130,13 @@ func TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths(t *testi
 	})
 
 	t.Run("R-AUTHZ-005 a path exclude in a token scope hides the excluded ID on every protocol read", func(t *testing.T) {
+		e := e.at(t)
 		e.expect(t, "scoped token", e.scoped, "acme.secret", http.StatusNotFound)
 		e.expect(t, "scoped token", e.scoped, "acme.open", http.StatusOK)
 	})
 
 	t.Run("R-AUTHZ-005 an exclude written in upper case hides the ID it names on NuGet", func(t *testing.T) {
+		e := e.at(t)
 		e.expect(t, "upper", e.upper, "acme.secret", http.StatusNotFound)
 		e.expect(t, "upper", e.upper, "acme.open", http.StatusOK)
 		if ids, total := e.searchIDs(e.upper); !slices.Equal(ids, []string{"acme.open"}) || total != 1 {
@@ -135,6 +145,7 @@ func TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths(t *testi
 	})
 
 	t.Run("R-AUTHZ-005 a path include serves the included ID through the protocol and hides the others", func(t *testing.T) {
+		e := e.at(t)
 		e.expect(t, "includer", e.includer, "acme.open", http.StatusOK)
 		e.expect(t, "includer", e.includer, "acme.secret", http.StatusNotFound)
 		if a := e.st.Do(e.r, "GET", "/files/it/nuget-path/acme.open/1.0.0/acme.open.1.0.0.nupkg", e.includer, nil); a.Status != http.StatusOK {
@@ -143,6 +154,7 @@ func TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths(t *testi
 	})
 
 	t.Run("R-AUTHZ-005 the search lists and counts only the IDs whose package document the caller may read", func(t *testing.T) {
+		e := e.at(t)
 		for _, c := range []struct {
 			who, token string
 			want       []string
@@ -160,6 +172,7 @@ func TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths(t *testi
 	})
 
 	t.Run("R-AUTHZ-005 a token scope whose path pattern has an upper-case letter over a NuGet repository is refused", func(t *testing.T) {
+		e := e.at(t)
 		create := func(pattern string) testenv.Answer {
 			return e.st.Do(e.r, "POST", "/api/v1/tokens", e.setup, map[string]any{
 				"description": "scoped", "ttlSeconds": 600,
@@ -177,6 +190,7 @@ func TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths(t *testi
 	})
 
 	t.Run("R-AUTHZ-005 a push of an excluded ID is refused and one of another ID is stored", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.push(e.r, "nuget-path", e.excluder, nupkg(t, pkgSpec{id: "Acme.Secret", version: "2.0.0"})); a.Status != http.StatusForbidden {
 			t.Errorf("push of the excluded ID: %d, want 403\n%s", a.Status, a.Body)
 		}

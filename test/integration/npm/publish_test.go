@@ -14,6 +14,7 @@ func TestR_NPM_007_PublishStoresTheVersion(t *testing.T) {
 	a := e.replica("web-a")
 	for _, name := range []string{"@acme/ui", "plain-pkg"} {
 		t.Run(name, func(t *testing.T) {
+			e := e.at(t)
 			p := pkg{Name: name, Version: "1.2.0", Deps: map[string]string{"react": "^19.0.0"}}
 			ans := e.mustPublish(a, "npm-local", e.tokA, p)
 			var got map[string]any
@@ -75,6 +76,7 @@ func TestR_NPM_007_PublishStoresTheVersion(t *testing.T) {
 		})
 	}
 	t.Run("the lead item is the tarball", func(t *testing.T) {
+		e := e.at(t)
 		got := e.st.Text(`SELECT i.path FROM package_versions pv JOIN items i ON i.id = pv.lead_item_id JOIN packages p ON p.id = pv.package_id WHERE p.name = '@acme/ui'`)
 		if got != "@acme/ui/-/ui-1.2.0.tgz" {
 			t.Fatalf("lead item %q", got)
@@ -90,6 +92,7 @@ func TestR_NPM_016_PublishTagsAndTheLatestGuard(t *testing.T) {
 	a := e.replica("web-a")
 	e.mustPublish(a, "npm-local", e.tokA, pkg{Name: "tagged", Version: "2.0.0"})
 	t.Run("R-NPM-016 a lower version under latest keeps latest and says so", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.mustPublish(a, "npm-local", e.tokA, pkg{Name: "tagged", Version: "1.1.5"})
 		if n := ans.Header.Get("npm-notice"); n != "latest stays at 2.0.0; move it with npm dist-tag add" {
 			t.Fatalf("npm-notice %q", n)
@@ -102,18 +105,21 @@ func TestR_NPM_016_PublishTagsAndTheLatestGuard(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-016 another tag leaves latest", func(t *testing.T) {
+		e := e.at(t)
 		e.mustPublish(a, "npm-local", e.tokA, pkg{Name: "tagged", Version: "3.0.0-beta.1", Tag: "next"})
 		if tags := e.tags("npm-local", "tagged"); tags["latest"] != "2.0.0" || tags["next"] != "3.0.0-beta.1" {
 			t.Fatalf("tags %v", tags)
 		}
 	})
 	t.Run("R-NPM-016 a first publish under another tag also sets latest", func(t *testing.T) {
+		e := e.at(t)
 		e.mustPublish(a, "npm-local", e.tokA, pkg{Name: "first-next", Version: "1.0.0-rc.1", Tag: "next"})
 		if tags := e.tags("npm-local", "first-next"); tags["latest"] != "1.0.0-rc.1" || tags["next"] != "1.0.0-rc.1" {
 			t.Fatalf("tags %v", tags)
 		}
 	})
 	t.Run("R-NPM-016 a higher version moves latest", func(t *testing.T) {
+		e := e.at(t)
 		e.mustPublish(a, "npm-local", e.tokA, pkg{Name: "tagged", Version: "2.1.0"})
 		if tags := e.tags("npm-local", "tagged"); tags["latest"] != "2.1.0" {
 			t.Fatalf("tags %v", tags)

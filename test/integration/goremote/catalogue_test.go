@@ -31,6 +31,7 @@ func catalogueRepos(e *tenv) {
 // catalogueCases are the subtests of R-GO-013 over the repository of catalogueRepos.
 func catalogueCases(t *testing.T, e *tenv) {
 	t.Run("R-GO-013 a mirror pass stores the versions of the module its include names and no other's", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.Reset()
 		id := e.st.Number(`SELECT id FROM repositories WHERE key = $1`, "go-mirror")
 		e.st.Exec(`UPDATE mirror_state SET next_pass_at = now() - interval '1 second' WHERE repo_id = $1`, id)

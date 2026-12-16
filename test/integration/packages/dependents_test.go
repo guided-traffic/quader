@@ -104,6 +104,7 @@ func TestR_API_086_UsedByListsThePackagesTheCallerMayReadThatDependOnAPackage(t 
 		}
 	})
 	t.Run("a dependent in a repository the caller may not read is neither listed nor counted", func(t *testing.T) {
+		e := e.at(t)
 		d := read(e.tokB, at("1.4.0"))
 		if got := line(d); got != appA+"; app-c@2.0.0 (dependencies ^1.5.0 no); app-d@1.0.0 (dependencies latest unknown)" || d.Total != 3 {
 			t.Fatalf("got %q total %d", got, d.Total)
@@ -123,6 +124,7 @@ func TestR_API_086_UsedByListsThePackagesTheCallerMayReadThatDependOnAPackage(t 
 		}
 	})
 	t.Run("the list filtered by dependsOn keeps the same packages, and needs one format with dependencies", func(t *testing.T) {
+		e := e.at(t)
 		q := "/api/v1/packages?format=npm&dependsOn=" + url.QueryEscape("@team-a/ui")
 		if got := names(e.all(e.tokE, q)); !slices.Equal(got, []string{"app-a", "app-c", "app-d", "tool-b"}) {
 			t.Fatalf("erin: %v", got)
@@ -140,6 +142,7 @@ func TestR_API_086_UsedByListsThePackagesTheCallerMayReadThatDependOnAPackage(t 
 		}
 	})
 	t.Run("the task describe writes the rows of versions stored without them, from the stored manifests", func(t *testing.T) {
+		e := e.at(t)
 		e.st.Exec(`DELETE FROM package_dependency_reads`)
 		e.st.Exec(`DELETE FROM package_dependencies`)
 		if d := read(e.tokE, at("1.4.0")); d.Total != 0 {

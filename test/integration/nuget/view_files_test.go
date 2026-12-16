@@ -52,6 +52,7 @@ func TestR_NUGET_038_TheFactsAndTheEmbeddedFilesOnAReplicaOfTheRoleAPI(t *testin
 	rich := "/api/v1/packages/" + idOf("Acme.Rich") + "/versions/1.0.0"
 
 	t.Run("R-NUGET-038 R-NUGET-039 the details name the frameworks, what runs, the licence file, the icon and the revision", func(t *testing.T) {
+		e := e.at(t)
 		md, _ := e.st.Do(m, "GET", rich, e.tokReader, nil).JSON(t)["metadata"].(map[string]any)
 		strs := func(k string) []string {
 			var out []string
@@ -73,6 +74,7 @@ func TestR_NUGET_038_TheFactsAndTheEmbeddedFilesOnAReplicaOfTheRoleAPI(t *testin
 		}
 	})
 	t.Run("R-NUGET-038 the icon is a PNG by its bytes, kept for the reader alone and checked again each time", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.st.Do(m, "GET", rich+"/icon", e.tokReader, nil)
 		h := ans.Header
 		if ans.Status != 200 || h.Get("Content-Type") != "image/png" || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Cache-Control") != "private, no-cache" ||
@@ -91,6 +93,7 @@ func TestR_NUGET_038_TheFactsAndTheEmbeddedFilesOnAReplicaOfTheRoleAPI(t *testin
 		}
 	})
 	t.Run("R-NUGET-038 the licence file is text, never markup", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.st.Do(m, "GET", rich+"/license", e.tokReader, nil)
 		if ans.Status != 200 || ans.Header.Get("Content-Type") != "text/plain; charset=utf-8" || ans.Header.Get("X-Content-Type-Options") != "nosniff" ||
 			string(ans.Body) != "MIT License\n<b>not markup</b>\n" {
@@ -102,6 +105,7 @@ func TestR_NUGET_038_TheFactsAndTheEmbeddedFilesOnAReplicaOfTheRoleAPI(t *testin
 		}
 	})
 	t.Run("R-NUGET-037 a .NET tool's kind is in the list, and its client's forms are those of its kind", func(t *testing.T) {
+		e := e.at(t)
 		l := e.st.Do(m, "GET", "/api/v1/packages?format=nuget&q=Acme.Tool", e.tokReader, nil)
 		if !strings.Contains(string(l.Body), `"kind":"dotnet-tool"`) {
 			t.Errorf("list %s", l.Body)

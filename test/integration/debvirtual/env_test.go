@@ -57,6 +57,14 @@ type venv struct {
 	keyA                                        string
 }
 
+// at is the venv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *venv) at(t *testing.T) *venv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 type options struct {
 	// remoteTTL is the metadata period of the remote member in seconds.
 	remoteTTL int

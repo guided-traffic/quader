@@ -29,6 +29,7 @@ func TestR_CUR_028_AnUpstreamPackageShowsItsReadmeReadThroughAndNotStored(t *tes
 	for _, o := range []testenv.ReplicaOptions{{Name: "api-a", Role: "api"}, {Name: "all-1", Role: "all", Endpoints: customersEndpoint}} {
 		rep := r.st.Start(t, o)
 		t.Run("R-CUR-028 on the role "+o.Role, func(t *testing.T) {
+			r := r.at(t)
 			a := r.st.Do(rep, http.MethodGet, upstreamPath+"/package?name="+url.QueryEscape(p.Name), r.tokA, nil)
 			m := a.JSON(t)
 			about, _ := m["about"].(map[string]any)

@@ -69,6 +69,7 @@ func TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead(t
 	r.publishTo(rep, rLocal, r.tokA, pkg{Name: "acme-cli"})
 
 	t.Run("a package is found right after its publish", func(t *testing.T) {
+		r := r.at(t)
 		got, total := r.searchHits(rep, rLocal, r.tokA, text("acme"))
 		if total != 3 || len(got) != 3 {
 			t.Fatalf("acme: %v of %d", got, total)
@@ -86,6 +87,7 @@ func TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead(t
 	})
 
 	t.Run("scope: lists only the scope's packages", func(t *testing.T) {
+		r := r.at(t)
 		got, _ := r.searchHits(rep, rLocal, r.tokA, text("scope:acme"))
 		slices.Sort(got)
 		if !slices.Equal(got, []string{"@acme/icons@1.0.0", "@acme/ui@1.0.0"}) {
@@ -97,6 +99,7 @@ func TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead(t
 	})
 
 	t.Run("a caller without read on a member gets no hit from it", func(t *testing.T) {
+		r := r.at(t)
 		// carol reads npm-all but not npm-local, its first member.
 		if got, total := r.searchHits(rep, rAll, r.tokC, text("acme")); len(got) != 0 || total != 0 {
 			t.Errorf("carol: %v of %d", got, total)
@@ -107,6 +110,7 @@ func TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead(t
 	})
 
 	t.Run("a virtual repository lists a name once, from the first member that has it", func(t *testing.T) {
+		r := r.at(t)
 		r.publishTo(rep, rLocal2, r.tokA, pkg{Name: "dup-widget", Version: "2.0.0"})
 		r.publishTo(rep, rLocal, r.tokA, pkg{Name: "dup-widget", Version: "1.0.0"})
 		if got, total := r.searchHits(rep, rTwo, r.tokA, text("dup-widget")); !slices.Equal(got, []string{"dup-widget@1.0.0"}) || total != 1 {
@@ -115,6 +119,7 @@ func TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead(t
 	})
 
 	t.Run("a remote lists what it stores and never asks the upstream", func(t *testing.T) {
+		r := r.at(t)
 		p := upstreamPackage(t, 2)
 		if got, total := r.searchHits(rep, rRemote, r.tokA, text(p.Name)); len(got) != 0 || total != 0 {
 			t.Fatalf("before the document was fetched: %v of %d", got, total)
@@ -135,6 +140,7 @@ func TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead(t
 	})
 
 	t.Run("a package whose latest a rule hides is found by the newest version the caller may see", func(t *testing.T) {
+		r := r.at(t)
 		// Q-NPM-114: a block of the version latest names moves the hit to the version below it, as the rule moves latest in the
 		// package's document (R-NPM-016); the package is not left out.
 		p := hiddenLatestPackage(t, upstreamPackage(t, 2).Name)
@@ -154,6 +160,7 @@ func TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead(t
 		}
 	})
 	t.Run("the visible candidates of a local package are its live versions with their own text", func(t *testing.T) {
+		r := r.at(t)
 		// Q-NPM-114: the read newestSeen makes of a local member, against PostgreSQL (the twin of the unit tests holds no SQL).
 		r.publishTo(rep, rLocal, r.tokA, pkg{Name: "@acme/ui", Version: "1.1.0", Manifest: described("Tables and grids")})
 		db, err := postgres.Open(context.Background(), r.st.DatabaseConfig(), "search-test", "web", testenv.Quiet())
@@ -183,6 +190,7 @@ func TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead(t
 		}
 	})
 	t.Run("a word the database's parser splits is found by itself and by a prefix, and only its last part is a prefix", func(t *testing.T) {
+		r := r.at(t)
 		// Q-NPM-115: the vector holds 00e3f8 as 00e3 and f8 (a number in scientific notation, then a word), so the question goes through
 		// the same parser. The words of CI's run 49484564083, through the virtual repository. Q-NPM-124: the parts of a question's word
 		// are a phrase whose last part alone is a prefix, so 1e5x (1e5 and x) finds 1e5xylo and not 1e55 xylophone.

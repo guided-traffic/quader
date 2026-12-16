@@ -108,6 +108,7 @@ func anEndpointServesOnlyWhatItsRuleAdmits(t *testing.T, e *env) {
 	}
 
 	t.Run("the artifact's document lists the versions the rule admits", func(t *testing.T) {
+		e := e.at(t)
 		got := customers(sdk + "maven-metadata.xml")
 		d := doc(got)
 		if !slices.Equal(d.Versioning.Versions, []string{"2.0"}) || d.Versioning.Latest != "2.0" || d.Versioning.Release != "2.0" {
@@ -140,6 +141,7 @@ func anEndpointServesOnlyWhatItsRuleAdmits(t *testing.T, e *env) {
 	})
 
 	t.Run("the group's document names the plugins the rule admits", func(t *testing.T) {
+		e := e.at(t)
 		prefixes := func(d document) []string {
 			var out []string
 			for _, p := range d.Plugins {

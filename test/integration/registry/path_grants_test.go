@@ -43,6 +43,7 @@ func TestAPathScopedCallerGetsARegistryTokenForTheImagesItsPatternsAdmit(t *test
 		return g
 	}
 	t.Run("an include list pulls the image it admits and is refused the others", func(t *testing.T) {
+		e := e.at(t)
 		rgt := e.mint("default", "", including, grant("team/app", "other/app"), false)
 		if c := pull(rgt, "team/app"); c != http.StatusOK {
 			t.Fatalf("team/app: %d", c)
@@ -52,6 +53,7 @@ func TestAPathScopedCallerGetsARegistryTokenForTheImagesItsPatternsAdmit(t *test
 		}
 	})
 	t.Run("an exclude list pulls the images it does not name", func(t *testing.T) {
+		e := e.at(t)
 		rgt := e.mint("default", "", excluding, grant("team/app", "secret/app"), false)
 		if c := pull(rgt, "team/app"); c != http.StatusOK {
 			t.Fatalf("team/app: %d", c)

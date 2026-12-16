@@ -39,6 +39,7 @@ func TestR_OCI_004_TheLoginSequencesOfDockerAndContainerd(t *testing.T) {
 		return b.Token
 	}
 	t.Run("docker login: ping, token with Basic, ping with the Bearer", func(t *testing.T) {
+		e := e.at(t)
 		ping := e.send("default", req{method: "GET", path: "/v2/", header: map[string]string{"User-Agent": "docker/27.3.1 go/go1.22.7 os/linux arch/amd64"}})
 		if ping.Code != http.StatusUnauthorized || ping.Header().Get("WWW-Authenticate") != challenge || ping.Header().Get(registryAPIVersionHeader) != "registry/2.0" {
 			t.Fatalf("ping: %d %v", ping.Code, ping.Header())
@@ -57,6 +58,7 @@ func TestR_OCI_004_TheLoginSequencesOfDockerAndContainerd(t *testing.T) {
 		}
 	})
 	t.Run("docker pull: the token request names the scope the 401 named", func(t *testing.T) {
+		e := e.at(t)
 		// A registry token for no scope meets the manifest route: the challenge names what to ask for, and asking for it works.
 		empty := tokenOf(e.send("default", req{method: "GET", path: "/v2/_token?service=quader.test", auth: basic("rita", e.admin)}))
 		a := e.send("default", req{method: "GET", path: "/v2/web/docker-local/app/manifests/1", auth: bearer(empty)})
@@ -73,6 +75,7 @@ func TestR_OCI_004_TheLoginSequencesOfDockerAndContainerd(t *testing.T) {
 		}
 	})
 	t.Run("containerd: the POST form with the charset, the password grant", func(t *testing.T) {
+		e := e.at(t)
 		form := url.Values{
 			"grant_type": {"password"}, "service": {"quader.test"}, "client_id": {"containerd-client"},
 			"username": {"rita"}, "password": {e.admin}, "scope": {"repository:web/docker-local/app:pull,push"},
@@ -95,6 +98,7 @@ func TestR_OCI_004_TheLoginSequencesOfDockerAndContainerd(t *testing.T) {
 		}
 	})
 	t.Run("a refused login is 401 in the Docker shape", func(t *testing.T) {
+		e := e.at(t)
 		a := e.send("default", req{method: "GET", path: "/v2/_token?account=rita&client_id=docker&offline_token=true&service=quader.test", auth: basic("rita", "qdr_pat_nope")})
 		if a.Code != http.StatusUnauthorized || a.code(t) != "UNAUTHORIZED" || a.Header().Get("WWW-Authenticate") == "" {
 			t.Fatalf("%d %v %s", a.Code, a.Header(), a.Body.String())

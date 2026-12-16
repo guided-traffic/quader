@@ -22,7 +22,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
@@ -64,8 +64,16 @@ type tenv struct {
 	run   *terraformstub.Running
 	dial  map[string]string
 	admin string
-	mu    sync.Mutex
-	used  int
+	// used counts the scratch repositories handed out; every view shares it.
+	used *atomic.Int64
+}
+
+// at is the tenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *tenv) at(t *testing.T) *tenv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
 }
 
 func newEnv(t *testing.T, env ...string) *tenv {
@@ -74,7 +82,7 @@ func newEnv(t *testing.T, env ...string) *tenv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &tenv{t: t}
+	e := &tenv{t: t, used: new(atomic.Int64)}
 	if e.stub, err = terraformstub.New(terraformstub.Config{}); err != nil {
 		t.Fatal(err)
 	}
@@ -138,13 +146,11 @@ func (e *tenv) repo(key string, override map[string]any) {
 // fresh returns a scratch repository of the installation that nothing has been fetched through.
 func (e *tenv) fresh() string {
 	e.t.Helper()
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.used++
-	if e.used > scratchRepos {
+	n := e.used.Add(1)
+	if n > scratchRepos {
 		e.t.Fatal("no scratch repository left")
 	}
-	return "tf-" + strconv.Itoa(e.used)
+	return "tf-" + strconv.FormatInt(n, 10)
 }
 
 // start starts a replica of the role all, which also runs the jobs of the background downloads.

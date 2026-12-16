@@ -61,6 +61,7 @@ func TestR_NPM_039_TheLookupAnswersTheChecksumsOfAVersion(t *testing.T) {
 	})
 
 	t.Run("through a virtual repository, the member the tarball comes from", func(t *testing.T) {
+		r := r.at(t)
 		if got := look(rAll, p.Name, p.Version, r.tokA).JSON(t)["repository"]; got != "it/"+rLocal {
 			t.Errorf("a local member's version: %v", got)
 		}

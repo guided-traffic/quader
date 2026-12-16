@@ -47,6 +47,7 @@ func TestR_REPO_065_AProbeThroughAVirtualRepositoryDownloadsAtTheMemberThatServe
 		t.Fatal(err)
 	}
 	t.Run("a HEAD of a tag through the virtual repository stores the image at the remote member", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.do(rep, http.MethodHead, rProbeV, "acme/a/manifests/1.0"); a.Status != http.StatusOK {
 			t.Fatalf("HEAD of the tag: %d %s", a.Status, a.Body)
 		}
@@ -63,6 +64,7 @@ func TestR_REPO_065_AProbeThroughAVirtualRepositoryDownloadsAtTheMemberThatServe
 	})
 
 	t.Run("the download is the system's, its usage recorded at the member", func(t *testing.T) {
+		e := e.at(t)
 		system := e.usageOf(rProbe, "system", "system")
 		testenv.WaitFor(t, "the system's usage of the background download", 30*time.Second, func() bool {
 			return system("background_fetches") == 1 && system("uncached_bytes") > 0
@@ -73,6 +75,7 @@ func TestR_REPO_065_AProbeThroughAVirtualRepositoryDownloadsAtTheMemberThatServe
 	})
 
 	t.Run("the member's switch off starts nothing", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.do(rep, http.MethodHead, rProbeVOff, "acme/a/manifests/1.0"); a.Status != http.StatusOK {
 			t.Fatalf("HEAD of the tag: %d %s", a.Status, a.Body)
 		}
@@ -83,6 +86,7 @@ func TestR_REPO_065_AProbeThroughAVirtualRepositoryDownloadsAtTheMemberThatServe
 	})
 
 	t.Run("the member's ceiling is counted: used up by the probe, it starts nothing", func(t *testing.T) {
+		e := e.at(t)
 		other, err := e.stub.Image("other/c", "1.0")
 		if err != nil {
 			t.Fatal(err)

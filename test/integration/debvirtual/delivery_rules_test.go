@@ -35,6 +35,7 @@ func TestR_CUR_003_ADebianRemotePassesItsSignedIndexesAndItsVirtualRepositoryDro
 		t.Fatalf("the Filename of quader-hello is %q, want one below members/%s/", hello.Value("Filename"), rRemote)
 	}
 	t.Run("R-DEB-036 a version block refuses the stored file by the version it declares", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get(rRemote, file, e.alice); a.Status != http.StatusOK {
 			t.Fatalf("%s before the rule: %d %s", file, a.Status, a.Body)
 		}
@@ -56,6 +57,7 @@ func TestR_CUR_003_ADebianRemotePassesItsSignedIndexesAndItsVirtualRepositoryDro
 	e.st.WaitDelivered(t, e.r, e.admin, rRemote, "quader-hello", "", false)
 
 	t.Run("R-CUR-003 the remote's InRelease is the upstream's, byte for byte", func(t *testing.T) {
+		e := e.at(t)
 		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, e.srv.URL+debstub.ArchiveBase+"/dists/stable/InRelease", nil)
 		if err != nil {
 			t.Fatal(err)
@@ -74,12 +76,14 @@ func TestR_CUR_003_ADebianRemotePassesItsSignedIndexesAndItsVirtualRepositoryDro
 		}
 	})
 	t.Run("R-CUR-003 R-CUR-004 the refused package's file answers 403", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get(rRemote, file, e.alice)
 		if a.Status != http.StatusForbidden || codeOf(a) != "not_allowed_in_repository" || a.Header.Get("Cache-Control") != "no-store" {
 			t.Errorf("%s: %d %q %s, want the rules' 403", file, a.Status, a.Header.Get("Cache-Control"), a.Body)
 		}
 	})
 	t.Run("R-CUR-003 R-DEB-036 the virtual repository's Packages lacks the refused row and keeps the others", func(t *testing.T) {
+		e := e.at(t)
 		testenv.WaitFor(t, "the virtual index without quader-hello", 30*time.Second, func() bool {
 			_, found := find(e.packages(rApt, "stable", e.admin), "quader-hello", "")
 			return !found

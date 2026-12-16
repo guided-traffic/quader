@@ -44,6 +44,7 @@ func deployByOnePUTPerFile(t *testing.T, e *env) {
 	jar := []byte("PK\x03\x04 the classes of org.acme:lib:1.0")
 
 	t.Run("an anonymous read is challenged, a reader's deploy refused", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get("", dir+"lib-1.0.jar")
 		status(t, a, http.StatusUnauthorized, "")
 		if got := a.Header.Get("WWW-Authenticate"); !strings.HasPrefix(got, "Basic ") {
@@ -53,6 +54,7 @@ func deployByOnePUTPerFile(t *testing.T, e *env) {
 	})
 
 	t.Run("a release is deployed as mvn deploy sends it", func(t *testing.T) {
+		e := e.at(t)
 		status(t, e.put(e.tokA, dir+"lib-1.0.jar", jar), http.StatusCreated, "")
 		status(t, e.put(e.tokA, dir+"lib-1.0.jar.sha1", sha1Hex(jar)), http.StatusCreated, "")
 		status(t, e.put(e.tokA, dir+"lib-1.0.pom", pom("1.0")), http.StatusCreated, "")
@@ -75,15 +77,18 @@ func deployByOnePUTPerFile(t *testing.T, e *env) {
 	})
 
 	t.Run("a file is stored once", func(t *testing.T) {
+		e := e.at(t)
 		status(t, e.put(e.tokA, dir+"lib-1.0.jar", jar), http.StatusOK, "")
 		status(t, e.put(e.tokA, dir+"lib-1.0.jar", []byte("other classes")), http.StatusConflict, "maven_file_exists")
 	})
 
 	t.Run("a path outside the layout is refused", func(t *testing.T) {
+		e := e.at(t)
 		status(t, e.put(e.tokA, "archetype-catalog.xml", []byte("<archetype-catalog/>")), http.StatusBadRequest, "invalid_path")
 	})
 
 	t.Run("a checksum file before its file waits for it", func(t *testing.T) {
+		e := e.at(t)
 		sources := []byte("PK\x03\x04 the sources of org.acme:lib:1.0")
 		status(t, e.put(e.tokA, dir+"lib-1.0-sources.jar.sha1", sha1Hex(sources)), http.StatusAccepted, "")
 		status(t, e.put(e.tokA, dir+"lib-1.0-sources.jar", []byte("other sources")), http.StatusConflict, "checksum_mismatch")
@@ -91,6 +96,7 @@ func deployByOnePUTPerFile(t *testing.T, e *env) {
 	})
 
 	t.Run("a checksum file after its file is checked against it", func(t *testing.T) {
+		e := e.at(t)
 		status(t, e.put(e.tokA, dir+"lib-1.0.jar.sha1", sha1Hex([]byte("other classes"))), http.StatusConflict, "checksum_mismatch")
 	})
 }
@@ -116,6 +122,7 @@ func matrixParametersAndFiles(t *testing.T, e *env) {
 	}
 
 	t.Run("on Maven's address a PUT takes them and a read ignores them", func(t *testing.T) {
+		e := e.at(t)
 		status(t, e.send(http.MethodPut, matrix+dir+"props-1.0.jar", e.tokA, jar), http.StatusCreated, "")
 		if got := props(dir + "props-1.0.jar"); !reflect.DeepEqual(got["build.number"], []string{"17"}) ||
 			!reflect.DeepEqual(got["targets"], []string{"darwin", "linux"}) {
@@ -129,6 +136,7 @@ func matrixParametersAndFiles(t *testing.T, e *env) {
 	})
 
 	t.Run("through /files/ a POM with matrix parameters, its checksum files and the client's document", func(t *testing.T) {
+		e := e.at(t)
 		a := e.send(http.MethodPut, "/files/"+project+"/"+repo+";stage=qa/"+dir+"props-1.0.pom", e.tokA, pomBytes)
 		status(t, a, http.StatusCreated, "")
 		if got := props(dir + "props-1.0.pom"); !reflect.DeepEqual(got["stage"], []string{"qa"}) {

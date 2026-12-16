@@ -84,6 +84,7 @@ func TestR_AUTHZ_034_TheReadmeIsWikiContent(t *testing.T) {
 		}
 	})
 	t.Run("the validators of the two answers differ", func(t *testing.T) {
+		e := e.at(t)
 		with := e.get(e.tokB, "/api/npm/it/npm-local/wikipkg").Header.Get("ETag")
 		without := e.get(e.tokD, "/api/npm/it/npm-local/wikipkg").Header.Get("ETag")
 		if with == "" || with == without {

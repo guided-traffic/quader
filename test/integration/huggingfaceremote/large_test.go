@@ -26,6 +26,7 @@ func TestR_HF_011_AFileOf49GB(t *testing.T) {
 	path := hfstub.ModelLarge + "/resolve/main/" + hfstub.LargeFile
 
 	t.Run("admitted on a spool of 1 GiB", func(t *testing.T) {
+		e := e.at(t)
 		repo := e.fresh()
 		if a := e.do(big, http.MethodHead, repo, path); a.Status != http.StatusOK || a.Header.Get("X-Linked-Size") != strconv.Itoa(hfstub.LargeSize) {
 			t.Fatalf("HEAD: %d %v %s", a.Status, a.Header, a.Body)
@@ -46,6 +47,7 @@ func TestR_HF_011_AFileOf49GB(t *testing.T) {
 	})
 
 	t.Run("refused at the HEAD by a limit of 10 GiB", func(t *testing.T) {
+		e := e.at(t)
 		before := e.stub.Counts()
 		a := e.do(big, http.MethodHead, small, path)
 		if a.Status != http.StatusBadGateway {

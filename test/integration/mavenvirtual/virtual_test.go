@@ -24,6 +24,7 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 	upBuild := mavenstub.Path(group, "lib", "3.0-SNAPSHOT", "3.0-"+upStamp+"-3", "jar")
 
 	t.Run("R-MVN-016 a deploy through the virtual repository lands in its deploy target", func(t *testing.T) {
+		e := e.at(t)
 		deploys := []struct {
 			p    string
 			body []byte
@@ -54,6 +55,7 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 	})
 
 	t.Run("R-MVN-016 an artifact's document merges the members' versions after claims", func(t *testing.T) {
+		e := e.at(t)
 		before := e.requests(mavenstub.DocumentPath(group, "claimed", ""))
 		a := e.get(all, mavenstub.DocumentPath(group, "lib", ""))
 		want := []string{"1.0", "1.5", "2.0", "2.1-SNAPSHOT", "2.5", "3.0-SNAPSHOT"}
@@ -73,6 +75,7 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 	})
 
 	t.Run("R-MVN-016 a group's document takes each plugin prefix from the first member that names it", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get(all, "org/acme/maven-metadata.xml")
 		if a.Status != http.StatusOK || !has(string(a.Body), "<prefix>acme</prefix>", "<artifactId>acme-maven-plugin</artifactId>",
 			"<prefix>up</prefix>", "<artifactId>up-maven-plugin</artifactId>") || strings.Contains(string(a.Body), "remote-acme-maven-plugin") {
@@ -81,6 +84,7 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 	})
 
 	t.Run("R-MVN-016 a snapshot version's document and its base-version name come whole from the first member that has it", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get(all, mavenstub.DocumentPath(group, "lib", "2.1-SNAPSHOT"))
 		if a.Status != http.StatusOK || !has(string(a.Body), "2.1-"+localStamp+"-1") || strings.Contains(string(a.Body), upStamp) {
 			t.Errorf("the snapshot document of the local member's version: %d %q", a.Status, a.Body)
@@ -102,6 +106,7 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 	})
 
 	t.Run("R-MVN-016 R-MVN-017 a file comes from the first member that has it, its POM as stored", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get(all, mavenstub.Path(group, "lib", "1.0", "1.0", "jar")); a.Status != http.StatusOK || !bytes.Equal(a.Body, mavenstub.JAR("lib 1.0 local")) {
 			t.Errorf("the local member's JAR: %d %q", a.Status, a.Body)
 		}
@@ -126,6 +131,7 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 	})
 
 	t.Run("R-MVN-005 a member that does not take the kind of version of the path is skipped", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get(ro, mavenstub.DocumentPath(group, "lib", ""))
 		if want := []string{"1.0", "1.5", "2.0", "2.1-SNAPSHOT", "2.5"}; a.Status != http.StatusOK || !slices.Equal(listed(a.Body), want) {
 			t.Errorf("the document over a remote of releases: %d %q, want %v", a.Status, a.Body, want)
@@ -141,6 +147,7 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 	})
 
 	t.Run("R-MVN-016 a caller who may not fill the remote member sees what it stored", func(t *testing.T) {
+		e := e.at(t)
 		a := e.do(http.MethodGet, all, mavenstub.DocumentPath(group, "lib", ""), e.carol, nil)
 		// The remote stored 2.0's POM and JAR, and of 3.0-SNAPSHOT a build's JAR alone: a version counts as stored by its POM, its lead
 		// file, and not by its JAR (Q-MVN-38), so the artifact's document lists 2.0 and not 3.0-SNAPSHOT, whose snapshot document still
@@ -163,6 +170,7 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 	})
 	// Last, since the stub's failures count against the remote member's circuit.
 	t.Run("R-MVN-016 a group's document says that a member could not be asked", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.do(http.MethodPut, all, mavenstub.Path("org.other", "other-maven-plugin", "1.0", "1.0", "jar"), e.admin, pluginJAR(t, "other")); a.Status != http.StatusCreated {
 			t.Fatalf("the plugin's deploy: %d %q", a.Status, a.Body)
 		}

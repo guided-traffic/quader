@@ -29,6 +29,14 @@ type patternEnv struct {
 	whole, rows string
 }
 
+// at is the patternEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *patternEnv) at(t *testing.T) *patternEnv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 func newPatternEnv(t *testing.T) *patternEnv {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "nugetpat"})
@@ -76,6 +84,7 @@ func TestR_REPO_005_TheNuGetSearchOfALocalRepositoryAppliesItsPatterns(t *testin
 	e := newPatternEnv(t)
 	for name, tok := range map[string]string{"whole": e.whole, "row by row": e.rows} {
 		t.Run(name, func(t *testing.T) {
+			e := e.at(t)
 			for _, query := range []string{q("acme"), q("secret"), q("packageid:acme.secret.thing"), ""} {
 				got := e.search("nuget-pat", tok, query)
 				if slices.Contains(got.ids(), "Acme.Secret.Thing") {
@@ -106,6 +115,7 @@ func TestR_REPO_005_TheNuGetSearchOfAVirtualRepositoryAppliesItsAndItsMembersPat
 	e := newPatternEnv(t)
 	for name, tok := range map[string]string{"whole": e.whole, "row by row": e.rows} {
 		t.Run(name, func(t *testing.T) {
+			e := e.at(t)
 			got := e.search("nuget-pv", tok, q("acme"))
 			if want := []string{"Acme.Widgets", "Acme.Secret.Thing"}; !slices.Equal(got.ids(), want) || got.TotalHits != len(want) {
 				t.Fatalf("q=acme through nuget-pv: %v (%d), want %v", got.ids(), got.TotalHits, want)

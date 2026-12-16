@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -61,7 +62,15 @@ type proto struct {
 	admin string
 	// quaderToken maps a person's name to the PAT that person logs in with.
 	quaderToken map[string]string
-	n           int
+	n           *atomic.Int64 // the turn of next; every view shares it
+}
+
+// at is the proto as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (p *proto) at(t *testing.T) *proto {
+	c := *p
+	c.t = t
+	c.st = p.st.For(t)
+	return &c
 }
 
 type protoOptions struct {
@@ -89,7 +98,7 @@ func newProto(t *testing.T, o protoOptions) *proto {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "ocip", Valkey: !o.valkeyDown, Env: append([]string{
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 	}, o.env...)})
-	p := &proto{t: t, st: st, quaderToken: map[string]string{}}
+	p := &proto{t: t, st: st, quaderToken: map[string]string{}, n: new(atomic.Int64)}
 	rita := st.User("rita")
 	st.Bind("admin", rita)
 	p.admin = st.Token(rita, scope.Scope{Inherit: true, Admin: true})
@@ -323,7 +332,7 @@ func (p *proto) putManifest(rep int, c cred, r, name, ref, mediaType string, bod
 }
 
 // next is the replica of the next request: the scatter dispatcher of the profile (R-ARCH-032), every request on another replica.
-func (p *proto) next() int { p.n++; return p.n % len(p.reps) }
+func (p *proto) next() int { return int(p.n.Add(1)) % len(p.reps) }
 
 // scopedToken is a person who may read, deploy and overwrite in the local repository, with a token whose scope narrows that to the
 // package patterns; the token is the person's credential for as(name).

@@ -50,6 +50,7 @@ func TestTheRefusalOfATokenWithoutRightsSaysWhyAndNothingAboutTheRepository(t *t
 		}
 	})
 	t.Run("a token with administrator rights gets no administrator advice", func(t *testing.T) {
+		e := e.at(t)
 		rgt := e.mint("default", "", e.admin, registrytoken.Grant{Entries: []registrytoken.Entry{{Repo: local, Name: "app", Actions: registrytoken.Pull}}}, false)
 		a := e.do("default", "", "PUT", "/v2/web/docker-local/app/manifests/1", rgt)
 		if a.Code != http.StatusUnauthorized || strings.Contains(message(a), "administrator") {

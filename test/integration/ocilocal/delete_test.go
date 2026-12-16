@@ -100,6 +100,7 @@ func TestR_OCI_018_ARawDeleteOfAnIndexTakesItsTagsReferrersAndExclusiveChildren(
 	}
 
 	t.Run("each removed manifest writes oci.manifest.deleted with a journal entry", func(t *testing.T) {
+		e := e.at(t)
 		got := map[string]int{}
 		e.st.Query(`SELECT details->>'digest', (details->>'deleted')::int FROM audit_event WHERE action = 'oci.manifest.deleted' AND repository = 'it/docker-local'`,
 			func(rs pgx.Rows) error {

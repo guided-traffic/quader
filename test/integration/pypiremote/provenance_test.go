@@ -65,6 +65,7 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 	}
 
 	t.Run("the page names the provenance at Quader's address", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get("py-prov", "simple/sampleproject/", "Accept", pypistub.MediaJSON)
 		var doc struct {
 			Files []struct {
@@ -90,6 +91,7 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 	})
 
 	t.Run("under the signature gate the wheel's first download waits for its provenance and then passes", func(t *testing.T) {
+		e := e.at(t)
 		// R-SIG-067: the installation's first download of the wheel holds its fill, prioritizes the fetch the fill queued, the check of
 		// the attestation it stored and its trust under sigstore-public, and is answered once it passes, within the gate's wait.
 		if a := e.get("py-gated", "packages/sampleproject/"+sampleWheel); a.Status != http.StatusOK || !bytes.Equal(a.Body, whl) {
@@ -101,6 +103,7 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 	})
 
 	t.Run("the download of the wheel fetches its provenance, which the worker reads valid", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get("py-prov", "packages/sampleproject/"+sampleWheel); a.Status != http.StatusOK {
 			t.Fatalf("the wheel: %d %.300s", a.Status, a.Body)
 		}
@@ -125,6 +128,7 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 	})
 
 	t.Run("a file whose entry names none asks nothing", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get("py-prov", "packages/sampleproject/"+sampleSdist); a.Status != http.StatusOK {
 			t.Fatalf("the sdist: %d %.300s", a.Status, a.Body)
 		}
@@ -141,6 +145,7 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 	})
 
 	t.Run("another repository's publisher statement is publisher_mismatch", func(t *testing.T) {
+		e := e.at(t)
 		other := bytes.Replace(prov, []byte(`"pypa/sampleproject"`), []byte(`"pypa/other"`), 1)
 		if bytes.Equal(other, prov) {
 			t.Fatal("the fixture's publisher names no repository pypa/sampleproject")
@@ -160,6 +165,7 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 	})
 
 	t.Run("a provenance read before its wheel is detected again once the wheel arrives", func(t *testing.T) {
+		e := e.at(t)
 		// The Order of R-PYPI-029: the client's read stores the provenance while no wheel is there to attach its attestation to; the
 		// wheel's fill queues the fetch, whose run finds the provenance current and detects it again, and the gate passes the wheel.
 		e.stub.SetProject("sampleproject", pypistub.File{Name: sampleWheel, Body: whl, Provenance: prov}, pypistub.File{Name: sampleSdist, Body: sd})

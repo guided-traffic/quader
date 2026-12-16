@@ -32,6 +32,13 @@ type fixture struct {
 	ss     *SelfSigned
 }
 
+// at is the fixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (f *fixture) at(t *testing.T) *fixture {
+	c := *f
+	c.t = t
+	return &c
+}
+
 func newFixture(t *testing.T, cfg Config) *fixture {
 	t.Helper()
 	stub, err := New(cfg)

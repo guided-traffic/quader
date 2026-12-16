@@ -59,9 +59,17 @@ type venv struct {
 	writer       string
 	guest        string
 	admin        string
-	mu           sync.Mutex
+	mu           *sync.Mutex
 	tokens       map[string]cachedToken
 	rep          *testenv.Replica
+}
+
+// at is the venv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *venv) at(t *testing.T) *venv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
 }
 
 type options struct {
@@ -89,7 +97,7 @@ func newEnv(t *testing.T, o options) *venv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &venv{t: t, tokens: map[string]cachedToken{}}
+	e := &venv{mu: new(sync.Mutex), t: t, tokens: map[string]cachedToken{}}
 	dial := map[string]string{}
 	var urls [2]string
 	for i, dst := range []**ocistub.Server{&e.stubA, &e.stubB} {

@@ -20,6 +20,7 @@ func TestR_HF_007_AFileWithOneWrongByteIsNeverStored(t *testing.T) {
 	c := e.commit(hfstub.ModelTiny, "main")
 	for _, tc := range []struct{ file, kind string }{{"model.safetensors", hfstub.KindCDN}, {"config.json", hfstub.KindResolveCache}} {
 		t.Run(tc.file, func(t *testing.T) {
+			e := e.at(t)
 			repo := e.fresh()
 			f := file(c, tc.file)
 			e.stub.SetMode(hfstub.Mode{Corrupt: []string{hfstub.ModelTiny + "/" + tc.file}})

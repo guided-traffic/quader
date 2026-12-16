@@ -84,6 +84,7 @@ func TestR_DEB_020_ARepositoryWithKeysStoresAReleaseOnlyWhenAKeyOfTheSetVerifies
 	e := newEnv(t)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			e := e.at(t)
 			if err := e.stub.SetMode(c.mode); err != nil {
 				t.Fatal(err)
 			}

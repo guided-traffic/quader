@@ -83,6 +83,7 @@ func TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits(t *testing.T) {
 	}
 
 	t.Run("R_GO_009_TheNewestVersionMarksTheRetractedVersionAndTheModule", func(t *testing.T) {
+		e := e.at(t)
 		v := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("go", lib)+"/versions/v1.0.0", e.tokC, nil)
 		if v.Status != http.StatusOK {
 			t.Fatalf("version v1.0.0: %d %s", v.Status, v.Body)
@@ -95,6 +96,7 @@ func TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits(t *testing.T) {
 		}
 	})
 	t.Run("R_GO_020_AModuleThatRequiresAVersionIsItsDependent", func(t *testing.T) {
+		e := e.at(t)
 		d := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("go", core)+"/versions/v1.0.0/dependents", e.tokC, nil)
 		if d.Status != http.StatusOK || !strings.Contains(string(d.Body), `"name":"`+lib+`"`) ||
 			!strings.Contains(string(d.Body), `"version":"v1.1.0"`) || !strings.Contains(string(d.Body), `"holds":"yes"`) {

@@ -77,6 +77,7 @@ func TestR_OPS_049_AnImageIsOneDownload(t *testing.T) {
 	}
 
 	t.Run("R-OPS-049 a client's pull of an image is one download named by its tag", func(t *testing.T) {
+		e := e.at(t)
 		e.pull(rep, rUnits, "acme/b", "1.0")
 		d := finished(rUnits)
 		if d["version"] != "1.0" || d["origin"] != "client" || d["outcome"] != "completed" || d["total"] != nil ||
@@ -86,6 +87,7 @@ func TestR_OPS_049_AnImageIsOneDownload(t *testing.T) {
 	})
 
 	t.Run("R-OPS-055 the audit log keeps one event per item of the pull and shows the pull as one row named by its tag", func(t *testing.T) {
+		e := e.at(t)
 		repo := testenv.DefaultProject + "/" + rUnits
 		var events []any
 		var row map[string]any
@@ -122,6 +124,7 @@ func TestR_OPS_049_AnImageIsOneDownload(t *testing.T) {
 	})
 
 	t.Run("R-OPS-049 a download ahead of a tag is one download whose named total is reached", func(t *testing.T) {
+		e := e.at(t)
 		path := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + rProbe
 		a := e.st.Do(rep, http.MethodPost, path+"/downloads", e.admin, map[string]any{"level": "version", "name": "acme/b", "version": "1.0"})
 		if a.Status != http.StatusAccepted {

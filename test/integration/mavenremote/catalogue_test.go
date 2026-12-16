@@ -45,6 +45,7 @@ func catalogueRepos(e *tenv) (deployer string) {
 // catalogueCases are the subtests of R-MVN-015 over the repositories of catalogueRepos.
 func catalogueCases(t *testing.T, e *tenv, deployer string) {
 	t.Run("R-MVN-015 a mirror pass stores each version's POM and main file of the artifact its include names and no other's", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.Reset()
 		id := e.st.Number(`SELECT id FROM repositories WHERE key = $1`, "maven-mirror")
 		e.st.Exec(`UPDATE mirror_state SET next_pass_at = now() - interval '1 second' WHERE repo_id = $1`, id)
@@ -81,6 +82,7 @@ func catalogueCases(t *testing.T, e *tenv, deployer string) {
 	})
 
 	t.Run("R-MVN-015 R-REPO-048 a first deploy to a local whose virtual's remote serves the artifact is refused", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.Reset()
 		put := func(artifact, v string) testenv.Answer {
 			return e.st.Do(e.r, http.MethodPut, "/api/maven/"+project+"/maven-local/"+mavenstub.Path(group, artifact, v, v, "pom"), deployer,

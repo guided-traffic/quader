@@ -45,6 +45,14 @@ type env struct {
 	tokA, tokC, tokAdmin string
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	return newEnvOn(t, "")

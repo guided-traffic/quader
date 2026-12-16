@@ -200,6 +200,8 @@ func TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheComman
 	}
 
 	t.Run("the withheld model is served nowhere and deletes nothing", func(t *testing.T) {
+		e := e.at(t)
+		bob := bob.For(t)
 		for _, c := range []struct {
 			what, path string
 			want       int
@@ -234,6 +236,7 @@ func TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheComman
 	})
 
 	t.Run("R-OLL-018 the withheld model has no page and its files are not read for one", func(t *testing.T) {
+		e := e.at(t)
 		page := func(tag string) testenv.Answer {
 			return e.st.Do(e.rep, http.MethodGet, "/api/v1/packages/"+view.ID("ollama", "replay/llama")+"/versions/"+tag, e.admin, nil)
 		}
@@ -270,6 +273,7 @@ func TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheComman
 		return ollamadata.ReinstateInput{Project: project, Repository: repo, Name: name, Digest: d, Actor: audit.Actor{Kind: "system", Name: "admin-command"}}
 	}
 	t.Run("the reinstate refuses what it cannot bring back", func(t *testing.T) {
+		e := e.at(t)
 		if _, err := p.store.Reinstate(ctx, in(oci, "replay/llama", deleted)); kindOf(err) != errs.Invalid {
 			t.Errorf("a repository of another format: %v", err)
 		}

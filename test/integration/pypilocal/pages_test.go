@@ -75,6 +75,7 @@ func TestR_PYPI_006_TheReadsTheDeleteAndTheYank(t *testing.T) {
 	}
 
 	t.Run("the pages list the files at once, in the form Accept asks", func(t *testing.T) {
+		e := e.at(t)
 		list := e.st.Do(e.r, http.MethodGet, base+"simple/", e.tokC, nil, "Accept", acceptPip)
 		if list.Status != http.StatusOK || string(list.Body) != `{"meta":{"api-version":"1.3"},"projects":[{"name":"six"}]}`+"\n" {
 			t.Fatalf("the project list: %d %s", list.Status, list.Body)
@@ -101,6 +102,7 @@ func TestR_PYPI_006_TheReadsTheDeleteAndTheYank(t *testing.T) {
 
 	yankPath := "/api/v1/projects/" + project + "/repositories/" + repo + "/packages/six/yank"
 	t.Run("a yank marks the version's files on the page and in its details", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.st.Do(e.r, http.MethodPut, yankPath, e.tokC, map[string]string{"version": "1.17.0", "reason": "broken build"}); a.Status != http.StatusForbidden {
 			t.Fatalf("a reader's yank: %d %s", a.Status, a.Body)
 		}
@@ -134,6 +136,7 @@ func TestR_PYPI_006_TheReadsTheDeleteAndTheYank(t *testing.T) {
 	t.Run("R-PYPI-012 a copy into another local repository", func(t *testing.T) { aCopiedProject(t, e, whl, tgz, whl18) })
 
 	t.Run("a deleted file leaves the page, a deleted project the list", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.st.Do(e.r, http.MethodDelete, "/files/"+project+"/"+repo+"/packages/six/"+whl18, e.tokA, nil); a.Status != http.StatusNoContent {
 			t.Fatalf("delete: %d %s", a.Status, a.Body)
 		}

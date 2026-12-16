@@ -26,6 +26,8 @@ func TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository(t *testing.T) {
 	weights := m.Blobs[1].Data
 
 	t.Run("R-OLL-015 a push through the virtual repository lands in its deploy target and is pulled from the local member", func(t *testing.T) {
+		alice := alice.For(t)
+		e := e.at(t)
 		if a := alice.Push(base, "team/llama", "3b", m); a.Status != http.StatusCreated {
 			t.Fatalf("push: %d %s", a.Status, a.Body)
 		}
@@ -44,6 +46,7 @@ func TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository(t *testing.T) {
 	})
 
 	t.Run("R-OLL-015 R-OLL-007 the blob's Location names the virtual repository's host and its grant reads the parts", func(t *testing.T) {
+		alice := alice.For(t)
 		d := ollamaclient.Sha(weights)
 		size, loc := alice.Discover(base, "team/llama", d)
 		u, err := url.Parse(loc)
@@ -60,6 +63,7 @@ func TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Run("R-OLL-015 a model of the remote's upstream is pulled through the virtual repository", func(t *testing.T) {
+		alice := alice.For(t)
 		got := alice.Manifest(base, ollamastub.ModelSmol, ollamastub.TagSmol)
 		if got.Status != http.StatusOK || !bytes.Equal(got.Body, smol.Body) || got.Header.Get("Quader-Resolved-From") != hub {
 			t.Fatalf("the pull: %d from %q %s", got.Status, got.Header.Get("Quader-Resolved-From"), got.Body)
@@ -88,6 +92,7 @@ func TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a tag the remote stores keeps a writer's first push of the name out while the upstream answers none", func(t *testing.T) {
+		alice := alice.For(t)
 		// The upstream answers no tag of the model, `latest` neither; the remote stores the tag pulled above, which the check reads
 		// from the cache's rows (Q-OLL-63). Before, the push passed as not served and claimed the name.
 		e.stub.SetMode(ollamastub.Mode{Gone: []string{ollamastub.ModelSmol}})
@@ -100,6 +105,9 @@ func TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository(t *testing.T) {
 	})
 
 	t.Run("R-REPO-048 a push of a name the remote serves is refused to a writer and taken from a manager, its blobs linked", func(t *testing.T) {
+		alice := alice.For(t)
+		maria := maria.For(t)
+		e := e.at(t)
 		// Ollama asks HEAD of every blob first; the virtual repository answers it from the remote's cache, so the push sends only the
 		// manifest, and the deploy target links what the remote member holds.
 		for _, l := range append([]ollamastub.Descriptor{smol.Config}, smol.Layers...) {
@@ -123,6 +131,8 @@ func TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository(t *testing.T) {
 	})
 
 	t.Run("R-OLL-015 a virtual repository without a deploy target refuses a push and serves a pull", func(t *testing.T) {
+		alice := alice.For(t)
+		e := e.at(t)
 		ro := on(readOnlyHost)
 		other := ollamaclient.NewModel("other", 256, []byte("{{ .Prompt }}"))
 		// On the bound host the token service grants push with pull, so the push reaches the 405 no_deploy_target in the registry's

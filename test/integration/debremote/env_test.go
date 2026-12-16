@@ -64,6 +64,14 @@ type denv struct {
 	used map[bool]int
 }
 
+// at is the denv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *denv) at(t *testing.T) *denv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // newEnv starts the stub, the installation and one replica in the role all.
 func newEnv(t *testing.T) *denv {
 	t.Helper()

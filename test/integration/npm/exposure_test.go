@@ -56,6 +56,13 @@ type exposureEnv struct {
 	epoch string
 }
 
+// at is the exposureEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (x *exposureEnv) at(t *testing.T) *exposureEnv {
+	c := *x
+	c.env = x.env.at(t)
+	return &c
+}
+
 // newExposureEnv seeds the fixture, starts n replicas and creates the rule.
 func newExposureEnv(t *testing.T, n int) *exposureEnv {
 	return newExposureEnvOn(t, n, customersEndpoint)
@@ -120,6 +127,7 @@ func TestR_NPM_048_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	r := x.reps[0]
 
 	t.Run("R-NPM-048 R-EP-018 the versions of the full and the abbreviated document; default lists every version", func(t *testing.T) {
+		x := x.at(t)
 		for _, accept := range []string{"application/json", abbreviatedAccept} {
 			doc := document(t, x.onCustomers(r, "GET", "@acme%2fsdk", nil, "Accept", accept))
 			if got := versionNames(doc); !slices.Equal(got, []string{"2.0.0", "2.1.0"}) {
@@ -139,6 +147,7 @@ func TestR_NPM_048_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	})
 
 	t.Run("R-NPM-048 R-EP-018 every URL names the endpoint's host, and nothing names the default endpoint's", func(t *testing.T) {
+		x := x.at(t)
 		a := x.onCustomers(r, "GET", "@acme%2fsdk", nil)
 		urls := urlPattern.FindAllString(string(a.Body), -1)
 		if len(urls) != 2 {
@@ -163,6 +172,7 @@ func TestR_NPM_048_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	})
 
 	t.Run("R-NPM-037 R-EP-005 the search's link to a package on customers is its page on the web interface's origin", func(t *testing.T) {
+		x := x.at(t)
 		// The web interface is the default endpoint's alone (Q-EP-13): links.npm names server.base_url below /ui/, and a browser that
 		// follows it gets the page (Q-NPM-116, Q-EP-111).
 		a := x.onCustomers(r, "GET", "-/v1/search?text=sdk", nil)
@@ -185,6 +195,7 @@ func TestR_NPM_048_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-034 R-EP-005 npm's web login on a further endpoint opens and polls the web interface its ui_base_url names", func(t *testing.T) {
+		x := x.at(t)
 		// npm login --auth-type=web's first request (R-AUTH-034 step 1) on proxied: both URLs name ui_base_url, never the endpoint's
 		// own base URL, whose surface holds no page and no /auth/ (Q-EP-13, Q-EP-112); the poll answers on the default endpoint.
 		const origin = "https://" + testenv.DefaultHost
@@ -203,6 +214,7 @@ func TestR_NPM_048_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	})
 
 	t.Run("R-AUTH-034 R-EP-005 an endpoint that names no page offers no web login, and npm falls back to its legacy login", func(t *testing.T) {
+		x := x.at(t)
 		// sealed's ui_base_url is empty (Q-EP-112): the start answers 404 as a switched-off web login does.
 		a := x.st.DoAt(r.Addr("sealed"), "registry.sealed.test", "POST", "/api/npm/it/npm-customers/-/v1/login", "", "{}")
 		if a.Status != http.StatusNotFound || !strings.Contains(string(a.Body), "not offered on this endpoint") {
@@ -211,6 +223,7 @@ func TestR_NPM_048_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	})
 
 	t.Run("R-EP-018 the ETag of the document differs per endpoint", func(t *testing.T) {
+		x := x.at(t)
 		c := x.onCustomers(r, "GET", "@acme%2fsdk", nil).Header.Get("ETag")
 		d := x.onDefault(r, "GET", "@acme%2fsdk", nil).Header.Get("ETag")
 		if c == "" || c == d {
@@ -219,6 +232,7 @@ func TestR_NPM_048_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	})
 
 	t.Run("R-NPM-048 R-EP-013 a hidden version answers like a missing one, a hidden package like a missing package", func(t *testing.T) {
+		x := x.at(t)
 		same := func(t *testing.T, what string, hidden, missing testenv.Answer) {
 			t.Helper()
 			if hidden.Status != http.StatusNotFound || missing.Status != http.StatusNotFound || string(hidden.Body) != string(missing.Body) {
@@ -243,6 +257,7 @@ func TestR_NPM_048_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	})
 
 	t.Run("R-NPM-048 latest moved to a hidden version on default stays on the highest exposed release on customers", func(t *testing.T) {
+		x := x.at(t)
 		if a := x.onDefault(r, "PUT", "-/package/@acme%2fsdk/dist-tags/latest", `"1.9.0"`); a.Status != http.StatusOK {
 			t.Fatalf("dist-tag add: %d %s", a.Status, a.Body)
 		}
@@ -267,6 +282,7 @@ func TestR_NPM_048_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	})
 
 	t.Run("R-NPM-048 R-EP-013 the read of a write and the writes answer 403 endpoint_read_only", func(t *testing.T) {
+		x := x.at(t)
 		for _, c := range []struct {
 			method, path string
 			body         any

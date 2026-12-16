@@ -36,6 +36,7 @@ func TestR_OCI_038_AnAllowedTagsManifestIsServedByItsDigestAndAReferrersTagFollo
 	}
 
 	t.Run("R-CUR-003 R-OCI-038 the allowed tag's manifest is served by its digest too", func(t *testing.T) {
+		e := e.at(t)
 		// A client pulls an image by its tag and then its platform manifests by digest: such a manifest is delivered when a delivered tag's
 		// stored document names it (Q-CUR-10), a decision that reads the stored tags outside any transaction.
 		d := e.get(rep, only, "acme/a/manifests/1.0").Header.Get("Docker-Content-Digest")
@@ -47,6 +48,7 @@ func TestR_OCI_038_AnAllowedTagsManifestIsServedByItsDigestAndAReferrersTagFollo
 		}
 	})
 	t.Run("R-OCI-038 the referrers tag follows its subject: the allowed tag's is asked upstream, another manifest's is refused", func(t *testing.T) {
+		e := e.at(t)
 		// Docker with the containerd image store asks for the referrers tag `sha256-<hex>` of every manifest it pulls when the referrers API
 		// answers 404, and fails the pull on a 403: the tag is no version and follows its subject (Q-CUR-160).
 		d := e.get(rep, only, "acme/a/manifests/1.0").Header.Get("Docker-Content-Digest")

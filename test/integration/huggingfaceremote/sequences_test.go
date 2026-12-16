@@ -77,6 +77,7 @@ func TestR_HF_010_RecordedClientSequencesMeetTheHubsAnswers(t *testing.T) {
 	c := e.commit(hfstub.ModelTiny, "main")
 
 	t.Run("transformers", func(t *testing.T) {
+		e := e.at(t)
 		repo := e.fresh()
 		e.replay(t, repo, transformers, c.SHA)
 		counts := e.stub.Counts()
@@ -88,14 +89,17 @@ func TestR_HF_010_RecordedClientSequencesMeetTheHubsAnswers(t *testing.T) {
 		}
 	})
 	t.Run("gated, anonymous remote", func(t *testing.T) {
+		e := e.at(t)
 		e.replay(t, e.fresh(), gated, "")
 	})
 	t.Run("gated, an account that has not accepted", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.SetMode(hfstub.Mode{Unaccepted: []string{hfstub.ModelGated}})
 		defer e.stub.SetMode(hfstub.Mode{})
 		e.replay(t, rToken, gated, "")
 	})
 	t.Run("unknown model, anonymous remote", func(t *testing.T) {
+		e := e.at(t)
 		e.replay(t, e.fresh(), []step{
 			{http.MethodGet, "api/models/t/unknown/revision/main", http.StatusNotFound, "RepoNotFound"},
 			{http.MethodHead, "t/unknown/resolve/main/config.json", http.StatusNotFound, "RepoNotFound"},

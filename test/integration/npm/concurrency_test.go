@@ -41,6 +41,7 @@ func TestR_NPM_007_ConcurrentPublishes(t *testing.T) {
 	e := newEnv(t)
 	a, b := e.replica("web-a"), e.replica("web-b")
 	t.Run("R-NPM-007 1.0.1 and 1.0.2 on two replicas", func(t *testing.T) {
+		e := e.at(t)
 		for round := range 5 {
 			name := fmt.Sprintf("versions-%d", round)
 			e.mustPublish(a, "npm-local", e.tokA, pkg{Name: name, Version: "1.0.0"})
@@ -60,6 +61,7 @@ func TestR_NPM_007_ConcurrentPublishes(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-007 two first publishes of one new name", func(t *testing.T) {
+		e := e.at(t)
 		for round := range 5 {
 			name := fmt.Sprintf("newname-%d", round)
 			got := race(e, []func() int{
@@ -75,6 +77,7 @@ func TestR_NPM_007_ConcurrentPublishes(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-007 acme-ui and acme_ui on two replicas", func(t *testing.T) {
+		e := e.at(t)
 		for round := range 8 {
 			dash, under := fmt.Sprintf("acme-ui-%d", round), fmt.Sprintf("acme_ui_%d", round)
 			got := race(e, []func() int{

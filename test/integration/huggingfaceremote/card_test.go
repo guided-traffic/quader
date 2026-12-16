@@ -55,6 +55,7 @@ func TestR_HF_018_AModelCardIsHeldWithItsCommit(t *testing.T) {
 	r := e.start()
 
 	t.Run("stored", func(t *testing.T) {
+		e := e.at(t)
 		repo := e.fresh()
 		c := e.commit(hfstub.ModelGGUF, "main")
 		if a := e.fetch(t, r, repo, hfstub.ModelGGUF, hfstub.GGUFFile); a.Status != http.StatusOK {
@@ -91,6 +92,7 @@ func TestR_HF_018_AModelCardIsHeldWithItsCommit(t *testing.T) {
 	})
 
 	t.Run("none", func(t *testing.T) {
+		e := e.at(t)
 		repo := e.fresh()
 		c := e.commit(hfstub.ModelTiny, "main")
 		if a := e.fetch(t, r, repo, hfstub.ModelTiny, "config.json"); a.Status != http.StatusOK {
@@ -116,6 +118,7 @@ func TestR_HF_018_AModelCardIsHeldWithItsCommit(t *testing.T) {
 	})
 
 	t.Run("failing", func(t *testing.T) {
+		e := e.at(t)
 		repo := e.fresh()
 		c := e.commit(hfstub.ModelPaged, "main")
 		e.stub.SetMode(hfstub.Mode{Corrupt: []string{hfstub.ModelPaged + "/README.md"}})

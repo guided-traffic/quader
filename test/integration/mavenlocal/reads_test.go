@@ -140,6 +140,7 @@ func documentsOfTwoBuilds(t *testing.T, e *env) {
 	deploy(plugin+".jar", pluginJAR(t))
 
 	t.Run("the snapshot version's document", func(t *testing.T) {
+		e := e.at(t)
 		d := e.read(t, snapDir+"maven-metadata.xml")
 		want := map[string]string{".pom": "2.0-20261213.111500-2", ".jar": "2.0-20261213.111500-2", "-sources.jar": "2.0-20261213.101500-1"}
 		if got := d.snapshotValues(); d.Version != "2.0-SNAPSHOT" || d.Versioning.Snapshot.BuildNumber != 2 ||
@@ -149,6 +150,7 @@ func documentsOfTwoBuilds(t *testing.T, e *env) {
 	})
 
 	t.Run("the artifact's and the group's document", func(t *testing.T) {
+		e := e.at(t)
 		d := e.read(t, appDir+"maven-metadata.xml")
 		if !slices.Equal(d.Versioning.Versions, []string{"1.0", "2.0-SNAPSHOT"}) || d.Versioning.Latest != "2.0-SNAPSHOT" || d.Versioning.Release != "1.0" {
 			t.Fatalf("the artifact's document: %+v", d.Versioning)
@@ -162,6 +164,7 @@ func documentsOfTwoBuilds(t *testing.T, e *env) {
 	})
 
 	t.Run("a base-version name reads the newest build that has the file", func(t *testing.T) {
+		e := e.at(t)
 		for name, body := range map[string][]byte{"app-2.0-SNAPSHOT.jar": jar2, "app-2.0-SNAPSHOT-sources.jar": sources1} {
 			if a := e.get(e.tokC, snapDir+name); a.Status != http.StatusOK || !bytes.Equal(a.Body, body) {
 				t.Fatalf("%s: %d %q, want %q", name, a.Status, a.Body, body)

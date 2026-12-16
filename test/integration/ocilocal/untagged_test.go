@@ -130,6 +130,7 @@ func TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest(t *test
 	}
 
 	t.Run("a tag pushed again clears the mark", func(t *testing.T) {
+		e := e.at(t)
 		e.tag(repoLocal, "app", "hotfix", `{"build":3}`)
 		_, err := e.untaggedSweeper(nil).Sweep(ctx, ocidata.SweepArgs{})
 		must(t, err)
@@ -138,6 +139,7 @@ func TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest(t *test
 		}
 	})
 	t.Run("the repository's own value counts", func(t *testing.T) {
+		e := e.at(t)
 		later := func() time.Time { return time.Now().Add(101 * days) }
 		res, err := e.untaggedSweeper(later).Sweep(ctx, ocidata.SweepArgs{})
 		must(t, err)
@@ -146,6 +148,7 @@ func TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest(t *test
 		}
 	})
 	t.Run("the installation's value is an administrator's setting", func(t *testing.T) {
+		e := e.at(t)
 		// GET and PUT /api/v1/settings/oci read and write it, 90 days until changed, 1 to 3650 days, audited when it changes; the
 		// sweep reads what is stored.
 		get := e.st.Do(e.r, "GET", "/api/v1/settings/oci", e.tokAdmin, nil)
@@ -319,6 +322,7 @@ func TestR_STOR_045_TheCacheCleanupRemovesWhatNoClientUsedForTheRepositorysPerio
 	}
 
 	t.Run("an allow is a use", func(t *testing.T) {
+		e := e.at(t)
 		old := put(repoUnused, "fetched three days ago, allowed an hour ago", 72*time.Hour)
 		e.st.Exec(`INSERT INTO remote_delivery_rules (id, repo_id, kind, name, effect, created_at)
 			VALUES (gen_random_uuid(), $1, 'package', 'library/app', 'allow', now() - interval '1 hour')`, e.repoID(repoUnused))

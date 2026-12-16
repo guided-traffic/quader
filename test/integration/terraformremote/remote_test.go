@@ -111,6 +111,7 @@ func TestR_TF_016_AVersionThatDoesNotVerifyStoresNothing(t *testing.T) {
 		{"a signature by a key the upstream does not return", terraformstub.Mode{UnknownKey: []string{provider}}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			e := e.at(t)
 			e.stub.SetMode(c.mode)
 			t.Cleanup(func() { e.stub.SetMode(terraformstub.Mode{}) })
 			repo := e.fresh()
@@ -141,6 +142,7 @@ func TestR_TF_016_AVersionThatDoesNotVerifyStoresNothing(t *testing.T) {
 	}
 
 	t.Run("an upstream that returns no keys", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.SetMode(terraformstub.Mode{NoKeys: []string{provider}})
 		t.Cleanup(func() { e.stub.SetMode(terraformstub.Mode{}) })
 		repo := e.fresh()

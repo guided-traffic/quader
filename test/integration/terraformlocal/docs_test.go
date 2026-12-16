@@ -211,6 +211,7 @@ func TestR_TF_023_AProviderVersionShowsItsDocumentation(t *testing.T) {
 	// The package search and the suggestions find the provider by its resource's name, inventory_item, only for a caller who may read
 	// its wiki (R-API-029, Q-TF-82): the administrator reads both, the anonymous caller the version alone and finds nothing by the name.
 	t.Run("R-API-029 a provider is found by a resource's name only by a reader of its wiki", func(t *testing.T) {
+		e := e.at(t)
 		finds := func(token, path string) bool {
 			t.Helper()
 			a := e.st.Do(api, http.MethodGet, path, token, nil)

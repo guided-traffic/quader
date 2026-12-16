@@ -46,6 +46,14 @@ type srcEnv struct {
 	basicPwd string
 }
 
+// at is the srcEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *srcEnv) at(t *testing.T) *srcEnv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 func newSrcEnv(t *testing.T) *srcEnv {
 	t.Helper()
 	ss, err := stubkit.NewSelfSigned("sourcestub", append([]string{modUpstream, "127.0.0.1"}, sourcestub.Hosts...)...)
@@ -197,7 +205,7 @@ func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 	tlsHost := sourcestub.Host + ":" + e.tls.Port
 
 	t.Run("Git over SSH with a pinned host key", func(t *testing.T) {
-		e.t = t
+		e := e.at(t)
 		e.create("tf-ssh", []any{}, map[string]any{"ssh": map[string]any{
 			"privateKey": map[string]any{"value": e.sshKey}, "knownHosts": e.knownHosts(e.src.HostKey()),
 		}})
@@ -212,7 +220,7 @@ func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 	})
 
 	t.Run("an SSH host whose key is not pinned is refused", func(t *testing.T) {
-		e.t = t
+		e := e.at(t)
 		other, _, _ := ed25519.GenerateKey(rand.Reader)
 		otherPub, _ := ssh.NewPublicKey(other)
 		e.create("tf-ssh-wrong", []any{}, map[string]any{"ssh": map[string]any{
@@ -227,7 +235,7 @@ func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 	})
 
 	t.Run("a private S3 object as tar.xz", func(t *testing.T) {
-		e.t = t
+		e := e.at(t)
 		e.create("tf-s3", []any{map[string]any{"pattern": sourcestub.Host, "sendCredentials": true}}, map[string]any{"s3": map[string]any{
 			"accessKeyId": e.awsKey[0], "secretAccessKey": map[string]any{"value": e.awsKey[1]},
 		}})
@@ -238,7 +246,7 @@ func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 	})
 
 	t.Run("a private GCS object", func(t *testing.T) {
-		e.t = t
+		e := e.at(t)
 		e.create("tf-gcs", []any{map[string]any{"pattern": sourcestub.GoogleStorageHost, "sendCredentials": false}},
 			map[string]any{"gcs": map[string]any{"serviceAccountKey": map[string]any{"value": e.saKey}}})
 		a := e.fetch("tf-gcs", "gcs::https://"+sourcestub.GoogleStorageHost+"/storage/v1/private/mods/net.zip", "archive.zip")
@@ -248,7 +256,7 @@ func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 	})
 
 	t.Run("a Mercurial archive over HTTP without TLS", func(t *testing.T) {
-		e.t = t
+		e := e.at(t)
 		hosts := []any{map[string]any{"pattern": sourcestub.Host, "sendCredentials": false}}
 		e.create("tf-hg-tls", hosts, nil)
 		e.create("tf-hg", hosts, nil)
@@ -269,7 +277,7 @@ func TestR_TF_017_ARemoteFetchesModulesFromEverySource(t *testing.T) {
 	})
 
 	t.Run("Basic credentials in the location go to its host alone", func(t *testing.T) {
-		e.t = t
+		e := e.at(t)
 		e.create("tf-basic", []any{map[string]any{"pattern": sourcestub.Host, "sendCredentials": false}}, nil)
 		a := e.fetch("tf-basic", "https://rita:"+e.basicPwd+"@"+tlsHost+"/basic/net.tar.gz", "archive.tar.gz")
 		if names := gzipTarNames(a.Body); a.Status != http.StatusOK || !slices.Contains(names, "main.tf") {

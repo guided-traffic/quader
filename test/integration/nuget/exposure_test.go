@@ -45,6 +45,14 @@ type exposureEnv struct {
 	epoch string
 }
 
+// at is the exposureEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (x *exposureEnv) at(t *testing.T) *exposureEnv {
+	c := *x
+	c.t = t
+	c.st = x.st.For(t)
+	return &c
+}
+
 func newExposureEnv(t *testing.T, replicas int) *exposureEnv {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "nugetexp"})
@@ -151,6 +159,7 @@ func TestR_NUGET_034_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	r := x.reps[0]
 
 	t.Run("R-NUGET-034 the version list, the registrations and the search list the exposed versions; default lists all", func(t *testing.T) {
+		x := x.at(t)
 		if got := listed(t, x.onCustomers(r, "GET", "v3/flatcontainer/acme.sdk/index.json", nil)); !slices.Equal(got, []string{"2.0.0", "2.1.0"}) {
 			t.Fatalf("customers version list %v", got)
 		}
@@ -183,6 +192,7 @@ func TestR_NUGET_034_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	})
 
 	t.Run("R-NUGET-034 R-EP-013 a hidden version and a hidden package answer like missing ones", func(t *testing.T) {
+		x := x.at(t)
 		same := func(t *testing.T, what string, hidden, missing testenv.Answer) {
 			t.Helper()
 			if hidden.Status != http.StatusNotFound || missing.Status != http.StatusNotFound || string(hidden.Body) != string(missing.Body) {
@@ -211,6 +221,7 @@ func TestR_NUGET_034_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	})
 
 	t.Run("R-NUGET-034 R-EP-018 every URL names the endpoint's host and the ETag differs per endpoint", func(t *testing.T) {
+		x := x.at(t)
 		a := x.onCustomers(r, "GET", "v3/registration-semver2/acme.sdk/index.json", nil)
 		if !strings.Contains(string(a.Body), "https://"+customersHost+"/api/nuget/it/nuget-customers/v3/") || strings.Contains(string(a.Body), testenv.DefaultHost) {
 			t.Fatalf("the URLs of the document: %s", a.Body)
@@ -227,6 +238,7 @@ func TestR_NUGET_034_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	})
 
 	t.Run("R-NUGET-034 the service index of customers lists no publish resource", func(t *testing.T) {
+		x := x.at(t)
 		c, d := x.onCustomers(r, "GET", "v3/index.json", nil), x.onDefault(r, "GET", "v3/index.json", nil)
 		if c.Status != http.StatusOK || d.Status != http.StatusOK {
 			t.Fatalf("%d and %d", c.Status, d.Status)
@@ -242,6 +254,7 @@ func TestR_NUGET_034_DocumentsOnAnEndpointWithRules(t *testing.T) {
 	})
 
 	t.Run("R-NUGET-034 R-EP-013 push, delete and relist answer 403 endpoint_read_only and change nothing", func(t *testing.T) {
+		x := x.at(t)
 		body, ct := form(t, nupkg(t, pkgSpec{id: "Acme.Sdk", version: "2.2.0"}))
 		for _, c := range []struct {
 			what, method, path string
@@ -392,6 +405,7 @@ func TestR_NUGET_034_SearchThroughAVirtualRepositoryOnAnEndpointWithRules(t *tes
 	}
 	for name, token := range map[string]string{"the bound service account": x.acmeSAT, "a token scoped to the virtual key": x.acmeScoped} {
 		t.Run("R-NUGET-034 E3.7 "+name, func(t *testing.T) {
+			x := x.at(t)
 			for _, query := range []string{"q=acme&prerelease=true", "q=acme", "q=packageid:acme.sdk&prerelease=true&semVerLevel=2.0.0", ""} {
 				s, a := x.searchOnCustomers(token, query)
 				if s.TotalHits != 1 || len(s.Data) != 1 || s.Data[0].ID != "Acme.Sdk" || s.Data[0].Version != "2.1.0" ||
@@ -407,6 +421,7 @@ func TestR_NUGET_034_SearchThroughAVirtualRepositoryOnAnEndpointWithRules(t *tes
 		})
 	}
 	t.Run("R-NUGET-034 the token scoped to the virtual key does not open the member on its own", func(t *testing.T) {
+		x := x.at(t)
 		a := x.st.DoAt(r.Addr("customers"), customersHost, "GET", "/api/nuget/it/nuget-internal/v3/search?q=acme", x.acmeScoped, nil, "Quader-Authz-Min-Epoch", x.epoch)
 		if a.Status != http.StatusNotFound {
 			t.Fatalf("the member addressed on its own: %d %s", a.Status, a.Body)
@@ -441,6 +456,7 @@ func TestR_NUGET_034_SearchTermsMeetOnlyExposedVersions(t *testing.T) {
 		{"a description: term of the latest exposed version under a newer hidden one", "q=description:widgets" + all, 1},
 	} {
 		t.Run("R-NUGET-034 "+c.name, func(t *testing.T) {
+			x := x.at(t)
 			s, a := x.searchOnCustomers(x.acmeSAT, c.query)
 			if s.TotalHits != c.total || len(s.Data) != c.total {
 				t.Fatalf("search?%s: %s", c.query, a.Body)
@@ -456,6 +472,7 @@ func TestR_NUGET_034_SearchTermsMeetOnlyExposedVersions(t *testing.T) {
 		})
 	}
 	t.Run("R-NUGET-010 the default endpoint matches the latest visible version", func(t *testing.T) {
+		x := x.at(t)
 		var s searchAnswer
 		jsonOf(t, x.onDefault(r, "GET", "v3/search?q=description:zebra"+all, nil), &s)
 		if s.TotalHits != 1 || s.Data[0].Version != "3.0.0-rc.1" {

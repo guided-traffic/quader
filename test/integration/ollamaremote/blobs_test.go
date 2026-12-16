@@ -24,6 +24,7 @@ func TestR_OLL_013_Blobs(t *testing.T) {
 	gguf := layer(smol, ollamastub.MediaModel)
 
 	t.Run("R-OLL-013 a blob is fetched through the 307 to a second host without a credential, verified, stored and served", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get("reg", blobPath(ollamastub.ModelSmol, gguf.Digest))
 		if a.Status != http.StatusOK || !bytes.Equal(a.Body, e.blob(gguf.Digest)) {
 			t.Fatalf("blob: %d, %d bytes", a.Status, len(a.Body))
@@ -39,6 +40,7 @@ func TestR_OLL_013_Blobs(t *testing.T) {
 	})
 
 	t.Run("R-OLL-013 a blob with one wrong byte is never stored", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.SetMode(ollamastub.Mode{Corrupt: []string{gguf.Digest}})
 		t.Cleanup(func() { e.stub.SetMode(ollamastub.Mode{}) })
 		a := e.get("corrupt", blobPath(ollamastub.ModelSmol, gguf.Digest))
@@ -55,6 +57,7 @@ func TestR_OLL_013_Blobs(t *testing.T) {
 	})
 
 	t.Run("R-OLL-013 a blob above the remote's limit is refused before its first byte, naming the remote", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get("small", blobPath(ollamastub.ModelSmol, gguf.Digest))
 		if a.Status != http.StatusBadGateway || !strings.Contains(string(a.Body), "larger than the limit of "+project+"/small") {
 			t.Fatalf("a blob above the limit: %d %s", a.Status, a.Body)

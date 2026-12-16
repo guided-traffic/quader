@@ -101,6 +101,7 @@ func TestR_OCI_033_ReplayWithholdsADeletedManifestAndDeletesNothing(t *testing.T
 	}
 
 	t.Run("nothing is deleted", func(t *testing.T) {
+		e := e.at(t)
 		if e.itemCount(repoLocal, im.path()) != 1 || e.itemCount(repoLocal, "app/_tags/1") != 1 {
 			t.Error("an item was removed")
 		}
@@ -115,6 +116,7 @@ func TestR_OCI_033_ReplayWithholdsADeletedManifestAndDeletesNothing(t *testing.T
 		}
 	})
 	t.Run("no route serves the manifest or the tag that points at it", func(t *testing.T) {
+		e := e.at(t)
 		if s := e.files(im.path()); s != 404 {
 			t.Errorf("the manifest answers %d", s)
 		}
@@ -136,6 +138,7 @@ func TestR_OCI_033_ReplayWithholdsADeletedManifestAndDeletesNothing(t *testing.T
 		}
 	})
 	t.Run("a second replay of the entry is already in effect", func(t *testing.T) {
+		e := e.at(t)
 		if res := e.replay(e.deletedEntry(repoLocal, im)); res.Outcome != journal.AlreadyInEffect {
 			t.Fatalf("outcome %q", res.Outcome)
 		}
@@ -186,6 +189,7 @@ func TestR_OCI_033_ReinstateLiftsTheMarkOnlyForTheSameBytes(t *testing.T) {
 	}
 
 	t.Run("an administrator confirms the withdrawal by deleting the manifest: the mark stays and the digest stays refused", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.st.Do(e.r, "DELETE", "/files/"+project+"/"+repoLocal+"/"+confirmed.path(), e.tokAdmin, nil); a.Status/100 != 2 {
 			t.Fatalf("DELETE: %d %s", a.Status, a.Body)
 		}
@@ -201,6 +205,7 @@ func TestR_OCI_033_ReinstateLiftsTheMarkOnlyForTheSameBytes(t *testing.T) {
 		}
 	})
 	t.Run("a manifest without a mark is not withheld", func(t *testing.T) {
+		e := e.at(t)
 		other := e.manifestOf(repoLocal, "app", `{"image":"live"}`, manifest, nil, "")
 		if _, err := e.store.Reinstate(ctx, in(other)); kind(err) != errs.NotFound {
 			t.Fatalf("err = %v", err)
@@ -219,6 +224,7 @@ func TestR_OCI_033_ReinstateLiftsTheMarkOnlyForTheSameBytes(t *testing.T) {
 		}
 	})
 	t.Run("the same bytes come back", func(t *testing.T) {
+		e := e.at(t)
 		rev := e.revSeq(repoLocal, "app")
 		if e.files(im.path()) != 404 {
 			t.Fatal("the manifest is served while withheld")
@@ -387,6 +393,7 @@ func TestR_OCI_033_TheLayersOfAWithheldImageAreWithheldWithIt(t *testing.T) {
 	served("the layer of the withheld image", layer, 404, "BLOB_UNKNOWN")
 	served("the layer a kept image shares", shared, 200, "")
 	t.Run("a mount into another name of the repository uploads instead", func(t *testing.T) {
+		e := e.at(t)
 		mount := func(d [32]byte) int {
 			return e.st.Do(e.r, "POST", "/v2/"+project+"/"+repoLocal+"/copy/blobs/uploads/?mount="+dg(d)+"&from="+project+"/"+repoLocal+"/app", e.tokAdmin, nil).Status
 		}

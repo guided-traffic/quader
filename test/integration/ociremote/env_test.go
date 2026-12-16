@@ -67,8 +67,16 @@ type renv struct {
 	dial   map[string]string
 	reader string
 	admin  string
-	mu     sync.Mutex
+	mu     *sync.Mutex
 	tokens map[string]cachedToken
+}
+
+// at is the renv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *renv) at(t *testing.T) *renv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
 }
 
 type options struct {
@@ -85,7 +93,7 @@ func newEnv(t *testing.T, o options) *renv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &renv{t: t, tokens: map[string]cachedToken{}}
+	e := &renv{mu: new(sync.Mutex), t: t, tokens: map[string]cachedToken{}}
 	if e.stub, err = ocistub.New(o.stub); err != nil {
 		t.Fatal(err)
 	}

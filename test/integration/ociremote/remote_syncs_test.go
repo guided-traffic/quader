@@ -68,6 +68,7 @@ func TestR_CUR_027_ASyncFetchesATagThatMovedAgain(t *testing.T) {
 	}
 
 	t.Run("an unchanged tag costs a HEAD and stores nothing", func(t *testing.T) {
+		e := e.at(t)
 		c0 := e.stub.Counts()
 		e.st.Exec(`UPDATE remote_download_syncs SET next_run_at = now()`)
 		run := lastRun(t, syncID, first["id"].(string))
@@ -86,6 +87,7 @@ func TestR_CUR_027_ASyncFetchesATagThatMovedAgain(t *testing.T) {
 	})
 
 	t.Run("a moved tag is fetched with its new image, the earlier one stays", func(t *testing.T) {
+		e := e.at(t)
 		prev := lastRun(t, syncID, first["id"].(string))
 		moved, err := e.stub.MoveTag("acme/a", "1.0")
 		if err != nil {

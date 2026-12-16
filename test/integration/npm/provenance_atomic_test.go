@@ -18,6 +18,7 @@ func TestR_ARCH_009_ProvenancePublishIsOneTransaction(t *testing.T) {
 	bundle := []byte(`{"mediaType":"application/vnd.dev.sigstore.bundle+json;version=0.3"}`)
 
 	t.Run("R-ARCH-009 the tarball and the bundle of a publish share one transaction", func(t *testing.T) {
+		e := e.at(t)
 		e.mustPublish(a, "npm-local", e.tokA, pkg{Name: "@acme/atomic", Version: "1.0.0", Sigstore: bundle})
 		if n := e.st.Number(`SELECT count(DISTINCT i.xmin::text) FROM items i JOIN repositories r ON r.id = i.repo_id
 			WHERE r.key = 'npm-local' AND i.path IN ('@acme/atomic/-/atomic-1.0.0.tgz', '@acme/atomic/-/atomic-1.0.0.sigstore')`); n != 1 {
@@ -34,6 +35,7 @@ func TestR_ARCH_009_ProvenancePublishIsOneTransaction(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-009 a bundle that cannot be stored leaves no version, no tarball and no package rows", func(t *testing.T) {
+		e := e.at(t)
 		// Other content at the bundle's path, with no version to own it: the second file of
 		// the commit is refused after the tarball's hook has run.
 		e.st.Exec(`INSERT INTO blobs (sha256, sha1, md5, sha512, size)

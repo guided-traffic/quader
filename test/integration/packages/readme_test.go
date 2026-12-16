@@ -69,6 +69,7 @@ func TestR_API_029_ReadmeIsRenderedAndSanitizedOnTheServer(t *testing.T) {
 	}
 
 	t.Run("a version without a README answers 404 and says so in hasReadme", func(t *testing.T) {
+		e := e.at(t)
 		bare := e.idOf(e.tokB, "bare")
 		if a := e.get(e.tokB, "/api/v1/packages/"+bare+"/versions/1.0.0/readme"); a.Status != 404 {
 			t.Fatalf("readme: %d %s", a.Status, a.Body)
@@ -81,6 +82,7 @@ func TestR_API_029_ReadmeIsRenderedAndSanitizedOnTheServer(t *testing.T) {
 		}
 	})
 	t.Run("the tag follows the source, and a README the caller cannot see answers the same 404", func(t *testing.T) {
+		e := e.at(t)
 		first := a.Header.Get("ETag")
 		if again := e.get(e.tokB, "/api/v1/packages/"+id+"/versions/1.0.0/readme", "If-None-Match", first); again.Status != 304 {
 			t.Fatalf("%d", again.Status)
@@ -102,6 +104,7 @@ func TestR_API_029_ReadmeIsRenderedAndSanitizedOnTheServer(t *testing.T) {
 		}
 	})
 	t.Run("a changed list of image origins changes the tag", func(t *testing.T) {
+		e := e.at(t)
 		other := e.st.Start(t, testenv.ReplicaOptions{Name: "web2", Env: []string{`QUADER_UI_README_EXTERNAL_IMAGE_ORIGINS=["https://img.example","https://img.shields.example"]`}})
 		b := e.st.Do(other, "GET", "/api/v1/packages/"+id+"/versions/1.0.0/readme", e.tokB, nil)
 		if b.Status != 200 || b.Header.Get("ETag") == a.Header.Get("ETag") {
@@ -114,6 +117,7 @@ func TestR_API_029_ReadmeIsRenderedAndSanitizedOnTheServer(t *testing.T) {
 		}
 	})
 	t.Run("every image becomes a link while no origin is listed", func(t *testing.T) {
+		e := e.at(t)
 		none := e.st.Start(t, testenv.ReplicaOptions{Name: "web3"})
 		b := e.st.Do(none, "GET", "/api/v1/packages/"+id+"/versions/1.0.0/readme", e.tokB, nil).JSON(t)
 		if strings.Contains(b["html"].(string), "<img") || num(b["externalImagesBlocked"]) != 2 {

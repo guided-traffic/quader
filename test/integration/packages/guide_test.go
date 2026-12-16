@@ -45,6 +45,7 @@ func TestR_API_053_TheGuideThroughTheStack(t *testing.T) {
 	shape := regexp.MustCompile(`qdr_(pat|sat|cit)_`)
 
 	t.Run("the snippets are the client setup's with credentials=env", func(t *testing.T) {
+		e := e.at(t)
 		for _, client := range []string{"npm", "pnpm", "yarn", "yarn-classic"} {
 			got := guideSnippets(t, e.get(e.tokA, "/api/v1/projects/it/repositories/npm-local/guide?client="+client))
 			setup := snippets(t, e.setup(e.tokA, "npm-local", "client="+client+"&credentials=env"))
@@ -59,6 +60,7 @@ func TestR_API_053_TheGuideThroughTheStack(t *testing.T) {
 		}
 	})
 	t.Run("R-API-070 a caller who may deploy gets the target, one who may not gets no publishing", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get(e.tokA, "/api/v1/projects/it/repositories/npm-local/guide?client=npm")
 		if v := a.JSON(t); v["publishTarget"] != "it/npm-local" || v["credentials"] != "env" || v["registryUrl"] != "http://quader.test/api/npm/it/npm-local/" {
 			t.Fatalf("%v", v)
@@ -72,6 +74,7 @@ func TestR_API_053_TheGuideThroughTheStack(t *testing.T) {
 		}
 	})
 	t.Run("a caller who may not read the repository gets the 404 of a missing one", func(t *testing.T) {
+		e := e.at(t)
 		missing := e.get(e.tokD, "/api/v1/projects/it/repositories/npm-nowhere/guide?client=npm")
 		hidden := e.get(e.tokD, "/api/v1/projects/it/repositories/npm-local/guide?client=npm")
 		if missing.Status != 404 || hidden.Status != 404 || missing.Code(t) != hidden.Code(t) {
@@ -79,6 +82,7 @@ func TestR_API_053_TheGuideThroughTheStack(t *testing.T) {
 		}
 	})
 	t.Run("the guide of a format answers every caller who may list the formats", func(t *testing.T) {
+		e := e.at(t)
 		for _, tok := range []string{e.tokA, e.tokD} {
 			a := e.get(tok, "/api/v1/formats/npm/guide?class=virtual&client=yarn")
 			g := guideSections(t, a)
@@ -95,6 +99,7 @@ func TestR_API_053_TheGuideThroughTheStack(t *testing.T) {
 	// each format names is TestR_API_053_EveryFormatNamesItsClients's (internal/formats/all, unit tier), so a new format
 	// changes nothing here (Q-ARCH-701).
 	t.Run("the formats list names the clients", func(t *testing.T) {
+		e := e.at(t)
 		want := map[string][]string{}
 		for _, d := range formats.Descriptors() {
 			for _, c := range d.Clients {
@@ -118,6 +123,7 @@ func TestR_API_053_TheGuideThroughTheStack(t *testing.T) {
 		}
 	})
 	t.Run("no guide names a token", func(t *testing.T) {
+		e := e.at(t)
 		for _, tok := range []string{e.tokA, e.tokB, e.tokE} {
 			for _, client := range []string{"npm", "pnpm", "yarn", "yarn-classic"} {
 				for _, p := range []string{"/api/v1/projects/it/repositories/npm-local/guide?client=" + client, "/api/v1/formats/npm/guide?class=remote&client=" + client} {

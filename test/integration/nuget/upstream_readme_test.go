@@ -25,6 +25,7 @@ func TestR_CUR_028_ANuGetPackagesReadmeIsReadThroughOnTheRolesAPIAndWeb(t *testi
 	for _, o := range []testenv.ReplicaOptions{{Name: "api-a", Role: "api"}, {Name: "web-a", Role: "web"}} {
 		rep := e.st.Start(t, o)
 		t.Run("R-CUR-028 on the role "+o.Role, func(t *testing.T) {
+			e := e.at(t)
 			if err := e.stub.SetMode(nugetstub.Mode{}); err != nil {
 				t.Fatal(err)
 			}

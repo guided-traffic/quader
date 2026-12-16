@@ -108,6 +108,7 @@ func TestR_NUGET_008_TheDocumentsOfPushedVersions(t *testing.T) {
 	})
 
 	t.Run("the registration index carries what the push extracted, per hive", func(t *testing.T) {
+		e := e.at(t)
 		semver2 := decode(t, get(a, "registration-semver2/acme.widgets/index.json"))
 		ls := leaves(t, semver2)
 		if len(ls) != 4 {
@@ -169,6 +170,7 @@ func TestR_NUGET_008_TheDocumentsOfPushedVersions(t *testing.T) {
 	})
 
 	t.Run("an unlisted version stays in the documents, marked unlisted, and the ETag moves", func(t *testing.T) {
+		e := e.at(t)
 		before := get(a, "registration-semver2/acme.widgets/index.json").Header.Get("ETag")
 		if ans := e.send(a, "DELETE", "nuget-local", "acme.widgets/1.2.3", e.tokDev); ans.Status != 204 {
 			t.Fatalf("unlist: %d %s", ans.Status, ans.Body)
@@ -201,6 +203,7 @@ func TestR_NUGET_008_TheDocumentsOfPushedVersions(t *testing.T) {
 	})
 
 	t.Run("a hard delete takes the version out of every document and leaves a tombstone", func(t *testing.T) {
+		e := e.at(t)
 		const hard = "/api/nuget/it/nuget-hard/v3/"
 		only := nupkg(t, pkgSpec{id: "Acme.Gadgets", version: "1.0.0"})
 		e.mustPush(a, "nuget-hard", e.tokDev, only)

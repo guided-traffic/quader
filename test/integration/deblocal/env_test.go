@@ -40,6 +40,14 @@ type env struct {
 	tokAdmin          string
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // newEnv is the installation with package ownership off; newOwnedEnv enforces it, so the first upload of a name claims it.
 func newEnv(t *testing.T) *env { return newEnvWith(t, "{}") }
 

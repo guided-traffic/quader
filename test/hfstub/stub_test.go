@@ -26,6 +26,13 @@ type harness struct {
 	c    *http.Client
 }
 
+// at is the harness as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (h *harness) at(t *testing.T) *harness {
+	c := *h
+	c.t = t
+	return &c
+}
+
 func start(t *testing.T) *harness {
 	t.Helper()
 	ss, err := stubkit.NewSelfSigned("hfstub", LoopbackHosts...)
@@ -115,6 +122,7 @@ func TestR_HF_017_TheStubsFilesAreWhatItsListingsSay(t *testing.T) {
 	h := start(t)
 	for _, id := range modelNames {
 		t.Run(id, func(t *testing.T) {
+			h := h.at(t)
 			auth := []string{"Authorization", "Bearer " + DefaultToken}
 			info := h.get("/api/models/"+id+"?blobs=true", auth...)
 			var doc modelInfo
@@ -365,6 +373,7 @@ func TestR_HF_017_TheStubRefusesAsTheHubRefuses(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			h := h.at(t)
 			h.stub.SetMode(c.mode)
 			defer h.stub.SetMode(Mode{})
 			a := h.get(c.target, c.hdr...)

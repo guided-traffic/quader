@@ -24,6 +24,7 @@ func TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers(t *testing.T
 	const model = "acme/tiny"
 
 	t.Run("R-HF-035 a commit through the virtual repository lands in the target and names the virtual repository", func(t *testing.T) {
+		e := e.at(t)
 		a := e.do(http.MethodPost, e.alice, "api/repos/create", map[string]any{"name": "tiny", "organization": "acme"})
 		if a.Status != http.StatusOK || !strings.HasSuffix(string(a.Body), base(models)+model+`"}`) {
 			t.Fatalf("create_repo through the virtual repository: %d %s", a.Status, a.Body)
@@ -46,6 +47,7 @@ func TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers(t *testing.T
 	})
 
 	t.Run("R-HF-035 a model of the remote member's upstream is read through the virtual repository", func(t *testing.T) {
+		e := e.at(t)
 		want, err := e.stub.Commit(hfstub.ModelTiny, hfstub.DefaultBranch)
 		if err != nil {
 			t.Fatal(err)
@@ -68,6 +70,7 @@ func TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers(t *testing.T
 	})
 
 	t.Run("R-REPO-048 the first create of a model the remote serves needs manage and is audited", func(t *testing.T) {
+		e := e.at(t)
 		create := map[string]any{"name": "tiny-gguf", "organization": "t"}
 		a := e.do(http.MethodPost, e.alice, "api/repos/create", create)
 		if a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "manage") {

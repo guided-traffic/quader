@@ -60,6 +60,7 @@ func TestR_OCI_029_AVirtualRepositoryIsAMirrorOfItsMembers(t *testing.T) {
 	}
 
 	t.Run("a Docker Engine's mirror on the host bound to the virtual repository", func(t *testing.T) {
+		e := e.at(t)
 		mirror := e.rep.Addr("mirror")
 		const path = "/v2/library/app/manifests/1"
 		c := challengeOf("the bound host", e.st.DoAt(mirror, mirrorHost, http.MethodGet, path, "", nil), "repository:library/app:pull")
@@ -75,6 +76,7 @@ func TestR_OCI_029_AVirtualRepositoryIsAMirrorOfItsMembers(t *testing.T) {
 	})
 
 	t.Run("containerd's mirror with a path and override_path", func(t *testing.T) {
+		e := e.at(t)
 		path := "/v2/" + testenv.DefaultProject + "/" + rVirtual + "/library/app/manifests/1"
 		full := "repository:" + testenv.DefaultProject + "/" + rVirtual + "/library/app:pull"
 		c := challengeOf("the path", e.st.Do(e.rep, http.MethodGet, path, "", nil), full)
@@ -93,6 +95,7 @@ func TestR_OCI_029_AVirtualRepositoryIsAMirrorOfItsMembers(t *testing.T) {
 	})
 
 	t.Run("Podman's mirror with a location that carries the path", func(t *testing.T) {
+		e := e.at(t)
 		served("the manifest by the mirror's reference", e.get(rVirtual, "library/app/manifests/1"))
 	})
 }

@@ -93,6 +93,7 @@ func supersededBuildsAreSwept(t *testing.T, e *env) {
 		t.Fatalf("the earlier builds before the sweep: %v (%d), want builds 3, 2, 1", got, n)
 	}
 	t.Run("the task takes a dry run", func(t *testing.T) {
+		e := e.at(t)
 		a := e.st.Do(e.r, http.MethodPost, "/api/v1/system/tasks/maven-sweep/run", e.tokAdmin, map[string]any{"dryRun": true})
 		if a.Status != http.StatusAccepted {
 			t.Fatalf("POST …/tasks/maven-sweep/run: %d %s", a.Status, a.Body)
@@ -149,6 +150,7 @@ func supersededBuildsAreSwept(t *testing.T, e *env) {
 		t.Errorf("a second run %+v: want nothing more due and two superseded builds kept", again)
 	}
 	t.Run("a removed build's path takes its own bytes again and no others", func(t *testing.T) {
+		e := e.at(t)
 		status(t, e.send(http.MethodPut, "/api/maven/"+project+"/"+swept+"/"+snap+stamps[0]+".jar", e.tokA, []byte("PK\x03\x04 other bytes")),
 			http.StatusConflict, "maven_file_exists")
 		put(snap+stamps[0]+".jar", jar(stamps[0]))

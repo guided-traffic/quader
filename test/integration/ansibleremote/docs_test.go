@@ -85,6 +85,7 @@ func TestR_ANS_035_TheUpstreamsDocumentationIsServedSanitizedAndFetchedOnce(t *t
 	})
 
 	t.Run("R-ANS-043 the stored document goes as a cache entry does, its rows stay, and the route fetches it again", func(t *testing.T) {
+		e := e.at(t)
 		// The eviction of R-REPO-032 deletes the cache entry of the document; the rows are what the screens read.
 		e.st.Exec(`DELETE FROM remote_cache_entries WHERE repo_id = $1 AND path = $2`, e.repoID(repo), ansible.DocsDocumentPath("acme", "tools", "1.0.0"))
 		if got := e.docsState(repo); got != "available" {

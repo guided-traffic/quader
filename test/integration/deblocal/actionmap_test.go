@@ -100,6 +100,7 @@ func TestR_AUTHZ_007_DebActionMap(t *testing.T) {
 	state := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/index"
 
 	t.Run("R-AUTHZ-007 a read narrowed to packages.include reads the files it names and no index", func(t *testing.T) {
+		e := e.at(t)
 		if r := e.get("dists/stable/InRelease", a.acmeReader); r.Status != 404 {
 			t.Errorf("InRelease: %d, want 404", r.Status)
 		}
@@ -114,6 +115,7 @@ func TestR_AUTHZ_007_DebActionMap(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-007 coordinates, adding: deploy", func(t *testing.T) {
+		e := e.at(t)
 		p := e.stored(a, "coadd")
 		if r := e.setCoordinates(a.readDelete, p.pool, [2]string{"stable", "main"}, [2]string{"testing", "main"}); !refused(r, 403) {
 			t.Fatalf("without deploy: %d %s", r.Status, r.Body)
@@ -123,6 +125,7 @@ func TestR_AUTHZ_007_DebActionMap(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-007 coordinates, removing: delete", func(t *testing.T) {
+		e := e.at(t)
 		p := e.stored(a, "corm")
 		e.setCoordinates(a.setup, p.pool, [2]string{"stable", "main"}, [2]string{"testing", "main"})
 		if r := e.setCoordinates(a.readDeploy, p.pool, [2]string{"stable", "main"}); !refused(r, 403) {
@@ -133,6 +136,7 @@ func TestR_AUTHZ_007_DebActionMap(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-007 index state: read", func(t *testing.T) {
+		e := e.at(t)
 		if r := e.st.Do(e.r, "GET", state, a.readOnly, nil); r.Status != 200 {
 			t.Errorf("with read: %d %s", r.Status, r.Body)
 		}
@@ -144,6 +148,7 @@ func TestR_AUTHZ_007_DebActionMap(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-007 reindex: manage (R-REPO-016)", func(t *testing.T) {
+		e := e.at(t)
 		path := "/api/v1/projects/" + project + "/repositories/" + repo + "/reindex"
 		if r := e.st.Do(e.r, "POST", path, a.readDeploy, nil); !refused(r, 403) {
 			t.Fatalf("without manage: %d %s", r.Status, r.Body)
@@ -153,6 +158,7 @@ func TestR_AUTHZ_007_DebActionMap(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-007 signing keys, list: read", func(t *testing.T) {
+		e := e.at(t)
 		if r := e.st.Do(e.r, "GET", keys, a.readOnly, nil); r.Status != 200 {
 			t.Errorf("with read: %d %s", r.Status, r.Body)
 		}
@@ -161,6 +167,7 @@ func TestR_AUTHZ_007_DebActionMap(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-007 signing keys, create the next key: manage", func(t *testing.T) {
+		e := e.at(t)
 		if r := e.st.Do(e.r, "POST", keys, a.readOnly, map[string]any{"generate": true}); !refused(r, 403) {
 			t.Fatalf("with read only: %d %s", r.Status, r.Body)
 		}

@@ -27,6 +27,7 @@ func TestR_NUGET_036_ALocalVersionIsDeprecatedThroughTheManagementAPIAndServed(t
 	body := map[string]any{"version": "1.0.0", "reasons": []string{"legacy"}, "message": "Use Acme.New.", "alternatePackage": map[string]any{"name": "Acme.New"}}
 
 	t.Run("R-API-085 who may not deploy is refused, whether or not it may read (R-AUTHZ-016)", func(t *testing.T) {
+		e := e.at(t)
 		if ans := e.st.Do(m, "PUT", op, e.tokReader, body); ans.Status != 403 {
 			t.Errorf("a reader: %d %s", ans.Status, ans.Body)
 		}
@@ -35,6 +36,7 @@ func TestR_NUGET_036_ALocalVersionIsDeprecatedThroughTheManagementAPIAndServed(t
 		}
 	})
 	t.Run("R-NUGET-036 what the catalog entry cannot carry is refused", func(t *testing.T) {
+		e := e.at(t)
 		for name, b := range map[string]map[string]any{
 			"no version":  {"reasons": []string{"Legacy"}},
 			"no reason":   {"version": "1.0.0", "message": "x"},
@@ -46,6 +48,7 @@ func TestR_NUGET_036_ALocalVersionIsDeprecatedThroughTheManagementAPIAndServed(t
 		}
 	})
 	t.Run("R-NUGET-036 deprecate one version", func(t *testing.T) {
+		e := e.at(t)
 		rev := e.rev("nuget-local", "acme.old")
 		ans := e.st.Do(m, "PUT", op, e.tokDev, body)
 		if ans.Status != 200 {
@@ -67,6 +70,7 @@ func TestR_NUGET_036_ALocalVersionIsDeprecatedThroughTheManagementAPIAndServed(t
 		}
 	})
 	t.Run("R-API-085 the screens mark it, link the alternate and filter by the latest version", func(t *testing.T) {
+		e := e.at(t)
 		id := e.st.Do(m, "GET", "/api/v1/packages/lookup?format=nuget&name=Acme.Old", e.tokDev, nil).JSON(t)["id"].(string)
 		vers := e.st.Do(m, "GET", "/api/v1/packages/"+id+"/versions", e.tokDev, nil)
 		if !strings.Contains(string(vers.Body), `"version":"1.0.0"`) || strings.Count(string(vers.Body), `"deprecation":`) != 1 {
@@ -95,6 +99,7 @@ func TestR_NUGET_036_ALocalVersionIsDeprecatedThroughTheManagementAPIAndServed(t
 		}
 	})
 	t.Run("R-NUGET-036 clear", func(t *testing.T) {
+		e := e.at(t)
 		if ans := e.st.Do(m, "DELETE", op+"?version=1.0.0", e.tokDev, nil); ans.Status != 204 {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}

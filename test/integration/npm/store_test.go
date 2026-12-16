@@ -69,6 +69,7 @@ func TestR_ARCH_009_TheDataPortWritesTagsAndTombstones(t *testing.T) {
 		})
 	})
 	t.Run("SetTag stores the map and moves modified_at forward", func(t *testing.T) {
+		e := e.at(t)
 		in(func(tx meta.Tx) error {
 			return st.SetTag(context.Background(), tx, rows.SetTagInput{
 				RepoID: repoID, PackageID: pkgID, Name: "ported", Tag: "stable", Version: "1.0.0",
@@ -94,6 +95,7 @@ func TestR_ARCH_009_TheDataPortWritesTagsAndTombstones(t *testing.T) {
 		}
 	})
 	t.Run("Tombstone writes the row with the integrity of the version and refuses the number", func(t *testing.T) {
+		e := e.at(t)
 		want := e.st.Text(`SELECT nv.integrity FROM npm_versions nv WHERE nv.version_id = $1`, v110)
 		in(func(tx meta.Tx) error {
 			got, err := st.Tombstone(context.Background(), tx, rows.TombstoneInput{

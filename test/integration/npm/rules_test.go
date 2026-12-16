@@ -104,6 +104,7 @@ func TestR_NPM_007_ArchiveRules(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run("R-NPM-007 "+c.name, func(t *testing.T) {
+			e := e.at(t)
 			ans := e.publish(a, "npm-local", e.tokA, pkg{Name: "evil", Version: "1.0.0", Tarball: c.tgz})
 			if ans.Status != c.status || code(t, ans) != c.code {
 				t.Fatalf("%d %s", ans.Status, ans.Body)
@@ -125,6 +126,7 @@ func TestR_NPM_007_ManifestConsistency(t *testing.T) {
 	withDeps := tarballOf(t, pkg{Name: "needy", Version: "1.0.0", Deps: map[string]string{"left-pad": "^1.0.0"}})
 	p := pkg{Name: "needy", Version: "1.0.0", Tarball: withDeps} // the request manifest declares none
 	t.Run("R-NPM-007 reject", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.publish(reject, "npm-local", e.tokA, p)
 		if ans.Status != 400 || code(t, ans) != "npm_manifest_mismatch" || !contains(string(ans.Body), "dependencies") {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
@@ -135,6 +137,7 @@ func TestR_NPM_007_ManifestConsistency(t *testing.T) {
 		waitEvent(t, e, "npm.publish.manifest_mismatch", "needy", 1)
 	})
 	t.Run("R-NPM-007 warn accepts the publish and stores the request's manifest", func(t *testing.T) {
+		e := e.at(t)
 		e.mustPublish(warn, "npm-local", e.tokA, p)
 		if e.versions("npm-local", "needy") != 1 {
 			t.Fatal("not stored")
@@ -146,6 +149,7 @@ func TestR_NPM_007_ManifestConsistency(t *testing.T) {
 		waitEvent(t, e, "npm.publish.manifest_mismatch", "needy", 2)
 	})
 	t.Run("R-NPM-007 a manifest that agrees with the tarball is not a mismatch", func(t *testing.T) {
+		e := e.at(t)
 		e.mustPublish(reject, "npm-local", e.tokA, pkg{Name: "agrees", Version: "1.0.0", Deps: map[string]string{"left-pad": "^1.0.0"}})
 		time.Sleep(300 * time.Millisecond)
 		if e.events("npm.publish.manifest_mismatch", "agrees", "") != 0 {
@@ -171,12 +175,14 @@ func TestR_NPM_007_RequestRules(t *testing.T) {
 	e := newEnv(t)
 	a := e.replica("web-a")
 	t.Run("R-NPM-002 a name with capitals is 400", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.publish(a, "npm-local", e.tokA, pkg{Name: "Acme-UI"})
 		if ans.Status != 400 || code(t, ans) != "npm_invalid_name" {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
 	})
 	t.Run("R-NPM-002 a look-alike of an existing name is 400", func(t *testing.T) {
+		e := e.at(t)
 		e.mustPublish(a, "npm-local", e.tokA, pkg{Name: "acme-ui"})
 		ans := e.publish(a, "npm-local", e.tokA, pkg{Name: "acme_ui"})
 		if ans.Status != 400 || code(t, ans) != "npm_invalid_name" {
@@ -187,15 +193,18 @@ func TestR_NPM_007_RequestRules(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-002 a look-alike in another repository is fine", func(t *testing.T) {
+		e := e.at(t)
 		e.mustPublish(a, "npm-claims", e.tokA, pkg{Name: "acme_ui"})
 	})
 	t.Run("R-NPM-002 a second layer of escapes is 400 before anything is read", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.st.Do(a, "PUT", "/api/npm/it/npm-local/a%2525b", e.tokA, []byte(`{}`))
 		if ans.Status != 400 || code(t, ans) != "npm_invalid_name" {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
 	})
 	t.Run("R-NPM-007 the name in the body is the name in the path", func(t *testing.T) {
+		e := e.at(t)
 		b := body(t, pkg{Name: "other-name"})
 		ans := e.st.Do(a, "PUT", pubPath("npm-local", "some-name"), e.tokA, b)
 		if ans.Status != 400 || code(t, ans) != "npm_bad_publish" {
@@ -203,18 +212,21 @@ func TestR_NPM_007_RequestRules(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-007 a dist-tag that is a range is 400 npm_invalid_tag", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.publish(a, "npm-local", e.tokA, pkg{Name: "tagged", Tag: "1.x"})
 		if ans.Status != 400 || code(t, ans) != "npm_invalid_tag" {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
 	})
 	t.Run("R-NPM-007 a version with build metadata is 400 npm_invalid_version", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.publish(a, "npm-local", e.tokA, pkg{Name: "built", Version: "1.0.0+build.5"})
 		if ans.Status != 400 || code(t, ans) != "npm_invalid_version" {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
 	})
 	t.Run("R-NPM-007 a version that npm cleans is stored under its canonical form", func(t *testing.T) {
+		e := e.at(t)
 		e.mustPublish(a, "npm-local", e.tokA, pkg{Name: "cleaned", Version: "v1.0.0"})
 		if got := e.st.Text(`SELECT pv.version FROM package_versions pv JOIN packages p ON p.id = pv.package_id WHERE p.name = 'cleaned'`); got != "1.0.0" {
 			t.Fatalf("version %q", got)
@@ -224,6 +236,7 @@ func TestR_NPM_007_RequestRules(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-007 a request with two versions is 400", func(t *testing.T) {
+		e := e.at(t)
 		var doc map[string]any
 		_ = json.Unmarshal(body(t, pkg{Name: "twice"}), &doc)
 		doc["versions"].(map[string]any)["1.0.1"] = map[string]any{"name": "twice", "version": "1.0.1"}
@@ -234,6 +247,7 @@ func TestR_NPM_007_RequestRules(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-007 an integrity that differs from the attachment stores nothing and is 409", func(t *testing.T) {
+		e := e.at(t)
 		items := e.st.Number(`SELECT count(*) FROM items`)
 		wrong := "sha512-" + strings.Repeat("A", 86) + "=="
 		ans := e.publish(a, "npm-local", e.tokA, pkg{Name: "wrongsum", Integrity: wrong})
@@ -249,12 +263,14 @@ func TestR_NPM_007_RequestRules(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-007 a body that is no JSON is 400", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.st.Do(a, "PUT", pubPath("npm-local", "garbage"), e.tokA, []byte(`{"name":`))
 		if ans.Status != 400 || code(t, ans) != "npm_bad_publish" {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
 	})
 	t.Run("R-NPM-017 a PUT without a version is the partial update of npm owner and is 400", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.st.Do(a, "PUT", pubPath("npm-local", "acme-ui"), e.tokA, []byte(`{"_id":"acme-ui","name":"acme-ui","maintainers":[{"name":"x"}]}`))
 		if ans.Status != 400 || code(t, ans) != "npm_bad_publish" || !contains(string(ans.Body), "maintainer lists are not supported") {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
@@ -271,6 +287,7 @@ func TestR_NPM_007_Limits(t *testing.T) {
 	_, _ = r.Read(noise)
 	items := e.st.Number(`SELECT count(*) FROM items`)
 	t.Run("R-NPM-007 a tarball above max_tarball_size", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.publish(small, "npm-local", e.tokA, pkg{Name: "big", Files: map[string]string{"blob.bin": string(noise)}})
 		if ans.Status != 413 || code(t, ans) != "npm_too_large" {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
@@ -291,18 +308,21 @@ func TestR_NPM_007_Limits(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-007 more entries than max_tar_entries", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.publish(small, "npm-local", e.tokA, pkg{Name: "many", Files: map[string]string{"a": "1", "b": "2", "c": "3", "d": "4"}})
 		if ans.Status != 413 || code(t, ans) != "npm_too_large" {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
 	})
 	t.Run("R-NPM-007 more unpacked bytes than max_unpacked_size", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.publish(small, "npm-local", e.tokA, pkg{Name: "inflated", Files: map[string]string{"zeros.bin": strings.Repeat("0", 40<<10)}})
 		if ans.Status != 413 || code(t, ans) != "npm_too_large" {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
 	})
 	t.Run("R-NPM-007 a tarball within the limits is fine", func(t *testing.T) {
+		e := e.at(t)
 		e.mustPublish(small, "npm-local", e.tokA, pkg{Name: "tiny", Files: map[string]string{"index.js": "module.exports = 1\n"}})
 	})
 	for _, name := range []string{"big", "many", "inflated", "huge"} {

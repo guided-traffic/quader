@@ -54,6 +54,7 @@ func TestR_CUR_002_ABlockedPackageStaysListedAndIsMarkedNotDelivered(t *testing.
 	docs := r.stub.Counts().Documents(p.Name)
 
 	t.Run("R-CUR-002 the package protocol refuses the blocked package without an upstream request", func(t *testing.T) {
+		r := r.at(t)
 		a := r.view(rep, rRemote, p.Name, r.tokA)
 		refusal(t, a, rRemote, p.Name, "")
 		// R-CUR-004, Q-CUR-285: the page the text says to ask on is a page of the web interface a browser opens.
@@ -66,6 +67,7 @@ func TestR_CUR_002_ABlockedPackageStaysListedAndIsMarkedNotDelivered(t *testing.
 		}
 	})
 	t.Run("R-CUR-002 R-CUR-014 the stored version is listed, not available, with the reason blocked", func(t *testing.T) {
+		r := r.at(t)
 		var id string
 		testenv.WaitFor(t, "the stored package in the packages API", 10*time.Second, func() bool {
 			a := r.st.Do(rep, http.MethodGet, "/api/v1/packages/lookup?format=npm&name="+p.Name, r.tokA, nil)
@@ -124,6 +126,7 @@ func TestR_CUR_003_AnNpmRemoteInModeOnlyAllowedDeliversTheAllowedVersionOnly(t *
 	rep := r.start(1)[0]
 
 	t.Run("R-CUR-003 the package document lists the allowed version only", func(t *testing.T) {
+		r := r.at(t)
 		a := r.view(rep, only, p.Name, r.tokA)
 		if a.Status != http.StatusOK {
 			t.Fatalf("%d %s", a.Status, a.Body)
@@ -136,6 +139,7 @@ func TestR_CUR_003_AnNpmRemoteInModeOnlyAllowedDeliversTheAllowedVersionOnly(t *
 		}
 	})
 	t.Run("R-CUR-003 the allowed version's tarball is fetched and served", func(t *testing.T) {
+		r := r.at(t)
 		file := corpus.TarballFile(p.Name, allowed)
 		if a := r.get(rep, only, p.Name+"/-/"+file, r.tokA); a.Status != http.StatusOK {
 			t.Fatalf("%d %.300s", a.Status, a.Body)
@@ -145,6 +149,7 @@ func TestR_CUR_003_AnNpmRemoteInModeOnlyAllowedDeliversTheAllowedVersionOnly(t *
 		}
 	})
 	t.Run("R-CUR-003 R-CUR-004 the other version's tarball is refused and the upstream is not asked", func(t *testing.T) {
+		r := r.at(t)
 		file := corpus.TarballFile(p.Name, refused)
 		refusal(t, r.get(rep, only, p.Name+"/-/"+file, r.tokA), only, p.Name, refused)
 		if n := r.stub.Counts().Tarball(p.Name, file); n != 0 {
@@ -152,6 +157,7 @@ func TestR_CUR_003_AnNpmRemoteInModeOnlyAllowedDeliversTheAllowedVersionOnly(t *
 		}
 	})
 	t.Run("R-CUR-003 R-CUR-004 a package without a rule is refused at its document and the upstream is not asked", func(t *testing.T) {
+		r := r.at(t)
 		refusal(t, r.view(rep, only, other.Name, r.tokA), only, other.Name, "")
 		if n := r.stub.Counts().Documents(other.Name); n != 0 {
 			t.Errorf("the upstream was asked %d times for the document of a package without a rule", n)
@@ -185,6 +191,7 @@ func TestR_CUR_004_AVirtualRepositoryWalksPastARefusingMember(t *testing.T) {
 	rep := r.start(1)[0]
 
 	t.Run("R-CUR-004 the second member serves what the first refuses", func(t *testing.T) {
+		r := r.at(t)
 		if a := r.get(rep, both, p.Name+"/-/"+file, r.tokA); a.Status != http.StatusOK {
 			t.Fatalf("%d %.300s", a.Status, a.Body)
 		}
@@ -199,9 +206,11 @@ func TestR_CUR_004_AVirtualRepositoryWalksPastARefusingMember(t *testing.T) {
 		}
 	})
 	t.Run("R-CUR-004 with only the refusing member the answer is its 403, naming it", func(t *testing.T) {
+		r := r.at(t)
 		refusal(t, r.get(rep, alone, p.Name+"/-/"+file, r.tokA), refusing, p.Name, v)
 	})
 	t.Run("R-CUR-004 two refusals within a minute write one event and count 2 in the request list", func(t *testing.T) {
+		r := r.at(t)
 		other := counted
 		otherFile := corpus.TarballFile(p.Name, other)
 		for range 2 {

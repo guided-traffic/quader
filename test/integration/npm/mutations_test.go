@@ -47,6 +47,7 @@ func TestR_NPM_016_DistTagWrites(t *testing.T) {
 		t.Fatalf("tags %v", got)
 	}
 	t.Run("a tag is added through one replica and is in force on the other", func(t *testing.T) {
+		e := e.at(t)
 		before := e.revSeq("npm-local", "tagged")
 		ans := e.send(a, "PUT", "npm-local", "-/package/tagged/dist-tags/stable", e.tokA, `"1.1.0"`)
 		if ans.Status != 200 || ans.JSON(t)["ok"] != true {
@@ -60,6 +61,7 @@ func TestR_NPM_016_DistTagWrites(t *testing.T) {
 		}
 	})
 	t.Run("latest moves to an older version", func(t *testing.T) {
+		e := e.at(t)
 		if ans := e.send(b, "PUT", "npm-local", "-/package/tagged/dist-tags/latest", e.tokA, `"1.0.0"`); ans.Status != 200 {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
@@ -69,6 +71,7 @@ func TestR_NPM_016_DistTagWrites(t *testing.T) {
 		e.send(b, "PUT", "npm-local", "-/package/tagged/dist-tags/latest", e.tokA, `"2.0.0"`)
 	})
 	t.Run("a request that changes nothing raises nothing", func(t *testing.T) {
+		e := e.at(t)
 		before := e.revSeq("npm-local", "tagged")
 		events := e.events("npm.dist_tag.set", "tagged", "")
 		if ans := e.send(a, "PUT", "npm-local", "-/package/tagged/dist-tags/stable", e.tokA, `"1.1.0"`); ans.Status != 200 {
@@ -79,6 +82,7 @@ func TestR_NPM_016_DistTagWrites(t *testing.T) {
 		}
 	})
 	t.Run("the refusals", func(t *testing.T) {
+		e := e.at(t)
 		// A deployer who does not own the name is refused by the ownership rule: kit check 27 (R-AUTHZ-018), for every format.
 		for _, c := range []struct {
 			name, method, path, token string
@@ -104,6 +108,7 @@ func TestR_NPM_016_DistTagWrites(t *testing.T) {
 		}
 	})
 	t.Run("a tag is removed", func(t *testing.T) {
+		e := e.at(t)
 		if ans := e.send(b, "DELETE", "npm-local", "-/package/tagged/dist-tags/stable", e.tokA, nil); ans.Status != 200 {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}

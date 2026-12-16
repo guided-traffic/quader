@@ -46,15 +46,25 @@ type Answer struct {
 	Body   []byte
 }
 
-// Client is one Ollama server: its key, the registry token it holds, and what it sent.
+// Client is one Ollama server as one test sees it: its key, the registry token it holds, and what it sent. t is the test a failure
+// is reported against; a subtest takes its own view with For.
 type Client struct {
-	t   *testing.T
+	t *testing.T
+	*server
+}
+
+// server is what every view of a Client shares.
+type server struct {
 	hc  *http.Client
 	key ssh.Signer
 	// Token is the registry token the server holds; Tokens counts the token requests it sent.
 	Token  string
 	Tokens int
 }
+
+// For is the same server seen from the subtest t: a failure is reported against t and stops t's goroutine (Q-ARCH-1327). The token
+// and the count of token requests are shared.
+func (o *Client) For(t *testing.T) *Client { return &Client{t: t, server: o.server} }
 
 // New is an Ollama server with the key that sends every request to addr, in plain HTTP whatever the scheme of its URL: a URL on
 // https names the host a TLS terminator in front of addr would answer for (a Bastion's base URL), and Ollama signs it as it is.
@@ -69,7 +79,7 @@ func New(t *testing.T, addr string, key ssh.Signer) *Client {
 		// Ollama follows a same-origin redirect of a blob's discovery; Quader answers none, and a redirect is an answer to look at.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
-	return &Client{t: t, key: key, hc: hc}
+	return &Client{t: t, server: &server{key: key, hc: hc}}
 }
 
 // plain sends a request of either scheme in plain HTTP, with the URL's host as its Host; one on https carries X-Forwarded-Proto and

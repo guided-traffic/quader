@@ -94,6 +94,14 @@ type searchEnv struct {
 	tokAll, tokCore, tokNoWidgets, tokNobody, tokPublisher string
 }
 
+// at is the searchEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *searchEnv) at(t *testing.T) *searchEnv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // newSearchEnv seeds the people, their grants and the packages, then starts the replica.
 //
 //	nuget-search: the packages under test
@@ -519,6 +527,7 @@ func TestR_AUTHZ_016_ARowByRowScanCrossesItsBatches(t *testing.T) {
 
 	for name, tok := range map[string]string{"whole": e.tokAll, "row by row": e.tokNoWidgets} {
 		t.Run(name, func(t *testing.T) {
+			e := e.at(t)
 			if got := e.search(tok, q("bulk")+"&take=0"); got.TotalHits != n {
 				t.Errorf("totalHits %d, want %d", got.TotalHits, n)
 			}

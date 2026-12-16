@@ -77,6 +77,7 @@ func TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat(t *test
 	e.stub.file("t.bin.sha256", []byte(strings.Repeat("0", 64)+"  t.bin\n"))
 
 	t.Run("R-GENERIC-010 each file is served by the member that has it, a path only the upstream has fetched once", func(t *testing.T) {
+		e := e.at(t)
 		servedFrom(t, "a file of generic-local", e.do(e.admin, http.MethodGet, gAll, "a/x", nil), gLocal, x)
 		servedFrom(t, "the tarball of npm-local", e.do(e.admin, http.MethodGet, gAll, "@acme/gate/-/gate-1.0.0.tgz", nil), nLocal, gate)
 		for range 2 {
@@ -88,6 +89,7 @@ func TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat(t *test
 	})
 
 	t.Run("R-GENERIC-010 a local member's file wins over an upstream's in either member order", func(t *testing.T) {
+		e := e.at(t)
 		servedFrom(t, "t.bin through generic-rev", e.do(e.admin, http.MethodGet, gRev, "t.bin", nil), gLocal, tLocal)
 		servedFrom(t, "a/y through generic-all", e.do(e.admin, http.MethodGet, gAll, "a/y", nil), gLocal, yLocal)
 		if n := e.stub.requests("t.bin") + e.stub.requests("a/y"); n != 0 {
@@ -96,6 +98,7 @@ func TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat(t *test
 	})
 
 	t.Run("R-GENERIC-027 a member is decided by its own format and the caller's grant there", func(t *testing.T) {
+		e := e.at(t)
 		servedFrom(t, "carol's @acme tarball", e.do(e.carol, http.MethodGet, gAll, "@acme/gate/-/gate-1.0.0.tgz", nil), nLocal, gate)
 		if a := e.do(e.carol, http.MethodGet, gAll, "left-pad/-/left-pad-1.0.0.tgz", nil); a.Status != http.StatusNotFound {
 			t.Errorf("carol's left-pad tarball, outside her grant on npm-local: %d %s, want 404", a.Status, a.Header.Get(resolved))
@@ -119,6 +122,7 @@ func TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat(t *test
 	})
 
 	t.Run("R-GENERIC-028 a write lands in the deploy target, under the target's permissions", func(t *testing.T) {
+		e := e.at(t)
 		up := bytesOf("up ", 64)
 		a := e.do(e.admin, http.MethodPut, gAll, "up/x.bin", up)
 		if a.Status != http.StatusCreated || !strings.HasSuffix(a.Header.Get("Location"), "/files/"+project+"/"+gLocal+"/up/x.bin") {
@@ -141,6 +145,7 @@ func TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat(t *test
 	})
 
 	t.Run("R-GENERIC-029 a folder lists its members' folders merged, in pages, for what the caller may read", func(t *testing.T) {
+		e := e.at(t)
 		servedFrom(t, "a/z, cached by generic-remote", e.do(e.admin, http.MethodGet, gAll, "a/z", nil), gRemote, z)
 		want := []string{"x@" + gLocal, "y@" + gLocal, "z@" + gRemote}
 		if got := e.list(t, e.admin, "").entries(); !slices.Equal(got, want) {
@@ -159,6 +164,7 @@ func TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat(t *test
 	})
 
 	t.Run("R-GENERIC-029 a folder asked without its slash is redirected to its listing", func(t *testing.T) {
+		e := e.at(t)
 		status, location := e.noFollow("/files/" + project + "/" + gAll + "/a")
 		if status != http.StatusMovedPermanently || location != "/files/"+project+"/"+gAll+"/a/" {
 			t.Errorf("a without its slash: %d, Location %q", status, location)
@@ -169,6 +175,7 @@ func TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat(t *test
 	})
 
 	t.Run("R-GENERIC-030 a checksum file comes from the member that serves its file", func(t *testing.T) {
+		e := e.at(t)
 		sum := sha256.Sum256(tLocal)
 		a := e.do(e.admin, http.MethodGet, gAll, "t.bin.sha256", nil)
 		if a.Status != http.StatusOK || !strings.HasPrefix(string(a.Body), hex.EncodeToString(sum[:])) || a.Header.Get(resolved) != gLocal {
@@ -188,6 +195,7 @@ func TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat(t *test
 	})
 
 	t.Run("R-STOR-016 the item information through the virtual repository is the serving member's", func(t *testing.T) {
+		e := e.at(t)
 		item := func(token, p string) (int, string, string) {
 			a := e.st.Do(e.r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+gAll+"/items?path="+url.QueryEscape(p), token, nil)
 			var it struct {
@@ -208,6 +216,7 @@ func TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat(t *test
 	})
 
 	t.Run("R-REPO-065 a HEAD of a moving name asks the name and downloads its target", func(t *testing.T) {
+		e := e.at(t)
 		m := bytesOf("moving ", 64)
 		e.stub.file("v1/m", m)
 		e.stub.moved("latest/m", "v1/m")

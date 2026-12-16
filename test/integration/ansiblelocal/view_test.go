@@ -31,6 +31,7 @@ func TestR_ANS_026_ThePackageScreensShowACollection(t *testing.T) {
 		t.Errorf("the list shows %v", first)
 	}
 	t.Run("R-ANS-004 the collection document's highest version is the screens' latest version", func(t *testing.T) {
+		e := e.at(t)
 		// The highest release, though 2.0.0-rc.1 has the higher precedence (Q-ANS-158).
 		var col struct {
 			HighestVersion struct{ Version string } `json:"highest_version"`

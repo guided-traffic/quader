@@ -85,6 +85,7 @@ func TestR_REPO_045_TheCacheOfADisabledRemoteIsDeletedOnRequest(t *testing.T) {
 	}
 
 	t.Run("a remote that serves again loses nothing", func(t *testing.T) {
+		e := e.at(t)
 		e.st.Exec(`UPDATE repositories SET config = config - 'disabled' WHERE id = $1`, e.repoID(repoCache))
 		kept := put("fetched after the switch-on")
 		res, err := d.Delete(ctx, args, "", func(int, string) error { return nil })

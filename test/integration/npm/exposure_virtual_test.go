@@ -68,6 +68,7 @@ func TestR_EP_018_ACustomersEndpointOnAVirtualRepositoryWithARemoteMember(t *tes
 	})
 
 	t.Run("R-EP-019 the same request through default fills the cache", func(t *testing.T) {
+		r := r.at(t)
 		doc := onDefault(p.Name)
 		if doc.Status != 200 || len(versionsOf(t, doc)) != len(p.Versions) {
 			t.Fatalf("default: %d %.200s", doc.Status, doc.Body)
@@ -81,6 +82,7 @@ func TestR_EP_018_ACustomersEndpointOnAVirtualRepositoryWithARemoteMember(t *tes
 	})
 
 	t.Run("R-NPM-048 a document lists what is exposed, latest moves, and URLs are the endpoint's", func(t *testing.T) {
+		r := r.at(t)
 		r.stub.Reset()
 		for _, accept := range []string{"application/json", abbreviatedAccept} {
 			a := r.st.DoAt(rep.Addr("customers"), customersHost, http.MethodGet, "/api/npm/it/"+rCustomers+"/"+p.Name, r.acmeSAT, nil, "Quader-Authz-Min-Epoch", epoch, "Accept", accept)
@@ -130,6 +132,7 @@ func TestR_EP_018_ACustomersEndpointOnAVirtualRepositoryWithARemoteMember(t *tes
 	})
 
 	t.Run("R-NPM-048 an exposed cached version installs; a hidden or an uncached one is missing, and no header names a member", func(t *testing.T) {
+		r := r.at(t)
 		got := onCustomers(file(shown))
 		if got.Status != 200 || integrityOf(got.Body) != p.Versions[p.Find(shown)].Dist.Integrity {
 			t.Fatalf("exposed cached version: %d", got.Status)

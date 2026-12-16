@@ -74,6 +74,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	zipHash, modHash := gostub.SumHashes(gostub.Summed, "v1.0.0")
 
 	t.Run("a version the database holds is stored after one lookup", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get("go-sum", zip(gostub.Summed, "v1.0.0")); a.Status != http.StatusOK || !bytes.Equal(a.Body, gostub.Zip(gostub.Summed, "v1.0.0", false)) {
 			t.Fatalf("the zip: %d %.200q", a.Status, a.Body)
 		}
@@ -89,6 +90,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	})
 
 	t.Run("a second version is one more lookup, and no tile is read twice", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get("go-sum", zip(gostub.Summed, "v1.1.0")); a.Status != http.StatusOK {
 			t.Fatalf("the zip: %d %q", a.Status, a.Body)
 		}
@@ -103,6 +105,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	})
 
 	t.Run("a version the database records with other hashes is not stored", func(t *testing.T) {
+		e := e.at(t)
 		want(t, e.get("go-sum", zip(gostub.Lie, "v1.0.0")), http.StatusBadGateway, "upstream_integrity_mismatch")
 		want(t, e.get("go-sum", gostub.Lie+"/@v/v1.0.0.mod"), http.StatusBadGateway, "upstream_integrity_mismatch")
 		if v := e.versions("go-sum", gostub.Lie); v != "" {
@@ -119,6 +122,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	})
 
 	t.Run("a zip the database contradicts streams all but its tail to its client and is not stored", func(t *testing.T) {
+		e := e.at(t)
 		full := gostub.ZipOf(gostub.Streamed, gostub.Version{Version: "v1.0.0", Pad: 96 << 10})
 		a := e.get("go-sum", zip(gostub.Streamed, "v1.0.0"))
 		// The status line left with the first bytes; the hook refused the spooled whole before the last 64 KiB, so the answer is cut.
@@ -133,6 +137,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	})
 
 	t.Run("a database set later, with require, looks the stored versions up again", func(t *testing.T) {
+		e := e.at(t)
 		stored := map[string][]byte{}
 		for _, m := range []string{gostub.Summed, gostub.Lie, gostub.Unsummed} {
 			a := e.get("go-sum-later", zip(m, "v1.0.0"))
@@ -178,6 +183,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	})
 
 	t.Run("a version the database does not hold is stored as such, and require refuses it", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get("go-sum", zip(gostub.Unsummed, "v1.0.0")); a.Status != http.StatusOK {
 			t.Fatalf("verify-if-available: %d %q", a.Status, a.Body)
 		}
@@ -194,6 +200,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	})
 
 	t.Run("a database that cannot be read stores nothing", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get("go-sum-down", zip(gostub.Summed, "v1.0.0")); a.Status != http.StatusBadGateway {
 			t.Fatalf("got %d %q, want 502", a.Status, a.Body)
 		}
@@ -203,6 +210,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	})
 
 	t.Run("a private module is stored unchecked and never looked up", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get("go-sum", zip(gostub.Secret, "v1.0.0")); a.Status != http.StatusOK {
 			t.Fatalf("the zip: %d %q", a.Status, a.Body)
 		}
@@ -215,6 +223,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	})
 
 	t.Run("a note whose signature does not verify stores nothing", func(t *testing.T) {
+		e := e.at(t)
 		want(t, e.get("go-sum-tampered", zip(gostub.Summed, "v1.1.0")), http.StatusBadGateway, "upstream_integrity_mismatch")
 		if v := e.versions("go-sum-tampered", gostub.Summed); v != "" {
 			t.Errorf("the remote holds %q after a note that does not verify", v)
@@ -222,6 +231,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	})
 
 	t.Run("the relay answers supported to a caller who may fill the remote", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get("go-sum", "sumdb/"+gostub.SumHost+"/supported"); a.Status != http.StatusOK || len(a.Body) != 0 {
 			t.Fatalf("supported: %d %q", a.Status, a.Body)
 		}
@@ -237,6 +247,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	})
 
 	t.Run("the relay passes lookups, tiles and the latest head through its cache", func(t *testing.T) {
+		e := e.at(t)
 		lookup := "sumdb/" + gostub.SumHost + "/lookup/" + gostub.Summed + "@v1.0.0"
 		before := e.lookups(gostub.Summed, "v1.0.0")
 		a := e.get("go-sum", lookup)
@@ -274,6 +285,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	})
 
 	t.Run("the relay refuses a private module's lookup without asking", func(t *testing.T) {
+		e := e.at(t)
 		want(t, e.get("go-sum", "sumdb/"+gostub.SumHost+"/lookup/"+gostub.Secret+"@v1.0.0"), http.StatusNotFound, "private")
 		if n := e.lookups(gostub.Secret, "v1.0.0"); n != 0 {
 			t.Errorf("the database was asked for a private module %d times", n)

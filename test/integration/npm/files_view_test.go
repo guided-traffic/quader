@@ -130,6 +130,7 @@ func TestR_AUTHZ_005_FilesDecideNpmItemsOnTheirPackage(t *testing.T) {
 		}
 	})
 	t.Run("a path the format places in no package, a scope folder, is closed to a grant that narrows names", func(t *testing.T) {
+		e := e.at(t)
 		if ans := get("/files/it/npm-local/@acme/"); ans.Status != 404 {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
@@ -138,6 +139,7 @@ func TestR_AUTHZ_005_FilesDecideNpmItemsOnTheirPackage(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-018 R-AUTHZ-005 the excluded package cannot be deleted through either path", func(t *testing.T) {
+		e := e.at(t)
 		for _, path := range []string{"/files/it/npm-local/@secret/x/-/x-1.0.0.tgz", "/api/v1/projects/it/repositories/npm-local/items?path=@secret/x/-/x-1.0.0.tgz", "/files/it/npm-local/@secret/"} {
 			ans := e.st.Do(a, "DELETE", path, tokD, nil)
 			if ans.Status != 403 || problemCode(t, ans) != "forbidden" {
@@ -166,6 +168,7 @@ func TestR_AUTHZ_018_RawRemovalsAskOwnership(t *testing.T) {
 	e.mustPublish(a, "npm-local", e.tokB, pkg{Name: "@mixed/b", Version: "1.0.0"})
 
 	t.Run("R-AUTHZ-018 a folder that holds another owner's package is refused whole", func(t *testing.T) {
+		e := e.at(t)
 		for _, path := range []string{"/files/it/npm-local/@mixed/", "/api/v1/projects/it/repositories/npm-local/items?path=@mixed"} {
 			ans := e.st.Do(a, "DELETE", path, e.tokB, nil)
 			if ans.Status != 403 || problemCode(t, ans) != "package_owned_by_other_owner" {
@@ -177,6 +180,7 @@ func TestR_AUTHZ_018_RawRemovalsAskOwnership(t *testing.T) {
 		}
 	})
 	t.Run("R-NPM-017 the owner of every package of a folder removes it, and each version is unpublished", func(t *testing.T) {
+		e := e.at(t)
 		if ans := e.st.Do(a, "DELETE", "/files/it/npm-local/@team/", e.tokA, nil); ans.Status != 204 {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
@@ -187,6 +191,7 @@ func TestR_AUTHZ_018_RawRemovalsAskOwnership(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-018 content:bypass passes the question", func(t *testing.T) {
+		e := e.at(t)
 		if ans := e.st.Do(a, "DELETE", "/files/it/npm-local/@mixed/", tokOps, nil); ans.Status != 204 {
 			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
@@ -209,12 +214,14 @@ func TestR_STOR_018_ARawRemovalAboveTheSyncLimitAsksOwnershipBeforeItsJob(t *tes
 	jobs := func() int64 { return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'items-delete'`) }
 
 	t.Run("R-AUTHZ-018 a deleter who does not own the package is refused and no job is queued", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.st.Do(web, "DELETE", "/files/it/npm-local/@big/p/", e.tokB, nil)
 		if ans.Status != 403 || problemCode(t, ans) != "package_owned_by_other_owner" || jobs() != 0 {
 			t.Fatalf("%d %s, jobs %d", ans.Status, ans.Body, jobs())
 		}
 	})
 	t.Run("R-STOR-018 the owner's delete is a job that unpublishes every version", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.st.Do(web, "DELETE", "/files/it/npm-local/@big/p/", e.tokA, nil)
 		if ans.Status != 202 || jobs() != 1 {
 			t.Fatalf("%d %s, jobs %d", ans.Status, ans.Body, jobs())
@@ -256,6 +263,7 @@ func TestR_REPO_005_NameExcludeOfAnNpmRepositoryUnderFiles(t *testing.T) {
 	})
 
 	t.Run("R-REPO-005 the excluded package is a missing one under /files/, another package is served", func(t *testing.T) {
+		e := e.at(t)
 		for _, path := range []string{"/files/it/npm-local/@hidden/x/-/x-1.0.0.tgz", "/files/it/npm-local/@hidden/x/-/"} {
 			if ans := e.st.Do(a, "GET", path, e.tokA, nil, "Accept", "application/json"); ans.Status != 404 {
 				t.Fatalf("%s: %d %s", path, ans.Status, ans.Body)
@@ -269,6 +277,7 @@ func TestR_REPO_005_NameExcludeOfAnNpmRepositoryUnderFiles(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-005 the items API deletes an excluded package for content:bypass only", func(t *testing.T) {
+		e := e.at(t)
 		path := "/api/v1/projects/it/repositories/npm-local/items?path=@hidden/x/-/x-1.0.0.tgz"
 		if ans := e.st.Do(a, "GET", path, e.tokA, nil); ans.Status != 200 {
 			t.Fatalf("the items API shows the item: %d %s", ans.Status, ans.Body)
@@ -286,6 +295,7 @@ func TestR_REPO_005_NameExcludeOfAnNpmRepositoryUnderFiles(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-018 a disabled repository's items are deleted for content:bypass only", func(t *testing.T) {
+		e := e.at(t)
 		patch(`{"disabled":true}`)
 		path := "/api/v1/projects/it/repositories/npm-local/items?path=@hidden/y/-/y-1.0.0.tgz"
 		testenv.WaitFor(t, "the disabled flag", 10*time.Second, func() bool {

@@ -41,6 +41,13 @@ type renv struct {
 	opsPAT, acmeSAT string
 }
 
+// at is the renv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (r *renv) at(t *testing.T) *renv {
+	c := *r
+	c.env = r.env.at(t)
+	return &c
+}
+
 // everyRequest is the MetadataTTL of a period of 0.
 const everyRequest = -1
 

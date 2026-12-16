@@ -36,6 +36,7 @@ func TestR_REPO_021_AWriteThroughAFilesVirtualRepositoryIsItsTargetsPublish(t *t
 	tgz := tarballOf(t, p)
 
 	t.Run("R-REPO-021 the tarball is npm's publish into the deploy target, and Location names it there", func(t *testing.T) {
+		e := e.at(t)
 		ans := e.st.Do(a, "PUT", "/files/it/files-all/@acme/gate/-/gate-1.0.0.tgz", e.tokA, tgz)
 		if ans.Status != 201 {
 			t.Fatalf("deploy through files-all: %d %s", ans.Status, ans.Body)
@@ -53,6 +54,7 @@ func TestR_REPO_021_AWriteThroughAFilesVirtualRepositoryIsItsTargetsPublish(t *t
 	})
 
 	t.Run("R-REPO-021 without a deploy target the write is 405 no_deploy_target", func(t *testing.T) {
+		e := e.at(t)
 		other := tarballOf(t, pkg{Name: "@acme/gate", Version: "1.0.1"})
 		ans := e.st.Do(a, "PUT", "/files/it/files-ro/@acme/gate/-/gate-1.0.1.tgz", e.tokA, other)
 		if ans.Status != 405 || problemCode(t, ans) != "no_deploy_target" || ans.Header.Get("Allow") != "GET, HEAD" {

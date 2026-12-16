@@ -24,6 +24,13 @@ type fixture struct {
 	base   string
 }
 
+// at is the fixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (f *fixture) at(t *testing.T) *fixture {
+	c := *f
+	c.t = t
+	return &c
+}
+
 const testToken = "control-token-for-tests"
 
 func newFixture(t *testing.T, cfg Config) *fixture {

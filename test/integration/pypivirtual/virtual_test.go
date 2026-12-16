@@ -33,6 +33,7 @@ func TestR_PYPI_017_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 	acme := sdist(t, "acme-tools", "1.0", "local")
 
 	t.Run("R-PYPI-018 an upload through the virtual repository lands in its deploy target", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.upload(all, "six", "1.17.0", "six-1.17.0-py3-none-any.whl", whl); a.Status != http.StatusOK {
 			t.Fatalf("Twine's upload through the virtual repository: %d %s", a.Status, a.Body)
 		}
@@ -54,6 +55,7 @@ func TestR_PYPI_017_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 	})
 
 	t.Run("R-PYPI-017 the page merges the members by file name, in both forms", func(t *testing.T) {
+		e := e.at(t)
 		files, versions := jsonFiles(t, e.get(e.admin, all, "simple/six/", accept...))
 		up := upstreamFiles(t, "six", "1.16.0")
 		want := map[string]string{
@@ -75,6 +77,7 @@ func TestR_PYPI_017_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 	})
 
 	t.Run("R-PYPI-017 a claimed project is served from its claiming member alone", func(t *testing.T) {
+		e := e.at(t)
 		files, _ := jsonFiles(t, e.get(e.admin, all, "simple/acme-tools/", accept...))
 		if len(files) != 1 || files["acme_tools-1.0.tar.gz"] != digest(acme) {
 			t.Errorf("the page of acme-tools lists %v, want the local member's 1.0 alone", files)
@@ -85,6 +88,7 @@ func TestR_PYPI_017_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 	})
 
 	t.Run("R-PYPI-017 a file is served by the member that holds it", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get(e.admin, all, "packages/six/six-1.17.0-py3-none-any.whl"); a.Status != http.StatusOK || !bytes.Equal(a.Body, whl) {
 			t.Errorf("the local member's wheel: %d", a.Status)
 		}
@@ -101,6 +105,7 @@ func TestR_PYPI_017_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 	})
 
 	t.Run("R-PYPI-029 a file's provenance is its member's, at the virtual repository's address", func(t *testing.T) {
+		e := e.at(t)
 		var doc struct {
 			Files []struct {
 				Filename   string  `json:"filename"`
@@ -134,6 +139,7 @@ func TestR_PYPI_017_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 	})
 
 	t.Run("R-PYPI-017 the project list is the union of the members'", func(t *testing.T) {
+		e := e.at(t)
 		a := e.get(e.admin, all, "simple/")
 		for _, name := range []string{"acme-tools", "six"} {
 			if a.Status != http.StatusOK || !strings.Contains(string(a.Body), `<a href="`+name+`/">`+name+`</a>`) {
@@ -143,6 +149,7 @@ func TestR_PYPI_017_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 	})
 
 	t.Run("R-PYPI-018 a file a grant hides in its member leaves the page", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.get(e.carol, all, "simple/acme-tools/", accept...); a.Status != http.StatusNotFound {
 			t.Errorf("carol, whose grant excludes packages/acme-tools/, reads its page: %d %.200s", a.Status, a.Body)
 		}

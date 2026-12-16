@@ -84,6 +84,7 @@ func TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace(t *testing.
 	}
 
 	t.Run("a second run finds nothing", func(t *testing.T) {
+		e := e.at(t)
 		res, err := e.sweeper(24*time.Hour, nil).Sweep(context.Background(), ocidata.SweepArgs{})
 		must(t, err)
 		if res.Removed != 0 || res.Scanned != 0 {
@@ -91,6 +92,7 @@ func TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace(t *testing.
 		}
 	})
 	t.Run("the grace is measured from the item and the clock is the sweeper's", func(t *testing.T) {
+		e := e.at(t)
 		later := func() time.Time { return time.Now().Add(25 * time.Hour) }
 		res, err := e.sweeper(24*time.Hour, later).Sweep(context.Background(), ocidata.SweepArgs{})
 		must(t, err)
@@ -102,6 +104,7 @@ func TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace(t *testing.
 		}
 	})
 	t.Run("a session that ended no longer protects its blob", func(t *testing.T) {
+		e := e.at(t)
 		e.st.Exec(`UPDATE upload_sessions SET state = 'done' WHERE repo_id = $1`, e.repoID(repoLocal))
 		res, err := e.sweeper(24*time.Hour, nil).Sweep(context.Background(), ocidata.SweepArgs{})
 		must(t, err)
@@ -110,6 +113,7 @@ func TestR_OCI_019_TheSweepRemovesOnlyUnreferencedBlobsAfterTheGrace(t *testing.
 		}
 	})
 	t.Run("a manifest that took the blob stays with it", func(t *testing.T) {
+		e := e.at(t)
 		kept := put(repoLocal, "app", "layer a later manifest names")
 		e.age(repoLocal, old, kept)
 		e.manifestOf(repoLocal, "app", `{"image":2}`, manifest, nil, "", ref{sha256Of("layer a later manifest names"), "blob"})

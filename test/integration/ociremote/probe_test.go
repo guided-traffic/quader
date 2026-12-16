@@ -167,6 +167,7 @@ func TestR_REPO_065_AProbeOfATagDownloadsTheImageOfTheListedPlatformsInTheBackgr
 	}
 
 	t.Run("R-API-080 R-API-081 the tag is listed with the size of the platform held, partial, and the client's download", func(t *testing.T) {
+		e := e.at(t)
 		var vs []map[string]any
 		testenv.WaitFor(t, "the tag listed with its download", 30*time.Second, func() bool {
 			got := e.listing(rep, e.reader, rProbe)["library/alpine"]
@@ -182,6 +183,7 @@ func TestR_REPO_065_AProbeOfATagDownloadsTheImageOfTheListedPlatformsInTheBackgr
 	})
 
 	t.Run("R-LIM-037 the background download is the system's: one background download, its upstream requests and the uncached bytes", func(t *testing.T) {
+		e := e.at(t)
 		reader, system := e.usageOf(rProbe, "user", e.readerID()), e.usageOf(rProbe, "system", "system")
 		// The decision's row arrives with the probe; the download's exchanges and bytes with the flushes after the worker read them:
 		// one exchange for every file but the tag's manifest, which the probe fetched.
@@ -194,6 +196,7 @@ func TestR_REPO_065_AProbeOfATagDownloadsTheImageOfTheListedPlatformsInTheBackgr
 	})
 
 	t.Run("R-CUR-013 the download is a row of origin probe, done with its counters", func(t *testing.T) {
+		e := e.at(t)
 		testenv.WaitFor(t, "the probe's row done", 30*time.Second, func() bool {
 			return e.st.Number(`SELECT count(*) FROM remote_download d JOIN repositories r ON r.id = d.repo_id
 				WHERE r.key = $1 AND d.origin = 'probe' AND d.name = 'library/alpine' AND d.version = '3.20' AND d.state = 'done'
@@ -209,6 +212,7 @@ func TestR_REPO_065_AProbeOfATagDownloadsTheImageOfTheListedPlatformsInTheBackgr
 	})
 
 	t.Run("a second probe of the stored image starts nothing", func(t *testing.T) {
+		e := e.at(t)
 		jobs := e.st.Number(`SELECT count(*) FROM remote_download WHERE origin = 'probe'`)
 		if a := e.get(rep, rProbe, "library/alpine/manifests/3.20"); a.Status != http.StatusOK {
 			t.Fatalf("the second probe: %d", a.Status)
@@ -310,6 +314,7 @@ func TestR_LIM_037_TheUpstreamBudgetOfTheProbesCallerDecides(t *testing.T) {
 	}
 
 	t.Run("enforce: the probe is answered and nothing is downloaded", func(t *testing.T) {
+		e := e.at(t)
 		limits := e.st.ExpectClusterLimits(t)
 		if a := e.get(rep, rProbe, "other/c/manifests/1.0"); a.Status != http.StatusOK {
 			t.Fatalf("the probe: %d %s", a.Status, a.Body)
@@ -328,6 +333,7 @@ func TestR_LIM_037_TheUpstreamBudgetOfTheProbesCallerDecides(t *testing.T) {
 	})
 
 	t.Run("audit: the download starts and would have been limited", func(t *testing.T) {
+		e := e.at(t)
 		put("/api/v1/limits/settings", map[string]any{"mode": "audit"}, "application/merge-patch+json")
 		time.Sleep(1500 * time.Millisecond)
 		if a := e.get(rep, rProbe, "acme/a/manifests/1.1"); a.Status != http.StatusOK {

@@ -41,6 +41,14 @@ type modEnv struct {
 	admin string
 }
 
+// at is the modEnv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *modEnv) at(t *testing.T) *modEnv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // newModEnv starts the stub and an installation with the remote repositories keys, each a remote of the stub with codeload.github.com
 // and the stub's Git host as its extra hosts.
 func newModEnv(t *testing.T, keys ...string) *modEnv {
@@ -145,7 +153,7 @@ func TestR_TF_017_ARemotesModules(t *testing.T) {
 // its root, and after the upstream forgot the version it is still served from the store, with the same bytes, as is the download answer
 // (R-TF-017, the owner's rule of 2026-12-15, Q-TF-100, Q-TF-102).
 func archiveAndGit(t *testing.T, e *modEnv, repo string) {
-	e.t = t
+	e = e.at(t)
 	e.stub.Reset()
 	for _, tc := range []struct{ module, version, kind, method string }{
 		{terraformstub.ArchiveModule, "3.0.0", terraformstub.KindArchive, http.MethodGet},
@@ -180,7 +188,7 @@ func archiveAndGit(t *testing.T, e *modEnv, repo string) {
 // rows, and served from the store afterwards, also to the download answer, which then names it without asking the upstream (R-TF-017,
 // Q-TF-12); the README at the archive's root is the version's (R-TF-022).
 func fetchedOnce(t *testing.T, e *modEnv, repo string) {
-	e.t = t
+	e = e.at(t)
 	if a := e.get(repo, "v1/modules/"+modName+"/versions"); a.Status != http.StatusOK ||
 		string(a.Body) != `{"modules":[{"versions":[{"version":"1.1.0"},{"version":"1.0.0"}]}]}` {
 		t.Fatalf("versions: %d %s", a.Status, a.Body)
@@ -222,7 +230,7 @@ func fetchedOnce(t *testing.T, e *modEnv, repo string) {
 // refusedArchive: an archive with a file at its root beside the top directory is refused with 502 upstream_failed naming the rule; no
 // item and no row of the version is stored, and a later request fetches again (R-TF-017, Q-TF-61).
 func refusedArchive(t *testing.T, e *modEnv, repo string) {
-	e.t = t
+	e = e.at(t)
 	e.stub.SetMode(terraformstub.Mode{LooseArchive: []string{modName}})
 	e.stub.Reset()
 	t.Cleanup(func() { e.stub.SetMode(terraformstub.Mode{}) })
@@ -252,7 +260,7 @@ func refusedArchive(t *testing.T, e *modEnv, repo string) {
 // and its stored download answer was purged (R-TF-017, Q-TF-60, Q-TF-62, Q-TF-99). The version's README is the subdirectory's, not the
 // repository's at the archive's root (R-TF-022, Q-TF-89).
 func subdirectory(t *testing.T, e *modEnv, repo string) {
-	e.t = t
+	e = e.at(t)
 	e.stub.Reset()
 	const subnet = "acme/subnet/aws"
 	answer := func() (dir, archive string) {

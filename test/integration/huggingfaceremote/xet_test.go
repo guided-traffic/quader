@@ -117,6 +117,7 @@ func TestR_HF_034_ARemotesFileIsReadByXet(t *testing.T) {
 	}
 
 	t.Run("a file not stored yet", func(t *testing.T) {
+		e := e.at(t)
 		link := e.do(r, http.MethodHead, probing, hfstub.ModelXet+"/resolve/main/"+hfstub.XetFile).Header.Get("Link")
 		tokenURL := strings.TrimSuffix(strings.TrimPrefix(link, "<"), `>; rel="xet-auth"`)
 		var tok struct {
@@ -139,6 +140,7 @@ func TestR_HF_034_ARemotesFileIsReadByXet(t *testing.T) {
 	})
 
 	t.Run("a link whose grant ended", func(t *testing.T) {
+		e := e.at(t)
 		// A second token of the administrator, which ends in 2 s: the links of its reconstruction end with it.
 		ops := testenv.Person{ID: e.st.Text(`SELECT id::text FROM principal WHERE kind = 'user' AND name = 'ops'`), Name: "ops", Kind: "user"}
 		short := e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})

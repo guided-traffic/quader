@@ -22,7 +22,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
@@ -64,8 +64,16 @@ type aenv struct {
 	run   *ansiblestub.Running
 	dial  map[string]string
 	admin string
-	mu    sync.Mutex
-	used  int
+	// used counts the scratch repositories handed out; every view shares it.
+	used *atomic.Int64
+}
+
+// at is the aenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *aenv) at(t *testing.T) *aenv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
 }
 
 type options struct {
@@ -81,7 +89,7 @@ func newEnv(t *testing.T, o options) *aenv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &aenv{t: t}
+	e := &aenv{t: t, used: new(atomic.Int64)}
 	if e.stub, err = ansiblestub.New(o.stub); err != nil {
 		t.Fatal(err)
 	}
@@ -195,13 +203,11 @@ func (e *aenv) hub(key string, credentialHost bool) {
 // fresh returns a scratch repository of the installation that nothing has been fetched through.
 func (e *aenv) fresh() string {
 	e.t.Helper()
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.used++
-	if e.used > scratchRepos {
+	n := e.used.Add(1)
+	if n > scratchRepos {
 		e.t.Fatal("no scratch repository left")
 	}
-	return "ans-" + strconv.Itoa(e.used)
+	return "ans-" + strconv.FormatInt(n, 10)
 }
 
 // start starts n web replicas.

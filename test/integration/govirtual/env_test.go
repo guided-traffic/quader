@@ -64,6 +64,14 @@ type tenv struct {
 	erin  string
 }
 
+// at is the tenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *tenv) at(t *testing.T) *tenv {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // newEnv makes the installation. Its one replica starts after the members joined; the local member holds nothing yet: the test publishes
 // through the virtual repository.
 func newEnv(t *testing.T) *tenv {

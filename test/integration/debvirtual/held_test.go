@@ -48,6 +48,7 @@ func TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTh
 	})
 
 	t.Run("the held paragraph is the upstream's and the signed index names it", func(t *testing.T) {
+		e := e.at(t)
 		gz := e.get(rNoDeploy, "dists/stable/main/binary-amd64/Packages.gz", e.admin)
 		after, ok := find(e.packages(rNoDeploy, "stable", e.admin), "quader-hello", "1.0-1")
 		if !ok {
@@ -65,6 +66,7 @@ func TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTh
 		}
 	})
 	t.Run("the held file is served from the cache", func(t *testing.T) {
+		e := e.at(t)
 		e.stub.Reset()
 		a := e.get(rNoDeploy, before.Value("Filename"), e.alice)
 		sum := sha256.Sum256(a.Body)
@@ -76,6 +78,7 @@ func TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTh
 		}
 	})
 	t.Run("a held paragraph leaves the index with its file", func(t *testing.T) {
+		e := e.at(t)
 		held := mustSuite(t, e, rNoDeploy)
 		file := strings.TrimPrefix(before.Value("Filename"), "members/"+rRemote+"/")
 		// The file leaves the cache as an eviction takes it (R-REPO-032).

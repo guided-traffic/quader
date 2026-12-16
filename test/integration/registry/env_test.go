@@ -53,6 +53,14 @@ type env struct {
 	rita                                  testenv.Person
 }
 
+// at is the env as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
+func (e *env) at(t *testing.T) *env {
+	c := *e
+	c.t = t
+	c.st = e.st.For(t)
+	return &c
+}
+
 // newEnv seeds and starts the installation; tweak, when set, changes the options of the replica (more routes before the route
 // table is checked, for instance).
 func newEnv(t *testing.T, tweak func(*env, *testenv.ReplicaOptions)) *env {

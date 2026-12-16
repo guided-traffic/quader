@@ -18,6 +18,7 @@ func TestR_PYPI_009_TheUploadAPI(t *testing.T) {
 	const whlName, tgzName = "six-1.17.0-py3-none-any.whl", "six-1.17.0.tar.gz"
 
 	t.Run("refused forms store nothing", func(t *testing.T) {
+		e := e.at(t)
 		f := twine("six", "1.17.0", whlName, whl)
 		for _, c := range []struct {
 			form   form
@@ -37,6 +38,7 @@ func TestR_PYPI_009_TheUploadAPI(t *testing.T) {
 	})
 
 	t.Run("an anonymous upload is challenged, a reader's forbidden", func(t *testing.T) {
+		e := e.at(t)
 		a := e.upload("", base, twine("six", "1.17.0", whlName, whl))
 		if a.Status != http.StatusUnauthorized || !strings.HasPrefix(a.Header.Get("WWW-Authenticate"), "Basic ") {
 			t.Fatalf("anonymous: %d %q %s", a.Status, a.Header.Get("WWW-Authenticate"), a.Body)
@@ -47,6 +49,7 @@ func TestR_PYPI_009_TheUploadAPI(t *testing.T) {
 	})
 
 	t.Run("a wheel and an sdist are stored, with and without the slash", func(t *testing.T) {
+		e := e.at(t)
 		if a := e.upload(e.tokA, base, twine("six", "1.17.0", whlName, whl)); a.Status != http.StatusOK || string(a.Body) != "OK" {
 			t.Fatalf("the wheel: %d %s", a.Status, a.Body)
 		}
