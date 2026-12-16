@@ -603,6 +603,45 @@ func (q *Queries) LockRepositoriesByKeys(ctx context.Context, arg LockRepositori
 	return items, nil
 }
 
+const referencingVirtualIDs = `-- name: ReferencingVirtualIDs :many
+SELECT DISTINCT x.virtual_id::bigint AS virtual_id
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ CROSS JOIN LATERAL (SELECT virtual_id FROM virtual_members WHERE member_id = r.id
+                     UNION SELECT virtual_id FROM virtual_deploy_targets WHERE target_id = r.id
+                     UNION SELECT virtual_id FROM virtual_pin_members WHERE member_id = r.id) x
+ WHERE p.key = $1::text AND r.key = $2::text
+ ORDER BY 1
+`
+
+type ReferencingVirtualIDsParams struct {
+	Project string
+	Key     string
+}
+
+// The virtual repositories that list the repository project/key as a member, a deploy target or a pin-rule member, read without a lock
+// before its delete locks anything: the detach of R-REPO-013 rewrites them, so the delete takes the locks of their saves first
+// (Q-REPO-624), and ListReferencingVirtuals reads them again under the repository's row.
+func (q *Queries) ReferencingVirtualIDs(ctx context.Context, arg ReferencingVirtualIDsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, referencingVirtualIDs, arg.Project, arg.Key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var virtual_id int64
+		if err := rows.Scan(&virtual_id); err != nil {
+			return nil, err
+		}
+		items = append(items, virtual_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const repositoryIDsByKeys = `-- name: RepositoryIDsByKeys :many
 SELECT r.id
   FROM repositories r

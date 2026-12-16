@@ -273,6 +273,10 @@ func (u *upstreamStore) Remove(ctx context.Context, key string) error {
 	if err != nil {
 		return err
 	}
+	locked, err := lockForDelete(ctx, u.tx, qs, name)
+	if err != nil {
+		return err
+	}
 	rows, err := qs.LockRepositoryByName(ctx, q.LockRepositoryByNameParams{Project: wellknown.ProjectKey, Key: key})
 	if err != nil {
 		return err
@@ -288,7 +292,7 @@ func (u *upstreamStore) Remove(ctx context.Context, key string) error {
 		return fmt.Errorf("repository: upstream/%s is no system repository; a preset repository is retired, not removed", key)
 	}
 	// detach true: a reference a virtual repository should not hold goes with the repository instead of failing every start.
-	_, err = u.s.deleteLocked(ctx, u.tx, qs, productCaller(u.c, ReasonRetired), rows[0], name, true)
+	_, err = u.s.deleteLocked(ctx, u.tx, qs, productCaller(u.c, ReasonRetired), rows[0], name, true, locked)
 	return err
 }
 

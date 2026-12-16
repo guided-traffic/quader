@@ -434,7 +434,9 @@ func (s *Service) notifyPins(tx meta.Tx, r Repository) error {
 // repository_referenced naming them. With detach the same transaction removes
 // the repository from every member list, deploy target and pin rule, moves the
 // ETag of each virtual repository and records an update of it.
-func (s *Service) detachReferences(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, project string, detach bool) error {
+func (s *Service) detachReferences(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, project string, detach bool,
+	locked lockedDelete,
+) error {
 	refs, err := qs.ListReferencingVirtuals(ctx, row.ID)
 	if err != nil {
 		return err
@@ -450,6 +452,13 @@ func (s *Service) detachReferences(ctx context.Context, tx meta.Tx, qs *q.Querie
 		return errs.E(errs.Conflict, errs.CodeRepositoryReferenced,
 			"The repository is referenced by the virtual repositories "+strings.Join(keys, ", ")+"; delete with detach=true or remove the references first.")
 	}
+	ids := make([]int64, len(refs))
+	for i, r := range refs {
+		ids[i] = r.ID
+	}
+	if err := locked.check(ids...); err != nil {
+		return err
+	}
 	if err := qs.DetachMember(ctx, row.ID); err != nil {
 		return err
 	}
@@ -458,10 +467,6 @@ func (s *Service) detachReferences(ctx context.Context, tx meta.Tx, qs *q.Querie
 	}
 	if err := qs.DetachPinMember(ctx, row.ID); err != nil {
 		return err
-	}
-	ids := make([]int64, len(refs))
-	for i, r := range refs {
-		ids[i] = r.ID
 	}
 	if err := qs.TouchConfigVersions(ctx, ids); err != nil {
 		return err

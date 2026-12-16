@@ -140,6 +140,58 @@ func TestR_REPO_048_AChangeHoldsBackOnlyTheFirstPublishesItChanges(t *testing.T)
 	})
 }
 
+// TestR_REPO_013_ADeleteWaitsForTheFirstPublishesBelowWhatItChanges: the delete of a virtual repository, and the delete with detach of
+// a repository that a virtual repository lists, take the locks of the saves they stand for (Q-REPO-624): each waits for a first publish
+// held in its pre-commit step into a member of the virtual repository it changes and commits after it, as a save of that virtual
+// repository does. Integration tier, about 2 s, a few rows.
+func TestR_REPO_013_ADeleteWaitsForTheFirstPublishesBelowWhatItChanges(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("delete-locks", replicaOpts{poll: 300 * time.Millisecond, catalog: pkgCatalog()})
+	ctx := context.Background()
+	// deleteBeside deletes key while the held publish is in its pre-commit step: the delete must wait for a lock until the publish
+	// commits, and end after it.
+	deleteBeside := func(t *testing.T, held *heldPublish, commit func(), key string, detach bool) {
+		t.Helper()
+		done := make(chan error, 1)
+		go func() {
+			_, err := a.svc.Delete(ctx, caller, qr(key), detach)
+			done <- err
+		}()
+		waitFor(t, "the delete waiting for the publish's commit", 10*time.Second, func() bool {
+			select {
+			case err := <-done:
+				commit()
+				t.Fatalf("the delete of %s ended (%v) while a first publish below it was in its pre-commit step", key, err)
+			default:
+			}
+			return e.lockWaits() > 0
+		})
+		commit()
+		<-held.done
+		if held.err != nil {
+			t.Fatalf("the held publish: %v", held.err)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("the delete of %s: %v", key, err)
+		}
+	}
+
+	t.Run("R-REPO-013 the delete of a virtual repository waits for a first publish into its member", func(t *testing.T) {
+		a.mustCreate("dl-in", "local", "pkgfmt", "")
+		a.mustCreate("dl-v", "virtual", "pkgfmt", `"virtual":{"members":["dl-in"]}`)
+		held, commit := a.stepHeld(t, "dl-in", "dl-pkg")
+		deleteBeside(t, held, commit, "dl-v", false)
+	})
+
+	t.Run("R-REPO-013 the delete with detach of a member waits for a first publish into another member of the virtual repository", func(t *testing.T) {
+		a.mustCreate("dd-gone", "local", "pkgfmt", `"local":{"autoClaim":false}`)
+		a.mustCreate("dd-stays", "local", "pkgfmt", "")
+		a.mustCreate("dd-v", "virtual", "pkgfmt", `"virtual":{"members":["dd-gone","dd-stays"]}`)
+		held, commit := a.stepHeld(t, "dd-stays", "dd-pkg")
+		deleteBeside(t, held, commit, "dd-gone", true)
+	})
+}
+
 // replayed applies one journal entry the way the replayer does, in a transaction of its own through the handler of the event, with
 // no notifier (Env.Notifier may be nil).
 func (r *replica) replayed(event string, entry map[string]any) (journal.Result, error) {

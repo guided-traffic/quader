@@ -741,6 +741,12 @@ Priority: **MVP** · Covers: REPO-063, RMT-002, API-063
   resolvable, not addressable by clients, absent from virtual resolution and listed only to holders
   of `repositories:read-config`. With `detach=true`, the same transaction removes it from every
   member list, pin rule and deploy-target reference.
+- The delete of a virtual repository, and the delete with `detach=true` of a repository that virtual repositories list, take the
+  locks of the saves they stand for before the repository's row, as a save does: the lock of virtual membership, then the
+  repository locks of the deleted virtual repository, or of every virtual repository that lists the deleted one, and of the virtual
+  repositories above it, exclusively. A first publish below what the delete changes commits before the delete reads, or waits for
+  its commit
+  ([Q-REPO-624](#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).
 - **The names its claims kept.** A local repository whose claims decide names in virtual repositories (a `global` claim in every
   virtual repository of the format, a `members` claim in those that list it) leaves those names to the other members. Where another
   local member holds such a name, the delete asks as a write of claims that removes them does: `409 shadowing_unconfirmed` with the
@@ -13780,7 +13786,7 @@ it runs into an empty database while the replicas wait at start-up for `restore_
 
 What the step is ordered with, read in the code: a change of what its repository L is exposed to (the member list, pin rules, deploy
 target or switch of a virtual repository V above L, directly or nested, and the member list of one nested in a virtual repository
-above L), the claims of the other members of a virtual repository above L (two auto claims of one name), a write of manual claims
+above L; the delete of V and a detach from V, since the amendment below), the claims of the other members of a virtual repository above L (two auto claims of one name), a write of manual claims
 (a global claim is in effect in every virtual repository of the format), and the replays of claims and of a narrowing.
 
 | Option | What it means | For | Against |
@@ -13833,6 +13839,20 @@ of the name into another member creates no second claim, red without `(4, 5)`; t
 into it disables the virtual repository, red without the locks of a save); the existing ordering tests of R-REPO-048 and R-REPO-023,
 each red when the save leaves out the lock it guards (the members it adds: `FirstPublishMeetsAMembershipChange`; its own:
 `FirstPublishMeetsAConfigurationChange`; the auto claim's exclusive mode: `TestAutoClaimConcurrentPublishes`).
+
+**Amended on 2026-12-16 (package LO-145): the deletes take the locks of a save.** The delete of a virtual repository removed it
+under its row lock alone, and the delete with `detach=true` of a repository that virtual repositories list rewrote their member
+lists, pin rules and deploy targets the same way: neither took `(4, 1)` or a repository lock, so neither waited for a first publish
+in its step below what it changed. Both now take, before the repository's row, the locks of the saves they stand for
+(`lockForDelete` of [effective.go](../../internal/repository/effective.go)): `(4, 1)`, then the locks of the deleted virtual
+repository, or of every virtual repository that lists the deleted one (`ReferencingVirtualIDs`, read without a lock), and of the
+virtual repositories above them, exclusively, in one call. A virtual repository created under the name, or a reference added,
+between that read and the row runs the delete again (`meta.ErrConcurrentChange`); under `(4, 1)` no list changes after it. A delete
+of a repository that no virtual repository lists takes nothing more; one without `detach` that one lists takes the locks and answers
+`409 repository_referenced`. The reconcile's removal of a system repository goes the same way. Test: `TestR_REPO_013_ADeleteWaitsForTheFirstPublishesBelowWhatItChanges`
+(integration `repository`, about 1.2 s, a few rows): the delete of a virtual repository waits for a first publish held in its step
+into its member, and the delete with detach of a member for one into another member of the virtual repository, each committing after
+the publish (red without the locks: both deletes ended while the publish was held).
 
 ## What this does not cover
 

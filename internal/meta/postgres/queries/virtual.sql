@@ -184,6 +184,19 @@ VALUES (sqlc.arg(virtual_id)::bigint, sqlc.arg(position)::int, sqlc.arg(package_
 INSERT INTO virtual_pin_members (virtual_id, position, member_id)
 VALUES (sqlc.arg(virtual_id)::bigint, sqlc.arg(position)::int, sqlc.arg(member_id)::bigint);
 
+-- name: ReferencingVirtualIDs :many
+-- The virtual repositories that list the repository project/key as a member, a deploy target or a pin-rule member, read without a lock
+-- before its delete locks anything: the detach of R-REPO-013 rewrites them, so the delete takes the locks of their saves first
+-- (Q-REPO-624), and ListReferencingVirtuals reads them again under the repository's row.
+SELECT DISTINCT x.virtual_id::bigint AS virtual_id
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ CROSS JOIN LATERAL (SELECT virtual_id FROM virtual_members WHERE member_id = r.id
+                     UNION SELECT virtual_id FROM virtual_deploy_targets WHERE target_id = r.id
+                     UNION SELECT virtual_id FROM virtual_pin_members WHERE member_id = r.id) x
+ WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text
+ ORDER BY 1;
+
 -- name: ListReferencingVirtuals :many
 -- The virtual repositories that list a repository as a member, a deploy target
 -- or a pin-rule member (R-REPO-013), with their formats (the Debian check of a

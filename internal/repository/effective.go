@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -253,15 +254,63 @@ func lockMembership(ctx context.Context, tx meta.Tx) error {
 // which every change of a member list takes, so they do not change before the commit. Taking them before the row keeps the order
 // of the lock of virtual membership, which a publish waited for without holding a row the save takes.
 func lockVirtualSave(ctx context.Context, tx meta.Tx, qs *q.Queries, id int64) error {
-	above, err := qs.VirtualsAbove(ctx, []int64{id})
+	return lockVirtualSaves(ctx, tx, qs, []int64{id})
+}
+
+// lockVirtualSaves is lockVirtualSave for several virtual repositories in one call, so their locks are taken in one ascending order.
+func lockVirtualSaves(ctx context.Context, tx meta.Tx, qs *q.Queries, ids []int64) error {
+	above, err := qs.VirtualsAbove(ctx, ids)
 	if err != nil {
 		return err
 	}
-	locks := []cluster.RepositoryLock{{ID: id, Exclusive: true}}
+	locks := make([]cluster.RepositoryLock, 0, len(ids)+len(above))
+	for _, id := range ids {
+		locks = append(locks, cluster.RepositoryLock{ID: id, Exclusive: true})
+	}
 	for _, a := range above {
 		locks = append(locks, cluster.RepositoryLock{ID: a.VirtualID, Exclusive: true})
 	}
 	return cluster.LockRepositories(ctx, tx, locks)
+}
+
+// lockForDelete takes, before the row of the repository name, the locks of the saves its delete stands for (Q-REPO-624): for a virtual
+// repository those of its own save (lockMembership, lockVirtualSave), for any other one that virtual repositories list those of a save
+// of each of them, whose lists its detach rewrites (R-REPO-013). A first publish below what the delete changes then committed before
+// the delete reads, or waits for its commit. It returns the virtual repositories it locked: a virtual row locked under another id, or
+// a reference detachReferences finds under the row beyond them, was created in between, and the delete runs again (lockedDelete).
+func lockForDelete(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Repo) (lockedDelete, error) {
+	ids, err := qs.VirtualRepositoryID(ctx, q.VirtualRepositoryIDParams{Project: name.Project, Key: name.Key})
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		if ids, err = qs.ReferencingVirtualIDs(ctx, q.ReferencingVirtualIDsParams{Project: name.Project, Key: name.Key}); err != nil {
+			return nil, err
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	if err := lockMembership(ctx, tx); err != nil {
+		return nil, err
+	}
+	return lockedDelete(ids), lockVirtualSaves(ctx, tx, qs, ids)
+}
+
+// lockedDelete are the virtual repositories whose save locks lockForDelete took.
+type lockedDelete []int64
+
+// check reports a virtual repository the delete changes whose save locks it did not take: the virtual repository being deleted, or one
+// that lists the repository a detach takes out. It was created, or the list changed, between the read without a lock and the row, and
+// the runner runs the delete again (meta.ErrConcurrentChange).
+func (l lockedDelete) check(ids ...int64) error {
+	for _, id := range ids {
+		if !slices.Contains(l, id) {
+			return errs.E(errs.Unavailable, errs.CodeUnavailable, "The virtual repositories the delete changes changed while it locked them; try again.",
+				errs.WithRetryAfter(time.Second), errs.WithCause(meta.ErrConcurrentChange))
+		}
+	}
+	return nil
 }
 
 // lockForCreate locks the project a repository is created in, after the lock of virtual membership when the repository is a

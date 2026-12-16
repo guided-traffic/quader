@@ -82,17 +82,22 @@ func (s *Service) Delete(ctx context.Context, c Caller, name qname.Repo, detach 
 
 // DeleteTx is Delete in a transaction the caller owns, with the optional If-Match
 // of R-API-012 (a delete honours it when it is sent): a version that differs from
-// the stored one answers 412 and nothing changes. The project is locked FOR SHARE
-// before the repository, as every update does (lockForUpdate): the lowering of the
-// project's level holds the project and takes its repositories in id order, and the
-// detach below takes virtual repositories in key order, so without the project
-// first the two could each hold a row the other waits for (Q-AUTHZ-282).
+// the stored one answers 412 and nothing changes. The locks of the saves the delete
+// stands for come first (lockForDelete, Q-REPO-624), as a save takes them. The project
+// is locked FOR SHARE before the repository, as every update does (lockForUpdate): the
+// lowering of the project's level holds the project and takes its repositories in id
+// order, and the detach below takes virtual repositories in key order, so without the
+// project first the two could each hold a row the other waits for (Q-AUTHZ-282).
 func (s *Service) DeleteTx(ctx context.Context, tx meta.Tx, c Caller, name qname.Repo, detach bool, pre *Precondition) (DeleteResult, error) {
 	if wellknown.IsProject(name.Project) {
 		// A well-known repository is never deleted (R-REPO-066, R-REPO-069); the catalog retires one it no longer declares.
 		return DeleteResult{}, managedByProduct("A repository of the project upstream is never deleted: it is the product's. An administrator switches it off.")
 	}
 	qs, err := queries(tx)
+	if err != nil {
+		return DeleteResult{}, err
+	}
+	locked, err := lockForDelete(ctx, tx, qs, name)
 	if err != nil {
 		return DeleteResult{}, err
 	}
@@ -111,16 +116,21 @@ func (s *Service) DeleteTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	if pre != nil && !pre.Any && pre.Version != row.ConfigVersion {
 		return DeleteResult{}, stale(row.ConfigVersion)
 	}
-	return s.deleteLocked(ctx, tx, qs, c, row, name, detach)
+	return s.deleteLocked(ctx, tx, qs, c, row, name, detach, locked)
 }
 
-// deleteLocked deletes the locked row of the repository name: a virtual one at once, any other by the deletion job after the
-// transaction that marks it deleting and records repository.deleted with the phase started. The reconcile's removal of a system
+// deleteLocked deletes the locked row of the repository name, after lockForDelete took the locks it returned: a virtual one at once,
+// any other by the deletion job after the transaction that marks it deleting and records repository.deleted with the phase started. The reconcile's removal of a system
 // repository of the project upstream comes here too (Q-REPO-490), with the reason of its caller in both events.
-func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, name qname.Repo, detach bool) (DeleteResult, error) {
+func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, name qname.Repo, detach bool,
+	locked lockedDelete,
+) (DeleteResult, error) {
 	project := name.Project
 	var res DeleteResult
 	if Class(row.Class) == Virtual {
+		if err := locked.check(row.ID); err != nil {
+			return res, err
+		}
 		return res, s.deleteNow(ctx, tx, qs, c, row, project, &res)
 	}
 	if Lifecycle(row.Lifecycle) == Active {
@@ -129,7 +139,7 @@ func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 		if err != nil {
 			return DeleteResult{}, err
 		}
-		if err := s.detachReferences(ctx, tx, qs, c, row, project, detach); err != nil {
+		if err := s.detachReferences(ctx, tx, qs, c, row, project, detach, locked); err != nil {
 			return DeleteResult{}, err
 		}
 		// <<< M2 virtual

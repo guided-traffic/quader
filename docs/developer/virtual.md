@@ -26,7 +26,7 @@ The member editor of the UI (R-UI-022, a tab of the repository screen) patches `
 |---|---|
 | [virtual.go](../../internal/repository/virtual.go) | `VirtualSettings`, `Pinning`, `PinRule`; the rows of a virtual repository (`virtualRel`) and how they are read (`loadVirtualRels`), rendered into the document and linked into the snapshot (`linkVirtual`); `Repository.Virtual`, `Members`, `DeployTarget` |
 | [members.go](../../internal/repository/members.go) | the checks that need PostgreSQL (`resolveVirtual`: member exists, of the virtual repository's format (any format where `AnyFormatMembers`, but a virtual member always of the own format), not being deleted; a member of `upstream` is a preset repository that is not retired, `checkMember`, `memberFacts`; the Debian key check of a Debian virtual repository; deploy target local; the warnings `dependency_confusion_unprotected` and `member_inactive`), the replace of the rows (`writeVirtual`), the detach of a deleted repository (`detachReferences`) |
-| [effective.go](../../internal/repository/effective.go) | nested virtual repositories (R-REPO-018): `memberGraph.expand` (the effective members with their chain), `nesting.check` (`virtual_cycle`, `virtual_too_deep`), `checkNesting`, `effectiveMembers`, `graphOfRels`, and the lock (`lockMembership`, taken by `lockForCreate` and `lockForWrite`) |
+| [effective.go](../../internal/repository/effective.go) | nested virtual repositories (R-REPO-018): `memberGraph.expand` (the effective members with their chain), `nesting.check` (`virtual_cycle`, `virtual_too_deep`), `checkNesting`, `effectiveMembers`, `graphOfRels`, and the locks (`lockMembership`, taken by `lockForCreate`, `lockForWrite` and `lockForDelete`; `lockVirtualSave`, `lockVirtualSaves`) |
 | [validate_virtual.go](../../internal/repository/validate_virtual.go) | `AnyFormatMembers` (a format whose protocol is `/files/`, Q-REPO-543); the rules a document decides alone (`validateVirtual`: duplicates, a bare key or `upstream/<key>` and no other qualified name, not a key twice across the two projects, the deploy target among the members, pin-rule shape, no pin rule where `AnyFormatMembers`) and the warning `pattern_unscoped_only` (`warnUnscopedOnly`) |
 | [placeholder.go](../../internal/repository/placeholder.go) | members of the built-in project `upstream` (R-REPO-071, R-REPO-072): `MemberRef` (how a member is written), `Repository.Placeholder`, the sentences of a placeholder's 404 (`PlaceholderSentence`, `PlaceholderNotFound`) |
 | [pins.go](../../internal/repository/pins.go) | the prefix trie of claim and pin-rule patterns (`patTrie`) and the pin index of one virtual repository (`pinIndex.best`) |
@@ -65,7 +65,10 @@ A virtual member is of the own format (`checkMember`). A save of a virtual repos
 before its row, it takes the repository locks (category 5) of the saved repository and of every virtual repository above it
 exclusively (`lockVirtualSave`), and before the members' rows those of the members it adds (`lockAddedMembers`): the step of a first
 publish shares the locks of its repository and of the virtual repositories above it, so it and the save are ordered, and a first
-publish below none of them waits for nothing the save holds (Q-REPO-624). Under the
+publish below none of them waits for nothing the save holds (Q-REPO-624). A delete takes the same locks before the repository's row
+(`lockForDelete`): a virtual repository's delete those of its save, the delete with detach of a repository that virtual repositories
+list those of a save of each of them (`ReferencingVirtualIDs`, read without a lock; `lockedDelete.check` runs the delete again when the
+row shows one it did not lock). Under the
 lock, `checkNesting` reads the stored members below each new virtual member (`ListVirtualEdgesBelow`) and the chains above the saved
 repository (`ListVirtualEdgesAbove`), both recursive queries of [virtual.sql](../../internal/meta/postgres/queries/virtual.sql), and
 refuses a member that reaches the saved repository (`virtual_cycle`) or makes a chain longer than `max_virtual_depth`
