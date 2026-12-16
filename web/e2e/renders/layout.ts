@@ -12,7 +12,8 @@ export interface LayoutFinding {
    * Which check found it: `icon-apart`, `broken`, `row-offset`, `row-actions`, `stacked-offset`, `stacked-place`, `label-apart`,
    * `empty-cell`, `cell-overflow`, `clipped`, `cramped`, `stacked-fits`, `sideways`, `empty-scroll`, `tab-scrollbar`, `english`,
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
-   * `name-over`, `column-lines`, `column-side`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `hash-primary`, `contrast` (contrast.ts).
+   * `name-over`, `column-lines`, `column-side`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `hash-primary`, `sidebar-scroll`,
+   * `contrast` (contrast.ts).
    */
   readonly check: string;
   /** The element, as a path of up to four tags with their first two classes. */
@@ -2308,7 +2309,8 @@ export function emptyScroll(): { window: number; panel: number } {
  * format's settings) is the exception among the fields: one that scrolls is a finding, in the page and in an overlay, framed or not.
  * Inside an overlay (a dialog, a drawer, a menu, a popup) one element may scroll; another that scrolls inside it is the finding. An
  * element scrolls when its overflow upwards and downwards is `auto` or `scroll` and its content is taller than its box, or a
- * `max-block-size` caps it (a region built to scroll, which the seed's data may not fill). The side bar, the window (`empty-scroll`) and a sideways scroll (`sideways`) are other checks'.
+ * `max-block-size` caps it (a region built to scroll, which the seed's data may not fill). The side bar (`sidebar-scroll`), the window
+ * (`empty-scroll`) and a sideways scroll (`sideways`) are other checks'.
  */
 export function innerScroll(): LayoutFinding[] {
   function pathOf(el: Element): string {
@@ -2421,6 +2423,30 @@ export function innerScroll(): LayoutFinding[] {
     );
   }
   return [...found.values()];
+}
+
+/**
+ * `sidebar-scroll`: the side bar's navigation scrolls up and down by itself (R-UI-215, Q-UI-2228, Q-UI-2229; run in the page, in the
+ * window's first height, light scheme, at 1,440 px only, where the window is 900 px high). Only the group of the current page starts
+ * open, so the navigation fits there; a shorter window may scroll it to reach its entries and is not judged. A closed drawer has no
+ * `aside.sidebar`.
+ */
+export function sidebarScroll(): LayoutFinding[] {
+  const nav = document.querySelector('aside.sidebar nav');
+  if (!nav) return [];
+  const style = getComputedStyle(nav);
+  if (style.overflowY !== 'auto' && style.overflowY !== 'scroll') return [];
+  const over = nav.scrollHeight - nav.clientHeight;
+  if (over <= 1) return [];
+  return [
+    {
+      check: 'sidebar-scroll',
+      what: 'aside.sidebar > nav',
+      text: (nav.getAttribute('aria-label') ?? '').slice(0, 80),
+      detail: `the side bar's navigation scrolls ${Math.round(over).toLocaleString('en')} px of its own (${Math.round(nav.clientHeight).toLocaleString('en')} px high); only the group of the current page starts open`,
+      count: 1,
+    },
+  ];
 }
 
 /**

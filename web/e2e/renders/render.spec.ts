@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Page, expect, test } from '@playwright/test';
-import { LayoutFinding, emptyScroll, findingLine, hashPrimary, innerScroll, judge, layoutFindings, loadingPlace, stackedFits } from './layout';
+import { LayoutFinding, emptyScroll, findingLine, hashPrimary, innerScroll, judge, layoutFindings, loadingPlace, sidebarScroll, stackedFits } from './layout';
 import { inShard, locale, manifestDir, outDir, passId } from './paths';
 import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
@@ -231,6 +231,8 @@ async function shoot(
   const empty = view.height <= heightOf(width) ? await page.evaluate(emptyScroll) : { window: 0, panel: 0 };
   // One scrollbar per page (R-UI-215), measured where a region whose height follows the window still scrolls; one layout for both schemes.
   const scrolls = view.height <= heightOf(width) && scheme === 'light' ? await page.evaluate(innerScroll) : [];
+  // The side bar's navigation does not scroll by itself at 1,440 × 900 (R-UI-215, Q-UI-2229); a shorter window may scroll it.
+  const side = width >= 1200 && view.height === heightOf(width) && scheme === 'light' ? await page.evaluate(sidebarScroll) : [];
   // A page's load in the middle of what the page has left, and no scroll while it loads (R-UI-252), in the window a person has.
   const loads = view.height <= heightOf(width) && scheme === 'light' ? await page.evaluate(loadingPlace) : [];
   // A list stacked although its columns fit (R-UI-174), in the window a person has, where the table decides with the panel's scrollbar.
@@ -331,6 +333,7 @@ async function shoot(
       findings.push({ check: 'empty-scroll', what: 'main.content', text: '', detail: `the panel scrolls ${empty.panel} px past its last content`, count: 1 });
     }
     findings.push(...scrolls);
+    findings.push(...side);
     findings.push(...loads);
     findings.push(...fits);
     findings.push(...tall);

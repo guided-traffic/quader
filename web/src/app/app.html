@@ -205,15 +205,15 @@
                         type="button"
                         class="nav-link group-toggle"
                         [class.has-active]="groupActive(entry)"
-                        [attr.aria-expanded]="navState.isOpen(entry.id)"
+                        [attr.aria-expanded]="navState.isOpen(entry.id, groupActive(entry))"
                         [attr.aria-controls]="'nav-group-' + entry.id"
-                        (click)="navState.toggleGroup(entry.id)"
+                        (click)="navState.toggleGroup(entry.id, groupActive(entry))"
                       >
                         <span class="material-icons nav-icon" aria-hidden="true">{{ entry.icon }}</span>
                         <span class="nav-label">{{ entry.label }}</span>
                         <span class="material-icons chevron expand-chevron" aria-hidden="true">expand_more</span>
                       </button>
-                      <div class="collapse-region" [class.open]="navState.isOpen(entry.id)" [id]="'nav-group-' + entry.id">
+                      <div class="collapse-region" [class.open]="navState.isOpen(entry.id, groupActive(entry))" [id]="'nav-group-' + entry.id">
                       <ul class="nav-list nested">
                         @for (item of entry.items; track item.route) {
                           <li>

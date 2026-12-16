@@ -5,9 +5,9 @@ import { BrowserStorage } from './storage';
 interface StoredNavState {
   /** True when the viewer collapsed the pinned sidebar (Q-UI-127). */
   readonly collapsed: boolean;
-  /** Ids of the groups the viewer folded. */
+  /** Ids of the groups the viewer folded where they would have started open. */
   readonly closed: readonly string[];
-  /** Ids of the groups that start folded and that the viewer opened (Recently opened, R-UI-167). */
+  /** Ids of the groups the viewer opened where they would have started folded. */
   readonly opened: readonly string[];
 }
 
@@ -19,8 +19,9 @@ function strings(v: unknown): string[] {
 
 /**
  * How the viewer left the navigation sidebar (R-UI-002, Q-UI-68, Q-UI-127): shown or collapsed, and
- * which groups are folded. A group is open until the viewer folds it, or, where it is declared folded by default (Recently
- * opened, R-UI-167), folded until the viewer opens it. Non-secret convenience data in browser storage, keyed by the signed-in
+ * which groups are folded. A group starts open when it holds the current page and folded otherwise, so the navigation does not scroll
+ * by itself (R-UI-215, Q-UI-2228); Recently opened starts folded (R-UI-167). A group the viewer opened or folded stays so: only a
+ * choice that differs from where the group would start is kept. Non-secret convenience data in browser storage, keyed by the signed-in
  * principal so that two people on one browser keep their own layout (R-UI-043); when storage is blocked the state lasts for the
  * tab only.
  */
@@ -49,15 +50,18 @@ export class NavState {
     this.update({ ...this.state(), collapsed });
   }
 
-  /** Whether the group is open: what the viewer chose, else `openByDefault`. */
-  isOpen(groupId: string, openByDefault = true): boolean {
+  /**
+   * Whether the group is open: what the viewer chose, else `openByDefault`, which the side bar passes as whether the group holds the
+   * current page (`active`).
+   */
+  isOpen(groupId: string, openByDefault: boolean): boolean {
     const s = this.state();
     if (s.closed.includes(groupId)) return false;
     if (s.opened.includes(groupId)) return true;
     return openByDefault;
   }
 
-  toggleGroup(groupId: string, openByDefault = true): void {
+  toggleGroup(groupId: string, openByDefault: boolean): void {
     const s = this.state();
     const open = !this.isOpen(groupId, openByDefault);
     const closed = s.closed.filter((id) => id !== groupId);

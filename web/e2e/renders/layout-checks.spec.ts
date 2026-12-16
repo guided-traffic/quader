@@ -12,6 +12,7 @@ import {
   judge,
   layoutFindings,
   loadingPlace,
+  sidebarScroll,
   stackedFits,
 } from './layout';
 import { root } from './paths';
@@ -2448,6 +2449,34 @@ test.describe('a separator drawn by CSS at the start of a line (R-UI-171)', () =
     expect(
       await page.locator('.dot-separated').evaluate((el) => el.getBoundingClientRect().height),
     ).toBeGreaterThan(40);
+  });
+});
+
+test.describe("the side bar's navigation does not scroll by itself (R-UI-215)", () => {
+  /** The shell's side bar as `_shell.scss` lays it out: a column of the window's height whose navigation takes the room left. */
+  const sidebar = (entries: number): string =>
+    `<aside class="sidebar" style="position: fixed; inset: 0 auto 0 0; inline-size: 15rem; display: flex; flex-direction: column">
+       <nav aria-label="Admin area" style="flex: 1 1 auto; min-block-size: 0; overflow-y: auto"><ul>${Array.from(
+         { length: entries },
+         (_, i) => `<li style="block-size: 32px"><a href="#">Entry ${i}</a></li>`,
+       ).join('')}</ul></nav>
+       <div class="sidebar-foot" style="block-size: 48px">Collapse sidebar</div>
+     </aside>`;
+  test("R-UI-215 a navigation taller than the side bar is found; one that fits, the page's own scroll and no side bar are not", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const found = async (body: string): Promise<LayoutFinding[]> => {
+      await page.setContent(`<!doctype html><html lang="en"><head><style>${base}</style></head><body>${body}</body></html>`);
+      return page.evaluate(sidebarScroll);
+    };
+    const tall = await found(sidebar(40));
+    expect(
+      tall.map((f) => f.detail.replace(/\d[\d,]*/g, 'N')),
+      describe(tall),
+    ).toEqual(["the side bar's navigation scrolls N px of its own (N px high); only the group of the current page starts open"]);
+    expect(await found(sidebar(12))).toEqual([]);
+    expect(await found(`<main class="content" style="block-size: 600px; overflow: auto"><p style="block-size: 3000px">The page</p></main>`)).toEqual([]);
   });
 });
 

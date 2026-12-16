@@ -246,6 +246,19 @@ describe('App shell', () => {
     expect(identity.classList.contains('has-active')).toBe(true);
   });
 
+  it('R-UI-215 R-UI-002 only the group of the current page starts open; a group the viewer opened stays open on another page', async () => {
+    const { fixture, root } = await render('/admin/users');
+    const toggles = () => [...root.querySelectorAll<HTMLButtonElement>('nav button.group-toggle')];
+    const expanded = () => toggles().map((b) => b.getAttribute('aria-expanded'));
+    expect(expanded()).toEqual(['true', 'false', 'false', 'false']);
+    toggles()[2]!.click();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/admin/settings/assistant');
+    await fixture.whenStable();
+    // Settings holds the page now; System stays open as the viewer left it; Identity no longer holds the page and folds.
+    expect(expanded()).toEqual(['false', 'false', 'true', 'true']);
+  });
+
   it('R-UI-002 a folded group stays folded for the same viewer and not for another', async () => {
     const first = await render('/admin/users');
     first.root.querySelector<HTMLButtonElement>('nav button.group-toggle')!.click();
