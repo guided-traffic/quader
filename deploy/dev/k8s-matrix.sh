@@ -61,7 +61,7 @@ mkdir -p "$OUT" "$STATE_DIR/logs"
 SECRET_DIR="$(mktemp -d)"
 chmod 700 "$SECRET_DIR"
 
-kind get clusters 2>/dev/null | grep -qx "$CLUSTER" \
+grep -qx "$CLUSTER" < <(kind get clusters 2>/dev/null) \
   && die "the kind cluster '$CLUSTER' exists; the leg makes its own (kind delete cluster --name $CLUSTER, or QUADER_K8S_MATRIX_CLUSTER=<other>)"
 created=0
 on_exit() {
@@ -254,7 +254,7 @@ rolled_out
 spread="$(kn get pods -l "app.kubernetes.io/instance=$RELEASE,app.kubernetes.io/component=packages" \
   -o jsonpath='{range .items[*]}{.spec.nodeName}{" "}{.metadata.deletionTimestamp}{"\n"}{end}' | awk 'NF == 1 { print $1 }' | sort)"
 [ "$(printf '%s\n' "$spread" | grep -c .)" = 4 ] || die "packages runs $(printf '%s\n' "$spread" | grep -c .) pods after the upgrade, want 4: $spread"
-if [ "$(printf '%s\n' "$spread" | sort -u | grep -c -- '-worker')" != 3 ] || printf '%s\n' "$spread" | grep -q -- '-control-plane$'; then
+if [ "$(printf '%s\n' "$spread" | sort -u | grep -c -- '-worker')" != 3 ] || grep -q -- '-control-plane$' <<< "$spread"; then
   die "the four packages pods are not on the three workers: $(printf '%s\n' "$spread" | tr '\n' ' ')"
 fi
 log "ok: four packages pods on the three workers ($(printf '%s\n' "$spread" | uniq -c | awk '{ printf "%s %s, ", $2, $1 }' | sed 's/, $//'))"

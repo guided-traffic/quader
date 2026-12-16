@@ -693,6 +693,7 @@ finish() {
 
 # An error anywhere runs the legs of an undecided change. Inside a command substitution the subshell only fails, so that the shell
 # around it fails open once.
+# shellcheck disable=SC2329 # called by the ERR trap below, whose command is a string
 fail_open() {
   if [ "${BASHPID:-$$}" != "$$" ]; then
     exit 1
@@ -753,7 +754,7 @@ while IFS= read -r p; do
         *) legs="$legs $o"; screens="$screens $o" ;;
       esac
     done
-    start "$legs" "$p (changed lines of: $(echo $owners))"
+    start "$legs" "$p (changed lines of: ${owners//$'\n'/ })"
     continue
   fi
   screens_of "$p"

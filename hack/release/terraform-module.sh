@@ -62,7 +62,7 @@ for f in "${files[@]}"; do
   touch -d "@$stamp" "$stage/$f" 2>/dev/null || touch -t "$(date -u -r "$stamp" +%Y%m%d%H%M.%S)" "$stage/$f"
 done
 mkdir -p "$(dirname "$archive")"
-if tar --version 2>/dev/null | grep -q 'GNU tar'; then
+if grep -q 'GNU tar' < <(tar --version 2>/dev/null); then
   owner=(--owner=0 --group=0 --numeric-owner --format=ustar)
 else
   owner=(--uid 0 --gid 0 --uname "" --gname "" --format ustar)

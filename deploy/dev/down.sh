@@ -5,7 +5,7 @@ set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
-if command -v kind >/dev/null 2>&1 && kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
+if command -v kind >/dev/null 2>&1 && grep -qx "$CLUSTER" < <(kind get clusters 2>/dev/null); then
   log "deleting the kind cluster '$CLUSTER'"
   kind delete cluster --name "$CLUSTER"
 else

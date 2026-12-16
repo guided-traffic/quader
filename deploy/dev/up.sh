@@ -83,7 +83,7 @@ check_tools
 mkdir -p "$LOGS"
 
 # ── 1. the kind cluster ──────────────────────────────────────────────────────
-if kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
+if grep -qx "$CLUSTER" < <(kind get clusters 2>/dev/null); then
   log "kind cluster '$CLUSTER' exists, reusing it"
 else
   # Port 0 (a worktree's default, lib.sh) lets kind pick a free port; the port it took is read back below.
@@ -452,8 +452,8 @@ else
   # The vuln profile runs the image of the end-to-end legs, built with the tag e2etestkeys (make image-e2e, its label quader.go-tags):
   # its malware database is signed with the tests' keys, which only that build trusts (docs/developer/e2e.md). CI loads that image from
   # the job image; the checkout's own image without the tag is built here, any other is refused.
-  if [ "$PROFILE" = "vuln" ] && ! docker image inspect "$IMAGE" --format '{{index .Config.Labels "quader.go-tags"}}' 2>/dev/null \
-      | grep -qw e2etestkeys; then
+  if [ "$PROFILE" = "vuln" ] && ! grep -qw e2etestkeys \
+      < <(docker image inspect "$IMAGE" --format '{{index .Config.Labels "quader.go-tags"}}' 2>/dev/null); then
     [ "$IMAGE" = "$DEV_IMAGE" ] || die "the profile vuln needs an image built with the tag e2etestkeys (make image-e2e); $IMAGE is not"
     log "building $IMAGE with the tag e2etestkeys for the profile vuln (make image-e2e)"
     make -C "$REPO_ROOT" image-e2e IMAGE="$IMAGE" > "$LOGS/image-e2e.log" 2>&1 \

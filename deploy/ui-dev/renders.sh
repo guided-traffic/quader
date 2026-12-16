@@ -55,6 +55,7 @@ fi
 deploy/ui-dev/up.sh
 
 started=()
+# shellcheck disable=SC2329 # called by the EXIT trap below
 cleanup() {
   for pid in "${started[@]+"${started[@]}"}"; do kill -TERM "$pid" 2>/dev/null || true; done
   for pid in "${started[@]+"${started[@]}"}"; do wait "$pid" 2>/dev/null || true; done

@@ -81,6 +81,7 @@ repositories=""
 [ -z "$accounts" ] || repositories="repositories:
   upstream_accounts:$accounts"
 
+# shellcheck disable=SC1111 # the German pages quote with „ and “, which are their text, not shell quotes
 cat > "$state/quader.yaml.tmp" <<YAML
 # Written by deploy/ui-dev/config.sh at every make ui-dev-up and make ui-dev-backend, so edit the script, not this file.
 server:

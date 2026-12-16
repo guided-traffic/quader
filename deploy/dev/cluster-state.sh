@@ -29,4 +29,4 @@ done
 kubectl --context "$ctx" get nodes -o wide > "$dir/nodes.txt" 2>&1 || true
 helm --kube-context "$ctx" -n quader status quader > "$dir/helm-status.txt" 2>&1 || true
 docker ps -a > "$dir/docker-ps.txt" 2>&1 || true
-cp -r .dev/logs "$dir/dev-logs" 2>/dev/null || true
+cp -R .dev/logs "$dir/dev-logs" 2>/dev/null || true

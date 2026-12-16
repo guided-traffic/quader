@@ -46,7 +46,7 @@ check() {
 refuses() {
   local name="$1" out; shift
   if out="$("$@" 2>&1)"; then bad "$name: the command succeeded"; return; fi
-  if printf '%s' "$out" | grep -qiE 'SSL|certificate|trust|NU1301|RemoteCertificateNameMismatch|UntrustedRoot'; then ok "$name"; else bad "$name: it failed, but not on the certificate"; printf '%s\n' "$out" | tail -10 >&2; fi
+  if grep -qiE 'SSL|certificate|trust|NU1301|RemoteCertificateNameMismatch|UntrustedRoot' <<< "$out"; then ok "$name"; else bad "$name: it failed, but not on the certificate"; printf '%s\n' "$out" | tail -10 >&2; fi
 }
 cx() { docker exec "$run-clients" "$@"; }
 

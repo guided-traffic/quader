@@ -780,7 +780,7 @@ jobs:
       - name: Save Chart Package
         run: |
           mkdir -p /tmp/helm-charts
-          cp -r deploy/helm/repo/* /tmp/helm-charts/
+          cp -R deploy/helm/repo/* /tmp/helm-charts/
 
       - name: Checkout gh-pages branch
         uses: actions/checkout@v7

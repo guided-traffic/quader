@@ -66,6 +66,9 @@ TERRAFORM_BIN  := .bin/terraform-$(TERRAFORM_VERSION)
 TOFU_BIN       := .bin/tofu-$(TOFU_VERSION)
 # oxipng is a release binary too (tools/versions.env); its archive names the platform by its Rust target.
 OXIPNG_BIN     := .bin/oxipng-$(OXIPNG_VERSION)
+# shellcheck is a release binary too (tools/versions.env); its archive names the platform as darwin|linux and x86_64|aarch64.
+SHELLCHECK_BIN := .bin/shellcheck-$(SHELLCHECK_VERSION)
+SHELLCHECK_PLATFORM := $(PROMTOOL_OS).$(shell uname -m | sed -e 's/arm64/aarch64/')
 OXIPNG_TARGET  := $(shell uname -m | sed -e 's/arm64/aarch64/')-$(if $(filter Darwin,$(shell uname -s)),apple-darwin,unknown-linux-gnu)
 # Trivy is the binary of the analyser's image TRIVY_IMAGE (tools/versions.env, R-HA-070): `make trivy` takes it out of that image, so
 # the container scan runs the scanner's own analyser. Its directory carries the image's tag and the start of its index digest, so a new
@@ -168,6 +171,43 @@ $(OXIPNG_BIN):
 	  if [ "$$got" != "$$want" ]; then echo "oxipng: $$name.tar.gz has SHA-256 $$got, tools/versions.env pins $$want"; exit 1; fi; \
 	  tar -xzf "$$tmp/oxipng.tar.gz" -C "$$tmp" --strip-components=1 "$$name/oxipng"; \
 	  mv "$$tmp/oxipng" $@
+
+# The release archive of shellcheck at its pin, verified against the SHA-256 of the platform in tools/versions.env. The archive stays
+# beside the binary in .bin; the binary is written under a second name and moved, so a cut download never stands as the tool.
+$(SHELLCHECK_BIN):
+	@mkdir -p .bin
+	@set -euo pipefail; \
+	  want="$$(printenv "SHELLCHECK_SHA256_$$(echo '$(PROMTOOL_OS)_$(PROMTOOL_ARCH)' | tr '[:lower:]' '[:upper:]')" || true)"; \
+	  if [ -z "$$want" ]; then echo "shellcheck: tools/versions.env has no digest for $(PROMTOOL_OS)/$(PROMTOOL_ARCH)"; exit 1; fi; \
+	  name="shellcheck-$(SHELLCHECK_VERSION).$(SHELLCHECK_PLATFORM).tar.gz"; \
+	  tools/github-download.sh "https://github.com/koalaman/shellcheck/releases/download/$(SHELLCHECK_VERSION)/$$name" "$@.tar.gz"; \
+	  if command -v sha256sum >/dev/null; then got="$$(sha256sum "$@.tar.gz" | awk '{print $$1}')"; \
+	  else got="$$(shasum -a 256 "$@.tar.gz" | awk '{print $$1}')"; fi; \
+	  if [ "$$got" != "$$want" ]; then echo "shellcheck: $$name has SHA-256 $$got, tools/versions.env pins $$want"; exit 1; fi; \
+	  tar -xzOf "$@.tar.gz" "shellcheck-$(SHELLCHECK_VERSION)/shellcheck" > "$@.new"; \
+	  chmod 0755 "$@.new"; \
+	  mv "$@.new" $@
+
+# A script with neither a shebang nor a `# shellcheck shell=` directive is checked as POSIX sh: the Terraform provider's import
+# examples (terraform/provider/examples/**/import.sh), which tfplugindocs copies verbatim into the provider's documentation. shellcheck's
+# `shell=` of .shellcheckrc would override every shebang and directive, so the dialect is given to those files alone.
+.PHONY: shellcheck
+shellcheck: $(SHELLCHECK_BIN) ## shellcheck (pinned, never the copy on PATH) over every committed *.sh, with .shellcheckrc (CI: workflows)
+	@set -euo pipefail; with=(); without=(); \
+	  while IFS= read -r -d '' f; do \
+	    if [ "$$(head -c 2 "$$f")" = '#!' ] || grep -q '^# shellcheck shell=' "$$f"; then with+=("$$f"); else without+=("$$f"); fi; \
+	  done < <(git ls-files -z '*.sh'); \
+	  echo "shellcheck $(SHELLCHECK_VERSION): $${#with[@]} scripts, $${#without[@]} without a shebang or a shell directive as sh"; \
+	  status=0; \
+	  jobs="$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"; \
+	  printf '%s\0' "$${with[@]}" | xargs -0 -n 8 -P "$$jobs" $(SHELLCHECK_BIN) || status=1; \
+	  if [ "$${#without[@]}" -gt 0 ]; then $(SHELLCHECK_BIN) --shell=sh "$${without[@]}" || status=1; fi; \
+	  exit "$$status"
+
+.PHONY: actionlint
+actionlint: $(SHELLCHECK_BIN) ## actionlint (ACTIONLINT_VERSION, on PATH: go install at the pin) over .github/workflows, with the pinned shellcheck over their run scripts (CI: workflows)
+	@v="$$(actionlint -version | head -1)"; [ "$$v" = "$(ACTIONLINT_VERSION)" ] || { echo "actionlint on PATH is $$v, tools/versions.env pins $(ACTIONLINT_VERSION)"; exit 1; }
+	actionlint -shellcheck=$(SHELLCHECK_BIN)
 
 .PHONY: web-lint
 web-lint: ## ESLint, the type check of web/e2e (the renders' answers against the API's schemas) and the R-UI-046 rules in web/, with the renders' rules of typed answers and of walks without English words (after web-ci)
@@ -622,6 +662,9 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	  if [ "$$have" != "$(PROMTOOL_VERSION)" ]; then echo "promtool: $(PROMTOOL_BIN) is $$have, pin is $(PROMTOOL_VERSION)"; fail=1; fi; fi; \
 	if command -v promtool >/dev/null; then have="$$(promtool --version | sed -n 's/^promtool, version \([^ ]*\) .*/v\1/p')"; \
 	  if [ "$$have" != "$(PROMTOOL_VERSION)" ]; then echo "promtool: installed $$have, pin is $(PROMTOOL_VERSION)"; fail=1; fi; fi; \
+	for bin in "$(SHELLCHECK_BIN)" "$$(command -v shellcheck || true)"; do [ -x "$$bin" ] || continue; \
+	  have="v$$("$$bin" --version | sed -n 's/^version: //p')"; \
+	  if [ "$$have" != "$(SHELLCHECK_VERSION)" ]; then echo "shellcheck: $$bin is $$have, pin is $(SHELLCHECK_VERSION)"; fail=1; fi; done; \
 	for tf in "terraform $(TERRAFORM_BIN) $(TERRAFORM_VERSION)" "tofu $(TOFU_BIN) $(TOFU_VERSION)"; do set -- $$tf; \
 	  for bin in "$$2" "$$(command -v "$$1" || true)"; do [ -x "$$bin" ] || continue; \
 	    have="v$$(CHECKPOINT_DISABLE=1 "$$bin" version -json | sed -n 's/.*"terraform_version": *"\([^"]*\)".*/\1/p')"; \

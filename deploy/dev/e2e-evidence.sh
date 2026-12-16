@@ -580,7 +580,7 @@ stop)
       ns="${podkey%%_*}"; uid="${podkey##*_}"
       want=0
       case " $KEEP_NS " in *" $ns "*) want=1 ;; esac
-      printf '%s\n' "$live" | grep -qx "$uid" || want=1
+      grep -qx "$uid" <<< "$live" || want=1
       [ "$want" = 1 ] && keep="$keep $f"
     done
     [ -n "$keep" ] || continue

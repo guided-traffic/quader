@@ -44,7 +44,7 @@ docker run -d --name "$stub" --network "$net" --network-alias npmstub -v "$work/
   -listen :8443 -self-signed npmstub,localhost -ca-out /ca/ca.crt \
   -public-url https://localhost:8080/api/npm/e2e/npm-all >/dev/null
 for _ in $(seq 1 50); do
-  [ -s "$work/ca/ca.crt" ] && docker logs "$stub" 2>&1 | grep -q 'npmstub listening' && break
+  [ -s "$work/ca/ca.crt" ] && grep -q 'npmstub listening' < <(docker logs "$stub" 2>&1) && break
   sleep 0.2
 done
 [ -s "$work/ca/ca.crt" ] || { docker logs "$stub" >&2; echo "reference.sh: the stub did not start" >&2; exit 1; }

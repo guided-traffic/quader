@@ -104,7 +104,7 @@ YAML
   wait_ready "$ops"
   # Ready means the cache backend answered; the handshake with the main installation follows.
   for _ in $(seq 1 60); do
-    if curl -fsk "https://127.0.0.1:$ops/metrics" | grep -q '^quader_bastion_main_reachable 1'; then
+    if grep -q '^quader_bastion_main_reachable 1' < <(curl -fsk "https://127.0.0.1:$ops/metrics"); then
       echo "$name: https://$E4_HOST:$E4_BASTION_PORT on 127.0.0.1:$port, cache $max (pid $(cat "$(pidfile "$name")"))"
       return 0
     fi

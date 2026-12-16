@@ -50,11 +50,13 @@ while [ "$#" -gt 0 ]; do
   shift 3
   if [ ! -s "$report" ] || ! jq -e '.SchemaVersion' "$report" >/dev/null 2>&1; then
     warn "the scan of $label ($image) wrote no readable report; its step's log says why"
+    # shellcheck disable=SC2016 # the backticks are Markdown's code span in the job summary
     printf '### %s\n\n`%s`: no report, the scan did not finish.\n\n' "$label" "$image" >> "$summary"
     continue
   fi
   count="$(jq '[.Results[]?.Vulnerabilities[]?] | length' "$report")"
   {
+    # shellcheck disable=SC2016 # the backticks are Markdown's code span in the job summary
     printf '### %s\n\n`%s`: %s finding(s).\n\n' "$label" "$image" "$count"
     if [ "$count" -gt 0 ]; then
       echo "<details><summary>The findings</summary>"

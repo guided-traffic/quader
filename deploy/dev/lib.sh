@@ -372,6 +372,7 @@ release_values() {
     # without touching the pod spec, so helm would find nothing to roll. The image ID in a pod annotation of every role
     # changes the spec exactly when the loaded image changed; a second run with the same image changes nothing (the profile
     # switches of the e2e suite run this script again and must not roll the pods).
+    : "${IMAGE:?release_values with annotate=1 needs IMAGE from its caller}"
     image_id="$(docker image inspect -f '{{.Id}}' "$IMAGE")"
     # The chart runs $IMAGE itself, not the tag of values-dev.yaml.
     image_values image "$IMAGE"
@@ -427,7 +428,7 @@ create_dev_cluster() {
 
 # require_cluster fails with a hint when the kind cluster is not there.
 require_cluster() {
-  kind get clusters 2>/dev/null | grep -qx "$CLUSTER" \
+  grep -qx "$CLUSTER" < <(kind get clusters 2>/dev/null) \
     || die "the kind cluster '$CLUSTER' does not exist; run deploy/dev/up.sh (make dev-up)"
 }
 

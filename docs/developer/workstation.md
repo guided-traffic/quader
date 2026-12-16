@@ -17,9 +17,9 @@ the repository or is written again by a make target. The pages it links hold the
 
 ```mermaid
 flowchart LR
-  brew["Homebrew core: go, node, kind,<br/>kubernetes-cli, helm, gh, jq, yq,<br/>shellcheck, trivy"] --> vc{"make versions-check"}
+  brew["Homebrew core: go, node, kind,<br/>kubernetes-cli, helm, gh, jq, yq,<br/>trivy"] --> vc{"make versions-check"}
   dd["Docker Desktop<br/>+ buildx at BUILDX_VERSION"] --> vc
-  make[".bin/ by make: golangci-lint, gocyclo,<br/>promtool, oasdiff, ..."] --> vc
+  make[".bin/ by make: golangci-lint, gocyclo,<br/>promtool, oasdiff, shellcheck, ..."] --> vc
   vc --> gates["make build, make test,<br/>make lander-gate"]
   dev[".dev/ written by make targets"] --> gates
 ```
@@ -34,8 +34,8 @@ flowchart LR
 | trivy | the tag of `TRIVY_IMAGE` in [tools/versions.env](../../tools/versions.env) | `brew install trivy` from Homebrew core, not a vendor's tap; optional, but `versions-check` compares it when it is on `PATH` |
 | k6 | `K6_VERSION` | only for the load of the kind profile's e2e sets; compared when on `PATH` |
 | Docker Desktop with Buildx | `BUILDX_VERSION` | Docker Desktop ships an older Buildx and puts it back into `~/.docker/cli-plugins` when it updates: `brew install docker-buildx` and add `"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]` to `~/.docker/config.json`, a directory the CLI searches before its own |
-| bash, gh, jq, yq, shellcheck, python3 | none | `brew install bash gh jq yq shellcheck` (macOS's `/bin/bash` 3.2 runs none of the scripts, which need bash 4 or newer); python3 (the Xcode command line tools' or Homebrew's) runs the lander's scripts; `gh auth login` for [watch.sh](../../hack/lander/watch.sh) |
-| golangci-lint, gocyclo, govulncheck, oasdiff, osv-scanner, promtool, oxipng, Terraform, OpenTofu | [tools/versions.env](../../tools/versions.env) | nothing to install: the make targets build or fetch them into `.bin/`, named by version; a `terraform` or `tofu` on `PATH` is compared by `versions-check` and must be the pin or absent |
+| bash, gh, jq, yq, python3 | none | `brew install bash gh jq yq` (macOS's `/bin/bash` 3.2 runs none of the scripts, which need bash 4 or newer); python3 (the Xcode command line tools' or Homebrew's) runs the lander's scripts; `gh auth login` for [watch.sh](../../hack/lander/watch.sh) |
+| golangci-lint, gocyclo, govulncheck, oasdiff, osv-scanner, promtool, oxipng, shellcheck, Terraform, OpenTofu | [tools/versions.env](../../tools/versions.env) | nothing to install: the make targets build or fetch them into `.bin/`, named by version; a `terraform` or `tofu` on `PATH` is compared by `versions-check` and must be the pin or absent |
 | sqlc, oapi-codegen | the `tool` directives of [go.mod](../../go.mod) | `go tool …`, nothing to install |
 | Playwright's browsers | `web/package-lock.json` | after `make web-ci`: `cd web && npx playwright install chromium firefox webkit` |
 

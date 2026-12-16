@@ -11,7 +11,7 @@ set -euo pipefail
 site "${1:?site a or b}"
 START="$(date +%s)"
 
-if kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
+if grep -qx "$CLUSTER" < <(kind get clusters 2>/dev/null); then
   log "kind cluster $CLUSTER exists, reusing it"
 else
   log "creating the kind cluster $CLUSTER (one node)"

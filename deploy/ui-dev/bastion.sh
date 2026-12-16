@@ -150,7 +150,7 @@ trap 'kill -TERM "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm
 
 # The builder starts once the handshake has reported the base URL (R-BAS-104): until then it stops for the registration.
 for _ in $(seq 1 60); do
-  if api GET "/api/v1/bastions/$name" | grep -q "\"baseUrl\":\"$base\""; then
+  if grep -q "\"baseUrl\":\"$base\"" < <(api GET "/api/v1/bastions/$name"); then
     api POST /api/v1/system/tasks/bastion-catalogue/run '{}' > /dev/null
     break
   fi

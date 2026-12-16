@@ -123,7 +123,7 @@ NSYAML
   render_r "$DEV_DIR/restore-ns.yaml" | kubectl --context "$CTX" apply -f - >/dev/null
 
   local start; start="$(date +%s)"
-  until rn get secret restore-valkey-auth -o "go-template={{with index .data \"password\"}}{{.}}{{end}}" 2>/dev/null | grep -q .; do
+  until grep -q . < <(rn get secret restore-valkey-auth -o "go-template={{with index .data \"password\"}}{{.}}{{end}}" 2>/dev/null); do
     [ $(( $(date +%s) - start )) -lt 120 ] || die "Secret restore-valkey-auth has no field password after 120s: is the internal-secrets-operator running?"
     sleep 1
   done

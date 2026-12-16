@@ -54,6 +54,7 @@ for image in $images; do
   grep -qE '^\s+docker run --rm( -e SYFT_REGISTRY_AUTH_[A-Z]+)* "\$\{SYFT_IMAGE\}" "registry:guidedtraffic/'"$image"':\$\{VERSION\}" --select-catalogers \+sbom-cataloger -o spdx-json > ' "$wf" \
     || bad "$wf: the SPDX step must run the image SYFT_IMAGE with --select-catalogers +sbom-cataloger on the release tag of guidedtraffic/$image"
 done
+# shellcheck disable=SC2016 # the pattern matches scan.sh's literal "$1" and "$name"
 grep -qE '/syft scan "dir:\$1" --source-name "\$name" --select-catalogers \+sbom-cataloger -o ' "$root/tools/sbom-generator/scan.sh" \
   || bad "tools/sbom-generator/scan.sh must scan with --select-catalogers +sbom-cataloger, as the SPDX steps do"
 if grep -nE '^\s+sbom:' "$wf" | grep -vE 'sbom: generator=\$\{\{ steps\.[a-z_]+\.outputs\.[a-z_]+ \}\}$'; then

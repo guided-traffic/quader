@@ -515,7 +515,7 @@ jobs:
             *"statically linked"*) ;;
             *) echo "::error::bin/quader is not statically linked"; exit 1 ;;
           esac
-          if ! go version -m bin/quader | grep -q 'CGO_ENABLED=0'; then
+          if ! grep -q 'CGO_ENABLED=0' < <(go version -m bin/quader); then
             echo "::error::bin/quader was not built with CGO_ENABLED=0"
             exit 1
           fi
@@ -1007,7 +1007,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(helm version --template '{{.Version}}')" = "$HELM_VERSION"
-          kubectl version --client -o json | grep -q "\"gitVersion\": \"$KUBECTL_VERSION\""
+          grep -q "\"gitVersion\": \"$KUBECTL_VERSION\"" < <(kubectl version --client -o json)
 
       - name: make chart-lint
         run: make chart-lint
@@ -2993,7 +2993,7 @@ jobs:
           retention-days: 14
 
   workflows:
-    name: workflow files (actionlint)
+    name: workflow files and shell scripts
     runs-on: self-hosted
     timeout-minutes: 10
     steps:
@@ -3021,10 +3021,16 @@ jobs:
           version: ${{ env.ACTIONLINT_VERSION }}
           bin: 'true'
 
-      # shellcheck is not pinned, so its findings are not gated here; the runner image's copy would
-      # make the result depend on the image. See docs/developer/releasing.md.
-      - name: actionlint
-        run: actionlint -shellcheck=
+      # shellcheck at SHELLCHECK_VERSION, checked against its digest into .bin by make; never the runner image's copy.
+      - name: Check every committed shell script with shellcheck
+        timeout-minutes: 5
+        env:
+          # Read by tools/github-download.sh: sent to github.com only (Q-ARCH-356).
+          GITHUB_TOKEN: ${{ github.token }}
+        run: make shellcheck
+
+      - name: Check the workflow files with actionlint and their run scripts with shellcheck
+        run: make actionlint
 
   # R-ARCH-025 and R-ARCH-026: the OpenAPI document has no breaking change, the migration files only add to
   # the latest v0.* release, and no migration that main has committed is changed, removed or renamed (Q-ARCH-283).
