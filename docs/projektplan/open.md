@@ -543,7 +543,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    RS-24 landed the same day: the shot `upstream-registries` had never been compared by any render (its screen's walk never took
    the state the shot names), so a render now fails for a docs shot of its screen whose state it never compares; the cleanup seed
    repairs a rule a reused instance's schedule ran; the members screen's renders open the remove dialog; a byte count is no longer
-   masked as a digest (R-UI-276, Q-UI-2128, Q-UI-2129). The gate's purge before every render run can go now (§3).
+   masked as a digest (R-UI-276, Q-UI-2128, Q-UI-2129). The gate's purge before every render run went with LO-99 (chain 47).
    RS-27 landed the same day: the chart's own Gateway carries Quader on its HTTPS listeners alone (`sectionName`; an HTTP listener
    only with `gateway.create.routeHTTPListeners`, for TLS ended in front of it; Q-HA-562, H-3634 closed); the chart refuses an API
    role's handler timeout that the pod would refuse at start (R-API-017); an archtest rule refuses pprof labels in Quader's code
@@ -830,11 +830,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    migration 00288, Q-VULN-378, Q-VULN-379, H-3848 and H-3849 closed), LO-93 (the Terraform provider sets a remote's custom headers,
    the sensitive values a write-only map; Q-TFP-44, ADR-678) and LO-94 with LO-95 (tests: a copy out of an OCI remote, NuGet's own
    advisories on a remote, a Debian remote's keys removed by `PATCH null`, Terraform and OpenTofu installing through a virtual).
+   Chain 47: LO-12 (the nightly sends a ping and a small file through the Gateway the chart creates itself), LO-100 (a Renovate
+   update of Maven or Gradle for the test clients writes the new checksum itself) and LO-99 (the nightly's lane minutes and the
+   tests' speed-ups measured on the runners, test-cost.md §49; the gate renders without a purge before them).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
-   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): LO-142, LO-10, LO-96 (then LO-144)
-   and LO-16; LO-12 with LO-99 and LO-100 is built and lands next. Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): LO-16, LO-97 and LO-14 with
+   LO-59; LO-96 with LO-144 is built and lands next, then LO-10 with LO-142; LO-145 is built, LO-57's rows wait for the nightly. Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -1113,13 +1116,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   12-13, and stream mode copied every blob on the integration stack. SW-23 reads the run record (chain 23); the 12-15 nightly
   shows the real numbers. `drain-roles`, `npm-ha`, `drain-load-pooler` and `ha-pooler` failed on the shared host's CPU (SW-13).
 
-- **The gate's purge before the renders** (`hack/lander/gate.sh`, about 2 min a gate) was there for `cleanup-tab`'s drift on a
-  reused instance; RS-24's seed repairs that drift, so the purge is to be dropped once a gate on a reused instance passes without it.
-
-- **The nightly's `format-helm` and `format-pypi` minutes are derived** (9 each in `nightlyMinutes`): the push legs are measured on
-  `main` since 2026-12-12 (`e2e (helm)` 6.4 and 8.5 min, `e2e (pypi)` 7.2 min, test-cost.md §36 and §38, both green on the landed
-  trees); the first nightly replaces the two in `nightlyMinutes` and §17. `helmvirtual`'s "about 4 s" of the spec still wants a quiet
-  measurement (4.4 s in a landing gate at load 30, 2026-12-13).
+- **`helmvirtual`'s "about 4 s" of the spec still wants a quiet measurement** (4.4 s in a landing gate at load 30, 2026-12-13). The
+  nightly's format minutes are measured since LO-99 (nightly 49350391071, test-cost.md §38 and §49).
 - **The integration stack's database answered 503 "the database is not available: context deadline exceeded" three times on
   2026-12-12, each at a machine load of about 40** and each passing alone on the same tree: `TestProtocol` of `oci` (the builder of
   OM-5), `TestR_DEB_027_…` of `debvirtual` in the gate of HELM-10 (the replica's readiness checks of the database, the schema and the
