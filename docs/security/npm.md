@@ -426,6 +426,7 @@ is on [backup-and-restore.md](backup-and-restore.md#the-revocation-journal).
 - [H-3571](../spec/formats/npm.md#h-3571--a-tarball-whose-bytes-lack-their-integrity-is-reported-only-in-the-reindexs-result): a tarball whose bytes lack their integrity is reported only in the reindex's result.
 - [H-3603](../spec/formats/npm.md#h-3603--yarn-4-fetches-a-rewritten-external-dependency-without-a-credential): Yarn 4 fetches a rewritten external dependency without a credential.
 - [H-3604](../spec/formats/npm.md#h-3604--a-rewritten-dependency-names-the-remote-to-every-reader-of-the-virtual-repository): a rewritten dependency names the remote to every reader of the virtual repository.
+- [H-3892](../spec/formats/npm.md#h-3892--a-git-or-tarball-url-dependency-is-fetched-from-where-it-points): a git or tarball URL dependency is fetched from where it points, unless a listed generic remote covers the tarball URL.
 - [H-300](data-and-secret-flow.md#h-300--the-advisory-providers-answer-is-trusted-as-it-is): the advisory provider's answer is trusted as it is.
 - [H-301](data-and-secret-flow.md#h-301--a-replica-holds-up-to-four-audit-bodies-in-memory): a replica holds up to four audit bodies in memory.
 - [H-302](data-and-secret-flow.md#h-302--pnpm-and-yarn-do-not-show-that-an-audit-was-partial): pnpm and Yarn do not show that an audit was partial.

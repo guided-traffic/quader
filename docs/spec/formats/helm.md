@@ -1595,7 +1595,8 @@ repository that keeps every version it ever released; Bitnami's index stood at 2
 Component: the clients (R-HELM-019). Subject: `helm dependency update` of a chart whose `dependencies` name a repository outside Quader.
 Live with the format. Helm fetches those archives from their own hosts, past every rule and scan of Quader; Quader rewrites no
 `repository` URL (PKG-HELM-013, deferred). What makes it real: a chart whose dependency's repository is compromised. Pointing the
-dependency at a virtual repository that has a remote of that repository closes it per chart.
+dependency at a virtual repository that has a remote of that repository closes it per chart. The address is the author's content (the
+owner, 2026-12-15: "(a) Inhalt gehört dem Autor").
 
 ### H-3306 · Quader renders no template of a chart it serves
 

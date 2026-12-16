@@ -2091,3 +2091,13 @@ Subject: a wheel or sdist whose metadata the reader refuses (an archive over the
 project or version than the file name). Live since PY-4. Such a file is stored as the upstream sent it, bound by the page's SHA-256, with
 no facts: no summary, no Requires-Python, and its version is matched against advisories by its name and version alone. What makes it
 real: an upstream file whose metadata disagrees with its name, which pypi.org refuses at upload and a private index may not.
+
+### H-3893 · A direct reference in a distribution's metadata is fetched from where it points
+
+Component: the local and remote classes (R-PYPI-005, R-PYPI-013). Subject: a wheel or sdist whose `Requires-Dist` names a project by a
+direct reference (`name @ https://…`, `name @ git+https://…`). Live. Quader refuses no upload for it and cannot rewrite it: the
+line is inside the file, whose SHA-256 the page announces. pip 25.2 refuses such a dependency only of a file it downloaded from
+`files.pythonhosted.org` (`install_req_from_req_string` of its `req/constructors.py` [V-code]); every file Quader serves, a remote's of
+pypi.org too, has Quader's address, so pip fetches the URL itself, past Quader's permissions, gates and audit. The address is the
+author's content (the owner, 2026-12-15: "(a) Inhalt gehört dem Autor"). A reader sees the line among the version's dependencies before
+installing (`metadata.dependencies`); its range `@ <url>` is read as unknown (`RangeHolds`, R-PYPI-023).

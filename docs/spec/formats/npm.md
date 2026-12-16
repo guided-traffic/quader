@@ -6238,3 +6238,14 @@ Component: the external dependency rewrite (R-NPM-034). Subject: a caller who ma
 while the list is set: the rewritten URL carries the remote's key, which R-AUTHZ-016 otherwise hides from a caller without `read` on it,
 and the route's refusal is the remote's (a problem body) where a key the list does not name gets npm's 404. The key, not the remote's files
 or upstream URL, is what is shown, and only of a remote an administrator listed for that purpose.
+
+### H-3892 · A git or tarball URL dependency is fetched from where it points
+
+Component: the documents of every class (R-NPM-034, [Q-NPM-7](#q-npm-7--git-dependencies-in-the-external-dependency-rewrite)). Subject:
+a version whose `dependencies`, `optionalDependencies` or `peerDependencies` name a git spec (`git+https://…`, `git+ssh://…`,
+`github:user/repo`) or a tarball URL. Live for every such version, published or cached. Quader serves the spec as the publish or the upstream
+gave it; only a virtual repository rewrites a tarball URL, and only one below the upstream of a generic remote its
+`npm.externalDependencies` lists (`externalRemotes` and `externalURL` of [external.go](../../../internal/formats/npm/external.go); the
+list is empty by default). Everything else the client fetches from its own host, past Quader's permissions, gates and audit. The address
+is the author's content (the owner, 2026-12-15: "(a) Inhalt gehört dem Autor"). For a tarball URL an administrator lists a generic remote
+of its host; a git dependency has no such way.

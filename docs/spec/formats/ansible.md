@@ -4992,7 +4992,8 @@ inspect; none is expected for the sizes collections have (the public Galaxy's la
 
 A `requirements.yml` entry with `scm: git`, a `git+https` source or a tarball URL is fetched by the client from where it names, never
 through Quader (R-ANS-014). Egress control, the cache and the dependency-confusion rules do not see it. Live for every project whose
-requirements file has such entries; Quader can only document it.
+requirements file has such entries; Quader can only document it. The address is the author's content (the owner, 2026-12-15: "(a) Inhalt
+gehört dem Autor").
 
 ### H-845 · Galaxy namespaces are not entities of Quader
 
