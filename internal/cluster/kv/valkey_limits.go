@@ -223,9 +223,11 @@ func (v *Valkey) limKey(op LimitOp, prev bool) (Key, error) {
 // a restarted server, or a replica that a failover promoted, holds none) did nothing inside the transaction; it is sent once
 // more with the script's body, which also loads it (valkey_take.go).
 func (v *Valkey) runLimits(ctx context.Context, b *LimitBatch) ([]LimitResult, error) {
-	out := make([]LimitResult, len(b.Ops))
-	var missing []int
-	err := v.exec(ctx, "multi", func(ctx context.Context, c valkey.Client) error {
+	type replies struct {
+		out     []LimitResult
+		missing []int
+	}
+	r, err := execValue(v, ctx, "multi", func(ctx context.Context, c valkey.Client) (replies, error) {
 		cmds := make(valkey.Commands, 0, 2+4*len(b.Ops))
 		roles := make([]limCommand, 0, 4*len(b.Ops))
 		cmds = append(cmds, c.B().Multi().Build())
@@ -237,7 +239,7 @@ func (v *Valkey) runLimits(ctx context.Context, b *LimitBatch) ([]LimitResult, e
 		// a thousand downloads a second sends a thousand drops in its one flush round trip (R-LIM-017).
 		for i, op := range b.Ops {
 			if err := v.queueLimitOp(c, i, op, queue); err != nil {
-				return err
+				return replies{}, err
 			}
 		}
 		cmds = append(cmds, c.B().Exec().Build())
@@ -245,26 +247,36 @@ func (v *Valkey) runLimits(ctx context.Context, b *LimitBatch) ([]LimitResult, e
 		last := len(res) - 1
 		for _, r := range res[:last] {
 			if err := r.Error(); err != nil {
-				return err
+				return replies{}, err
 			}
 		}
-		replies, err := res[last].ToArray()
+		arr, err := res[last].ToArray()
 		if err != nil {
-			return err
+			return replies{}, err
 		}
-		if len(replies) != len(roles) {
-			return fmt.Errorf("EXEC returned %d replies, want %d", len(replies), len(roles))
+		if len(arr) != len(roles) {
+			return replies{}, fmt.Errorf("EXEC returned %d replies, want %d", len(arr), len(roles))
 		}
-		missing, err = readLimitReplies(replies, roles, out)
-		return err
+		out := make([]LimitResult, len(b.Ops))
+		missing, err := readLimitReplies(arr, roles, out)
+		if err != nil {
+			return replies{}, err
+		}
+		return replies{out: out, missing: missing}, nil
 	})
-	if err == nil && len(missing) > 0 {
-		err = v.takeWithBody(ctx, b, missing, out)
-	}
 	if err != nil {
 		return nil, err
 	}
-	return out, nil
+	if len(r.missing) > 0 {
+		taken, err := v.takeWithBody(ctx, b, r.missing)
+		if err != nil {
+			return nil, err
+		}
+		for n, i := range r.missing {
+			r.out[i] = taken[n]
+		}
+	}
+	return r.out, nil
 }
 
 // queueLimitOp queues the commands of one operation.

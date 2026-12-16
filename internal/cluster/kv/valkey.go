@@ -477,7 +477,10 @@ func (v *Valkey) clientOption() valkey.ClientOption {
 		DialCtxFn:         dialFn(v.sentinelResolver, v.tls.prepare),
 		DisableCache:      true, // R-ARCH-031: quader's caches are its own
 		// No SELECT: every Quader process uses database 0, where the installation mark is (Q-BAS-537).
-		Dialer:           outbound.NewDialer(cfg.ConnectTimeout, nil),
+		Dialer: outbound.NewDialer(cfg.ConnectTimeout, nil),
+		// ConnWriteTimeout bounds no call of Quader's: exec ends every call at command_timeout (Q-HA-569). valkey-go caps
+		// a command's socket deadline at it, so it stays above command_timeout and never cuts a command short, and it is
+		// the time a connection idle for the dialer's 30 s keep-alive gets to answer the PING that tells a dead one apart.
 		ConnWriteTimeout: max(2*cfg.CommandTimeout, time.Second),
 		ConnLifetime:     lifetime,
 	}

@@ -199,27 +199,29 @@ func readTake(m valkey.ValkeyMessage) (LimitResult, error) {
 }
 
 // takeWithBody sends the takes of a batch that met an empty script cache once more with the script's body (EVAL), which runs
-// them and loads the script for the next EVALSHA. Each did nothing the first time, so nothing is counted twice.
-func (v *Valkey) takeWithBody(ctx context.Context, b *LimitBatch, missing []int, out []LimitResult) error {
-	return v.exec(ctx, "eval", func(ctx context.Context, c valkey.Client) error {
+// them and loads the script for the next EVALSHA. Each did nothing the first time, so nothing is counted twice. It returns the
+// results in the order of missing.
+func (v *Valkey) takeWithBody(ctx context.Context, b *LimitBatch, missing []int) ([]LimitResult, error) {
+	return execValue(v, ctx, "eval", func(ctx context.Context, c valkey.Client) ([]LimitResult, error) {
 		cmds := make(valkey.Commands, 0, len(missing))
 		for _, i := range missing {
 			keys, args, err := v.takeArgs(b.Ops[i])
 			if err != nil {
-				return err
+				return nil, err
 			}
 			cmds = append(cmds, c.B().Eval().Script(takeScript).Numkeys(int64(len(keys))).Key(keys...).Arg(args...).Build())
 		}
+		taken := make([]LimitResult, len(missing))
 		for n, res := range c.DoMulti(ctx, cmds...) {
 			m, err := res.ToMessage()
 			if err != nil {
-				return err
+				return nil, err
 			}
-			if out[missing[n]], err = readTake(m); err != nil {
-				return err
+			if taken[n], err = readTake(m); err != nil {
+				return nil, err
 			}
 		}
-		return nil
+		return taken, nil
 	})
 }
 

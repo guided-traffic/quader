@@ -37,7 +37,7 @@ func (v *Valkey) windowHit(ctx context.Context, limiter, bucket string, idx int6
 	if err != nil {
 		return 0, 0, err
 	}
-	err = v.exec(ctx, "incr", func(ctx context.Context, c valkey.Client) error {
+	got, err := execValue(v, ctx, "incr", func(ctx context.Context, c valkey.Client) ([2]int64, error) {
 		res := c.DoMulti(ctx,
 			c.B().Multi().Build(),
 			c.B().Incr().Key(ck.name).Build(),
@@ -48,23 +48,26 @@ func (v *Valkey) windowHit(ctx context.Context, limiter, bucket string, idx int6
 		last := len(res) - 1
 		for _, r := range res[:last] {
 			if err := r.Error(); err != nil {
-				return err
+				return [2]int64{}, err
 			}
 		}
 		out, err := res[last].ToArray()
 		if err != nil {
-			return err
+			return [2]int64{}, err
 		}
 		if len(out) != 3 {
-			return fmt.Errorf("EXEC returned %d replies, want 3", len(out))
+			return [2]int64{}, fmt.Errorf("EXEC returned %d replies, want 3", len(out))
 		}
-		if cur, err = out[0].AsInt64(); err != nil {
-			return err
+		var got [2]int64
+		if got[0], err = out[0].AsInt64(); err != nil {
+			return [2]int64{}, err
 		}
-		prev, err = optionalCounter(out[2])
-		return err
+		if got[1], err = optionalCounter(out[2]); err != nil {
+			return [2]int64{}, err
+		}
+		return got, nil
 	})
-	return cur, prev, err
+	return got[0], got[1], err
 }
 
 // windowTake is the check of a limiter that counts requests: one round trip that runs the take of valkey_take.go on the
@@ -99,23 +102,24 @@ func (v *Valkey) windowRead(ctx context.Context, limiter, bucket string, idx int
 	if err != nil {
 		return 0, 0, err
 	}
-	err = v.exec(ctx, "get", func(ctx context.Context, c valkey.Client) error {
+	got, err := execValue(v, ctx, "get", func(ctx context.Context, c valkey.Client) ([2]int64, error) {
 		res := c.DoMulti(ctx, c.B().Get().Key(ck.name).Build(), c.B().Get().Key(pk.name).Build())
-		for i, dst := range []*int64{&cur, &prev} {
+		var got [2]int64
+		for i := range got {
 			m, err := res[i].ToMessage()
 			if valkey.IsValkeyNil(err) {
 				continue // no counter yet: zero
 			}
 			if err != nil {
-				return err
+				return [2]int64{}, err
 			}
-			if *dst, err = optionalCounter(m); err != nil {
-				return err
+			if got[i], err = optionalCounter(m); err != nil {
+				return [2]int64{}, err
 			}
 		}
-		return nil
+		return got, nil
 	})
-	return cur, prev, err
+	return got[0], got[1], err
 }
 
 // windowCount is Count: MULTI, INCR of the current window's key, EXPIRE NX,

@@ -2809,8 +2809,9 @@ plus the cluster's DNS cache, plus at most `valkey.health_check_interval` until 
 
 **Connection rules.**
 
-- Every Valkey call carries `valkey.command_timeout`. No Valkey call runs inside a PostgreSQL
-  transaction, and no request waits for Valkey longer than that timeout (R-HA-057).
+- Every Valkey call carries `valkey.command_timeout` and ends at it, whatever the client library does with the command
+  ([Q-HA-569](#q-ha-569--every-valkey-call-ends-at-command_timeout-whatever-the-client-library-does)). No Valkey call runs inside a
+  PostgreSQL transaction, and no request waits for Valkey longer than that timeout (R-HA-057).
 - Every key and every channel name starts with `valkey.key_prefix`, and every key carries a TTL.
   The prefix lets one Valkey serve several installations under ACL key patterns. Names follow the
   shape `<key_prefix><ks>:<mechanism>:v1:…`, with the default prefix `quader:<ks>:<mechanism>:v1:…`,
@@ -2928,7 +2929,8 @@ and its fallback; this requirement fixes the contract they share.
    never the only invalidation.
 3. **Circuit breaker per replica.** After `valkey.circuit_breaker.failure_threshold` consecutive
    failed calls, the replica skips Valkey for `open_duration` and then lets one probe through. While
-   the circuit is open, every use runs its fallback at once instead of waiting for a timeout.
+   the circuit is open, every use runs its fallback at once instead of waiting for a timeout. Before it opens, each call ends at
+   `valkey.command_timeout` ([Q-HA-569](#q-ha-569--every-valkey-call-ends-at-command_timeout-whatever-the-client-library-does)).
 4. **Readiness.** As R-HA-008 and Q-HA-13 state: degraded, alerted, never unready after the first
    readiness. Only the first readiness waits for Valkey's first answer, at most
    `valkey.startup_answer_timeout` (Q-HA-293); nothing on a running replica waits for Valkey.
@@ -14175,6 +14177,44 @@ chart's Gateway there is one more Gateway of the same controller, not a new one.
 **Choice:** (a). **Applied in the spec:** R-HA-053. **Built:** [values-edge.yaml](../../deploy/dev/values-edge.yaml) (`quader-gateway` of the
 class `eg` with the Ingress's certificate), `TestEdge_R_HA_053_APingAndAFileThroughTheGatewayTheChartCreates` of
 [edge_test.go](../../test/e2e/edge_test.go), run in the nightly's `e2e (edge)` only.
+
+### Q-HA-569 · Every Valkey call ends at command_timeout, whatever the client library does
+
+Status: **Decided by the development agent** on 2026-12-16, building package LO-144 — selected from the options below; it stands until
+the owner objects.
+
+Context: in CI run 49705847774 (`integration (shard a)`) `TestR_HA_057_SlowValkeyBoundsEachRequest` saw a command wait 999 ms against a
+`valkey.command_timeout` of 500 ms; locally 1 run in 20 failed the same way (997.7 ms). A goroutine dump of a failing run showed seven
+callers waiting in valkey-go's connection setup (`mux._pipe`, its `singleconnect`) for connection attempts that two other callers had
+started and that ran the `HELLO` handshake under those callers' deadlines while the primary was paused. How it adds up, read from
+valkey-go 1.0.79: one caller's timeout closes the connection several commands share; valkey-go sends a read whose connection broke
+again while that command's context is alive, and the new connection waits, without a context, for the attempt another caller started
+later, which ends at that caller's deadline. One command can so wait its own timeout and most of another's: up to twice
+`command_timeout`. `ConnWriteTimeout` (`max(2 × command_timeout, 1 s)`, 1 s at the defaults and with the chart's values) is not the
+cause, though it equals the wait at the defaults: the handshake's socket deadline is the earlier of the caller's deadline and now plus
+`ConnWriteTimeout`. valkey-go caps a command's socket deadline at it, so it stays above `command_timeout`, and it is the time the `PING`
+of a connection idle for the dialer's 30 s keep-alive gets.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `exec` runs the command in a goroutine and returns the context's error at `command_timeout` (chosen) | The library finishes a command the call gave up, on its own | Holds whatever path the library takes: the wait for a connection, the retry, a pipeline slot, a close; a read on a broken connection is still sent again inside the budget | One goroutine per call; a write the call gave up may still reach Valkey, as a write that timed out could before |
+| (b) `DisableRetry` | No second attempt | No goroutine | The wait for another caller's connection attempt stays, since it takes no context; a read on a broken connection fails instead of being sent again |
+| (c) A patched valkey-go whose connection setup waits on the context | — | No goroutine | A fork to keep; the other paths that ignore the context stay |
+| (d) The test's bound at twice `command_timeout` | — | Nothing to build | The connection rule of R-HA-056 promises `command_timeout`; it hides the cause |
+
+**Choice:** (a). A command's results reach the caller only as its return value, so a command given up writes nothing the caller reads.
+Measured, `test/integration/run.sh -run TestR_HA_057 -count=20 ./test/integration/valkey/`: before, 1 of 20 failed (longest command
+997.7 ms, the others' 500.9 to 511.0 ms); after, none of 20 (500.9 to 508.8 ms). `TestR_HA_057_ACallEndsAtTheCommandTimeoutWhileTheClientHoldsItsCommand`
+(unit, [valkey_bound_test.go](../../internal/cluster/kv/valkey_bound_test.go)) holds the bound with a client that ignores the context:
+0.3 s, and without the goroutine 10 s. **Applied in the spec:** the connection rules of R-HA-056, R-HA-057 rule 3. Code: `execValue`
+and `bounded` ([valkey_ops.go](../../internal/cluster/kv/valkey_ops.go)).
+
+**A drain's p99 is not this (looked at, not changed).** The nightly 49678236850, `e2e (drain-load-b)`, failed R-HA-059 alone: the k6 p99
+from the first eviction until 2 minutes after the drain was 4.473 s over 37,559 requests, against a warm-up of 68 ms; a Sentinel named
+the new primary 1.9 s after the eviction of the old one. Before this change the path above cost a Valkey call at most 1 s, and only
+until the replica's circuit opened after 5 failures; a p99 of 4.473 s needs about 376 requests of that length, which a window of
+seconds per replica does not give. The cause is elsewhere and not found: the leg's evidence has no latency per second and no log of
+the replicas.
 
 ## What this does not cover
 

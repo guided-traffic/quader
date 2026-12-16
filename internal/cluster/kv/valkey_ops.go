@@ -22,20 +22,34 @@ import (
 // the raw commands through valkey_integration.go, which only the integration
 // build tag compiles.
 
-// exec runs fn against the current client under the breaker and the command
-// timeout.
+// exec runs fn against the current client under the breaker and the command timeout; see [execValue].
 func (v *Valkey) exec(ctx context.Context, command string, fn func(ctx context.Context, c valkey.Client) error) error {
+	_, err := execValue(v, ctx, command, func(ctx context.Context, c valkey.Client) (struct{}, error) {
+		return struct{}{}, fn(ctx, c)
+	})
+	return err
+}
+
+// execValue runs fn against the current client under the breaker and the command timeout and returns what fn returned. The call
+// ends at valkey.command_timeout whatever the client library does (R-HA-057): fn runs in a goroutine of its own, and at the
+// deadline the call returns the context's error while the library finishes the command on its own. valkey-go can hold a command
+// past the context it was given: a command whose connection another caller's timeout closed is sent again on a new connection,
+// and a command that needs a connection waits for the connection attempt another caller started, which ends at that caller's
+// deadline, not at this one's (Q-HA-569). fn's results reach the caller only through its return values, so a command the call
+// gave up writes nothing the caller reads.
+func execValue[T any](v *Valkey, ctx context.Context, command string, fn func(ctx context.Context, c valkey.Client) (T, error)) (T, error) {
+	var zero T
 	c := v.current()
 	if c == nil || v.isUnsupported() {
-		return ErrUnavailable
+		return zero, ErrUnavailable
 	}
 	if !v.br.allow() {
-		return ErrUnavailable
+		return zero, ErrUnavailable
 	}
 	callCtx, cancel := context.WithTimeout(ctx, v.cfg.CommandTimeout)
 	defer cancel()
 	start := time.Now()
-	err := fn(callCtx, c)
+	val, err := bounded(callCtx, func(ctx context.Context) (T, error) { return fn(ctx, c) })
 	v.m.duration.WithLabelValues(command).Observe(time.Since(start).Seconds())
 
 	kind := classify(err)
@@ -49,7 +63,36 @@ func (v *Valkey) exec(ctx context.Context, command string, fn func(ctx context.C
 	case KindReadonly:
 		v.leaveDemoted(c) // a single-address client looks for the primary again (valkey_endpoint.go)
 	}
-	return err
+	if err != nil {
+		return zero, err
+	}
+	return val, nil
+}
+
+// bounded runs fn in a goroutine of its own and returns its result, or the context's error once ctx is done. A result that is
+// there when ctx ends is returned, so a command that ended at its deadline keeps its answer. The goroutine ends when fn returns.
+func bounded[T any](ctx context.Context, fn func(ctx context.Context) (T, error)) (T, error) {
+	type result struct {
+		val T
+		err error
+	}
+	done := make(chan result, 1) // the goroutine never waits for a caller that left
+	go func() {
+		val, err := fn(ctx)
+		done <- result{val, err}
+	}()
+	select {
+	case r := <-done:
+		return r.val, r.err
+	case <-ctx.Done():
+		select {
+		case r := <-done:
+			return r.val, r.err
+		default:
+			var zero T
+			return zero, ctx.Err()
+		}
+	}
 }
 
 func (v *Valkey) clearProbeFailure() {
@@ -93,18 +136,21 @@ func (v *Valkey) get(ctx context.Context, k Key) (value string, found bool, err 
 	if err := validKey(k); err != nil {
 		return "", false, err
 	}
-	err = v.exec(ctx, "get", func(ctx context.Context, c valkey.Client) error {
+	type reply struct {
+		value string
+		found bool
+	}
+	r, err := execValue(v, ctx, "get", func(ctx context.Context, c valkey.Client) (reply, error) {
 		s, err := c.Do(ctx, c.B().Get().Key(k.name).Build()).ToString()
 		if valkey.IsValkeyNil(err) {
-			return nil
+			return reply{}, nil
 		}
 		if err != nil {
-			return err
+			return reply{}, err
 		}
-		value, found = s, true
-		return nil
+		return reply{value: s, found: true}, nil
 	})
-	return value, found, err
+	return r.value, r.found, err
 }
 
 // set writes value under k with k's expiry.
@@ -129,15 +175,13 @@ func (v *Valkey) setNX(ctx context.Context, k Key, value string) (ok bool, err e
 	if err := checkSize(value); err != nil {
 		return false, err
 	}
-	err = v.exec(ctx, "set", func(ctx context.Context, c valkey.Client) error {
+	return execValue(v, ctx, "set", func(ctx context.Context, c valkey.Client) (bool, error) {
 		err := c.Do(ctx, c.B().Set().Key(k.name).Value(value).Nx().Px(k.ttl).Build()).Error()
 		if valkey.IsValkeyNil(err) {
-			return nil
+			return false, nil
 		}
-		ok = err == nil
-		return err
+		return err == nil, err
 	})
-	return ok, err
 }
 
 // setIfEq replaces the value of k with value and renews k's expiry, only if the
@@ -150,15 +194,13 @@ func (v *Valkey) setIfEq(ctx context.Context, k Key, old, value string) (ok bool
 	if err := checkSize(old, value); err != nil {
 		return false, err
 	}
-	err = v.exec(ctx, "set", func(ctx context.Context, c valkey.Client) error {
+	return execValue(v, ctx, "set", func(ctx context.Context, c valkey.Client) (bool, error) {
 		err := c.Do(ctx, c.B().Set().Key(k.name).Value(value).Ifeq(old).Px(k.ttl).Build()).Error()
 		if valkey.IsValkeyNil(err) {
-			return nil
+			return false, nil
 		}
-		ok = err == nil
-		return err
+		return err == nil, err
 	})
-	return ok, err
 }
 
 // delIfEq deletes k only if its value is value; deleted reports whether it did.
@@ -171,15 +213,13 @@ func (v *Valkey) delIfEq(ctx context.Context, k Key, value string) (deleted bool
 	if err := checkSize(value); err != nil {
 		return false, err
 	}
-	err = v.exec(ctx, "delifeq", func(ctx context.Context, c valkey.Client) error {
+	return execValue(v, ctx, "delifeq", func(ctx context.Context, c valkey.Client) (bool, error) {
 		n, err := c.Do(ctx, c.B().Delifeq().Key(k.name).Value(value).Build()).AsInt64()
 		if err != nil {
-			return err
+			return false, err
 		}
-		deleted = n == 1
-		return nil
+		return n == 1, nil
 	})
-	return deleted, err
 }
 
 // incr increments the counter k and returns its new value. The first increment
@@ -191,7 +231,7 @@ func (v *Valkey) incr(ctx context.Context, k Key) (n int64, err error) {
 	if err := validKey(k); err != nil {
 		return 0, err
 	}
-	err = v.exec(ctx, "incr", func(ctx context.Context, c valkey.Client) error {
+	return execValue(v, ctx, "incr", func(ctx context.Context, c valkey.Client) (int64, error) {
 		res := c.DoMulti(ctx,
 			c.B().Multi().Build(),
 			c.B().Incr().Key(k.name).Build(),
@@ -200,20 +240,18 @@ func (v *Valkey) incr(ctx context.Context, k Key) (n int64, err error) {
 		)
 		for _, r := range res[:3] {
 			if err := r.Error(); err != nil {
-				return err
+				return 0, err
 			}
 		}
 		exec, err := res[3].ToArray()
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if len(exec) != 2 {
-			return fmt.Errorf("EXEC returned %d replies, want 2", len(exec))
+			return 0, fmt.Errorf("EXEC returned %d replies, want 2", len(exec))
 		}
-		n, err = exec[0].AsInt64()
-		return err
+		return exec[0].AsInt64()
 	})
-	return n, err
 }
 
 func ceilSeconds(d time.Duration) int64 {

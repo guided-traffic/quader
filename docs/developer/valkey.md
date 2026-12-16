@@ -285,6 +285,16 @@ found the mark; `State.Sharing()` and `quader_bastion_shared_state` (set every s
 
 ## Breaker and degraded mode
 
+Every command goes through `execValue` (`exec` for those without a result) in [valkey_ops.go](../../internal/cluster/kv/valkey_ops.go):
+breaker, `command_timeout`, metrics. `bounded` runs the command in a goroutine and returns at the deadline whatever valkey-go
+does, because the library can hold a command past its context: after another caller's timeout closed the connection, it sends a
+read again and waits, without a context, for the connection attempt another caller started, which ends at that caller's deadline
+(up to twice `command_timeout`, [Q-HA-569](../spec/ha-and-helm.md#q-ha-569--every-valkey-call-ends-at-command_timeout-whatever-the-client-library-does)).
+A command's results reach the caller only as `execValue`'s return value, never by a write to a captured variable, so a command
+given up writes nothing the caller reads. `ConnWriteTimeout` (`max(2 × command_timeout, 1 s)`) bounds no call of Quader's: it
+caps a command's socket deadline, so it stays above `command_timeout`, and it is the time the keep-alive `PING` of a connection
+idle for 30 s gets.
+
 After `circuit_breaker.failure_threshold` consecutive failures the breaker refuses calls (`ErrUnavailable`, no I/O) for `open_duration`, then lets one probe through. Failures are timeouts, connection errors, `LOADING`-class replies, `OOM`. Not counted: caller cancellation, other server replies, and `READONLY` (the node was demoted; the refresh moves the client on, and opening the circuit would add `open_duration` to the failover bound). The health probe (`SET` of `probe:v1:<instance>`, 30 s TTL; `PING` while no keyspace is set) runs every `health_check_interval` through the breaker and is what closes it again without traffic.
 
 `Available()` is false while: no client is connected, the server is unsupported, the circuit is open, or the last probe failed. Transitions log once (WARN degraded, INFO recovered). A transition to available also runs the `OnAvailable(fn)` hooks: `reportValkey` in [wire_valkey.go](../../internal/app/wire_valkey.go) registers the `valkey` readiness check and has `health.Recheck` run it at once then, so `degraded` clears with the client and not up to `health_check_interval` later. That is what keeps R-HA-057's bound: after the primary accepts connections, the client re-resolves it through a Sentinel (valkey-go retries at least once a second), the circuit stays open for `open_duration` after the last call that failed, and the next call closes it, a request's at once or the probe's within `health_check_interval`; a check that also waited for its own interval would add another `health_check_interval`, more than the bound's 5 s of slack at the default (nightly 48331244665, the outage of `npm-ha`).

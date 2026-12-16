@@ -14064,6 +14064,31 @@ plain header removed in the screen is no drift).
 **Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-008, Q-TFP-44, H-3021;
 [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-036.
 
+### ADR-679 · Every Valkey call ends at its timeout in Quader's code, not in the client library's
+
+**Status:** Decided by the development agent on 2026-12-16 while building LO-144
+([Q-HA-569](spec/ha-and-helm.md#q-ha-569--every-valkey-call-ends-at-command_timeout-whatever-the-client-library-does)) — it stands until
+the owner objects. Built: `execValue` and `bounded` of [valkey_ops.go](../internal/cluster/kv/valkey_ops.go). Test:
+`TestR_HA_057_ACallEndsAtTheCommandTimeoutWhileTheClientHoldsItsCommand` (unit).
+
+**Context.** R-HA-056 promises that no request waits for Valkey longer than `valkey.command_timeout`, and Quader gave each call a context
+with that deadline. valkey-go does not end every wait at the context: a command whose shared connection another caller's timeout closed is
+sent again on a new connection, and a caller that needs a connection waits, without a context, for the attempt another caller started. A
+command waited up to twice the timeout under a paused primary (1 run in 20 of `TestR_HA_057_SlowValkeyBoundsEachRequest`).
+
+**Decision.** `execValue` runs the command in a goroutine of its own and returns the context's error at the deadline; the library ends the
+command it was given by itself. A command's results reach the caller only through its return value, never through a variable the command
+writes.
+
+**Consequences.** The bound holds whatever path the library takes, and a read on a broken connection is still sent again inside it. Each
+call costs one goroutine; a write the call gave up may still land, as a write that timed out could before. A new command is written with
+`execValue` (or `exec` when it returns nothing), and its function returns what it read.
+
+**Alternatives considered.** Switching the library's retry off (the wait for another caller's connection attempt stays); a patched library
+whose connection setup waits on the context (a fork to keep, and the other paths stay).
+
+**Spec:** [ha-and-helm.md](spec/ha-and-helm.md) R-HA-056, R-HA-057.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -16440,10 +16465,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-295 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+296 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 295 questions</summary>
+<summary>Q-HA: 296 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16742,6 +16767,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-565](spec/ha-and-helm.md#q-ha-565--the-item-lookup-of-a-download-runs-on-a-plan-each-server-connection-keeps) | The item lookup of a download runs on a plan each server connection keeps | Decided by the development agent on 2026-12-15 | (a) The lookup is the PL/pgSQL function `live_item` with `SET plan_cache_mode = force_generic_plan` | [ADR-604](#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps), [ADR-614](#adr-614--the-item-lookup-runs-only-the-statements-its-call-asks-for) |
 | [Q-HA-566](spec/ha-and-helm.md#q-ha-566--the-rank-terms-of-the-malware-scanning-are-one-row-so-no-statement-that-joins-them-is-compiled) | The rank terms of the malware scanning are one row, so no statement that joins them is compiled | Decided by the development agent on 2026-12-15, building package SW-44 | (a) The view reads `LIMIT 1` of each table, which hold one row by their key | — |
 | [Q-HA-567](spec/ha-and-helm.md#q-ha-567--the-nightlys-edge-leg-sends-a-ping-and-a-small-file-through-the-charts-gateway) | The nightly's edge leg sends a ping and a small file through the chart's Gateway | Decided by the development agent on 2026-12-16 | (a) The profile `edge` also creates the chart's Gateway; a ping and a file of 1 KiB go through it, both ways | — |
+| [Q-HA-569](spec/ha-and-helm.md#q-ha-569--every-valkey-call-ends-at-command_timeout-whatever-the-client-library-does) | Every Valkey call ends at command_timeout, whatever the client library does | Decided by the development agent on 2026-12-16, building package LO-144 | (a) `exec` runs the command in a goroutine and returns the context's error at `command_timeout` | [ADR-679](#adr-679--every-valkey-call-ends-at-its-timeout-in-quaders-code-not-in-the-client-librarys) |
 
 </details>
 

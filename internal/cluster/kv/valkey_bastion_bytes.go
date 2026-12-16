@@ -50,7 +50,7 @@ func (s *BastionStore) counterKey(fam CounterFamily, name string, idx int64, ttl
 // incrBy adds n to the key in one round trip (MULTI, INCRBY, EXPIRE NX, GET of also when it is set, EXEC) and returns the new
 // value and the value of also (0 for none).
 func (s *BastionStore) incrBy(ctx context.Context, k Key, n int64, also *Key) (cur, other int64, err error) {
-	err = s.v.exec(ctx, "incrby", func(ctx context.Context, c valkey.Client) error {
+	got, err := execValue(s.v, ctx, "incrby", func(ctx context.Context, c valkey.Client) ([2]int64, error) {
 		cmds := valkey.Commands{
 			c.B().Multi().Build(),
 			c.B().Incrby().Key(k.name).Increment(n).Build(),
@@ -63,25 +63,28 @@ func (s *BastionStore) incrBy(ctx context.Context, k Key, n int64, also *Key) (c
 		res := c.DoMulti(ctx, cmds...)
 		for _, r := range res[:len(res)-1] {
 			if err := r.Error(); err != nil {
-				return err
+				return [2]int64{}, err
 			}
 		}
 		out, err := res[len(res)-1].ToArray()
 		if err != nil {
-			return err
+			return [2]int64{}, err
 		}
 		if want := len(cmds) - 2; len(out) != want {
-			return fmt.Errorf("EXEC returned %d replies, want %d", len(out), want)
+			return [2]int64{}, fmt.Errorf("EXEC returned %d replies, want %d", len(out), want)
 		}
-		if cur, err = out[0].AsInt64(); err != nil {
-			return err
+		var got [2]int64
+		if got[0], err = out[0].AsInt64(); err != nil {
+			return [2]int64{}, err
 		}
 		if also != nil {
-			other, err = optionalCounter(out[2])
+			if got[1], err = optionalCounter(out[2]); err != nil {
+				return [2]int64{}, err
+			}
 		}
-		return err
+		return got, nil
 	})
-	return cur, other, err
+	return got[0], got[1], err
 }
 
 // ClaimBytes is [BastionStore.Claim] of the throughput's counters.

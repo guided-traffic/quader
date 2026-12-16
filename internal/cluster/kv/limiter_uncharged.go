@@ -45,7 +45,7 @@ func (w valkeyWindows) hitNet(ctx context.Context, limiter, bucket string, idx i
 	if err != nil {
 		return 0, 0, err
 	}
-	err = v.exec(ctx, "incr", func(ctx context.Context, c valkey.Client) error {
+	got, err := execValue(v, ctx, "incr", func(ctx context.Context, c valkey.Client) ([2]int64, error) {
 		res := c.DoMulti(ctx,
 			c.B().Multi().Build(),
 			c.B().Incr().Key(ck.name).Build(),
@@ -57,33 +57,32 @@ func (w valkeyWindows) hitNet(ctx context.Context, limiter, bucket string, idx i
 		)
 		for _, r := range res[:6] {
 			if err := r.Error(); err != nil {
-				return err
+				return [2]int64{}, err
 			}
 		}
 		out, err := res[6].ToArray()
 		if err != nil {
-			return err
+			return [2]int64{}, err
 		}
 		if len(out) != 5 {
-			return fmt.Errorf("EXEC returned %d replies, want 5", len(out))
+			return [2]int64{}, fmt.Errorf("EXEC returned %d replies, want 5", len(out))
 		}
-		var rcur, rprev, p int64
-		if cur, err = out[0].AsInt64(); err != nil {
-			return err
+		var c0, p, rcur, rprev int64
+		if c0, err = out[0].AsInt64(); err != nil {
+			return [2]int64{}, err
 		}
 		if p, err = optionalCounter(out[2]); err != nil {
-			return err
+			return [2]int64{}, err
 		}
 		if rcur, err = optionalCounter(out[3]); err != nil {
-			return err
+			return [2]int64{}, err
 		}
 		if rprev, err = optionalCounter(out[4]); err != nil {
-			return err
+			return [2]int64{}, err
 		}
-		cur, prev = max(0, cur-rcur), max(0, p-rprev)
-		return nil
+		return [2]int64{max(0, c0-rcur), max(0, p-rprev)}, nil
 	})
-	return cur, prev, err
+	return got[0], got[1], err
 }
 
 // refuse counts a refusal of the window idx.
