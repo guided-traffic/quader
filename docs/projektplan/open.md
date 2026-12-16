@@ -838,12 +838,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    which epoch it applied every change area's changes; the kills of a restore wait at gates the test holds, the vulnerability tests
    wait until every replica applied the changed settings, the end-to-end helpers send a first publish again that the shadowing check
    could not decide).
+   Chain 49: LO-10 (a remote of every format can pass artifacts through without storing them; the settings of a remote without a
+   copy hold the choices that need one read-only with the reason, and its box says what the format's clients lose), LO-142 (signing
+   keys, platforms, layers, downloads and builds are named by what a person recognises, their hashes behind the checksums button and
+   copyable whole; an endpoint's surface no longer cut off on a phone) and LO-16 (a Hugging Face model file of any size can be
+   uploaded from the screen; a refused file's reason stays in view in the upload dialogs).
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
-   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): LO-16, LO-97 and LO-14 with
-   LO-59 (built), LO-97, LO-60 with LO-58, LO-102 and LO-104; LO-10 with LO-142 and LO-16 is built and lands next; LO-145 is built,
-   LO-57's rows wait for the nightly. Planned from the builders' reports, decided by the development agent on 2026-12-15:
+   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): built and landing next as
+   chain 50: LO-14 with LO-59, LO-97, LO-60 with LO-58, LO-102 and LO-104; at work: LO-145 (LO-57's rows and the nightly's red legs),
+   LO-127 with LO-128, LO-52 and the Ollama remote's blob read that waited 30 s (§3). Planned from the builders' reports, decided by the development agent on 2026-12-15:
    LO-127 (the well-known hosts of module sources offered as one-click further hosts) and LO-128 (a version fetched over plain
    `http://` carries a visible mark in its details, not only the reserved property), both from LO-112's report; LO-132 to LO-135
    (a copy or restore that leaves work to a queued job a client meets at once, in NuGet, Terraform, npm's signing and every format's
@@ -1040,7 +1045,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   of 6)` passed its 204 screens with no layout finding but failed its render walk: the backend asked `registry.npmjs.org` for
   `gitlab-ai-provider` through a remote's upstream search (Q-UI-2149); LO-142 seeds it. `e2e (backup)` failed its point-in-time
   drill: the test expected a file deleted after the restore point to come back, which Q-STOR-792 withholds, and left the restore's
-  marker behind (Q-BAK-133); LO-143 fixed the test. The other legs were still running when chain 44 landed.
+  marker behind (Q-BAK-133); LO-143 fixed the test. It ended at 06:12 UTC: `e2e (drain-load-e)` and the pooler legs passed;
+  `e2e (drain-load-b)` and `e2e (drain-load-c)` failed their p99 beside a full host (below); `Latency` failed
+  `TestR_DEB_010_DelayBound` (area `deblocal`, both subtests after 120 s, the backend answering 503 `database_timeout` and
+  `database_unavailable`); `Vulnerability scanning performance` missed V-4 (the evaluation a publish commit adds: p99 6.72 ms against
+  5 ms, rounds 6.52, 7.97 and 6.72 ms). LO-145 reads the rows of LO-57 and works the two new reds.
+- **Chain 48's run (49729497454, db8ffdd2d, 2026-12-16):** Semantic Release published v0.316.0. `UI layout checks (screens, part 2
+  of 6)` failed in its seed: the read of a blob of `qwen3` through the remote `ollama-docs-cache` waited 30 s and was cancelled, and the
+  remote's upstream request for that blob started 90 ms after the cancel and took 23 ms (audit actor `background-download`). It is the
+  second hang of that read (chain 36's run, below), so a finding of the remote's blob path; a builder traces it.
 - **Chain 44's run (49705847774, 0d1d533e0, 2026-12-16):** Semantic Release published v0.314.0. `integration (shard a)` failed
   `TestR_HA_057_SlowValkeyBoundsEachRequest` in the area `valkey`: one command waited 999 ms past `valkey.command_timeout` (500 ms)
   while the primary paused all commands; the chain touched no Valkey code and the run before it passed, so it comes and goes
