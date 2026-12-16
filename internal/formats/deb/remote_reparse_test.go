@@ -74,7 +74,7 @@ func (p *reparsePort) run() {
 // end within the bound answers as before, no digest; a scope whose parse ended without the file's row is not parsed again within the
 // remote's not-found period (Q-DEB-163), nor one whose parse ended with it, but one whose parse failed and waits for its retry is neither
 // waited for, queued again, nor remembered; a file whose policy compares nothing and a view of the cache queue nothing. Unit tier against the twin, no
-// data, about 0.6 s (the bound is lowered to 100 ms).
+// data, about 1.5 s (the bound is lowered to 100 ms).
 func TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes(t *testing.T) {
 	ctx := context.Background()
 	const file = "pool/main/h/hello/hello_1.0_amd64.deb"
@@ -199,7 +199,10 @@ func TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes(t *tes
 		if n := port.calls.Load(); n != 1 {
 			t.Fatalf("QueueParses ran %d times, want once: the second fill leaves the retry to its backoff", n)
 		}
-		// The backoff passes and the retry runs: the next fill of the scope waits for it, as the scope was not remembered.
+		// The backoff passes and the retry runs: the next fill of the scope waits for it, as the scope was not remembered. The retry
+		// takes long enough that the fill meets it running on a loaded runner too: a fill that came after its end would find the row
+		// and wait for nothing, so the scope would not be remembered (chain 51's unit job met that with the 10 ms of the first parse).
+		port.delay = 500 * time.Millisecond
 		port.retryDue()
 		if d := ask(t, f, h, file, false); len(d.SHA256) != 32 || d.SHA256[0] != 7 {
 			t.Fatalf("digests %+v after the retry; want the parsed row's", d)
