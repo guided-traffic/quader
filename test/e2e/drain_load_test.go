@@ -23,6 +23,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/e2e/drainp99"
 )
 
 // drainExtra is a part of the drain test beside the load and the probe jobs.
@@ -45,10 +47,8 @@ func drainUnderLoad(t *testing.T, kind string, v drainVariant, start func() drai
 	const before, after = 2 * time.Minute, 3 * time.Minute
 	const steps = 450 // probe jobs that run through the forcing of the extras and the drain: they start after the warm-up and a worker keeps a job until 44 s after its SIGTERM
 	name := kind + "-ha-drain"
-	logPrefix := kind + "-drain-"
 	if v != variantA {
 		name = fmt.Sprintf("%s-ha-drain-%s", kind, strings.ToLower(string(v)))
-		logPrefix = fmt.Sprintf("%s-drain-%s-", kind, strings.ToLower(string(v)))
 	}
 	quaderSettled(t, 3, 3, 4)
 	for _, x := range extras {
@@ -68,7 +68,6 @@ func drainUnderLoad(t *testing.T, kind string, v drainVariant, start func() drai
 	// the pick may have moved the PostgreSQL and the Valkey primary and the backup Job may be running; none of them may take a
 	// replica out of its Service (a switchover is a stall, Q-HA-13, Q-HA-302): a 503 of the edge after them is a finding
 	quaderSettled(t, 3, 3, 4)
-	streams := streamPodLogs(t, logPrefix, d.OnNode)
 
 	load := start()
 	for _, x := range extras {
@@ -127,20 +126,36 @@ func drainUnderLoad(t *testing.T, kind string, v drainVariant, start func() drai
 	res.allExitZero(t)
 	res.loopsSpan(t, firstEviction, drainEnd)
 	res.k6Holds(t)
-	warm, nWarm := res.k6P99(res.k6First(), firstEviction)
-	during, nDuring := res.k6P99(firstEviction, drainEnd.Add(2*time.Minute))
-	t.Logf("k6 p99: warm-up %s over %d requests, from the first eviction until 2 minutes after the drain %s over %d", warm, nWarm, during, nDuring)
-	if nWarm < 1000 || nDuring < 1000 {
-		t.Errorf("too few requests for the latency condition: %d in the warm-up, %d in the drain window", nWarm, nDuring)
+	// the windows of the latency condition (Q-HA-572, the rule of Q-HA-497): the warm-up, the drain window until 2 minutes after the
+	// drain, and the post-drain window from there until the load ended (about a minute); the drain window is held to twice the larger
+	// of the other two, so that a neighbour on the shared runner that lifts the drain window and what follows it is not read as the drain's
+	lines := res.k6Lines()
+	win := latencyWindows{warmFrom: res.k6First(), firstEviction: firstEviction, windowTo: drainEnd.Add(2 * time.Minute)}
+	win.postTo = win.windowTo
+	samples := make([]drainp99.Sample, 0, len(lines))
+	for _, l := range lines {
+		samples = append(samples, drainp99.Sample{At: l.At, Kind: l.Kind, Took: time.Duration(l.MS) * time.Millisecond})
+		if l.At.After(win.postTo) {
+			win.postTo = l.At
+		}
+	}
+	win.postTo = win.postTo.Add(time.Nanosecond)
+	lat := drainp99.Judge(samples, "", win.warmFrom, firstEviction, win.windowTo, win.postTo)
+	t.Logf("k6 p99: warm-up %s over %d requests, from the first eviction until 2 minutes after the drain %s over %d, after that until the load ended %s over %d",
+		lat.Warm.P99, lat.Warm.N, lat.Drain.P99, lat.Drain.N, lat.Post.P99, lat.Post.N)
+	writeLatencyTable(t, name, lines, d.streams, win)
+	if !lat.Enough(1000) {
+		t.Errorf("too few requests for the latency condition: %d in the warm-up, %d in the drain window, %d after it", lat.Warm.N, lat.Drain.N, lat.Post.N)
 	}
 	if v == variantC {
 		// the switchover stalls the requests that meet it (they wait in the retry loop of R-HA-009 for the new primary); the stall is
 		// bounded by database.retry.max_elapsed, and the p99 is judged on the requests outside it (Q-HA-243)
 		target, switched, _ := d.poll.times()
-		during = judgeSwitchoverWindow(t, res.k6Lines(), firstEviction, drainEnd.Add(2*time.Minute), target.Add(-time.Second), switched.Add(10*time.Second))
+		lat.Drain.P99 = judgeSwitchoverWindow(t, lines, firstEviction, win.windowTo, target.Add(-time.Second), switched.Add(10*time.Second))
 	}
-	if during > 2*warm {
-		t.Errorf("R-HA-059: p99 from the first eviction until 2 minutes after the drain is %s, more than twice the warm-up's %s", during, warm)
+	if !lat.Within() {
+		t.Errorf("R-HA-059: p99 from the first eviction until 2 minutes after the drain is %s, more than twice the larger of the warm-up's %s and the post-drain window's %s",
+			lat.Drain.P99, lat.Warm.P99, lat.Post.P99)
 	}
 	res.installPublished(t)
 	res.conditions(t, firstEviction, drainEnd)
@@ -169,7 +184,7 @@ func drainUnderLoad(t *testing.T, kind string, v drainVariant, start func() drai
 	if moved == 0 {
 		t.Errorf("no probe job moved to the other worker: the drained worker did not release any job")
 	}
-	checkEndpointRemoval(t, name, streams)
+	checkEndpointRemoval(t, name, d.streams)
 	for _, x := range extras {
 		x.verify(t, d, firstEviction, drainEnd)
 	}
@@ -177,8 +192,9 @@ func drainUnderLoad(t *testing.T, kind string, v drainVariant, start func() drai
 	pendFor := maps.Clone(d.watch.pendFor)
 	d.watch.mu.Unlock()
 	rec := map[string]any{
-		"variant": string(v), "node": d.Node, "drain_seconds": d.took.Seconds(), "first_eviction": firstEviction, "p99_warmup_ms": warm.Milliseconds(),
-		"p99_drain_ms": during.Milliseconds(), "moved_jobs": moved, "pending_pods": pendFor,
+		"variant": string(v), "node": d.Node, "drain_seconds": d.took.Seconds(), "first_eviction": firstEviction, "p99_warmup_ms": lat.Warm.P99.Milliseconds(),
+		"p99_drain_ms": lat.Drain.P99.Milliseconds(), "p99_post_ms": lat.Post.P99.Milliseconds(), "p99_bound_ms": lat.Bound().Milliseconds(),
+		"moved_jobs": moved, "pending_pods": pendFor,
 	}
 	maps.Copy(rec, res.note())
 	noteResult(t, name, rec)

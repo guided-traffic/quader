@@ -26,7 +26,7 @@ import (
 func TestNPMHA(t *testing.T) {
 	h := npmHAFx(t)
 
-	t.Run("R-HA-059 R-HA-052 R-NPM-046 R-ARCH-024 R-HA-011 E2.11 drain variant A under the npm load: every npm command exits 0, k6 only 2xx and 304, p99 at most twice the warm-up's, every acknowledged publish installs, jobs resume with their attempt, no SIGKILL, nothing Pending for 60 s", func(t *testing.T) {
+	t.Run("R-HA-059 R-HA-052 R-NPM-046 R-ARCH-024 R-HA-011 E2.11 drain variant A under the npm load: every npm command exits 0, k6 only 2xx and 304, p99 at most twice the larger of the warm-up's and the post-drain window's, every acknowledged publish installs, jobs resume with their attempt, no SIGKILL, nothing Pending for 60 s", func(t *testing.T) {
 		npmDrainVariantA(t, h)
 	})
 

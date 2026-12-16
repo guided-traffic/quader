@@ -83,6 +83,9 @@ type variantDrain struct {
 	started  time.Time
 	took     time.Duration
 	finished bool
+	// streams are the logs of the release's pods on the node, streamed from right before drain.sh (Q-HA-280); the drain under load
+	// reads them for the endpoint removal and the replicas' own latency (Q-HA-573)
+	streams []*podLogStream
 }
 
 // primaryPoll reads the cluster's .status.targetPrimary with its server-side timestamp, .status.currentPrimary and the old primary
@@ -488,7 +491,7 @@ func (d *variantDrain) Run(t *testing.T) {
 	}
 	// The shutdown of the evicted pods is logged by the pods themselves and the logs go with the pods: the streams keep them in the
 	// artifacts, so a pod that runs its whole grace period shows where its shutdown stood (Q-HA-280).
-	streamPodLogs(t, "drain-variant-"+string(d.V)+"-", d.OnNode)
+	d.streams = streamPodLogs(t, "drain-variant-"+string(d.V)+"-", d.OnNode)
 	args := append(d.alsoArgs(), d.Node)
 	cmd := exec.Command(filepath.Join(cfg.repo, "deploy/dev", "drain.sh"), args...)
 	cmd.Dir = cfg.repo

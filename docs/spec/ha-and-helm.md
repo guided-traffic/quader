@@ -1846,7 +1846,8 @@ node that hosts at least one `api`, one `packages` and one `worker` pod. Pass co
 - every `npm` and `dotnet` command exits `0` with the clients' default retries;
 - k6 records no response other than `2xx` or `304` and no connection error (k6 does not retry);
 - the p99 latency of k6 requests from the first eviction until 2 minutes after the drain is at most
-  twice the p99 of the warm-up;
+  twice the larger of the p99 of the warm-up and the p99 of the post-drain window, from 2 minutes after the drain until the load
+  ends ([Q-HA-572](#q-ha-572--the-drain-under-load-holds-its-p99-to-twice-the-larger-of-the-warm-ups-and-the-post-drain-windows));
 - every acknowledged publish installs afterwards;
 - a long-transfer probe is cut at most once per evicted `packages` pod that served it, completes through
   resume, and its SHA-256 matches; a cut on a pod that was not evicted fails the test;
@@ -11449,7 +11450,9 @@ Context: the logs of a pod go with the pod. The drain test of E0.14 and the drai
 
 **Rationale:** The helper exists and its streams end with the pods. Revisit when a profile ships its logs anyway.
 
-**Applied in the spec:** none. Code: `Run` in `test/e2e/drain_variants_test.go`.
+**Applied in the spec:** none. Code: `Run` in `test/e2e/drain_variants_test.go`. **Amended** on 2026-12-16 by
+[Q-HA-573](#q-ha-573--the-drain-under-load-keeps-the-latency-per-second-of-k6-and-of-each-replica): the drain under load reads the
+endpoint removal and the replicas' latency from these streams and starts no second stream of its own.
 
 ### Q-HA-282 · The conformance leg runs against Silo instead of MinIO
 
@@ -14070,7 +14073,10 @@ k6's tarballs. `loopsSpan` requires every loop to run across a fault window long
 shorter one, held over at least the 4 s between two loops' starts. **Applied in the spec:** R-HA-059 (the load tables of variant A and of "A drain per role"). Code: `haCIEvery`,
 `haFullLoad`, the blob fixture and `loopsSpan` ([npm_load_test.go](../../test/e2e/npm_load_test.go)), the pod crash of
 [npm_ha_test.go](../../test/e2e/npm_ha_test.go), [e14_drain_roles_test.go](../../test/e2e/e14_drain_roles_test.go). Not run on a
-cluster before it landed: the next nightly's evidence (`samples.csv`, the warm-ups' failures) shows the cores.
+cluster before it landed: the next nightly's evidence (`samples.csv`, the warm-ups' failures) shows the cores. Measured in the nightly
+49678236850 (2026-12-16), the pod's CPU in the warm-up: 8 to 10 cores for the npm load of `e2e (npm-ha)`, against the 6 to 7 derived
+above, and 9 to 19, about 15, for the full load of `e2e (drain-load-b)` with its `dotnet restore` loops; no warm-up failed
+([Q-HA-572](#q-ha-572--the-drain-under-load-holds-its-p99-to-twice-the-larger-of-the-warm-ups-and-the-post-drain-windows)).
 
 ### Q-HA-564 · A pooler that refuses a login with bouncer config error is a switchover the retry rides out
 
@@ -14264,6 +14270,83 @@ the spec:** Q-HA-511 (rows without their fold). Code: `Insert` and `FillFolds` o
 0.1 s), `TestR_HA_013_APackageRowAReplayMakesCarriesItsFolds` ([replay_test.go](../../test/integration/ocilocal/replay_test.go),
 integration, `ocilocal`, about 2 s) and the row with empty folds of `TestR_HA_013_ASearchFindsALetterOutsideASCIIInEitherCase`
 ([casefold_test.go](../../test/integration/search/casefold_test.go), integration, `search`).
+### Q-HA-572 · The drain under load holds its p99 to twice the larger of the warm-up's and the post-drain window's
+
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner objects.
+Extends [Q-HA-497](#q-ha-497--the-drain-per-role-holds-its-p99-to-the-larger-of-the-warm-ups-and-the-post-drain-windows) from the
+drain per role to the variants A to E.
+
+Context: `e2e (drain-load-b)` of the nightly 49678236850 (2026-12-16, `d64c096df`) failed the latency condition with a p99 of 4.47 s
+from the first eviction until 2 minutes after the drain against a warm-up of 68 ms, every other condition held. Read from its artifacts
+(k6's lines and the evidence recorder's `samples.csv`, `pods.csv` and `neighbours.md`), measured:
+
+| | Warm-up (03:39:00 to 03:42:10) | Drain window, until 03:44:00 | Drain window, from 03:44:00 to 03:46:20 | Post-drain window (03:46:20 to the end, 03:47:20) |
+|---|---|---|---|---|
+| k6 p99 (all requests) | 68 ms of 24,566 | 125 ms of 16,457 | 5.47 s | 3.87 s of 9,339 |
+| The leg's pod (kind nodes, k6, clients) | 9 to 19 cores, about 15; CPU pressure (`some`) about 14 % | 11 to 18 cores | 6 to 10 cores, about 8; pressure 45 to 60 %, `full` up to 36 % | 5 to 8 cores, about 7; pressure 55 to 60 % |
+| The host (32 CPUs) | | | 29.8 to 31.9 cores busy, pressure 54 to 95 %, load up to 383 | the same |
+
+At 03:42:06 to 03:42:09 a push's `Test and Release` run (49712154733) started 33 jobs on the self-hosted runners; from 03:44:00 the
+host was full. The slow requests were spread evenly over the three `packages` replicas left and over every kind of request, and every
+kind pod's CPU fell by about half (the `quader-s3` pod 1.0 to 0.47 cores, each `packages` replica 0.67 to 0.37). The Valkey failover
+of the variant took 1.9 s, and the first two minutes after the eviction were within twice the warm-up. The leg's pod got about 7 to 8
+of the 10 cores the large runner requests for it; why the scheduler of the host gave it less than its request is not visible from the
+repository (the runner's definition is not in it). The same pattern failed `e2e (drain-load-e)` of 49520075384 (2026-12-15): 460 ms
+against a warm-up of 70 ms, the host full from 15:40:40 and the post-drain window at 3.3 s. Earlier nights' reds of these legs were
+the warm-up itself (2026-12-14, before Q-HA-563) and R-STOR-046's collection run (fixed in `6f27fced4`), not this condition.
+`e2e (drain-load-c)` of the same nightly ran on a host that was full from its start: 26 to 31 cores busy, CPU pressure 47 to 76 % and
+load 100 to 150 in the warm-up, while nine kind legs of three pushes ran beside it (four of them started at 04:43:56, inside the drain
+window). Its warm-up's p99 was 449 ms, the drain window's outside the switchover 2.28 s with the host's peak (pressure 91 %, load 243),
+the post-drain window's 525 ms. The replicas' own logs, kept for part of that leg, place the wait outside the replicas' handlers: in the
+warm-up the replicas measured their k6 requests at a p99 of 113 to 131 ms and k6 measured the same replicas at 437 to 457 ms; in the
+drain window the replacement replica measured p50 40 to 75 ms where k6 measured 210 to 500 ms of it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The bound is twice the larger of the warm-up's p99 and the post-drain window's, from 2 minutes after the drain until the load ends (about a minute), each window of at least 1,000 requests; variant C keeps its switchover window (chosen) | `drainp99.Judge` of the drain per role, in `drainUnderLoad` | A neighbour that lasts past the drain lifts the baseline with the window, as it did on both red nights; a drain that alone lifts its window fails as before; the rule the drain per role has held since 2026-11-26; no minute more on the leg | A neighbour that runs only during the drain window still fails it; a drain that leaves the release slow for minutes after it raises its own baseline, which the latency table of Q-HA-573 then shows |
+| (b) Raise the factor | 3 × the warm-up | Nothing to build | 4.47 s is 66 times the warm-up; no factor that hides a full host keeps a regression visible on a quiet night |
+| (c) Lower the leg's demand to the runner's 10 cores | Pace the `dotnet restore` loops as Q-HA-563 paced `npm ci` | The leg would fit what the runner guarantees | Derived, not measured; the pod got 6 to 8 cores while the host was full, below its request, so a leg of 10 cores would still be starved |
+| (d) Run the drain legs alone on a host, or raise the runner's request | The runner's capacity | No neighbour | Not in this repository (the runner's definition lives in the cluster's own repository); the nightly's legs already share |
+| (e) As it is | — | — | The legs measure the push that ran beside them, not the drain |
+
+**Choice:** (a). **Rationale:** the slow requests began 110 s after the eviction, with the neighbour's jobs and not with the drain's
+steps, on every replica alike, and lasted past the window into the minute after it at the same height; the drain's own window until then
+was at 125 ms. Under (a) the night's bound is 7.7 s and the window passes; the night of 2026-12-15 passes as well (bound 6.6 s).
+`e2e (drain-load-pooler)` of that night (157 ms against twice the warm-up's 76 ms, its host not full) still fails under (a), its post-drain
+window being 75 ms: its slow seconds coincide with the eviction and with the end of the four 400 MiB upload probes, when the `quader-s3`
+pod rose from 1.0 to 2.7 cores, and that is a finding of the drain, not of a neighbour. `e2e (drain-load-c)` of 2026-12-16 fails
+under (a) as well (bound 1.05 s): a neighbour that peaks inside the drain window is what (a) does not cover, and such a miss beside
+kind legs is noted and opens nothing ([Q-ARCH-1062](architecture.md#q-arch-1062--a-nightly-leg-records-the-jobs-of-test-and-release-that-ran-beside-it-and-nothing-holds-a-push), [Reading a stall](../developer/e2e.md#reading-a-stall)).
+**Applied in the spec:** R-HA-059 (the pass
+conditions of the drain variants). Code: `drainUnderLoad` ([drain_load_test.go](../../test/e2e/drain_load_test.go)),
+[drainp99](../../test/e2e/drainp99/drainp99.go) (`TestR_HA_059_TheDrainIsHeldToTheLargerOfWarmUpAndPostDrain`); the note
+`<kind>-ha-drain[-<variant>].json` carries `p99_post_ms` and `p99_bound_ms`. Not run on a cluster before it landed.
+
+### Q-HA-573 · The drain under load keeps the latency per second of k6 and of each replica
+
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner objects.
+Amends [Q-HA-280](#q-ha-280--the-drain-variants-keep-the-logs-of-the-evicted-pods-in-the-artifacts).
+
+Context: the red latency condition of Q-HA-572 could be read on the side of k6 (its lines name the replica and the duration) and of the
+host (the evidence recorder), but not on the side of the replicas: the evidence recorder copies the first 32 MiB of a container's log
+(`QUADER_E2E_EVIDENCE_LOG_CAP_MIB`), and a `packages` replica under the full load logs 19 to 20 MB a minute, so the kept logs of the
+replicas that stayed ended at 03:40:52, before the drain. Whether a slow request waited in the replica (its database, Valkey, the object
+store) or outside it (the edge, the client pods, the runner's CPU) is what the two views together show. The evicted pods' logs were
+streamed twice, by the variant (`drain-variant-<variant>-<pod>.log`) and by the drain under load (`<kind>-drain-<pod>.log`), 57 MB each
+for the evicted `packages` replica.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The drain under load writes `<kind>-ha-drain[-<variant>]-latency.csv`: per second and replica, and for all of them, the count, p50, p99 and maximum of k6's requests and of the replica's own `request completed` lines, from the warm-up until the load stopped; the evicted pods from the variant's streams, the others with `kubectl logs --since-time` after the load; the second stream goes (chosen) | `test/e2e/drainlatency`, unit-tested on lines of the nightly | Both views side by side for every second of the windows the condition judges; a file of about 2,500 rows; one stream per evicted pod instead of two | Reads three to four logs of about 160 MB after the load; a log the kubelet rotated (200 MiB) is read from the rotation on |
+| (b) Raise the evidence recorder's cap | 256 MiB a container | Every log of every leg | Every leg pays it in artifact size for every pod; the cap protects the upload |
+| (c) Per-request lines of the replicas as an artifact | The raw log | Everything | The size of (b) for one leg, and the reading is left to whoever opens it |
+| (d) As it is | — | — | The next red night is read on two of three sides again |
+
+**Choice:** (a). The table is not a condition; the test log names each window's p99 in both views and the replicas it could not read.
+**Applied in the spec:** none. Code: `writeLatencyTable` ([drain_latency_test.go](../../test/e2e/drain_latency_test.go)),
+[drainlatency](../../test/e2e/drainlatency/drainlatency.go) with `TestR_HA_059_TheTableOfADrainHoldsEachSecondOfEachReplicaInBothViews`
+and lines of the evicted replica of the nightly 49678236850 as test data; `variantDrain.streams`
+([drain_variants_test.go](../../test/e2e/drain_variants_test.go)). Not run on a cluster before it landed.
 
 ## What this does not cover
 
@@ -14417,7 +14500,9 @@ a window below 1,000 requests, logs the p99 of each role's phase (from its first
 writes all of them into the leg's note. **Applied in the spec:** R-HA-059 ("A drain per role", the pass conditions). Measured: the
 unit test of the comparison (`TestR_HA_059_TheDrainIsHeldToTheLargerOfWarmUpAndPostDrain`) with the failing night's 115 and 269 ms;
 the post-drain p99 of a real night is shown by the next nightly, which logs it for the first time. **Amended** on 2026-12-09 by
-[Q-HA-542](#q-ha-542--the-documents-bound-of-the-drain-per-role-is-at-least-1-s): the documents' bound is at least 1 s.
+[Q-HA-542](#q-ha-542--the-documents-bound-of-the-drain-per-role-is-at-least-1-s): the documents' bound is at least 1 s. **Extended** on
+2026-12-16 by [Q-HA-572](#q-ha-572--the-drain-under-load-holds-its-p99-to-twice-the-larger-of-the-warm-ups-and-the-post-drain-windows)
+to the variants A to E under load.
 
 ### Q-HA-542 · The documents' bound of the drain per role is at least 1 s
 

@@ -16676,10 +16676,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-298 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+300 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 298 questions</summary>
+<summary>Q-HA: 300 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16981,6 +16981,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-569](spec/ha-and-helm.md#q-ha-569--every-valkey-call-ends-at-command_timeout-whatever-the-client-library-does) | Every Valkey call ends at command_timeout, whatever the client library does | Decided by the development agent on 2026-12-16, building package LO-144 | (a) `exec` runs the command in a goroutine and returns the context's error at `command_timeout` | [ADR-679](#adr-679--every-valkey-call-ends-at-its-timeout-in-quaders-code-not-in-the-client-librarys) |
 | [Q-HA-570](spec/ha-and-helm.md#q-ha-570--a-replica-reports-the-applied-epoch-of-every-change-area) | A replica reports the applied epoch of every change area | Decided by the development agent on 2026-12-16, building package LO-96 | (a) A gauge `quader_cluster_applied_epoch{area}`, set where the poll records the epoch it applied | — |
 | [Q-HA-571](spec/ha-and-helm.md#q-ha-571--a-package-row-is-written-by-one-call-that-folds-its-names-and-an-empty-fold-is-a-fold-not-written) | A package row is written by one call that folds its names, and an empty fold is a fold not written | Decided by the development agent on 2026-12-16, building package LO-56 | (a) `packages.Insert` folds and inserts; an architecture rule lets only `internal/packages` name the statement `InsertPackage` | — |
+| [Q-HA-572](spec/ha-and-helm.md#q-ha-572--the-drain-under-load-holds-its-p99-to-twice-the-larger-of-the-warm-ups-and-the-post-drain-windows) | The drain under load holds its p99 to twice the larger of the warm-up's and the post-drain window's | Decided by the development agent on 2026-12-16 | (a) The bound is twice the larger of the warm-up's p99 and the post-drain window's, from 2 minutes after the drain until the load ends (about a minute), each window of at least 1,000 requests; variant C keeps its switchover window | — |
+| [Q-HA-573](spec/ha-and-helm.md#q-ha-573--the-drain-under-load-keeps-the-latency-per-second-of-k6-and-of-each-replica) | The drain under load keeps the latency per second of k6 and of each replica | Decided by the development agent on 2026-12-16 | (a) The drain under load writes `<kind>-ha-drain[-<variant>]-latency.csv`: per second and replica, and for all of them, the count, p50, p99 and maximum of k6's requests and of the replica's own `request completed` lines, from the warm-up until the load stopped; the evicted pods from the variant's streams, the others with `kubectl logs --since-time` after the load; the second stream goes | — |
 
 </details>
 

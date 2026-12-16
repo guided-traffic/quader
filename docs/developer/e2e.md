@@ -1725,7 +1725,8 @@ during the run (an OOM kill restarts the container in place).
 `.out/e2e/npm-load-<scenario>.json` (every command with its times and exit status, the output of a failed one),
 `npm-ha-<scenario>.json` and `npm-ha-drain.json` (the conditions' numbers), `k6-npm-<scenario>/` (one line per request:
 `N <unix ms> <status> <replica> <ms> <document|tarball> <ok|bad> <path>`, and k6's summary), `drain-pod-watch.jsonl`, `drain-events.json`,
-`npm-drain-<pod>.log` (the drained pods' logs), `perf-npm/`. The loops' own files stay in the client pods below `/work/ha-<run>-<scenario>-*`.
+`drain-variant-A-<pod>.log` (the drained pods' logs), `npm-ha-drain-latency.csv` (the latency per second, [below](#the-drain-under-the-full-load)),
+`perf-npm/`. The loops' own files stay in the client pods below `/work/ha-<run>-<scenario>-*`.
 
 ### Measured on the dev cluster
 
@@ -2096,7 +2097,7 @@ clients:
 
 | Subtest | Injection | Load | Pass conditions |
 |---|---|---|---|
-| drain variant A (R-HA-059, R-ARCH-024) | `drain.sh <node>`, 2 minutes after the load started; 3 more minutes after it returns; six `system.probe` jobs of 330 steps | npm and NuGet | every `npm` and `dotnet` command exits `0`; every restore loop and `npm ci` loop ran a command during the drain; k6 (both scripts) only `2xx` and `304`, no connection error, no wrong tarball or package, no dropped iteration and 95 % of each rate; the p99 of all k6 requests from the first eviction until 2 minutes after the drain at most twice the warm-up's (the NuGet requests' own p99 is logged next to it); every acknowledged `npm publish` and `dotnet nuget push` installs; every probe job `succeeded` with `attempt` 1, at least one moved and resumed; no SIGKILL; no Quader pod `Pending` for more than 60 s; `drain.sh` within 10 minutes and the node uncordoned; **R-ARCH-024**: the run reached 100 `npm ci`, 20 `npm publish`, 100 `dotnet restore` and 20 `dotnet nuget push` |
+| drain variant A (R-HA-059, R-ARCH-024) | `drain.sh <node>`, 2 minutes after the load started; 3 more minutes after it returns; six `system.probe` jobs of 330 steps | npm and NuGet | every `npm` and `dotnet` command exits `0`; every restore loop and `npm ci` loop ran a command during the drain; k6 (both scripts) only `2xx` and `304`, no connection error, no wrong tarball or package, no dropped iteration and 95 % of each rate; the p99 of all k6 requests from the first eviction until 2 minutes after the drain at most twice the larger of the warm-up's and the post-drain window's (the NuGet requests' own p99 is logged next to it); every acknowledged `npm publish` and `dotnet nuget push` installs; every probe job `succeeded` with `attempt` 1, at least one moved and resumed; no SIGKILL; no Quader pod `Pending` for more than 60 s; `drain.sh` within 10 minutes and the node uncordoned; **R-ARCH-024**: the run reached 100 `npm ci`, 20 `npm publish`, 100 `dotnet restore` and 20 `dotnet nuget push` |
 
 ### Artifacts
 
@@ -2104,7 +2105,7 @@ Those of the npm tests, for both clients: `.out/e2e/nuget-load-<scenario>.json` 
 a failed one), `nuget-ha-drain.json` (the conditions' numbers, both
 clients), `k6-nuget-<scenario>/` (one line per request: `G <unix ms> <status> <replica> <ms> <registration|flat|nupkg> <ok|bad> <path>`, and k6's summary),
 next to the npm load's `npm-load-<scenario>.json` and `k6-npm-<scenario>/`; `drain-pod-watch.jsonl`, `drain-events.json`,
-`nuget-drain-<pod>.log` (the drained pods' logs). The loops' own files stay in the client pods below `/work/ha-<scenario>-restore<i>-<run>` and `/work/ha-<scenario>-push-<run>`.
+`drain-variant-A-<pod>.log` (the drained pods' logs), `nuget-ha-drain-latency.csv` (the latency per second). The loops' own files stay in the client pods below `/work/ha-<scenario>-restore<i>-<run>` and `/work/ha-<scenario>-push-<run>`.
 
 ### Measured on the dev cluster
 
@@ -2354,8 +2355,9 @@ passes to `up.sh` in place of `scatter`.
    replica's spool (R-STOR-004, H-14; 1 GiB in the profiles), so three 400 MiB probes of one caller on one replica are refused.
 6. `d.Run`: `drain.sh [--also ...] <node>`. Then 3 minutes of load, the load stops, every probe job ends.
 7. `d.Verify` (the variant's own condition and the shared ones), then the load's conditions (every command exits `0`, k6 only `2xx` and
-   `304`, the p99 from the first eviction until 2 minutes after the drain at most twice the warm-up's, every acknowledged publish
-   installs, the minimum counts of R-ARCH-024), the probe jobs (state, steps, resume from a cursor inside the run, `attempt` 1 for a job that
+   `304`, the p99 from the first eviction until 2 minutes after the drain at most twice the larger of the warm-up's and the post-drain
+   window's, from there until the load stopped, about a minute ([Q-HA-572](../spec/ha-and-helm.md#q-ha-572--the-drain-under-load-holds-its-p99-to-twice-the-larger-of-the-warm-ups-and-the-post-drain-windows),
+   the rule of `drainp99`), every acknowledged publish installs, the minimum counts of R-ARCH-024), the latency table (below), the probe jobs (state, steps, resume from a cursor inside the run, `attempt` 1 for a job that
    moved, and for every job in variant A), `checkEndpointRemoval`, the extras' `verify`, `noteResult` (`<kind>-ha-drain[-<variant>].json`), `d.Settle`.
 
 **The long-transfer probes** ([drain_transfers_test.go](../../test/e2e/drain_transfers_test.go)). Download source: a 1 GiB file of pseudo-random
@@ -2386,13 +2388,40 @@ retention run of the criterion is not built (R-STOR-040, the lifecycle work of t
 stands for are the probe jobs of step 3, and the retention run joins `storageJobs` when it exists.
 
 **Artifacts.** `full-ha-drain-b.json`, `-c.json`, `-e.json`, `-d.json` and `nuget-ha-drain.json` (the conditions' numbers), the logs of the
-evicted pods (`full-drain-<variant>-<pod>.log`), the header dumps of the download probes (`.out/e2e-data/drain-dl-<i>.hdr`, overwritten by
+evicted pods (`drain-variant-<variant>-<pod>.log`, one stream per pod), `<kind>-ha-drain[-<variant>]-latency.csv`, the header dumps of the download probes (`.out/e2e-data/drain-dl-<i>.hdr`, overwritten by
 the next variant), `drain-pod-watch.jsonl`, `drain-events.json`, the load's own files (`npm-load-drain-<variant>.json`, `nuget-load-drain-<variant>.json`, `k6-npm-drain-<variant>/`, `k6-nuget-drain-<variant>/`);
 in variant E the whole log of every pod of the base and the slowed backup Job (`drain-variant-E-var-e-<run>-<base|1|2>-<pod>.log`), the evicted one's SIGTERM line included.
 
+**The latency table** ([drain_latency_test.go](../../test/e2e/drain_latency_test.go), [drainlatency](../../test/e2e/drainlatency/drainlatency.go),
+[Q-HA-573](../spec/ha-and-helm.md#q-ha-573--the-drain-under-load-keeps-the-latency-per-second-of-k6-and-of-each-replica)) is what a red latency
+condition is read with: one row per second and `packages` replica, and one for all of them (`*`), from the start of the warm-up until the load
+stopped, with the count, p50, p99 and maximum of what k6 measured (by the start of its request) beside what the replica measured itself (the
+`duration_ms` of its `request completed` lines, by their start, the ops listener left out); a row of the package's test, for example:
+
+```
+unix_s,utc,replica,k6_n,k6_p50_ms,k6_p99_ms,k6_max_ms,pod_n,pod_p50_ms,pod_p99_ms,pod_max_ms
+1797392529,03:42:09,*,3,40,4500,4500,4,3,4,4
+```
+
+A second whose k6 view is slow and whose replica view is not waited outside the replica (the edge, the client pods, the runner's CPU); one
+slow in both waited in the replica. The evicted pods are read from their streams, the others with `kubectl logs --since-time` right after the
+load: the evidence recorder copies only the first 32 MiB of a container's log (`QUADER_E2E_EVIDENCE_LOG_CAP_MIB`), about 2 minutes of a
+`packages` replica under this load (19 to 20 MB a minute in the nightly below), so `kept-pod-logs/` ends before the drain; a log the kubelet
+rotated (`containerLogMaxSize` 200 MiB, [kind.yaml](../../deploy/dev/kind.yaml)) is read from the rotation on. The test log names the p99 of
+each window in both views and the replicas it could not read. It costs the leg the reading of three to four `packages` logs of about 8 minutes
+each (0.23 s to parse 57 MB on a laptop) and a file of about 2,500 rows (150 KB).
+
+**Measured** (nightly 49678236850 of 2026-12-16 on `d64c096df`, `e2e (drain-load-b)`): the drain window's p99 was 4.47 s against the
+warm-up's 68 ms, the post-drain window's 3.87 s. The requests were fast until 03:44:00 (p99 125 ms from the first eviction, 03:42:10, until
+then) and slow on all three remaining replicas from there to the end of the load, when the 33 jobs of a push's `Test and Release` run had started
+on the same host at 03:42:06: the host's 32 CPUs at 29.8 to 31.9 cores, its CPU pressure (`some` avg10) at 54 to 95 %, the leg's pod down
+from about 15 cores in the warm-up to about 8 and then 7 ([Q-HA-572](../spec/ha-and-helm.md#q-ha-572--the-drain-under-load-holds-its-p99-to-twice-the-larger-of-the-warm-ups-and-the-post-drain-windows)).
+`e2e (drain-load-c)` of the same night ran on a full host from its start, beside nine kind legs of three pushes: warm-up 449 ms, drain
+window 2.28 s outside the switchover, post-drain window 525 ms, red under either rule; where the replicas' own logs were kept they
+measured their k6 requests at a fraction of what k6 measured of them (warm-up p99 113 to 131 ms against 437 to 457 ms).
+
 **Not built.** The 5 minutes before and 10 minutes after of the table (the variants run 2 and 3, Q-HA-240); the retention run of R-STOR-046
-(not built in the product); a cut upload is repeated from its start, because no resumable generic upload exists. **Not yet measured.** No run
-of these legs is recorded on this page yet; the first nightly numbers go here with the run ids.
+(not built in the product); a cut upload is repeated from its start, because no resumable generic upload exists.
 
 ## The counting NuGet test upstream
 
