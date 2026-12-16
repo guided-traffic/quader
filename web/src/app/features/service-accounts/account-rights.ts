@@ -1,10 +1,23 @@
-import { Component, input, model } from '@angular/core';
+import { Component, WritableSignal, input, model } from '@angular/core';
+import type { FillField } from '../../shared/agent-fill-map';
 import { RepositoryAction } from '../../api/identity-api';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { actionHelp } from '../permissions/policy-model';
 
 /** The six repository actions in the order of R-AUTHZ-006. */
 export const REPOSITORY_ACTIONS: readonly RepositoryAction[] = ['read', 'annotate', 'deploy', 'overwrite', 'delete', 'manage'];
+
+/** The assistant's field of a repository account's rights (R-AGENT-011): a list of actions, held in the order of R-AUTHZ-006. */
+export function rightsField(actions: WritableSignal<readonly RepositoryAction[]>): FillField {
+  return {
+    read: () => actions(),
+    write: (v) => {
+      if (!Array.isArray(v) || !v.every((a) => (REPOSITORY_ACTIONS as readonly unknown[]).includes(a))) return `a list of ${REPOSITORY_ACTIONS.join(', ')}`;
+      actions.set(REPOSITORY_ACTIONS.filter((a) => (v as unknown[]).includes(a)));
+      return null;
+    },
+  };
+}
 
 /** The word of an action as the policies' screens name it (R-UI-027). */
 export function actionLabel(a: RepositoryAction): string {

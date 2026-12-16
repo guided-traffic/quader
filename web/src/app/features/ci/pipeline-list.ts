@@ -1,5 +1,5 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { CiApi, CiIssuer, CiMapping, CiViewFilters, CiViewGrant, CiViewMapping, CiViewPipeline } from '../../api/ci-api';
@@ -8,6 +8,7 @@ import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { Confirm } from '../../shared/confirm-dialog';
 import { managedConfirmLine, withManagedLine } from '../../shared/managed-by';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -486,6 +487,13 @@ export class PipelineList {
   protected readonly unconfirmedName = $localize`:@@ci.view.unconfirmed:Unconfirmed`;
 
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener('deleteCiMapping', () => rowConfirmation('mapping'), destroyed);
+    forms.registerOpener('deleteProjectCiMapping', () => rowConfirmation('mapping'), destroyed);
+    const byRow = (): string => 'Each mapping is changed from its own row: its menu opens the editor. Tell the user which row to use.';
+    forms.registerOpener('replaceCiMapping', byRow, destroyed);
+    forms.registerOpener('replaceProjectCiMapping', byRow, destroyed);
     effect(() => {
       const l = this.linked();
       untracked(() => {

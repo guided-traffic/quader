@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { PolicyApi } from '../../api/authz-api';
 import { CiApi, CiGrants, CiIssuer, CiMapping, CiMappingInput } from '../../api/ci-api';
 import { collectAll } from '../../api/pagination';
@@ -7,6 +7,8 @@ import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { TextField } from '../../shared/access/fields';
 import { Needs } from '../../shared/access/needs';
+import { AgentForms, AgentMark } from '../../shared/agent-fill';
+import { agentFill } from '../../shared/agent-fill-map';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { fieldErrorAt } from '../../shared/field-errors';
@@ -108,7 +110,7 @@ function lines(text: string): string[] {
  */
 @Component({
   selector: 'quader-ci-every-job',
-  imports: [Busy, Loading, ErrorNotice, Needs, NamePicker, TextField],
+  imports: [AgentMark, Busy, Loading, ErrorNotice, Needs, NamePicker, TextField],
   template: `
     <section class="every-job" aria-labelledby="ci-every-job">
       <h2 id="ci-every-job" i18n="@@ci.every-job.heading">Every job of this issuer</h2>
@@ -147,6 +149,7 @@ function lines(text: string): string[] {
             (valueChange)="policies.set($event)"
             [error]="fieldError('/grants/policies') ?? fieldError('/grants')"
           />
+          <quader-agent-mark [on]="marks.has('grants')" />
           <p class="muted" i18n="@@ci.every-job.read-only">Every job only reads: it is never granted to publish, overwrite or delete.</p>
           @if (saveError(); as e) {
             <quader-error-notice [error]="e" />
@@ -266,13 +269,60 @@ export class EveryJob {
   protected readonly writable = computed(() => this.session.has('ci:write'));
   protected readonly reads = computed(() => everyJobReads(this.current()?.grants ?? {}));
 
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014): what every job reads is the grants' first inline grant's repositories and the
+   * policies; the fill opens the editor as **Edit** does and sets those two. Every other part of the mapping stays as stored.
+   */
+  protected readonly marks = agentFill(
+    'putCiEveryJob',
+    { grants: { read: () => this.body().grants, write: (v) => this.fillGrants(v) } },
+    {
+      values: () => this.body(),
+      missing: (member) => `The form sets what every job reads (grants) only; ${member} stays as stored.`,
+    },
+  );
+
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener(
+      'deleteCiEveryJob',
+      () => {
+        if (this.issuer().publicIssuer || !this.current()) return 'Every job of this issuer reads nothing: there is nothing to stop.';
+        if (!this.writable()) return 'Stopping what every job reads needs ci:write.';
+        return void this.remove();
+      },
+      destroyed,
+    );
     effect(() => {
       const i = this.issuer();
       untracked(() => {
         if (!i.publicIssuer) void this.load();
       });
     });
+  }
+
+  private body(): CiMappingInput {
+    return everyJobInput(this.current(), lines(this.repositories()), this.policies());
+  }
+
+  /** The grants a fill sets: repositories that every job reads and policies; groups, actions and further grants are not the screen's. */
+  private fillGrants(v: unknown): string | null {
+    if (this.issuer().publicIssuer) return 'no value: the issuer is public, so every job may read nothing; a mapping that pins one group does';
+    if (!this.writable()) return 'no value: changing what every job reads needs ci:write';
+    if (!this.loaded()) return 'no value before what every job reads has loaded';
+    const g = v as { inline?: unknown; policies?: unknown; groups?: unknown } | null;
+    const shape = 'an object of inline (one grant: repositories, a list of texts, with the actions ["read"]) and policies (a list of names)';
+    if (typeof g !== 'object' || g === null || Array.isArray(g) || Object.keys(g).some((k) => k !== 'inline' && k !== 'policies')) return shape;
+    const inline = g.inline ?? [];
+    if (!Array.isArray(inline) || inline.length > 1) return shape;
+    const first = inline[0] as { repositories?: unknown; actions?: unknown } | undefined;
+    if (first && (!isTexts(first.repositories) || (first.actions !== undefined && JSON.stringify(first.actions) !== '["read"]'))) return shape;
+    if (g.policies !== undefined && !isTexts(g.policies)) return shape;
+    if (!this.editing()) this.edit();
+    if (g.inline !== undefined) this.repositories.set(((first?.repositories as string[] | undefined) ?? []).join('\n'));
+    if (g.policies !== undefined) this.policies.set([...(g.policies as string[])]);
+    return null;
   }
 
   protected fieldError(pointer: string): string | null {
@@ -364,4 +414,8 @@ export class EveryJob {
       this.busy.set(false);
     }
   }
+}
+
+function isTexts(v: unknown): v is string[] {
+  return Array.isArray(v) && v.every((x) => typeof x === 'string');
 }

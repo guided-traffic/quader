@@ -18,13 +18,13 @@ Ask about Quader and your projects, and let the assistant open a page or fill in
 | To create a repository or a project | Fills in the form of a new repository, or the dialog of a new project, and leaves it to you |
 | To change a repository, a project, a package, your tokens or your profile | Opens the page or the dialog and fills in its fields, such as a repository's settings, a version's deprecation or a project's members, and leaves it to you |
 | To change a setting of the administration area | Fills in the settings, a limit, a user, a group, a Bastion, an upstream registry, a cleanup rule or an exposure rule, and leaves the save to you; a button that acts at once, without a question, it names for you to press |
+| To set up CI, a service account or a policy, or to triage a finding | Fills in the CI issuer, delegation and mapping forms, a service account, a policy, the triage of a finding, and the release or block of a signature, and leaves it to you |
 
 It never saves. A field the assistant filled in carries the line **Filled by the assistant** and a mark at its side until you change
 the field or save the form. Check each one, then save with the form's own button. A dialog that only confirms, such as deleting a
 repository, it opens for you to confirm. Some fields it never fills, and it tells you what to enter: a password, a token or a key,
-a file to upload, and a person or a repository you pick by its search where the form offers no list. The forms it does not fill yet,
-such as those of CI pipelines and service accounts, it tells you the values to enter. A visitor's assistant answers and opens pages, but
-prepares nothing that needs a sign-in, such as a new repository.
+a file to upload, and a person or a repository you pick by its search where the form offers no list. A visitor's assistant answers
+and opens pages, but prepares nothing that needs a sign-in, such as a new repository.
 
 ## The panel
 

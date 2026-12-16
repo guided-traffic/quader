@@ -21,6 +21,9 @@ import { profileOf } from './ci-profiles';
 import { ciHostLabel, ciKindLabel, ciParamLabel, ciRecipeLabel } from './ci-system-names';
 import { Busy } from '../../shared/ui/busy';
 import { Help } from '../../shared/ui/help';
+import { AgentForms, AgentMark, AgentMarks } from '../../shared/agent-fill';
+import { FillField, flag, text, whole } from '../../shared/agent-fill-map';
+import { fillFields, lineList } from '../../shared/agent-fill-fields';
 
 const ALGORITHMS = ['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'EdDSA'] as const;
 
@@ -33,6 +36,19 @@ const toPath = (text: string): string[] =>
     .split('\n')
     .map((v) => v.trim())
     .filter((v) => v !== '');
+
+/** A text the API takes as null when it is empty: the field holds "" for null. */
+function nullableText(signal: { (): string; set(v: string): void }, options: { open?: () => void } = {}): FillField {
+  return {
+    read: () => signal().trim() || null,
+    write: (v) => {
+      if (v !== null && typeof v !== 'string') return 'a text, or null for none';
+      options.open?.();
+      signal.set(v ?? '');
+      return null;
+    },
+  };
+}
 
 /** The CI systems offered first (R-UI-035): the named kinds, then every other system as a generic issuer with a recipe. */
 const KINDS: readonly CiIssuerKind[] = ['gitlab', 'github', 'bitbucket', 'generic'];
@@ -89,7 +105,7 @@ export function audiencesOf(base: string): readonly string[] {
 
 @Component({
   selector: 'quader-ci-issuer-form',
-  imports: [Busy, Checkbox, ErrorNotice, Disclosure, Help, SelectField, TextField],
+  imports: [AgentMark, Busy, Checkbox, ErrorNotice, Disclosure, Help, SelectField, TextField],
   template: `
     @if (configured()) {
       <!-- An issuer of the Helm configuration (Q-CI-16): a lock and two words, what they mean behind the sign, as a declared Bastion's
@@ -156,6 +172,7 @@ export function audiencesOf(base: string): readonly string[] {
                 </button>
               }
             </div>
+            <quader-agent-mark [on]="marks.has('kind')" />
           </div>
           @if (kind() === 'generic') {
             <quader-select-field
@@ -169,6 +186,7 @@ export function audiencesOf(base: string): readonly string[] {
               [loading]="profilesLoading() ? loadingProfiles : null"
               [error]="fieldError('/recipe')"
             />
+            <quader-agent-mark [on]="marks.has('recipe')" />
           }
           @if (hosts().length > 1) {
             <div class="field" role="group" aria-labelledby="ci-form-host-label">
@@ -203,6 +221,7 @@ export function audiencesOf(base: string): readonly string[] {
             i18n-hint="@@ci.form.name-hint"
             hint="Lower-case letters, digits, dot, underscore and hyphen. It cannot be changed later."
           />
+          <quader-agent-mark [on]="marks.has('name')" />
         }
         <quader-text-field
           width="full"
@@ -217,6 +236,7 @@ export function audiencesOf(base: string): readonly string[] {
           i18n-hint="@@ci.form.issuer-hint-any"
           hint="The iss of the CI system's ID tokens, https only, compared exactly."
         />
+        <quader-agent-mark [on]="marks.has('issuer')" />
         @if (isNew() || !readonly()) {
           <div class="test-row">
             <button class="btn btn-default" type="button" [disabled]="testing()" [quaderBusy]="testing()" (click)="testConnection()" data-testid="ci-test-connection" i18n="@@ci.form.test">Test connection</button>
@@ -232,11 +252,14 @@ export function audiencesOf(base: string): readonly string[] {
           }
         }
         <quader-text-field width="name" i18n-label="@@ci.form.description" label="Description" name="description" [(value)]="description" [error]="fieldError('/description')" />
+        <quader-agent-mark [on]="marks.has('description')" />
         <quader-checkbox [checked]="enabled()" (checkedChange)="enabled.set($event)" i18n="@@ci.form.enabled-check">Enabled (disabling revokes the tokens issued through this issuer)</quader-checkbox>
+        <quader-agent-mark [on]="marks.has('enabled')" />
         <!-- The administrator's approval for projects (R-CI-035): a main setting, never behind the disclosure. -->
         <quader-checkbox [checked]="availableToProjects()" [help]="availableHelp" [about]="availableName" (checkedChange)="availableToProjects.set($event)">
           <ng-container i18n="@@ci.form.available-check">Available to projects: their Owners may give its pipelines rights</ng-container>
         </quader-checkbox>
+        <quader-agent-mark [on]="marks.has('availableToProjects')" />
         <quader-text-field
           width="full"
           i18n-label="@@ci.form.audiences-lines"
@@ -248,12 +271,14 @@ export function audiencesOf(base: string): readonly string[] {
           [error]="fieldError('/allowedAudiences')"
           [hint]="audienceRequired() ? audiencesRequiredHint : audiencesHint()"
         />
+        <quader-agent-mark [on]="marks.has('allowedAudiences')" />
         <quader-checkbox [checked]="publicIssuer()" [help]="publicHelp" [about]="publicName" (checkedChange)="publicIssuer.set($event)">
           <ng-container i18n="@@ci.form.public-check-any">Public issuer: every mapping must pin an ID of a repository or a group</ng-container>
         </quader-checkbox>
         @if (fieldError('/publicIssuer'); as text) {
           <p class="field-error">{{ text }}</p>
         }
+        <quader-agent-mark [on]="marks.has('publicIssuer')" />
         <quader-text-field
           width="full"
           i18n-label="@@ci.form.pin-lines"
@@ -265,13 +290,16 @@ export function audiencesOf(base: string): readonly string[] {
           i18n-hint="@@ci.form.pin-hint-any"
           hint="One per line. Immutable ID claims only."
         />
+        <quader-agent-mark [on]="marks.has('pinClaims')" />
 
         <quader-disclosure
           i18n-heading="@@ci.form.advanced"
           heading="More settings"
           i18n-hint="@@ci.form.advanced-hint"
           hint="Discovery, algorithms, claims, lifetimes and the connection to the issuer."
+          [(expanded)]="moreOpen"
         >
+          <quader-agent-mark [on]="marks.any(...advancedMembers)" [fields]="advancedMarked()" />
           <quader-text-field width="full" i18n-label="@@ci.form.discovery" label="Discovery document" name="discoveryUrl" [(value)]="discoveryUrl" [error]="fieldError('/discoveryUrl')" i18n-hint="@@ci.form.discovery-hint" hint="Empty: the issuer URL followed by /.well-known/openid-configuration" />
           <quader-text-field width="full" i18n-label="@@ci.form.jwks" label="Key set URL" name="jwksUri" [(value)]="jwksUri" [error]="fieldError('/jwksUri')" i18n-hint="@@ci.form.jwks-hint" hint="Empty: the jwks_uri of the discovery document" />
           <fieldset class="algorithms">
@@ -313,6 +341,7 @@ export function audiencesOf(base: string): readonly string[] {
 
         @if (isNew()) {
           <quader-checkbox [checked]="validate()" (checkedChange)="validate.set($event)" i18n="@@ci.form.validate">Check the discovery document and the keys before saving</quader-checkbox>
+          <quader-agent-mark [on]="marks.has('validate')" />
         }
         <div class="row-actions">
           <button class="btn btn-confirm" type="submit" [disabled]="busy()" [quaderBusy]="busy()">
@@ -535,6 +564,40 @@ export class IssuerForm {
   protected readonly attempted = signal(false);
   protected readonly error = signal<ApiError | null>(null);
 
+  /** **More settings**, opened where the assistant set one of its fields (R-AGENT-014). */
+  protected readonly moreOpen = signal(false);
+  /** The fields the assistant set (R-AGENT-014). */
+  protected readonly marks = new AgentMarks();
+  /** The members behind **More settings**, whose marks stand as one line at its top. */
+  protected readonly advancedMembers = [
+    'discoveryUrl',
+    'jwksUri',
+    'allowedAlgorithms',
+    'exclusiveAudience',
+    'toleratedAudiences',
+    'requiredClaims',
+    'protectionClaim',
+    'repositoryClaim',
+    'refClaim',
+    'environmentClaim',
+    'clockSkewSeconds',
+    'maxTtlSeconds',
+    'singleUseSubjectTokens',
+    'useOutboundProxy',
+    'caBundleRef',
+    'browseProvider',
+  ];
+  protected readonly advancedMarked = computed(() => {
+    const labels = issuerConflictFields();
+    return this.advancedMembers
+      .filter((m) => this.marks.has(m))
+      .map((m) => labels[`/${m}`] ?? m)
+      .join(', ');
+  });
+  private readonly forms = inject(AgentForms);
+  private readonly destroyed = inject(DestroyRef);
+  private hooked = false;
+
   protected readonly isNew = computed(() => this.issuer() === null);
   protected readonly configured = computed(() => this.issuer()?.source === 'configuration');
   protected readonly readonly = computed(() => !this.isNew() && (this.configured() || !this.session.has('ci:write')));
@@ -632,6 +695,7 @@ export class IssuerForm {
       untracked(() => {
         if (i) this.load(i);
         this.restoreDraft();
+        this.hook(i === null);
       });
     });
     void this.api.profiles().then(
@@ -641,6 +705,119 @@ export class IssuerForm {
         if (this.isNew() && this.host() === '') untracked(() => this.preset());
       },
       () => this.profilesLoading.set(false),
+    );
+  }
+
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014), registered once the input tells a new issuer from a stored one: the CI system first,
+   * whose defaults fill the fields as its buttons do, then each member as the API names it; a field behind **More settings** opens it.
+   * A read-only issuer takes none, and the person saves.
+   */
+  private hook(isNew: boolean): void {
+    if (this.hooked) return;
+    this.hooked = true;
+    const advanced = { open: () => this.moreOpen.set(true) };
+    const lines = (signal: { (): string; set(v: string): void }, open?: () => void): FillField =>
+      lineList(() => signal(), (t) => (open?.(), signal.set(t)), toLines);
+    const path = (signal: { (): string; set(v: string): void }): FillField => lineList(() => signal(), (t) => (this.moreOpen.set(true), signal.set(t)), toPath);
+    const generic = (field: FillField): FillField => ({
+      read: field.read,
+      write: (v) => (this.kind() === 'generic' ? field.write(v) : 'no value unless the kind is generic'),
+    });
+    const fields: Record<string, FillField> = {
+      ...(isNew
+        ? {
+            kind: {
+              read: () => this.kind(),
+              write: (v) => {
+                if (!KINDS.includes(v as CiIssuerKind)) return `one of ${KINDS.join(', ')}`;
+                if (v !== this.kind()) this.chooseKind(v as CiIssuerKind);
+                return null;
+              },
+            },
+            recipe: generic({
+              read: () => this.recipe(),
+              write: (v) => {
+                const ids = this.recipeOptions().map((o) => o.value);
+                if (typeof v !== 'string' || !ids.includes(v)) return `one of the recipes ${ids.filter((id) => id !== '').join(', ')}, or "" for another system`;
+                this.chooseRecipe(v);
+                return null;
+              },
+            }),
+            name: text(this.name, { max: 64 }),
+            issuer: text(this.url, { max: 2048 }),
+          }
+        : {}),
+      description: text(this.description, { max: 1024 }),
+      enabled: flag(this.enabled),
+      availableToProjects: flag(this.availableToProjects),
+      allowedAudiences: lines(this.audiences),
+      publicIssuer: flag(this.publicIssuer),
+      pinClaims: lines(this.pinClaims),
+      discoveryUrl: nullableText(this.discoveryUrl, advanced),
+      jwksUri: nullableText(this.jwksUri, advanced),
+      allowedAlgorithms: {
+        read: () => this.algorithmSet(),
+        write: (v) => {
+          if (!Array.isArray(v) || v.length === 0 || !v.every((a) => (ALGORITHMS as readonly unknown[]).includes(a))) return `a list of ${ALGORITHMS.join(', ')}`;
+          this.moreOpen.set(true);
+          this.algorithmSet.set(ALGORITHMS.filter((a) => (v as unknown[]).includes(a)));
+          return null;
+        },
+      },
+      exclusiveAudience: flag(this.exclusiveAudience, advanced),
+      toleratedAudiences: lines(this.tolerated, advanced.open),
+      requiredClaims: lines(this.requiredClaims, advanced.open),
+      protectionClaim: generic(path(this.protectionClaim)),
+      repositoryClaim: generic(path(this.repositoryClaim)),
+      refClaim: generic(path(this.refClaim)),
+      environmentClaim: generic(path(this.environmentClaim)),
+      clockSkewSeconds: whole(this.clockSkew, 0, 300, advanced),
+      maxTtlSeconds: {
+        read: () => (/^\d+$/.test(this.maxTtl().trim()) ? Number(this.maxTtl().trim()) : null),
+        write: (v) => {
+          if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < 1)) return 'a whole number of seconds from 1, or null for the global maximum alone';
+          this.moreOpen.set(true);
+          this.maxTtl.set(v === null ? '' : String(v));
+          return null;
+        },
+      },
+      singleUseSubjectTokens: flag(this.singleUse, advanced),
+      useOutboundProxy: flag(this.useOutboundProxy, advanced),
+      caBundleRef: nullableText(this.caBundleRef, advanced),
+      browseProvider: {
+        read: () => this.browseProvider(),
+        write: (v) => {
+          const names = this.browseOptions().map((o) => o.value);
+          if (!this.browseKind()) return 'no value: this CI system has no pipeline picker';
+          if (typeof v !== 'string' || !names.includes(v)) return `one of the connections ${names.filter((n) => n !== '').join(', ')}, or "" for none`;
+          this.moreOpen.set(true);
+          this.chooseBrowse(v);
+          return null;
+        },
+      },
+      ...(isNew ? { validate: flag(this.validate) } : {}),
+    };
+    this.forms.register(
+      {
+        form: isNew ? 'createCiIssuer' : 'replaceCiIssuer',
+        values: () => (isNew ? { ...this.body(), validate: this.validate() } : this.body()),
+        fill: (given) =>
+          fillFields(given, {
+            fields,
+            marks: this.marks,
+            closed: () =>
+              this.readonly()
+                ? 'The issuer is read-only here: it is declared in the Helm configuration, or the user lacks ci:write.'
+                : null,
+            missing: (member) => {
+              if (member === 'name' || member === 'kind' || member === 'issuer' || member === 'recipe') return `The ${member} of a stored issuer is fixed.`;
+              if (member === 'allowedTyp' || member === 'allowMissingTyp') return 'The form keeps the typ the issuer has; the API sets it.';
+              return `The issuer has no field for ${member}.`;
+            },
+          }),
+      },
+      this.destroyed,
     );
   }
 
@@ -862,6 +1039,7 @@ export class IssuerForm {
       if (stored === null) {
         const input: CiIssuerCreate = { ...this.body(), validate: this.validate() };
         const created = await this.api.createIssuer(input);
+        this.marks.clear();
         this.notifier.status($localize`:@@ci.form.created:CI issuer created.`);
         this.saved.emit(created);
         return;
@@ -884,7 +1062,10 @@ export class IssuerForm {
         reload: () => this.api.getIssuer(stored.name),
       });
       if (result.outcome === 'dismissed') return;
-      if (result.outcome === 'saved') this.notifier.status($localize`:@@ci.form.saved:CI issuer saved.`);
+      if (result.outcome === 'saved') {
+        this.marks.clear();
+        this.notifier.status($localize`:@@ci.form.saved:CI issuer saved.`);
+      }
       this.saved.emit(result.current);
     } catch (e) {
       const error = asApiError(e);

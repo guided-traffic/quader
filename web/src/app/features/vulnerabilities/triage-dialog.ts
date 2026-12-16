@@ -19,6 +19,9 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { dismissalLabel, statusLabel } from './vuln-labels';
 import { Busy } from '../../shared/ui/busy';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, oneOf, text } from '../../shared/agent-fill-map';
+import { guarded } from '../../shared/agent-fill-fields';
 
 /** What a triage dialog acts on: a finding with the label the user knows it by. */
 export interface TriageTarget {
@@ -87,7 +90,7 @@ export function dismissalEnd(term: DismissalTerm, day: string, now: number = Dat
  */
 @Component({
   selector: 'quader-triage-dialog',
-  imports: [Busy, DialogTitle, DialogClose, ErrorNotice, SelectField, TextField],
+  imports: [AgentMark, Busy, DialogTitle, DialogClose, ErrorNotice, SelectField, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="updateVulnerabilityFinding setVulnerabilityFindingsStatus">{{ title() }}</h2>
     @if (results(); as r) {
@@ -150,6 +153,7 @@ export function dismissalEnd(term: DismissalTerm, day: string, now: number = Dat
               [value]="status()"
               (valueChange)="status.set($any($event))"
             />
+            <quader-agent-mark [on]="marks.has('status')" />
           }
           @if (status() === 'blocked') {
             <p class="banner-warning" role="note">
@@ -167,6 +171,7 @@ export function dismissalEnd(term: DismissalTerm, day: string, now: number = Dat
               [error]="reasonError()"
               (valueChange)="reason.set($any($event))"
             />
+            <quader-agent-mark [on]="marks.has('dismissalReason')" />
             <quader-select-field
               i18n-label="@@vuln.triage.term"
               label="Dismissed for"
@@ -191,6 +196,7 @@ export function dismissalEnd(term: DismissalTerm, day: string, now: number = Dat
                 hint="Until the end of this day."
               />
             }
+            <quader-agent-mark [on]="marks.has('dismissedUntil')" />
           }
           <quader-text-field
             width="full"
@@ -202,6 +208,7 @@ export function dismissalEnd(term: DismissalTerm, day: string, now: number = Dat
             [error]="commentError()"
             [hint]="commentHint"
           />
+          <quader-agent-mark [on]="marks.has('comment')" />
         </div>
         <div class="dialog-actions">
           <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@vuln.triage.cancel">Cancel</button>
@@ -243,6 +250,50 @@ export class TriageDialog {
   /** The day a dismissal ends on, `YYYY-MM-DD`; tomorrow until the triager picks one. */
   protected readonly day = signal(dayText(new Date(Date.now() + DAY_MS)));
   private readonly sent = signal(false);
+  /**
+   * The assistant's fill (R-AGENT-011): the status first (a bulk dialog's choice, a single one's fixed by its button), then a
+   * dismissal's reason and end, and the comment; the findings are the dialog's, and the person submits.
+   */
+  protected readonly marks = agentFill(
+    this.data.mode === 'single' ? 'updateVulnerabilityFinding' : 'setVulnerabilityFindingsStatus',
+    {
+      status: oneOf(this.status, this.data.choices ?? [this.data.status]),
+      dismissalReason: guarded(oneOf(this.reason, DISMISSAL_REASONS), () => this.notDismissing()),
+      dismissedUntil: guarded(
+        {
+          read: () => (this.term() === 'date' ? this.day() : this.term() === 'permanent' ? null : this.term()),
+          write: (v) => {
+            if (v === null) {
+              this.termChoice.set('permanent');
+              return null;
+            }
+            const day = typeof v === 'string' ? /^(\d{4}-\d{2}-\d{2})(T.*)?$/.exec(v)?.[1] : undefined;
+            if (!day) return 'null for a permanent dismissal, or the last day as YYYY-MM-DD';
+            this.termChoice.set('date');
+            this.day.set(day);
+            return null;
+          },
+        },
+        () => this.notDismissing(),
+      ),
+      comment: text(this.comment, { max: 4000 }),
+    },
+    {
+      values: () => {
+        const dismissing = this.status() === 'dismissed';
+        const comment = this.comment().trim();
+        return {
+          ...(this.data.mode === 'bulk' ? { ids: this.data.targets.map((t) => t.id) } : {}),
+          status: this.status(),
+          ...(dismissing && this.reason() !== '' ? { dismissalReason: this.reason() } : {}),
+          ...(dismissing ? { dismissedUntil: dismissalEnd(this.term(), this.day()) } : {}),
+          ...(comment ? { comment } : {}),
+        };
+      },
+      missing: (member) =>
+        member === 'ids' ? 'The dialog changes the findings it was opened for.' : `The dialog has no field for ${member}.`,
+    },
+  );
 
   protected readonly termHelp = $localize`:@@vuln.triage.term-help:When the time is over, the finding returns to the status it had before the dismissal and counts again.`;
   protected readonly termOptions = [
@@ -287,6 +338,11 @@ export class TriageDialog {
       ? $localize`:@@vuln.triage.comment-long:The comment is longer than 4,000\u00a0characters.`
       : fieldErrorAt(this.error(), '/comment'),
   );
+
+  /** A dismissal's reason and end are fields of a dismissal only, as the fill's refusal reads it. */
+  private notDismissing(): string | null {
+    return this.status() === 'dismissed' ? null : 'no value unless the status is dismissed';
+  }
 
   protected title(): string {
     if (this.data.mode === 'bulk') return $localize`:@@vuln.triage.title-bulk:Change the status of the selected findings`;

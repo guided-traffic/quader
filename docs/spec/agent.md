@@ -1716,7 +1716,7 @@ in two stages:
 | AG-9 | the form of a new repository (`createProjectRepository`) and the dialog of a new project (`createProject`) | built |
 | AG-12a | the 63 other forms whose first source lies under `features/repositories/`, `projects/`, `packages/`, `tokens/`, `profile/`, `file-links/`, `properties/`, `property-sets/` or `shared/access/`: 30 by the map of their fields, 2 by hand, 31 confirmations and forms with a note alone; the steps in [developer/agent.md](../developer/agent.md#letting-a-form-take-a-fill) | built |
 | AG-12b | the 95 forms whose first source lies under `features/settings/`, `limits/`, `users/`, `groups/`, `roles/`, `bastions/`, `upstream/`, `usage/`, `cleanup/` or `endpoints/`: 41 by the map of their fields, 11 by hand, 43 confirmations, dialogs a row's button opens and forms with a note alone | built |
-| AG-12c | the forms of every other directory, the forms of the plain path first; `forms-without-fill.txt` of `internal/agent/tools/testdata` lists them | open |
+| AG-12c | the 60 forms whose first source lies under `features/ci/`, `service-accounts/`, `permissions/`, `vulnerabilities/`, `cli-login/` or `shared/signatures/` | built |
 
 Until a form has its hook, `form_fill` on it answers the reason, and the model tells the user the values to enter:
 
@@ -1728,7 +1728,7 @@ flowchart LR
   D -- no --> R1[reason: open its view first]
   V -- yes --> H{hook?}
   H -- yes --> F[set the fields, mark them]
-  H -- no --> R2[reason, until AG-12: tell the user the values]
+  H -- no --> R2[reason: tell the user the values]
 ```
 
 **Applied in the spec:** R-AGENT-011, R-AGENT-014.

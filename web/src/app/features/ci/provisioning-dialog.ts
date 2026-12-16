@@ -10,6 +10,8 @@ import { BrowserNavigation } from '../../core/browser-navigation';
 import { Notifier } from '../../core/notifier';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
 import { formatDuration } from '../../shared/access/duration';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, text } from '../../shared/agent-fill-map';
 import { providerName } from '../../shared/ci-account-words';
 import { ErrorNotice } from '../../shared/error-notice';
 import { fieldMessage, problemsAt } from '../../shared/field-errors';
@@ -61,7 +63,7 @@ function entries(text: string): string[] {
  */
 @Component({
   selector: 'quader-ci-provisioning-dialog',
-  imports: [Busy, CiWarnings, DialogClose, DialogTitle, Disclosure, ErrorNotice, Loading, RouterLink, SelectField, TextField],
+  imports: [AgentMark, Busy, CiWarnings, DialogClose, DialogTitle, Disclosure, ErrorNotice, Loading, RouterLink, SelectField, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="putCiProvisioning putProjectCiProvisioning" i18n="@@ci.provisioning.dialog.title">Choose a provisioning pipeline</h2>
     @if (saved(); as s) {
@@ -101,6 +103,7 @@ function entries(text: string): string[] {
               [value]="issuerName()"
               (valueChange)="chooseIssuer($event)"
             />
+            <quader-agent-mark [on]="marks.has('issuer')" />
             @if (issuer(); as i) {
               <div class="field">
                 <span class="field-label" id="provisioning-pipeline-label" i18n="@@ci.provisioning.dialog.pipeline">Pipeline</span>
@@ -203,6 +206,7 @@ function entries(text: string): string[] {
               />
             </div>
           </div>
+          <quader-agent-mark [on]="marks.has('provisioning')" />
           }
 
           <quader-disclosure [inline]="true" i18n-heading="@@ci.provisioning.dialog.more" heading="More settings" [(expanded)]="more">
@@ -216,6 +220,7 @@ function entries(text: string): string[] {
               [hint]="nameHint()"
               [error]="nameError()"
             />
+            <quader-agent-mark [on]="marks.has('name')" />
             @if (readsLoading()) {
               <quader-loading i18n="@@ci.provisioning.dialog.reads-loading">Loading the Terraform repositories.</quader-loading>
             } @else {
@@ -230,6 +235,7 @@ function entries(text: string): string[] {
                 hint="One repository or pattern per line, such as the Terraform repository the job takes the provider from."
                 [error]="errorAt('/grants')"
               />
+              <quader-agent-mark [on]="marks.has('grants')" />
             }
             <quader-text-field
               width="duration"
@@ -241,6 +247,7 @@ function entries(text: string): string[] {
               [hint]="ttlHint()"
               [error]="errorAt('/maxTtlSeconds')"
             />
+            <quader-agent-mark [on]="marks.has('maxTtlSeconds')" />
             <quader-text-field
               width="name"
               type="textarea"
@@ -250,6 +257,7 @@ function entries(text: string): string[] {
               [(value)]="description"
               [error]="errorAt('/description')"
             />
+            <quader-agent-mark [on]="marks.has('description')" />
           </quader-disclosure>
         </div>
         <div class="dialog-actions">
@@ -396,6 +404,64 @@ export class ProvisioningDialog {
   protected readonly connectNote = signal<string | null>(null);
   private pickAfterBrowse = false;
 
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014): the issuer, what the pipeline administers, and the fields behind **More settings**,
+   * which the fill opens. The pipeline itself is picked at the provider and never typed: its condition and labels are refused.
+   */
+  protected readonly marks = agentFill(
+    this.data.project ? 'putProjectCiProvisioning' : 'putCiProvisioning',
+    {
+      issuer: {
+        read: () => this.issuerName(),
+        write: (v) => {
+          const names = this.issuers.map((i) => i.name);
+          if (typeof v !== 'string' || !names.includes(v)) return names.length > 0 ? `one of the issuers ${names.join(', ')}` : 'no value: there is no issuer to choose';
+          if (v !== this.issuerName()) this.chooseIssuer(v);
+          return null;
+        },
+      },
+      provisioning: {
+        read: () => this.provisioning(),
+        write: (v) => this.fillProvisioning(v),
+      },
+      name: {
+        read: () => this.name(),
+        write: (v) => {
+          if (typeof v !== 'string' || v.length > 64) return 'a text of at most 64 characters';
+          this.more.set(true);
+          this.setName(v);
+          return null;
+        },
+      },
+      grants: { read: () => this.grants(), write: (v) => this.fillGrants(v) },
+      maxTtlSeconds: {
+        read: () => this.maxTtl(),
+        write: (v) => {
+          if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < 1)) return 'a whole number of seconds from 1, or null for the limits of the issuer and of the installation';
+          this.more.set(true);
+          this.ttl.set(v === null ? '' : String(v));
+          return null;
+        },
+      },
+      description: text(this.description, { max: 1024, open: () => this.more.set(true) }),
+    },
+    {
+      values: () => ({
+        ...(this.issuerName() ? { issuer: this.issuerName() } : {}),
+        name: this.name().trim(),
+        description: this.description().trim(),
+        ...(this.picked() ? { match: this.picked()!.match, labels: { ...this.picked()!.labels } } : {}),
+        grants: this.grants(),
+        maxTtlSeconds: this.maxTtl(),
+        provisioning: this.provisioning(),
+      }),
+      missing: (member) =>
+        member === 'match' || member === 'labels'
+          ? 'The pipeline is picked at the CI provider with the dialog\'s pick button, never typed: tell the user to press it.'
+          : `The dialog sets ${member} itself.`,
+    },
+  );
+
   protected readonly nameHint = computed(() => {
     const name = this.name() || '<name>';
     const issuer = this.issuerName() || '<issuer>';
@@ -444,6 +510,47 @@ export class ProvisioningDialog {
       });
     });
     this.readsLoaded = this.loadReads();
+  }
+
+  private provisioning(): { projects: 'all' | string[] } {
+    return { projects: this.project ? [this.project] : this.scope() === 'all' ? 'all' : entries(this.projects()) };
+  }
+  private grants(): CiMapping['grants'] {
+    const reads = entries(this.reads());
+    return reads.length > 0 ? { inline: [{ repositories: reads, packages: { include: ['**'] }, actions: ['read'] }] } : {};
+  }
+  private maxTtl(): number | null {
+    const ttl = Number.parseInt(this.ttl(), 10);
+    return Number.isFinite(ttl) && ttl > 0 ? ttl : null;
+  }
+
+  /** What the pipeline administers: all configuration, or the projects whose keys match; a project's dialog administers that project. */
+  private fillProvisioning(v: unknown): string | null {
+    if (this.project) return `no value: the pipeline administers the project ${this.project} and nothing else`;
+    const projects = (v as { projects?: unknown } | null)?.projects;
+    if (projects === 'all') this.scope.set('all');
+    else if (Array.isArray(projects) && projects.length > 0 && projects.every((p) => typeof p === 'string')) {
+      this.scope.set('projects');
+      this.projects.set(projects.join('\n'));
+    } else return 'an object of projects: "all", or a list of project keys or patterns';
+    return null;
+  }
+
+  /** What the token also reads: one inline grant that reads repositories; nothing else is the dialog's. */
+  private fillGrants(v: unknown): string | null {
+    const shape = 'an object of inline: one grant of repositories (a list of texts) with the actions ["read"], or {} for nothing more';
+    if (this.readsLoading()) return 'no value before the Terraform repositories it reads by default have loaded';
+    const g = v as { inline?: unknown } | null;
+    if (typeof g !== 'object' || g === null || Array.isArray(g) || Object.keys(g).some((k) => k !== 'inline')) return shape;
+    const inline = g.inline ?? [];
+    if (!Array.isArray(inline) || inline.length > 1) return shape;
+    const first = inline[0] as { repositories?: unknown; actions?: unknown } | undefined;
+    const repositories = first?.repositories ?? [];
+    if (!Array.isArray(repositories) || !repositories.every((r) => typeof r === 'string')) return shape;
+    if (first?.actions !== undefined && JSON.stringify(first.actions) !== '["read"]') return shape;
+    this.more.set(true);
+    this.reads.set(repositories.join('\n'));
+    return null;
   }
 
   protected errorAt(pointer: string): string | null {

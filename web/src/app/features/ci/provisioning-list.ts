@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { CiApi, CiIssuer, CiMapping, CiProfile } from '../../api/ci-api';
@@ -8,6 +8,7 @@ import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { Needs } from '../../shared/access/needs';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
@@ -301,6 +302,14 @@ export class ProvisioningList {
   );
 
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener('deleteCiProvisioning', () => rowConfirmation('provisioning pipeline'), destroyed);
+    forms.registerOpener(
+      'putCiProvisioning',
+      () => (this.writable() ? void this.choose(null, null) : 'Choosing a provisioning pipeline needs ci:write and roles:write.'),
+      destroyed,
+    );
     void this.load().then(() => this.returnFromConnect());
     // A pipeline's exchange changes its row's last exchange without the reader's act (R-UI-213).
     live({ reload: () => this.read(), every: () => LIVE_SLOW_MS });

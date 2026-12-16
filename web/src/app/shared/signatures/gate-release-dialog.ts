@@ -9,6 +9,8 @@ import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../ui/dialog';
 import { gateReasonSentence } from '../../views/signatures/gate-words';
 import { Busy } from '../ui/busy';
 import { HashDetails, checksumsOf, sha256Fact } from '../ui/hash-details';
+import { AgentMark } from '../agent-fill';
+import { agentFill, text } from '../agent-fill-map';
 
 /** The longest reason the API takes (R-SIG-070). */
 export const GATE_RELEASE_REASON_MAX = 1000;
@@ -32,7 +34,7 @@ export interface GateReleaseData {
  */
 @Component({
   selector: 'quader-gate-release-dialog',
-  imports: [Busy, DialogTitle, DialogClose, ErrorNotice, HashDetails, TextField],
+  imports: [AgentMark, Busy, DialogTitle, DialogClose, ErrorNotice, HashDetails, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="createSignatureRelease">{{ title() }}</h2>
     <form data-agent-form="createSignatureRelease" (submit)="submit($event)" novalidate>
@@ -66,6 +68,7 @@ export interface GateReleaseData {
           [error]="reasonError()"
           [hint]="reasonHint"
         />
+        <quader-agent-mark [on]="marks.has('reason')" />
         <!-- The bytes the release holds for: their SHA-256 is a detail behind the checksums button (R-UI-283), after the reason, so that
              the dialog's first focus is the reason and opens no card. -->
         <p class="digest-line">
@@ -102,6 +105,16 @@ export class GateReleaseDialog {
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
   private readonly submitted = signal(false);
+  /** The assistant's fill of the reason (R-AGENT-011); the artifact and the repository are the dialog's, and the person releases. */
+  protected readonly marks = agentFill(
+    'createSignatureRelease',
+    { reason: text(this.reason, { max: GATE_RELEASE_REASON_MAX }) },
+    {
+      values: () => ({ sha256: this.data.sha256, reason: this.reason().trim() }),
+      missing: (member) =>
+        member === 'sha256' ? 'The dialog releases the artifact it names; its digest is no field.' : `The release has no field for ${member}.`,
+    },
+  );
 
   protected readonly sentence = gateReasonSentence(this.data.reason);
   protected readonly sha256 = sha256Fact;

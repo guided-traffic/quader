@@ -15,6 +15,9 @@ import { Busy } from '../../shared/ui/busy';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, flag } from '../../shared/agent-fill-map';
+import { guarded } from '../../shared/agent-fill-fields';
 
 /**
  * How often the page reads its login again while it is open and undecided or waiting for its client (R-UI-004: every 2 seconds, so a
@@ -102,7 +105,7 @@ export function addressFamily(address: string | null | undefined): string {
  */
 @Component({
   selector: 'quader-cli-login',
-  imports: [Busy, Checkbox, ErrorNotice, Loading, PageHeader, RouterLink, SelectField, TimePipe],
+  imports: [AgentMark, Busy, Checkbox, ErrorNotice, Loading, PageHeader, RouterLink, SelectField, TimePipe],
   templateUrl: './cli-login.html',
   styleUrl: './cli-login.scss',
 })
@@ -174,6 +177,47 @@ export class CliLoginPage {
         return [by ? $localize`:@@cli-login.denied.by:Denied by ${by}:name:.` : $localize`:@@cli-login.denied:Denied.`, said.denied()].join(' ');
     }
   });
+
+  /**
+   * The assistant's fill of the approval (R-AGENT-011): the lifetime among the offered ones and the self-rotation a tool asked for;
+   * the person approves or denies (R-AGENT-004).
+   */
+  protected readonly marks = agentFill(
+    'approveCliLogin',
+    {
+      ttlSeconds: guarded(
+        {
+          read: () => Number(this.lifetime()),
+          write: (v) => {
+            const offered = this.lifetimes().map((o) => Number(o.value));
+            if (typeof v !== 'number' || !offered.includes(v)) return `one of the offered lifetimes in seconds: ${offered.join(', ')}`;
+            this.lifetime.set(String(v));
+            return null;
+          },
+        },
+        () => this.undecidable(),
+      ),
+      selfRotatable: guarded(flag(this.selfRotatable), () =>
+        this.undecidable() ?? (this.login()?.token.selfRotatable ? null : 'no value: the tool did not ask to renew its token itself'),
+      ),
+    },
+    {
+      values: () => {
+        const l = this.login();
+        return l ? approvalOf(l, { lifetime: Number(this.lifetime()), onlyRegistry: this.onlyRegistry(), selfRotatable: this.selfRotatable() }) : {};
+      },
+      missing: (member) =>
+        member === 'scope'
+          ? 'The access is chosen on the page, all the user\'s repository permissions or, for npm, only this registry: tell the user which to pick.'
+          : `The approval has no field for ${member}.`,
+    },
+  );
+
+  /** Why the page takes no approval now, as a fill's refusal reads it; null while the login waits for the viewer's decision. */
+  private undecidable(): string | null {
+    if (this.breakGlass()) return 'no value from the local administrator, who holds no tokens and so approves no command-line login';
+    return this.login()?.status === 'pending' ? null : 'no value while no login waits for a decision on this page';
+  }
 
   constructor() {
     // A new login (another public ID, or the first) starts from its own offer.

@@ -11,6 +11,8 @@ import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../ui/dialog';
 import { Disclosure } from '../ui/disclosure';
 import { anchorKindWords } from '../../views/signatures/signature-words';
 import { Busy } from '../ui/busy';
+import { AgentMark } from '../agent-fill';
+import { FillField, agentFill, text } from '../agent-fill-map';
 
 /** Where the anchor is created: the installation's (`project` null) or a project's. */
 export interface AnchorDialogData {
@@ -37,7 +39,7 @@ export function keyOf(title: string): string {
  */
 @Component({
   selector: 'quader-anchor-dialog',
-  imports: [Busy, Checkbox, DialogClose, DialogTitle, Disclosure, ErrorNotice, SelectField, TextField],
+  imports: [AgentMark, Busy, Checkbox, DialogClose, DialogTitle, Disclosure, ErrorNotice, SelectField, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="createSignatureAnchor createProjectSignatureAnchor">{{ heading }}</h2>
     <form data-agent-form="createSignatureAnchor createProjectSignatureAnchor" (submit)="submit($event)" novalidate>
@@ -46,16 +48,19 @@ export function keyOf(title: string): string {
           <quader-error-notice [error]="e" />
         }
         <quader-select-field i18n-label="@@sig.form.kind" label="Kind" name="kind" [options]="kindOptions" [value]="kind()" (valueChange)="setKind($event)" />
+        <quader-agent-mark [on]="marks.has('kind')" />
         <quader-text-field width="name" i18n-label="@@sig.form.title" label="Title" name="title" [value]="title()" (valueChange)="setTitle($event)" [required]="true" [error]="err('/title')"
           i18n-hint="@@sig.form.title-hint" hint="The name shown at the signatures this anchor knows." />
+        <quader-agent-mark [on]="marks.has('title')" />
         <quader-text-field width="name" i18n-label="@@sig.form.key" label="Key" name="key" [value]="key()" (valueChange)="setKey($event)" [required]="true" [error]="err('/key')"
           i18n-hint="@@sig.form.key-hint" hint="Lower-case letters, digits and hyphens; unique among the anchors." />
+        <quader-agent-mark [on]="marks.has('key')" />
 
         @switch (kind()) {
           @case ('ca') {
             <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.certificates" label="Certificates (PEM)" name="certificates" [(value)]="certificates" [required]="true"
               [error]="err('/ca/certificates')" i18n-hint="@@sig.form.certificates-hint" hint="1 to 16&nbsp;CA certificates, or the signer's own certificate to pin it." />
-            <quader-disclosure [inline]="true" i18n-heading="@@sig.form.more" heading="More options">
+            <quader-disclosure [inline]="true" i18n-heading="@@sig.form.more" heading="More options" [(expanded)]="moreOpen">
               <quader-select-field i18n-label="@@sig.form.use" label="Use" name="use" [options]="useOptions" [(value)]="use" />
               <p class="hint" i18n="@@sig.form.subject-hint">Only signers whose certificate subject has these values (all optional):</p>
               <div class="row">
@@ -67,10 +72,12 @@ export function keyOf(title: string): string {
               <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.sans" label="Alternative names (patterns, one per line)" name="sans" [(value)]="sans"
                 [error]="err('/ca/subjectAltNames')" />
             </quader-disclosure>
+            <quader-agent-mark [on]="marks.has('ca')" />
           }
           @case ('openpgp') {
             <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.openpgp" label="Public keys (armored)" name="keys" [(value)]="openpgpKeys" [required]="true"
               [error]="err('/openpgp/keys')" i18n-hint="@@sig.form.openpgp-hint" hint="1 to 32&nbsp;public keys, as gpg --armor --export writes them." />
+            <quader-agent-mark [on]="marks.has('openpgp')" />
           }
           @case ('public-key') {
             <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.pem" label="Public key (PEM)" name="pem" [(value)]="pem" [required]="true"
@@ -79,6 +86,7 @@ export function keyOf(title: string): string {
               i18n-hint="@@sig.form.keyid-hint" hint="npm's key ID, SHA256: and the key's digest in base64." />
             <quader-text-field width="bytes" type="date" i18n-label="@@sig.form.expires" label="Expires (optional)" name="expires" [(value)]="expires"
               [error]="err('/publicKey/keys/0/expires')" />
+            <quader-agent-mark [on]="marks.has('publicKey')" />
           }
           @case ('sigstore') {
             <quader-text-field width="full" i18n-label="@@sig.form.issuer" label="OIDC issuer" name="issuer" [(value)]="issuer" [required]="true" [error]="err('/sigstore/issuer')"
@@ -93,9 +101,11 @@ export function keyOf(title: string): string {
               <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.trusted-root" label="Trusted root (trusted_root.json)" name="trustedRoot" [(value)]="trustedRoot"
                 [required]="true" [error]="trustedRootError() ?? err('/sigstore/trustedRoot')" />
             }
+            <quader-agent-mark [on]="marks.has('sigstore')" />
           }
         }
         <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.note" label="Note (optional)" name="note" [(value)]="note" [error]="err('/note')" />
+        <quader-agent-mark [on]="marks.has('note')" />
       </div>
       <div class="dialog-actions">
         <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@sig.form.cancel">Cancel</button>
@@ -163,6 +173,43 @@ export class AnchorDialog {
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
   protected readonly trustedRootError = signal<string | null>(null);
+  /** **More options** of a CA certificate, opened where the assistant set one of its fields (R-AGENT-014). */
+  protected readonly moreOpen = signal(false);
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014): the kind first, since the fields follow it; the title before the key, which
+   * follows the title until it is set; each kind's material as the API's member of that kind. The server checks the material on save
+   * and refuses a private key, and the person adds the anchor.
+   */
+  protected readonly marks = agentFill(
+    this.data?.project ? 'createProjectSignatureAnchor' : 'createSignatureAnchor',
+    {
+      kind: {
+        read: () => this.kind(),
+        write: (v) => {
+          if (!(SIGNATURE_ANCHOR_KINDS as readonly unknown[]).includes(v)) return `one of ${SIGNATURE_ANCHOR_KINDS.join(', ')}`;
+          this.setKind(v as string);
+          return null;
+        },
+      },
+      title: this.textField(() => this.title(), (v) => this.setTitle(v), 128),
+      key: this.textField(() => this.key(), (v) => this.setKey(v), 64),
+      ca: this.material('ca', () => this.anchor()?.ca, (v) => this.fillCa(v)),
+      openpgp: this.material('openpgp', () => this.anchor()?.openpgp, (v) => this.fillOpenpgp(v)),
+      publicKey: this.material('public-key', () => this.anchor()?.publicKey, (v) => this.fillPublicKey(v)),
+      sigstore: this.material('sigstore', () => this.sigstoreRead(), (v) => this.fillSigstore(v)),
+      note: text(this.note, { max: 1024 }),
+    },
+    {
+      // The values the turn carries leave the field's sentence as it stands: anchor() says it of a trusted root that is no JSON.
+      values: () => {
+        const said = this.trustedRootError();
+        const anchor = this.anchor();
+        this.trustedRootError.set(said);
+        return anchor ?? {};
+      },
+      missing: (member) => (member === 'enabled' ? 'A new anchor is enabled; the user disables it in its list.' : `The anchor has no field for ${member}.`),
+    },
+  );
   /** A refusal that names no field of the form stands at the top. */
   protected readonly otherError = computed(() => {
     const e = this.error();
@@ -171,6 +218,111 @@ export class AnchorDialog {
 
   protected err(pointer: string): string | null {
     return fieldErrorAt(this.error(), pointer);
+  }
+
+  /** A text the form sets through its own act (the key follows the title). */
+  private textField(read: () => string, write: (v: string) => void, max: number): FillField {
+    return {
+      read,
+      write: (v) => {
+        if (typeof v !== 'string' || v.length > max) return `a text of at most ${max} characters`;
+        write(v);
+        return null;
+      },
+    };
+  }
+
+  /** The material of one kind: an object, filled while the form shows that kind; `fill` answers what it takes, or null once set. */
+  private material(kind: SignatureAnchorKind, read: () => unknown, fill: (v: Readonly<Record<string, unknown>>) => string | null): FillField {
+    return {
+      read,
+      write: (v) => {
+        if (this.kind() !== kind) return `no value unless the kind is ${kind}`;
+        if (typeof v !== 'object' || v === null || Array.isArray(v)) return 'an object';
+        return fill(v as Readonly<Record<string, unknown>>);
+      },
+    };
+  }
+
+  /** What the form holds of a Sigstore identity, without parsing the trusted root (`anchor()` says when it is no JSON). */
+  private sigstoreRead(): unknown {
+    return { issuer: this.issuer(), identity: this.identity(), identityPattern: this.identityPattern(), trustRoot: this.trustRoot(), trustedRoot: this.trustedRoot() };
+  }
+
+  private fillCa(v: Readonly<Record<string, unknown>>): string | null {
+    const subject = (v['subject'] ?? {}) as Record<string, unknown>;
+    const fits =
+      onlyMembers(v, ['certificates', 'use', 'subject', 'subjectAltNames']) &&
+      optionalText(v['certificates']) &&
+      (v['use'] === undefined || v['use'] === 'codeSigning' || v['use'] === 'timestamping') &&
+      typeof subject === 'object' &&
+      onlyMembers(subject, ['O', 'OU', 'CN', 'C']) &&
+      Object.values(subject).every((x) => typeof x === 'string') &&
+      (v['subjectAltNames'] === undefined || isTexts(v['subjectAltNames']));
+    if (!fits) return 'an object of certificates (PEM), use (codeSigning or timestamping), subject (O, OU, CN, C) and subjectAltNames (a list of patterns)';
+    if (typeof v['certificates'] === 'string') this.certificates.set(v['certificates']);
+    if (typeof v['use'] === 'string') this.use.set(v['use']);
+    if (v['subject'] !== undefined) {
+      this.subjectO.set((subject['O'] as string | undefined) ?? '');
+      this.subjectOU.set((subject['OU'] as string | undefined) ?? '');
+      this.subjectCN.set((subject['CN'] as string | undefined) ?? '');
+      this.subjectC.set((subject['C'] as string | undefined) ?? '');
+    }
+    if (v['subjectAltNames'] !== undefined) this.sans.set((v['subjectAltNames'] as string[]).join('\n'));
+    if (v['use'] !== undefined || v['subject'] !== undefined || v['subjectAltNames'] !== undefined) this.moreOpen.set(true);
+    return null;
+  }
+
+  private fillOpenpgp(v: Readonly<Record<string, unknown>>): string | null {
+    if (!onlyMembers(v, ['keys']) || !optionalText(v['keys'])) return 'an object of keys, the armored public keys';
+    if (typeof v['keys'] === 'string') this.openpgpKeys.set(v['keys']);
+    return null;
+  }
+
+  private fillPublicKey(v: Readonly<Record<string, unknown>>): string | null {
+    const keys = v['keys'];
+    const key = (Array.isArray(keys) && keys.length === 1 ? keys[0] : null) as Record<string, unknown> | null;
+    const fits =
+      onlyMembers(v, ['keys']) &&
+      key !== null &&
+      typeof key === 'object' &&
+      onlyMembers(key, ['pem', 'keyid', 'expires']) &&
+      optionalText(key['pem']) &&
+      optionalText(key['keyid']) &&
+      (key['expires'] === undefined || (typeof key['expires'] === 'string' && /^\d{4}-\d{2}-\d{2}/.test(key['expires'])));
+    if (!fits) return 'an object of keys, a list of one key with pem, keyid and expires (a date)';
+    if (typeof key['pem'] === 'string') this.pem.set(key['pem']);
+    if (typeof key['keyid'] === 'string') this.keyid.set(key['keyid']);
+    if (typeof key['expires'] === 'string') this.expires.set(key['expires'].slice(0, 10));
+    return null;
+  }
+
+  private fillSigstore(v: Readonly<Record<string, unknown>>): string | null {
+    const root = v['trustedRoot'];
+    const fits =
+      onlyMembers(v, ['issuer', 'identity', 'identityPattern', 'trustRoot', 'trustedRoot']) &&
+      optionalText(v['issuer']) &&
+      optionalText(v['identity']) &&
+      optionalText(v['identityPattern']) &&
+      !(v['identity'] !== undefined && v['identityPattern'] !== undefined) &&
+      (v['trustRoot'] === undefined || v['trustRoot'] === 'public' || v['trustRoot'] === 'own') &&
+      (root === undefined || (typeof root === 'object' && root !== null && !Array.isArray(root)));
+    if (!fits) return 'an object of issuer, identity or identityPattern, trustRoot (public or own) and trustedRoot (the JSON document of an own Sigstore)';
+    if (typeof v['issuer'] === 'string') this.issuer.set(v['issuer']);
+    if (typeof v['identity'] === 'string') {
+      this.identity.set(v['identity']);
+      this.identityPattern.set(false);
+    }
+    if (typeof v['identityPattern'] === 'string') {
+      this.identity.set(v['identityPattern']);
+      this.identityPattern.set(true);
+    }
+    if (typeof v['trustRoot'] === 'string') this.trustRoot.set(v['trustRoot']);
+    if (root !== undefined) {
+      this.trustRoot.set('own');
+      this.trustedRoot.set(JSON.stringify(root, null, 2));
+    }
+    return null;
   }
 
   protected setKind(value: string): void {
@@ -270,4 +422,17 @@ export class AnchorDialog {
       this.busy.set(false);
     }
   }
+}
+
+/** An object holds no member beside `names`. */
+function onlyMembers(v: object, names: readonly string[]): boolean {
+  return Object.keys(v).every((k) => names.includes(k));
+}
+
+function optionalText(v: unknown): boolean {
+  return v === undefined || typeof v === 'string';
+}
+
+function isTexts(v: unknown): boolean {
+  return Array.isArray(v) && v.every((x) => typeof x === 'string');
 }

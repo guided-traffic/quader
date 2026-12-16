@@ -61,6 +61,7 @@
             [error]="problems('/name')[0] ?? null"
             [hint]="nameHint()"
           />
+          <quader-agent-mark [on]="marks.has('name')" />
         }
         <!-- Read-only (a reader, a delegated manager) the whole description shows: a field of one line cut a long one. -->
         <quader-text-field
@@ -73,6 +74,7 @@
           [readonly]="!canWrite()"
           [error]="problems('/description')[0] ?? null"
         />
+        <quader-agent-mark [on]="marks.has('description')" />
       </section>
 
       <div id="sec-principals" tabindex="-1">
@@ -138,6 +140,7 @@
             }
           </fieldset>
         }
+        <quader-agent-mark [on]="marks.has('entries')" />
         @if (canEditEntries()) {
           <button class="btn btn-default add-entry" type="button" (click)="addEntry()" i18n="@@policy.add-entry">Add principal</button>
         }
@@ -163,6 +166,7 @@
           [error]="problems('/resources/repositories')[0] ?? null"
           [hint]="selectorHint()"
         />
+        <quader-agent-mark [on]="marks.has('resources')" />
         <p class="covers" role="status">
           @if (validating()) {
             <quader-loading [inline]="true" [status]="false" i18n="@@policy.covers-checking">Checking which repositories are covered.</quader-loading>

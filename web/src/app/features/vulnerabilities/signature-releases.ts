@@ -1,4 +1,4 @@
-import { Component, ElementRef, afterNextRender, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiError } from '../../api/problem';
 import { splitRef } from '../../api/repositories-api';
@@ -9,6 +9,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { PagedResource, asApiError, valueOf } from '../../shared/paged-resource';
 import { personName } from '../../shared/person-name';
 import { GateActions } from '../../shared/signatures/gate-releases';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { HashDetails, checksumsOf, sha256Fact } from '../../shared/ui/hash-details';
@@ -252,6 +253,8 @@ export class SignatureReleases {
   });
 
   constructor() {
+    // A withdrawal is a row's own (R-AGENT-011): the assistant hears that each release has its button.
+    inject(AgentForms).registerOpener('deleteSignatureRelease', () => rowConfirmation('release'), inject(DestroyRef));
     const host = inject<ElementRef<HTMLElement>>(ElementRef);
     const fragment = inject(ActivatedRoute).snapshot.fragment;
     effect(() => {

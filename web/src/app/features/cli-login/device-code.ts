@@ -8,6 +8,12 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { PageHeader } from '../../shared/ui/page-header';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, text } from '../../shared/agent-fill-map';
+import { guarded } from '../../shared/agent-fill-fields';
+
+/** Why the local administrator's page takes no code (Q-UI-1794), as the refusal of a fill reads it. */
+const BREAK_GLASS_FILL = 'no value from the local administrator, who holds no tokens and so approves no command-line login: the user signs in with their own account';
 
 /**
  * The device page of the device grant (R-UI-004, R-AUTH-036): `/device`, the `verification_uri` a command-line tool prints, and with
@@ -20,7 +26,7 @@ import { PageHeader } from '../../shared/ui/page-header';
  */
 @Component({
   selector: 'quader-device-code',
-  imports: [Busy, ErrorNotice, PageHeader, TextField],
+  imports: [AgentMark, Busy, ErrorNotice, PageHeader, TextField],
   template: `
     <quader-page-header
       heading="Sign in a command-line tool"
@@ -51,6 +57,7 @@ import { PageHeader } from '../../shared/ui/page-header';
             hint="As the tool shows it, for example WDJB-MJHT."
             i18n-hint="@@device.code.hint"
           />
+          <quader-agent-mark [on]="marks.has('userCode')" />
           <button class="btn btn-confirm" type="submit" [disabled]="busy()" [quaderBusy]="busy()" i18n="@@device.continue">Continue</button>
         </form>
         @if (error(); as e) {
@@ -82,6 +89,13 @@ export class DeviceCodePage {
       ? $localize`:@@device.code.wrong:No login waits for this code. Compare it with the terminal, or start the login again if it expired.`
       : null;
   });
+
+  /** The assistant's fill of the code (R-AGENT-011); the person compares it with the terminal and presses Continue. */
+  protected readonly marks = agentFill(
+    'verifyDeviceCode',
+    { userCode: guarded(text(this.typed, { max: 64 }), () => (this.breakGlass() ? BREAK_GLASS_FILL : null)) },
+    { values: () => ({ userCode: this.typed().trim() }) },
+  );
 
   constructor() {
     effect(() => {

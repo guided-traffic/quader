@@ -1,4 +1,5 @@
 import { TechnicalTokenDescriptionData, TechnicalTokenDescriptionDialog } from './technical-token-description-dialog';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { newIdempotencyKey } from '../../api/client';
@@ -185,11 +186,45 @@ export class TechnicalTokens {
   /** Sets a token's limit at its account's place: `limits:write`, or an Owner below its project (R-UI-181, R-LIM-016). */
   private readonly canSetLimit = computed(() => this.session.has('limits:write') || this.owner());
 
+  /** The openers of the rows' dialogs are registered once, with the account's place. */
+  private hooked = false;
+
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.secret.set(null));
+    const destroyed = inject(DestroyRef);
+    destroyed.onDestroy(() => this.secret.set(null));
     effect(() => {
       this.address();
       untracked(() => void this.reload());
+    });
+    // A token's acts are its row's (R-AGENT-011): the assistant hears which row's button or menu opens each, by the account's place.
+    const forms = inject(AgentForms);
+    effect(() => {
+      const { project, repository } = this.address();
+      untracked(() => {
+        if (this.hooked) return;
+        this.hooked = true;
+        const menu = (what: string): string =>
+          `Each technical token has ${what} in the menu of its row, which opens this dialog for it: tell the user which row's menu to use.`;
+        forms.registerOpener('revokeToken', () => rowConfirmation('technical token'), destroyed);
+        forms.registerOpener(
+          repository
+            ? 'deleteRepositoryServiceAccountTechnicalToken'
+            : project
+              ? 'deleteProjectServiceAccountTechnicalToken'
+              : 'deleteServiceAccountTechnicalToken',
+          () => menu('Delete'),
+          destroyed,
+        );
+        forms.registerOpener(
+          repository
+            ? 'updateRepositoryServiceAccountTechnicalToken'
+            : project
+              ? 'updateProjectServiceAccountTechnicalToken'
+              : 'updateServiceAccountTechnicalToken',
+          () => menu('Edit description'),
+          destroyed,
+        );
+      });
     });
   }
 

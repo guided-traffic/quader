@@ -5,6 +5,8 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
 import { Busy } from '../../shared/ui/busy';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, text } from '../../shared/agent-fill-map';
 
 export interface TechnicalTokenDescriptionData {
   readonly account: AccountAddress;
@@ -18,7 +20,7 @@ export interface TechnicalTokenDescriptionData {
  */
 @Component({
   selector: 'quader-technical-token-description-dialog',
-  imports: [Busy, DialogTitle, DialogClose, ErrorNotice],
+  imports: [AgentMark, Busy, DialogTitle, DialogClose, ErrorNotice],
   template: `
     <h2 quaderDialogTitle data-agent-form="updateServiceAccountTechnicalToken updateProjectServiceAccountTechnicalToken updateRepositoryServiceAccountTechnicalToken" i18n="@@tt-desc.title">Edit description</h2>
     <div class="dialog-body">
@@ -36,6 +38,7 @@ export interface TechnicalTokenDescriptionData {
           (input)="description.set($any($event.target).value)"
           (keydown.enter)="save()"
         />
+        <quader-agent-mark [on]="marks.has('description')" />
       </div>
       @if (readFailure(); as f) {
         <quader-error-notice [error]="f" (retry)="read()" />
@@ -75,6 +78,16 @@ export class TechnicalTokenDescriptionDialog {
   protected readonly readFailure = signal<ApiError | null>(null);
   /** The token's version as the dialog opened: the save sends it in `If-Match`. */
   private etag = '';
+  /** The assistant's fill of the description (R-AGENT-011), by the account's place; the person saves. */
+  protected readonly marks = agentFill(
+    this.data.account.repository
+      ? 'updateRepositoryServiceAccountTechnicalToken'
+      : this.data.account.project
+        ? 'updateProjectServiceAccountTechnicalToken'
+        : 'updateServiceAccountTechnicalToken',
+    { description: text(this.description, { max: 1000 }) },
+    { values: () => ({ description: this.description().trim() }) },
+  );
 
   constructor() {
     void this.read();
@@ -86,7 +99,8 @@ export class TechnicalTokenDescriptionDialog {
       const current = await this.api.get(this.data.account, this.data.token.name);
       this.readFailure.set(null);
       this.etag = current.etag;
-      this.description.set(current.value.description ?? '');
+      // A description typed or filled while the read ran stands.
+      if (this.description() === (this.data.token.description ?? '')) this.description.set(current.value.description ?? '');
     } catch (e) {
       this.readFailure.set(asApiError(e));
     } finally {

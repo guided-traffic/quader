@@ -1,6 +1,6 @@
 import { personName } from '../../shared/person-name';
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { Router, RouterLink } from '@angular/router';
 import { ApiError } from '../../api/problem';
@@ -15,6 +15,7 @@ import {
 import { ErrorNotice } from '../../shared/error-notice';
 import { PagedResource, asApiError } from '../../shared/paged-resource';
 import { GateActions } from '../../shared/signatures/gate-releases';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { gateReasonWord } from '../../views/signatures/gate-words';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { FilterCategory, FilterPanel } from '../../shared/ui/filter-panel';
@@ -211,6 +212,15 @@ export class SignatureRefusals {
   ]);
 
   constructor() {
+    // A release and its withdrawal are a row's own (R-AGENT-011): the assistant hears which row's button opens each.
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener(
+      'createSignatureRelease',
+      () => 'Each refused artifact has Release for this repository in its row, which opens this dialog for it: tell the user which row\'s button to press.',
+      destroyed,
+    );
+    forms.registerOpener('deleteSignatureRelease', () => rowConfirmation('released artifact'), destroyed);
     effect(() => {
       const filters = this.filters();
       untracked(() => {

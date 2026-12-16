@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle, QuaderDialog } from '../../shared/ui/dialog';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -20,6 +20,9 @@ import { ProjectLink } from '../../shared/ui/project-link';
 import { PageHeader } from '../../shared/ui/page-header';
 import { AccountRights } from './account-rights';
 import { Busy } from '../../shared/ui/busy';
+import { AgentForms, AgentMark, AgentMarks } from '../../shared/agent-fill';
+import { agentFill, text } from '../../shared/agent-fill-map';
+import { rightsField } from './account-rights';
 
 /**
  * What the dialog is opened with: the project key to create a project service account, named within it (R-AUTHZ-026), and with
@@ -38,7 +41,7 @@ export interface ServiceAccountCreateData {
  */
 @Component({
   selector: 'quader-service-account-create-dialog',
-  imports: [Busy, AccountRights, DialogTitle, DialogClose, ErrorNotice, TextField],
+  imports: [AgentMark, Busy, AccountRights, DialogTitle, DialogClose, ErrorNotice, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="createServiceAccount createProjectServiceAccount createRepositoryServiceAccount" i18n="@@sa-create.title">New service account</h2>
     <form data-agent-form="createServiceAccount createProjectServiceAccount createRepositoryServiceAccount" (submit)="submit($event)" novalidate>
@@ -56,6 +59,7 @@ export interface ServiceAccountCreateData {
           [error]="fieldError('/name')"
           [hint]="nameHint"
         />
+        <quader-agent-mark [on]="marks.has('name')" />
         @if (repository) {
           <quader-text-field
             width="name"
@@ -65,9 +69,12 @@ export interface ServiceAccountCreateData {
             [(value)]="description"
             [error]="fieldError('/description')"
           />
+          <quader-agent-mark [on]="marks.has('description')" />
           <quader-account-rights [(actions)]="actions" [error]="fieldError('/actions')" />
+          <quader-agent-mark [on]="marks.has('actions')" />
         } @else {
           <quader-text-field width="name" i18n-label="@@sa-create.description" label="Description" name="description" [(value)]="description" [error]="fieldError('/description')" />
+          <quader-agent-mark [on]="marks.has('description')" />
         }
       </div>
       <div class="dialog-actions">
@@ -98,6 +105,34 @@ export class ServiceAccountCreateDialog {
   protected readonly actions = signal<readonly RepositoryAction[]>(['read']);
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
+  /** The assistant's fill (R-AGENT-011) and the fields it set (R-AGENT-014); the person creates the account. */
+  protected readonly marks = this.agentHook();
+
+  /** A repository's account has rights beside its name and description, so its form maps one member more. */
+  private agentHook(): AgentMarks {
+    const values = () => this.body();
+    let marks: AgentMarks;
+    if (this.repository) {
+      marks = agentFill(
+        'createRepositoryServiceAccount',
+        { name: text(this.name, { max: 63 }), description: text(this.description, { max: 1024 }), actions: rightsField(this.actions) },
+        { values },
+      );
+    } else {
+      marks = agentFill(
+        this.project ? 'createProjectServiceAccount' : 'createServiceAccount',
+        { name: text(this.name, { max: 63 }), description: text(this.description, { max: 1024 }) },
+        { values },
+      );
+    }
+    return marks;
+  }
+
+  /** The create's body as the dialog holds it. */
+  private body(): { name: string; description: string; actions?: RepositoryAction[] } {
+    const body = { name: this.name().trim(), description: this.description().trim() };
+    return this.repository ? { ...body, actions: [...this.actions()] } : body;
+  }
 
   protected fieldError(pointer: string): string | null {
     return fieldErrorAt(this.error(), pointer);
@@ -108,14 +143,9 @@ export class ServiceAccountCreateDialog {
     this.busy.set(true);
     this.error.set(null);
     try {
-      const body = { name: this.name().trim(), description: this.description().trim() };
-      const created = await this.api.createServiceAccount(
-        this.project ?? null,
-        this.repository ? { ...body, actions: [...this.actions()] } : body,
-        this.key,
-        this.repository ?? null,
-      );
+      const created = await this.api.createServiceAccount(this.project ?? null, this.body(), this.key, this.repository ?? null);
       this.notifier.status($localize`:@@sa-create.created:Service account created.`);
+      this.marks.clear();
       this.ref.close(created);
     } catch (e) {
       this.error.set(asApiError(e));
@@ -220,6 +250,12 @@ export class ServiceAccountList {
 
   constructor() {
     void this.apply();
+    // The dialog of a new account, opened for the assistant as by the button (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'createServiceAccount',
+      () => (this.session.has('identities:write') ? void this.add() : 'Creating a service account of the instance needs identities:write.'),
+      inject(DestroyRef),
+    );
   }
 
   /**

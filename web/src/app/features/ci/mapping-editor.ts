@@ -36,6 +36,9 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { ManagedByNote } from '../../shared/ui/managed-by-note';
 import { managedConfirmLine, mappingRestricted } from '../../shared/managed-by';
 import { Confirm } from '../../shared/confirm-dialog';
+import { AgentForms, AgentMark, AgentMarks } from '../../shared/agent-fill';
+import { fillFields } from '../../shared/agent-fill-fields';
+import { FillField } from '../../shared/agent-fill-map';
 import {
   ClaimGroupsForm,
   INLINE_ACTIONS,
@@ -100,6 +103,7 @@ const DERIVED_POINTERS = ['/grants/serviceAccounts', '/grants/groupsFromClaim', 
 @Component({
   selector: 'quader-ci-mapping-editor',
   imports: [Loading, Busy, 
+    AgentMark,
     PageHeader,
     Checkbox,
     Disclosure,
@@ -398,6 +402,131 @@ export class MappingEditor implements HasUnsavedChanges {
     });
   }
 
+  /** The fields the assistant set (R-AGENT-014). */
+  protected readonly marks = new AgentMarks();
+  private readonly forms = inject(AgentForms);
+  private readonly destroyed = inject(DestroyRef);
+  private hooked = false;
+
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014), registered once the first load tells a new mapping from a stored one and the
+   * instance's tier from a project's: the members of the API's mapping, each set where the editor holds it (the condition in the
+   * builder, the grants in their rows). A member the editor does not hold, and every member while the mapping is read-only, is refused.
+   */
+  private hook(): void {
+    if (this.hooked) return;
+    this.hooked = true;
+    const project = this.project();
+    const isNew = this.isNew();
+    const body = (): CiMappingInput => inputFromForm(this.form(), project);
+    const fields: Record<string, FillField> = {
+      ...(project && isNew && !this.issuer()
+        ? {
+            issuer: {
+              read: () => this.issuerName(),
+              write: (v: unknown) => {
+                const names = this.issuerNames().map((o) => o.value).filter((n) => n !== '');
+                if (typeof v !== 'string' || !names.includes(v)) return names.length > 0 ? `one of the issuers ${names.join(', ')}` : 'no value: no CI issuer is available to this project';
+                this.chooseIssuer(v);
+                return null;
+              },
+            },
+          }
+        : {}),
+      ...(isNew
+        ? {
+            name: {
+              read: () => this.form().name,
+              write: (v: unknown) => (typeof v === 'string' ? (this.patch({ name: v }), null) : 'a text'),
+            },
+          }
+        : {}),
+      description: { read: () => body().description, write: (v) => (typeof v === 'string' ? (this.patch({ description: v }), null) : 'a text') },
+      priority: {
+        read: () => body().priority,
+        write: (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? (this.patch({ priority: String(v) }), null) : 'a whole number from 0'),
+      },
+      enabled: { read: () => this.form().enabled, write: (v) => (typeof v === 'boolean' ? (this.patch({ enabled: v }), null) : 'true or false') },
+      match: {
+        read: () => body().match,
+        write: (v) => {
+          if (!isCondition(v)) return 'a condition: all, any or not of conditions, or a claim (or path) with equals, in, glob, regex or present';
+          this.setMatch(nodeFromCondition(v));
+          return null;
+        },
+      },
+      grants: { read: () => body().grants, write: (v) => this.fillGrants(v) },
+      maxTtlSeconds: {
+        read: () => body().maxTtlSeconds,
+        write: (v) => {
+          if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < 1)) return 'a whole number of seconds from 1, or null for the limits of the issuer and of the installation';
+          this.patch({ maxTtlSeconds: v === null ? '' : String(v) });
+          return null;
+        },
+      },
+      options: {
+        read: () => body().options,
+        write: (v) => {
+          const o = v as { allowUnprotectedRefs?: unknown } | null;
+          if (typeof o !== 'object' || o === null || Object.keys(o).some((k) => k !== 'allowUnprotectedRefs') || (o.allowUnprotectedRefs !== undefined && typeof o.allowUnprotectedRefs !== 'boolean')) {
+            return 'an object of allowUnprotectedRefs (true or false)';
+          }
+          this.patch({ allowUnprotectedRefs: o.allowUnprotectedRefs === true });
+          return null;
+        },
+      },
+    };
+    this.forms.register(
+      {
+        form: project ? (isNew ? 'createProjectCiMapping' : 'replaceProjectCiMapping') : isNew ? 'createCiMapping' : 'replaceCiMapping',
+        values: () => ({ ...(project && this.issuerName() ? { issuer: this.issuerName() } : {}), ...body() }),
+        fill: (given) =>
+          fillFields(given, {
+            fields,
+            marks: this.marks,
+            closed: () => (this.writable() ? null : 'The mapping is read-only for this user: it needs ci:write, or the project role Owner for a project mapping.'),
+            missing: (m) => {
+              if (m === 'name') return 'The name of a stored mapping is fixed.';
+              if (m === 'issuer') return 'The issuer is the page\'s: open the editor from the issuer the mapping belongs to.';
+              if (m === 'labels') return 'The labels are the display texts the pipeline picker sets for what it pinned: tell the user to pick the pipeline.';
+              return `The editor has no field for ${m}.`;
+            },
+          }),
+      },
+      this.destroyed,
+    );
+  }
+
+  /** The grants a fill sets: they replace the editor's whole grants, as the save replaces the stored ones. */
+  private fillGrants(v: unknown): string | null {
+    const shape = 'an object of policies, groups and serviceAccounts (lists of names), inline (grants of repositories, actions and packages or paths), groupsFromClaim and triggeringUser';
+    const g = v as CiGrants | null;
+    if (typeof g !== 'object' || g === null || Array.isArray(g)) return shape;
+    const known = ['policies', 'groups', 'inline', 'serviceAccounts', 'groupsFromClaim', 'triggeringUser'];
+    if (Object.keys(g).some((k) => !known.includes(k))) return shape;
+    const project = this.project();
+    if (project && (g.groups?.length || g.serviceAccounts?.length || g.groupsFromClaim)) return 'no groups, service accounts or groups from a claim in a project\'s mapping';
+    if (this.delegation() && (g.policies?.length || g.groups?.length || g.serviceAccounts?.length || g.groupsFromClaim || g.triggeringUser)) return 'inline grants only in a mapping of a delegation';
+    for (const list of [g.policies, g.groups, g.serviceAccounts]) if (list !== undefined && !isTexts(list)) return shape;
+    if (g.inline !== undefined && (!Array.isArray(g.inline) || !g.inline.every((r) => isTexts((r as { repositories?: unknown })?.repositories) && isTexts((r as { actions?: unknown }).actions)))) return shape;
+    let f: MappingForm;
+    try {
+      f = formFromMapping({ ...inputFromForm(this.form(), project), grants: g } as unknown as CiMapping);
+    } catch {
+      return shape;
+    }
+    this.patch({
+      policies: f.policies,
+      groups: f.groups,
+      inline: f.inline,
+      serviceAccounts: f.serviceAccounts,
+      claimGroups: f.claimGroups,
+      triggeringUser: f.triggeringUser,
+    });
+    if (followsSubject(this.form())) this.derivedOpen.set(true);
+    return null;
+  }
+
   /** The templates of R-CI-014 that a pattern may hold, as the example of the include field. */
   protected readonly includeHint = $localize`:@@ci.editor.include-hint:One pattern per line, for example ${'@{{ namespace_path | slug }}/*'}:example:`;
 
@@ -537,6 +666,7 @@ export class MappingEditor implements HasUnsavedChanges {
       this.loadError.set(null);
       this.restoreDraft();
       this.returnFromConnect();
+      this.hook();
     } catch (e) {
       this.loaded.set(null);
       this.loadError.set(asApiError(e));
@@ -929,6 +1059,7 @@ export class MappingEditor implements HasUnsavedChanges {
       if (stored === null) {
         const created = await this.api.createMapping(issuer, body, project, delegation);
         this.baseline = JSON.stringify(body);
+        this.marks.clear();
         this.notifier.status($localize`:@@ci.editor.created:Mapping created.`);
         await this.router.navigate(ciRoutes.mapping(project, issuer, created.value.name, this.scope()), {
           replaceUrl: true,
@@ -962,6 +1093,7 @@ export class MappingEditor implements HasUnsavedChanges {
       this.jsonText.set(JSON.stringify(conditionFromNode(this.form().match), null, 2));
       if (result.outcome === 'saved') {
         this.warnings.set(result.current.value.warnings ?? []);
+        this.marks.clear();
         this.notifier.status($localize`:@@ci.editor.saved:Mapping saved.`);
         this.saved.emit();
       }
@@ -975,4 +1107,29 @@ export class MappingEditor implements HasUnsavedChanges {
       this.busy.set(false);
     }
   }
+}
+
+function isTexts(v: unknown): v is string[] {
+  return Array.isArray(v) && v.every((x) => typeof x === 'string');
+}
+
+/** A condition of the API (R-CI-011): a group of conditions, or one claim (or path) with exactly one comparison. */
+function isCondition(v: unknown): v is CiCondition {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+  const c = v as Record<string, unknown>;
+  if (c['all'] !== undefined || c['any'] !== undefined) {
+    const list = c['all'] ?? c['any'];
+    return Object.keys(c).length === 1 && Array.isArray(list) && list.every(isCondition);
+  }
+  if (c['not'] !== undefined) return Object.keys(c).length === 1 && isCondition(c['not']);
+  const at = typeof c['claim'] === 'string' || isTexts(c['path']);
+  const scalar = (x: unknown): boolean => typeof x === 'string' || typeof x === 'number' || typeof x === 'boolean';
+  const compares = [
+    c['equals'] !== undefined && scalar(c['equals']),
+    Array.isArray(c['in']) && (c['in'] as unknown[]).every(scalar),
+    typeof c['glob'] === 'string',
+    typeof c['regex'] === 'string',
+    typeof c['present'] === 'boolean',
+  ].filter(Boolean).length;
+  return at && compares === 1;
 }

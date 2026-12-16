@@ -5,6 +5,8 @@ import { merge } from 'rxjs';
 import { filter, scan } from 'rxjs/operators';
 import { CiApi, CiMapping, CiMappingInput, CiViewGrant } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill } from '../../shared/agent-fill-map';
 import { Confirm } from '../../shared/confirm-dialog';
 import { managedConfirmLine } from '../../shared/managed-by';
 import { ValueTextView } from '../../shared/value-list';
@@ -108,7 +110,7 @@ export interface InlineActionsData {
  */
 @Component({
   selector: 'quader-ci-inline-actions-dialog',
-  imports: [Busy, Checkbox, DialogTitle, DialogClose, ErrorNotice, ValueTextView],
+  imports: [AgentMark, Busy, Checkbox, DialogTitle, DialogClose, ErrorNotice, ValueTextView],
   template: `
     <h2 quaderDialogTitle data-agent-form="replaceCiMapping replaceProjectCiMapping" i18n="@@ci.view.actions-title">Actions of inline grant {{ number }}</h2>
     <div class="dialog-body" tabindex="0">
@@ -121,6 +123,7 @@ export interface InlineActionsData {
         @for (a of actions; track a) {
           <quader-checkbox [checked]="chosen().includes(a)" (checkedChange)="toggle(a, $event)"><span translate="no">{{ a }}</span></quader-checkbox>
         }
+        <quader-agent-mark [on]="marks.has('grants')" />
       </fieldset>
       <!-- An action taken away from a mapping a pipeline manages comes back with its next run (Q-TFP-12). -->
       @if (data.mapping.managedBy; as by) {
@@ -161,8 +164,34 @@ export class InlineActionsDialog {
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
 
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014): the dialog changes the actions of one inline grant, so of the grants it takes
+   * those actions alone; the rest of the mapping is saved as the view read it.
+   */
+  protected readonly marks = agentFill(this.data.mapping.project ? 'replaceProjectCiMapping' : 'replaceCiMapping', {
+    grants: {
+      read: () => this.body().grants,
+      write: (v) => {
+        const ordinal = this.data.grant.ordinal ?? 0;
+        const actions = (v as { inline?: readonly { actions?: unknown }[] } | null)?.inline?.[ordinal]?.actions;
+        if (!Array.isArray(actions) || actions.length === 0 || !actions.every((a) => (INLINE_ACTIONS as readonly unknown[]).includes(a))) {
+          return `grants whose inline grant ${ordinal + 1} (inline[${ordinal}]) has actions, a list of ${INLINE_ACTIONS.join(', ')}; this dialog changes those actions only`;
+        }
+        this.chosen.set(INLINE_ACTIONS.filter((a) => (actions as unknown[]).includes(a)));
+        return null;
+      },
+    },
+  }, {
+    values: () => this.body(),
+    missing: (member) => `This dialog changes the actions of one inline grant only; ${member} stays as stored. The mapping's editor changes the rest.`,
+  });
+
   protected readonly managedLine = managedConfirmLine;
   protected readonly dropsAction = computed(() => this.data.grant.actions.some((a) => !this.chosen().includes(a)));
+
+  private body(): CiMappingInput {
+    return withInlineActions(this.data.mapping, this.data.grant.ordinal ?? 0, this.chosen());
+  }
 
   protected toggle(action: string, on: boolean): void {
     this.chosen.update((list) => (on ? INLINE_ACTIONS.filter((a) => a === action || list.includes(a)) : list.filter((a) => a !== action)));

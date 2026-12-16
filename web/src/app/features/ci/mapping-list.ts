@@ -1,5 +1,5 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, LOCALE_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CiApi, CiMapping } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
@@ -7,6 +7,7 @@ import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { formatDuration } from '../../shared/access/duration';
 import { Needs } from '../../shared/access/needs';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { Confirm } from '../../shared/confirm-dialog';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
@@ -236,6 +237,10 @@ export class MappingList {
   ]);
 
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener('deleteCiMapping', () => rowConfirmation('mapping'), destroyed);
+    forms.registerOpener('deleteProjectCiMapping', () => rowConfirmation('mapping'), destroyed);
     effect(() => {
       this.issuer();
       this.project();

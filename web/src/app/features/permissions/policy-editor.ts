@@ -49,6 +49,9 @@ import { Busy } from '../../shared/ui/busy';
 import { ValueText, ValueTextView, valueText } from '../../shared/value-list';
 import { Help } from '../../shared/ui/help';
 import { Unavailable } from '../../shared/ui/unavailable';
+import { AgentForms, AgentMark, AgentMarks } from '../../shared/agent-fill';
+import { FillField, text } from '../../shared/agent-fill-map';
+import { fillFields, guarded } from '../../shared/agent-fill-fields';
 
 /** Debounce of the live validation (R-UI-027). */
 export const PREVIEW_DEBOUNCE_MS = 500;
@@ -66,7 +69,7 @@ export const PREVIEW_DEBOUNCE_MS = 500;
 
 @Component({
   selector: 'quader-policy-editor',
-  imports: [Busy, Loading, Help,
+  imports: [AgentMark, Busy, Loading, Help,
     PageHeader,
     Checkbox,
     Disclosure,
@@ -304,12 +307,110 @@ export class PolicyEditor {
     }
     // The failure stays until the answer, so the notice stays in place while it reads again (R-UI-216).
     this.loadError.set(null);
+    this.hook();
     // A draft kept across re-authentication (R-UI-042).
     const draft = this.drafts.take<PolicyForm>();
     if (draft) {
       this.setForm({ ...draft, entries: draft.entries.map((e) => newRow(e.principal, e.actions)) });
       this.notifier.status($localize`:@@policy.draft-restored:Your entries were restored. Save the policy again.`);
     }
+  }
+
+  /** The fields the assistant set (R-AGENT-014). */
+  protected readonly marks = new AgentMarks();
+  private readonly forms = inject(AgentForms);
+  private readonly destroyed = inject(DestroyRef);
+  private hooked = false;
+
+  /**
+   * The assistant's hooks (R-AGENT-011), once the page knows whether it creates and whose policy it is: the fill of the policy as the
+   * API's input names it (a full writer's; a delegated manager changes entries one by one, within what it holds), and the opener of
+   * the delete's confirmation. Nothing is saved: the person reviews and saves.
+   */
+  private hook(): void {
+    if (this.hooked) return;
+    this.hooked = true;
+    const project = this.policyProject();
+    const readOnly = (): string | null =>
+      this.canWrite() ? null : 'no value from the assistant while the user may not change this policy as a whole: they need policies:write or the Owner role of its project';
+    const fields: Record<string, FillField> = {
+      ...(this.isNew() ? { name: guarded(text(this.policyName), readOnly) } : {}),
+      description: guarded(text(this.description, { max: 1024 }), readOnly),
+      resources: guarded({ read: () => this.body().resources, write: (v) => this.fillResources(v) }, readOnly),
+      entries: guarded({ read: () => this.body().entries, write: (v) => this.fillEntries(v) }, readOnly),
+    };
+    this.forms.register(
+      {
+        form: this.isNew()
+          ? project
+            ? 'createProjectPermissionPolicy'
+            : 'createPermissionPolicy'
+          : project
+            ? 'replaceProjectPermissionPolicy'
+            : 'replacePermissionPolicy',
+        values: () => this.inputOf(this.form(), this.isNew()),
+        fill: (given) =>
+          fillFields(given, {
+            fields,
+            marks: this.marks,
+            missing: (member) => {
+              if (member === 'name') return 'The name of a stored policy is fixed.';
+              if (member === 'project') return 'The policy belongs to the project of its page.';
+              if (member === 'resourceType') return 'A policy is on repositories; there is no other resource type.';
+              return `The policy has no field for ${member}: the server sets it.`;
+            },
+          }),
+      },
+      this.destroyed,
+    );
+    if (!this.isNew()) {
+      this.forms.registerOpener(
+        project ? 'deleteProjectPermissionPolicy' : 'deletePermissionPolicy',
+        () => (this.canWrite() ? void this.remove() : 'Deleting the policy needs policies:write or the Owner role of its project.'),
+        this.destroyed,
+      );
+    }
+  }
+
+  /** The resources of a fill: repository selectors, and package and path patterns, each a list; a pattern opens the limits. */
+  private fillResources(v: unknown): string | null {
+    const r = (typeof v === 'object' && v !== null && !Array.isArray(v) ? v : null) as Record<string, unknown> | null;
+    const pair = (x: unknown): x is { include?: unknown; exclude?: unknown } =>
+      x === undefined ||
+      (typeof x === 'object' && x !== null && Object.entries(x).every(([k, list]) => (k === 'include' || k === 'exclude') && isTexts(list)));
+    if (!r || !Object.keys(r).every((k) => ['repositories', 'packages', 'paths'].includes(k)) || (r['repositories'] !== undefined && !isTexts(r['repositories'])) || !pair(r['packages']) || !pair(r['paths'])) {
+      return 'an object of repositories (a list of selectors), packages and paths (each an object of include and exclude, lists of patterns)';
+    }
+    const join = (list: unknown): string => (list as string[]).join('\n');
+    if (r['repositories'] !== undefined) this.repositories.set(join(r['repositories']));
+    const packages = r['packages'] as { include?: unknown; exclude?: unknown } | undefined;
+    const paths = r['paths'] as { include?: unknown; exclude?: unknown } | undefined;
+    if (packages?.include !== undefined) this.packagesInclude.set(join(packages.include));
+    if (packages?.exclude !== undefined) this.packagesExclude.set(join(packages.exclude));
+    if (paths?.include !== undefined) this.pathsInclude.set(join(paths.include));
+    if (paths?.exclude !== undefined) this.pathsExclude.set(join(paths.exclude));
+    this.resourcesOpen.set(true);
+    if (packages || paths) this.limitsOpen.set(true);
+    return null;
+  }
+
+  /** The entries of a fill: each a principal by its reference and its actions; they replace the form's entries. */
+  private fillEntries(v: unknown): string | null {
+    const fits =
+      Array.isArray(v) &&
+      v.every(
+        (e) =>
+          typeof e === 'object' &&
+          e !== null &&
+          typeof (e as { principal?: unknown }).principal === 'string' &&
+          /^(user|group|sa):\S/.test((e as { principal: string }).principal) &&
+          isTexts((e as { actions?: unknown }).actions) &&
+          ((e as { actions: string[] }).actions).every((a) => (POLICY_ACTIONS as readonly string[]).includes(a)),
+      );
+    if (!fits) return `a list of entries, each a principal by its reference (user:<name>, group:<name>, sa:<name>) and its actions of ${POLICY_ACTIONS.join(', ')}`;
+    this.entries.set((v as { principal: string; actions: string[] }[]).map((e) => newRow(e.principal, POLICY_ACTIONS.filter((a) => e.actions.includes(a)))));
+    this.principalsOpen.set(true);
+    return null;
   }
 
   private async loadProjectRepositories(key: string | null): Promise<void> {
@@ -644,6 +745,7 @@ export class PolicyEditor {
   }
 
   private afterWrite(saved: LoadedPolicy, done: string): void {
+    this.marks.clear();
     this.loaded.set(saved);
     this.setForm(formFromPolicy(saved.policy));
     this.notifier.status(done);
@@ -743,4 +845,8 @@ export class PolicyEditor {
   }
 
   protected expand = expandActions;
+}
+
+function isTexts(v: unknown): v is string[] {
+  return Array.isArray(v) && v.every((x) => typeof x === 'string');
 }

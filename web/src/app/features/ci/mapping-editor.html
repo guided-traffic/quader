@@ -58,6 +58,7 @@
               (valueChange)="chooseIssuer($event)"
               [error]="fieldError('/issuer')"
             />
+            <quader-agent-mark [on]="marks.has('issuer')" />
           }
           <quader-text-field
             width="name"
@@ -71,6 +72,7 @@
             [error]="nameError()"
             [hint]="nameHint()"
           />
+          <quader-agent-mark [on]="marks.has('name')" />
           <quader-text-field
             width="name"
             i18n-label="@@ci.editor.description"
@@ -80,6 +82,7 @@
             (valueChange)="patch({ description: $event })"
             [error]="fieldError('/description')"
           />
+          <quader-agent-mark [on]="marks.has('description')" />
           <quader-text-field
             width="number"
             i18n-label="@@ci.editor.priority"
@@ -93,12 +96,15 @@
             i18n-hint="@@ci.editor.priority-hint"
             hint="A lower number is evaluated first. Priorities are unique within a tier."
           />
+          <quader-agent-mark [on]="marks.has('priority')" />
           <quader-checkbox [checked]="form().enabled" (checkedChange)="patch({ enabled: $event })" i18n="@@ci.editor.enabled">Enabled</quader-checkbox>
+          <quader-agent-mark [on]="marks.has('enabled')" />
         </div>
       </section>
 
       <section class="card" aria-labelledby="ci-m-condition">
         <h2 id="ci-m-condition" tabindex="-1" i18n="@@ci.editor.condition">Condition</h2>
+        <quader-agent-mark [on]="marks.has('match')" />
         <p class="muted" i18n="@@ci.editor.condition-hint">
           The mapping applies to a job when this is true of the claims of its ID token. Pin a repository or a group by its ID, which a rename cannot change.
         </p>
@@ -191,6 +197,7 @@
 
       <section class="card" aria-labelledby="ci-m-grants">
         <h2 id="ci-m-grants" tabindex="-1" i18n="@@ci.editor.grants">Grants</h2>
+        <quader-agent-mark [on]="marks.has('grants')" />
         @if (delegation()) {
           <p class="muted" i18n="@@ci.editor.grants-hint-delegation">
             A mapping of a delegation grants inline only, on the delegation's repositories and with its actions. Inline grants are frozen when the token is issued.
@@ -466,9 +473,11 @@
             [error]="fieldError('/maxTtlSeconds')"
             [hint]="ttlHint()"
           />
+          <quader-agent-mark [on]="marks.has('maxTtlSeconds')" />
           <quader-checkbox [checked]="form().allowUnprotectedRefs" (checkedChange)="patch({ allowUnprotectedRefs: $event })" i18n="@@ci.editor.allow-unprotected">
             Allow unprotected refs to use write grants
           </quader-checkbox>
+          <quader-agent-mark [on]="marks.has('options')" />
           @if (form().allowUnprotectedRefs) {
             <p class="hint warn" role="note" id="ci-m-unprotected-warning">
               <span class="material-icons" aria-hidden="true">warning</span>

@@ -1,5 +1,5 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, LOCALE_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CiApi, CiDelegation, CiProfile } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
@@ -7,6 +7,7 @@ import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { formatDuration } from '../../shared/access/duration';
 import { Needs } from '../../shared/access/needs';
+import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
@@ -161,6 +162,9 @@ export class DelegationList {
   ];
 
   constructor() {
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener('deleteCiDelegation', () => rowConfirmation('delegation'), destroyed);
     effect(() => {
       this.issuer();
       untracked(() => void this.load());

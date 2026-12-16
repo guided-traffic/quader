@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { asApiError } from '../paged-resource';
 import { Busy } from '../ui/busy';
 import { ActSlot, GateActArtifact, GateActState } from '../../views/acts';
 import { GateActions } from './gate-releases';
+import { AgentForms } from '../agent-fill';
 
 /**
  * The acts of a repository's signature gate at a place of a view (R-SIG-070, R-SIG-074, `GATE_ACT` of views/acts.ts): **Release for this
@@ -67,6 +68,16 @@ export class GateAct {
 
   private readonly idle = signal(false);
   protected readonly busy = computed(() => (this.state()?.busy ?? this.idle)());
+
+  constructor() {
+    // The acts stand under each artifact of a view (R-AGENT-011): the assistant hears which button opens the dialog, never one opened
+    // for an artifact it did not name.
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    const under = (act: string): string => `${act} stands under each artifact the gate refuses or released: tell the user which to press.`;
+    forms.registerOpener('createSignatureRelease', () => under('Release for this repository'), destroyed);
+    forms.registerOpener('deleteSignatureRelease', () => under('Withdraw release'), destroyed);
+  }
 
   protected async release(): Promise<void> {
     this.state()?.error.set(null);

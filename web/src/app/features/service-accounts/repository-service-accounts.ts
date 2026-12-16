@@ -1,7 +1,8 @@
-import { Component, computed, effect, inject, input, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { IdentityApi, ServiceAccount } from '../../api/identity-api';
+import { AgentForms } from '../../shared/agent-fill';
 import { SessionStore } from '../../core/session-store';
 import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
@@ -90,6 +91,12 @@ export class RepositoryServiceAccounts {
   ];
 
   constructor() {
+    // The dialog of a new account, opened for the assistant as by the button (R-AGENT-011).
+    inject(AgentForms).registerOpener(
+      'createRepositoryServiceAccount',
+      () => (this.canCreate() ? void this.add() : 'Only an Owner of the project or a holder of identities:write creates an account of the repository.'),
+      inject(DestroyRef),
+    );
     effect(() => {
       const project = this.project();
       const repository = this.repository();

@@ -15,6 +15,9 @@ import { asApiError } from '../paged-resource';
 import { DialogClose, DialogRef, DialogTitle } from '../ui/dialog';
 import { blockKindWords } from '../../views/signatures/signature-words';
 import { Busy } from '../ui/busy';
+import { AgentMark } from '../agent-fill';
+import { agentFill, oneOf, text } from '../agent-fill-map';
+import { guarded } from '../agent-fill-fields';
 
 /** The releases the dialog lists; more are behind the link to the list of every release of the signer (one scrollbar per page). */
 export const BLOCK_RELEASES_SHOWN = 5;
@@ -28,7 +31,7 @@ export const BLOCK_RELEASES_SHOWN = 5;
  */
 @Component({
   selector: 'quader-block-dialog',
-  imports: [Busy, Checkbox, DialogClose, DialogTitle, ErrorNotice, RouterLink, SelectField, TextField, TimeAgo],
+  imports: [AgentMark, Busy, Checkbox, DialogClose, DialogTitle, ErrorNotice, RouterLink, SelectField, TextField, TimeAgo],
   template: `
     <h2 quaderDialogTitle data-agent-form="createSignatureBlock" i18n="@@sig.block.heading">Block signer</h2>
     <form data-agent-form="createSignatureBlock" (submit)="submit($event)" novalidate>
@@ -37,12 +40,16 @@ export const BLOCK_RELEASES_SHOWN = 5;
           <quader-error-notice [error]="e" />
         }
         <quader-select-field i18n-label="@@sig.block.kind" label="Kind" name="kind" [options]="kindOptions" [value]="kind()" (valueChange)="kind.set($any($event))" />
+        <quader-agent-mark [on]="marks.has('kind')" />
         @if (kind() === 'identity') {
           <quader-text-field width="full" i18n-label="@@sig.block.issuer" label="OIDC issuer" name="issuer" [(value)]="issuer" [required]="true" [error]="err('/issuer')" />
+          <quader-agent-mark [on]="marks.has('issuer')" />
         }
         <quader-text-field width="full" i18n-label="@@sig.block.value" label="Value" name="value" [(value)]="value" [required]="true" [error]="err('/value')" [hint]="valueHint()" />
+        <quader-agent-mark [on]="marks.has('value')" />
         <quader-text-field width="full" type="textarea" i18n-label="@@sig.block.reason" label="Reason" name="reason" [(value)]="reason" [required]="true" [error]="err('/reason')"
           i18n-hint="@@sig.block.reason-hint" hint="Shown at every signature of this signer." />
+        <quader-agent-mark [on]="marks.has('reason')" />
         <p class="hint" i18n="@@sig.block.effect">The block acts at once on every signature of this signer, in every project.</p>
         <!-- What the block refuses in the repositories that serve only verified artifacts (R-SIG-071, R-SIG-074): asked before it is
              saved, and nothing is asked when it refuses nothing. -->
@@ -195,6 +202,29 @@ export class BlockDialog {
   protected readonly reason = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
+  /**
+   * The assistant's fill (R-AGENT-011): the kind first, since an identity asks for its issuer; the releases to withdraw are offered
+   * after the impact and never chosen for the person (Q-SIG-424), who blocks.
+   */
+  protected readonly marks = agentFill(
+    'createSignatureBlock',
+    {
+      kind: oneOf(this.kind, SIGNATURE_BLOCK_KINDS),
+      issuer: guarded(text(this.issuer, { max: 512 }), () => (this.kind() === 'identity' ? null : 'no value unless the kind is identity')),
+      value: text(this.value, { max: 1024 }),
+      reason: text(this.reason, { max: 1000 }),
+    },
+    {
+      values: () => {
+        const kind = this.kind();
+        return { kind, value: this.value().trim(), reason: this.reason().trim(), ...(kind === 'identity' ? { issuer: this.issuer().trim() } : {}) };
+      },
+      missing: (member) =>
+        member === 'withdrawReleases'
+          ? 'The releases of the signer are offered for withdrawal once the block\'s impact is read, and only the user ticks them.'
+          : `The block has no field for ${member}.`,
+    },
+  );
   /** The impact shown for the block as it was asked; a change of the kind, the value or the issuer asks again. */
   protected readonly impact = signal<SignatureImpact | null>(null);
   private askedFor = '';

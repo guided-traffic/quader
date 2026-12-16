@@ -15,6 +15,8 @@ import { PrincipalField, PrincipalKind } from '../../shared/ui/principal-field';
 import { AccessHolders, HoldersQuestion } from './access-holders';
 import { Explanation } from './explanation';
 import { ExplainParams, requestOf } from './explanation-words';
+import { AgentMark } from '../../shared/agent-fill';
+import { agentFill, text } from '../../shared/agent-fill-map';
 
 /** Who a question names: a principal of the directory, a project's CI mapping, a token by its ID, or an anonymous visitor. */
 export type ExplainWho = 'principal' | 'mapping' | 'token' | 'anonymous';
@@ -41,13 +43,14 @@ const MAPPING_KINDS: readonly PrincipalKind[] = ['ci_mapping'];
 @Component({
   selector: 'quader-explain-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AccessHolders, Busy, Disclosure, ErrorNotice, Explanation, Loading, PageHeader, PrincipalField, SelectField, TextField],
+  imports: [AccessHolders, AgentMark, Busy, Disclosure, ErrorNotice, Explanation, Loading, PageHeader, PrincipalField, SelectField, TextField],
   template: `
     <quader-page-header [heading]="heading" [description]="intro" />
 
     <form data-agent-form="explainPermissions" class="question" (submit)="submit($event)" novalidate data-testid="explain-question">
       <div class="fields">
         <quader-select-field i18n-label="@@explain-page.who" label="Who" name="who" [options]="whoOptions" [value]="who()" (valueChange)="setWho($event)" />
+        <quader-agent-mark [on]="marks.has('principal')" />
         @switch (who()) {
           @case ('principal') {
             <quader-principal-field
@@ -91,6 +94,7 @@ const MAPPING_KINDS: readonly PrincipalKind[] = ['ci_mapping'];
       </div>
       <div class="fields">
         <quader-select-field i18n-label="@@explain-page.action" label="Action" name="action" [options]="actionOptions" [(value)]="action" />
+        <quader-agent-mark [on]="marks.has('actions')" />
         <quader-text-field
           width="name"
           i18n-label="@@explain-page.repository"
@@ -101,7 +105,9 @@ const MAPPING_KINDS: readonly PrincipalKind[] = ['ci_mapping'];
           [(value)]="repository"
           [error]="missing() === 'repository' ? repositoryMissing : null"
         />
+        <quader-agent-mark [on]="marks.has('repository')" />
         <quader-text-field width="name" i18n-label="@@explain-page.package" label="Package (optional)" name="package" [(value)]="packageName" />
+        <quader-agent-mark [on]="marks.has('package')" />
       </div>
       <quader-disclosure [inline]="true" i18n-heading="@@explain-page.advanced" heading="Advanced" [(expanded)]="advanced">
         <div class="fields advanced">
@@ -112,6 +118,7 @@ const MAPPING_KINDS: readonly PrincipalKind[] = ['ci_mapping'];
             name="path"
             [(value)]="path"
           />
+          <quader-agent-mark [on]="marks.has('path')" />
           <quader-text-field
             width="name"
             i18n-label="@@explain-page.endpoint"
@@ -121,6 +128,7 @@ const MAPPING_KINDS: readonly PrincipalKind[] = ['ci_mapping'];
             help="Apply the exposure rules of this endpoint, as a request through it meets them. Without one, no exposure rule is applied."
             [(value)]="endpoint"
           />
+          <quader-agent-mark [on]="marks.has('endpoint')" />
         </div>
       </quader-disclosure>
       <p class="submit">
@@ -282,6 +290,44 @@ export class ExplainPage {
     const at = r.indexOf('/');
     return at > 0 ? r.slice(0, at) : null;
   });
+
+  /**
+   * The assistant's fill of the question (R-AGENT-011): the subject by its reference (the field shows it, as a link of the admin area
+   * fills it in), the one action, the repository, a package or a path and an endpoint; the person asks it with Explain.
+   */
+  protected readonly marks = agentFill(
+    'explainPermissions',
+    {
+      principal: {
+        read: () => (this.who() === 'anonymous' ? 'anonymous' : this.principal()),
+        write: (v) => {
+          if (v === 'anonymous') {
+            this.setWho('anonymous');
+            return null;
+          }
+          if (typeof v !== 'string' || !/^(user|group|sa|ci):\S/.test(v) || v.length > 300) {
+            return 'a reference: user:<name>, group:<name>, sa:<name>, a CI mapping ci:<issuer>/<project>/<name>, or anonymous';
+          }
+          this.setWho(v.startsWith('ci:') ? 'mapping' : 'principal');
+          this.principal.set(v);
+          return null;
+        },
+      },
+      actions: {
+        read: () => [this.action()],
+        write: (v) => {
+          if (!Array.isArray(v) || v.length !== 1 || !(EXPLAIN_ACTIONS as readonly unknown[]).includes(v[0])) return `a list of one action of ${EXPLAIN_ACTIONS.join(', ')}`;
+          this.action.set(v[0] as string);
+          return null;
+        },
+      },
+      repository: text(this.repository, { max: 97 }),
+      package: text(this.packageName, { max: 1024 }),
+      path: text(this.path, { max: 4096, open: () => this.advanced.set(true) }),
+      endpoint: text(this.endpoint, { max: 63, open: () => this.advanced.set(true) }),
+    },
+    { values: () => requestOf(this.paramsOfFields()) ?? {} },
+  );
 
   constructor() {
     // The address is the question: the fields take it, and a complete one is asked (an entry point's link, a reload, Back).

@@ -1,6 +1,6 @@
 import { Unavailable } from '../../shared/ui/unavailable';
 import { TimePipe } from '../../shared/time-pipe';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { IdentityApi, RepositoryAction, ServiceAccount } from '../../api/identity-api';
 import { ApiError } from '../../api/problem';
@@ -18,7 +18,10 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TokensApi } from '../../api/tokens-api';
-import { AccountRights, actionLabel } from './account-rights';
+import { AccountRights, actionLabel, rightsField } from './account-rights';
+import { AgentForms, AgentMark, AgentMarks } from '../../shared/agent-fill';
+import { text } from '../../shared/agent-fill-map';
+import { fillFields, guarded } from '../../shared/agent-fill-fields';
 import { TechnicalTokens } from './technical-tokens';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
@@ -31,7 +34,7 @@ import { Loading } from '../../shared/ui/loading';
  */
 @Component({
   selector: 'quader-service-account-detail',
-  imports: [Loading, Busy, Unavailable, AccountRights, PageHeader, TimePipe, ErrorNotice, Needs, PrincipalRoles, Disclosure, RouterLink, TextField, TechnicalTokens],
+  imports: [AgentMark, Loading, Busy, Unavailable, AccountRights, PageHeader, TimePipe, ErrorNotice, Needs, PrincipalRoles, Disclosure, RouterLink, TextField, TechnicalTokens],
   template: `
     <quader-page-header [heading]="name()" [name]="true">
       <span meta class="badge" i18n="@@sa.heading">Service account</span>
@@ -66,11 +69,15 @@ import { Loading } from '../../shared/ui/loading';
       <div class="settings">
         <form data-agent-form="updateServiceAccount updateProjectServiceAccount updateRepositoryServiceAccount" (submit)="save($event)" novalidate>
           <div class="row">
-            <quader-text-field width="name" i18n-label="@@sa.description" label="Description" name="description" [(value)]="description" [readonly]="!canWrite()" [error]="fieldError('/description')" />
+            <div>
+              <quader-text-field width="name" i18n-label="@@sa.description" label="Description" name="description" [(value)]="description" [readonly]="!canWrite()" [error]="fieldError('/description')" />
+              <quader-agent-mark [on]="marks.has('description')" />
+            </div>
             <quader-text-field width="name" i18n-label="@@sa.id" label="ID" name="id" [value]="a.id" [readonly]="true" />
           </div>
           @if (a.repository) {
             <quader-account-rights [(actions)]="actions" [readonly]="!canWrite()" [error]="fieldError('/actions')" />
+            <quader-agent-mark [on]="marks.has('actions')" />
           }
           @if (canWrite()) {
             <button class="btn btn-confirm" type="submit" [disabled]="busy() || !dirty()" [quaderBusy]="busy()" i18n="@@sa.save-changes">Save changes</button>
@@ -260,11 +267,71 @@ export class ServiceAccountDetail {
     () => this.session.has('identities:read') || this.session.isOwnerOf(this.projectKey()),
   );
 
+  /** The fields the assistant set (R-AGENT-014); the hook registers with the account's first read, which tells its place. */
+  protected readonly marks = new AgentMarks();
+  private readonly forms = inject(AgentForms);
+  private readonly destroyed = inject(DestroyRef);
+  private hooked = false;
+
   constructor() {
     effect(() => {
       this.name();
       untracked(() => void this.load());
     });
+  }
+
+  /**
+   * The assistant's hooks (R-AGENT-011), by the account's place: the fill of the description and of a repository's account's rights,
+   * which the person saves, and the openers of the confirmations of the section Advanced.
+   */
+  private hook(a: ServiceAccount): void {
+    if (this.hooked) return;
+    this.hooked = true;
+    const repository = a.repository !== null && a.repository !== undefined;
+    const readOnly = (): string | null =>
+      this.canWrite() ? null : 'no value while the user may only read this account: changing it needs identities:write or the Owner role of its project';
+    const fields = {
+      description: guarded(text(this.description, { max: 1024 }), readOnly),
+      ...(repository ? { actions: guarded(rightsField(this.actions), readOnly) } : {}),
+    };
+    this.forms.register(
+      {
+        form: repository ? 'updateRepositoryServiceAccount' : a.project ? 'updateProjectServiceAccount' : 'updateServiceAccount',
+        values: () => this.patch(),
+        fill: (given) =>
+          fillFields(given, {
+            fields,
+            marks: this.marks,
+            missing: (member) => (member === 'actions' ? 'Only an account of a repository has rights of its own.' : `The account has no field for ${member}.`),
+          }),
+      },
+      this.destroyed,
+    );
+    const mayNot = 'Only an Owner of the account\'s project or a holder of identities:write changes this account.';
+    this.forms.registerOpener(
+      repository ? 'disableRepositoryServiceAccount' : a.project ? 'disableProjectServiceAccount' : 'disableServiceAccount',
+      () => {
+        if (!this.canWrite()) return mayNot;
+        if (this.account()?.status !== 'active') return 'The account is disabled already: Enable in the section Advanced lets it authenticate again.';
+        return void this.disable();
+      },
+      this.destroyed,
+    );
+    this.forms.registerOpener(
+      repository ? 'deleteRepositoryServiceAccount' : a.project ? 'deleteProjectServiceAccount' : 'deleteServiceAccount',
+      () => (!this.canWrite() ? mayNot : this.deleteReason() || void this.remove()),
+      this.destroyed,
+    );
+    if (!repository) {
+      this.forms.registerOpener(
+        a.project ? 'revokeProjectServiceAccountTokens' : 'revokeServiceAccountTokens',
+        () =>
+          this.offersRevokeAll()
+            ? void this.revokeAll()
+            : 'Revoke all tokens is offered while the account holds a technical token, to a holder of tokens:revoke or an Owner of its project.',
+        this.destroyed,
+      );
+    }
   }
 
   protected async load(): Promise<void> {
@@ -282,6 +349,7 @@ export class ServiceAccountDetail {
     this.account.set(loaded.value);
     this.description.set(loaded.value.description);
     this.actions.set(loaded.value.actions ?? []);
+    this.hook(loaded.value);
   }
 
   private actionsChanged(a: ServiceAccount): boolean {
@@ -295,13 +363,21 @@ export class ServiceAccountDetail {
     return fieldErrorAt(this.actionError(), pointer);
   }
 
+  /** The save's merge patch: the members the form changed against the account it read. */
+  private patch(): { description?: string; actions?: RepositoryAction[] } {
+    const a = this.account();
+    const patch: { description?: string; actions?: RepositoryAction[] } = {};
+    if (!a) return patch;
+    if (this.description().trim() !== a.description) patch.description = this.description().trim();
+    if (this.actionsChanged(a)) patch.actions = [...this.actions()];
+    return patch;
+  }
+
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
     const a = this.account();
     if (!a || !this.dirty()) return;
-    const patch: { description?: string; actions?: RepositoryAction[] } = {};
-    if (this.description().trim() !== a.description) patch.description = this.description().trim();
-    if (this.actionsChanged(a)) patch.actions = [...this.actions()];
+    const patch = this.patch();
     this.busy.set(true);
     this.actionError.set(null);
     try {
@@ -319,7 +395,10 @@ export class ServiceAccountDetail {
         reload: () => this.api.serviceAccount(a.name, this.projectKey(), this.repositoryKey()),
       });
       if (result.outcome !== 'dismissed') this.adopt(result.current);
-      if (result.outcome === 'saved') this.notifier.status($localize`:@@sa.saved:Service account saved.`);
+      if (result.outcome === 'saved') {
+        this.marks.clear();
+        this.notifier.status($localize`:@@sa.saved:Service account saved.`);
+      }
     } catch (e) {
       this.actionError.set(asApiError(e));
     } finally {

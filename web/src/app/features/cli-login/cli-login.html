@@ -180,6 +180,7 @@
               [options]="lifetimes()"
               [(value)]="lifetime"
             />
+            <quader-agent-mark [on]="marks.has('ttlSeconds')" />
             @if (l.token.ttlCapped) {
               <p class="hint" i18n="@@cli-login.lifetime.capped">The installation's maximum for personal tokens shortens it.</p>
             }
@@ -187,6 +188,7 @@
               <quader-checkbox [checked]="selfRotatable()" (checkedChange)="selfRotatable.set($event)" describedBy="cli-login-rotate-hint">
                 <ng-container i18n="@@cli-login.rotate">Let the tool renew its token itself</ng-container>
               </quader-checkbox>
+              <quader-agent-mark [on]="marks.has('selfRotatable')" />
               <p class="hint" id="cli-login-rotate-hint" i18n="@@cli-login.rotate.hint">
                 The tool asked for it. It can then replace the token before it expires, without you.
               </p>

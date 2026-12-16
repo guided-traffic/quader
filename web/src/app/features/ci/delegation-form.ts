@@ -25,6 +25,9 @@ import { Help } from '../../shared/ui/help';
 import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
 import { PrincipalField, PrincipalKind } from '../../shared/ui/principal-field';
+import { AgentForms, AgentMark, AgentMarks } from '../../shared/agent-fill';
+import { fillFields, guarded, lineList } from '../../shared/agent-fill-fields';
+import { FillField } from '../../shared/agent-fill-map';
 import { ConnectTokenDialog } from '../profile/connected-accounts-dialogs';
 import { changedMembers, overwriteBody } from './ci-common';
 import { profileOf } from './ci-profiles';
@@ -120,7 +123,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
  */
 @Component({
   selector: 'quader-ci-delegation-form',
-  imports: [Busy, Checkbox, ErrorNotice, ErrorSummary, Help, Loading, Needs, PageHeader, PrincipalField, RouterLink, TextField],
+  imports: [AgentMark, Busy, Checkbox, ErrorNotice, ErrorSummary, Help, Loading, Needs, PageHeader, PrincipalField, RouterLink, TextField],
   template: `
     <quader-page-header [heading]="heading()" />
     <p class="subject" translate="no">{{ issuer() }}</p>
@@ -170,6 +173,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
                 i18n-help="@@ci.delegation.delegate-help"
                 help="It writes the mappings of the delegation, from the main area's CI mappings. A group's members do so each."
               />
+              <quader-agent-mark [on]="marks.has('delegate')" />
               <quader-text-field
                 width="name"
                 i18n-label="@@ci.delegation.description"
@@ -179,6 +183,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
                 (valueChange)="patch({ description: $event })"
                 [error]="fieldError('/description')"
               />
+              <quader-agent-mark [on]="marks.has('description')" />
             </div>
           </section>
 
@@ -204,6 +209,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
                 [hint]="idHint(repositoryClaim())"
                 [error]="underError('/allowedRepositoryIds')"
               />
+              <quader-agent-mark [on]="marks.has('allowedRepositoryIds')" />
               <quader-text-field
                 width="name"
                 [label]="words().tenant"
@@ -214,6 +220,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
                 [hint]="tenantHint()"
                 [error]="underError('/allowedTenantIds')"
               />
+              <quader-agent-mark [on]="marks.has('allowedTenantIds')" />
             </div>
             @if (pickedLabels().length > 0) {
               <ul class="picked muted" data-testid="ci-delegation-picked">
@@ -240,6 +247,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
                 hint="One project/key or pattern per line, such as web/npm-team-*. No template."
                 [error]="underError('/allowedRepositories')"
               />
+              <quader-agent-mark [on]="marks.has('allowedRepositories')" />
               <fieldset class="actions-set">
                 <legend class="field-label">
                   <span class="help-anchor" i18n="@@ci.delegation.actions">Actions</span><quader-help [text]="actionsHelp" [about]="actionsName" />
@@ -250,6 +258,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
                 @if (underError('/allowedActions'); as text) {
                   <p class="field-error">{{ text }}</p>
                 }
+                <quader-agent-mark [on]="marks.has('allowedActions')" />
               </fieldset>
               <quader-text-field
                 width="duration"
@@ -262,6 +271,7 @@ function idWords(kind: string): { readonly repository: string; readonly tenant: 
                 [hint]="ttlHint()"
                 [error]="fieldError('/maxTtlSeconds')"
               />
+              <quader-agent-mark [on]="marks.has('maxTtlSeconds')" />
             </div>
           </section>
         </fieldset>
@@ -389,14 +399,98 @@ export class DelegationForm implements HasUnsavedChanges {
       .map(([id, label]) => ({ id, label }));
   });
   private pickAfterLoad = false;
+  /** The fields the assistant set (R-AGENT-014). */
+  protected readonly marks = new AgentMarks();
+  private readonly forms = inject(AgentForms);
+  private readonly destroyed = inject(DestroyRef);
+  private hooked = false;
 
   constructor() {
-    this.drafts.track(() => (this.dirty() ? delegationInput(this.form()) : null), inject(DestroyRef));
+    this.drafts.track(() => (this.dirty() ? delegationInput(this.form()) : null), this.destroyed);
     effect(() => {
       this.issuer();
-      this.delegation();
-      untracked(() => void this.load());
+      const id = this.delegation();
+      untracked(() => {
+        this.hook(id === undefined);
+        void this.load();
+      });
     });
+  }
+
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014), registered once the route tells a new delegation from a stored one: each member of
+   * the API sets the field that holds it, the lists one entry per line. Without ci:write the form takes none; the person saves.
+   */
+  private hook(isNew: boolean): void {
+    if (this.hooked) return;
+    this.hooked = true;
+    const open = (): string | null => (this.writable() ? null : 'no value: changing a delegation needs ci:write');
+    const list = (key: 'repositoryIds' | 'tenantIds' | 'repositories'): FillField =>
+      guarded(
+        lineList(
+          () => this.form()[key],
+          (text) => this.patch({ [key]: text }),
+          (text) => delegationInput({ ...emptyDelegationForm(), [key]: text })[key === 'repositoryIds' ? 'allowedRepositoryIds' : key === 'tenantIds' ? 'allowedTenantIds' : 'allowedRepositories'] ?? [],
+        ),
+        open,
+      );
+    const fields: Record<string, FillField> = {
+      delegate: guarded(
+        {
+          read: () => this.form().delegate,
+          write: (v) => {
+            if (typeof v !== 'string' || !delegateParts(v) || v.length > 256) return 'user:<name> or group:<name>';
+            this.patch({ delegate: v });
+            return null;
+          },
+        },
+        open,
+      ),
+      description: guarded(
+        {
+          read: () => this.form().description,
+          write: (v) => {
+            if (typeof v !== 'string') return 'a text';
+            this.patch({ description: v });
+            return null;
+          },
+        },
+        open,
+      ),
+      allowedRepositoryIds: list('repositoryIds'),
+      allowedTenantIds: list('tenantIds'),
+      allowedRepositories: list('repositories'),
+      allowedActions: guarded(
+        {
+          read: () => delegationInput(this.form()).allowedActions,
+          write: (v) => {
+            if (!Array.isArray(v) || !v.every((a) => (DELEGATION_ACTIONS as readonly unknown[]).includes(a))) return `a list of ${DELEGATION_ACTIONS.join(', ')}`;
+            this.patch({ actions: DELEGATION_ACTIONS.filter((a) => (v as unknown[]).includes(a)) });
+            return null;
+          },
+        },
+        open,
+      ),
+      maxTtlSeconds: guarded(
+        {
+          read: () => delegationInput(this.form()).maxTtlSeconds,
+          write: (v) => {
+            if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < 1)) return 'a whole number of seconds from 1, or null for the issuer\'s bound alone';
+            this.patch({ maxTtlSeconds: v === null ? '' : String(v) });
+            return null;
+          },
+        },
+        open,
+      ),
+    };
+    this.forms.register(
+      {
+        form: isNew ? 'createCiDelegation' : 'replaceCiDelegation',
+        values: () => delegationInput(this.form()),
+        fill: (given) => fillFields(given, { fields, marks: this.marks }),
+      },
+      this.destroyed,
+    );
   }
 
   hasUnsavedChanges(): boolean {
@@ -590,6 +684,7 @@ export class DelegationForm implements HasUnsavedChanges {
       if (stored === null) {
         await this.api.createDelegation(this.issuer(), body);
         this.baseline = JSON.stringify(body);
+        this.marks.clear();
         this.notifier.status($localize`:@@ci.delegation.created:Delegation created.`);
         await this.router.navigate(['/admin/ci', this.issuer()], { queryParams: { tab: 'delegations' } });
         return;
@@ -613,7 +708,10 @@ export class DelegationForm implements HasUnsavedChanges {
       this.loaded.set(result.current);
       this.form.set(delegationForm(result.current.value));
       this.baseline = JSON.stringify(delegationInput(this.form()));
-      if (result.outcome === 'saved') this.notifier.status($localize`:@@ci.delegation.saved:Delegation saved.`);
+      if (result.outcome === 'saved') {
+        this.marks.clear();
+        this.notifier.status($localize`:@@ci.delegation.saved:Delegation saved.`);
+      }
     } catch (e) {
       const error = asApiError(e);
       if (error.code === 'reauthentication_required') this.drafts.keep(body);

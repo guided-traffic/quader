@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { TabContent, TabGroup, TabPage } from '../../shared/ui/tabs';
 import { Router } from '@angular/router';
 import { CiApi, CiIssuer } from '../../api/ci-api';
@@ -20,6 +20,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
 import { Unavailable } from '../../shared/ui/unavailable';
+import { AgentForms } from '../../shared/agent-fill';
 
 /** The tabs of the issuer page, in this order; the query parameter `tab` names the open one. */
 export const ISSUER_TABS = ['settings', 'keys', 'mappings', 'delegations', 'issuances'] as const;
@@ -173,6 +174,19 @@ export class IssuerDetail {
       this.issuer();
       untracked(() => void this.load());
     });
+    // The issuer's forms stand on their tabs, and its delete asks first (R-AGENT-011): an opener shows the tab, or asks.
+    const forms = inject(AgentForms);
+    const destroyed = inject(DestroyRef);
+    forms.registerOpener('replaceCiIssuer', () => this.select(ISSUER_TABS.indexOf('settings')), destroyed);
+    forms.registerOpener('putCiEveryJob', () => this.select(ISSUER_TABS.indexOf('mappings')), destroyed);
+    forms.registerOpener(
+      'deleteCiIssuer',
+      () => {
+        if (!this.session.has('ci:write')) return 'Deleting a CI issuer needs ci:write.';
+        return this.deleteReason() || void this.remove();
+      },
+      destroyed,
+    );
   }
 
   protected async load(): Promise<void> {

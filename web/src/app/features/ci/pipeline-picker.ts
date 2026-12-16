@@ -11,6 +11,8 @@ import {
 import { CiApi, CiPick, CiPickCondition } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
 import { providerHost, providerName } from '../../shared/ci-account-words';
+import { AgentMark } from '../../shared/agent-fill';
+import { FillField, agentFill } from '../../shared/agent-fill-map';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
@@ -54,7 +56,7 @@ const icons: Record<string, string> = { organization: 'corporate_fare', group: '
 @Component({
   selector: 'quader-ci-pipeline-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, DialogClose, DialogTitle, ErrorNotice, PickField, UnconfirmedNote],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, ErrorNotice, PickField, UnconfirmedNote],
   template: `
     <h2 quaderDialogTitle data-agent-form="ciConditionFromPick projectCiConditionFromPick" i18n="@@ci.picker.title">Pick from {{ name }}</h2>
     <form data-agent-form="ciConditionFromPick projectCiConditionFromPick" (submit)="submit($event)" novalidate>
@@ -109,6 +111,7 @@ const icons: Record<string, string> = { organization: 'corporate_fare', group: '
             [(value)]="branch"
             (failed)="error.set($event)"
           />
+          <quader-agent-mark [on]="marks.has('branch')" />
           @if (data.environments) {
             <quader-ci-pick-field
               [label]="environmentLabel"
@@ -119,6 +122,7 @@ const icons: Record<string, string> = { organization: 'corporate_fare', group: '
               [(value)]="environment"
               (failed)="error.set($event)"
             />
+            <quader-agent-mark [on]="marks.has('environment')" />
           }
         }
         @if (data.unconfirmed) {
@@ -169,6 +173,29 @@ export class PipelinePicker {
   protected readonly environment = signal<PickOption | null>(null);
   protected readonly error = signal<ApiError | null>(null);
   protected readonly busy = signal(false);
+
+  /**
+   * The assistant's fill (R-AGENT-011, R-AGENT-014): the branch and the environment by name, once a repository is picked. The tenant
+   * and the repository are the provider's own IDs, which only its search gives: the user picks them.
+   */
+  protected readonly marks = agentFill(
+    this.data.project ? 'projectCiConditionFromPick' : 'ciConditionFromPick',
+    {
+      branch: this.named(this.branch, 'account_tree', () => null),
+      environment: this.named(this.environment, 'cloud', () => (this.data.environments ? null : 'no value: this CI system names no environment')),
+    },
+    {
+      values: () => ({
+        write: this.data.write,
+        ...(this.branch() ? { branch: this.branch()!.key } : {}),
+        ...(this.environment() ? { environment: this.environment()!.key } : {}),
+      }),
+      missing: (member) =>
+        member === 'write'
+          ? 'Whether the pick writes follows the mapping\'s grants, not a field.'
+          : `The ${member} is picked at the provider by its search, never typed: tell the user to type a part of its name and choose it.`,
+    },
+  );
 
   private readonly tenants = new Map<string, CiBrowseTenant>();
   private readonly repositories = new Map<string, CiBrowseRepository>();
@@ -227,6 +254,20 @@ export class PipelinePicker {
     if (e) return $localize`:@@ci.picker.summary-env:Jobs of ${r.primary}:repository: in ${e}:environment: get this mapping.`;
     return $localize`:@@ci.picker.summary-repository:This mapping is for every job of ${r.primary}:repository:.`;
   });
+
+  /** A branch or an environment by its name, which the provider's search would list as it is. */
+  private named(target: typeof this.branch, icon: string, closed: () => string | null): FillField {
+    return {
+      read: () => target()?.key ?? null,
+      write: (v) => {
+        const reason = closed() ?? (this.repository() ? null : 'no value before the user has picked a repository');
+        if (reason) return reason;
+        if (typeof v !== 'string' || v.trim() === '') return 'a name as the CI system shows it';
+        target.set({ key: v.trim(), primary: v.trim(), icon });
+        return null;
+      },
+    };
+  }
 
   /** A later step belongs to the one before: a new choice empties the steps after it. */
   protected setTenant(t: PickOption | null): void {
