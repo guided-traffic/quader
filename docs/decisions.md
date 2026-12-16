@@ -16863,10 +16863,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-94 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+95 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 94 questions</summary>
+<summary>Q-HF: 95 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
