@@ -273,7 +273,7 @@ describe('README rendering', () => {
     expect(r.root.querySelectorAll('.readme a[href]')).toHaveLength(4);
   });
 
-  it('R-ANS-048 H-2101 a reference to another collection opens its page in the app, and one to ansible.builtin shows its destination', async () => {
+  it('R-ANS-048 a reference to another collection opens its page in the app, and one to ansible.builtin shows its destination', async () => {
     const builtin = `${BUILTIN_DOCS}copy_module.html#parameter-src`;
     const html =
       '<a href="/projects/ops/packages/ansible/community.general?doc=module/nmcli#parameter-conn_name"><code>conn_name</code></a> ' +

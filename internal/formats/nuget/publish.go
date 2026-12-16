@@ -95,7 +95,7 @@ func readLocal(ctx context.Context, ra io.ReaderAt, size int64, lim nupkg.Limits
 
 // withinLimits reads the icon and the license file the .nuspec names out of the package being read, as the flat container reads them
 // (R-NUGET-024): at most 1 MiB, an icon PNG or JPEG by its bytes, a license UTF-8 text. A file outside them, or one the package does not
-// hold, is false and the package is still accepted; the registration and the search link only a file found within (H-1681 closed). Nil
+// hold, is false and the package is still accepted; the registration and the search link only a file found within (Q-NUGET-194). Nil
 // when the .nuspec names neither. Only a failure to read the bytes (a cancelled context, an object store that fails) is an error.
 func withinLimits(ctx context.Context, res *nupkg.Result) (*rows.WithinLimits, error) {
 	m := res.Metadata

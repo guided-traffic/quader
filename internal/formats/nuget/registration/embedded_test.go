@@ -7,7 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 )
 
-// The links of the embedded files in the catalog entry (R-NUGET-024, H-1681): a file is linked at the flat container only when the
+// The links of the embedded files in the catalog entry (R-NUGET-024, Q-NUGET-194): a file is linked at the flat container only when the
 // reading of its package found it within its limits; a licence file it does not link is linked at the version's page in Quader, and
 // NuGet's deprecation notice is never sent (Q-NUGET-199). Rows of bytes, milliseconds.
 

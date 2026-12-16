@@ -22,13 +22,13 @@ export const README_DOC = 'README.md';
 export const CHANGELOG_FILE = 'changelog';
 
 /**
- * The public documentation's pages of `ansible.builtin`, which no Galaxy serves (H-2101): a reference to one of its entries links there,
+ * The public documentation's pages of `ansible.builtin`, which no Galaxy serves (R-ANS-048): a reference to one of its entries links there,
  * with the destination shown beside the link. The server builds these addresses (`docgen.BuiltinDocs`); the screens only recognize them.
  */
 export const BUILTIN_DOCS = 'https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/';
 
 /**
- * A link of the Ansible documentation that the server built (R-ANS-048, Q-ANS-94, H-2101), and the grammar its sanitizer keeps: an entry
+ * A link of the Ansible documentation that the server built (R-ANS-048, Q-ANS-94), and the grammar its sanitizer keeps: an entry
  * (`?doc=<type>/<name>`), an option or a return value of the open entry (`#parameter-<path>`, `#return-<path>`), or both; or an entry,
  * with or without an anchor, on the page of another collection the reader may read here
  * (`/projects/<project>/packages/ansible/<namespace>.<name>?doc=<type>/<name>`).
@@ -50,12 +50,12 @@ export function parseDocLink(href: string): DocLink | null {
   return m ? { project: m[1] ?? null, collection: m[2] ?? null, doc: m[3] ?? null, fragment: m[4] ?? null } : null;
 }
 
-/** The host a link of the public documentation leads to, shown beside it (H-2101); null for any other address. */
+/** The host a link of the public documentation leads to, shown beside it (R-ANS-048); null for any other address. */
 export function builtinDestination(href: string): string | null {
   return href.startsWith(BUILTIN_DOCS) ? new URL(BUILTIN_DOCS).host : null;
 }
 
-/** Where a see-also entry of another collection leads (H-2101): a page of this installation, or the public documentation. */
+/** Where a see-also entry of another collection leads (R-ANS-048): a page of this installation, or the public documentation. */
 export type SeeAlsoLink =
   | {
       readonly kind: 'page';
@@ -66,7 +66,7 @@ export type SeeAlsoLink =
   | { readonly kind: 'external'; readonly href: string; readonly host: string };
 
 /**
- * The link of a see-also entry's `href` (H-2101): the page of another collection when the address is the server's grammar of one, the
+ * The link of a see-also entry's `href` (R-ANS-048): the page of another collection when the address is the server's grammar of one, the
  * public documentation's page of an `ansible.builtin` entry; null for anything else, which stays code.
  */
 export function seeAlsoLink(href: string | undefined): SeeAlsoLink | null {

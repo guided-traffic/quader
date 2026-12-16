@@ -84,7 +84,7 @@ func TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong(t *
 		t.Errorf("%d reindexes of the target waiting behind the request's, want 1", n)
 	}
 
-	// How the version came to be in each repository (Q-STOR-797, H-2172): the remote fetched it, the target took it by a copy.
+	// How the version came to be in each repository (Q-STOR-797, Q-UI-2140): the remote fetched it, the target took it by a copy.
 	pv := e.st.Do(r, http.MethodGet, "/api/v1/packages/"+view.ID("ansible", "acme.signed")+"/versions/1.0.0", e.admin, nil)
 	var detail struct {
 		ArrivedBy    string `json:"arrivedBy"`

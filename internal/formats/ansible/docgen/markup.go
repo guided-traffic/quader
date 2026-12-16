@@ -17,7 +17,7 @@ import (
 // "?doc=<type>/<name>" opens an entry, "#parameter-<path>" and "#return-<path>" an option or a return value of the entry that is open, and
 // the two together one of another entry; an option of a role's entry point is "#parameter-<entry point>--<path>" (R-ANS-052). A reference
 // to another collection the reader may read here is the same address behind the path of that collection's page,
-// "/projects/<project>/packages/ansible/<namespace>.<name>" (H-2101); one to ansible.builtin is the public documentation's page of the
+// "/projects/<project>/packages/ansible/<namespace>.<name>" (R-ANS-048); one to ansible.builtin is the public documentation's page of the
 // entry, an https address. [PageLink] is the grammar of exactly the relative addresses; the sanitizer of the operations keeps a relative
 // link only when it matches.
 
@@ -48,12 +48,12 @@ type Links struct {
 	// "parameter-<entry point>--<path>", as the documentation site spells it.
 	EntryPoint string
 	// Collections returns the project whose page of another collection, "<namespace>.<name>", the reference links to, when the reader
-	// may read that collection here (H-2101); ok is false for one it may not read. nil links to no other collection. ansible.builtin is
+	// may read that collection here (R-ANS-048); ok is false for one it may not read. nil links to no other collection. ansible.builtin is
 	// never asked: it links to the public documentation.
 	Collections func(collection string) (project string, ok bool)
 }
 
-// BuiltinCollection is the collection of ansible-core, which no Galaxy serves; a reference to it links to [BuiltinDocs] (H-2101).
+// BuiltinCollection is the collection of ansible-core, which no Galaxy serves; a reference to it links to [BuiltinDocs] (R-ANS-048).
 const BuiltinCollection = "ansible.builtin"
 
 // BuiltinDocs is the address of ansible.builtin's pages in the public documentation, read on 2026-12-05: an entry is
@@ -61,7 +61,7 @@ const BuiltinCollection = "ansible.builtin"
 const BuiltinDocs = "https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/"
 
 // CollectionPage is the address of the page of a collection in a project, "/projects/<project>/packages/ansible/<namespace>.<name>"; ""
-// when the project key or the collection's name is outside its grammar (H-2101).
+// when the project key or the collection's name is outside its grammar (R-ANS-048).
 func CollectionPage(project, collection string) string {
 	if !projectKey.MatchString(project) || !collectionName.MatchString(collection) {
 		return ""
@@ -80,7 +80,7 @@ func SplitCollection(full string) (collection, name string, ok bool) {
 	return ns + "." + coll, name, true
 }
 
-// Target is the address of the entry a full name of the type names (R-ANS-048, H-2101): one of this collection's tree, the entry on the
+// Target is the address of the entry a full name of the type names (R-ANS-048): one of this collection's tree, the entry on the
 // page of another collection the reader may read here, or the public documentation's page of an ansible.builtin plugin; "" for none.
 // The address is built from names that matched their grammars, never taken from the text.
 func (l *Links) Target(full, typ string) string {
@@ -156,7 +156,7 @@ const maxPageLink = 2304
 func EntryDoc(typ, name string) string { return "?doc=" + typ + "/" + name }
 
 // PageLink reports whether href is one of the relative addresses the converter makes (Q-ANS-94): an entry, an option or a return value of
-// the open entry, or both; or an entry, with or without its option or return value, on the page of another collection (H-2101). The
+// the open entry, or both; or an entry, with or without its option or return value, on the page of another collection (R-ANS-048). The
 // sanitizer of the documentation operations keeps a relative link only when it is one.
 func PageLink(href string) bool {
 	return href != "" && len(href) <= maxPageLink && pageLink.MatchString(href)
@@ -453,7 +453,7 @@ func (r *renderer) reference(macro, text string) (href, shown string) {
 }
 
 // roleOption resolves O(ns.coll.role#role:entry:option) (R-ANS-052, H-2102): a link to the option's anchor on the role's page when the tree
-// holds the role, or another collection the reader may read here holds it (H-2101), and the entry point is a plain name; the shown text is
+// holds the role, or another collection the reader may read here holds it (R-ANS-048), and the entry point is a plain name; the shown text is
 // entry:option, as the documentation site shows it.
 func (r *renderer) roleOption(macro, full, opt string) (href, shown string) {
 	ep, key, ok := strings.Cut(opt, ":")

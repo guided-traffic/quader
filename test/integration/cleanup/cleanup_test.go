@@ -227,7 +227,7 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 			t.Fatalf("the version's read: %v", v["cleanup"])
 		}
 		// A file of a marked version carries its version's mark with the version, in its read and in its folder, whose page asks once
-		// (storage.md Q-STOR-803, api-and-ui.md H-3689).
+		// (storage.md Q-STOR-803).
 		tgz := e.must(e.do("GET", "/api/v1/projects/it/repositories/npm-ci/items?path=@acme/w/-/w-1.0.0.tgz", e.tokRead, nil), 200)
 		if c, _ := tgz["cleanup"].(map[string]any); c == nil || c["rule"] != "old-ones" || c["repository"] != "it/npm-ci" ||
 			fmt.Sprint(c["version"]) != "map[format:npm key:@acme/w name:@acme/w version:1.0.0]" {

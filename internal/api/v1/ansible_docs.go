@@ -51,7 +51,7 @@ type docsRead struct {
 	ver   string
 	repo  repository.Repository
 	state rows.DocState
-	// collections is the lookup of the references to other collections (H-2101), nil where none links (a Bastion's catalogue).
+	// collections is the lookup of the references to other collections (R-ANS-048), nil where none links (a Bastion's catalogue).
 	collections func(collection string) (project string, ok bool)
 }
 
@@ -142,7 +142,7 @@ func (s *Server) resolveDocs(r *http.Request, id gen.PackageId, version gen.Pack
 	return s.docsReadOf(ctx, ps, scopeOf, name, version, *first, rows.DocState{State: rows.DocNone}), nil
 }
 
-// maxCollectionLookups is how many other collections the references of one entry are looked up for (H-2101); a reference to a further
+// maxCollectionLookups is how many other collections the references of one entry are looked up for (R-ANS-048); a reference to a further
 // one stays code. Each lookup is a scope and a package read.
 const maxCollectionLookups = 16
 
@@ -158,7 +158,7 @@ func (s *Server) docsReadOf(ctx context.Context, ps PackageServices, scopeOf fun
 	return d
 }
 
-// collectionLookup finds the page of another collection a reference of the documentation names (R-ANS-048, H-2101): the project of a
+// collectionLookup finds the page of another collection a reference of the documentation names (R-ANS-048): the project of a
 // repository that holds a version of it the caller may read, the project of the documentation's own repository first, else the first
 // by the order of the package view (local, remote, virtual, each by name). Each collection is looked up once per request, at most
 // maxCollectionLookups of them; a failed lookup is no link.
@@ -856,7 +856,7 @@ func returnsOf(m markupHTML, list []any, depth int) *[]gen.PackageDocReturnValue
 	return &out
 }
 
-// seeAlsoTarget is what a see-also entry names (R-ANS-048, H-2101): the entry of the tree, "<type>/<name>", or else the address of the entry
+// seeAlsoTarget is what a see-also entry names (R-ANS-048): the entry of the tree, "<type>/<name>", or else the address of the entry
 // in another collection, its page here or ansible.builtin's in the public documentation; both nil for neither. A module is named by module,
 // a plugin by plugin and plugin_type.
 func seeAlsoTarget(m markupHTML, o map[string]any) (entry, href *string) {

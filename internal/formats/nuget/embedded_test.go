@@ -309,7 +309,7 @@ func incompressible(sig []byte, n int) []byte {
 
 // TestR_NUGET_024_TheReadingOfAPackageChecksTheLimitsOfItsEmbeddedFiles: the reading of a push, of a remote's fill and of the reindex
 // reads the icon and the license file the .nuspec names out of the package and keeps in the version's metadata which are within
-// R-NUGET-024's limits (H-1681). A file outside them is no refusal of the package. Archives of bytes; the two size cases 1 MiB each.
+// R-NUGET-024's limits (Q-NUGET-194). A file outside them is no refusal of the package. Archives of bytes; the two size cases 1 MiB each.
 func TestR_NUGET_024_TheReadingOfAPackageChecksTheLimitsOfItsEmbeddedFiles(t *testing.T) {
 	const iconAndLicense = `<icon>icon.png</icon><license type="file">LICENSE.txt</license>`
 	for _, c := range []struct {

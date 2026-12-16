@@ -101,7 +101,7 @@ func (s *Server) packageScope(r *http.Request, ps PackageServices, req view.Scop
 }
 
 // packageScopes is packageScope for a request that reads more than one scope (the references of a documentation entry to other
-// collections, H-2101): the index is opened and the caller's read scope decided once, and scopeOf builds the scope of each request over
+// collections, R-ANS-048): the index is opened and the caller's read scope decided once, and scopeOf builds the scope of each request over
 // them.
 func (s *Server) packageScopes(r *http.Request, ps PackageServices) (context.Context, func(view.ScopeRequest) (view.Scope, error), error) {
 	ctx := r.Context()

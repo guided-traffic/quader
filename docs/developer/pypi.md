@@ -134,7 +134,7 @@ and deletes its rows (R-BAK-008).
 
 `pypi_yanks` holds one row per yanked version, keyed by the version row's id (`ON DELETE CASCADE`), with the reason (at most 512
 characters) and the time. An unyank deletes the row. The yank hangs on the version, not on a file, so a file trashed and restored keeps
-it; a version whose every file is trashed does not (H-3260). The table is data for a backup.
+it; a version whose every file is trashed keeps its row too, and the restore brings it back with the version (storage.md Q-STOR-748). The table is data for a backup.
 
 ## A version's sort key
 

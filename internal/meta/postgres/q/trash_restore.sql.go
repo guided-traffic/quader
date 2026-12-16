@@ -533,7 +533,7 @@ RETURNING v.package_id
 `
 
 // The version rows of restored files live again where no live row of their version exists (Q-STOR-748): the row keeps its attributes,
-// a PyPI yank among them (formats/pypi.md H-3260). Returns the packages whose revision the caller raises.
+// a PyPI yank among them. Returns the packages whose revision the caller raises.
 func (q *Queries) UntrashVersions(ctx context.Context, ids []int64) ([]int64, error) {
 	rows, err := q.db.Query(ctx, untrashVersions, ids)
 	if err != nil {

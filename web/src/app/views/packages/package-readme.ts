@@ -147,7 +147,7 @@ export class PackageReadmeView {
 
   /**
    * The address a link of the documentation opens: the page's own, with the entry it names and the anchor as its fragment; or the page of
-   * another collection with the entry and the anchor (H-2101), which starts from that page's own defaults.
+   * another collection with the entry and the anchor (R-ANS-048), which starts from that page's own defaults.
    */
   private docTree(link: string): UrlTree {
     const l = parseDocLink(link);
@@ -199,7 +199,7 @@ export class PackageReadmeView {
 }
 
 /**
- * Shows where a link of the public documentation leads, beside it, as an advisory's references do (H-2101): the host and the mark of a
+ * Shows where a link of the public documentation leads, beside it, as an advisory's references do (R-ANS-048): the host and the mark of a
  * link to another site, with the words for a screen reader. The link and its destination become one unit (`.external-link`), so the mark
  * stays on the link's last line. Built of elements and text, never of HTML; a second pass over the same link finds it done.
  */

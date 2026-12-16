@@ -89,7 +89,7 @@ RETURNING id, (path COLLATE "C")::text AS path, blob_sha256, COALESCE(size, 0)::
 
 -- name: UntrashVersions :many
 -- The version rows of restored files live again where no live row of their version exists (Q-STOR-748): the row keeps its attributes,
--- a PyPI yank among them (formats/pypi.md H-3260). Returns the packages whose revision the caller raises.
+-- a PyPI yank among them. Returns the packages whose revision the caller raises.
 UPDATE package_versions v
    SET trashed_at = NULL
  WHERE v.id = ANY(sqlc.arg(ids)::bigint[]) AND v.trashed_at IS NOT NULL

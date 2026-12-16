@@ -1979,8 +1979,8 @@ Priority: **P1** · Covers: quader-only
   documentation's own repository when a holder is there and else in the first holder's (local, remote, virtual, each by name); that
   collection's tree is not read, so an entry its newest version does not hold opens its first page. A name of **`ansible.builtin`** links to
   the public documentation's page of the entry, `https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/<name>_<type>.html`
-  (read on 2026-12-05), with the host shown beside the link and the mark of another site, as an advisory's references show theirs (H-2101,
-  the owner's decision #122 of 2026-12-04). Anything else (a collection the reader may not read, a role of `ansible.builtin`, a name outside the
+  (read on 2026-12-05), with the host shown beside the link and the mark of another site, as an advisory's references show theirs (the
+  owner's decision #122 of 2026-12-04). Anything else (a collection the reader may not read, a role of `ansible.builtin`, a name outside the
   grammar, a name the tree does not hold) is code. The references of one entry look up at most 16 other collections; a reference to a further
   one is code. A Bastion's catalogue (bastion.md R-BAS-124) looks up none: the main installation's projects are no address there, so a
   reference to another collection is code on a Bastion and `ansible.builtin` still links. `O(path)` and

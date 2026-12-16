@@ -2,7 +2,7 @@ import { mainProject } from './seed';
 import { npmRule } from './cleanup';
 
 /*
- * A package's files under Files carry their version's cleanup mark (storage.md Q-STOR-803, api-and-ui.md H-3689, Q-UI-2153): the rule
+ * A package's files under Files carry their version's cleanup mark (storage.md Q-STOR-803, Q-UI-2153): the rule
  * stale-versions of the cleanup seed marks the older versions of @acme/build-helpers in npm-internal, so its tarball of 2.2.0 shows the
  * badge as a link to the version on its page and in its folder. Nothing is seeded here: the screens read what seedCleanup marked.
  */

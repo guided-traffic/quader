@@ -180,7 +180,7 @@ func (s changelogStore) HasChangelog(context.Context, int64, string, string) (bo
 // TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocumentation: the prose of an entry links a collection the
 // lookup finds to the entry on its page and ansible.builtin to the public documentation, and a see-also entry of either carries the
 // address as href; a collection the lookup does not find is code. A Bastion's catalogue looks nothing up, so its pages name no project
-// of the main installation (H-2101). Unit, about a millisecond.
+// of the main installation (R-ANS-048). Unit, about a millisecond.
 func TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocumentation(t *testing.T) {
 	st := &treeStore{entries: []rows.DocEntryHead{{Type: "module", Name: "mount"}}}
 	d := &docsRead{

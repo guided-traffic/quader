@@ -22682,7 +22682,7 @@ type PackageDocDeprecated struct {
 // entry, `#parameter-<path>` and `#return-<path>` an option or a return value of this entry (the path joins the nested names with
 // `/`), and the two together one of another entry. A reference to another collection the caller may read here is the same address
 // behind the path of that collection's page, `/projects/<projectKey>/packages/ansible/<namespace>.<name>?doc=<type>/<name>` with an
-// optional anchor (H-2101); one to `ansible.builtin` is an `https` link to the public documentation. Every other link is `http`,
+// optional anchor (R-ANS-048); one to `ansible.builtin` is an `https` link to the public documentation. Every other link is `http`,
 // `https` or `mailto`.
 type PackageDocEntry struct {
 	Attributes  *[]PackageDocAttribute `json:"attributes,omitempty"`
@@ -22857,7 +22857,7 @@ type PackageDocSeeAlso struct {
 	// Entry `<type>/<name>` of the entry of this version's tree that `module` names (R-ANS-048); absent when the tree holds none.
 	Entry *string `json:"entry,omitempty"`
 
-	// Href Where `module` leads when it names an entry of another collection (R-ANS-048, H-2101): the page of that collection here,
+	// Href Where `module` leads when it names an entry of another collection (R-ANS-048): the page of that collection here,
 	// `/projects/<projectKey>/packages/ansible/<namespace>.<name>?doc=<type>/<name>`, when the caller may read it, or the public
 	// documentation's page of an `ansible.builtin` entry, an `https` address. Absent with `entry` and for any other name.
 	Href *string `json:"href,omitempty"`

@@ -44,7 +44,7 @@ func TestR_NUGET_024_TheEmbeddedFilesThroughTheDataPort(t *testing.T) {
 
 // TestR_NUGET_024_AnIconOutsideItsLimitsIsNotLinked: a pushed package whose icon is larger than 1 MiB keeps the verdict of its push in
 // the version's row, so the registration and the search link its license file at the flat container and leave its icon out, and the
-// icon's route answers 404 (H-1681). The icon is 1 MiB and one byte of one letter, a few kilobytes deflated; about two seconds.
+// icon's route answers 404 (Q-NUGET-194). The icon is 1 MiB and one byte of one letter, a few kilobytes deflated; about two seconds.
 func TestR_NUGET_024_AnIconOutsideItsLimitsIsNotLinked(t *testing.T) {
 	e := newWriteEnv(t)
 	r := e.replica("web-a")

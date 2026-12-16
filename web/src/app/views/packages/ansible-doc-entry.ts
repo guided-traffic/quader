@@ -43,7 +43,7 @@ interface ParamTable {
  * Every option and return value has an anchor, `parameter-<path>` or `return-<path>` (R-ANS-048, Q-ANS-93), a fragment of the page's own
  * address: `target` is the fragment of the address, and the page scrolls to it, unfolds what hides it and marks it. The link of a row is
  * copied by its button. A see-also entry of the version's tree links to it, one of another collection the reader may read here to that
- * collection's page, and one of ansible.builtin to the public documentation with the host beside it (H-2101).
+ * collection's page, and one of ansible.builtin to the public documentation with the host beside it (R-ANS-048).
  *
  * Only the prose (`description`, `notes`, `requirements`, the description of an option) is HTML, and it is bound through the README's
  * component. Every other value of the entry, a name, a type, a default, a choice, a sample, an author, the examples, is bound as text, so
@@ -172,7 +172,7 @@ export class AnsibleDocEntry {
     return Array.isArray(list) ? (list as PackageDocSeeAlso[]) : [];
   }
 
-  /** Where a see-also entry of another collection leads (H-2101): its page here, or the public documentation's page. */
+  /** Where a see-also entry of another collection leads (R-ANS-048): its page here, or the public documentation's page. */
   protected seeAlsoLink(s: PackageDocSeeAlso): SeeAlsoLink | null {
     return seeAlsoLink(s.href);
   }

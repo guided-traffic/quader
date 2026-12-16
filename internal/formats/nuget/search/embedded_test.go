@@ -36,7 +36,7 @@ func resultLinks(t *testing.T, metadata string) (icon, license string) {
 }
 
 // TestR_NUGET_024_AResultLinksAnEmbeddedFileOnlyWithinItsLimits: the search links the icon and the license file of the latest version
-// at the flat container only when the reading of its package found the file within its limits (H-1681); otherwise the icon keeps its
+// at the flat container only when the reading of its package found the file within its limits (Q-NUGET-194); otherwise the icon keeps its
 // legacy address and the licence file is linked at the version's page in Quader (Q-NUGET-199). Rows of bytes, milliseconds.
 func TestR_NUGET_024_AResultLinksAnEmbeddedFileOnlyWithinItsLimits(t *testing.T) {
 	const legacyIcon, legacyLicense = "https://acme.example/icon.png", "https://acme.example/license"

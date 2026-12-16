@@ -13,7 +13,7 @@ import (
 
 // docsSpecBytes is a collection with documentation: 8 modules (whose prose names another module and an option of its own), 8 filters,
 // 16 module_utils files, a callback configured by ini and env whose prose names other collections, a README with a heading, a file of docs/
-// and a role with a README (R-ANS-034 acceptance, R-ANS-048, R-ANS-049, H-2101).
+// and a role with a README (R-ANS-034 acceptance, R-ANS-048, R-ANS-049).
 func docsSpecBytes(version string) []byte {
 	s := spec(version)
 	for i := range 8 {
@@ -113,7 +113,7 @@ func TestR_ANS_036_ThePublishedDocumentationIsServedByTheOperationsAndTheRoute(t
 	// R-ANS-049: a callback's option answers its configuration, and a generated version_added counts in the collection.
 	cb := e.st.Do(e.r, "GET", p+"/docs/entries/callback/timer", e.tokC, nil).JSON(t)
 	cbOpt, _ := cb["options"].([]any)
-	// H-2101: a collection the reader may read here links to its page, ansible.builtin to the public documentation, anything else is code.
+	// R-ANS-048: a collection the reader may read here links to its page, ansible.builtin to the public documentation, anything else is code.
 	if desc := fmt.Sprint(cb["description"]); !strings.Contains(desc, `<a href="/projects/`+project+`/packages/ansible/acme.other?doc=module/thing"><code>acme.other.thing</code></a>`) ||
 		!strings.Contains(desc, `<a href="`+docgen.BuiltinDocs+`env_lookup.html" rel="nofollow noopener noreferrer"><code>ansible.builtin.env</code></a>`) ||
 		!strings.Contains(desc, "<code>nobody.else.x</code>") || strings.Count(desc, "<a ") != 2 {

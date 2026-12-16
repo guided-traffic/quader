@@ -51,7 +51,7 @@ func markAt(rule string, marked time.Time, execute *time.Time) cleanup.UnitMark 
 
 // TestR_STOR_041_AVersionsReadCarriesEachRepositorysMark: a version the caller reads in a local repository, a remote repository and a
 // virtual one over both. A rule of the remote marked the remote's row; the page describes the local row, which no rule marked. The
-// version's own member stays absent, the remote's entry carries its mark, the local and the virtual entry none (Q-STOR-798, H-2580);
+// version's own member stays absent, the remote's entry carries its mark, the local and the virtual entry none (Q-STOR-798);
 // of a repository's two rows the one deleted first is its mark. Validated against the OpenAPI document. No database; milliseconds.
 func TestR_STOR_041_AVersionsReadCarriesEachRepositorysMark(t *testing.T) {
 	day := func(d int) time.Time { return time.Date(2026, 12, d, 2, 30, 0, 0, time.UTC) }
@@ -97,7 +97,7 @@ func TestR_STOR_041_AVersionsReadCarriesEachRepositorysMark(t *testing.T) {
 }
 
 // TestR_STOR_041_AGenericFilesReadAndItsFolderCarryItsMark: a file a generic repository's rule marked carries the mark in its read and
-// in its folder's row; another file and a folder carry none (Q-STOR-798, H-2584). Validated against the OpenAPI document. No database;
+// in its folder's row; another file and a folder carry none (Q-STOR-798). Validated against the OpenAPI document. No database;
 // milliseconds.
 func TestR_STOR_041_AGenericFilesReadAndItsFolderCarryItsMark(t *testing.T) {
 	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
@@ -150,7 +150,7 @@ func (f *fakeItemMarks) MarksOfItems(_ context.Context, ids []int64) (map[int64]
 // TestR_STOR_041_AFileOfAPackageVersionCarriesItsVersionsMark: a rule of npm marked the version 1.0.0 in web/npm-internal, not its files.
 // The folder of the package's tarballs asks the marks of its page's files in one statement, the folder left out; the tarball of 1.0.0
 // carries the version's mark with the version it is deleted with and the repository Keep is decided in, the tarball of 1.1.0 none; the
-// file's read carries the same; an empty page asks nothing (Q-STOR-803, api-and-ui.md H-3689). Validated against the OpenAPI document. No
+// file's read carries the same; an empty page asks nothing (Q-STOR-803). Validated against the OpenAPI document. No
 // database; milliseconds.
 func TestR_STOR_041_AFileOfAPackageVersionCarriesItsVersionsMark(t *testing.T) {
 	at := time.Date(2026, 12, 1, 2, 30, 0, 0, time.UTC)

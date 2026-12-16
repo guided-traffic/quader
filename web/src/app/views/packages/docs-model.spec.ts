@@ -145,7 +145,7 @@ describe('The model of the documentation screens', () => {
     expect(returnRows([{ name: 'dev', contains: [{ name: 'name' }] }]).map((r) => r.anchor)).toEqual(['return-dev', 'return-dev/name']);
   });
 
-  it('R-ANS-048 H-2101 a link of the documentation is the page’s own, another collection’s page here, or nothing', () => {
+  it('R-ANS-048 a link of the documentation is the page’s own, another collection’s page here, or nothing', () => {
     expect(parseDocLink('?doc=module/mount#parameter-a/b')).toEqual({ project: null, collection: null, doc: 'module/mount', fragment: 'parameter-a/b' });
     expect(parseDocLink('/projects/ops/packages/ansible/community.general?doc=module/nmcli#return-x')).toEqual({
       project: 'ops',

@@ -143,7 +143,7 @@ func TestR_API_029_HoldersShowOnlyReadableVirtualRepositories(t *testing.T) {
 }
 
 // TestR_API_029_EachHolderSaysHowTheVersionArrivedThere: each repository says the arrival its row stores, a remote's fetch, a local
-// repository's copy and another's upload, and a virtual repository shows its oldest member's date and arrival (Q-STOR-797, H-2172). No
+// repository's copy and another's upload, and a virtual repository shows its oldest member's date and arrival (Q-STOR-797, Q-UI-2140). No
 // database; microseconds.
 func TestR_API_029_EachHolderSaysHowTheVersionArrivedThere(t *testing.T) {
 	a, b, c := repoOf("npm-a", repository.Local), repoOf("npm-b", repository.Local), repoOf("npm-remote", repository.Remote)
@@ -176,7 +176,7 @@ func TestR_API_029_EachHolderSaysHowTheVersionArrivedThere(t *testing.T) {
 
 // TestR_STOR_041_EachHolderNamesTheRowsWhoseMarksAreItsOwn: a physical repository names every row of the version it holds, two rows of
 // one repository included, whose cleanup marks the API reads for its entry; a virtual repository holds no row and names none
-// (Q-STOR-798, H-2580). No database; microseconds.
+// (Q-STOR-798). No database; microseconds.
 func TestR_STOR_041_EachHolderNamesTheRowsWhoseMarksAreItsOwn(t *testing.T) {
 	a, c := repoOf("npm-a", repository.Local), repoOf("npm-remote", repository.Remote)
 	all := repository.Assemble(repoOf("npm-all", repository.Virtual), []repository.Repository{a, c}, nil, 0)

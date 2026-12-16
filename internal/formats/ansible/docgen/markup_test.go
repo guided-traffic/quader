@@ -117,7 +117,7 @@ func TestR_ANS_048_TheMacrosLinkOnlyToWhatTheTreeHolds(t *testing.T) {
 // TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocumentation: M(), P(), O() and RV() that name a collection the
 // reader may read here link to the entry on that collection's page in the project the lookup names; ansible.builtin links to the public
 // documentation's page of the entry, with the anchor; a collection the reader may not read, a role of ansible.builtin, a hostile name and
-// a lookup that names no valid project stay code (H-2101). Unit, microseconds.
+// a lookup that names no valid project stay code (R-ANS-048). Unit, microseconds.
 func TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocumentation(t *testing.T) {
 	const page = "/projects/ops/packages/ansible/community.general"
 	const rel = ` rel="nofollow noopener noreferrer"`
@@ -207,7 +207,7 @@ var (
 
 // FuzzR_ANS_039_RenderMarkup: whatever the input, with and without the links of a tree, the output holds only the converter's tags, no
 // script and no on* attribute, and every address is http, https or one of the relative addresses of [docgen.PageLink], also with a lookup that
-// admits every other collection (R-ANS-039, R-ANS-048, H-2101).
+// admits every other collection (R-ANS-039, R-ANS-048).
 func FuzzR_ANS_039_RenderMarkup(f *testing.F) {
 	for _, s := range []string{
 		"C(<script>)", "L(a,javascript:x)", "I(B(I(B(I(x)))))", `L(a\,b,https://e.com)`, "HORIZONTALLINE", "U(", `\`,

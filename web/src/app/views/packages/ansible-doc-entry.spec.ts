@@ -222,7 +222,7 @@ describe('An entry page of the documentation', () => {
     expect(r.root.querySelectorAll('#doc-seealso a')).toHaveLength(1);
   });
 
-  it('R-ANS-048 H-2101 a see-also entry of another collection links to its page here, and one of ansible.builtin to the public documentation', async () => {
+  it('R-ANS-048 a see-also entry of another collection links to its page here, and one of ansible.builtin to the public documentation', async () => {
     const r = await show({
       ...CHECK_HOST_REACHABLE,
       seealso: [
