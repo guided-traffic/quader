@@ -7,8 +7,11 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/formats/nuget"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/test/osvstub"
 )
 
@@ -31,6 +34,24 @@ func TestR_VULN_028_TheSeededInstallation(t *testing.T) {
 		if got := n(`SELECT count(*) FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE r.key = $1`, repo); got != 4500 {
 			t.Errorf("%s has %d packages, want 4500", repo, got)
 		}
+	}
+
+	// Every package row carries the folds its writer stores (packages.Folds, Q-HA-511), as the search reads them.
+	var unfolded []string
+	in.st.Query(`SELECT name, display_name, COALESCE(name_fold, ''), COALESCE(display_fold, ''), COALESCE(search_words, '') FROM packages`,
+		func(rows pgx.Rows) error {
+			var name, display string
+			var got [3]string
+			if err := rows.Scan(&name, &display, &got[0], &got[1], &got[2]); err != nil {
+				return err
+			}
+			if nf, df, w := packages.Folds(name, display); got != [3]string{nf, df, w} {
+				unfolded = append(unfolded, name)
+			}
+			return nil
+		})
+	if len(unfolded) > 0 {
+		t.Errorf("%d package rows lack the folds their writer stores, the first %s", len(unfolded), unfolded[0])
 	}
 
 	// Every version row is keyed as the host's package writer keys it (R-API-029), so the reads that order by the stored key

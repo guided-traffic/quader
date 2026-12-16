@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/osvstub"
 )
@@ -126,19 +127,32 @@ func remoteConfig() string {
 // the NuGet filler names 0 to 999. A package row is what a push writes: the name is the format's canonical name, which for
 // NuGet is the lower-cased ID (R-NUGET-003, as the push's EnsureLocked(lowerID, declaredID) stores it), and the display name
 // is the name as declared. The NuGet adapter lower-cases an advisory's name the same way, so the 1,000 NuGet packages match.
-// A version row carries what the host's package writer stores with it (R-API-029): the sort key and the pre-release answer of
-// the format's view adapter (seedVersions).
+// A package row carries the folds the package writer stores with it (packages.Folds, Q-HA-511: the folded name and display
+// name and the words of both), and a version row the sort key and the pre-release answer of the format's view adapter
+// (seedVersions, R-API-029).
 func (in *installation) seed() {
 	st := in.st
-	pkgs := func(repo, prefix string, from, to int) {
-		st.Exec(`INSERT INTO packages (repo_id, name, display_name)
-			SELECT r.id, CASE WHEN r.format = 'nuget' THEN lower($2::text || lpad(g::text, 4, '0')) ELSE $2::text || lpad(g::text, 4, '0') END,
-			       $2::text || lpad(g::text, 4, '0')
-			  FROM repositories r, generate_series($3::int, $4::int) g WHERE r.key = $1`, repo, prefix, from, to-1)
+	pkgs := func(repo, prefix string, from, to int, lower bool) {
+		var names, displays, nameFolds, displayFolds, words []string
+		for g := from; g < to; g++ {
+			display := fmt.Sprintf("%s%04d", prefix, g)
+			name := display
+			if lower {
+				name = strings.ToLower(display)
+			}
+			nf, df, w := packages.Folds(name, display)
+			names, displays = append(names, name), append(displays, display)
+			nameFolds, displayFolds, words = append(nameFolds, nf), append(displayFolds, df), append(words, w)
+		}
+		st.Exec(`INSERT INTO packages (repo_id, name, display_name, name_fold, display_fold, search_words)
+			SELECT r.id, p.name, p.display_name, p.name_fold, p.display_fold, p.search_words
+			  FROM repositories r, unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
+			       AS p(name, display_name, name_fold, display_fold, search_words)
+			 WHERE r.key = $1`, repo, names, displays, nameFolds, displayFolds, words)
 	}
-	pkgs(repoNPMLocal, "quader-test-filler-", 0, npmPackages/2)
-	pkgs(repoNPMRemote, "quader-test-filler-", npmPackages/2, npmPackages)
-	pkgs(repoNuGet, "Quader.Test.Filler", 0, nugetPackages)
+	pkgs(repoNPMLocal, "quader-test-filler-", 0, npmPackages/2, false)
+	pkgs(repoNPMRemote, "quader-test-filler-", npmPackages/2, npmPackages, false)
+	pkgs(repoNuGet, "Quader.Test.Filler", 0, nugetPackages, true)
 	for _, f := range []formats.Format{npm.New(), nuget.New()} {
 		vs, keys, pre := seedVersions(f.View())
 		st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease)
