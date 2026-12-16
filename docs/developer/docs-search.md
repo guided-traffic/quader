@@ -18,7 +18,8 @@ What to have in your head first:
   (the job `docs-search-index` of the nightly, `make docs-search-check`), at the release's index build, at every start of `serve`, and on
   demand with `QUADER_DOCS_SEARCH_MODEL`.
 - **The SBOM names the model.** The image carries `model.spdx.json`, written from `model.sums`; the SBOM generator reads it into the
-  attestation, and the release tags no image whose attestation lacks the model's package URL.
+  attestation, and the release tags no image whose attestation lacks the model's package URL or gives the model a CPE syft guessed.
+  The document names the model's CPE, so syft guesses none; the pinned syft has no setting for it.
 
 ## Layout
 
@@ -30,9 +31,10 @@ What to have in your head first:
 | [internal/docssearch/fuse.go](../../internal/docssearch/fuse.go) | `Fuse`: weighted reciprocal rank, k = 60 |
 | [internal/docssearch/search.go](../../internal/docssearch/search.go) | `Open`, `OpenAt` (the read-only pool), `ReadMeta`, `VectorRank`, `Names`, `NameRank`, `Rank` with the weights of Q-AGENT-22 |
 | [internal/docssearch/tools.go](../../internal/docssearch/tools.go) | `SearchDocs` and `ReadPage`: their arguments, bounds, fields and errors; `Snippet` and `Cut` |
-| [internal/docssearch/granite/](../../internal/docssearch/granite/granite.go) | the pinned model: `Pinned`, `Verify`, `Load`, `Embed` (CLS state, L2), `CheckCard`; [spdx.go](../../internal/docssearch/granite/spdx.go): `SPDX` and `PURL`, the model as an SPDX 2.3 document |
+| [internal/docssearch/granite/](../../internal/docssearch/granite/granite.go) | the pinned model: `Pinned`, `Verify`, `Load`, `Embed` (CLS state, L2), `CheckCard`; [spdx.go](../../internal/docssearch/granite/spdx.go): `SPDX`, `PURL` and `CPE`, the model as an SPDX 2.3 document |
 | [tools/model-spdx/](../../tools/model-spdx/main.go) | writes the model's SPDX document in the image build (stage `docs-search-indexer`), dated with the commit's time |
-| [tools/sbom-generator/package.sh](../../tools/sbom-generator/package.sh) | fails when an image's SBOM attestation or SPDX file does not name a package URL; build.yml asserts the model with it |
+| [tools/sbom-generator/package.sh](../../tools/sbom-generator/package.sh) | fails when an image's SBOM attestation or SPDX file does not name a package URL, or, with a CPE given, gives that package another CPE; build.yml asserts the model with it |
+| [tools/sbom-generator/model-refs.sh](../../tools/sbom-generator/model-refs.sh) | the model's package URL and CPE from `model.sums`, for the release job, which has no Go; a unit test holds them equal to `PURL` and `CPE` |
 | [cmd/quader-docs-search/](../../cmd/quader-docs-search/main.go) | the modes `index` (the release's index build) and `serve` (the ops listener and the search listener, whose mux is empty until AG-5) |
 | [hack/docs-search-eval/](../../hack/docs-search-eval/README.md) | the fusion's measurement; with `--check` the nightly's check of the card and the hit@5 floors |
 | [test/integration/docssearch/](../../test/integration/docssearch/docssearch_test.go) | the integration area: a ten-page manual against a throwaway pgvector container |
@@ -127,8 +129,14 @@ nothing about the release's runner; the nightly measures that. The `amd64` datab
 the `arm64` build wrote and answered vector, phrase and join queries
 ([Q-AGENT-24](../spec/agent.md#q-agent-24--the-index-is-built-once-on-the-build-platform-for-both-platforms)).
 
-**The cache.** The build's date is the commit's (`DATE` of the Makefile, as build.yml sets it), so `make docs-search-index` and `make
-docs-search-check` rebuild the index only when the commit or a stage's input changes.
+**The cache.** The build's date is the commit's (`DATE` of the Makefile, as build.yml sets it), and the stage `docs-search-source`
+copies only the packages the three programs build from (the binary, `tools/model-spdx`, `hack/docs-search-eval`), the manual among
+them, so `make docs-search-index` and `make docs-search-check` rebuild the index only when the commit, the manual or one of those
+packages changes. A package that joins their closure without a `COPY` fails `TestR_AGENT_016_TheIndexSourceCopiesEveryPackageItBuilds`
+([docssearchsource_test.go](../../internal/tools/ciworkflows/docssearchsource_test.go)). The index layer follows the indexer's binary
+by content: a change that leaves the binary byte for byte the same (a comment in a copied package) reruns the two Go builds, about
+20 s each, and keeps the index; a new commit changes the binary's commit and date and rebuilds it. The nightly's builder starts empty
+and exports no cache, so the nightly builds the index every night whatever changed.
 
 ## What is left for AG-4 and AG-5
 

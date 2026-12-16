@@ -599,8 +599,8 @@ jobs:
         run: tools/sbom-generator/registry.sh down
 
       # As in build: both images were pushed by digest without a tag; each is asserted, then tagged. The docs search image's
-      # attestation must also name the embedding model of model.sums by its package URL (R-AGENT-017): the image carries the model's
-      # SPDX document, which the generator's syft reads.
+      # attestation must also name the embedding model of model.sums by its package URL, with the one CPE the model's SPDX document names
+      # and none syft guessed (R-AGENT-017): the image carries that document, which the generator's syft reads.
       - name: The SBOM attestations of both images name the pinned syft, the docs search image's the embedding model
         env:
           SEARCH_DIGEST: ${{ steps.build_search.outputs.digest }}
@@ -612,9 +612,9 @@ jobs:
           done
           tools/sbom-generator/creators.sh image "guidedtraffic/quader-docs-search@${SEARCH_DIGEST}"
           tools/sbom-generator/creators.sh image "guidedtraffic/quader-docs-search-postgres@${POSTGRES_DIGEST}"
-          sums=internal/docssearch/granite/model.sums
-          purl="pkg:huggingface/$(sed -n 's/^repository //p' "$sums")@$(sed -n 's/^revision //p' "$sums")"
-          tools/sbom-generator/package.sh image "guidedtraffic/quader-docs-search@${SEARCH_DIGEST}" "$purl"
+          refs="$(tools/sbom-generator/model-refs.sh)"
+          mapfile -t model <<< "$refs"
+          tools/sbom-generator/package.sh image "guidedtraffic/quader-docs-search@${SEARCH_DIGEST}" "${model[0]}" "${model[1]}"
 
       - name: Tag both asserted images
         env:
@@ -648,8 +648,9 @@ jobs:
           search="${GITHUB_WORKSPACE}/guidedtraffic-quader-docs-search_${VERSION}.spdx.json"
           docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-docs-search:${VERSION}" --select-catalogers +sbom-cataloger -o spdx-json > "$search"
           test -s "$search"
-          sums=internal/docssearch/granite/model.sums
-          tools/sbom-generator/package.sh spdx "$search" "pkg:huggingface/$(sed -n 's/^repository //p' "$sums")@$(sed -n 's/^revision //p' "$sums")"
+          refs="$(tools/sbom-generator/model-refs.sh)"
+          mapfile -t model <<< "$refs"
+          tools/sbom-generator/package.sh spdx "$search" "${model[0]}" "${model[1]}"
           postgres="${GITHUB_WORKSPACE}/guidedtraffic-quader-docs-search-postgres_${VERSION}.spdx.json"
           docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-docs-search-postgres:${VERSION}" --select-catalogers +sbom-cataloger -o spdx-json > "$postgres"
           test -s "$postgres"

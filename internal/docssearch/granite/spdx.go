@@ -10,6 +10,14 @@ import (
 // PURL is the model's package URL: the Hub repository at the pinned revision.
 func (p Pin) PURL() string { return "pkg:huggingface/" + p.Repository + "@" + p.Revision }
 
+// CPE is the model's CPE 2.3 name: the Hub owner as the vendor, the repository's name as the product, the revision as the version.
+// The document names it so that syft takes it and guesses none: for this package without a CPE, syft's sbom-cataloger made up 22 from
+// the name's parts (vendors such as ibm and ibm-granite/granite), on which a scanner can match another product's advisories.
+func (p Pin) CPE() string {
+	owner, name, _ := strings.Cut(p.Repository, "/")
+	return "cpe:2.3:a:" + strings.ToLower(owner) + ":" + strings.ToLower(name) + ":" + p.Revision + ":*:*:*:*:*:*:*"
+}
+
 // spdxDocument and its parts are the fields of SPDX 2.3 that the model's document fills.
 type spdxDocument struct {
 	SPDXVersion       string             `json:"spdxVersion"`
@@ -68,9 +76,9 @@ type spdxRelationship struct {
 }
 
 // SPDX is the model as an SPDX 2.3 document, created at created (the build's commit time, so a commit writes the same document): one
-// package (the repository at the pinned revision, its licence, its package URL, and the Hub's address of that revision) and the pinned
-// files with their SHA-256, each described by the document. The package does not list the files as its own: SPDX would then need a
-// verification code of SHA-1 sums, which model.sums does not hold.
+// package (the repository at the pinned revision, its licence, its CPE, its package URL, and the Hub's address of that revision) and
+// the pinned files with their SHA-256, each described by the document. The package does not list the files as its own: SPDX would
+// then need a verification code of SHA-1 sums, which model.sums does not hold.
 func (p Pin) SPDX(created time.Time) ([]byte, error) {
 	const pkgID = "SPDXRef-Package-model"
 	doc := spdxDocument{
@@ -93,7 +101,10 @@ func (p Pin) SPDX(created time.Time) ([]byte, error) {
 			LicenseDeclared:  p.License,
 			CopyrightText:    "NOASSERTION",
 			PrimaryPurpose:   "OTHER",
-			ExternalRefs:     []spdxExternalRef{{Category: "PACKAGE-MANAGER", Type: "purl", Locator: p.PURL()}},
+			ExternalRefs: []spdxExternalRef{
+				{Category: "SECURITY", Type: "cpe23Type", Locator: p.CPE()},
+				{Category: "PACKAGE-MANAGER", Type: "purl", Locator: p.PURL()},
+			},
 		}},
 		Relationships: []spdxRelationship{{Element: "SPDXRef-DOCUMENT", Type: "DESCRIBES", Related: pkgID}},
 	}

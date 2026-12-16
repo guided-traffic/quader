@@ -18,7 +18,7 @@
 #
 # The docs search (R-AGENT-016, R-AGENT-017; docs/developer/docs-search.md) has stages of its own, none of which needs the web build:
 #
-#   docs-search-source    the module and the sources on the Go of go.mod
+#   docs-search-source    the module and the sources of the docs search's packages and the manual, on the Go of go.mod
 #   docs-search-model     the embedding model's files as internal/docssearch/granite/model.sums pins them, downloaded at its revision and
 #                         checked against their SHA-256
 #   docs-search-build     quader-docs-search for TARGETOS/TARGETARCH, GOEXPERIMENT=simd and the tag NODOWNLOAD (no hugot downloader)
@@ -145,11 +145,23 @@ USER 65532:65532
 EXPOSE 8443 8081
 ENTRYPOINT ["/usr/local/bin/quader-bastion"]
 
+# Only the packages the docs search's three programs build from (go list -deps of cmd/quader-docs-search, tools/model-spdx and
+# hack/docs-search-eval), the manual among them: a change anywhere else keeps the cached index. ciworkflows'
+# TestR_AGENT_016_TheIndexSourceCopiesEveryPackageItBuilds fails when a package joins the closure and is not copied here.
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS docs-search-source
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN for _ in 1 2 3; do go mod download && exit 0; sleep 10; done; exit 1
-COPY . .
+COPY cmd/quader-docs-search cmd/quader-docs-search
+COPY docs/manual docs/manual
+COPY hack/docs-search-eval hack/docs-search-eval
+COPY internal/buildinfo internal/buildinfo
+COPY internal/docssearch internal/docssearch
+COPY internal/manual internal/manual
+COPY internal/packages/readme internal/packages/readme
+COPY internal/panics internal/panics
+COPY internal/tlsfiles internal/tlsfiles
+COPY tools/model-spdx tools/model-spdx
 
 # The model's files at the pinned revision, each tried three times, then every one checked against its SHA-256; a file the pin does not
 # name is never fetched. Nothing of them runs here: the binary reads them as data.

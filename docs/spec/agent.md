@@ -447,7 +447,9 @@ check of the index build on amd64, the job `docs-search-index` of [performance.y
   questions with the product's ranking and fails when a set's hit@5 falls below its floor (AG-1's 30 questions 0.93, each set of 12
   exact names 0.91). The indexer writes nothing to standard output; the stage `docs-search-index` fails when it does.
 - `make docs-search-index` builds the database image locally as the release does. Its build date is the commit's (`git log -1`), so the
-  same commit builds the same layers and a second run is served from the cache. On the development machine (darwin/arm64 host,
+  same commit builds the same layers and a second run is served from the cache. The stages build from the stage `docs-search-source`,
+  which copies the module files, the manual and the packages the three programs import and nothing else, so a change outside them
+  leaves the index cached. On the development machine (darwin/arm64 host,
   Docker's Linux VM of 20 CPUs, under a load of about 20) three index builds took 3 min 37 s, 4 min 12 s and 5 min 30 s of wall time,
   42.7, 43.4 and 46.1 CPU-minutes, for 85 pages and 1,176 chunks; the database is 14.1 MB, the index's tables with their indexes 5.7 MB. The same build
   natively on macOS took 40 to 59 s and 7.0 to 7.1 CPU-minutes. The VM's six times the CPU is GoMLX's NEON assembly in Docker's VM, not a
@@ -460,6 +462,9 @@ Acceptance criteria:
 - In the integration area `docssearch`, a ten-page manual is indexed and every chunk has its vector and its `tsvector`; the reader role
   reads the index and can neither write nor create
   ([docssearch_test.go](../../test/integration/docssearch/docssearch_test.go)).
+- A unit test finds every package the binary, `tools/model-spdx` and `hack/docs-search-eval` build from, for both platforms, among the
+  sources the stage `docs-search-source` copies, and names one the stage leaves out
+  ([docssearchsource_test.go](../../internal/tools/ciworkflows/docssearchsource_test.go)).
 
 ### R-AGENT-017 · The embedding model the release ships
 Priority: **P1** · Covers: quader-only
@@ -471,7 +476,7 @@ Containerfile's stages `docs-search-model`, `docs-search-build` and `docs-search
 ([check-docs-search-pins.sh](../../tools/check-docs-search-pins.sh)); the model's SPDX document (`SPDX` of
 [spdx.go](../../internal/docssearch/granite/spdx.go), [tools/model-spdx](../../tools/model-spdx/main.go)) in the image, read into its SBOM
 by the generator of [tools/sbom-generator](../../tools/sbom-generator/scan.sh) and checked by
-[package.sh](../../tools/sbom-generator/package.sh). Not built: the model's name in the manual (the docs search's administration page
+[package.sh](../../tools/sbom-generator/package.sh) with [model-refs.sh](../../tools/sbom-generator/model-refs.sh). Not built: the model's name in the manual (the docs search's administration page
 comes with AG-4).
 
 - One model embeds the manual at release time and each query at search time, in the binary `quader-docs-search` (the container
@@ -495,11 +500,16 @@ comes with AG-4).
   [Q-AGENT-8](#q-agent-8--rule-1-is-narrowed-to-attribution)); the image carries the licence beside the model's files.
 - The image's SBOM names the model: `model.sums` holds the licence's SPDX identifier beside the repository and the revision, and the
   image carries `/usr/share/quader-docs-search/model.spdx.json`, an SPDX 2.3 document of the model (the repository at its revision, its
-  supplier, its licence, the package URL `pkg:huggingface/<repository>@<revision>` and each pinned file's SHA-256), dated with the
-  build's commit time. The SBOM generator's syft and the release's SPDX files read SBOMs an image carries (`--select-catalogers
-  +sbom-cataloger`), so the attestation of both platforms and the SPDX file name the model with its revision, licence and package URL;
-  the release tags no docs search image whose attestation lacks it. The files' SHA-256 stay in the carried document: syft takes the
-  package, not the files.
+  supplier, its licence, the package URL `pkg:huggingface/<repository>@<revision>`, the CPE
+  `cpe:2.3:a:<owner>:<name>:<revision>:*:*:*:*:*:*:*` and each pinned file's SHA-256), dated with the build's commit time. The SBOM
+  generator's syft and the release's SPDX files read SBOMs an image carries (`--select-catalogers +sbom-cataloger`), so the attestation
+  of both platforms and the SPDX file name the model with its revision, licence and package URL; the release tags no docs search image
+  whose attestation lacks it. The files' SHA-256 stay in the carried document: syft takes the package, not the files.
+- The model's package carries the document's one CPE and no other. Syft makes up CPEs for a carried package that names none (22 for
+  the model, from the name's parts, with vendors such as `ibm` and `ibm-granite/granite`), on which a scanner of the image can match
+  another product's advisories; the pinned syft has no setting that turns this off, and the SPDX field `externalRefs` with the
+  category `SECURITY` and the type `cpe23Type` stops it: syft keeps a CPE the document names and guesses none. The release tags no docs
+  search image whose attestation or SPDX file gives the model's package another CPE.
 - GoMLX runs the graph with concrete, padded shapes from the start: with dynamic axes the graph does not build, and hugot would print
   that to standard output before it retried.
 
@@ -512,10 +522,12 @@ Acceptance criteria:
   and checks the card's example ([granite_test.go](../../internal/docssearch/granite/granite_test.go)); CI has no model and skips it.
 - The architecture test: no package but the binary, `hack/`, `test/` and `tools/model-spdx` imports `internal/docssearch`, and the
   binary's closure holds neither the package `hugot` nor a native library loader.
-- A unit test writes the model's SPDX document and finds the repository, the revision, the licence, the package URL and every pinned
-  file's SHA-256 ([granite_test.go](../../internal/docssearch/granite/granite_test.go)). The generator's check of every push
-  (`make sbom-generator-check`) builds a test image that carries an SPDX document and fails when the attestation of either platform does
-  not name its package.
+- A unit test writes the model's SPDX document and finds the repository, the revision, the licence, the package URL, the one CPE and
+  every pinned file's SHA-256, and holds the two names the release job reads from
+  [model-refs.sh](../../tools/sbom-generator/model-refs.sh) equal to them
+  ([granite_test.go](../../internal/docssearch/granite/granite_test.go)). The generator's check of every push
+  (`make sbom-generator-check`) builds a test image that carries an SPDX document with a CPE and fails when the attestation of either
+  platform does not name its package or gives it a CPE beside the document's.
 
 ### R-AGENT-018 · The search: vector and exact-name ranks fused, `search_docs` and `read_page`
 Priority: **P1** · Covers: quader-only
@@ -673,9 +685,10 @@ runs against the stub.
 |---|---|---|
 | Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt` | milliseconds, bytes; the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built); the splitter's test of the release's manual about 0.3 s |
 | Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool | about 8 s, kilobytes (built: three tests, one replica, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
-| Unit | the model's SPDX document from `model.sums` | milliseconds, bytes |
+| Unit | the model's SPDX document from `model.sums`, and the release job's `model-refs.sh` against it | tens of milliseconds, bytes |
+| Unit (`ciworkflows`) | the stage `docs-search-source` copies every package of the three programs' closure for linux/amd64 and linux/arm64 | 0.8 s (two `go list -deps`), no data |
 | Integration `docssearch` | a ten-page manual indexed with a stub embedder of 8 dimensions and searched, a refused write, a refused model; later through MCP and a refused burst | 1.8 to 2.9 s of a throwaway pgvector container (its image 174 MB compressed, pulled once per runner), kilobytes |
-| SBOM generator (`sbom-generator` of Test and Release) | the test image carries a 1 KB SPDX document; both attestations must name its package | one more file in the two-platform build the check runs anyway; not measured apart |
+| SBOM generator (`sbom-generator` of Test and Release) | the test image carries a 1 KB SPDX document; both attestations must name its package with the document's CPE alone | one more file in the two-platform build the check runs anyway; not measured apart |
 | Nightly `docs-search-index` (large, lane 3) | the release's index build on amd64 with the real model, the card, the product's ranking of 54 questions against the floors | about 12 minutes estimated (not yet run): the model's 390 MB, the pgvector image, the builds of the indexer and the check, the index (3.6 to 5.5 min in Docker on the development machine) |
 | Chart | `quader-docs-search`, `docsSearch.enabled`, the path rule of `quader-docs` | under a second |
 | Render | the panel's four states, both schemes, wide and narrow; the settings page `admin-assistant` (built) | about 30 s of a render leg |

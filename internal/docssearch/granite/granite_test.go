@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -59,7 +60,8 @@ func TestR_AGENT_017_TheModelIsPinnedByRevisionAndChecksums(t *testing.T) {
 }
 
 // TestR_AGENT_017_TheImagesSBOMNamesTheModel: the model's SPDX document, which the image carries for its SBOM, names the repository at
-// the pinned revision with its licence and package URL, dated as given, and every pinned file with its SHA-256.
+// the pinned revision with its licence, its one CPE and its package URL, dated as given, and every pinned file with its SHA-256; the
+// release job's tools/sbom-generator/model-refs.sh, which asserts them in the attestation, derives the same two names from model.sums.
 func TestR_AGENT_017_TheImagesSBOMNamesTheModel(t *testing.T) {
 	p := Pinned()
 	created := time.Date(2026, 12, 16, 12, 1, 31, 0, time.FixedZone("CET", 3600))
@@ -91,9 +93,19 @@ func TestR_AGENT_017_TheImagesSBOMNamesTheModel(t *testing.T) {
 	}
 	pkg := doc.Packages[0]
 	purl := "pkg:huggingface/ibm-granite/granite-embedding-97m-multilingual-r2@" + p.Revision
+	cpe := "cpe:2.3:a:ibm-granite:granite-embedding-97m-multilingual-r2:" + p.Revision + ":*:*:*:*:*:*:*"
+	refs := map[string]string{}
+	for _, r := range pkg.ExternalRefs {
+		refs[r.ReferenceType] = r.ReferenceLocator
+	}
+	// The CPE is the document's own, so syft guesses none for the package.
 	if pkg.Name != p.Repository || pkg.VersionInfo != p.Revision || pkg.LicenseDeclared != "Apache-2.0" ||
-		len(pkg.ExternalRefs) != 1 || pkg.ExternalRefs[0].ReferenceType != "purl" || pkg.ExternalRefs[0].ReferenceLocator != purl {
+		len(pkg.ExternalRefs) != 2 || refs["purl"] != purl || refs["cpe23Type"] != cpe {
 		t.Errorf("package %+v", pkg)
+	}
+	out, err := exec.Command("bash", filepath.Join("..", "..", "..", "tools", "sbom-generator", "model-refs.sh"), "model.sums").Output()
+	if err != nil || string(out) != p.PURL()+"\n"+p.CPE()+"\n" || p.PURL() != purl || p.CPE() != cpe {
+		t.Errorf("model-refs.sh printed %q (%v), Pin %s %s", out, err, p.PURL(), p.CPE())
 	}
 	sums := map[string]string{}
 	for _, f := range doc.Files {
