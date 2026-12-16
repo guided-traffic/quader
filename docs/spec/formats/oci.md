@@ -6468,13 +6468,6 @@ push; a retry that runs out answers 503 and the client pushes again. A removal o
 blobs has none): the rows of the blobs arbitrate. The delete job meets the same cycle from the other side: in a batch that holds only blobs, the manifests in the job's scope are removed through the cascade, and their `LockRemoval` takes the package row after the blob rows are locked, while a push takes the package row first and the rows after; the database ends that cycle too and the runner retries. Live today; real for CI that pushes the same new image by two routes at once. Not
 measured: how often a retry happens under load.
 
-### H-642 · A pull by digest names no version, so the exposure rules that narrow by tag would not apply to it
-
-A pull by digest reads `<name>/_manifests/<digest>`, which names no tag, so an exposure rule that narrows by version or tag would not
-hide it. **Closed on 2026-12-13** by OC-6 (R-OCI-057, Q-OCI-319): on an endpoint with rules a digest, a blob, a referrer and an
-attachment tag are exposed only when an exposed tag reaches them, and answer 404 as what does not exist otherwise. What remains: the reach
-is computed over a bounded part of a name's rows (H-3341), and a remote's referrer counts once it is stored (H-3371).
-
 ### H-645 · A list with more than 10,000 consecutive tags or names the caller may not read is refused
 
 The tags list and the catalog read on until they have found `n` entries the caller may read, and a `Link` may name only a listed entry.

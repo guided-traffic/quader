@@ -4679,7 +4679,7 @@ addition: `ContractVersion` stays 21.
 
 **Context.** llama.cpp's `-hf` sends `HF_TOKEN` only in the Hub's own form (`hf_`, 37 to 256 characters, letters and digits after the
 prefix) and drops every other token, so it read only a public repository
-([H-3068](spec/formats/huggingface.md#h-3068--llamacpp-sends-no-quader-token-so-it-reads-only-a-public-repository)).
+(H-3068, closed by Q-HF-49).
 
 **Decision.** `qdr_<type>_<rest>` is also written `hf_qdr<type><rest>`: the token with `hf_` before it and its two underscores dropped,
 58 characters, for the types a client sends (`pat`, `sat`, `cit`). It is the same credential: the stage maps it back

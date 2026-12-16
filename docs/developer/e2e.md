@@ -4766,7 +4766,7 @@ remote. `deploy/dev/e2e.sh` (marker `HF-5 huggingface`, switch `QUADER_E2E_HFSTU
 (`make hf-stub-image`), loads it into kind and starts it from [deploy/dev/hfstub.yaml](../../deploy/dev/hfstub.yaml): the Hub on
 `hfstub.<ns>.svc` and the host its LFS files redirect to on `hfstub-cdn.<ns>.svc`, both on 443 with one certificate of the dev CA. The
 stub generates its models in code and no test of the set moves a branch, so the set does not meet
-[H-3067](../spec/formats/huggingface.md#h-3067--the-model-info-of-the-default-branch-and-that-of-main-can-name-two-commits). Nothing of
+[H-3067](../spec/formats/huggingface.md#h-3067--llamacpp-can-fetch-another-commit-of-main-than-hf-for-one-period-after-a-push). Nothing of
 the set reaches `huggingface.co`: the remote's upstream is the stub, the clients' endpoint is Quader (`HF_ENDPOINT`, `MODEL_ENDPOINT`),
 and the `hf` image switches off the update check and the telemetry.
 

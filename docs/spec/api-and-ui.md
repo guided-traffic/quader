@@ -33617,7 +33617,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 **Choice:** (a). A virtual repository holds nothing of its own and does not count. The Repositories table of a version's page takes the
 same word. *Extended on 2026-12-14* by [Q-UI-2140](#q-ui-2140--an-images-date-says-how-each-row-came-to-its-repository-and-mixed-rows-are-headed-stored): the word follows how each row arrived, which the
-server states, and Copied joins the two; [H-2172](#h-2172--an-images-date-word-follows-the-versions-holders-not-each-row) is closed.
+server states, and Copied joins the two; H-2172 is closed.
 **Applied in the spec:** R-UI-110, R-UI-111, R-UI-222. Code: `arrivalWord` and `arrivalColumn` of
 [content-shape.ts](../../web/src/app/views/repositories/content-shape.ts).
 
@@ -41269,7 +41269,7 @@ search did not know its repository was disabled (H-2690).
 | (c) Offer the address and let it answer 404 | Nothing to build | The act fails, which is the gap |
 
 **Choice:** (a). The badge's tooltip says that nobody can download the file until the repository is enabled again. **Applied in the
-spec:** R-UI-015, R-API-028; [H-2690](#h-2690--a-file-of-a-disabled-repository-offers-its-address-in-the-search) closed.
+spec:** R-UI-015, R-API-028; H-2690 closed.
 
 ### Q-UI-2140 · An image's date says how each row came to its repository, and mixed rows are headed Stored
 
@@ -41291,7 +41291,7 @@ Context: Q-UI-1314 gave one word per screen from the version's holders, so a row
 **Choice:** (a). Other formats keep **Published**, which a copy keeps too; a remote's fetch reads **Fetched** for a model, as before.
 A version's facts say the word of the repository that holds it longest. Fetched stays the word of a remote's fetch (Q-UI-1314, Q-UI-217);
 Cached was weighed and not taken, since every screen already says Fetched. **Applied in the spec:** R-UI-110, R-UI-111, R-UI-222,
-Q-UI-1314; [H-2172](#h-2172--an-images-date-word-follows-the-versions-holders-not-each-row) closed.
+Q-UI-1314; H-2172 closed.
 
 ### Q-UI-2145 · A column of stamps holds the widest stamp of the reader's form
 
@@ -41361,7 +41361,7 @@ Context: `GET …/items` answered `package: null` for every file while the file 
 | (b) Keep `{name, version, lead}` | Says whether the file is the version's lead file | A second shape for the same thing; the link needs the normalized name, which it lacks |
 
 **Choice:** (a). `null` for a file of no version, a folder and a deploy's answer. **Applied in the spec:** [storage.md](storage.md)
-R-STOR-016, R-UI-010, R-API-028; [H-2611](#h-2611--the-description-of-a-file-names-no-package-only-the-search-does) closed.
+R-STOR-016, R-UI-010, R-API-028; H-2611 closed.
 
 ### Q-UI-2143 · A mark stands beside what it deletes from
 
@@ -41381,7 +41381,7 @@ held in several repositories …"; the states `cleanup-file`, `cleanup-folder`, 
 
 **Choice:** a file's mark is the fact Cleanup of its page and a badge beside its name in its folder; a version page's head shows the
 described row's mark and Details › Repositories each repository's. **Keep** is decided in the repository whose row or file the mark names
-(a merged folder's member for its entry); after a file's Keep the page says "The file is kept". **Applied in the spec:** R-UI-282; [H-2584](#h-2584--a-file-of-a-generic-repository-shows-no-badge-deletion-scheduled) closed.
+(a merged folder's member for its entry); after a file's Keep the page says "The file is kept". **Applied in the spec:** R-UI-282; H-2584 closed.
 
 ### Q-UI-2153 · A mark's acts are decided in its repository, and the rule is a link for who may open it
 
@@ -41403,7 +41403,7 @@ row's; the rule that marked it was named only in the tooltip, for everyone.
 | Where the link stands | Beside the badge on the version page's head and a file's fact **Cleanup**, "Rule stale-versions" | In a list's row: the row keeps the width of the list's other marks (H-2173); the tooltip names it there |
 
 **Choice:** as the table's middle column. A file's badge of its version's mark is a link to the version's page, and its Keep keeps the
-version ("The version is kept"). **Applied in the spec:** R-UI-282; [H-3689](#h-3689--a-file-of-a-package-version-shows-no-mark-of-its-version)
+version ("The version is kept"). **Applied in the spec:** R-UI-282; H-3689
 closed.
 
 ### Q-UI-2142 · The tab Upstream says per code why it did not ask the upstream
@@ -41931,14 +41931,6 @@ two rules with nothing between them.
 
 ## What this does not cover
 
-### H-2690 · A file of a disabled repository offers its address in the search
-
-Stage: R-UI-015, the tab Files. A disabled repository answers every download by path 404, so its folder offers no file's address
-(Q-UI-965); a row of the file search does not know that its repository is disabled (`FileHit` carries no such member) and offers the
-address or the clients' commands, which then answer 404. **Closed on 2026-12-14** by
-[Q-UI-2139](#q-ui-2139--a-file-hit-of-a-disabled-repository-is-marked-and-offers-no-address-or-command): the hit carries `disabled`, and
-the row offers no address and no command.
-
 ### H-2691 · The drawer's repositories are a list of every readable repository
 
 Stage: R-UI-015, the filter **Repository** of the tab Files: every repository the reader may read is a check box, read when the drawer
@@ -41951,13 +41943,6 @@ its read costs one page per 100 of them. The project filter narrows the search w
 Stage: the file search by checksum (R-API-028). An OCI layer is stored once per repository as `<image>/_blobs/sha256:<hex>`; a search
 by its digest finds that row, and no join from a layer to the manifests that list it names the images. Live; what makes it real is a
 reader who wants to know which images carry a layer with a known vulnerability, who has the vulnerability view for that.
-
-### H-2611 · The description of a file names no package; only the search does
-
-Stage: `GET /api/v1/repositories/{repoKey}/items` keeps `package: null` (R-UI-010 links a file to its version "when the API reports
-one"); the file search fills `package` from `items.version_id` with the same join. **Closed on 2026-12-14** by
-[Q-API-573](#q-api-573--the-description-of-a-file-names-its-package-as-the-search-does): the description fills `package` as the hit
-does, and the file page links the version.
 
 ### H-2612 · A name of letters outside ASCII is matched as a part through a wider read
 
@@ -42010,23 +41995,6 @@ victim gets a note, not the prominent warning (the consent phishing of
 [identity-and-authentication.md](identity-and-authentication.md#h-15--consent-phishing-of-command-line-browser-login) H-15). Live on
 dual-stack networks; what would end it is a tie between the two families, which neither the browser nor npm sends.
 
-### H-2760 · The approval page's warning misjudges a pool wider than the binding and an IPv4 and IPv6 pair
-
-**Closed on 2026-12-16** by the owner's answer (c) ([Q-UI-2188](#q-ui-2188--the-approval-page-names-a-login-started-over-the-other-address-family)):
-the page names a login started over the other address family, and its warning of another network names the equivalent ranges an
-administrator lists an egress pool with; a pool not listed stays refused at its poll (R-AUTH-034). What remains of the pair is
-[H-3888](#h-3888--an-approval-over-the-other-address-family-is-named-not-warned-of).
-
-Stage: R-UI-004, the prominent warning of `/cli-login/{publicId}`. Subject: `addressDiffers` of `GET /api/v1/auth/cli-logins/{publicId}`
-compares the browser's address with the starting one exactly, while npm's poll is bound to the network (`/24`, `/56`, R-AUTH-034). A
-browser that reaches Quader over IPv6 while npm on the same machine starts over IPv4, or through another address of the same egress pool,
-is warned that the login came from elsewhere. **Narrowed on 2026-12-14** by
-[Q-AUTH-692](identity-and-authentication.md#q-auth-692--the-approval-pages-warning-compares-the-network-the-poll-is-bound-to): the
-warning judges the network as the poll binding does, its prefixes and equivalent ranges, and says nothing between an IPv4 and an IPv6
-address. What remains: an egress pool wider than the prefix and not configured as an equivalent range still warns of its own login,
-as its poll is refused; and a login started over IPv4 and approved over IPv6 from another machine is not warned of. Live behind such a
-pool and on dual-stack networks; the warning decides nothing, and the token goes only to a poll the binding admits.
-
 ### H-2221 · A Helm chart in an OCI repository lists its dependencies as text
 
 Stage: R-API-086, Q-API-455, the OCI format. A chart's `Chart.yaml` names each dependency by a chart name and a repository address
@@ -42049,15 +42017,6 @@ the server takes a new build. It goes on running the old build against the new s
 the new server answers otherwise shows as that screen's error, and a correction of the screen is not seen before. That is the rule (no
 load without a navigation, no load under a person who types). The Bastion's web interface reads below `/ui/data/v1/`, whose answers name
 no build: its window follows a new build only where a script is gone (H-2324). Live after every release for a screen left open.
-
-### H-2172 · An image's date word follows the version's holders, not each row
-
-Stage: `arrivedLabel` (Q-UI-1314). Subject: an image a local and a remote repository both hold, and a table whose rows are held by
-different classes. The word is one per screen: Pushed where any holder is local, Fetched where all are remote, read from the version (its
-page) or from the package's newest version (its table). A row of an image only a remote holds, in a table whose newest version a local
-repository holds, reads Pushed. **Closed on 2026-12-14** by [Q-UI-2140](#q-ui-2140--an-images-date-says-how-each-row-came-to-its-repository-and-mixed-rows-are-headed-stored):
-each row reads how it came to its repository (Pushed, Copied, Fetched), from `arrivedBy`, which the version's row stores
-([storage.md](storage.md) Q-STOR-797): a copy between two local repositories reads Copied as well.
 
 ### H-2143 · A version's changelog is announced from one holder
 
@@ -42404,23 +42363,3 @@ version holds its package, a remote one with what it has cached (R-API-029's fil
 remote has not cached yet stays text, though the client installing through that repository would fetch it. Live for every such
 dependency until a client fetched it once; it costs the reader a search, never a wrong page. Debian's side is
 [formats/debian.md](formats/debian.md) H-2134.
-
-### H-2584 · A file of a generic repository shows no badge Deletion scheduled
-
-**Closed on 2026-12-15** by SW-7: a file's read and its folder's rows carry its mark ([storage.md](storage.md) Q-STOR-798), shown as the
-fact **Cleanup** and beside the name ([Q-UI-2143](#q-ui-2143--a-mark-stands-beside-what-it-deletes-from)).
-
-Stage: R-UI-282, storage.md R-STOR-039. A cleanup rule of a generic repository marks files, and its tab and its page list them with **Keep**;
-a file's page and a folder's rows show no badge, because a file's read carries no member `cleanup` (only a version's reads do). Live for every
-generic repository with a rule that schedules its deletions.
-
-### H-3689 · A file of a package version shows no mark of its version
-
-**Closed on 2026-12-15** by SW-31: a file's read and its folder's rows carry its version's mark with the version, read through
-`items.version_id` in the folder's one statement ([storage.md](storage.md) Q-STOR-803); the badge links the version, and Keep and the rule's
-link are decided in the mark's repository ([Q-UI-2153](#q-ui-2153--a-marks-acts-are-decided-in-its-repository-and-the-rule-is-a-link-for-who-may-open-it)).
-
-Stage: R-UI-282, [storage.md](storage.md) Q-STOR-798. A rule of a format with versions marks the version row, not its files: the raw
-files' page and folder of an npm tarball, a NuGet package or a Debian file show no badge, though the execution deletes the file with its
-version. Live for every format with versions whose files a reader browses under **Files**; the file's fact **Version** links the version
-page, which shows the mark. What makes it real: a reader who browses raw files and never opens the version.

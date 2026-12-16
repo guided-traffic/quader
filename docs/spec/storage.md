@@ -14898,7 +14898,7 @@ Extended on 2026-12-15 by Q-STOR-801: a move's `artifact.moved` carries the over
 ### Q-STOR-801 · A move journals its source's removal on its own artifact.moved
 
 Status: **Decided by the development agent** on 2026-12-15 (package SW-34) — selected from the options below; it stands until the owner
-objects. Closes [H-3692](#h-3692--a-moves-source-comes-back-with-a-restore). **Built**: `MoveEntry` and `replayMove` of
+objects. Closes H-3692. **Built**: `MoveEntry` and `replayMove` of
 [journal.go](../../internal/items/journal.go), `moveSources` and `linkUnit` of [copy.go](../../internal/items/copy.go).
 
 Context: a move removes its source for good with the reason `move` and records `artifact.moved`, no `artifact.deleted` (Q-STOR-743). That
@@ -15292,36 +15292,12 @@ presence elsewhere is itself confidential, not a public package. Accepted by the
 bytes already, and padding a hit to the time of a write would only narrow the signal. Revisit when an operator has to keep
 confidential files of projects apart; closing it then means answering a hit no sooner than a write of the same size would take.
 
-### H-2577 · A remote OCI repository's tags are not selected by a cleanup rule
-
-**Closed on 2026-12-15** by SW-19: a rule's unit in a remote OCI repository is each tag it lists, removed as the cache evicts it
-(R-STOR-039, [formats/oci.md](formats/oci.md) Q-OCI-342, `TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags`); Ollama's
-followed with SW-35 (H-3691).
-
-Stage: R-STOR-039. Subject: every remote OCI repository with a cleanup rule. A remote's tags are cache entries (R-OCI-036), not rows of
-`package_versions`, so the engine finds no version of an image name in such a repository and a rule there selects nothing; the images
-stay cached, as D11 keeps them without a rule. Live from the owner's answer to O2 of W-82 (2026-12-05) for every remote OCI repository a
-rule is written for; what makes it real is an operator who expects the rule to shrink that cache. What would close it: units of the
-remote's tag entries beside the version rows, removed through the remote's eviction.
-
 ### H-2578 · An instance-wide cleanup rule reaches a repository created again under an included name
 
 Stage: R-STOR-037, [Q-STOR-551](#q-stor-551--an-instance-wide-rules-selectors-are-matched-by-name-when-a-run-starts). Subject: every
 instance-wide rule whose `repositories.include` names a repository by key. The selectors are matched by name when a run starts: a
 repository deleted and created again under that name is cleaned by the rule as the old one was. Dormant until an administrator writes
 such a rule and a repository is re-created under its name; an exclude protects by name, so a protected name stays protected.
-
-### H-2580 · A version's read shows the mark of one of its rows
-
-**Closed on 2026-12-15** by SW-7: each repository of a version's read carries its own rows' mark, the version page shows it beside the
-repository, and a list narrowed to a repository shows that repository's row's
-([Q-STOR-798](#q-stor-798--a-marks-read-is-the-row-or-the-file-it-marks-each-repository-its-own),
-`TestR_STOR_041_AVersionsReadCarriesEachRepositorysMark`). The unnarrowed list still shows the oldest row's mark, as it shows that row's date.
-
-Stage: R-STOR-037 (the member `cleanup` of a version's reads). Subject: a version stored in several repositories the caller reads.
-The package screens describe a version by its oldest visible row (R-API-029); the member names that row's mark only, so a mark on the
-version's row in another repository shows only where the list is narrowed to that repository, or in the rule's marks. Live wherever one
-version sits in several repositories and a rule marks one of them.
 
 ### H-2810 · Properties at deploy through a registry address need the header
 
@@ -15331,16 +15307,6 @@ annotate what they upload only afterwards, through `PATCH …/properties`, or th
 parameters are read only in the repository-key segment of `/files/` on `PUT`: those routes build absolute addresses from the request
 into the documents they serve (a packument, a registration, a service index), and a parameter echoed into such a document is a risk the
 week of W-STOR did not take. Closed when matrix parameters are read in a format's registry address without reaching what it renders.
-
-### H-2811 · A version without a lead file has no properties
-
-**Closed on 2026-12-15** by SW-19: a remote image tag's lead file is the item of the manifest it names, whose properties the version page
-shows and edits ([Q-STOR-799](#q-stor-799--a-remote-image-tags-properties-are-its-manifests)); the page shows the mark a rule set on the tag
-(R-STOR-039).
-
-Component: the properties of a package version (R-STOR-020, Q-STOR-621). Subject: a tag of a remote OCI repository, which owns no
-version row and therefore no lead item. Live today: the version page offers no properties for such a tag; its manifest's file has its
-own (`…/properties?path=<the manifest's path>`). What makes it real: a team that annotates images pulled through a remote by their tag.
 
 ### H-2820 · A checksum file read through a Bastion reaches the main installation every time
 
@@ -15397,18 +15363,6 @@ no content at hand, and its fill is refused with 502. The Hub's documentation pu
 here), so only a part size between 5 MiB and 10 MiB makes it real. Closed when the staged fill computes the git blob digest in its one
 pass, or the hook tells a file in git from an LFS file before the fetch.
 
-### H-3234 · A `/files/` read of a virtual repository of another format finds only its own items
-
-**Closed on 2026-12-14** by SW-2: the read resolves through the members ([Q-STOR-795](#q-stor-795--a-files-read-of-a-virtual-repository-serves-the-file-a-member-stores)).
-
-Component: `Stat` of [download.go](../../internal/files/download.go) for a virtual repository (R-STOR-012). Subject: a person or a script
-that reads a file of an npm, NuGet, OCI or other virtual repository by its raw address. Live. R-STOR-012 says a `GET` on `/files/`
-resolves the item through the virtual repository; `Stat` looks up the addressed repository's own items, which a virtual repository holds
-only for a job-built index, so the read answers `404` for a file its members hold. A properties read resolves the members
-(`servingMember`, Q-STOR-626), a file read does not. The format's own address serves the file. The generic virtual repository is served by
-its format's route (Q-ARCH-1172) and is not affected. What makes it real: a client that uses `/files/` of a virtual repository of a
-package format in place of the format's address.
-
 ### H-3526 · A configuration change while a copy runs fails the whole copy
 
 Component: the auto claim's pre-commit confirmation ([repository/routing.go](../../internal/repository/routing.go) `errExposureChanged`),
@@ -15427,25 +15381,3 @@ The job carries the caller's subject, not a request, so its fetches run without 
 its circuit) bound them, and no budget key or ceiling of the download limits counts them. What makes it real: a caller over its upstream
 budget who copies many unsigned versions of a remote at once, each asking the upstream for a `.prov` once (a 404 is remembered for the
 remote's `notFoundTtlSeconds`).
-
-### H-3691 · A remote Ollama repository's tags are not selected by a cleanup rule
-
-**Closed on 2026-12-15** by SW-35: a rule's unit in a remote Ollama repository is each tag it lists, removed as the cache evicts it
-(R-STOR-039, [formats/ollama.md](formats/ollama.md) Q-OLL-64, `TestR_STOR_039_ARuleCleansARemoteOllamaRepositorysCachedTags`).
-
-Stage: R-STOR-039. Subject: every remote Ollama repository with a cleanup rule. Its tags are cache entries
-(`ollama_remote_tags`, [formats/ollama.md](formats/ollama.md)), not rows of `package_versions`, so a rule there selects nothing and the
-models stay cached as they would without a rule; the unused-cache expiry (R-STOR-045) still removes what nobody pulled. Live for every
-remote Ollama repository a rule is written for; what makes it real is an operator who expects the rule to shrink that cache. What would
-end it: the units and the removal of a remote OCI repository's tags (Q-OCI-342) over Ollama's tag entries and its manifest rows
-(`ollama_manifests`).
-
-### H-3692 · A move's source comes back with a restore
-
-**Closed on 2026-12-15** by [Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved): `artifact.moved`
-carries the source's removal, and the replay withholds the source.
-
-Stage: R-STOR-019, R-STOR-022, R-HA-054. A move removed its source without a journal entry (the item store skipped `artifact.deleted` for
-the reason `move` and wrote the removal on no other event), so a backup from before the move, restored, served the source again beside the
-target. Live for every move out of a local repository of a format without a journal of its own; what made it real: a harmful model moved
-to a quarantine repository, whose move was what ended it at the source.

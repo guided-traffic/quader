@@ -72,14 +72,14 @@ first after the beta features (2026-11-28, [decisions.md](../../projektplan/deci
 | `paths-info` is a form-encoded `POST` (`paths=…&paths=…`) | [V-code] `get_paths_info`; [V-live] (§2.2) | R-HF-005 |
 | transformers asks for `tree/{rev}/additional_chat_templates`; the Hub answers 404 `EntryNotFound` | [V-code] `list_repo_templates`; [V-live] (§2.2) | R-HF-005 |
 | Downloads read 10 MiB chunks and retry up to five times with `Range: bytes=<n>-`; a `200` to a range restarts; the final size is compared with the expected size; no SHA-256 is checked | [V-code] `http_get` (§2.2) | R-HF-007, R-HF-011 |
-| Plain HTTP refuses a file over 50,000,000,000 bytes (`MAX_HTTP_DOWNLOAD_SIZE`) and asks for `hf_xet` | [V-code] file_download.py, constants.py (§2.2) | R-HF-011, H-2921 |
+| Plain HTTP refuses a file over 50,000,000,000 bytes (`MAX_HTTP_DOWNLOAD_SIZE`) and asks for `hf_xet` | [V-code] file_download.py, constants.py (§2.2) | R-HF-011, R-HF-033 |
 | Errors are typed by `X-Error-Code`: `RepoNotFound`, `RevisionNotFound`, `EntryNotFound`, `GatedRepo`, `EgressLimitReached`; a gated model without a token answers 401 `GatedRepo`; a missing file answers 404 `EntryNotFound` with `X-Repo-Commit`, which the client caches as an absence | [V-code] `hf_raise_for_status`; [V-live] (§2.2) | R-HF-010 |
 | With `hf_xet` installed the client uses Xet for a file only when the answer carries `X-Xet-Hash` and `Link rel="xet-auth"` or `X-Xet-Refresh-Route`; `snapshot_download` skips the `HEAD` of a tree entry with `xetHash` and asks `xet-read-token` | [V-code] `parse_xet_file_data_from_response`, `_xet_file_metadata_from_tree_cache` (§2.3) | R-HF-008 |
 | The Hub serves Xet-backed files over plain HTTP: `resolve` redirects to the CDN's bridge, which answers ranges with 206 | [V-doc] legacy-git-lfs; [V-live] (§2.3) | R-HF-006 |
 | The client sends `Authorization: Bearer` from `HF_TOKEN`; the configured endpoint counts as a Hub origin; redirects are followed only to Hub origins and the token is dropped for another host | [V-code] `utils/_headers.py`, `_httpx2_follow_hub_redirects_with_backoff` (§2.5) | R-HF-009 |
 | On a 429 the client sleeps for the `t` of the `RateLimit` field plus one second | [V-code] (§2.5) | R-HF-010 |
 | llama.cpp takes its endpoint from `MODEL_ENDPOINT`, then `HF_ENDPOINT`; reads `api/models/{repo}/refs` for `main`'s `targetCommit`, then `api/models/{repo}/tree/{commit}?recursive=true` (the first page only), then `{repo}/resolve/{commit}/{path}` | [V-code] common.cpp, download.cpp (§2.5, §4) | R-HF-004, R-HF-005, R-HF-013 |
-| llama.cpp sends `HF_TOKEN` as `Authorization: Bearer` only when it has the Hub's own form: `hf_`, 37 to 256 characters, letters and digits after the prefix; on `refs` and `tree` by `is_valid_hf_token`, on a file only then and to the endpoint's scheme, host and port; any other token is dropped with a warning, so a Quader token reaches Quader only in the Hub's spelling | [V-read] `api_get` and `is_valid_hf_token` of common/hf-cache.cpp, `download_opts_for_url` of common/arg.cpp at build 13186 (d3178706c); [V-live] the set `huggingface` on 2026-12-11: a private repository answers llama.cpp's `refs` 401 to `qdr_…` and 200 to the Hub spelling | R-HF-009, R-HF-013, [H-3068](#h-3068--llamacpp-sends-no-quader-token-so-it-reads-only-a-public-repository) |
+| llama.cpp sends `HF_TOKEN` as `Authorization: Bearer` only when it has the Hub's own form: `hf_`, 37 to 256 characters, letters and digits after the prefix; on `refs` and `tree` by `is_valid_hf_token`, on a file only then and to the endpoint's scheme, host and port; any other token is dropped with a warning, so a Quader token reaches Quader only in the Hub's spelling | [V-read] `api_get` and `is_valid_hf_token` of common/hf-cache.cpp, `download_opts_for_url` of common/arg.cpp at build 13186 (d3178706c); [V-live] the set `huggingface` on 2026-12-11: a private repository answers llama.cpp's `refs` 401 to `qdr_…` and 200 to the Hub spelling | R-HF-009, R-HF-013, [Q-HF-49](#q-hf-49--a-quader-token-in-the-hubs-spelling-on-every-route-of-the-format) |
 | `huggingface_hub` 2.7.0 drops a trailing slash of `HF_ENDPOINT`; llama.cpp adds one to `MODEL_ENDPOINT` (or `HF_ENDPOINT`) where it lacks one | [V-live] `huggingface_hub.constants.ENDPOINT` in the e2e image; [V-read] `common_get_model_endpoint` of common/common.cpp at build 13186 | R-HF-013 |
 | A second `hf download` of a file whose blob is in the cache sends only the `HEAD` of `resolve`; a first `snapshot_download` sends the revision info of `main`, one tree page, a `HEAD` and a `GET` of every file, also with `hf_xet` installed when no Xet signal comes | [V-live] the set `huggingface` on 2026-12-11, `huggingface_hub` 2.7.0 with `hf_xet` 1.8.2, read from Quader's request counters | R-HF-004 to R-HF-006, R-HF-008 |
 | llama.cpp's `HEAD` reads `ETag`, `Content-Length` and `Accept-Ranges`, not `X-Linked-Etag`, `X-Linked-Size` or `X-Repo-Commit`; a fresh download sends no `Range`; a resume sends `Range: bytes=<n>-` only when a partial file exists and `Accept-Ranges` is not `none`; a `200` or `416` to it deletes the partial file and fails the attempt, which is retried (three attempts, 2 s and 4 s apart); no size and no hash is checked after the download | [V-read] `common_download_file_single_online` in download.cpp at `master` | R-HF-006, R-HF-011, Q-HF-7 |
@@ -270,7 +270,7 @@ Status: **Built** (HF-12) at the unit and kit tier: the resolution, the refs fil
 is no kit case (`NoHeld`: a commit the upstream no longer names has no name to list it under); integration
 `TestR_HF_004_ABranchNamesOneCommitAtATime` and `TestR_HF_004_AModelTheUpstreamDroppedAnswersItsLastCommit` (HF-3). A request without a
 revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks`, HF-3; it closes
-[H-3067](#h-3067--the-model-info-of-the-default-branch-and-that-of-main-can-name-two-commits)). The cleanup protection (FC-21,
+[H-3067](#h-3067--llamacpp-can-fetch-another-commit-of-main-than-hf-for-one-period-after-a-push)). The cleanup protection (FC-21,
 `CleanupProtected` of [cleanup.go](../../../internal/formats/huggingface/cleanup.go)): unit
 `TestR_HF_004_ACleanupRuleKeepsEveryCommitARefNames`, integration `TestR_HF_004_ACleanupRuleKeepsTheCommitMainNames`.
 
@@ -1473,7 +1473,7 @@ Below `<repo URL>/api/xet/read/{id}/{commit}`, the read token's `casUrl`
 Acceptance criteria: unit (milliseconds): the answer for a range across a xorb's end, the last short chunk, the 416, a link's bytes
 decoded by R-HF-032; integration (`huggingfacelocal` and `huggingfaceremote`, about 1.5 s): with the threshold at 1 MiB a stored 2 MiB
 file's reconstruction and links decode to the file, and an expired link answers 403; e2e (R-HF-039): `hf download` of a 2 MiB file by
-Xet. This closes [H-2921](#h-2921--files-over-50-gb-are-out-of-reach-for-huggingface_hub) for both classes.
+Xet. This closes H-2921 for both classes.
 
 ### R-HF-035 · The class virtual
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-014
@@ -2185,9 +2185,10 @@ an. Dasselbe Token, dieselbe Prüfsumme, kein neues Secret; der Setup-Snippet gi
 
 **Choice:** (b). The spelling exists for `pat`, `sat` and `cit`, the types a client sends; it is read on every route of the format, since
 llama.cpp sends it on `refs`, `tree` and `resolve` and `hf` may hold it from `hf auth login`. The snippet makes it in the shell:
-`export HF_TOKEN="hf_$(printf %s "${QUADER_TOKEN}" | tr -d _)"`.
+`export HF_TOKEN="hf_$(printf %s "${QUADER_TOKEN}" | tr -d _)"`. llama.cpp drops a token in Quader's own spelling with a warning, so its
+request is anonymous and a private repository answers 401; the guide says why `HF_TOKEN` holds the Hub's spelling.
 
-**Applied in the spec:** R-HF-009, R-HF-013, H-3068; [R-AUTH-001](../identity-and-authentication.md#r-auth-001--credential-sources-and-precedence),
+**Applied in the spec:** R-HF-009, R-HF-013, H-3068 (closed); [R-AUTH-001](../identity-and-authentication.md#r-auth-001--credential-sources-and-precedence),
 [R-AUTH-022](../identity-and-authentication.md#r-auth-022--token-types-and-format), [R-BAS-019](../bastion.md#r-bas-019--credentials-at-the-bastion).
 
 ### Q-HF-53 · A model's latest commit is the one its default branch names
@@ -2720,7 +2721,7 @@ objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The reconstruction answers from the listing and tells the remote of a probe of the file; each link tells it again and answers 503 with `Retry-After: 30` until the file is stored (chosen) | R-REPO-065's probe and its background download | The download starts one request earlier; what the remote fetches is decided as for every probe (`downloadOnProbe`, the cache's `storeArtifacts`, the delivery rules) | A remote with `downloadOnProbe` off starts nothing ([H-3625](#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off)) |
+| (a) The reconstruction answers from the listing and tells the remote of a probe of the file; each link tells it again and answers 503 with `Retry-After: 30` until the file is stored (chosen) | R-REPO-065's probe and its background download | The download starts one request earlier; what the remote fetches is decided as for every probe (`downloadOnProbe`, the cache's `storeArtifacts`, the delivery rules) | A remote with `downloadOnProbe` off starts nothing (H-3625, closed by [Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says)) |
 | (b) A link fetches the file itself | — | Works whatever the settings | A fetch of up to 150 GiB inside one xorb request, retried by six clients' links at once |
 
 **Choice:** (a). **Applied in the spec:** R-HF-034. *Amended on 2026-12-14 by SW-8
@@ -3065,6 +3066,8 @@ A remote's file above the Xet threshold that is not stored is fetched only by th
 
 **Choice:** (a). The links' 503 keeps `Retry-After: 30`. **Applied in the spec:** R-HF-034; [repositories-and-proxy.md](../repositories-and-proxy.md)
 R-REPO-065 step 1; [ADR-578](../../decisions.md#adr-578--a-request-that-downloads-a-file-starts-its-background-download-whatever-downloadonprobe-says).
+It closes H-3625 for a remote that stores its files; one that passes them through serves them over HTTP only
+([H-3844](#h-3844--a-file-above-50-gb-cannot-be-downloaded-with-huggingface_hub-through-a-remote-that-passes-files-through)).
 
 ### Q-HF-124 · A model ID is what the pinned client's `validate_repo_id` takes
 
@@ -3280,17 +3283,6 @@ screen and through `huggingface_hub`, whose own default is English too (`Upload 
 
 ## What this does not cover
 
-### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
-
-Stage: `resolve` (R-HF-008, R-HF-011). The client refuses a plain-HTTP download over 50,000,000,000 bytes and asks for Xet.
-
-Closed on 2026-12-14 by R-HF-033 and R-HF-034 (packages FC-16 and FC-17) for both classes, up to the repository's limit, 150 GiB by
-default (Q-HF-68). What remains: a file above that limit, which the operator reaches by raising `storage.uploads.part_size` and
-`max_size`; [H-3517](#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs),
-[H-3522](#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries),
-[H-3625](#h-3625--a-xet-download-of-a-remotes-file-not-stored-fails-where-downloadonprobe-is-off) (closed on 2026-12-14); a Bastion
-serves a Xet read since 2026-12-14 ([bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570).
-
 ### H-2923 · A branch that moves between a client's `HEAD` and its `GET` serves the new commit's file
 
 Stage: R-HF-004, R-HF-006. `huggingface_hub` sends its `GET` to the revision it named in the `HEAD`; when the stored model info of that
@@ -3309,21 +3301,12 @@ Stage: the upstream (R-HF-009, Q-HF-5). Without a token the Hub limits by addres
 minutes (§2.5), for every user of the installation together. Live once L1 is built for a remote without a token. What makes it real: many
 cold models at once; a free account's token doubles the API limit.
 
-### H-3067 · The model info of the default branch and that of `main` can name two commits
+### H-3067 · llama.cpp can fetch another commit of `main` than `hf` for one period after a push
 
-**Closed on 2026-12-11** by HF-3 (R-HF-004): a request without a revision reads the stored model info of `main`, the document a
-`resolve/main/…`, a `tree/main` and `snapshot_download()` read, so the model info, a file and a snapshot by `main` name one commit
-(unit `TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks`). What remains: the refs (`api/models/{id}/refs`) are a document
-of their own with the same period, and llama.cpp resolves `main` by them; for up to one period after a push llama.cpp can fetch the commit
-before it while `hf` fetches the one after, each download consistent in itself. Live for a model that two kinds of client read.
-
-### H-3068 · llama.cpp sends no Quader token, so it reads only a public repository
-
-**Closed on 2026-12-11** by HF-TOK ([Q-HF-49](#q-hf-49--a-quader-token-in-the-hubs-spelling-on-every-route-of-the-format), ADR-368):
-every route of the format reads a Quader token in the Hub's spelling `hf_qdr<type><rest>`, which passes llama.cpp's form check, and the
-snippets write `HF_TOKEN` in it; llama.cpp downloads from a private remote (e2e `TestHuggingFace_R_HF_006_LlamaCppDownloadsAGGUFIntoItsCache`,
-integration `TestR_HF_009_APrivateRemoteReadsATokenInTheHubsSpelling`). What remains: a user who writes `HF_TOKEN` by hand with the token
-as Quader issued it gets llama.cpp's warning and a 401, which the troubleshooting table's `401` row answers.
+Stage: R-HF-004. llama.cpp resolves `main` by the refs (`api/models/{id}/refs`), a stored document of its own with the same period as the
+model info, which `hf`, a `resolve/main/…`, a `tree/main` and `snapshot_download()` read and which names one commit for all of them since
+HF-3 (unit `TestR_HF_004_TheDefaultBranchNamesOneCommitWhateverTheClientAsks`). For up to one period after a push llama.cpp can fetch the
+commit before it while `hf` fetches the one after, each download consistent in itself. Live for a model that two kinds of client read.
 
 ### H-3516 · A Xet upload leaves a cache directory per upload in the client, and an interrupted one starts again
 
@@ -3353,20 +3336,6 @@ Stage: R-HF-034. A link of a remote's file that is not stored yet answers 503 un
 up to 6 minutes [V-code], and a file above 50 GB fetched from the upstream at less than about 139 MB/s takes longer. The background
 download goes on, and a later `hf download` reads the stored file. Live since FC-17. What makes it real: the first download of a file
 above the threshold through a remote.
-
-### H-3625 · A Xet download of a remote's file not stored fails where `downloadOnProbe` is off
-
-Stage: R-HF-034 ([Q-HF-99](#q-hf-99--a-remotes-file-not-stored-starts-its-background-download-at-the-reconstruction)). A remote fetches a
-file above the threshold only by the background download a probe starts (R-REPO-065), and a remote whose `downloadOnProbe` is off, or
-whose cache stores no artifacts, starts none: its links answer 503 until hf_xet gives up after 6 minutes, and `huggingface_hub` reads a
-file above 50 GB only by Xet. Live since FC-17; the setting is on by default for this format. What makes it real: a remote whose
-administrator turned `downloadOnProbe` off; the file is then fetched once through a remote that has it on, or by a plain `GET` of
-`resolve` below the client's limit when the threshold is lowered.
-
-Closed on 2026-12-14 by SW-8 ([Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says),
-ADR-578): the reconstruction and its links start the download as a download, which `downloadOnProbe` does not hold back. Nothing
-remains for a remote that stores its files; one that passes them through serves them over HTTP only
-([H-3844](#h-3844--a-file-above-50-gb-cannot-be-downloaded-with-huggingface_hub-through-a-remote-that-passes-files-through)).
 
 ### H-3523 · A local model's gross size counts an unchanged file once per commit
 
