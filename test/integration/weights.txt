@@ -2,6 +2,7 @@
 # (test/integration/shards.sh, Q-ARCH-1219): the mean of the package's time in the reports of Test and Release 49375386632,
 # written by test/integration/weights.sh. An area the file does not name weighs the default, the median of the areas.
 default 27
+agent 8 # not from that run, which predates the package: 8.3 s of one local run, until weights.sh next reads CI
 ansiblelocal 50
 ansibleremote 46
 ansiblevirtual 14
