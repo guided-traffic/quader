@@ -930,12 +930,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    Chain 66: LO-154 (recording a token's last use skips a row another replica holds instead of waiting out the lock timeout,
    Q-ARCH-1329; a transaction or a lease connection that a replica gives up on is closed at once rather than left to the driver's
    cancel request, so its rows and its lease are free at once, Q-HA-582: another session takes a lost lease 0.2 s after its cut,
-   where it could wait for the driver's cleanup deadline of 15 s).
+   where it could wait for the driver's cleanup deadline of 15 s), and LO-103's measurements on a quiet host: `helmvirtual` 2.5 s
+   warm and 6.4 s on a fresh stack that first builds its template, the read of who depends on a package 65 ms and the list it filters
+   171 ms, a held download 628 to 632 KiB of heap and stacks on macOS and 627 to 643 KiB in five CI runs against the guard's 640 KiB
+   and the test's 704.
    **In work since the evening of 2026-12-15** (the owner: "Bitte setze zunächst die noch offenen Builder um und beginne danach mit
    der nightly Aufgabe", [decisions.md](decisions.md#2026-12-15-evening--the-open-builders-then-the-nightly-the-agent-harness-from-0300)):
    four builders again since about 02:20 on 2026-12-16 (the owner: "Okay, unsere Tokens wurden zurückgesetzt. Die Arbeit kann somit
-   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): LO-103's measurements on a
-   quiet host, then a nightly dispatched by hand and followed to its end, and the night stops
+   beginnen.", [decisions.md](decisions.md#2026-12-16-night--the-tokens-are-reset-four-builders-again)): a nightly dispatched by
+   hand and followed to its end, and the night stops
    ([decisions.md](decisions.md#2026-12-16-late-evening--the-decided-queue-to-its-end-then-stop-and-a-morning-report)). AG-6 runs the manual's search for agents at `quader-docs.guided-traffic.com/mcp` since 2026-12-16; its privacy
    notice says an address is forgotten at the latest two minutes after its last request since v0.325.1 (the owner's flux repository
    5bb3ba3).
@@ -1347,8 +1350,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   and `ansible-galaxy` do not retry it (npm does); every e2e set waits until each replica reads a new repository, but not after a
   PATCH of an existing virtual repository's members (`vuln_env_test.go` `ensureRepo`). Nothing failed; if a leg fails with it, wait for
   the configuration version on every replica. The change log's epoch rows were not read against the step's locks (no deadlock seen).
-- **Measurements to repeat on a quiet host**: `TestMeasureUsedBy` (measured at load 43 to 45); `TestHeldDownloadCost` measured
-  707 KiB against 704 once.
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red (again in 48324172976: `libcups2t64` answered 404 from security.ubuntu.com, green on a rerun). The fix
   is in the owner's runner image (`container-images`, his word per commit).
