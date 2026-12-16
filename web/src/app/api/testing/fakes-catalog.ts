@@ -322,7 +322,6 @@ export const RICH_SETTINGS_SCHEMA = {
 export const PACKAGE_FORMAT: FormatDescriptor = {
   ...GENERIC_FORMAT,
   unlistable: false,
-  passThrough: false,
   name: 'npm',
   displayName: 'npm',
   // npm's copier takes a version into another npm repository (R-STOR-119, formats/npm.md R-NPM-008).
@@ -411,7 +410,6 @@ export const NUGET_FORMAT: FormatDescriptor = {
 export const OCI_FORMAT: FormatDescriptor = {
   ...GENERIC_FORMAT,
   unlistable: false,
-  passThrough: false,
   // A Helm chart's README is wiki content (R-OCI-042, R-AUTHZ-034).
   wiki: true,
   name: 'oci',

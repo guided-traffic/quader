@@ -27,13 +27,16 @@ import (
 // the job signature-fetch of the worker then asks the stub for its signatures without a client asking: the referrers API once, the
 // .sig and .att tags by HEAD, and stores the referrers and the .sig manifest, whose signatures the commit hook records at the
 // repository. Without the referrers API the referrers tag is asked by HEAD; a tag the upstream does not have costs no GET. A remote
-// whose detail setting signatures.fetch is false asks nothing. Integration, about 4 s, the stub of R-OCI-035, kilobytes.
+// whose detail setting signatures.fetch is false asks nothing, and neither does one that passes artifacts through, which stores no
+// signature (R-REPO-044, Q-REPO-616). Integration, about 4 s, the stub of R-OCI-035, kilobytes.
 func TestR_SIG_026_ARemotesSignaturesAreFetchedInTheBackground(t *testing.T) {
 	e := newEnv(t, options{})
 	off := map[string]any{"pattern": ocistub.LoopbackRealmHost, "sendCredentials": false}
 	cdn := map[string]any{"pattern": ocistub.LoopbackCDNHost, "sendCredentials": false}
 	e.repo("oci-nofetch", e.run.URL, "none", 300, off, cdn)
 	e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{signatures}', '{"fetch": false}') WHERE key = 'oci-nofetch'`)
+	e.repo("oci-pass", e.run.URL, "none", 300, off, cdn)
+	e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{remote,cache,storeArtifacts}', 'false') WHERE key = 'oci-pass'`)
 	subject, ok := e.stub.Digest("acme/signed", "1.0")
 	if !ok {
 		t.Fatal("the stub has no acme/signed:1.0")
@@ -159,15 +162,18 @@ func TestR_SIG_026_ARemotesSignaturesAreFetchedInTheBackground(t *testing.T) {
 	listed(rBasic, "in a mirror")
 	e.st.Exec(`DELETE FROM mirror_state WHERE repo_id = (SELECT id FROM repositories WHERE key = $1)`, rBasic)
 
-	// signatures.fetch false: the pull is served and nothing more is asked.
+	// signatures.fetch false, and a remote that passes artifacts through: the pull is served and nothing more is asked.
 	e.stub.Reset()
 	pull("oci-nofetch")
+	pull("oci-pass")
 	time.Sleep(2 * time.Second)
 	if n := e.stub.Counts().ReferrersRequests("acme/signed") + e.stub.Counts().ManifestHeads("acme/signed", sigTag); n != 0 {
-		t.Errorf("a remote whose fetch is off asked %d signature requests", n)
+		t.Errorf("a remote whose fetch is off or that passes artifacts through asked %d signature requests", n)
 	}
-	if got := attachments("oci-nofetch"); got != 0 {
-		t.Errorf("%d attachments at a remote whose fetch is off, want 0", got)
+	for _, repo := range []string{"oci-nofetch", "oci-pass"} {
+		if got := attachments(repo); got != 0 {
+			t.Errorf("%d attachments at %s, want 0", got, repo)
+		}
 	}
 }
 

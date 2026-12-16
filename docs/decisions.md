@@ -13272,6 +13272,42 @@ forward a range (an unverifiable part); turn the background switches off with th
 [malware-scanning.md](spec/malware-scanning.md) R-MAL-020; [signatures.md](spec/signatures.md) R-SIG-061;
 [api-and-ui.md](spec/api-and-ui.md) R-API-079; [architecture.md](spec/architecture.md) R-ARCH-010.
 
+### ADR-676 · Every format with the class remote passes artifacts through, and what needs a stored copy leaves such a remote out
+
+**Status:** Decided by the development agent on 2026-12-16, building package LO-10 of the leftover plan
+([Q-REPO-595](spec/repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)'s
+table, [Q-REPO-616](spec/repositories-and-proxy.md#q-repo-616--a-remote-that-passes-artifacts-through-fetches-no-signature-in-the-background),
+[Q-REPO-617](spec/repositories-and-proxy.md#q-repo-617--an-image-a-remote-passes-through-is-not-scanned-and-a-missing-data-block-refuses-pass-through),
+[Q-OCI-352](spec/formats/oci.md#q-oci-352--a-remote-that-passes-artifacts-through-keeps-a-tags-manifest-and-passes-the-rest),
+[Q-HF-134](spec/formats/huggingface.md#q-hf-134--a-remote-that-passes-files-through-serves-them-over-http-only),
+[Q-DEB-168](spec/formats/debian.md#q-deb-168--the-parse-of-a-remote-that-passes-artifacts-through-reads-an-index-at-its-plain-path)).
+Extends [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing),
+whose decision stands; the format contract gains the kit fixture's `PassArtifact`, and `ContractVersion` stays.
+
+**Context.** ADR-528 built pass-through for generic alone. Every other format's routes answer an artifact from the remote engine's answer;
+what read a stored copy were background jobs: Debian's parse of an index by its hash, OCI's fetch of signatures and its image scanning, and
+a Hugging Face Xet read.
+
+**Decision.**
+- The twelve other formats with the class remote declare `catalog.Facts.PassThrough`; kit check 32 runs for each.
+- A Debian parse whose by-hash fill is refused reads the index at its plain path, checked against the release's hash.
+- The background fetch of signatures asks nothing on such a remote, and the image scanning queues none of its images; the save refuses
+  pass-through beside `vulnerabilities.onMissingData: block` on a format of images.
+- A Hugging Face remote that passes files through names no Xet signal, and a Xet read of a file it does not store answers `422`.
+
+**Consequences.** No format with the class remote refuses pass-through. Such an OCI remote shows no signature a client did not fetch and
+no finding of its images (H-3843); a file above 50 GB is not downloaded with `huggingface_hub` through such a Hugging Face remote (H-3844);
+NuGet's embedded files and Terraform's `h1:` hashes need a stored package and are not answered.
+
+**Alternatives considered.** Keep the facet off where a background job reads a stored copy (the remote stores every artifact again, for a
+job's sake); scan or fetch signatures from the upstream for such a remote (the transfer pass-through exists to avoid); store the files a
+job reads as metadata (a second kind of store the operator did not ask for).
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-024, R-REPO-044; [signatures.md](spec/signatures.md)
+R-SIG-026; [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-033; [formats/oci.md](spec/formats/oci.md) R-OCI-022;
+[formats/huggingface.md](spec/formats/huggingface.md) R-HF-033, R-HF-034; [formats/debian.md](spec/formats/debian.md) R-DEB-023;
+[architecture.md](spec/architecture.md) R-ARCH-010.
+
 ### ADR-539 · A remote's module in a subdirectory of a GitHub repository is answered as Quader's archive with the subdirectory
 
 **Status:** Decided by the development agent on 2026-12-14, building package FC-27 of the formats completion plan
@@ -16130,10 +16166,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-133 questions on [spec/formats/debian.md](spec/formats/debian.md).
+134 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 133 questions</summary>
+<summary>Q-DEB: 134 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16270,6 +16306,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-164](spec/formats/debian.md#q-deb-164--the-housekeeping-matches-a-by-hash-copy-of-either-algorithm-by-the-sha-256-of-its-bytes) | The housekeeping matches a by-hash copy of either algorithm by the SHA-256 of its bytes | Decided by the development agent on 2026-12-14 | (c). | — |
 | [Q-DEB-165](spec/formats/debian.md#q-deb-165--a-clients-sha-512-copy-of-an-index-keeps-the-indexs-rows) | A client's SHA-512 copy of an index keeps the index's rows | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-DEB-167](spec/formats/debian.md#q-deb-167--an-index-state-reads-wait-ends-before-the-handlers-bound) | An index state read's wait ends before the handler's bound | Decided by the development agent on 2026-12-14 | (a). | — |
+| [Q-DEB-168](spec/formats/debian.md#q-deb-168--the-parse-of-a-remote-that-passes-artifacts-through-reads-an-index-at-its-plain-path) | The parse of a remote that passes artifacts through reads an index at its plain path | Decided by the development agent on 2026-12-16 | (a). | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
 
 </details>
 
@@ -16826,10 +16863,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-92 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+93 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 92 questions</summary>
+<summary>Q-HF: 93 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16925,6 +16962,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-128](spec/formats/huggingface.md#q-hf-128--the-removal-of-a-models-last-file-takes-its-commits-that-hold-no-file) | The removal of a model's last file takes its commits that hold no file | Decided by the development agent on 2026-12-15 | (a) The hook takes the empty commits when the removal takes the model's last file, with Q-HF-126's rule | — |
 | [Q-HF-129](spec/formats/huggingface.md#q-hf-129--a-models-and-a-commits-url-redirect-to-the-page-on-the-web-interfaces-origin) | A model's and a commit's URL redirect to the page on the web interface's origin | Decided by the development agent on 2026-12-15 | (a) `LinkBuilder.Page("projects/<project>/packages/huggingface/<org>/<name>[@<commit>]")` | — |
 | [Q-HF-132](spec/formats/huggingface.md#q-hf-132--a-files-get-carries-the-xet-signals-of-its-head) | A file's GET carries the Xet signals of its HEAD | Decided by the development agent on 2026-12-15 | (a) The `GET`'s `200` carries both signals by the `HEAD`'s rule, and the format's Bastion facts replay `Link` | — |
+| [Q-HF-134](spec/formats/huggingface.md#q-hf-134--a-remote-that-passes-files-through-serves-them-over-http-only) | A remote that passes files through serves them over HTTP only | Decided by the development agent on 2026-12-16 | (a) Declare pass-through; such a remote names no Xet signal, and a reconstruction or a link of a file it does not store answers `422 not_applicable` | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
 
 </details>
 
@@ -17546,10 +17584,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-179 questions on [spec/formats/oci.md](spec/formats/oci.md).
+180 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 179 questions</summary>
+<summary>Q-OCI: 180 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17732,6 +17770,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-347](spec/formats/oci.md#q-oci-347--a-bastion-passes-the-refusal-through-and-keeps-nothing-of-it) | A Bastion passes the refusal through and keeps nothing of it | Decided by the development agent on 2026-12-15 | — | — |
 | [Q-OCI-348](spec/formats/oci.md#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row) | A chart's README and values are read once and kept with the manifest's row | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
 | [Q-OCI-349](spec/formats/oci.md#q-oci-349--a-chart-stored-before-its-text-was-kept-is-read-by-the-task-describe-not-by-its-page) | A chart stored before its text was kept is read by the task describe, not by its page | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
+| [Q-OCI-352](spec/formats/oci.md#q-oci-352--a-remote-that-passes-artifacts-through-keeps-a-tags-manifest-and-passes-the-rest) | A remote that passes artifacts through keeps a tag's manifest and passes the rest | Decided by the development agent on 2026-12-16 | (a). | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
 
 </details>
 
@@ -18000,10 +18039,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-308 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+310 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 308 questions</summary>
+<summary>Q-REPO: 310 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18304,7 +18343,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-590](spec/repositories-and-proxy.md#q-repo-590--listedby-counts-the-virtual-repositories-that-reach-a-repository-through-nested-ones) | listedBy counts the virtual repositories that reach a repository through nested ones | Decided by the development agent on 2026-12-14 (RS-11) | (a) Every virtual repository that reaches the repository through member lists, nested ones included, or names it in a pin rule | — |
 | [Q-REPO-593](spec/repositories-and-proxy.md#q-repo-593--a-client-certificate-stores-the-hosts-it-may-be-presented-to) | A client certificate stores the hosts it may be presented to | Decided by the owner on 2026-12-14, option (a) | (a) Each certificate stores the host patterns it may be presented to; a remote whose URL is outside them is refused at save and in the upstream test, and the client presents it to no other host (chosen by the owner) | [ADR-526](#adr-526--a-client-certificate-goes-only-to-its-hosts-and-each-decision-has-a-connection-pool-of-its-own) |
 | [Q-REPO-594](spec/repositories-and-proxy.md#q-repo-594--a-request-that-must-not-present-the-certificate-goes-on-a-connection-pool-of-its-own) | A request that must not present the certificate goes on a connection pool of its own | Decided by the development agent on 2026-12-14 (RS-26) | (a) Two transports per client with a certificate: one whose handshakes present it, one whose handshakes never do; the round tripper sends each request to the pool of its decision | [ADR-526](#adr-526--a-client-certificate-goes-only-to-its-hosts-and-each-decision-has-a-connection-pool-of-its-own) |
-| [Q-REPO-595](spec/repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it) | Pass-through is a format's choice, and a gate that needs the stored copy refuses it | Decided by the development agent on 2026-12-14 (RS-4) | (a), *revised on 2026-12-14 by [Q-REPO-598](spec/repositories-and-proxy.md#q-repo-598--a-write-that-turns-pass-through-on-is-refused-under-the-installations-switch)*: a write that turns pass-through on is refused under the installation's switch as well. | [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing) |
+| [Q-REPO-595](spec/repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it) | Pass-through is a format's choice, and a gate that needs the stored copy refuses it | Decided by the development agent on 2026-12-14 (RS-4) | (a), *revised on 2026-12-14 by [Q-REPO-598](spec/repositories-and-proxy.md#q-repo-598--a-write-that-turns-pass-through-on-is-refused-under-the-installations-switch)*: a write that turns pass-through on is refused under the installation's switch as well; *and on 2026-12-16 by [Q-REPO-617](spec/repositories-and-proxy.md#q-repo-617--an-image-a-remote-passes-through-is-not-scanned-and-a-missing-data-block-refuses-pass-through)*: so is a remote of images beside `vulnerabilities.onMissingData: block`. | [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing), [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
 | [Q-REPO-596](spec/repositories-and-proxy.md#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead) | A remote that passes through downloads nothing ahead | Decided by the development agent on 2026-12-14 (RS-4) | (a) Pass-through wins: the switches keep their stored values and do nothing while `storeArtifacts` is `false`; a download ahead and a sync answer `422 not_applicable`, `Fill` refuses, a waiting row is skipped | [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing) |
 | [Q-REPO-597](spec/repositories-and-proxy.md#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole) | An artifact passed through streams through a hash and answers a range whole | Decided by the development agent on 2026-12-14 (RS-4) | (a) Stream through a hash, spool only what must be read whole first; a range and a conditional request get the whole body, `200` | [ADR-528](#adr-528--a-remote-passes-artifacts-through-only-where-its-format-and-its-gates-allow-streaming-through-a-hash-and-storing-nothing) |
 | [Q-REPO-598](spec/repositories-and-proxy.md#q-repo-598--a-write-that-turns-pass-through-on-is-refused-under-the-installations-switch) | A write that turns pass-through on is refused under the installation's switch | Decided by the development agent on 2026-12-14, building package RS-23 | (a) A create or an update that sets `cache.storeArtifacts` to `false` where it was not is refused with `422 not_applicable` at `/remote/cache/storeArtifacts` while `malware.enabled` is on and the switch lets only checked artifacts be downloaded; a write that keeps a stored `false` is not | — |
@@ -18315,6 +18354,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-604](spec/repositories-and-proxy.md#q-repo-604--a-clients-take-over-of-a-background-fetch-opens-no-yield-window) | A client's take-over of a background fetch opens no yield window | Decided by the development agent on 2026-12-15 (package SW-51) | (b) No take-over opens a window, only a client that waits for a slot | [ADR-618](#adr-618--a-clients-take-over-of-a-background-fetch-opens-no-yield-window) |
 | [Q-REPO-605](spec/repositories-and-proxy.md#q-repo-605--a-body-a-remote-delivers-without-storing-it-is-a-download-of-the-audit-trail) | A body a remote delivers without storing it is a download of the audit trail | Decided by the development agent on 2026-12-15 (package LO-42) | (a) The engine hands every body its client received whole to `Request.Streamed`, stored or not; the host records an unstored one as `artifact.downloaded` with its path, `sha256` and `size`, and counts it on no item | — |
 | [Q-REPO-606](spec/repositories-and-proxy.md#q-repo-606--the-switch-cuts-the-fetches-running-on-a-replica-at-its-epoch-there) | The switch cuts the fetches running on a replica at its epoch there | Decided by the development agent on 2026-12-15 (package LO-81) | (a) Each replica's switch holds an epoch, a context that ends when the switch takes hold there; every upstream exchange of the engine runs under the epoch it took at its first request, and a fill's transaction refuses to commit once it has ended | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
+| [Q-REPO-616](spec/repositories-and-proxy.md#q-repo-616--a-remote-that-passes-artifacts-through-fetches-no-signature-in-the-background) | A remote that passes artifacts through fetches no signature in the background | Decided by the development agent on 2026-12-16 (package LO-10) | (a) The run reads `fetch` false on such a remote: it asks nothing and detects again what the store holds, as with `signatures.fetch: false` | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
+| [Q-REPO-617](spec/repositories-and-proxy.md#q-repo-617--an-image-a-remote-passes-through-is-not-scanned-and-a-missing-data-block-refuses-pass-through) | An image a remote passes through is not scanned, and a missing-data block refuses pass-through | Decided by the development agent on 2026-12-16 (package LO-10) | (a) The discovery leaves out a remote with `cache.storeArtifacts: false`; the save refuses pass-through on a format of images beside `onMissingData: block` | [ADR-676](#adr-676--every-format-with-the-class-remote-passes-artifacts-through-and-what-needs-a-stored-copy-leaves-such-a-remote-out) |
 
 </details>
 

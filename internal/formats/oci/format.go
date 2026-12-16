@@ -125,6 +125,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 				ReplayHeaders: []string{"Docker-Content-Digest", "Docker-Distribution-Api-Version", "Oci-Filters-Applied", "Link"},
 				ErrorShape:    catalog.ShapeDistribution,
 			},
+			// A blob and a manifest by digest are answered from the remote engine's answer, so the remote can pass them through; a tag's
+			// manifest stays stored as metadata (R-REPO-044, Q-OCI-352).
+			PassThrough: true,
 		},
 		ContractVersion: formats.ContractVersion,
 		// A tag is copied under another image name and tag: the closure names the renamed tag item (R-OCI-059, Q-STOR-771).

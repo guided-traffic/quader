@@ -457,3 +457,14 @@ start it. A vulnerability in its dependencies is a finding of the container scan
 ([H-3314](vulnerability-scanning.md#h-3314--grypes-analyser-carries-an-ar-reader-with-two-advisories-that-have-no-fix)), and is
 reachable only by a process that starts the program. What makes it real: an attacker with code execution in another pod, who finds one
 more program to start.
+
+### H-3843 · An image a remote passes through is never scanned
+
+Component: the discovery of the image scanning (`VulnImageDiscover` of
+[vuln_image.sql](../../internal/meta/postgres/queries/vuln_image.sql)) and the save of an OCI remote
+([Q-REPO-617](../spec/repositories-and-proxy.md#q-repo-617--an-image-a-remote-passes-through-is-not-scanned-and-a-missing-data-block-refuses-pass-through)).
+Subject: clients of an OCI remote with `cache.storeArtifacts: false`. Live from the setting on. Such a remote keeps no layer, so the scan
+queues none of its manifests and each image is served without a finding of its own; an image is matched by its content, never by its name,
+so the advisory data does not stand in. The save refuses pass-through beside `vulnerabilities.onMissingData: block`, which would refuse
+every image. What makes it real: an operator who turns pass-through on for a remote of images with a known vulnerability, as
+[H-3610](malware-scanning.md#h-3610--an-artifact-passed-through-is-never-scanned) for malware.

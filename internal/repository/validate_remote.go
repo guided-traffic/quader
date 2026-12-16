@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/hostpattern"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/vuln"
 )
 
 // Limits of the remote section (R-REPO-024).
@@ -433,8 +434,8 @@ func (r *remoteResolver) cache(s *RemoteSettings, in remoteInput) {
 }
 
 // passThrough holds cache.storeArtifacts false, pass-through (R-REPO-044), to where it can hold: a format that declares it
-// (catalog.Facts.PassThrough), a remote that is no mirror, and a repository whose own malware and signature gates need no stored copy
-// (Q-REPO-595): an artifact that is never stored is never checked, and a gate that let it through would be no gate.
+// (catalog.Facts.PassThrough), a remote that is no mirror, and a repository whose own malware, signature and image gates need no stored
+// copy (Q-REPO-595, Q-REPO-617): an artifact that is never stored is never checked, and a gate that let it through would be no gate.
 func (r *remoteResolver) passThrough(s *RemoteSettings, d *Document) {
 	if s.Cache.StoreArtifacts {
 		return
@@ -451,6 +452,9 @@ func (r *remoteResolver) passThrough(s *RemoteSettings, d *Document) {
 	}
 	if signatureGateOf(d.Signatures).OnlyVerified {
 		r.notApplicable(at, "signatures.onlyVerified serves only artifacts with a verified signature, and an artifact that is passed through is never stored to be verified")
+	}
+	if v := d.Vulnerabilities; r.info.ImageEcosystem != "" && v != nil && v.Enabled && v.OnMissingData == vuln.MissingBlock {
+		r.notApplicable(at, "vulnerabilities.onMissingData block serves only scanned images, and an image whose layers are passed through is never stored to be scanned")
 	}
 }
 

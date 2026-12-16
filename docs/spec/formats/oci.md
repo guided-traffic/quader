@@ -997,6 +997,10 @@ Priority: **P1** · Covers: PKG-DOCKER-017, PKG-DOCKER-034
   the fill transaction as an item for the same blob and an artifact cache entry (Q-OCI-25); the manifest row is written for the alias
   by the hook, with the origin `fill`.
 - A manifest by digest is content: fetched once, verified against the digest (R-OCI-020), never revalidated.
+- **A remote that passes artifacts through** (`cache.storeArtifacts: false`, [repositories-and-proxy.md](../repositories-and-proxy.md)
+  R-REPO-044) passes a manifest by digest and a blob (R-OCI-023) through and keeps a tag's manifest as above, a metadata document with its
+  digest's alias, so a pull by tag costs the tag's period one request and the manifest's row is written; it fetches no signature and its
+  images are not scanned ([Q-OCI-352](#q-oci-352--a-remote-that-passes-artifacts-through-keeps-a-tags-manifest-and-passes-the-rest)).
 - A tag the upstream does not have answers 404 `MANIFEST_UNKNOWN` and is remembered for the not-found period (# default
   (proposed) 300 s, R-REPO-028).
 - The upstream's schema 1 manifests are not served: the fill answers 502 with `MANIFEST_INVALID` in the detail and stores
@@ -6397,6 +6401,26 @@ attempts. Migration 00286 records the content layer's digest of every stored cha
 **Choice:** (a). Pre-alpha, there is no installation whose old rows would wait long, and a worker's start runs the task. **Applied:**
 `OCIUndescribedManifests` and `OCIDescribeTarget` of [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql);
 `TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues` (integration, area `oci`) empties a row and sees the task read it.
+
+### Q-OCI-352 · A remote that passes artifacts through keeps a tag's manifest and passes the rest
+
+Status: **Decided by the development agent on 2026-12-16** (package LO-10) — selected from the options below; it stands until the owner
+objects. **Built:** `PassThrough` of [format.go](../../../internal/formats/oci/format.go), `PassArtifact` of the kit's delivery fixture
+(check 32 asks the manifest of 2.0.0 by its digest), `SignatureFetchRemote` and `VulnImageDiscover` (Q-REPO-616, Q-REPO-617).
+
+Context: [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595. A tag's manifest is a metadata document (R-OCI-022)
+that the engine stores whatever the remote's `storeArtifacts` says, with its digest as an alias, and its commit writes the manifest's row; a
+manifest by digest and a blob are artifacts and every route asks the remote engine for them. What reads a stored copy afterwards is the
+background: the fetch of an image's signatures stores manifests and layers, and the image scanning reads stored layers.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Declare pass-through; the tag's manifest stays a stored document, everything else passes through; the background fetch of signatures and the image scanning leave such a remote out, and the save refuses `onMissingData: block` beside it (chosen)** | A pull by tag is served as before within the tag's period; the layers, the bulk of an image, are never stored; no job fails on a copy it cannot have | The remote shows no signature a client did not fetch and no finding of its images ([H-3843](../../security/image-scanning.md#h-3843--an-image-a-remote-passes-through-is-never-scanned)) |
+| (b) Pass the tag's manifest through as well | Nothing of an image is stored | Every pull asks the upstream for the tag, against Docker Hub's pull limit, and no row names the image, so its versions are not listed |
+| (c) Do not declare it | Every image is stored, scanned and its signatures fetched | A remote next to another cache stores every layer again |
+
+**Choice:** (a). **Applied:** R-OCI-022, [repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-595's table, Q-REPO-616,
+Q-REPO-617.
 
 ## What this does not cover
 

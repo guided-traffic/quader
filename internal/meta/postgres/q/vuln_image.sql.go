@@ -213,6 +213,7 @@ SELECT m.repo_id, m.name, m.digest, now() + make_interval(secs => $1::float8), $
   FROM oci_manifests m
   JOIN repositories r ON r.id = m.repo_id
  WHERE r.format = 'oci' AND r.class IN ('local', 'remote') AND r.lifecycle = 'active' AND m.image
+   AND COALESCE((r.config -> 'remote' -> 'cache' ->> 'storeArtifacts')::boolean, true)
    AND NOT EXISTS (SELECT 1 FROM vuln_image_scan s WHERE s.repo_id = m.repo_id AND s.name = m.name AND s.digest = m.digest)
  LIMIT $3::int
 ON CONFLICT DO NOTHING
@@ -231,7 +232,8 @@ type VulnImageDiscoverParams struct {
 // commit (oci_manifests.image, Q-VULN-269): an image manifest that is no attachment by R-SIG-063 and whose config is an image's or one of
 // whose layers a runtime unpacks. An index, a chart, a signature, an attestation and an SBOM are left out by what they hold, never by a
 // subject or an artifact type a runnable image could carry as well. VulnImageManifests and VulnImageGradeScans count the children of an
-// index by the same column, and VulnImageVerdict lets what it leaves out pass the missing-data rule of a pull.
+// index by the same column, and VulnImageVerdict lets what it leaves out pass the missing-data rule of a pull. A remote that passes
+// artifacts through (remote.cache.storeArtifacts false) keeps no layer to scan and is left out (R-REPO-044, Q-REPO-617).
 func (q *Queries) VulnImageDiscover(ctx context.Context, arg VulnImageDiscoverParams) (int64, error) {
 	result, err := q.db.Exec(ctx, vulnImageDiscover, arg.DelaySeconds, arg.Tool, arg.MaxRows)
 	if err != nil {

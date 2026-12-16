@@ -322,6 +322,8 @@ func conformance() formattest.Fixture {
 			Package: "app", Refused: "2.0.0", Kept: "1.0.0",
 			Documents: []string{"app/tags/list"},
 			Artifact:  "app/manifests/2.0.0", KeptArtifact: "app/manifests/1.0.0",
+			// Check 32 (R-REPO-044, Q-OCI-352): a tag's manifest stays stored as metadata; its manifest under its digest passes through.
+			PassArtifact: "app/manifests/" + sha(deliveredManifest),
 			// Check 24 (R-OCI-024, Q-REPO-494): the upstream dropped the tag 2.0.0, whose document the remote holds; the tags list
 			// names it still.
 			Held: &formattest.HeldFixture{

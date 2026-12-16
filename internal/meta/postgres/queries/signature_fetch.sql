@@ -41,8 +41,11 @@ RETURNING COALESCE(subject_sha256, ''::bytea)::bytea AS subject;
 DELETE FROM signature_fetches WHERE repo_id = sqlc.arg(repo_id)::bigint AND target = sqlc.arg(target)::text;
 
 -- name: SignatureFetchRemote :many
--- The repository of a run: its format, and whether its detail setting signatures.fetch (default true) lets it fetch. A repository that
--- is gone, no remote repository or not active answers no row.
-SELECT r.format::text AS format, COALESCE((r.config -> 'signatures' ->> 'fetch')::boolean, true)::boolean AS fetch
+-- The repository of a run: its format, and whether it fetches: its detail setting signatures.fetch (default true) lets it, and it keeps
+-- the copies it fetches, since a remote that passes artifacts through (remote.cache.storeArtifacts false) stores no signature either
+-- (R-REPO-044, Q-REPO-616). A repository that is gone, no remote repository or not active answers no row.
+SELECT r.format::text AS format,
+       (COALESCE((r.config -> 'signatures' ->> 'fetch')::boolean, true)
+        AND COALESCE((r.config -> 'remote' -> 'cache' ->> 'storeArtifacts')::boolean, true))::boolean AS fetch
   FROM repositories r
  WHERE r.id = sqlc.arg(repo_id)::bigint AND r.class = 'remote' AND r.lifecycle = 'active';

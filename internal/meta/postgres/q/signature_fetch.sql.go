@@ -156,7 +156,9 @@ func (q *Queries) SignatureFetchQueue(ctx context.Context, arg SignatureFetchQue
 }
 
 const signatureFetchRemote = `-- name: SignatureFetchRemote :many
-SELECT r.format::text AS format, COALESCE((r.config -> 'signatures' ->> 'fetch')::boolean, true)::boolean AS fetch
+SELECT r.format::text AS format,
+       (COALESCE((r.config -> 'signatures' ->> 'fetch')::boolean, true)
+        AND COALESCE((r.config -> 'remote' -> 'cache' ->> 'storeArtifacts')::boolean, true))::boolean AS fetch
   FROM repositories r
  WHERE r.id = $1::bigint AND r.class = 'remote' AND r.lifecycle = 'active'
 `
@@ -166,8 +168,9 @@ type SignatureFetchRemoteRow struct {
 	Fetch  bool
 }
 
-// The repository of a run: its format, and whether its detail setting signatures.fetch (default true) lets it fetch. A repository that
-// is gone, no remote repository or not active answers no row.
+// The repository of a run: its format, and whether it fetches: its detail setting signatures.fetch (default true) lets it, and it keeps
+// the copies it fetches, since a remote that passes artifacts through (remote.cache.storeArtifacts false) stores no signature either
+// (R-REPO-044, Q-REPO-616). A repository that is gone, no remote repository or not active answers no row.
 func (q *Queries) SignatureFetchRemote(ctx context.Context, repoID int64) ([]SignatureFetchRemoteRow, error) {
 	rows, err := q.db.Query(ctx, signatureFetchRemote, repoID)
 	if err != nil {

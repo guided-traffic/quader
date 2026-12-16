@@ -2817,7 +2817,9 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
   `10.99.0.0/24`).
 - `cache.storeArtifacts: false` (R-REPO-044) is refused with 422 `not_applicable` at `/remote/cache/storeArtifacts` for a format
   that does not declare pass-through, a mirror, and a repository whose own malware or signature gate needs the stored copy
-  ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)), and by a write that
+  ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)) or whose images
+  `vulnerabilities.onMissingData: block` holds until they are scanned
+  ([Q-REPO-617](#q-repo-617--an-image-a-remote-passes-through-is-not-scanned-and-a-missing-data-block-refuses-pass-through)), and by a write that
   turns it on while the installation lets only checked artifacts be downloaded
   ([Q-REPO-598](#q-repo-598--a-write-that-turns-pass-through-on-is-refused-under-the-installations-switch)).
   `cache.unusedRetentionHours` above 0 is built (R-REPO-046) and saved with the warning `unused_cache_removed`.
@@ -4916,8 +4918,9 @@ Acceptance criteria:
 ### R-REPO-044 · Pass-through mode
 Priority: **P1** · Covers: RMT-017
 
-Built (package RS-4): the format's facet `catalog.Facts.PassThrough` (generic and the kit's test format declare it), the save's
-refusals ([validate_remote.go](../../internal/repository/validate_remote.go) `passThrough`), the engine's path
+Built (package RS-4, every format with the class remote since package LO-10): the format's facet `catalog.Facts.PassThrough` (each
+format's answer in [Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)), the
+save's refusals ([validate_remote.go](../../internal/repository/validate_remote.go) `passThrough`), the engine's path
 ([passthrough.go](../../internal/proxy/passthrough.go)), the kit's check 32 and the setting **Keep a copy of every downloaded artifact**
 in the section **Cache** of a remote's settings ([api-and-ui.md](api-and-ui.md) Q-UI-2114).
 
@@ -4929,12 +4932,16 @@ in the section **Cache** of a remote's settings ([api-and-ui.md](api-and-ui.md) 
   created, so browsing, properties, copy and cleanup do not apply to them.
 - A format whose plug-in requires stored artifacts refuses the setting with 422 `validation_failed` with `not_applicable` in `errors[]`;
   so do a mirror and a repository whose own malware or signature gate needs the stored copy
-  ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)), and a write that
+  ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)), a remote of images
+  whose `vulnerabilities.onMissingData` is `block`
+  ([Q-REPO-617](#q-repo-617--an-image-a-remote-passes-through-is-not-scanned-and-a-missing-data-block-refuses-pass-through)), and a write that
   turns it on while the installation's malware switch lets only checked artifacts be downloaded; a stored pass-through stays and fails
   closed at download when the switch is turned on later
   ([Q-REPO-598](#q-repo-598--a-write-that-turns-pass-through-on-is-refused-under-the-installations-switch)).
 - Nothing stores into such a repository by another way: no download ahead, sync, probe download or examination
-  ([Q-REPO-596](#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead)).
+  ([Q-REPO-596](#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead)), and no background fetch of signatures
+  ([Q-REPO-616](#q-repo-616--a-remote-that-passes-artifacts-through-fetches-no-signature-in-the-background)); the image scanning
+  queues none of its images (Q-REPO-617).
 - The body streams through a hash, without the spool or the object store; a range or a conditional request is answered with the whole
   body, `200`, and `Cache-Status` reads `fwd=uri-miss; fwd-status=200; detail=pass-through`
   ([Q-REPO-597](#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole)).
@@ -4967,13 +4974,14 @@ Acceptance criteria:
 Tests: unit, [passthrough_test.go](../../internal/proxy/passthrough_test.go) (two downloads, two upstream requests, nothing spooled
 or stored; a digest mismatch and the gate's refusal never complete; Fill refuses),
 [delivered_test.go](../../internal/proxy/delivered_test.go) (each whole body is a download, Q-REPO-605) and
-[remote_test.go](../../internal/repository/remote_test.go) (the save's refusals),
+[remote_test.go](../../internal/repository/remote_test.go) (the save's refusals, the image gate's of Q-REPO-617 among them),
 [pass_through_switch_test.go](../../internal/repository/pass_through_switch_test.go)
 `TestR_REPO_044_PassThroughIsRefusedUnderTheInstallationsSwitch` (which writes turn it on, the refusal under the switch, Q-REPO-598);
-the kit's check 32 (a format that declares it streams
-without an item); integration `genericremote`
+the kit's check 32 in the conformance test of each of the thirteen formats with the class remote (a format that declares it streams
+without an item, a few milliseconds each); integration `genericremote`
 ([remote_test.go](../../test/integration/genericremote/remote_test.go) `TestR_REPO_044_…`: two GETs of 64 bytes, two upstream requests,
-no item, no row of a probe's download).
+no item, no row of a probe's download), `ociremote` (`TestR_SIG_026_ARemotesSignaturesAreFetchedInTheBackground`: no signature asked,
+Q-REPO-616) and `vulnimage` (`TestR_VULN_042_ARemoteImageWithoutItsLayersEndsLayerMissing`: no scan row, Q-REPO-617).
 
 ### R-REPO-045 · Cache invalidation
 Priority: **MVP** · Covers: RMT-026, ART-050
@@ -12956,7 +12964,8 @@ certificate keeps one pool. **Applied in the spec:** R-REPO-034; [security/egres
 ### Q-REPO-595 · Pass-through is a format's choice, and a gate that needs the stored copy refuses it
 
 Status: **Decided by the development agent** on 2026-12-14 (RS-4) — selected from the options below; it stands until the owner
-objects. Built: `passThrough` of [validate_remote.go](../../internal/repository/validate_remote.go), `catalog.Facts.PassThrough`.
+objects. Built: `passThrough` of [validate_remote.go](../../internal/repository/validate_remote.go), `catalog.Facts.PassThrough`; every
+format with the class remote declares it since package LO-10 (the table below).
 
 Context: R-REPO-044 lets a format refuse pass-through. A format's routes may read an artifact back from the store after the engine
 answered (a manifest's digest, an index built from stored files), and the malware gate of a repository (R-MAL-020) and its signature
@@ -12971,10 +12980,34 @@ nothing fetched beside it is never verified.
 
 **Choice:** (a), *revised on 2026-12-14 by
 [Q-REPO-598](#q-repo-598--a-write-that-turns-pass-through-on-is-refused-under-the-installations-switch)*: a write that turns
-pass-through on is refused under the installation's switch as well. Where the save does not see the gate, the download fails closed: under the installation's switch or a strict virtual
+pass-through on is refused under the installation's switch as well; *and on 2026-12-16 by
+[Q-REPO-617](#q-repo-617--an-image-a-remote-passes-through-is-not-scanned-and-a-missing-data-block-refuses-pass-through)*: so is a remote of
+images beside `vulnerabilities.onMissingData: block`. Where the save does not see the gate, the download fails closed: under the installation's switch or a strict virtual
 repository the body is spooled (`HoldFill`) and the gate of an unstored body ([malware-scanning.md](malware-scanning.md) R-MAL-013)
 answers it pending before its first byte unless its digest already has a clean verdict. The settings page shows the box read-only
-with the reason for a mirror, the repository's own gates and the installation's switch ([api-and-ui.md](api-and-ui.md) Q-UI-2114).
+with the reason for a mirror, the repository's own malware and signature gates and the installation's switch ([api-and-ui.md](api-and-ui.md)
+Q-UI-2114); beside the image gate the box can be cleared and the save answers the refusal.
+
+Which formats declare it (package LO-10, 2026-12-16): each route of a format that answers an artifact was read for a stored copy read
+back after the engine answered, and each background job that fetches an artifact for one that a remote passing through refuses; kit
+check 32 runs in every format's conformance test. A format with the class remote that cannot pass through: none. ClamAV's definitions
+have no remote class.
+
+| Format | Passes through | What needs a stored copy, and what that remote answers instead |
+|---|---|---|
+| Ansible | yes | nothing |
+| Debian | yes | the parse reads an index by its hash, an artifact: it reads it at its plain path instead ([formats/debian.md](formats/debian.md) Q-DEB-168) |
+| Generic | yes (RS-4) | Quader's own digest of a file: `404` ([formats/generic.md](formats/generic.md) R-GENERIC-025) |
+| Go | yes | nothing |
+| Helm | yes | nothing |
+| Hugging Face | yes, over HTTP | a Xet read of a file above the threshold: the file's `HEAD` names no Xet signal, and a Xet read answers `422` ([formats/huggingface.md](formats/huggingface.md) Q-HF-134) |
+| Maven | yes | nothing |
+| npm | yes | nothing |
+| NuGet | yes | a package's icon, license and README, read from the stored package: `404` ([formats/nuget.md](formats/nuget.md) Q-NUGET-137) |
+| OCI | yes | a tag's manifest stays stored as metadata; the image scanning and the background fetch of signatures read stored layers and store signatures: neither runs ([formats/oci.md](formats/oci.md) Q-OCI-352, Q-REPO-616, Q-REPO-617) |
+| Ollama | yes | a tag's manifest stays stored as metadata |
+| PyPI | yes | nothing |
+| Terraform | yes | the `h1:` hash of a stored zip: the network mirror names its `zh:` hash alone |
 
 **Applied in the spec:** R-REPO-024 (the table, the refusals), R-REPO-044, [malware-scanning.md](malware-scanning.md) R-MAL-020,
 [signatures.md](signatures.md) R-SIG-061.
@@ -13186,6 +13219,50 @@ what it received, so an operator who cut a compromised upstream kept the answers
 or the negative cache and a background fill does not repeat it. Read-only maintenance with cache filling switched off holds the same
 epoch (`Switch.Hold`, [Q-OPS-495](operations-and-observability.md#q-ops-495--read-only-maintenance-without-cache-filling-cuts-the-fetches-already-running)).
 **Applied in the spec:** R-REPO-031, [operations-and-observability.md](operations-and-observability.md) R-OPS-024.
+
+### Q-REPO-616 · A remote that passes artifacts through fetches no signature in the background
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-10) — selected from the options below; it stands until the
+owner objects. Built: `SignatureFetchRemote` of [signature_fetch.sql](../../internal/meta/postgres/queries/signature_fetch.sql). Test:
+`TestR_SIG_026_ARemotesSignaturesAreFetchedInTheBackground` (integration `ociremote`).
+
+Context: the job `signature-fetch` ([signatures.md](signatures.md) R-SIG-026) asks an OCI remote's upstream for an image's referrers and
+its `.sig` and `.att` tags and stores what it finds through the background fill. On a remote that passes artifacts through, that fill is
+refused (`Fill` answers `not_applicable`, [Q-REPO-596](#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead)): every run
+would spend its attempts against the upstream's budget and end failed.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The run reads `fetch` false on such a remote: it asks nothing and detects again what the store holds, as with `signatures.fetch: false` (chosen) | One condition in the statement that reads the switch | One rule with Q-REPO-596: nothing is fetched to be stored; `signatures.fetch` keeps its value for when pass-through is switched off | The remote's versions show no signature a client did not fetch |
+| (b) Store the signatures the run finds as documents | The fetch stores metadata | Badges on a remote that keeps no artifact | A second kind of store on a remote whose operator asked for none; the signature gate is refused beside pass-through anyway (Q-REPO-595) |
+| (c) The save refuses pass-through while `signatures.fetch` is on | Explicit | — | The default (`true`) would need a second change before any pass-through |
+
+**Choice:** (a). A signature a client fetches through the remote is passed through as well; one stored before the switch is detected
+again by each run.
+**Applied in the spec:** R-REPO-044, [signatures.md](signatures.md) R-SIG-026.
+
+### Q-REPO-617 · An image a remote passes through is not scanned, and a missing-data block refuses pass-through
+
+Status: **Decided by the development agent** on 2026-12-16 (package LO-10) — selected from the options below; it stands until the
+owner objects. Built: `VulnImageDiscover` of [vuln_image.sql](../../internal/meta/postgres/queries/vuln_image.sql), `passThrough` of
+[validate_remote.go](../../internal/repository/validate_remote.go). Tests: `TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy`
+(unit), `TestR_VULN_042_ARemoteImageWithoutItsLayersEndsLayerMissing` (integration `vulnimage`). Open gap:
+[H-3843](../security/image-scanning.md#h-3843--an-image-a-remote-passes-through-is-never-scanned).
+
+Context: the image scanning ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-033, R-VULN-042) reads an image's layers
+from what its repository holds; an OCI remote that passes artifacts through records its tags' manifests (stored as metadata, Q-OCI-352)
+and holds no layer. Its discovery queued every such manifest, which waited 30 minutes for layers that never come and then ended
+`layer_missing`. Under `vulnerabilities.onMissingData: block` an image without a scan is refused, so such a remote would serve no image.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The discovery leaves out a remote with `cache.storeArtifacts: false`; the save refuses pass-through on a format of images beside `onMissingData: block` (chosen) | One condition in the discovery, one refusal in the save, Q-REPO-595's form: "vulnerabilities.onMissingData block serves only scanned images, and an image whose layers are passed through is never stored to be scanned" | No row that can only fail; the API never accepts a remote that would serve nothing | An image of such a remote is served without a finding ([H-3843](../security/image-scanning.md#h-3843--an-image-a-remote-passes-through-is-never-scanned)) |
+| (b) The scanner fetches the layers from the upstream itself | A scan of a remote image asks its upstream | Findings for every image | R-VULN-042 reads a remote from what it holds; each scan would cost the upstream an image's layers, the transfer pass-through exists to avoid |
+| (c) Leave the discovery as it is | Nothing changes | — | A queue of rows that end `scan_failed`, and a remote under `block` that answers every pull with a refusal |
+
+**Choice:** (a). The advisory formats are not touched: their gate decides a miss by the advisory data and needs no stored copy.
+**Applied in the spec:** R-REPO-024 (the refusals), R-REPO-044, Q-REPO-595, [vulnerability-scanning.md](vulnerability-scanning.md)
+R-VULN-033.
 
 ## What this does not cover
 

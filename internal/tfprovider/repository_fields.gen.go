@@ -682,7 +682,7 @@ func repositoryFields() []field {
 							name:        "store_artifacts",
 							json:        "storeArtifacts",
 							kind:        kindBool,
-							description: "`false` is pass-through (R-REPO-044): an artifact is streamed to the client that asks for it and stored nowhere, each request is its own upstream request, metadata is cached as usual, and nothing is downloaded ahead (`downloadOnProbe`, the examination, a download ahead and a sync do nothing on it). `422 not_applicable` for a format whose `passThrough` is false, for `mode: mirror`, and beside `malware.onlyChecked` or `signatures.onlyVerified` (Q-REPO-595).",
+							description: "`false` is pass-through (R-REPO-044): an artifact is streamed to the client that asks for it and stored nowhere, each request is its own upstream request, metadata is cached as usual, and nothing is downloaded ahead (`downloadOnProbe`, the examination, a download ahead, a sync and the background fetch of signatures do nothing on it, Q-REPO-616). `422 not_applicable` for a format whose `passThrough` is false, for `mode: mirror`, and beside `malware.onlyChecked`, `signatures.onlyVerified` or, for images, `vulnerabilities.onMissingData` `block` (Q-REPO-595, Q-REPO-617).",
 							def:         "true",
 						},
 						{

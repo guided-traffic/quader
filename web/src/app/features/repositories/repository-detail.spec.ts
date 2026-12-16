@@ -376,8 +376,10 @@ describe('Repository edit form', () => {
   });
 
   it('R-REPO-044 the section Cache of a remote whose format can pass through holds Keep a copy, saved on its own; a gate that needs the copy holds it', async () => {
+    // A format whose routes need a stored copy of every artifact: none of the catalog's today (Q-REPO-595), a later one may.
+    const storing = { ...PACKAGE_FORMAT, name: 'storing', displayName: 'Storing', passThrough: false };
     const remote = (key: string, format: string, more: Record<string, unknown> = {}) => (fake: FakeRepositoriesApi) => {
-      fake.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT];
+      fake.formatsResult = [GENERIC_FORMAT, storing];
       fake.repositories.push({ key, project: 'web', class: 'remote', format, description: 'Releases', disabled: false, ...more } as never);
     };
     const keep = (root: ParentNode) => root.querySelector<HTMLInputElement>('[data-testid="cache-store"] .check-row input');
@@ -397,9 +399,9 @@ describe('Repository edit form', () => {
     await openSection(gated.fixture, gated.root, 'Cache');
     expect(keep(gated.root)!.getAttribute('aria-disabled')).toBe('true');
 
-    const npm = await open(remote('npmjs-remote', 'npm'), 'npmjs-remote');
-    await openSection(npm.fixture, npm.root, 'Cache');
-    expect(keep(npm.root)).toBeNull();
+    const stored = await open(remote('storing-remote', 'storing'), 'storing-remote');
+    await openSection(stored.fixture, stored.root, 'Cache');
+    expect(keep(stored.root)).toBeNull();
   });
 
   describe('Debian', () => {

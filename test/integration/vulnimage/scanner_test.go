@@ -191,7 +191,8 @@ func TestR_VULN_042_ABlockedPrivateImageIsAnalysedAgainWithoutADownload(t *testi
 
 // R-VULN-042, Q-VULN-165, Q-VULN-282: the scanner reads a remote repository from what it holds. A manifest whose layers no client brought
 // waits for them without a call and without an attempt (blobs_pending); stored longer ago than that wait, it ends the analysis with
-// layer_missing and one attempt, and the upstream sees no request of the scan.
+// layer_missing and one attempt, and the upstream sees no request of the scan. A remote that passes artifacts through keeps no layer,
+// and the scan queues none of its manifests (R-REPO-044, Q-REPO-617).
 func TestR_VULN_042_ARemoteImageWithoutItsLayersEndsLayerMissing(t *testing.T) {
 	hub := newHub(t, nil)
 	f := newFlowWith(t, hub.options(options{}))
@@ -220,6 +221,14 @@ func TestR_VULN_042_ARemoteImageWithoutItsLayersEndsLayerMissing(t *testing.T) {
 	}
 	if n := f.an.analyses.Load(); n != 0 {
 		t.Errorf("%d analyses of an image the scanner could not pull", n)
+	}
+	f.waitIdle()
+	f.st.Exec(`DELETE FROM vuln_image_scan`)
+	f.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{remote,cache,storeArtifacts}', 'false') WHERE key = $1`, hubKey)
+	f.runScan()
+	f.waitIdle()
+	if n := f.st.Number(`SELECT count(*) FROM vuln_image_scan`); n != 0 {
+		t.Errorf("%d scan rows of a remote that passes artifacts through, want none", n)
 	}
 }
 

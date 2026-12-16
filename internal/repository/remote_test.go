@@ -373,6 +373,14 @@ func TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy(t *te
 		ID: "passlike", Classes: []Class{Local, Remote, Virtual}, Layout: "passlike", ProtocolBasePath: catalog.FilesBasePath,
 		PatternSubject: SubjectPath, PassThrough: true,
 	}})
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "imagelike", Classes: []Class{Local, Remote, Virtual}, Layout: "imagelike", ProtocolBasePath: catalog.FilesBasePath,
+		PatternSubject: SubjectPath, PassThrough: true,
+	}, ImageEcosystem: "imagelike"})
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "advisorylike", Classes: []Class{Local, Remote, Virtual}, Layout: "advisorylike", ProtocolBasePath: catalog.FilesBasePath,
+		PatternSubject: SubjectPath, PassThrough: true,
+	}, Ecosystem: "advisorylike"})
 	check := func(format, members string) (Document, *validation) {
 		t.Helper()
 		d, err := DecodeDocument([]byte(`{"key":"pass-remote","class":"remote","format":"` + format + `",` + members + `}`))
@@ -392,11 +400,25 @@ func TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy(t *te
 			t.Fatal("storeArtifacts is stored true")
 		}
 	})
+	// A missing-data block holds only an image, which the scanning reads from stored layers; a version of an advisory ecosystem is gated
+	// on the miss by the advisory data alone, and an image without the block is served unscanned.
+	for name, c := range map[string]struct{ format, members string }{
+		"of an advisory ecosystem beside onMissingData block": {"advisorylike", pass + `,"vulnerabilities":{"onMissingData":"block"}`},
+		"of images beside onMissingData allow":                {"imagelike", pass + `,"vulnerabilities":{"onMissingData":"allow"}`},
+		"of images beside a switched-off scanning":            {"imagelike", pass + `,"vulnerabilities":{"enabled":false,"onMissingData":"block"}`},
+	} {
+		t.Run("R-REPO-044 a remote "+name+" passes through", func(t *testing.T) {
+			if _, v := check(c.format, c.members); v.err() != nil {
+				t.Fatal(v.err())
+			}
+		})
+	}
 	for name, c := range map[string]struct{ format, members string }{
 		"a format that does not declare pass-through": {"npmlike", `"remote":{"cache":{"storeArtifacts":false}}`},
 		"a mirror": {"passlike", `"remote":{"url":"https://files.example.org/","mode":"mirror","cache":{"storeArtifacts":false}}`},
 		"the repository's malware gate, which serves only checked artifacts":    {"passlike", pass + `,"malware":{"onlyChecked":true}`},
 		"the repository's signature gate, which serves only verified artifacts": {"passlike", pass + `,"signatures":{"onlyVerified":true}`},
+		"the repository's image gate, which serves only scanned images":         {"imagelike", pass + `,"vulnerabilities":{"onMissingData":"block"}`},
 	} {
 		t.Run("R-REPO-044 pass-through is not applicable to "+name, func(t *testing.T) {
 			_, v := check(c.format, c.members)

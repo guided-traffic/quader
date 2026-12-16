@@ -1369,7 +1369,10 @@ signatures along.
   upstream whose limits are tight; it is in the closed section **Signatures** of the repository's settings, never in the creation form.
   The job reads it from the repository document; the member `signatures` of the document accepts it on a remote repository and answers
   `not_applicable` on a local or a virtual one (R-SIG-040, built with package 2,
-  [Q-SIG-108](#q-sig-108--the-fetch-switch-waits-for-the-member-of-r-sig-040-and-the-manual-promises-none)).
+  [Q-SIG-108](#q-sig-108--the-fetch-switch-waits-for-the-member-of-r-sig-040-and-the-manual-promises-none)). A remote that passes
+  artifacts through (`cache.storeArtifacts: false`) fetches nothing whatever the setting says: it stores no signature either
+  ([repositories-and-proxy.md](repositories-and-proxy.md)
+  [Q-REPO-616](repositories-and-proxy.md#q-repo-616--a-remote-that-passes-artifacts-through-fetches-no-signature-in-the-background)).
 - **The configuration** bounds what one run fetches: the job reads `signatures.remote.refresh_after` and `.requests_per_hour`, and hands
   `signatures.remote.max_manifests_per_subject` and `signatures.max_object_size` to the format's fetch in the context of the run
   ([ADR-233](../decisions.md#adr-233--the-background-fetch-hands-its-bounds-to-a-formats-fetch-in-the-context-of-a-run)); a mirror's plan
@@ -1386,7 +1389,8 @@ Acceptance criteria:
 - Integration (area `ociremote`, `TestR_SIG_026_…`, about 9 s with a worker replica, the OCI stub of R-OCI-035 with a referrers API and
   one without): a pull of a signed image through a remote stores the image's referrers and its `.sig` signature without a client asking;
   against the stub without the API the referrers tag is asked by `HEAD` and the `.sig` found; the stub records `HEAD` requests for absent
-  tags and no `GET` for them; with `signatures.fetch: false` nothing is asked. The badge's state after the job is package 2's. Unit
+  tags and no `GET` for them; with `signatures.fetch: false` nothing is asked, nor by a remote that passes artifacts through (one pull
+  more in the same wait). The badge's state after the job is package 2's. Unit
   (`internal/formats/oci`, `internal/formats/npm`, `internal/signatures/fetch`, milliseconds): the requests of a fetch, the bound of four
   manifests, the queueing of a fill, an npm version's attestations only when its entry names them, the budget per hour.
 - The same integration test, two requests more and a wait of at most 10 s until the tag's download is counted (the whole test took 42.6 s

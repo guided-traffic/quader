@@ -1746,8 +1746,8 @@ type FormatDescriptor struct {
 	PackageNames bool `json:"packageNames"`
 
 	// PassThrough Whether a remote repository of this format can pass artifacts through without storing them (`remote.cache.storeArtifacts`
-	// `false`, R-REPO-044): the generic format. `false` for a format whose routes need a stored copy of every artifact; the setting
-	// on it answers `422 not_applicable`, and a settings page does not offer it.
+	// `false`, R-REPO-044): every format with the class remote (Q-REPO-595). `false` for a format whose routes need a stored copy
+	// of every artifact; the setting on it answers `422 not_applicable`, and a settings page does not offer it.
 	PassThrough bool `json:"passThrough"`
 
 	// PathPatterns Whether a path pattern can narrow a repository of the format. False for a format whose packages have no document and so no
@@ -2671,8 +2671,9 @@ type RemoteSettings struct {
 
 		// StoreArtifacts `false` is pass-through (R-REPO-044): an artifact is streamed to the client that asks for it and stored nowhere, each
 		// request is its own upstream request, metadata is cached as usual, and nothing is downloaded ahead (`downloadOnProbe`, the
-		// examination, a download ahead and a sync do nothing on it). `422 not_applicable` for a format whose `passThrough` is
-		// false, for `mode: mirror`, and beside `malware.onlyChecked` or `signatures.onlyVerified` (Q-REPO-595).
+		// examination, a download ahead, a sync and the background fetch of signatures do nothing on it, Q-REPO-616).
+		// `422 not_applicable` for a format whose `passThrough` is false, for `mode: mirror`, and beside `malware.onlyChecked`,
+		// `signatures.onlyVerified` or, for images, `vulnerabilities.onMissingData` `block` (Q-REPO-595, Q-REPO-617).
 		StoreArtifacts *bool `json:"storeArtifacts,omitempty"`
 
 		// UnusedRetentionHours Hours after which the task `remote-cache-cleanup` removes a cached file no client downloaded (the later of its fetch
